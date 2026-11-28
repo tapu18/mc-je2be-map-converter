@@ -579,6 +579,18 @@ BDS 1.26.66.1 の `packages/runtime-host/src/deferred-chain.servers.test.ts`（3
 - 防具立てのスコアは再起動後も同じ `Entity.id` に付いていた。チャンクが読み込まれる前、その参加者の `ScoreboardIdentity.getEntity()` は例外を投げた（`Failed to call function 'getEntity'`）。起動時の投影はその ID の偽プレイヤーを作らず、読み込み後の変更と削除も実体に反映した。
 - このテストの時点の中核はセレクタの保持者への `scoreboard players add` と `reset` に対応しておらず、`set`・`remove` と、ID の文字列による `reset` を使った。対応は #365（下の「セレクタの保持者への add・reset・operation」）。
 
+### オフラインのプレイヤーのスコア（#366）
+
+BDS 1.26.66.1 の `packages/runtime-host/src/holders.servers.test.ts` の `keeps an offline player's runtime score and projects it back on rejoin three times`（3回連続で同じ結果）で確かめた。試験プレイヤーは `@minecraft/server-gametest` の `spawnSimulatedPlayer` で出し、`SimulatedPlayer.disconnect()` で退出させた。
+
+- 退出の 10 tick 後も、試験プレイヤーの `ScoreboardIdentity` は参加者一覧に残った。種類は `Player`、`id` は退出前と同じ（1）、`isValid` は true、`getScore` は退出前の値 7 を返した。`displayName` は名前ではなく `commands.scoreboard.players.offlinePlayerName`（翻訳キー）になり、`getEntity()` は例外を投げた（`Failed to call function 'getEntity'.`）。`world.getEntity(<退出前の Entity.id>)` は undefined だった。
+- 退出後、名前の文字列での `objective.getScore("Leaver")` は例外を投げ（`Failed to resolve identity for 'Leaver'.`）、`hasParticipant("Leaver")` は false だった。名前からオフラインの本人の参加者はたどれない。
+- 退出中にネイティブで `scoreboard players add Leaver held 1` を実行すると、`successCount` 1 で偽プレイヤー `Leaver` の値が変わり、オフラインの本人の参加者の値（7）は変わらなかった。
+- 同じ名前の試験プレイヤーを出し直すと、`Entity.id` は前と異なり（`-8589934591` → `-8589934590`）、10 tick 後の `scoreboardIdentity` は undefined だった。前の参加者は種類 `Player` のまま残った。試験プレイヤーの再参加は新しいプレイヤーとして扱われた。実際のクライアントが再参加したときに同じ参加者へ戻るかは未確認（試験プレイヤーでは確かめられない）。
+- 上の結果を受けたランタイムの扱い（`docs/runtime-architecture.md` の「スコア保持者の投影」）で、退出中のランタイムの値は 7 → 偽プレイヤー経由の変更後 10 と保たれ、再参加後のプレイヤーの値は 10、同名の偽プレイヤーは消えた。
+
+Java 26.3 では、サーバーにプレイヤーがいない状態で `scoreboard players set Leaver t 7` と `add Leaver t 2` の後、`execute store result score #got t run scoreboard players get Leaver t` は 9 を保存した（`scenarios/scores/offline-player-name.java.json`）。BE では同じ名前が偽プレイヤーになり、同じ値になった（同シナリオの bedrock 照合）。Java で一度参加して退出したプレイヤーの名前も同じに扱われるかは未確認（クライアントを参加させる手段がない）。
+
 ### 水・溶岩の流体状態（#340）
 
 [実サーバーテスト](../packages/bridge/src/chunker-fluid-states.servers.test.ts)（Java 26.3、Chunker 1.21.0 `BEDROCK_R26_60`、BDS 1.26.66.1、3 回連続成功）で確かめた。Java で tick を止め、ガラスで囲んだセルに、水源から横に流れる水 `level=0..7` と溶岩 `level=0,2,4,6`、水源の下に流れ落ちる `level=8` の列、水源につながらない水 `level=3,10` と溶岩 `level=4,10` を置いて保存した。

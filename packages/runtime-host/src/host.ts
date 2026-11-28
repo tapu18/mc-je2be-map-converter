@@ -1,5 +1,5 @@
 import { BlockPermutation, GameMode, world, type Player, type Vector3 } from "@minecraft/server";
-import { onlinePlayers, projectHolder, readScores } from "./holders.ts";
+import { holderTarget, onlinePlayers, projectHolder, readScores } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
 import { dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine, type RuntimeEntity } from "../../core/src/runtime/context.ts";
@@ -185,6 +185,8 @@ export class RuntimeSession {
   private pendingScores: Scores | undefined;
   /** `objective\0holder` keys whose BE target (an unloaded entity) was unavailable. */
   private readonly deferred = new Set<string>();
+  /** Player names online at the last writable sync; undefined before the first one. */
+  private online: Set<string> | undefined;
   private chainCommands: ReadonlyMap<string, string> | undefined;
   private pendingNative: { before: Scores; run: () => CommandResult; source: string }[] = [];
   /** Chains moved to the writable phase (#93 decision 2), in launch order. */
@@ -232,6 +234,22 @@ export class RuntimeSession {
         this.pendingScores = undefined;
       }
       const players = onlinePlayers();
+      // A player who joined or left changes the holder's BE target: an offline player's own
+      // identity cannot be found by name, and a rejoining player's identity holds a stale value.
+      const first = this.online === undefined;
+      const unsettled = new Set([...players.keys()].filter(name => first || !this.online!.has(name)));
+      for (const name of this.online ?? []) if (!players.has(name)) unsettled.add(name);
+      if (writable) {
+        for (const [id, scores] of this.state.scores.objectives) {
+          const objective = world.scoreboard.getObjective(id);
+          if (!objective) throw Error(`managed objective missing: ${id}`);
+          for (const name of unsettled) projectHolder(objective, name, scores.get(name), players);
+          // BE may still hold an older value for an entity that was unloaded at startup.
+          if (first) for (const holder of scores.keys()) if (holderTarget(holder, players).kind === "unavailable") this.deferred.add(`${id}\0${holder}`);
+        }
+        unsettled.clear();
+        this.online = new Set(players.keys());
+      }
       if (writable) for (const key of [...this.deferred]) {
         const [id, holder] = key.split("\0") as [string, string];
         const objective = world.scoreboard.getObjective(id);
@@ -241,7 +259,7 @@ export class RuntimeSession {
       for (const [id, scores] of this.state.scores.objectives) {
         const objective = world.scoreboard.getObjective(id);
         if (!objective) throw Error(`managed objective missing: ${id}`);
-        readScores(objective, scores, players, this.deferred);
+        readScores(objective, scores, players, this.deferred, unsettled);
       }
     } catch (error) { this.consistent = false; throw error; }
   }

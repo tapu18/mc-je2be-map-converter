@@ -35,7 +35,10 @@ export function projectHolder(objective: ScoreboardObjective, holder: string, va
   return true;
 }
 
-/** Project every runtime score at startup. Unloaded entities keep the score BE saved for them. */
+/**
+ * Project every runtime score at startup. Unloaded entities are skipped; the session's first
+ * sync defers them so that the runtime value replaces BE's saved one when they load.
+ */
 export function projectAllScores(state: RuntimeState): void {
   const players = onlinePlayers();
   for (const [id, scores] of state.scores.objectives) {
@@ -46,10 +49,12 @@ export function projectAllScores(state: RuntimeState): void {
 
 /**
  * Read BE scores back into the runtime map. Fake players, loaded entities and online
- * players are observable; a holder whose target is unavailable (an unloaded entity) or
- * whose projection is still deferred keeps its runtime value.
+ * players are observable; a holder whose target is unavailable (an unloaded entity), whose
+ * projection is still deferred, or that is listed in `unsettled` (a player who joined or left
+ * since the last projection) keeps its runtime value. An offline player's own identity is not
+ * read: BE reports its name as `commands.scoreboard.players.offlinePlayerName` (BDS 1.26.66.1).
  */
-export function readScores(objective: ScoreboardObjective, scores: Map<string, number>, players: Map<string, Player>, deferred: Set<string>): void {
+export function readScores(objective: ScoreboardObjective, scores: Map<string, number>, players: Map<string, Player>, deferred: Set<string>, unsettled: ReadonlySet<string> = new Set()): void {
   const observed = new Map<string, number>();
   const fakes: [string, ScoreboardIdentity][] = [];
   for (const participant of objective.getParticipants()) {
@@ -66,7 +71,8 @@ export function readScores(objective: ScoreboardObjective, scores: Map<string, n
     const value = objective.getScore(participant);
     if (value !== undefined) observed.set(name, value);
   }
-  const keep = (holder: string) => deferred.has(`${objective.id}\0${holder}`) || holderTarget(holder, players).kind === "unavailable";
+  const pending = (holder: string) => unsettled.has(holder) || deferred.has(`${objective.id}\0${holder}`);
+  const keep = (holder: string) => pending(holder) || holderTarget(holder, players).kind === "unavailable";
   for (const holder of [...scores.keys()]) if (!observed.has(holder) && !keep(holder)) scores.delete(holder);
-  for (const [holder, value] of observed) if (!deferred.has(`${objective.id}\0${holder}`)) scores.set(holder, value);
+  for (const [holder, value] of observed) if (!pending(holder)) scores.set(holder, value);
 }
