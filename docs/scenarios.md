@@ -67,6 +67,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `bedrockRuntime: "actions"` はデータパックの関数を変換済みランタイムで動かして比べる。Java は `setup` とパックの読み込みまでを保存して変換する。`actions` の各 `run` は BE 側だけ、シナリオ専用の名前空間 `je2be_scenario:action/<番号>` の1行の関数にして変換器に通す（BE には Java のコマンドを RCON のように直接ランタイムへ渡す口がないため）。BE ではランタイムの毎 tick の処理の合間（`schedule` の tick 番号が Java の `tick step` と同じになった時点）でその関数を順に呼び、`ticks` はランタイムの tick 番号で待つ。最後にスコアを投影してからスコアとランタイムの storage を観測する。中核が未対応として失敗した操作は止めずに続け、テストの出力に一覧を出す。その影響は差分として現れるので、理由を `knownDiffs` に書く。`run` と `ticks` だけを使える。
 - `observe.storage` の差分は、根が複合値なら最上位のキーごとに出す（`storage.m2:calls.executors`）。既知の差分が同じ storage の別のキーの差分を隠さないようにするため。
 - `bedrockRuntime: "load-tick"` は起動順序の検証に使う。Java の準備と最後の tick 操作の直前までを保存して変換し、BE の指定 tick でスコア投影と確定済み storage を観測する。実行モードのない `datapack` と `observe.storage` には `bedrockPending` が必要。
+- `bedrockRuntime: "tick-end"` はコマンドブロックと tick 関数の依存の検証に使う（#369）。準備は `load-tick` と同じ。BE は、変換したコマンドブロックがランタイムを起動した tick を 1 から数え、指定 tick 数目の起動の直後のランタイムの tick の先頭（保留スコアの投影の後、キューに移したチェーン・`schedule`・tick 関数の前）で、BE のスコアとランタイムの storage を観測する。これが Java の第 N tick の終わりに当たる。BE はコマンドブロックのチャンクの読み込みが遅れるため、tick 関数はコマンドブロックが一度動くまで何もしないように書く。起動した tick が途中で途切れると失敗する。
 
 ## 比較の決まり
 

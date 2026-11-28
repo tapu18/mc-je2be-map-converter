@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { paths, repoRoot } from "../paths.ts";
 import { assessComparison, formatDiffs, unexpectedDiffs } from "./compare.ts";
 import { loadScenarios, readGolden, writeGolden } from "./load.ts";
-import { runBedrockLoadTick, runBedrockRuntimeActions } from "./load-tick.ts";
+import { runBedrockLoadTick, runBedrockRuntimeActions, runBedrockTickEnd } from "./load-tick.ts";
 import { runBedrock, runJava } from "./run.ts";
 
 const servers = JSON.parse(readFileSync(join(repoRoot, "tools/servers.json"), "utf8")) as { java: { version: string } };
@@ -55,7 +55,8 @@ for (const s of selected) {
       if (!golden) throw new Error(`${s.id}: 正解データがない`);
       const loadTick = s.bedrockRuntime === "load-tick";
       const { state, log } = await (loadTick ? runBedrockLoadTick(s, servers.java.version)
-        : s.bedrockRuntime === "actions" ? runBedrockRuntimeActions(s, servers.java.version) : runBedrock(s));
+        : s.bedrockRuntime === "actions" ? runBedrockRuntimeActions(s, servers.java.version)
+        : s.bedrockRuntime === "tick-end" ? runBedrockTickEnd(s, servers.java.version) : runBedrock(s));
       // datapack/load-tick traces command-block rows that BE cannot run (#236). Other load-tick scenarios use knownDiffs.
       const [id] = s.observe.storage ?? [];
       const expected = golden.state.storage?.[id!] as { trace?: { source: string }[] } | undefined;

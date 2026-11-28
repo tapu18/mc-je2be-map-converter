@@ -682,3 +682,13 @@ BDS 1.26.66.1 で、配布マップの関数の上位の型（`docs/corpus-patte
 - `reset @e[tag=p] w` は、値を持つ対象が1体でも、全員が未設定でも成功し、戻り値は対象の数（3）。目的なしの `reset` も対象の数（2）。名前の保持者の `reset #nobody w`・`reset #nobody` は値がなくても 1 で成功した
 - 一致する対象がない `add`・`operation`・`reset` と、存在しない目的への `add`・`operation`・`reset` は失敗した（result・success とも 0）
 - 配布マップ19本の実行行（`scripts/dump_commands.py`、115,487 行。`execute … run` は最後の `run` の後を見る）で、targets がセレクタの行は `add` 396（`@s` 230）、`reset` 106（目的指定あり 105）、`operation` 341（`@s` 261）。`enable` は 16
+
+## コマンドブロックと tick 関数の両方向の依存（#369）
+
+[command-block-tick](../scenarios/datapack/command-block-tick.json) で、反復コマンドブロックのチェーン（先頭が storage の追記で、変換器はチェーン全体をランタイムに回す）と tick 関数が、スコアと storage を互いに読み合う形を Java 26.3 で記録した（[正解データ](../scenarios/datapack/command-block-tick.java.json)）。tick 関数はコマンドブロックが一度動くまで何もしない。
+
+- Java：`tick step` 4 回で、最初の tick はコマンドブロックだけが記録し（`#tick` は未設定のため読み取りは 0）、以後は各 tick で tick 関数 → コマンドブロックの順に記録した。tick 関数は直前のコマンドブロックの書き込み（スコア `#block` と storage `mark`）を、コマンドブロックは同じ tick の tick 関数の `#tick` を読んだ。チェーンの後半は前半の関数呼び出しが加算した `#block` を読んだ
+- BDS 1.26.66.1（`bedrockRuntime: "tick-end"`、3回連続で一致）：変換後の起動口のハンドラ内で実行したチェーンの書き込みは、同じチェーンの後続ブロックから見え、BE のスコアボードには反映されないまま、次のランタイムの tick の先頭（キューに移したチェーン・`schedule`・tick 関数より前）で投影された。BE の tick は「コマンドブロック → ランタイムの tick」の順なので、コマンドブロックの第 k 回の起動と Java の第 k tick のコマンドブロックが対応し、記録の並びと値、投影後のスコアが Java と一致した
+- BE ではコマンドブロックのチャンクが読み込まれる（シナリオの ticking area の追加）前にランタイムが数 tick 進んだ。起動直後のずれとして扱い、シナリオ側で tick 関数を待たせた。ずれを補正する処理は入れていない
+
+根拠：`packages/bridge/src/scenario/scenarios.servers.test.ts`（`scenario datapack/command-block-tick`）。Node では `packages/runtime-host/src/pending.data.test.ts` が、同じ tick の別の起動からの読み取りと、起動の合間に BE のコマンドが変えたスコアの取り込みを確かめる。

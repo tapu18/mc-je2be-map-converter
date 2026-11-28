@@ -14,7 +14,57 @@ const NATIVE_REASONS = new Set(["native rewrite unsupported", "native rewrite di
 const bundlingErrors = (diagnostics: { reason: string }[]) => diagnostics.filter(d => !NATIVE_REASONS.has(d.reason));
 
 /** BDS keeps ticking between bridge requests. Sample the committed state in the server at the requested tick. */
-export async function runBedrockLoadTick(scenario: Scenario, javaVersion: string): Promise<{ state: NormalizedState; log: string[] }> {
+export function runBedrockLoadTick(scenario: Scenario, javaVersion: string): Promise<{ state: NormalizedState; log: string[] }> {
+  return runConvertedProbe(scenario, javaVersion, ticks => `
+import { system, world } from "@minecraft/server";
+import { restoreState, session } from "./runtime.js";
+const probe = system.runInterval(() => {
+  if (session?.state.schedule.tick !== ${JSON.stringify(ticks)}) return;
+  system.clearRun(probe);
+  const committed = restoreState({get: key => world.getDynamicProperty(key)});
+  if (committed.schedule.tick !== session.state.schedule.tick) throw Error("uncommitted tick");
+  report(committed.storage);
+}, 1);
+`);
+}
+
+/**
+ * Java runs each tick's functions before its command blocks; BE runs command blocks first. Count ticks from the first
+ * one in which a converted command block launched the runtime, since BE loads its chunk later than Java starts (the
+ * scenario must keep its tick function idle until then). Sample at the start of the runtime tick that follows the
+ * N-th such launch, after projecting the scores its command blocks left pending: the state at the end of Java's
+ * tick N. Chains moved after the command blocks (#236) have not run yet there.
+ */
+export function runBedrockTickEnd(scenario: Scenario, javaVersion: string): Promise<{ state: NormalizedState; log: string[] }> {
+  return runConvertedProbe(scenario, javaVersion, ticks => `
+import { system } from "@minecraft/server";
+import { session } from "./runtime.js";
+const probe = system.runInterval(() => {
+  if (!session) return;
+  system.clearRun(probe);
+  let launched = false, count = 0;
+  const executeRestricted = session.executeRestricted;
+  session.executeRestricted = function (...args) {
+    launched = true;
+    return executeRestricted.apply(session, args);
+  };
+  const runQueuedChains = session.runQueuedChains;
+  session.runQueuedChains = function () {
+    // runTick calls this once, right after syncScores and before schedule advances the tick.
+    if (launched) count++;
+    else if (count) throw Error("command blocks skipped a tick");
+    launched = false;
+    if (count === ${JSON.stringify(ticks)}) {
+      report(session.state.storage);
+      throw Error("observed");
+    }
+    return runQueuedChains.call(session);
+  };
+}, 1);
+`);
+}
+
+async function runConvertedProbe(scenario: Scenario, javaVersion: string, probe: (ticks: number) => string): Promise<{ state: NormalizedState; log: string[] }> {
   const log: string[] = [];
   const action = scenario.actions.at(-1);
   if (!action || !("ticks" in action)) throw Error("load-tick must end with a tick step");
@@ -28,22 +78,17 @@ export async function runBedrockLoadTick(scenario: Scenario, javaVersion: string
     const main = join(scripts, "main.js");
     // Observe inside the converter's pack so the probe can access its session and dynamic properties.
     writeFileSync(join(scripts, "runtime.js"), readFileSync(main));
-    writeFileSync(main, `
-import { system, world } from "@minecraft/server";
-import { restoreState, session } from "./runtime.js";
-const probe = system.runInterval(() => {
-  if (session?.state.schedule.tick !== ${JSON.stringify(action.ticks)}) return;
-  system.clearRun(probe);
-  const committed = restoreState({get: key => world.getDynamicProperty(key)});
-  if (committed.schedule.tick !== session.state.schedule.tick) throw Error("uncommitted tick");
+    writeFileSync(main, probe(action.ticks) + `
+import { world as observed } from "@minecraft/server";
+function report(storage) {
   const scores = Object.fromEntries(${JSON.stringify(scenario.observe.scores ?? [])}.map(id => {
-    const objective = world.scoreboard.getObjective(id);
+    const objective = observed.scoreboard.getObjective(id);
     return [id, Object.fromEntries(objective.getScores().map(row => [row.participant.displayName, row.score]))];
   }));
-  const storage = Object.fromEntries(${JSON.stringify(scenario.observe.storage ?? [])}.map(id => [id, committed.storage.get(id)]));
-  console.warn(${JSON.stringify(SNAPSHOT)} + JSON.stringify({scores, storage},
+  const values = Object.fromEntries(${JSON.stringify(scenario.observe.storage ?? [])}.map(id => [id, storage.get(id)]));
+  console.warn(${JSON.stringify(SNAPSHOT)} + JSON.stringify({scores, storage: values},
     (_key, value) => value instanceof Map ? {entries: [...value]} : value));
-}, 1);
+}
 `);
     const bds = await BedrockServer.start({world: converted.world, worldSettings: "preserve"});
     try {
