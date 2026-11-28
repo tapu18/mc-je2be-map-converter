@@ -1,0 +1,57 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "dep": {
+        "#copy": 4,
+        "#block": 4,
+        "#tick": 3
+      }
+    },
+    "storage": {
+      "m2:dep": {
+        "trace": [
+          {
+            "chained": 1,
+            "source": "block",
+            "tick": 0
+          },
+          {
+            "block": 1,
+            "source": "tick",
+            "tick": 1,
+            "mark": 1
+          },
+          {
+            "chained": 2,
+            "source": "block",
+            "tick": 1
+          },
+          {
+            "block": 2,
+            "source": "tick",
+            "tick": 2,
+            "mark": 2
+          },
+          {
+            "chained": 3,
+            "source": "block",
+            "tick": 2
+          },
+          {
+            "block": 3,
+            "source": "tick",
+            "tick": 3,
+            "mark": 3
+          },
+          {
+            "chained": 4,
+            "source": "block",
+            "tick": 3
+          }
+        ],
+        "mark": 4
+      }
+    }
+  }
+}
