@@ -68,6 +68,29 @@ export function groupCommandChains(blocks: readonly CommandBlockInfo[]): ChainGr
 }
 
 const pendingDecision = "#93 の判断待ち: 同期評価できない委譲の成否を後段が参照する";
+/** Delegated commands run at the next writable phase, so a later runtime read sees the world before them (#364). */
+export const readAfterDelegation = "#19 待ち: 委譲した書き込みの後に、ランタイムがワールドを読む";
+
+type Nodes = CommandIR["context"][number]["nodes"];
+type Writes = { entities: boolean; blocks: boolean };
+/** Delegated commands that change neither entities nor blocks. */
+const inert = new Set(["say", "tellraw", "title", "tell", "msg", "w", "me", "playsound", "stopsound", "particle", "gamerule", "difficulty", "time", "weather", "bossbar"]);
+/** What a delegated command may change. Unknown commands may change both. `destroy` drops item entities. */
+function writes(command: CommandIR["command"]): Writes {
+  if (command && inert.has(command.name)) return { entities: false, blocks: false };
+  if (command && ["setblock", "fill", "clone"].includes(command.name) && !command.nodes.some(node => node.kind === "literal" && node.name === "destroy")) {
+    return { entities: false, blocks: true };
+  }
+  return { entities: true, blocks: true };
+}
+/** Whether evaluating these nodes observes a delegated write. Plain score holder names only read runtime scores. */
+function readsWorld(nodes: Nodes, blocks: boolean, written: Writes): boolean {
+  return nodes.some(node => (written.entities && (node.value?.kind === "selector" || node.parser === "minecraft:entity" || node.parser === "minecraft:game_profile"))
+    || (written.blocks && blocks && node.parser === "minecraft:block_pos"));
+}
+/** A step that runs the rest of the line once per selected entity. */
+const forks = (step: CommandIR["context"][number]) => ["as", "at", "positioned", "rotated", "facing"].includes(step.kind)
+  && step.nodes.some(node => node.value?.kind === "selector" && node.value.selector.variable !== "s");
 // Mirror the production host's capabilities. Java block reads, loaded checks and heightmaps are not available.
 const host = { entities: () => [], readBlock: () => undefined };
 
@@ -80,6 +103,13 @@ export function compileRuntimeChain(
   datapackNative: ReadonlyMap<string, string>,
 ): { chain: RuntimeChain } | { at: Site; reason: string } {
   const delegates = new Map<string, string>();
+  // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
+  const delegated: Writes = { entities: false, blocks: false };
+  const record = (command: CommandIR["command"]) => {
+    const written = writes(command);
+    delegated.entities ||= written.entities;
+    delegated.blocks ||= written.blocks;
+  };
   const fromDatapack = (source: string) => datapackNative.get(source);
   const fromBlock = (source: string) => {
     const converted = rewriteNativeCommand(source, ctx);
@@ -97,7 +127,23 @@ export function compileRuntimeChain(
     if (ir.macro) return "呼び出し先のマクロ命令は静的に判定できない";
     const unsupported = unsupportedStep(ir);
     if (unsupported) return `ランタイムで未対応の execute ${unsupported.kind} ${unsupported.nodes[0]?.name ?? ""}`.trimEnd();
-    for (const step of ir.context) {
+    const before = { ...delegated };
+    const reason = assessLine(ir, 0, consumes, resolve, stack);
+    if (reason) return reason;
+    // The runtime runs the rest of the line per selected entity, so a later fork reads after an earlier fork's delegation.
+    const fork = ir.context.findIndex(forks);
+    if (fork >= 0 && (before.entities !== delegated.entities || before.blocks !== delegated.blocks)) return assessLine(ir, fork + 1, consumes, resolve, stack);
+  }
+
+  function assessLine(
+    ir: CommandIR,
+    from: number,
+    consumes: boolean,
+    resolve: (source: string) => string | undefined,
+    stack: Set<string>,
+  ): string | undefined {
+    for (const step of ir.context.slice(from)) {
+      if (readsWorld(step.nodes, step.kind === "if" || step.kind === "unless", delegated)) return readAfterDelegation;
       if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "function") {
         const reason = assessFunction(step.nodes[1]?.value, true, stack);
         if (reason) return reason;
@@ -108,7 +154,9 @@ export function compileRuntimeChain(
     if (!command) return;
     if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
     if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
-    if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) return;
+    if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
+      return readsWorld(command.nodes, true, delegated) ? readAfterDelegation : undefined;
+    }
 
     const rejection = entityNbtRejection(ir);
     if (rejection) return rejection;
@@ -123,6 +171,7 @@ export function compileRuntimeChain(
     const previous = delegates.get(ir.source);
     if (previous !== undefined && previous !== native) return "同一の命令に複数の BE への委譲先がある";
     delegates.set(ir.source, native);
+    record(command);
   }
 
   function assessFunction(target: CommandIR["context"][number]["nodes"][number]["value"], consumes: boolean, stack: Set<string>): string | undefined {
@@ -168,6 +217,7 @@ export function compileRuntimeChain(
       if (translated.status === "rewritten" || translated.status === "unchanged") {
         if (consumes) return { at, reason: pendingDecision };
         native = translated.command;
+        record(normalized.ir.command);
       }
     }
     if (native === undefined) {
