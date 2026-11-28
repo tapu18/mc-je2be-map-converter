@@ -177,3 +177,70 @@ world.afterEvents.worldLoad.subscribe(() => {
     }
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
+
+it("keeps an offline player's runtime score and projects it back on rejoin three times", async () => {
+  const pack = mkdtempSync(join(paths.servers, "holder-offline-"));
+  const ir = (source: string) => JSON.stringify(parse(source));
+  try {
+    writePack(pack, "export const objectives = []; export const entities = [];\n", `
+import { world, system, GameMode } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+import { RuntimeSession } from "./main.js";
+${describe}
+const t = f => { try { return f(); } catch (error) { return "throws: " + error.message; } };
+const identity = (objective, p) => ({type: p.type, displayName: p.displayName, id: p.id, isValid: p.isValid,
+  entity: t(() => p.getEntity()?.id ?? null), score: t(() => objective.getScore(p))});
+const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
+const run = (session, ir) => { const result = session.execute(ir); if (result.status !== "executed" || !result.projection.ok || !result.core.success) throw Error(JSON.stringify(result)); };
+world.afterEvents.worldLoad.subscribe(async () => {
+  try {
+    const location = {dimension: world.getDimension("overworld"), x: 0.5, y: -59, z: 0.5};
+    const first = spawnSimulatedPlayer(location, "Leaver", GameMode.Survival);
+    await wait(5);
+    const session = new RuntimeSession();
+    run(session, ${ir("scoreboard objectives add held dummy")});
+    run(session, ${ir("scoreboard players set Leaver held 7")});
+    const objective = world.scoreboard.getObjective("held");
+    const own = first.scoreboardIdentity;
+    const online = {player: describe(objective, first), identity: identity(objective, own), participants: participants(objective)};
+    first.disconnect();
+    await wait(10);
+    const raw = {identity: identity(objective, own), byName: t(() => objective.getScore("Leaver")), hasName: objective.hasParticipant("Leaver"), entity: t(() => world.getEntity(first.id)?.id ?? null)};
+    session.syncScores();
+    const left = {runtime: session.state.scores.get("Leaver", "held") ?? null, fake: describe(objective, "Leaver"), participants: participants(objective)};
+    run(session, ${ir("scoreboard players add Leaver held 2")});
+    const nativeAdd = session.runNative("overworld", "scoreboard players add Leaver held 1", "synchronous");
+    session.syncScores();
+    const offline = {runtime: session.state.scores.get("Leaver", "held") ?? null, fake: describe(objective, "Leaver"), own: t(() => objective.getScore(own)), nativeAdd};
+    const second = spawnSimulatedPlayer(location, "Leaver", GameMode.Survival);
+    await wait(10);
+    const rawRejoin = {sameEntity: second.id === first.id, identity: second.scoreboardIdentity?.id ?? null, sameIdentity: second.scoreboardIdentity?.id === own.id};
+    session.syncScores();
+    const rejoined = {runtime: session.state.scores.get("Leaver", "held") ?? null, player: describe(objective, second), fake: objective.hasParticipant("Leaver"), participants: participants(objective)};
+    console.warn("OFFLINE_PROBE " + JSON.stringify({online, raw, left, offline, rawRejoin, rejoined}));
+  } catch (error) { console.warn("OFFLINE_PROBE_ERROR " + error + " " + error.stack); }
+});
+`, true);
+    for (let i = 0; i < 3; i++) {
+      const bds = await BedrockServer.start({behaviorPacks: [pack]});
+      try {
+        const line = await bds.waitForLog(line => line.includes("OFFLINE_PROBE ") || line.includes("OFFLINE_PROBE_ERROR "), 60_000, "offline probe");
+        if (line.includes("OFFLINE_PROBE_ERROR ")) throw Error(line);
+        const probe = JSON.parse(line.split("OFFLINE_PROBE ")[1]!);
+        expect(probe).toMatchObject({
+          online: {player: 7, identity: {type: "Player", displayName: "Leaver", isValid: true, score: 7}},
+          // BE keeps the offline player's identity, but not its name or entity.
+          raw: {identity: {type: "Player", displayName: "commands.scoreboard.players.offlinePlayerName", id: probe.online.identity.id, isValid: true, score: 7},
+            hasName: false, entity: null},
+          left: {runtime: 7, fake: 7},
+          offline: {runtime: 10, fake: 10, own: 7, nativeAdd: {status: "executed", result: {ok: true, value: {status: "known", successCount: 1}}}},
+          // A simulated player that spawns again is a new entity without a scoreboard identity.
+          rawRejoin: {sameEntity: false, identity: null, sameIdentity: false},
+          rejoined: {runtime: 10, player: 10, fake: false},
+        });
+        expect(probe.raw.identity.entity).toMatch(/^throws: /);
+        expect(probe.raw.byName).toMatch(/^throws: /);
+      } finally { await bds.stop(); }
+    }
+  } finally { rmSync(pack, {recursive: true, force: true}); }
+});

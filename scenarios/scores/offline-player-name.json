@@ -1,0 +1,41 @@
+{
+  "description": "オンラインでないプレイヤー名を保持者にした set・add・get（#366）。サーバーにプレイヤーはいない",
+  "setup": [
+    "scoreboard objectives add t dummy"
+  ],
+  "actions": [
+    {
+      "run": "scoreboard players set Leaver t 7"
+    },
+    {
+      "run": "scoreboard players add Leaver t 2"
+    },
+    {
+      "run": "execute store result score #got t run scoreboard players get Leaver t"
+    },
+    {
+      "run": "execute store success score #missing t run scoreboard players get Absent t"
+    }
+  ],
+  "bedrock": {
+    "actions": [
+      {
+        "run": "scoreboard players set Leaver t 7"
+      },
+      {
+        "run": "scoreboard players add Leaver t 2"
+      },
+      {
+        "run": "scoreboard players operation #got t = Leaver t"
+      },
+      {
+        "run": "scoreboard players set #missing t 0"
+      }
+    ]
+  },
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  }
+}

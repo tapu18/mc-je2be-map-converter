@@ -98,4 +98,16 @@ describe("projectHolder と readScores", () => {
     readScores(obj, scores, players(), new Set());
     expect(Object.fromEntries(scores)).toEqual({Steve: 1});
   });
+  it("参加・退出した直後のプレイヤーは BE の値を読まずにランタイムの値を保つ", () => {
+    const steve = {id: "-4294967295", typeId: "minecraft:player", name: "Steve", isValid: true};
+    fake.players.push(steve);
+    const obj = objective();
+    obj.setScore(steve as never, 1);
+    const scores = new Map([["Steve", 9], ["Alex", 4]]);
+    // Steve rejoined with a stale identity, Alex left (no fake player yet).
+    readScores(obj, scores, players(), new Set(), new Set(["Steve", "Alex"]));
+    expect(Object.fromEntries(scores)).toEqual({Steve: 9, Alex: 4});
+    readScores(obj, scores, players(), new Set());
+    expect(Object.fromEntries(scores)).toEqual({Steve: 1});
+  });
 });
