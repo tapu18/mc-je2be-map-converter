@@ -577,7 +577,7 @@ BDS 1.26.66.1 の `packages/runtime-host/src/deferred-chain.servers.test.ts`（3
 - 関数内で `execute as <プレイヤー> run scoreboard players set @s held 7` と、防具立てへの `set @s held 5` を実行して投影した直後、委譲した `tag @s[scores={held=7}]` と `tag @s[scores={held=5}]` はそれぞれ実体にタグを付けた。
 - ネイティブの `scoreboard players add @e[...] held 10` の後の `syncScores` で、防具立ての値 15 がランタイムの ID 保持者に取り込まれた。ネイティブで消したプレイヤーのスコアはランタイムからも消えた。ランタイムでの削除後、BE の参加者一覧から防具立ては消えた。
 - 防具立てのスコアは再起動後も同じ `Entity.id` に付いていた。チャンクが読み込まれる前、その参加者の `ScoreboardIdentity.getEntity()` は例外を投げた（`Failed to call function 'getEntity'`）。起動時の投影はその ID の偽プレイヤーを作らず、読み込み後の変更と削除も実体に反映した。
-- 中核はセレクタの保持者への `scoreboard players add` と `reset` に対応していない（`assessScore`）。テストは `set`・`remove` と、ID の文字列による `reset` を使った。
+- このテストの時点の中核はセレクタの保持者への `scoreboard players add` と `reset` に対応しておらず、`set`・`remove` と、ID の文字列による `reset` を使った。対応は #365（下の「セレクタの保持者への add・reset・operation」）。
 
 ### 水・溶岩の流体状態（#340）
 
@@ -658,3 +658,15 @@ BDS 1.26.66.1 で、配布マップの関数の上位の型（`docs/corpus-patte
 - `load` での `scoreboard objectives add`・`players set`、storage の初期化、`execute if score … matches` と `if score … >= …` からの関数呼び出し、`execute store result storage/score`、`data get`・`set from`・`remove`、`execute if/unless data storage`、`schedule function`・`schedule clear` を使った。スコア 8 件と storage の `timer`・`config`・`closed` が一致した
 - 委譲先のない `advancement revoke @a only …` を `load` の7行目と `tick` の4行目に置いた。BE ではそれぞれ1回だけ `fails without a BE command` の警告が出て、後続の行（`#loaded = 1`）と以後の tick（`#after = 8`）が Java と一致した
 - 一致しなかったのは storage の `log`（予約した関数の記録の順序と tick 番号）だけだった。ランタイムは期限の来た `schedule` を `tick` タグより前に動かすが、Java は `tick` 関数の後に動かす（上の表の「同じ tick の schedule と tick 関数」）。[schedule-tick-order](../scenarios/datapack/schedule-tick-order.json) の BE では、合間に予約した関数が tick 関数より前に動き、`load` で 1t 後に予約した関数は最初の tick 関数より前（#tick=0）に動いた。直す作業は #440
+
+## セレクタの保持者への add・reset・operation（#365）
+
+[score-selector-holders](../scenarios/datapack/score-selector-holders.json) で、防具立て3体（`v` が 1・2・未設定）に関数から実行した結果を Java 26.3・26.2・1.21.11・1.21.4・1.20.6 で記録した。全5版で同じ結果だった（`score-selector-holders.java*.json`）。BDS 1.26.66.1 のランタイム（`bedrockRuntime: "actions"`）も 26.3 の記録と完全に一致した（3回連続）。
+
+- `add @e[tag=p] v 10` の戻り値は、各対象の加算後の値の合計（11+12+10=33）。未設定の対象は 0 から加算された
+- `operation @e[tag=p] v += #three result` の戻り値も各対象の演算後の値の合計（47）。`><` を `sort=nearest` の3体に行うと近い順に1体ずつ入れ替わり、`#swap` は 100 から最後の対象の元の値になった。戻り値は各対象に入った値の合計（164）
+- 未設定の source を使う `operation` は、source を 0 として扱い成功し、source に 0 の値が作られた（セレクタと名前の保持者の両方）
+- ゼロ除数の `/=` は失敗し（result・success とも 0）、3体の値は変わらなかった
+- `reset @e[tag=p] w` は、値を持つ対象が1体でも、全員が未設定でも成功し、戻り値は対象の数（3）。目的なしの `reset` も対象の数（2）。名前の保持者の `reset #nobody w`・`reset #nobody` は値がなくても 1 で成功した
+- 一致する対象がない `add`・`operation`・`reset` と、存在しない目的への `add`・`operation`・`reset` は失敗した（result・success とも 0）
+- 配布マップ19本の実行行（`scripts/dump_commands.py`、115,487 行。`execute … run` は最後の `run` の後を見る）で、targets がセレクタの行は `add` 396（`@s` 230）、`reset` 106（目的指定あり 105）、`operation` 341（`@s` 261）。`enable` は 16

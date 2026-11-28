@@ -19,9 +19,8 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
     const holder = text("targets") ?? text("target");
     const objective = text("objective") ?? text("targetObjective");
     const selection = nodes.find(n => n.name === "target" || n.name === "targets")?.value;
-    if (selection?.kind === "selector" && entityTarget(selection)) {
-      supported = !!objective && (op === "get" || ((op === "set" || op === "remove") && nodes.some(n => n.name === "score" && n.value?.kind === "number")));
-    } else if (holder && holder !== "*") {
+    const selected = selection?.kind === "selector" && !!entityTarget(selection);
+    if (selected || (holder && holder !== "*")) {
       if (op === "reset") supported = true;
       else if (objective && op === "get") supported = true;
       else if (objective && op === "operation") {

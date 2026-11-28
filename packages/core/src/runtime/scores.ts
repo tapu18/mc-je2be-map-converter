@@ -18,6 +18,7 @@ export class Scoreboard {
     return true;
   }
 
+  /** Remove the holder's scores and return how many were removed. Java reports success either way. */
   reset(holder: string, objective?: string): number {
     if (objective !== undefined) return this.objectives.get(objective)?.delete(holder) ? 1 : 0;
     let count = 0;
@@ -32,9 +33,11 @@ export class Scoreboard {
     return value;
   }
 
+  /** Java treats an unset source as 0 and creates it (datapack/score-selector-holders). */
   operation(target: string, objective: string, op: ScoreOperation, source: string, sourceObjective: string): number | undefined {
-    const rhs = this.get(source, sourceObjective);
-    if (rhs === undefined || !this.objectives.has(objective)) return undefined;
+    if (!this.objectives.has(objective) || !this.objectives.has(sourceObjective)) return undefined;
+    const rhs = this.get(source, sourceObjective) ?? 0;
+    this.set(source, sourceObjective, rhs);
     const lhs = this.get(target, objective) ?? 0;
     if ((op === '/=' || op === '%=') && rhs === 0) return undefined;
     let result: number;

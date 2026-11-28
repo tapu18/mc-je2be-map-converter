@@ -1,0 +1,114 @@
+{
+  "description": "セレクタの保持者への scoreboard players add・reset・operation（targets 側）。複数対象の結果の合計、未設定の保持者と source、失敗時の扱い。名前の保持者の reset と未設定の source も比べる",
+  "setup": [
+    "scoreboard objectives add v dummy",
+    "scoreboard objectives add w dummy",
+    "scoreboard objectives add result dummy",
+    "summon minecraft:armor_stand 9.5 -60 8.5 {Tags:[\"p\",\"a\"],NoGravity:1b,Invulnerable:1b}",
+    "summon minecraft:armor_stand 11.5 -60 8.5 {Tags:[\"p\",\"b\"],NoGravity:1b,Invulnerable:1b}",
+    "summon minecraft:armor_stand 13.5 -60 8.5 {Tags:[\"p\",\"c\"],NoGravity:1b,Invulnerable:1b}",
+    "scoreboard players set @e[tag=a] v 1",
+    "scoreboard players set @e[tag=b] v 2"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:holders/snap_add": [
+        "execute as @e[tag=a] run scoreboard players operation #add_a result = @s v",
+        "execute as @e[tag=b] run scoreboard players operation #add_b result = @s v",
+        "execute as @e[tag=c] run scoreboard players operation #add_c result = @s v"
+      ],
+      "m2:holders/snap_op": [
+        "execute as @e[tag=a] run scoreboard players operation #op_a result = @s v",
+        "execute as @e[tag=b] run scoreboard players operation #op_b result = @s v",
+        "execute as @e[tag=c] run scoreboard players operation #op_c result = @s v"
+      ],
+      "m2:holders/snap_swap": [
+        "execute as @e[tag=a] run scoreboard players operation #swap_a result = @s v",
+        "execute as @e[tag=b] run scoreboard players operation #swap_b result = @s v",
+        "execute as @e[tag=c] run scoreboard players operation #swap_c result = @s v"
+      ],
+      "m2:holders/probe": [
+        "scoreboard players set #add result -1",
+        "scoreboard players set #add_ok result -1",
+        "execute store result score #add result store success score #add_ok result run scoreboard players add @e[tag=p] v 10",
+        "execute as @e[tag=a] run scoreboard players add @s v 5",
+        "scoreboard players set #add_none result -1",
+        "scoreboard players set #add_none_ok result -1",
+        "execute store result score #add_none result store success score #add_none_ok result run scoreboard players add @e[tag=missing] v 1",
+        "scoreboard players set #add_unknown result -1",
+        "scoreboard players set #add_unknown_ok result -1",
+        "execute store result score #add_unknown result store success score #add_unknown_ok result run scoreboard players add @e[tag=p] unknown 1",
+        "function m2:holders/snap_add",
+        "scoreboard players set #three result 3",
+        "scoreboard players set #op result -1",
+        "scoreboard players set #op_ok result -1",
+        "execute store result score #op result store success score #op_ok result run scoreboard players operation @e[tag=p] v += #three result",
+        "execute as @e[tag=b] run scoreboard players operation @s v *= #three result",
+        "scoreboard players set #op_missing result -1",
+        "scoreboard players set #op_missing_ok result -1",
+        "execute store result score #op_missing result store success score #op_missing_ok result run scoreboard players operation @e[tag=p] v += #unset result",
+        "scoreboard players set #zero result 0",
+        "scoreboard players set #op_zero result -1",
+        "scoreboard players set #op_zero_ok result -1",
+        "execute store result score #op_zero result store success score #op_zero_ok result run scoreboard players operation @e[tag=p] v /= #zero result",
+        "scoreboard players set #op_none result -1",
+        "scoreboard players set #op_none_ok result -1",
+        "execute store result score #op_none result store success score #op_none_ok result run scoreboard players operation @e[tag=missing] v += #three result",
+        "scoreboard players set #op_unknown result -1",
+        "scoreboard players set #op_unknown_ok result -1",
+        "execute store result score #op_unknown result store success score #op_unknown_ok result run scoreboard players operation @e[tag=p] unknown += #three result",
+        "function m2:holders/snap_op",
+        "scoreboard players set #swap result 100",
+        "scoreboard players set #swap_ret result -1",
+        "execute positioned 8 -60 8 store result score #swap_ret result run scoreboard players operation @e[tag=p,sort=nearest] v >< #swap result",
+        "scoreboard players operation #swap_after result = #swap result",
+        "function m2:holders/snap_swap",
+        "scoreboard players set @e[tag=a] w 1",
+        "scoreboard players set #reset_one result -1",
+        "scoreboard players set #reset_one_ok result -1",
+        "execute store result score #reset_one result store success score #reset_one_ok result run scoreboard players reset @e[tag=p] w",
+        "execute store result score #w_left result if entity @e[tag=p,scores={w=-2147483648..2147483647}]",
+        "scoreboard players set #reset_unset result -1",
+        "scoreboard players set #reset_unset_ok result -1",
+        "execute store result score #reset_unset result store success score #reset_unset_ok result run scoreboard players reset @e[tag=p] w",
+        "scoreboard players set @e[tag=b] w 4",
+        "scoreboard players set #reset_all result -1",
+        "scoreboard players set #reset_all_ok result -1",
+        "execute store result score #reset_all result store success score #reset_all_ok result run scoreboard players reset @e[tag=p,tag=!c]",
+        "execute store result score #v_left result if entity @e[tag=p,scores={v=-2147483648..2147483647}]",
+        "execute store result score #w_left_all result if entity @e[tag=p,scores={w=-2147483648..2147483647}]",
+        "scoreboard players set #reset_none result -1",
+        "scoreboard players set #reset_none_ok result -1",
+        "execute store result score #reset_none result store success score #reset_none_ok result run scoreboard players reset @e[tag=missing] v",
+        "scoreboard players set #reset_unknown result -1",
+        "scoreboard players set #reset_unknown_ok result -1",
+        "execute store result score #reset_unknown result store success score #reset_unknown_ok result run scoreboard players reset @e[tag=p] unknown",
+        "execute as @e[tag=c] run scoreboard players reset @s",
+        "execute store result score #c_left result if entity @e[tag=c,scores={v=-2147483648..2147483647}]",
+        "scoreboard players set #name_reset_one result -1",
+        "scoreboard players set #name_reset_one_ok result -1",
+        "execute store result score #name_reset_one result store success score #name_reset_one_ok result run scoreboard players reset #nobody w",
+        "scoreboard players set #name_reset_all result -1",
+        "scoreboard players set #name_reset_all_ok result -1",
+        "execute store result score #name_reset_all result store success score #name_reset_all_ok result run scoreboard players reset #nobody",
+        "scoreboard players set #name_op_missing result -1",
+        "scoreboard players set #name_op_missing_ok result -1",
+        "execute store result score #name_op_missing result store success score #name_op_missing_ok result run scoreboard players operation #fresh result += #unset_name result"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function m2:holders/probe"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "result"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.result"
+  ]
+}
