@@ -2,10 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { blockEntities, deserializeCommandIR, nbtTextRuntimeReason, MappingLookup, nbt, nbtToPlain, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
+import { blockEntities, CommandParser, deserializeCommandIR, nbtTextRuntimeReason, MappingLookup, nbt, nbtToPlain, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
 import { expect, it } from "vitest";
+import { readAfterDelegation } from "./command-chains.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
-import { fixedJavaDataVersion } from "./java-grammars.ts";
+import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
 import { JavaWorld } from "./java-world.ts";
 
 type FixtureBlock = {
@@ -107,6 +108,93 @@ it("reports native, runtime and unsupported chains at their Java coordinates", (
       expect.objectContaining({x: 0, Command: "", auto: 0, powered: 0, SuccessCount: 0}),
       expect.objectContaining({x: 2, Command: "return 1", auto: 1}),
     ]));
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+const entities = (amount: string) => ({ type: "argument" as const, parser: "minecraft:entity", properties: { type: "entities", amount } });
+const readTree: CommandTreeNode = { type: "root", children: {
+  function: { type: "literal", children: { name: { type: "argument", parser: "minecraft:function", executable: true } } },
+  kill: { type: "literal", children: { targets: { ...entities("multiple"), executable: true } } },
+  say: { type: "literal", children: { message: { type: "argument", parser: "minecraft:message", executable: true } } },
+  setblock: { type: "literal", children: { pos: { type: "argument", parser: "minecraft:block_pos", children: {
+    block: { type: "argument", parser: "minecraft:block_state", executable: true, children: { destroy: { type: "literal", executable: true } } } } } } },
+  summon: { type: "literal", children: { entity: { type: "argument", parser: "minecraft:resource_location", executable: true,
+    children: { pos: { type: "argument", parser: "minecraft:vec3", executable: true } } } } },
+  scoreboard: { type: "literal", children: { players: { type: "literal", children: { set: { type: "literal", children: {
+    targets: { type: "argument", parser: "minecraft:score_holder", properties: { amount: "multiple" }, children: {
+      objective: { type: "argument", parser: "minecraft:objective", children: {
+        score: { type: "argument", parser: "brigadier:integer", executable: true } } } } } } } } } } },
+  execute: { type: "literal", children: {
+    as: { type: "literal", children: { targets: { ...entities("multiple"), redirect: ["execute"] } } },
+    if: { type: "literal", children: { entity: { type: "literal", children: { entities: { ...entities("multiple"), executable: true, redirect: ["execute"] } } } } },
+    run: { type: "literal" },
+  } },
+} };
+
+it("reports chains whose runtime reads come after a deferred delegation (#364)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({
+      Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }),
+    }) }, "java")));
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(readTree));
+    writeFileSync(blocksJson, "{}");
+    const kill = "kill @e[type=armor_stand,tag=g]";
+    const summon = "summon minecraft:armor_stand 1270.5 -1.0 78.5";
+    const score = "scoreboard players set @e[type=armor_stand,tag=g] flag 0";
+    const lines: Record<string, string[]> = {
+      // nup01:system/area08/gimmick_1/2/reset と同じ形
+      "t:reset": [kill, summon, score],
+      "t:read_first": [score, kill, summon],
+      "t:delegate_only": [kill, summon],
+      "t:fake_holder": [summon, "scoreboard players set #x flag 0"],
+      "t:nested": ["function t:delegate_only", score],
+      // 委譲しても、エンティティを変えない命令の後は読んでよい
+      "t:inert": ["say hi", "setblock 0 0 0 minecraft:stone", score],
+      // destroy はアイテムのエンティティを落とす
+      "t:destroy": ["setblock 0 0 0 minecraft:stone destroy", score],
+      "t:each": ["execute if entity @e[tag=h] run scoreboard players set #x flag 1", "kill @e[tag=h]"],
+    };
+    const parser = new CommandParser(readTree, { textFormat: "snbt" });
+    const functions = Object.fromEntries(Object.entries(lines).map(([id, sources]) => [id, sources.map(source => {
+      const parsed = parser.parse(source);
+      if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+      return serializeCommandIR({ grammarVersion: fixedJavaVersion, textFormat: "snbt", ir: toCommandIR(source, parsed.nodes) });
+    })]));
+    const heads = [
+      "function t:reset", "function t:read_first", "function t:delegate_only", "function t:fake_holder", "function t:nested",
+      // 2体目の if entity は、1体目の kill の後に読む
+      "function t:inert", "function t:destroy",
+      "execute as @e[tag=g] run function t:each",
+      // 委譲する命令の前に1回だけ選ぶ as は、委譲の後に読まない
+      "execute as @e[tag=g] run function t:delegate_only",
+    ];
+    writeRegion(region, 0, heads.map((command, i) => ({ x: i * 2, z: 0, command, facing: "south" })));
+    const mappings = new MappingLookup({
+      schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [],
+    });
+    const {report} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+      datapacks: { schemaVersion: 1, packs: [{ functions, tags: {} }] },
+      nativeCommands: [[kill, kill], [summon, summon], ["kill @e[tag=h]", "kill @e[tag=h]"], ["say hi", "say hi"],
+        ["setblock 0 0 0 minecraft:stone", "setblock 0 0 0 stone"], ["setblock 0 0 0 minecraft:stone destroy", "setblock 0 0 0 stone destroy"]],
+    });
+    expect(report.chains.map(chain => [chain.head.pos[0], chain.status, chain.reason])).toEqual([
+      [0, "unsupported", readAfterDelegation],
+      [2, "runtime", expect.any(String)],
+      [4, "runtime", expect.any(String)],
+      [6, "runtime", expect.any(String)],
+      [8, "unsupported", readAfterDelegation],
+      [10, "runtime", expect.any(String)],
+      [12, "unsupported", readAfterDelegation],
+      [14, "unsupported", readAfterDelegation],
+      [16, "runtime", expect.any(String)],
+    ]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }
