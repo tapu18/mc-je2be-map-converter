@@ -13,7 +13,7 @@ const number = (nodes: ParsedNode[], name: string): number | undefined => {
   return v?.kind === "number" ? v.value : undefined;
 };
 
-/** Execute the single-holder scoreboard forms. Other forms fail explicitly. */
+/** Execute the single-holder scoreboard forms. Selector holders are expanded by the registration. Other forms fail explicitly. */
 export function executeScoreCommand(scores: Scoreboard, command: NonNullable<CommandIR["command"]>): ExecutionResult {
   if (command.name !== "scoreboard") return fail("unsupported command");
   const nodes = command.nodes;
@@ -29,7 +29,12 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
   const holder = text(nodes, "targets") ?? text(nodes, "target");
   const objective = text(nodes, "objective") ?? text(nodes, "targetObjective");
   if (!holder || holder === "*") return fail("unsupported score holder");
-  if (op === "reset") { const count = scores.reset(holder, objective); return count ? ok(count) : fail("score missing"); }
+  // Java succeeds with 1 per holder even when nothing was set, and fails only for an unknown objective.
+  if (op === "reset") {
+    if (objective !== undefined && !scores.objectives.has(objective)) return fail("unknown objective");
+    scores.reset(holder, objective);
+    return ok(1);
+  }
   if (!objective) return fail("missing objective");
   if (op === "get") { const value = scores.get(holder, objective); return value === undefined ? fail("score missing") : ok(value); }
   if (op === "operation") {
