@@ -1,0 +1,32 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "reads": {
+        "#as": 3,
+        "#marked": 1,
+        "#unmarked": 0,
+        "#moved": 1,
+        "#home": 1
+      }
+    },
+    "storage": {
+      "m2:reads": {
+        "trace": [
+          {
+            "before": 1,
+            "after": 0
+          },
+          {
+            "before": 0,
+            "after": 0
+          },
+          {
+            "before": 0,
+            "after": 0
+          }
+        ]
+      }
+    }
+  }
+}
