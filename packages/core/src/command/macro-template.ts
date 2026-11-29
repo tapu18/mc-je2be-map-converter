@@ -1,4 +1,4 @@
-import { isMacroKey, supportsMacroArgument, type MacroArgument } from "./macro-arguments.ts";
+import { isMacroKey, supportsMacroArgument, type MacroArgument, type MacroArgumentProperties } from "./macro-arguments.ts";
 import { normalizeCommandIR } from "./normalize-command.ts";
 import { CommandParser, toCommandIR, type CommandIR, type ParsedArgumentGrammar, type ParsedNode } from "./parser.ts";
 
@@ -61,6 +61,32 @@ const holePattern = /\$\(([^)]*)(\)|$)/g;
 // the paths we accept, and each replacement must be consumed by its own parser at runtime.
 const samples = ["0", "1", "64", "true", "x", '"x"', "{}", "[]", "=", "0 0", "0 0 0", "x x", "x x x", "@s", "run say x"];
 
+function macroProperties(source: Record<string, unknown> | undefined): MacroArgumentProperties {
+  const properties: MacroArgumentProperties = {};
+  for (const key of ["min", "max"] as const) {
+    const bound = source?.[key];
+    if (typeof bound === "number" || typeof bound === "bigint") properties[key] = bound;
+  }
+  for (const key of ["type", "amount"] as const) {
+    const value = source?.[key];
+    if (typeof value === "string") properties[key] = value;
+  }
+  return properties;
+}
+
+const crossesBoundary = "macro hole crosses an argument boundary";
+
+/** Bossbar and storage IDs name objects the runtime keeps under their Java IDs. Other resource locations may need a mapping. */
+function keepsResourceId(nodes: ParsedNode[], node: ParsedNode): boolean {
+  for (let index = nodes.indexOf(node) - 1; index >= 0; index--) {
+    const previous = nodes[index]!;
+    if (previous.kind !== "literal") return false;
+    if (previous.name === "bossbar" || previous.name === "storage") return true;
+    if (!["add", "remove", "set", "get"].includes(previous.name)) return false;
+  }
+  return false;
+}
+
 export function compileMacroTemplate(parser: CommandParser, source: string, version: string): MacroCompilation {
   const matches = [...source.matchAll(holePattern)];
   const holes = readHoles(matches);
@@ -79,7 +105,7 @@ export function compileMacroTemplate(parser: CommandParser, source: string, vers
     const slots = new Map<ParsedNode, typeof positions>();
     for (const position of positions) {
       const node = parsed.nodes.find(node => node.start <= position.start && position.end <= node.end);
-      if (!node) return issue("macro hole crosses an argument boundary", position.hole);
+      if (!node) return issue(crossesBoundary, position.hole);
       if (node.kind === "literal") return issue("macro hole can change command shape", position.hole);
       const group = slots.get(node) ?? [];
       group.push(position);
@@ -90,16 +116,18 @@ export function compileMacroTemplate(parser: CommandParser, source: string, vers
     for (const [node, group] of slots) {
       const metadata = grammar.get(node.start)!;
       const firstHole = group[0]!.hole;
-      if (!supportsMacroArgument(node.parser!)) {
+      if (!supportsMacroArgument(node.parser!) || (node.parser === "minecraft:resource_location" && !keepsResourceId(parsed.nodes, node))) {
         return issue(`macro argument type ${node.parser} is unsupported or requires an ID mapping`, firstHole);
       }
-      // Literal precedence depends on the first word. A prefix ending before that
-      // word ends can only rule out literals with a different prefix.
+      // Arguments of the same type read the same text from any value, so the fixed rest of the line decides
+      // between them as it did for the sample. Other types are checked against each value at runtime (#373).
+      const alternatives = metadata.competingArguments.filter(other => other.parser !== node.parser).map(other => ({
+        parser: other.parser, ...(other.properties && {properties: macroProperties(other.properties)}), continues: other.continues,
+      }));
+      // Literal precedence depends on the first word. When the hole can reach that word, the
+      // runtime rejects a value whose first word is a competing literal (#373).
       const prefix = concrete.slice(node.start, group[0]!.start);
-      const space = prefix.indexOf(" ");
-      const hasLiteral = metadata.competingLiterals.some(literal =>
-        space < 0 ? literal.startsWith(prefix) : literal === prefix.slice(0, space));
-      if (metadata.competingArgument || hasLiteral) return issue("macro hole can change command shape", firstHole);
+      const literals = prefix.includes(" ") ? [] : metadata.competingLiterals.filter(literal => literal.startsWith(prefix));
 
       const parts: MacroArgument["parts"] = [];
       let offset = node.start;
@@ -108,14 +136,10 @@ export function compileMacroTemplate(parser: CommandParser, source: string, vers
         offset = end;
       }
       parts.push(concrete.slice(offset, node.end));
-      const properties: NonNullable<MacroArgument["properties"]> = {};
-      for (const key of ["min", "max"] as const) {
-        const bound = metadata.properties?.[key];
-        if (typeof bound === "number" || typeof bound === "bigint") properties[key] = bound;
-      }
-      const type = metadata.properties?.type;
-      if (typeof type === "string") properties.type = type;
-      args.push({start: node.start, end: node.end, parser: node.parser!, parts, properties});
+      args.push({
+        start: node.start, end: node.end, parser: node.parser!, parts, properties: macroProperties(metadata.properties),
+        ...(literals.length && {literals}), ...(alternatives.length && {alternatives}),
+      });
     }
     const ir = toCommandIR(concrete, parsed.nodes);
     const shape = JSON.stringify(parsed.nodes.map(node => [node.kind, node.name, node.parser, node.jump]));
@@ -123,9 +147,13 @@ export function compileMacroTemplate(parser: CommandParser, source: string, vers
   };
 
   let result: MacroCandidate | undefined;
+  let crossing: MacroDiagnostic | undefined;
   for (const sample of samples) {
     const candidate = compile(sample);
     if (!candidate) continue;
+    // A value with a space can reach a following optional argument (`team add <team> [<displayName>]`).
+    // The boundaries come from values without one; at runtime each value must fill its own argument (#373).
+    if (!candidate.ok && candidate.reason === crossesBoundary && sample.includes(" ")) { crossing ??= candidate; continue; }
     if (!candidate.ok) return candidate;
     if (result && result.shape !== candidate.shape) return issue("macro values produce different command shapes");
     if (result && JSON.stringify(result.ir.macro!.arguments.map(argument => argument.parts)) !==
@@ -134,7 +162,7 @@ export function compileMacroTemplate(parser: CommandParser, source: string, vers
     }
     result ??= candidate;
   }
-  if (!result?.ok) return issue("cannot determine fixed command shape and argument boundaries for macro");
+  if (!result?.ok) return crossing ?? issue("cannot determine fixed command shape and argument boundaries for macro");
   const normalized = normalizeCommandIR(result.ir, version);
   if (!normalized.ok) return issue(normalized.reason);
   return {ok: true, ir: result.ir};

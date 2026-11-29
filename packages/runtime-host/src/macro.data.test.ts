@@ -70,8 +70,12 @@ it.each(["macro-arguments", "storage-macro"])("%s matches the Java golden states
 });
 
 it("diagnoses holes in literals, across argument boundaries and in mapped IDs", () => {
-  expect(compileMacroTemplate(parser, "$execute positioned $(where) run say hi", "26.3"))
+  // `tp <destination>` and `tp <location>` both end the line, so the value alone picks the branch.
+  expect(compileMacroTemplate(parser, "$tp @s $(where)", "26.3"))
     .toMatchObject({ok: false, reason: expect.stringContaining("command shape")});
+  // Resource locations other than bossbar and storage IDs may name registry entries that need a mapping.
+  expect(compileMacroTemplate(parser, "$attribute @s minecraft:armor modifier remove $(id)", "26.3"))
+    .toMatchObject({ok: false, reason: expect.stringContaining("ID mapping")});
   expect(compileMacroTemplate(parser, "$scoreboard players set $(holder_and_objective) 1", "26.3"))
     .toMatchObject({ok: false, reason: expect.stringContaining("argument boundary")});
   expect(compileMacroTemplate(parser, "$setblock ~ ~ ~ $(block)", "26.3"))
@@ -101,5 +105,78 @@ it("rejects missing keys and invalid values before any function line runs", () =
     "function demo:macro: missing macro argument 'holder'",
     expect.stringMatching(/^function demo:macro: /),
     expect.stringMatching(/^function demo:macro: /),
+  ]);
+});
+
+it("runs the #373 hole shapes like the Java golden state, except for the diagnosed values", () => {
+  const scenario = scenarios.find(s => s.id === "datapack/macro-shapes")!;
+  const golden = readGolden(scenario)!;
+  const marker = (id: string, tag: string, position: [number, number, number]): RuntimeEntity => ({
+    id, type: "minecraft:marker", tags: [tag], position, dimension: "minecraft:overworld", rotation: [0, 0], eyeHeight: 0,
+  });
+  const entities = [marker("shape-1", "shape", [8.5, -60, 8.5]), marker("shape-2", "shape", [8.5, -60, 8.5]), marker("mover", "mover", [12.5, -60, 12.5])];
+  // Lines without a runtime family reach the host as Java text; their effects are the host's (#374).
+  const native: string[] = [];
+  const diagnostics: string[] = [];
+  const host: ExecutionHost = {
+    entities: () => entities,
+    readBlock: () => undefined,
+    runNative: (_command, _context, source) => { native.push(source); return {success: true, result: 1}; },
+    diagnostic: message => diagnostics.push(message),
+  };
+  const state = new RuntimeState(host);
+  const parse = (source: string) => {
+    const parsed = parser.parse(source);
+    if (!parsed.ok) throw Error(parsed.error.message);
+    const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), golden.java);
+    if (!normalized.ok) throw Error(normalized.reason);
+    return normalized.ir;
+  };
+  for (const [name, lines] of Object.entries(scenario.datapack!.functions)) {
+    state.functions.set(name, lines.map(line => {
+      if (!line.startsWith("$")) return parse(line);
+      const result = compileMacroTemplate(parser, line, golden.java);
+      if (!result.ok) throw Error(`${line}: ${result.reason}`);
+      const decoded = deserializeCommandIR(serializeCommandIR({grammarVersion: golden.java, textFormat: "snbt", ir: result.ir}));
+      if (!decoded.ok) throw Error(decoded.diagnostic);
+      return decoded.document.ir;
+    }));
+  }
+  for (const line of scenario.setup) {
+    // The fake host supplies the summoned markers above.
+    if (line.startsWith("summon ")) continue;
+    expect(executeCommand(state, parse(line)), line).toMatchObject({success: true});
+  }
+  for (const action of scenario.actions) {
+    if (!("run" in action)) throw Error("unexpected action");
+    executeCommand(state, parse(action.run));
+  }
+  const actual = {
+    scores: Object.fromEntries(scenario.observe.scores!.map(key => [key, Object.fromEntries(state.scores.objectives.get(key) ?? [])])),
+    storage: Object.fromEntries(scenario.observe.storage!.map(key => [key, nbtToPlain(state.storage.get(key))])),
+  };
+  // Java reads these values with a different number of arguments or another branch. The template keeps one
+  // shape, so the runtime fails the instantiation and reports it (docs/research/macro-template-coverage.md).
+  const diagnosed = {
+    "#team_add": "macro value changes argument boundaries",
+    "#storage_path": "macro value changes argument boundaries",
+    "#positioned": "macro value matches a literal and changes command shape",
+  };
+  const expected = structuredClone(golden.state) as {scores: Record<string, Record<string, number>>; storage: unknown};
+  for (const holder of Object.keys(diagnosed)) expected.scores.ran![holder]! -= 1;
+  expected.scores.hits!["#storage_path"] = 3;
+  expect(actual).toEqual({scores: expected.scores, storage: expected.storage});
+  expect(diagnostics).toEqual([
+    expect.stringMatching(/^function m2:shapes\/entity_single: invalid macro argument \(minecraft:entity\)/),
+    expect.stringContaining(`function m2:shapes/team_add: ${diagnosed["#team_add"]}`),
+    expect.stringContaining(`function m2:shapes/storage_path: ${diagnosed["#storage_path"]}`),
+    expect.stringMatching(/^function m2:shapes\/storage_id: invalid macro argument \(minecraft:resource_location\)/),
+    expect.stringContaining(`function m2:shapes/positioned: ${diagnosed["#positioned"]}`),
+    // Java also fails this one: `tp <targets> <destination>` cannot take the coordinates that follow.
+    expect.stringMatching(/^function m2:shapes\/tp_location: invalid macro argument \(minecraft:vec3\)/),
+  ]);
+  expect(native).toEqual([
+    "tag @e[tag=shape] add tagged", "team add shape_a", "random value 4..4", 'bossbar add m2:bar "bar"',
+    "tp @e[tag=mover] 12 -60 12", "tp @e[tag=mover] 12 -60 12",
   ]);
 });

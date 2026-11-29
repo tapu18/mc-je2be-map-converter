@@ -109,12 +109,16 @@ const node = one(
   obj({kind: lit("argument"), name: str, parser: str, start: num, end: num, value}, {jump: lit("execute", "root")}),
 );
 const bound = one(num, x => typeof x === "bigint");
+const macroProperties = obj({}, {type: str, amount: str, min: bound, max: bound});
 const macroArgument = obj({
   start: x => Number.isSafeInteger(x) && (x as number) >= 0,
   end: x => Number.isSafeInteger(x) && (x as number) > 0,
   parser: x => typeof x === "string" && supportsMacroArgument(x),
   parts: arr(one(str, obj({key: x => typeof x === "string" && isMacroKey(x)}))),
-}, {properties: obj({}, {type: str, min: bound, max: bound})});
+}, {
+  properties: macroProperties, literals: arr(str),
+  alternatives: arr(obj({parser: str, continues: bool}, {properties: macroProperties})),
+});
 const macro = obj({version: str, textFormat: lit("json", "snbt"), arguments: arr(macroArgument)});
 const irCheck: Check = v => {
   if (!obj({source: str, context: arr(obj({kind: str, nodes: arr(node)}))}, {macro, command: obj({name: str, nodes: arr(node)}, {run: irCheck})})(v)) return false;

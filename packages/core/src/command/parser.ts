@@ -47,7 +47,8 @@ export interface ParseOptions extends ArgumentOptions {}
 /** Conversion-only information about the successful grammar path. */
 export interface ParsedArgumentGrammar {
   properties?: Record<string, unknown>;
-  competingArgument: boolean;
+  /** The other argument children at this position, in grammar order. `continues` is whether the child has children. */
+  competingArguments: { parser: string; properties?: Record<string, unknown>; continues: boolean }[];
   competingLiterals: string[];
 }
 
@@ -135,7 +136,10 @@ export class CommandParser {
         }
         trace?.set(parsed, {
           ...(child.properties && {properties: child.properties}),
-          competingArgument: candidates.length > 1,
+          competingArguments: candidates.filter(([other]) => other !== name).map(([, other]) => ({
+            parser: other.parser ?? "", ...(other.properties && {properties: other.properties}),
+            continues: Object.keys(other.children ?? {}).length > 0 || !!other.redirect,
+          })),
           competingLiterals: Object.keys(children).filter(key => children[key]?.type === "literal"),
         });
       }
