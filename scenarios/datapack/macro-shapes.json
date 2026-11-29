@@ -1,0 +1,163 @@
+{
+  "description": "#373 で型紙にした穴の形（entity、引数の境界、bossbar・storage の ID、dimension、競合するリテラルと引数）。各関数は先頭の静的な行で実行回数を数え、マクロ行の具体化に失敗すると関数ごと動かない。具体化に失敗し得る呼び出しは、RCON の応答に解析エラーが出ないよう静的な関数から呼ぶ",
+  "setup": [
+    "scoreboard objectives add ran dummy",
+    "scoreboard objectives add hits dummy",
+    "summon marker 8 -60 8 {Tags:[\"shape\"]}",
+    "summon marker 8 -60 8 {Tags:[\"shape\"]}",
+    "summon marker 12 -60 12 {Tags:[\"mover\"]}",
+    "data modify storage m2:shapes obj set value {v:3}"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:shapes/entity_as": [
+        "scoreboard players add #entity_as ran 1",
+        "$execute as $(t) run scoreboard players add #entity_as hits 1"
+      ],
+      "m2:shapes/entity_single": [
+        "scoreboard players add #entity_single ran 1",
+        "$execute store result storage m2:shapes single int 1 run data get entity $(t) Pos[0]"
+      ],
+      "m2:shapes/tag": [
+        "scoreboard players add #tag ran 1",
+        "$tag $(t) add tagged"
+      ],
+      "m2:shapes/team_add": [
+        "scoreboard players add #team_add ran 1",
+        "$team add $(t)"
+      ],
+      "m2:shapes/storage_path": [
+        "scoreboard players add #storage_path ran 1",
+        "$execute store result score #storage_path hits run data get storage m2:shapes $(p)"
+      ],
+      "m2:shapes/random": [
+        "scoreboard players add #random ran 1",
+        "$random value $(r)"
+      ],
+      "m2:shapes/storage_id": [
+        "scoreboard players add #storage_id ran 1",
+        "$data modify storage $(id) value set value 1"
+      ],
+      "m2:shapes/bossbar": [
+        "scoreboard players add #bossbar ran 1",
+        "$bossbar add $(id) \"bar\""
+      ],
+      "m2:shapes/dimension": [
+        "scoreboard players add #dimension ran 1",
+        "$execute in $(d) if dimension minecraft:the_nether run scoreboard players add #dimension hits 1"
+      ],
+      "m2:shapes/positioned": [
+        "scoreboard players add #positioned ran 1",
+        "$execute positioned $(p) if entity @e[tag=shape,distance=..0.5] run scoreboard players add #positioned hits 1"
+      ],
+      "m2:shapes/tp_targets": [
+        "scoreboard players add #tp_targets ran 1",
+        "$tp $(t) 12 -60 12"
+      ],
+      "m2:shapes/tp_location": [
+        "scoreboard players add #tp_location ran 1",
+        "$tp @e[tag=mover] $(x) $(y) $(z)"
+      ],
+      "m2:shapes/call/entity_single": [
+        "function m2:shapes/entity_single {t:\"@e[tag=shape]\"}"
+      ],
+      "m2:shapes/call/team_add_b": [
+        "function m2:shapes/team_add {t:'shape_b \"B\"'}"
+      ],
+      "m2:shapes/call/storage_path_scale": [
+        "function m2:shapes/storage_path {p:\"obj.v 2\"}"
+      ],
+      "m2:shapes/call/storage_id_upper": [
+        "function m2:shapes/storage_id {id:\"M2:Upper\"}"
+      ],
+      "m2:shapes/call/positioned_as": [
+        "function m2:shapes/positioned {p:\"as @s\"}"
+      ],
+      "m2:shapes/call/tp_location_name": [
+        "function m2:shapes/tp_location {x:\"nobody\",y:-60,z:12}"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function m2:shapes/entity_as {t:\"@e[tag=shape]\"}"
+    },
+    {
+      "run": "function m2:shapes/entity_as {t:\"@e[tag=nothing]\"}"
+    },
+    {
+      "run": "function m2:shapes/entity_as {t:\"Steve\"}"
+    },
+    {
+      "run": "function m2:shapes/entity_single {t:\"@e[tag=shape,limit=1]\"}"
+    },
+    {
+      "run": "function m2:shapes/call/entity_single"
+    },
+    {
+      "run": "function m2:shapes/tag {t:\"@e[tag=shape]\"}"
+    },
+    {
+      "run": "function m2:shapes/team_add {t:\"shape_a\"}"
+    },
+    {
+      "run": "function m2:shapes/call/team_add_b"
+    },
+    {
+      "run": "function m2:shapes/storage_path {p:\"obj.v\"}"
+    },
+    {
+      "run": "function m2:shapes/call/storage_path_scale"
+    },
+    {
+      "run": "function m2:shapes/random {r:\"4..4\"}"
+    },
+    {
+      "run": "function m2:shapes/storage_id {id:\"m2:dynamic\"}"
+    },
+    {
+      "run": "function m2:shapes/call/storage_id_upper"
+    },
+    {
+      "run": "function m2:shapes/bossbar {id:\"m2:bar\"}"
+    },
+    {
+      "run": "function m2:shapes/dimension {d:\"minecraft:the_nether\"}"
+    },
+    {
+      "run": "function m2:shapes/dimension {d:\"minecraft:overworld\"}"
+    },
+    {
+      "run": "function m2:shapes/positioned {p:\"8 -60 8\"}"
+    },
+    {
+      "run": "function m2:shapes/positioned {p:\"0 0 0\"}"
+    },
+    {
+      "run": "function m2:shapes/call/positioned_as"
+    },
+    {
+      "run": "function m2:shapes/tp_targets {t:\"@e[tag=mover]\"}"
+    },
+    {
+      "run": "function m2:shapes/tp_location {x:12,y:-60,z:12}"
+    },
+    {
+      "run": "function m2:shapes/call/tp_location_name"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ran",
+      "hits"
+    ],
+    "storage": [
+      "m2:shapes",
+      "m2:dynamic"
+    ],
+    "entityTags": [
+      "tagged"
+    ]
+  },
+  "bedrockPending": "マクロ行のネイティブコマンドは実行時に BE へ委譲できない（#452）。BDS での突き合わせは #374"
+}

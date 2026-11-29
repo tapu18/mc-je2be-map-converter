@@ -530,6 +530,16 @@ Java 26.3 の実サーバーで `macro-arguments`・`storage-macro` の記録を
 
 2026-11-28 の非公開コーパスのマクロ 3,630 行（10 作品）を `tools/macro-template-corpus.ts` で `compileMacroTemplate` に通した。文法は pack.mcmeta の範囲で選んだ。型紙になったのは 1,247 行（34.4%、8 作品）だった。落ちた行の最多は entity 型の穴の 2,009 行（4 作品）で、うち 1,837 行は 1 作品の同じ形だった。型紙を保存形式に通して `expandMacro` で埋めると、Node v24.13.1 で 1 行あたり中央値 7.0〜8.4 µs（4 回）だった。同じ引数の繰り返しと違う引数の差は 0.5 µs 以下だった。うち約 3.6 µs は版の正規化だった。理由ごとの内訳・形・測定条件は [docs/research/macro-template-coverage.md](research/macro-template-coverage.md)。BE のスクリプトエンジンでの時間は測っていない。
 
+### マクロの具体化で失敗する値と、引数の数が変わる値（#373）
+
+Java 26.3 の実サーバーで [macro-shapes.java.json](../scenarios/datapack/macro-shapes.java.json) を記録した（`scenarios.servers.test.ts`、3 回通った）。各関数は、先頭の静的な行で実行回数を数えた。
+
+- 具体化に失敗して関数が 1 行も動かなかった値：`data get entity $(t)` に `@e[tag=shape]`（1 体だけの引数に複数）、`data modify storage $(id)` に `M2:Upper`（大文字の ID）、`tp @e[tag=mover] $(x) $(y) $(z)` の `x` に `nobody`
+- 具体化できた値：`team add $(t)` に `shape_b "B"`、`data get storage m2:shapes $(p)` に `obj.v 2`（倍率 2 として読まれ、結果は 6）、`execute positioned $(p) …` に `as @s`。いずれも穴の引数だけでは読み切れない値を、Java は後ろの引数や別の分岐として読んだ
+- `execute in $(d) if dimension minecraft:the_nether` は `minecraft:the_nether` のときだけ条件が成り立った。`execute as $(t)` は `@e[tag=shape]` で 2 体、`@e[tag=nothing]` と名前 `Steve`（不在）で 0 体だった
+
+`macro.data.test.ts` で同じ関数を Node のフェイクホストで動かした。具体化できた 3 つの値はランタイムが理由付きで拒むため、その差だけを期待値に書き、ほかの実行回数・スコア・storage は一致した。コーパスでの型紙の割合は 34.4% から 92.3% になった（[docs/research/macro-template-coverage.md](research/macro-template-coverage.md)）。
+
 ### ランタイムのカスタムコマンド起動口（#317）
 
 BDS 1.26.66.1 の `packages/runtime-host/src/launcher.servers.test.ts` で、オーバーワールドのコマンドブロックから渡した実行者・位置・向きを中核が使い、ネザーの指定位置にある対象を選んだ。成功した関数は `return 0` でも後続の条件付きブロックを動かし、比較器を点灯させた。`return fail` の行では、失敗前に設定したスコアは反映され、条件付きブロックは動かず、比較器は消灯したままだった。成否の伝わり方は M0 の `poc/launcher/launcher.servers.test.ts` と一致した。

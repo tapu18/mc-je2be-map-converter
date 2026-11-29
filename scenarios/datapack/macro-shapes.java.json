@@ -1,0 +1,41 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ran": {
+        "#tp_targets": 1,
+        "#bossbar": 1,
+        "#storage_id": 1,
+        "#entity_single": 1,
+        "#entity_as": 3,
+        "#team_add": 2,
+        "#storage_path": 2,
+        "#dimension": 2,
+        "#positioned": 3,
+        "#tag": 1,
+        "#random": 1,
+        "#tp_location": 1
+      },
+      "hits": {
+        "#entity_as": 2,
+        "#storage_path": 6,
+        "#dimension": 1,
+        "#positioned": 1
+      }
+    },
+    "storage": {
+      "m2:shapes": {
+        "single": 8,
+        "obj": {
+          "v": 3
+        }
+      },
+      "m2:dynamic": {
+        "value": 1
+      }
+    },
+    "entities": {
+      "minecraft:marker shape,tagged": 2
+    }
+  }
+}

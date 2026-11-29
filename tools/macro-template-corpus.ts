@@ -178,7 +178,7 @@ function bench(): void {
   console.log(`対象: 型紙 ${templates.length} 行のうち、試した値で埋められた ${cases.length} 行（値が毎回変わる ${cases.filter(c => c.varies).length} 行）。埋められなかった ${unfilled} 行は除く`);
   const rounds = 20;
   const measure = (label: string, run: (round: number) => void): void => {
-    run(-1); // ウォームアップ
+    run(rounds); // ウォームアップ（引数は計測の周と重ならない非負の番号にする。負の値は `0.$(x)` のような穴を壊す）
     const times: number[] = [];
     for (let round = 0; round < rounds; round++) {
       const start = performance.now();

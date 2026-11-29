@@ -4,12 +4,29 @@ import { normalizeCommandIR } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
 import { CommandSyntaxError, StringReader } from "./reader.ts";
 
+export type MacroArgumentProperties = { type?: string; amount?: string; min?: number | bigint; max?: number | bigint };
+
+/** An argument of another type that the grammar also tries at this position (`tp <destination>` / `tp <location>`). */
+export interface MacroAlternative {
+  parser: string;
+  properties?: MacroArgumentProperties;
+  /** Whether the alternative has children, so it could read only the value's first words. */
+  continues: boolean;
+}
+
 export interface MacroArgument {
   start: number;
   end: number;
   parser: string;
-  properties?: { type?: string; min?: number | bigint; max?: number | bigint };
+  properties?: MacroArgumentProperties;
   parts: (string | { key: string })[];
+  /** Literals that compete with this argument at its first word. A value whose first word is one changes the command shape. */
+  literals?: string[];
+  /**
+   * Competing arguments of other types. A value that one of them can read whole, or read up to a space when it has
+   * children, might make the grammar take that path instead (#373).
+   */
+  alternatives?: MacroAlternative[];
 }
 
 export interface MacroTemplate extends ArgumentOptions {
@@ -23,6 +40,12 @@ const supportedParsers = new Set([
   "minecraft:block_pos", "minecraft:column_pos", "minecraft:vec3", "minecraft:vec2", "minecraft:rotation", "minecraft:angle",
   "minecraft:nbt_tag", "minecraft:nbt_compound_tag", "minecraft:nbt_path", "minecraft:component", "minecraft:message",
   "minecraft:int_range", "minecraft:float_range", "minecraft:time", "minecraft:function",
+  // Selectors and names are evaluated like static lines; `type=` IDs are compared as Java IDs there too (#373).
+  "minecraft:entity",
+  // Dimension IDs are compared as Java IDs by the runtime's `execute in` (#373).
+  "minecraft:dimension",
+  // Only bossbar and storage IDs; the template compiler checks the command (#373).
+  "minecraft:resource_location",
 ]);
 
 export function supportsMacroArgument(parser: string): boolean {
@@ -86,6 +109,18 @@ function macroValue(tag: NbtTag): string {
   }
 }
 
+function readsAlternative(text: string, alternative: MacroAlternative, options: ArgumentOptions): boolean {
+  const parse = ARGUMENT_PARSERS[alternative.parser];
+  // An argument type the runtime cannot read could take any value.
+  if (!parse) return true;
+  const reader = new StringReader(text);
+  try { parse(reader, alternative.properties, options); } catch (error) {
+    if (error instanceof CommandSyntaxError) return false;
+    throw error;
+  }
+  return !reader.canRead() || (alternative.continues && reader.peek() === " ");
+}
+
 export type MacroExpansion = { ok: true; ir: CommandIR } | { ok: false; reason: string };
 
 /** Read each changed argument in isolation. A value cannot spill into a neighboring node. */
@@ -102,6 +137,13 @@ export function expandMacro(ir: CommandIR, input: NbtCompound | undefined): Macr
       const tag = input?.value.get(part.key);
       if (!tag) return {ok: false, reason: `missing macro argument '${part.key}'`};
       text += macroValue(tag);
+    }
+    const space = text.indexOf(" ");
+    if (argument.literals?.includes(space < 0 ? text : text.slice(0, space))) {
+      return {ok: false, reason: `macro value matches a literal and changes command shape (${argument.parser})`};
+    }
+    if (argument.alternatives?.some(alternative => readsAlternative(text, alternative, template))) {
+      return {ok: false, reason: `macro value can be read as another argument and changes command shape (${argument.parser})`};
     }
     try {
       const reader = new StringReader(text);

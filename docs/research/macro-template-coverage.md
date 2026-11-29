@@ -141,3 +141,52 @@ node tools/macro-template-corpus.ts /tmp/commands.jsonl --bench
 - キャッシュの当たりは 0.36 µs で、1 行あたり約 7 µs 減る。その代わりに、引数ごとの IR を持つメモリと、外れ時の鍵生成（約 0.4 µs）が増える。違う引数で毎回呼ぶ使い方では効かない。
 - 先に効く手は、正規化を変換時に済ませることである。元版と 26.3 で書き換えのない引数なら、実行時に正規化しなくてよい。そうすれば約半分を減らせる（推定）。これは型紙の方式の変更なので、#373 で扱う。
 - BE のスクリプトエンジンでの時間は未測定で、Node より遅い可能性がある（未確認）。#374 の BDS 検証で、マクロ付き関数の時間が問題になったら判断し直す。キャッシュの子 Issue は今は作らない。
+
+## #373 の後の集計（2026-11-29、実測）
+
+入力と手順は上と同じ（2026-11-29 時点の `sample-map/`、1.20.4〜26.3 の文法）。作業前に同じ手順で 1,247 行（34.4%）を再現してから変更した。
+
+- **型紙になった行は 3,350 行（92.3%）、8 作品**（作業前 1,247 行、34.4%）
+- 最多だった作品は 2,063 行のうち 2,058 行（99.8%）が型紙になった
+
+### 扱えるようにした形
+
+| 形 | 型紙での扱い | 実行時の確認 | Java の正解データ |
+| --- | --- | --- | --- |
+| entity の穴（`data merge entity`・`tag`・`tp`・`execute as` など） | 穴の値をセレクタか名前として読む。1 体だけの引数（`amount: single`）とプレイヤーだけの引数の制約も型紙に残す | 値を entity の引数として読み切れなければ拒む | `macro-shapes` の `entity_as`・`entity_single`・`tag` |
+| 空白を含む試行値でだけ境界をまたぐ穴（`team add`、`data get storage … <nbt_path>`、`random value`） | 空白のない試行値で境界を決める | 値が穴の引数で読み切れなければ拒む | `team_add`・`storage_path`・`random` |
+| bossbar と storage の ID（resource_location） | 直前の語が `bossbar`（`add`・`remove`・`set`・`get` を挟んでよい）か `storage` のときだけ受ける。ほかの resource_location は従来どおり診断する | ID として読めなければ拒む | `bossbar`・`storage_id` |
+| dimension の穴（`execute in`） | 値をそのまま次元 ID として使う | 同上 | `dimension` |
+| 競合するリテラルがある穴（`execute positioned <vec3:$>` と `positioned as`・`over`） | 型紙にし、競合するリテラルの一覧を残す | 値の最初の語が競合するリテラルなら拒む | `positioned` |
+| 別の型の競合する引数がある穴（`tp <targets> <location>` の `<destination>` など） | 型紙にし、別の型の競合する引数を残す。同じ型の競合は、どの値でも同じ文字を読むので後ろの固定部分で決まる | 別の型の引数が値を読み切れるか、子を持つ別の型の引数が値を空白の手前まで読めるなら拒む | `tp_targets`・`tp_location` |
+
+- entity の穴の値に含まれる `type=` は、静的な行と同じく Java の ID のまま中核で比べる。`nbt=` などの中核が評価できないセレクタ引数は、静的な行と同じく実行時に失敗する。#349 の案（`type=`・`nbt=` を含む値だけ診断する）は、静的な行との差を作るため採らなかった
+- 拒んだ値は関数の具体化の失敗になり、関数は 1 行も動かず、理由がホストの診断に出る。Java が後ろの引数や別の分岐として読む値（`team add` の `shape_b "B"`、`data get storage` の `obj.v 2`、`positioned` の `as @s`）は、Java では具体化できる。この差は `macro.data.test.ts` の期待値に明記した（`docs/findings.md` の #373）
+- 型紙に入れた行でも、ランタイムの族（スコア・storage・schedule・エンティティ NBT）が扱わない命令は、BE ではまだ動かない。変換時の BE への書き換え表が、マクロ行を含まないため（推定、#452）
+
+### 残った理由
+
+| 理由 | 行数 | 割合 | 作品数 |
+| --- | ---: | ---: | ---: |
+| 文法なし（pack_format 不明） | 134 | 3.7% | 2 |
+| macro argument type minecraft:item_slots is unsupported or requires an ID mapping | 73 | 2.0% | 2 |
+| macro argument type minecraft:loot_modifier is unsupported or requires an ID mapping | 16 | 0.4% | 1 |
+| 文法なし（unavailable） | 14 | 0.4% | 1 |
+| macro argument type minecraft:item_stack is unsupported or requires an ID mapping | 12 | 0.3% | 2 |
+| cannot determine fixed command shape and argument boundaries for macro | 9 | 0.2% | 3 |
+| macro argument type minecraft:item_slot is unsupported or requires an ID mapping | 9 | 0.2% | 2 |
+| macro values produce different command shapes | 4 | 0.1% | 2 |
+| macro argument type minecraft:item_predicate is unsupported or requires an ID mapping | 4 | 0.1% | 2 |
+| macro argument type minecraft:block_state is unsupported or requires an ID mapping | 3 | 0.1% | 2 |
+| macro argument type minecraft:resource_key is unsupported or requires an ID mapping | 1 | 0.0% | 1 |
+| macro argument type minecraft:resource is unsupported or requires an ID mapping | 1 | 0.0% | 1 |
+
+- item 系（item_slots、loot_modifier、item_stack、item_slot、item_predicate、block_state、resource_key、resource）は、実行時の ID 対応表が要る。#239・#240 が前提で、本 Issue では扱わない
+- 文法なしの 148 行は pack.mcmeta の読み方（#432）と対象外の版で、型紙の問題ではない
+- 「values produce different command shapes」の 4 行は `tp <entity> <vec3:$>` と `forceload add <column_pos:$>` で、試行値によって節の列が変わった。合成入力の `$tp @e[tag=mover] $(p) 0 0` でも同じ診断が出た。試行値 `1` では `<location>` だけ、`0 0 0` では `<location>` と `<rotation>` になる（本 Issue の作業中に確認）。型紙一つでは表せない
+
+### 穴を埋める時間
+
+同じ `--bench` で、型紙の 3,350 行のうち試行値で埋められた 3,338 行を測った。1 行あたりの中央値は、同じ引数の繰り返しで 6.69 µs、毎回違う引数で 7.72 µs、正規化だけで 3.11 µs だった（Node v24.13.1、WSL2、1 回分）。実行時の確認を足しても作業前の 7.0〜8.4 µs と同程度で、#349 の結論（キャッシュは今は入れない）を変える理由はない。
+
+ベンチのウォームアップは負の番号で値を作っていた。`0.$(x)` のような穴が `0.-969` になり、型紙の行が増えたことで失敗したため、非負の番号に直した。
