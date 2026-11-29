@@ -8,6 +8,7 @@ export * from "./java-grammars.ts";
 export * from "./validation-context.ts";
 export { convertWorld, collectInitialStorage, selectScores, writeInitPack, DEFAULT_CHUNKER_FORMAT, INIT_LOG_MARK, INIT_PROPERTY, SCRIPT_API_VERSION, type ConvertOptions, type ConvertReport, type SkippedScore } from "./convert.ts";
 export * from "./command-rewrite.ts";
+export { commandBlockWrite, comparatorsInChunk, detectChainHazards, stateAccesses, type ChainHazard, type HazardKind, type HazardSite } from "./chain-hazards.ts";
 export * from "./evaluation.ts";
 export * from "./static-coverage.ts";
 export { convertOutput } from "./convert-output.ts";

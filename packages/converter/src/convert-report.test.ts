@@ -77,6 +77,13 @@ const report: ConvertReport = {
       { head: { dimension: "minecraft:overworld", pos: [12, 64, 3] }, blocks: [[12, 64, 3]], status: "native", reason: "全コマンドを BE コマンドとして保持できる" },
       { head: { dimension: "minecraft:overworld", pos: [20, 64, 3] }, blocks: [[20, 64, 3]], status: "runtime", launcherId: "c1", deferred: true, reason: "委譲したエンティティの変化を後ろの命令が読むため、チェーン全体をその tick のコマンドブロックの後に実行する" },
     ],
+    hazards: [
+      { kind: "runtime_success_read", at: { dimension: "minecraft:overworld", pos: [21, 64, 3] }, related: [{ dimension: "minecraft:overworld", pos: [20, 64, 3], command: "say a" }], reason: "比較器が、tick の最後にランタイムで実行するチェーンの先頭を読む。BE では先頭が失敗を返すため、比較器は点灯しない" },
+      { kind: "runtime_native_state", state: "score s", at: { dimension: "minecraft:the_nether", pos: [0, 70, 0], function: "demo:tick", command: "scoreboard players set #t s 1" },
+        related: [1, 2, 3, 4].map(z => ({ dimension: "minecraft:overworld", pos: [12, 64, z] as [number, number, number] })), reason: "x" },
+      { kind: "repeat_chunk_state", state: "tag t", at: { dimension: "minecraft:overworld", pos: [0, 64, 0] }, related: [{ dimension: "minecraft:overworld", pos: [16, 64, 0] }], reason: "x" },
+      { kind: "command_block_write", at: { function: "demo:edit", command: "data merge block 1 2 3 {Command:\"say\"}" }, reason: "ブロックの NBT のうち、コマンドブロックの動作を決める項目（Command など）を書き換える" },
+    ],
   },
 };
 
@@ -87,7 +94,7 @@ describe("Markdown のレポート", () => {
   it("全項目に警告コードが付き、分類できないものがない", () => {
     expect(warnings.map(w => w.code)).not.toContain("UNCLASSIFIED");
     expect(warnings.map(w => w.code).sort()).toEqual([
-      "CHAIN_ENTITY_NBT", "CHAIN_RUNTIME", "CHAIN_RUNTIME_DEFERRED", "CMD_INVALID", "CMD_NOT_NATIVE", "CMD_NOT_NATIVE", "DP_FUNCTION_DIRECTORY", "DP_MACRO_SHAPE", "DP_OMITTED", "DP_PARSE_FAILED", "DP_TAG_JSON",
+      "CHAIN_ENTITY_NBT", "CHAIN_REPEAT_CHUNK_ORDER", "CHAIN_RUNTIME", "CHAIN_RUNTIME_DEFERRED", "CHAIN_SHARED_STATE", "CHAIN_SUCCESS_READ", "CMD_INVALID", "CMD_NOT_NATIVE", "CMD_NOT_NATIVE", "CMD_WRITES_COMMAND_BLOCK", "DP_FUNCTION_DIRECTORY", "DP_MACRO_SHAPE", "DP_OMITTED", "DP_PARSE_FAILED", "DP_TAG_JSON",
       "ENTITY_FIELD_NOT_RESTORED", "ENTITY_JAVA_ONLY", "SCORE_ENTITY_MISSING", "STORAGE_UNREADABLE",
     ]);
     // ランタイムで動くチェーンのブロックの書き換えの結果は要対応にしない。
@@ -105,6 +112,17 @@ describe("Markdown のレポート", () => {
     expect(md).toContain("| minecraft:overworld (1.50, 64, -2.25) | `minecraft:marker` | Java 専用のエンティティで、BE に同じものがない");
   });
 
+  it("5.5 の静的な警告を Java の場所と関数のパスで示す（#371）", () => {
+    expect(warnings.find(w => w.code === "CHAIN_SUCCESS_READ")).toMatchObject({ severity: "action", where: "minecraft:overworld (21, 64, 3)／関係: minecraft:overworld (20, 64, 3)" });
+    expect(warnings.find(w => w.code === "CHAIN_SHARED_STATE")).toMatchObject({
+      severity: "caution", what: "scoreboard players set #t s 1",
+      where: "minecraft:the_nether (0, 70, 0) の 関数 demo:tick（score s）／関係: minecraft:overworld (12, 64, 1)、minecraft:overworld (12, 64, 2)、minecraft:overworld (12, 64, 3) ほか 1 箇所",
+      remedy: expect.stringMatching(/^Java 側で/),
+    });
+    expect(warnings.find(w => w.code === "CMD_WRITES_COMMAND_BLOCK")).toMatchObject({ area: "command_block", where: "関数 demo:edit" });
+    expect(md).toContain("CHAIN_REPEAT_CHUNK_ORDER");
+  });
+
   it("英語の内部の理由をそのまま出さない", () => {
     for (const english of ["command parse failed", "macro hole", "invalid tag JSON", "unsupported entity NBT", "writing entity NBT", "storage value is not a compound"]) {
       expect(md).not.toContain(english);
@@ -115,7 +133,7 @@ describe("Markdown のレポート", () => {
   it("概要に版・範囲・件数を書き、警告がないことを保証と書かない", () => {
     expect(md).toContain("入力の版: DataVersion 4790");
     expect(md).toContain("変換器の版: git test（地形変換器 Chunker 1.21.0、ID の対応表 Java 26.3）");
-    expect(md).toMatch(/要対応: 8 件、注意: 4 件、情報: 3 件/);
+    expect(md).toMatch(/要対応: 9 件、注意: 7 件、情報: 3 件/);
     expect(md).toContain("### 検査していない範囲");
     expect(md).toContain("ランタイムで実行するチェーンの BE 上の動作");
     expect(md).toContain("保証するものではありません");

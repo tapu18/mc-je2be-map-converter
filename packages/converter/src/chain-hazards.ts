@@ -1,0 +1,344 @@
+// design.md 5.5 の「静的に検出してレポートに出すもの」（#371）。
+// 振り分け（command-chains.ts）の後に、チェーンどうし・比較器との関係から、BE で動きが変わり得る箇所を探す。
+// 直し方は Java 側の修正として書く（#117）。検出は保守的で、実行時に同じ tick に動くかまでは確かめない。
+import {
+  blockAt, blockEntities, child, commandBlockBehind, toCommandIR,
+  type BlockDefaults, type CommandBlockInfo, type CommandIR, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type RuntimeState,
+} from "@je2be/core";
+import type { ChainDecision } from "./command-chains.ts";
+
+type Pos = [number, number, number];
+
+export type HazardKind =
+  /** ランタイムに回したチェーンの成否を、比較器やチェーンの外の条件付きブロックが読む */
+  | "runtime_success_read"
+  /** ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きする */
+  | "runtime_native_state"
+  /** チャンクをまたぐ独立したリピートチェーンどうしが同じ状態を読み書きする（#18） */
+  | "repeat_chunk_state"
+  /** コマンドブロックを書き換える・置く・複製するコマンド */
+  | "command_block_write";
+
+export interface HazardSite {
+  dimension?: string;
+  pos?: Pos;
+  /** データパックの関数（`名前空間:パス`）。チェーンから呼んだ関数の中なら dimension・pos は呼んだブロック */
+  function?: string;
+  /** 元の Java のコマンド */
+  command?: string;
+}
+
+export interface ChainHazard {
+  kind: HazardKind;
+  at: HazardSite;
+  /** 同じ状態を読み書きする他の箇所、成否を読まれるチェーンの先頭など */
+  related?: HazardSite[];
+  /** 読み書きする状態（`score kills`、`tag t`、`storage demo:data`） */
+  state?: string;
+  reason: string;
+}
+
+export interface Comparator {
+  dimension: string;
+  pos: Pos;
+  facing: JavaFacing | undefined;
+}
+
+const DIRS: Record<JavaFacing, Pos> = {
+  down: [0, -1, 0], up: [0, 1, 0], north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0],
+};
+const key = (dimension: string | undefined, pos: readonly number[]) => `${dimension} ${pos.join(",")}`;
+
+/** 比較器はブロックエンティティを持つ。JE の facing は入力側を向く（corpus-survey.servers.test.ts で実測）。 */
+export function comparatorsInChunk(chunk: NbtCompound, dimension: string, defaults?: BlockDefaults): Comparator[] {
+  const out: Comparator[] = [];
+  for (const be of blockEntities(chunk)) {
+    const id = child(be, "id");
+    if (id?.type !== "string" || id.value !== "minecraft:comparator") continue;
+    const coord = (name: string) => { const tag = child(be, name); return tag && typeof tag.value === "number" ? tag.value : NaN; };
+    const pos: Pos = [coord("x"), coord("y"), coord("z")];
+    const state = blockAt(chunk, ...pos, defaults);
+    if (state?.name !== "minecraft:comparator") continue;
+    out.push({ dimension, pos, facing: state.properties.facing as JavaFacing | undefined });
+  }
+  return out;
+}
+
+// ---- 状態の読み書き ----
+
+type Access = { state: string; write: boolean; /** スコアの保持者名。undefined はセレクタなどで誰でもあり得る */ holder?: string; site: HazardSite };
+type Nodes = CommandIR["context"][number]["nodes"];
+
+function selectorReads(selector: EntitySelector, add: (state: string, write: boolean, holder?: string) => void) {
+  for (const argument of selector.arguments) {
+    if (argument.key === "tag" && argument.value.kind === "string" && argument.value.value) add(`tag ${argument.value.value}`, false);
+    if (argument.key === "scores" && argument.value.kind === "scores") for (const objective of Object.keys(argument.value.scores)) add(`score ${objective}`, false);
+  }
+}
+
+const holderOf = (node: Nodes[number] | undefined): string | undefined => node?.value?.kind === "name" && node.value.value !== "*" ? node.value.value : undefined;
+const wordOf = (node: Nodes[number] | undefined): string | undefined =>
+  node?.value && (node.value.kind === "word" || node.value.kind === "string" || node.value.kind === "name") ? node.value.value : undefined;
+const named = (nodes: Nodes, name: string) => nodes.find(node => node.kind === "argument" && node.name === name);
+
+/** 1 行のコマンドが読み書きするスコア・タグ・storage。関数呼び出しは `calls` に返す。 */
+export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void): void {
+  const all: Nodes = [...ir.context.flatMap(step => step.nodes), ...(ir.command?.nodes ?? [])];
+  for (const node of all) if (node.value?.kind === "selector") selectorReads(node.value.selector, add);
+  const storage = (nodes: Nodes, write: (node: Nodes[number]) => boolean) => {
+    for (const [index, node] of nodes.entries()) {
+      const id = nodes[index + 1];
+      if (node.kind === "literal" && node.name === "storage" && id?.value?.kind === "resource") add(`storage ${id.value.id}`, write(id));
+    }
+  };
+  for (const step of ir.context) {
+    if (step.kind === "store") {
+      const objective = wordOf(named(step.nodes, "objective"));
+      if (step.nodes[1]?.name === "score" && objective) add(`score ${objective}`, true, holderOf(named(step.nodes, "targets")));
+      storage(step.nodes, () => true);
+    }
+    if (step.kind === "if" || step.kind === "unless") {
+      const head = step.nodes[0]?.name;
+      if (head === "score") {
+        for (const [objective, holder] of [["targetObjective", "target"], ["sourceObjective", "source"]] as const) {
+          const name = wordOf(named(step.nodes, objective));
+          if (name) add(`score ${name}`, false, holderOf(named(step.nodes, holder)));
+        }
+      }
+      if (head === "data") storage(step.nodes, () => false);
+      if (head === "function" && step.nodes[1]?.value?.kind === "resource") calls(step.nodes[1].value.id, step.nodes[1].value.tag);
+    }
+  }
+  const command = ir.command;
+  if (!command) return;
+  const nodes = command.nodes;
+  if (command.name === "return" && command.run) return stateAccesses(command.run, add, calls);
+  if (command.name === "function" && nodes[0]?.value?.kind === "resource") return calls(nodes[0].value.id, nodes[0].value.tag);
+  if (command.name === "scoreboard" && nodes[0]?.name === "players") {
+    const sub = nodes[1]?.name;
+    const objective = wordOf(named(nodes, "objective"));
+    if (objective) add(`score ${objective}`, ["set", "add", "remove", "reset", "enable"].includes(sub ?? ""), holderOf(named(nodes, "targets") ?? named(nodes, "target")));
+    if (sub === "operation") {
+      const target = wordOf(named(nodes, "targetObjective"));
+      const source = wordOf(named(nodes, "sourceObjective"));
+      if (target) add(`score ${target}`, true, holderOf(named(nodes, "targets")));
+      if (source) add(`score ${source}`, false, holderOf(named(nodes, "source")));
+    }
+  }
+  if (command.name === "scoreboard" && nodes[0]?.name === "objectives" && ["add", "remove"].includes(nodes[1]?.name ?? "")) {
+    const objective = wordOf(named(nodes, "objective"));
+    if (objective) add(`score ${objective}`, true);
+  }
+  if (command.name === "tag" && ["add", "remove"].includes(nodes[1]?.name ?? "")) {
+    const name = wordOf(named(nodes, "name"));
+    if (name) add(`tag ${name}`, true);
+  }
+  if (command.name === "data") {
+    const sub = nodes[0]?.name;
+    storage(nodes, node => sub !== "get" && node.name === "target");
+  }
+}
+
+// ---- コマンドブロックの書き換え ----
+
+const COMMAND_BLOCKS = new Set(["minecraft:command_block", "minecraft:chain_command_block", "minecraft:repeating_command_block"]);
+/** コマンドブロックの動作を変えるブロックエンティティの項目 */
+const COMMAND_BLOCK_KEYS = new Set(["Command", "auto", "powered", "conditionMet", "SuccessCount"]);
+/** 実行位置を変える execute のサブコマンド。これがあると座標を静的に決めない */
+const MOVES = new Set(["positioned", "at", "align", "in", "anchored", "rotated", "facing"]);
+
+type Box = { min: Pos; max: Pos };
+
+function resolve(node: Nodes[number] | undefined, origin: Pos | undefined): Pos | undefined {
+  if (!origin || node?.value?.kind !== "coordinates") return undefined;
+  const coordinates = node.value.coordinates;
+  if (coordinates.length !== 3 || coordinates.some(c => c.kind === "local")) return undefined;
+  return coordinates.map((c, axis) => Math.floor(c.kind === "absolute" ? c.value : origin[axis]! + c.value)) as Pos;
+}
+const box = (a: Pos, b: Pos): Box => ({ min: a.map((v, i) => Math.min(v, b[i]!)) as Pos, max: a.map((v, i) => Math.max(v, b[i]!)) as Pos });
+
+/** NBT のパスや値がコマンドブロックの項目に触れるか */
+function touchesCommandBlockKeys(nodes: Nodes): boolean {
+  return nodes.some(node => {
+    const value = node.value;
+    if (value?.kind === "nbtPath") return value.path[0]?.kind === "key" && COMMAND_BLOCK_KEYS.has(value.path[0].key);
+    if (value?.kind === "nbt" && value.value.type === "compound" && node.name === "nbt") return [...value.value.value.keys()].some(k => COMMAND_BLOCK_KEYS.has(k));
+    return false;
+  });
+}
+
+/**
+ * コマンドブロックを書き換える・置く・複製するかを調べ、理由を返す。
+ * origin はコマンドブロックの位置。関数の中では undefined にし、座標は解決しない。
+ */
+export function commandBlockWrite(ir: CommandIR, origin: Pos | undefined, inBox: (box: Box) => boolean): string | undefined {
+  const fixed = ir.context.some(step => MOVES.has(step.kind)) ? undefined : origin;
+  const at = (node: Nodes[number] | undefined) => { const pos = resolve(node, fixed); return pos ? inBox(box(pos, pos)) : false; };
+  const nbtWrite = (nodes: Nodes, target: Nodes[number] | undefined) => {
+    if (at(target)) return "コマンドブロックの NBT を書き換える";
+    if (touchesCommandBlockKeys(nodes)) return "ブロックの NBT のうち、コマンドブロックの動作を決める項目（Command など）を書き換える";
+  };
+  for (const step of ir.context) {
+    if (step.kind === "store" && step.nodes[1]?.name === "block") {
+      const reason = nbtWrite(step.nodes, named(step.nodes, "target"));
+      if (reason) return reason;
+    }
+  }
+  const command = ir.command;
+  if (!command) return;
+  const nodes = command.nodes;
+  if (command.name === "return" && command.run) return commandBlockWrite(command.run, origin, inBox);
+  if (command.name === "data" && ["merge", "modify", "remove"].includes(nodes[0]?.name ?? "") && nodes[1]?.name === "block") {
+    return nbtWrite(nodes, named(nodes, "target"));
+  }
+  const block = nodes.find(node => node.value?.kind === "block");
+  const places = block?.value?.kind === "block" && !block.value.tag && COMMAND_BLOCKS.has(block.value.id);
+  if (command.name === "setblock") {
+    if (places) return "コマンドブロックを置く。置いたブロックのコマンドは変換されない";
+    if (at(named(nodes, "pos"))) return "コマンドブロックを別のブロックに置き換える";
+  }
+  if (command.name === "fill") {
+    if (places) return "コマンドブロックを置く。置いたブロックのコマンドは変換されない";
+    const from = resolve(named(nodes, "from"), fixed);
+    const to = resolve(named(nodes, "to"), fixed);
+    if (from && to && inBox(box(from, to))) return "コマンドブロックを含む範囲を別のブロックで埋める";
+  }
+  // 別のディメンションをまたぐ clone（`clone from <次元> …`）は座標を解決しない。
+  if (command.name === "clone" && !nodes.some(node => node.kind === "literal" && (node.name === "from" || node.name === "to"))) {
+    const begin = resolve(named(nodes, "begin"), fixed);
+    const end = resolve(named(nodes, "end"), fixed);
+    const destination = resolve(named(nodes, "destination"), fixed);
+    if (begin && end && inBox(box(begin, end))) return "コマンドブロックを複製する。複製先は変換したコマンド（起動口や無効化した後続を含む）になる";
+    if (begin && end && destination) {
+      const size = end.map((v, i) => Math.abs(v - begin[i]!)) as Pos;
+      if (inBox(box(destination, destination.map((v, i) => v + size[i]!) as Pos))) return "コマンドブロックがある範囲に複製で上書きする";
+    }
+  }
+}
+
+// ---- 検出 ----
+
+export interface HazardInput {
+  blocks: readonly CommandBlockInfo[];
+  /** groupCommandChains の順と同じ並びのチェーンの構成と振り分け */
+  chains: readonly { blocks: readonly CommandBlockInfo[]; decision: ChainDecision }[];
+  comparators: readonly Comparator[];
+  parser: CommandParser | undefined;
+  functions: RuntimeState;
+}
+
+export function detectChainHazards(input: HazardInput): ChainHazard[] {
+  const hazards: ChainHazard[] = [];
+  const parsed = new Map<string, CommandIR | undefined>();
+  const parse = (source: string): CommandIR | undefined => {
+    if (!input.parser) return undefined;
+    if (parsed.has(source)) return parsed.get(source);
+    const result = input.parser.parse(source);
+    const ir = result.ok ? toCommandIR(source, result.nodes) : undefined;
+    parsed.set(source, ir);
+    return ir;
+  };
+  const site = (block: CommandBlockInfo, extra: Partial<HazardSite> = {}): HazardSite =>
+    ({ dimension: block.dimension, pos: block.pos, ...(block.command.trim() ? { command: block.command } : {}), ...extra });
+
+  // 1. ランタイムに回したチェーンの成否を読む箇所
+  const runtimeAt = new Map<string, { chain: number; index: number }>();
+  for (const [chain, { blocks, decision }] of input.chains.entries()) {
+    if (decision.status !== "runtime") continue;
+    for (const [index, block] of blocks.entries()) runtimeAt.set(key(block.dimension, block.pos), { chain, index });
+  }
+  /** 起動口は先頭の成否を返す。先頭の成否がずれるのは丸ごと後に回したチェーンだけ */
+  const unreliable = (found: { chain: number; index: number } | undefined) => found && (found.index > 0 || input.chains[found.chain]!.decision.deferred);
+  const headOf = (chain: number) => site(input.chains[chain]!.blocks[0]!);
+  const chainOfBlock = new Map<CommandBlockInfo, number>();
+  for (const [chain, { blocks }] of input.chains.entries()) for (const block of blocks) chainOfBlock.set(block, chain);
+  for (const comparator of input.comparators) {
+    const d = comparator.facing && DIRS[comparator.facing];
+    if (!d) continue;
+    const found = runtimeAt.get(key(comparator.dimension, comparator.pos.map((v, i) => v + d[i]!)));
+    if (!unreliable(found)) continue;
+    hazards.push({ kind: "runtime_success_read", at: { dimension: comparator.dimension, pos: comparator.pos }, related: [headOf(found!.chain)],
+      reason: found!.index > 0
+        ? "比較器が、ランタイムに回したチェーンの 2 個目以降のブロックを読む。BE ではこのブロックを無効化するため、比較器は点灯しない"
+        : "比較器が、tick の最後にランタイムで実行するチェーンの先頭を読む。BE では先頭が失敗を返すため、比較器は点灯しない" });
+  }
+  for (const block of input.blocks) {
+    if (!block.conditional) continue;
+    const behind = commandBlockBehind(block);
+    if (!behind) continue;
+    const found = runtimeAt.get(key(block.dimension, behind));
+    if (!found || chainOfBlock.get(block) === found.chain || !unreliable(found)) continue;
+    hazards.push({ kind: "runtime_success_read", at: site(block), related: [headOf(found.chain)],
+      reason: found.index > 0
+        ? "条件付きブロックが、ランタイムに回したチェーンの 2 個目以降のブロックの成否を読む。BE ではこのブロックを無効化するため、条件付きブロックは動かない"
+        : "条件付きブロックが、tick の最後にランタイムで実行するチェーンの先頭の成否を読む。BE では先頭が失敗を返すため、条件付きブロックは動かない" });
+  }
+
+  // 4. コマンドブロックを書き換えるコマンド
+  const boxes = new Map<string, Pos[]>();
+  for (const block of input.blocks) {
+    const list = boxes.get(block.dimension);
+    if (list) list.push(block.pos); else boxes.set(block.dimension, [block.pos]);
+  }
+  for (const block of input.blocks) {
+    const ir = block.command.trim() ? parse(block.command.trim()) : undefined;
+    if (!ir) continue;
+    const positions = boxes.get(block.dimension) ?? [];
+    const reason = commandBlockWrite(ir, block.pos, b => positions.some(p => p.every((v, i) => v >= b.min[i]! && v <= b.max[i]!)));
+    if (reason) hazards.push({ kind: "command_block_write", at: site(block), reason });
+  }
+  for (const [id, lines] of input.functions.functions) {
+    for (const ir of lines) {
+      const reason = commandBlockWrite(ir, undefined, () => false);
+      if (reason) hazards.push({ kind: "command_block_write", at: { function: id, command: ir.source }, reason });
+    }
+  }
+
+  // 2・3. 同じ状態を読み書きするチェーン
+  const footprints = input.chains.map(({ blocks }) => {
+    const accesses: Access[] = [];
+    for (const block of blocks) {
+      const ir = block.command.trim() ? parse(block.command.trim()) : undefined;
+      if (!ir) continue;
+      const visited = new Set<string>();
+      const walk = (line: CommandIR, fn: string | undefined) => stateAccesses(line,
+        (state, write, holder) => accesses.push({ state, write, ...(holder === undefined ? {} : { holder }), site: site(block, fn ? { function: fn, command: line.source } : {}) }),
+        (id, tag) => {
+          for (const target of tag ? input.functions.functionTags.get(id) ?? [] : [id]) {
+            if (visited.has(target)) continue;
+            visited.add(target);
+            for (const next of input.functions.functions.get(target) ?? []) walk(next, target);
+          }
+        });
+      walk(ir, undefined);
+    }
+    return accesses;
+  });
+  const conflicts = (a: Access, b: Access) => (a.write || b.write) && (a.holder === undefined || b.holder === undefined || a.holder === b.holder);
+  const shared = (kind: HazardKind, members: number[], pair: (a: number, b: number) => boolean, reason: (state: string) => string) => {
+    const byState = new Map<string, { chain: number; access: Access }[]>();
+    for (const chain of members) for (const access of footprints[chain]!) {
+      const list = byState.get(access.state);
+      if (list) list.push({ chain, access }); else byState.set(access.state, [{ chain, access }]);
+    }
+    for (const [state, list] of [...byState].sort(([a], [b]) => a.localeCompare(b))) {
+      const involved = new Map<string, HazardSite>();
+      for (const [i, a] of list.entries()) for (const b of list.slice(i + 1)) {
+        if (a.chain === b.chain || !pair(a.chain, b.chain) || !conflicts(a.access, b.access)) continue;
+        for (const s of [a.access.site, b.access.site]) involved.set(JSON.stringify(s), s);
+      }
+      if (!involved.size) continue;
+      const [first, ...rest] = involved.values();
+      hazards.push({ kind, at: first!, related: rest, state, reason: reason(state) });
+    }
+  };
+  const status = (chain: number) => input.chains[chain]!.decision.status;
+  const runtimeOrNative = input.chains.map((_, i) => i).filter(i => status(i) === "runtime" || status(i) === "native");
+  shared("runtime_native_state", runtimeOrNative, (a, b) => status(a) !== status(b),
+    () => "ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きする。同じ tick に動くと、ランタイムの書き込みは次の tick の先頭まで BE に反映されず、読む順序が Java と変わり得る");
+  const chunk = (chain: number) => { const head = input.chains[chain]!.blocks[0]!; return `${head.dimension} ${head.pos[0] >> 4},${head.pos[2] >> 4}`; };
+  const repeats = input.chains.map((_, i) => i).filter(i => input.chains[i]!.blocks[0]!.kind === "repeat");
+  shared("repeat_chunk_state", repeats, (a, b) => chunk(a) !== chunk(b),
+    () => "別々のチャンクにあるリピートチェーンが同じ状態を読み書きする。チャンクどうしの実行順は Java・BE とも定まらないため、同じ tick の中の前後が Java と変わり得る");
+  return hazards;
+}
