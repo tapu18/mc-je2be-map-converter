@@ -62,6 +62,11 @@ JE 26.3 → Chunker 1.21.0 → BDS 1.26.63.1で同シナリオのJava・BEテス
 繰り返しの予約の5ギミックに分けた。JE 26.3 → BDS 1.26.66.1 のランタイムで3回連続同じ結果（2026-11-28）。
 繰り返しの予約は、同じ tick の `schedule` と `tick` 関数の順序が Java と逆なため不成立（#440）で、変換レポートは事前に警告していない。
 
+`evaluations/gimmick-quest.observed.json` は自作の `scenarios/datapack/gimmick-quest.json`（#374）に対応する。
+マクロの上位の型で作った依頼板の仕掛けを、直接指定の引数・storage からの判定・穴を埋めた報酬・エンティティからの引数の4ギミックに分けた。
+JE 26.3 → BDS 1.26.66.1 のランタイムで3回連続同じ結果（2026-11-29）。`with entity` の追加報酬は、マーカーが変換で置かれず
+不成立（#465）。変換レポートは `entities.skipped` でマーカーを事前に警告していた。
+
 `evaluations/required-gate.illustrative.json` は、必須の表示・クリックギミックが未検証で進行を保証できない
 状況を示す説明用の例。実マップの不具合を観測した記録ではない。ボタンへの置換は未実証の手修正候補として
 記録する。成立率はnull、必須ギミックはblockersに残り、clearConfirmedはfalseとなる。
