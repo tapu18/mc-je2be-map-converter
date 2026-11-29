@@ -1,0 +1,63 @@
+{
+  "description": "コマンドブロックからランタイムを起動する金庫の仕掛け（#375）。ボタン代わりのレッドストーンブロックで、BE コマンドに落ちない（storage を使う）インパルスのチェーンが動き、暗証を読んで #armed を立てる。データパックの tick 関数は #armed を読んで扉を開け、常時実行のリピートチェーン（関数を呼ぶ）が tick 関数の書いた #opened を読んで受け取りを記録する。チェーンの先頭と4個目の成否は比較器が読み、別のインパルスのコマンドブロックを起動する。BE コマンドのまま残るリピートは、ランタイムのチェーンと tick 関数が書く #armed を読む。状態はすべて1回で落ち着くので、BE の実時間の待ちに依存しない",
+  "setup": [
+    "scoreboard objectives add vault dummy",
+    "scoreboard objectives add lamp dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "m3:vault/tick": [
+        "execute unless score #armed vault matches 1 run return 0",
+        "scoreboard players set #armed vault 2",
+        "scoreboard players operation #openedWith vault = #code vault",
+        "data modify storage m3:vault state set value \"open\"",
+        "execute store success score #stateOpen vault if data storage m3:vault {state:\"open\"}",
+        "scoreboard players set #opened vault 1"
+      ],
+      "m3:vault/ack": [
+        "scoreboard players set #opened vault 2",
+        "scoreboard players add #acks vault 1",
+        "scoreboard players operation #ackPressed vault = #pressed vault",
+        "execute store result score #ackCode vault run data get storage m3:vault code"
+      ]
+    },
+    "functionTags": {
+      "minecraft:tick": {
+        "values": [
+          "m3:vault/tick"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [6, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "scoreboard players add #pressed vault 1" },
+        { "pos": [6, -58, 3], "kind": "chain", "facing": "south", "command": "data modify storage m3:vault code set value 7" },
+        { "pos": [6, -58, 4], "kind": "chain", "facing": "south", "conditional": true, "command": "execute store result score #code vault run data get storage m3:vault code" },
+        { "pos": [6, -58, 5], "kind": "chain", "facing": "south", "command": "execute if score #code vault matches 7" },
+        { "pos": [6, -58, 6], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players set #armed vault 1" },
+        { "pos": [4, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "scoreboard players set #head lamp 1" },
+        { "pos": [4, -58, 5], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "scoreboard players set #code lamp 1" },
+        { "pos": [14, -58, 2], "kind": "repeat", "facing": "south", "command": "execute if score #opened vault matches 1 run function m3:vault/ack" },
+        { "pos": [14, -58, 3], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players add #ackChain vault 1" },
+        { "pos": [18, -58, 2], "kind": "repeat", "facing": "south", "command": "execute if score #armed vault matches 2" },
+        { "pos": [18, -58, 3], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players set #native lamp 1" }
+      ]
+    },
+    { "run": "fill 5 -59 2 5 -59 5 minecraft:stone" },
+    { "run": "setblock 5 -58 2 minecraft:comparator[facing=east]" },
+    { "run": "setblock 5 -58 5 minecraft:comparator[facing=east]" }
+  ],
+  "play": [
+    { "run": "setblock 6 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 }
+  ],
+  "observe": { "scores": ["vault", "lamp"] },
+  "requiredObservations": ["scores.vault", "scores.lamp"],
+  "knownDiffs": {
+    "scores.lamp.#code": "ランタイムに回したチェーンの 4 個目を比較器が読む。BE ではチェーンの 2 個目以降を無効化するので比較器が点灯せず、(4,-58,5) が動かない。変換レポートの CHAIN_SUCCESS_READ（比較器 5,-58,5）で事前に警告済み（design.md 5.5）",
+    "scores.vault.#stateOpen": "ランタイムが run のない `execute store success … if data storage` を missing command で失敗させ、store を書かない。事前警告なし（#467）",
+    "scores.vault.#ackChain": "ランタイムは return のない関数を `run function` で呼ぶと成功とみなし、後ろの条件付きブロックが動く。Java は成否を伝えず動かない。事前警告なし（#468）"
+  }
+}

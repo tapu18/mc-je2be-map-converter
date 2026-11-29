@@ -729,3 +729,16 @@ BDS 1.26.66.1 で、配布マップのマクロの上位の型（`docs/corpus-pa
 - 変換器はマクロ行 10 行をすべて 26.3 の文法で型紙にした（変換レポートの `datapacks.diagnostics` は空）
 - 一致したもの：複合タグの直接指定（`function … {who:"traveler",n:1}`）、`with storage m2:quest queue[-1]`（リストの要素のパス）、tick ごとの `with storage m2:quest current`、穴の入った範囲（`matches $(need)..`）、スコアの保持者名の穴（`#$(name)`）、整数の穴、storage の複合値の中の穴（`{id:"$(name)",reward:$(reward)}`）、関数 ID の穴（`function m2:quest/next/$(next)`）。引数の足りない呼び出しは Java・BE とも失敗し、`execute store success` で 0 になった。スコア 9 件中 8 件と storage の `bonus` 以外の全キーが一致した
 - 一致しなかったのは、`function … with entity @e[type=minecraft:marker,…] data.quest` で書く `#bonus` と storage の `bonus` だけだった。変換レポートの `entities.skipped` に、マーカーが「Java 専用。代替エンティティの移植対象」として出ており、BE にはマーカーが置かれない。BE ホストには `readEntityNbt` もない（ソースを読んだだけ。#465）
+
+## コマンドブロックからランタイムを起動する仕掛けの照合（#375）
+
+BDS 1.26.66.1 で、コマンドブロックとデータパックの tick 関数でできた金庫の仕掛け [gimmick-vault](../scenarios/convert/gimmick-vault.json) を変換し、レッドストーンブロックで起動して Java 26.3 の正解データと比べた（`play`、3回連続で同じ結果、`packages/bridge/src/scenario/scenarios.servers.test.ts`。CLI で `.mcworld` にしてボタンで押す `packages/bridge/src/playtest.servers.test.ts` も同じ結果）。
+
+- 変換器は storage を使うインパルスのチェーン（6,-58,2〜6）と関数を呼ぶリピートのチェーン（14,-58,2〜3）をランタイムに回し、残りは BE コマンドのまま残した。変換レポートの `commands.hazards` は、比較器（5,-58,5）がランタイムのチェーンの 4 個目を読む `runtime_success_read` と、(6,-58,6) と BE コマンドのリピート（18,-58,2）が同じ `vault` を読み書きする `runtime_native_state` の 2 件だった
+- 一致したもの：チェーンの中の storage の書き込みと条件付きの読み取り（`#code=7`）、チェーンの先頭を読む比較器（lamp の `#head=1`）、コマンドブロックが書いた `#armed` を次の tick の tick 関数が読む依存、tick 関数が書いた `#opened` をリピートのチェーンが読む逆の依存（`#acks=1`・`#ackPressed=1`・`#ackCode=7`）、BE コマンドのリピートがランタイムの書いた `#armed=2` を読む形（`#native=1`）。スコア 12 件中 9 件が一致した
+- 一致しなかったもの：
+  - 比較器（5,-58,5）がチェーンの 4 個目を読む lamp の `#code`。Java は 1、BE は未設定。レポートの `runtime_success_read` で事前に警告済み
+  - tick 関数の `execute store success score #stateOpen vault if data storage m3:vault {state:"open"}`。Java は 1、BE は未設定。作業中に core の `executeCommand` で同じ行を実行すると `missing command` で失敗し、store を書かなかった（コミットしたテストはない。直す作業と試験は #467）。事前警告なし
+  - `execute if score #opened vault matches 1 run function m3:vault/ack`（関数に `return` なし）の後の条件付きブロック。Java は動かず `#ackChain` が未設定、BE は 1。ランタイムは `return` のない関数を成功として後段に渡す（#468）。事前警告なし
+- `runtime_native_state` の警告に当たる BE コマンドのリピートは、Java と同じ値になった。状態が1回で落ち着く配置のため、読む順序の差は結果に出なかった
+- 比較器は下に支えのブロックがないと、Java で `setblock` 直後に壊れる（シナリオの作成中に、`data get block` で比較器がないことを確かめた）

@@ -15,6 +15,7 @@ import { waitBedrockTicks } from "./poc-kit.ts";
 import { rewriteResources } from "./rewrite-resources.ts";
 import { assessComparison, formatDiffs, unexpectedDiffs } from "./scenario/compare.ts";
 import { observeBedrockEffects, observeJavaEffects } from "./scenario/effects.ts";
+import { loadScenarioDatapack, startScenarioJava } from "./scenario/datapack.ts";
 import { loadScenarios, readGolden } from "./scenario/load.ts";
 import { minimalBlockMapper, normalizeBedrock, normalizeJava, type BedrockBlockMapper, type RawBlock, type RawEntity, type RawScores } from "./scenario/normalize.ts";
 import { blockRange, javaAction, javaTicks } from "./scenario/run.ts";
@@ -78,7 +79,7 @@ async function runPlaytest(p: Playtest, known: Record<string, string> | undefine
   const work = mkdtempSync(join(paths.servers, "playtest-"));
   try {
     // ---- Java：組み立てて保存し、同じセッションのままボタンを押す ----
-    const java = await JavaServer.start();
+    const java = p.datapack ? await startScenarioJava(p.datapack) : await JavaServer.start();
     const log: string[] = [];
     let javaButtons: NormalizedState;
     let javaState: NormalizedState;
@@ -86,10 +87,11 @@ async function runPlaytest(p: Playtest, known: Record<string, string> | undefine
       await java.exec("tick freeze");
       await javaAction(java, { run: SPAWN }, log);
       for (const c of p.setup) await javaAction(java, { run: c }, log);
+      if (p.datapack) await loadScenarioDatapack(java, p.datapack, log);
       for (const a of p.actions) await javaAction(java, a, log);
       javaButtons = await observeJava(java, p.buttonObserve, log);
       await java.dump({});
-      cpSync(join(paths.javaServer, "je2be-test"), join(work, "java"), { recursive: true });
+      cpSync(java.worldDirectory, join(work, "java"), { recursive: true });
       for (const step of p.steps) {
         await javaAction(java, { run: `setblock ${step.button.pos.join(" ")} ${javaButton(step.button, true)}` }, log);
         await javaTicks(java, step.ticks);

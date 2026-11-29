@@ -1,0 +1,23 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "vault": {
+        "#ackPressed": 1,
+        "#opened": 2,
+        "#ackCode": 7,
+        "#pressed": 1,
+        "#code": 7,
+        "#armed": 2,
+        "#stateOpen": 1,
+        "#acks": 1,
+        "#openedWith": 7
+      },
+      "lamp": {
+        "#code": 1,
+        "#head": 1,
+        "#native": 1
+      }
+    }
+  }
+}
