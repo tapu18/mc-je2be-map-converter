@@ -28,6 +28,9 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
         || (s.actions.some((a) => "restart" in a) && !s.bedrockPending)) {
         throw new Error(`${s.id}: restart は bedrockPending の actions 専用`);
       }
+      if (s.chainRoute !== undefined && (!s.play || !["native", "runtime"].includes(s.chainRoute))) {
+        throw new Error(`${s.id}: chainRoute は play と一緒に native か runtime で書く`);
+      }
       if (s.bedrockRuntime !== undefined) {
         if (!["load-tick", "actions", "tick-end"].includes(s.bedrockRuntime) || !s.datapack || (s.bedrockRuntime !== "actions" && !s.observe.storage?.length)
           || s.bedrockPending !== undefined || s.bedrock || s.play) {

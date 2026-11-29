@@ -1,0 +1,41 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "unless_lt_unset": 1,
+        "if_loaded_spawn": 1,
+        "unless_le_hi": 1,
+        "unless_blocks_air": 1,
+        "unless_eq_hi": 1,
+        "if_gt_hi": 1,
+        "in_nether_if_nether": 1,
+        "unless_function_zero": 1,
+        "if_function_one": 1,
+        "unless_data_index_out": 1,
+        "if_le_lo": 1,
+        "unless_gt_lo": 1,
+        "unless_ge_unset_left": 1,
+        "if_le_eq": 1,
+        "unless_data_absent": 1,
+        "unless_block_mismatch": 1,
+        "if_dimension_overworld": 1,
+        "if_data_index": 1,
+        "unless_lt_hi": 1,
+        "unless_gt_eq": 1,
+        "unless_ge_lo": 1,
+        "if_data_present": 1,
+        "if_eq_eq": 1,
+        "if_lt_lo": 1,
+        "if_blocks_self": 1,
+        "unless_eq_lo": 1,
+        "unless_dimension_nether": 1,
+        "unless_lt_eq": 1,
+        "if_ge_eq": 1,
+        "if_block_match": 1,
+        "if_ge_hi": 1,
+        "unless_data_missing": 1
+      }
+    }
+  }
+}

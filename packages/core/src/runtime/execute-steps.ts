@@ -126,7 +126,9 @@ const conditions = new Map<string, Compile>([
     if (!host || !coordinates(position, 3) || block?.kind !== "block" || block.tag || block.nbt) return;
     return condition(step, function* (state, context, _depth, source) {
       const actual = host.readBlock(context.dimension, blockPosition(position, source, context, state.host));
-      return actual?.id === block.id && Object.entries(block.states).every(([key, value]) => actual.states[key] === value);
+      // Java fails both if and unless at an unloaded position, like execute if blocks.
+      if (!actual) return {success: false, error: "block position not loaded"};
+      return actual.id === block.id && Object.entries(block.states).every(([key, value]) => actual.states[key] === value);
     });
   }],
   ["dimension", step => {

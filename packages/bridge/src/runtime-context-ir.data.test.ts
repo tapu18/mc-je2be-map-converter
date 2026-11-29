@@ -199,7 +199,7 @@ it("propagates an unknown native result through function and store without writi
   expect(host.state.scores.get("outcome", "t")).toBeUndefined();
 });
 
-const scenarioIds = ["execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read"];
+const scenarioIds = ["execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions"];
 const scenarios = loadScenarios();
 
 const knownDiffs = {

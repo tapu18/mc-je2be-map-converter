@@ -185,6 +185,14 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
     await setupJavaGrammar(grammar);
   }
   const converted = s.play ? await buildConvertedWorld(s, log) : undefined;
+  if (converted && s.chainRoute) {
+    const chains = converted.report.commands?.chains ?? [];
+    const other = chains.filter((chain) => chain.status !== s.chainRoute);
+    if (!chains.length || other.length) {
+      rmSync(converted.work, { recursive: true, force: true });
+      throw new ScenarioError(`${s.id}: チェーンが ${s.chainRoute} に振り分けられていない: ${JSON.stringify(chains.length ? other : "チェーンがない")}`);
+    }
+  }
   // 変換を通すときは、setup と actions は変換前の Java ワールドで済んでいる
   const setup = converted ? [] : (s.bedrock?.setup ?? s.setup);
   const actions = converted ? (s.play ?? []) : (s.bedrock?.actions ?? s.actions);
