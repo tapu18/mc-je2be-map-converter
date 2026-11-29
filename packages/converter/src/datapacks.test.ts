@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
-import { deserializeCommandIR, MappingLookup, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { CommandParser, deserializeCommandIR, executeCommand, MappingLookup, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
 import { expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
 
@@ -17,10 +17,15 @@ vi.mock("./java-grammars.ts", () => ({
   loadJavaGrammars: () => [
     { version: "test", dataVersion: 1, packFormat: 42, textFormat: "json", source: { functionDirectory: "function" } },
     { version: "1.20.4", dataVersion: 3700, packFormat: 26, textFormat: "json", commandsPath: "/grammars/1.20.4/commands.json", source: { functionDirectory: "functions" } },
+    { version: "1.21.4", dataVersion: 4189, packFormat: 61, textFormat: "json", commandsPath: "/grammars/1.21.4/commands.json", source: { functionDirectory: "function" } },
+    { version: "1.21.5", dataVersion: 4325, packFormat: 71, textFormat: "snbt", commandsPath: "/grammars/1.21.5/commands.json", source: { functionDirectory: "function" } },
   ],
   loadGrammarTree: () => ({ type: "root", children: {
     say: { type: "literal", executable: true },
     spectate: { type: "literal", executable: true },
+    tellraw: { type: "literal", children: { targets: {
+      type: "argument", parser: "minecraft:entity", children: { message: { type: "argument", parser: "minecraft:component", executable: true } },
+    } } },
     give: { type: "literal", children: { targets: {
       type: "argument", parser: "minecraft:entity", children: { item: { type: "argument", parser: "minecraft:item_stack", executable: true } },
     } } },
@@ -134,4 +139,38 @@ it("reports lines whose BE rewrite differs across pack grammar versions", () => 
     vi.mocked(rewriteNativeCommand).mockRestore();
     rmSync(world, { recursive: true, force: true });
   }
+});
+
+it("reads macro lines of a 1.21.4 pack with its JSON text grammar and runs the filled text as JSON", () => {
+  const files = { "m.mcfunction": '$tellraw @a {"text":"$(message)"}\n', "snbt.mcfunction": '$tellraw @a {text:"$(message)"}\n' };
+  const world = packWorld([["old", 61, "function", files], ["new", 71, "function", files]]);
+  try {
+    const result = collectDatapacks(world);
+    expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual([
+      // An unquoted key is SNBT, so the 1.21.4 grammar rejects it instead of reading it as 1.21.5 would.
+      ["old", "1.21.4", ["demo:m"]],
+      ["new", "1.21.5", ["demo:m", "demo:snbt"]],
+    ]);
+    expect(result.report.diagnostics).toEqual([expect.objectContaining({ pack: "old", path: "data/demo/function/snbt.mcfunction:1" })]);
+    const decoded = deserializeCommandIR(result.packs[0]!.functions["demo:m"]![0]!);
+    if (!decoded.ok) throw Error(decoded.diagnostic);
+    expect(decoded.document).toMatchObject({ grammarVersion: "1.21.4", textFormat: "json", ir: { macro: { version: "1.21.4", textFormat: "json" } } });
+    expect(deserializeCommandIR(result.packs[1]!.functions["demo:m"]![0]!)).toMatchObject({ ok: true, document: { grammarVersion: "1.21.5", textFormat: "snbt" } });
+    const executed: NonNullable<CommandIR["command"]>[] = [];
+    const state = new RuntimeState({
+      entities: () => [], readBlock: () => undefined,
+      runNative(command) { executed.push(command); return { success: true, result: 1 }; },
+    });
+    state.functions.set("demo:m", [decoded.document.ir]);
+    // `\/` is a JSON escape; SNBT would keep the backslash.
+    const call = String.raw`function demo:m {message:'a\\/b'}`;
+    const parsed = new CommandParser({ type: "root", children: { function: { type: "literal", children: { name: {
+      type: "argument", parser: "minecraft:function", executable: true, children: { arguments: { type: "argument", parser: "minecraft:nbt_compound_tag", executable: true } },
+    } } } } }, { textFormat: "snbt" }).parse(call);
+    if (!parsed.ok) throw Error(parsed.error.message);
+    expect(executeCommand(state, toCommandIR(call, parsed.nodes))).toEqual({ success: true, result: 1 });
+    const message = executed[0]?.nodes[1]?.value;
+    expect(message).toMatchObject({ kind: "text", format: "json" });
+    expect(message?.kind === "text" && nbtToPlain(message.value)).toEqual({ text: "a/b" });
+  } finally { rmSync(world, { recursive: true, force: true }); }
 });
