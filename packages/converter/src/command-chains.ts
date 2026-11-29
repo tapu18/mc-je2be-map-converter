@@ -69,7 +69,19 @@ export function groupCommandChains(blocks: readonly CommandBlockInfo[]): ChainGr
   return groups;
 }
 
-const pendingDecision = "#93 の判断待ち: 同期評価できない委譲の成否を後段が参照する";
+/**
+ * #93 decision 2 (2026-11-28): a chain whose later step consumes a delegated command's success runs whole after the
+ * tick's command blocks, where the delegation reports BE's `successCount` synchronously.
+ */
+export const deferredSuccess = "BE に任せた命令の成否を後ろの命令が使うため、チェーン全体をその tick のコマンドブロックの後に実行する（#93 の判断2）";
+/** A chain pulled along with a chain deferred for a delegated command's success (#93 decision 2). */
+export const sharedStatePrefix = "後に回したチェーンと同じ状態を読み書きするため、まとめてその tick のコマンドブロックの後に実行する";
+export const sharedStateReason = (head: Site, state: string): string =>
+  `${sharedStatePrefix}（${head.dimension} ${head.pos.join(" ")} のチェーンと ${state}）`;
+/** BE reports only `successCount`, not Java's result value. */
+export const delegatedResult = "BE に任せた命令の結果の値（execute store result など）を後ろの命令が使う。BE では成否の数しか得られない";
+/** How a later step uses an outcome. `result` needs the value; `success` only whether it succeeded. */
+type Consumer = false | "success" | "result";
 /**
  * In the launcher callback, delegated commands run at the next writable phase, so a later runtime read would see the
  * world before them (#364). A chain whose runtime reads entities after a delegation moves whole to the writable phase,
@@ -110,12 +122,14 @@ export function compileRuntimeChain(
   textFormat: TextFormat,
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
-): { chain: RuntimeChain; deferred: boolean } | { at: Site; reason: string } {
+): { chain: RuntimeChain; deferred: false | "reads" | "success" } | { at: Site; reason: string } {
   const delegates = new Map<string, string>();
   // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
   const delegated: Writes = { entities: false, blocks: false };
   // Set once a runtime read would observe a delegated entity write (#370).
   let deferred = false;
+  // Set once a delegated command's success is consumed later (#93 decision 2).
+  let successDeferred = false;
   /** Defer the chain for entity reads; block reads remain unsupported. */
   const read = (nodes: Nodes, blocks: boolean) => {
     const seen = readsWorld(nodes, blocks, delegated);
@@ -137,7 +151,7 @@ export function compileRuntimeChain(
 
   function assess(
     ir: CommandIR,
-    consumes: boolean,
+    consumes: Consumer,
     resolve: (source: string) => string | undefined,
     stack: Set<string>,
   ): string | undefined {
@@ -155,7 +169,7 @@ export function compileRuntimeChain(
   function assessLine(
     ir: CommandIR,
     from: number,
-    consumes: boolean,
+    consumes: Consumer,
     resolve: (source: string) => string | undefined,
     stack: Set<string>,
   ): string | undefined {
@@ -163,11 +177,14 @@ export function compileRuntimeChain(
       const reason = read(step.nodes, step.kind === "if" || step.kind === "unless");
       if (reason) return reason;
       if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "function") {
-        const reason = assessFunction(step.nodes[1]?.value, true, stack);
+        // `if function` passes on a nonzero return value, which a delegation gives exactly when it succeeds.
+        const reason = assessFunction(step.nodes[1]?.value, "success", stack);
         if (reason) return reason;
       }
     }
-    consumes ||= ir.context.some(step => step.kind === "store");
+    for (const step of ir.context) {
+      if (step.kind === "store") consumes = step.nodes[0]?.name === "success" && consumes !== "result" ? "success" : "result";
+    }
     const command = ir.command;
     if (!command) return;
     if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
@@ -185,14 +202,15 @@ export function compileRuntimeChain(
       if (text?.status === "unsupported" && text.requiredContext.length) return text.reason;
       return `ランタイム実行・BE への委譲ともに未対応: ${command.name}`;
     }
-    if (consumes) return pendingDecision;
+    if (consumes === "result") return delegatedResult;
+    if (consumes) deferred = successDeferred = true;
     const previous = delegates.get(ir.source);
     if (previous !== undefined && previous !== native) return "同一の命令に複数の BE への委譲先がある";
     delegates.set(ir.source, native);
     record(command);
   }
 
-  function assessFunction(target: CommandIR["context"][number]["nodes"][number]["value"], consumes: boolean, stack: Set<string>): string | undefined {
+  function assessFunction(target: CommandIR["context"][number]["nodes"][number]["value"], consumes: Consumer, stack: Set<string>): string | undefined {
     const ids = target?.kind === "resource" ? (target.tag ? functions.functionTags.get(target.id) : [target.id]) : undefined;
     if (!ids) return "呼び出し先の関数・タグが見つからない";
     for (const id of ids) {
@@ -228,12 +246,12 @@ export function compileRuntimeChain(
     if (!parsed.ok) return { at, reason: `Java コマンドを解析できない: ${parsed.error.message}` };
     const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), grammarVersion);
     if (!normalized.ok) return { at, reason: normalized.reason };
-    const consumes = blocks[index + 1]?.conditional ?? false;
+    const consumes: Consumer = blocks[index + 1]?.conditional ? "success" : false;
     let native: string | undefined;
     if (unsupportedStep(normalized.ir)) {
       const translated = rewriteCommand(source, ctx);
       if (translated.status === "rewritten" || translated.status === "unchanged") {
-        if (consumes) return { at, reason: pendingDecision };
+        if (consumes) deferred = successDeferred = true;
         native = translated.command;
         record(normalized.ir.command);
       }
@@ -251,6 +269,6 @@ export function compileRuntimeChain(
   }
   return {
     chain: { dimension: blocks[0].dimension, blocks: steps, nativeCommands: [...delegates], ...(deferred ? { deferred: true as const } : {}) },
-    deferred,
+    deferred: successDeferred ? "success" : deferred ? "reads" : false,
   };
 }

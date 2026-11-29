@@ -712,3 +712,12 @@ BDS 1.26.66.1 で、配布マップの関数の上位の型（`docs/corpus-patte
 - 同じ配置で `deferred` を一時的に外し、ハンドラ内で実行して保留した場合は一致しなかった（1回）。`#as = 2`、`#home = 0`、`#unmarked = 1` になり、第 1 tick の kill の後の存否は 1 だった。後ろの命令が、委譲前のエンティティを読んだ
 
 根拠：`packages/bridge/src/scenario/scenarios.servers.test.ts`（`scenario datapack/delegated-entity-reads`）。同時に `command-block-tick`・`runtime-command-chain` の各シナリオと `packages/runtime-host/src/deferred-chain.servers.test.ts` も 3 回通った（コミット e7da76e・f79cb01）。
+
+## 委譲した命令の成否を後ろの命令が使うチェーンと、同じ状態を読み書きするチェーン（#372）
+
+[deferred-success](../scenarios/convert/deferred-success.json) で、インパルスのチェーン（先頭が storage の書き込みで、変換器はチェーン全体をランタイムに回す）が、委譲した `kill` の成否を次の条件付きブロックと `execute store success` で使う形を、Java 26.3 で記録した（[正解データ](../scenarios/convert/deferred-success.java.json)）。チェーンの最後の `setblock` で、同じスコア（`killed ok`）を読む BE コマンドだけのチェーン（x=6）を次に起動する。別の目的変数だけを使うチェーン（x=10）も置いた。
+
+- 変換器は、先頭のチェーンに `deferred` を付け、理由を「BE に任せた命令の成否を後ろの命令が使うため、チェーン全体をその tick のコマンドブロックの後に実行する（#93 の判断2）」とした。x=6 のチェーンも「後に回したチェーンと同じ状態を読み書きするため、…（minecraft:overworld 2 -58 2 のチェーンと score ok）」として `deferred` 付きでランタイムに回し、x=10 は BE コマンドのまま残した（1回目の実行で変換レポートの `chains` を出力して確認）
+- BDS 1.26.66.1（3回連続で一致）：`killed = 1`、`stored = 1`、`stored_missing = 0`、`started = 1`、`seen = 11`、`nobody` は未設定、`other` の `native = 1` が Java と一致した。対象がいない `kill` の後の条件付きブロックは動かず、`execute store success` は BE の `successCount` から 0 と 1 を得た
+
+根拠：`packages/bridge/src/scenario/scenarios.servers.test.ts`（`scenario convert/deferred-success`）。同時に `convert/` の他の 9 シナリオと `datapack/command-block-tick`・`delegated-entity-reads`・`gimmick-door` も通った。

@@ -17,7 +17,9 @@ import {
   selectCommandGrammar,
   textFormatFor,
   RuntimeState,
+  toCommandIR,
   type CommandBlockInfo,
+  type CommandIR,
   type Datapacks,
   type CommandTreeNode,
   type MappingTables,
@@ -31,8 +33,8 @@ import {
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
 import { decompress, JavaWorld } from "./java-world.ts";
-import { compileRuntimeChain, deferredReads, groupCommandChains, type ChainDecision } from "./command-chains.ts";
-import { comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator } from "./chain-hazards.ts";
+import { compileRuntimeChain, deferredReads, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { accessesConflict, chainStateAccesses, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
 
 export interface RewriteResources {
   /** 固定サーバー（tools/servers.json）の commands.json */
@@ -97,6 +99,66 @@ const key = (dimension: string, pos: number[]) => `${dimension} ${pos.join(",")}
  * Java ワールド（ディレクトリ）のコマンドブロックを、その場で書き換える。元のワールドを残したいときはコピーに対して呼ぶ。
  * パックを作らない呼び出しではコマンド単位の書き換えだけを適用する。
  */
+const runtimeDimensions = ["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"];
+
+/**
+ * #93 decision 2: a partial tick shift is fatal. A chain deferred for a delegated command's success takes along every
+ * chain that reads or writes the same score, tag or storage, transitively, so that they keep their order after the
+ * shift. The detection is conservative and does not check whether the chains actually run in the same tick.
+ * A chain that cannot run on the runtime stays as it is; the `runtime_native_state` hazard reports it.
+ */
+function pullSharedState(
+  groups: ReturnType<typeof groupCommandChains>,
+  chains: ChainDecision[],
+  compiled: Map<number, { chain: RuntimeChain; at?: { dimension: string; pos: CommandBlockInfo["pos"] } }>,
+  seeds: readonly number[],
+  grammar: NonNullable<ReturnType<typeof worldRewriteContext>>,
+  textFormat: ReturnType<typeof textFormatFor>,
+  functions: RuntimeState,
+  datapackNative: ReadonlyMap<string, string>,
+): void {
+  const parsed = new Map<string, CommandIR | undefined>();
+  const parse = (source: string) => {
+    if (!parsed.has(source)) {
+      const result = grammar.ctx.parser.parse(source);
+      parsed.set(source, result.ok ? toCommandIR(source, result.nodes) : undefined);
+    }
+    return parsed.get(source);
+  };
+  const footprints = new Map<number, StateAccess[]>();
+  const footprint = (index: number) => {
+    let found = footprints.get(index);
+    if (!found) footprints.set(index, found = chainStateAccesses(groups[index]!.blocks, parse, functions));
+    return found;
+  };
+  const candidates = groups.map((_, index) => index).filter(index => chains[index]!.status === "native" || chains[index]!.status === "runtime" && !chains[index]!.deferred);
+  const queue = [...seeds];
+  const origin = new Map<number, { seed: number; state: string }>();
+  for (const current of queue) {
+    for (const other of candidates) {
+      if (origin.has(other) || seeds.includes(other)) continue;
+      const shared = footprint(current).find(a => footprint(other).some(b => a.state === b.state && accessesConflict(a, b)));
+      if (!shared) continue;
+      const seed = origin.get(current)?.seed ?? current;
+      origin.set(other, { seed, state: shared.state });
+      const group = groups[other]!;
+      const decision = chains[other]!;
+      if (decision.status === "native") {
+        if (!runtimeDimensions.includes(group.blocks[0].dimension)) continue;
+        const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative);
+        if ("reason" in result) continue;
+        compiled.set(other, { chain: result.chain });
+      }
+      const entry = compiled.get(other)!;
+      entry.chain = { ...entry.chain, deferred: true };
+      const head = groups[seed]!.blocks[0];
+      chains[other] = { head: decision.head, blocks: decision.blocks, status: "runtime", launcherId: `${chainLaunchPrefix}${other}`, deferred: true,
+        reason: sharedStateReason(head, shared.state), ...(entry.at ? { at: entry.at } : {}) };
+      queue.push(other);
+    }
+  }
+}
+
 export function rewriteWorldCommands(javaDir: string, res: RewriteResources, mappings?: MappingLookup): CommandRewriteReport {
   return prepareWorldCommands(javaDir, res, mappings).report;
 }
@@ -154,7 +216,10 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     results.set(key(block.dimension, block.pos), { entry, ...(native === undefined ? {} : { replacement: native }) });
   }
   const groups = groupCommandChains(blocks);
-  for (const group of groups) {
+  /** Groups that compiled to runtime chains, with the block that needed the runtime (absent when pulled in). */
+  const compiled = new Map<number, { chain: RuntimeChain; at?: { dimension: string; pos: CommandBlockInfo["pos"] } }>();
+  const successSeeds: number[] = [];
+  for (const [index, group] of groups.entries()) {
     const [first] = group.blocks;
     const head = { dimension: first.dimension, pos: first.pos };
     const sites = group.blocks.map(block => block.pos);
@@ -170,7 +235,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       chains.push({ head, blocks: sites, status: "unsupported", reason: !grammar
         ? unavailable.issues[0]!.message
         : packUnavailable });
-    } else if (!["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"].includes(first.dimension)) {
+    } else if (!runtimeDimensions.includes(first.dimension)) {
       chains.push({ head, blocks: sites, status: "unsupported", reason: "ランタイムで未対応のディメンション" });
     } else {
       const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative);
@@ -178,17 +243,28 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
         chains.push({ head, blocks: sites, status: "unsupported", reason: result.reason, at: result.at });
         continue;
       }
-      const launcherId = `${chainLaunchPrefix}${chains.length}`;
-      runtimeChains[launcherId] = result.chain;
-      chains.push({ head, blocks: sites, status: "runtime", launcherId, ...(result.deferred ? { deferred: true as const } : {}),
-        reason: result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
-        at: { dimension: unsupported.dimension, pos: unsupported.pos } });
-      for (const [index, block] of group.blocks.entries()) {
-        const location = key(block.dimension, block.pos);
-        const replacement = index === 0 ? `je2be:run "${launcherId}" ~ ~ ~ ^ ^ ^1 ${block.dimension}` : "";
-        const entry = results.get(location)?.entry ?? { dimension: block.dimension, pos: block.pos, java: block.command, status: "unchanged", issues: [] };
-        results.set(location, { entry: { ...entry, bedrock: replacement }, replacement, disable: index > 0 });
-      }
+      const at = { dimension: unsupported.dimension, pos: unsupported.pos };
+      compiled.set(index, { chain: result.chain, at });
+      if (result.deferred === "success") successSeeds.push(index);
+      chains.push({ head, blocks: sites, status: "runtime", launcherId: `${chainLaunchPrefix}${index}`, ...(result.deferred ? { deferred: true as const } : {}),
+        reason: result.deferred === "success" ? deferredSuccess : result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
+        at });
+    }
+  }
+  if (grammar && runtime && successSeeds.length) {
+    pullSharedState(groups, chains, compiled, successSeeds, grammar, textFormat, functions, datapackNative);
+  }
+  for (const [index, group] of groups.entries()) {
+    const entry = compiled.get(index);
+    const decision = chains[index]!;
+    if (!entry || decision.status !== "runtime") continue;
+    const launcherId = decision.launcherId!;
+    runtimeChains[launcherId] = entry.chain;
+    for (const [position, block] of group.blocks.entries()) {
+      const location = key(block.dimension, block.pos);
+      const replacement = position === 0 ? `je2be:run "${launcherId}" ~ ~ ~ ^ ^ ^1 ${block.dimension}` : "";
+      const existing = results.get(location)?.entry ?? { dimension: block.dimension, pos: block.pos, java: block.command, status: "unchanged", issues: [] };
+      results.set(location, { entry: { ...existing, bedrock: replacement }, replacement, disable: position > 0 });
     }
   }
   for (const dimension of dimensions) {

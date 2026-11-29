@@ -2,6 +2,7 @@
 // 変換の JSON（ConvertReport）の reason・issues を安定した警告コードと日本語の文に対応づけ、Markdown にする。
 // 作者は Java 側だけを直せる前提で書く（#117）。英語の内部の理由は Markdown にそのまま出さない。
 import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
+import { deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
 import type { ConvertReport } from "./convert.ts";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
@@ -32,6 +33,15 @@ interface Rule {
   remedy?: string;
 }
 
+const DEFERRED_EFFECT = "先頭の比較器は点灯せず、同じ tick の後のコマンドブロックからはこのチェーンの変化が見えない（BE での動作は確認していない）";
+/** ランタイムに回したチェーンの理由ごとのコード。理由の文言は command-chains.ts・command-rewrite.ts */
+function runtimeRule(chain: ChainDecision): { code: string; message: string } {
+  if (!chain.deferred) return { code: "CHAIN_RUNTIME", message: "BE のコマンド 1 個にできない命令があり、チェーン全体をランタイムで実行する（BE での動作は確認していない）" };
+  if (chain.reason === deferredSuccess) return { code: "CHAIN_RUNTIME_DEFERRED_SUCCESS", message: `BE に任せた命令の成否を後ろの命令が使うため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。成否は BE の successCount で得る。${DEFERRED_EFFECT}` };
+  if (chain.reason.startsWith(sharedStatePrefix)) return { code: "CHAIN_RUNTIME_DEFERRED_SHARED", message: `成否を待つために後に回したチェーンと同じ状態（スコア・タグ・storage）を読み書きするため、前後関係を保つようにまとめて、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
+  return { code: "CHAIN_RUNTIME_DEFERRED", message: `BE に任せた命令によるエンティティの変化を後ろの命令が読むため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
+}
+
 export const UNDECIDED = "対処は未定（変換器の対応を待つ）";
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 export const isJapanese = (text: string): boolean => JAPANESE.test(text);
@@ -50,7 +60,7 @@ const RULES: Record<WarningArea, Rule[]> = {
   ],
   chain: [
     { code: "CHAIN_SHAPE", pattern: /^チェーンの構成が未対応/, message: "チェーンのつながり方（分岐・合流・ループなど）に未対応のものがある", remedy: "Java 側でチェーンを一本道につなぎ直せるか確かめる" },
-    { code: "CHAIN_PENDING_DECISION", pattern: /^#93 の判断待ち/, message: "BE に任せた命令の成否を後段が参照しており、扱いが決まっていない" },
+    { code: "CHAIN_DELEGATED_RESULT", pattern: /^BE に任せた命令の結果の値/, message: "BE に任せた命令の結果の値を後ろの命令が使う。BE では成否の数しか得られない", remedy: "Java 側で、命令の結果の値ではなく成否（execute store success や条件付きブロック）を使う形にする" },
     { code: "CHAIN_RUNTIME_PACK", pattern: /^ランタイムパック/, message: "ランタイムパックを作れず、チェーンをランタイムで実行できない" },
     { code: "CHAIN_DIMENSION", pattern: /^ランタイムで未対応のディメンション/, message: "カスタムディメンションのチェーンはランタイムで実行できない" },
     { code: "CHAIN_CONDITIONAL", pattern: /^条件付きブロックが/, message: "条件付きブロックが、ランタイムで再現できない成否を参照する" },
@@ -190,9 +200,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       const head = site(chain.head.dimension, chain.head.pos);
       const at = chain.at ? site(chain.at.dimension, chain.at.pos) : head;
       const where = (chain.blocks.length > 1 ? `${head} から ${chain.blocks.length} 個のチェーン` : head) + (at === head ? "" : `（該当: ${at}）`);
-      if (chain.status === "runtime") add("chain", "info", where, "", javaAt.get(at), chain.deferred
-        ? { code: "CHAIN_RUNTIME_DEFERRED", message: "BE に任せた命令によるエンティティの変化を後ろの命令が読むため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。先頭の比較器は点灯せず、同じ tick の後のコマンドブロックからはこのチェーンの変化が見えない（BE での動作は確認していない）" }
-        : { code: "CHAIN_RUNTIME", message: "BE のコマンド 1 個にできない命令があり、チェーン全体をランタイムで実行する（BE での動作は確認していない）" });
+      if (chain.status === "runtime") add("chain", "info", where, chain.deferred ? chain.reason : "", javaAt.get(at), runtimeRule(chain));
       else add("chain", "action", where, chain.reason, javaAt.get(at));
     }
     for (const hazard of commands.hazards ?? []) {
