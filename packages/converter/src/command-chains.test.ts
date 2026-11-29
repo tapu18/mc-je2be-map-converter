@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { blockEntities, CommandParser, deserializeCommandIR, nbtTextRuntimeReason, MappingLookup, nbt, nbtToPlain, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
 import { expect, it } from "vitest";
-import { deferredReads } from "./command-chains.ts";
+import { deferredReads, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
 import { JavaWorld } from "./java-world.ts";
@@ -34,8 +34,9 @@ function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
       Command: nbt.string(block.command), auto: nbt.byte(1), powered: nbt.byte(1), SuccessCount: nbt.int(2),
     }))),
   }) }, "java");
-  const region = Buffer.alloc(3 * 4096);
-  region.writeUInt32BE((2 << 8) | 1, (chunkZ % 32) * 32 * 4);
+  const sectors = Math.ceil((body.length + 5) / 4096);
+  const region = Buffer.alloc((2 + sectors) * 4096);
+  region.writeUInt32BE((2 << 8) | sectors, (chunkZ % 32) * 32 * 4);
   region.writeUInt32BE(body.length + 1, 8192);
   region[8196] = 3;
   region.set(body, 8197);
@@ -86,8 +87,9 @@ it("reports native, runtime and unsupported chains at their Java coordinates", (
     expect(report.chains).toEqual([
       { head: site(0, 511), blocks: [[0, 0, 511], [0, 0, 512]], status: "runtime",
         reason: expect.stringContaining("BE コマンド 1 個"), at: site(0, 511), launcherId: "chain@0" },
-      { head: site(2, 511), blocks: [[2, 0, 511], [2, 0, 512]], status: "unsupported",
-        reason: expect.stringContaining("#93 の判断待ち"), at: site(2, 511) },
+      // #93 decision 2: the delegated `say` reports BE's successCount when the whole chain runs after the tick.
+      { head: site(2, 511), blocks: [[2, 0, 511], [2, 0, 512]], status: "runtime", deferred: true, launcherId: "chain@1",
+        reason: deferredSuccess, at: site(2, 512) },
       { head: site(4, 511), blocks: [[4, 0, 511]], status: "native", reason: expect.stringContaining("BE コマンド") },
       { head: site(6, 511), blocks: [[6, 0, 511], [6, 0, 512], [7, 0, 512]], status: "unsupported", reason: expect.stringContaining("合流") },
       // nbt 成分のテキストは、ランタイムに回すべき理由をそのまま出す（#347）
@@ -95,18 +97,19 @@ it("reports native, runtime and unsupported chains at their Java coordinates", (
       { head: site(10, 512), blocks: [[10, 0, 512], [11, 0, 512]], status: "unsupported", reason: expect.stringContaining("ループ") },
     ]);
     const chain = runtimeChains["chain@0"]!;
-    expect(Object.keys(runtimeChains)).toEqual(["chain@0"]);
+    expect(Object.keys(runtimeChains)).toEqual(["chain@0", "chain@1"]);
+    expect(runtimeChains["chain@1"]).toMatchObject({deferred: true, nativeCommands: [["say guarded", "say guarded"]]});
     expect(chain.nativeCommands).toEqual([["say delegated", "say delegated"]]);
     expect(deserializeCommandIR(chain.blocks[0]!.command!)).toMatchObject({ok: true, document: {ir: {source: "return 1"}}});
     const world = new JavaWorld(dir);
     const read = (chunkZ: number) => blockEntities(world.chunk("minecraft:overworld", 0, chunkZ)!).map(nbtToPlain);
     expect(read(31)).toEqual(expect.arrayContaining([
       expect.objectContaining({x: 0, Command: 'je2be:run "chain@0" ~ ~ ~ ^ ^ ^1 minecraft:overworld', auto: 1}),
-      expect.objectContaining({x: 2, Command: "say guarded", auto: 1}),
+      expect.objectContaining({x: 2, Command: 'je2be:run "chain@1" ~ ~ ~ ^ ^ ^1 minecraft:overworld', auto: 1}),
     ]));
     expect(read(32)).toEqual(expect.arrayContaining([
       expect.objectContaining({x: 0, Command: "", auto: 0, powered: 0, SuccessCount: 0}),
-      expect.objectContaining({x: 2, Command: "return 1", auto: 1}),
+      expect.objectContaining({x: 2, Command: "", auto: 0}),
     ]));
   } finally {
     rmSync(dir, {recursive: true, force: true});
@@ -198,6 +201,76 @@ it("defers chains whose runtime reads entities after a delegation to the writabl
     // Only the chains that read after a delegation run whole in the writable phase.
     expect(report.chains.map(chain => runtimeChains[chain.launcherId!]!.deferred ?? false))
       .toEqual([true, false, false, false, true, false, true, true, false]);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+it("defers chains that consume a delegated success and pulls in chains sharing their state (#93 decision 2, #372)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({
+      Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }),
+    }) }, "java")));
+    const holder = { type: "argument" as const, parser: "minecraft:score_holder", properties: { amount: "multiple" } };
+    const store = { type: "literal" as const, children: { score: { type: "literal" as const, children: { targets: { ...holder, children: {
+      objective: { type: "argument" as const, parser: "minecraft:objective", redirect: ["execute"] } } } } } } };
+    const tree: CommandTreeNode = { ...readTree, children: { ...readTree.children, execute: { type: "literal", children: {
+      ...readTree.children!.execute!.children, store: { type: "literal", children: { result: store, success: store } },
+    } } } };
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    const parser = new CommandParser(tree, { textFormat: "snbt" });
+    const functions = { "t:mark": ["say m"].map(source => {
+      const parsed = parser.parse(source);
+      if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+      return serializeCommandIR({ grammarVersion: fixedJavaVersion, textFormat: "snbt", ir: toCommandIR(source, parsed.nodes) });
+    }) };
+    const chain = (x: number, commands: string[]) => commands.map((command, z) => ({ x, z, command, facing: "south" as const, chain: z > 0, conditional: z > 0 && command.startsWith("scoreboard players set #killed") }));
+    writeRegion(region, 0, [
+      // The conditional block consumes the delegated kill's success.
+      ...chain(0, ["function t:mark", "kill @e[tag=v]", "scoreboard players set #killed s 1"]),
+      // BE commands only, but writes the seed's score holder: pulled in.
+      ...chain(2, ["scoreboard players set #seen s 0", "scoreboard players set #a t 1"]),
+      // Shares only `#a t` with the pulled chain: pulled in transitively.
+      ...chain(4, ["scoreboard players set #a t 2"]),
+      // Another holder of the same objective: unaffected.
+      ...chain(6, ["scoreboard players set #b u 1"]),
+      // Java's result value is not available from BE.
+      ...chain(8, ["function t:mark", "execute store result score #n r run kill @e[tag=v]"]),
+      ...chain(10, ["function t:mark", "execute store success score #ok r run kill @e[tag=v]"]),
+    ].map(block => block.x === 2 && block.z === 0 ? { ...block, command: "scoreboard players set #killed s 0" } : block));
+    const mappings = new MappingLookup({
+      schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [],
+    });
+    const {report, runtimeChains} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+      datapacks: { schemaVersion: 1, packs: [{ functions, tags: {} }] }, nativeCommands: [["say m", "say m"]],
+    });
+    const seed = "minecraft:overworld 0 0 0 のチェーンと";
+    expect(report.chains.map(chain => [chain.head.pos[0], chain.status, chain.deferred ?? false, chain.reason])).toEqual([
+      [0, "runtime", true, deferredSuccess],
+      [2, "runtime", true, `${sharedStatePrefix}（${seed} score s）`],
+      [4, "runtime", true, `${sharedStatePrefix}（${seed} score t）`],
+      [6, "native", false, expect.any(String)],
+      [8, "unsupported", false, delegatedResult],
+      [10, "runtime", true, deferredSuccess],
+    ]);
+    expect(report.chains.filter(chain => chain.status === "runtime").map(chain => runtimeChains[chain.launcherId!]!.deferred))
+      .toEqual([true, true, true, true]);
+    // The runtime evaluates scores itself, so the pulled chain delegates nothing.
+    expect(runtimeChains["chain@1"]!.nativeCommands).toEqual([]);
+    const world = new JavaWorld(dir);
+    const commands = blockEntities(world.chunk("minecraft:overworld", 0, 0)!).map(entity => nbtToPlain(entity) as Record<string, unknown>)
+      .filter(entity => entity.z === 0).map(entity => [entity.x, entity.Command]);
+    expect(commands).toEqual(expect.arrayContaining([
+      [2, 'je2be:run "chain@1" ~ ~ ~ ^ ^ ^1 minecraft:overworld'],
+      [4, 'je2be:run "chain@2" ~ ~ ~ ^ ^ ^1 minecraft:overworld'],
+      [6, 'scoreboard players set "#b" u 1'],
+    ]));
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

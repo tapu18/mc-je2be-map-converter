@@ -66,8 +66,42 @@ export function comparatorsInChunk(chunk: NbtCompound, dimension: string, defaul
 
 // ---- 状態の読み書き ----
 
-type Access = { state: string; write: boolean; /** スコアの保持者名。undefined はセレクタなどで誰でもあり得る */ holder?: string; site: HazardSite };
+export type StateAccess = { state: string; write: boolean; /** スコアの保持者名。undefined はセレクタなどで誰でもあり得る */ holder?: string; site: HazardSite };
+type Access = StateAccess;
 type Nodes = CommandIR["context"][number]["nodes"];
+
+const blockSite = (block: CommandBlockInfo, extra: Partial<HazardSite> = {}): HazardSite =>
+  ({ dimension: block.dimension, pos: block.pos, ...(block.command.trim() ? { command: block.command } : {}), ...extra });
+
+/** チェーンのブロックと、そこから呼ぶ関数が読み書きするスコア・タグ・storage。解析できない命令は数えない。 */
+export function chainStateAccesses(
+  blocks: readonly CommandBlockInfo[],
+  parse: (source: string) => CommandIR | undefined,
+  functions: RuntimeState,
+  site: (block: CommandBlockInfo, extra?: Partial<HazardSite>) => HazardSite = blockSite,
+): StateAccess[] {
+  const accesses: Access[] = [];
+  for (const block of blocks) {
+    const ir = block.command.trim() ? parse(block.command.trim()) : undefined;
+    if (!ir) continue;
+    const visited = new Set<string>();
+    const walk = (line: CommandIR, fn: string | undefined) => stateAccesses(line,
+      (state, write, holder) => accesses.push({ state, write, ...(holder === undefined ? {} : { holder }), site: site(block, fn ? { function: fn, command: line.source } : {}) }),
+      (id, tag) => {
+        for (const target of tag ? functions.functionTags.get(id) ?? [] : [id]) {
+          if (visited.has(target)) continue;
+          visited.add(target);
+          for (const next of functions.functions.get(target) ?? []) walk(next, target);
+        }
+      });
+    walk(ir, undefined);
+  }
+  return accesses;
+}
+
+/** 片方が書き、保持者が重なり得る */
+export const accessesConflict = (a: StateAccess, b: StateAccess): boolean =>
+  (a.write || b.write) && (a.holder === undefined || b.holder === undefined || a.holder === b.holder);
 
 function selectorReads(selector: EntitySelector, add: (state: string, write: boolean, holder?: string) => void) {
   for (const argument of selector.arguments) {
@@ -238,8 +272,7 @@ export function detectChainHazards(input: HazardInput): ChainHazard[] {
     parsed.set(source, ir);
     return ir;
   };
-  const site = (block: CommandBlockInfo, extra: Partial<HazardSite> = {}): HazardSite =>
-    ({ dimension: block.dimension, pos: block.pos, ...(block.command.trim() ? { command: block.command } : {}), ...extra });
+  const site = blockSite;
 
   // 1. ランタイムに回したチェーンの成否を読む箇所
   const runtimeAt = new Map<string, { chain: number; index: number }>();
@@ -295,26 +328,7 @@ export function detectChainHazards(input: HazardInput): ChainHazard[] {
   }
 
   // 2・3. 同じ状態を読み書きするチェーン
-  const footprints = input.chains.map(({ blocks }) => {
-    const accesses: Access[] = [];
-    for (const block of blocks) {
-      const ir = block.command.trim() ? parse(block.command.trim()) : undefined;
-      if (!ir) continue;
-      const visited = new Set<string>();
-      const walk = (line: CommandIR, fn: string | undefined) => stateAccesses(line,
-        (state, write, holder) => accesses.push({ state, write, ...(holder === undefined ? {} : { holder }), site: site(block, fn ? { function: fn, command: line.source } : {}) }),
-        (id, tag) => {
-          for (const target of tag ? input.functions.functionTags.get(id) ?? [] : [id]) {
-            if (visited.has(target)) continue;
-            visited.add(target);
-            for (const next of input.functions.functions.get(target) ?? []) walk(next, target);
-          }
-        });
-      walk(ir, undefined);
-    }
-    return accesses;
-  });
-  const conflicts = (a: Access, b: Access) => (a.write || b.write) && (a.holder === undefined || b.holder === undefined || a.holder === b.holder);
+  const footprints = input.chains.map(({ blocks }) => chainStateAccesses(blocks, parse, input.functions, site));
   const shared = (kind: HazardKind, members: number[], pair: (a: number, b: number) => boolean, reason: (state: string) => string) => {
     const byState = new Map<string, { chain: number; access: Access }[]>();
     for (const chain of members) for (const access of footprints[chain]!) {
@@ -324,7 +338,7 @@ export function detectChainHazards(input: HazardInput): ChainHazard[] {
     for (const [state, list] of [...byState].sort(([a], [b]) => a.localeCompare(b))) {
       const involved = new Map<string, HazardSite>();
       for (const [i, a] of list.entries()) for (const b of list.slice(i + 1)) {
-        if (a.chain === b.chain || !pair(a.chain, b.chain) || !conflicts(a.access, b.access)) continue;
+        if (a.chain === b.chain || !pair(a.chain, b.chain) || !accessesConflict(a.access, b.access)) continue;
         for (const s of [a.access.site, b.access.site]) involved.set(JSON.stringify(s), s);
       }
       if (!involved.size) continue;
