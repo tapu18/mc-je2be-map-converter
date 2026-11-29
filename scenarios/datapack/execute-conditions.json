@@ -1,12 +1,13 @@
 {
-  "description": "execute if/unless のスコア比較（5 演算子 × 大小・等しい・未設定）、data storage、function、dimension の条件を関数から評価し、成り立った条件だけスコアを立てる（#377）",
+  "description": "execute if/unless のスコア比較（5 演算子 × 大小・等しい・未設定）、data storage、function、dimension、block・blocks・loaded の条件を関数から評価し、成り立った条件だけスコアを立てる（#377）",
   "setup": [
     "scoreboard objectives add v dummy",
     "scoreboard objectives add r dummy",
     "scoreboard players set #a v 3",
     "scoreboard players set #b v 5",
     "scoreboard players set #c v 3",
-    "data modify storage probe:cond value set value {present:1b,list:[1,2]}"
+    "data modify storage probe:cond value set value {present:1b,list:[1,2]}",
+    "setblock 20 -60 20 minecraft:stone"
   ],
   "datapack": {
     "functions": {
@@ -76,6 +77,20 @@
         "execute unless dimension minecraft:the_nether run scoreboard players set unless_dimension_nether r 1",
         "execute unless dimension minecraft:overworld run scoreboard players set unless_dimension_overworld r 1",
         "execute in minecraft:the_nether if dimension minecraft:the_nether run scoreboard players set in_nether_if_nether r 1"
+      ],
+      "probe:cond/block": [
+        "execute if block 20 -60 20 minecraft:stone run scoreboard players set if_block_match r 1",
+        "execute if block 20 -60 20 minecraft:dirt run scoreboard players set if_block_mismatch r 1",
+        "execute unless block 20 -60 20 minecraft:stone run scoreboard players set unless_block_match r 1",
+        "execute unless block 20 -60 20 minecraft:dirt run scoreboard players set unless_block_mismatch r 1",
+        "execute if blocks 20 -60 20 20 -60 20 20 -60 20 all run scoreboard players set if_blocks_self r 1",
+        "execute unless blocks 20 -60 20 20 -60 20 21 -60 20 all run scoreboard players set unless_blocks_air r 1",
+        "execute if block 1000000 0 1000000 minecraft:stone run scoreboard players set if_block_unloaded r 1",
+        "execute unless block 1000000 0 1000000 minecraft:stone run scoreboard players set unless_block_unloaded r 1"
+      ],
+      "probe:cond/loaded": [
+        "execute if loaded 8 -60 8 run scoreboard players set if_loaded_spawn r 1",
+        "execute unless loaded 8 -60 8 run scoreboard players set unless_loaded_spawn r 1"
       ]
     }
   },
@@ -91,6 +106,12 @@
     },
     {
       "run": "function probe:cond/dimension"
+    },
+    {
+      "run": "function probe:cond/block"
+    },
+    {
+      "run": "function probe:cond/loaded"
     }
   ],
   "observe": {
@@ -101,5 +122,12 @@
   "bedrockRuntime": "actions",
   "requiredObservations": [
     "scores.r"
-  ]
+  ],
+  "knownDiffs": {
+    "scores.r.if_block_match": "BE のランタイムホストの readBlock が未実装で、どの位置も未読み込みとして if・unless の両方が失敗する（#470）",
+    "scores.r.unless_block_mismatch": "BE のランタイムホストの readBlock が未実装で、どの位置も未読み込みとして if・unless の両方が失敗する（#470）",
+    "scores.r.if_blocks_self": "BE のランタイムホストの readBlock が未実装で、どの位置も未読み込みとして if・unless の両方が失敗する（#470）",
+    "scores.r.unless_blocks_air": "BE のランタイムホストの readBlock が未実装で、どの位置も未読み込みとして if・unless の両方が失敗する（#470）",
+    "scores.r.if_loaded_spawn": "BE のランタイムホストに isLoaded がなく、execute if loaded を未対応として関数が止まる（#470）"
+  }
 }
