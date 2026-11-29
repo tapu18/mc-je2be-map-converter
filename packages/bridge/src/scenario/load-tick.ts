@@ -31,9 +31,9 @@ const probe = system.runInterval(() => {
 /**
  * Java runs each tick's functions before its command blocks; BE runs command blocks first. Count ticks from the first
  * one in which a converted command block launched the runtime, since BE loads its chunk later than Java starts (the
- * scenario must keep its tick function idle until then). Sample at the start of the runtime tick that follows the
- * N-th such launch, after projecting the scores its command blocks left pending: the state at the end of Java's
- * tick N. Chains moved after the command blocks (#236) have not run yet there.
+ * scenario must keep its tick function idle until then). Sample in the runtime tick that follows the N-th such launch,
+ * after projecting the scores its command blocks left pending and running the chains they moved after the command
+ * blocks (#236, #370), before `schedule` and the tick function: the state at the end of Java's tick N.
  */
 export function runBedrockTickEnd(scenario: Scenario, javaVersion: string): Promise<{ state: NormalizedState; log: string[] }> {
   return runConvertedProbe(scenario, javaVersion, ticks => `
@@ -43,22 +43,24 @@ const probe = system.runInterval(() => {
   if (!session) return;
   system.clearRun(probe);
   let launched = false, count = 0;
-  const executeRestricted = session.executeRestricted;
-  session.executeRestricted = function (...args) {
-    launched = true;
-    return executeRestricted.apply(session, args);
-  };
+  for (const name of ["executeRestricted", "queueChain"]) {
+    const launch = session[name];
+    session[name] = function (...args) {
+      launched = true;
+      return launch.apply(session, args);
+    };
+  }
   const runQueuedChains = session.runQueuedChains;
   session.runQueuedChains = function () {
     // runTick calls this once, right after syncScores and before schedule advances the tick.
     if (launched) count++;
     else if (count) throw Error("command blocks skipped a tick");
     launched = false;
+    runQueuedChains.call(session);
     if (count === ${JSON.stringify(ticks)}) {
       report(session.state.storage);
       throw Error("observed");
     }
-    return runQueuedChains.call(session);
   };
 }, 1);
 `);

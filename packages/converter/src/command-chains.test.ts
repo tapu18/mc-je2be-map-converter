@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { blockEntities, CommandParser, deserializeCommandIR, nbtTextRuntimeReason, MappingLookup, nbt, nbtToPlain, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
 import { expect, it } from "vitest";
-import { readAfterDelegation } from "./command-chains.ts";
+import { deferredReads } from "./command-chains.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
 import { JavaWorld } from "./java-world.ts";
@@ -133,7 +133,7 @@ const readTree: CommandTreeNode = { type: "root", children: {
   } },
 } };
 
-it("reports chains whose runtime reads come after a deferred delegation (#364)", () => {
+it("defers chains whose runtime reads entities after a delegation to the writable phase (#364, #370)", () => {
   const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
   try {
     const region = join(dir, "region");
@@ -179,22 +179,25 @@ it("reports chains whose runtime reads come after a deferred delegation (#364)",
     const mappings = new MappingLookup({
       schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [],
     });
-    const {report} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+    const {report, runtimeChains} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
       datapacks: { schemaVersion: 1, packs: [{ functions, tags: {} }] },
       nativeCommands: [[kill, kill], [summon, summon], ["kill @e[tag=h]", "kill @e[tag=h]"], ["say hi", "say hi"],
         ["setblock 0 0 0 minecraft:stone", "setblock 0 0 0 stone"], ["setblock 0 0 0 minecraft:stone destroy", "setblock 0 0 0 stone destroy"]],
     });
     expect(report.chains.map(chain => [chain.head.pos[0], chain.status, chain.reason])).toEqual([
-      [0, "unsupported", readAfterDelegation],
-      [2, "runtime", expect.any(String)],
-      [4, "runtime", expect.any(String)],
-      [6, "runtime", expect.any(String)],
-      [8, "unsupported", readAfterDelegation],
-      [10, "runtime", expect.any(String)],
-      [12, "unsupported", readAfterDelegation],
-      [14, "unsupported", readAfterDelegation],
-      [16, "runtime", expect.any(String)],
+      [0, "runtime", deferredReads],
+      [2, "runtime", expect.not.stringMatching(deferredReads)],
+      [4, "runtime", expect.not.stringMatching(deferredReads)],
+      [6, "runtime", expect.not.stringMatching(deferredReads)],
+      [8, "runtime", deferredReads],
+      [10, "runtime", expect.not.stringMatching(deferredReads)],
+      [12, "runtime", deferredReads],
+      [14, "runtime", deferredReads],
+      [16, "runtime", expect.not.stringMatching(deferredReads)],
     ]);
+    // Only the chains that read after a delegation run whole in the writable phase.
+    expect(report.chains.map(chain => runtimeChains[chain.launcherId!]!.deferred ?? false))
+      .toEqual([true, false, false, false, true, false, true, true, false]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

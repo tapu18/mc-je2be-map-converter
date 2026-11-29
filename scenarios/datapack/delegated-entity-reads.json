@@ -1,0 +1,40 @@
+{
+  "description": "変換したランタイムのチェーンで、委譲した kill・tag・tp の結果を、呼び出した関数の後ろの行と、チェーンの後ろのブロックが読む（#370）。変換器はチェーン全体をその tick のコマンドブロックの後に移し、委譲をその場で実行する。関数は毎 tick、印を外して元の位置に戻すので、チェーンの読み取りは毎 tick 同じになる。kill の前後の存否は tick ごとに storage に記録する",
+  "setup": [
+    "scoreboard objectives add reads dummy",
+    "data modify storage m2:reads trace set value []",
+    "summon minecraft:armor_stand 16.5 -60 20.5 {Tags:[\"d_kill\"],NoGravity:1b}",
+    "summon minecraft:armor_stand 20.5 -60 20.5 {Tags:[\"d_keep\"],NoGravity:1b}"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:reads/reset": [
+        "execute store result storage m2:reads trace[-1].before int 1 if entity @e[tag=d_kill]",
+        "kill @e[tag=d_kill]",
+        "execute store result storage m2:reads trace[-1].after int 1 if entity @e[tag=d_kill]",
+        "tag @e[tag=d_keep] remove d_marked",
+        "execute store result score #unmarked reads if entity @e[tag=d_marked]",
+        "tp @e[tag=d_keep] 20.5 -60 20.5",
+        "execute store result score #home reads if entity @e[tag=d_keep,x=20.5,y=-60,z=20.5,distance=..0.5]"
+      ]
+    },
+    "functionTags": {}
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [8, -60, 8], "kind": "repeat", "facing": "east", "command": "data modify storage m2:reads trace append value {}" },
+        { "pos": [9, -60, 8], "kind": "chain", "facing": "east", "command": "function m2:reads/reset" },
+        { "pos": [10, -60, 8], "kind": "chain", "facing": "east", "command": "tag @e[tag=d_keep] add d_marked" },
+        { "pos": [11, -60, 8], "kind": "chain", "facing": "east", "command": "execute store result score #marked reads if entity @e[tag=d_marked]" },
+        { "pos": [12, -60, 8], "kind": "chain", "facing": "east", "command": "tp @e[tag=d_marked] 28.5 -60 20.5" },
+        { "pos": [13, -60, 8], "kind": "chain", "facing": "east", "command": "execute store result score #moved reads if entity @e[tag=d_marked,x=28.5,y=-60,z=20.5,distance=..0.5]" },
+        { "pos": [14, -60, 8], "kind": "chain", "facing": "east", "command": "execute as @e[tag=d_marked] run scoreboard players add #as reads 1" }
+      ]
+    },
+    { "ticks": 3 }
+  ],
+  "observe": { "scores": ["reads"], "storage": ["m2:reads"] },
+  "bedrockRuntime": "tick-end",
+  "requiredObservations": ["scores.reads", "storage.m2:reads"]
+}

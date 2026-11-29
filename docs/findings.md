@@ -692,3 +692,13 @@ BDS 1.26.66.1 で、配布マップの関数の上位の型（`docs/corpus-patte
 - BE ではコマンドブロックのチャンクが読み込まれる（シナリオの ticking area の追加）前にランタイムが数 tick 進んだ。起動直後のずれとして扱い、シナリオ側で tick 関数を待たせた。ずれを補正する処理は入れていない
 
 根拠：`packages/bridge/src/scenario/scenarios.servers.test.ts`（`scenario datapack/command-block-tick`）。Node では `packages/runtime-host/src/pending.data.test.ts` が、同じ tick の別の起動からの読み取りと、起動の合間に BE のコマンドが変えたスコアの取り込みを確かめる。
+
+## 委譲したエンティティの変化を後ろの命令が読むチェーン（#370）
+
+[delegated-entity-reads](../scenarios/datapack/delegated-entity-reads.json) で、反復コマンドブロックのチェーン（先頭が storage の追記で、変換器はチェーン全体をランタイムに回す）が、呼び出した関数の中で委譲した `kill`・`tag … remove`・`tp` の結果を同じ関数の後ろの行から読み、チェーンの後ろのブロックで委譲した `tag … add`・`tp` の結果を後ろのブロックの `execute if entity`・`execute as` で読む形を、Java 26.3 で記録した（[正解データ](../scenarios/datapack/delegated-entity-reads.java.json)）。
+
+- 変換器は、このチェーンに `deferred` を付けた（レポートの理由は「委譲したエンティティの変化を後ろの命令が読むため、チェーン全体をその tick のコマンドブロックの後に実行する」）
+- BDS 1.26.66.1（`bedrockRuntime: "tick-end"`、3回連続で一致）：3 tick の終わりのスコア（`#as = 3`、`#marked`・`#moved`・`#home = 1`、`#unmarked = 0`）と、tick ごとの kill の前後の存否（第 1 tick は前 1・後 0、以後は 0・0）が Java と一致した。tick-end の観測は、キューに移したチェーンの実行の後、`schedule`・tick 関数の前に行う
+- 同じ配置で `deferred` を一時的に外し、ハンドラ内で実行して保留した場合は一致しなかった（1回）。`#as = 2`、`#home = 0`、`#unmarked = 1` になり、第 1 tick の kill の後の存否は 1 だった。後ろの命令が、委譲前のエンティティを読んだ
+
+根拠：`packages/bridge/src/scenario/scenarios.servers.test.ts`（`scenario datapack/delegated-entity-reads`）。同時に `command-block-tick`・`runtime-command-chain` の各シナリオと `packages/runtime-host/src/deferred-chain.servers.test.ts` も 3 回通った（コミット e7da76e・f79cb01）。
