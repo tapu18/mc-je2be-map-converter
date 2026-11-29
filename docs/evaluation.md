@@ -67,6 +67,12 @@ JE 26.3 → Chunker 1.21.0 → BDS 1.26.63.1で同シナリオのJava・BEテス
 JE 26.3 → BDS 1.26.66.1 のランタイムで3回連続同じ結果（2026-11-29）。`with entity` の追加報酬は、マーカーが変換で置かれず
 不成立（#465）。変換レポートは `entities.skipped` でマーカーを事前に警告していた。
 
+`evaluations/gimmick-vault.observed.json` は自作の `scenarios/convert/gimmick-vault.json`（#375）に対応する。
+コマンドブロックからランタイムを起動する金庫の仕掛けを、ボタンのチェーン・途中の成否を読む比較器・tick 関数の開扉・リピートの受け取り・BE コマンドのままの監視の5ギミックに分けた。
+JE 26.3 → Chunker 1.21.0 → BDS 1.26.66.1 で3回連続同じ結果（2026-11-29）。自動成立率 2/5、警告捕捉率 1/3。
+比較器の不成立は変換レポートの `runtime_success_read` が事前に警告していた。`run` のない `if data storage` の store（#467）と、`return` のない関数の成否（#468）は警告がなかった。
+BE コマンドのままのリピートには `runtime_native_state` の警告が出たが、結果は Java と一致した。
+
 `evaluations/required-gate.illustrative.json` は、必須の表示・クリックギミックが未検証で進行を保証できない
 状況を示す説明用の例。実マップの不具合を観測した記録ではない。ボタンへの置換は未実証の手修正候補として
 記録する。成立率はnull、必須ギミックはblockersに残り、clearConfirmedはfalseとなる。

@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "mapId": "self-authored/gimmick-vault",
+  "kind": "observed",
+  "scope": "server-scenario",
+  "staticReport": null,
+  "completion": {
+    "status": "unverified",
+    "evidence": []
+  },
+  "gimmicks": [
+    {
+      "id": "button-chain",
+      "scenario": "convert/gimmick-vault",
+      "start": "scenarios/convert/gimmick-vault.json のコマンドブロック・比較器・データパックを置いた Java ワールド（tick 停止、レッドストーンブロックを置く前）",
+      "steps": [
+        "convertWorld で変換する",
+        "変換先を BDS で開き、(6,-58,1) にレッドストーンブロックを置いて 10 tick 待つ"
+      ],
+      "successCriteria": [
+        "レッドストーンで起動したインパルスのチェーン（storage を使うためランタイムに回る）が #pressed=1、storage の code=7 を読んで #code=7、条件付きで #armed を立てる",
+        "チェーンの先頭を読む比較器が (4,-58,2) を起動し、lamp の #head=1"
+      ],
+      "requiredFeatures": [
+        "コマンドブロックからの起動口（je2be:run）",
+        "チェーン内の条件付きブロック",
+        "data modify storage・execute store result … run data get storage",
+        "先頭の成否を読む比較器"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
+        "scenarios/convert/gimmick-vault.java.json",
+        "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
+        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "success-comparator",
+      "scenario": "convert/gimmick-vault",
+      "start": "scenarios/convert/gimmick-vault.json のコマンドブロック・比較器・データパックを置いた Java ワールド（tick 停止、レッドストーンブロックを置く前）",
+      "steps": [
+        "convertWorld で変換する",
+        "変換先を BDS で開き、(6,-58,1) にレッドストーンブロックを置いて 10 tick 待つ"
+      ],
+      "successCriteria": [
+        "チェーンの4個目（execute if score #code vault matches 7）を読む比較器が (4,-58,5) を起動し、lamp の #code=1"
+      ],
+      "requiredFeatures": [
+        "ランタイムに回したチェーンの途中の成否を読む比較器"
+      ],
+      "required": true,
+      "status": "failed",
+      "evidence": [
+        "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
+        "scenarios/convert/gimmick-vault.java.json",
+        "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
+        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+      ],
+      "knownDiffs": [
+        "scores.lamp.#code: BE ではチェーンの 2 個目以降を無効化するので比較器が点灯しない（design.md 5.5）"
+      ],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [
+        {
+          "id": "hazard-success-read-5-58-5",
+          "location": "変換レポート commands.hazards（runtime_success_read、比較器 5 -58 5、チェーンの先頭 6 -58 2）",
+          "message": "比較器が、ランタイムに回したチェーンの 2 個目以降のブロックを読む。BE ではこのブロックを無効化するため、比較器は点灯しない"
+        }
+      ],
+      "failures": [
+        {
+          "location": "比較器 5 -58 5（入力 6 -58 5）",
+          "reason": "ランタイムに回したチェーンの 2 個目以降は BE で無効化され、成否を持たない。比較器が点灯せず (4,-58,5) が動かない",
+          "priorWarningIds": [
+            "hazard-success-read-5-58-5"
+          ],
+          "warningAssessment": "warned"
+        }
+      ]
+    },
+    {
+      "id": "tick-open",
+      "scenario": "convert/gimmick-vault",
+      "start": "scenarios/convert/gimmick-vault.json のコマンドブロック・比較器・データパックを置いた Java ワールド（tick 停止、レッドストーンブロックを置く前）",
+      "steps": [
+        "convertWorld で変換する",
+        "変換先を BDS で開き、(6,-58,1) にレッドストーンブロックを置いて 10 tick 待つ"
+      ],
+      "successCriteria": [
+        "tick 関数がコマンドブロックの書いた #armed=1 を次の tick で読み、#armed=2・#openedWith=7・#opened=1 を書く",
+        "storage の state=\"open\" を `execute store success … if data storage` で確かめ、#stateOpen=1"
+      ],
+      "requiredFeatures": [
+        "tick タグ",
+        "コマンドブロック → tick 関数のスコアの依存",
+        "run のない execute store … if data storage"
+      ],
+      "required": true,
+      "status": "failed",
+      "evidence": [
+        "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
+        "scenarios/convert/gimmick-vault.java.json",
+        "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
+        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+      ],
+      "knownDiffs": [
+        "scores.vault.#stateOpen: ランタイムが run のない execute store … if data storage を missing command で失敗させる（#467）"
+      ],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": [
+        {
+          "location": "m3:vault/tick の 5 行目 `execute store success score #stateOpen vault if data storage m3:vault {state:\"open\"}`",
+          "reason": "ランタイムが末尾の data 条件の結果を返さず missing command で失敗し、store を書かない（#467）。変換器は行をランタイム対応と判定し、診断を出さない。同じ関数の他の行と #armed の依存は Java と一致",
+          "priorWarningIds": [],
+          "warningAssessment": "missed"
+        }
+      ]
+    },
+    {
+      "id": "repeat-ack",
+      "scenario": "convert/gimmick-vault",
+      "start": "scenarios/convert/gimmick-vault.json のコマンドブロック・比較器・データパックを置いた Java ワールド（tick 停止、レッドストーンブロックを置く前）",
+      "steps": [
+        "convertWorld で変換する",
+        "変換先を BDS で開き、(6,-58,1) にレッドストーンブロックを置いて 10 tick 待つ"
+      ],
+      "successCriteria": [
+        "常時実行のリピート（関数を呼ぶためランタイムに回る）が tick 関数の書いた #opened=1 を読み、m3:vault/ack で #opened=2・#acks=1・#ackPressed=1・#ackCode=7（コマンドブロックが書いた storage）を書く",
+        "return のない関数を呼んだので、後ろの条件付きブロックは動かず #ackChain は未設定"
+      ],
+      "requiredFeatures": [
+        "常時実行のリピートからの起動口",
+        "tick 関数 → コマンドブロックのスコアの依存",
+        "コマンドブロックから呼ぶ関数",
+        "run function の成否と条件付きブロック"
+      ],
+      "required": true,
+      "status": "failed",
+      "evidence": [
+        "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
+        "scenarios/convert/gimmick-vault.java.json",
+        "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
+        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+      ],
+      "knownDiffs": [
+        "scores.vault.#ackChain: ランタイムが return のない関数を成功とみなし、条件付きブロックが動く（#468）"
+      ],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": [
+        {
+          "location": "リピート 14 -58 2 の `execute if score #opened vault matches 1 run function m3:vault/ack` と条件付き 14 -58 3",
+          "reason": "ランタイムは return のない関数の呼び出しを成功（結果は行数）として後段に渡すが、Java は成否を伝えない。BE だけ #ackChain=1 になる（#468）。関数の中の書き込みは Java と一致",
+          "priorWarningIds": [],
+          "warningAssessment": "missed"
+        }
+      ]
+    },
+    {
+      "id": "native-watch",
+      "scenario": "convert/gimmick-vault",
+      "start": "scenarios/convert/gimmick-vault.json のコマンドブロック・比較器・データパックを置いた Java ワールド（tick 停止、レッドストーンブロックを置く前）",
+      "steps": [
+        "convertWorld で変換する",
+        "変換先を BDS で開き、(6,-58,1) にレッドストーンブロックを置いて 10 tick 待つ"
+      ],
+      "successCriteria": [
+        "BE コマンドのまま残るリピート（18,-58,2）が、ランタイムのチェーンと tick 関数が書いた #armed=2 を読み、条件付きで lamp の #native=1"
+      ],
+      "requiredFeatures": [
+        "ランタイムの書き込みの BE スコアボードへの投影",
+        "ランタイムと BE コマンドのチェーンの共有状態"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
+        "scenarios/convert/gimmick-vault.java.json",
+        "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
+        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [
+        {
+          "id": "hazard-shared-state-6-58-6",
+          "location": "変換レポート commands.hazards（runtime_native_state、6 -58 6 と 18 -58 2、score vault）",
+          "message": "ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きする。同じ tick に動くと、ランタイムの書き込みは次の tick の先頭まで BE に反映されず、読む順序が Java と変わり得る"
+        }
+      ],
+      "failures": []
+    }
+  ]
+}
