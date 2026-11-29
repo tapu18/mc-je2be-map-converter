@@ -1,0 +1,18 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ok": {
+        "stored": 1,
+        "killed": 1,
+        "seen": 11,
+        "started": 1,
+        "stored_missing": 0
+      },
+      "other": {
+        "native": 1
+      }
+    },
+    "entities": {}
+  }
+}
