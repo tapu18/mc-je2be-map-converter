@@ -1,0 +1,159 @@
+import { CommandParser, RuntimeState, toCommandIR, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
+import { describe, expect, it } from "vitest";
+import { detectChainHazards, type Comparator, type HazardInput } from "./chain-hazards.ts";
+import type { ChainDecision } from "./command-chains.ts";
+
+// commands.json と同じ形の小さな木（本物の木での確認は packages/bridge/src/chain-hazards.servers.test.ts）
+const arg = (parser: string, extra: Partial<CommandTreeNode> = {}): CommandTreeNode => ({ type: "argument", parser, ...extra });
+const lit = (extra: Partial<CommandTreeNode> = {}): CommandTreeNode => ({ type: "literal", ...extra });
+const entities = { type: "entities", amount: "multiple" };
+const tail: Partial<CommandTreeNode> = { redirect: ["execute"] };
+const holder = (children: Record<string, CommandTreeNode>) => arg("minecraft:score_holder", { children });
+const ifScore = arg("minecraft:objective", { children: { matches: lit({ children: { range: arg("minecraft:int_range", { executable: true, ...tail }) } }) } });
+const tree: CommandTreeNode = { type: "root", children: {
+  say: lit({ children: { message: arg("minecraft:message", { executable: true }) } }),
+  function: lit({ children: { name: arg("minecraft:function", { executable: true }) } }),
+  tag: lit({ children: { targets: arg("minecraft:entity", { properties: entities, children: {
+    add: lit({ children: { name: arg("brigadier:string", { executable: true, properties: { type: "word" } }) } }),
+  } }) } }),
+  scoreboard: lit({ children: { players: lit({ children: {
+    set: lit({ children: { targets: holder({ objective: arg("minecraft:objective", { children: { score: arg("brigadier:integer", { executable: true }) } }) }) } }),
+    get: lit({ children: { target: holder({ objective: arg("minecraft:objective", { executable: true }) }) } }),
+  } }) } }),
+  setblock: lit({ children: { pos: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_state", { executable: true }) } }) } }),
+  fill: lit({ children: { from: arg("minecraft:block_pos", { children: { to: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_state", { executable: true }) } }) } }) } }),
+  data: lit({ children: {
+    get: lit({ children: { storage: lit({ children: { target: arg("minecraft:resource_location", { executable: true }) } }) } }),
+    merge: lit({ children: {
+      block: lit({ children: { target: arg("minecraft:block_pos", { children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }) } }),
+      storage: lit({ children: { target: arg("minecraft:resource_location", { children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }) } }),
+    } }),
+  } }),
+  execute: lit({ children: {
+    as: lit({ children: { targets: arg("minecraft:entity", { properties: entities, ...tail }) } }),
+    positioned: lit({ children: { pos: arg("minecraft:vec3", tail) } }),
+    if: lit({ children: { score: lit({ children: { target: holder({ targetObjective: ifScore }) } }) } }),
+    run: lit(),
+  } }),
+} };
+const parser = new CommandParser(tree, { textFormat: "json" });
+
+const block = (pos: [number, number, number], command: string, extra: Partial<CommandBlockInfo> = {}): CommandBlockInfo =>
+  ({ dimension: "minecraft:overworld", pos, kind: "impulse", facing: "east", conditional: false, auto: false, command, trackOutput: true, ...extra });
+const decision = (blocks: CommandBlockInfo[], status: ChainDecision["status"], extra: Partial<ChainDecision> = {}): ChainDecision =>
+  ({ head: { dimension: blocks[0]!.dimension, pos: blocks[0]!.pos }, blocks: blocks.map(b => b.pos), status, reason: "", ...extra });
+const chain = (blocks: CommandBlockInfo[], status: ChainDecision["status"], extra: Partial<ChainDecision> = {}) => ({ blocks, decision: decision(blocks, status, extra) });
+
+function detect(chains: ReturnType<typeof chain>[], comparators: Comparator[] = [], functions = new RuntimeState()) {
+  const input: HazardInput = { blocks: chains.flatMap(c => c.blocks), chains, comparators, parser, functions };
+  return detectChainHazards(input);
+}
+
+describe("ランタイムに回したチェーンの成否を読む箇所", () => {
+  // 東向きのチェーン: (0,0,0) 先頭、(1,0,0) 後続
+  const runtime = (deferred = false) => chain([block([0, 0, 0], "say a"), block([1, 0, 0], "say b", { kind: "chain" })], "runtime", deferred ? { deferred: true } : {});
+
+  it("無効化した後続を読む比較器を検出する", () => {
+    // facing は入力側を向く。西向きの比較器 (2,0,0) は (1,0,0) を読む
+    expect(detect([runtime()], [{ dimension: "minecraft:overworld", pos: [2, 0, 0], facing: "west" }])).toMatchObject([
+      { kind: "runtime_success_read", at: { pos: [2, 0, 0] }, related: [{ pos: [0, 0, 0] }] },
+    ]);
+  });
+
+  it("後に回したチェーンの先頭を読む比較器を検出し、そうでない先頭や逆向きは検出しない", () => {
+    const north: Comparator = { dimension: "minecraft:overworld", pos: [0, 0, 1], facing: "north" };
+    expect(detect([runtime(true)], [north])).toMatchObject([{ kind: "runtime_success_read", at: { pos: [0, 0, 1] } }]);
+    expect(detect([runtime()], [north])).toEqual([]);
+    expect(detect([runtime()], [{ dimension: "minecraft:overworld", pos: [2, 0, 0], facing: "east" }])).toEqual([]);
+    expect(detect([chain([block([0, 0, 0], "say a"), block([1, 0, 0], "say b", { kind: "chain" })], "native")], [{ dimension: "minecraft:overworld", pos: [2, 0, 0], facing: "west" }])).toEqual([]);
+  });
+
+  it("チェーンの外から後続の成否を読む条件付きブロックを検出する", () => {
+    // (1,0,1) の北向きの条件付きブロックは、背後の (1,0,2) ではなく、南向きなら (1,0,0) を読む
+    const reader = chain([block([1, 0, 1], "say c", { facing: "south", conditional: true })], "native");
+    expect(detect([runtime(), reader])).toMatchObject([{ kind: "runtime_success_read", at: { pos: [1, 0, 1], command: "say c" } }]);
+    const elsewhere = chain([block([1, 0, 1], "say c", { facing: "north", conditional: true })], "native");
+    expect(detect([runtime(), elsewhere])).toEqual([]);
+    // チェーンの中の条件付きブロックは振り分けで扱う
+    expect(detect([chain([block([0, 0, 0], "say a"), block([1, 0, 0], "say b", { kind: "chain", conditional: true })], "runtime")])).toEqual([]);
+  });
+});
+
+describe("ランタイムと BE のチェーンが同じ状態を読み書きする箇所", () => {
+  it("ランタイムが書き、BE が読むスコアを検出する", () => {
+    const hazards = detect([
+      chain([block([0, 0, 0], "scoreboard players set #t s 1")], "runtime"),
+      chain([block([0, 0, 5], "execute if score #t s matches 1 run say hi")], "native"),
+    ]);
+    expect(hazards).toMatchObject([{ kind: "runtime_native_state", state: "score s", at: { pos: [0, 0, 0] }, related: [{ pos: [0, 0, 5] }] }]);
+  });
+
+  it("関数の中の書き込みを、呼んだブロックと関数のパスで示す", () => {
+    const functions = new RuntimeState();
+    const source = "tag @s add ready";
+    functions.functions.set("demo:mark", [toCommandIR(source, (parser.parse(source) as { ok: true; nodes: never }).nodes)]);
+    const hazards = detect([
+      chain([block([0, 0, 0], "function demo:mark")], "runtime"),
+      chain([block([0, 0, 5], "execute as @e[tag=ready] run say hi")], "native"),
+    ], [], functions);
+    expect(hazards).toMatchObject([{ kind: "runtime_native_state", state: "tag ready", at: { pos: [0, 0, 0], function: "demo:mark", command: source } }]);
+  });
+
+  it("読むだけ、別の保持者、同じ側どうしは検出しない", () => {
+    expect(detect([
+      chain([block([0, 0, 0], "scoreboard players get #t s")], "runtime"),
+      chain([block([0, 0, 5], "execute if score #t s matches 1 run say hi")], "native"),
+    ])).toEqual([]);
+    expect(detect([
+      chain([block([0, 0, 0], "scoreboard players set #a s 1")], "runtime"),
+      chain([block([0, 0, 5], "execute if score #b s matches 1 run say hi")], "native"),
+    ])).toEqual([]);
+    expect(detect([
+      chain([block([0, 0, 0], "scoreboard players set #t s 1")], "native"),
+      chain([block([0, 0, 5], "execute if score #t s matches 1 run say hi")], "native"),
+    ])).toEqual([]);
+  });
+});
+
+describe("チャンクをまたぐリピートチェーンが同じ状態を読み書きする箇所", () => {
+  const repeat = (pos: [number, number, number], command: string) => chain([block(pos, command, { kind: "repeat", auto: true })], "native");
+
+  it("別のチャンクのリピートどうしを検出する", () => {
+    expect(detect([repeat([0, 0, 0], "data merge storage demo:s {a:1b}"), repeat([16, 0, 0], "data get storage demo:s")])).toMatchObject([
+      { kind: "repeat_chunk_state", state: "storage demo:s", at: { pos: [0, 0, 0] }, related: [{ pos: [16, 0, 0] }] },
+    ]);
+  });
+
+  it("同じチャンク、インパルス、読むだけのものは検出しない", () => {
+    expect(detect([repeat([0, 0, 0], "data merge storage demo:s {a:1b}"), repeat([15, 0, 15], "data get storage demo:s")])).toEqual([]);
+    expect(detect([repeat([0, 0, 0], "data merge storage demo:s {a:1b}"), chain([block([16, 0, 0], "data get storage demo:s")], "native")])).toEqual([]);
+    expect(detect([repeat([0, 0, 0], "data get storage demo:s"), repeat([16, 0, 0], "data get storage demo:s")])).toEqual([]);
+  });
+});
+
+describe("コマンドブロックを書き換えるコマンド", () => {
+  const one = (command: string, others: CommandBlockInfo[] = []) => detect([chain([block([0, 0, 0], command)], "native"), ...others.map(b => chain([b], "native"))])
+    .filter(h => h.kind === "command_block_write");
+
+  it("コマンドブロックの位置や項目を書き換えるものを検出する", () => {
+    expect(one("data merge block ~ ~1 ~ {auto:1b}")).toMatchObject([{ at: { pos: [0, 0, 0], command: "data merge block ~ ~1 ~ {auto:1b}" } }]);
+    expect(one("data merge block 5 0 0 {Text:1b}", [block([5, 0, 0], "say x")])).toMatchObject([{ reason: "コマンドブロックの NBT を書き換える" }]);
+    expect(one("setblock ~ ~1 ~ minecraft:command_block")).toMatchObject([{ reason: expect.stringContaining("コマンドブロックを置く") }]);
+    expect(one("setblock ~5 ~ ~ minecraft:air", [block([5, 0, 0], "say x")])).toHaveLength(1);
+    expect(one("fill 4 0 0 6 0 0 minecraft:air", [block([5, 0, 0], "say x")])).toHaveLength(1);
+  });
+
+  it("関数の中のものはパスで示す", () => {
+    const functions = new RuntimeState();
+    const source = "data merge block 1 2 3 {Command:\"say hi\"}";
+    functions.functions.set("demo:edit", [toCommandIR(source, (parser.parse(source) as { ok: true; nodes: never }).nodes)]);
+    expect(detect([], [], functions)).toMatchObject([{ kind: "command_block_write", at: { function: "demo:edit", command: source } }]);
+  });
+
+  it("コマンドブロックでないブロックや、位置が決まらないものは検出しない", () => {
+    expect(one("data merge block ~ ~1 ~ {Text:1b}")).toEqual([]);
+    expect(one("setblock ~5 ~ ~ minecraft:air")).toEqual([]);
+    expect(one("execute positioned 5 0 0 run setblock ~ ~ ~ minecraft:air", [block([5, 0, 0], "say x")])).toEqual([]);
+    expect(one("fill 6 0 0 8 0 0 minecraft:air", [block([5, 0, 0], "say x")])).toEqual([]);
+  });
+});

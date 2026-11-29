@@ -32,6 +32,7 @@ import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
 import { decompress, JavaWorld } from "./java-world.ts";
 import { compileRuntimeChain, deferredReads, groupCommandChains, type ChainDecision } from "./command-chains.ts";
+import { comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator } from "./chain-hazards.ts";
 
 export interface RewriteResources {
   /** 固定サーバー（tools/servers.json）の commands.json */
@@ -85,6 +86,8 @@ export interface CommandRewriteReport {
   /** ネイティブ書き換えの結果、警告とランタイムへの差し替え */
   commandBlocks: CommandBlockRewrite[];
   chains: ChainDecision[];
+  /** design.md 5.5 の静的な警告（#371） */
+  hazards: ChainHazard[];
 }
 
 const num = (t: ReturnType<typeof child>): number => (t && typeof t.value === "number" ? t.value : NaN);
@@ -127,9 +130,11 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   }
   const datapackNative = new Map(runtime?.nativeCommands);
   const blocks: CommandBlockInfo[] = [];
+  const comparators: Comparator[] = [];
   const dimensions = world.dimensions();
   for (const dimension of dimensions) for (const chunk of world.chunks(dimension)) {
     blocks.push(...commandBlocksInChunk(chunk, dimension, ctx?.blockDefaults));
+    comparators.push(...comparatorsInChunk(chunk, dimension, ctx?.blockDefaults));
   }
   const results = new Map<string, { entry: CommandBlockRewrite; replacement?: string; disable?: boolean }>();
   const rewritten = new Map<string, RewriteResult>();
@@ -148,7 +153,8 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     if (native !== undefined) entry.bedrock = native;
     results.set(key(block.dimension, block.pos), { entry, ...(native === undefined ? {} : { replacement: native }) });
   }
-  for (const group of groupCommandChains(blocks)) {
+  const groups = groupCommandChains(blocks);
+  for (const group of groups) {
     const [first] = group.blocks;
     const head = { dimension: first.dimension, pos: first.pos };
     const sites = group.blocks.map(block => block.pos);
@@ -217,5 +223,9 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       if (out) writeFileSync(file, out);
     }
   }
-  return { report: { textFormat, counts, commandBlocks, chains }, runtimeChains };
+  const hazards = detectChainHazards({
+    blocks, comparators, parser: ctx?.parser, functions,
+    chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
+  });
+  return { report: { textFormat, counts, commandBlocks, chains, hazards }, runtimeChains };
 }

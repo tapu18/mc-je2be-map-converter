@@ -1,6 +1,7 @@
 // 作者が読む変換レポート（design.md 5.11、#351）。
 // 変換の JSON（ConvertReport）の reason・issues を安定した警告コードと日本語の文に対応づけ、Markdown にする。
 // 作者は Java 側だけを直せる前提で書く（#117）。英語の内部の理由は Markdown にそのまま出さない。
+import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
 import type { ConvertReport } from "./convert.ts";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
@@ -113,6 +114,43 @@ const FUNCTION_DIRECTORY = /^(tags\/)?functions?$/;
 const fmt = (n: number): string => Number.isInteger(n) ? String(n) : n.toFixed(2);
 const site = (dimension: string, pos: readonly number[]): string => `${dimension} (${pos.map(fmt).join(", ")})`;
 
+/** design.md 5.5 の静的な警告（#371）のコードと対処 */
+export const HAZARD_RULES: Record<HazardKind, { code: string; severity: WarningSeverity; message: string; remedy: string }> = {
+  runtime_success_read: {
+    code: "CHAIN_SUCCESS_READ", severity: "action",
+    message: "ランタイムに回したチェーンの成否を、比較器やチェーンの外の条件付きブロックが読む",
+    remedy: "Java 側で、成否をスコアなどに記録し、比較器や条件付きブロックの代わりにその値を読む",
+  },
+  runtime_native_state: {
+    code: "CHAIN_SHARED_STATE", severity: "caution",
+    message: "ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きし、同じ tick に動くと前後関係が変わり得る",
+    remedy: "Java 側で、同じ状態を読み書きするチェーンを 1 本にまとめる",
+  },
+  repeat_chunk_state: {
+    code: "CHAIN_REPEAT_CHUNK_ORDER", severity: "caution",
+    message: "別々のチャンクにあるリピートチェーンが同じ状態を読み書きし、同じ tick の中の実行順が定まらない",
+    remedy: "Java 側で、同じ状態を読み書きするリピートチェーンを 1 本にまとめる",
+  },
+  command_block_write: {
+    code: "CMD_WRITES_COMMAND_BLOCK", severity: "caution",
+    message: "コマンドブロックを書き換える・置く・複製するコマンドで、変換後のコマンドブロックと食い違い得る",
+    remedy: "Java 側で、コマンドブロックを書き換えずに、スコアやタグで動作を切り替える",
+  },
+};
+
+const hazardSite = (s: HazardSite): string => [
+  s.dimension && s.pos ? site(s.dimension, s.pos) : undefined,
+  s.function ? `関数 ${s.function}` : undefined,
+].filter(Boolean).join(" の ");
+
+/** 警告の「どこが」。関係する箇所は数が多くなり得るので 3 箇所まで書く。 */
+function hazardWhere(h: ChainHazard): string {
+  const related = h.related ?? [];
+  const shown = related.slice(0, 3).map(hazardSite).join("、");
+  const more = related.length > 3 ? ` ほか ${related.length - 3} 箇所` : "";
+  return `${hazardSite(h.at)}${h.state ? `（${h.state}）` : ""}${related.length ? `／関係: ${shown}${more}` : ""}`;
+}
+
 /** ConvertReport の全項目を警告の一覧にする。 */
 export function collectWarnings(report: ConvertReport): ReportWarning[] {
   const warnings: ReportWarning[] = [];
@@ -156,6 +194,10 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
         ? { code: "CHAIN_RUNTIME_DEFERRED", message: "BE に任せた命令によるエンティティの変化を後ろの命令が読むため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。先頭の比較器は点灯せず、同じ tick の後のコマンドブロックからはこのチェーンの変化が見えない（BE での動作は確認していない）" }
         : { code: "CHAIN_RUNTIME", message: "BE のコマンド 1 個にできない命令があり、チェーン全体をランタイムで実行する（BE での動作は確認していない）" });
       else add("chain", "action", where, chain.reason, javaAt.get(at));
+    }
+    for (const hazard of commands.hazards ?? []) {
+      const rule = HAZARD_RULES[hazard.kind];
+      add(hazard.kind === "command_block_write" ? "command_block" : "chain", rule.severity, hazardWhere(hazard), hazard.reason, hazard.at.command, rule);
     }
   }
   for (const d of report.datapacks.diagnostics) {
@@ -213,7 +255,9 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
   if (report.entities.scheduled) notChecked.push("エンティティの再配置の成否（失敗はワールドのコンテンツログに出る）");
   processed.push(`スコアの目的 ${report.scores.objectives} 個・値 ${report.scores.participants} 件と storage ${report.storage.entries} 件を初期化パックに入れた`);
   processed.push("出力ワールドで Beta APIs とコマンド・コマンドブロックを有効にした");
-  notChecked.push("チェーンどうし・関数どうしの状態の依存（実行順の前後関係）");
+  notChecked.push(c
+    ? "関数どうしの状態の依存と、ブロック・エンティティを介したチェーンどうしの依存（チェーンどうしはスコア・タグ・storage だけを調べた）"
+    : "チェーンどうし・関数どうしの状態の依存（実行順の前後関係）");
   notChecked.push("看板・本・ストラクチャーなど、コマンドブロック以外に書かれたコマンドやテキスト");
   notChecked.push("リソースパック（移植していない）");
   notChecked.push("ブロック・アイテムなど地形の変換結果（地形変換器 Chunker に任せている）");
