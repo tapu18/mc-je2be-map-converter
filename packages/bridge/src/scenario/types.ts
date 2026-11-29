@@ -73,6 +73,8 @@ export interface Scenario {
    * BE で行う操作を変えたいときは bedrock ではなく変換器を直す（併用はできない）
    */
   play?: Action[];
+  /** play で、変換器が全コマンドブロックのチェーンをこの方式に振り分けたことを確かめる（native は BE コマンドのまま、runtime はランタイムで実行） */
+  chainRoute?: "native" | "runtime";
   /** BE で実行する内容を変える場合（変換器ができるまでの手書きの対応）。省略時は同じものを実行する */
   bedrock?: EditionSteps;
   /** 変換済みランタイムを起動し、指定 tick の確定世代を観測する */

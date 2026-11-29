@@ -1,0 +1,105 @@
+{
+  "description": "execute if/unless のスコア比較（5 演算子 × 大小・等しい・未設定）、data storage、function、dimension の条件を関数から評価し、成り立った条件だけスコアを立てる（#377）",
+  "setup": [
+    "scoreboard objectives add v dummy",
+    "scoreboard objectives add r dummy",
+    "scoreboard players set #a v 3",
+    "scoreboard players set #b v 5",
+    "scoreboard players set #c v 3",
+    "data modify storage probe:cond value set value {present:1b,list:[1,2]}"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:cond/score": [
+        "execute if score #a v < #b v run scoreboard players set if_lt_lo r 1",
+        "execute if score #a v < #c v run scoreboard players set if_lt_eq r 1",
+        "execute if score #b v < #a v run scoreboard players set if_lt_hi r 1",
+        "execute if score #a v <= #b v run scoreboard players set if_le_lo r 1",
+        "execute if score #a v <= #c v run scoreboard players set if_le_eq r 1",
+        "execute if score #b v <= #a v run scoreboard players set if_le_hi r 1",
+        "execute if score #a v = #b v run scoreboard players set if_eq_lo r 1",
+        "execute if score #a v = #c v run scoreboard players set if_eq_eq r 1",
+        "execute if score #b v = #a v run scoreboard players set if_eq_hi r 1",
+        "execute if score #a v > #b v run scoreboard players set if_gt_lo r 1",
+        "execute if score #a v > #c v run scoreboard players set if_gt_eq r 1",
+        "execute if score #b v > #a v run scoreboard players set if_gt_hi r 1",
+        "execute if score #a v >= #b v run scoreboard players set if_ge_lo r 1",
+        "execute if score #a v >= #c v run scoreboard players set if_ge_eq r 1",
+        "execute if score #b v >= #a v run scoreboard players set if_ge_hi r 1",
+        "execute unless score #a v < #b v run scoreboard players set unless_lt_lo r 1",
+        "execute unless score #a v < #c v run scoreboard players set unless_lt_eq r 1",
+        "execute unless score #b v < #a v run scoreboard players set unless_lt_hi r 1",
+        "execute unless score #a v <= #b v run scoreboard players set unless_le_lo r 1",
+        "execute unless score #a v <= #c v run scoreboard players set unless_le_eq r 1",
+        "execute unless score #b v <= #a v run scoreboard players set unless_le_hi r 1",
+        "execute unless score #a v = #b v run scoreboard players set unless_eq_lo r 1",
+        "execute unless score #a v = #c v run scoreboard players set unless_eq_eq r 1",
+        "execute unless score #b v = #a v run scoreboard players set unless_eq_hi r 1",
+        "execute unless score #a v > #b v run scoreboard players set unless_gt_lo r 1",
+        "execute unless score #a v > #c v run scoreboard players set unless_gt_eq r 1",
+        "execute unless score #b v > #a v run scoreboard players set unless_gt_hi r 1",
+        "execute unless score #a v >= #b v run scoreboard players set unless_ge_lo r 1",
+        "execute unless score #a v >= #c v run scoreboard players set unless_ge_eq r 1",
+        "execute unless score #b v >= #a v run scoreboard players set unless_ge_hi r 1",
+        "execute if score #a v < #unset v run scoreboard players set if_lt_unset r 1",
+        "execute if score #unset v >= #a v run scoreboard players set if_ge_unset_left r 1",
+        "execute unless score #a v < #unset v run scoreboard players set unless_lt_unset r 1",
+        "execute unless score #unset v >= #a v run scoreboard players set unless_ge_unset_left r 1"
+      ],
+      "probe:cond/data": [
+        "execute if data storage probe:cond value.present run scoreboard players set if_data_present r 1",
+        "execute if data storage probe:cond value.missing run scoreboard players set if_data_missing r 1",
+        "execute if data storage probe:cond value.list[1] run scoreboard players set if_data_index r 1",
+        "execute if data storage probe:cond value.list[2] run scoreboard players set if_data_index_out r 1",
+        "execute if data storage probe:absent value run scoreboard players set if_data_absent r 1",
+        "execute unless data storage probe:cond value.present run scoreboard players set unless_data_present r 1",
+        "execute unless data storage probe:cond value.missing run scoreboard players set unless_data_missing r 1",
+        "execute unless data storage probe:cond value.list[1] run scoreboard players set unless_data_index r 1",
+        "execute unless data storage probe:cond value.list[2] run scoreboard players set unless_data_index_out r 1",
+        "execute unless data storage probe:absent value run scoreboard players set unless_data_absent r 1"
+      ],
+      "probe:ret/one": [
+        "return 1"
+      ],
+      "probe:ret/zero": [
+        "return 0"
+      ],
+      "probe:cond/function": [
+        "execute if function probe:ret/one run scoreboard players set if_function_one r 1",
+        "execute if function probe:ret/zero run scoreboard players set if_function_zero r 1",
+        "execute unless function probe:ret/one run scoreboard players set unless_function_one r 1",
+        "execute unless function probe:ret/zero run scoreboard players set unless_function_zero r 1"
+      ],
+      "probe:cond/dimension": [
+        "execute if dimension minecraft:overworld run scoreboard players set if_dimension_overworld r 1",
+        "execute if dimension minecraft:the_nether run scoreboard players set if_dimension_nether r 1",
+        "execute unless dimension minecraft:the_nether run scoreboard players set unless_dimension_nether r 1",
+        "execute unless dimension minecraft:overworld run scoreboard players set unless_dimension_overworld r 1",
+        "execute in minecraft:the_nether if dimension minecraft:the_nether run scoreboard players set in_nether_if_nether r 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:cond/score"
+    },
+    {
+      "run": "function probe:cond/data"
+    },
+    {
+      "run": "function probe:cond/function"
+    },
+    {
+      "run": "function probe:cond/dimension"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

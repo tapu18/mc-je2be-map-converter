@@ -1,0 +1,36 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "if_block_air": 1,
+        "unless_blocks_masked_diff": 1,
+        "if_eq_eq": 1,
+        "unless_lt_unset": 1,
+        "unless_entity_absent": 1,
+        "if_lt_lo": 1,
+        "unless_eq_lo": 1,
+        "unless_le_hi": 1,
+        "if_blocks_masked_air": 1,
+        "unless_eq_hi": 1,
+        "if_gt_hi": 1,
+        "unless_blocks_all_diff": 1,
+        "if_blocks_masked_same": 1,
+        "if_blocks_all_same": 1,
+        "unless_lt_eq": 1,
+        "if_ge_eq": 1,
+        "unless_gt_lo": 1,
+        "if_le_lo": 1,
+        "if_entity_present": 1,
+        "if_le_eq": 1,
+        "unless_block_mismatch": 1,
+        "if_block_match": 1,
+        "unless_lt_hi": 1,
+        "unless_gt_eq": 1,
+        "if_ge_hi": 1,
+        "unless_ge_lo": 1,
+        "unless_blocks_all_air": 1
+      }
+    }
+  }
+}

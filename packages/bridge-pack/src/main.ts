@@ -113,6 +113,9 @@ const handlers: Record<string, Handler> = {
       }));
   },
 
+  /** その位置のバイオーム ID（Dimension.getBiome、#377） */
+  biome: (req) => dim(req).getBiome(vec(req.pos)).id,
+
   /** チャンクが読み込まれるまで待つための確認用 */
   loaded: (req) => {
     try {
