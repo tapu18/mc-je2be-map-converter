@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildMcstructure, commandBlock, type Facing as BeFacing } from "@je2be/core";
-import { convertWorld, INIT_LOG_MARK, type ConvertReport } from "@je2be/converter";
+import { convertWorld, INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar, type ConvertReport } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
 import { JavaServer } from "../java.ts";
 import { paths, repoRoot } from "../paths.ts";
@@ -110,6 +110,9 @@ export async function runJava(s: Scenario, version?: ScenarioJavaVersion): Promi
 
 // ---- 変換 ----
 
+const fixedJavaVersion = (): string =>
+  (JSON.parse(readFileSync(join(repoRoot, "tools/servers.json"), "utf8")) as { java: { version: string } }).java.version;
+
 const chunkerJar = (): string => {
   const servers = JSON.parse(readFileSync(join(repoRoot, "tools/servers.json"), "utf8")) as { chunker: { version: string } };
   return join(paths.servers, "tools", `chunker-cli-${servers.chunker.version}.jar`);
@@ -175,6 +178,12 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
   const log: string[] = [];
   if (s.bedrockPending) throw new ScenarioError(`${s.id}: BE は未実行 — ${s.bedrockPending}`);
   if (s.play && s.bedrock) throw new ScenarioError(`${s.id}: play（変換を通す）と bedrock は併用できない`);
+  if (s.play && s.datapack) {
+    // データパックの関数の変換には固定版の文法が要る（load-tick と同じ）
+    const grammar = javaGrammarSources().find((source) => source.version === fixedJavaVersion());
+    if (!grammar) throw new ScenarioError("fixed Java grammar source missing");
+    await setupJavaGrammar(grammar);
+  }
   const converted = s.play ? await buildConvertedWorld(s, log) : undefined;
   // 変換を通すときは、setup と actions は変換前の Java ワールドで済んでいる
   const setup = converted ? [] : (s.bedrock?.setup ?? s.setup);

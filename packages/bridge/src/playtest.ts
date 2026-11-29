@@ -27,6 +27,8 @@ export interface Playtest {
   id: string;
   /** 変換前の Java ワールドに置くもの。元の setup と actions に、準備のチェーンとボタンを足したもの */
   setup: string[];
+  /** 変換前の Java ワールドに入れるデータパック（元のシナリオと同じ） */
+  datapack?: Scenario["datapack"];
   actions: Action[];
   /** 押す順 */
   steps: PlaytestStep[];
@@ -118,7 +120,7 @@ export function toPlaytest(s: Scenario): Playtest {
   const steps: PlaytestStep[] = buttons.map((button) => ({ button, ticks: Math.max(PRESS_TICKS, waits[triggers.indexOf(button)] ?? 0) }));
   if (!s.requiredObservations?.length) throw new Error(`${s.id}: requiredObservations がない`);
   return {
-    id: s.id, setup: s.setup, actions: [...s.actions, ...extra], steps,
+    id: s.id, setup: s.setup, ...(s.datapack ? { datapack: s.datapack } : {}), actions: [...s.actions, ...extra], steps,
     observe: s.observe, requiredObservations: s.requiredObservations, buttonObserve: { blocks: buttons.map((b) => ({ from: b.pos })) },
   };
 }

@@ -37,8 +37,9 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
         if (typeof s.bedrockPending !== "string" || !s.bedrockPending.trim() || s.bedrock || s.play || s.knownDiffs) {
           throw new Error(`${s.id}: bedrockPending には理由が必要。bedrock、play、knownDiffs との併用はできない`);
         }
-      } else if (s.datapack || s.observe.storage) {
-        throw new Error(`${s.id}: datapack または observe.storage には bedrockPending が必要`);
+      } else if (s.observe.storage || (s.datapack && !s.play)) {
+        // play は変換後の BE をそのまま動かすので、データパックはランタイムで動く。BE の観測はスコアとブロックだけ（#375）
+        throw new Error(`${s.id}: observe.storage には bedrockPending か bedrockRuntime、play のない datapack には bedrockPending が必要`);
       }
       return s;
     });
