@@ -183,7 +183,7 @@ node tools/macro-template-corpus.ts /tmp/commands.jsonl --bench
 
 - item 系（item_slots、loot_modifier、item_stack、item_slot、item_predicate、block_state、resource_key、resource）は、実行時の ID 対応表が要る。#239・#240 が前提で、本 Issue では扱わない
 - 文法なしの 148 行は pack.mcmeta の読み方（#432）と対象外の版で、型紙の問題ではない
-- 「values produce different command shapes」の 4 行は `tp <entity> <vec3:$>` と `forceload add <column_pos:$>` で、値によって本当に分岐が変わる（`tp @s $(p)` は `1` なら `<location>` の途中、`x` なら `<destination>`）。型紙一つでは表せない
+- 「values produce different command shapes」の 4 行は `tp <entity> <vec3:$>` と `forceload add <column_pos:$>` で、試行値によって節の列が変わった。合成入力の `$tp @e[tag=mover] $(p) 0 0` でも同じ診断が出た。試行値 `1` では `<location>` だけ、`0 0 0` では `<location>` と `<rotation>` になる（本 Issue の作業中に確認）。型紙一つでは表せない
 
 ### 穴を埋める時間
 
