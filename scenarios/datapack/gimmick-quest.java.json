@@ -1,0 +1,51 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "quest": {
+        "#stone": 3,
+        "#missing": 0,
+        "#bonus": 7,
+        "#wood": 2,
+        "#total": 10,
+        "#done": 1,
+        "#timer": 7,
+        "#greet": 1,
+        "#iron": 5
+      }
+    },
+    "storage": {
+      "m2:quest": {
+        "timer": 7,
+        "last": {
+          "need": 5,
+          "name": "iron"
+        },
+        "log": [
+          {
+            "reward": 2,
+            "id": "wood",
+            "tick": 1
+          },
+          {
+            "reward": 3,
+            "id": "stone",
+            "tick": 3
+          },
+          {
+            "reward": 5,
+            "id": "iron",
+            "tick": 5
+          }
+        ],
+        "bonus": "bonus",
+        "greeting": "hello traveler",
+        "queue": [],
+        "unlocked": [
+          "stone",
+          "iron"
+        ]
+      }
+    }
+  }
+}

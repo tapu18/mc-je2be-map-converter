@@ -1,0 +1,95 @@
+{
+  "description": "配布マップのマクロの上位の型だけで作った依頼板の仕掛け（#374）。load で依頼の列を storage に置き、複合タグの直接指定で挨拶を書く。tick ごとに `function … with storage` で今の依頼を渡し、穴の入った範囲（`matches $(need)..`）で達成を判定する。達成した関数は、スコアの名前・整数・storage の複合値・関数 ID の穴を埋めて報酬と記録を書き、次の依頼へ進む。最後の依頼の後は `function … with entity` でマーカーの data から追加の報酬を読む。引数の足りない呼び出しの失敗も記録する",
+  "setup": [
+    "summon minecraft:marker 8.5 -60 8.5 {Tags:[\"q_board\"],data:{quest:{name:\"bonus\",reward:7}}}"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:quest/load": [
+        "scoreboard objectives add quest dummy",
+        "scoreboard players set #timer quest 0",
+        "scoreboard players set #total quest 0",
+        "data modify storage m2:quest queue set value [{name:\"wood\",reward:2,need:1,next:\"stone\"},{name:\"stone\",reward:3,need:3,next:\"iron\"},{name:\"iron\",reward:5,need:5,next:\"done\"}]",
+        "data modify storage m2:quest log set value []",
+        "data modify storage m2:quest unlocked set value []",
+        "data modify storage m2:quest current set from storage m2:quest queue[0]",
+        "function m2:quest/greet {who:\"traveler\",n:1}",
+        "function m2:quest/peek with storage m2:quest queue[-1]",
+        "execute store success score #missing quest run function m2:quest/greet {who:\"nobody\"}"
+      ],
+      "m2:quest/greet": [
+        "$data modify storage m2:quest greeting set value \"hello $(who)\"",
+        "$scoreboard players set #greet quest $(n)"
+      ],
+      "m2:quest/peek": [
+        "$data modify storage m2:quest last set value {name:\"$(name)\",need:$(need)}"
+      ],
+      "m2:quest/tick": [
+        "scoreboard players add #timer quest 1",
+        "execute if data storage m2:quest current run function m2:quest/check with storage m2:quest current",
+        "execute store result storage m2:quest timer int 1 run scoreboard players get #timer quest"
+      ],
+      "m2:quest/check": [
+        "$execute if score #timer quest matches $(need).. run function m2:quest/complete with storage m2:quest current"
+      ],
+      "m2:quest/complete": [
+        "$scoreboard players add #$(name) quest $(reward)",
+        "$scoreboard players add #total quest $(reward)",
+        "$data modify storage m2:quest log append value {id:\"$(name)\",reward:$(reward)}",
+        "execute store result storage m2:quest log[-1].tick int 1 run scoreboard players get #timer quest",
+        "data remove storage m2:quest queue[0]",
+        "data remove storage m2:quest current",
+        "execute if data storage m2:quest queue[0] run data modify storage m2:quest current set from storage m2:quest queue[0]",
+        "$function m2:quest/next/$(next)"
+      ],
+      "m2:quest/next/stone": [
+        "data modify storage m2:quest unlocked append value \"stone\""
+      ],
+      "m2:quest/next/iron": [
+        "data modify storage m2:quest unlocked append value \"iron\""
+      ],
+      "m2:quest/next/done": [
+        "scoreboard players set #done quest 1",
+        "function m2:quest/bonus with entity @e[type=minecraft:marker,tag=q_board,limit=1] data.quest"
+      ],
+      "m2:quest/bonus": [
+        "$scoreboard players set #$(name) quest $(reward)",
+        "$data modify storage m2:quest bonus set value \"$(name)\""
+      ]
+    },
+    "functionTags": {
+      "minecraft:load": {
+        "values": [
+          "m2:quest/load"
+        ]
+      },
+      "minecraft:tick": {
+        "values": [
+          "m2:quest/tick"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "ticks": 7
+    }
+  ],
+  "observe": {
+    "scores": [
+      "quest"
+    ],
+    "storage": [
+      "m2:quest"
+    ]
+  },
+  "bedrockRuntime": "load-tick",
+  "requiredObservations": [
+    "scores.quest",
+    "storage.m2:quest"
+  ],
+  "knownDiffs": {
+    "scores.quest.#bonus": "Java 専用のマーカーは変換で置かれず（変換レポートの entities.skipped、代替は #383）、BE のホストはエンティティの NBT も読めない（readEntityNbt が未実装）。`function … with entity` の呼び出しが失敗し、追加の報酬が書かれない（#465）",
+    "storage.m2:quest.bonus": "同上。`with entity` で呼ぶ関数が動かない（#465）"
+  }
+}

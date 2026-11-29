@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "mapId": "self-authored/gimmick-quest",
+  "kind": "observed",
+  "scope": "server-scenario",
+  "staticReport": null,
+  "completion": {
+    "status": "unverified",
+    "evidence": []
+  },
+  "gimmicks": [
+    {
+      "id": "load-direct-arguments",
+      "scenario": "datapack/gimmick-quest",
+      "start": "scenarios/datapack/gimmick-quest.json のデータパックとマーカー1体を置いた Java ワールド（tick 停止、load 前）",
+      "steps": [
+        "convertWorld で変換する",
+        "変換先を BDS で開き、ランタイムの load と tick 1〜7 を動かす"
+      ],
+      "successCriteria": [
+        "load で複合タグを直接渡した呼び出しが greeting=\"hello traveler\"・#greet=1 を書く",
+        "`with storage m2:quest queue[-1]` が最後の依頼を読み、last={name:\"iron\",need:5} を書く",
+        "引数の足りない呼び出しは失敗し、#missing=0"
+      ],
+      "requiredFeatures": [
+        "function {nbt}",
+        "function with storage（リストの要素のパス）",
+        "文字列・整数・複合値の中の穴",
+        "引数の欠落による失敗"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
+        "scenarios/datapack/gimmick-quest.java.json",
+        "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
+        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 9 件中 8 件と storage の bonus 以外のキーが一致、#bonus と bonus が既知差分"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "tick-check",
+      "scenario": "datapack/gimmick-quest",
+      "start": "scenarios/datapack/gimmick-quest.json のデータパックとマーカー1体を置いた Java ワールド（tick 停止、load 前）",
+      "steps": [
+        "convertWorld で変換する",
+        "変換先を BDS で開き、ランタイムの load と tick 1〜7 を動かす"
+      ],
+      "successCriteria": [
+        "tick ごとに `with storage m2:quest current` で今の依頼を渡し、`matches $(need)..` で達成を判定する",
+        "依頼は tick 1・3・5 に達成され、log の tick が 1・3・5、#timer=7・timer=7"
+      ],
+      "requiredFeatures": [
+        "tick タグ",
+        "function with storage",
+        "範囲の穴（matches $(need)..）",
+        "execute if data storage"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
+        "scenarios/datapack/gimmick-quest.java.json",
+        "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
+        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 9 件中 8 件と storage の bonus 以外のキーが一致、#bonus と bonus が既知差分"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "complete-reward",
+      "scenario": "datapack/gimmick-quest",
+      "start": "scenarios/datapack/gimmick-quest.json のデータパックとマーカー1体を置いた Java ワールド（tick 停止、load 前）",
+      "steps": [
+        "convertWorld で変換する",
+        "変換先を BDS で開き、ランタイムの load と tick 1〜7 を動かす"
+      ],
+      "successCriteria": [
+        "達成した依頼の報酬をスコアの名前の穴（#$(name)）と整数の穴に書く：#wood=2・#stone=3・#iron=5・#total=10",
+        "log に {id,reward,tick} を追記し、queue が空になり current が消える",
+        "関数 ID の穴（m2:quest/next/$(next)）で unlocked=[\"stone\",\"iron\"]、#done=1"
+      ],
+      "requiredFeatures": [
+        "スコアの保持者名の穴",
+        "storage の複合値の穴",
+        "関数 ID の穴",
+        "data remove storage（リストの要素）"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
+        "scenarios/datapack/gimmick-quest.java.json",
+        "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
+        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 9 件中 8 件と storage の bonus 以外のキーが一致、#bonus と bonus が既知差分"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "bonus-entity",
+      "scenario": "datapack/gimmick-quest",
+      "start": "scenarios/datapack/gimmick-quest.json のデータパックとマーカー1体を置いた Java ワールド（tick 停止、load 前）",
+      "steps": [
+        "convertWorld で変換する",
+        "変換先を BDS で開き、ランタイムの load と tick 1〜7 を動かす"
+      ],
+      "successCriteria": [
+        "最後の依頼の後、`with entity @e[type=minecraft:marker,tag=q_board,limit=1] data.quest` でマーカーの data を読み、#bonus=7・bonus=\"bonus\" を書く"
+      ],
+      "requiredFeatures": [
+        "function with entity",
+        "Java 専用エンティティ（marker）の移植"
+      ],
+      "required": true,
+      "status": "failed",
+      "evidence": [
+        "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
+        "scenarios/datapack/gimmick-quest.java.json",
+        "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
+        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 9 件中 8 件と storage の bonus 以外のキーが一致、#bonus と bonus が既知差分"
+      ],
+      "knownDiffs": [
+        "scores.quest.#bonus・storage.m2:quest.bonus: with entity の呼び出しが失敗する（#465）"
+      ],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [
+        {
+          "id": "entities-skipped-marker",
+          "location": "変換レポート entities.skipped（minecraft:marker 8.5 -60 8.5）",
+          "message": "Java 専用。代替エンティティの移植対象"
+        }
+      ],
+      "failures": [
+        {
+          "location": "m2:quest/next/done の `function m2:quest/bonus with entity …`",
+          "reason": "マーカーが変換で置かれず（代替は #383）、BE のホストは readEntityNbt も実装していないため、引数を読めずに呼び出しが失敗した（#465）。後続の tick と他のスコアは Java と一致",
+          "priorWarningIds": [
+            "entities-skipped-marker"
+          ],
+          "warningAssessment": "warned"
+        }
+      ]
+    }
+  ]
+}
