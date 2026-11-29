@@ -75,6 +75,7 @@ const report: ConvertReport = {
       { head: { dimension: "minecraft:overworld", pos: [10, 64, 3] }, blocks: [[10, 64, 3]], status: "unsupported", reason: "unsupported entity NBT: writing entity NBT (data merge entity) is not supported", at: { dimension: "minecraft:overworld", pos: [10, 64, 3] } },
       { head: { dimension: "minecraft:the_nether", pos: [0, 70, 0] }, blocks: [[0, 70, 0]], status: "runtime", launcherId: "c0", reason: "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する" },
       { head: { dimension: "minecraft:overworld", pos: [12, 64, 3] }, blocks: [[12, 64, 3]], status: "native", reason: "全コマンドを BE コマンドとして保持できる" },
+      { head: { dimension: "minecraft:overworld", pos: [20, 64, 3] }, blocks: [[20, 64, 3]], status: "runtime", launcherId: "c1", deferred: true, reason: "委譲したエンティティの変化を後ろの命令が読むため、チェーン全体をその tick のコマンドブロックの後に実行する" },
     ],
   },
 };
@@ -86,7 +87,7 @@ describe("Markdown のレポート", () => {
   it("全項目に警告コードが付き、分類できないものがない", () => {
     expect(warnings.map(w => w.code)).not.toContain("UNCLASSIFIED");
     expect(warnings.map(w => w.code).sort()).toEqual([
-      "CHAIN_ENTITY_NBT", "CHAIN_RUNTIME", "CMD_INVALID", "CMD_NOT_NATIVE", "CMD_NOT_NATIVE", "DP_FUNCTION_DIRECTORY", "DP_MACRO_SHAPE", "DP_OMITTED", "DP_PARSE_FAILED", "DP_TAG_JSON",
+      "CHAIN_ENTITY_NBT", "CHAIN_RUNTIME", "CHAIN_RUNTIME_DEFERRED", "CMD_INVALID", "CMD_NOT_NATIVE", "CMD_NOT_NATIVE", "DP_FUNCTION_DIRECTORY", "DP_MACRO_SHAPE", "DP_OMITTED", "DP_PARSE_FAILED", "DP_TAG_JSON",
       "ENTITY_FIELD_NOT_RESTORED", "ENTITY_JAVA_ONLY", "SCORE_ENTITY_MISSING", "STORAGE_UNREADABLE",
     ]);
     // ランタイムで動くチェーンのブロックの書き換えの結果は要対応にしない。
@@ -114,7 +115,7 @@ describe("Markdown のレポート", () => {
   it("概要に版・範囲・件数を書き、警告がないことを保証と書かない", () => {
     expect(md).toContain("入力の版: DataVersion 4790");
     expect(md).toContain("変換器の版: git test（地形変換器 Chunker 1.21.0、ID の対応表 Java 26.3）");
-    expect(md).toMatch(/要対応: 8 件、注意: 4 件、情報: 2 件/);
+    expect(md).toMatch(/要対応: 8 件、注意: 4 件、情報: 3 件/);
     expect(md).toContain("### 検査していない範囲");
     expect(md).toContain("ランタイムで実行するチェーンの BE 上の動作");
     expect(md).toContain("保証するものではありません");

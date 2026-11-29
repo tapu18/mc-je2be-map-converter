@@ -31,7 +31,7 @@ import {
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
 import { decompress, JavaWorld } from "./java-world.ts";
-import { compileRuntimeChain, groupCommandChains, type ChainDecision } from "./command-chains.ts";
+import { compileRuntimeChain, deferredReads, groupCommandChains, type ChainDecision } from "./command-chains.ts";
 
 export interface RewriteResources {
   /** 固定サーバー（tools/servers.json）の commands.json */
@@ -174,8 +174,8 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       }
       const launcherId = `${chainLaunchPrefix}${chains.length}`;
       runtimeChains[launcherId] = result.chain;
-      chains.push({ head, blocks: sites, status: "runtime", launcherId,
-        reason: "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
+      chains.push({ head, blocks: sites, status: "runtime", launcherId, ...(result.deferred ? { deferred: true as const } : {}),
+        reason: result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
         at: { dimension: unsupported.dimension, pos: unsupported.pos } });
       for (const [index, block] of group.blocks.entries()) {
         const location = key(block.dimension, block.pos);

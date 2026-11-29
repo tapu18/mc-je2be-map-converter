@@ -13,6 +13,8 @@ export type ChainDecision = {
   reason: string;
   at?: Site;
   launcherId?: string;
+  /** The runtime chain runs whole after the tick's command blocks (#236, #370). */
+  deferred?: true;
 };
 
 type ChainGroup = { blocks: NonemptyChain; reason?: string };
@@ -68,8 +70,13 @@ export function groupCommandChains(blocks: readonly CommandBlockInfo[]): ChainGr
 }
 
 const pendingDecision = "#93 の判断待ち: 同期評価できない委譲の成否を後段が参照する";
-/** Delegated commands run at the next writable phase, so a later runtime read sees the world before them (#364). */
-export const readAfterDelegation = "#19 待ち: 委譲した書き込みの後に、ランタイムがワールドを読む";
+/**
+ * In the launcher callback, delegated commands run at the next writable phase, so a later runtime read would see the
+ * world before them (#364). A chain whose runtime reads entities after a delegation moves whole to the writable phase,
+ * where delegations run synchronously (#370). Block reads await #400.
+ */
+export const readAfterDelegation = "#400 待ち: 委譲したブロックの書き込みの後に、ランタイムがブロックを読む";
+export const deferredReads = "委譲したエンティティの変化を後ろの命令が読むため、チェーン全体をその tick のコマンドブロックの後に実行する";
 
 type Nodes = CommandIR["context"][number]["nodes"];
 type Writes = { entities: boolean; blocks: boolean };
@@ -83,10 +90,12 @@ function writes(command: CommandIR["command"]): Writes {
   }
   return { entities: true, blocks: true };
 }
-/** Whether evaluating these nodes observes a delegated write. Plain score holder names only read runtime scores. */
-function readsWorld(nodes: Nodes, blocks: boolean, written: Writes): boolean {
-  return nodes.some(node => (written.entities && (node.value?.kind === "selector" || node.parser === "minecraft:entity" || node.parser === "minecraft:game_profile"))
-    || (written.blocks && blocks && node.parser === "minecraft:block_pos"));
+/** Which delegated writes evaluating these nodes observes. Plain score holder names only read runtime scores. */
+function readsWorld(nodes: Nodes, blocks: boolean, written: Writes): Writes {
+  return {
+    entities: written.entities && nodes.some(node => node.value?.kind === "selector" || node.parser === "minecraft:entity" || node.parser === "minecraft:game_profile"),
+    blocks: written.blocks && blocks && nodes.some(node => node.parser === "minecraft:block_pos"),
+  };
 }
 /** A step that runs the rest of the line once per selected entity. */
 const forks = (step: CommandIR["context"][number]) => ["as", "at", "positioned", "rotated", "facing"].includes(step.kind)
@@ -101,10 +110,18 @@ export function compileRuntimeChain(
   textFormat: TextFormat,
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
-): { chain: RuntimeChain } | { at: Site; reason: string } {
+): { chain: RuntimeChain; deferred: boolean } | { at: Site; reason: string } {
   const delegates = new Map<string, string>();
   // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
   const delegated: Writes = { entities: false, blocks: false };
+  // Set once a runtime read would observe a delegated entity write (#370).
+  let deferred = false;
+  /** Defer the chain for entity reads; block reads remain unsupported. */
+  const read = (nodes: Nodes, blocks: boolean) => {
+    const seen = readsWorld(nodes, blocks, delegated);
+    if (seen.blocks) return readAfterDelegation;
+    if (seen.entities) deferred = true;
+  };
   const record = (command: CommandIR["command"]) => {
     const written = writes(command);
     delegated.entities ||= written.entities;
@@ -143,7 +160,8 @@ export function compileRuntimeChain(
     stack: Set<string>,
   ): string | undefined {
     for (const step of ir.context.slice(from)) {
-      if (readsWorld(step.nodes, step.kind === "if" || step.kind === "unless", delegated)) return readAfterDelegation;
+      const reason = read(step.nodes, step.kind === "if" || step.kind === "unless");
+      if (reason) return reason;
       if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "function") {
         const reason = assessFunction(step.nodes[1]?.value, true, stack);
         if (reason) return reason;
@@ -155,7 +173,7 @@ export function compileRuntimeChain(
     if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
     if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
-      return readsWorld(command.nodes, true, delegated) ? readAfterDelegation : undefined;
+      return read(command.nodes, true);
     }
 
     const rejection = entityNbtRejection(ir);
@@ -231,5 +249,8 @@ export function compileRuntimeChain(
       return { at, reason: `変換済み IR をパックに格納できない: ${String(error)}` };
     }
   }
-  return { chain: { dimension: blocks[0].dimension, blocks: steps, nativeCommands: [...delegates] } };
+  return {
+    chain: { dimension: blocks[0].dimension, blocks: steps, nativeCommands: [...delegates], ...(deferred ? { deferred: true as const } : {}) },
+    deferred,
+  };
 }

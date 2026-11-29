@@ -152,8 +152,9 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       const head = site(chain.head.dimension, chain.head.pos);
       const at = chain.at ? site(chain.at.dimension, chain.at.pos) : head;
       const where = (chain.blocks.length > 1 ? `${head} から ${chain.blocks.length} 個のチェーン` : head) + (at === head ? "" : `（該当: ${at}）`);
-      if (chain.status === "runtime") add("chain", "info", where, "", javaAt.get(at),
-        { code: "CHAIN_RUNTIME", message: "BE のコマンド 1 個にできない命令があり、チェーン全体をランタイムで実行する（BE での動作は確認していない）" });
+      if (chain.status === "runtime") add("chain", "info", where, "", javaAt.get(at), chain.deferred
+        ? { code: "CHAIN_RUNTIME_DEFERRED", message: "BE に任せた命令によるエンティティの変化を後ろの命令が読むため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。先頭の比較器は点灯せず、同じ tick の後のコマンドブロックからはこのチェーンの変化が見えない（BE での動作は確認していない）" }
+        : { code: "CHAIN_RUNTIME", message: "BE のコマンド 1 個にできない命令があり、チェーン全体をランタイムで実行する（BE での動作は確認していない）" });
       else add("chain", "action", where, chain.reason, javaAt.get(at));
     }
   }
