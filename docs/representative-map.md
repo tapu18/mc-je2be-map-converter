@@ -1,0 +1,215 @@
+# 段階1の代表マップ（#402）
+
+自作の7区画を順に進む、1〜3時間を目安にした探索・謎解きマップ。段階1の目標は、約1,000コマンドの Java ワールドを変換し、Bedrock で人手による修正なしに最後まで遊べること。プレイ時間は設計目標で、実クライアントでの通しプレイ（#421）で確認する。
+
+## 進行と行数
+
+入口から扉・橋・回路を解き、目印をたどって装備を受け取り、進捗を達成して出口を選ぶ。区画ごとに開始操作と出口を設ける。区画内の複数の小部屋で、対象ブロック・座標系・条件や入力の組み合わせを変える。初期化、失敗からの復帰、再入場、演出も行数に含める。
+
+関数の実行行と非空のコマンドブロックを、保存される定義1件につき1行と数える。呼び出し回数、繰り返し実行、プレイヤー入力、進捗や関数タグの JSON は行数の外。コマンドの型は `execute … run` の先で分類する。各行は置かれる区画に一度だけ計上する。
+
+| 順 | 区画 | コマンドブロック | 関数 | 計 | 主な型と配分の目安 |
+| ---: | --- | ---: | ---: | ---: | --- |
+| 1 | ブロックの仕掛け（#404） | 55 | 290 | 345 | `setblock` 214（うち看板・書見台の NBT 付き12）、`fill` 85、`clone` 38、`function` 8 |
+| 2 | 進行管理（#405） | 14 | 220 | 234 | `function` 94、`scoreboard` 73、`data` 39、`schedule` 12、`return` 16 |
+| 3 | コマンドブロックの回路（#406） | 73 | 27 | 100 | `function` 31、`scoreboard` 25、`setblock` 19、`kill` 13、`run` のない `execute` 12 |
+| 4 | エンティティ（#407） | 19 | 115 | 134 | `summon` 43、`tp` 33、`tag` 26、`data` 17、`kill` 15 |
+| 5 | プレイヤーへの作用（#408） | 19 | 84 | 103 | `tellraw` 29、`title` 13、`give` 11、`item` 12、`clear` 8、`effect` 12、`spawnpoint` 7、`gamemode` 5、`scoreboard` 6 |
+| 6 | 進捗（#409） | 2 | 47 | 49 | `advancement` 10、`function` 12、`scoreboard` 12、`give` 5、`clear` 3、`run` のない `execute` 7 |
+| 7 | クリックUI（#410） | 8 | 27 | 35 | `tellraw` 21、`scoreboard` 8、`function` 6 |
+| | 合計 | **190** | **810** | **1,000** | |
+
+中規模11本で音・粒子を除くと、コマンドブロックは1,905 / 10,042行（19.0%）。代表マップも19%とし、様々な起動方法を扱う回路区画に多めに配分する。集計では最もコマンドブロックの多い1本がその68.0%を占めるため、19%はこの標本の行数で重み付けした値。各作品で同じ比率を想定する値ではない。ブロック操作は3,784 / 10,042行（37.7%）で、代表マップでも区画1と3の主な型になる。進捗やクリックUIには、出現行数が少なくても進行を止めうる型を含める。音・粒子は段階2。
+
+## ギミックと観測
+
+開始時の共通の段階スコアは0。各区画の終了時に1進み、次の入口が開く。区画7の出口通過で段階7とクリアの印を観測する。開始時・誤入力時・成功時を比べ、成功後の入力の連打で段階や報酬が二重に進まないことも観測する。下記の値は生成時に固定する仕様で、Java の記録と BDS の観測で照合する。観測位置と入力手順は #403 の仕組みを使い、各区画で記録する。
+
+| 区画 | ギミック・型 | `required` | 成功条件 |
+| --- | --- | --- | --- |
+| 1 | ボタン・レバー・感圧板から、状態付き `setblock`、置換条件付き `fill`、`clone` を起動。絶対・相対座標を使い、`execute if block` と `if blocks` で扉・橋・隠し通路を照合 | true | 誤ったレバー状態で出口の障害物が残る。正しい入力で扉のブロックが開き、橋の全ブロックと通路に複製したパターンが指定位置・状態と一致する |
+| 1 | 合図の後で文字入りの看板と本入りの書見台を `setblock … {NBT}` で置く。看板はレバーの順、本は対応する番号の組を伝える | true | 起動前は両方の位置が空で、起動後に所定の看板の行と書見台の本のページが読める。その手順でのみ隠し通路が開く。ブロック状態と読める内容の両方を確かめる |
+| 2 | `load`・`tick`、段階フラグ、`execute store result` の score/storage 双方向転送、`function … with storage` と `return` | true | 初期化後のカウンタが0、正解の入力値3が storage 経由でスコアに戻り、マクロで指定された位置に目印が1個置かれる。誤入力の戻り値0では進まない |
+| 2 | `schedule function` の遅延と予約の取消、再読込からの進行復帰 | true | 予約期限の直前は扉が閉じ、期限後の観測窓で1回だけ開く。取消後は期限を過ぎても閉じたまま。保存・再読込後に獲得済みのフラグと storage の値3が残る |
+| 3 | レッドストーンのインパルス、条件付き・無条件のチェーン、常時実行・要動力のリピート、成否を見る比較器。同期評価できない委譲と後続条件を同じチェーンで使う | true | 対象ありでは `kill` の後の条件付きスコアが1、対象なしでは0、無条件の記録は両方で1。リピートの停止後はカウンタが増えない。比較器は BE に残る独立したネイティブ回路に置き、正解側だけ出力ありを観測する |
+| 4 | NBT 付き `summon`、`tag`、`tp`、`kill`。目印の `marker` と非プレイヤーの対象を動かし、`data modify entity` の `Pos`・`NoGravity` と `data get entity` の装備を照合 | true | 指定した対象だけが移動し、座標とタグ、`NoGravity`、装備スロットのアイテムIDが記録と一致する。片付け後は対象0体、対照1体 |
+| 4 | 落とした鍵の `Item.id`・`Item.count` を `nbt=` で判定。否定セレクタも使う | true | 指定場所の同種・正しい個数の1スタックでのみ出口が開き、鍵エンティティが消える。同種の個数違いと別アイテムは、別々の初期状態から試し、各回でアイテムが残り出口も閉じる |
+| 4 | `text_display` の目印表示 | false | 表示を見たときに事前に決めた目印を識別できる。進む先は通路のブロックでも分かる |
+| 5 | `give`・`item replace`・`clear` による受け渡し、`effect give/clear`、`gamemode`、`spawnpoint` | true | 入場で対象スロットに指定の名前・説明を持つ装備が1個入り、使用後に所定の鍵だけ消える。指定エフェクトの種類・強度と解除後の消失、モードと復帰座標を観測する |
+| 5 | `title`・`tellraw`・サイドバーの説明表示 | false | 適切なタイミングでプレイヤーに見出しと現在のスコアが見える。状態の変化は区画のブロックでも観測できる |
+| 6 | `impossible` の `advancement grant`・`revoke` と報酬関数 | true | 未達成→達成→未達成を順に記録し、達成時だけ報酬カウンタが1増える。解除後の再付与で再度1増える |
+| 6 | `using_item`、`inventory_changed`、`location`、`consume_item`、`player_interacted_with_entity`（`interaction` を対象） | true | 各操作の直後に対応する報酬フラグが0から1になり、誤アイテム・範囲外・別対象では0のまま。全フラグが1のときだけ次の入口が開く |
+| 7 | `tellraw` の `run_command` から、`scoreboard players enable` 済みの `trigger` を実行。看板のクリックでも別の選択を受け付ける | true | チャットの選択肢・看板それぞれを操作すると対応する結果スコア（1・2）と出口のブロックが一致する。無効な選択はスコアを変えず、再有効化前の再入力で追加作用が発生しない |
+
+テスト操作はボタンへの入力、移動、アイテムを落とす・使う、UIの選択など、プレイヤー操作に対応させる。#408〜#410 のプレイヤー観測では #458 の手段を使う。サーバー試験で UI の操作自体を再現できない場合は、選択後の処理と操作の観測を分け、後者を比較不能として記録する。進行に必須の比較が残るギミックは [ギミック単位の評価](evaluation.md) に従って未検証とする。看板・書見台の内容、クリック操作や表示の実クライアントでの確認も #421 に渡す。
+
+### #420 に要る Issue
+
+| 区画 | 要る Issue と範囲 |
+| --- | --- |
+| 1 ブロック | #19・#400（起動後の書き込みと後続条件）、#377・#387（条件と操作モード）、#483 から切るコマンド設置の看板テキスト・書見台の本の実装。設置済みの地形とは別に、プレイ中に書き込まれる内容が必要 |
+| 2 進行管理 | #452（具体化したマクロ行の委譲）。objective は全区画を合わせて最大32個、storage は最大8 ID を目安にし、#391 の約500単位の推定上限から十分離す。#391 は区画の依存外 |
+| 3 回路 | #19・#400 と #418（#93 の案1と同一 tick の実行順を仕様として参照する）。比較器はネイティブ回路側に置くため、ランタイムへ移した起点の成否を比較器へ返す扱いは別途検証対象 |
+| 4 エンティティ | #346（移動・タグ・削除）、#380（位置の書き込み）、#381（フラグの読み書き）、#382（装備の読み取り）、#482（鍵の `nbt=` 判定）。防具立ては座標とヨーを使い、tick をまたぐピッチ保持（#427）は区画の依存外 |
+| 5 プレイヤー | #458（操作・観測）、#417（装備の名前・説明付きの受け渡し）。鍵の成功条件は種類・個数・スロットで定義 |
+| 6 進捗 | #412・#413（進捗状態と条件）、#458（プレイヤー操作） |
+| 7 クリックUI | #416（選択実行）、#446（`players enable`）、#458（プレイヤー操作）。#416 で看板のクリックが別 Issue になれば、その実装も要る |
+
+#483 のうち書見台（6本）と看板（5本）は、頻度と進行の役割から採用する。看板のクリックは区画7の設置済み看板で独立して確かめる。容器・構造ブロックの NBT と汎用の `data … block` は今回の区画の依存外。predicate とルートテーブルも今回は区画の必須経路に入れず、個別の照合は既存の追跡 Issue に委ねる。データパックの対象版は Java 26.3 とし、受理済みの形式を使う。#432 の特殊な `max_format` は代表マップの依存外で、実マップ #422 では候補の形式を確認する。
+
+## 根拠と再現手順
+
+調査の基準は main の `8e39a6d`、ローカルの非公開 ZIP 19本。ZIP 1本を集計単位とし、`dump_commands.py` の出力が300〜2,500行（両端含む）の11本を抽出順で M01〜M11 とした。次表は各作品の行数と、その型を含む作品数。進捗・predicate・ルートテーブルは定義ファイル数、進捗の trigger は条件定義の出現回数。下位分類や引数検出は親の行と重複し、複数の引数検出が同じ行に当たることもある。
+
+| 型 | M01 | M02 | M03 | M04 | M05 | M06 | M07 | M08 | M09 | M10 | M11 | 合計 | 本数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `総行数` | 603 | 2473 | 1309 | 350 | 343 | 723 | 501 | 674 | 925 | 1607 | 2155 | 11663 | 11 |
+| `cb` | 16 | 0 | 162 | 24 | 1 | 310 | 0 | 8 | 0 | 1607 | 182 | 2310 | 8 |
+| `fn` | 587 | 2473 | 1147 | 326 | 342 | 413 | 501 | 666 | 925 | 0 | 1973 | 9353 | 10 |
+| `in-scope cb` | 16 | 0 | 162 | 24 | 1 | 241 | 0 | 6 | 0 | 1296 | 159 | 1905 | 8 |
+| `in-scope fn` | 567 | 2430 | 1059 | 314 | 317 | 310 | 501 | 645 | 805 | 0 | 1189 | 8137 | 10 |
+| `setblock` | 50 | 1013 | 62 | 103 | 99 | 129 | 8 | 25 | 19 | 447 | 351 | 2306 | 11 |
+| `fill` | 48 | 681 | 38 | 1 | 8 | 84 | 19 | 5 | 11 | 71 | 61 | 1027 | 11 |
+| `clone` | 1 | 0 | 83 | 1 | 0 | 52 | 8 | 2 | 2 | 120 | 182 | 451 | 9 |
+| `function` | 61 | 97 | 198 | 11 | 23 | 93 | 73 | 201 | 352 | 0 | 88 | 1197 | 10 |
+| `scoreboard` | 110 | 124 | 161 | 76 | 22 | 10 | 21 | 115 | 151 | 63 | 161 | 1014 | 11 |
+| `data` | 9 | 171 | 156 | 1 | 15 | 15 | 26 | 64 | 73 | 3 | 0 | 533 | 10 |
+| `schedule` | 19 | 4 | 0 | 0 | 12 | 23 | 6 | 6 | 2 | 0 | 5 | 77 | 8 |
+| `return` | 27 | 20 | 0 | 0 | 0 | 6 | 40 | 15 | 0 | 0 | 0 | 108 | 5 |
+| `summon` | 32 | 126 | 16 | 65 | 74 | 0 | 54 | 19 | 27 | 94 | 43 | 550 | 10 |
+| `tp` | 12 | 2 | 157 | 31 | 8 | 44 | 53 | 10 | 27 | 55 | 73 | 472 | 11 |
+| `tag` | 28 | 9 | 5 | 1 | 3 | 2 | 164 | 6 | 81 | 11 | 52 | 362 | 11 |
+| `kill` | 19 | 6 | 14 | 13 | 14 | 3 | 8 | 18 | 19 | 45 | 25 | 184 | 11 |
+| `tellraw` | 44 | 54 | 157 | 7 | 4 | 44 | 3 | 0 | 4 | 292 | 155 | 764 | 10 |
+| `title` | 29 | 30 | 15 | 1 | 18 | 8 | 1 | 6 | 7 | 11 | 11 | 137 | 11 |
+| `give` | 2 | 0 | 35 | 1 | 0 | 7 | 1 | 3 | 0 | 8 | 17 | 74 | 8 |
+| `item` | 13 | 51 | 1 | 0 | 3 | 0 | 4 | 0 | 0 | 5 | 36 | 113 | 7 |
+| `clear` | 6 | 4 | 1 | 2 | 0 | 8 | 3 | 9 | 2 | 3 | 13 | 51 | 10 |
+| `effect` | 11 | 4 | 5 | 2 | 4 | 4 | 0 | 5 | 4 | 31 | 25 | 95 | 10 |
+| `spawnpoint` | 4 | 1 | 4 | 0 | 0 | 13 | 0 | 5 | 2 | 4 | 0 | 33 | 7 |
+| `gamemode` | 9 | 2 | 2 | 1 | 1 | 0 | 1 | 1 | 1 | 1 | 5 | 24 | 10 |
+| `trigger` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `advancement` | 0 | 0 | 33 | 0 | 0 | 0 | 0 | 9 | 1 | 0 | 0 | 43 | 3 |
+| `playsound` | 20 | 32 | 38 | 9 | 17 | 112 | 0 | 18 | 42 | 249 | 425 | 962 | 10 |
+| `particle` | 0 | 11 | 50 | 3 | 8 | 60 | 0 | 5 | 78 | 62 | 382 | 659 | 9 |
+| `advancement definition` | 0 | 0 | 67 | 0 | 0 | 0 | 0 | 11 | 4 | 0 | 0 | 82 | 3 |
+| `click` | 2 | 11 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 89 | 0 | 107 | 4 |
+| `condition data block` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 15 | 3 | 0 | 0 | 18 | 2 |
+| `container NBT` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 11 | 0 | 16 | 2 |
+| `data block` | 0 | 11 | 0 | 0 | 0 | 0 | 2 | 42 | 2 | 0 | 0 | 57 | 4 |
+| `data entity` | 4 | 160 | 156 | 1 | 15 | 3 | 23 | 15 | 69 | 3 | 0 | 449 | 10 |
+| `data entity equipment` | 0 | 4 | 6 | 0 | 0 | 0 | 2 | 0 | 1 | 0 | 0 | 13 | 4 |
+| `data entity flags` | 0 | 0 | 1 | 0 | 1 | 0 | 0 | 4 | 49 | 0 | 0 | 55 | 4 |
+| `data entity pose` | 4 | 0 | 0 | 1 | 0 | 0 | 12 | 0 | 9 | 0 | 0 | 26 | 4 |
+| `data storage` | 5 | 0 | 0 | 0 | 0 | 12 | 1 | 7 | 2 | 0 | 0 | 27 | 5 |
+| `lectern NBT` | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 5 | 12 | 24 | 6 |
+| `loot_table definition` | 4 | 0 | 0 | 0 | 0 | 0 | 1 | 33 | 0 | 0 | 0 | 38 | 3 |
+| `nbt=` | 1 | 1 | 49 | 0 | 1 | 10 | 3 | 4 | 8 | 20 | 92 | 189 | 10 |
+| `nbt= cb` | 0 | 0 | 39 | 0 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 59 | 2 |
+| `nbt= fn` | 1 | 1 | 10 | 0 | 1 | 10 | 3 | 4 | 8 | 0 | 92 | 130 | 9 |
+| `other` | 49 | 31 | 78 | 21 | 10 | 6 | 8 | 127 | 20 | 32 | 45 | 427 | 11 |
+| `predicate definition` | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 2 | 0 | 0 | 4 | 3 |
+| `sign NBT` | 1 | 14 | 2 | 0 | 3 | 0 | 0 | 0 | 0 | 82 | 0 | 102 | 5 |
+| `trigger consume_item` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 | 1 |
+| `trigger impossible` | 0 | 0 | 56 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 56 | 1 |
+| `trigger inventory_changed` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 0 | 0 | 9 | 1 |
+| `trigger location` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 4 | 1 |
+| `trigger using_item` | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 1 |
+
+`execute … run` をたどる集計で、#402 の初回メモと比べると `function` は1,197行、`tellraw` は764行になった。ここでは `return run` を `return` に含め、初回メモの実装は未確認。引数の集計は静的な文字列・トークンの目安で、文法解決や実際のプレイ中の使用までは確認していない。たとえば `data entity` の449行は直接対象を entity にするもの。位置・向き・速度のキーに当たる26行、名前・タグ・フラグの55行、装備・アイテムの13行はそれぞれ4作品に分布する。別の対象から entity を参照する形などはこの内訳の外にある。鍵の `Item.id`・`Item.count` を選んだ根拠は #482 の内訳（合わせて6作品）。#483 の件数は対応判定も含む集計で、この表では型の出現だけを数える。
+
+リポジトリのルートで実行する。入力は手元の配布 ZIP を置いたディレクトリを指定し、集計には Python 3 を使う。中間ファイルとエラー出力も非公開の一時ディレクトリに置く。共有するのは最後の集計表だけ。
+
+```sh
+umask 077
+scratch=$(mktemp -d)
+sample=/path/to/sample-map
+python3 -I scripts/dump_commands.py "$sample" > "$scratch/commands.jsonl" 2> "$scratch/dump.log"
+test ! -s "$scratch/dump.log" # 警告があればローカルで確認してから集計する
+python3 -I scripts/survey_corpus.py "$sample" \
+  --commands "$scratch/survey.jsonl" --definitions "$scratch/definitions.jsonl" \
+  > "$scratch/survey-summary.json"
+python3 -I - "$scratch" <<'PY'
+import json, re, sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path("scripts").resolve()))
+from command_patterns import tokenize
+
+def vanilla(value):
+    return re.sub(r"^minecraft:", "", value)
+
+scratch = Path(sys.argv[1])
+rows = [json.loads(line) for line in (scratch / "commands.jsonl").open()]
+sizes = Counter(r["map"] for r in rows)
+maps = [i for i in sorted(sizes) if 300 <= sizes[i] <= 2500]
+counts = {i: Counter() for i in maps}
+families = """setblock fill clone function scoreboard data schedule return summon tp tag kill
+              tellraw title give item clear effect spawnpoint gamemode trigger advancement
+              playsound particle""".split()
+for row in rows:
+    i, source = row["map"], row["source"]
+    if i not in counts:
+        continue
+    c = counts[i]
+    c[source] += 1
+    command = row["cmd"].strip().lstrip("/$").strip().lstrip("/")
+    full = tokenize(command)
+    t = full
+    while t and vanilla(t[0]) == "execute" and "run" in t:
+        t = t[t.index("run") + 1:]
+    head = vanilla(t[0]) if t else ""
+    c[head if head in families else "other"] += 1
+    if head not in {"playsound", "particle"}:
+        c["in-scope " + source] += 1
+    if re.search(r"@[paresn]\s*\[.*?\bnbt\s*=", command):
+        c["nbt="] += 1
+        c["nbt= " + source] += 1
+    if re.search(r"""\bclick_?event\b(?:\\?["'])?\s*:""", command, re.I):
+        c["click"] += 1
+    if head == "setblock" and len(t) > 4 and "{" in t[4]:
+        block = vanilla(re.split(r"[\[{]", t[4], 1)[0])
+        if block.endswith("_sign"):
+            c["sign NBT"] += 1
+        if block == "lectern":
+            c["lectern NBT"] += 1
+        if block in {"chest", "trapped_chest", "barrel", "furnace", "shulker_box"} or block.endswith("_shulker_box"):
+            c["container NBT"] += 1
+    if head == "data":
+        if len(t) > 2 and t[2] in {"block", "entity", "storage"}:
+            c["data " + t[2]] += 1
+        if t[2:3] == ["entity"]:
+            for label, keys in {
+                "pose": "Pos Rotation Motion",
+                "flags": "CustomName Tags NoGravity Invulnerable Silent NoAI",
+                "equipment": "Item equipment ArmorItems HandItems",
+            }.items():
+                if re.search(r"\b(?:" + "|".join(keys.split()) + r")\b", " ".join(t[4:])):
+                    c["data entity " + label] += 1
+    if any(full[j:j+3] in (["if", "data", "block"], ["unless", "data", "block"])
+           for j in range(len(full))):
+        c["condition data block"] += 1
+
+for row in map(json.loads, (scratch / "definitions.jsonl").open()):
+    if row["map"] not in counts:
+        continue
+    c = counts[row["map"]]
+    category = row["category"]
+    c[category + " definition"] += 1
+    if category == "advancement":
+        triggers = {"impossible", "using_item", "inventory_changed", "location", "consume_item",
+                    "player_interacted_with_entity", "player_hurt_entity"}
+        for criterion in row["definition"].get("criteria", {}).values():
+            trigger = vanilla(criterion.get("trigger", ""))
+            c["trigger " + (trigger if trigger in triggers else "other")] += 1
+
+keys = ["cb", "fn", "in-scope cb", "in-scope fn", *families,
+        *sorted(set().union(*counts.values()) - set(families) - {"cb", "fn", "in-scope cb", "in-scope fn"})]
+print("型 | " + " | ".join(f"M{j:02}" for j in range(1, len(maps) + 1)) + " | 合計 | 本数")
+print("総行数 | " + " | ".join(str(sizes[i]) for i in maps) + f" | {sum(sizes[i] for i in maps)} | {len(maps)}")
+for key in keys:
+    values = [counts[i][key] for i in maps]
+    print(f"{key} | " + " | ".join(map(str, values)) + f" | {sum(values)} | {sum(v > 0 for v in values)}")
+PY
+```
