@@ -75,7 +75,7 @@ function check(label: string, java: NormalizedState, bedrock: NormalizedState, r
   expect(unexpected, `${label}: 説明のない差分\n${formatDiffs(unexpected)}`).toEqual([]);
 }
 
-async function runPlaytest(p: Playtest, known: Record<string, string> | undefined, mapBlock: BedrockBlockMapper) {
+async function runPlaytest(p: Playtest, mapBlock: BedrockBlockMapper) {
   const work = mkdtempSync(join(paths.servers, "playtest-"));
   try {
     // ---- Java：組み立てて保存し、同じセッションのままボタンを押す ----
@@ -111,7 +111,7 @@ async function runPlaytest(p: Playtest, known: Record<string, string> | undefine
     execFileSync("unzip", ["-q", archive, "-d", loaded]);
 
     // ---- BE：変換後のワールドを設定補助なしで開き、同じ順にボタンを押す ----
-    const bds = await BedrockServer.start({ world: loaded, worldSettings: "preserve" });
+    let bds = await BedrockServer.start({ world: loaded, worldSettings: "preserve" });
     let bedrockButtons: NormalizedState;
     let bedrockState: NormalizedState;
     try {
@@ -124,6 +124,17 @@ async function runPlaytest(p: Playtest, known: Record<string, string> | undefine
         await waitBedrockTicks(bds, step.ticks);
       }
       bedrockState = await observeBedrock(bds, p.observe, mapBlock);
+      if (p.id === "convert/gimmick-vault") {
+        // 人がボタンを離してから「保存して終了」する操作を再現する。
+        for (const { button } of p.steps) {
+          const command = `setblock ${button.pos.join(" ")} ${bedrockButton(button, false)}`;
+          const res = await bds.exec(command);
+          if (!res.ok) throw new Error(`bedrock: ${command}: ${res.error}`);
+        }
+        bds = await bds.restart();
+        await waitBedrockTicks(bds, 10);
+        expect(await observeBedrock(bds, p.observe, mapBlock), `${p.id}: 保存後にスコアが変わった`).toEqual(bedrockState);
+      }
     } finally {
       await bds.stop();
     }
@@ -149,7 +160,7 @@ describe("playtest maps", () => {
       const p = toPlaytest(s);
       const golden = readGolden(s);
       if (!golden) throw new Error(`${s.id}: 正解データがない`);
-      const r = await runPlaytest(p, s.knownDiffs, mapBlock);
+      const r = await runPlaytest(p, mapBlock);
       try {
         // 作り替えで意味が変わっていない：Java で押した結果が、元のシナリオの正解データと同じ
         expect(r.javaState, `${s.id}: ボタンでの操作が元のシナリオと違う\n${r.log.join("\n")}`).toEqual(golden.state);
@@ -160,6 +171,7 @@ describe("playtest maps", () => {
           mkdirSync(target, { recursive: true });
           cpSync(r.archive, join(target, basename(r.archive)), { force: false, errorOnExist: true });
           cpSync(r.report, join(target, `${basename(p.id)}.report.json`), { force: false, errorOnExist: true });
+          cpSync(r.report.replace(/\.json$/, ".md"), join(target, `${basename(p.id)}.report.md`), { force: false, errorOnExist: true });
         }
       } finally {
         rmSync(r.work, { recursive: true, force: true });
