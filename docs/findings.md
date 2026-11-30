@@ -753,3 +753,10 @@ Java 26.3 と BDS 1.26.66.1 で、`execute if|unless` の条件を静的な書�
 - Java は読み込まれていない位置（1000000 0 1000000）の `execute if block` と `execute unless block` を両方とも失敗させる。中核はそれまで、読めないブロックを不一致として扱い、`unless block` を成立させていた（#377 で Java と同じく両方失敗に直した）
 - BDS のランタイムでは、関数の `block`・`blocks` が `if`・`unless` とも失敗し、`loaded` は未対応で関数が止まる。BE ホストの `readBlock` が常に未読み込みを返し、`isLoaded` がないため（#470）。フェイクホストでは Java と一致した
 - `Dimension.getBiome` は既定のワールドの 3 か所で `minecraft:plains` を返した（`poc/execute-conditions/results.json`）
+
+## M2 の実クライアント確認用マップの保存再起動（#376）
+
+Java 26.3 で組み立てた自作マップ3本を CLI で `.mcworld` に変換し、展開した出力を BDS 1.26.66.1 で開いてスコアを観測した。
+
+- 扉は初回に `#phase=2`・`#pulses=2`、保存再起動後は `#phase=2`・`#pulses=3`。依頼板は `#total=10` のままで、個別報酬（`#wood`・`#stone`・`#iron`）が 2・3・5 から 4・6・10 に増えた。これらは Java と一致し、依頼板の `#bonus` は BDS で未設定のままだった（#465）。両マップは tickingarea なし。根拠は `packages/bridge/src/datapack-maps.servers.test.ts` の `gimmick-door`、`gimmick-quest`。
+- 金庫は押下後の `#pressed=1`・`#opened=2`・`#acks=1` などのスコアが保存再起動後も同じだった。押した状態のボタンを置いて起動し、押す前の状態に戻してから保存した。BDS ではコマンドブロックの範囲に tickingarea を使った。根拠は `packages/bridge/src/playtest.servers.test.ts` の `convert/gimmick-vault`。

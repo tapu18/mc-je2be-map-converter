@@ -93,6 +93,34 @@ WSL では Windows のエクスプローラーから `\\wsl$\<ディストリビ
 Windows の統合版では、コンテンツログが `%APPDATA%\Minecraft Bedrock\logs\ContentLog*.txt`、ワールドが `%APPDATA%\Minecraft Bedrock\Users\<ID>\games\com.mojang\minecraftWorlds\` にあり、WSL から `/mnt/c/...` で読める（2026-11-21 に確認）。
 ログやワールドは読むだけにし、調べるときはコピーを使う。
 
+### M2 のデータパック検証用マップ（#376）
+
+自作シナリオの扉（#361）、依頼板（#374）、金庫（#375）を変換する。Java 26.3 の文法とビルド済みのパックを用意し、既存ファイルのない出力先を指定する。
+
+```sh
+npm run setup:grammars -- 26.3
+npm run build:pack
+JE2BE_ACCEPTANCE_ARTIFACTS="$PWD/servers/acceptance-376" \
+  npx vitest run --config vitest.servers.config.ts \
+  packages/bridge/src/datapack-maps.servers.test.ts packages/bridge/src/playtest.servers.test.ts \
+  -t 'gimmick-(door|quest|vault)'
+```
+
+出力先に各マップの `.mcworld` と変換レポート（`.report.json`、`.report.md`）ができる。
+テストは Java と BDS でスコアを観測する。扉と依頼板では、一定時間後と保存再起動後の値を Java と照合する。金庫では、BDS で押下後に保存し、再起動後も値が保たれることを確かめる。金庫の BDS テストでは人がいなくてもコマンドブロックが動くよう tickingarea を使う。
+
+各 `.mcworld` を統合版に取り込んで開く。Beta APIs の警告は想定どおり。数秒待ってチャットで `/scoreboard players list *` を実行する。扉と依頼板の動きはスコアで確認する。金庫は座標表示をオンにし、南側の z=1 の列で準備ボタン（0 -58 1）、実行ボタン（6 -58 1）を各1回押す。スコアを記録して「保存して終了」し、同じワールドを開き直して数秒後にもう一度確認する。再読み込み時は金庫のボタンを押さない。
+
+| ワールド | 初回に確認するスコア | 保存して一度開き直した後 |
+| --- | --- | --- |
+| `je2be gimmick-door` | `door` の `#loaded=1`、`#phase=2`、`#delay=2`、`#pulses=2` | `#phase=2`、`#pulses=3`（load が再実行され、既存値に1回分を加算） |
+| `je2be gimmick-quest` | `quest` の `#done=1`、`#total=10`、`#wood=2`、`#stone=3`、`#iron=5` | `#done=1`、`#total=10`、`#wood=4`、`#stone=6`、`#iron=10`（個別報酬は累積） |
+| `je2be gimmick-vault` | `vault` の `#pressed=1`、`#opened=2`、`#openedWith=7`、`#acks=1`、`#ackCode=7`。 `lamp` の `#head=1`、`#native=1` | 同じ値が保たれる |
+
+既知差分は、扉の schedule の発火順（#440）、依頼板の `#bonus` が付かないこと（#465）、金庫の `lamp.#code` と `vault.#stateOpen` が付かず `vault.#ackChain=1` になること（#375、#467、#468）。扉の `#timer` と `#after`、依頼板の `#timer` は毎 tick 変化する。
+
+取り込み・操作・再読み込みそれぞれの結果、統合版の版と機器、上表との差や警告を #376 に記録する。問題があればワールド名と再現手順を添える。
+
 ### ボタンで操作する検証用マップ（#86）
 
 `fixture.mcworld` には操作するギミックがない。「ギミックが利用者の起動操作で動く」は、変換シナリオ（`scenarios/convert/`、F1〜F4）をボタンで操作できるようにしたワールドで確かめる。
