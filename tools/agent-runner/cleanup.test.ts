@@ -6,16 +6,19 @@ import { command } from './process.ts';
 import { cleanupMerged } from './cleanup.ts';
 
 const task = { issue: 7, branch: '7-agent-abcdef12', worktree: '/repo/.git/agent-runner/worktrees/7' };
-function fixture(options: { dirty?: boolean; children?: boolean; remote?: string; head?: string; otherTree?: boolean } = {}) {
+const mergedPR = { state: 'MERGED', headRefName: task.branch, headRefOid: 'abc', baseRefName: 'main', closingIssuesReferences: [{ number: 7 }] };
+function fixture(options: { dirty?: boolean; children?: boolean; remote?: string; head?: string; otherTree?: boolean; prs?: object[]; onBase?: string[] } = {}) {
   const calls: string[][] = [];
+  const onBase = new Set(options.onBase ?? ['abc']);
   const run = async (program: string, args: string[]) => {
     calls.push([program, ...args]);
-    if (program === 'gh' && args.includes('--head')) return JSON.stringify([{ state: 'MERGED', headRefName: task.branch, headRefOid: 'abc', baseRefName: 'main', closingIssuesReferences: [{ number: 7 }] }]);
+    if (program === 'gh' && args.includes('--head')) return JSON.stringify(options.prs ?? [mergedPR]);
+    if (args[0] === 'merge-base' && !onBase.has(args[2] ?? '')) throw new Error('not an ancestor');
     if (program === 'gh') return JSON.stringify(options.children ? [{ number: 8 }] : []);
     if (args[0] === 'worktree' && args[1] === 'list') return options.otherTree ? `worktree /other\nbranch refs/heads/${task.branch}\n\n` : `worktree ${task.worktree}\nbranch refs/heads/${task.branch}\n\n`;
     if (args[0] === 'status') return options.dirty ? '?? valuable-file\0' : '';
     if (args[0] === 'rev-parse') return options.head ?? 'abc';
-    if (args[0] === 'ls-remote') return `${options.remote ?? 'abc'}\trefs/heads/${task.branch}\n`;
+    if (args[0] === 'ls-remote') return options.remote === '' ? '' : `${options.remote ?? 'abc'}\trefs/heads/${task.branch}\n`;
     return '';
   };
   return { calls, run };
@@ -27,6 +30,24 @@ it('removes a clean merged worktree and branches with a remote lease', async () 
   expect(f.calls).toContainEqual(['git', 'push', 'origin', `--force-with-lease=refs/heads/${task.branch}:abc`, `:refs/heads/${task.branch}`]);
 });
 it.each([{ dirty: true }, { children: true }, { head: 'new' }, { otherTree: true }])('preserves worktree when unsafe: %o', async options => {
+  const f = fixture(options); expect(await clean(f)).toBe(false);
+  expect(f.calls.some(call => call[1] === 'worktree' && call[2] === 'remove')).toBe(false);
+});
+it('removes a local branch left behind the merged head by update-branch', async () => {
+  const f = fixture({ head: 'old', onBase: ['abc', 'old'] }); expect(await clean(f)).toBe(true);
+  expect(f.calls).toContainEqual(['git', 'worktree', 'remove', task.worktree]);
+  expect(f.calls).toContainEqual(['git', 'update-ref', '-d', `refs/heads/${task.branch}`, 'old']);
+});
+it('removes work without a PR when everything is already on the base', async () => {
+  const f = fixture({ prs: [], remote: '' }); expect(await clean(f)).toBe(true);
+  expect(f.calls).toContainEqual(['git', 'worktree', 'remove', task.worktree]);
+  expect(f.calls.some(call => call[1] === 'push')).toBe(false);
+});
+it.each([
+  { name: 'unpushed commits without a PR', options: { prs: [], head: 'new' } },
+  { name: 'a PR closed without merging', options: { prs: [{ ...mergedPR, state: 'CLOSED' }] } },
+  { name: 'an open PR', options: { prs: [mergedPR, { ...mergedPR, state: 'OPEN' }] } },
+])('preserves worktree with $name', async ({ options }) => {
   const f = fixture(options); expect(await clean(f)).toBe(false);
   expect(f.calls.some(call => call[1] === 'worktree' && call[2] === 'remove')).toBe(false);
 });

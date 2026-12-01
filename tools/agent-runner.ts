@@ -40,6 +40,8 @@ interface Task {
   totalAttempts?: number;
   phase: 'claiming' | 'working' | 'review' | 'blocked' | 'done';
   error?: string;
+  /** Set once the worktree and branches are removed; done tasks stay so the issue is not claimed again. */
+  cleaned?: boolean;
   launches?: { agent: string; args: string[]; startedAt: number; finishedAt?: number; pid?: number; counted: boolean; limited?: boolean }[];
 }
 interface State {
@@ -450,8 +452,13 @@ async function main() {
       if (await runManager(false)) return;
       for (const task of state.tasks) {
         if (task.phase === 'done') {
-          try { await cleanupMerged(task, root, stateDir, config.repo, config.base, undefined, reason => log(`#${task.issue} 片付けを保留: ${reason}`)); }
-          catch (error) { log(`#${task.issue} 片付けを保留: ${String(error)}`); }
+          if (task.cleaned) continue;
+          try {
+            if (await cleanupMerged(task, root, stateDir, config.repo, config.base, undefined, reason => log(`#${task.issue} 片付けを保留: ${reason}`))) {
+              task.cleaned = true;
+              await save();
+            }
+          } catch (error) { log(`#${task.issue} 片付けを保留: ${String(error)}`); }
           continue;
         }
         const item = await issue(task.issue);
