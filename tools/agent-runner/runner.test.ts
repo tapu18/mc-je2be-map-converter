@@ -395,16 +395,46 @@ it('resumes a worker dependency wait only after all dependencies and approvals a
   expect(data.tree).toBe((await f.state()).tasks[0].worktree);
 }, 20_000);
 
-it('keeps a blocked worker stopped without explicit dependencies or with PR approval pending', async () => {
+it('resumes in the same worktree when the last blocker is removed without a dependency', async () => {
   const f = await fixture();
   await f.update(d => { d.workerFails = true; });
   await f.run();
   await f.run();
+  const before = (await f.state()).tasks[0];
+  await f.update(d => {
+    d.issues[0]!.body = 'Blocked: 所有者のプレイ確認を待つ';
+    d.issues[0]!.labels = [{ name: 'status:blocked' }];
+  });
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(1);
+  await f.update(d => {
+    d.issues[0]!.body = '';
+    d.issues[0]!.labels.push({ name: 'needs-approval' });
+  });
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(1);
   await f.update(d => { d.issues[0]!.labels = [{ name: 'status:blocked' }]; });
   await f.run();
+  const data = await f.load();
+  expect(data.workerPrompts).toHaveLength(2);
+  expect(data.issues[0]!.labels).toEqual([{ name: 'status:in-progress' }]);
+  expect((await f.state()).tasks[0]).toMatchObject({ worktree: before.worktree, branch: before.branch, claim: before.claim });
+}, 20_000);
+
+it('keeps a blocked worker stopped with a Blocked line after dependency closure or with PR approval pending', async () => {
+  const f = await fixture();
+  await f.update(d => { d.workerFails = true; });
+  await f.run();
+  await f.run();
   await f.update(d => {
-    d.issues[0]!.body = 'Depends on: #8';
+    d.issues[0]!.labels = [{ name: 'status:blocked' }];
+    d.issues[0]!.body = 'Depends on: #8\nBlocked: 所有者のプレイ確認を待つ';
     d.issues.push({ ...d.issues[0]!, number: 8, state: 'CLOSED', labels: [], comments: [] });
+  });
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(1);
+  await f.update(d => {
+    d.issues[0]!.body = '';
     d.prs = [{ number: 9, state: 'OPEN', isDraft: true, baseRefName: 'main', headRefName: d.branch!, headRefOid: 'abc', mergeStateStatus: 'CLEAN', reviewDecision: '', labels: [{ name: 'needs-approval' }], closingIssuesReferences: [], statusCheckRollup: [] }];
   });
   await f.run();

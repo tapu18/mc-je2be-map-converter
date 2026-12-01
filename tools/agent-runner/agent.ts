@@ -149,7 +149,7 @@ export function workerPrompt({ task, item, repo, root, base, pr }: {
         '再実行の場合があります。git status と履歴を確認し、未コミット変更や既存PRを引き継いでください。',
         ...reasons,
         '完了条件を満たすか、時間切れまで続けてください。区切りの記録は続けるための手段であり、終了する理由ではありません。',
-        '依存の未完了や人の判断が必要なら、待つ Issue を本文に Depends on: #番号 で記載し、根拠と再開手順をコメントして status:blocked にしてください。判断の Issue には needs-approval を付けて終了してください。',
+        '依存や判断を待つ場合は、待つ Issue を本文に Depends on: #番号 で記載し、根拠と再開手順をコメントして status:blocked にしてください。所有者の判断が必要な Issue に限り needs-approval を付けてください。PM の範囲の問いは needs-approval を付けずに Issue を作り、その Issue を依存先にしてください。依存以外の阻害要因は本文に独立した Blocked: <理由> 行で記録してください。',
         'node tools/agent-runner/prepare.ts で準備を確認してください。準備済みの手順は省き、本題から始めます。未準備または入力が変わった手順は実行します。その後、実装・適切な検証・コミット・push・PR作成まで進めてください。',
         `配布マップの原本は ${join(root, 'sample-map')}（git管理外）にあります。必要なら読み取り用に参照し、原本を変更・GitHubへ公開しないでください。`,
         'PR本文に Closes #' + task.issue + ' を記載。既存PRがあれば修正してください。完了条件を検証できるまでdraftにしてください。',
