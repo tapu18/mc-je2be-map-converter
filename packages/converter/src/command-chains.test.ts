@@ -153,6 +153,10 @@ const readTree: CommandTreeNode = { type: "root", children: {
         score: { type: "argument", parser: "brigadier:integer", executable: true } } } } } } } } } } },
   execute: { type: "literal", children: {
     as: { type: "literal", children: { targets: { ...entities("multiple"), redirect: ["execute"] } } },
+    on: { type: "literal", children: {
+      passengers: { type: "literal", redirect: ["execute"] },
+      vehicle: { type: "literal", redirect: ["execute"] },
+    } },
     if: { type: "literal", children: { entity: { type: "literal", children: { entities: { ...entities("multiple"), executable: true, redirect: ["execute"] } } } } },
     run: { type: "literal" },
   } },
@@ -185,6 +189,7 @@ it("defers chains whose runtime reads entities after a delegation to the writabl
       // destroy はアイテムのエンティティを落とす
       "t:destroy": ["setblock 0 0 0 minecraft:stone destroy", score],
       "t:each": ["execute if entity @e[tag=h] run scoreboard players set #x flag 1", "kill @e[tag=h]"],
+      "t:relation": [summon, "execute on vehicle run scoreboard players set #x flag 1"],
     };
     const parser = new CommandParser(readTree, { textFormat: "snbt" });
     const functions = Object.fromEntries(Object.entries(lines).map(([id, sources]) => [id, sources.map(source => {
@@ -199,6 +204,8 @@ it("defers chains whose runtime reads entities after a delegation to the writabl
       "execute as @e[tag=g] run function t:each",
       // 委譲する命令の前に1回だけ選ぶ as は、委譲の後に読まない
       "execute as @e[tag=g] run function t:delegate_only",
+      "function t:relation",
+      "execute on passengers run function t:each",
     ];
     writeRegion(region, 0, heads.map((command, i) => ({ x: i * 2, z: 0, command, facing: "south" })));
     const mappings = new MappingLookup({
@@ -219,10 +226,12 @@ it("defers chains whose runtime reads entities after a delegation to the writabl
       [12, "runtime", deferredReads],
       [14, "runtime", deferredReads],
       [16, "runtime", expect.not.stringMatching(deferredReads)],
+      [18, "runtime", deferredReads],
+      [20, "runtime", deferredReads],
     ]);
     // Only the chains that read after a delegation run whole in the writable phase.
     expect(report.chains.map(chain => runtimeChains[chain.launcherId!]!.deferred ?? false))
-      .toEqual([true, false, false, false, true, false, true, true, false]);
+      .toEqual([true, false, false, false, true, false, true, true, false, true, true]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }
