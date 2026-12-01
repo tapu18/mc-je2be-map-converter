@@ -1,9 +1,14 @@
 import { system, world, type Entity } from "@minecraft/server";
+import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
+import type { EntityField, EntityFieldUpdate } from "../../core/src/features/entity_nbt/fields.ts";
+import { nbt, type NbtTag } from "../../core/src/nbt/nbt.ts";
 import type { EntityTransform, Position } from "../../core/src/runtime/context.ts";
 
 export const javaUuidProperty = "je2be:java_uuid";
 const standPitchProperty = "je2be:armor_stand_pitch";
 const trackedStands = new Map<string, number>();
+type FireAdjustment = {kind: "rounded"; excess: number; last: number} | {kind: "signed"; ticks: number; tick: number};
+const fireAdjustments = new Map<string, FireAdjustment>();
 const pendingMotion = new Map<string, {tick: number; motion: Position}>();
 const vector = ([x, y, z]: Position) => ({x, y, z});
 
@@ -25,9 +30,15 @@ export function trackEntityNbt() {
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => {
     trackedStands.delete(removedEntityId);
     pendingMotion.delete(removedEntityId);
+    fireAdjustments.delete(removedEntityId);
   });
   system.runInterval(() => {
     for (const [id, {tick}] of pendingMotion) if (tick !== system.currentTick) pendingMotion.delete(id);
+    for (const id of fireAdjustments.keys()) {
+      const entity = world.getEntity(id);
+      if (entity?.isValid) remainingFire(entity, true);
+      else fireAdjustments.delete(id);
+    }
     for (const [id, pitch] of trackedStands) {
       const entity = world.getEntity(id);
       if (!entity?.isValid) { trackedStands.delete(id); continue; }
@@ -68,5 +79,135 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
     entity.applyImpulse(vector(motion));
     // BDS applies the impulse in physics. Java can already read the latest write in the same command chain.
     pendingMotion.set(entity.id, {tick: system.currentTick, motion});
+  }
+}
+
+const nameProperty = "je2be:entity_custom_name";
+const invisibleProperty = "je2be:armor_stand_invisible";
+const invisibilityEffect = "minecraft:invisibility";
+const armorStandInvisibilityReason = "unsupported entity NBT: Invisible is implemented for armor stands only";
+
+export function applyArmorStandInvisibility(entity: Entity, invisible: boolean): void {
+  if (entity.typeId !== "minecraft:armor_stand") throw Error(armorStandInvisibilityReason);
+  const before = entity.getDynamicProperty(invisibleProperty) === true;
+  if (before === invisible) return;
+  if (invisible) {
+    if (entity.getEffect(invisibilityEffect)) throw Error("Invisible: armor stand already has a separate invisibility effect");
+    const result = entity.runCommand("effect @s invisibility infinite 0 true");
+    if (!result.successCount) throw Error("Invisible: Bedrock rejected invisibility");
+  } else entity.removeEffect(invisibilityEffect);
+  entity.setDynamicProperty(invisibleProperty, invisible || undefined);
+}
+
+
+export function setEntityName(entity: Entity, display: string, stored?: string): void {
+  entity.nameTag = display;
+  entity.setDynamicProperty(nameProperty, stored);
+}
+
+export function readEntityField(entity: Entity, key: EntityField): {value?: NbtTag} | {error: string} {
+  switch (key) {
+    case "CustomName": {
+      const display = entity.nameTag;
+      const stored = entity.getDynamicProperty(nameProperty);
+      if (typeof stored === "string") {
+        const saved = deserializeStorage(stored).value;
+        const previousDisplay = saved.get("display");
+        const value = saved.get("name");
+        if (value && previousDisplay?.type === "string" && previousDisplay.value === display) return {value};
+      }
+      return display ? {value: nbt.string(display)} : {};
+    }
+    case "Tags": {
+      const tags = entity.getTags();
+      return tags.length ? {value: nbt.list("string", tags.map(nbt.string))} : {};
+    }
+    case "Invisible": return entity.typeId === "minecraft:armor_stand"
+      ? {value: nbt.byte(entity.getDynamicProperty(invisibleProperty) === true ? 1 : 0)}
+      : {error: armorStandInvisibilityReason};
+    case "Fire": return {value: nbt.short(remainingFire(entity))};
+    case "OnGround": return {value: nbt.byte(entity.isOnGround ? 1 : 0)};
+  }
+}
+
+function setTags(entity: Entity, tags: readonly string[]) {
+  const before = new Set(entity.getTags());
+  const after = new Set(tags);
+  for (const tag of before) {
+    if (!after.has(tag) && !entity.removeTag(tag)) throw Error(`Tags: Bedrock did not remove ${tag}`);
+  }
+  for (const tag of after) {
+    if (!before.has(tag) && !entity.addTag(tag)) throw Error(`Tags: Bedrock rejected ${tag}`);
+  }
+}
+
+function nativeFire(entity: Entity): number {
+  return Math.max(0, entity.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0);
+}
+
+function remainingFire(entity: Entity, writable = false): number {
+  const native = nativeFire(entity);
+  const adjustment = fireAdjustments.get(entity.id);
+  if (!adjustment) return Math.min(native, 32767);
+  if (adjustment.kind === "signed") {
+    // Java saves the signed value immediately and normalizes it on the next entity tick.
+    if (!native && adjustment.tick === system.currentTick) return adjustment.ticks;
+    fireAdjustments.delete(entity.id);
+    return Math.min(native, 32767);
+  }
+  if (!native || native > adjustment.last) {
+    // Rain, water, and native ignition can change the real fire state independently.
+    fireAdjustments.delete(entity.id);
+    return Math.min(native, 32767);
+  }
+  adjustment.last = native;
+  if (writable && native <= adjustment.excess) {
+    entity.extinguishFire(false);
+    fireAdjustments.delete(entity.id);
+  }
+  return Math.max(0, native - adjustment.excess);
+}
+
+function setFire(entity: Entity, ticks: number): void {
+  if (ticks <= 0) {
+    entity.extinguishFire(false);
+    if (ticks < 0) fireAdjustments.set(entity.id, {kind: "signed", ticks, tick: system.currentTick});
+    else fireAdjustments.delete(entity.id);
+    return;
+  }
+  const seconds = Math.ceil(ticks / 20);
+  const previous = nativeFire(entity);
+  // BDS truncates fractional seconds and extends existing fire without shortening it.
+  const shorten = previous > seconds * 20;
+  if (shorten) entity.extinguishFire(false);
+  if (!entity.setOnFire(seconds, false)) {
+    if (shorten) entity.setOnFire(Math.ceil(previous / 20), false);
+    throw Error("Fire: Bedrock rejected ignition");
+  }
+  const native = nativeFire(entity);
+  const excess = native - ticks;
+  if (excess > 0) fireAdjustments.set(entity.id, {kind: "rounded", excess, last: native});
+  else fireAdjustments.delete(entity.id);
+}
+
+export function applyEntityFields(entity: Entity, {tags, name, fire, invisible}: EntityFieldUpdate): void {
+  const beforeInvisible = invisible === undefined ? undefined : entity.getDynamicProperty(invisibleProperty) === true;
+  const beforeTags = tags && entity.getTags();
+  const beforeName = name && entity.nameTag;
+  const beforeProperty = name && entity.getDynamicProperty(nameProperty);
+  const property = name?.component && serializeStorage(nbt.compound({name: name.component, display: nbt.string(name.display)}));
+  try {
+    if (tags) setTags(entity, tags);
+    if (name) setEntityName(entity, name.display, property);
+    if (invisible !== undefined) applyArmorStandInvisibility(entity, invisible);
+    if (fire !== undefined) setFire(entity, fire);
+  } catch (error) {
+    if (beforeInvisible !== undefined) applyArmorStandInvisibility(entity, beforeInvisible);
+    if (beforeTags) setTags(entity, beforeTags);
+    if (beforeName !== undefined) {
+      entity.nameTag = beforeName;
+      entity.setDynamicProperty(nameProperty, beforeProperty);
+    }
+    throw error;
   }
 }

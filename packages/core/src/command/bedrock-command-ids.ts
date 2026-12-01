@@ -34,3 +34,14 @@ export function bedrockEntityType(javaId: string): string | undefined {
   const id = javaId.slice("minecraft:".length);
   return ENTITY_ALIASES.get(id) ?? (ENTITY_TYPES.has(id) ? id : undefined);
 }
+
+const JAVA_ENTITY_IDS = new Map([
+  ...Array.from(ENTITY_ALIASES, ([java, bedrock]) => [`minecraft:${bedrock}`, `minecraft:${java}`] as const),
+  ["minecraft:villager_v2", "minecraft:villager"],
+  ["minecraft:zombie_villager_v2", "minecraft:zombie_villager"],
+]);
+
+/** The Script API reports Bedrock identifiers; selectors in runtime IR use Java identifiers. */
+export function javaEntityType(bedrockId: string): string {
+  return JAVA_ENTITY_IDS.get(bedrockId) ?? bedrockId;
+}

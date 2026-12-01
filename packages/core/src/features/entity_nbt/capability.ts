@@ -5,11 +5,11 @@ import { entityTarget } from "../../runtime/context.ts";
 import { unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
-export interface EntityNbtRead { kind: "get" | "storage"; target: ParsedNode; path?: ParsedNode; sourceIndex: number }
+export interface EntityNbtRead { kind: "get" | "storage"; target: ParsedNode; path?: ParsedNode }
 
 export type EntityNbtForm =
   | {status: "runtime"; read: EntityNbtRead}
-  | {status: "runtime"; write: "set" | "merge"; target: ParsedNode}
+  | {status: "runtime"; write: "set" | "merge" | "remove"; target: ParsedNode}
   | {status: "unsupported"; reason: string};
 
 const modifications = ["set", "merge", "insert", "prepend", "append"];
@@ -22,21 +22,25 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   const nodes = command.nodes;
   const op = nodes[0]?.name ?? "";
   const unsupported = (reason: string): EntityNbtForm => ({status: "unsupported", reason});
-  const readable = (kind: EntityNbtRead["kind"], target: ParsedNode | undefined, path: ParsedNode | undefined, sourceIndex: number): EntityNbtForm => {
+  const readable = (kind: EntityNbtRead["kind"], target: ParsedNode | undefined, path: ParsedNode | undefined): EntityNbtForm => {
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
     const reason = unsupportedEntityPath(path?.value?.kind === "nbtPath" ? path.value.path : undefined, text(ir, path));
-    return reason ? unsupported(reason) : {status: "runtime", read: {kind, target, ...(path ? {path} : {}), sourceIndex}};
+    return reason ? unsupported(reason) : {status: "runtime", read: {kind, target, ...(path ? {path} : {})}};
   };
   if (nodes[1]?.name === "entity") {
-    if (op === "get") return readable("get", nodes[2], nodes[3], 2);
+    if (op === "get") return readable("get", nodes[2], nodes[3]);
     const target = nodes[2];
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
     if (op === "merge" && nodes[3]?.value?.kind === "nbt" && nodes[3].value.value.type === "compound") {
       for (const key of nodes[3].value.value.value.keys()) {
         const reason = unsupportedEntityWrite([{kind: "key", key}]);
-        if (reason) return unsupported(`${key}: ${reason}`);
+        if (reason) return unsupported(reason.startsWith(`${key}:`) ? reason : `${key}: ${reason}`);
       }
       return {status: "runtime", write: "merge", target};
+    }
+    if (op === "remove" && nodes[3]?.value?.kind === "nbtPath") {
+      const reason = unsupportedEntityWrite(nodes[3].value.path, true);
+      return reason ? unsupported(reason) : {status: "runtime", write: "remove", target};
     }
     if (op === "modify" && nodes[4]?.name === "set" && nodes[3]?.value?.kind === "nbtPath") {
       const reason = unsupportedEntityWrite(nodes[3].value.path);
@@ -44,11 +48,11 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
       if (nodes[5]?.name === "value") return {status: "runtime", write: "set", target};
       if (nodes[5]?.name === "from") {
         if (nodes[6]?.name === "entity") {
-          const source = readable("storage", nodes[7], nodes[8], 5);
+          const source = readable("storage", nodes[7], nodes[8]);
           if (source.status === "unsupported") return source;
         } else {
           if (!["storage", "block"].includes(nodes[6]?.name ?? "")) return unsupported("unsupported entity NBT source");
-          if (!nodes[8]) return unsupported("a compound source requires a path selecting a vector or a number");
+          if (!nodes[8]) return unsupported("a compound source requires a path selecting the supported entity value");
         }
         return {status: "runtime", write: "set", target};
       }
@@ -62,7 +66,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   const operation = nodes[4]?.name ?? "";
   if (!modifications.includes(operation) || nodes[3]?.value?.kind !== "nbtPath" || nodes[2]?.value?.kind !== "resource"
     || (operation === "insert" && nodes[5]?.value?.kind !== "number")) return unsupported(`data modify storage ... ${operation} from entity is not supported`);
-  return readable("storage", nodes[source + 2], nodes[source + 3], source);
+  return readable("storage", nodes[source + 2], nodes[source + 3]);
 }
 
 export function assessEntityNbt(input: CapabilityInput): CapabilityResult {

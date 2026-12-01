@@ -1,5 +1,5 @@
 import {
-  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityConditionRejection, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -160,7 +160,7 @@ export function compileRuntimeChain(
   ): string | undefined {
     if (ir.macro) return "呼び出し先のマクロ命令は静的に判定できない";
     for (const step of ir.context) {
-      const rejection = entityStorePathRejection(step);
+      const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
       if (rejection) return rejection;
     }
     const unsupported = unsupportedStep(ir);
@@ -198,7 +198,7 @@ export function compileRuntimeChain(
     if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
     if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
-      if (command.name === "data" && command.nodes[1]?.name === "entity" && ["merge", "modify"].includes(command.nodes[0]?.name ?? "")) {
+      if (command.name === "data" && command.nodes[1]?.name === "entity" && ["merge", "modify", "remove"].includes(command.nodes[0]?.name ?? "")) {
         deferred = nbtDeferred = true;
         // These reads use Script API in the writable phase, after the preceding delegate.
         return;
