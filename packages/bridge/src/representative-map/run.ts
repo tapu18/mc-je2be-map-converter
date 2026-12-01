@@ -111,7 +111,7 @@ function collectDatapack(sections: Section[]): ScenarioDatapack {
 }
 
 interface Driver {
-  press: (button: PlaytestButton) => Promise<void>;
+  setButton: (button: PlaytestButton, pressed: boolean) => Promise<void>;
   wait: (ticks: number) => Promise<void>;
   restart: () => Promise<void>;
   input: (step: Extract<Step, { input: unknown }>["input"]) => Promise<void>;
@@ -125,8 +125,12 @@ async function play(section: Section, driver: Driver): Promise<Reading[]> {
   };
   await record(section.start);
   for (const step of section.steps) {
-    if ("button" in step) await driver.press(step.button);
-    if ("ticks" in step) await driver.wait(step.ticks);
+    if ("button" in step) {
+      // Setting a powered block state can leave the button powered indefinitely.
+      await driver.setButton(step.button, true);
+      await driver.wait(step.ticks);
+      await driver.setButton(step.button, false);
+    } else if ("ticks" in step) await driver.wait(step.ticks);
     else if ("restart" in step) await driver.restart();
     else if ("input" in step) await driver.input(step.input);
     else await record(step.checkpoint);
@@ -154,7 +158,7 @@ async function recordJava(map: RepresentativeMap, source: string, datapack: Scen
     cpSync(java.worldDirectory, source, { recursive: true });
 
     const driver: Driver = {
-      press: (button) => javaAction(java, { run: `setblock ${button.pos.join(" ")} ${javaButton(button, true)}` }, log),
+      setButton: (button, pressed) => javaAction(java, { run: `setblock ${button.pos.join(" ")} ${javaButton(button, pressed)}` }, log),
       wait: (ticks) => javaTicks(java, ticks),
       restart: async () => {
         java = await java.restart();
@@ -206,8 +210,8 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
     try {
       await bds.waitForLog((line) => line.includes(INIT_LOG_MARK), 30_000, "init pack");
       const driver: Driver = {
-        press: async (button) => {
-          const command = `setblock ${button.pos.join(" ")} ${bedrockButton(button, true)}`;
+        setButton: async (button, pressed) => {
+          const command = `setblock ${button.pos.join(" ")} ${bedrockButton(button, pressed)}`;
           const result = await bds.exec(command);
           if (!result.ok) throw new Error(`bedrock: ${command}: ${result.error}`);
         },

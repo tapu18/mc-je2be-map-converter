@@ -52,14 +52,23 @@ node packages/bridge/src/representative-map/main.ts servers/representative-smoke
 npm run test:servers -- packages/bridge/src/representative-map/smoke.servers.test.ts
 ```
 
-区画1「ブロックの仕掛け」を生成するには、`--smoke` を省略する。東へ進む6部屋に、コマンドブロック55個と関数290行を配置する。各部屋でボタンを押し、出現する看板と書見台を読んで指定されたレバーだけを上げる。橋を渡って感圧板を踏むと、床に模様が複製され、次の部屋への通路が開く。最後の通路が開くと、段階スコア `repr_stage` が1になる。
+区画1「ブロックの仕掛け」だけを生成するには `--blocks` を指定する。東へ進む6部屋に、コマンドブロック55個と関数290行を配置する。各部屋でボタンを押し、出現する看板と書見台を読んで指定されたレバーだけを上げる。橋を渡って感圧板を踏むと、床に模様が複製され、次の部屋への通路が開く。最後の通路が開くと、段階スコア `repr_stage` が1になる。
 
 ```sh
-node packages/bridge/src/representative-map/main.ts servers/representative-blocks
+node packages/bridge/src/representative-map/main.ts servers/representative-blocks --blocks
 npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.test.ts
 ```
 
 区画1の自動試験はボタン・レバー・感圧板の動力状態を切り替え、実サーバー上で後続のレッドストーンとコマンドの動作を照合する。観測には看板の行、書見台のページ、橋の6ブロック、通路と複製先、段階スコアが含まれる。クライアントでの操作と表示は #421 で確かめる。
+
+区画2「進行管理」は区画1の出口から南へ曲がり、4つの継電室を順に進む。各室では看板のヒントから値3を選ぶ。赤のランプは誤入力、黄は予約中、青は取消、緑は開通を示す。最後の扉が開くと `repr_stage` が2になる。オプションを省略すると区画1と2を接続したマップを生成し、`--progress` を指定すると区画2だけを生成する。
+
+```sh
+node packages/bridge/src/representative-map/main.ts servers/representative-progress --progress
+npm run test:servers -- packages/bridge/src/representative-map/progress.servers.test.ts
+```
+
+区画2の自動試験は各室の誤入力、値3の読み戻し、期限前の閉扉と期限後の開通、再入力後の状態を照合する。最初の室では取消後に期限を過ぎても予約関数が実行されないことと、再起動時に `load` が storage の値3を読み戻すことも確認する。
 
 - 区画ごとに `Section` を定義し、マップの `sections` に進行順で追加する。`bounds` は両端を含み、ほかの区画と重ならないようにする。現在の読み込み範囲は X・Z が 0〜63。`setup` に床・壁・入口・出口の初期配置、`datapack` に関数とタグ、`commandBlocks` と `buttons` に操作盤を置く。関数名は区画ごとに分け、共有のスコアなどはマップの `setup` に置く。区画を順番に開く条件と次の入口を開ける処理は、各区画のコマンドと配置に記述する。
 - `start` と `finish` に開始時・終了時の `observe` と `required` を定義する。例えば `scores.repr_stage.stage` と `blocks.8,-60,4` を必須にできる。`steps` にボタン押下、tick 待ち、途中の `checkpoint` を順に記述する。保存を確かめる区画は、観測の間に `{ restart: true }` を置く。プレイヤー入力は `input.java` / `input.bedrock`、共通ブリッジにない観測はチェックポイントの `extra` で両版の処理を渡す。
@@ -73,7 +82,7 @@ npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.te
 | 区画 | 要る Issue と範囲 |
 | --- | --- |
 | 1 ブロック | #19・#400（起動後の書き込みと後続条件）、#377・#387（条件と操作モード）、#494（コマンド設置の看板テキスト）・#495（書見台の本）。設置済みの地形とは別に、プレイ中に書き込まれる内容が必要 |
-| 2 進行管理 | #452（具体化したマクロ行の委譲）。objective は全区画を合わせて最大32個、storage は最大8 ID を目安にし、#391 の約500単位の推定上限から十分離す。#391 は区画の依存外 |
+| 2 進行管理 | #452（具体化したマクロ行の委譲）、#470（予約関数から目印のブロックを読む）、#509（BDS での storage の直接観測）。objective は全区画を合わせて最大32個、storage は最大8 ID を目安にし、#391 の約500単位の推定上限から十分離す。#391 は区画の依存外 |
 | 3 回路 | #19・#400 と #418（#93 の案1と同一 tick の実行順を仕様として参照する）。区画の比較器は独立したネイティブ回路に置く。`deferred` の先頭やランタイムに移したチェーンの2個目以降を読む比較器は、[#488](https://github.com/tapu18/mc-je2be-map-converter/issues/488) の決定に従い、消灯のままとして変換レポートで警告する（[設計 5.5](design.md#55-起動口)） |
 | 4 エンティティ | #346（移動・タグ・削除）、#380（位置の書き込み）、#381（フラグの読み書き）、#382（装備の読み取り）、#482（鍵の `nbt=` 判定）。防具立ては座標とヨーを使い、tick をまたぐピッチ保持（#427）は区画の依存外 |
 | 5 プレイヤー | #458（操作・観測）、#417（装備の名前・説明付きの受け渡し）。鍵の成功条件は種類・個数・スロットで定義 |
