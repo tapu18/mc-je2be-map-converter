@@ -1,6 +1,6 @@
 import {
-  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityNbtRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
-  type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
+  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
 type Site = Pick<CommandBlockInfo, "dimension" | "pos">;
@@ -89,6 +89,7 @@ type Consumer = false | "success" | "result";
  */
 export const readAfterDelegation = "#400 待ち: 委譲したブロックの書き込みの後に、ランタイムがブロックを読む";
 export const deferredReads = "委譲したエンティティの変化を後ろの命令が読むため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const deferredNbt = "Script API による NBT の更新を含むため、チェーン全体をその tick のコマンドブロックの後に実行する";
 
 type Nodes = CommandIR["context"][number]["nodes"];
 type Writes = { entities: boolean; blocks: boolean };
@@ -113,7 +114,8 @@ function readsWorld(nodes: Nodes, blocks: boolean, written: Writes): Writes {
 const forks = (step: CommandIR["context"][number]) => ["as", "at", "positioned", "rotated", "facing"].includes(step.kind)
   && step.nodes.some(node => node.value?.kind === "selector" && node.value.selector.variable !== "s");
 // Mirror the production host's capabilities. Java block reads, loaded checks and heightmaps are not available.
-const host = { entities: () => [], readBlock: () => undefined };
+const unavailable = () => ({success: false, error: "conversion host"} as const);
+const host: ExecutionHost = {entities: () => [], readBlock: () => undefined, writeEntityTransform: unavailable, blockNbtStore: unavailable};
 
 export function compileRuntimeChain(
   blocks: NonemptyChain,
@@ -122,7 +124,7 @@ export function compileRuntimeChain(
   textFormat: TextFormat,
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
-): { chain: RuntimeChain; deferred: false | "reads" | "success" } | { at: Site; reason: string } {
+): { chain: RuntimeChain; deferred: false | "reads" | "success" | "nbt" } | { at: Site; reason: string } {
   const delegates = new Map<string, string>();
   // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
   const delegated: Writes = { entities: false, blocks: false };
@@ -130,6 +132,7 @@ export function compileRuntimeChain(
   let deferred = false;
   // Set once a delegated command's success is consumed later (#93 decision 2).
   let successDeferred = false;
+  let nbtDeferred = false;
   /** Defer the chain for entity reads; block reads remain unsupported. */
   const read = (nodes: Nodes, blocks: boolean) => {
     const seen = readsWorld(nodes, blocks, delegated);
@@ -156,6 +159,10 @@ export function compileRuntimeChain(
     stack: Set<string>,
   ): string | undefined {
     if (ir.macro) return "呼び出し先のマクロ命令は静的に判定できない";
+    for (const step of ir.context) {
+      const rejection = entityStorePathRejection(step);
+      if (rejection) return rejection;
+    }
     const unsupported = unsupportedStep(ir);
     if (unsupported) return `ランタイムで未対応の execute ${unsupported.kind} ${unsupported.nodes[0]?.name ?? ""}`.trimEnd();
     const before = { ...delegated };
@@ -174,6 +181,7 @@ export function compileRuntimeChain(
     stack: Set<string>,
   ): string | undefined {
     for (const step of ir.context.slice(from)) {
+      if (step.kind === "store" && ["entity", "block"].includes(step.nodes[1]?.name ?? "")) deferred = nbtDeferred = true;
       const reason = read(step.nodes, step.kind === "if" || step.kind === "unless");
       if (reason) return reason;
       if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "function") {
@@ -190,6 +198,11 @@ export function compileRuntimeChain(
     if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
     if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
+      if (command.name === "data" && command.nodes[1]?.name === "entity" && ["merge", "modify"].includes(command.nodes[0]?.name ?? "")) {
+        deferred = nbtDeferred = true;
+        // These reads use Script API in the writable phase, after the preceding delegate.
+        return;
+      }
       return read(command.nodes, true);
     }
 
@@ -269,6 +282,6 @@ export function compileRuntimeChain(
   }
   return {
     chain: { dimension: blocks[0].dimension, blocks: steps, nativeCommands: [...delegates], ...(deferred ? { deferred: true as const } : {}) },
-    deferred: successDeferred ? "success" : deferred ? "reads" : false,
+    deferred: successDeferred ? "success" : nbtDeferred ? "nbt" : deferred ? "reads" : false,
   };
 }

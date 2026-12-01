@@ -2,12 +2,15 @@ import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
 import { entityTarget } from "../../runtime/context.ts";
-import { unsupportedEntityPath } from "./virtual.ts";
+import { unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
 export interface EntityNbtRead { kind: "get" | "storage"; target: ParsedNode; path?: ParsedNode; sourceIndex: number }
 
-export type EntityNbtForm = {status: "runtime"; read: EntityNbtRead} | {status: "unsupported"; reason: string};
+export type EntityNbtForm =
+  | {status: "runtime"; read: EntityNbtRead}
+  | {status: "runtime"; write: "set" | "merge"; target: ParsedNode}
+  | {status: "unsupported"; reason: string};
 
 const modifications = ["set", "merge", "insert", "prepend", "append"];
 const text = (ir: CommandIR, node?: ParsedNode) => node ? ir.source.slice(node.start, node.end) : "";
@@ -25,9 +28,32 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
     return reason ? unsupported(reason) : {status: "runtime", read: {kind, target, ...(path ? {path} : {}), sourceIndex}};
   };
   if (nodes[1]?.name === "entity") {
-    // Writes need the runtime-held values and host writes; they are later children of #182.
-    if (op !== "get") return unsupported(`writing entity NBT (data ${op} entity) is not supported`);
-    return readable("get", nodes[2], nodes[3], 2);
+    if (op === "get") return readable("get", nodes[2], nodes[3], 2);
+    const target = nodes[2];
+    if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
+    if (op === "merge" && nodes[3]?.value?.kind === "nbt" && nodes[3].value.value.type === "compound") {
+      for (const key of nodes[3].value.value.value.keys()) {
+        const reason = unsupportedEntityWrite([{kind: "key", key}]);
+        if (reason) return unsupported(`${key}: ${reason}`);
+      }
+      return {status: "runtime", write: "merge", target};
+    }
+    if (op === "modify" && nodes[4]?.name === "set" && nodes[3]?.value?.kind === "nbtPath") {
+      const reason = unsupportedEntityWrite(nodes[3].value.path);
+      if (reason) return unsupported(reason);
+      if (nodes[5]?.name === "value") return {status: "runtime", write: "set", target};
+      if (nodes[5]?.name === "from") {
+        if (nodes[6]?.name === "entity") {
+          const source = readable("storage", nodes[7], nodes[8], 5);
+          if (source.status === "unsupported") return source;
+        } else {
+          if (!["storage", "block"].includes(nodes[6]?.name ?? "")) return unsupported("unsupported entity NBT source");
+          if (!nodes[8]) return unsupported("a compound source requires a path selecting a vector or a number");
+        }
+        return {status: "runtime", write: "set", target};
+      }
+    }
+    return unsupported(`writing entity NBT (data ${op} entity) is not supported for this operation or source`);
   }
   const source = nodes.findIndex((node, index) => (node.name === "from" || node.name === "string") && nodes[index + 1]?.name === "entity");
   if (source < 0) return;
