@@ -1,6 +1,6 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
 import type { NbtPathNode } from "../../core/src/command/arguments.ts";
-import { legacyEquipmentSlots } from "../../core/src/features/entity_nbt/equipment.ts";
+import { legacyEquipmentSlots, legacyInventory } from "../../core/src/features/entity_nbt/equipment.ts";
 import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
 import { child } from "../../core/src/java/world.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../core/src/nbt/nbt.ts";
@@ -19,6 +19,10 @@ const slotNames = {
   legs: { script: "Legs", command: "slot.armor.legs" },
   feet: { script: "Feet", command: "slot.armor.feet" },
 } as const;
+const playerArmorSlots = [
+  [100, slotNames.feet.script], [101, slotNames.legs.script], [102, slotNames.chest.script],
+  [103, slotNames.head.script], [-106, slotNames.offhand.script],
+] as const;
 const equipmentSlot = (key: string) => Object.hasOwn(slotNames, key) ? slotNames[key as keyof typeof slotNames] : undefined;
 const keyPart = (key: string): NbtPathNode => ({kind: "key", key});
 const commandEquipment = new Set([
@@ -135,8 +139,11 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
   function readEquipment(entity: Entity, path: readonly NbtPathNode[]): NbtTag[] {
     const equippable = entity.getComponent("minecraft:equippable");
     if (equippable) {
+      // Java stores the player's held hotbar stack in Inventory and exposes it as SelectedItem.
+      const player = entity.typeId === "minecraft:player";
       const name = key(path[0]);
       if (name !== undefined) {
+        if (player && name === "mainhand") return [];
         const slot = equipmentSlot(name);
         if (!slot) return unsupported("this equipment slot is not available");
         const stack = equippable.getEquipment(slot.script as EquipmentSlot);
@@ -144,6 +151,7 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
       }
       const gear = nbt.compound({});
       for (const [name, {script}] of Object.entries(slotNames)) {
+        if (player && name === "mainhand") continue;
         const stack = equippable.getEquipment(script as EquipmentSlot);
         if (stack) gear.value.set(name, stackNbt(stack));
       }
@@ -177,7 +185,8 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
 
   function read(entity: Entity, path: readonly NbtPathNode[]) {
     checkComponentPath(path);
-    const field = key(path[0]);
+    const source = key(path[0]);
+    const field = source === legacyInventory ? "Inventory" : source;
     const parts = path.slice(1);
     if (field === "equipment") return readEquipment(entity, parts);
     const legacySlots = legacyEquipmentSlots.get(field ?? "");
@@ -212,8 +221,15 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
     if (!field || !(player || field === "Inventory" && mobInventory.has(entity.typeId))) {
       return unsupported("no Java-format " + field + " projection for " + entity.typeId);
     }
-    const list = entries(container(entity, field)).map(({slot, stack}) => stackNbt(stack, player ? slot : undefined));
-    return getNbtPath(nbt.list("compound", list), parts);
+    const contents = entries(container(entity, field));
+    if (player && source === legacyInventory) {
+      const gear = entity.getComponent("minecraft:equippable") ?? unsupported("legacy player Inventory needs readable armor and offhand slots");
+      for (const [slot, equipment] of playerArmorSlots) {
+        const stack = gear.getEquipment(equipment as EquipmentSlot);
+        if (stack) contents.push({slot, stack});
+      }
+    }
+    return getNbtPath(nbt.list("compound", contents.map(({slot, stack}) => stackNbt(stack, player ? slot : undefined))), parts);
   }
 
   function update(root: NbtCompound, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): number {
@@ -268,7 +284,9 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
 
   function write(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean) {
     checkComponentPath(path);
-    const field = key(path[0]);
+    const source = key(path[0]);
+    const field = source === legacyInventory ? "Inventory" : source;
+    if (source === legacyInventory) path = [keyPart("Inventory"), ...path.slice(1)];
     if (field === "Item") {
       if (entity.typeId !== "minecraft:item" || path.length !== 1 || value !== undefined) {
         return unsupported("only whole Item removal on a dropped item preserves Java's removal effect");

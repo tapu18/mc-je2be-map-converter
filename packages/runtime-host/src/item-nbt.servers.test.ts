@@ -75,13 +75,17 @@ it("compares dropped Item removal and probes BDS equipment, frame and respawn li
       "data get entity GearProbe SelectedItem.count",
       "data modify entity GearProbe Inventory[0].count set value 2",
       "data remove entity @e[type=item_frame,limit=1] Item",
+      "data get entity GearProbe equipment.mainhand.count",
+      "data get entity GearProbe equipment.head.count",
+      "data get entity GearProbe Inventory",
     ].map(line => {
       const parsed = parser.parse(line);
       if (!parsed.ok) throw parsed.error;
       return toCommandIR(line, parsed.nodes);
     });
     const oldParser = new CommandParser(JSON.parse(readFileSync(grammar.commandsPath, "utf8")), {textFormat: grammar.textFormat});
-    const legacyIr = legacyCommands.map(line => {
+    const legacyIr = [...legacyCommands, "data get entity GearProbe Inventory[{Slot:103b}].count",
+      "data get entity GearProbe Inventory[{Slot:-106b}].count"].map(line => {
       const parsed = oldParser.parse(line);
       if (!parsed.ok) throw parsed.error;
       const normalized = normalizeCommandIR(toCommandIR(line, parsed.nodes), grammar.version);
@@ -113,13 +117,13 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   const runtime = new RuntimeSession(undefined, undefined, {itemIds: [
     ["minecraft:apple", "minecraft:apple"], ["minecraft:diamond_sword", "minecraft:diamond_sword"],
     ["minecraft:feather", "minecraft:feather"], ["minecraft:diamond_helmet", "minecraft:diamond_helmet"],
-    ["minecraft:iron_helmet", "minecraft:iron_helmet"]
+    ["minecraft:iron_helmet", "minecraft:iron_helmet"], ["minecraft:shield", "minecraft:shield"]
   ]});
   const stand = dimension.spawnEntity("minecraft:armor_stand", {x:3,y:90,z:3});
   stand.addTag("legacy_gear");
   stand.runCommand("replaceitem entity @s slot.weapon.mainhand 0 feather 3");
   stand.runCommand("replaceitem entity @s slot.armor.head 0 diamond_helmet 1");
-  const legacyResults = legacy.map(command => runtime.execute(command).core);
+  const legacyResults = legacy.slice(0, ${legacyCommands.length}).map(command => runtime.execute(command).core);
   const run = index => runtime.execute(commands[index]).core;
   const apple = new ItemStack("apple", 3);
   const dropped = dimension.spawnItem(apple, location);
@@ -163,8 +167,12 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   inventory.setItem(2, new ItemStack("apple", 4));
   ender.setItem(5, new ItemStack("apple", 6));
   player.selectedSlotIndex = 2;
-  const playerNbt = {equippable:!!player.getComponent("minecraft:equippable"), inventory:run(6),
-    ender:run(7), selected:run(8), write:run(9)};
+  const gear = player.getComponent("minecraft:equippable");
+  gear.setEquipment("Head", new ItemStack("diamond_helmet"));
+  gear.setEquipment("Offhand", new ItemStack("shield"));
+  const playerNbt = {equippable:!!gear, inventory:run(6), ender:run(7), selected:run(8), write:run(9),
+    mainhand:run(11), head:run(12), inventoryCount:run(13),
+    legacySlots:legacy.slice(${legacyCommands.length}).map(command => runtime.execute(command).core)};
   const frameRemove = run(10);
   const pickup = dimension.spawnItem(new ItemStack("apple"), player.location);
   for (let tick = 0; tick < 100 && pickup.isValid; tick++) await system.waitTicks(1);
@@ -197,7 +205,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
         frameEntity: expect.stringContaining("not a valid entity type"),
         frameRemove: {success: false, error: expect.stringContaining("item frames as blocks")},
         playerNbt: {equippable: true, inventory: {success: true, result: 2}, ender: {success: true, result: 6},
-          selected: {success: true, result: 4}, write: {success: false, error: "player NBT cannot be modified"}},
+          selected: {success: true, result: 4}, write: {success: false, error: "player NBT cannot be modified"},
+          mainhand: {success: false, error: "no elements match the path"}, head: {success: true, result: 1},
+          inventoryCount: {success: true, result: 1}, legacySlots: [{success: true, result: 1}, {success: true, result: 1}]},
         pickedUp: true,
         legacyResults: [3, 1, 1, undefined, 2, 1, 1].map(value => value === undefined
           ? {success: false, error: "nothing changed"} : {success: true, result: value}),

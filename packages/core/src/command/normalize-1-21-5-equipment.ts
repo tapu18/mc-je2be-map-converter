@@ -1,4 +1,4 @@
-import { legacyEquipmentFields } from "../features/entity_nbt/equipment.ts";
+import { legacyItemFields } from "../features/entity_nbt/equipment.ts";
 import { normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR } from "./parser.ts";
@@ -9,14 +9,14 @@ export function normalize1215Equipment(ir: CommandIR): CommandNormalization {
     const value = nodes[index]?.value;
     if (value?.kind === "nbtPath" && ["data", "if", "unless", "store"].includes(owner) && nodes[index - 2]?.name === "entity") {
       const [root, ...rest] = value.path;
-      const key = root?.kind === "key" && legacyEquipmentFields.get(root.key);
+      const key = root?.kind === "key" && legacyItemFields.get(root.key);
       if (key) return {...value, path: [{kind: "key", key}, ...rest]};
     }
     if (value?.kind === "nbt" && value.value.type === "compound"
       && owner === "data" && nodes[0]?.name === "merge" && nodes[1]?.name === "entity") {
-      if ([...value.value.value.keys()].some(key => legacyEquipmentFields.has(key))) {
+      if ([...value.value.value.keys()].some(key => legacyItemFields.has(key))) {
         return {...value, value: {type: "compound", value: new Map([...value.value.value].map(([key, tag]) =>
-          [legacyEquipmentFields.get(key) ?? key, tag]))}};
+          [legacyItemFields.get(key) ?? key, tag]))}};
       }
     }
   });

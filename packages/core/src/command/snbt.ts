@@ -191,7 +191,7 @@ export function parseNumber(word: string): NbtTag | undefined {
     const v = Number(word.replace(/_/g, "").replace(/[fd]$/i, ""));
     if (Number.isNaN(v)) return undefined;
     // 接尾辞なしで小数点も指数もない数は整数として上で拾われるため、ここは double か float
-    return { type: suffix === "f" ? "float" : "double", value: v };
+    return suffix === "f" ? {type: "float", value: Math.fround(v)} : {type: "double", value: v};
   }
   return undefined;
 }

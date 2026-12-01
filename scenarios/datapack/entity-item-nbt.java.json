@@ -4,7 +4,7 @@
     "scores": {
       "items": {
         "remaining": 1,
-        "model": 30,
+        "model": 126,
         "mismatch": 1,
         "matched": 1
       }
@@ -15,7 +15,7 @@
           "components": {
             "minecraft:custom_model_data": {
               "floats": [
-                3
+                12.699999809265137
               ]
             },
             "minecraft:damage": 2,

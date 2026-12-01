@@ -3,7 +3,7 @@ import { nbt, type NbtTag } from "../../nbt/nbt.ts";
 import { dimensionId, type EntityTransform, type ExecutionHost, type Position, type Rotation, type RuntimeEntity } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
-import { legacyEquipmentSlots } from "./equipment.ts";
+import { legacyEquipmentSlots, legacyInventory } from "./equipment.ts";
 
 /**
  * Virtual NBT layer (design.md 5.7, #345): Java entity NBT assembled from host values instead of a saved compound.
@@ -16,7 +16,7 @@ type TransformKey = typeof transformKeys[number];
 const isTransformKey = (key: string): key is TransformKey => (transformKeys as readonly string[]).includes(key);
 const isFallDistance = (key: string) => key === "FallDistance" || key === "fall_distance";
 const fallDistanceReason = "physical fall distance is unavailable in the Bedrock Script API";
-const itemKeys = new Set(["equipment", "Inventory", "EnderItems", "SelectedItem", "Item"]);
+const itemKeys = new Set(["equipment", "Inventory", legacyInventory, "EnderItems", "SelectedItem", "Item"]);
 const itemDiagnostics = new Map([
   ["HandItems", "HandItems is a legacy field replaced by equipment in Java 1.21.5"],
   ["ArmorItems", "ArmorItems is a legacy field replaced by equipment in Java 1.21.5"],

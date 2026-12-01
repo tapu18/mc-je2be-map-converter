@@ -33,7 +33,7 @@
       "run": "data modify entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[{id:\"minecraft:bread\"}].count set value 5"
     },
     {
-      "run": "data modify entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[{id:\"minecraft:wooden_sword\"}].components.\"minecraft:custom_model_data\".floats[0] set value 3.0f"
+      "run": "data modify entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[{id:\"minecraft:wooden_sword\"}].components.\"minecraft:custom_model_data\".floats[0] set value 12.7f"
     },
     {
       "run": "data modify storage m2:items counts append from entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[].count"
