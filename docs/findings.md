@@ -812,3 +812,16 @@ Java 26.3 と BDS 1.26.66.1 を起動する [execute-on.servers.test.ts](../pack
 - ボートのニワトリ2体には `passengers` が1回ずつ処理を実行し、続く `vehicle` はそれぞれ同じボートを返した。実行位置とディメンションを先に設定しても `vehicle` の後まで保持された。乗客も実行者もいないケースでは後続命令が走らず、`store success` の値は保持された。
 - 矢からの `origin`、ウシからの `leasher`、オオカミからの `owner`、アイアンゴーレムからの `target` は両版で対象につけたタグに到達した。発射元は防具立て、AI の標的はゾンビ。リード保持者と飼い主は Java では防具立て、BDS では GameTest の模擬プレイヤーで作った。
 - ニワトリだけを乗せたボートでは両版とも `controller` による処理が走らなかった。BDS では1席目の模擬プレイヤーが選ばれた。Java のプレイヤー騎乗とは未照合。
+
+## 表示エンティティの変形・表示設定・仮想 NBT（#383）
+
+Java 26.3 と BDS 1.26.66.1 を起動した [表示エンティティ PoC](../poc/display-entity/display-entity.servers.test.ts) の実測。[BDS の観測値](../poc/display-entity/results.json) を再実行で照合する。
+
+- Java は `transformation` の16成分の行列と複合体を受け、両方を `translation`・`left_rotation`・`scale`・`right_rotation` の複合体に正規化した。3種で `interpolation_duration`・`teleport_duration`・`brightness`・`view_range`・`glow_color_override`・`height`・`width` が保存された。`start_interpolation` は入力できたが読み取りパスには出なかった。テキストの子成分、`background`・`shadow`・`line_width`・`text_opacity`、アイテムの耐久値と独自成分のショート、ブロック状態の軸も読み戻せた。
+- Java のルート照合付きマージは、6回の変形列で変形の X 成分を順に変え、`interpolation_duration` を保った。照合に失敗したマージは `Nothing changed` を返し、直前の X を保った。Java の隣接する1ブロックの範囲セレクタでは、幅2.5の interaction は選ばれた。幅を0.5にすると選ばれず、同じ相対位置の幅2.5の `text_display` も選ばれなかった。
+- BDS の `spawnEntity` は `minecraft:text_display`・`minecraft:item_display`・`minecraft:block_display` を拒否した。カスタム種類は Script と `testfor` で選べ、スケールがイベントで1から2になり、動的プロパティに保存した全入力と共に再起動後も残った。ゼロ寸法のカスタム個体にはレイが当たらず、防具立てには当たった。通常の teleport では呼出し直後と次の tick に移動先を読み取った。
+- 防具立ては改行を含む `nameTag` と装備した剣を読み戻せた。落下アイテムの剣は10 tick 後に位置が下がり、耐久値と型付きの独自データを保持した。設置した原木は `pillar_axis: "x"` を返した。
+- BDS のサーバー側の定義済みタイムラインはタグを設定した。`playAnimation` は定義済みの名前と架空の名前のどちらでも例外を返さなかった。ルートを再パースしてマージした経路と軸の固定列を直接渡す経路では、全6回で次の tick に同じエンティティプロパティ値を読み返した。
+- BDS の `TextPrimitive` で個体への関連付け、文字列、背景色と背景アルファ、回転、等方スケール、距離、深度テストを読み戻せた。文字色にアルファ 0.375 を指定したところ読み取り値は1だった。管理上限は1,000件で、再起動後の登録数は0件だった。`nameplateRenderDistance` は128を設定して同じ値を読み戻せた。
+
+検証に使った固定版 `@minecraft/server/index.d.ts` の入口は `spawnEntity` 9372 行、`nameplateRenderDistance` 10077 行、`nameTag` 10085 行、`playAnimation` 10822 行、`setDynamicProperty` 10946 行、`setProperty` 11018 行、`teleport` 11094 行、`EntityScaleComponent` 13943 行、`PrimitiveShape` 21641 行、`PrimitiveShapesManager` 21752 行、`TextPrimitive` 24246 行。クライアント描画を含まないサーバーの観測範囲である。

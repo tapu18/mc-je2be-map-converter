@@ -1,0 +1,131 @@
+{
+  "setup": {
+    "notes": [
+      {
+        "kind": "text_display",
+        "nativeSummon": false,
+        "scaleBefore": 1,
+        "definedAnimation": true,
+        "missingAnimation": true,
+        "timeline": true
+      },
+      {
+        "kind": "item_display",
+        "nativeSummon": false,
+        "scaleBefore": 1,
+        "definedAnimation": true,
+        "missingAnimation": true,
+        "timeline": true
+      },
+      {
+        "kind": "block_display",
+        "nativeSummon": false,
+        "scaleBefore": 1,
+        "definedAnimation": true,
+        "missingAnimation": true,
+        "timeline": true
+      }
+    ],
+    "entities": [
+      {
+        "kind": "text_display",
+        "name": "Probe!",
+        "currentScale": 2,
+        "native": 1,
+        "preservesTypedNbt": true
+      },
+      {
+        "kind": "item_display",
+        "name": "",
+        "currentScale": 2,
+        "native": 1,
+        "preservesTypedNbt": true
+      },
+      {
+        "kind": "block_display",
+        "name": "",
+        "currentScale": 2,
+        "native": 1,
+        "preservesTypedNbt": true
+      }
+    ],
+    "stand": {
+      "name": "Probe\nLine",
+      "mainhand": 1,
+      "scale": null
+    },
+    "item": {
+      "id": "minecraft:diamond_sword",
+      "damage": 7,
+      "typedCustomData": true,
+      "falls": true
+    },
+    "block": {
+      "id": "minecraft:oak_log",
+      "axis": "x"
+    },
+    "hitTest": {
+      "custom": false,
+      "stand": true
+    },
+    "teleport": {
+      "immediateX": 12.5,
+      "nextX": 12.5
+    }
+  },
+  "frames": [
+    [
+      0,
+      0
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      3,
+      3
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      1,
+      1
+    ]
+  ],
+  "text": {
+    "nameplateRenderDistance": 128,
+    "count": 1,
+    "limit": 1000,
+    "attached": true,
+    "text": "Probe!\nLine",
+    "background": {
+      "red": 0,
+      "green": 1,
+      "blue": 0,
+      "alpha": 0.25
+    },
+    "color": {
+      "red": 1,
+      "green": 1,
+      "blue": 1,
+      "alpha": 1
+    },
+    "useRotation": true,
+    "rotation": {
+      "x": 15,
+      "y": 30,
+      "z": 45
+    },
+    "scale": 2,
+    "range": 128,
+    "depthTest": true
+  },
+  "textCountAfterRestart": 0
+}
