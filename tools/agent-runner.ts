@@ -110,6 +110,38 @@ async function main() {
   const baseRuns = () => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--event', 'push', '--limit', '100', '--json', 'headSha,event,status,conclusion']);
   const git = (args: string[]) => command('git', args, { cwd: root, signal: abort.signal });
   const api = async <T>(path: string, ...args: string[]): Promise<T> => JSON.parse(await command('gh', ['api', path, ...args], { cwd: root, signal: abort.signal })) as T;
+  // Reuse membership decisions within one poll, then recheck on the next poll.
+  const collaborators = new Map<string, boolean>();
+  const isTrusted = async (comment: Issue['comments'][number]) => {
+    if (comment.viewerDidAuthor === true) return true;
+    const login = comment.author?.login?.toLowerCase();
+    if (!login) return false;
+    const cached = collaborators.get(login);
+    if (cached !== undefined) return cached;
+    let collaborator = true;
+    try {
+      await command('gh', ['api', `repos/${config.repo}/collaborators/${encodeURIComponent(login)}`, '--silent'], { cwd: root, signal: abort.signal });
+    } catch (error) {
+      // An unavailable lookup must not look like a removed claim.
+      if (!(error instanceof CommandError && error.exitCode === 1 && /\(HTTP 404\)\s*$/.test(error.message))) throw error;
+      collaborator = false;
+    }
+    collaborators.set(login, collaborator);
+    return collaborator;
+  };
+  const claimsOf = async ({ comments }: Issue) => {
+    const trusted = [];
+    for (const comment of comments) {
+      if (/^claim(?:-cancelled)?:/m.test(comment.body) && await isTrusted(comment)) trusted.push(comment);
+    }
+    return activeClaims(trusted);
+  };
+  const hasMarker = async ({ comments }: Issue, marker: string) => {
+    for (const comment of comments) {
+      if (comment.body.includes(marker) && await isTrusted(comment)) return true;
+    }
+    return false;
+  };
   const reportBaseFailure = async (run: WorkflowRun) => {
     const marker = `<!-- agent-runner-base-ci:${run.headSha} -->`;
     const associated = await api<{ number: number }[]>(`repos/${config.repo}/commits/${run.headSha}/pulls`);
@@ -117,7 +149,7 @@ async function main() {
       const details = await json<{ closingIssuesReferences: { number: number }[] }>(['pr', 'view', String(pull.number), '--json', 'closingIssuesReferences']);
       for (const ref of details.closingIssuesReferences) {
         const target = await issue(ref.number);
-        if (!target.comments.some(c => c.body.includes(marker)))
+        if (!await hasMarker(target, marker))
           await gh(['issue', 'comment', String(ref.number), '--body', `${marker}\n${config.base} の push CI が ${run.conclusion} です（commit ${run.headSha}、PR #${pull.number}）。自動マージを停止します。Actions の CI を調査してください。`]);
         return;
       }
@@ -154,7 +186,7 @@ async function main() {
   const ready = () => json<Issue[]>(['issue', 'list', '--state', 'open', '--label', 'status:ready', '--limit', '100',
     ...(config.milestone ? ['--milestone', config.milestone] : []), '--json', 'number,title,body,state,labels,comments']);
   const eligible = async (item: Issue) => {
-    if (['needs-approval', 'status:blocked', 'status:paused', 'status:in-progress', 'status:in-review'].some(label => hasLabel(item, label)) || activeClaims(item.comments).length) return false;
+    if (['needs-approval', 'status:blocked', 'status:paused', 'status:in-progress', 'status:in-review'].some(label => hasLabel(item, label)) || (await claimsOf(item)).length) return false;
     for (const number of dependencies(item.body)) if ((await issue(number)).state !== 'CLOSED') return false;
     return true;
   };
@@ -310,9 +342,9 @@ async function main() {
           if (!deps.every(number => closed.get(number))) continue;
           const fresh = await issue(candidate.number);
           if (fresh.state !== 'OPEN' || fresh.body !== candidate.body ||
-              !isDependencyBlocked(fresh) || activeClaims(fresh.comments).length) continue;
+              !isDependencyBlocked(fresh) || (await claimsOf(fresh)).length) continue;
           // Leave a notice before editing labels so retries after a failed edit reuse it.
-          if (!fresh.comments.some(c => c.body.includes(marker)))
+          if (!await hasMarker(fresh, marker))
             await comment(fresh.number, `${marker}\n依存先（${deps.map(n => `#${n}`).join('、')}）がすべて閉じたため、管理プログラムがこの Issue を status:ready に変更します。`);
           await gh(['issue', 'edit', String(fresh.number), '--add-label', 'status:ready', '--remove-label', 'status:blocked']);
           log(`#${fresh.number} 依存完了のため status:ready に変更しました`);
@@ -440,6 +472,7 @@ async function main() {
       return false;
     };
     const tick = async () => {
+      collaborators.clear();
       await command('git', ['fetch', 'origin', config.base], { cwd: root, signal: abort.signal });
       const baseCode = await codeAt(`origin/${config.base}`);
       if (startupCode.some ( (hash, index) => hash !== baseCode[index])) {
@@ -463,7 +496,7 @@ async function main() {
         }
         const item = await issue(task.issue);
         if (item.state === 'CLOSED') { log(`#${task.issue} 完了（Issue はクローズ済み）`); task.phase = 'done'; await save(); continue; }
-        if (task.phase !== 'claiming' && activeClaims(item.comments)[0] !== task.claim) {
+        if (task.phase !== 'claiming' && (await claimsOf(item))[0] !== task.claim) {
           log(`#${task.issue}: claim no longer owned; leaving the task untouched.`);
           task.phase = 'done';
           await save();
@@ -472,7 +505,7 @@ async function main() {
         if (hasLabel(item, 'status:paused')) {
           const marker = '<!-- agent-runner-paused-notice -->';
           log(`#${task.issue} status:paused: 人がラベルを外すまで再開しません`);
-          if (!item.comments.some(c => c.body.includes(marker)))
+          if (!await hasMarker(item, marker))
             await comment(task.issue, `${marker}\n管理プログラムは、人が status:paused を外すまでこの Issue を再開しません。`);
           continue;
         }
@@ -504,7 +537,7 @@ async function main() {
         }
         if (['needs-approval', 'status:blocked', 'status:paused'].some(label => hasLabel(item, label))) { log(`#${task.issue} 承認・保留解除待ち`); continue; }
         if (task.phase === 'claiming') {
-          const claims = activeClaims(item.comments);
+          const claims = await claimsOf(item);
           if (claims[0] !== task.claim) {
             // On uncertain/crashed claim publication, never publish a second claim.
             await comment(task.issue, `claim-cancelled: ${task.claim}\n着手権を確認できないため停止しました。`);
