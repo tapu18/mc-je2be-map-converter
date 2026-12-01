@@ -9,7 +9,7 @@ import { runJava } from "./run.ts";
 
 const config = JSON.parse(readFileSync(join(repoRoot, "tools/servers.json"), "utf8")) as {
   java: { version: string };
-  carpet: { minecraftVersion: string };
+  carpet: { minecraftVersion: string; mod: { version: string } };
 };
 if (config.java.version !== config.carpet.minecraftVersion) {
   throw new Error(`Java ${config.java.version} and Carpet's Java ${config.carpet.minecraftVersion} must be the same version`);
@@ -22,13 +22,21 @@ if (!selected.length || (ids.size && selected.length !== ids.size)) {
   throw new Error(`Invalid scenario selection: ${[...ids].join(", ")}`);
 }
 
+async function startCarpet(options: Parameters<typeof JavaServer.startCarpet>[0]): Promise<JavaServer> {
+  const java = await JavaServer.startCarpet(options);
+  // Fabric can start without the mod. Verify the loaded mod list before running the scenario.
+  if (java.log.some(line => line.trim() === `- carpet ${config.carpet.mod.version}`)) return java;
+  await java.stop();
+  throw new Error(`Carpet ${config.carpet.mod.version} did not load`);
+}
+
 for (const scenario of selected) {
   const { id } = scenario;
   let server = "vanilla";
   try {
     const { state: vanilla } = await runJava(scenario);
     server = "carpet";
-    const { state: carpet } = await runJava(scenario, undefined, JavaServer.startCarpet);
+    const { state: carpet } = await runJava(scenario, undefined, startCarpet);
     // The two runs use the same Java observations. BE tolerances and knownDiffs do not apply.
     const match = isDeepStrictEqual(vanilla, carpet);
     console.log(JSON.stringify(match ? { id, match } : { id, match, vanilla, carpet }));
