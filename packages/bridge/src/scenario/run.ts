@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { buildMcstructure, commandBlock, type Facing as BeFacing } from "@je2be/core";
 import { convertWorld, INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar, type ConvertReport } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
+import { dumpJavaWorld } from "../java-dump.ts";
 import { JavaServer } from "../java.ts";
 import { paths, repoRoot } from "../paths.ts";
 import { rewriteResources } from "../rewrite-resources.ts";
@@ -92,7 +93,7 @@ export async function observeJava(java: JavaServer, observe: Observe, log: strin
   const blocks = [];
   for (const b of observe.blocks ?? []) {
     const [from, to] = blockRange(b);
-    blocks.push(...((await java.dump({ blocks: { from, to } })).blocks ?? []));
+    blocks.push(...(dumpJavaWorld(java.worldDirectory, { blocks: { from, to } }).blocks ?? []));
   }
   const entities = dump.entities?.map((e) => {
     const name = (e.nbt as { CustomName?: string | { text?: string } }).CustomName;

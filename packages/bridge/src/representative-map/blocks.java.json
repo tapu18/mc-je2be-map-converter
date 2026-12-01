@@ -1,0 +1,896 @@
+[
+  {
+    "id": "blocks",
+    "checkpoints": [
+      {
+        "id": "1-before-button",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "3,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+            "3,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+            "5,-58,7": "minecraft:air",
+            "6,-58,7": "minecraft:air",
+            "5,-58,8": "minecraft:air",
+            "6,-58,8": "minecraft:air",
+            "5,-58,9": "minecraft:air",
+            "6,-58,9": "minecraft:air",
+            "9,-57,8": "minecraft:chiseled_stone_bricks",
+            "9,-56,8": "minecraft:chiseled_stone_bricks",
+            "2,-57,10": "minecraft:air",
+            "2,-57,11": "minecraft:air"
+          },
+          "blockText": {
+            "2,-57,10": null,
+            "2,-57,11": null
+          }
+        }
+      },
+      {
+        "id": "1-clues",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "3,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=true,powered=false]",
+            "3,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=true,powered=false]",
+            "2,-57,10": "minecraft:oak_sign[rotation=4,waterlogged=false]",
+            "2,-57,11": "minecraft:lectern[facing=west,has_book=true,powered=false]"
+          },
+          "blockText": {
+            "2,-57,10": [
+              "Copper",
+              "Lower both first",
+              "Read the ledger",
+              "Then lift one"
+            ],
+            "2,-57,11": [
+              "0 - Lower both levers.\n1 - Lift lever 1 only."
+            ]
+          }
+        }
+      },
+      {
+        "id": "1-wrong-lever",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "4,-57,6": "minecraft:lever[face=floor,facing=north,powered=false]",
+            "4,-57,10": "minecraft:lever[face=floor,facing=north,powered=true]",
+            "5,-58,7": "minecraft:air",
+            "6,-58,7": "minecraft:air",
+            "5,-58,8": "minecraft:air",
+            "6,-58,8": "minecraft:air",
+            "5,-58,9": "minecraft:air",
+            "6,-58,9": "minecraft:air",
+            "9,-57,8": "minecraft:chiseled_stone_bricks",
+            "9,-56,8": "minecraft:chiseled_stone_bricks",
+            "9,-58,7": "minecraft:smooth_stone",
+            "9,-58,8": "minecraft:smooth_stone",
+            "9,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "1-bridge",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "5,-58,7": "minecraft:waxed_exposed_cut_copper",
+            "6,-58,7": "minecraft:waxed_exposed_cut_copper",
+            "5,-58,8": "minecraft:waxed_weathered_cut_copper",
+            "6,-58,8": "minecraft:waxed_weathered_cut_copper",
+            "5,-58,9": "minecraft:waxed_exposed_cut_copper",
+            "6,-58,9": "minecraft:waxed_exposed_cut_copper",
+            "9,-57,8": "minecraft:chiseled_stone_bricks",
+            "9,-56,8": "minecraft:chiseled_stone_bricks"
+          }
+        }
+      },
+      {
+        "id": "1-bridge-retracted",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "5,-58,7": "minecraft:air",
+            "6,-58,7": "minecraft:air",
+            "5,-58,8": "minecraft:air",
+            "6,-58,8": "minecraft:air",
+            "5,-58,9": "minecraft:air",
+            "6,-58,9": "minecraft:air",
+            "9,-57,8": "minecraft:chiseled_stone_bricks",
+            "9,-56,8": "minecraft:chiseled_stone_bricks",
+            "9,-58,7": "minecraft:smooth_stone",
+            "9,-58,8": "minecraft:smooth_stone",
+            "9,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "1-passage",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "5,-58,7": "minecraft:waxed_exposed_cut_copper",
+            "6,-58,7": "minecraft:waxed_exposed_cut_copper",
+            "5,-58,8": "minecraft:waxed_weathered_cut_copper",
+            "6,-58,8": "minecraft:waxed_weathered_cut_copper",
+            "5,-58,9": "minecraft:waxed_exposed_cut_copper",
+            "6,-58,9": "minecraft:waxed_exposed_cut_copper",
+            "9,-57,8": "minecraft:air",
+            "9,-56,8": "minecraft:air",
+            "9,-58,7": "minecraft:waxed_cut_copper",
+            "9,-58,8": "minecraft:waxed_exposed_cut_copper",
+            "9,-58,9": "minecraft:waxed_weathered_cut_copper"
+          }
+        }
+      },
+      {
+        "id": "2-before-button",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "12,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+            "12,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+            "14,-58,7": "minecraft:air",
+            "15,-58,7": "minecraft:air",
+            "14,-58,8": "minecraft:air",
+            "15,-58,8": "minecraft:air",
+            "14,-58,9": "minecraft:air",
+            "15,-58,9": "minecraft:air",
+            "18,-57,8": "minecraft:chiseled_stone_bricks",
+            "18,-56,8": "minecraft:chiseled_stone_bricks",
+            "11,-57,10": "minecraft:air",
+            "11,-57,11": "minecraft:air"
+          },
+          "blockText": {
+            "11,-57,10": null,
+            "11,-57,11": null
+          }
+        }
+      },
+      {
+        "id": "2-clues",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "12,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=true,powered=false]",
+            "12,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=true,powered=false]",
+            "11,-57,10": "minecraft:oak_sign[rotation=4,waterlogged=false]",
+            "11,-57,11": "minecraft:lectern[facing=west,has_book=true,powered=false]"
+          },
+          "blockText": {
+            "11,-57,10": [
+              "Slate",
+              "Lower both first",
+              "Read the ledger",
+              "Then lift one"
+            ],
+            "11,-57,11": [
+              "0 - Lower both levers.\n2 - Lift lever 2 only."
+            ]
+          }
+        }
+      },
+      {
+        "id": "2-wrong-lever",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "13,-57,6": "minecraft:lever[face=floor,facing=north,powered=true]",
+            "13,-57,10": "minecraft:lever[face=floor,facing=north,powered=false]",
+            "14,-58,7": "minecraft:air",
+            "15,-58,7": "minecraft:air",
+            "14,-58,8": "minecraft:air",
+            "15,-58,8": "minecraft:air",
+            "14,-58,9": "minecraft:air",
+            "15,-58,9": "minecraft:air",
+            "18,-57,8": "minecraft:chiseled_stone_bricks",
+            "18,-56,8": "minecraft:chiseled_stone_bricks",
+            "18,-58,7": "minecraft:smooth_stone",
+            "18,-58,8": "minecraft:smooth_stone",
+            "18,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "2-bridge",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "14,-58,7": "minecraft:polished_deepslate",
+            "15,-58,7": "minecraft:polished_deepslate",
+            "14,-58,8": "minecraft:chiseled_deepslate",
+            "15,-58,8": "minecraft:chiseled_deepslate",
+            "14,-58,9": "minecraft:polished_deepslate",
+            "15,-58,9": "minecraft:polished_deepslate",
+            "18,-57,8": "minecraft:chiseled_stone_bricks",
+            "18,-56,8": "minecraft:chiseled_stone_bricks"
+          }
+        }
+      },
+      {
+        "id": "2-bridge-retracted",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "14,-58,7": "minecraft:air",
+            "15,-58,7": "minecraft:air",
+            "14,-58,8": "minecraft:air",
+            "15,-58,8": "minecraft:air",
+            "14,-58,9": "minecraft:air",
+            "15,-58,9": "minecraft:air",
+            "18,-57,8": "minecraft:chiseled_stone_bricks",
+            "18,-56,8": "minecraft:chiseled_stone_bricks",
+            "18,-58,7": "minecraft:smooth_stone",
+            "18,-58,8": "minecraft:smooth_stone",
+            "18,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "2-passage",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "14,-58,7": "minecraft:polished_deepslate",
+            "15,-58,7": "minecraft:polished_deepslate",
+            "14,-58,8": "minecraft:chiseled_deepslate",
+            "15,-58,8": "minecraft:chiseled_deepslate",
+            "14,-58,9": "minecraft:polished_deepslate",
+            "15,-58,9": "minecraft:polished_deepslate",
+            "18,-57,8": "minecraft:air",
+            "18,-56,8": "minecraft:air",
+            "18,-58,7": "minecraft:deepslate_tiles",
+            "18,-58,8": "minecraft:polished_deepslate",
+            "18,-58,9": "minecraft:chiseled_deepslate"
+          }
+        }
+      },
+      {
+        "id": "3-before-button",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "21,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+            "21,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+            "23,-58,7": "minecraft:air",
+            "24,-58,7": "minecraft:air",
+            "23,-58,8": "minecraft:air",
+            "24,-58,8": "minecraft:air",
+            "23,-58,9": "minecraft:air",
+            "24,-58,9": "minecraft:air",
+            "27,-57,8": "minecraft:chiseled_stone_bricks",
+            "27,-56,8": "minecraft:chiseled_stone_bricks",
+            "20,-57,10": "minecraft:air",
+            "20,-57,11": "minecraft:air"
+          },
+          "blockText": {
+            "20,-57,10": null,
+            "20,-57,11": null
+          }
+        }
+      },
+      {
+        "id": "3-clues",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "21,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=true,powered=false]",
+            "21,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=true,powered=false]",
+            "20,-57,10": "minecraft:oak_sign[rotation=4,waterlogged=false]",
+            "20,-57,11": "minecraft:lectern[facing=west,has_book=true,powered=false]"
+          },
+          "blockText": {
+            "20,-57,10": [
+              "Garden",
+              "Lower both first",
+              "Read the ledger",
+              "Then lift one"
+            ],
+            "20,-57,11": [
+              "0 - Lower both levers.\n2 - Lift lever 2 only."
+            ]
+          }
+        }
+      },
+      {
+        "id": "3-wrong-lever",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "22,-57,6": "minecraft:lever[face=floor,facing=north,powered=true]",
+            "22,-57,10": "minecraft:lever[face=floor,facing=north,powered=false]",
+            "23,-58,7": "minecraft:air",
+            "24,-58,7": "minecraft:air",
+            "23,-58,8": "minecraft:air",
+            "24,-58,8": "minecraft:air",
+            "23,-58,9": "minecraft:air",
+            "24,-58,9": "minecraft:air",
+            "27,-57,8": "minecraft:chiseled_stone_bricks",
+            "27,-56,8": "minecraft:chiseled_stone_bricks",
+            "27,-58,7": "minecraft:smooth_stone",
+            "27,-58,8": "minecraft:smooth_stone",
+            "27,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "3-bridge",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "23,-58,7": "minecraft:mossy_cobblestone",
+            "24,-58,7": "minecraft:mossy_cobblestone",
+            "23,-58,8": "minecraft:mossy_stone_bricks",
+            "24,-58,8": "minecraft:mossy_stone_bricks",
+            "23,-58,9": "minecraft:mossy_cobblestone",
+            "24,-58,9": "minecraft:mossy_cobblestone",
+            "27,-57,8": "minecraft:chiseled_stone_bricks",
+            "27,-56,8": "minecraft:chiseled_stone_bricks"
+          }
+        }
+      },
+      {
+        "id": "3-bridge-retracted",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "23,-58,7": "minecraft:air",
+            "24,-58,7": "minecraft:air",
+            "23,-58,8": "minecraft:air",
+            "24,-58,8": "minecraft:air",
+            "23,-58,9": "minecraft:air",
+            "24,-58,9": "minecraft:air",
+            "27,-57,8": "minecraft:chiseled_stone_bricks",
+            "27,-56,8": "minecraft:chiseled_stone_bricks",
+            "27,-58,7": "minecraft:smooth_stone",
+            "27,-58,8": "minecraft:smooth_stone",
+            "27,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "3-passage",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "23,-58,7": "minecraft:mossy_cobblestone",
+            "24,-58,7": "minecraft:mossy_cobblestone",
+            "23,-58,8": "minecraft:mossy_stone_bricks",
+            "24,-58,8": "minecraft:mossy_stone_bricks",
+            "23,-58,9": "minecraft:mossy_cobblestone",
+            "24,-58,9": "minecraft:mossy_cobblestone",
+            "27,-57,8": "minecraft:air",
+            "27,-56,8": "minecraft:air",
+            "27,-58,7": "minecraft:moss_block",
+            "27,-58,8": "minecraft:mossy_cobblestone",
+            "27,-58,9": "minecraft:mossy_stone_bricks"
+          }
+        }
+      },
+      {
+        "id": "4-before-button",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "30,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+            "30,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+            "32,-58,7": "minecraft:air",
+            "33,-58,7": "minecraft:air",
+            "32,-58,8": "minecraft:air",
+            "33,-58,8": "minecraft:air",
+            "32,-58,9": "minecraft:air",
+            "33,-58,9": "minecraft:air",
+            "36,-57,8": "minecraft:chiseled_stone_bricks",
+            "36,-56,8": "minecraft:chiseled_stone_bricks",
+            "29,-57,10": "minecraft:air",
+            "29,-57,11": "minecraft:air"
+          },
+          "blockText": {
+            "29,-57,10": null,
+            "29,-57,11": null
+          }
+        }
+      },
+      {
+        "id": "4-clues",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "30,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=true,powered=false]",
+            "30,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=true,powered=false]",
+            "29,-57,10": "minecraft:oak_sign[rotation=4,waterlogged=false]",
+            "29,-57,11": "minecraft:lectern[facing=west,has_book=true,powered=false]"
+          },
+          "blockText": {
+            "29,-57,10": [
+              "Kiln",
+              "Lower both first",
+              "Read the ledger",
+              "Then lift one"
+            ],
+            "29,-57,11": [
+              "0 - Lower both levers.\n1 - Lift lever 1 only."
+            ]
+          }
+        }
+      },
+      {
+        "id": "4-wrong-lever",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "31,-57,6": "minecraft:lever[face=floor,facing=north,powered=false]",
+            "31,-57,10": "minecraft:lever[face=floor,facing=north,powered=true]",
+            "32,-58,7": "minecraft:air",
+            "33,-58,7": "minecraft:air",
+            "32,-58,8": "minecraft:air",
+            "33,-58,8": "minecraft:air",
+            "32,-58,9": "minecraft:air",
+            "33,-58,9": "minecraft:air",
+            "36,-57,8": "minecraft:chiseled_stone_bricks",
+            "36,-56,8": "minecraft:chiseled_stone_bricks",
+            "36,-58,7": "minecraft:smooth_stone",
+            "36,-58,8": "minecraft:smooth_stone",
+            "36,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "4-bridge",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "32,-58,7": "minecraft:mud_bricks",
+            "33,-58,7": "minecraft:mud_bricks",
+            "32,-58,8": "minecraft:packed_mud",
+            "33,-58,8": "minecraft:packed_mud",
+            "32,-58,9": "minecraft:mud_bricks",
+            "33,-58,9": "minecraft:mud_bricks",
+            "36,-57,8": "minecraft:chiseled_stone_bricks",
+            "36,-56,8": "minecraft:chiseled_stone_bricks"
+          }
+        }
+      },
+      {
+        "id": "4-bridge-retracted",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "32,-58,7": "minecraft:air",
+            "33,-58,7": "minecraft:air",
+            "32,-58,8": "minecraft:air",
+            "33,-58,8": "minecraft:air",
+            "32,-58,9": "minecraft:air",
+            "33,-58,9": "minecraft:air",
+            "36,-57,8": "minecraft:chiseled_stone_bricks",
+            "36,-56,8": "minecraft:chiseled_stone_bricks",
+            "36,-58,7": "minecraft:smooth_stone",
+            "36,-58,8": "minecraft:smooth_stone",
+            "36,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "4-passage",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "32,-58,7": "minecraft:mud_bricks",
+            "33,-58,7": "minecraft:mud_bricks",
+            "32,-58,8": "minecraft:packed_mud",
+            "33,-58,8": "minecraft:packed_mud",
+            "32,-58,9": "minecraft:mud_bricks",
+            "33,-58,9": "minecraft:mud_bricks",
+            "36,-57,8": "minecraft:air",
+            "36,-56,8": "minecraft:air",
+            "36,-58,7": "minecraft:bricks",
+            "36,-58,8": "minecraft:mud_bricks",
+            "36,-58,9": "minecraft:packed_mud"
+          }
+        }
+      },
+      {
+        "id": "5-before-button",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "39,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+            "39,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+            "41,-58,7": "minecraft:air",
+            "42,-58,7": "minecraft:air",
+            "41,-58,8": "minecraft:air",
+            "42,-58,8": "minecraft:air",
+            "41,-58,9": "minecraft:air",
+            "42,-58,9": "minecraft:air",
+            "45,-57,8": "minecraft:chiseled_stone_bricks",
+            "45,-56,8": "minecraft:chiseled_stone_bricks",
+            "38,-57,10": "minecraft:air",
+            "38,-57,11": "minecraft:air"
+          },
+          "blockText": {
+            "38,-57,10": null,
+            "38,-57,11": null
+          }
+        }
+      },
+      {
+        "id": "5-clues",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "39,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=true,powered=false]",
+            "39,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=true,powered=false]",
+            "38,-57,10": "minecraft:oak_sign[rotation=4,waterlogged=false]",
+            "38,-57,11": "minecraft:lectern[facing=west,has_book=true,powered=false]"
+          },
+          "blockText": {
+            "38,-57,10": [
+              "Quartz",
+              "Lower both first",
+              "Read the ledger",
+              "Then lift one"
+            ],
+            "38,-57,11": [
+              "0 - Lower both levers.\n2 - Lift lever 2 only."
+            ]
+          }
+        }
+      },
+      {
+        "id": "5-wrong-lever",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "40,-57,6": "minecraft:lever[face=floor,facing=north,powered=true]",
+            "40,-57,10": "minecraft:lever[face=floor,facing=north,powered=false]",
+            "41,-58,7": "minecraft:air",
+            "42,-58,7": "minecraft:air",
+            "41,-58,8": "minecraft:air",
+            "42,-58,8": "minecraft:air",
+            "41,-58,9": "minecraft:air",
+            "42,-58,9": "minecraft:air",
+            "45,-57,8": "minecraft:chiseled_stone_bricks",
+            "45,-56,8": "minecraft:chiseled_stone_bricks",
+            "45,-58,7": "minecraft:smooth_stone",
+            "45,-58,8": "minecraft:smooth_stone",
+            "45,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "5-bridge",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "41,-58,7": "minecraft:quartz_block",
+            "42,-58,7": "minecraft:quartz_block",
+            "41,-58,8": "minecraft:chiseled_quartz_block",
+            "42,-58,8": "minecraft:chiseled_quartz_block",
+            "41,-58,9": "minecraft:quartz_block",
+            "42,-58,9": "minecraft:quartz_block",
+            "45,-57,8": "minecraft:chiseled_stone_bricks",
+            "45,-56,8": "minecraft:chiseled_stone_bricks"
+          }
+        }
+      },
+      {
+        "id": "5-bridge-retracted",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "41,-58,7": "minecraft:air",
+            "42,-58,7": "minecraft:air",
+            "41,-58,8": "minecraft:air",
+            "42,-58,8": "minecraft:air",
+            "41,-58,9": "minecraft:air",
+            "42,-58,9": "minecraft:air",
+            "45,-57,8": "minecraft:chiseled_stone_bricks",
+            "45,-56,8": "minecraft:chiseled_stone_bricks",
+            "45,-58,7": "minecraft:smooth_stone",
+            "45,-58,8": "minecraft:smooth_stone",
+            "45,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "5-passage",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "41,-58,7": "minecraft:quartz_block",
+            "42,-58,7": "minecraft:quartz_block",
+            "41,-58,8": "minecraft:chiseled_quartz_block",
+            "42,-58,8": "minecraft:chiseled_quartz_block",
+            "41,-58,9": "minecraft:quartz_block",
+            "42,-58,9": "minecraft:quartz_block",
+            "45,-57,8": "minecraft:air",
+            "45,-56,8": "minecraft:air",
+            "45,-58,7": "minecraft:quartz_bricks",
+            "45,-58,8": "minecraft:quartz_block",
+            "45,-58,9": "minecraft:chiseled_quartz_block"
+          }
+        }
+      },
+      {
+        "id": "6-before-button",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "48,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+            "48,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+            "50,-58,7": "minecraft:air",
+            "51,-58,7": "minecraft:air",
+            "50,-58,8": "minecraft:air",
+            "51,-58,8": "minecraft:air",
+            "50,-58,9": "minecraft:air",
+            "51,-58,9": "minecraft:air",
+            "54,-57,8": "minecraft:chiseled_stone_bricks",
+            "54,-56,8": "minecraft:chiseled_stone_bricks",
+            "47,-57,10": "minecraft:air",
+            "47,-57,11": "minecraft:air"
+          },
+          "blockText": {
+            "47,-57,10": null,
+            "47,-57,11": null
+          }
+        }
+      },
+      {
+        "id": "6-clues",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "48,-57,8": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=true,powered=false]",
+            "48,-56,8": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=true,powered=false]",
+            "47,-57,10": "minecraft:oak_sign[rotation=4,waterlogged=false]",
+            "47,-57,11": "minecraft:lectern[facing=west,has_book=true,powered=false]"
+          },
+          "blockText": {
+            "47,-57,10": [
+              "Archive",
+              "Lower both first",
+              "Read the ledger",
+              "Then lift one"
+            ],
+            "47,-57,11": [
+              "0 - Lower both levers.\n1 - Lift lever 1 only."
+            ]
+          }
+        }
+      },
+      {
+        "id": "6-wrong-lever",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "49,-57,6": "minecraft:lever[face=floor,facing=north,powered=false]",
+            "49,-57,10": "minecraft:lever[face=floor,facing=north,powered=true]",
+            "50,-58,7": "minecraft:air",
+            "51,-58,7": "minecraft:air",
+            "50,-58,8": "minecraft:air",
+            "51,-58,8": "minecraft:air",
+            "50,-58,9": "minecraft:air",
+            "51,-58,9": "minecraft:air",
+            "54,-57,8": "minecraft:chiseled_stone_bricks",
+            "54,-56,8": "minecraft:chiseled_stone_bricks",
+            "54,-58,7": "minecraft:smooth_stone",
+            "54,-58,8": "minecraft:smooth_stone",
+            "54,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "6-bridge",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "50,-58,7": "minecraft:end_stone_bricks",
+            "51,-58,7": "minecraft:end_stone_bricks",
+            "50,-58,8": "minecraft:end_stone",
+            "51,-58,8": "minecraft:end_stone",
+            "50,-58,9": "minecraft:end_stone_bricks",
+            "51,-58,9": "minecraft:end_stone_bricks",
+            "54,-57,8": "minecraft:chiseled_stone_bricks",
+            "54,-56,8": "minecraft:chiseled_stone_bricks"
+          }
+        }
+      },
+      {
+        "id": "6-bridge-retracted",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 0
+            }
+          },
+          "blocks": {
+            "50,-58,7": "minecraft:air",
+            "51,-58,7": "minecraft:air",
+            "50,-58,8": "minecraft:air",
+            "51,-58,8": "minecraft:air",
+            "50,-58,9": "minecraft:air",
+            "51,-58,9": "minecraft:air",
+            "54,-57,8": "minecraft:chiseled_stone_bricks",
+            "54,-56,8": "minecraft:chiseled_stone_bricks",
+            "54,-58,7": "minecraft:smooth_stone",
+            "54,-58,8": "minecraft:smooth_stone",
+            "54,-58,9": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "id": "6-passage",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 1
+            }
+          },
+          "blocks": {
+            "50,-58,7": "minecraft:end_stone_bricks",
+            "51,-58,7": "minecraft:end_stone_bricks",
+            "50,-58,8": "minecraft:end_stone",
+            "51,-58,8": "minecraft:end_stone",
+            "50,-58,9": "minecraft:end_stone_bricks",
+            "51,-58,9": "minecraft:end_stone_bricks",
+            "54,-57,8": "minecraft:air",
+            "54,-56,8": "minecraft:air",
+            "54,-58,7": "minecraft:purpur_block",
+            "54,-58,8": "minecraft:end_stone_bricks",
+            "54,-58,9": "minecraft:end_stone"
+          }
+        }
+      },
+      {
+        "id": "after-repeat-input",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 1
+            }
+          },
+          "blocks": {
+            "55,-57,8": "minecraft:air"
+          }
+        }
+      }
+    ]
+  }
+]

@@ -103,6 +103,8 @@ export interface NormalizedState {
   storage?: Record<string, unknown>;
   /** "x,y,z" → Java 形式のブロック（"minecraft:stone"、"minecraft:oak_stairs[facing=east,half=top]"）。対応がなければ undefined */
   blocks?: Record<string, string | { unmapped: string }>;
+  /** "x,y,z" → 看板の行または書見台のページ。内容がなければ null */
+  blockText?: Record<string, unknown[] | null>;
   /** "種類 タグ1,タグ2" → 数 */
   entities?: Record<string, number>;
   entityEffects?: ObservedEffects;

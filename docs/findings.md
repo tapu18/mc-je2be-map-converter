@@ -835,3 +835,9 @@ Java 26.3 で組み立てた初期ワールドを CLI で変換し、BDS 1.26.66
 - Java 26.3 用の Fabric 起動 jar 内の `install.properties` とマニフェストで Loader 0.20.1、Installer 1.1.2 を確認した。初回起動が取得した Loader jar は公式 Maven 配布物と SHA-256 が一致し、jar 内の `LICENSE_fabric-loader` は Apache-2.0 だった。[Fabric 起動 jar](https://meta.fabricmc.net/v2/versions/loader/26.3/0.20.1/1.1.2/server/jar)、[Fabric Loader 0.20.1 リリース](https://github.com/FabricMC/fabric-loader/releases/tag/0.20.1)、[Loader 0.20.1 のライセンス](https://github.com/FabricMC/fabric-loader/blob/0.20.1/LICENSE)
 - Carpet のリリースアセット `fabric-carpet-26.3+v260915.jar` は、jar 内の `fabric.mod.json` と `LICENSE_fabric-carpet` の両方が MIT を示した。取得した jar の SHA-256 は GitHub のアセットと一致した。[Carpet v26.3 リリース](https://github.com/gnembon/fabric-carpet/releases/tag/v26.3)
 - 偽プレイヤーにダイヤモンドを5個与え、`clear` で2個取り除いた。`save-all flush` 後の `players/data/<UUID>.dat` を `dump()` で読み、個数5と3を照合した。移動先からの右クリックでレバーがオンになった。[偽プレイヤーの実機テスト](../packages/bridge/src/carpet-player.servers.test.ts)
+
+## 代表マップのブロック区画（#404）
+
+Java 26.3 の6部屋で、ボタンを押すと所定の4行の看板と1ページの書見台が空だった位置に現れ、鉄扉の上下が開いた。間違ったレバーと感圧板では橋も通路も閉じたまま。正しいレバーで床の6ブロックがそろい、両方のレバーを上げると橋が引っ込んだ。正しい状態に戻して感圧板を踏むと3ブロックの模様が複製され、通路が開いた。最後の部屋で段階は1に進み、感圧板を再入力しても1のままだった。[Java の37観測点](../packages/bridge/src/representative-map/blocks.java.json)と[実機テスト](../packages/bridge/src/representative-map/blocks.servers.test.ts)に記録した。
+
+同じ初期ワールドを変換して BDS 1.26.66.1 でも入力列を実行した。誤入力時に通路が閉じていることは一致した。成功経路は不一致で、看板・書見台は空気のまま、橋は現れず、最後の出口も閉じたままで段階は0だった。鉄扉と床レバーは Geyser 対応表から Java の全状態に一意に逆引きできず、比較不能だった。差分と変換レポートの根拠は [#404](https://github.com/tapu18/mc-je2be-map-converter/issues/404) に記録した。

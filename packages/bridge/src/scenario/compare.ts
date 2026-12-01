@@ -75,6 +75,7 @@ export function compareStates(java: NormalizedState, bedrock: NormalizedState): 
     }
   }
   compareMaps("blocks", java.blocks, bedrock.blocks, diffs, incomparable);
+  compareMaps("blockText", java.blockText, bedrock.blockText, diffs);
   compareMaps("entities", java.entities, bedrock.entities, diffs);
   compareMaps("entityDetails", java.entityDetails, bedrock.entityDetails, diffs);
   compareEffects(java.entityEffects, bedrock.entityEffects, diffs);
