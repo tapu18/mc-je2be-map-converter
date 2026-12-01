@@ -1,7 +1,7 @@
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
-  anchoredPosition, dimensionId, dimensionScale, entityTarget, facingRotation, inRange, resolvePosition, selectEntities,
+  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, selectEntities,
   type ExecutionContext, type ExecutionHost, type Heightmap, type Position, type Rotation, type RuntimeEntity,
 } from "./context.ts";
 import { blockPosition, compareBlockRegions } from "./world.ts";
@@ -283,6 +283,20 @@ const modifiers = new Map<string, Compile>([
     if (mode?.name === "result" || mode?.name === "success") return stores.get(kind?.name ?? "")?.(step, host);
   }],
   ["as", (step, host) => host && select(step.nodes[0], (context, entity) => ({...context, executor: entity.id}))],
+  ["on", (step, host) => {
+    const relation = entityRelations.find(name => name === step.nodes[0]?.name);
+    if (!relation || !host?.relatedEntities) return;
+    return function* (_state, branch) {
+      const {executor} = branch.context;
+      const branches: ExecuteBranch[] = [];
+      if (executor === undefined) return branches;
+      for (const id of host.relatedEntities!(executor, relation)) {
+        yield {kind: "branch"};
+        branches.push({...branch, context: {...branch.context, executor: id}});
+      }
+      return branches;
+    };
+  }],
   ["at", (step, host) => host && select(step.nodes[0], (context, entity) => ({
     ...context, position: entity.position, rotation: entity.rotation, dimension: dimensionId(entity.dimension),
   }))],

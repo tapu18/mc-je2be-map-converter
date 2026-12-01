@@ -111,11 +111,15 @@ function readsWorld(nodes: Nodes, blocks: boolean, written: Writes): Writes {
   };
 }
 /** A step that runs the rest of the line once per selected entity. */
-const forks = (step: CommandIR["context"][number]) => ["as", "at", "positioned", "rotated", "facing"].includes(step.kind)
-  && step.nodes.some(node => node.value?.kind === "selector" && node.value.selector.variable !== "s");
+const forks = (step: CommandIR["context"][number]) => (step.kind === "on" && step.nodes[0]?.name === "passengers")
+  || (["as", "at", "positioned", "rotated", "facing"].includes(step.kind)
+    && step.nodes.some(node => node.value?.kind === "selector" && node.value.selector.variable !== "s"));
 // Mirror the production host's capabilities. Java block reads, loaded checks and heightmaps are not available.
 const unavailable = () => ({success: false, error: "conversion host"} as const);
-const host: ExecutionHost = {entities: () => [], readBlock: () => undefined, writeEntityTransform: unavailable, blockNbtStore: unavailable};
+const host: ExecutionHost = {
+  entities: () => [], relatedEntities: () => [], readBlock: () => undefined,
+  writeEntityTransform: unavailable, blockNbtStore: unavailable,
+};
 
 export function compileRuntimeChain(
   blocks: NonemptyChain,
@@ -183,6 +187,7 @@ export function compileRuntimeChain(
   ): string | undefined {
     for (const step of ir.context.slice(from)) {
       if (step.kind === "store" && ["entity", "block"].includes(step.nodes[1]?.name ?? "")) deferred = nbtDeferred = true;
+      if (step.kind === "on" && delegated.entities) deferred = true;
       const reason = read(step.nodes, step.kind === "if" || step.kind === "unless");
       if (reason) return reason;
       if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "function") {

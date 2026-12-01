@@ -1,9 +1,9 @@
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
-import { BlockPermutation, GameMode, world, type Player, type Vector3 } from "@minecraft/server";
+import { BlockPermutation, GameMode, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { holderTarget, onlinePlayers, projectHolder, readScores } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
-import { dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine, type RuntimeEntity } from "../../core/src/runtime/context.ts";
+import { dimensionId, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type RuntimeEntity } from "../../core/src/runtime/context.ts";
 import type { CommandResult } from "../../core/src/runtime/index.ts";
 import { applyEntityFields, applyTransform, entityMotion, entityRotation, javaUuid, readEntityField } from "./entity-nbt.ts";
 import { blockNbtStore, readBlockNbt } from "./block-nbt.ts";
@@ -117,6 +117,29 @@ function executeNative(context: ExecutionContext, native: NonNullable<ReturnType
     : {success: false, error: "native command failed"};
 }
 
+function relatedEntities(entity: Entity, relation: EntityRelation): readonly (Entity | undefined)[] {
+  switch (relation) {
+    case "passengers": return entity.getComponent("minecraft:rideable")?.getRiders() ?? [];
+    case "vehicle": return [entity.getComponent("minecraft:riding")?.entityRidingOn];
+    case "leasher": return [entity.getComponent("minecraft:leashable")?.leashHolder];
+    case "origin": return [entity.getComponent("minecraft:projectile")?.owner];
+    case "owner": return [entity.getComponent("minecraft:is_tamed")?.tamedToPlayer
+      ?? entity.getComponent("minecraft:tameable")?.tamedToPlayer
+      ?? entity.getComponent("minecraft:tamemount")?.tamedToPlayer];
+    case "target": return [entity.target];
+    case "controller": {
+      const rideable = entity.getComponent("minecraft:rideable");
+      if (!rideable || rideable.controllingSeat !== 0) return [];
+      const first = rideable.getRiders()[0];
+      // Bedrock does not expose Java's mob-specific passenger control rules.
+      if (entity.typeId === "minecraft:boat" || entity.typeId === "minecraft:chest_boat") {
+        return first?.typeId === "minecraft:player" ? [first] : [];
+      }
+      return [];
+    }
+  }
+}
+
 function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemIds: NonNullable<SessionOptions["itemIds"]>): ExecutionHost {
   const items = entityItems(itemIds);
   return {
@@ -128,6 +151,13 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemI
         position: [x, y, z], rotation: [yaw, pitch], dimension: dimensionId(dimension),
         eyeHeight: entity.getHeadLocation().y - y, ...(player && {name: player.name, gamemode: gameModes[player.getGameMode()]})};
     })),
+    relatedEntities: (id, relation) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        return entity?.isValid ? relatedEntities(entity, relation).flatMap(target => target?.isValid ? [target.id] : []) : [];
+      });
+      return result.ok ? result.value : [];
+    },
     entityMotion: id => {
       const result = attempt(() => { const entity = world.getEntity(id); return entity && entityMotion(entity); });
       return result.ok ? result.value : undefined;

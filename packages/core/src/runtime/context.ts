@@ -41,11 +41,15 @@ export interface RuntimeEntity {
 
 export type Block = Extract<ArgumentValue, {kind: "block"}>;
 export type Heightmap = "world_surface" | "motion_blocking" | "motion_blocking_no_leaves" | "ocean_floor";
+export const entityRelations = ["controller", "leasher", "origin", "owner", "passengers", "target", "vehicle"] as const;
+export type EntityRelation = typeof entityRelations[number];
 
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
 export interface ExecutionHost {
   /** Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). */
   entities(): readonly RuntimeEntity[];
+  /** Resolve a live relationship in host order. An absent relationship produces no executors. */
+  relatedEntities?(id: string, relation: EntityRelation): readonly string[];
   /** Read the current Java-format NBT for a selected entity, when available. */
   readEntityNbt?(id: string): NbtCompound | undefined;
   /** Virtual NBT `Motion` in blocks per tick, or undefined when the host cannot read it (#345). */

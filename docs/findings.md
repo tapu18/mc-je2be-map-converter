@@ -804,3 +804,11 @@ Java 26.3 と BDS 1.26.66.1 の [装備・インベントリシナリオ](../sce
 同テストで、Java は落下アイテムの `Item.count` を個体の UUID、タグ、`PickupDelay:32767s` を保ったまま更新し、`remove Item` で個体を消した。BDS では `itemStack` の取得値を変更しても元の個体は変わらず、`spawnItem` で作り直した個体には別 ID が付き、タグは明示的にコピーする必要があった。BDS ではスタックの個数・保持成分の読み取りと、個体が消える削除を確認した。Java の額縁は `remove Item` 後も残った。BDS の額縁はエンティティとして召喚できず、`frame` ブロックにスタックを公開する Script コンポーネントはなかった。
 
 Java 1.21.4 では、防具立ての `HandItems` と `ArmorItems` は空の複合体を含む固定長リストだった。同テストでは ID 照合から個数を読み、片手に装備した状態から手リストを空にし、再適用時の失敗と頭装備の負インデックスへの書き込みを BDS と照合した。BDS の `replaceitem … keep air` は装備が空の場合に成功し、装備中のスロットを変化させずに失敗した。
+
+## execute on の関係参照（#378）
+
+Java 26.3 と BDS 1.26.66.1 を起動する [execute-on.servers.test.ts](../packages/runtime-host/src/execute-on.servers.test.ts) で照合した。BDS はネイティブの `execute on` 8 形をいずれも `on` で構文エラーにした。
+
+- ボートのニワトリ2体には `passengers` が1回ずつ処理を実行し、続く `vehicle` はそれぞれ同じボートを返した。実行位置とディメンションを先に設定しても `vehicle` の後まで保持された。乗客も実行者もいないケースでは後続命令が走らず、`store success` の値は保持された。
+- 矢からの `origin`、ウシからの `leasher`、オオカミからの `owner`、アイアンゴーレムからの `target` は両版で対象につけたタグに到達した。発射元は防具立て、AI の標的はゾンビ。リード保持者と飼い主は Java では防具立て、BDS では GameTest の模擬プレイヤーで作った。
+- ニワトリだけを乗せたボートでは両版とも `controller` による処理が走らなかった。BDS では1席目の模擬プレイヤーが選ばれた。Java のプレイヤー騎乗とは未照合。

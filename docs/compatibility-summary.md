@@ -7,7 +7,7 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | advancement_trigger | 58 | uninvestigated 58 | — 行・714 定義 | 0.00% | — | 8 |
 | attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
 | click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 23.26% | 4 |
-| command | 1489 | native 58 / rewrite 160 / runtime 116 / approximation 93 / impossible 6 / uninvestigated 1056 | 198030 行・— 定義 | 66.69% | — | 18 |
+| command | 1489 | native 58 / rewrite 160 / runtime 122 / approximation 94 / impossible 7 / uninvestigated 1048 | 198030 行・— 定義 | 67.92% | — | 18 |
 | component | 122 | uninvestigated 122 | 1702 行・— 定義 | 0.00% | 0.00% | 12 |
 | effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.54% | 16 |
 | entity | 161 | rewrite 126 / asset 5 / uninvestigated 30 | 8987 行・— 定義 | 31.59% | 7.27% | 17 |
@@ -23,11 +23,11 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | --- | ---: |
 | native | 59 |
 | rewrite | 349 |
-| runtime | 116 |
+| runtime | 122 |
 | asset | 5 |
-| approximation | 2102 |
-| impossible | 41 |
-| uninvestigated | 1498 |
+| approximation | 2103 |
+| impossible | 42 |
+| uninvestigated | 1490 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
@@ -40,12 +40,10 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | --- | --- | ---: | ---: |
 | command | `data modify entity target<minecraft:entity> targetPath<minecraft:nbt_path> merge value value<minecraft:nbt_tag>` | 55584 | 2 |
 | command | `summon entity<minecraft:resource> pos<minecraft:vec3> nbt<minecraft:nbt_compound_tag>` | 3296 | 16 |
-| command | `execute on passengers` | 2070 | 3 |
 | command | `particle name<minecraft:particle> pos<minecraft:vec3> delta<minecraft:vec3> speed<brigadier:float> count<brigadier:integer> force viewers<minecraft:entity>` | 937 | 6 |
 | command | `particle name<minecraft:particle> pos<minecraft:vec3> delta<minecraft:vec3> speed<brigadier:float> count<brigadier:integer> force` | 501 | 5 |
 | component | `minecraft:custom_model_data` | 341 | 2 |
 | command | `data get storage target<minecraft:resource_location> path<minecraft:nbt_path>` | 334 | 5 |
-| command | `execute on origin` | 330 | 2 |
 | click | `run_command` | 328 | 3 |
 | particle | `minecraft:dust` | 290 | 6 |
 | component | `minecraft:custom_name` | 276 | 9 |
@@ -58,6 +56,8 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | command | `experience add target<minecraft:entity> amount<brigadier:integer> points` | 118 | 1 |
 | command | `attribute target<minecraft:entity> attribute<minecraft:resource> base set value<brigadier:double>` | 115 | 6 |
 | component | `minecraft:tooltip_display` | 111 | 1 |
+| command | `clear targets<minecraft:entity> item<minecraft:item_predicate>` | 108 | 12 |
+| command | `clear targets<minecraft:entity> item<minecraft:item_predicate> maxCount<brigadier:integer>` | 95 | 8 |
 
 ## 未調査の頻度上位20件（定義ファイル数）
 
