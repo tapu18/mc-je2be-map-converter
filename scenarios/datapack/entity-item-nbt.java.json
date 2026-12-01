@@ -1,0 +1,38 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "items": {
+        "remaining": 1,
+        "model": 30,
+        "mismatch": 1,
+        "matched": 1
+      }
+    },
+    "storage": {
+      "m2:items": {
+        "sword": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                3
+              ]
+            },
+            "minecraft:damage": 2,
+            "minecraft:custom_data": {
+              "probe": 7
+            }
+          },
+          "count": 1,
+          "id": "minecraft:wooden_sword"
+        },
+        "counts": [
+          5,
+          1
+        ],
+        "helmet": "minecraft:diamond_helmet",
+        "hand": 3
+      }
+    }
+  }
+}

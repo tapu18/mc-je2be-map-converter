@@ -1,5 +1,5 @@
 import {
-  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityNbtNeedsWritablePhase, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -89,7 +89,7 @@ type Consumer = false | "success" | "result";
  */
 export const readAfterDelegation = "#400 待ち: 委譲したブロックの書き込みの後に、ランタイムがブロックを読む";
 export const deferredReads = "委譲したエンティティの変化を後ろの命令が読むため、チェーン全体をその tick のコマンドブロックの後に実行する";
-export const deferredNbt = "Script API による NBT の更新を含むため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const deferredNbt = "NBT の更新または装備の照合に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 
 type Nodes = CommandIR["context"][number]["nodes"];
 type Writes = { entities: boolean; blocks: boolean };
@@ -165,6 +165,7 @@ export function compileRuntimeChain(
     }
     const unsupported = unsupportedStep(ir);
     if (unsupported) return `ランタイムで未対応の execute ${unsupported.kind} ${unsupported.nodes[0]?.name ?? ""}`.trimEnd();
+    if (entityNbtNeedsWritablePhase(ir)) deferred = nbtDeferred = true;
     const before = { ...delegated };
     const reason = assessLine(ir, 0, consumes, resolve, stack);
     if (reason) return reason;
@@ -198,8 +199,7 @@ export function compileRuntimeChain(
     if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
     if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
-      if (command.name === "data" && command.nodes[1]?.name === "entity" && ["merge", "modify"].includes(command.nodes[0]?.name ?? "")) {
-        deferred = nbtDeferred = true;
+      if (entityNbtNeedsWritablePhase({...ir, context: []})) {
         // These reads use Script API in the writable phase, after the preceding delegate.
         return;
       }

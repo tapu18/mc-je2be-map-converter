@@ -1,0 +1,76 @@
+{
+  "description": "装備スロット、インベントリ内の照合とアイテム成分の NBT を実際の保存値と照合する（#382）",
+  "setup": [
+    "scoreboard objectives add items dummy",
+    "setblock 1 89 1 stone",
+    "setblock 5 89 5 stone",
+    "summon armor_stand 1.25 90 1.25 {Tags:[\"gear_probe\"]}",
+    "summon villager 5.25 90 5.25 {Tags:[\"inventory_probe\"],PersistenceRequired:1b}"
+  ],
+  "actions": [
+    {
+      "run": "data modify entity @e[tag=gear_probe,limit=1] equipment.mainhand set value {id:\"minecraft:feather\",count:3}"
+    },
+    {
+      "run": "data merge entity @e[tag=gear_probe,limit=1] {equipment:{head:{id:\"minecraft:diamond_helmet\"}}}"
+    },
+    {
+      "run": "data modify storage m2:items hand set from entity @e[tag=gear_probe,limit=1] equipment.mainhand{id:\"minecraft:feather\"}.count"
+    },
+    {
+      "run": "data modify storage m2:items helmet set from entity @e[tag=gear_probe,limit=1] equipment.head{id:\"minecraft:diamond_helmet\",count:1}.id"
+    },
+    {
+      "run": "execute unless data entity @e[tag=gear_probe,limit=1] equipment.mainhand{id:\"minecraft:apple\"}.id run scoreboard players set mismatch items 1"
+    },
+    {
+      "run": "data modify entity @e[type=villager,tag=inventory_probe,limit=1] Inventory set value [{id:\"minecraft:bread\",count:3},{id:\"minecraft:wooden_sword\",count:1,components:{\"minecraft:damage\":2,\"minecraft:custom_data\":{probe:7s},\"minecraft:custom_model_data\":{floats:[2.0f]}}}]"
+    },
+    {
+      "run": "execute if data entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[{id:\"minecraft:wooden_sword\",components:{\"minecraft:custom_data\":{probe:7s}}}] run scoreboard players set matched items 1"
+    },
+    {
+      "run": "data modify entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[{id:\"minecraft:bread\"}].count set value 5"
+    },
+    {
+      "run": "data modify entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[{id:\"minecraft:wooden_sword\"}].components.\"minecraft:custom_model_data\".floats[0] set value 3.0f"
+    },
+    {
+      "run": "data modify storage m2:items counts append from entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[].count"
+    },
+    {
+      "run": "data modify storage m2:items sword set from entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[{id:\"minecraft:wooden_sword\"}]"
+    },
+    {
+      "run": "data remove entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[{id:\"minecraft:bread\"}]"
+    },
+    {
+      "run": "execute store result score remaining items run data get entity @e[type=villager,tag=inventory_probe,limit=1] Inventory"
+    },
+    {
+      "run": "execute store result score model items run data get entity @e[type=villager,tag=inventory_probe,limit=1] Inventory[0].components.\"minecraft:custom_model_data\".floats[0] 10"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "items"
+    ],
+    "storage": [
+      "m2:items"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "datapack": {
+    "functions": {}
+  },
+  "requiredObservations": [
+    "storage.m2:items.hand",
+    "storage.m2:items.helmet",
+    "storage.m2:items.counts",
+    "storage.m2:items.sword",
+    "scores.items.matched",
+    "scores.items.mismatch",
+    "scores.items.remaining",
+    "scores.items.model"
+  ]
+}

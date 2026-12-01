@@ -10,7 +10,7 @@ import { setNbtPath } from "./nbt-mutation.ts";
 import type { Frame, Outcome, RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
-import { unsupportedEntityWrite, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
+import { itemPathKey, readVirtualEntityValues, unsupportedEntityWrite, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
 
 type Store = (outcome: ExecutionResult) => void;
 export interface ExecuteBranch {
@@ -70,7 +70,19 @@ const unknownObjective = {success: false, error: "unknown objective"} as const;
 const conditions = new Map<string, Compile>([
   ["data", step => {
     const [, kind, id, path] = step.nodes;
-    if (kind?.name !== "storage" || id?.value?.kind !== "resource" || path?.value?.kind !== "nbtPath") return;
+    if (path?.value?.kind !== "nbtPath") return;
+    if (kind?.name === "entity" && itemPathKey(path.value.path)) {
+      const target = entityTarget(id?.value);
+      if (!target) return;
+      const nbtPath = path.value.path;
+      return condition(step, function* (state, context) {
+        const entities = selectEntities(state.host, context, target, state.scores);
+        if (entities?.length !== 1) return {success: false, error: "expected exactly one entity"};
+        const matches = readVirtualEntityValues(state.host, entities[0]!, nbtPath);
+        return matches.ok ? matches.values.length || false : {success: false, error: matches.error};
+      }, true);
+    }
+    if (kind?.name !== "storage" || id?.value?.kind !== "resource") return;
     const storageId = id.value.id, nbtPath = path.value.path;
     return condition(step, function* (state) {
       return getNbtPath(state.storage.get(storageId), nbtPath).length > 0;
@@ -178,7 +190,7 @@ export function entityStorePathRejection(step: ExecuteStep): string | undefined 
   if (step.kind !== "store" || step.nodes[1]?.name !== "entity") return;
   const path = step.nodes[3]?.value;
   if (path?.kind !== "nbtPath") return;
-  const reason = unsupportedEntityWrite(path.path) ?? (path.path.length === 1 ? "numeric stores need a vector component path" : undefined);
+  const reason = unsupportedEntityWrite(path.path) ?? (itemPathKey(path.path) || path.path.length === 1 ? "numeric stores need a vector component path" : undefined);
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
 

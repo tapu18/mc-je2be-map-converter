@@ -1,0 +1,216 @@
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
+import { javaGrammarSources, setupJavaGrammar, writeInitPack } from "@je2be/converter";
+import { buildMcstructure, CommandParser, nbt, normalizeCommandIR, serializeStorage, toCommandIR } from "@je2be/core";
+import { expect, it } from "vitest";
+import { jsonLines, waitForLog, writeStructure } from "../../bridge/src/poc-kit.ts";
+
+const target = "@e[tag=dropped,limit=1]";
+const itemCommands = [
+  `data get entity ${target} Item.count`,
+  `data modify entity ${target} Item.count set value 2`,
+  `data get entity ${target} PickupDelay`,
+  `data remove entity ${target} Item`,
+  `data get entity ${target} Item.count`,
+];
+const mobs = ["armor_stand", "zombie", "skeleton", "piglin", "villager_v2", "minecart", "chest_minecart", "hopper_minecart"];
+const stand = "@e[type=armor_stand,tag=legacy_gear,limit=1]";
+const legacyCommands = [
+  `data get entity ${stand} HandItems[{id:"minecraft:feather"}].count`,
+  `data get entity ${stand} ArmorItems[{id:"minecraft:diamond_helmet"}].count`,
+  `data modify entity ${stand} HandItems set value [{},{}]`,
+  `data modify entity ${stand} HandItems set value [{},{}]`,
+  `data get entity ${stand} HandItems`,
+  `data modify entity ${stand} ArmorItems[-1] set value {id:"minecraft:iron_helmet",count:1}`,
+  `data get entity ${stand} ArmorItems[{id:"minecraft:iron_helmet"}].count`,
+];
+
+it("compares dropped Item removal and probes BDS equipment, frame and respawn limits", async () => {
+  const java = await JavaServer.start();
+  try {
+    await java.exec("tick freeze");
+    await java.exec('summon item 1 90 1 {Tags:["dropped"],PickupDelay:32767s,Item:{id:"minecraft:apple",count:3}}');
+    expect(await java.exec(itemCommands[0]!)).toContain("entity data: 3");
+    expect(await java.exec(itemCommands[1]!)).toContain("Modified entity data");
+    expect(await java.exec(itemCommands[0]!)).toContain("entity data: 2");
+    expect(await java.exec(itemCommands[2]!)).toContain("entity data: 32767s");
+    const before = await java.exec(`data get entity ${target} UUID`);
+    expect(await java.exec(itemCommands[1]!.replace("value 2", "value 1"))).toContain("Modified entity data");
+    expect(await java.exec(`data get entity ${target} UUID`)).toBe(before);
+    expect(await java.exec(itemCommands[3]!)).toContain("Modified entity data");
+    expect(await java.exec(itemCommands[4]!)).toContain("No entity was found");
+
+    await java.exec("setblock 7 90 1 stone");
+    await java.exec('summon item_frame 7 90 2 {Tags:["frame"],facing:"south",Item:{id:"minecraft:apple"}}');
+    expect(await java.exec("data remove entity @e[tag=frame,limit=1] Item")).toContain("Modified entity data");
+    expect(await java.exec("data get entity @e[tag=frame,limit=1] Tags")).toContain('["frame"]');
+  } finally { await java.stop(); }
+
+  const version = javaGrammarSources().find(source => source.version === "1.21.4");
+  if (!version) throw Error("Java 1.21.4 grammar is missing");
+  const grammar = await setupJavaGrammar(version);
+  const legacyJava = await JavaServer.start({runtime: {java: grammar.java, serverDirectory: grammar.serverDirectory}});
+  try {
+    await legacyJava.exec("tick freeze");
+    await legacyJava.exec('summon armor_stand 3 90 3 {Tags:["legacy_gear"],HandItems:[{id:"minecraft:feather",count:3},{}],ArmorItems:[{},{},{},{id:"minecraft:diamond_helmet",count:1}]}');
+    const expected = ["entity data: 3", "entity data: 1", "Modified entity data", "Nothing changed",
+      "entity data: [{}, {}]", "Modified entity data", "entity data: 1"];
+    for (const [index, line] of legacyCommands.entries()) expect(await legacyJava.exec(line), line).toContain(expected[index]);
+  } finally { await legacyJava.stop(); }
+
+  const root = mkdtempSync(join(tmpdir(), "je2be-item-nbt-"));
+  try {
+    writeInitPack(root, []);
+    const pack = join(root, "behavior_packs", "je2be_init");
+    const main = join(pack, "scripts", "main.js");
+    renameSync(main, join(pack, "scripts", "runtime.js"));
+    const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")), {textFormat: "snbt"});
+    const commands = [
+      ...itemCommands,
+      `data get entity ${target} Item.components."minecraft:custom_data".probe`,
+      "data get entity GearProbe Inventory[0].Slot",
+      "data get entity GearProbe EnderItems[0].count",
+      "data get entity GearProbe SelectedItem.count",
+      "data modify entity GearProbe Inventory[0].count set value 2",
+      "data remove entity @e[type=item_frame,limit=1] Item",
+    ].map(line => {
+      const parsed = parser.parse(line);
+      if (!parsed.ok) throw parsed.error;
+      return toCommandIR(line, parsed.nodes);
+    });
+    const oldParser = new CommandParser(JSON.parse(readFileSync(grammar.commandsPath, "utf8")), {textFormat: grammar.textFormat});
+    const legacyIr = legacyCommands.map(line => {
+      const parsed = oldParser.parse(line);
+      if (!parsed.ok) throw parsed.error;
+      const normalized = normalizeCommandIR(toCommandIR(line, parsed.nodes), grammar.version);
+      if (!normalized.ok) throw Error(normalized.reason);
+      return normalized.ir;
+    });
+    const wire = JSON.stringify(legacyIr, (_key, value) => value instanceof Map ? {entries: [...value]} : value);
+    writeStructure(pack, "empty", buildMcstructure({size: [1, 2, 1], blocks: []}));
+    const manifestPath = join(pack, "manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    manifest.dependencies.push({module_name: "@minecraft/server-gametest", version: "1.0.0-beta"});
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const components = serializeStorage(nbt.compound({"minecraft:custom_data": nbt.compound({probe: nbt.short(7)})}));
+    writeFileSync(main, `
+import { ItemStack, system, world } from "@minecraft/server";
+import { register } from "@minecraft/server-gametest";
+import { RuntimeSession } from "./runtime.js";
+const commands = ${JSON.stringify(commands)};
+const legacy = JSON.parse(${JSON.stringify(wire)}, (_key, value) => value?.entries && Array.isArray(value.entries) ? new Map(value.entries) : value);
+const attempt = fn => { try { return fn(); } catch (error) { return String(error); } };
+register("je2be", "item_player", test => {
+  test.spawnSimulatedPlayer({x:0,y:0,z:0}, "GearProbe");
+  console.warn("ITEM_PLAYER_READY");
+}).structureName("je2be:empty").maxTicks(5000);
+system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
+  if (id !== "je2be:item_probe") return;
+  const dimension = world.getDimension("overworld");
+  const location = {x:1.5, y:90, z:1.5};
+  const runtime = new RuntimeSession(undefined, undefined, {itemIds: [
+    ["minecraft:apple", "minecraft:apple"], ["minecraft:diamond_sword", "minecraft:diamond_sword"],
+    ["minecraft:feather", "minecraft:feather"], ["minecraft:diamond_helmet", "minecraft:diamond_helmet"],
+    ["minecraft:iron_helmet", "minecraft:iron_helmet"]
+  ]});
+  const stand = dimension.spawnEntity("minecraft:armor_stand", {x:3,y:90,z:3});
+  stand.addTag("legacy_gear");
+  stand.runCommand("replaceitem entity @s slot.weapon.mainhand 0 feather 3");
+  stand.runCommand("replaceitem entity @s slot.armor.head 0 diamond_helmet 1");
+  const legacyResults = legacy.map(command => runtime.execute(command).core);
+  const run = index => runtime.execute(commands[index]).core;
+  const apple = new ItemStack("apple", 3);
+  const dropped = dimension.spawnItem(apple, location);
+  dropped.addTag("dropped");
+  const component = dropped.getComponent("minecraft:item");
+  const copy = component.itemStack;
+  copy.amount = 2;
+  const replacement = dimension.spawnItem(copy, location);
+  const respawn = {
+    differentId: replacement.id !== dropped.id, count: component.itemStack.amount,
+    delay: typeof component.pickupDelay, tagsBeforeCopy: replacement.getTags(),
+    copiedTag: replacement.addTag("dropped")
+  };
+  replacement.remove();
+  const read = run(0), write = run(1), delay = run(2);
+  const remove = run(3), missing = run(4);
+  const sword = new ItemStack("diamond_sword");
+  sword.setDynamicProperty("je2be:item_components", ${JSON.stringify(components)});
+  const custom = dimension.spawnItem(sword, location);
+  custom.addTag("dropped");
+  const customRead = run(5);
+  const appleCustom = attempt(() => apple.setDynamicProperty("je2be:item_components", "probe"));
+  const equipment = Object.fromEntries(${JSON.stringify(mobs)}.map(type => {
+    const entity = dimension.spawnEntity("minecraft:" + type, location);
+    const replace = entity.runCommand("replaceitem entity @s slot.weapon.mainhand 0 stick 2").successCount;
+    const has = entity.runCommand("testfor @s[hasitem={item=stick,location=slot.weapon.mainhand,quantity=2}]").successCount;
+    const headReplace = entity.runCommand("replaceitem entity @s slot.armor.head 0 diamond_helmet").successCount;
+    const headHas = entity.runCommand("testfor @s[hasitem={item=diamond_helmet,location=slot.armor.head}]").successCount;
+    return [type, {
+      equippable: !!entity.getComponent("minecraft:equippable"), replace, has, headReplace, headHas,
+      inventory: entity.getComponent("minecraft:inventory")?.container?.size ?? null
+    }];
+  }));
+  const frameEntity = attempt(() => dimension.spawnEntity("minecraft:item_frame", location));
+  dimension.runCommand("fill 3 89 0 5 91 2 stone");
+  dimension.runCommand("setblock 4 90 1 frame");
+  const frameBlock = dimension.getBlock({x:4,y:90,z:1});
+  const player = world.getPlayers({name:"GearProbe"})[0];
+  const inventory = player.getComponent("minecraft:inventory").container;
+  const ender = player.getComponent("minecraft:ender_inventory").container;
+  inventory.setItem(2, new ItemStack("apple", 4));
+  ender.setItem(5, new ItemStack("apple", 6));
+  player.selectedSlotIndex = 2;
+  const playerNbt = {equippable:!!player.getComponent("minecraft:equippable"), inventory:run(6),
+    ender:run(7), selected:run(8), write:run(9)};
+  const frameRemove = run(10);
+  const pickup = dimension.spawnItem(new ItemStack("apple"), player.location);
+  for (let tick = 0; tick < 100 && pickup.isValid; tick++) await system.waitTicks(1);
+  const pickedUp = !pickup.isValid && (inventory.getItem(2)?.amount === 5 || inventory.getItem(0)?.typeId === "minecraft:apple");
+  console.warn("ITEM_NBT_PROBE " + JSON.stringify({
+    respawn, read, write, delay, remove, missing, customRead, appleCustom, equipment, frameEntity, frameRemove, playerNbt, pickedUp, legacyResults,
+    frame: {type: frameBlock.typeId, components: frameBlock.getComponents().map(comp => comp.typeId)}
+  }));
+});
+`);
+    const bds = await BedrockServer.start({behaviorPacks: [pack]});
+    try {
+      await bds.exec("tickingarea add 0 89 0 15 100 15 item_probe");
+      await bds.exec("gametest run je2be:item_player");
+      await waitForLog(bds.log, line => line.includes("ITEM_PLAYER_READY"));
+      await bds.exec("setblock 8 89 8 stone");
+      await bds.exec("tp GearProbe 8.5 90 8.5");
+      bds.console("scriptevent je2be:item_probe");
+      await waitForLog(bds.log, line => line.includes("ITEM_NBT_PROBE ")).catch(() => { throw Error(bds.log.join("\n")); });
+      const [result] = jsonLines<{ equipment: Record<string, unknown> }>(bds.log, "ITEM_NBT_PROBE");
+      expect(result).toMatchObject({
+        respawn: {differentId: true, count: 3, delay: "undefined", tagsBeforeCopy: [], copiedTag: true},
+        read: {success: true, result: 3},
+        write: {success: false, error: expect.stringContaining("preserve identity and pickup delay")},
+        delay: {success: false, error: expect.stringContaining("pickup delay")},
+        remove: {success: true, result: 1},
+        missing: {success: false, error: "no entity was found"},
+        customRead: {success: true, result: 7},
+        appleCustom: expect.stringContaining("Cannot set dynamic properties on stackable items"),
+        frameEntity: expect.stringContaining("not a valid entity type"),
+        frameRemove: {success: false, error: expect.stringContaining("item frames as blocks")},
+        playerNbt: {equippable: true, inventory: {success: true, result: 2}, ender: {success: true, result: 6},
+          selected: {success: true, result: 4}, write: {success: false, error: "player NBT cannot be modified"}},
+        pickedUp: true,
+        legacyResults: [3, 1, 1, undefined, 2, 1, 1].map(value => value === undefined
+          ? {success: false, error: "nothing changed"} : {success: true, result: value}),
+        frame: {type: "minecraft:frame", components: expect.not.arrayContaining(["minecraft:inventory"])},
+      });
+      for (const type of mobs) {
+        const cart = type.endsWith("minecart");
+        expect(result?.equipment[type], type).toMatchObject({equippable: false, replace: 1, has: cart ? 0 : 1});
+      }
+      expect(result?.equipment.armor_stand).toMatchObject({headReplace: 1, headHas: 1});
+      expect(result?.equipment.zombie).toMatchObject({headReplace: 1, headHas: 1});
+      expect(result?.equipment.piglin).toMatchObject({inventory: 8});
+      expect(result?.equipment.villager_v2).toMatchObject({inventory: 8});
+    } finally { await bds.stop(); }
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});

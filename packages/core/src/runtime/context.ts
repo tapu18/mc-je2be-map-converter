@@ -52,6 +52,10 @@ export interface ExecutionHost {
   entityUuid?(id: string): readonly [number, number, number, number] | undefined;
   /** Apply validated virtual NBT fields to one non-player entity. */
   writeEntityTransform?(id: string, transform: EntityTransform): ExecutionResult;
+  /** Resolve paths against live item state, including all matching list elements. */
+  readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};
+  /** Apply one item field update. An absent value denotes data remove. */
+  writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): ExecutionResult;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */
   readBlock(dimension: string, position: Position): Block | undefined;
   writeBlock?(dimension: string, position: Position, block: Block): ExecutionResult;
