@@ -80,6 +80,32 @@ describe("server-test matrix", () => {
     expect(jobs.flatMap(({ scenarios }) => scenarios)).toEqual(ids);
   });
 
+  it("shards the selected bridge files in order, with at most 12 files per job", () => {
+    const files = Array.from({ length: 41 }, (_, i) => `packages/bridge/src/test-${String(i).padStart(2, "0")}.servers.test.ts`);
+    const grammar = "packages/bridge/src/versioned-grammar.servers.test.ts";
+    const testGroups = { ...groups, grammar: [grammar], bridge: files };
+    const changed = ["packages/core/src/index.ts"];
+    const jobs = planServerTests(testGroups, ["scores/a"], changed, false, empty);
+    const shards = jobs.filter(({ group }) => group === "bridge");
+    expect(shards.map(({ name }) => name)).toEqual(["bridge-1", "bridge-2", "bridge-3", "bridge-4"]);
+    expect(shards.map(({ files }) => files.length)).toEqual([12, 12, 12, 5]);
+    expect(shards.flatMap(({ files }) => files)).toEqual(files);
+    expect(jobs.find(({ name }) => name === "grammar")?.files).toEqual([grammar]);
+  });
+
+  it("applies the bridge file limit separately to quarantined jobs", () => {
+    const files = Array.from({ length: 26 }, (_, i) => `packages/bridge/src/test-${String(i).padStart(2, "0")}.servers.test.ts`);
+    const testGroups = { ...groups, bridge: files };
+    const quarantine = { files: Object.fromEntries(files.slice(0, 13).map((path) => [path, 108])), scenarios: {} };
+    const jobs = planServerTests(testGroups, [], undefined, true, quarantine).filter(({ group }) => group === "bridge");
+    expect(jobs.map(({ name, files, quarantine }) => [name, files.length, quarantine])).toEqual([
+      ["bridge-1", 12, false], ["bridge-2", 1, false],
+      ["quarantine-bridge-1", 12, true], ["quarantine-bridge-2", 1, true],
+    ]);
+    expect(jobs.filter(({ quarantine }) => !quarantine).flatMap(({ files }) => files)).toEqual(files.slice(13));
+    expect(jobs.filter(({ quarantine }) => quarantine).flatMap(({ files }) => files)).toEqual(files.slice(0, 13));
+  });
+
   it("runs quarantined files and scenarios only in isolated nightly jobs", () => {
     const quarantine = { files: { [bridge]: 108 }, scenarios: { "scores/a": 108 } };
     const active = planServerTests(groups, ["scores/a", "scores/b"], undefined, false, quarantine);
