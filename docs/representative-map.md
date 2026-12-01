@@ -61,7 +61,7 @@ npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.te
 
 区画1の自動試験はボタン・レバー・感圧板の動力状態を切り替え、実サーバー上で後続のレッドストーンとコマンドの動作を照合する。観測には看板の行、書見台のページ、橋の6ブロック、通路と複製先、段階スコアが含まれる。クライアントでの操作と表示は #421 で確かめる。
 
-区画2「進行管理」は区画1の出口から南へ曲がり、4つの継電室を順に進む。各室では看板のヒントから値3を選ぶ。赤のランプは誤入力、黄は予約中、青は取消、緑は開通を示す。最後の扉が開くと `repr_stage` が2になる。オプションを省略すると区画1と2を接続したマップを生成し、`--progress` を指定すると区画2だけを生成する。
+区画2「進行管理」は区画1の出口から南へ曲がり、4つの継電室を順に進む。各室では看板のヒントから値3を選ぶ。赤のランプは誤入力、黄は予約中、青は取消、緑は開通を示す。最後の扉が開くと `repr_stage` が2になる。`--progress` を指定すると区画2だけを生成する。
 
 ```sh
 node packages/bridge/src/representative-map/main.ts servers/representative-progress --progress
@@ -69,6 +69,15 @@ npm run test:servers -- packages/bridge/src/representative-map/progress.servers.
 ```
 
 区画2の自動試験は各室の誤入力、値3の読み戻し、期限前の閉扉と期限後の開通、再入力後の状態を照合する。最初の室では取消後に期限を過ぎても予約関数が実行されないことと、再起動時に `load` が storage の値3を読み戻すことも確認する。
+
+区画3「コマンドブロックの回路」は区画2の出口から西へ進み、6つの試験室を通る。73個のコマンドブロックと27行の関数を使う。各室で標的を有効化して除去し、レバーを上げてから下げ、比較器の入力2つのうち点灯する方を探す。要動力のリピートが動いた後、レバーが下がって正しいランプが点灯すると、常時実行のリピートが出口を開く。最後の出口では金ブロックが現れ、段階スコアが3になる。オプションを省略すると区画1〜3を接続し、`--circuits` を指定すると区画3だけを生成する。
+
+```sh
+node packages/bridge/src/representative-map/main.ts servers/representative-circuits --circuits
+npm run test:servers -- packages/bridge/src/representative-map/circuits.servers.test.ts
+```
+
+区画3の自動試験は空振りと標的ありの両方で非条件付きの記録が1、標的ありでのみ条件付きの記録が1となること、レバーを下げた後にカウンタが増えないこと、誤入力では消灯して扉が閉じたままであることを確かめる。変換レポートでは `kill` のチェーンが遅延実行に移され、比較器の入力用インパルスはネイティブのまま残ることを確認する。実機試験は両版の比較器出力を照合し、区画全体の結果も記録する。
 
 - 区画ごとに `Section` を定義し、マップの `sections` に進行順で追加する。`bounds` は両端を含み、ほかの区画と重ならないようにする。現在の読み込み範囲は X・Z が 0〜63。`setup` に床・壁・入口・出口の初期配置、`datapack` に関数とタグ、`commandBlocks` と `buttons` に操作盤を置く。関数名は区画ごとに分け、共有のスコアなどはマップの `setup` に置く。区画を順番に開く条件と次の入口を開ける処理は、各区画のコマンドと配置に記述する。
 - `start` と `finish` に開始時・終了時の `observe` と `required` を定義する。例えば `scores.repr_stage.stage` と `blocks.8,-60,4` を必須にできる。`steps` にボタン押下、tick 待ち、途中の `checkpoint` を順に記述する。保存を確かめる区画は、観測の間に `{ restart: true }` を置く。プレイヤー入力は `input.java` / `input.bedrock`、共通ブリッジにない観測はチェックポイントの `extra` で両版の処理を渡す。
