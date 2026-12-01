@@ -61,6 +61,9 @@ if (tool === 'git') {
   else if (args[0] === 'diff') {}
   else if (args[0] === 'ls-remote') out(args[1] === '--heads' ? (d.remoteHead ? d.remoteHead + ' refs/heads/' + d.branch : '') : 'base refs/heads/main');
   else if (args[0] === 'worktree' && args[1] === 'list') out(d.tree ? 'worktree ' + d.tree + '\nbranch refs/heads/' + d.branch + '\n' : '');
+  else if (args[0] === 'rev-parse' && (args[1] === '--verify' || args[1] === 'HEAD')) out('base');
+  else if (args[0] === 'worktree' && args[1] === 'remove') delete d.tree;
+  else if (args[0] === 'update-ref') {}
   else if (args[0] === 'worktree' && args[1] === 'add') { d.branch = args[3]; d.tree = args[4]; mkdirSync(d.tree, {recursive:true}); }
   else if (args[0] !== 'fetch') throw Error('Unexpected git ' + args);
 } else if (tool === 'gh') {
@@ -416,6 +419,19 @@ it('gives up a lost claim without starting a worker on the next tick', async () 
   await f.run();
   await f.run();
   expect((await f.load()).calls.some(call => call[0] === 'codex')).toBe(false);
+}, 20_000);
+
+it('cleans a finished task once and skips it on later ticks', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.update(d => { d.issues[0]!.comments.unshift({ body: 'claim: competing-worker' }); });
+  await f.run(); // marks the lost claim done
+  await f.run(); // nothing of ours is off the base, so the worktree goes
+  expect((await f.state()).tasks[0].cleaned).toBe(true);
+  expect((await f.load()).tree).toBeUndefined();
+  await f.update(d => { d.calls = []; });
+  await f.run();
+  expect((await f.load()).calls.some(call => call[0] === 'gh' && call.includes('--head'))).toBe(false);
 }, 20_000);
 
 it('respects the daily run limit without discarding the active task', async () => {
