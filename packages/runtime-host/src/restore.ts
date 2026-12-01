@@ -1,5 +1,6 @@
 import { world, system, ItemStack, type EquipmentSlot, type VanillaEntityIdentifier } from "@minecraft/server";
 import type { PlacedEntity } from "./types.ts";
+import { javaUuidProperty } from "./entity-nbt.ts";
 
 const PROGRESS = "je2be:entity_progress";
 const AREA = "je2be_entity_init";
@@ -44,6 +45,7 @@ export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number>
         };
         attempt("spawn", () => {
           const entity = dimension.spawnEntity(entry.type as VanillaEntityIdentifier, entry.pos, { initialRotation: entry.rot.y, ...(entry.persistent ? { initialPersistence: true } : {}) });
+          if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
           attempt("Rotation", () => entity.setRotation(entry.rot));
           if (entry.invisible) attempt("Invisible", () => {
             const result = entity.runCommand("effect @s invisibility infinite 0 true");

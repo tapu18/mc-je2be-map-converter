@@ -33,7 +33,7 @@ import {
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
 import { decompress, JavaWorld } from "./java-world.ts";
-import { compileRuntimeChain, deferredReads, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { compileRuntimeChain, deferredNbt, deferredReads, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { accessesConflict, chainStateAccesses, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
 
 export interface RewriteResources {
@@ -102,7 +102,7 @@ const key = (dimension: string, pos: number[]) => `${dimension} ${pos.join(",")}
 const runtimeDimensions = ["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"];
 
 /**
- * #93 decision 2: a partial tick shift is fatal. A chain deferred for a delegated command's success takes along every
+ * #93 decision 2: a partial tick shift is fatal. A chain deferred for a delegated command's success or NBT writes takes along every
  * chain that reads or writes the same score, tag or storage, transitively, so that they keep their order after the
  * shift. The detection is conservative and does not check whether the chains actually run in the same tick.
  * A chain that cannot run on the runtime stays as it is; the `runtime_native_state` hazard reports it.
@@ -218,7 +218,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const groups = groupCommandChains(blocks);
   /** Groups that compiled to runtime chains, with the block that needed the runtime (absent when pulled in). */
   const compiled = new Map<number, { chain: RuntimeChain; at?: { dimension: string; pos: CommandBlockInfo["pos"] } }>();
-  const successSeeds: number[] = [];
+  const deferredSeeds: number[] = [];
   for (const [index, group] of groups.entries()) {
     const [first] = group.blocks;
     const head = { dimension: first.dimension, pos: first.pos };
@@ -245,14 +245,14 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       }
       const at = { dimension: unsupported.dimension, pos: unsupported.pos };
       compiled.set(index, { chain: result.chain, at });
-      if (result.deferred === "success") successSeeds.push(index);
+      if (result.deferred === "success" || result.deferred === "nbt") deferredSeeds.push(index);
       chains.push({ head, blocks: sites, status: "runtime", launcherId: `${chainLaunchPrefix}${index}`, ...(result.deferred ? { deferred: true as const } : {}),
-        reason: result.deferred === "success" ? deferredSuccess : result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
+        reason: result.deferred === "success" ? deferredSuccess : result.deferred === "nbt" ? deferredNbt : result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
         at });
     }
   }
-  if (grammar && runtime && successSeeds.length) {
-    pullSharedState(groups, chains, compiled, successSeeds, grammar, textFormat, functions, datapackNative);
+  if (grammar && runtime && deferredSeeds.length) {
+    pullSharedState(groups, chains, compiled, deferredSeeds, grammar, textFormat, functions, datapackNative);
   }
   for (const [index, group] of groups.entries()) {
     const entry = compiled.get(index);

@@ -1,0 +1,49 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "nbt": {
+        "#unwaxed": 0,
+        "#n": 2,
+        "#fall_current": 35,
+        "#waxed": 1,
+        "#fell": 1,
+        "#fall": 0,
+        "#fall_current_write": 1,
+        "#fall_write": 1
+      }
+    },
+    "storage": {
+      "m2:write": {
+        "motion": [
+          0.25,
+          0.25,
+          3
+        ],
+        "rotation": [
+          -30.25,
+          -25.5
+        ],
+        "clamped_motion": 0,
+        "uuid2": 3,
+        "chest_after_zero": 1,
+        "uuid1": 2,
+        "uuid0": 1,
+        "cast_wax": 1,
+        "later_rotation": [
+          -30.25,
+          -25.5
+        ],
+        "chest_count": 4,
+        "pos": [
+          0,
+          95,
+          -2.5
+        ],
+        "z": -2.5,
+        "cast_motion": 1,
+        "uuid3": 4
+      }
+    }
+  }
+}

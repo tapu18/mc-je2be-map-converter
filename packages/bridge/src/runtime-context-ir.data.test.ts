@@ -3,7 +3,7 @@ import { deserialize, serialize } from "node:v8";
 import { expect, it } from "vitest";
 import {
   CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand,
-  MappingLookup, nbtToPlain, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
+  MappingLookup, nbt, nbtToPlain, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity,
 } from "@je2be/core";
 import { paths } from "./paths.ts";
@@ -50,6 +50,44 @@ class FakeHost implements ExecutionHost {
   entityMotion(id: string) { const entity = this.candidates.find(entity => entity.id === id); return entity && (entity.motion ?? [0, 0, 0]); }
 
   entityUuid(id: string) { return this.candidates.find(entity => entity.id === id)?.uuid; }
+
+  writeEntityTransform(id: string, transform: Parameters<NonNullable<ExecutionHost["writeEntityTransform"]>>[1]) {
+    const entity = this.candidates.find(entity => entity.id === id);
+    if (!entity) return {success: false, error: "entity missing"} as const;
+    Object.assign(entity, transform);
+    return {success: true, result: 1} as const;
+  }
+
+  readBlockNbt(dimension: string, [x, y, z]: Position) {
+    const block = this.readBlock(dimension, [x, y, z]);
+    if (block?.nbt?.type === "compound") return block.nbt;
+    if (block?.id === "minecraft:oak_sign") {
+      return nbt.compound({x: nbt.int(x), y: nbt.int(y), z: nbt.int(z), is_waxed: nbt.byte(0)});
+    }
+  }
+
+  blockNbtStore(dimension: string, position: Position, path: Parameters<NonNullable<ExecutionHost["blockNbtStore"]>>[2]): ReturnType<NonNullable<ExecutionHost["blockNbtStore"]>> {
+    const block = this.readBlock(dimension, position);
+    const data = this.readBlockNbt(dimension, position);
+    if (block && data && path.length === 1 && path[0]?.kind === "key" && path[0].key === "is_waxed") {
+      return value => {
+        data.value.set("is_waxed", nbt.byte(Number(value.value) === 0 ? 0 : 1));
+        this.blocks.set(`${dimension}:${position}`, {...block, nbt: data});
+        return {success: true, result: 1};
+      };
+    }
+    const items = data?.value.get("Items");
+    const index = path[1];
+    if (items?.type === "list" && index?.kind === "index" && path[2]?.kind === "key" && path[2].key === "count") {
+      return value => {
+        const item = items.value.at(index.index);
+        if (item?.type !== "compound") return {success: false, error: "nothing changed"};
+        item.value.set("count", nbt.int(Math.max(1, Number(value.value))));
+        return {success: true, result: 1};
+      };
+    }
+    return {success: false, error: "unsupported block NBT store"};
+  }
 
   isLoaded(dimension: string, [x, , z]: Position) {
     const spawnArea = dimension === overworld && x >= 0 && x < 48 && z >= 0 && z < 48;
@@ -389,9 +427,9 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1] {Pos:[0d]}": "entity NBT path {Pos:[0d]} is not supported",
     "data get entity @e[tag=probe,limit=1]": "reading an entity's whole NBT is not supported",
     "data get entity @e[tag=probe,limit=1,nbt={OnGround:1b}] Pos": "entity selector @e[tag=probe,limit=1,nbt={OnGround:1b}] is not supported",
-    "data modify entity @e[tag=probe,limit=1] Pos set value [0d,0d,0d]": "writing entity NBT (data modify entity) is not supported",
-    "data merge entity @e[tag=probe,limit=1] {Invisible:1b}": "writing entity NBT (data merge entity) is not supported",
-    "data remove entity @e[tag=probe,limit=1] Tags": "writing entity NBT (data remove entity) is not supported",
+    "data merge entity @e[tag=probe,limit=1] {Invisible:1b}": "Invisible: writable fields are Pos, Rotation and Motion, optionally followed by a list index",
+    "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
+    "data remove entity @e[tag=probe,limit=1] Tags": "writing entity NBT (data remove entity) is not supported for this operation or source",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Health": "entity NBT path Health is not supported",
     "data modify storage test:nbt x set string entity @e[tag=probe,limit=1] UUID": "data modify ... string entity is not supported",
     "data modify block 0 -60 0 Items set from entity @e[tag=probe,limit=1] Pos": "copying entity NBT into data modify block is not supported",
@@ -399,7 +437,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
   for (const [line, reason] of Object.entries(rejected)) {
     const result = run(line);
     expect(result, line).toMatchObject({success: false});
-    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.includes("path") && !reason.includes("whole") ? "; readable paths are Pos, Pos[n], Rotation, Rotation[n], Motion, Motion[n], UUID, UUID[n]" : ""}`);
+    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.startsWith("entity NBT path") ? "; readable paths are Pos, Rotation, Motion, UUID (optionally indexed), and Dimension" : ""}`);
     expect(evaluatesInRuntime(parse(line)), line).toBe(false);
   }
   // A rejected line stops its function like other unsupported commands.
@@ -423,4 +461,48 @@ it("reads the virtual layer only for exactly one entity with host-supplied value
   expect(run("data get entity @e[tag=probe,limit=1] Pos[0] 2")).toEqual({success: true, result: 17});
   // The summoned fixture has no Java UUID: the host cannot supply one.
   expect(run("data get entity @e[tag=probe,limit=1] UUID")).toEqual({success: false, error: "unsupported entity NBT: the host holds no Java UUID for the entity"});
+});
+
+it("entity-nbt-write matches Java's command results before physics ticks", () => {
+  const name = "entity-nbt-write";
+  const scenario = scenarios.find(({id}) => id === `datapack/${name}`)!;
+  const host = new FakeHost();
+  const {state} = host;
+  const run = (line: string) => executeCommand(state, parse(line));
+  for (const line of scenario.setup) {
+    if (!line.startsWith("item replace ")) expect(run(line), line).toMatchObject({success: true});
+  }
+  const chest = host.readBlock(overworld, [5, 90, 3])!;
+  host.blocks.set(`${overworld}:5,90,3`, {...chest, nbt: nbt.compound({
+    Items: nbt.list("compound", [{slot: 5, count: 6}, {slot: 9, count: 7}]
+      .map(({slot, count}) => nbt.compound({Slot: nbt.byte(slot), count: nbt.int(count)}))),
+  })});
+  for (const action of scenario.actions) {
+    if (!("run" in action)) break;
+    const result = run(action.run);
+    if (/FallDistance|fall_distance/.test(action.run)) {
+      expect(result).toMatchObject({success: false, error: expect.stringContaining("physical fall distance")});
+    }
+  }
+  const expected = readGolden(scenario)!.state;
+  const scores = {...expected.scores!.nbt};
+  delete scores["#fall"];
+  delete scores["#fall_write"];
+  delete scores["#fall_current"];
+  delete scores["#fall_current_write"];
+  delete scores["#fell"];
+  const storage = {...expected.storage!["m2:write"] as Record<string, unknown>};
+  delete storage.later_rotation;
+  expect(Object.fromEntries(state.scores.objectives.get("nbt")!)).toEqual(scores);
+  expect(nbtToPlain(state.storage.get("m2:write"))).toEqual(storage);
+});
+
+it("reads Java Dimension IDs for players and keeps this field absent on other entities", () => {
+  const host = new FakeHost([
+    {id: "player", name: "Probe", type: "minecraft:player", tags: [], dimension: "minecraft:nether", position: [0, 64, 0], rotation: [0, 0], eyeHeight: 1.6},
+  ]);
+  const run = (line: string) => executeCommand(host.state, parse(line));
+  expect(run("data modify storage test:nbt dimension set from entity Probe Dimension")).toEqual({success: true, result: 1});
+  expect(nbtToPlain(host.state.storage.get("test:nbt"))).toEqual({dimension: "minecraft:the_nether"});
+  expect(run("data modify entity Probe Pos[1] set value 50d")).toEqual({success: false, error: "player NBT cannot be modified"});
 });

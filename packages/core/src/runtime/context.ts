@@ -1,11 +1,16 @@
-import type { ArgumentValue, Coordinate, EntitySelector, Range } from "../command/arguments.ts";
+import type { ArgumentValue, Coordinate, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
 import type { Scoreboard } from "./scores.ts";
-import type { NbtCompound } from "../nbt/nbt.ts";
+import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 
 export type Position = [number, number, number];
 export type Rotation = [number, number]; // yaw, pitch
+export interface EntityTransform {
+  position?: Position;
+  rotation?: Rotation;
+  motion?: Position;
+}
 
 /** Execution source carried independently through function and return frames. */
 export interface ExecutionContext {
@@ -45,9 +50,16 @@ export interface ExecutionHost {
   entityMotion?(id: string): Position | undefined;
   /** Virtual NBT `UUID` as Java's four signed ints, or undefined when the host holds no Java UUID for the entity (#345). */
   entityUuid?(id: string): readonly [number, number, number, number] | undefined;
+  /** Apply validated virtual NBT fields to one non-player entity. */
+  writeEntityTransform?(id: string, transform: EntityTransform): ExecutionResult;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */
   readBlock(dimension: string, position: Position): Block | undefined;
   writeBlock?(dimension: string, position: Position, block: Block): ExecutionResult;
+  /** Java-format block entity data exposed by the host, including coordinates when available. */
+  readBlockNbt?(dimension: string, position: Position): NbtCompound | undefined;
+  /** Bind the block entity before running the command that supplies the value. */
+  blockNbtStore?(dimension: string, position: Position, path: readonly NbtPathNode[]):
+    ((value: NbtTag) => ExecutionResult) | Extract<ExecutionResult, {success: false}>;
   /** Report whether the chunk has reached the loaded state required by Java's execute if loaded. */
   isLoaded?(dimension: string, position: Position): boolean;
   /** Return the first Y above the heightmap surface, or undefined for an unloaded column. */

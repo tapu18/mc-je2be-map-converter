@@ -1,0 +1,265 @@
+{
+  "description": "仮想 NBT の位置・向き・速度への書き込み、読み取り元と execute store の対象（#380）",
+  "setup": [
+    "scoreboard objectives add nbt dummy",
+    "scoreboard players set #n nbt 2",
+    "data modify storage m2:write z set value -2.5d",
+    "setblock 3 89 3 stone",
+    "setblock 3 90 3 oak_sign",
+    "setblock 5 90 3 chest",
+    "item replace block 5 90 3 container.5 with minecraft:stone 6",
+    "item replace block 5 90 3 container.9 with minecraft:apple 7",
+    "summon armor_stand 1.25 90 2.75 {Tags:[\"probe\"],UUID:[I;1,2,3,4]}"
+  ],
+  "actions": [
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Pos set value [2.5d,95.0d,4.25d]"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Pos[-1] set from storage m2:write z"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,tag=probe,limit=1] {Rotation:[45.5f,-30.25f],Motion:[0.25d,0.5d,-0.125d]}"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Rotation[0] set from entity @e[type=armor_stand,tag=probe,limit=1] Rotation[1]"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Motion[2] set from block 3 90 3 x"
+    },
+    {
+      "run": "execute store result entity @e[type=armor_stand,tag=probe,limit=1] Motion[1] double 0.125 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success entity @e[type=armor_stand,tag=probe,limit=1] Rotation[1] float -25.5 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result entity @e[type=armor_stand,tag=probe,limit=1] Pos[0] double 1 run data get entity @e[type=armor_stand,tag=probe,limit=1] Pos[9]"
+    },
+    {
+      "run": "execute positioned 3 90 3 store result block ~ ~ ~ is_waxed byte 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Pos[0] set from block 3 90 3 is_waxed"
+    },
+    {
+      "run": "execute store result score #waxed nbt run data get entity @e[type=armor_stand,tag=probe,limit=1] Pos[0]"
+    },
+    {
+      "run": "execute store success block 3 90 3 is_waxed byte 1 run scoreboard players get #missing nbt"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Pos[0] set from block 3 90 3 is_waxed"
+    },
+    {
+      "run": "execute store result score #unwaxed nbt run data get entity @e[type=armor_stand,tag=probe,limit=1] Pos[0]"
+    },
+    {
+      "run": "execute store result entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] byte 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result block 3 90 3 is_waxed byte 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] short 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result block 3 90 3 is_waxed short 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] int 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result block 3 90 3 is_waxed int 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] long 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result block 3 90 3 is_waxed long 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] float 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result block 3 90 3 is_waxed float 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] double 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store result block 3 90 3 is_waxed double 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] byte 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success block 3 90 3 is_waxed byte 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] short 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success block 3 90 3 is_waxed short 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] int 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success block 3 90 3 is_waxed int 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] long 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success block 3 90 3 is_waxed long 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] float 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success block 3 90 3 is_waxed float 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] double 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "execute store success block 3 90 3 is_waxed double 1 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "data modify storage m2:write cast_motion set from entity @e[type=armor_stand,tag=probe,limit=1] Motion[0]"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Pos[0] set from block 3 90 3 is_waxed"
+    },
+    {
+      "run": "data modify storage m2:write cast_wax set from entity @e[type=armor_stand,tag=probe,limit=1] Pos[0]"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Motion[0] set value 0.25d"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Pos[0] set value 0.0d"
+    },
+    {
+      "run": "execute store result block 5 90 3 Items[0].count int 2 run scoreboard players get #n nbt"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Motion[2] set from block 5 90 3 Items[0].count"
+    },
+    {
+      "run": "data modify storage m2:write chest_count set from entity @e[type=armor_stand,tag=probe,limit=1] Motion[2]"
+    },
+    {
+      "run": "execute store success block 5 90 3 Items[0].count int 1 run scoreboard players get #missing nbt"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Motion[2] set from block 5 90 3 Items[0].count"
+    },
+    {
+      "run": "data modify storage m2:write chest_after_zero set from entity @e[type=armor_stand,tag=probe,limit=1] Motion[2]"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Motion[2] set from block 3 90 3 x"
+    },
+    {
+      "run": "data modify storage m2:write pos set from entity @e[type=armor_stand,tag=probe,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage m2:write rotation set from entity @e[type=armor_stand,tag=probe,limit=1] Rotation"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Motion[2] set value 11d"
+    },
+    {
+      "run": "data modify storage m2:write clamped_motion set from entity @e[type=armor_stand,tag=probe,limit=1] Motion[2]"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Motion[2] set from block 3 90 3 x"
+    },
+    {
+      "run": "data modify storage m2:write motion set from entity @e[type=armor_stand,tag=probe,limit=1] Motion"
+    },
+    {
+      "run": "data modify storage m2:write dimension set from entity @e[type=armor_stand,tag=probe,limit=1] Dimension"
+    },
+    {
+      "run": "data modify storage m2:write uuid0 set from entity @e[type=armor_stand,tag=probe,limit=1] UUID[0]"
+    },
+    {
+      "run": "data modify storage m2:write uuid1 set from entity @e[type=armor_stand,tag=probe,limit=1] UUID[1]"
+    },
+    {
+      "run": "data modify storage m2:write uuid2 set from entity @e[type=armor_stand,tag=probe,limit=1] UUID[2]"
+    },
+    {
+      "run": "data modify storage m2:write uuid3 set from entity @e[type=armor_stand,tag=probe,limit=1] UUID[3]"
+    },
+    {
+      "run": "execute store success score #fall_current_write nbt run data merge entity @e[type=armor_stand,tag=probe,limit=1] {fall_distance:3.5d}"
+    },
+    {
+      "run": "execute store result score #fall_current nbt run data get entity @e[type=armor_stand,tag=probe,limit=1] fall_distance 10"
+    },
+    {
+      "run": "execute store success score #fall_write nbt run data merge entity @e[type=armor_stand,tag=probe,limit=1] {FallDistance:3.5d}"
+    },
+    {
+      "run": "execute store result score #fall nbt run data get entity @e[type=armor_stand,tag=probe,limit=1] FallDistance 10"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "data modify storage m2:write later_rotation set from entity @e[type=armor_stand,tag=probe,limit=1] Rotation"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Pos set value [4.5d,90.0d,5.5d]"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,tag=probe,limit=1] Motion set value [0.0d,-0.5d,0.0d]"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute store result score #fall_y nbt run data get entity @e[type=armor_stand,tag=probe,limit=1] Pos[1]"
+    },
+    {
+      "run": "execute if score #fall_y nbt matches ..89 run scoreboard players set #fell nbt 1"
+    },
+    {
+      "run": "scoreboard players reset #fall_y nbt"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "nbt"
+    ],
+    "storage": [
+      "m2:write"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "knownDiffs": {
+    "scores.nbt.#fall_write": "BE に物理的な落下距離の setter がないため、FallDistance の変更は診断する。",
+    "scores.nbt.#fall": "BE に物理的な落下距離の読み取り口がない。",
+    "scores.nbt.#fall_current_write": "BE に物理的な落下距離の setter がないため、FallDistance の変更は診断する。",
+    "scores.nbt.#fall_current": "BE に物理的な落下距離の読み取り口がない。"
+  },
+  "datapack": {
+    "functions": {}
+  },
+  "requiredObservations": [
+    "storage.m2:write.motion",
+    "storage.m2:write.clamped_motion",
+    "storage.m2:write.pos",
+    "storage.m2:write.later_rotation",
+    "storage.m2:write.uuid3",
+    "scores.nbt.#waxed",
+    "scores.nbt.#unwaxed",
+    "scores.nbt.#fell",
+    "storage.m2:write.chest_count",
+    "storage.m2:write.chest_after_zero"
+  ]
+}
