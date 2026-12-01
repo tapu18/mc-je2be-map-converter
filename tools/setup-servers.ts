@@ -11,6 +11,11 @@ import { fileURLToPath } from "node:url";
 interface ServersConfig {
   jre: { name: string; url: string; sha256: string };
   java: { version: string; url: string; sha1: string };
+  carpet: {
+    minecraftVersion: string;
+    launcher: { url: string; sha256: string };
+    mod: { url: string; sha256: string };
+  };
   bedrock: { version: string; url: string };
   chunker: { version: string; url: string; sha256: string };
 }
@@ -38,14 +43,19 @@ async function fetchWithRetry(url: string, attempts = 4): Promise<Buffer> {
   }
 }
 
+function verifyHash(buf: Buffer, source: string, hash: { algo: "sha1" | "sha256"; value: string }): void {
+  const actual = createHash(hash.algo).update(buf).digest("hex");
+  if (actual !== hash.value) throw new Error(`${source}: ${hash.algo} mismatch (${actual}, expected ${hash.value})`);
+}
+
 async function download(url: string, dest: string, hash?: { algo: "sha1" | "sha256"; value: string }): Promise<void> {
-  if (existsSync(dest)) return;
+  if (existsSync(dest)) {
+    if (hash) verifyHash(readFileSync(dest), dest, hash);
+    return;
+  }
   console.log(`download ${url}`);
   const buf = await fetchWithRetry(url);
-  if (hash) {
-    const actual = createHash(hash.algo).update(buf).digest("hex");
-    if (actual !== hash.value) throw new Error(`${url}: ${hash.algo} mismatch (${actual})`);
-  }
+  if (hash) verifyHash(buf, url, hash);
   mkdirSync(dirname(dest), { recursive: true });
   // 複数のworktreeから同時に取得しても壊れたファイルを残さないよう、書き終えてから置き換える
   const tmp = `${dest}.${process.pid}.tmp`;
@@ -104,7 +114,14 @@ async function main(): Promise<void> {
   mkdirSync(dirname(chunkerJar), { recursive: true });
   if (!existsSync(chunkerJar)) copyFileSync(chunkerCache, chunkerJar);
 
-  console.log(`ok: ${jreDir}\nok: ${javaDir}\nok: ${bdsDir}\nok: ${chunkerJar}\nok: ${reportsDir}`);
+  // 操作検証用。Fabric は初回起動時に固定版の Minecraft とライブラリを揃える。
+  const carpetDir = join(serversDir, `java-carpet-${config.carpet.minecraftVersion}`);
+  const { launcher, mod } = config.carpet;
+  await download(launcher.url, join(carpetDir, "server.jar"), { algo: "sha256", value: launcher.sha256 });
+  await download(mod.url, join(carpetDir, "mods", "fabric-carpet.jar"), { algo: "sha256", value: mod.sha256 });
+  writeFileSync(join(carpetDir, "eula.txt"), "eula=true\n");
+
+  console.log(`ok: ${jreDir}\nok: ${javaDir}\nok: ${bdsDir}\nok: ${chunkerJar}\nok: ${reportsDir}\nok: ${carpetDir}`);
 }
 
 await main();

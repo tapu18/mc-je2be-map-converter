@@ -6,6 +6,7 @@ export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../.."
 
 interface ServersConfig {
   java: { version: string };
+  carpet: { minecraftVersion: string };
   bedrock: { version: string };
 }
 
@@ -15,6 +16,7 @@ export const paths = {
   servers: join(repoRoot, "servers"),
   java: join(repoRoot, "servers", "jre", "bin", "java"),
   javaServer: join(repoRoot, "servers", `java-${config.java.version}`),
+  carpetServer: join(repoRoot, "servers", `java-carpet-${config.carpet.minecraftVersion}`),
   bedrockServer: join(repoRoot, "servers", `bedrock-${config.bedrock.version}`),
   bridgePack: join(repoRoot, "packages", "bridge-pack", "pack"),
   /** データ生成の blocks.json（npm run setup:servers で作る） */

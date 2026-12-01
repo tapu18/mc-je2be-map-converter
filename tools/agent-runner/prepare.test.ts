@@ -11,11 +11,15 @@ it('reuses completed preparation and reruns changed or missing stages', () => {
   try {
     execFileSync('git', ['init', '-q', root]);
     put('package.json', '{}'); put('package-lock.json', '{}');
-    const config = { java: { version: '1' }, bedrock: { version: '2' }, chunker: { version: '3' } };
+    const config = { java: { version: '1' }, bedrock: { version: '2' }, chunker: { version: '3' }, carpet: { minecraftVersion: '1' } };
     put('tools/servers.json', JSON.stringify(config));
     const outputs: Record<string, string[]> = {
       ci: ['node_modules/.package-lock.json'],
-      'setup:servers': ['servers/jre/.installed', 'servers/jre/bin/java', 'servers/java-1/server.jar', 'servers/java-1/eula.txt', 'servers/reports-1/reports/blocks.json', 'servers/bedrock-2/bedrock_server', 'servers/tools/chunker-cli-3.jar'],
+      'setup:servers': [
+        'servers/jre/.installed', 'servers/jre/bin/java', 'servers/java-1/server.jar', 'servers/java-1/eula.txt',
+        'servers/reports-1/reports/blocks.json', 'servers/bedrock-2/bedrock_server', 'servers/tools/chunker-cli-3.jar',
+        'servers/java-carpet-1/server.jar', 'servers/java-carpet-1/mods/fabric-carpet.jar', 'servers/java-carpet-1/eula.txt',
+      ],
       'setup:mappings': ['servers/mappings/mappings.json'],
       'build:pack': ['packages/runtime-host/pack/scripts/main.js', 'packages/bridge-pack/pack/scripts/main.js', ...['launcher', 'tick-order', 'dynamic-properties', 'repeat-performance', 'repeat-density', 'runtime-queue'].map(p => `poc/${p}/pack/scripts/main.js`)],
     };
@@ -27,7 +31,7 @@ it('reuses completed preparation and reruns changed or missing stages', () => {
     calls.length = 0;
     prepare(root, run);
     expect(calls).toEqual([]);
-    rmSync(join(root, 'servers/bedrock-2/bedrock_server'));
+    rmSync(join(root, 'servers/java-carpet-1/mods/fabric-carpet.jar'));
     prepare(root, run);
     expect(calls).toContain('setup:servers');
     calls.length = 0;

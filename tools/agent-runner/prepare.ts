@@ -27,10 +27,17 @@ export function prepare(root: string, run: Run = args => execFileSync('npm', arg
     return h.digest('hex');
   };
   const config = JSON.parse(readFileSync(join(root, 'tools/servers.json'), 'utf8'));
+  const carpetDir = `servers/java-carpet-${config.carpet.minecraftVersion}`;
   const sources = (): string[] => execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean).sort();
   const steps: { name: string; args: string[]; inputs: () => string[]; outputs: string[] }[] = [
     { name: 'npm', args: ['ci'], inputs: () => ['package-lock.json', 'package.json', ...sources().filter(p => /^packages\/[^/]+\/package\.json$/.test(p))], outputs: ['node_modules/.package-lock.json', 'node_modules'] },
-    { name: 'servers', args: ['run', 'setup:servers'], inputs: () => ['tools/servers.json', 'tools/setup-servers.ts'], outputs: [`servers/jre/.installed`, `servers/jre/bin/java`, `servers/java-${config.java.version}/server.jar`, `servers/java-${config.java.version}/eula.txt`, `servers/reports-${config.java.version}/reports`, `servers/bedrock-${config.bedrock.version}/bedrock_server`, `servers/tools/chunker-cli-${config.chunker.version}.jar`] },
+    { name: 'servers', args: ['run', 'setup:servers'], inputs: () => ['tools/servers.json', 'tools/setup-servers.ts'], outputs: [
+      'servers/jre/.installed', 'servers/jre/bin/java',
+      `servers/java-${config.java.version}/server.jar`, `servers/java-${config.java.version}/eula.txt`,
+      `servers/reports-${config.java.version}/reports`, `servers/bedrock-${config.bedrock.version}/bedrock_server`,
+      `servers/tools/chunker-cli-${config.chunker.version}.jar`,
+      `${carpetDir}/server.jar`, `${carpetDir}/mods/fabric-carpet.jar`, `${carpetDir}/eula.txt`,
+    ] },
     { name: 'mappings', args: ['run', 'setup:mappings'], inputs: () => ['tools/servers.json', ...sources().filter(p => p.startsWith('packages/converter/') || p === 'tools/setup-mappings.ts'), `servers/reports-${config.java.version}/reports/blocks.json`], outputs: ['servers/mappings'] },
     { name: 'pack', args: ['run', 'build:pack'], inputs: sources, outputs: ['packages/runtime-host/pack/scripts', 'packages/bridge-pack/pack/scripts', ...['launcher', 'tick-order', 'dynamic-properties', 'repeat-performance', 'repeat-density', 'runtime-queue'].map(p => `poc/${p}/pack/scripts`)] },
   ];
