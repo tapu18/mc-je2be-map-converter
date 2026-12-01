@@ -9,10 +9,12 @@ import * as data from "./data.js";
 import { registerLauncher } from "./launcher.ts";
 import { loadChains } from "./command-chains.ts";
 import { runFunctionTag, startTicking } from "./loop.ts";
+import { trackEntityNbt } from "./entity-nbt.ts";
 
 export let session: RuntimeSession | undefined;
 let chains: ReturnType<typeof loadChains>;
 registerLauncher(() => session, () => chains);
+trackEntityNbt();
 world.afterEvents.worldLoad.subscribe(() => {
   initialize(data.objectives, data.entities, storage).then(state => {
     loadDatapacks(state, datapacks);

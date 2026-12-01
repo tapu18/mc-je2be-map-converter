@@ -4,6 +4,8 @@ import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts"
 import type { CommandIR } from "../../core/src/command/parser.ts";
 import { dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine, type RuntimeEntity } from "../../core/src/runtime/context.ts";
 import type { CommandResult } from "../../core/src/runtime/index.ts";
+import { applyTransform, entityMotion, entityRotation, javaUuid } from "./entity-nbt.ts";
+import { blockNbtStore, readBlockNbt } from "./block-nbt.ts";
 
 export type HostError = { kind: "unloaded" | "out-of-bounds" | "absent" | "invalid" | "exception" | "unsupported"; message: string };
 export type HostResult<T> = { ok: true; value: T } | { ok: false; error: HostError };
@@ -116,16 +118,41 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>): Exec
   return {
     entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities().map(entity => {
       const {x, y, z} = entity.location;
-      const {x: pitch, y: yaw} = entity.getRotation();
+      const {x: pitch, y: yaw} = entityRotation(entity);
       const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
       return {id: entity.id, type: entity.typeId, tags: entity.getTags(),
         position: [x, y, z], rotation: [yaw, pitch], dimension: dimensionId(dimension),
         eyeHeight: entity.getHeadLocation().y - y, ...(player && {name: player.name, gamemode: gameModes[player.getGameMode()]})};
     })),
-    // Virtual NBT Motion (#345). Whether BE velocity matches Java's blocks per tick is unmeasured; UUID awaits a runtime-held value.
     entityMotion: id => {
-      const velocity = attempt(() => world.getEntity(id)?.getVelocity());
-      return velocity.ok && velocity.value ? [velocity.value.x, velocity.value.y, velocity.value.z] : undefined;
+      const result = attempt(() => { const entity = world.getEntity(id); return entity && entityMotion(entity); });
+      return result.ok ? result.value : undefined;
+    },
+    entityUuid: id => {
+      const result = attempt(() => { const entity = world.getEntity(id); return entity && javaUuid(entity); });
+      return result.ok ? result.value : undefined;
+    },
+    writeEntityTransform: (id, transform) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        applyTransform(entity, transform);
+      });
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    readBlockNbt: (dimension, position) => {
+      const result = attempt(() => readBlockNbt(bedrockDimension(dimension), position));
+      return result.ok ? result.value : undefined;
+    },
+    blockNbtStore: (dimension, position, path) => {
+      const result = attempt(() => blockNbtStore(bedrockDimension(dimension), position, path));
+      if (!result.ok) return {success: false, error: result.error.message};
+      const store = result.value;
+      if (typeof store !== "function") return store;
+      return value => {
+        const written = attempt(() => store(value));
+        return written.ok ? written.value : {success: false, error: written.error.message};
+      };
     },
     // Core block conditions need Java IDs and states, including block entity data.
     readBlock: () => undefined,

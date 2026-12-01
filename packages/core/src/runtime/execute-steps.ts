@@ -10,6 +10,7 @@ import { setNbtPath } from "./nbt-mutation.ts";
 import type { Frame, Outcome, RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
+import { unsupportedEntityWrite, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
 
 type Store = (outcome: ExecutionResult) => void;
 export interface ExecuteBranch {
@@ -161,6 +162,26 @@ function storeValue(success: boolean, outcome: ExecutionResult): number {
   return outcome.success ? (success ? 1 : outcome.result) : 0;
 }
 
+function numericStore(step: ExecuteStep) {
+  const [mode, , , path, type, scale] = step.nodes;
+  const convert = storedNumbers.get(type?.name ?? "");
+  if (path?.value?.kind !== "nbtPath" || !convert || scale?.value?.kind !== "number") return;
+  const multiplier = scale.value.value;
+  return {path: path.value.path, value: (outcome: ExecutionResult) => convert(storeValue(mode?.name === "success", outcome) * multiplier)};
+}
+
+function reportStoreFailure(host: ExecutionHost, result: ExecutionResult) {
+  if (!result.success && result.error !== "nothing changed") host.diagnostic?.(`execute store: ${result.error}`);
+}
+
+export function entityStorePathRejection(step: ExecuteStep): string | undefined {
+  if (step.kind !== "store" || step.nodes[1]?.name !== "entity") return;
+  const path = step.nodes[3]?.value;
+  if (path?.kind !== "nbtPath") return;
+  const reason = unsupportedEntityWrite(path.path) ?? (path.path.length === 1 ? "numeric stores need a vector component path" : undefined);
+  if (reason) return `unsupported entity NBT: ${reason}`;
+}
+
 const stores = new Map<string, Compile>([
   ["score", step => {
     const [mode, , holder, objective] = step.nodes;
@@ -172,26 +193,57 @@ const stores = new Map<string, Compile>([
     };
   }],
   ["storage", step => {
-    const [mode, , id, path, type, scale] = step.nodes;
-    const convert = storedNumbers.get(type?.name ?? "");
-    if (id?.value?.kind !== "resource" || path?.value?.kind !== "nbtPath" || !convert || scale?.value?.kind !== "number") return;
-    const storageId = id.value.id, nbtPath = path.value.path, multiplier = scale.value.value;
+    const id = step.nodes[2]?.value;
+    const store = numericStore(step);
+    if (id?.kind !== "resource" || !store) return;
     return function* (state, branch) {
-      const store: Store = outcome => {
-        setNbtPath(state.storage.writable(storageId), nbtPath, convert(storeValue(mode?.name === "success", outcome) * multiplier));
+      const apply: Store = outcome => { setNbtPath(state.storage.writable(id.id), store.path, store.value(outcome)); };
+      return [{...branch, stores: [...branch.stores, apply]}];
+    };
+  }],
+  ["entity", (step, host) => {
+    if (!host?.writeEntityTransform) return;
+    const target = entityTarget(step.nodes[2]?.value);
+    const store = numericStore(step);
+    if (!target || !store) return;
+    return function* (state, branch) {
+      const entities = selectEntities(host, branch.context, target, state.scores);
+      if (!entities) return {success: false, error: "unsupported entity selection"};
+      if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
+      const id = entities[0]!.id;
+      const apply: Store = outcome => {
+        // The command can have moved, rotated, or removed the target since the store was registered.
+        const entity = host.entities().find(candidate => candidate.id === id);
+        if (entity) reportStoreFailure(host, writeVirtualEntity(host, entity, [{path: store.path, value: store.value(outcome)}]));
       };
-      return [{...branch, stores: [...branch.stores, store]}];
+      return [{...branch, stores: [...branch.stores, apply]}];
+    };
+  }],
+  ["block", (step, host) => {
+    const position = step.nodes[2];
+    const store = numericStore(step);
+    if (!host?.blockNbtStore || !coordinates(position, 3) || !store) return;
+    return function* (_state, branch, _depth, source) {
+      const {dimension} = branch.context;
+      const target = blockPosition(position, source, branch.context, host);
+      const write = host.blockNbtStore!(dimension, target, store.path);
+      if (typeof write !== "function") return write;
+      const apply: Store = outcome => reportStoreFailure(host, write(store.value(outcome)));
+      return [{...branch, stores: [...branch.stores, apply]}];
     };
   }],
 ]);
 
 // Java's casts of the scaled double: narrowing to int saturates, then byte and short wrap.
 const saturatedInt = (value: number) => Math.max(-2147483648, Math.min(2147483647, Math.trunc(value))) || 0;
+const saturatedLong = (value: number) => value >= 2 ** 63 ? (1n << 63n) - 1n
+  : value <= -(2 ** 63) ? -(1n << 63n)
+    : BigInt(Math.trunc(value) || 0);
 const storedNumbers = new Map<string, (value: number) => NbtTag>([
   ["byte", value => ({type: "byte", value: (saturatedInt(value) << 24) >> 24})],
   ["short", value => ({type: "short", value: (saturatedInt(value) << 16) >> 16})],
   ["int", value => ({type: "int", value: saturatedInt(value)})],
-  ["long", value => ({type: "long", value: BigInt.asIntN(64, BigInt(Math.trunc(Math.max(-(2 ** 63), Math.min(2 ** 63 - 1, value)))))})],
+  ["long", value => ({type: "long", value: saturatedLong(value)})],
   ["float", value => ({type: "float", value: Math.fround(value)})],
   ["double", value => ({type: "double", value})],
 ]);
@@ -201,9 +253,9 @@ const compileCondition: Compile = (step, host) => conditions.get(step.nodes[0]?.
 const modifiers = new Map<string, Compile>([
   ["if", compileCondition],
   ["unless", compileCondition],
-  ["store", step => {
+  ["store", (step, host) => {
     const [mode, kind] = step.nodes;
-    if (mode?.name === "result" || mode?.name === "success") return stores.get(kind?.name ?? "")?.(step);
+    if (mode?.name === "result" || mode?.name === "success") return stores.get(kind?.name ?? "")?.(step, host);
   }],
   ["as", (step, host) => host && select(step.nodes[0], (context, entity) => ({...context, executor: entity.id}))],
   ["at", (step, host) => host && select(step.nodes[0], (context, entity) => ({
