@@ -16,7 +16,7 @@ import { minimalBlockMapper } from "../scenario/normalize.ts";
 import { javaAction, javaTicks, observeBedrock, observeJava } from "../scenario/run.ts";
 import type { NormalizedState, Observe, ScenarioCommandBlock, ScenarioDatapack, Vec3 } from "../scenario/types.ts";
 
-interface Checkpoint {
+export interface Checkpoint {
   id: string;
   observe: Observe;
   required: string[];

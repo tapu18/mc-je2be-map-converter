@@ -48,9 +48,18 @@
 `packages/bridge/src/representative-map/smoke.ts` は、ボタンを押すと段階スコアが 0 から 1 になり、ゴールに金ブロックが現れる最小例。再起動後もその状態が残り、再入力でも二重に進まないことを確かめる。準備済みの worktree で次を実行する。出力先の親は既存ディレクトリを使い、出力先自体は新しい名前を指定する。
 
 ```sh
-node packages/bridge/src/representative-map/main.ts servers/representative-smoke
+node packages/bridge/src/representative-map/main.ts servers/representative-smoke --smoke
 npm run test:servers -- packages/bridge/src/representative-map/smoke.servers.test.ts
 ```
+
+区画1「ブロックの仕掛け」を生成するには、`--smoke` を省略する。東へ進む6部屋に、コマンドブロック55個と関数290行を配置する。各部屋でボタンを押し、出現する看板と書見台を読んで指定されたレバーだけを上げる。橋を渡って感圧板を踏むと、床に模様が複製され、次の部屋への通路が開く。最後の通路が開くと、段階スコア `repr_stage` が1になる。
+
+```sh
+node packages/bridge/src/representative-map/main.ts servers/representative-blocks
+npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.test.ts
+```
+
+区画1の自動試験はボタン・レバー・感圧板の動力状態を切り替え、実サーバー上で後続のレッドストーンとコマンドの動作を照合する。観測には看板の行、書見台のページ、橋の6ブロック、通路と複製先、段階スコアが含まれる。クライアントでの操作と表示は #421 で確かめる。
 
 - 区画ごとに `Section` を定義し、マップの `sections` に進行順で追加する。`bounds` は両端を含み、ほかの区画と重ならないようにする。現在の読み込み範囲は X・Z が 0〜63。`setup` に床・壁・入口・出口の初期配置、`datapack` に関数とタグ、`commandBlocks` と `buttons` に操作盤を置く。関数名は区画ごとに分け、共有のスコアなどはマップの `setup` に置く。区画を順番に開く条件と次の入口を開ける処理は、各区画のコマンドと配置に記述する。
 - `start` と `finish` に開始時・終了時の `observe` と `required` を定義する。例えば `scores.repr_stage.stage` と `blocks.8,-60,4` を必須にできる。`steps` にボタン押下、tick 待ち、途中の `checkpoint` を順に記述する。保存を確かめる区画は、観測の間に `{ restart: true }` を置く。プレイヤー入力は `input.java` / `input.bedrock`、共通ブリッジにない観測はチェックポイントの `extra` で両版の処理を渡す。
