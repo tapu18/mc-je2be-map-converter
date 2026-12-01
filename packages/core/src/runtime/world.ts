@@ -46,8 +46,12 @@ export function isRuntimeSetblock(command: NonNullable<CommandIR["command"]>): b
 }
 
 export function* executeWorldCommand(state: RuntimeState, command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string): Frame<ExecutionResult | undefined> {
+  const [position, block] = command.nodes;
+  if (command.name === "setblock" && position && block?.value?.kind === "block" && block.value.sign) {
+    return state.host?.placeSign?.(context.dimension, blockPosition(position, source, context, state.host), block.value.sign)
+      ?? {success: false, error: "unsupported sign placement host"};
+  }
   if (state.host?.writeBlock && isRuntimeSetblock(command)) {
-    const [position, block] = command.nodes;
     const value = block!.value;
     if (value?.kind === "block") return state.host.writeBlock(context.dimension, blockPosition(position!, source, context, state.host), value);
   }
