@@ -43,6 +43,22 @@
 
 テスト操作はボタンへの入力、移動、アイテムを落とす・使う、UIの選択など、プレイヤー操作に対応させる。#408〜#410 のプレイヤー観測では #458 の手段を使う。サーバー試験で UI の操作自体を再現できない場合は、選択後の処理と操作の観測を分け、後者を比較不能として記録する。進行に必須の比較が残るギミックは [ギミック単位の評価](evaluation.md) に従って未検証とする。看板・書見台の内容、クリック操作や表示の実クライアントでの確認も #421 に渡す。
 
+### 区画の追加と実機での照合
+
+`packages/bridge/src/representative-map/smoke.ts` は、ボタンを押すと段階スコアが 0 から 1 になり、ゴールに金ブロックが現れる最小例。再起動後もその状態が残り、再入力でも二重に進まないことを確かめる。準備済みの worktree で次を実行する。出力先の親は既存ディレクトリを使い、出力先自体は新しい名前を指定する。
+
+```sh
+node packages/bridge/src/representative-map/main.ts servers/representative-smoke
+npm run test:servers -- packages/bridge/src/representative-map/smoke.servers.test.ts
+```
+
+- 区画ごとに `Section` を定義し、マップの `sections` に進行順で追加する。`bounds` は両端を含み、ほかの区画と重ならないようにする。現在の読み込み範囲は X・Z が 0〜63。`setup` に床・壁・入口・出口の初期配置、`datapack` に関数とタグ、`commandBlocks` と `buttons` に操作盤を置く。関数名は区画ごとに分け、共有のスコアなどはマップの `setup` に置く。区画を順番に開く条件と次の入口を開ける処理は、各区画のコマンドと配置に記述する。
+- `start` と `finish` に開始時・終了時の `observe` と `required` を定義する。例えば `scores.repr_stage.stage` と `blocks.8,-60,4` を必須にできる。`steps` にボタン押下、tick 待ち、途中の `checkpoint` を順に記述する。保存を確かめる区画は、観測の間に `{ restart: true }` を置く。プレイヤー入力は `input.java` / `input.bedrock`、共通ブリッジにない観測はチェックポイントの `extra` で両版の処理を渡す。
+- BE で操作できない区画には理由を `bedrockPending` に書く。Java は全区画を記録する。BDS は指定区画の手前まで順に操作し、以降を理由付きの「BE 未実行」として記録する。BDS の実行エラーや照合の不一致はテストで失敗させる。
+- 実機テストは区画ごとに `*.servers.test.ts` を1ファイル置き、対象区画だけのマップを実行する。必要ならその区画に入る時点の段階をマップの `setup` で初期化する。#420 の通しテストは別ファイルに置く。照合に加え、Java で観測した値が区画の成功条件を満たすこともテストで確かめる。
+
+出力の `java-world/` は入力前の初期ワールドで、そのコピーを変換した `bedrock-world/` も入力前の状態で残る。`java.json` に区画とチェックポイント順の Java 正解を、`bedrock.json` に BDS の観測・照合結果・実行時間を保存する。変換の詳細は `bedrock-world.report.json` と `bedrock-world.report.md` に残る。
+
 ### #420 に要る Issue
 
 | 区画 | 要る Issue と範囲 |

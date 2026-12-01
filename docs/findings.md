@@ -825,3 +825,7 @@ Java 26.3 と BDS 1.26.66.1 を起動した [表示エンティティ PoC](../po
 - BDS の `TextPrimitive` で個体への関連付け、文字列、背景色と背景アルファ、回転、等方スケール、距離、深度テストを読み戻せた。文字色にアルファ 0.375 を指定したところ読み取り値は1だった。管理上限は1,000件で、再起動後の登録数は0件だった。`nameplateRenderDistance` は128を設定して同じ値を読み戻せた。
 
 検証に使った固定版 `@minecraft/server/index.d.ts` の入口は `spawnEntity` 9372 行、`nameplateRenderDistance` 10077 行、`nameTag` 10085 行、`playAnimation` 10822 行、`setDynamicProperty` 10946 行、`setProperty` 11018 行、`teleport` 11094 行、`EntityScaleComponent` 13943 行、`PrimitiveShape` 21641 行、`PrimitiveShapesManager` 21752 行、`TextPrimitive` 24246 行。クライアント描画を含まないサーバーの観測範囲である。
+
+## 代表マップの最小区画（#403）
+
+Java 26.3 で組み立てた初期ワールドを CLI で変換し、BDS 1.26.66.1 で同じボタン押下を再現した。両版で段階スコアが 0 から 1 に進み、ゴール位置が空気から金ブロックに変わった。保存・再起動後もスコアとブロックが残り、同じボタンを再度押しても段階は 1 だった。根拠は [最小区画の実機テスト](../packages/bridge/src/representative-map/smoke.servers.test.ts) の4観測点。

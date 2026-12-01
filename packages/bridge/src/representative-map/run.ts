@@ -1,0 +1,239 @@
+// 代表マップを組み立て、初期状態を変換して同じ操作を両版で再現する。
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { MappingTables } from "@je2be/core";
+import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
+import { BedrockServer } from "../bedrock.ts";
+import type { JavaServer } from "../java.ts";
+import { repoRoot } from "../paths.ts";
+import { bedrockButton, geyserBlockMapper, javaButton, type PlaytestButton, type PlaytestStep } from "../playtest.ts";
+import { waitBedrockTicks } from "../poc-kit.ts";
+import { rewriteResources } from "../rewrite-resources.ts";
+import { assessComparison } from "../scenario/compare.ts";
+import { loadScenarioDatapack, startScenarioJava } from "../scenario/datapack.ts";
+import { minimalBlockMapper } from "../scenario/normalize.ts";
+import { javaAction, javaTicks, observeBedrock, observeJava } from "../scenario/run.ts";
+import type { NormalizedState, Observe, ScenarioCommandBlock, ScenarioDatapack, Vec3 } from "../scenario/types.ts";
+
+interface Checkpoint {
+  id: string;
+  observe: Observe;
+  required: string[];
+  /** 検証パックの共通観測にない値を区画で追加する。 */
+  extra?: {
+    java: (server: JavaServer) => Promise<Partial<NormalizedState>>;
+    bedrock: (server: BedrockServer) => Promise<Partial<NormalizedState>>;
+  };
+}
+
+type Step =
+  | PlaytestStep
+  | { ticks: number }
+  | { restart: true }
+  | { checkpoint: Checkpoint }
+  | { input: { java: (server: JavaServer) => Promise<void>; bedrock: (server: BedrockServer) => Promise<void> } };
+
+export interface Section {
+  id: string;
+  bounds: { from: Vec3; to: Vec3 };
+  setup: string[];
+  datapack?: ScenarioDatapack;
+  commandBlocks: ScenarioCommandBlock[];
+  buttons: PlaytestButton[];
+  start: Checkpoint;
+  steps: Step[];
+  finish: Checkpoint;
+  bedrockPending?: string;
+}
+
+export interface RepresentativeMap {
+  spawn: Vec3;
+  setup: string[];
+  sections: Section[];
+}
+
+type Reading = { id: string; state: NormalizedState };
+
+function validate(map: RepresentativeMap): void {
+  if (!map.sections.length || new Set(map.sections.map((s) => s.id)).size !== map.sections.length) {
+    throw new Error("区画 ID は重複なく1つ以上指定してください");
+  }
+  const loaded = ([x, y, z]: Vec3) => [x, y, z].every(Number.isInteger) && x >= 0 && x <= 63 && z >= 0 && z <= 63 && y >= -64 && y <= 319;
+  if (!loaded(map.spawn)) throw new Error("スポーン位置が読み込み範囲外です");
+  for (const [index, section] of map.sections.entries()) {
+    const { from, to } = section.bounds;
+    if (!loaded(from) || !loaded(to) || from.some((v, i) => v > to[i]!)) {
+      throw new Error(`${section.id}: 区画の範囲が不正です`);
+    }
+    if (map.sections.slice(0, index).some(({ bounds: b }) => from.every((v, i) => v <= b.to[i]! && to[i]! >= b.from[i]!))) {
+      throw new Error(`${section.id}: 区画の範囲が重なっています`);
+    }
+    const positions = [...section.commandBlocks, ...section.buttons].map((b) => b.pos);
+    if (new Set(positions.map(String)).size !== positions.length ||
+        positions.some((p) => !loaded(p) || p.some((v, i) => v < from[i]! || v > to[i]!))) {
+      throw new Error(`${section.id}: コマンドブロックまたはボタンの配置が不正です`);
+    }
+    const checkpoints = [section.start, ...section.steps.flatMap((s) => "checkpoint" in s ? [s.checkpoint] : []), section.finish];
+    if (new Set(checkpoints.map((c) => c.id)).size !== checkpoints.length ||
+        checkpoints.some((c) => !c.id.trim() || !c.required.length || c.required.some((p) => !p.trim()) || new Set(c.required).size !== c.required.length)) {
+      throw new Error(`${section.id}: 観測 ID と必須観測パスを重複なく指定してください`);
+    }
+    for (const step of section.steps) {
+      if ("ticks" in step && (!Number.isSafeInteger(step.ticks) || step.ticks < 1)) {
+        throw new Error(`${section.id}: 待ち tick 数が不正です`);
+      }
+      if ("button" in step && !section.buttons.some((b) => b.pos.join() === step.button.pos.join() && b.facing === step.button.facing)) {
+        throw new Error(`${section.id}: 未配置のボタンを押そうとしています`);
+      }
+    }
+    if (section.bedrockPending !== undefined && !section.bedrockPending.trim()) {
+      throw new Error(`${section.id}: BE 未実行の理由を指定してください`);
+    }
+  }
+}
+
+function collectDatapack(sections: Section[]): ScenarioDatapack {
+  const functions: ScenarioDatapack["functions"] = Object.create(null);
+  const functionTags: NonNullable<ScenarioDatapack["functionTags"]> = Object.create(null);
+  for (const { id, datapack } of sections) {
+    for (const [name, lines] of Object.entries(datapack?.functions ?? {})) {
+      if (Object.hasOwn(functions, name)) throw new Error(`${id}: 関数 ID が重複しています (${name})`);
+      functions[name] = lines;
+    }
+    for (const [name, tag] of Object.entries(datapack?.functionTags ?? {})) {
+      const previous = functionTags[name];
+      if (previous && (previous.replace || tag.replace)) throw new Error(`${id}: 上書きする関数タグが重複しています (${name})`);
+      functionTags[name] = previous ? { values: [...previous.values, ...tag.values] } : tag;
+    }
+  }
+  return { functions, functionTags };
+}
+
+interface Driver {
+  press: (button: PlaytestButton) => Promise<void>;
+  wait: (ticks: number) => Promise<void>;
+  restart: () => Promise<void>;
+  input: (step: Extract<Step, { input: unknown }>["input"]) => Promise<void>;
+  read: (checkpoint: Checkpoint) => Promise<NormalizedState>;
+}
+
+async function play(section: Section, driver: Driver): Promise<Reading[]> {
+  const readings: Reading[] = [];
+  const record = async (checkpoint: Checkpoint) => {
+    readings.push({ id: checkpoint.id, state: await driver.read(checkpoint) });
+  };
+  await record(section.start);
+  for (const step of section.steps) {
+    if ("button" in step) await driver.press(step.button);
+    if ("ticks" in step) await driver.wait(step.ticks);
+    else if ("restart" in step) await driver.restart();
+    else if ("input" in step) await driver.input(step.input);
+    else await record(step.checkpoint);
+  }
+  await record(section.finish);
+  return readings;
+}
+
+async function recordJava(map: RepresentativeMap, source: string, datapack: ScenarioDatapack) {
+  const log: string[] = [];
+  const sections: { id: string; checkpoints: Reading[] }[] = [];
+  let java = await startScenarioJava(datapack);
+  try {
+    await java.exec("tick freeze");
+    await javaAction(java, { run: `setworldspawn ${map.spawn.join(" ")}` }, log);
+    for (const run of [...map.setup, ...map.sections.flatMap((s) => s.setup)]) await javaAction(java, { run }, log);
+    await loadScenarioDatapack(java, datapack, log);
+    for (const section of map.sections) {
+      if (section.commandBlocks.length) await javaAction(java, { commandBlocks: section.commandBlocks }, log);
+      for (const button of section.buttons) {
+        await javaAction(java, { run: `setblock ${button.pos.join(" ")} ${javaButton(button, false)}` }, log);
+      }
+    }
+    await java.dump({});
+    cpSync(java.worldDirectory, source, { recursive: true });
+
+    const driver: Driver = {
+      press: (button) => javaAction(java, { run: `setblock ${button.pos.join(" ")} ${javaButton(button, true)}` }, log),
+      wait: (ticks) => javaTicks(java, ticks),
+      restart: async () => {
+        java = await java.restart();
+        await java.exec("tick freeze");
+      },
+      input: (input) => input.java(java),
+      read: async (checkpoint) => ({
+        ...await observeJava(java, checkpoint.observe, log),
+        ...await checkpoint.extra?.java(java),
+      }),
+    };
+    for (const section of map.sections) sections.push({ id: section.id, checkpoints: await play(section, driver) });
+    return sections;
+  } finally {
+    await java.stop();
+  }
+}
+
+/** 新しい出力ディレクトリに初期ワールド・Java 正解・BDS 照合結果を残す。 */
+export async function runRepresentativeMap(map: RepresentativeMap, output: string) {
+  validate(map);
+  const datapack = collectDatapack(map.sections);
+  mkdirSync(output);
+  const started = performance.now();
+  const source = join(output, "java-world");
+  const java = await recordJava(map, source, datapack);
+  writeFileSync(join(output, "java.json"), JSON.stringify(java, null, 2) + "\n");
+
+  const pendingIndex = map.sections.findIndex((section) => section.bedrockPending !== undefined);
+  const playableCount = pendingIndex === -1 ? map.sections.length : pendingIndex;
+  const pending = map.sections.slice(playableCount).map((section) => ({
+    id: section.id,
+    status: "BE 未実行" as const,
+    reason: section.bedrockPending ?? `先行区画 ${map.sections[pendingIndex]!.id} が BE 未実行`,
+  }));
+  const compared = [];
+  if (playableCount > 0) {
+    const { mappingsJson } = await rewriteResources();
+    const geyser = geyserBlockMapper(JSON.parse(readFileSync(mappingsJson, "utf8")) as MappingTables);
+    const config = JSON.parse(readFileSync(join(repoRoot, "tools/servers.json"), "utf8")) as { java: { version: string } };
+    const grammar = javaGrammarSources().find((source) => source.version === config.java.version);
+    if (!grammar) throw new Error(`Java 文法がありません (${config.java.version})`);
+    await setupJavaGrammar(grammar);
+    const world = join(output, "bedrock-world");
+    execFileSync(process.execPath, [
+      join(repoRoot, "packages/converter/src/cli.ts"), "convert", source, "--out", world,
+    ], { encoding: "utf8", timeout: 600_000 });
+    let bds = await BedrockServer.start({ world, worldSettings: "preserve" });
+    try {
+      await bds.waitForLog((line) => line.includes(INIT_LOG_MARK), 30_000, "init pack");
+      const driver: Driver = {
+        press: async (button) => {
+          const command = `setblock ${button.pos.join(" ")} ${bedrockButton(button, true)}`;
+          const result = await bds.exec(command);
+          if (!result.ok) throw new Error(`bedrock: ${command}: ${result.error}`);
+        },
+        wait: (ticks) => waitBedrockTicks(bds, ticks),
+        restart: async () => { bds = await bds.restart(); },
+        input: (input) => input.bedrock(bds),
+        read: async (checkpoint) => ({
+          ...await observeBedrock(bds, checkpoint.observe, (id, states) => geyser(id, states) ?? minimalBlockMapper(id, states)),
+          ...await checkpoint.extra?.bedrock(bds),
+        }),
+      };
+      for (const [index, section] of map.sections.slice(0, playableCount).entries()) {
+        const readings = await play(section, driver);
+        const checkpoints = [section.start, ...section.steps.flatMap((s) => "checkpoint" in s ? [s.checkpoint] : []), section.finish];
+        const comparisons = readings.map(({ id, state }, i) => ({
+          id, state,
+          comparison: assessComparison(java[index]!.checkpoints[i]!.state, state, checkpoints[i]!.required),
+        }));
+        const status = comparisons.every((c) => c.comparison.passed) ? "一致" : "不一致";
+        compared.push({ id: section.id, status, checkpoints: comparisons });
+      }
+    } finally {
+      await bds.stop();
+    }
+  }
+  const result = { sections: [...compared, ...pending], elapsedMs: Math.round(performance.now() - started) };
+  writeFileSync(join(output, "bedrock.json"), JSON.stringify(result, null, 2) + "\n");
+  return result;
+}
