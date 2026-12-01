@@ -1,9 +1,10 @@
 // Java版ワールドの保存データから状態を取り出す（RCON の文字列出力では取れないブロックステートやエンティティ一覧のため）。
 // 形は BDS の検証パックの応答（blocks / scores / entities）にそろえる。
 import { blockAt, blockEntities, child, entityUuid, nbtToPlain, type ObjectiveScores } from "@je2be/core";
-import { JavaWorld, loadBlockDefaults } from "@je2be/converter";
+import { JavaWorld, loadBlockDefaults, readGzipNbt } from "@je2be/converter";
 import { paths } from "./paths.ts";
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { BlockDefaults } from "@je2be/core";
 
 let defaultsCache: BlockDefaults | undefined;
@@ -22,6 +23,8 @@ export interface JavaDumpRequest {
   /** command storage（`名前空間:パス` → 値） */
   storage?: boolean;
   entities?: boolean | { dimension?: string };
+  /** 保存済みのプレイヤーデータを読む UUID の一覧。 */
+  players?: readonly string[];
 }
 
 export interface JavaBlock {
@@ -46,6 +49,8 @@ export interface JavaDump {
   scores?: ObjectiveScores[];
   storage?: Record<string, unknown>;
   entities?: JavaEntity[];
+  /** UUID → 保存済みのプレイヤー NBT（JSON 化したもの）。 */
+  players?: Record<string, unknown>;
 }
 
 const num = (t: unknown): number => (typeof t === "number" ? t : Number(t));
@@ -77,6 +82,17 @@ export function dumpJavaWorld(dir: string, req: JavaDumpRequest): JavaDump {
   if (req.scores) out.scores = world.scoreboard();
 
   if (req.storage) out.storage = Object.fromEntries([...world.storage()].map(([k, v]) => [k, nbtToPlain(v)]));
+
+  if (req.players) {
+    out.players = {};
+    for (const id of req.players) {
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw new Error(`Invalid player UUID: ${id}`);
+      const file = ["players/data", "players", "playerdata"]
+        .map((path) => join(dir, path, `${id.toLowerCase()}.dat`))
+        .find(existsSync);
+      if (file) out.players[id] = nbtToPlain(readGzipNbt(file));
+    }
+  }
 
   if (req.entities) {
     const dimension = typeof req.entities === "object" ? req.entities.dimension : undefined;

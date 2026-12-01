@@ -1,11 +1,12 @@
 // Java版サーバーの起動・操作。毎回新しいワールドで起動する。
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { entityUuid, nbt, parseSnbt } from "@je2be/core";
 import { paths } from "./paths.ts";
 import { ServerProcess } from "./process.ts";
 import { Rcon } from "./rcon.ts";
 import { DirLock, freeTcpPort } from "./resources.ts";
-import { dumpJavaWorld, type JavaDump, type JavaDumpRequest } from "./java-dump.ts";
+import { dumpJavaWorld, type JavaDump, type JavaDumpRequest, type Vec3 } from "./java-dump.ts";
 
 export interface JavaStartOptions {
   /** 版別の検証サーバーを使う場合。省略時は tools/servers.json の固定版。 */
@@ -27,21 +28,36 @@ export interface JavaStartOptions {
 
 const PASSWORD = "je2be-local";
 const LEVEL = "je2be-test";
+type LaunchOptions = JavaStartOptions & { carpet?: true };
+
+function playerName(name: string): string {
+  if (!/^[a-z0-9_]{1,16}$/i.test(name)) throw new Error(`Invalid player name: ${name}`);
+  return name;
+}
 
 export class JavaServer {
   private readonly proc: ServerProcess;
   private readonly rcon: Rcon;
   private readonly lock: DirLock;
-  private readonly opts: JavaStartOptions;
+  private readonly opts: LaunchOptions;
 
-  private constructor(proc: ServerProcess, rcon: Rcon, lock: DirLock, opts: JavaStartOptions) {
+  private constructor(proc: ServerProcess, rcon: Rcon, lock: DirLock, opts: LaunchOptions) {
     this.proc = proc;
     this.rcon = rcon;
     this.lock = lock;
     this.opts = opts;
   }
 
-  static async start(opts: JavaStartOptions = {}): Promise<JavaServer> {
+  static start(opts: JavaStartOptions = {}): Promise<JavaServer> {
+    return JavaServer.startWith(opts);
+  }
+
+  /** Fabric + Carpet の操作検証用サーバーを 1 GiB のヒープ上限で起動する。 */
+  static startCarpet(opts: Omit<JavaStartOptions, "runtime" | "memory"> = {}): Promise<JavaServer> {
+    return JavaServer.startWith({ ...opts, memory: "1G", carpet: true });
+  }
+
+  private static async startWith(opts: LaunchOptions): Promise<JavaServer> {
     const lock = new DirLock(JavaServer.directory(opts));
     lock.acquire();
     try {
@@ -54,12 +70,14 @@ export class JavaServer {
     }
   }
 
-  private static directory(opts: JavaStartOptions): string { return opts.runtime?.serverDirectory ?? paths.javaServer; }
+  private static directory(opts: LaunchOptions): string {
+    return opts.carpet ? paths.carpetServer : opts.runtime?.serverDirectory ?? paths.javaServer;
+  }
 
   get worldDirectory(): string { return join(JavaServer.directory(this.opts), LEVEL); }
 
   /** ワールドを作り直し、データパックを入れる。 */
-  private static prepareWorld(opts: JavaStartOptions): void {
+  private static prepareWorld(opts: LaunchOptions): void {
     const worldDir = join(JavaServer.directory(opts), LEVEL);
     rmSync(worldDir, { recursive: true, force: true });
     if (opts.world) cpSync(opts.world, worldDir, { recursive: true });
@@ -69,7 +87,7 @@ export class JavaServer {
     }
   }
 
-  private static async launch(opts: JavaStartOptions): Promise<{ proc: ServerProcess; rcon: Rcon }> {
+  private static async launch(opts: LaunchOptions): Promise<{ proc: ServerProcess; rcon: Rcon }> {
     const dir = JavaServer.directory(opts);
     const rconPort = opts.rconPort ?? (await freeTcpPort());
     const serverPort = await freeTcpPort();
@@ -95,9 +113,11 @@ export class JavaServer {
         "",
       ].join("\n"),
     );
+    const logFile = opts.carpet ? join(paths.servers, "java-carpet-last.log")
+      : join(opts.runtime ? dir : paths.servers, "java-last.log");
     const proc = new ServerProcess(opts.runtime?.java ?? paths.java, [`-Xmx${opts.memory ?? "1G"}`, "-jar", "server.jar", "nogui"], {
       cwd: dir,
-      logFile: opts.runtime ? join(dir, "java-last.log") : join(paths.servers, "java-last.log"),
+      logFile,
     });
     try {
       await proc.waitFor((l) => l.includes("RCON running on"), 180_000, "java server start");
@@ -132,6 +152,38 @@ export class JavaServer {
   /** コマンドを実行し、フィードバック文字列を返す。先頭の `/` は不要。 */
   exec(command: string): Promise<string> {
     return this.rcon.exec(command);
+  }
+
+  /** Carpet の偽プレイヤーが参加するのを待ち、dump() に渡せる UUID を返す。 */
+  async spawnFakePlayer(name: string, at: Vec3): Promise<string> {
+    if (!this.opts.carpet) throw new Error("startCarpet() is required for fake players");
+    const target = playerName(name);
+    const response = await this.exec(`player ${target} spawn at ${at.join(" ")}`);
+    const deadline = Date.now() + 10_000;
+    do {
+      const data = await this.exec(`data get entity ${target} UUID`);
+      const uuidArray = /\[I;[^\]]+\]/.exec(data)?.[0];
+      if (uuidArray) {
+        const uuid = entityUuid(nbt.compound({ UUID: parseSnbt(uuidArray) }));
+        if (uuid) return uuid;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } while (Date.now() < deadline);
+    throw new Error(`Fake player ${target} did not join: ${response}`);
+  }
+
+  /** 偽プレイヤーを指定座標へ移す。 */
+  moveFakePlayer(name: string, to: Vec3): Promise<string> {
+    if (!this.opts.carpet) throw new Error("startCarpet() is required for fake players");
+    return this.exec(`teleport ${playerName(name)} ${to.join(" ")}`);
+  }
+
+  /** 偽プレイヤーの向きを変え、次の tick に右クリックを1回実行する。 */
+  async rightClickFakePlayer(name: string, lookAt?: Vec3): Promise<string> {
+    if (!this.opts.carpet) throw new Error("startCarpet() is required for fake players");
+    const target = playerName(name);
+    if (lookAt) await this.exec(`player ${target} look at ${lookAt.join(" ")}`);
+    return this.exec(`player ${target} use once`);
   }
 
   get log(): readonly string[] {
