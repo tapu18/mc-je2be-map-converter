@@ -7,7 +7,8 @@ import type { EntityTransform, Position } from "../../core/src/runtime/context.t
 export const javaUuidProperty = "je2be:java_uuid";
 const standPitchProperty = "je2be:armor_stand_pitch";
 const trackedStands = new Map<string, number>();
-const fireRounding = new Map<string, { excess: number; last: number }>();
+type FireAdjustment = {kind: "rounded"; excess: number; last: number} | {kind: "signed"; ticks: number; tick: number};
+const fireAdjustments = new Map<string, FireAdjustment>();
 const pendingMotion = new Map<string, {tick: number; motion: Position}>();
 const vector = ([x, y, z]: Position) => ({x, y, z});
 
@@ -29,14 +30,14 @@ export function trackEntityNbt() {
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => {
     trackedStands.delete(removedEntityId);
     pendingMotion.delete(removedEntityId);
-    fireRounding.delete(removedEntityId);
+    fireAdjustments.delete(removedEntityId);
   });
   system.runInterval(() => {
     for (const [id, {tick}] of pendingMotion) if (tick !== system.currentTick) pendingMotion.delete(id);
-    for (const id of fireRounding.keys()) {
+    for (const id of fireAdjustments.keys()) {
       const entity = world.getEntity(id);
       if (entity?.isValid) remainingFire(entity, true);
-      else fireRounding.delete(id);
+      else fireAdjustments.delete(id);
     }
     for (const [id, pitch] of trackedStands) {
       const entity = world.getEntity(id);
@@ -146,29 +147,36 @@ function nativeFire(entity: Entity): number {
 
 function remainingFire(entity: Entity, writable = false): number {
   const native = nativeFire(entity);
-  const rounding = fireRounding.get(entity.id);
-  if (!rounding) return Math.min(native, 32767);
-  if (!native || native > rounding.last) {
-    // Rain, water, and native ignition can change the real fire state independently.
-    fireRounding.delete(entity.id);
+  const adjustment = fireAdjustments.get(entity.id);
+  if (!adjustment) return Math.min(native, 32767);
+  if (adjustment.kind === "signed") {
+    // Java saves the signed value immediately and normalizes it on the next entity tick.
+    if (!native && adjustment.tick === system.currentTick) return adjustment.ticks;
+    fireAdjustments.delete(entity.id);
     return Math.min(native, 32767);
   }
-  rounding.last = native;
-  if (writable && native <= rounding.excess) {
-    entity.extinguishFire(false);
-    fireRounding.delete(entity.id);
+  if (!native || native > adjustment.last) {
+    // Rain, water, and native ignition can change the real fire state independently.
+    fireAdjustments.delete(entity.id);
+    return Math.min(native, 32767);
   }
-  return Math.max(0, native - rounding.excess);
+  adjustment.last = native;
+  if (writable && native <= adjustment.excess) {
+    entity.extinguishFire(false);
+    fireAdjustments.delete(entity.id);
+  }
+  return Math.max(0, native - adjustment.excess);
 }
 
 function setFire(entity: Entity, ticks: number): void {
-  const seconds = Math.ceil(ticks / 20);
-  const previous = nativeFire(entity);
-  if (!seconds) {
+  if (ticks <= 0) {
     entity.extinguishFire(false);
-    fireRounding.delete(entity.id);
+    if (ticks < 0) fireAdjustments.set(entity.id, {kind: "signed", ticks, tick: system.currentTick});
+    else fireAdjustments.delete(entity.id);
     return;
   }
+  const seconds = Math.ceil(ticks / 20);
+  const previous = nativeFire(entity);
   // BDS truncates fractional seconds and extends existing fire without shortening it.
   const shorten = previous > seconds * 20;
   if (shorten) entity.extinguishFire(false);
@@ -178,8 +186,8 @@ function setFire(entity: Entity, ticks: number): void {
   }
   const native = nativeFire(entity);
   const excess = native - ticks;
-  if (excess > 0) fireRounding.set(entity.id, {excess, last: native});
-  else fireRounding.delete(entity.id);
+  if (excess > 0) fireAdjustments.set(entity.id, {kind: "rounded", excess, last: native});
+  else fireAdjustments.delete(entity.id);
 }
 
 export function applyEntityFields(entity: Entity, {tags, name, fire, invisible}: EntityFieldUpdate): void {

@@ -23,6 +23,7 @@
         "#noai": 1,
         "#canpickuploot": 1,
         "#glowing": 1,
+        "#scaled_fire": 23,
         "#invulnerable": 1,
         "#ground_path": 1,
         "#tag_miss": 0,
@@ -33,6 +34,7 @@
     },
     "storage": {
       "m2:fields": {
+        "after_signed_fire": 0,
         "visible": 0,
         "zombie_clear": 0,
         "invisible": 1,
@@ -42,6 +44,7 @@
         "simple_name": "Alpha",
         "fire3": 3,
         "fire_expired": 0,
+        "signed_fire": -20,
         "styled_name": {
           "color": "red",
           "extra": [

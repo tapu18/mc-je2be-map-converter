@@ -136,10 +136,9 @@ export function updateEntityField(
     if (next && (next.type !== "byte" && next.type !== "short" && next.type !== "int")) return "Invisible: expected an integer boolean";
     update.invisible = Boolean(next?.value);
   } else {
-    if (next && !(typeof next.value === "number" || typeof next.value === "bigint")) return "Fire: expected a numeric duration in ticks";
-    const ticks = (Math.trunc(Number(next?.value ?? 0)) << 16) >> 16;
-    if (ticks < 0) return "Fire: Bedrock has no Java negative fire cooldown";
-    update.fire = ticks;
+    const amount = next?.value ?? 0;
+    if (typeof amount !== "number" && typeof amount !== "bigint") return "Fire: expected a numeric duration in ticks";
+    update.fire = typeof amount === "bigint" ? Number(BigInt.asIntN(16, amount)) : (amount << 16) >> 16;
   }
   return changed;
 }

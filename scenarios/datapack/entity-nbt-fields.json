@@ -99,6 +99,9 @@
       "run": "data modify storage m2:fields fire47 set from entity @e[type=armor_stand,limit=1,sort=nearest] Fire"
     },
     {
+      "run": "execute store result score #scaled_fire nbt run data get entity @e[type=armor_stand,limit=1,sort=nearest] Fire 0.5"
+    },
+    {
       "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Fire:3s}"
     },
     {
@@ -151,6 +154,21 @@
     },
     {
       "run": "data modify storage m2:fields fire_expired set from entity @e[type=armor_stand,limit=1,sort=nearest] Fire"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Fire:40s}"
+    },
+    {
+      "run": "data modify entity @e[type=armor_stand,limit=1,sort=nearest] Fire set value -20s"
+    },
+    {
+      "run": "data modify storage m2:fields signed_fire set from entity @e[type=armor_stand,limit=1,sort=nearest] Fire"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "data modify storage m2:fields after_signed_fire set from entity @e[type=armor_stand,limit=1,sort=nearest] Fire"
     },
     {
       "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Glowing:1b}"
@@ -273,7 +291,10 @@
     "scores.nbt.#root_tags",
     "scores.nbt.#tag_not_set",
     "storage.m2:fields.restored_name",
-    "scores.nbt.#delegated_condition"
+    "scores.nbt.#delegated_condition",
+    "scores.nbt.#scaled_fire",
+    "storage.m2:fields.signed_fire",
+    "storage.m2:fields.after_signed_fire"
   ],
   "knownDiffs": {
     "scores.nbt.#glowing": "BDS に Java の輪郭表示フラグがない。",
