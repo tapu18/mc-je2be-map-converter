@@ -1,0 +1,2041 @@
+[
+  {
+    "id": "circuits",
+    "checkpoints": [
+      {
+        "id": "entrance",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            }
+          }
+        }
+      },
+      {
+        "id": "bay-1-initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_1": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 0,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "46,-57,60": "minecraft:iron_block",
+            "46,-56,60": "minecraft:iron_block",
+            "48,-56,57": "minecraft:light_gray_wool",
+            "48,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "50,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-1-signal-wrong",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_1": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 0,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "46,-57,60": "minecraft:iron_block",
+            "46,-56,60": "minecraft:iron_block",
+            "48,-56,57": "minecraft:light_gray_wool",
+            "48,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "50,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-1-empty",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_1": {
+              "attempted": 1,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 0,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "46,-57,60": "minecraft:iron_block",
+            "46,-56,60": "minecraft:iron_block",
+            "48,-56,57": "minecraft:light_gray_wool",
+            "48,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "50,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-1-loaded",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_1": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 0,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "46,-57,60": "minecraft:iron_block",
+            "46,-56,60": "minecraft:iron_block",
+            "48,-56,57": "minecraft:yellow_wool",
+            "48,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "50,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_target_1": 1
+          }
+        }
+      },
+      {
+        "id": "bay-1-cleared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_1": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 0,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "46,-57,60": "minecraft:iron_block",
+            "46,-56,60": "minecraft:iron_block",
+            "48,-56,57": "minecraft:yellow_wool",
+            "48,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "50,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-1-powered",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_1": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 8
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 0,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "46,-57,60": "minecraft:iron_block",
+            "46,-56,60": "minecraft:iron_block",
+            "48,-56,57": "minecraft:yellow_wool",
+            "48,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "50,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-1-stopped",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_1": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 0,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "46,-57,60": "minecraft:iron_block",
+            "46,-56,60": "minecraft:iron_block",
+            "48,-56,57": "minecraft:yellow_wool",
+            "48,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "50,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-1-signal-right",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_1": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "46,-57,60": "minecraft:air",
+            "46,-56,60": "minecraft:air",
+            "48,-56,57": "minecraft:yellow_wool",
+            "48,-57,63": "minecraft:redstone_lamp[lit=true]",
+            "50,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-1-repeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_1": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "46,-57,60": "minecraft:air",
+            "46,-56,60": "minecraft:air",
+            "48,-56,57": "minecraft:yellow_wool",
+            "48,-57,63": "minecraft:redstone_lamp[lit=true]",
+            "50,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-2-initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_2": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "38,-57,60": "minecraft:iron_block",
+            "38,-56,60": "minecraft:iron_block",
+            "40,-56,57": "minecraft:light_gray_wool",
+            "40,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "42,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-2-signal-wrong",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_2": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "38,-57,60": "minecraft:iron_block",
+            "38,-56,60": "minecraft:iron_block",
+            "40,-56,57": "minecraft:light_gray_wool",
+            "40,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "42,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-2-empty",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_2": {
+              "attempted": 1,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "38,-57,60": "minecraft:iron_block",
+            "38,-56,60": "minecraft:iron_block",
+            "40,-56,57": "minecraft:light_gray_wool",
+            "40,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "42,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-2-loaded",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_2": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "38,-57,60": "minecraft:iron_block",
+            "38,-56,60": "minecraft:iron_block",
+            "40,-56,57": "minecraft:yellow_wool",
+            "40,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "42,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_target_2": 1
+          }
+        }
+      },
+      {
+        "id": "bay-2-cleared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_2": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "38,-57,60": "minecraft:iron_block",
+            "38,-56,60": "minecraft:iron_block",
+            "40,-56,57": "minecraft:yellow_wool",
+            "40,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "42,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-2-powered",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_2": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 8
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "38,-57,60": "minecraft:iron_block",
+            "38,-56,60": "minecraft:iron_block",
+            "40,-56,57": "minecraft:yellow_wool",
+            "40,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "42,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-2-stopped",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_2": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 0,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "38,-57,60": "minecraft:iron_block",
+            "38,-56,60": "minecraft:iron_block",
+            "40,-56,57": "minecraft:yellow_wool",
+            "40,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "42,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-2-signal-right",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_2": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "38,-57,60": "minecraft:air",
+            "38,-56,60": "minecraft:air",
+            "40,-56,57": "minecraft:yellow_wool",
+            "40,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "42,-57,63": "minecraft:redstone_lamp[lit=true]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-2-repeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_2": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "38,-57,60": "minecraft:air",
+            "38,-56,60": "minecraft:air",
+            "40,-56,57": "minecraft:yellow_wool",
+            "40,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "42,-57,63": "minecraft:redstone_lamp[lit=true]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-3-initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_3": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "30,-57,60": "minecraft:iron_block",
+            "30,-56,60": "minecraft:iron_block",
+            "32,-56,57": "minecraft:light_gray_wool",
+            "32,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "34,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-3-signal-wrong",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_3": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "30,-57,60": "minecraft:iron_block",
+            "30,-56,60": "minecraft:iron_block",
+            "32,-56,57": "minecraft:light_gray_wool",
+            "32,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "34,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-3-empty",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_3": {
+              "attempted": 1,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "30,-57,60": "minecraft:iron_block",
+            "30,-56,60": "minecraft:iron_block",
+            "32,-56,57": "minecraft:light_gray_wool",
+            "32,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "34,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-3-loaded",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_3": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "30,-57,60": "minecraft:iron_block",
+            "30,-56,60": "minecraft:iron_block",
+            "32,-56,57": "minecraft:yellow_wool",
+            "32,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "34,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_target_3": 1
+          }
+        }
+      },
+      {
+        "id": "bay-3-cleared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_3": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "30,-57,60": "minecraft:iron_block",
+            "30,-56,60": "minecraft:iron_block",
+            "32,-56,57": "minecraft:yellow_wool",
+            "32,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "34,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-3-powered",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_3": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 8
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "30,-57,60": "minecraft:iron_block",
+            "30,-56,60": "minecraft:iron_block",
+            "32,-56,57": "minecraft:yellow_wool",
+            "32,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "34,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-3-stopped",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_3": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 0,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "30,-57,60": "minecraft:iron_block",
+            "30,-56,60": "minecraft:iron_block",
+            "32,-56,57": "minecraft:yellow_wool",
+            "32,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "34,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-3-signal-right",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_3": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "30,-57,60": "minecraft:air",
+            "30,-56,60": "minecraft:air",
+            "32,-56,57": "minecraft:yellow_wool",
+            "32,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "34,-57,63": "minecraft:redstone_lamp[lit=true]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-3-repeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_3": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "30,-57,60": "minecraft:air",
+            "30,-56,60": "minecraft:air",
+            "32,-56,57": "minecraft:yellow_wool",
+            "32,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "34,-57,63": "minecraft:redstone_lamp[lit=true]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-4-initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_4": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "22,-57,60": "minecraft:iron_block",
+            "22,-56,60": "minecraft:iron_block",
+            "24,-56,57": "minecraft:light_gray_wool",
+            "24,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "26,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-4-signal-wrong",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_4": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "22,-57,60": "minecraft:iron_block",
+            "22,-56,60": "minecraft:iron_block",
+            "24,-56,57": "minecraft:light_gray_wool",
+            "24,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "26,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-4-empty",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_4": {
+              "attempted": 1,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "22,-57,60": "minecraft:iron_block",
+            "22,-56,60": "minecraft:iron_block",
+            "24,-56,57": "minecraft:light_gray_wool",
+            "24,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "26,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-4-loaded",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_4": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "22,-57,60": "minecraft:iron_block",
+            "22,-56,60": "minecraft:iron_block",
+            "24,-56,57": "minecraft:yellow_wool",
+            "24,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "26,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_target_4": 1
+          }
+        }
+      },
+      {
+        "id": "bay-4-cleared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_4": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "22,-57,60": "minecraft:iron_block",
+            "22,-56,60": "minecraft:iron_block",
+            "24,-56,57": "minecraft:yellow_wool",
+            "24,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "26,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-4-powered",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_4": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 8
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "22,-57,60": "minecraft:iron_block",
+            "22,-56,60": "minecraft:iron_block",
+            "24,-56,57": "minecraft:yellow_wool",
+            "24,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "26,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-4-stopped",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_4": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 0,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "22,-57,60": "minecraft:iron_block",
+            "22,-56,60": "minecraft:iron_block",
+            "24,-56,57": "minecraft:yellow_wool",
+            "24,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "26,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-4-signal-right",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_4": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "22,-57,60": "minecraft:air",
+            "22,-56,60": "minecraft:air",
+            "24,-56,57": "minecraft:yellow_wool",
+            "24,-57,63": "minecraft:redstone_lamp[lit=true]",
+            "26,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-4-repeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_4": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "22,-57,60": "minecraft:air",
+            "22,-56,60": "minecraft:air",
+            "24,-56,57": "minecraft:yellow_wool",
+            "24,-57,63": "minecraft:redstone_lamp[lit=true]",
+            "26,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-5-initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_5": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "14,-57,60": "minecraft:iron_block",
+            "14,-56,60": "minecraft:iron_block",
+            "16,-56,57": "minecraft:light_gray_wool",
+            "16,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "18,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-5-signal-wrong",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_5": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "14,-57,60": "minecraft:iron_block",
+            "14,-56,60": "minecraft:iron_block",
+            "16,-56,57": "minecraft:light_gray_wool",
+            "16,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "18,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-5-empty",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_5": {
+              "attempted": 1,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "14,-57,60": "minecraft:iron_block",
+            "14,-56,60": "minecraft:iron_block",
+            "16,-56,57": "minecraft:light_gray_wool",
+            "16,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "18,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-5-loaded",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_5": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "14,-57,60": "minecraft:iron_block",
+            "14,-56,60": "minecraft:iron_block",
+            "16,-56,57": "minecraft:yellow_wool",
+            "16,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "18,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_target_5": 1
+          }
+        }
+      },
+      {
+        "id": "bay-5-cleared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_5": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "14,-57,60": "minecraft:iron_block",
+            "14,-56,60": "minecraft:iron_block",
+            "16,-56,57": "minecraft:yellow_wool",
+            "16,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "18,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-5-powered",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_5": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 8
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "14,-57,60": "minecraft:iron_block",
+            "14,-56,60": "minecraft:iron_block",
+            "16,-56,57": "minecraft:yellow_wool",
+            "16,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "18,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-5-stopped",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_5": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 0,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "14,-57,60": "minecraft:iron_block",
+            "14,-56,60": "minecraft:iron_block",
+            "16,-56,57": "minecraft:yellow_wool",
+            "16,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "18,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-5-signal-right",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_5": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "14,-57,60": "minecraft:air",
+            "14,-56,60": "minecraft:air",
+            "16,-56,57": "minecraft:yellow_wool",
+            "16,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "18,-57,63": "minecraft:redstone_lamp[lit=true]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-5-repeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_5": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "14,-57,60": "minecraft:air",
+            "14,-56,60": "minecraft:air",
+            "16,-56,57": "minecraft:yellow_wool",
+            "16,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "18,-57,63": "minecraft:redstone_lamp[lit=true]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-6-initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_6": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "6,-57,60": "minecraft:iron_block",
+            "6,-56,60": "minecraft:iron_block",
+            "8,-56,57": "minecraft:light_gray_wool",
+            "8,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "10,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-6-signal-wrong",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_6": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "6,-57,60": "minecraft:iron_block",
+            "6,-56,60": "minecraft:iron_block",
+            "8,-56,57": "minecraft:light_gray_wool",
+            "8,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "10,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-6-empty",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_6": {
+              "attempted": 1,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "6,-57,60": "minecraft:iron_block",
+            "6,-56,60": "minecraft:iron_block",
+            "8,-56,57": "minecraft:light_gray_wool",
+            "8,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "10,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-6-loaded",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_6": {
+              "attempted": 0,
+              "cleared": 0,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "6,-57,60": "minecraft:iron_block",
+            "6,-56,60": "minecraft:iron_block",
+            "8,-56,57": "minecraft:yellow_wool",
+            "8,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "10,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_target_6": 1
+          }
+        }
+      },
+      {
+        "id": "bay-6-cleared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_6": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 0
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "6,-57,60": "minecraft:iron_block",
+            "6,-56,60": "minecraft:iron_block",
+            "8,-56,57": "minecraft:yellow_wool",
+            "8,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "10,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-6-powered",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_6": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 8
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "6,-57,60": "minecraft:iron_block",
+            "6,-56,60": "minecraft:iron_block",
+            "8,-56,57": "minecraft:yellow_wool",
+            "8,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "10,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-6-stopped",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 2
+            },
+            "repr_circuit_6": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 0,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "6,-57,60": "minecraft:iron_block",
+            "6,-56,60": "minecraft:iron_block",
+            "8,-56,57": "minecraft:yellow_wool",
+            "8,-57,63": "minecraft:redstone_lamp[lit=false]",
+            "10,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-6-signal-right",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_circuit_6": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 1,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "6,-57,60": "minecraft:air",
+            "6,-56,60": "minecraft:air",
+            "8,-56,57": "minecraft:yellow_wool",
+            "8,-57,63": "minecraft:redstone_lamp[lit=true]",
+            "10,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "bay-6-repeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_circuit_6": {
+              "attempted": 1,
+              "cleared": 1,
+              "pulses": 9
+            },
+            "repr_signal": {
+              "bay3_1": 0,
+              "bay3_2": 1,
+              "bay2_1": 0,
+              "bay4_2": 0,
+              "bay6_1": 1,
+              "bay1_1": 1,
+              "bay1_2": 0,
+              "bay5_1": 0,
+              "bay5_2": 1,
+              "bay2_2": 1,
+              "bay4_1": 1,
+              "bay6_2": 0
+            }
+          },
+          "blocks": {
+            "6,-57,60": "minecraft:air",
+            "6,-56,60": "minecraft:air",
+            "8,-56,57": "minecraft:yellow_wool",
+            "8,-57,63": "minecraft:redstone_lamp[lit=true]",
+            "10,-57,63": "minecraft:redstone_lamp[lit=false]"
+          },
+          "entities": {}
+        }
+      },
+      {
+        "id": "exit",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            }
+          },
+          "blocks": {
+            "7,-58,60": "minecraft:gold_block",
+            "5,-57,60": "minecraft:air"
+          }
+        }
+      }
+    ]
+  }
+]
