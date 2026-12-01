@@ -1,0 +1,294 @@
+{
+  "description": "名前・タグ・火・接地の仮想エンティティ NBT と execute if/unless data entity（#381）",
+  "setup": [
+    "scoreboard objectives add nbt dummy",
+    "setblock 0 89 0 stone",
+    "setblock 3 89 0 stone",
+    "summon armor_stand 0.5 90.0 0.5 {Tags:[\"old\",\"initial\"]}",
+    "summon zombie 3.5 90.0 0.5 {Tags:[\"mob\"]}",
+    "summon wolf 5.5 90.0 0.5 {Tags:[\"wolf\"]}",
+    "summon cod 7.5 90.0 0.5 {Tags:[\"fish\"]}",
+    "summon piglin 9.5 90 0.5 {Tags:[\"piglin\"]}",
+    "setblock 10 90 0 stone",
+    "summon item_frame 10 90 1 {facing:3b,Tags:[\"frame\"]}",
+    "summon villager 11.5 90 0.5 {CustomName:{text:\"Resident\",bold:1b},Tags:[\"resident\"]}"
+  ],
+  "actions": [
+    {
+      "run": "data modify storage m2:fields restored_name set from entity @e[type=villager,tag=resident,limit=1] CustomName"
+    },
+    {
+      "run": "execute store result score #absent_name nbt run execute unless data entity @e[type=armor_stand,limit=1,sort=nearest] CustomName"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {CustomName:{text:\"Alpha\"}}"
+    },
+    {
+      "run": "data modify storage m2:fields simple_name set from entity @e[type=armor_stand,limit=1,sort=nearest] CustomName"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {CustomName:{text:\"Beta\",color:\"red\",extra:[{text:\"!\"}]},Tags:[\"new\",\"kept\"]}"
+    },
+    {
+      "run": "data modify storage m2:fields styled_name set from entity @e[type=armor_stand,limit=1,sort=nearest] CustomName"
+    },
+    {
+      "run": "execute store result score #tag_count nbt run data get entity @e[type=armor_stand,limit=1,sort=nearest] Tags"
+    },
+    {
+      "run": "execute store result score #tag_matches nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] Tags[]"
+    },
+    {
+      "run": "execute store result score #root_tags nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] {Tags:[\"new\"]}"
+    },
+    {
+      "run": "execute store result score #tag_not_set nbt run execute unless data entity @e[type=armor_stand,limit=1,sort=nearest] {Tags:[\"old\"]}"
+    },
+    {
+      "run": "execute if data entity @e[type=armor_stand,limit=1,sort=nearest] {Tags:[\"new\"]} run tag @e[type=armor_stand,limit=1,sort=nearest] add checked"
+    },
+    {
+      "run": "execute if entity @e[tag=checked,limit=1] run scoreboard players set #delegated_condition nbt 1"
+    },
+    {
+      "run": "execute store result score #name_color nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] CustomName.color"
+    },
+    {
+      "run": "execute store result score #tag_miss nbt run execute unless data entity @e[type=armor_stand,limit=1,sort=nearest] Tags[2]"
+    },
+    {
+      "run": "execute if entity @e[tag=new,limit=1] unless entity @e[tag=old,limit=1] run scoreboard players set #tag_replaced nbt 1"
+    },
+    {
+      "run": "data modify entity @e[type=zombie,limit=1] CustomName set from entity @e[type=armor_stand,limit=1,sort=nearest] CustomName"
+    },
+    {
+      "run": "data modify storage m2:fields copied_name set from entity @e[type=zombie,limit=1] CustomName"
+    },
+    {
+      "run": "data remove entity @e[type=armor_stand,limit=1,sort=nearest] CustomName"
+    },
+    {
+      "run": "execute store result score #removed_name nbt run execute unless data entity @e[type=armor_stand,limit=1,sort=nearest] CustomName"
+    },
+    {
+      "run": "data remove entity @e[type=armor_stand,limit=1,sort=nearest] Tags[]"
+    },
+    {
+      "run": "execute store result score #removed_tags nbt run execute unless data entity @e[type=armor_stand,limit=1,sort=nearest] Tags"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Tags:[\"again\"]}"
+    },
+    {
+      "run": "data modify storage m2:fields new_tag set from entity @e[type=armor_stand,limit=1,sort=nearest] Tags[0]"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Tags:[]}"
+    },
+    {
+      "run": "execute store result score #empty_tags nbt run execute unless data entity @e[type=armor_stand,limit=1,sort=nearest] Tags"
+    },
+    {
+      "run": "execute unless data entity @e[tag=missing,limit=1] CustomName run scoreboard players set #wrong_missing nbt 1"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Fire:47s}"
+    },
+    {
+      "run": "data modify storage m2:fields fire47 set from entity @e[type=armor_stand,limit=1,sort=nearest] Fire"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Fire:3s}"
+    },
+    {
+      "run": "data modify storage m2:fields fire3 set from entity @e[type=armor_stand,limit=1,sort=nearest] Fire"
+    },
+    {
+      "run": "data remove entity @e[type=armor_stand,limit=1,sort=nearest] Fire"
+    },
+    {
+      "run": "data modify storage m2:fields fire_clear set from entity @e[type=armor_stand,limit=1,sort=nearest] Fire"
+    },
+    {
+      "run": "data merge entity @e[type=zombie,limit=1] {Fire:41s}"
+    },
+    {
+      "run": "data modify storage m2:fields zombie_fire set from entity @e[type=zombie,limit=1] Fire"
+    },
+    {
+      "run": "data modify entity @e[type=zombie,limit=1] Fire set value 0s"
+    },
+    {
+      "run": "data modify storage m2:fields zombie_clear set from entity @e[type=zombie,limit=1] Fire"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "data modify storage m2:fields ground set from entity @e[type=armor_stand,limit=1,sort=nearest] OnGround"
+    },
+    {
+      "run": "execute store result score #ground_path nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] OnGround"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Invisible:1b}"
+    },
+    {
+      "run": "data modify storage m2:fields invisible set from entity @e[type=armor_stand,limit=1,sort=nearest] Invisible"
+    },
+    {
+      "run": "data remove entity @e[type=armor_stand,limit=1,sort=nearest] Invisible"
+    },
+    {
+      "run": "data modify storage m2:fields visible set from entity @e[type=armor_stand,limit=1,sort=nearest] Invisible"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Fire:3s}"
+    },
+    {
+      "ticks": 6
+    },
+    {
+      "run": "data modify storage m2:fields fire_expired set from entity @e[type=armor_stand,limit=1,sort=nearest] Fire"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Glowing:1b}"
+    },
+    {
+      "run": "execute store result score #glowing nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] {Glowing:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Invulnerable:1b}"
+    },
+    {
+      "run": "execute store result score #invulnerable nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] {Invulnerable:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {NoGravity:1b}"
+    },
+    {
+      "run": "execute store result score #nogravity nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] {NoGravity:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Silent:1b}"
+    },
+    {
+      "run": "execute store result score #silent nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] {Silent:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {OnGround:0b}"
+    },
+    {
+      "run": "data modify storage m2:fields ground_after_write set from entity @e[type=armor_stand,limit=1,sort=nearest] OnGround"
+    },
+    {
+      "run": "data merge entity @e[type=zombie,limit=1] {NoAI:1b}"
+    },
+    {
+      "run": "execute store result score #noai nbt run execute if data entity @e[type=zombie,limit=1] {NoAI:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=zombie,limit=1] {PersistenceRequired:1b}"
+    },
+    {
+      "run": "execute store result score #persistencerequired nbt run execute if data entity @e[type=zombie,limit=1] {PersistenceRequired:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=zombie,limit=1] {CanPickUpLoot:1b}"
+    },
+    {
+      "run": "execute store result score #canpickuploot nbt run execute if data entity @e[type=zombie,limit=1] {CanPickUpLoot:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=zombie,limit=1] {DeathLootTable:\"minecraft:empty\"}"
+    },
+    {
+      "run": "execute store result score #deathloottable nbt run execute if data entity @e[type=zombie,limit=1] {DeathLootTable:\"minecraft:empty\"}"
+    },
+    {
+      "run": "data merge entity @e[type=zombie,limit=1] {CanBreakDoors:1b}"
+    },
+    {
+      "run": "execute store result score #canbreakdoors nbt run execute if data entity @e[type=zombie,limit=1] {CanBreakDoors:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=wolf,limit=1] {Sitting:1b}"
+    },
+    {
+      "run": "execute store result score #sitting nbt run execute if data entity @e[type=wolf,limit=1] {Sitting:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=cod,limit=1] {FromBucket:1b}"
+    },
+    {
+      "run": "execute store result score #frombucket nbt run execute if data entity @e[type=cod,limit=1] {FromBucket:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=piglin,limit=1] {IsImmuneToZombification:1b}"
+    },
+    {
+      "run": "execute store result score #isimmunetozombification nbt run execute if data entity @e[type=piglin,limit=1] {IsImmuneToZombification:1b}"
+    },
+    {
+      "run": "data merge entity @e[type=item_frame,limit=1] {Fixed:1b}"
+    },
+    {
+      "run": "execute store result score #fixed nbt run execute if data entity @e[type=item_frame,limit=1] {Fixed:1b}"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "nbt"
+    ],
+    "storage": [
+      "m2:fields"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "datapack": {
+    "functions": {}
+  },
+  "requiredObservations": [
+    "storage.m2:fields.simple_name",
+    "storage.m2:fields.styled_name",
+    "storage.m2:fields.copied_name",
+    "storage.m2:fields.new_tag",
+    "storage.m2:fields.fire47",
+    "storage.m2:fields.fire3",
+    "storage.m2:fields.fire_clear",
+    "storage.m2:fields.zombie_fire",
+    "storage.m2:fields.zombie_clear",
+    "storage.m2:fields.ground",
+    "scores.nbt.#absent_name",
+    "scores.nbt.#tag_replaced",
+    "scores.nbt.#tag_matches",
+    "scores.nbt.#removed_name",
+    "scores.nbt.#removed_tags",
+    "scores.nbt.#empty_tags",
+    "scores.nbt.#ground_path",
+    "storage.m2:fields.invisible",
+    "storage.m2:fields.visible",
+    "storage.m2:fields.fire_expired",
+    "scores.nbt.#root_tags",
+    "scores.nbt.#tag_not_set",
+    "storage.m2:fields.restored_name",
+    "scores.nbt.#delegated_condition"
+  ],
+  "knownDiffs": {
+    "scores.nbt.#glowing": "BDS に Java の輪郭表示フラグがない。",
+    "scores.nbt.#invulnerable": "BDS の既存個体のダメージ耐性を直接設定する汎用 API がない。",
+    "scores.nbt.#nogravity": "BDS の既存個体の重力を直接設定する汎用 API がない。",
+    "scores.nbt.#silent": "BDS の既存個体の音を無効化する汎用 API がない。",
+    "storage.m2:fields.ground_after_write": "BDS は物理的な接地を読み取れる。直接の書き込み口がない。",
+    "scores.nbt.#noai": "BDS の既存個体の AI を無効化する汎用 API がない。",
+    "scores.nbt.#persistencerequired": "BDS の永続化設定は生成時のオプション。",
+    "scores.nbt.#canpickuploot": "BDS ではアイテム拾得がエンティティの行動として定義される。",
+    "scores.nbt.#deathloottable": "BDS では死亡時の戦利品がエンティティの定義に属する。",
+    "scores.nbt.#canbreakdoors": "BDS ではドアの破壊がエンティティの行動として定義される。",
+    "scores.nbt.#sitting": "BDS の既存個体に Java の待機命令フラグを設定する汎用 API がない。",
+    "scores.nbt.#frombucket": "BDS の既存個体のバケツ由来状態に対応する汎用 API がない。",
+    "scores.nbt.#isimmunetozombification": "BDS の既存個体のゾンビ化耐性を設定する汎用 API がない。",
+    "scores.nbt.#fixed": "BE の額縁はブロック。Java の額縁エンティティの固定フラグに対応する API がない。"
+  }
+}

@@ -245,7 +245,9 @@ M0 の結論（#11、2026-11-15 確定）。根拠は 7章のチェックリス�
 - **対応範囲**：`data get entity <対象> <パス> [倍率]`、その `execute store result|success … run`、`data modify storage … set|merge|insert|prepend|append from entity <対象> <パス>` の読み取り元。パスは `Pos`・`Rotation`・`Motion`・`UUID` と、それぞれに添字を1つ付けたもの（負の添字、int 配列の添字を含む）。対象は1体に限り、0 体は失敗とする。値は Java の型に合わせる（`Rotation` は float に丸めるため、`12.7f` の 10 倍は 126 になる）。正解データは `scenarios/datapack/entity-nbt-read`。
 - **書き込み（#380）**：`data merge entity` と `data modify entity … set` は `Pos`・`Rotation`・`Motion` の全体または成分を更新する。`set` の値はリテラル、仮想 entity NBT、パスを指定した storage、ホストが公開する block NBT から取る。全フィールドを検証してからホストを呼ぶ。位置は速度維持を指定した teleport、向きは yaw/pitch を API の Y/X に対応させる。防具立ての明示的なピッチは動的プロパティで保持し、読み込み後も tick ごとに再適用する。速度は `clearVelocity` と `applyImpulse` で指定し、書いた tick には最後の指定値を返す。
 - **結果の格納（#380）**：`execute store result|success entity` は数値をベクトル成分へ書く。`execute store … block` は看板の `is_waxed` と、単独の容器の NBT リストに対する `Items[n].count`（旧版 `Count`）を実状態へ反映する。書き込みは Script API の書き込み可能なフェーズで行う。コマンドブロックで使う場合はチェーン全体を同じ tick のコマンドブロック処理後に移す。
-- **対応しないもの**：物理的な落下距離の `FallDistance` / `fall_distance` は理由付きで診断する。任意の実 NBT、全体読み取り、`nbt=`、`execute if data entity`、NBT 付きの `summon` は後続の子（#182）。ブロックの公開フィールドと物理の実測は [#380 の記録](findings.md#仮想-nbt-の書き込みと-execute-store380)。
+- **名前・タグ・火・接地（#381）**。`CustomName` は Java のテキスト成分を保存し、静的な文字を #347 と同じ書式変換で `nameTag` に反映する。復元した個体の名前成分も読み返せる。起点の文法が 1.21.4 以前なら名前は JSON 文字列として読む。タグは現在の BE タグ集合を使い、置換と削除を実状態に反映する。`Fire` は残り tick を読み、BDS の秒指定で切り上げた余りは読み値と消火処理で補正する。`OnGround` は物理状態の読み取り専用。`Invisible` は防具立てだけ、保持したフラグを透明化効果に対応させる。種類別の差分と診断の範囲は [#381 の実測](findings.md#名前・タグ・火・接地とフラグの仮想-nbt381)。
+- **NBT の条件（#381）**。`execute if|unless data entity` は1個体を選び、対応キーのパスおよびルートの部分照合を評価する。末尾の `if` は一致数を返す。対象なし、複数、ホストが読めない値、範囲外のキーは診断または失敗とし、通常のパス不一致と区別する。
+- **対応しないもの**：物理的な落下距離の `FallDistance` / `fall_distance` は理由付きで診断する。任意の実 NBT、全体読み取り、`nbt=`、NBT 付きの `summon` は後続の子（#182）。ブロックの公開フィールドと物理の実測は [#380 の記録](findings.md#仮想-nbt-の書き込みと-execute-store380)。
 
 ### 5.8 代替エンティティ
 

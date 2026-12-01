@@ -21,5 +21,5 @@ export { entityNbtRejection } from "./features/entity_nbt/registration.ts";
 export type { Block, EntityTransform, ExecutionHost, Heightmap, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { entityTarget, resolvePosition, selectEntities } from "./runtime/context.ts";
 export * from "./runtime/datapacks.ts";
-export { compileModifier, entityStorePathRejection } from "./runtime/execute-steps.ts";
+export { compileModifier, entityConditionRejection, entityStorePathRejection } from "./runtime/execute-steps.ts";
 export * from "./runtime/command-chain.ts";

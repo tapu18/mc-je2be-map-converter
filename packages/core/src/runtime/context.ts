@@ -4,6 +4,8 @@ import type { CommandResult, ExecutionResult } from "./index.ts";
 import type { Scoreboard } from "./scores.ts";
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 
+import type { EntityField, EntityFieldUpdate } from "../features/entity_nbt/fields.ts";
+
 export type Position = [number, number, number];
 export type Rotation = [number, number]; // yaw, pitch
 export interface EntityTransform {
@@ -50,6 +52,9 @@ export interface ExecutionHost {
   entityMotion?(id: string): Position | undefined;
   /** Virtual NBT `UUID` as Java's four signed ints, or undefined when the host holds no Java UUID for the entity (#345). */
   entityUuid?(id: string): readonly [number, number, number, number] | undefined;
+  /** Undefined indicates an unavailable read. An empty result means the Java tag is absent. */
+  readEntityField?(id: string, key: EntityField): {value?: NbtTag} | {error: string} | undefined;
+  writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;
   /** Apply validated virtual NBT fields to one non-player entity. */
   writeEntityTransform?(id: string, transform: EntityTransform): ExecutionResult;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */

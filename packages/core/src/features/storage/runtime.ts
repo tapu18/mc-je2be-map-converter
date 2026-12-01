@@ -31,7 +31,7 @@ export function dataGetResult(tag: NbtTag, scale?: number): ExecutionResult {
 }
 
 /** Execute supported storage commands, rejecting other sources and operations. */
-export function executeStorageCommand(storage: StorageState, command: NonNullable<CommandIR["command"]>): ExecutionResult {
+export function executeStorageCommand(storage: StorageState, command: NonNullable<CommandIR["command"]>, resolvedSource?: NbtTag[]): ExecutionResult {
   const nodes = command.nodes;
   if (command.name !== "data" || nodes[1]?.name !== "storage") return fail("unsupported data source");
   const id = resource(nodes, "target");
@@ -55,7 +55,8 @@ export function executeStorageCommand(storage: StorageState, command: NonNullabl
   const sourceId = resource(nodes, "source");
   const sourcePath = path(nodes, "sourcePath");
   let values: NbtTag[];
-  if (direct) values = [direct];
+  if (resolvedSource) values = resolvedSource;
+  else if (direct) values = [direct];
   else if (sourceId && sourcePath && nodes.some((n, i) => n.name === "string" && nodes[i + 1]?.name === "storage")) {
     const source = getNbtPath(storage.get(sourceId), sourcePath);
     if (source.some(v => v.type !== "string")) return fail("unsupported non-string substring source");

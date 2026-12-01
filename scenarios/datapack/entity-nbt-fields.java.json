@@ -1,0 +1,69 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "nbt": {
+        "#silent": 1,
+        "#empty_tags": 1,
+        "#tag_not_set": 1,
+        "#fixed": 1,
+        "#canbreakdoors": 1,
+        "#nogravity": 1,
+        "#name_color": 1,
+        "#delegated_condition": 1,
+        "#removed_name": 1,
+        "#deathloottable": 1,
+        "#frombucket": 1,
+        "#sitting": 1,
+        "#tag_matches": 2,
+        "#isimmunetozombification": 1,
+        "#removed_tags": 1,
+        "#tag_count": 2,
+        "#persistencerequired": 1,
+        "#noai": 1,
+        "#canpickuploot": 1,
+        "#glowing": 1,
+        "#invulnerable": 1,
+        "#ground_path": 1,
+        "#tag_miss": 0,
+        "#tag_replaced": 1,
+        "#root_tags": 1,
+        "#absent_name": 1
+      }
+    },
+    "storage": {
+      "m2:fields": {
+        "visible": 0,
+        "zombie_clear": 0,
+        "invisible": 1,
+        "ground_after_write": 0,
+        "zombie_fire": 41,
+        "fire47": 47,
+        "simple_name": "Alpha",
+        "fire3": 3,
+        "fire_expired": 0,
+        "styled_name": {
+          "color": "red",
+          "extra": [
+            "!"
+          ],
+          "text": "Beta"
+        },
+        "fire_clear": 0,
+        "restored_name": {
+          "text": "Resident",
+          "bold": 1
+        },
+        "ground": 1,
+        "copied_name": {
+          "color": "red",
+          "extra": [
+            "!"
+          ],
+          "text": "Beta"
+        },
+        "new_tag": "again"
+      }
+    }
+  }
+}

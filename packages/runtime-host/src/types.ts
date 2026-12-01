@@ -5,6 +5,7 @@ export interface PlacedEntity {
   rot: { x: number; y: number };
   uuid?: string;
   name?: string;
+  nameNbt?: string;
   tags: string[];
   persistent: boolean;
   invisible?: boolean;

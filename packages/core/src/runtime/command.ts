@@ -10,8 +10,9 @@ import { ScheduleState } from "../features/schedule/runtime.ts";
 import { entityNbtRejection, entityNbtRuntime } from "../features/entity_nbt/registration.ts";
 
 import { defaultExecutionContext, dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine } from "./context.ts";
-import { applyStores, compileModifier, entityStorePathRejection, type ExecuteBranch } from "./execute-steps.ts";
+import { applyStores, compileModifier, entityConditionRejection, entityStorePathRejection, type ExecuteBranch } from "./execute-steps.ts";
 import { executeWorldCommand, isRuntimeSetblock } from "./world.ts";
+import { irTextFormat, setIrTextFormat } from "../command/ir-codec.ts";
 import { expandMacro } from "../command/macro-arguments.ts";
 import { readFunctionArguments } from "./function-arguments.ts";
 
@@ -121,10 +122,10 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
 function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: ExecutionContext): Frame {
   if (ir.macro) return fail("macro requires function arguments");
   for (const step of ir.context) {
-    const rejection = entityStorePathRejection(step);
+    const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
     if (rejection) return fail(rejection);
   }
-  const modifiers = ir.context.map(step => compileModifier(step, state.host));
+  const modifiers = ir.context.map(step => compileModifier(step, state.host, irTextFormat(ir)));
   // Validate the whole chain before any condition can run a function or write a result.
   if (modifiers.some(modifier => !modifier)) return fail("unsupported execute step");
   let branches: ExecuteBranch[] = [{context, stores: []}];
@@ -225,6 +226,7 @@ function instantiateFunction(lines: CommandIR[], args: NbtCompound | undefined):
   for (const line of lines) {
     const result = expandMacro(line, args);
     if (!result.ok) return {success: false, error: result.reason};
+    if (result.ir !== line) setIrTextFormat(result.ir, irTextFormat(line));
     expanded.push(result.ir);
   }
   return expanded;
