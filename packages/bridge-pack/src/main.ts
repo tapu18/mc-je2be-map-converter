@@ -1,7 +1,7 @@
 // BDSの検証用パック。
 // ブリッジがサーバーコンソールから `scriptevent je2be:req <JSON>` を送り、
 // このパックが処理して `JE2BE_RES <JSON>` をコンソールに出力する。
-import { EffectTypes, system, world, type BlockInventoryComponent, type BlockSignComponent, type Dimension, type ItemBookComponent, type Vector3 } from "@minecraft/server";
+import { EffectTypes, ItemStack, system, world, type BlockInventoryComponent, type BlockSignComponent, type Dimension, type ItemBookComponent, type Vector3 } from "@minecraft/server";
 
 interface Request {
   id: number;
@@ -42,6 +42,13 @@ const handlers: Record<string, Handler> = {
   cmd: (req) => {
     const r = dim(req).runCommand(String(req.cmd));
     return { successCount: r.successCount };
+  },
+
+  spawnItem: (req) => {
+    const entity = dim(req).spawnItem(new ItemStack(String(req.type), Number(req.amount)), vec(req.pos));
+    entity.clearVelocity();
+    entity.addTag(String(req.tag));
+    return { id: entity.id };
   },
 
   scores: () =>

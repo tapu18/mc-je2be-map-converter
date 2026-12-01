@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { blockMap } from "./blocks.ts";
-import { blocksProgressAndCircuitsMap, circuitMap } from "./circuits.ts";
+import { circuitMap } from "./circuits.ts";
+import { entityMap, representativeMap } from "./entities.ts";
 import { progressMap } from "./progress.ts";
 import { runRepresentativeMap } from "./run.ts";
 import { smokeMap } from "./smoke.ts";
@@ -11,11 +12,12 @@ if (import.meta.main) {
     ["--blocks", blockMap],
     ["--progress", progressMap],
     ["--circuits", circuitMap],
+    ["--entities", entityMap],
     ["--smoke", smokeMap],
   ]);
-  const map = mode ? maps.get(mode) : blocksProgressAndCircuitsMap;
+  const map = mode ? maps.get(mode) : representativeMap;
   if (!output || !map || rest.length) {
-    console.error("usage: node packages/bridge/src/representative-map/main.ts <new-output-directory> [--blocks|--progress|--circuits|--smoke]");
+    console.error("usage: node packages/bridge/src/representative-map/main.ts <new-output-directory> [--blocks|--progress|--circuits|--entities|--smoke]");
     process.exitCode = 2;
   } else {
     const result = await runRepresentativeMap(map, resolve(output));

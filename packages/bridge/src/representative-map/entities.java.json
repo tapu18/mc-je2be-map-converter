@@ -1,0 +1,1856 @@
+[
+  {
+    "id": "entities",
+    "checkpoints": [
+      {
+        "id": "entrance",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            }
+          },
+          "blocks": {
+            "2,-57,53": "minecraft:air"
+          }
+        }
+      },
+      {
+        "id": "room-1-initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 0,
+              "room3": 0,
+              "gear1": 0,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:light_gray_wool"
+          },
+          "entities": {},
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": null,
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-1-early",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 0,
+              "room3": 0,
+              "gear1": 0,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:light_gray_wool"
+          },
+          "entities": {},
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": null,
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-1-prepared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 1,
+              "room3": 0,
+              "gear1": 0,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:yellow_wool"
+          },
+          "entities": {
+            "minecraft:marker repr_marker_1": 1,
+            "minecraft:armor_stand repr_actor_1": 1,
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": {
+              "pos": [
+                2.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": {
+              "pos": [
+                3.5,
+                -56,
+                47.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "room-1-routed",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 2,
+              "room3": 0,
+              "gear1": 0,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:orange_wool"
+          },
+          "entities": {
+            "minecraft:marker repr_marker_1": 1,
+            "minecraft:armor_stand repr_actor_1,repr_moved_1": 1,
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": {
+              "pos": [
+                7.5,
+                -56,
+                47.5
+              ],
+              "rot": [
+                0,
+                90
+              ]
+            },
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": {
+              "pos": [
+                7.5,
+                -56,
+                47.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "room-1-reset",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 0,
+              "room3": 0,
+              "gear1": 0,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:light_gray_wool"
+          },
+          "entities": {},
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": null,
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-1-inspected",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 3,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:lime_wool"
+          },
+          "entities": {
+            "minecraft:marker repr_marker_1": 1,
+            "minecraft:armor_stand repr_actor_1,repr_moved_1": 1,
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": {
+              "pos": [
+                8.5,
+                -56,
+                45.5
+              ],
+              "rot": [
+                0,
+                90
+              ]
+            },
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": {
+              "pos": [
+                7.5,
+                -56,
+                47.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "room-1-ready",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 4,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-1-wrong-count",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 4,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:item repr_key_1": 1,
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-1-before-wrong-item",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 4,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-1-wrong-item",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 4,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:item repr_key_1": 1,
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-1-before-key",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 0,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 4,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:iron_block",
+            "5,-56,42": "minecraft:iron_block",
+            "4,-58,44": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-1-opened",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:air",
+            "5,-56,42": "minecraft:air",
+            "4,-58,44": "minecraft:cyan_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-1-repeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,42": "minecraft:air",
+            "5,-56,42": "minecraft:air",
+            "4,-58,44": "minecraft:cyan_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_1": 1
+          },
+          "entityPoses": {
+            "repr_actor_1": null,
+            "repr_control_1": {
+              "pos": [
+                8.5,
+                -57,
+                49.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_1": null
+          }
+        }
+      },
+      {
+        "id": "room-2-initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:light_gray_wool"
+          },
+          "entities": {},
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": null,
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-2-early",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:light_gray_wool"
+          },
+          "entities": {},
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": null,
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-2-prepared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 1,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:yellow_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_actor_2": 1,
+            "minecraft:armor_stand repr_control_2": 1,
+            "minecraft:marker repr_marker_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": {
+              "pos": [
+                2.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": {
+              "pos": [
+                3.5,
+                -56,
+                35.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "room-2-routed",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 2,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:orange_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_actor_2,repr_moved_2": 1,
+            "minecraft:armor_stand repr_control_2": 1,
+            "minecraft:marker repr_marker_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": {
+              "pos": [
+                7.5,
+                -56,
+                35.5
+              ],
+              "rot": [
+                0,
+                -90
+              ]
+            },
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": {
+              "pos": [
+                7.5,
+                -56,
+                35.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "room-2-reset",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 0,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 0,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:light_gray_wool"
+          },
+          "entities": {},
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": null,
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-2-inspected",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 3,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:lime_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_actor_2,repr_moved_2": 1,
+            "minecraft:armor_stand repr_control_2": 1,
+            "minecraft:marker repr_marker_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": {
+              "pos": [
+                8.5,
+                -56,
+                33.5
+              ],
+              "rot": [
+                0,
+                -90
+              ]
+            },
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": {
+              "pos": [
+                7.5,
+                -56,
+                35.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "room-2-ready",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 4,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-2-wrong-count",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 4,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_2": 1,
+            "minecraft:item repr_key_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-2-before-wrong-item",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 4,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-2-wrong-item",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 4,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_2": 1,
+            "minecraft:item repr_key_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-2-before-key",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 0,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 4,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:iron_block",
+            "5,-56,30": "minecraft:iron_block",
+            "4,-58,32": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-2-opened",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:air",
+            "5,-56,30": "minecraft:air",
+            "4,-58,32": "minecraft:cyan_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-2-repeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,30": "minecraft:air",
+            "5,-56,30": "minecraft:air",
+            "4,-58,32": "minecraft:cyan_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_2": 1
+          },
+          "entityPoses": {
+            "repr_actor_2": null,
+            "repr_control_2": {
+              "pos": [
+                8.5,
+                -57,
+                37.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_2": null
+          }
+        }
+      },
+      {
+        "id": "room-3-initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:light_gray_wool"
+          },
+          "entities": {},
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": null,
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "room-3-early",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:light_gray_wool"
+          },
+          "entities": {},
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": null,
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "room-3-prepared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 1,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:yellow_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_actor_3": 1,
+            "minecraft:armor_stand repr_control_3": 1,
+            "minecraft:marker repr_marker_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": {
+              "pos": [
+                2.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": {
+              "pos": [
+                3.5,
+                -56,
+                23.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "room-3-routed",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 2,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:orange_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_actor_3,repr_moved_3": 1,
+            "minecraft:armor_stand repr_control_3": 1,
+            "minecraft:marker repr_marker_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": {
+              "pos": [
+                7.5,
+                -56,
+                23.5
+              ],
+              "rot": [
+                0,
+                -180
+              ]
+            },
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": {
+              "pos": [
+                7.5,
+                -56,
+                23.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "room-3-reset",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 0,
+              "gear1": 1,
+              "gear3": 0
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:light_gray_wool"
+          },
+          "entities": {},
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": null,
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "room-3-inspected",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 3,
+              "gear1": 1,
+              "gear3": 1
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:lime_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_actor_3,repr_moved_3": 1,
+            "minecraft:armor_stand repr_control_3": 1,
+            "minecraft:marker repr_marker_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": {
+              "pos": [
+                8.5,
+                -56,
+                21.5
+              ],
+              "rot": [
+                0,
+                -180
+              ]
+            },
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": {
+              "pos": [
+                7.5,
+                -56,
+                23.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "room-3-ready",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 4,
+              "gear1": 1,
+              "gear3": 1
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "room-3-wrong-count",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 4,
+              "gear1": 1,
+              "gear3": 1
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_3": 1,
+            "minecraft:item repr_key_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "room-3-before-wrong-item",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 4,
+              "gear1": 1,
+              "gear3": 1
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "room-3-wrong-item",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 4,
+              "gear1": 1,
+              "gear3": 1
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_3": 1,
+            "minecraft:item repr_key_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "room-3-before-key",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 3
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 0,
+              "room2": 5,
+              "room1": 5,
+              "room3": 4,
+              "gear1": 1,
+              "gear3": 1
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:iron_block",
+            "5,-56,18": "minecraft:iron_block",
+            "4,-58,20": "minecraft:blue_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "room-3-opened",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 4
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 1,
+              "room2": 5,
+              "room1": 5,
+              "room3": 5,
+              "gear1": 1,
+              "gear3": 1
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:air",
+            "5,-56,18": "minecraft:air",
+            "4,-58,20": "minecraft:cyan_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "room-3-repeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 4
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 1,
+              "room2": 5,
+              "room1": 5,
+              "room3": 5,
+              "gear1": 1,
+              "gear3": 1
+            }
+          },
+          "blocks": {
+            "5,-57,18": "minecraft:air",
+            "5,-56,18": "minecraft:air",
+            "4,-58,20": "minecraft:cyan_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand repr_control_3": 1
+          },
+          "entityPoses": {
+            "repr_actor_3": null,
+            "repr_control_3": {
+              "pos": [
+                8.5,
+                -57,
+                25.5
+              ],
+              "rot": [
+                0,
+                0
+              ]
+            },
+            "repr_marker_3": null
+          }
+        }
+      },
+      {
+        "id": "exit",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 4
+            },
+            "repr_entity": {
+              "gear2": 1,
+              "keys2": 1,
+              "keys1": 1,
+              "keys3": 1,
+              "room2": 5,
+              "room1": 5,
+              "room3": 5,
+              "gear1": 1,
+              "gear3": 1
+            }
+          },
+          "blocks": {
+            "5,-58,18": "minecraft:gold_block"
+          }
+        }
+      }
+    ]
+  }
+]

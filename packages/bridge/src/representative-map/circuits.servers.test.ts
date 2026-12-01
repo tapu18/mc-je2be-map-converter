@@ -15,7 +15,7 @@ type Reading = { id: string; state: NormalizedState };
 
 test("representative circuits record Java and exercise the converted BDS world", async () => {
   expect(circuitSection.commandBlocks).toHaveLength(73);
-  expect(Object.values(circuitSection.datapack!.functions).flat()).toHaveLength(27);
+  expect(Object.values(circuitSection.datapack!.functions).flat()).toHaveLength(28);
 
   const temp = mkdtempSync(join(tmpdir(), "je2be-circuits-"));
   try {

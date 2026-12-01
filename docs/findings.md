@@ -853,3 +853,9 @@ Java 26.3 の4室で、初期の検査カウンタは0、誤入力の戻り値�
 Java 26.3 の6室で、空振りは条件付きの記録が0、標的があると1になった。非条件付きの記録は両方で1だった。レバーを上げると要動力のリピートでカウンタが増え、下げて落ち着いた後は再入力しても増えなかった。比較器は誤入力で両方消灯し、正解側だけ点灯した。点灯前は扉が閉じたままで、レバーを下げた後に点灯すると常時実行のリピートで開いた。6室目の出口で金ブロックと段階3を記録した。[Java の56観測点](../packages/bridge/src/representative-map/circuits.java.json)、[実機テスト](../packages/bridge/src/representative-map/circuits.servers.test.ts)
 
 同じ初期ワールドを変換して BDS 1.26.66.1 で入力を再現すると、6室とも標的あり・なしのチェーンと比較器出力が一致した。リピートは動力がある間にカウンタを増やし、停止後に値を維持した。観測中も tick が進むため停止時の値は Java の9に対して、BDS の最初の室で18だった。正解側のランプが点灯しても扉は閉じたままで、出口の段階は2に留まった。変換レポートでは比較器を駆動する12本がネイティブ、除去の6本が遅延実行、開扉と出口の計7本が `execute if block` のため未対応だった。再現手順と追跡 Issue は [#406](https://github.com/tapu18/mc-je2be-map-converter/issues/406) に記録した。
+
+## 代表マップのエンティティ区画（#407）
+
+Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象だけが `marker` の移動先、次いで `Pos` の指定先へ移った。各室で `NoGravity:1b` と所定の頭装備（鉄・金・ダイヤモンドのヘルメット）の照合が成功し、片付けると対象と `marker` が消えて対照1体が残った。個数違いと種類違いの鍵では鍵が残り、扉は閉じたままだった。正しい鍵だけが消え、各室で消費数は1、最後に段階は4になった。[Java の41観測点](../packages/bridge/src/representative-map/entities.java.json)、[実機テスト](../packages/bridge/src/representative-map/entities.servers.test.ts)
+
+変換後の BDS 1.26.66.1 では防具立てが召喚されず、全室の進行と鍵消費は0、扉は閉じたままだった。検証パックで床に置いた正しい鍵も残り、段階は3だった。変換レポートはコマンドブロック19本のうち18本を未対応とし、`summon`、`NoGravity`、`execute if entity`、`kill` の診断を出した。配置済みの `text_display` と `interaction` は合計6体が省かれた。差分ごとの追跡先は [#407](https://github.com/tapu18/mc-je2be-map-converter/issues/407) に記録した。
