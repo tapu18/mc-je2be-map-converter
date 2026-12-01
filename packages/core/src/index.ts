@@ -24,3 +24,4 @@ export { entityTarget, resolvePosition, selectEntities } from "./runtime/context
 export * from "./runtime/datapacks.ts";
 export { compileModifier, entityConditionRejection, entityStorePathRejection } from "./runtime/execute-steps.ts";
 export * from "./runtime/command-chain.ts";
+export * from "./features/lectern/placement.ts";

@@ -68,6 +68,15 @@ it("records every block puzzle and compares the converted section on BDS", async
     const bedrock = result.sections[0]!;
     if (!("checkpoints" in bedrock)) throw new Error(JSON.stringify(bedrock));
     expect(bedrock.checkpoints.map(({ id }) => id)).toEqual(checkpoints.map(({ id }) => id));
+    const bedrockById = new Map(bedrock.checkpoints.map(({ id, state }) => [id, state]));
+    for (const [index, { lectern }] of blockRooms.entries()) {
+      const key = lectern.join(",");
+      const before = bedrockById.get(`${index + 1}-before-button`)!;
+      const clues = bedrockById.get(`${index + 1}-clues`)!;
+      expect(before.blocks?.[key]).toBe(air);
+      expect(before.blockText?.[key]).toBeNull();
+      expect(clues.blockText?.[key]).toEqual(blockClues[index]!.book);
+    }
     console.log(`representative-map blocks: ${bedrock.status}, ${result.elapsedMs} ms`);
   } finally {
     rmSync(temp, { recursive: true, force: true });

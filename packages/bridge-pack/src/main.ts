@@ -84,8 +84,10 @@ const handlers: Record<string, Handler> = {
     if (!block) throw new Error(`Block is unavailable at ${pos}`);
     const sign = block.getComponent("minecraft:sign") as BlockSignComponent | undefined;
     const inventory = block.getComponent("minecraft:inventory") as BlockInventoryComponent | undefined;
-    const book = inventory?.container?.getItem(0)?.getComponent("minecraft:book") as ItemBookComponent | undefined;
-    return [pos.join(","), sign?.getText()?.split("\n") ?? book?.contents ?? null];
+    const item = block.typeId === "minecraft:lectern" ? inventory?.container?.getItem(0) : undefined;
+    const book = item?.getComponent("minecraft:book") as ItemBookComponent | undefined;
+    const raw = book?.rawContents;
+    return [pos.join(","), sign?.getText()?.split("\n") ?? book?.contents.map((text, index) => text ?? raw?.[index]?.text) ?? null];
   })),
 
   entityEffects: (req) => {

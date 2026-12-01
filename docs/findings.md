@@ -859,3 +859,9 @@ Java 26.3 の6室で、空振りは条件付きの記録が0、標的がある�
 Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象だけが `marker` の移動先、次いで `Pos` の指定先へ移った。各室で `NoGravity:1b` と所定の頭装備（鉄・金・ダイヤモンドのヘルメット）の照合が成功し、片付けると対象と `marker` が消えて対照1体が残った。個数違いと種類違いの鍵では鍵が残り、扉は閉じたままだった。正しい鍵だけが消え、各室で消費数は1、最後に段階は4になった。[Java の41観測点](../packages/bridge/src/representative-map/entities.java.json)、[実機テスト](../packages/bridge/src/representative-map/entities.servers.test.ts)
 
 変換後の BDS 1.26.66.1 では防具立てが召喚されず、全室の進行と鍵消費は0、扉は閉じたままだった。検証パックで床に置いた正しい鍵も残り、段階は3だった。変換レポートはコマンドブロック19本のうち18本を未対応とし、`summon`、`NoGravity`、`execute if entity`、`kill` の診断を出した。配置済みの `text_display` と `interaction` は合計6体が省かれた。差分ごとの追跡先は [#407](https://github.com/tapu18/mc-je2be-map-converter/issues/407) に記録した。
+
+## コマンドで置く書見台（#495）
+
+合成した区画1の6部屋で、Java 26.3 と BDS 1.26.66.1 はボタン前には書見台の位置が空気で、押した後には各部屋でレバーの番号が書かれた1ページを読み出せた。[区画1の実機テスト](../packages/bridge/src/representative-map/blocks.servers.test.ts)で Java の既存の正解データと突き合わせた。
+
+[書見台の実機テスト](../packages/bridge/src/representative-map/lecterns.servers.test.ts)では、相対座標の配置に続いて本文を差し替え、両サーバーで東向き、3ページの本文と順序、改行、初期ページ1（0始まり）を確認した。BDS では本の Script API と `structure save … disk` のブロックエンティティから別々に読み戻した。同じ本の再設置、金ブロックへの `keep`、高さ範囲外と未読み込み位置への設置は両サーバーで成否0になり、金ブロックは残った。クライアント画面での表示は #421 で確認する。

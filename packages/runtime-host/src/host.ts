@@ -1,3 +1,4 @@
+import { lecternPlacer } from "./lectern.ts";
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
 import { BlockPermutation, GameMode, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { holderTarget, onlinePlayers, projectHolder, readScores } from "./holders.ts";
@@ -74,6 +75,7 @@ export type SessionOptions = {
   failUndelegated?: boolean;
   warn?: (message: string) => void;
   itemIds?: readonly (readonly [string, string])[];
+  lecternIds?: readonly (readonly [string, string])[];
 };
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
@@ -140,8 +142,9 @@ function relatedEntities(entity: Entity, relation: EntityRelation): readonly (En
   }
 }
 
-function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemIds: NonNullable<SessionOptions["itemIds"]>): ExecutionHost {
-  const items = entityItems(itemIds);
+function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions): ExecutionHost {
+  const items = entityItems(options.itemIds ?? []);
+  const placeLectern = lecternPlacer(new Map(options.lecternIds));
   return {
     entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities().map(entity => {
       const {x, y, z} = entity.location;
@@ -221,6 +224,7 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemI
     },
     // Core block conditions need Java IDs and states, including block entity data.
     readBlock: () => undefined,
+    placeLectern: (dimension, position, book, keep) => placeLectern(bedrockDimension(dimension), position, book, keep),
     runNative,
     // Script console output reaches the content log, where Java's macro errors would appear in the server log.
     diagnostic: message => console.warn(`[je2be] ${message}`),
@@ -299,7 +303,7 @@ export class RuntimeSession {
       const native = resolveNative?.(source);
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
-    }, options.itemIds ?? []);
+    }, options);
   }
   get isConsistent(): boolean { return this.consistent; }
   /**

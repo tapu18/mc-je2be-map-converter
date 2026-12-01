@@ -1,3 +1,4 @@
+import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { Frame, RuntimeState } from "./command.ts";
 import { resolvePosition, type ExecutionContext, type ExecutionHost, type Position } from "./context.ts";
@@ -45,7 +46,11 @@ export function isRuntimeSetblock(command: NonNullable<CommandIR["command"]>): b
     && !value.nbt && !value.tag && (!mode || mode.name === "replace") && command.nodes.length <= 3;
 }
 
-export function* executeWorldCommand(state: RuntimeState, command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string): Frame<ExecutionResult | undefined> {
+export function* executeWorldCommand(state: RuntimeState, command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, grammarVersion?: string): Frame<ExecutionResult | undefined> {
+  const lectern = lecternPlacement(command);
+  if (lectern && !("reason" in lectern) && grammarVersion === lecternJavaVersion && state.host?.placeLectern) {
+    return state.host.placeLectern(context.dimension, blockPosition(command.nodes[0]!, source, context, state.host), lectern.book, lectern.keep);
+  }
   if (state.host?.writeBlock && isRuntimeSetblock(command)) {
     const [position, block] = command.nodes;
     const value = block!.value;

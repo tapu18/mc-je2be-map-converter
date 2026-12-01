@@ -1,5 +1,6 @@
+import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  assessText, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -128,6 +129,7 @@ export function compileRuntimeChain(
   textFormat: TextFormat,
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
+  lecterns?: LecternStructures,
 ): { chain: RuntimeChain; deferred: false | "reads" | "success" | "nbt" } | { at: Site; reason: string } {
   const delegates = new Map<string, string>();
   // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
@@ -203,6 +205,18 @@ export function compileRuntimeChain(
     if (!command) return;
     if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
     if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
+    const lectern = lecternPlacement(command);
+    if (lectern && lecterns) {
+      if ("reason" in lectern) return lectern.reason;
+      const version = resolve === fromBlock ? grammarVersion : irGrammarVersion(ir);
+      if (version !== lecternJavaVersion) return "本入り書見台の変換は Java 26.3 のコマンドに対応";
+      if (resolve === fromBlock) lecterns.add(lectern.book);
+      else if (!lecterns.ids.has(JSON.stringify(lectern.book))) {
+        return "本入り書見台の構造が対象の Java 文法から生成されていない";
+      }
+      deferred = nbtDeferred = true;
+      return;
+    }
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
       if (entityNbtNeedsWritablePhase({...ir, context: []})) {
         // These reads use Script API in the writable phase, after the preceding delegate.
