@@ -23,7 +23,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     const runtime = new RuntimeSession(state, source => {
       const command = commands.get(source);
       if (command !== undefined) return {command, completion: "synchronous"};
-    }, {failUndelegated: true});
+    }, {failUndelegated: true, ...(data.itemIds && {itemIds: data.itemIds})});
     const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
     runFunctionTag(runtime, "minecraft:load");
     commitState(properties, state);

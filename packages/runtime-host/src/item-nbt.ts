@@ -1,0 +1,354 @@
+import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
+import type { NbtPathNode } from "../../core/src/command/arguments.ts";
+import { legacyEquipmentSlots, legacyInventory } from "../../core/src/features/entity_nbt/equipment.ts";
+import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
+import { child } from "../../core/src/java/world.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../../core/src/nbt/nbt.ts";
+import { equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../core/src/runtime/nbt-mutation.ts";
+import { getNbtPath, matchesNbt } from "../../core/src/runtime/nbt-path.ts";
+
+const custom = "je2be:item_components";
+const damageKey = "minecraft:damage";
+const virtualComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data"]);
+const modelFields = new Map([["floats", "float"], ["flags", "byte"], ["strings", "string"], ["colors", "int"]]);
+const slotNames = {
+  mainhand: { script: "Mainhand", command: "slot.weapon.mainhand" },
+  offhand: { script: "Offhand", command: "slot.weapon.offhand" },
+  head: { script: "Head", command: "slot.armor.head" },
+  chest: { script: "Chest", command: "slot.armor.chest" },
+  legs: { script: "Legs", command: "slot.armor.legs" },
+  feet: { script: "Feet", command: "slot.armor.feet" },
+} as const;
+const playerArmorSlots = [
+  [100, slotNames.feet.script], [101, slotNames.legs.script], [102, slotNames.chest.script],
+  [103, slotNames.head.script], [-106, slotNames.offhand.script],
+] as const;
+const equipmentSlot = (key: string) => Object.hasOwn(slotNames, key) ? slotNames[key as keyof typeof slotNames] : undefined;
+const keyPart = (key: string): NbtPathNode => ({kind: "key", key});
+const commandEquipment = new Set([
+  "minecraft:armor_stand", "minecraft:zombie", "minecraft:skeleton", "minecraft:piglin", "minecraft:villager", "minecraft:villager_v2",
+]);
+const mobInventory = new Set(["minecraft:villager", "minecraft:villager_v2", "minecraft:piglin"]);
+const key = (part: NbtPathNode | undefined) => part?.kind === "key" ? part.key : undefined;
+const integer = (tag: NbtTag | undefined) => tag?.type === "int" ? tag.value : undefined;
+const fail = (error: string) => ({success: false as const, error});
+const success = (result: number) => ({success: true as const, result});
+const unsupported = (message: string): never => { throw Error("unsupported entity NBT: " + message); };
+
+function supportedComponent(name: string): boolean {
+  return name === damageKey || virtualComponents.has(name);
+}
+
+function supportedModelData(tag: NbtCompound): boolean {
+  return [...tag.value].every(([name, list]) => modelFields.has(name) && list.type === "list"
+    && list.value.every(entry => entry.type === modelFields.get(name)));
+}
+
+function checkComponentPath(path: readonly NbtPathNode[]): void {
+  for (const [i, step] of path.entries()) {
+    const component = key(path[i + 1]);
+    if (key(step) === "components" && component && !supportedComponent(component)) {
+      unsupported("item component " + component + " cannot be read");
+    }
+    if (step.kind !== "filter") continue;
+    const components = child(step.filter, "components");
+    if (components?.type === "compound" && [...components.value.keys()].some(name => !supportedComponent(name))) {
+      unsupported("item predicate refers to an unavailable component");
+    }
+  }
+}
+
+function container(entity: Entity, field: string): Container {
+  const value = field === "EnderItems" ? entity.getComponent("minecraft:ender_inventory")?.container
+    : entity.getComponent("minecraft:inventory")?.container;
+  return value ?? unsupported(field + " has no accessible Bedrock container on " + entity.typeId);
+}
+
+function entries(inventory: Container) {
+  const values: {slot: number; stack: ItemStack}[] = [];
+  for (let slot = 0; slot < inventory.size; slot++) {
+    const stack = inventory.getItem(slot);
+    if (stack) values.push({slot, stack});
+  }
+  return values;
+}
+
+function equipmentCount(entity: Entity, slot: string, item: string, quantity: string): boolean {
+  if (!/^minecraft:[a-z0-9_]+$/.test(item)) return unsupported("item ID cannot be expressed in hasitem");
+  return !!entity.runCommand(`testfor @s[hasitem={item=${item},location=${slot},quantity=${quantity}}]`).successCount;
+}
+
+/** 'keep air' succeeds for an empty slot and leaves a filled slot intact on the supported types. */
+function emptySlot(entity: Entity, slot: string): boolean {
+  return !!entity.runCommand(`replaceitem entity @s ${slot} 0 keep air`).successCount;
+}
+
+export function entityItems(mappings: readonly (readonly [string, string])[]) {
+  const toBedrock = new Map(mappings);
+  const toJava = new Map(mappings.map(([java, bedrock]) => [bedrock, java]));
+  const bedrockId = (id: string) => toBedrock.get(id.includes(":") ? id : "minecraft:" + id)
+    ?? unsupported("no unambiguous Bedrock item mapping for " + id);
+
+  function stackNbt(stack: ItemStack, slot?: number): NbtCompound {
+    const id = toJava.get(stack.typeId) ?? unsupported("no unambiguous Java item mapping for " + stack.typeId);
+    const stored = stack.getDynamicProperty(custom);
+    const components = typeof stored === "string" ? deserializeStorage(stored) : nbt.compound({});
+    const damage = stack.getComponent("minecraft:durability")?.damage;
+    if (damage) components.value.set(damageKey, nbt.int(damage));
+    return nbt.compound({id: nbt.string(id), count: nbt.int(stack.amount),
+      ...(slot !== undefined && {Slot: nbt.byte(slot)}), ...(components.value.size && {components})});
+  }
+
+  function makeStack(value: NbtTag | undefined, previous?: ItemStack): ItemStack | undefined {
+    if (value === undefined || value.type === "compound" && value.value.size === 0) return;
+    const id = child(value, "id"), count = integer(child(value, "count")) ?? 1;
+    if (value.type !== "compound" || id?.type !== "string" || !Number.isInteger(count) || count < 1 || count > 255
+      || value.value.has("count") && child(value, "count")?.type !== "int"
+      || [...value.value.keys()].some(name => !["id", "count", "Slot", "components"].includes(name))) {
+      return unsupported("expected an item stack compound with an id and a positive integer count");
+    }
+    const type = bedrockId(id.value);
+    const stack = previous?.typeId === type ? previous.clone() : new ItemStack(type);
+    if (count > stack.maxAmount) return unsupported("count exceeds Bedrock maximum stack size");
+    stack.amount = count;
+    const components = child(value, "components");
+    if (components && components.type !== "compound") return unsupported("expected an item components compound");
+    const retained = nbt.compound({});
+    for (const [name, tag] of components?.value ?? []) {
+      if (name === damageKey) {
+        const durability = stack.getComponent("minecraft:durability"), damage = integer(tag);
+        if (!durability || damage === undefined || damage < 0 || damage >= durability.maxDurability) {
+          return unsupported("damage does not fit the Bedrock durability component");
+        }
+        durability.damage = damage;
+      } else if (virtualComponents.has(name) && tag.type === "compound"
+        && (name === "minecraft:custom_data" || supportedModelData(tag))) retained.value.set(name, tag);
+      else return unsupported("item component " + name + " cannot be represented");
+    }
+    if (!components?.value.has(damageKey) && previous?.typeId === type) {
+      const durability = stack.getComponent("minecraft:durability");
+      if (durability) durability.damage = 0;
+    }
+    if (retained.value.size > 0 || typeof stack.getDynamicProperty(custom) === "string") {
+      if (stack.isStackable) return unsupported("Bedrock cannot store custom item data on stackable items");
+      stack.setDynamicProperty(custom, retained.value.size ? serializeStorage(retained) : undefined);
+    }
+    return stack;
+  }
+
+  function readEquipment(entity: Entity, path: readonly NbtPathNode[]): NbtTag[] {
+    const equippable = entity.getComponent("minecraft:equippable");
+    if (equippable) {
+      // Java stores the player's held hotbar stack in Inventory and exposes it as SelectedItem.
+      const player = entity.typeId === "minecraft:player";
+      const name = key(path[0]);
+      if (name !== undefined) {
+        if (player && name === "mainhand") return [];
+        const slot = equipmentSlot(name);
+        if (!slot) return unsupported("this equipment slot is not available");
+        const stack = equippable.getEquipment(slot.script as EquipmentSlot);
+        return stack ? getNbtPath(stackNbt(stack), path.slice(1)) : [];
+      }
+      const gear = nbt.compound({});
+      for (const [name, {script}] of Object.entries(slotNames)) {
+        if (player && name === "mainhand") continue;
+        const stack = equippable.getEquipment(script as EquipmentSlot);
+        if (stack) gear.value.set(name, stackNbt(stack));
+      }
+      return gear.value.size ? getNbtPath(gear, path) : [];
+    }
+
+    const [slotPart, predicate, leaf] = path;
+    const slot = equipmentSlot(key(slotPart) ?? "");
+    const filter = predicate?.kind === "filter" ? predicate.filter : undefined;
+    const id = child(filter, "id");
+    const count = integer(child(filter, "count"));
+    if (!commandEquipment.has(entity.typeId) || !slot || filter?.type !== "compound" || id?.type !== "string"
+      || [...filter.value.keys()].some(name => name !== "id" && name !== "count")
+      || (filter.value.has("count") && (count === undefined || count < 1))
+      || path.length !== 3 || !["id", "count"].includes(key(leaf) ?? "")) {
+      return unsupported("equipment requires equippable or a slot filter with a known id followed by id/count");
+    }
+    const item = bedrockId(id.value);
+    if (toJava.get(item) !== id.value) return [];
+    if (!equipmentCount(entity, slot.command, item, count === undefined ? "1.." : String(count))) return [];
+    if (key(leaf) === "id") return [id];
+    if (count !== undefined) return [nbt.int(count)];
+    let low = 1, high = new ItemStack(item).maxAmount;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (equipmentCount(entity, slot.command, item, `${middle}..`)) low = middle;
+      else high = middle - 1;
+    }
+    return [nbt.int(low)];
+  }
+
+  function read(entity: Entity, path: readonly NbtPathNode[]) {
+    checkComponentPath(path);
+    const source = key(path[0]);
+    const field = source === legacyInventory ? "Inventory" : source;
+    const parts = path.slice(1);
+    if (field === "equipment") return readEquipment(entity, parts);
+    const legacySlots = legacyEquipmentSlots.get(field ?? "");
+    if (legacySlots) {
+      if (!commandEquipment.has(entity.typeId)) return unsupported("legacy equipment has no verified Bedrock slots on this type");
+      const [selection, ...rest] = parts;
+      if (selection?.kind === "filter" && child(selection.filter, "id")) {
+        return legacySlots.flatMap(name => readEquipment(entity, [keyPart(name), selection, ...rest]));
+      }
+      const empty = (name: string) => {
+        if (!emptySlot(entity, equipmentSlot(name)!.command)) {
+          return unsupported("a filled legacy equipment slot needs an id predicate to be read");
+        }
+        return nbt.compound({});
+      };
+      if (selection?.kind === "index") {
+        const name = legacySlots.at(selection.index);
+        return name ? getNbtPath(empty(name), rest) : [];
+      }
+      return getNbtPath(nbt.list("compound", legacySlots.map(empty)), parts);
+    }
+    if (field === "Item" || field === "SelectedItem") {
+      if (entity.typeId === "minecraft:player" && field === "SelectedItem") {
+        const stack = container(entity, "Inventory").getItem((entity as Player).selectedSlotIndex);
+        return stack ? getNbtPath(stackNbt(stack), parts) : [];
+      }
+      if (field !== "Item" || entity.typeId !== "minecraft:item") return unsupported(field + " has no supported Bedrock entity representation on " + entity.typeId);
+      const item = entity.getComponent("minecraft:item")?.itemStack;
+      return item ? getNbtPath(stackNbt(item), parts) : [];
+    }
+    const player = entity.typeId === "minecraft:player";
+    if (!field || !(player || field === "Inventory" && mobInventory.has(entity.typeId))) {
+      return unsupported("no Java-format " + field + " projection for " + entity.typeId);
+    }
+    const contents = entries(container(entity, field));
+    if (player && source === legacyInventory) {
+      const gear = entity.getComponent("minecraft:equippable") ?? unsupported("legacy player Inventory needs readable armor and offhand slots");
+      for (const [slot, equipment] of playerArmorSlots) {
+        const stack = gear.getEquipment(equipment as EquipmentSlot);
+        if (stack) contents.push({slot, stack});
+      }
+    }
+    return getNbtPath(nbt.list("compound", contents.map(({slot, stack}) => stackNbt(stack, player ? slot : undefined))), parts);
+  }
+
+  function update(root: NbtCompound, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): number {
+    if (value === undefined) return removeNbtPath(root, path);
+    if (!merge) return setNbtPath(root, path, value);
+    const current = getNbtPath(root, path)[0];
+    if (current?.type === "compound" && value.type === "compound") return Number(mergeNbt(current, value));
+    return setNbtPath(root, path, value);
+  }
+
+  function writeEquipment(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean) {
+    let name = key(path[1]);
+    if (path.length === 1 && merge && value?.type === "compound" && value.value.size === 1) {
+      [name, value] = [...value.value][0]!;
+      path = [...path, {kind: "key", key: name}];
+    }
+    const slot = name && equipmentSlot(name);
+    if (!name || !slot) return unsupported("equipment writes need one named hand or armor slot");
+    const equippable = entity.getComponent("minecraft:equippable");
+    if (equippable) {
+      const stack = equippable.getEquipment(slot.script as EquipmentSlot);
+      const root = nbt.compound({equipment: nbt.compound(stack ? {[name]: stackNbt(stack)} : {})});
+      const changed = update(root, path, value, merge);
+      if (!changed) return fail("nothing changed");
+      const after = child(child(root, "equipment"), name);
+      if (!equippable.setEquipment(slot.script as EquipmentSlot, makeStack(after, path.length > 2 ? stack : undefined))) {
+        return fail("Bedrock rejected the equipment");
+      }
+      return success(merge ? 1 : changed);
+    }
+    if (!commandEquipment.has(entity.typeId) || path.length !== 2 || child(value, "components")) {
+      return unsupported("replaceitem supports assigning a complete component-free slot on tested mobs");
+    }
+    const stack = makeStack(value);
+    if (!stack) {
+      if (emptySlot(entity, slot.command)) return fail("nothing changed");
+      if (merge) return unsupported("merging an empty compound does not remove equipment");
+      const cleared = entity.runCommand(`replaceitem entity @s ${slot.command} 0 air`);
+      return cleared.successCount && emptySlot(entity, slot.command) ? success(1) : fail("Bedrock rejected clearing equipment");
+    }
+    if (equipmentCount(entity, slot.command, stack.typeId, String(stack.amount))) {
+      return unsupported("hasitem cannot determine whether equipment with the same id/count already has components");
+    }
+    const mode = merge ? " keep" : "";
+    const replaced = entity.runCommand(`replaceitem entity @s ${slot.command} 0${mode} ${stack.typeId} ${stack.amount}`);
+    if (!replaced.successCount && merge) return unsupported("merging into an occupied slot needs an equipment read API");
+    if (!replaced.successCount || !equipmentCount(entity, slot.command, stack.typeId, String(stack.amount))) {
+      return fail("Bedrock rejected the equipment");
+    }
+    return success(1);
+  }
+
+  function write(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean) {
+    checkComponentPath(path);
+    const source = key(path[0]);
+    const field = source === legacyInventory ? "Inventory" : source;
+    if (source === legacyInventory) path = [keyPart("Inventory"), ...path.slice(1)];
+    if (field === "Item") {
+      if (entity.typeId !== "minecraft:item" || path.length !== 1 || value !== undefined) {
+        return unsupported("only whole Item removal on a dropped item preserves Java's removal effect");
+      }
+      entity.remove();
+      return success(1);
+    }
+    if (field === "equipment") return writeEquipment(entity, path, value, merge);
+    const legacySlots = legacyEquipmentSlots.get(field ?? "");
+    if (legacySlots) {
+      if (!commandEquipment.has(entity.typeId)) return unsupported("legacy equipment has no verified Bedrock slots on this type");
+      const selection = path[1];
+      let name: string | undefined;
+      if (selection?.kind === "index" && path.length === 2 && value) {
+        name = legacySlots.at(selection.index);
+        if (!name) return fail("nothing changed");
+      } else if (path.length === 1 && value?.type === "list" && value.value.length === legacySlots.length) {
+        const entries = value.value;
+        const changed = legacySlots.flatMap((slot, index) => {
+          const tag = entries[index]!;
+          if (tag.type === "compound" && tag.value.size === 0 && emptySlot(entity, equipmentSlot(slot)!.command)) return [];
+          return [{slot, tag}];
+        });
+        if (!changed.length) return fail("nothing changed");
+        if (changed.length !== 1) return unsupported("changing multiple legacy equipment slots has no atomic Bedrock operation");
+        ({slot: name, tag: value} = changed[0]!);
+      } else return unsupported("legacy equipment writes need a complete indexed stack or fixed-length list");
+      return writeEquipment(entity, [keyPart("equipment"), keyPart(name)], value, false);
+    }
+    if (field !== "Inventory" || !mobInventory.has(entity.typeId)) return unsupported("no writable Java inventory on " + entity.typeId);
+    const inventory = container(entity, field);
+    const before = entries(inventory);
+    const original = before.map(({stack}) => stackNbt(stack));
+    const root = nbt.compound({Inventory: nbt.list("compound", original)});
+    const changed = update(root, path, value, merge);
+    if (!changed) return fail("nothing changed");
+    const after = child(root, field);
+    if (after && (after.type !== "list" || after.value.length > inventory.size)) {
+      return unsupported("Inventory must be a list fitting the Bedrock container");
+    }
+    const sources = new Map(original.map((entry, index) => [entry, before[index]!.stack]));
+    const next = after?.value.map(entry => {
+      if (entry.type !== "compound" || entry.value.has("Slot") || !entry.value.has("id")) return unsupported("mob Inventory needs item stacks without Slot");
+      const old = sources.get(entry);
+      // Keep unrelated native data attached to untouched entries and partial edits.
+      if (old && equalNbt(stackNbt(old), entry)) return old;
+      return makeStack(entry, path.length > 2 ? old : undefined);
+    }) ?? [];
+    const snapshot = new Map(before.map(({slot, stack}) => [slot, stack]));
+    const touched: number[] = [];
+    try {
+      for (let slot = 0; slot < inventory.size; slot++) {
+        if (snapshot.get(slot) === next[slot]) continue;
+        inventory.setItem(slot, next[slot]);
+        touched.push(slot);
+      }
+    } catch (error) {
+      for (const slot of touched.reverse()) inventory.setItem(slot, snapshot.get(slot));
+      throw error;
+    }
+    return success(merge ? 1 : changed);
+  }
+
+  return {read, write};
+}

@@ -10,7 +10,7 @@ import { setNbtPath } from "./nbt-mutation.ts";
 import type { Frame, Outcome, RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
-import { matchVirtualEntityPath, unsupportedEntityCondition, unsupportedEntityWrite, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
+import { matchVirtualEntityPath, unsupportedEntityCondition, unsupportedEntityWrite, unsupportedItemTarget, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
 
 type Store = (outcome: ExecutionResult) => void;
 export interface ExecuteBranch {
@@ -192,7 +192,7 @@ export function entityConditionRejection(step: ExecuteStep): string | undefined 
   if ((step.kind !== "if" && step.kind !== "unless") || step.nodes[0]?.name !== "data" || step.nodes[1]?.name !== "entity") return;
   const path = step.nodes[3]?.value;
   if (path?.kind !== "nbtPath") return;
-  const reason = unsupportedEntityCondition(path.path);
+  const reason = unsupportedItemTarget(path.path, step.nodes[2]?.value) ?? unsupportedEntityCondition(path.path);
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
 

@@ -794,3 +794,13 @@ Java 26.3 の [entity-nbt-fields の正解](../scenarios/datapack/entity-nbt-fie
 表のキーは Java で書いた値を `execute if data entity` で照合できた。BDS では各書き込みと照合が未対応として失敗した。読み書き口の判断は固定版の Script API 型定義と、[先行調査](research/data-entity-nbt.md#be-での手段) の範囲に基づく。AI や無敵などを保持値にすると条件だけ成立して物理・行動が異なるため、これらのキーは理由付きで診断する。
 
 BDS のバニラ個体を直接調べると、オオカミの `minecraft:on_sit`・`minecraft:on_stand`・`minecraft:become_sitting`、タラの `minecraft:from_bucket`、ピグリンの `minecraft:stop_zombification` は、`triggerEvent` が未登録のイベントとして拒否した。これらの種類では `minecraft:is_sitting`、`minecraft:from_bucket`、`minecraft:immunity_to_zombification` も `getProperty` が値を返さず、`setProperty` が未定義として拒否した。対照に使ったオオカミとピグリンの `minecraft:entity_spawned` は成功した。
+
+## エンティティの装備・インベントリ・アイテムの NBT（#382）
+
+Java 26.3 と BDS 1.26.66.1 の [装備・インベントリシナリオ](../scenarios/datapack/entity-item-nbt.json) では、防具立てのメインハンドの個数と頭装備の ID、村人の `Inventory` の要素照合・変更・削除、複数要素の storage への追加が一致した。耐久値と `minecraft:custom_data`、`minecraft:custom_model_data` も Java の記録と一致した。float の `12.7f` は Java の保存値 12.699999809265137 と一致し、倍率10の読み取り結果は126だった。BDS では耐久値を実際のスタックに適用し、後者の2成分を非スタック品の動的プロパティに保存した。スタック可能なリンゴへの動的プロパティ設定は BDS が拒否した。モデルデータは NBT としての保持のみを検証した。
+
+[実機テスト](../packages/runtime-host/src/item-nbt.servers.test.ts) では、防具立て、ゾンビ、スケルトン、ピグリン、村人に `minecraft:equippable` がなかった。5種類すべてで `replaceitem` 後のメインハンドを `hasitem` で照合できた。3種類のトロッコではコマンドが成功件数1を返しても、その照合は0だった。村人とピグリンには8スロットのインベントリがあった。BDS の GameTest プレイヤーでは装備コンポーネントがあり、選択中ホットバー、インベントリのスロット、エンダーチェストのスタックを読み返せた。同じプレイヤーの防具・オフハンドを旧版の `Inventory` パスで照合し、現行版の `Inventory` はホットバーだけが入った状態で要素数1になった。試験用に足元へ新規生成したリンゴは100 tick 以内に拾われた。
+
+同テストで、Java は落下アイテムの `Item.count` を個体の UUID、タグ、`PickupDelay:32767s` を保ったまま更新し、`remove Item` で個体を消した。BDS では `itemStack` の取得値を変更しても元の個体は変わらず、`spawnItem` で作り直した個体には別 ID が付き、タグは明示的にコピーする必要があった。BDS ではスタックの個数・保持成分の読み取りと、個体が消える削除を確認した。Java の額縁は `remove Item` 後も残った。BDS の額縁はエンティティとして召喚できず、`frame` ブロックにスタックを公開する Script コンポーネントはなかった。
+
+Java 1.21.4 では、防具立ての `HandItems` と `ArmorItems` は空の複合体を含む固定長リストだった。同テストでは ID 照合から個数を読み、片手に装備した状態から手リストを空にし、再適用時の失敗と頭装備の負インデックスへの書き込みを BDS と照合した。BDS の `replaceitem … keep air` は装備が空の場合に成功し、装備中のスロットを変化させずに失敗した。

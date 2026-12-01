@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { blockEntities, CommandParser, deserializeCommandIR, nbtTextRuntimeReason, MappingLookup, nbt, nbtToPlain, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
+import { blockEntities, CommandParser, deserializeCommandIR, nbtTextRuntimeReason, MappingLookup, nbt, nbtToPlain, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
 import { expect, it } from "vitest";
-import { deferredReads, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
+import { compileRuntimeChain, deferredReads, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
 import { JavaWorld } from "./java-world.ts";
@@ -117,6 +117,28 @@ it("reports native, runtime and unsupported chains at their Java coordinates", (
 });
 
 const entities = (amount: string) => ({ type: "argument" as const, parser: "minecraft:entity", properties: { type: "entities", amount } });
+it("runs native equipment probes and Item removal in the writable phase", () => {
+  const path: CommandTreeNode = {type: "argument", parser: "minecraft:nbt_path", executable: true};
+  const selector: CommandTreeNode = {...entities("single"), children: {path}};
+  const entity: CommandTreeNode = {type: "literal", children: {target: selector}};
+  const operation: CommandTreeNode = {type: "literal", children: {entity}};
+  const parser = new CommandParser({type: "root", children: {
+    data: {type: "literal", children: {get: operation, remove: operation}},
+    execute: {type: "literal", children: {if: {type: "literal", children: {data: operation}}}},
+  }}, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const compile = (command: string) => compileRuntimeChain([{
+    command, dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south",
+    auto: true, conditional: false, trackOutput: false,
+  }], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", new RuntimeState(), new Map());
+  expect(compile("data get entity @s equipment.mainhand{id:'minecraft:feather'}.count")).toMatchObject({deferred: "nbt"});
+  expect(compile("execute if data entity @s equipment.mainhand{id:'minecraft:feather'}.id")).toMatchObject({deferred: "nbt"});
+  expect(compile("data remove entity @s Item")).toMatchObject({deferred: "nbt"});
+  expect(compile("data get entity @s Item.count")).toMatchObject({deferred: false});
+});
+
 const readTree: CommandTreeNode = { type: "root", children: {
   function: { type: "literal", children: { name: { type: "argument", parser: "minecraft:function", executable: true } } },
   kill: { type: "literal", children: { targets: { ...entities("multiple"), executable: true } } },

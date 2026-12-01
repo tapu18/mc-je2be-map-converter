@@ -1,8 +1,9 @@
-import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
+import type { ArgumentValue, NbtPathNode, TextFormat } from "../../command/arguments.ts";
 import { nbt, type NbtTag } from "../../nbt/nbt.ts";
 import { dimensionId, type EntityTransform, type ExecutionHost, type Position, type Rotation, type RuntimeEntity } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
+import { legacyEquipmentSlots, legacyInventory } from "./equipment.ts";
 import { entityFieldPath, entityFieldRejection, entityFields, entityFieldValue, isEntityField, updateEntityField, type EntityField, type EntityFieldUpdate } from "./fields.ts";
 
 /**
@@ -16,6 +17,30 @@ type TransformKey = typeof transformKeys[number];
 const isTransformKey = (key: string): key is TransformKey => (transformKeys as readonly string[]).includes(key);
 const isFallDistance = (key: string) => key === "FallDistance" || key === "fall_distance";
 const fallDistanceReason = "physical fall distance is unavailable in the Bedrock Script API";
+const itemKeys = new Set(["equipment", "Inventory", legacyInventory, "EnderItems", "SelectedItem", "Item"]);
+const itemDiagnostics = new Map([
+  ["HandItems", "HandItems is a legacy field replaced by equipment in Java 1.21.5"],
+  ["ArmorItems", "ArmorItems is a legacy field replaced by equipment in Java 1.21.5"],
+  ["ArmorDropChances", "Bedrock has no per-entity equipment drop chance API"],
+  ["HandDropChances", "Bedrock has no per-entity equipment drop chance API"],
+  ["drop_chances", "Bedrock has no per-entity equipment drop chance API"],
+  ["DisabledSlots", "Bedrock has no Java armor stand DisabledSlots bitmask"],
+  ["PickupDelay", "Bedrock does not expose the dropped item's pickup delay"],
+]);
+const droppedItemWriteReason = "Bedrock cannot write an item stack in place or preserve identity and pickup delay by respawning it";
+
+export function itemPathKey(path: readonly NbtPathNode[] | undefined): string | undefined {
+  const first = path?.[0];
+  if (first?.kind === "key" && (itemKeys.has(first.key) || legacyEquipmentSlots.has(first.key))) return first.key;
+}
+
+export function unsupportedItemTarget(path: readonly NbtPathNode[] | undefined, target: ArgumentValue | undefined): string | undefined {
+  if (itemPathKey(path) !== "Item" || target?.kind !== "selector") return;
+  if (target.selector.arguments.some(({key, value, negated}) => key === "type" && !negated && value.kind === "resource"
+    && /^(?:minecraft:)?(?:glow_)?item_frame$/.test(value.id))) {
+    return "Bedrock represents item frames as blocks and exposes no frame Item component";
+  }
+}
 
 export type VirtualRead = {ok: true; value: NbtTag} | {ok: false; error: string};
 
@@ -24,6 +49,8 @@ export function unsupportedEntityPath(path: readonly NbtPathNode[] | undefined, 
   if (!path) return "reading an entity's whole NBT is not supported";
   const [first, second, ...rest] = path;
   if (first?.kind === "key" && isFallDistance(first.key)) return `${first.key}: ${fallDistanceReason}`;
+  if (first?.kind === "key" && itemDiagnostics.has(first.key)) return `${first.key}: ${itemDiagnostics.get(first.key)}`;
+  if (itemPathKey(path)) return;
   if (first?.kind === "key") {
     const reason = entityFieldRejection(first.key, false);
     if (reason) return reason;
@@ -64,14 +91,20 @@ function rootValue(host: ExecutionHost | undefined, entity: RuntimeEntity, key: 
 export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined, remove = false): string | undefined {
   const [first, second, ...rest] = path ?? [];
   if (first?.kind === "key" && isFallDistance(first.key)) return fallDistanceReason;
+  if (first?.kind === "key" && itemDiagnostics.has(first.key)) return itemDiagnostics.get(first.key);
+  const item = itemPathKey(path);
+  if (item === "Item") return remove && !second ? undefined : droppedItemWriteReason;
+  if (item && legacyEquipmentSlots.has(item) && remove) return "removing a legacy equipment list or its elements is unsupported";
+  if (item === "SelectedItem" || item === "EnderItems") return "Java player NBT cannot be modified";
+  if (item) return;
   if (first?.kind === "key") {
     const reason = entityFieldRejection(first.key, true);
     if (reason) return reason;
     if (isEntityField(first.key) && entityFieldPath(first.key, path!.slice(1), true)) return;
   }
-  if (remove) return "removable paths are CustomName, Tags (including list elements), Fire, and armor stand Invisible";
+  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible, supported inventory entries and dropped Item";
   if (first?.kind !== "key" || !isTransformKey(first.key) || rest.length || (second && second.kind !== "index" && second.kind !== "all")) {
-    return "writable fields are Pos, Rotation, Motion, Tags, CustomName, Fire, and armor stand Invisible";
+    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, armor stand Invisible, and supported equipment and inventory paths";
   }
 }
 
@@ -90,6 +123,14 @@ export function writeVirtualEntity(
   textFormat?: TextFormat,
 ): ExecutionResult {
   if (entity.type === "minecraft:player") return fail("player NBT cannot be modified");
+  if (writes.some(({path}) => itemPathKey(path))) {
+    const entry = writes[0];
+    if (writes.length !== 1 || !entry) return fail("unsupported entity NBT: mixed-field item merges cannot be applied atomically");
+    const reason = unsupportedEntityWrite(entry.path, entry.value === undefined);
+    if (reason) return fail(`unsupported entity NBT: ${reason}`);
+    return host?.writeEntityItemNbt?.(entity.id, entry.path, entry.value, merge)
+      ?? fail("unsupported entity NBT: host cannot update item fields");
+  }
   const transform: EntityTransform = {};
   const fields: EntityFieldUpdate = {};
   let changed = 0;
@@ -158,9 +199,12 @@ export function unsupportedEntityCondition(path: readonly NbtPathNode[]): string
   const [first, ...rest] = path;
   if (first?.kind !== "filter" || first.filter.type !== "compound") return unsupportedEntityPath(path);
   for (const key of first.filter.value.keys()) {
-    const reason = unsupportedEntityPath([{kind: "key", key}], key);
+    const field = [{kind: "key", key}] as const;
+    if (itemPathKey(field)) return `${key}: start the condition path with the item field`;
+    const reason = unsupportedEntityPath(field, key);
     if (reason) return reason;
   }
+  if (itemPathKey(rest)) return "start the condition path with the item field";
   if (rest.length) return unsupportedEntityPath(rest);
 }
 
@@ -168,6 +212,8 @@ type VirtualMatches = {ok: true; values: NbtTag[]} | Extract<VirtualRead, {ok: f
 
 /** Read the matches for a supported path. Only ordinary absence produces an empty list. */
 export function matchVirtualEntityPath(host: ExecutionHost | undefined, entity: RuntimeEntity, path: readonly NbtPathNode[], textFormat?: TextFormat): VirtualMatches {
+  if (itemPathKey(path)) return host?.readEntityItemNbt?.(entity.id, path)
+    ?? {ok: false, error: "unsupported entity NBT: host cannot read item fields"};
   const [first, ...rest] = path;
   if (first?.kind === "filter" && first.filter.type === "compound") {
     const root = nbt.compound({});

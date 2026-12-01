@@ -7,6 +7,7 @@ import { dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLi
 import type { CommandResult } from "../../core/src/runtime/index.ts";
 import { applyEntityFields, applyTransform, entityMotion, entityRotation, javaUuid, readEntityField } from "./entity-nbt.ts";
 import { blockNbtStore, readBlockNbt } from "./block-nbt.ts";
+import { entityItems } from "./item-nbt.ts";
 
 export type HostError = { kind: "unloaded" | "out-of-bounds" | "absent" | "invalid" | "exception" | "unsupported"; message: string };
 export type HostResult<T> = { ok: true; value: T } | { ok: false; error: HostError };
@@ -72,6 +73,7 @@ export type SessionOptions = {
    */
   failUndelegated?: boolean;
   warn?: (message: string) => void;
+  itemIds?: readonly (readonly [string, string])[];
 };
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
@@ -115,7 +117,8 @@ function executeNative(context: ExecutionContext, native: NonNullable<ReturnType
     : {success: false, error: "native command failed"};
 }
 
-function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>): ExecutionHost {
+function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemIds: NonNullable<SessionOptions["itemIds"]>): ExecutionHost {
+  const items = entityItems(itemIds);
   return {
     entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities().map(entity => {
       const {x, y, z} = entity.location;
@@ -155,6 +158,22 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>): Exec
         applyTransform(entity, transform);
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    readEntityItemNbt: (id, path) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        return items.read(entity, path);
+      });
+      return result.ok ? {ok: true, values: result.value} : {ok: false, error: result.error.message};
+    },
+    writeEntityItemNbt: (id, path, value, merge) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        return items.write(entity, path, value, merge);
+      });
+      return result.ok ? result.value : {success: false, error: result.error.message};
     },
     readBlockNbt: (dimension, position) => {
       const result = attempt(() => readBlockNbt(bedrockDimension(dimension), position));
@@ -250,7 +269,7 @@ export class RuntimeSession {
       const native = resolveNative?.(source);
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
-    });
+    }, options.itemIds ?? []);
   }
   get isConsistent(): boolean { return this.consistent; }
   /**

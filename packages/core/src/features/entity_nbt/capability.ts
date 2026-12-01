@@ -2,7 +2,8 @@ import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
 import { entityTarget } from "../../runtime/context.ts";
-import { unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
+import { itemPathKey, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
+import { legacyEquipmentSlots } from "./equipment.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
 export interface EntityNbtRead { kind: "get" | "storage"; target: ParsedNode; path?: ParsedNode }
@@ -24,7 +25,8 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   const unsupported = (reason: string): EntityNbtForm => ({status: "unsupported", reason});
   const readable = (kind: EntityNbtRead["kind"], target: ParsedNode | undefined, path: ParsedNode | undefined): EntityNbtForm => {
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
-    const reason = unsupportedEntityPath(path?.value?.kind === "nbtPath" ? path.value.path : undefined, text(ir, path));
+    const nbtPath = path?.value?.kind === "nbtPath" ? path.value.path : undefined;
+    const reason = unsupportedItemTarget(nbtPath, target.value) ?? unsupportedEntityPath(nbtPath, text(ir, path));
     return reason ? unsupported(reason) : {status: "runtime", read: {kind, target, ...(path ? {path} : {})}};
   };
   if (nodes[1]?.name === "entity") {
@@ -32,6 +34,9 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
     const target = nodes[2];
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
     if (op === "merge" && nodes[3]?.value?.kind === "nbt" && nodes[3].value.value.type === "compound") {
+      if (nodes[3].value.value.value.size > 1 && [...nodes[3].value.value.value.keys()].some(key => itemPathKey([{kind: "key", key}]))) {
+        return unsupported("mixed-field item merges cannot be applied atomically");
+      }
       for (const key of nodes[3].value.value.value.keys()) {
         const reason = unsupportedEntityWrite([{kind: "key", key}]);
         if (reason) return unsupported(reason.startsWith(`${key}:`) ? reason : `${key}: ${reason}`);
@@ -39,11 +44,11 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
       return {status: "runtime", write: "merge", target};
     }
     if (op === "remove" && nodes[3]?.value?.kind === "nbtPath") {
-      const reason = unsupportedEntityWrite(nodes[3].value.path, true);
+      const reason = unsupportedItemTarget(nodes[3].value.path, target.value) ?? unsupportedEntityWrite(nodes[3].value.path, true);
       return reason ? unsupported(reason) : {status: "runtime", write: "remove", target};
     }
     if (op === "modify" && nodes[4]?.name === "set" && nodes[3]?.value?.kind === "nbtPath") {
-      const reason = unsupportedEntityWrite(nodes[3].value.path);
+      const reason = unsupportedItemTarget(nodes[3].value.path, target.value) ?? unsupportedEntityWrite(nodes[3].value.path);
       if (reason) return unsupported(reason);
       if (nodes[5]?.name === "value") return {status: "runtime", write: "set", target};
       if (nodes[5]?.name === "from") {
@@ -74,4 +79,16 @@ export function assessEntityNbt(input: CapabilityInput): CapabilityResult {
   const form = entityNbtForm(input.ir);
   if (form?.status === "runtime") return {status: "runtime", reason: "virtual entity NBT", warnings: [], requiredContext: []};
   return {status: "unsupported", reason: form?.reason ?? "not an entity NBT command", warnings: [], requiredContext: []};
+}
+
+/** Equipment reads can use native slot probes, which need the same writable phase as NBT writes. */
+export function entityNbtNeedsWritablePhase(ir: CommandIR): boolean {
+  const equipmentRead = (path: ParsedNode | undefined) => {
+    const key = path?.value?.kind === "nbtPath" ? itemPathKey(path.value.path) : undefined;
+    return key === "equipment" || (key !== undefined && legacyEquipmentSlots.has(key));
+  };
+  const form = entityNbtForm(ir);
+  if (form?.status === "runtime" && ("write" in form || equipmentRead(form.read.path))) return true;
+  return ir.context.some(step => (step.kind === "if" || step.kind === "unless")
+    && step.nodes[0]?.name === "data" && step.nodes[1]?.name === "entity" && equipmentRead(step.nodes[3]));
 }
