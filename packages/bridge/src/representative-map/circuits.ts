@@ -170,6 +170,7 @@ export const circuitSection: Section = {
       [`${fn}/finish`]: [
         `setblock ${at(completion)} minecraft:gold_block`,
         `setblock ${at(exit)} minecraft:air`,
+        `fill 2 ${walk} 53 2 ${walk + 1} 53 minecraft:air`,
         "scoreboard players set stage repr_stage 3",
       ],
     },
