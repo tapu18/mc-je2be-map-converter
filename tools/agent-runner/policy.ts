@@ -28,6 +28,7 @@ export interface PullRequest {
 }
 
 export interface WorkflowRun {
+  databaseId?: number;
   headSha: string;
   event: string;
   status: string;
@@ -113,10 +114,12 @@ export function canMerge(issue: Issue, pr: PullRequest, base: string, runs: Work
     : check.state === 'SUCCESS');
 }
 
-// A missing result is not evidence of a healthy base. Cancelled runs do not supersede
-// the most recent completed, non-cancelled push run.
+// Runs are newest first and belong to one branch. A newer push can supersede
+// a cancellation even while its own CI is still pending.
 export function latestBaseRun(runs: WorkflowRun[]): WorkflowRun | undefined {
-  return runs.find(run => run.event === 'push' && run.status === 'completed' && run.conclusion !== 'cancelled');
+  const latestPush = runs.findIndex(run => run.event === 'push');
+  return runs.find((run, index) => run.event === 'push' && run.status === 'completed' &&
+    (run.conclusion !== 'cancelled' || index === latestPush));
 }
 
 export function baseAllowsMerge(runs: WorkflowRun[], baseChanges: string[], prChanges: string[]): boolean {
