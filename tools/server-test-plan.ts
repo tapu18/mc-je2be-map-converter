@@ -6,6 +6,7 @@ import { repoRoot } from "../packages/bridge/src/paths.ts";
 import { assign } from "./server-test-groups.ts";
 
 const scenariosPerJob = 12;
+const bridgeFilesPerJob = 12;
 type Quarantine = { files: Record<string, number>; scenarios: Record<string, number> };
 type ServerJob = { name: string; group: string; files: string[]; scenarios: string[]; quarantine: boolean };
 
@@ -45,8 +46,11 @@ export function planServerTests(
     for (const [group, paths] of files) {
       const selected = paths.filter((path) => Object.hasOwn(quarantine.files, path) === isolated
         && (all || changed?.some((edit) => pocFamily(edit) !== undefined && pocFamily(edit) === pocFamily(path))));
-      if (selected.length) {
-        jobs.push({ name: isolated ? `quarantine-${group}` : group, group, files: selected, scenarios: [], quarantine: isolated });
+      const filesPerJob = group === "bridge" ? bridgeFilesPerJob : selected.length;
+      const prefix = isolated ? `quarantine-${group}` : group;
+      for (let start = 0; start < selected.length; start += filesPerJob) {
+        const name = group === "bridge" ? `${prefix}-${start / filesPerJob + 1}` : prefix;
+        jobs.push({ name, group, files: selected.slice(start, start + filesPerJob), scenarios: [], quarantine: isolated });
       }
     }
     const selected = scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated
