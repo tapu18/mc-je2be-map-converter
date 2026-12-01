@@ -13,7 +13,7 @@ import { createDataPack, waitBedrockTicks } from "../poc-kit.ts";
 import { observeBedrockEffects, observeJavaEffects } from "./effects.ts";
 import { loadScenarioDatapack, startScenarioJava, type ScenarioJavaVersion } from "./datapack.ts";
 import { normalizeBedrock, normalizeJava, type BedrockBlockMapper, type RawBlock, type RawEntity, type RawScores } from "./normalize.ts";
-import type { Action, NormalizedState, Scenario, ScenarioCommandBlock, Vec3 } from "./types.ts";
+import type { Action, NormalizedState, Observe, Scenario, ScenarioCommandBlock, Vec3 } from "./types.ts";
 
 const FACING_TO_BE: Record<ScenarioCommandBlock["facing"], BeFacing> = { down: 0, up: 1, north: 2, south: 3, west: 4, east: 5 };
 
@@ -76,36 +76,40 @@ export async function runJava(s: Scenario, version?: ScenarioJavaVersion): Promi
       } else await javaAction(java, a, log);
     }
     for (const a of s.play ?? []) await javaAction(java, a, log);
-    const entityEffects = s.observe.entityEffects && await observeJavaEffects(java, s.observe.entityEffects, log);
-    const dump = await java.dump({
-      scores: !!(s.observe.scores || s.observe.entityScores),
-      storage: !!s.observe.storage,
-      entities: !!(s.observe.entityTags || s.observe.entityPoses),
-    });
-    const blocks = [];
-    for (const b of s.observe.blocks ?? []) {
-      const [from, to] = blockRange(b);
-      blocks.push(...((await java.dump({ blocks: { from, to } })).blocks ?? []));
-    }
-    const entities = dump.entities?.map((e) => {
-      const name = (e.nbt as { CustomName?: string | { text?: string } }).CustomName;
-      const scores = Object.fromEntries((s.observe.entityScores ?? []).flatMap((id) => {
-        const score = dump.scores?.find((o) => o.objective === id)?.scores.find((row) => row.participant === e.id)?.score;
-        return score === undefined ? [] : [[id, score]];
-      }));
-      return { ...e, nameTag: typeof name === "string" ? name : name?.text ?? "", scores };
-    });
-    const state = normalizeJava(s.observe, {
-      ...(dump.scores ? { scores: dump.scores } : {}),
-      ...(dump.storage ? { storage: dump.storage } : {}),
-      ...(entities ? { entities } : {}),
-      blocks,
-    });
-    if (entityEffects) state.entityEffects = entityEffects;
-    return { state, log };
+    return { state: await observeJava(java, s.observe, log), log };
   } finally {
     await java.stop();
   }
+}
+
+export async function observeJava(java: JavaServer, observe: Observe, log: string[]): Promise<NormalizedState> {
+  const entityEffects = observe.entityEffects && await observeJavaEffects(java, observe.entityEffects, log);
+  const dump = await java.dump({
+    scores: !!(observe.scores || observe.entityScores),
+    storage: !!observe.storage,
+    entities: !!(observe.entityTags || observe.entityPoses),
+  });
+  const blocks = [];
+  for (const b of observe.blocks ?? []) {
+    const [from, to] = blockRange(b);
+    blocks.push(...((await java.dump({ blocks: { from, to } })).blocks ?? []));
+  }
+  const entities = dump.entities?.map((e) => {
+    const name = (e.nbt as { CustomName?: string | { text?: string } }).CustomName;
+    const scores = Object.fromEntries((observe.entityScores ?? []).flatMap((id) => {
+      const score = dump.scores?.find((o) => o.objective === id)?.scores.find((row) => row.participant === e.id)?.score;
+      return score === undefined ? [] : [[id, score]];
+    }));
+    return { ...e, nameTag: typeof name === "string" ? name : name?.text ?? "", scores };
+  });
+  const state = normalizeJava(observe, {
+    ...(dump.scores ? { scores: dump.scores } : {}),
+    ...(dump.storage ? { storage: dump.storage } : {}),
+    ...(entities ? { entities } : {}),
+    blocks,
+  });
+  if (entityEffects) state.entityEffects = entityEffects;
+  return state;
 }
 
 // ---- 変換 ----
@@ -228,27 +232,31 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
         if (res.result?.successCount !== 1) throw new ScenarioError(`bedrock: structure load ${load.id}: ${JSON.stringify(res)}`);
       }
     }
-    const observe = async <T>(op: string, args: Record<string, unknown> = {}): Promise<T> => {
-      const response = await bds.request<T>(op, args);
-      if (!response.ok || response.result === undefined) throw new ScenarioError(`bedrock observation failed: ${op}: ${response.error ?? "no result"}`);
-      return response.result;
-    };
-    const entityEffects = s.observe.entityEffects
-      ? await observeBedrockEffects(bds, s.observe.entityEffects)
-      : undefined;
-    const scores = s.observe.scores ? await observe<RawScores[]>("scores") : undefined;
-    const blocks: RawBlock[] = [];
-    for (const b of s.observe.blocks ?? []) {
-      const [from, to] = blockRange(b);
-      blocks.push(...await observe<RawBlock[]>("blocks", { from, to }));
-    }
-    const entities = s.observe.entityTags || s.observe.entityPoses ? await observe<RawEntity[]>("entities", { scoreObjectives: s.observe.entityScores ?? [] }) : undefined;
-    const state = normalizeBedrock(s.observe, { ...(scores ? { scores } : {}), blocks, ...(entities ? { entities } : {}) }, mapBlock);
-    if (entityEffects) state.entityEffects = entityEffects;
-    return { state, log };
+    return { state: await observeBedrock(bds, s.observe, mapBlock), log };
   } finally {
     await bds.stop();
     rmSync(pack.dir, { recursive: true, force: true });
     if (converted) rmSync(converted.work, { recursive: true, force: true });
   }
+}
+
+export async function observeBedrock(bds: BedrockServer, spec: Observe, mapBlock?: BedrockBlockMapper): Promise<NormalizedState> {
+  const observe = async <T>(op: string, args: Record<string, unknown> = {}): Promise<T> => {
+    const response = await bds.request<T>(op, args);
+    if (!response.ok || response.result === undefined) throw new ScenarioError(`bedrock observation failed: ${op}: ${response.error ?? "no result"}`);
+    return response.result;
+  };
+  const entityEffects = spec.entityEffects
+    ? await observeBedrockEffects(bds, spec.entityEffects)
+    : undefined;
+  const scores = spec.scores ? await observe<RawScores[]>("scores") : undefined;
+  const blocks: RawBlock[] = [];
+  for (const b of spec.blocks ?? []) {
+    const [from, to] = blockRange(b);
+    blocks.push(...await observe<RawBlock[]>("blocks", { from, to }));
+  }
+  const entities = spec.entityTags || spec.entityPoses ? await observe<RawEntity[]>("entities", { scoreObjectives: spec.entityScores ?? [] }) : undefined;
+  const state = normalizeBedrock(spec, { ...(scores ? { scores } : {}), blocks, ...(entities ? { entities } : {}) }, mapBlock);
+  if (entityEffects) state.entityEffects = entityEffects;
+  return state;
 }
