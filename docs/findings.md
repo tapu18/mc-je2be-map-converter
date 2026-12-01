@@ -859,3 +859,9 @@ Java 26.3 の6室で、空振りは条件付きの記録が0、標的がある�
 Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象だけが `marker` の移動先、次いで `Pos` の指定先へ移った。各室で `NoGravity:1b` と所定の頭装備（鉄・金・ダイヤモンドのヘルメット）の照合が成功し、片付けると対象と `marker` が消えて対照1体が残った。個数違いと種類違いの鍵では鍵が残り、扉は閉じたままだった。正しい鍵だけが消え、各室で消費数は1、最後に段階は4になった。[Java の41観測点](../packages/bridge/src/representative-map/entities.java.json)、[実機テスト](../packages/bridge/src/representative-map/entities.servers.test.ts)
 
 変換後の BDS 1.26.66.1 では防具立てが召喚されず、全室の進行と鍵消費は0、扉は閉じたままだった。検証パックで床に置いた正しい鍵も残り、段階は3だった。変換レポートはコマンドブロック19本のうち18本を未対応とし、`summon`、`NoGravity`、`execute if entity`、`kill` の診断を出した。配置済みの `text_display` と `interaction` は合計6体が省かれた。差分ごとの追跡先は [#407](https://github.com/tapu18/mc-je2be-map-converter/issues/407) に記録した。
+
+## 落下アイテムと接地の NBT セレクタ（#482）
+
+Java 26.3 と BDS 1.26.66.1 で、種類・個数の異なる落下アイテム4個体を生成し、30 tick 後に同じセレクタで照合した。リンゴの ID と個数3を同時に指定すると1個体、その条件を否定すると3個体が一致した。個数を int の `3` から byte の `3b` に変えると一致は0個体だった。`OnGround:1b` には地面の3個体が一致し、その否定には落下中の1個体が一致した。BDS は生成パックの ID 対応表、`EntityItemComponent.itemStack`、`Entity.isOnGround` を使った。
+
+[Java の観測値](../packages/bridge/src/scenario/entity-nbt-selector.java.json)を [フェイクホスト](../packages/bridge/src/runtime-nbt-selector.data.test.ts)と [実機テスト](../packages/runtime-host/src/entity-nbt-selector.servers.test.ts)で照合した。記録を更新するには `JE2BE_RECORD=1 npx vitest run --config vitest.servers.config.ts packages/runtime-host/src/entity-nbt-selector.servers.test.ts` を使う。

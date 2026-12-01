@@ -16,7 +16,7 @@ type Selection = {entity: RuntimeEntity} | Extract<ExecutionResult, {success: fa
 
 function selectOne(state: RuntimeState, context: ExecutionContext, node: ParsedNode): Selection {
   const entities = selectEntities(state.host, context, entityTarget(node.value)!, state.scores);
-  if (!entities) return {success: false, error: "unsupported entity selection"};
+  if (!Array.isArray(entities)) return entities;
   if (!entities.length) return {success: false, error: "no entity was found"};
   if (entities.length > 1) return {success: false, error: "only one entity is allowed"};
   return {entity: entities[0]!};

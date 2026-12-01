@@ -7,6 +7,7 @@ import { StorageState } from "../features/storage/runtime.ts";
 import { storageRuntime } from "../features/storage/registration.ts";
 import { scheduleRuntime } from "../features/schedule/registration.ts";
 import { ScheduleState } from "../features/schedule/runtime.ts";
+import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { entityNbtRejection, entityNbtRuntime } from "../features/entity_nbt/registration.ts";
 
 import { defaultExecutionContext, dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine } from "./context.ts";
@@ -121,6 +122,8 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
 
 function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: ExecutionContext): Frame {
   if (ir.macro) return fail("macro requires function arguments");
+  const selectorRejection = entitySelectorNbtRejection(ir);
+  if (selectorRejection) return fail(selectorRejection);
   for (const step of ir.context) {
     const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
     if (rejection) return fail(rejection);
