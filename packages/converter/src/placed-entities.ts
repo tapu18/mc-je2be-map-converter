@@ -1,4 +1,4 @@
-import { child, entityUuid, parseSnbt, textFormatFor, toRawText, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { child, entityUuid, nbt, parseSnbt, serializeStorage, textFormatFor, toRawText, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 
 export interface PlacedEntity {
@@ -8,6 +8,7 @@ export interface PlacedEntity {
   rot: { x: number; y: number };
   uuid?: string;
   name?: string;
+  nameNbt?: string;
   tags: string[];
   persistent: boolean;
   invisible?: boolean;
@@ -109,7 +110,10 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
       for (const issue of converted.issues) omit("CustomName", issue.message);
       if (converted.rawtext.rawtext.some((part) => part.text === undefined)) omit("CustomName", "翻訳・スコア等の動的テキストは未対応");
       const value = converted.rawtext.rawtext.map((part) => part.text ?? "").join("");
-      if (value) next.name = value;
+      next.name = value;
+      if (text.type !== "string" || text.value !== value || !value) {
+        next.nameNbt = serializeStorage(nbt.compound({name: text, display: nbt.string(value)}));
+      }
     }
     for (const tag of list(child(entity, "Tags"))) {
       if (tag.type === "string" && tag.value.length > 0 && tag.value.length < 256) next.tags.push(tag.value);

@@ -1,4 +1,4 @@
-import type { ArgumentValue } from "../command/arguments.ts";
+import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
   anchoredPosition, dimensionId, dimensionScale, entityTarget, facingRotation, inRange, resolvePosition, selectEntities,
@@ -10,7 +10,7 @@ import { setNbtPath } from "./nbt-mutation.ts";
 import type { Frame, Outcome, RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
-import { itemPathKey, readVirtualEntityValues, unsupportedEntityWrite, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
+import { matchVirtualEntityPath, unsupportedEntityCondition, unsupportedEntityWrite, unsupportedItemTarget, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
 
 type Store = (outcome: ExecutionResult) => void;
 export interface ExecuteBranch {
@@ -21,7 +21,7 @@ export interface ExecuteBranch {
 
 type StepResult = Iterable<ExecuteBranch> | (Extract<ExecutionResult, {success: false}> & {skipStores?: boolean});
 type Modifier = (state: RuntimeState, branch: ExecuteBranch, depth: number, source: string, terminal: boolean) => Frame<StepResult>;
-type Compile = (step: ExecuteStep, host?: ExecutionHost) => Modifier | undefined;
+type Compile = (step: ExecuteStep, host?: ExecutionHost, textFormat?: TextFormat) => Modifier | undefined;
 type Test = (state: RuntimeState, context: ExecutionContext, depth: number, source: string) => Frame<boolean | number | Extract<Outcome, {success: false}>>;
 
 function condition(step: ExecuteStep, test: Test, terminalResult = false): Modifier {
@@ -68,21 +68,23 @@ const comparisons = new Map<string, (left: number, right: number) => boolean>([
 const unknownObjective = {success: false, error: "unknown objective"} as const;
 
 const conditions = new Map<string, Compile>([
-  ["data", step => {
+  ["data", (step, host, textFormat) => {
     const [, kind, id, path] = step.nodes;
-    if (path?.value?.kind !== "nbtPath") return;
-    if (kind?.name === "entity" && itemPathKey(path.value.path)) {
+    if (kind?.name === "entity" && host && path?.value?.kind === "nbtPath") {
       const target = entityTarget(id?.value);
-      if (!target) return;
-      const nbtPath = path.value.path;
+      const entityPath = path.value.path;
+      if (!target || entityConditionRejection(step)) return;
       return condition(step, function* (state, context) {
         const entities = selectEntities(state.host, context, target, state.scores);
-        if (entities?.length !== 1) return {success: false, error: "expected exactly one entity"};
-        const matches = readVirtualEntityValues(state.host, entities[0]!, nbtPath);
-        return matches.ok ? matches.values.length || false : {success: false, error: matches.error};
+        if (!entities) return {success: false, error: "unsupported entity selection"};
+        if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
+        const matches = matchVirtualEntityPath(state.host, entities[0]!, entityPath, textFormat);
+        if (!matches.ok) return {success: false, error: matches.error};
+        const count = matches.values.length;
+        return step.kind === "if" ? count || false : count !== 0;
       }, true);
     }
-    if (kind?.name !== "storage" || id?.value?.kind !== "resource") return;
+    if (kind?.name !== "storage" || id?.value?.kind !== "resource" || path?.value?.kind !== "nbtPath") return;
     const storageId = id.value.id, nbtPath = path.value.path;
     return condition(step, function* (state) {
       return getNbtPath(state.storage.get(storageId), nbtPath).length > 0;
@@ -186,11 +188,22 @@ function reportStoreFailure(host: ExecutionHost, result: ExecutionResult) {
   if (!result.success && result.error !== "nothing changed") host.diagnostic?.(`execute store: ${result.error}`);
 }
 
+export function entityConditionRejection(step: ExecuteStep): string | undefined {
+  if ((step.kind !== "if" && step.kind !== "unless") || step.nodes[0]?.name !== "data" || step.nodes[1]?.name !== "entity") return;
+  const path = step.nodes[3]?.value;
+  if (path?.kind !== "nbtPath") return;
+  const reason = unsupportedItemTarget(path.path, step.nodes[2]?.value) ?? unsupportedEntityCondition(path.path);
+  if (reason) return `unsupported entity NBT: ${reason}`;
+}
+
 export function entityStorePathRejection(step: ExecuteStep): string | undefined {
   if (step.kind !== "store" || step.nodes[1]?.name !== "entity") return;
   const path = step.nodes[3]?.value;
   if (path?.kind !== "nbtPath") return;
-  const reason = unsupportedEntityWrite(path.path) ?? (itemPathKey(path.path) || path.path.length === 1 ? "numeric stores need a vector component path" : undefined);
+  const first = path.path[0];
+  const reason = unsupportedEntityWrite(path.path) ?? (first?.kind !== "key" || (
+    !["Pos", "Rotation", "Motion"].includes(first.key) || path.path.length === 1
+  ) ? "numeric stores need a vector component path" : undefined);
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
 
@@ -260,7 +273,7 @@ const storedNumbers = new Map<string, (value: number) => NbtTag>([
   ["double", value => ({type: "double", value})],
 ]);
 
-const compileCondition: Compile = (step, host) => conditions.get(step.nodes[0]?.name ?? "")?.(step, host);
+const compileCondition: Compile = (step, host, textFormat) => conditions.get(step.nodes[0]?.name ?? "")?.(step, host, textFormat);
 
 const modifiers = new Map<string, Compile>([
   ["if", compileCondition],
@@ -347,8 +360,8 @@ const modifiers = new Map<string, Compile>([
   }],
 ]);
 
-export function compileModifier(step: ExecuteStep, host?: ExecutionHost): Modifier | undefined {
-  return modifiers.get(step.kind)?.(step, host);
+export function compileModifier(step: ExecuteStep, host?: ExecutionHost, textFormat?: TextFormat): Modifier | undefined {
+  return modifiers.get(step.kind)?.(step, host, textFormat);
 }
 
 export function applyStores(branch: ExecuteBranch, outcome: Outcome): void {

@@ -427,9 +427,9 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1] {Pos:[0d]}": "entity NBT path {Pos:[0d]} is not supported",
     "data get entity @e[tag=probe,limit=1]": "reading an entity's whole NBT is not supported",
     "data get entity @e[tag=probe,limit=1,nbt={OnGround:1b}] Pos": "entity selector @e[tag=probe,limit=1,nbt={OnGround:1b}] is not supported",
-    "data merge entity @e[tag=probe,limit=1] {Invisible:1b}": "Invisible: writable fields are Pos, Rotation and Motion, optionally followed by a list index",
+    "data merge entity @e[tag=probe,limit=1] {Invulnerable:1b}": "Invulnerable: there is no generic setter for immunity to damage",
     "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
-    "data remove entity @e[tag=probe,limit=1] Tags": "writing entity NBT (data remove entity) is not supported for this operation or source",
+    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible, supported inventory entries and dropped Item",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Health": "entity NBT path Health is not supported",
     "data modify storage test:nbt x set string entity @e[tag=probe,limit=1] UUID": "data modify ... string entity is not supported",
     "data modify block 0 -60 0 Items set from entity @e[tag=probe,limit=1] Pos": "copying entity NBT into data modify block is not supported",
@@ -437,7 +437,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
   for (const [line, reason] of Object.entries(rejected)) {
     const result = run(line);
     expect(result, line).toMatchObject({success: false});
-    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.startsWith("entity NBT path") ? "; readable paths are Pos, Rotation, Motion, UUID (optionally indexed), and Dimension" : ""}`);
+    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.startsWith("entity NBT path") ? "; readable keys are Pos, Rotation, Motion, UUID, Dimension, CustomName, Tags, Fire, OnGround, Invisible" : ""}`);
     expect(evaluatesInRuntime(parse(line)), line).toBe(false);
   }
   // A rejected line stops its function like other unsupported commands.

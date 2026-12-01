@@ -770,6 +770,31 @@ Java 26.3 では `fall_distance` を 3.5 に変更して10倍で読み、35を�
 
 旧版の `Items[0].Count` は Java 1.20.4 でスロット 5 のスタックを4個にし、続くゼロ指定でそのスタックを取り除いた。次の `Items[0]` はスロット 9 の7個を指した。BDS のホスト実機テストでも、旧版のパスを使って4個へ変更し、ゼロで対象スロットだけが空になることを確認した。
 
+## 名前・タグ・火・接地とフラグの仮想 NBT（#381）
+
+Java 26.3 の [entity-nbt-fields の正解](../scenarios/datapack/entity-nbt-fields.java.json) を、BDS 1.26.66.1 で動かした変換済みワールドと比較した。名前・タグ・火・接地・防具立ての透明化は、以下の範囲で一致した。実状態の確認は [Script API ホスト実機テスト](../packages/runtime-host/src/host.servers.test.ts) にある。
+
+- `CustomName` の単純な `{text:"Alpha"}` は Java で文字列になり、色と `extra` のある名前は成分が残る。他の個体へのコピーと削除も一致した。Java 1.21.4 では同じ色付き成分を `'{"text":"Beta","extra":["!"],"color":"red"}'` として読み返した。BDS ではその NBT 値と `nameTag` の `§cBeta!` を個別に確かめた。
+- タグを2件に置き換えると、旧タグを条件の対象にできなくなった。`Tags[]` は2件に一致し、範囲外の添字は0件。全要素の削除や空リストでの置換の後は `Tags` パスが消えた。Java は指定順と異なる順序でタグを読み返すことがあった。比較ではタグの件数・存在・タグが1件の場合の添字を使った。
+- BDS は着火時に小数秒を切り捨て、既に燃えている場合は短い指定で残り時間を縮めなかった。直接消火した直後の `onFireTicksRemaining` は −1 だった。消火してからの短縮と、秒への切り上げ・余りの補正で、防具立ての 47 tick、3 tick への短縮、ゾンビの 41 tick、消火・期限切れ後の 0 tick が一致した。直接調べた BDS の防具立てでは、7 tick 指定で物理的な火の成分が 20 tick から始まり、10 tick 後には消えていた。
+- Java 26.3 の防具立てで `Fire:-20s` は燃焼中の値を置き換え、同じ tick に −20、3 tick 後に 0 を読んだ。比較シナリオで同じ消火と符号付きの即時読み値を確かめた。Java 1.21.4 では同じ −20 をすぐ読めたが、3 tick 後は −1 だった。旧版のこうした消火後の既定値は現在の BDS 読み取りでは再現しない。
+- Java・BDS とも床に落ち着いた防具立てで `OnGround:1b` を読めた。Java で `OnGround:0b` を書くと同じ tick で 0 に変わった。BDS は書き込みを診断し、引き続き物理的な接地が 1 だった。
+- 防具立ての `Invisible` は Java で 1 を保存し、削除後は 0 に戻った。BDS では同じ値をランタイム管理のフラグから返し、管理する透明化効果の付与と解除を Script API で別に観測した。通常の状態異常は Java フラグの読み値に混ぜない。
+- `execute if data entity … Tags[]` の結果は両版とも2。ルートでタグの部分一致を調べる条件、名前やタグを消したあとの `unless`、対象個体なしの `unless` の失敗も一致した。
+
+| Java で実測した種類 | 書いて照合したキー | BDS ランタイムで診断する理由 |
+| --- | --- | --- |
+| 防具立て | `Glowing`、`Invulnerable`、`NoGravity`、`Silent` | 輪郭表示の対応、ダメージ耐性・重力・音の既存個体への汎用設定がない。 |
+| ゾンビ | `NoAI`、`PersistenceRequired`、`CanPickUpLoot`、`DeathLootTable`、`CanBreakDoors` | AI と拾得・ドアの破壊は行動の定義に属する。永続化は生成時の設定。死亡時の戦利品テーブルは種類の定義に属する。 |
+| オオカミ | `Sitting` | Java の待機命令フラグの読み書き口がない。 |
+| タラ | `FromBucket` | バケツ由来状態の読み書き口がない。 |
+| ピグリン | `IsImmuneToZombification` | ゾンビ化耐性の読み書き口がない。 |
+| 額縁 | `Fixed` | BDS の額縁はブロック。Java の額縁エンティティの固定フラグの設定口がない。 |
+
+表のキーは Java で書いた値を `execute if data entity` で照合できた。BDS では各書き込みと照合が未対応として失敗した。読み書き口の判断は固定版の Script API 型定義と、[先行調査](research/data-entity-nbt.md#be-での手段) の範囲に基づく。AI や無敵などを保持値にすると条件だけ成立して物理・行動が異なるため、これらのキーは理由付きで診断する。
+
+BDS のバニラ個体を直接調べると、オオカミの `minecraft:on_sit`・`minecraft:on_stand`・`minecraft:become_sitting`、タラの `minecraft:from_bucket`、ピグリンの `minecraft:stop_zombification` は、`triggerEvent` が未登録のイベントとして拒否した。これらの種類では `minecraft:is_sitting`、`minecraft:from_bucket`、`minecraft:immunity_to_zombification` も `getProperty` が値を返さず、`setProperty` が未定義として拒否した。対照に使ったオオカミとピグリンの `minecraft:entity_spawned` は成功した。
+
 ## エンティティの装備・インベントリ・アイテムの NBT（#382）
 
 Java 26.3 と BDS 1.26.66.1 の [装備・インベントリシナリオ](../scenarios/datapack/entity-item-nbt.json) では、防具立てのメインハンドの個数と頭装備の ID、村人の `Inventory` の要素照合・変更・削除、複数要素の storage への追加が一致した。耐久値と `minecraft:custom_data`、`minecraft:custom_model_data` も Java の記録と一致した。float の `12.7f` は Java の保存値 12.699999809265137 と一致し、倍率10の読み取り結果は126だった。BDS では耐久値を実際のスタックに適用し、後者の2成分を非スタック品の動的プロパティに保存した。スタック可能なリンゴへの動的プロパティ設定は BDS が拒否した。モデルデータは NBT としての保持のみを検証した。

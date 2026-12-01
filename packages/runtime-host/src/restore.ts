@@ -1,6 +1,6 @@
 import { world, system, ItemStack, type EquipmentSlot, type VanillaEntityIdentifier } from "@minecraft/server";
 import type { PlacedEntity } from "./types.ts";
-import { javaUuidProperty } from "./entity-nbt.ts";
+import { applyArmorStandInvisibility, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 
 const PROGRESS = "je2be:entity_progress";
 const AREA = "je2be_entity_init";
@@ -47,12 +47,10 @@ export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number>
           const entity = dimension.spawnEntity(entry.type as VanillaEntityIdentifier, entry.pos, { initialRotation: entry.rot.y, ...(entry.persistent ? { initialPersistence: true } : {}) });
           if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
           attempt("Rotation", () => entity.setRotation(entry.rot));
-          if (entry.invisible) attempt("Invisible", () => {
-            const result = entity.runCommand("effect @s invisibility infinite 0 true");
-            if (!result.successCount) throw Error("invisibility was rejected");
-          });
+          if (entry.invisible) attempt("Invisible", () => applyArmorStandInvisibility(entity, true));
           if (entry.professionEvent) attempt("VillagerData.profession", () => entity.triggerEvent(entry.professionEvent!));
-          if (entry.name !== undefined) attempt("CustomName", () => { entity.nameTag = entry.name!; });
+          const display = entry.name;
+          if (display !== undefined) attempt("CustomName", () => setEntityName(entity, display, entry.nameNbt));
           for (const tag of entry.tags) attempt("Tags", () => {
             if (!entity.addTag(tag) && !entity.hasTag(tag)) throw Error("tag was rejected: " + tag);
           });

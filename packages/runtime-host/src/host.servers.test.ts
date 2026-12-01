@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } f
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
-import { buildMcstructure, CommandParser, rewriteNativeCommand, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import { buildMcstructure, CommandParser, rewriteNativeCommand, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { loadRewriteContext } from "@je2be/converter";
 import { writeStructure } from "../../bridge/src/poc-kit.ts";
 import { rewriteResources } from "../../bridge/src/rewrite-resources.ts";
@@ -15,6 +15,20 @@ it("projects core scores and exercises the Script API host on BDS three times", 
     "execute store result block 2 100 0 Items[0].Count int 2 run return 2",
     "execute store success block 2 100 0 Items[0].Count int 1 run return fail"];
   const commands = lines.map(line => { const parsed = parser.parse(line); if (!parsed.ok) throw Error(parsed.error.message); return toCommandIR(line, parsed.nodes); });
+  const fieldLines = [
+    `data merge entity @e[tag=pose_probe,limit=1] {CustomName:'{"extra":[{"text":"!"}],"color":"red","text":"Beta"}'}`,
+    "data modify storage test:entity name set from entity @e[tag=pose_probe,limit=1] CustomName",
+    "data remove entity @e[tag=pose_probe,limit=1] CustomName",
+    "data merge entity @e[tag=pose_probe,limit=1] {Invisible:1b,Fire:7s}",
+    "data remove entity @e[tag=pose_probe,limit=1] Invisible",
+  ];
+  const fieldCommands = fieldLines.map((line, index) => {
+    const parsed = parser.parse(line);
+    if (!parsed.ok) throw Error(parsed.error.message);
+    return serializeCommandIR({
+      grammarVersion: index < 3 ? "1.21.4" : "26.3", textFormat: index < 3 ? "json" : "snbt", ir: toCommandIR(line, parsed.nodes),
+    });
+  });
   const pack = mkdtempSync(join(paths.servers, "host-test-"));
   try {
     mkdirSync(join(pack, "scripts"));
@@ -24,7 +38,7 @@ it("projects core scores and exercises the Script API host on BDS three times", 
   writeFileSync(join(pack, "scripts/datapacks.js"), "export const datapacks = {schemaVersion: 1, packs: []};\n");
     writeFileSync(join(pack, "scripts/probe.js"), `
 import { ItemStack, system, world } from "@minecraft/server";
-import { RuntimeSession, candidates, entity, readBlock, writeBlock, nativeCommand, readProperty, writeProperty } from "./main.js";
+import { RuntimeSession, candidates, entity, readBlock, writeBlock, nativeCommand, readProperty, writeProperty, deserializeCommandIR } from "./main.js";
 world.afterEvents.worldLoad.subscribe(async () => {
  try {
   const dim = world.getDimension("overworld"), pos = {x: 0, y: 100, z: 0};
@@ -55,6 +69,19 @@ world.afterEvents.worldLoad.subscribe(async () => {
   const legacyStore = session.execute(commands[6]), legacyCount = inventory.getItem(5)?.amount;
   session.execute(commands[7]);
   const legacyEmpty = !inventory.getItem(5), untouchedCount = inventory.getItem(9)?.amount;
+  const [legacyWrite, legacyCopy, legacyRemove, light, show] = ${JSON.stringify(fieldCommands)}.map(line => {
+    const decoded = deserializeCommandIR(line);
+    if (!decoded.ok) throw Error(decoded.diagnostic);
+    return decoded.document.ir;
+  });
+  const nameWrite = session.execute(legacyWrite).core, display = spawned.nameTag;
+  const nameCopy = session.execute(legacyCopy).core, nameNbt = session.state.storage.get("test:entity").value.get("name")?.value;
+  const nameRemove = session.execute(legacyRemove).core, clearedName = spawned.nameTag;
+  const applyFields = session.execute(light).core, invisibleEffect = !!spawned.getEffect("minecraft:invisibility");
+  const physicalFire = spawned.getComponent("minecraft:onfire")?.onFireTicksRemaining;
+  const removeInvisible = session.execute(show).core, clearedEffect = !spawned.getEffect("minecraft:invisibility");
+  await system.waitTicks(10);
+  const expiredFire = spawned.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0;
   const list = candidates("overworld"), found = entity(spawned.id);
   const removedId = spawned.id; spawned.remove();
   const missing = entity(removedId);
@@ -65,7 +92,7 @@ world.afterEvents.worldLoad.subscribe(async () => {
   const badBlock = writeBlock("overworld", pos, {type: "invalid:block", states: {}});
   const badNative = nativeCommand("overworld", "invalid_command", "synchronous");
   const propertyWrite = writeProperty("host:test", 42), property = readProperty("host:test");
-  console.warn("HOST_PROBE " + JSON.stringify({add,set,score,reset,remaining,remove,conflict,stopped,write,block,outside,list,found,missing,native,unknown,unknownStopped,unloaded,badBlock,badNative,propertyWrite,property,rotate,move,before,after,velocity,nativeRotation,legacyStore,legacyCount,legacyEmpty,untouchedCount}));
+  console.warn("HOST_PROBE " + JSON.stringify({add,set,score,reset,remaining,remove,conflict,stopped,write,block,outside,list,found,missing,native,unknown,unknownStopped,unloaded,badBlock,badNative,propertyWrite,property,rotate,move,before,after,velocity,nativeRotation,legacyStore,legacyCount,legacyEmpty,untouchedCount,nameWrite,display,nameCopy,nameNbt,nameRemove,clearedName,applyFields,invisibleEffect,physicalFire,removeInvisible,clearedEffect,expiredFire}));
  } catch (error) { console.warn("HOST_PROBE_ERROR " + String(error) + " " + error.stack); }
 });
 `);
@@ -89,6 +116,14 @@ world.afterEvents.worldLoad.subscribe(async () => {
         expect(result.legacyCount).toBe(4);
         expect(result.legacyEmpty).toBe(true);
         expect(result.untouchedCount).toBe(7);
+        expect(result).toMatchObject({
+          nameWrite: {success: true}, display: "§cBeta!", nameCopy: {success: true},
+          // Java 1.21.4 data get after writing the same component.
+          nameNbt: '{"text":"Beta","extra":["!"],"color":"red"}', nameRemove: {success: true}, clearedName: "",
+          applyFields: {success: true}, invisibleEffect: true, physicalFire: 20,
+          removeInvisible: {success: true}, clearedEffect: true,
+        });
+        expect(result.expiredFire).toBeLessThanOrEqual(0);
       } finally { await bds.stop(); }
     }
   } finally { rmSync(pack, { recursive: true, force: true }); }

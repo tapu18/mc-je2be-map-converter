@@ -33,19 +33,19 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
     if (op === "get") return readable("get", nodes[2], nodes[3]);
     const target = nodes[2];
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
-    if (op === "remove" && nodes[3]?.value?.kind === "nbtPath") {
-      const reason = unsupportedItemTarget(nodes[3].value.path, target.value) ?? unsupportedEntityWrite(nodes[3].value.path, true);
-      if (itemPathKey(nodes[3].value.path)) return reason ? unsupported(reason) : {status: "runtime", write: "remove", target};
-    }
     if (op === "merge" && nodes[3]?.value?.kind === "nbt" && nodes[3].value.value.type === "compound") {
       if (nodes[3].value.value.value.size > 1 && [...nodes[3].value.value.value.keys()].some(key => itemPathKey([{kind: "key", key}]))) {
         return unsupported("mixed-field item merges cannot be applied atomically");
       }
       for (const key of nodes[3].value.value.value.keys()) {
         const reason = unsupportedEntityWrite([{kind: "key", key}]);
-        if (reason) return unsupported(`${key}: ${reason}`);
+        if (reason) return unsupported(reason.startsWith(`${key}:`) ? reason : `${key}: ${reason}`);
       }
       return {status: "runtime", write: "merge", target};
+    }
+    if (op === "remove" && nodes[3]?.value?.kind === "nbtPath") {
+      const reason = unsupportedItemTarget(nodes[3].value.path, target.value) ?? unsupportedEntityWrite(nodes[3].value.path, true);
+      return reason ? unsupported(reason) : {status: "runtime", write: "remove", target};
     }
     if (op === "modify" && nodes[4]?.name === "set" && nodes[3]?.value?.kind === "nbtPath") {
       const reason = unsupportedItemTarget(nodes[3].value.path, target.value) ?? unsupportedEntityWrite(nodes[3].value.path);
@@ -57,7 +57,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
           if (source.status === "unsupported") return source;
         } else {
           if (!["storage", "block"].includes(nodes[6]?.name ?? "")) return unsupported("unsupported entity NBT source");
-          if (!nodes[8]) return unsupported("a compound source requires a path selecting a vector or a number");
+          if (!nodes[8]) return unsupported("a compound source requires a path selecting the supported entity value");
         }
         return {status: "runtime", write: "set", target};
       }

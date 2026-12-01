@@ -1,10 +1,11 @@
+import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
 import { BlockPermutation, GameMode, world, type Player, type Vector3 } from "@minecraft/server";
 import { holderTarget, onlinePlayers, projectHolder, readScores } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
 import { dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine, type RuntimeEntity } from "../../core/src/runtime/context.ts";
 import type { CommandResult } from "../../core/src/runtime/index.ts";
-import { applyTransform, entityMotion, entityRotation, javaUuid } from "./entity-nbt.ts";
+import { applyEntityFields, applyTransform, entityMotion, entityRotation, javaUuid, readEntityField } from "./entity-nbt.ts";
 import { blockNbtStore, readBlockNbt } from "./block-nbt.ts";
 import { entityItems } from "./item-nbt.ts";
 
@@ -123,8 +124,7 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemI
       const {x, y, z} = entity.location;
       const {x: pitch, y: yaw} = entityRotation(entity);
       const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
-      const type = entity.typeId === "minecraft:villager_v2" ? "minecraft:villager" : entity.typeId;
-      return {id: entity.id, type, tags: entity.getTags(),
+      return {id: entity.id, type: javaEntityType(entity.typeId), tags: entity.getTags(),
         position: [x, y, z], rotation: [yaw, pitch], dimension: dimensionId(dimension),
         eyeHeight: entity.getHeadLocation().y - y, ...(player && {name: player.name, gamemode: gameModes[player.getGameMode()]})};
     })),
@@ -135,6 +135,21 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemI
     entityUuid: id => {
       const result = attempt(() => { const entity = world.getEntity(id); return entity && javaUuid(entity); });
       return result.ok ? result.value : undefined;
+    },
+    readEntityField: (id, key) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        return entity?.isValid ? readEntityField(entity, key) : undefined;
+      });
+      return result.ok ? result.value : undefined;
+    },
+    writeEntityFields: (id, fields) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        applyEntityFields(entity, fields);
+      });
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
     writeEntityTransform: (id, transform) => {
       const result = attempt(() => {

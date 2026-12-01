@@ -1,5 +1,5 @@
 import {
-  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityNbtNeedsWritablePhase, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -160,7 +160,7 @@ export function compileRuntimeChain(
   ): string | undefined {
     if (ir.macro) return "呼び出し先のマクロ命令は静的に判定できない";
     for (const step of ir.context) {
-      const rejection = entityStorePathRejection(step);
+      const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
       if (rejection) return rejection;
     }
     const unsupported = unsupportedStep(ir);

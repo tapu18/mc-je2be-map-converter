@@ -6,6 +6,14 @@ import { isMacroKey, supportsMacroArgument } from "./macro-arguments.ts";
 export interface IrDocument { grammarVersion: string; textFormat: TextFormat; ir: CommandIR }
 export type IrDecodeResult = { ok: true; document: IrDocument } | { ok: false; diagnostic: string };
 
+// The existing document envelope carries the source grammar's text format.
+const textFormats = new WeakMap<CommandIR, TextFormat>();
+export const irTextFormat = (ir: CommandIR): TextFormat => textFormats.get(ir) ?? ir.macro?.textFormat ?? "snbt";
+export function setIrTextFormat(ir: CommandIR, format: TextFormat): void {
+  textFormats.set(ir, format);
+  if (ir.command?.run) setIrTextFormat(ir.command.run, format);
+}
+
 type Wire = null | boolean | number | string | Wire[];
 function encode(v: unknown): Wire {
   if (v === null || typeof v === "boolean" || typeof v === "string") return v;
@@ -153,7 +161,9 @@ export function deserializeCommandIR(json: string): IrDecodeResult {
     if (Object.keys(o).length !== 2 || !Object.hasOwn(o, "document")) throw new Error("invalid envelope");
     const document = decode(o.document);
     if (!documentCheck(document)) throw new Error("invalid IR document");
-    return {ok: true, document: document as IrDocument};
+    const irDocument = document as IrDocument;
+    setIrTextFormat(irDocument.ir, irDocument.textFormat);
+    return {ok: true, document: irDocument};
   } catch (e) { return {ok: false, diagnostic: e instanceof Error ? e.message : "invalid IR"}; }
 }
 
