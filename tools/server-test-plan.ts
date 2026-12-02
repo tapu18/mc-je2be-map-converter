@@ -6,7 +6,33 @@ import { repoRoot } from "../packages/bridge/src/paths.ts";
 import { assign } from "./server-test-groups.ts";
 
 const scenariosPerJob = 12;
-const bridgeFilesPerJob = 12;
+export type DurationTable = {
+  defaultSeconds: number;
+  targetSeconds: number;
+  files: Record<string, { seconds: number; solo?: boolean }>;
+};
+const durations = JSON.parse(readFileSync(new URL("./server-test-durations.json", import.meta.url), "utf8")) as DurationTable;
+
+// 長い順に、合計見積もりが最小のジョブに入れる。長大なファイルは独立させる。
+export function balanceBridgeFiles(files: string[], table: DurationTable): string[][] {
+  const positive = (n: number) => Number.isFinite(n) && n > 0;
+  if (!positive(table.defaultSeconds) || !positive(table.targetSeconds)
+    || Object.values(table.files).some(({ seconds }) => !positive(seconds))) {
+    throw new Error("Invalid server test duration estimate");
+  }
+  const seconds = (path: string) => table.files[path]?.seconds ?? table.defaultSeconds;
+  const ordered = [...files].sort((a, b) => seconds(b) - seconds(a) || a.localeCompare(b));
+  const solo = ordered.filter(path => table.files[path]?.solo || seconds(path) >= table.targetSeconds);
+  const shared = ordered.filter(path => !solo.includes(path));
+  const count = Math.ceil(shared.reduce((sum, path) => sum + seconds(path), 0) / table.targetSeconds);
+  const bins = Array.from({ length: count }, () => ({ files: [] as string[], seconds: 0 }));
+  for (const path of shared) {
+    const bin = bins.reduce((best, next) => next.seconds < best.seconds ? next : best);
+    bin.files.push(path);
+    bin.seconds += seconds(path);
+  }
+  return [...solo.map(path => [path]), ...bins.map(bin => bin.files.sort())];
+}
 type Quarantine = { files: Record<string, number>; scenarios: Record<string, number> };
 type ServerJob = { name: string; group: string; files: string[]; scenarios: string[]; quarantine: boolean };
 
@@ -20,6 +46,7 @@ export function planServerTests(
   changed: string[] | undefined,
   nightly: boolean,
   quarantine: Quarantine,
+  estimates: DurationTable = durations,
 ): ServerJob[] {
   const scenarioFiles = groups.scenarios;
   if (scenarioFiles?.length !== 1) throw new Error("Expected one scenario suite");
@@ -46,11 +73,11 @@ export function planServerTests(
     for (const [group, paths] of files) {
       const selected = paths.filter((path) => Object.hasOwn(quarantine.files, path) === isolated
         && (all || changed?.some((edit) => pocFamily(edit) !== undefined && pocFamily(edit) === pocFamily(path))));
-      const filesPerJob = group === "bridge" ? bridgeFilesPerJob : selected.length;
       const prefix = isolated ? `quarantine-${group}` : group;
-      for (let start = 0; start < selected.length; start += filesPerJob) {
-        const name = group === "bridge" ? `${prefix}-${start / filesPerJob + 1}` : prefix;
-        jobs.push({ name, group, files: selected.slice(start, start + filesPerJob), scenarios: [], quarantine: isolated });
+      const shards = group === "bridge" ? balanceBridgeFiles(selected, estimates) : selected.length ? [selected] : [];
+      for (const [index, shard] of shards.entries()) {
+        const name = group === "bridge" ? `${prefix}-${index + 1}` : prefix;
+        jobs.push({ name, group, files: shard, scenarios: [], quarantine: isolated });
       }
     }
     const selected = scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated
