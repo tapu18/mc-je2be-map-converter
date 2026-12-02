@@ -79,7 +79,7 @@ npm run test:servers -- packages/bridge/src/representative-map/circuits.servers.
 
 区画3の自動試験は空振りと標的ありの両方で非条件付きの記録が1、標的ありでのみ条件付きの記録が1となること、レバーを下げた後にカウンタが増えないこと、誤入力では消灯して扉が閉じたままであることを確かめる。変換レポートでは `kill` のチェーンが遅延実行に移され、比較器の入力用インパルスはネイティブのまま残ることを確認する。実機試験は両版の比較器出力を照合し、区画全体の結果も記録する。
 
-区画4「エンティティ」は区画3の出口から北へ進み、アメジスト・銅・クォーツの3室を通る。コマンドブロック19個と関数101行を使う。各室で Prepare、Route、Inspect、Clear の順に押す。Route は標識用の `marker` と対象の防具立てを移し、Inspect は `Pos` の変更後の位置、`NoGravity:1b` と所定の頭装備の ID を確かめる。Clear 後は対照の防具立てが1体残り、床の目印が青になる。樽から鍵を取り、白い台に正しい個数を1スタックで落とす。扉が開くと床の目印が水色になり、最後の出口で金ブロックと段階4を記録する。`text_display` と `interaction` は鍵台の横に置く。オプションを省略すると区画1〜4を接続する。
+区画4「エンティティ」は区画3の出口から北へ進み、アメジスト・銅・クォーツの3室を通る。コマンドブロック19個と関数101行を使う。各室で Prepare、Route、Inspect、Clear の順に押す。Route は標識用の `marker` と対象の防具立てを移し、Inspect は `Pos` の変更後の位置、`NoGravity:1b` と所定の頭装備の ID を確かめる。Clear 後は対照の防具立てが1体残り、床の目印が青になる。樽から鍵を取り、白い台に正しい個数を1スタックで落とす。扉が開くと床の目印が水色になり、最後の出口で金ブロックと段階4を記録する。`text_display` と `interaction` は鍵台の横に置く。オプションを省略すると区画1〜5を接続する。
 
 ```sh
 node packages/bridge/src/representative-map/main.ts /tmp/representative-entities --entities
@@ -280,3 +280,16 @@ npm run test:servers -- packages/bridge/src/representative-map/click-ui.servers.
 開始、誤選択、ロック中の入力、再有効化後の選択、連打、直接関数、関数の連打、看板、完了後の再操作、出口を記録する。`required` は段階・結果スコア・実行者のプレイヤー判定・報酬数・クリア印・出口と金ブロック。チャットの結果1、看板2、直接関数3がそろって初めて出口が開く。チャットの表示と実クリックは #421 で確認する。
 
 BE は変換した初期ワールドを BDS で起動して各観測点を読む。#416 の選択実行と看板アクションが未実装のため、この試験の BE 操作は未実行（入力ハンドラーは何もしない）。初期状態の一致と、入力なしでは進まない状態を記録し、UIを通した一致とは扱わない。BE 操作の配線は #416、実クライアントの確認は #421、全体の再比較は #420 に引き継ぐ。既知の不一致でも CLI は生成物を保存し終了コード1を返す。
+
+### 区画5「プレイヤーへの作用」（#408）
+
+`--players` で区画5のみを生成する。省略時の区画1〜5では、区画4の北側出口から東への通路で接続する。3つのステーションにコマンドブロック19個・関数84行を置く。各室で Receive equipment → Use key → Restore mode の順に押し、`/trigger repr_ready set 1` で扉を開ける。Instructions は手順を表示し、Reset station は完了前の装備・効果・モードを初期化する。最後の開通で `repr_stage` が5、出口の床が金ブロックになる。
+
+```sh
+node packages/bridge/src/representative-map/main.ts /tmp/representative-players --players
+npm run test:servers -- packages/bridge/src/representative-map/players.servers.test.ts
+```
+
+試験は Carpet の偽プレイヤーと BDS の GameTest プレイヤーを使う。入力前・誤った順序・装備後・再入力・リセット・鍵使用後・効果解除後・開通後を観測する。必須の観測は hotbar 0 の鉄の剣1個と名前/説明、hotbar 1 の鍵2個→1個、対照の石3個、speed の無期限/強度0〜2と解除、Adventure→Survival、各室の保存リスポーン位置、段階スコア、扉と床の目印。復帰位置は保存値の観測であり、死亡からの復帰操作は #421 で確認する。`players.java.json` は32チェックポイントの正解、`players.bedrock.json` は変換した初期ワールドでの現状を記録する。Java 正解の再記録は `JE2BE_RECORD=1` を付ける。
+
+BDS の trigger 入力は未実行で、代わりのスコア書き込みはしない。装備の受け渡しは #417、`players enable` は #446、選択後の trigger 実行は #416 と締めの #420 へ渡す。title・tellraw・サイドバーは進行に必須とせず、表示の見え方と実際のボタン操作は #421 で確認する。

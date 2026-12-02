@@ -107,6 +107,9 @@ export interface PlayerState {
   level: number;
   points: number;
   spawn: Vec3 | null;
+  /** 区画5の追加観測。通常のシナリオでは省略する。 */
+  slots?: { slot: number; id: string; count: number; name: string; lore: string[] }[];
+  gameMode?: string;
 }
 
 export interface NormalizedState {
