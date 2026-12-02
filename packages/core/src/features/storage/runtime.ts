@@ -13,6 +13,23 @@ const path = (nodes: ParsedNode[], name: string): NbtPathNode[] | undefined => {
 const number = (nodes: ParsedNode[], name: string): number | undefined => { const v = argument(nodes, name); return v?.kind === "number" ? v.value : undefined; };
 const value = (nodes: ParsedNode[], name: string): NbtTag | undefined => { const v = argument(nodes, name); return v?.kind === "nbt" ? v.value : undefined; };
 
+/** Primitive SNBT strings. Floating-point exponent/float formatting needs Java-specific rounding. */
+function stringSource(tag: NbtTag): string | undefined {
+  switch (tag.type) {
+    case "string": return tag.value;
+    case "byte": return `${tag.value}b`;
+    case "short": return `${tag.value}s`;
+    case "int": return String(tag.value);
+    case "long": return `${tag.value}L`;
+    case "double": {
+      if (!Number.isFinite(tag.value) || (tag.value !== 0 && (Math.abs(tag.value) < 0.001 || Math.abs(tag.value) >= 1e7))) return;
+      const text = String(tag.value);
+      return text + (Number.isInteger(tag.value) ? ".0" : "") + "d";
+    }
+    default: return;
+  }
+}
+
 /** Runtime-owned storage state; missing storage reads as an empty compound. */
 export class StorageState {
   readonly values = new Map<string, NbtCompound>();
@@ -40,7 +57,7 @@ export function executeStorageCommand(storage: StorageState, command: NonNullabl
   if (op === "get") {
     const p = path(nodes, "path"); const matches = p ? getNbtPath(storage.get(id), p) : [storage.get(id)];
     if (matches.length !== 1) return fail("expected one value");
-    return dataGetResult(matches[0]!, number(nodes, "scale"));
+    return p ? dataGetResult(matches[0]!, number(nodes, "scale")) : {success: true, result: 1};
   }
   if (op === "merge") {
     const nbt = value(nodes, "nbt");
@@ -57,18 +74,19 @@ export function executeStorageCommand(storage: StorageState, command: NonNullabl
   let values: NbtTag[];
   if (resolvedSource) values = resolvedSource;
   else if (direct) values = [direct];
-  else if (sourceId && sourcePath && nodes.some((n, i) => n.name === "string" && nodes[i + 1]?.name === "storage")) {
-    const source = getNbtPath(storage.get(sourceId), sourcePath);
-    if (source.some(v => v.type !== "string")) return fail("unsupported non-string substring source");
+  else if (sourceId && nodes.some((n, i) => n.name === "string" && nodes[i + 1]?.name === "storage")) {
+    const source = sourcePath ? getNbtPath(storage.get(sourceId), sourcePath) : [storage.get(sourceId)];
     values = [];
     for (const tag of source) {
-      if (tag.type !== "string") continue;
-      const length = tag.value.length;
+      if (tag.type !== "string" && typeof tag.value !== "number" && typeof tag.value !== "bigint") return fail("string source must be a string or number");
+      const text = stringSource(tag);
+      if (text === undefined) return fail("unsupported floating-point string source: Java SNBT formatting required");
+      const length = text.length;
       const startArg = number(nodes, "start") ?? 0, endArg = number(nodes, "end") ?? length;
       const start = startArg < 0 ? length + startArg : startArg;
       const end = endArg < 0 ? length + endArg : endArg;
       if (start < 0 || end > length || start > end) return fail("substring bounds");
-      values.push({type: "string", value: tag.value.slice(start, end)});
+      values.push({type: "string", value: text.slice(start, end)});
     }
   }
   else if (sourceId && nodes.some(n => n.name === "from") && nodes.some((n, i) => n.name === "from" && nodes[i + 1]?.name === "storage")) values = sourcePath ? getNbtPath(storage.get(sourceId), sourcePath).map(copyNbt) : [copyNbt(storage.get(sourceId))];

@@ -29,6 +29,7 @@ export const runtimeScenarios: readonly RuntimeScenario[] = [
     lines: scenario => [...scenario.setup, ...scenario.datapack!.functions!["m2:scores/operations"]!] },
   // The test loads no datapack, so m2:probe/noop is not exercised.
   { id: "storage-paths", test: "packages/bridge/src/runtime-storage-ir.data.test.ts", lines: scenario => [...scenario.setup, ...actions(scenario)] },
+  { id: "storage-forms", test: "packages/bridge/src/runtime-storage-ir.data.test.ts", lines: whole },
   ...["execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions"]
     .map(id => ({ id, test: contextTest, lines: whole })),
   { id: "entity-nbt-write", test: contextTest, lines: scenario => {
