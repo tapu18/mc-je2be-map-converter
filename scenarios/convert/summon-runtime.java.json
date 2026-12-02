@@ -1,0 +1,91 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ok": {
+        "fraction": 1,
+        "relative": 1,
+        "local": 1,
+        "omitted": 1,
+        "alias": 1,
+        "integer": 1
+      }
+    },
+    "entities": {
+      "minecraft:armor_stand probe,relative": 1,
+      "minecraft:armor_stand fraction,probe": 1,
+      "minecraft:armor_stand integer,probe": 1,
+      "minecraft:armor_stand omitted,probe": 1,
+      "minecraft:armor_stand local,probe": 1,
+      "minecraft:end_crystal alias,probe": 1
+    },
+    "entityPoses": {
+      "fraction": {
+        "pos": [
+          24.25,
+          -60,
+          20.75
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "integer": {
+        "pos": [
+          28.5,
+          -60,
+          20.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "relative": {
+        "pos": [
+          32.5,
+          -60,
+          2.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "omitted": {
+        "pos": [
+          32.25,
+          -60,
+          24.75
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "local": {
+        "pos": [
+          34.25,
+          -60,
+          28.75
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "alias": {
+        "pos": [
+          44.25,
+          -59,
+          32.75
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      }
+    }
+  }
+}
