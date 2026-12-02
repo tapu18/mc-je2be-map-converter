@@ -29,6 +29,7 @@ export interface PullRequest {
 
 export interface WorkflowRun {
   databaseId?: number;
+  attempt?: number;
   headSha: string;
   event: string;
   status: string;
@@ -129,7 +130,9 @@ export function latestBaseRun(runs: WorkflowRun[]): WorkflowRun | undefined {
     (run.conclusion !== 'cancelled' || index === latestPush));
 }
 
-export function baseAllowsMerge(runs: WorkflowRun[], baseChanges: string[], prChanges: string[]): boolean {
+export function baseAllowsMerge(runs: WorkflowRun[], baseChanges: string[], prChanges: string[], repairRunId?: number): boolean {
   const run = latestBaseRun(runs);
-  return run?.conclusion === 'success' && !baseChanges.some(path => prChanges.includes(path));
+  const acceptsRun = run?.conclusion === 'success' ||
+    (run?.conclusion === 'failure' && (run.attempt ?? 0) > 1 && repairRunId !== undefined && run.databaseId === repairRunId);
+  return acceptsRun && !baseChanges.some(path => prChanges.includes(path));
 }

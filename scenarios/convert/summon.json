@@ -1,0 +1,295 @@
+{
+  "description": "NBT のない summon の座標・省略・種類別名をネイティブのコマンドブロックで照合する（#449）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add ok dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "summon minecraft:armor_stand 24.25 -60 20.75",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set fraction ok 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=!probe,type=minecraft:armor_stand] add fraction"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=fraction] add probe"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon armor_stand 28 -60 20"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set integer ok 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=!probe,type=minecraft:armor_stand] add integer"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=integer] add probe"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon armor_stand ~30 ~-2 ~"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set relative ok 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=!probe,type=minecraft:armor_stand] add relative"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=relative] add probe"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 32.25 -60 24.75 run summon minecraft:armor_stand"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set omitted ok 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            16
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=!probe,type=minecraft:armor_stand] add omitted"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            17
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=omitted] add probe"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            18
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 36.25 -60 28.75 rotated 90 0 run summon armor_stand ^ ^ ^2"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            19
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set local ok 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            20
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=!probe,type=minecraft:armor_stand] add local"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            21
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=local] add probe"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            22
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon minecraft:end_crystal 44.25 -59 32.75"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            23
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set alias ok 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            24
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=!probe,type=minecraft:end_crystal] add alias"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            25
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=alias] add probe"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "native",
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "entityTags": [
+      "probe"
+    ],
+    "entityPoses": [
+      "fraction",
+      "integer",
+      "relative",
+      "omitted",
+      "local",
+      "alias"
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "entities",
+    "entityPoses.fraction",
+    "entityPoses.integer",
+    "entityPoses.relative",
+    "entityPoses.omitted",
+    "entityPoses.local",
+    "entityPoses.alias"
+  ]
+}

@@ -69,6 +69,8 @@ export interface ExecutionHost {
   readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};
   /** Apply one item field update. An absent value denotes data remove. */
   writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): ExecutionResult;
+  /** Block predicates are delegated as complete BE conditions in a writable phase. */
+  nativeBlockConditions?: boolean;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */
   readBlock(dimension: string, position: Position): Block | undefined;
   placeLectern?(dimension: string, position: Position, book: LecternBook, keep: boolean): ExecutionResult;

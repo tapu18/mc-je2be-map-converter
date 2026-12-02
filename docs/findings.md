@@ -995,6 +995,12 @@ BDS ではランタイムのみの仮想個体、カスタム個体、防具立�
 
 カスタム個体は `getAABB()` の各軸の半寸法が約0.0025ブロックで、空中から10 tick 後も高さを保った。不可視効果付き防具立ては衝突範囲に幅・高さがあり、落下した。通常の防具立ては変換した防具立てと同じ BE 型で選択された。仮想個体ではワールド側、他の2案では個体側の動的プロパティを使い、正常停止・再起動の後に各案1体の Java UUID と更新済みの型付き `data` を読み戻せた。[300体の計測値](../poc/marker/results.json)と[未承認の提案](proposals/marker.md)を参照。
 
+## 委譲したブロック書き込みの後の条件（#400）
+
+`scenarios/convert/deferred-block-reads.json` を Java 26.3 で記録し、変換後の BDS 1.26.66.1 と照合した。`setblock` の後の `if block`、`fill` の後の `if/unless blocks all`、`clone replace move` の後の比較と元位置の `unless block` が一致した。関数・関数タグ・入れ子関数を経由し、条件の後で storage を更新してスコアへ取り出した値はそれぞれ 7・9、clone・移動元・ローカル座標・ブロック状態・後続チェーンの判定はそれぞれ 1 だった。誤った状態と未ロード位置の `unless block` の枝は実行されなかった。gold_block の複製先も一致し、必須観測の差分・比較不能は 0 件だった。
+
+ランタイムチェーン全体を既存の書き込み可能な段階へ移し、書き込みと条件を BE の `runCommand` で同期実行した。条件の末尾には `gamerule commandblockoutput` 問い合わせを付け、その成否で後続の処理を分岐させた。この結果はチェーン内と呼び出した関数内の順序の確認で、別のチェーンとの順序や、Java と BE で異なるブロックの挙動全般の一致は確認していない。
+
 ## interaction のクリックと当たり判定（#490）
 
 - Java 26.3（Fabric + Carpet）では `response:0b` と `1b` の双方で、右クリックが `interaction`、左クリックが `attack` に実行者の UUID（int 配列）と `timestamp`（long）を書いた。tick 関数で初めて見えた時刻を記録し、`nbt=`、`if data`、`data remove` を確認した。Carpet 操作では `player_interacted_with_entity` の進捗・報酬は発火せず、対照の明示的な `advancement grant` では報酬関数が書き込み済みの値を読んだ。根拠は [Java 実サーバーテスト](../poc/interaction/java.servers.test.ts)。
@@ -1006,3 +1012,32 @@ BDS ではランタイムのみの仮想個体、カスタム個体、防具立�
 Java 26.3 の flat ワールドで、`convert/execute-conditions` の比較領域に置いた土（`21 -60 20`、`21 -60 24`、`21 -60 28`）は草ブロックに変わった。`playtest.servers.test.ts` の `execute-conditions comparison fixtures survive random ticks` は setup 後の領域を保存データから読み、`minecraft:random_tick_speed 4096` で20 tick 進めて再読込する。修正前の土の配置では草への変化によりこの検査が失敗した。
 
 修正前の配置を使い、ランダム tick 速度512でボタンを繰り返し押す追加観測では、20回中5回で `unless_blocks_all_same = 1` を記録した。その5回の保存データでは `21 -60 20` と `21 -60 24` の片方だけが草ブロック、もう片方が土だった。速度3の元のボタンテストは単独で成功する場合もあった。比較領域を鉄ブロックに置き換え、草の伝播を比較結果に持ち込まない配置にした。回帰検査は比較領域全体が変化しないことを確かめる。
+
+## NBT のない summon（#449）
+
+Java 26.3 と BDS 1.26.66.1 で、変換したコマンドブロックと関数内の委譲の両方から防具立てを召喚し、小数座標・整数座標・相対座標・ローカル座標・位置省略を照合した。`summon armor_stand 28 -60 20` は両方とも `[28.5, -60, 20.5]` となり、小数座標は指定値を保った。`execute positioned … rotated 90 0 run summon armor_stand ^ ^ ^2` の位置も一致した。`minecraft:end_crystal` を BE の `ender_crystal` に書き換えると、召喚した種類と位置が一致した。
+
+根拠は [ネイティブのシナリオ](../scenarios/convert/summon.json)と[Java の記録](../scenarios/convert/summon.java.json)、[関数委譲のシナリオ](../scenarios/convert/summon-runtime.json)と[Java の記録](../scenarios/convert/summon-runtime.java.json)。両経路で召喚直後のセレクタによるタグ付けと最終の個体数・位置が一致し、ネイティブでは召喚の成否を使う条件付きチェーンのスコアも一致した。NBT 付き召喚はこの検証の対象外。
+
+[書き換えの実機テスト](../packages/bridge/src/rewrite.servers.test.ts)では Java のエンティティ登録一覧を使い、対応する BE ID の `summon` 構文も検査した。セレクタで受理されるうち、`area_effect_cloud`・`breeze_wind_charge`・`dragon_fireball`・`ender_pearl`・`eye_of_ender`・`falling_block`・`fireball`・`fishing_bobber`・`item`・`lingering_potion`・`llama_spit`・`ominous_item_spawner`・`painting`・`player`・`shulker_bullet`・`small_fireball`・`trident`・`wither_skull`（Java ID）は BDS の召喚引数では構文エラーになった。これらは召喚の書き換えでは未対応とする。全種類の生成後の振る舞いを照合した意味ではない。
+
+## tellraw のクリック命令と BE の代替入力（#415）
+
+**Java 26.3。** 素のサーバーにオフラインのテストクライアントを接続し、受け取った `tellraw` の `system_chat` パケットから `click_event.command` を読み、`chat_command` として送り返した。同じプレイヤーを座標 `(8.5, 80, 8.5)` に置き、非 OP と既定レベルの OP で比較した。GUI のマウス操作は介さず、サーバーがコマンドを受信した後の挙動を観測した。[Java 実サーバーテスト](../poc/tellraw-click/java.servers.test.ts)
+
+| クリックの命令 | 非 OP | OP |
+| --- | --- | --- |
+| 有効化済みの `trigger … add 3` | 本人のスコアが 0 → 3。再度クリックすると無効化済みのエラーで 3 のまま | 同じ |
+| `setblock ~1 ~ ~ diamond_block` | 未知の命令として拒否され、対象位置は空気 | `(9, 80, 8)` にダイヤモンドブロック |
+| `execute as @s at @s run setblock ~1 ~ ~ emerald_block` | 未知の命令として拒否され、対象位置は空気 | 同じ位置にエメラルドブロック |
+| `function probe:click` | 未知の命令として拒否され、対象位置は空気、本人のスコアは 0 | 同じ位置に金ブロック、関数内の `@s` はクリックしたプレイヤーでスコアは 10 |
+
+**BDS 1.26.66.1。** GameTest の擬似プレイヤーが同じ標的個体を叩き、チャット＋フォーム経由の入力と標的からの直接入力を比べた。以下の順序と tick 差は [BDS 実サーバーテスト](../poc/tellraw-click/bedrock.servers.test.ts) の [計測値](../poc/tellraw-click/results-bedrock.json) に記録した。
+
+| 経路 | 観測した順序と結果 |
+| --- | --- |
+| チャット＋`ActionFormData`（`@minecraft/server-ui` 2.0.0） | 攻撃した tick 内で、`entityHurt` の before からの `show` は読み取り専用のエラー。攻撃呼び出しが戻った後、`entityHitEntity` の after → チャット送信 → `system.run` の `show` 呼び出しの順。擬似プレイヤーにはフォームの UI を操作する入力がなく、20 tick の観測内で応答が返らず、ブロックは空気のままだった。 |
+| 選択後の処理への試験入力 | フォーム応答と同じ受信口に選択を注入した。注入と同じ tick に、処理開始時は空気 → 関数呼び出し直後は金ブロック、本人のスコアは 10。実クライアントへの表示時刻、クリックから応答到着までの tick 数、クライアント応答と他のゲーム処理との順序はこの試行では観測できなかった。 |
+| ワールド内の標的から直接実行 | 擬似プレイヤーの攻撃と同じ tick に before → 攻撃呼び出しの戻り → after → 関数の実行結果の順。after は攻撃したプレイヤーを取得し、本人のスコアと相対位置のブロックにフォーム経由と同じ結果が出た。 |
+
+BDS の `player.runCommand` は擬似プレイヤーの命令権限を `Any`（0）にしても `GameDirectors`（1）にしても、相対 `setblock` と `function` が成功した。関数内の `@s` と `~1 ~ ~` には Java と同じ本人と位置が使われた。試験用ハンドラーで命令権限を明示的に検査すると、0 でスコア 0・空気、1 でスコア 10・金ブロックになった。非 OP 相当の `trigger` では、BDS に命令をそのまま渡す試行は成功件数 0。本人に関連付けた有効状態を使う試験ハンドラーへ応答を注入すると、取消・有効化済み選択・再選択の順にスコアは 0 → 3 → 3 だった。

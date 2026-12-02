@@ -55,6 +55,7 @@ interface State {
   limits?: Partial<Record<Agent, { until: number; message: string; kind?: 'quota' | 'failure' }>>;
   codeWarning?: string;
   startupCode?: string[];
+  baseRecovery?: Record<number, { rerunRequested?: true; issue?: number }>;
   /** Last self-update decision: why it was skipped, or the code it switched to. */
   selfUpdate?: { at: number; blocked?: string[]; from?: string[]; to?: string[] };
 }
@@ -107,7 +108,7 @@ async function main() {
   const prs = (task: Task) => json<PullRequest[]>(['pr', 'list', '--head', task.branch, '--state', 'all', '--json',
     'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,reviewDecision,labels,closingIssuesReferences,statusCheckRollup']);
   const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'headSha,event,status,conclusion']);
-  const baseRuns = () => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--event', 'push', '--limit', '100', '--json', 'databaseId,headSha,event,status,conclusion']);
+  const baseRuns = () => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--event', 'push', '--limit', '100', '--json', 'databaseId,attempt,headSha,event,status,conclusion']);
   const git = (args: string[]) => command('git', args, { cwd: root, signal: abort.signal });
   const api = async <T>(path: string, ...args: string[]): Promise<T> => JSON.parse(await command('gh', ['api', path, ...args], { cwd: root, signal: abort.signal })) as T;
   // Reuse membership decisions within one poll, then recheck on the next poll.
@@ -156,39 +157,6 @@ async function main() {
     }
     const existing = await json<{ number: number }[]>(['issue', 'list', '--state', 'all', '--search', `agent-runner base CI ${run.headSha} in:title`, '--json', 'number']);
     if (!existing.length) await gh(['issue', 'create', '--title', `agent-runner base CI ${run.headSha}`, '--body', `${marker}\n${config.base} の push CI が ${run.conclusion} です。自動マージを停止しています。Actions の CI を調査してください。`]);
-  };
-  // A red base blocks every merge in the tick; checking and reporting it once per PR
-  // made a tick with many waiting PRs take minutes (#533). Reset at the start of each tick.
-  let baseFailed = false;
-  const baseSafety = async (pr: PullRequest): Promise<boolean> => {
-    if (baseFailed) return false;
-    const runs = await baseRuns();
-    const latest = latestBaseRun(runs);
-    if (latest && latest.conclusion !== 'success') {
-      baseFailed = true;
-      const reason = latest.conclusion === 'cancelled' ? '（より新しい push CI がないため失敗扱い）' : '';
-      const runId = latest.databaseId === undefined ? '' : ` run ${latest.databaseId}`;
-      log(`${config.base} push CI${runId} ${latest.headSha}: ${latest.conclusion}${reason}。自動マージ停止`);
-      await reportBaseFailure(latest);
-      return false;
-    }
-    if (!latest) { log(`${config.base} の完了した push CI がないため自動マージ停止`); return false; }
-    await git(['fetch', '--no-tags', 'origin', config.base, pr.headRefName]);
-    const baseSha = (await git(['rev-parse', `origin/${config.base}`])).trim();
-    const headSha = (await git(['rev-parse', `origin/${pr.headRefName}`])).trim();
-    if (headSha !== pr.headRefOid) return false;
-    const ancestor = (await git(['merge-base', baseSha, headSha])).trim();
-    const paths = async (from: string, to: string) => (await git(['diff', '--no-renames', '--name-only', '-z', from, to])).split('\0').filter(Boolean);
-    const baseChanges = await paths(ancestor, baseSha);
-    const prChanges = await paths(ancestor, headSha);
-    if (!baseAllowsMerge(runs, baseChanges, prChanges)) {
-      log(`PR #${pr.number}: base と同じファイルを変更。ブランチを更新して CI を待ちます`);
-      await gh(['pr', 'update-branch', String(pr.number)]);
-      return false;
-    }
-    // Refuse a merge if the base moved while calculating the intersection.
-    const remote = (await git(['ls-remote', 'origin', `refs/heads/${config.base}`])).split(/\s/)[0];
-    return remote === baseSha;
   };
   const ready = async () => {
     const items = await json<Issue[]>(['issue', 'list', '--state', 'open', '--label', 'status:ready', '--limit', '100',
@@ -249,6 +217,90 @@ async function main() {
       await writeFile(`${statePath}.tmp`, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
       await rename(`${statePath}.tmp`, statePath);
     });
+    const recoverBase = async (run: WorkflowRun, baseSha: string): Promise<number | undefined> => {
+      const id = run.databaseId;
+      if (!id || !run.attempt || run.headSha !== baseSha) return undefined;
+      const recovery = ((state.baseRecovery ??= {})[id] ??= {});
+      if (run.attempt === 1) {
+        if (!recovery.rerunRequested) {
+          // Persist the request before invoking gh: a lost response can still mean it was accepted.
+          recovery.rerunRequested = true;
+          await save();
+          log(`${config.base} の push CI run ${id} の失敗ジョブを再実行します`);
+          try { await gh(['run', 'rerun', String(id), '--failed']); }
+          catch (error) { log(`run ${id} の再実行要求を確認できません。Actions で状態を確認してください: ${String(error)}`); }
+        }
+        return undefined;
+      }
+
+      if (recovery.issue !== undefined && (await issue(recovery.issue)).state === 'OPEN') return recovery.issue;
+      const title = `agent-runner base CI run ${id}`;
+      // Recover an issue created before the GitHub response or state write was lost.
+      const existing = await json<Pick<Issue, 'number' | 'title'>[]>(['issue', 'list', '--state', 'open',
+        '--author', '@me', '--search', `"${title}" in:title`, '--json', 'number,title']);
+      let number = existing.find(item => item.title === title)?.number;
+      if (number === undefined) {
+        const url = (await gh(['issue', 'create', '--title', title,
+          '--body', `${config.base} の push CI が再実行後も失敗しています。Actions の失敗ジョブを調べ、base CI を復旧してください。\n\n` +
+            `- Run: https://github.com/${config.repo}/actions/runs/${id}\n- Commit: \`${run.headSha}\`\n- 試行: ${run.attempt}\n\n` +
+            '## 完了条件\n\n- 修正 PR の CI が成功し、失敗したジョブの対象を検証できる。',
+          '--label', 'status:ready', '--label', 'priority:high', '--label', 'type:bug',
+          ...(config.milestone ? ['--milestone', config.milestone] : [])])).trim();
+        number = Number(/\/issues\/(\d+)$/.exec(url)?.[1]);
+        if (!Number.isSafeInteger(number) || number < 1) throw new Error(`Cannot read the recovery issue number for run ${id}`);
+      }
+      recovery.issue = number;
+      await save();
+      log(`${config.base} の push CI run ${id} が再実行後も失敗。復旧 Issue #${number}`);
+      return number;
+    };
+
+    // Keep the red-base decision for unrelated PRs for the rest of the tick (#533).
+    let baseBlocked: { repairIssue?: number | undefined } | undefined;
+    const baseBlock = async (runs: WorkflowRun[], baseSha: string): Promise<typeof baseBlocked> => {
+      const latest = latestBaseRun(runs);
+      const rerunPending = runs.slice(0, latest ? runs.indexOf(latest) : runs.length)
+        .some(run => run.event === 'push' && run.status !== 'completed' &&
+          ((run.attempt ?? 0) > 1 || (run.databaseId !== undefined && state.baseRecovery?.[run.databaseId]?.rerunRequested)));
+      if (rerunPending) return {};
+      if (latest?.conclusion === 'failure') return { repairIssue: await recoverBase(latest, baseSha) };
+      return undefined;
+    };
+    const baseSafety = async (pr: PullRequest, item: Issue): Promise<boolean> => {
+      if (baseBlocked && baseBlocked.repairIssue !== item.number) return false;
+      const runs = await baseRuns();
+      const latest = latestBaseRun(runs);
+      if (!latest) { log(`${config.base} の完了した push CI がないため自動マージ停止`); return false; }
+      if (latest.conclusion !== 'success' && latest.conclusion !== 'failure') {
+        baseBlocked = {};
+        const reason = latest.conclusion === 'cancelled' ? '（より新しい push CI がないため失敗扱い）' : '';
+        const runId = latest.databaseId === undefined ? '' : ` run ${latest.databaseId}`;
+        log(`${config.base} push CI${runId} ${latest.headSha}: ${latest.conclusion}${reason}。自動マージ停止`);
+        await reportBaseFailure(latest);
+        return false;
+      }
+      const currentBase = (await git(['rev-parse', `origin/${config.base}`])).trim();
+      baseBlocked = await baseBlock(runs, currentBase);
+      if (baseBlocked && baseBlocked.repairIssue !== item.number) return false;
+      const repairRunId = latest.conclusion === 'failure' ? latest.databaseId : undefined;
+      await git(['fetch', '--no-tags', 'origin', config.base, pr.headRefName]);
+      const baseSha = (await git(['rev-parse', `origin/${config.base}`])).trim();
+      const headSha = (await git(['rev-parse', `origin/${pr.headRefName}`])).trim();
+      if (headSha !== pr.headRefOid || (repairRunId !== undefined && latest?.headSha !== baseSha)) return false;
+      const ancestor = (await git(['merge-base', baseSha, headSha])).trim();
+      const paths = async (from: string, to: string) => (await git(['diff', '--no-renames', '--name-only', '-z', from, to])).split('\0').filter(Boolean);
+      const baseChanges = await paths(ancestor, baseSha);
+      const prChanges = await paths(ancestor, headSha);
+      if (!baseAllowsMerge(runs, baseChanges, prChanges, repairRunId)) {
+        log(`PR #${pr.number}: base と同じファイルを変更。ブランチを更新して CI を待ちます`);
+        await gh(['pr', 'update-branch', String(pr.number)]);
+        return false;
+      }
+      // Refuse a merge if the base moved while calculating the intersection.
+      const remote = (await git(['ls-remote', 'origin', `refs/heads/${config.base}`])).split(/\s/)[0];
+      return remote === baseSha;
+    };
+
     const limited = (agent: Agent) => {
       const limit = state.limits?.[agent];
       return limit && limit.until > Date.now() ? limit : undefined;
@@ -483,7 +535,7 @@ async function main() {
     };
     const tick = async () => {
       collaborators.clear();
-      baseFailed = false;
+      baseBlocked = undefined;
       await command('git', ['fetch', 'origin', config.base], { cwd: root, signal: abort.signal });
       const baseCode = await codeAt(`origin/${config.base}`);
       if (startupCode.some ( (hash, index) => hash !== baseCode[index])) {
@@ -493,6 +545,15 @@ async function main() {
       const day = new Date().toISOString().slice(0, 10);
       if (day !== state.day) { state.day = day; state.runs = 0; await save(); }
       await unblockUnclaimed();
+      if (config.autoMerge) {
+        try {
+          const baseSha = (await git(['rev-parse', `origin/${config.base}`])).trim();
+          baseBlocked = await baseBlock(await baseRuns(), baseSha);
+        } catch (error) {
+          baseBlocked = {};
+          log(`${config.base} の push CI の復旧状況を確認できません。自動マージ停止: ${String(error)}`);
+        }
+      }
       if (await runManager(false)) return;
       for (const task of state.tasks) {
         if (task.phase === 'done') {
@@ -567,12 +628,12 @@ async function main() {
         const pr = pulls.find(pr => pr.state === 'OPEN');
         if (pr) {
           if (hasLabel(pr, 'needs-approval')) { log(`#${task.issue} PR #${pr.number} 承認待ち`); continue; }
-          if (config.autoMerge && baseFailed) { log(`#${task.issue} PR #${pr.number} ${config.base} の CI 失敗のためマージ待ち`); continue; }
+          if (config.autoMerge && baseBlocked && baseBlocked.repairIssue !== item.number) { log(`#${task.issue} PR #${pr.number} ${config.base} の CI 失敗のためマージ待ち`); continue; }
           if (config.autoMerge && canMerge(item, pr, config.base, await ciRuns(pr))) {
             // Recheck immediately; gh's SHA guard rejects head updates during merge.
             const freshIssue = await issue(task.issue);
             const fresh = (await prs(task)).find(p => p.number === pr.number);
-            if (fresh && canMerge(freshIssue, fresh, config.base, await ciRuns(fresh)) && await baseSafety(fresh)) {
+            if (fresh && canMerge(freshIssue, fresh, config.base, await ciRuns(fresh)) && await baseSafety(fresh, freshIssue)) {
               await gh(['pr', 'merge', String(pr.number), '--merge', '--match-head-commit', fresh.headRefOid]);
               log(`Merged #${pr.number} for issue #${task.issue}`);
             }

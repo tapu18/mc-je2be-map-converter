@@ -1,0 +1,110 @@
+{
+  "description": "#400: 書き込み可能な段階へチェーン全体を移し、setblock・fill・clone の後の if/unless block(s) をBEで同期判定する。関数・入れ子・タグ・ローカル座標・状態・storageとスコアの継続を含む",
+  "setup": [
+    "scoreboard objectives add blk dummy",
+    "fill 30 -58 30 31 -58 30 minecraft:gold_block"
+  ],
+  "datapack": {
+    "functions": {
+      "blk:entry": [
+        "setblock 20 -58 20 minecraft:stone",
+        "execute if block 20 -58 20 minecraft:stone run data modify storage blk:s setblock set value 7",
+        "execute store result score setblock blk run data get storage blk:s setblock",
+        "function #blk:fill",
+        "clone 20 -58 20 21 -58 20 24 -58 20 replace move",
+        "execute if blocks 24 -58 20 25 -58 20 30 -58 30 all run scoreboard players set clone blk 1",
+        "execute unless block 20 -58 20 minecraft:gold_block run scoreboard players set moved blk 1",
+        "execute if block 20 -58 20 minecraft:gold_block run scoreboard players set wrong blk 1",
+        "execute positioned 40 -58 40 rotated 0 0 run function blk:local"
+      ],
+      "blk:fill": [
+        "fill 20 -58 20 21 -58 20 minecraft:gold_block",
+        "execute if blocks 20 -58 20 21 -58 20 30 -58 30 all run data modify storage blk:s fill set value 9",
+        "execute store result score fill blk run data get storage blk:s fill",
+        "execute unless blocks 20 -58 20 21 -58 20 30 -58 30 all run scoreboard players set wrong blk 2"
+      ],
+      "blk:local": [
+        "setblock ^ ^ ^ minecraft:oak_log[axis=x]",
+        "execute if block ^ ^ ^ minecraft:oak_log[axis=x] run scoreboard players set local blk 1",
+        "execute unless block ^ ^ ^ minecraft:oak_log[axis=y] run scoreboard players set state blk 1",
+        "execute unless block 100000 -58 100000 minecraft:stone run scoreboard players set unloaded blk 1"
+      ]
+    },
+    "functionTags": {
+      "blk:fill": {
+        "values": [
+          "blk:fill"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function blk:entry"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "setblock 45 -58 45 minecraft:stone"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 45 -58 45 minecraft:stone run scoreboard players set chain blk 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "blk"
+    ],
+    "blocks": [
+      {
+        "from": [
+          24,
+          -58,
+          20
+        ],
+        "to": [
+          25,
+          -58,
+          20
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.blk",
+    "blocks"
+  ]
+}

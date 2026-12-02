@@ -1,0 +1,20 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "blk": {
+        "moved": 1,
+        "local": 1,
+        "chain": 1,
+        "clone": 1,
+        "fill": 9,
+        "setblock": 7,
+        "state": 1
+      }
+    },
+    "blocks": {
+      "24,-58,20": "minecraft:gold_block",
+      "25,-58,20": "minecraft:gold_block"
+    }
+  }
+}
