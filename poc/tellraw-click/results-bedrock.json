@@ -1,0 +1,135 @@
+{
+  "permission": [
+    {
+      "level": 0,
+      "direct": 1,
+      "directBlock": "diamond_block",
+      "fn": 1,
+      "raw": [
+        10,
+        "gold_block"
+      ],
+      "gated": [
+        0,
+        "air"
+      ]
+    },
+    {
+      "level": 1,
+      "direct": 1,
+      "directBlock": "diamond_block",
+      "fn": 1,
+      "raw": [
+        10,
+        "gold_block"
+      ],
+      "gated": [
+        10,
+        "gold_block"
+      ]
+    }
+  ],
+  "form": {
+    "aimed": true,
+    "accepted": true,
+    "trace": [
+      [
+        "before",
+        0,
+        "air"
+      ],
+      [
+        "returned",
+        0,
+        "air"
+      ],
+      [
+        "after",
+        0,
+        "air"
+      ],
+      [
+        "chat",
+        0,
+        "air"
+      ],
+      [
+        "deferred-show",
+        0,
+        "air"
+      ],
+      [
+        "no-response",
+        20,
+        "air"
+      ]
+    ],
+    "beforeError": "ReferenceError: Native function [ActionFormData::show] cannot be used in restricted execution.",
+    "formResult": "pending"
+  },
+  "injected": {
+    "trace": [
+      [
+        "before-selection",
+        0,
+        "air"
+      ],
+      [
+        "selection",
+        0,
+        "air"
+      ],
+      [
+        "after-command",
+        0,
+        "gold_block"
+      ],
+      [
+        "after-selection",
+        0,
+        "gold_block"
+      ]
+    ],
+    "effect": [
+      10,
+      "gold_block"
+    ]
+  },
+  "target": {
+    "aimed": true,
+    "accepted": true,
+    "trace": [
+      [
+        "before",
+        0,
+        "air"
+      ],
+      [
+        "returned",
+        0,
+        "air"
+      ],
+      [
+        "after",
+        0,
+        "air"
+      ],
+      [
+        "after-command",
+        0,
+        "gold_block"
+      ]
+    ],
+    "beforeError": null,
+    "effect": [
+      10,
+      "gold_block"
+    ]
+  },
+  "trigger": {
+    "native": 0,
+    "canceled": 0,
+    "selected": 3,
+    "repeated": 3
+  }
+}
