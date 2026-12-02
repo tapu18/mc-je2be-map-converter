@@ -68,6 +68,22 @@ it("records every block puzzle and compares the converted section on BDS", async
     const bedrock = result.sections[0]!;
     if (!("checkpoints" in bedrock)) throw new Error(JSON.stringify(bedrock));
     expect(bedrock.checkpoints.map(({ id }) => id)).toEqual(checkpoints.map(({ id }) => id));
+    const byBedrockId = new Map(bedrock.checkpoints.map(({ id, state }) => [id, state]));
+    for (const [index, { sign }] of blockRooms.entries()) {
+      const key = sign.join(",");
+      for (const event of ["before-button", "clues"]) {
+        const id = `${index + 1}-${event}`;
+        const expected = byId.get(id)!;
+        const observed = byBedrockId.get(id)!;
+        if (event === "before-button") expect(observed.blocks?.[key], id).toEqual(expected.blocks?.[key]);
+        else {
+          // The general reverse mapper cannot distinguish dry and waterlogged standing signs.
+          const rotation = expected.blocks?.[key]?.toString().match(/rotation=(\d+)/)?.[1];
+          expect(observed.blocks?.[key], id).toEqual({ unmapped: `minecraft:standing_sign{"ground_sign_direction":${rotation}}` });
+        }
+        expect(observed.blockText?.[key], id).toEqual(expected.blockText?.[key]);
+      }
+    }
     console.log(`representative-map blocks: ${bedrock.status}, ${result.elapsedMs} ms`);
   } finally {
     rmSync(temp, { recursive: true, force: true });

@@ -2,6 +2,8 @@ import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt
 import type { ArgumentValue, Coordinate, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
+import type { BedrockBlockState } from "../mappings/mappings.ts";
+import type { SignPlacement } from "../features/text/sign.ts";
 import type { Scoreboard } from "./scores.ts";
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 
@@ -68,6 +70,8 @@ export interface ExecutionHost {
   writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): ExecutionResult;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */
   readBlock(dimension: string, position: Position): Block | undefined;
+  matchBlock?(dimension: string, position: Position, predicate: BedrockBlockState): boolean | undefined;
+  placeSign?(dimension: string, position: Position, sign: SignPlacement): ExecutionResult;
   writeBlock?(dimension: string, position: Position, block: Block): ExecutionResult;
   /** Java-format block entity data exposed by the host, including coordinates when available. */
   readBlockNbt?(dimension: string, position: Position): NbtCompound | undefined;

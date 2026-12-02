@@ -87,7 +87,6 @@ function room(index: number) {
 
   const functions = {
     [`${path}/clues`]: [
-      `setblock ${sign.join(" ")} minecraft:oak_sign[rotation=4]${signNbt}`,
       `setblock ${lectern.join(" ")} minecraft:lectern[facing=west,has_book=true]${bookNbt}`,
       `setblock ${at(1, floor, 10)} minecraft:${trim}`,
       `setblock ${at(1, floor, 11)} minecraft:${trim}`,
@@ -134,7 +133,8 @@ function room(index: number) {
     facing: ScenarioCommandBlock["facing"], command: string, alwaysActive = true): ScenarioCommandBlock =>
     ({ pos: p(x, y, z), kind, facing, command, alwaysActive });
   const commandBlocks = [
-    cb(0, walk, 6, "impulse", "north", `execute if block ${sign.join(" ")} air run function ${path}/clues`, false),
+    cb(0, walk + 1, 7, "impulse", "up", `setblock ${sign.join(" ")} minecraft:oak_sign[rotation=4]${signNbt} keep`, false),
+    cb(0, walk, 6, "impulse", "north", `execute if block ${lectern.join(" ")} air run function ${path}/clues`, false),
     cb(0, walk, 5, "chain", "north", `execute if block ${lectern.join(" ")} lectern[has_book=true] if block ${at(2, walk, 8)} minecraft:iron_door[open=false] run function ${path}/door`),
     cb(0, walk, 4, "chain", "north", `execute ${openDoor} run setblock ~ ~-1 ~ minecraft:${trim}`),
     cb(3, floor - 1, 6, "repeat", "north", `execute ${openDoor} ${closedGate} ${correctLevers} if block ${at(3, floor, 8)} red_terracotta run function ${path}/bridge`),

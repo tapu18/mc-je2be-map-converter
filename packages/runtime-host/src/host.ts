@@ -1,10 +1,11 @@
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
-import { BlockPermutation, GameMode, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
+import { BlockPermutation, DyeColor, GameMode, SignSide, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { holderTarget, onlinePlayers, projectHolder, readScores } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
 import { dimensionId, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type RuntimeEntity } from "../../core/src/runtime/context.ts";
-import type { CommandResult } from "../../core/src/runtime/index.ts";
+import type { SignPlacement } from "../../core/src/features/text/sign.ts";
+import type { CommandResult, ExecutionResult } from "../../core/src/runtime/index.ts";
 import { applyEntityFields, applyTransform, entityMotion, entityRotation, javaUuid, readEntityField } from "./entity-nbt.ts";
 import { blockNbtStore, readBlockNbt } from "./block-nbt.ts";
 import { entityItems } from "./item-nbt.ts";
@@ -140,9 +141,54 @@ function relatedEntities(entity: Entity, relation: EntityRelation): readonly (En
   }
 }
 
+function placeSign(dimension: string, position: [number, number, number], sign: SignPlacement): ExecutionResult {
+  const placed = attempt(() => {
+    const target = world.getDimension(bedrockDimension(dimension));
+    const [x, y, z] = position;
+    const at = {x, y, z};
+    const block = target.getBlock(at);
+    if (!block || (sign.mode === "keep" && !block.isAir)) return false;
+
+    const sides = [[SignSide.Front, sign.front], [SignSide.Back, sign.back]] as const;
+    if (sign.mode === "replace" && block.matches(sign.id, sign.states)) {
+      // Java reports success for an NBT-only change. Native BE setblock reports zero for this permutation.
+      const component = block.getComponent("minecraft:sign");
+      if (!component) return false;
+      const normalize = (value: string | undefined) => (value ?? "").replace(/\n+$/, "");
+      const unchanged = component.isWaxed === sign.waxed && sides.every(([side, text]) => {
+        const dye = component.getTextDyeColor(side);
+        return !component.getRawText(side) && (dye === undefined || dye === DyeColor.Black)
+          && normalize(component.getText(side)) === normalize(text);
+      });
+      if (unchanged) return false;
+    } else {
+      const states = Object.entries(sign.states).map(([key, value]) => `${JSON.stringify(key)}=${JSON.stringify(value)}`);
+      const permutation = states.length ? ` [${states.join(",")}]` : "";
+      if (target.runCommand(`setblock ${x} ${y} ${z} ${sign.id}${permutation} ${sign.mode}`).successCount === 0) return false;
+    }
+
+    const component = target.getBlock(at)?.getComponent("minecraft:sign");
+    if (!component) throw Error("placed block has no sign component");
+    for (const [side, text] of sides) {
+      component.setText(text, side);
+      if (component.getTextDyeColor(side) !== undefined) component.setTextDyeColor(undefined, side);
+    }
+    component.setWaxed(sign.waxed);
+    return true;
+  });
+  if (!placed.ok) return {success: false, error: placed.error.message};
+  return placed.value ? {success: true, result: 1} : {success: false, error: "sign placement failed"};
+}
+
 function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemIds: NonNullable<SessionOptions["itemIds"]>): ExecutionHost {
   const items = entityItems(itemIds);
   return {
+    placeSign,
+    matchBlock: (dimension, [x, y, z], predicate) => {
+      const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})
+        ?.matches(predicate.id, predicate.states));
+      return result.ok ? result.value : undefined;
+    },
     entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities().map(entity => {
       const {x, y, z} = entity.location;
       const {x: pitch, y: yaw} = entityRotation(entity);
