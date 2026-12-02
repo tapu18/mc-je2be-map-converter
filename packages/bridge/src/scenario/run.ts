@@ -60,9 +60,9 @@ export async function javaAction(java: JavaServer, a: Action, log: string[]): Pr
   }
 }
 
-export async function runJava(s: Scenario, version?: ScenarioJavaVersion): Promise<{ state: NormalizedState; log: string[] }> {
+export async function runJava(s: Scenario, version?: ScenarioJavaVersion, start = JavaServer.start): Promise<{ state: NormalizedState; log: string[] }> {
   const log: string[] = [];
-  let java = await startScenarioJava(s.datapack, version);
+  let java = await startScenarioJava(s.datapack, version, start);
   try {
     // tick を止め、シナリオの ticks だけ進める（決定的にするため）
     await java.exec("tick freeze");

@@ -157,10 +157,15 @@ async function main() {
     const existing = await json<{ number: number }[]>(['issue', 'list', '--state', 'all', '--search', `agent-runner base CI ${run.headSha} in:title`, '--json', 'number']);
     if (!existing.length) await gh(['issue', 'create', '--title', `agent-runner base CI ${run.headSha}`, '--body', `${marker}\n${config.base} の push CI が ${run.conclusion} です。自動マージを停止しています。Actions の CI を調査してください。`]);
   };
+  // A red base blocks every merge in the tick; checking and reporting it once per PR
+  // made a tick with many waiting PRs take minutes (#533). Reset at the start of each tick.
+  let baseFailed = false;
   const baseSafety = async (pr: PullRequest): Promise<boolean> => {
+    if (baseFailed) return false;
     const runs = await baseRuns();
     const latest = latestBaseRun(runs);
     if (latest && latest.conclusion !== 'success') {
+      baseFailed = true;
       log(`${config.base} push CI ${latest.headSha}: ${latest.conclusion}。自動マージ停止`);
       await reportBaseFailure(latest);
       return false;
@@ -183,8 +188,11 @@ async function main() {
     const remote = (await git(['ls-remote', 'origin', `refs/heads/${config.base}`])).split(/\s/)[0];
     return remote === baseSha;
   };
-  const ready = () => json<Issue[]>(['issue', 'list', '--state', 'open', '--label', 'status:ready', '--limit', '100',
-    ...(config.milestone ? ['--milestone', config.milestone] : []), '--json', 'number,title,body,state,labels,comments']);
+  const ready = async () => {
+    const items = await json<Issue[]>(['issue', 'list', '--state', 'open', '--label', 'status:ready', '--limit', '100',
+      ...(config.milestone ? ['--milestone', config.milestone] : []), '--json', 'number,title,body,state,labels,comments']);
+    return items.sort((a, b) => Number(hasLabel(b, 'priority:high')) - Number(hasLabel(a, 'priority:high')) || a.number - b.number);
+  };
   const eligible = async (item: Issue) => {
     if (['needs-approval', 'status:blocked', 'status:paused', 'status:in-progress', 'status:in-review'].some(label => hasLabel(item, label)) || (await claimsOf(item)).length) return false;
     for (const number of dependencies(item.body)) if ((await issue(number)).state !== 'CLOSED') return false;
@@ -209,7 +217,7 @@ async function main() {
   if (values['dry-run']) {
     log(`dry-run: ${config.repo}, ${config.agent}, base=${config.base}, autoMerge=${config.autoMerge}`);
     log(`PM: ${config.manager.enabled ? `${config.manager.agent}, interval=${config.manager.intervalSeconds}s, idle=${config.manager.runWhenIdle}, daily limit=${config.manager.maxRunsPerDay}` : 'disabled'}`);
-    for (const item of (await ready()).sort((a, b) => a.number - b.number)) {
+    for (const item of await ready()) {
       log(`#${item.number} ${await eligible(item) ? 'eligible' : 'skip'} ${item.title}`);
     }
     return;
@@ -473,6 +481,7 @@ async function main() {
     };
     const tick = async () => {
       collaborators.clear();
+      baseFailed = false;
       await command('git', ['fetch', 'origin', config.base], { cwd: root, signal: abort.signal });
       const baseCode = await codeAt(`origin/${config.base}`);
       if (startupCode.some ( (hash, index) => hash !== baseCode[index])) {
@@ -558,6 +567,7 @@ async function main() {
         const pr = pulls.find(pr => pr.state === 'OPEN');
         if (pr) {
           if (hasLabel(pr, 'needs-approval')) { log(`#${task.issue} PR #${pr.number} 承認待ち`); continue; }
+          if (config.autoMerge && baseFailed) { log(`#${task.issue} PR #${pr.number} ${config.base} の CI 失敗のためマージ待ち`); continue; }
           if (config.autoMerge && canMerge(item, pr, config.base, await ciRuns(pr))) {
             // Recheck immediately; gh's SHA guard rejects head updates during merge.
             const freshIssue = await issue(task.issue);
@@ -583,7 +593,7 @@ async function main() {
       }
       // PM has its own budget; it may run even when worker runs are exhausted.
       if (state.runs >= config.maxRunsPerDay) { log(`日次起動上限 ${state.runs}/${config.maxRunsPerDay}。UTC の日付更新待ち`); return; }
-      for (const candidate of (await ready()).sort((a, b) => a.number - b.number)) {
+      for (const candidate of await ready()) {
         if (state.tasks.some(task => task.issue === candidate.number) || !await eligible(candidate)) continue;
         // Do not claim work its CLI cannot start; claims would pile up during a quota wait.
         if (limited(workerFor(candidate).agent)) continue;
