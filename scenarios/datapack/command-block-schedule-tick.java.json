@@ -1,0 +1,84 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "dep": {
+        "#scheduledTick": 3,
+        "#copy": 4,
+        "#block": 4,
+        "#tick": 3,
+        "#scheduled": 3
+      }
+    },
+    "storage": {
+      "m2:dep": {
+        "trace": [
+          {
+            "scheduledTick": 0,
+            "chained": 1,
+            "source": "block",
+            "tick": 0
+          },
+          {
+            "scheduled": 0,
+            "block": 1,
+            "source": "tick",
+            "tick": 1,
+            "mark": 1
+          },
+          {
+            "block": 1,
+            "source": "schedule",
+            "tick": 1,
+            "mark": 1
+          },
+          {
+            "scheduledTick": 1,
+            "chained": 2,
+            "source": "block",
+            "tick": 1
+          },
+          {
+            "scheduled": 1,
+            "block": 2,
+            "source": "tick",
+            "tick": 2,
+            "mark": 2
+          },
+          {
+            "block": 2,
+            "source": "schedule",
+            "tick": 2,
+            "mark": 2
+          },
+          {
+            "scheduledTick": 2,
+            "chained": 3,
+            "source": "block",
+            "tick": 2
+          },
+          {
+            "scheduled": 2,
+            "block": 3,
+            "source": "tick",
+            "tick": 3,
+            "mark": 3
+          },
+          {
+            "block": 3,
+            "source": "schedule",
+            "tick": 3,
+            "mark": 3
+          },
+          {
+            "scheduledTick": 3,
+            "chained": 4,
+            "source": "block",
+            "tick": 3
+          }
+        ],
+        "mark": 4
+      }
+    }
+  }
+}
