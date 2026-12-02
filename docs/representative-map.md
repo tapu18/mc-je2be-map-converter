@@ -293,3 +293,27 @@ npm run test:servers -- packages/bridge/src/representative-map/players.servers.t
 試験は Carpet の偽プレイヤーと BDS の GameTest プレイヤーを使う。入力前・誤った順序・装備後・再入力・リセット・鍵使用後・効果解除後・開通後を観測する。必須の観測は hotbar 0 の鉄の剣1個と名前/説明、hotbar 1 の鍵2個→1個、対照の石3個、speed の無期限/強度0〜2と解除、Adventure→Survival、各室の保存リスポーン位置、段階スコア、扉と床の目印。復帰位置は保存値の観測であり、死亡からの復帰操作は #421 で確認する。`players.java.json` は32チェックポイントの正解、`players.bedrock.json` は変換した初期ワールドでの現状を記録する。Java 正解の再記録は `JE2BE_RECORD=1` を付ける。
 
 BDS の trigger 入力は未実行で、代わりのスコア書き込みはしない。装備の受け渡しは #417、`players enable` は #446、選択後の trigger 実行は #416 と締めの #420 へ渡す。title・tellraw・サイドバーは進行に必須とせず、表示の見え方と実際のボタン操作は #421 で確認する。
+
+### BDS の一致点の基準（区画1〜4、#536）
+
+`packages/bridge/src/representative-map/bedrock-baseline.json` を区画単独の実機テストで検査する。`matched` は `comparison.passed` が安定して true になる観測点の ID、`unmatched` はそれ以外の ID と受け持ち Issue 番号の配列。`null` は **受け持ちなし** を明示する。番号は調査・修正の引き継ぎ先であり、その Issue だけで必ず全差分が解消するという意味ではない。Java の正解にある全 ID を、この2つに重複なく登録する。観測点の追加・削除・改名も更新漏れでテストが失敗する。
+
+基準の一致点が1点でも不一致・比較不能・欠落になれば実機テストを失敗にする。新しく一致した ID は `BDS baseline …: 新しく一致` に出す。区画全体の不一致を許容していても、既存の一致点の退行は許容しない。これは全区画の一致を求める #420 の途中の基準である。
+
+| 区画・差分 | 受け持ちを割り当てる根拠 |
+| --- | --- |
+| blocks: 扉・レバーのブロック状態の逆引き | #508。clues には看板・書見台の逆引きの受け持ちがないため null を記録する。文字と本は既存の個別 assertion でも照合する |
+| blocks / circuits: 開通・段階更新 | #470 のホスト側ブロック条件読み取り。書き込み後の条件は #19 とも関係する |
+| progress: storage の直接観測 | #509。score への読み戻しとは別の差分 |
+| progress: マクロで置く目印・開通 | #452、#470 |
+| entities: NBT 付き召喚・移動・判定と後続の進行 | #459・#460（召喚時のタグ・状態）、#500（marker）、#513（召喚後の NoGravity）。観測点ごとの番号は基準ファイルを参照 |
+| circuits: 動作中のカウンタの絶対値 | #406 の3回実測でも変動。#420 で動作の比較へ整理するまで、偶然一致しても基準へ入れない。リピート中の増加と停止後に増えないことは既存の実機 assertion が検査する |
+
+機能の PR で一致点が増えたら、**同じ PR で基準を更新する**。
+
+1. 準備済みの worktree で `npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.test.ts packages/bridge/src/representative-map/progress.servers.test.ts packages/bridge/src/representative-map/circuits.servers.test.ts packages/bridge/src/representative-map/entities.servers.test.ts` を実行する。`BDS baseline` に現在の一致 ID と新しい一致 ID が出る。
+2. 新しい一致を機能の変更・比較差分と突き合わせる。詳細が必要なら `node packages/bridge/src/representative-map/main.ts <新規出力先> --blocks`（または `--progress` / `--circuits` / `--entities`）で `bedrock.json` の各 `comparison` を確認する。不一致が残れば CLI の終了コード1は正常な記録結果である。
+3. 安定した ID を `unmatched` から除いて `matched` に移す。該当する区画の実機テストを新規ワールドから3回流し、毎回その ID が一致することを確認する。回路の時間依存カウンタなど、偶然一致する ID は移さない。受け持ち番号は残る実際の差分に応じて見直す。受け持ち不明なら null にし、該当 Issue に一覧をコメントする。
+4. `npm run check` を実行し、3回の一致と変更した ID を PR に記録する。退行時に基準を減らして通す更新はせず、原因を調査する。仕様として観測点を変える場合は理由と影響を同じ PR に記録する。
+
+区画5〜7はこの基準の対象外。各区画の整備時に同じ方式で追加する。

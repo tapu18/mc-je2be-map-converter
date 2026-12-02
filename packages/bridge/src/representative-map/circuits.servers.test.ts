@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import type { NormalizedState, Vec3 } from "../scenario/types.ts";
 import { circuitBays, circuitMap, circuitSection } from "./circuits.ts";
 import { runRepresentativeMap } from "./run.ts";
+import { assertBedrockBaseline } from "./bedrock-baseline.ts";
 
 const iron = "minecraft:iron_block";
 const air = "minecraft:air";
@@ -82,6 +83,7 @@ test("representative circuits record Java and exercise the converted BDS world",
     expect(exit.blocks).toEqual({ "7,-58,60": "minecraft:gold_block", "5,-57,60": air });
     expect(actual).toBe(readFileSync(new URL("./circuits.java.json", import.meta.url), "utf8"));
     const matched = bedrock.checkpoints.filter(({ comparison }) => comparison.passed).length;
+    assertBedrockBaseline(bedrock);
     console.log(`representative-map circuits: ${bedrock.status}, ${matched}/${checkpoints.length} checkpoints, ${result.elapsedMs} ms`);
   } finally {
     rmSync(temp, { recursive: true, force: true });

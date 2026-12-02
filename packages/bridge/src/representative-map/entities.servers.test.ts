@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import type { NormalizedState, Vec3 } from "../scenario/types.ts";
 import { entityMap, entityRooms } from "./entities.ts";
 import { runRepresentativeMap } from "./run.ts";
+import { assertBedrockBaseline } from "./bedrock-baseline.ts";
 
 type Reading = { id: string; state: NormalizedState };
 const pose = (pos: Vec3, yaw = 0) => ({ pos, rot: [0, yaw === 180 ? -180 : yaw] });
@@ -78,7 +79,7 @@ test("representative entities record selective movement, equipment checks and dr
     expect(byId.get("exit")?.blocks).toEqual({ "5,-58,18": "minecraft:gold_block" });
     expect(actual).toBe(readFileSync(new URL("./entities.java.json", import.meta.url), "utf8"));
 
-    // Known converter gaps are tracked in #407 and full agreement belongs to #420.
+    // Remaining gaps have checkpoint owners in bedrock-baseline.json; full agreement belongs to #420.
     expect(result.sections).toHaveLength(1);
     const bedrock = result.sections[0]!;
     if (!("checkpoints" in bedrock)) throw new Error(JSON.stringify(bedrock));
@@ -91,6 +92,7 @@ test("representative entities record selective movement, equipment checks and dr
       }
     }
     const matched = bedrock.checkpoints.filter(({ comparison }) => comparison.passed).length;
+    assertBedrockBaseline(bedrock);
     console.log(`representative-map entities: ${bedrock.status}, ${matched}/${checkpoints.length} checkpoints, ${result.elapsedMs} ms`);
   } finally {
     rmSync(temp, { recursive: true, force: true });

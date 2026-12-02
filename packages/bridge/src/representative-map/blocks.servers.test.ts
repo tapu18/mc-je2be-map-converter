@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import type { NormalizedState, Vec3 } from "../scenario/types.ts";
 import { blockClues, blockMap, blockRooms } from "./blocks.ts";
 import { runRepresentativeMap } from "./run.ts";
+import { assertBedrockBaseline } from "./bedrock-baseline.ts";
 
 it("records every block puzzle and compares the converted section on BDS", async () => {
   const temp = mkdtempSync(join(tmpdir(), "je2be-blocks-"));
@@ -63,7 +64,7 @@ it("records every block puzzle and compares the converted section on BDS", async
     const expected = readFileSync(new URL("./blocks.java.json", import.meta.url), "utf8");
     expect(actual).toBe(expected);
 
-    // #420 requires full agreement. Here the current converter must boot and run all inputs.
+    // #420 owns full agreement; the baseline below protects existing matched checkpoints.
     expect(result.sections).toHaveLength(1);
     const bedrock = result.sections[0]!;
     if (!("checkpoints" in bedrock)) throw new Error(JSON.stringify(bedrock));
@@ -92,6 +93,7 @@ it("records every block puzzle and compares the converted section on BDS", async
         expect(observed.blockText?.[key], id).toEqual(expected.blockText?.[key]);
       }
     }
+    assertBedrockBaseline(bedrock);
     console.log(`representative-map blocks: ${bedrock.status}, ${result.elapsedMs} ms`);
   } finally {
     rmSync(temp, { recursive: true, force: true });

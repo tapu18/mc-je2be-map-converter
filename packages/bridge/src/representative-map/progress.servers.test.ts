@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import type { NormalizedState } from "../scenario/types.ts";
 import { progressMap, progressRelays } from "./progress.ts";
 import { runRepresentativeMap } from "./run.ts";
+import { assertBedrockBaseline } from "./bedrock-baseline.ts";
 
 it("records the progression relays, including cancellation and persistence, and compares the converted section on BDS", async () => {
   const temp = mkdtempSync(join(tmpdir(), "je2be-progress-"));
@@ -81,7 +82,7 @@ it("records the progression relays, including cancellation and persistence, and 
     expect(exit.scores?.repr_stage?.stage).toBe(2);
     expect(actual).toBe(readFileSync(new URL("./progress.java.json", import.meta.url), "utf8"));
 
-    // #420 enforces agreement. Exercise the converted world and report which checkpoints ran here.
+    // Exercise every checkpoint and protect the stable matches with the baseline below.
     expect(result.sections).toHaveLength(1);
     const bedrock = result.sections[0]!;
     if (!("checkpoints" in bedrock)) throw new Error(JSON.stringify(bedrock));
@@ -93,6 +94,7 @@ it("records the progression relays, including cancellation and persistence, and 
     expect(bedrockFirst("restored")).toMatchObject({ acquired: 1, retained: 3 });
     expect(bedrockFirst("before-expiry")).toMatchObject({ readback: 3, armed: 1, elapsed: 0 });
     expect(bedrockFirst("opened")).toMatchObject({ armed: 0, elapsed: 1 });
+    assertBedrockBaseline(bedrock);
     console.log(`representative-map progress: ${bedrock.status}, ${result.elapsedMs} ms`);
   } finally {
     rmSync(temp, { recursive: true, force: true });
