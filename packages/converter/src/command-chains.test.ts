@@ -306,3 +306,22 @@ it("defers chains that consume a delegated success and pulls in chains sharing t
     rmSync(dir, {recursive: true, force: true});
   }
 });
+
+it("routes supported selector NBT to runtime and reports unsupported keys at the command block", () => {
+  const parser = new CommandParser(readTree, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const pos = [1, 0, 2] as const;
+  const compile = (command: string) => compileRuntimeChain([{
+    pos: [...pos], dimension: "minecraft:overworld", kind: "impulse", facing: "south", command,
+    auto: false, conditional: false, trackOutput: false,
+  }], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", new RuntimeState(), new Map());
+  expect(compile('execute if entity @e[type=item,nbt={Item:{id:"minecraft:apple",count:3}}]')).toMatchObject({
+    chain: {blocks: [{command: expect.any(String)}]}, deferred: false,
+  });
+  expect(compile("execute if entity @e[nbt={inGround:1b}]")).toEqual({
+    at: {dimension: "minecraft:overworld", pos},
+    reason: "unsupported entity NBT: nbt= cannot read inGround. Supported fields are Item.id, Item.count and OnGround",
+  });
+});

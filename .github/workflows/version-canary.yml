@@ -22,6 +22,8 @@ jobs:
           node-version: 24
       - name: Detect and select candidates
         id: detect
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           node tools/version-canary.ts
           printf "## Candidate versions\n\n\x60\x60\x60json\n" >> "$GITHUB_STEP_SUMMARY"

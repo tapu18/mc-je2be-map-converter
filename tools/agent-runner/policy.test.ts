@@ -84,11 +84,21 @@ describe('runner policy', () => {
 
 describe('base merge safety', () => {
   const success = { headSha: 'base', event: 'push', status: 'completed', conclusion: 'success' };
-  it('blocks a failed latest completed push, ignoring cancelled and pending runs', () => {
-    expect(baseAllowsMerge([{ ...success, status: 'in_progress', conclusion: null },
-      { ...success, conclusion: 'cancelled' }, { ...success, conclusion: 'failure' }, success], [], [])).toBe(false);
+  const cancelled = { ...success, headSha: 'cancelled', conclusion: 'cancelled' };
+  const pending = { ...success, headSha: 'pending', status: 'in_progress', conclusion: null };
+
+  it('blocks a failed latest completed push while a newer push is pending', () => {
+    expect(baseAllowsMerge([pending, { ...success, conclusion: 'failure' }, success], [], [])).toBe(false);
     expect(baseAllowsMerge([], [], [])).toBe(false);
     expect(baseAllowsMerge([success], [], [])).toBe(true);
+  });
+  it('blocks when the latest push was cancelled even with an older success or newer nightly success', () => {
+    expect(baseAllowsMerge([cancelled, success], [], [])).toBe(false);
+    expect(baseAllowsMerge([{ ...success, event: 'schedule' }, cancelled, success], [], [])).toBe(false);
+  });
+  it('skips a cancelled push when a newer push is pending and uses the previous completed result', () => {
+    expect(baseAllowsMerge([pending, cancelled, success], [], [])).toBe(true);
+    expect(baseAllowsMerge([pending, cancelled], [], [])).toBe(false);
   });
   it('blocks overlapping changes until the branch includes the base', () => {
     expect(baseAllowsMerge([success], ['shared'], ['shared'])).toBe(false);

@@ -1,5 +1,6 @@
+import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  assessText, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareSignPlacement, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -89,7 +90,7 @@ type Consumer = false | "success" | "result";
  */
 export const readAfterDelegation = "#400 待ち: 委譲したブロックの書き込みの後に、ランタイムがブロックを読む";
 export const deferredReads = "委譲したエンティティの変化を後ろの命令が読むため、チェーン全体をその tick のコマンドブロックの後に実行する";
-export const deferredNbt = "NBT の更新または装備の照合に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const deferredNbt = "看板の配置、NBT の更新または装備の照合に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 
 type Nodes = CommandIR["context"][number]["nodes"];
 type Writes = { entities: boolean; blocks: boolean };
@@ -118,7 +119,7 @@ const forks = (step: CommandIR["context"][number]) => (step.kind === "on" && ste
 const unavailable = () => ({success: false, error: "conversion host"} as const);
 const host: ExecutionHost = {
   entities: () => [], relatedEntities: () => [], readBlock: () => undefined,
-  writeEntityTransform: unavailable, blockNbtStore: unavailable,
+  writeEntityTransform: unavailable, blockNbtStore: unavailable, matchBlock: () => undefined,
 };
 
 export function compileRuntimeChain(
@@ -128,6 +129,7 @@ export function compileRuntimeChain(
   textFormat: TextFormat,
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
+  lecterns?: LecternStructures,
 ): { chain: RuntimeChain; deferred: false | "reads" | "success" | "nbt" } | { at: Site; reason: string } {
   const delegates = new Map<string, string>();
   // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
@@ -154,7 +156,8 @@ export function compileRuntimeChain(
     return converted.status === "unchanged" || converted.status === "rewritten" ? converted.command : undefined;
   };
   const unsupportedStep = (ir: CommandIR) => ir.context.find(step => !compileModifier(step, host)
-    || ((step.kind === "if" || step.kind === "unless") && ["block", "blocks"].includes(step.nodes[0]?.name ?? "")));
+    || ((step.kind === "if" || step.kind === "unless") && ["block", "blocks"].includes(step.nodes[0]?.name ?? "") &&
+      !(step.nodes[2]?.value?.kind === "block" && step.nodes[2].value.bedrockPredicate)));
 
   function assess(
     ir: CommandIR,
@@ -163,6 +166,8 @@ export function compileRuntimeChain(
     stack: Set<string>,
   ): string | undefined {
     if (ir.macro) return "呼び出し先のマクロ命令は静的に判定できない";
+    const selectorRejection = entitySelectorNbtRejection(ir);
+    if (selectorRejection) return selectorRejection;
     for (const step of ir.context) {
       const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
       if (rejection) return rejection;
@@ -203,6 +208,23 @@ export function compileRuntimeChain(
     if (!command) return;
     if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
     if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
+    const lectern = lecternPlacement(command);
+    if (lectern && lecterns) {
+      if ("reason" in lectern) return lectern.reason;
+      const version = resolve === fromBlock ? grammarVersion : irGrammarVersion(ir);
+      if (version !== lecternJavaVersion) return "本入り書見台の変換は Java 26.3 のコマンドに対応";
+      if (resolve === fromBlock) lecterns.add(lectern.book);
+      else if (!lecterns.ids.has(JSON.stringify(lectern.book))) {
+        return "本入り書見台の構造が対象の Java 文法から生成されていない";
+      }
+      deferred = nbtDeferred = true;
+      return;
+    }
+    const block = command.nodes[1]?.value;
+    if (command.name === "setblock" && block?.kind === "block" && block.sign) {
+      deferred = nbtDeferred = true;
+      return;
+    }
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
       if (entityNbtNeedsWritablePhase({...ir, context: []})) {
         // These reads use Script API in the writable phase, after the preceding delegate.
@@ -264,6 +286,8 @@ export function compileRuntimeChain(
     if (!parsed.ok) return { at, reason: `Java コマンドを解析できない: ${parsed.error.message}` };
     const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), grammarVersion);
     if (!normalized.ok) return { at, reason: normalized.reason };
+    const sign = prepareSignPlacement(normalized.ir, ctx);
+    if (sign && "reason" in sign) return { at, reason: sign.reason };
     const consumes: Consumer = blocks[index + 1]?.conditional ? "success" : false;
     let native: string | undefined;
     if (unsupportedStep(normalized.ir)) {

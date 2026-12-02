@@ -1,3 +1,4 @@
+import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import type { CommandIR } from "../command/parser.ts";
 import type { NbtCompound } from "../nbt/nbt.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
@@ -7,12 +8,13 @@ import { StorageState } from "../features/storage/runtime.ts";
 import { storageRuntime } from "../features/storage/registration.ts";
 import { scheduleRuntime } from "../features/schedule/registration.ts";
 import { ScheduleState } from "../features/schedule/runtime.ts";
+import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { entityNbtRejection, entityNbtRuntime } from "../features/entity_nbt/registration.ts";
 
 import { defaultExecutionContext, dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine } from "./context.ts";
 import { applyStores, compileModifier, entityConditionRejection, entityStorePathRejection, type ExecuteBranch } from "./execute-steps.ts";
 import { executeWorldCommand, isRuntimeSetblock } from "./world.ts";
-import { irTextFormat, setIrTextFormat } from "../command/ir-codec.ts";
+import { irGrammarVersion, irTextFormat, setIrTextFormat } from "../command/ir-codec.ts";
 import { expandMacro } from "../command/macro-arguments.ts";
 import { readFunctionArguments } from "./function-arguments.ts";
 
@@ -33,6 +35,10 @@ export function evaluatesInRuntime(ir: CommandIR): boolean {
     return command.nodes[0]?.value?.kind === "number" || command.nodes[0]?.name === "fail";
   }
   if (command.name === "function") return command.nodes[0]?.value?.kind === "resource";
+  const lectern = lecternPlacement(command);
+  if (lectern && !("reason" in lectern) && irGrammarVersion(ir) === lecternJavaVersion) return true;
+  const block = command.nodes[1]?.value;
+  if (command.name === "setblock" && block?.kind === "block" && block.sign) return true;
   return runtimeFamilies.some(family => family.assess({status: "parsed", ir}).status === "runtime") || isRuntimeSetblock(command);
 }
 
@@ -121,6 +127,8 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
 
 function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: ExecutionContext): Frame {
   if (ir.macro) return fail("macro requires function arguments");
+  const selectorRejection = entitySelectorNbtRejection(ir);
+  if (selectorRejection) return fail(selectorRejection);
   for (const step of ir.context) {
     const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
     if (rejection) return fail(rejection);
@@ -214,7 +222,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
     // Entity NBT has no native BE counterpart: report why instead of delegating it.
     outcome = family ? family.execute(state, ir, context)
       : rejection ? fail(rejection)
-      : (yield* executeWorldCommand(state, command, context, ir.source)) ?? fail("unsupported command");
+      : (yield* executeWorldCommand(state, command, context, ir.source, irGrammarVersion(ir))) ?? fail("unsupported command");
   }
   return outcome;
 }

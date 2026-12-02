@@ -89,13 +89,14 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
   const bedrockId = (id: string) => toBedrock.get(id.includes(":") ? id : "minecraft:" + id)
     ?? unsupported("no unambiguous Bedrock item mapping for " + id);
 
+  const javaId = (stack: ItemStack) => toJava.get(stack.typeId) ?? unsupported("no unambiguous Java item mapping for " + stack.typeId);
+
   function stackNbt(stack: ItemStack, slot?: number): NbtCompound {
-    const id = toJava.get(stack.typeId) ?? unsupported("no unambiguous Java item mapping for " + stack.typeId);
     const stored = stack.getDynamicProperty(custom);
     const components = typeof stored === "string" ? deserializeStorage(stored) : nbt.compound({});
     const damage = stack.getComponent("minecraft:durability")?.damage;
     if (damage) components.value.set(damageKey, nbt.int(damage));
-    return nbt.compound({id: nbt.string(id), count: nbt.int(stack.amount),
+    return nbt.compound({id: nbt.string(javaId(stack)), count: nbt.int(stack.amount),
       ...(slot !== undefined && {Slot: nbt.byte(slot)}), ...(components.value.size && {components})});
   }
 
@@ -215,7 +216,10 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
       }
       if (field !== "Item" || entity.typeId !== "minecraft:item") return unsupported(field + " has no supported Bedrock entity representation on " + entity.typeId);
       const item = entity.getComponent("minecraft:item")?.itemStack;
-      return item ? getNbtPath(stackNbt(item), parts) : [];
+      if (!item) return [];
+      if (parts.length === 1 && key(parts[0]) === "count") return [nbt.int(item.amount)];
+      if (parts.length === 1 && key(parts[0]) === "id") return [nbt.string(javaId(item))];
+      return getNbtPath(stackNbt(item), parts);
     }
     const player = entity.typeId === "minecraft:player";
     if (!field || !(player || field === "Inventory" && mobInventory.has(entity.typeId))) {
