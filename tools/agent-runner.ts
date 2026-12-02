@@ -522,11 +522,9 @@ async function main() {
         }
         // Only worker-originated waits are automatic. Runner-originated stops (phase
         // blocked) require explicit intervention even if old dependencies are closed.
-        if (task.phase === 'working' && hasLabel(item, 'status:blocked') &&
-            !hasLabel(item, 'needs-approval') &&
-            !item.labels.some(l => l.name.startsWith('status:') && l.name !== 'status:blocked')) {
+        if (task.phase === 'working' && isDependencyBlocked(item)) {
           const deps = dependencies(item.body);
-          const resolved = deps.length > 0 && (await Promise.all(deps.map(number => issue(number))))
+          const resolved = (await Promise.all(deps.map(number => issue(number))))
             .every(dep => dep.state === 'CLOSED' && !hasLabel(dep, 'needs-approval'));
           const pulls = resolved ? await prs(task) : [];
           if (resolved && !pulls.some(pr => pr.state === 'OPEN' && hasLabel(pr, 'needs-approval'))) {

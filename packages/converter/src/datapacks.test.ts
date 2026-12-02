@@ -6,6 +6,7 @@ import AdmZip from "adm-zip";
 import { CommandParser, deserializeCommandIR, executeCommand, MappingLookup, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
 import { expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
+import { classifyReason } from "./convert-report.ts";
 
 vi.mock("@je2be/core", async (importOriginal) => {
   const core = await importOriginal<typeof import("@je2be/core")>();
@@ -173,4 +174,19 @@ it("reads macro lines of a 1.21.4 pack with its JSON text grammar and runs the f
     expect(message).toMatchObject({ kind: "text", format: "json" });
     expect(message?.kind === "text" && nbtToPlain(message.value)).toEqual({ text: "a/b" });
   } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("keeps functions with unsupported selector NBT and warns at the source line", () => {
+  const command = "tellraw @a[nbt=!{Inventory:[]}] {\"text\":\"hello\"}";
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `say\n${command}\n` }]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(2);
+    expect(result.nativeCommands).toEqual([["say", "say"]]);
+    expect(result.report.diagnostics).toEqual([{
+      pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "entity NBT selector unsupported", command,
+      error: "unsupported entity NBT: nbt= cannot read Inventory. Supported fields are Item.id, Item.count and OnGround",
+    }]);
+    expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_ENTITY_NBT_SELECTOR"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
 });
