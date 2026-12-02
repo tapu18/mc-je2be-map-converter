@@ -17,8 +17,8 @@
       }
     },
     "blocks": {
-      "15,-57,8": "minecraft:iron_block",
-      "15,-58,7": "minecraft:light_gray_wool"
+      "15,-57,20": "minecraft:iron_block",
+      "15,-58,19": "minecraft:light_gray_wool"
     }
   },
   "final": {
@@ -36,8 +36,8 @@
       }
     },
     "blocks": {
-      "15,-57,8": "minecraft:iron_block",
-      "15,-58,7": "minecraft:light_gray_wool"
+      "15,-57,20": "minecraft:iron_block",
+      "15,-58,19": "minecraft:light_gray_wool"
     }
   },
   "checkpoints": [

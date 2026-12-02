@@ -5,9 +5,9 @@ import type { Checkpoint, RepresentativeMap, Section } from "./run.ts";
 const bot = "ReprClick";
 const fn = "representative:click_ui";
 const objective = "repr_click";
-export const clickUiGate: Vec3 = [15, -57, 8];
-export const clickUiSign: Vec3 = [14, -57, 12];
-const gold: Vec3 = [15, -58, 7];
+export const clickUiGate: Vec3 = [15, -57, 20];
+export const clickUiSign: Vec3 = [14, -57, 24];
+const gold: Vec3 = [15, -58, 19];
 const holders = ["chat", "sign", "direct", "rewards", "cleared", "actor"];
 const set = (holder: string, value: number) => `scoreboard players set ${holder} ${objective} ${value}`;
 const event = (command: string) => ({ action: "run_command", command: `/${command}` });
@@ -33,8 +33,8 @@ const command = (run: string): Section["steps"][number] => ({ input: {
 } });
 const useSign: Section["steps"][number] = { input: {
   java: async java => {
-    await java.moveFakePlayer(bot, [14.5, -57, 14.5]);
-    await java.rightClickFakePlayer(bot, [14.5, -56.2, 12.5]);
+    await java.moveFakePlayer(bot, [14.5, -57, 26.5]);
+    await java.rightClickFakePlayer(bot, [14.5, -56.2, 24.5]);
     await javaTicks(java, 5);
   },
   bedrock: async () => {}, // No converted sign action / BDS player driver (#416, #421).
@@ -44,10 +44,10 @@ const read = (id: string) => ({ checkpoint: checkpoint(id) });
 
 export const clickUiSection: Section = {
   id: "click-ui",
-  bounds: { from: [12, -59, 6], to: [22, -55, 16] },
+  bounds: { from: [12, -59, 18], to: [22, -55, 28] },
   setup: [
-    "fill 12 -58 6 22 -58 16 minecraft:smooth_stone",
-    "fill 12 -57 6 22 -56 6 minecraft:polished_andesite",
+    "fill 12 -58 18 22 -58 28 minecraft:smooth_stone",
+    "fill 12 -57 18 22 -56 18 minecraft:polished_andesite",
     `setblock ${clickUiGate.join(" ")} minecraft:iron_block`,
     `setblock ${gold.join(" ")} minecraft:light_gray_wool`,
     `setblock ${clickUiSign.join(" ")} minecraft:oak_sign[rotation=0]{is_waxed:1b,allow_op_features:1b,front_text:{messages:[${JSON.stringify({ text: "Open sign route", click_event: event(`function ${fn}/sign`) })},{text:""},{text:""},{text:""}]}}`,
@@ -81,18 +81,18 @@ export const clickUiSection: Section = {
     ],
   }, functionTags: { "minecraft:tick": { values: [`${fn}/tick`] } } },
   commandBlocks: [{
-    pos: [20, -58, 14], kind: "impulse", facing: "up", alwaysActive: false,
+    pos: [20, -58, 26], kind: "impulse", facing: "up", alwaysActive: false,
     command: `execute as @a at @s run function ${fn}/menu`,
   }],
-  buttons: [{ pos: [20, -57, 14], facing: "up", label: "Show choices" }],
+  buttons: [{ pos: [20, -57, 26], facing: "up", label: "Show choices" }],
   start: checkpoint("initial"),
   steps: [
     { input: { java: async java => {
-      await java.spawnFakePlayer(bot, [18.5, -57, 14.5]);
+      await java.spawnFakePlayer(bot, [18.5, -57, 26.5]);
       await java.exec(`op ${bot}`);
       await java.exec(set("chat", 0));
     }, bedrock: async () => {} } },
-    { button: { pos: [20, -57, 14], facing: "up", label: "Show choices" }, ticks: 3 },
+    { button: { pos: [20, -57, 26], facing: "up", label: "Show choices" }, ticks: 3 },
     command("trigger repr_choice set 9"), read("invalid"),
     selected(0), read("locked-after-invalid"),
     command(`function ${fn}/menu`), selected(0), read("chat"),
@@ -108,7 +108,7 @@ export const clickUiSection: Section = {
 
 export const clickUiMap: RepresentativeMap = {
   carpet: true,
-  spawn: [18, -57, 14],
+  spawn: [18, -57, 26],
   setup: [
     "scoreboard objectives add repr_stage dummy", "scoreboard players set stage repr_stage 6",
     `scoreboard objectives add ${objective} dummy`,

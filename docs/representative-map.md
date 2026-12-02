@@ -273,7 +273,7 @@ node packages/bridge/src/representative-map/main.ts servers/representative-click
 npm run test:servers -- packages/bridge/src/representative-map/click-ui.servers.test.ts
 ```
 
-`click-ui.ts` の `clickUiSection` が区画の定義。座標 (12,-59,6)〜(22,-55,16) に床・入口用メニューボタン・クリック看板・出口を生成し、単独実行では段階6から始める。区画5・6との接続は全体の組み上げで行う。既定の区画1〜4の通し実行にはまだ加えていない。文面と関数はこの区画専用に作ったもので、配布マップの文面は使わない。
+`click-ui.ts` の `clickUiSection` が区画の定義。座標 (12,-59,18)〜(22,-55,28) に床・入口用メニューボタン・クリック看板・出口を生成し、単独実行では段階6から始める。区画5・6との接続は全体の組み上げで行う。既定の区画1〜4の通し実行にはまだ加えていない。文面と関数はこの区画専用に作ったもので、配布マップの文面は使わない。
 
 正解は `click-ui.java.json`、BEの初期値と入力未実行の記録は `click-ui.bedrock.json`。Carpet の偽プレイヤー `ReprClick` を OP にし、ボタンでメニューを出す。チャットUIは Carpet でクリックできないため、定義した選択肢の命令を `execute as … at @s` で再生して選択後を観測する。この再生は RCON の権限を使うため、OP/非OPの差そのものの試験ではない。直接 `function` をクリックする場合の OP 前提の実測は #415（`poc/tellraw-click/java.servers.test.ts`）。看板には構造化テキストと `allow_op_features:1b` を保存する。偽プレイヤーを移動し、向きを合わせて実際に右クリックする。
 

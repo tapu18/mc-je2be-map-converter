@@ -3,10 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import type { NormalizedState } from "../scenario/types.ts";
+import { representativeMap } from "./entities.ts";
 import { clickUiGate, clickUiMap } from "./click-ui.ts";
 import { runRepresentativeMap } from "./run.ts";
 
 test("representative click UI records trigger locks, player function and actual sign use", async () => {
+  // The standalone section must also fit beside the existing generated rooms.
+  const { bounds } = clickUiMap.sections[0]!;
+  for (const section of representativeMap.sections) {
+    const overlaps = bounds.from.every((value, i) => value <= section.bounds.to[i]! && bounds.to[i]! >= section.bounds.from[i]!);
+    expect(overlaps, `click-ui overlaps ${section.id}`).toBe(false);
+  }
   const temporary = mkdtempSync(join(tmpdir(), "je2be-click-ui-"));
   try {
     const output = join(temporary, "click-ui");
@@ -27,7 +34,7 @@ test("representative click UI records trigger locks, player function and actual 
     expect(completed.scores?.repr_click).toEqual({ actor: 1, chat: 1, sign: 2, direct: 3, rewards: 1, cleared: 1 });
     expect(completed.scores?.repr_stage).toEqual({ stage: 7 });
     expect(completed.blocks?.[clickUiGate.join(",")]).toBe("minecraft:air");
-    expect(completed.blocks?.["15,-58,7"]).toBe("minecraft:gold_block");
+    expect(completed.blocks?.["15,-58,19"]).toBe("minecraft:gold_block");
     expect(byId.get("completed-repeat")).toEqual(completed);
     expect(byId.get("exit")).toEqual(completed);
 
