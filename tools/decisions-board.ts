@@ -1,13 +1,9 @@
 // 所有者の判断の受付（ピン留めの Issue）の本文を、開いている Issue から組み立てる。
 // 役割と運用は docs/roles.md の「判断の受付」。
-import { dependencies, hasLabel } from './agent-runner/policy.ts';
+import { activeClaims, blockedReasons, dependencies, hasLabel, isBlockedWithoutApproval } from './agent-runner/policy.ts';
+import type { Issue } from './agent-runner/policy.ts';
 
-export interface BoardIssue {
-  number: number;
-  title: string;
-  body: string;
-  labels: { name: string }[];
-}
+export type BoardIssue = Pick<Issue, 'number' | 'title' | 'body' | 'labels' | 'comments'>;
 
 export const approvalLabel = 'needs-approval';
 export const ownerTaskLabel = 'owner-task';
@@ -66,7 +62,12 @@ export function buildBoard(open: BoardIssue[], generatedAt: string): string {
   const byImpact = (a: Entry, b: Entry) => b.blocks.length - a.blocks.length || a.issue.number - b.issue.number;
   const ready = decisions.filter(e => e.waitingOn.length === 0).sort(byImpact);
   const waiting = decisions.filter(e => e.waitingOn.length > 0).sort(byImpact);
-  const tasks = open.filter(issue => hasLabel(issue, ownerTaskLabel) && !hasLabel(issue, boardLabel)).map(entry).sort(byImpact);
+  const tasks = open.filter(issue => !hasLabel(issue, boardLabel)).flatMap(issue => {
+    if (hasLabel(issue, ownerTaskLabel)) return [{ ...entry(issue), reasons: [] }];
+    if (!isBlockedWithoutApproval(issue) || dependencies(issue.body).length || !activeClaims(issue.comments).length) return [];
+    const reasons = blockedReasons(issue.body);
+    return reasons.length ? [{ ...entry(issue), reasons }] : [];
+  }).sort(byImpact);
 
   const out: string[] = [
     '所有者が判断すること・すべきことの一覧です。PM が `npm run decisions -- --update` で更新します。手で編集しないでください。',
@@ -83,11 +84,11 @@ export function buildBoard(open: BoardIssue[], generatedAt: string): string {
     out.push('| Issue | 問い | PM の推奨 | 止めている Issue |', '| --- | --- | --- | --- |');
     for (const e of ready) out.push(`| #${e.issue.number} | ${cell(e.question)} | ${cell(e.recommendation ?? '（未記入）')} | ${refs(e.blocks)} |`);
   }
-  out.push('', `## 2. 所有者の作業（${tasks.length}件）`, '', '実クライアントでのプレイ確認、作者への依頼など、所有者にしかできない作業です。', '');
+  out.push('', `## 2. 所有者の作業（${tasks.length}件）`, '', '実クライアントでのプレイ確認、作者への依頼、worker が結果を待っている作業などです。', '');
   if (tasks.length === 0) out.push('なし');
   else {
     out.push('| Issue | 内容 | 待っているもの |', '| --- | --- | --- |');
-    for (const e of tasks) out.push(`| #${e.issue.number} | ${cell(e.question)} | ${refs(e.waitingOn)} |`);
+    for (const e of tasks) out.push(`| #${e.issue.number} | ${cell(e.question)} | ${cell(e.reasons.join(' / ')) || refs(e.waitingOn)} |`);
   }
   out.push('', `## 3. 調査待ち（${waiting.length}件）`, '', '判断はまだ要りません。調査が終わると 1 に移ります。', '');
   if (waiting.length === 0) out.push('なし');

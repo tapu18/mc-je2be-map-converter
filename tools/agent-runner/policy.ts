@@ -85,10 +85,17 @@ export function activeClaims(comments: Pick<Issue['comments'][number], 'body'>[]
   return [...claims];
 }
 
-export function isDependencyBlocked(item: Pick<Issue, 'labels'> & { body: string | null }): boolean {
+export function isBlockedWithoutApproval(item: Pick<Issue, 'labels'>): boolean {
   return hasLabel(item, 'status:blocked') && !hasLabel(item, 'needs-approval') &&
-    !item.labels.some(l => l.name.startsWith('status:') && l.name !== 'status:blocked') &&
-    !/^[ \t]*Blocked[ \t]*[:：]/im.test(item.body ?? '');
+    !item.labels.some(l => l.name.startsWith('status:') && l.name !== 'status:blocked');
+}
+
+export function blockedReasons(body: string | null): string[] {
+  return Array.from((body ?? '').matchAll(/^[ \t]*Blocked[ \t]*[:：](.*)$/gim), match => match[1]!.trim());
+}
+
+export function isDependencyBlocked(item: Pick<Issue, 'labels'> & { body: string | null }): boolean {
+  return isBlockedWithoutApproval(item) && blockedReasons(item.body).length === 0;
 }
 
 export function failedChecks(pr: PullRequest): string[] {
