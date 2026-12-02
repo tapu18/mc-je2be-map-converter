@@ -15,7 +15,7 @@ function gh(args: string[]): string {
   return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-const open = JSON.parse(gh(['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,body,labels'])) as BoardIssue[];
+const open = JSON.parse(gh(['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,body,labels,comments'])) as BoardIssue[];
 const body = buildBoard(open, new Date().toISOString().replace(/\.\d+Z$/, 'Z'));
 
 if (!values.update) {

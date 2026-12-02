@@ -1,0 +1,15 @@
+{
+  "java": "26.3",
+  "counts": {
+    "all": 4,
+    "item": 2,
+    "count": 2,
+    "both": 1,
+    "negated": 3,
+    "wrongCountType": 0,
+    "stackExists": 4,
+    "onGround": 3,
+    "airborne": 1,
+    "combined": 1
+  }
+}

@@ -4,7 +4,7 @@ export interface Issue {
   body: string;
   state: string;
   labels: { name: string }[];
-  comments: { body: string }[];
+  comments: { body: string; author: { login: string } | null; viewerDidAuthor: boolean }[];
 }
 
 export interface PullRequest {
@@ -28,6 +28,7 @@ export interface PullRequest {
 }
 
 export interface WorkflowRun {
+  databaseId?: number;
   headSha: string;
   event: string;
   status: string;
@@ -71,7 +72,7 @@ export function dependencies(body: string): number[] {
   return [...result];
 }
 
-export function activeClaims(comments: Issue['comments']): string[] {
+export function activeClaims(comments: Pick<Issue['comments'][number], 'body'>[]): string[] {
   const claims = new Set<string>();
   for (const comment of comments) {
     for (const line of comment.body.split('\n')) {
@@ -84,10 +85,17 @@ export function activeClaims(comments: Issue['comments']): string[] {
   return [...claims];
 }
 
-export function isDependencyBlocked(item: Pick<Issue, 'labels'> & { body: string | null }): boolean {
+export function isBlockedWithoutApproval(item: Pick<Issue, 'labels'>): boolean {
   return hasLabel(item, 'status:blocked') && !hasLabel(item, 'needs-approval') &&
-    !item.labels.some(l => l.name.startsWith('status:') && l.name !== 'status:blocked') &&
-    !/^[ \t]*Blocked[ \t]*[:：]/im.test(item.body ?? '');
+    !item.labels.some(l => l.name.startsWith('status:') && l.name !== 'status:blocked');
+}
+
+export function blockedReasons(body: string | null): string[] {
+  return Array.from((body ?? '').matchAll(/^[ \t]*Blocked[ \t]*[:：](.*)$/gim), match => match[1]!.trim());
+}
+
+export function isDependencyBlocked(item: Pick<Issue, 'labels'> & { body: string | null }): boolean {
+  return isBlockedWithoutApproval(item) && blockedReasons(item.body).length === 0;
 }
 
 export function failedChecks(pr: PullRequest): string[] {
@@ -113,10 +121,12 @@ export function canMerge(issue: Issue, pr: PullRequest, base: string, runs: Work
     : check.state === 'SUCCESS');
 }
 
-// A missing result is not evidence of a healthy base. Cancelled runs do not supersede
-// the most recent completed, non-cancelled push run.
+// Runs are newest first and belong to one branch. A newer push can supersede
+// a cancellation even while its own CI is still pending.
 export function latestBaseRun(runs: WorkflowRun[]): WorkflowRun | undefined {
-  return runs.find(run => run.event === 'push' && run.status === 'completed' && run.conclusion !== 'cancelled');
+  const latestPush = runs.findIndex(run => run.event === 'push');
+  return runs.find((run, index) => run.event === 'push' && run.status === 'completed' &&
+    (run.conclusion !== 'cancelled' || index === latestPush));
 }
 
 export function baseAllowsMerge(runs: WorkflowRun[], baseChanges: string[], prChanges: string[]): boolean {

@@ -44,7 +44,7 @@ function select(node: ParsedNode | undefined, transform: (context: ExecutionCont
   if (!target) return;
   return function* (state, branch) {
     const entities = selectEntities(state.host, branch.context, target, state.scores);
-    if (!entities) return {success: false, error: "unsupported entity selection"};
+    if (!Array.isArray(entities)) return entities;
     const branches: ExecuteBranch[] = [];
     for (const entity of entities) {
       yield {kind: "branch"};
@@ -76,7 +76,7 @@ const conditions = new Map<string, Compile>([
       if (!target || entityConditionRejection(step)) return;
       return condition(step, function* (state, context) {
         const entities = selectEntities(state.host, context, target, state.scores);
-        if (!entities) return {success: false, error: "unsupported entity selection"};
+        if (!Array.isArray(entities)) return entities;
         if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
         const matches = matchVirtualEntityPath(state.host, entities[0]!, entityPath, textFormat);
         if (!matches.ok) return {success: false, error: matches.error};
@@ -131,7 +131,7 @@ const conditions = new Map<string, Compile>([
     if (!host || !target) return;
     return condition(step, function* (state, context) {
       const entities = selectEntities(state.host, context, target, state.scores);
-      if (!entities) return {success: false, error: "unsupported entity selection"};
+      if (!Array.isArray(entities)) return entities;
       return entities.length || false;
     }, true);
   }],
@@ -238,7 +238,7 @@ const stores = new Map<string, Compile>([
     if (!target || !store) return;
     return function* (state, branch) {
       const entities = selectEntities(host, branch.context, target, state.scores);
-      if (!entities) return {success: false, error: "unsupported entity selection"};
+      if (!Array.isArray(entities)) return entities;
       if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
       const id = entities[0]!.id;
       const apply: Store = outcome => {

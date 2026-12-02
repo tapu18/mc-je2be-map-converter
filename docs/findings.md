@@ -362,6 +362,9 @@ BDS 1.26.63.1 の使い捨てワールドで、Java が受理した候補のう�
 2026-11-23 UTC の Actions API では schedule の実行履歴が 0 件で、CI と Version canary の workflow はともに active、Actions は enabled だった。隔離登録が空の状態で `include_quarantine=true` を指定した [手動 CI](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/45154796628) は成功し、隔離ジョブは生成されなかった。
 
 同日の [手動 Version canary](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/45154550420) は検出、API、セットアップ、実機、Java 再記録、台帳生成がすべて成功し、`scenarios.diff` は空だった。artifact の候補は Java 26.3、BDS 1.26.66.1、Chunker 1.21.0 で、固定 BDS 1.26.63.1 との差を検出した。版上げの追跡は #227。
+
+2026-11-30 UTC の [定期 Version canary](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/46430231785) は、Chunker の最新リリースを取得する GitHub API が HTTP 403 を返し、検出で停止した。ログに `x-ratelimit-remaining` の値は記録されていなかった。追跡は #480。
+
 ### storage の NBT パス代入（#99）
 
 Java 26.3 では、同じ値を storage に再代入すると変更なしとなる。また `missing.list[0].x` への代入は対象なしで失敗するが、途中の `missing.list` は空リストとして生成される。同じテストで `insert -1` はリスト末尾に追加され、storage の compound merge は入れ子のキーを保持して再帰的に更新し、同値なら変更なしとなること、欠けたパスへの append と merge がそれぞれリストと compound を作り、文字列 `abcdef` の範囲 `1 -1` が `bcde` になることも確認した。根拠は `packages/bridge/src/nbt-mutation.servers.test.ts`（各3回成功）。
@@ -938,3 +941,16 @@ Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象
 Java 26.3 と BDS 1.26.66.1 の [区画1の実機テスト](../packages/bridge/src/representative-map/blocks.servers.test.ts) で、6部屋ともボタンを押す前は看板の座標が空で、押した後は Java の回転値4に対応する BDS の `ground_sign_direction=4` と所定の前面4行を読み戻せた。書見台や通路を含む区画全体の比較結果は不一致だった。
 
 [看板の配置成否の実機テスト](../packages/bridge/src/representative-map/signs.servers.test.ts) では、相対座標への配置結果が1、既存の看板への `keep` が0、向きを保った文の変更が1、同じ内容の再指定が0、回転変更が1だった。失敗した `keep` の位置には元の向き・両面の文・ワックス状態が残った。固定 BDS の `BlockSignComponent.getText` で、`setText` で書いた前後の面、空行、成分内の改行を読み戻し、Java の保存データと照合した。水没状態は `Block.isWaterlogged` で照合した。
+## 落下アイテムと接地の NBT セレクタ（#482）
+
+Java 26.3 と BDS 1.26.66.1 で、種類・個数の異なる落下アイテム4個体を生成し、30 tick 後に同じセレクタで照合した。リンゴの ID と個数3を同時に指定すると1個体、その条件を否定すると3個体が一致した。個数を int の `3` から byte の `3b` に変えると一致は0個体だった。`OnGround:1b` には地面の3個体が一致し、その否定には落下中の1個体が一致した。BDS は生成パックの ID 対応表、`EntityItemComponent.itemStack`、`Entity.isOnGround` を使った。
+
+[Java の観測値](../packages/bridge/src/scenario/entity-nbt-selector.java.json)を [フェイクホスト](../packages/bridge/src/runtime-nbt-selector.data.test.ts)と [実機テスト](../packages/runtime-host/src/entity-nbt-selector.servers.test.ts)で照合した。記録を更新するには `JE2BE_RECORD=1 npx vitest run --config vitest.servers.config.ts packages/runtime-host/src/entity-nbt-selector.servers.test.ts` を使う。
+
+## marker の代替と仮想 NBT（#484）
+
+[marker の実機テスト](../poc/marker/marker.servers.test.ts)（Java 26.3、BDS 1.26.66.1）。Java の marker ではルートの `width`・`height` が残らず、`data` の中に置くとショート・フロートの型を保った。
+
+BDS ではランタイムのみの仮想個体、カスタム個体、防具立てを各300体で比較した。3案ともホストから Java 型を返して既存のランタイムで選択でき、`execute as … at @s` は個体 ID・位置・ディメンションを引き継いだ。BE の `minecraft:marker` 指定で3案とも選択できなかった。ネイティブの `as`・`at`・`as … at @s` は、カスタム個体と防具立てで型とタグを書き換えると動いた。仮想個体は、BE に対するタグだけの選択でも見つからなかった。
+
+カスタム個体は `getAABB()` の各軸の半寸法が約0.0025ブロックで、空中から10 tick 後も高さを保った。不可視効果付き防具立ては衝突範囲に幅・高さがあり、落下した。通常の防具立ては変換した防具立てと同じ BE 型で選択された。仮想個体ではワールド側、他の2案では個体側の動的プロパティを使い、正常停止・再起動の後に各案1体の Java UUID と更新済みの型付き `data` を読み戻せた。[300体の計測値](../poc/marker/results.json)と[未承認の提案](proposals/marker.md)を参照。

@@ -3,7 +3,7 @@ import { buildBoard, sectionFirstLine } from './decisions-board.ts';
 import type { BoardIssue } from './decisions-board.ts';
 
 const issue = (number: number, labels: string[], body = '', title = `Issue ${number}`): BoardIssue =>
-  ({ number, title, body, labels: labels.map(name => ({ name })) });
+  ({ number, title, body, labels: labels.map(name => ({ name })), comments: [] });
 
 describe('decisions board', () => {
   it('reads the first line of a section and stops at the next heading', () => {
@@ -41,5 +41,25 @@ describe('decisions board', () => {
     ], 'now');
     expect(board.indexOf('| #2 |')).toBeLessThan(board.indexOf('| #1 |'));
     expect(board).toContain('| #2 | タイトル \\| 縦棒 | （未記入） | #3 |');
+  });
+
+  it('lists worker waits with an active claim and only Blocked lines under owner tasks', () => {
+    const body = '作業概要\nBlocked: 実クライアントでの確認結果待ち';
+    const blocked = ['status:blocked'];
+    const comment = (body: string) => ({ body, author: { login: 'tapu18' }, viewerDidAuthor: true });
+    const claim = comment('claim: worker');
+    const board = buildBoard([
+      { ...issue(10, blocked, body), comments: [claim] },
+      issue(11, blocked, body),
+      { ...issue(12, blocked, body), comments: [claim, comment('claim-cancelled: worker')] },
+      { ...issue(13, blocked, `${body}\nDepends on: #20`), comments: [claim] },
+      { ...issue(14, [...blocked, 'needs-approval'], body), comments: [claim] },
+      { ...issue(15, blocked), comments: [claim] },
+      { ...issue(16, [...blocked, 'status:paused'], body), comments: [claim] },
+      issue(20, ['status:ready']),
+    ], 'now');
+    const [, tasks] = board.split(/^## \d\. /m).slice(1);
+    expect(tasks).toContain('所有者の作業（1件）');
+    expect(tasks).toContain('| #10 | Issue 10 | 実クライアントでの確認結果待ち |');
   });
 });

@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import AdmZip from "adm-zip";
-import { CommandParser, comparePackVersions, compileMacroTemplate, normalizeCommandIR, prepareSignPlacement, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, type MappingLookup } from "@je2be/core";
+import { CommandParser, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, normalizeCommandIR, prepareSignPlacement, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
@@ -87,6 +87,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             if (line.startsWith("$")) {
               const template = compileMacroTemplate(parser, line, grammar.version);
               if (template.ok) {
+                const selectorRejection = entitySelectorNbtRejection(template.ir);
+                if (selectorRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});
                 lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: template.ir }));
               } else {
                 const indent = raw.length - raw.trimStart().length;
@@ -112,6 +114,11 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               });
             }
             lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: normalized.ir }));
+            const selectorRejection = entitySelectorNbtRejection(normalized.ir);
+            if (selectorRejection) {
+              diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});
+              continue;
+            }
             if (sign && "placement" in sign) continue;
             let terminal = normalized.ir;
             while (terminal.command?.name === "return" && terminal.command.run) terminal = terminal.command.run;

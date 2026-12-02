@@ -73,7 +73,7 @@
 
 管理プログラムが起動した worker は、途中で終了するとき `status:paused` を付けず、claim も変更しない。進捗と再開手順を Issue に書き、可能な変更を push する。管理プログラムは次の巡回で同じ worktree から再実行し、起動回数を数える。依存や人の判断待ちは別途 `status:blocked` または `needs-approval` にする。
 
-claim があり、worker が `status:blocked` にした Issue に限り、PM は本文の `Depends on:` の行だけを付け替えてよい。付け替えた理由をその Issue にコメントする。再開の判定は管理プログラムが行う。
+claim があり、worker が `status:blocked` にした Issue に限り、PM は本文の `Depends on:` の行を付け替え、理由が解消した `Blocked:` の行を外してよい。変更の根拠をその Issue にコメントする。再開の判定は管理プログラムが行う。
 
 管理プログラムを使わない場合：
 
@@ -147,7 +147,7 @@ gh run list --workflow version-canary.yml --limit 10
 - 製品の対象や目標を変えること（対象の版、対応 OS、到達点）
 - 戻すのが高くつく設計（利用者が保存するデータの形式や、利用者に渡す生成物の形式など）
 
-それ以外の判断は PM が根拠と推奨を Issue に書いて決め、必要なら `docs/design.md` に反映する。例えばコードの構成、Issue の切り方、管理プログラムの運用、版追加の設計の細部が該当する。worker は判断材料を Issue に残して PM に渡す。PM は決定を[判断の受付](roles.md#判断の受付)のコメントで所有者に報告する。所有者は後から決定を覆せる。これまでの所有者の判断は変えない。
+それ以外の判断は PM が根拠と推奨を Issue に書いて決め、必要なら `docs/design.md` に反映する。例えばコードの構成、Issue の切り方、管理プログラムの運用、版追加の設計の細部が該当する。worker は進め方・順序・構成など PM の範囲の問いを、判断材料とともに `needs-approval` を付けずに Issue にする。判断を待つ作業は本文に `Depends on: #番号` を書き、根拠と再開手順をコメントして `status:blocked` にする。PM は決定を[判断の受付](roles.md#判断の受付)のコメントで所有者に報告する。所有者は後から決定を覆せる。これまでの所有者の判断は変えない。
 
 判断の Issue は、テンプレート「判断」（`.github/ISSUE_TEMPLATE/decision.yml`）の節（問い・選択肢・推奨）で書き、所有者がその Issue だけで選べるようにする。書き方は [roles.md の判断の Issue の書き方](roles.md#判断の-issue-の書き方)。所有者には[判断の受付](roles.md#判断の受付)の一覧で届く。調査・比較・PoC がまだ必要なら、着手可能な子 Issue に分ける。子の本文先頭に `親（判断）: #番号`、親の本文に `Depends on: #子` を書く。子の提案は `docs/proposals/<名前>.md` に「未承認の提案」と明記して置く。承認後に親の作業で `docs/design.md` を更新する。
 
