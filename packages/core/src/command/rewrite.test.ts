@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { NbtTag } from "../nbt/nbt.ts";
 import { MappingLookup, type MappingTables } from "../mappings/mappings.ts";
 import { readSelector } from "./arguments.ts";
-import { CommandParser, type CommandTreeNode } from "./parser.ts";
+import { CommandParser, toCommandIR, type CommandTreeNode } from "./parser.ts";
+import { prepareSignPlacement } from "../features/text/sign.ts";
 import { toRawText } from "../features/text/rawtext.ts";
 import { StringReader } from "./reader.ts";
 import { rewriteCommand, rewriteSelector, type RewriteContext } from "./rewrite.ts";
@@ -131,6 +132,8 @@ const tables: MappingTables = {
   source: { repository: "test", revision: "test", javaVersion: "test", bedrockVersion: "test", sha256: {} },
   blocks: [
     { java: { id: "minecraft:stone", states: {} }, bedrock: { id: "minecraft:stone", states: {} } },
+    { java: { id: "minecraft:oak_sign", states: { rotation: "4" } },
+      bedrock: { id: "minecraft:standing_sign", states: { ground_sign_direction: 4 } } },
     ...["east", "west"].flatMap((facing, d) =>
       ["false", "true"].map((waterlogged) => ({
         java: { id: "minecraft:oak_stairs", states: { facing, waterlogged } },
@@ -140,6 +143,41 @@ const tables: MappingTables = {
   ],
   items: [{ javaId: "minecraft:stone", bedrockId: "minecraft:stone" }, { javaId: "minecraft:white_wool", bedrockId: "minecraft:wool", data: 0 }, { javaId: "minecraft:red_wool", bedrockId: "minecraft:wool", data: 14 }],
 };
+
+describe("command sign text", () => {
+  const signContext = (textFormat: "json" | "snbt", version: string): RewriteContext => ({
+    parser: new CommandParser(tree, { textFormat, version }),
+    mappings: new MappingLookup(tables),
+    blockDefaults: () => ({}),
+  });
+  const prepare = (nbt: string, ctx: RewriteContext) => {
+    const source = `setblock ~ ~ ~ minecraft:oak_sign[rotation=4]${nbt}`;
+    const parsed = ctx.parser.parse(source);
+    if (!parsed.ok) throw parsed.error;
+    return prepareSignPlacement(toCommandIR(source, parsed.nodes), ctx);
+  };
+
+  it("decodes the legacy front and the JSON-era two-faced text layouts", () => {
+    const first = JSON.stringify({ text: "First", extra: [" line"] });
+    const legacy = `{Text1:${JSON.stringify(first)},Text3:'"Third"'}`;
+    expect(prepare(legacy, signContext("json", "1.19.4"))).toMatchObject({
+      placement: { front: "First line\n\nThird\n", back: "\n\n\n", states: { ground_sign_direction: 4 } },
+    });
+    expect(prepare(legacy, signContext("json", "1.20.4"))).toMatchObject({ reason: expect.stringContaining("Text1〜Text4") });
+    const messages = JSON.stringify([first, '""', '"Third"', '""']);
+    expect(prepare(`{back_text:{messages:${messages}}}`, signContext("json", "1.20.4"))).toMatchObject({
+      placement: { front: "\n\n\n", back: "First line\n\nThird\n" },
+    });
+  });
+
+  it("identifies the face, line and unsupported component in the conversion diagnostic", () => {
+    const ctx = signContext("snbt", "26.3");
+    const source = `setblock ~ ~ ~ oak_sign[rotation=4]{back_text:{messages:["",{"":""},{selector:"@s"},""]}}`;
+    expect(rewriteCommand(source, ctx)).toMatchObject({ status: "unsupported",
+      issues: [{ message: expect.stringMatching(/back_text.*3 行目.*selector/) }],
+    });
+  });
+});
 
 describe("command rewrite", () => {
   const ctx: RewriteContext = {
@@ -156,6 +194,19 @@ describe("command rewrite", () => {
     expect(rw('tellraw @a {"text":"x","color":"red"}')).toMatchObject({ command: 'tellraw @a {"rawtext":[{"text":"§cx"}]}' });
     expect(rw('title @a title "Hi"')).toMatchObject({ command: 'titleraw @a title {"rawtext":[{"text":"Hi"}]}' });
     expect(rw("title @a times 1s 2 0.5s")).toMatchObject({ command: "title @a times 20 2 10" });
+  });
+
+  it("explains unsupported lectern book versions, payloads and placement modes", () => {
+    const source = "setblock 1 2 3 lectern[has_book=true]{Book:{}}";
+    expect(rewriteCommand(source, { ...ctx, sourceVersion: "1.21.11" })).toMatchObject({
+      status: "unsupported", issues: [{ message: expect.stringContaining("Java 26.3") }],
+    });
+    expect(rewriteCommand(source, { ...ctx, sourceVersion: "26.3" })).toMatchObject({
+      status: "unsupported", issues: [{ message: expect.stringContaining("written_book") }],
+    });
+    expect(rewriteCommand(source + " strict", { ...ctx, sourceVersion: "26.3" })).toMatchObject({
+      status: "unsupported", issues: [{ message: expect.stringContaining("配置モード strict") }],
+    });
   });
 
   it("maps blocks with Java defaults, block predicates, items and dimensions", () => {

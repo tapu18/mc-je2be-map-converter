@@ -307,6 +307,60 @@ it("defers chains that consume a delegated success and pulls in chains sharing t
   }
 });
 
+it("compiles block reads after delegated writes, including nested functions, without #364 rejection (#400)", () => {
+  const tree = structuredClone(readTree);
+  const condition: CommandTreeNode = {type: "literal", children: {
+    block: {type: "literal", children: {pos: {type: "argument", parser: "minecraft:block_pos", children: {
+      block: {type: "argument", parser: "minecraft:block_predicate", executable: true, redirect: ["execute"]},
+    }}}},
+    blocks: {type: "literal", children: {start: {type: "argument", parser: "minecraft:block_pos", children: {
+      end: {type: "argument", parser: "minecraft:block_pos", children: {
+        destination: {type: "argument", parser: "minecraft:block_pos", children: {
+          all: {type: "literal", executable: true, redirect: ["execute"]},
+          masked: {type: "literal", executable: true, redirect: ["execute"]},
+        }},
+      }},
+    }}}},
+  }};
+  tree.children!.execute!.children!.if = condition;
+  tree.children!.execute!.children!.unless = condition;
+  tree.children!.gamerule = {type: "literal", children: {commandblockoutput: {type: "literal", executable: true}}};
+  const parser = new CommandParser(tree, {textFormat: "snbt"});
+  const mappings = new MappingLookup({schemaVersion: 1,
+    source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}},
+    blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}], items: []});
+  const parse = (source: string) => {
+    const parsed = parser.parse(source);
+    if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+    return toCommandIR(source, parsed.nodes);
+  };
+  const functions = new RuntimeState();
+  const write = "setblock 1 2 3 minecraft:stone";
+  const reads = [
+    "execute if block 1 2 3 minecraft:stone run scoreboard players set #yes flag 1",
+    "execute unless blocks 1 2 3 2 2 3 4 2 3 masked run scoreboard players set #no flag 1",
+  ];
+  functions.functions.set("t:write", [parse(write)]);
+  functions.functions.set("t:read", reads.map(parse));
+  functions.functions.set("t:entry", [parse("function t:write"), parse("function t:read")]);
+  const compile = (source: string) => compileRuntimeChain([{
+    dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south", conditional: false,
+    auto: true, trackOutput: false, command: source,
+  }], {parser, mappings, blockDefaults: () => ({})}, fixedJavaVersion, "snbt", functions, new Map([[write, write]]));
+  const result = compile("function t:entry");
+  expect(result).toMatchObject({deferred: "reads", chain: {deferred: true}});
+  if (!("chain" in result)) throw Error(result.reason);
+  expect(result.chain.nativeCommands).toContainEqual([
+    "execute unless blocks 1 2 3 2 2 3 4 2 3 masked",
+    "execute unless blocks 1 2 3 2 2 3 4 2 3 masked run gamerule commandblockoutput",
+  ]);
+  // A condition that cannot be represented on BE must reject the whole chain, never just the read.
+  functions.functions.set("t:read", [parse("execute if block 1 2 3 minecraft:unmapped run scoreboard players set #yes flag 1")]);
+  expect(compile("function t:entry")).toMatchObject({reason: "ブロック条件を BE コマンドに変換できない"});
+  functions.functions.set("t:read", [parse("execute if blocks 1 2 3 2 2 3 4 2 3 all")]);
+  expect(compile("function t:entry")).toMatchObject({reason: "末尾のブロック条件の結果の値は BE から得られない"});
+});
+
 it("routes supported selector NBT to runtime and reports unsupported keys at the command block", () => {
   const parser = new CommandParser(readTree, {textFormat: "snbt"});
   const mappings = new MappingLookup({

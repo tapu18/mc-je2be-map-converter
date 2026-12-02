@@ -39,6 +39,25 @@ function condition(step: ExecuteStep, test: Test, terminalResult = false): Modif
   };
 }
 
+/** A side-effect-free query supplies a success count only when the complete BE condition passes.
+ * Keep the polarity in the native command: unloaded positions must fail `unless` too.
+ * The source is also the key in the existing native-command table; no new pack format is needed.
+ */
+export function nativeBlockConditionSource(step: ExecuteStep, source: string): string {
+  return `execute ${step.kind} ${source.slice(step.nodes[0]!.start, step.nodes.at(-1)!.end)}`;
+}
+
+function nativeBlockCondition(step: ExecuteStep): Modifier {
+  return function* (_state, branch, _depth, source, terminal) {
+    yield {kind: "branch"};
+    // A terminal `if blocks` has a Java result count, which BE's successCount cannot supply.
+    if (terminal) return {success: false, error: "unsupported terminal native block condition"};
+    const result = yield {kind: "native", command: {name: "gamerule", nodes: []}, context: branch.context,
+      source: nativeBlockConditionSource(step, source)};
+    return result.success ? [branch] : {success: false, error: "condition failed", skipStores: true};
+  };
+}
+
 function select(node: ParsedNode | undefined, transform: (context: ExecutionContext, entity: RuntimeEntity) => ExecutionContext): Modifier | undefined {
   const target = entityTarget(node?.value);
   if (!target) return;
@@ -136,11 +155,17 @@ const conditions = new Map<string, Compile>([
     }, true);
   }],
   ["block", (step, host) => {
+    if (host?.nativeBlockConditions) return nativeBlockCondition(step);
     const [, position, predicate] = step.nodes;
     const block = predicate?.value;
     if (!host || !coordinates(position, 3) || block?.kind !== "block" || block.tag || block.nbt) return;
     return condition(step, function* (state, context, _depth, source) {
-      const actual = host.readBlock(context.dimension, blockPosition(position, source, context, state.host));
+      const at = blockPosition(position, source, context, state.host);
+      if (block.bedrockPredicate && host.matchBlock) {
+        return host.matchBlock(context.dimension, at, block.bedrockPredicate)
+          ?? {success: false, error: "block position not loaded"};
+      }
+      const actual = host.readBlock(context.dimension, at);
       // Java fails both if and unless at an unloaded position, like execute if blocks.
       if (!actual) return {success: false, error: "block position not loaded"};
       return actual.id === block.id && Object.entries(block.states).every(([key, value]) => actual.states[key] === value);
@@ -161,6 +186,7 @@ const conditions = new Map<string, Compile>([
     }, true);
   }],
   ["blocks", (step, host) => {
+    if (host?.nativeBlockConditions) return nativeBlockCondition(step);
     const [, start, end, destination, mode] = step.nodes;
     if (!host || !coordinates(start, 3) || !coordinates(end, 3) || !coordinates(destination, 3)
       || (mode?.name !== "all" && mode?.name !== "masked")) return;

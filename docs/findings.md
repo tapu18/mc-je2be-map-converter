@@ -936,6 +936,51 @@ Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象
 
 変換後の BDS 1.26.66.1 では防具立てが召喚されず、全室の進行と鍵消費は0、扉は閉じたままだった。検証パックで床に置いた正しい鍵も残り、段階は3だった。変換レポートはコマンドブロック19本のうち18本を未対応とし、`summon`、`NoGravity`、`execute if entity`、`kill` の診断を出した。配置済みの `text_display` と `interaction` は合計6体が省かれた。差分ごとの追跡先は [#407](https://github.com/tapu18/mc-je2be-map-converter/issues/407) に記録した。
 
+## pack.mcmeta の minor を省略した範囲端点（#432）
+
+Java 26.3 で `packages/bridge/src/pack-format.servers.test.ts` を実行。合成パックを新規ワールドへ入れ、各関数による storage 書き込みとメタデータ警告を確認した。
+
+- `min_format: [107, 1], max_format: 107` はメタデータのフォールバックなしで読み込まれ、関数が動く。
+- `pack_format: 121, min_format: [107, 1], max_format: [999]` も同様。`max_format: [107]` も有効。
+- 上限の minor 省略は 0 ではなく全 minor を含む。整数 `107` と `[107]` の両方で、下限 `[107, 2147483647]` まで警告なしで受理された。下限 `108`・上限 `107` の逆転エラーでは上限が `107.*` と表示された。この範囲を読み取る実装では全 Java int minor の上限を `2147483647` で表す。
+- 下限 `[121]`・上限 `[121, 0]` は警告なしで関数が動く。下限の minor 省略は 0 として扱える。
+- 対照の下限 `[107, 1]`・上限 `[107, 0]` は `Pack min_format (107.1) is greater than max_format (107.0)` の警告が出る。ただし Java は `attempting fallback type` の後にパックを読み込み、関数も動く。したがって関数の実行成功だけでは範囲が有効とは判定できない。テストは逆転した2パックだけが警告を出すことも確認する。
+
+原本のマップは変更せず、実機テストは公開可能な合成パックのみを使う。TypeScript とコーパス用 Python の同じ表による検証は `tools/pack-format.test.ts`。
+
+## 変換済みワールドの beta Script API 依存（#499）
+
+2026-12-02、`89e11a9` の [変換 CLI 実機テスト](../packages/bridge/src/convert-cli.servers.test.ts) を Java 26.3 と BDS 1.26.66.1 で実行し、1 件成功した。`JE2BE_ACCEPTANCE_ARTIFACTS` で保存した `fixture.mcworld` の `je2be_init` は `@minecraft/server` の `2.12.0-beta` を要求していた。各 Linux BDS の新しいワールドディレクトリへ同じアーカイブを展開し、ブリッジパックを追加せずに起動した。3 版とも `Experiment(s) active: gtst` が出た。起動後にコンソールで `scoreboard players list kept` を実行した。
+
+| BDS | スクリプトとスコアのログ |
+| --- | --- |
+| 1.26.63.1 | 依存エラーなし。`[je2be] initialized 2 named scores, 0 entity placements, 0 entity errors`、`- t: 42 (t)` |
+| 1.26.66.1 | 依存エラーなし。`[je2be] initialized 2 named scores, 0 entity placements, 0 entity errors`、`- t: 42 (t)` |
+| 1.26.70.26 Preview | `Server started.` が出た。パックの実行はモジュール依存エラーで失敗し、初期化ログはなく、`Player kept has no scores recorded` が出た |
+
+BDS 1.26.70.26 Preview のスクリプトエラー（時刻の接頭辞を省略）。
+
+```text
+[Scripting] Plugin [je2be init - 0.1.0] - failed to create context.
+[Scripting] Plugin [je2be init] - module [je2be init - 0.1.0] requested invalid version [2.12.0-beta] of [@minecraft/server].
+Current [beta] version is [2.13.0-beta].
+[Scripting] Plugin [je2be init - 0.1.0] - run failed, no runtime or context available.
+```
+
+Preview は [公式の Linux 配布ファイル](https://www.minecraft.net/bedrockdedicatedserver/bin-linux-preview/bedrock-server-1.26.70.26.zip) を使用した。実行条件と型検査の結果は [#499](https://github.com/tapu18/mc-je2be-map-converter/issues/499) に記録した。
+
+## コマンドで置く書見台（#495）
+
+合成した区画1の6部屋で、Java 26.3 と BDS 1.26.66.1 はボタン前には書見台の位置が空気で、押した後には各部屋でレバーの番号が書かれた1ページを読み出せた。[区画1の実機テスト](../packages/bridge/src/representative-map/blocks.servers.test.ts)で Java の既存の正解データと突き合わせた。
+
+[書見台の実機テスト](../packages/bridge/src/representative-map/lecterns.servers.test.ts)では、相対座標の配置に続いて本文を差し替え、両サーバーで東向き、3ページの本文と順序、改行、初期ページ1（0始まり）を確認した。BDS では本の Script API と `structure save … disk` のブロックエンティティから別々に読み戻した。同じ本の再設置、金ブロックへの `keep`、高さ範囲外と未読み込み位置への設置は両サーバーで成否0になり、金ブロックは残った。クライアント画面での表示は #421 で確認する。
+
+## コマンドで設置した看板の文（#494）
+
+Java 26.3 と BDS 1.26.66.1 の [区画1の実機テスト](../packages/bridge/src/representative-map/blocks.servers.test.ts) で、6部屋ともボタンを押す前は看板の座標が空で、押した後は Java の回転値4に対応する BDS の `ground_sign_direction=4` と所定の前面4行を読み戻せた。書見台や通路を含む区画全体の比較結果は不一致だった。
+
+[看板の配置成否の実機テスト](../packages/bridge/src/representative-map/signs.servers.test.ts) では、相対座標への配置結果が1、既存の看板への `keep` が0、向きを保った文の変更が1、同じ内容の再指定が0、回転変更が1だった。失敗した `keep` の位置には元の向き・両面の文・ワックス状態が残った。固定 BDS の `BlockSignComponent.getText` で、`setText` で書いた前後の面、空行、成分内の改行を読み戻し、Java の保存データと照合した。水没状態は `Block.isWaterlogged` で照合した。
+
 ## 落下アイテムと接地の NBT セレクタ（#482）
 
 Java 26.3 と BDS 1.26.66.1 で、種類・個数の異なる落下アイテム4個体を生成し、30 tick 後に同じセレクタで照合した。リンゴの ID と個数3を同時に指定すると1個体、その条件を否定すると3個体が一致した。個数を int の `3` から byte の `3b` に変えると一致は0個体だった。`OnGround:1b` には地面の3個体が一致し、その否定には落下中の1個体が一致した。BDS は生成パックの ID 対応表、`EntityItemComponent.itemStack`、`Entity.isOnGround` を使った。
@@ -949,6 +994,12 @@ Java 26.3 と BDS 1.26.66.1 で、種類・個数の異なる落下アイテム4
 BDS ではランタイムのみの仮想個体、カスタム個体、防具立てを各300体で比較した。3案ともホストから Java 型を返して既存のランタイムで選択でき、`execute as … at @s` は個体 ID・位置・ディメンションを引き継いだ。BE の `minecraft:marker` 指定で3案とも選択できなかった。ネイティブの `as`・`at`・`as … at @s` は、カスタム個体と防具立てで型とタグを書き換えると動いた。仮想個体は、BE に対するタグだけの選択でも見つからなかった。
 
 カスタム個体は `getAABB()` の各軸の半寸法が約0.0025ブロックで、空中から10 tick 後も高さを保った。不可視効果付き防具立ては衝突範囲に幅・高さがあり、落下した。通常の防具立ては変換した防具立てと同じ BE 型で選択された。仮想個体ではワールド側、他の2案では個体側の動的プロパティを使い、正常停止・再起動の後に各案1体の Java UUID と更新済みの型付き `data` を読み戻せた。[300体の計測値](../poc/marker/results.json)と[未承認の提案](proposals/marker.md)を参照。
+
+## 委譲したブロック書き込みの後の条件（#400）
+
+`scenarios/convert/deferred-block-reads.json` を Java 26.3 で記録し、変換後の BDS 1.26.66.1 と照合した。`setblock` の後の `if block`、`fill` の後の `if/unless blocks all`、`clone replace move` の後の比較と元位置の `unless block` が一致した。関数・関数タグ・入れ子関数を経由し、条件の後で storage を更新してスコアへ取り出した値はそれぞれ 7・9、clone・移動元・ローカル座標・ブロック状態・後続チェーンの判定はそれぞれ 1 だった。誤った状態と未ロード位置の `unless block` の枝は実行されなかった。gold_block の複製先も一致し、必須観測の差分・比較不能は 0 件だった。
+
+ランタイムチェーン全体を既存の書き込み可能な段階へ移し、書き込みと条件を BE の `runCommand` で同期実行した。条件の末尾には `gamerule commandblockoutput` 問い合わせを付け、その成否で後続の処理を分岐させた。この結果はチェーン内と呼び出した関数内の順序の確認で、別のチェーンとの順序や、Java と BE で異なるブロックの挙動全般の一致は確認していない。
 
 ## interaction のクリックと当たり判定（#490）
 

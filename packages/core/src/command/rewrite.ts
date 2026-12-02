@@ -5,9 +5,11 @@
 //
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
+import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
+import { compileSignPlacement } from "../features/text/sign.ts";
 import { rewriteSound } from "../features/sound/rewrite.ts";
 import type { BlockDefaults } from "../java/world.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
@@ -353,7 +355,13 @@ const COMMANDS: Record<string, CommandHandler> = {
   tag: (nodes, _head, _ctx, ed) => rewriteTag(nodes, ed),
   title: (nodes, head, _ctx, ed) => rewriteTitleHead(literals(nodes)[0], head, ed),
   teleport: (nodes, _head, _ctx, ed) => rewriteTeleport(nodes, ed),
-  setblock: (nodes, _head, _ctx, ed) => {
+  setblock: (nodes, _head, ctx, ed, ir) => {
+    const lectern = lecternPlacement(ir.command);
+    if (lectern) {
+      const version = ctx.sourceVersion ?? ctx.parser.options.version;
+      return ed.unsupported(version !== lecternJavaVersion ? "本入り書見台の変換は Java 26.3 のコマンドに対応"
+        : "reason" in lectern ? lectern.reason : "本入り書見台はランタイムで構造を配置する");
+    }
     if (literals(nodes).includes("strict")) ed.unsupported("setblock の strict は BE にない");
   },
   fill: (nodes, _head, _ctx, ed) => {
@@ -544,6 +552,15 @@ function rewrite(source: string, ctx: RewriteContext, terminalOnly: boolean): Re
 
 function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteContext, start: number): RewriteResult {
   const ed = new Editor(ir.source);
+  const sign = compileSignPlacement(ir.command, ctx);
+  if (sign) {
+    if ("reason" in sign) ed.unsupported(sign.reason);
+    else {
+      ed.unsupported("看板の文の配置にはランタイムが必要");
+      sign.warnings.forEach(warning => ed.warn(warning));
+    }
+    return { status: "unsupported", issues: ed.issues };
+  }
   for (const step of ir.context) checkExecuteStep(step.kind, step.nodes, ed);
   if (ir.command) {
     const handler = Object.hasOwn(COMMANDS, ir.command.name) ? COMMANDS[ir.command.name] : undefined;

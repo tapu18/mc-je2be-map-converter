@@ -1,5 +1,6 @@
+import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  assessText, commandBlockBehind, commandBlockLinks, compileModifier, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  assessText, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareSignPlacement, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -85,11 +86,11 @@ type Consumer = false | "success" | "result";
 /**
  * In the launcher callback, delegated commands run at the next writable phase, so a later runtime read would see the
  * world before them (#364). A chain whose runtime reads entities after a delegation moves whole to the writable phase,
- * where delegations run synchronously (#370). Block reads await #400.
+ * where delegations run synchronously (#370, #400). Other block reads remain unsupported.
  */
-export const readAfterDelegation = "#400 待ち: 委譲したブロックの書き込みの後に、ランタイムがブロックを読む";
-export const deferredReads = "委譲したエンティティの変化を後ろの命令が読むため、チェーン全体をその tick のコマンドブロックの後に実行する";
-export const deferredNbt = "NBT の更新または装備の照合に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const readAfterDelegation = "委譲したブロックの書き込みの後に、未対応のブロック読み取りがある";
+export const deferredReads = "ワールドの読み取りに書き込み可能な段階が必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const deferredNbt = "看板の配置、NBT の更新または装備の照合に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 
 type Nodes = CommandIR["context"][number]["nodes"];
 type Writes = { entities: boolean; blocks: boolean };
@@ -117,8 +118,9 @@ const forks = (step: CommandIR["context"][number]) => (step.kind === "on" && ste
 // Mirror the production host's capabilities. Java block reads, loaded checks and heightmaps are not available.
 const unavailable = () => ({success: false, error: "conversion host"} as const);
 const host: ExecutionHost = {
+  nativeBlockConditions: true,
   entities: () => [], relatedEntities: () => [], readBlock: () => undefined,
-  writeEntityTransform: unavailable, blockNbtStore: unavailable,
+  writeEntityTransform: unavailable, blockNbtStore: unavailable, matchBlock: () => undefined,
 };
 
 export function compileRuntimeChain(
@@ -128,16 +130,17 @@ export function compileRuntimeChain(
   textFormat: TextFormat,
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
+  lecterns?: LecternStructures,
 ): { chain: RuntimeChain; deferred: false | "reads" | "success" | "nbt" } | { at: Site; reason: string } {
   const delegates = new Map<string, string>();
   // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
   const delegated: Writes = { entities: false, blocks: false };
-  // Set once a runtime read would observe a delegated entity write (#370).
+  // Entity reads after writes (#370), or native block predicates (#400), require a writable phase.
   let deferred = false;
   // Set once a delegated command's success is consumed later (#93 decision 2).
   let successDeferred = false;
   let nbtDeferred = false;
-  /** Defer the chain for entity reads; block reads remain unsupported. */
+  /** Block predicates use synchronous BE delegates; other block reads remain unsupported. */
   const read = (nodes: Nodes, blocks: boolean) => {
     const seen = readsWorld(nodes, blocks, delegated);
     if (seen.blocks) return readAfterDelegation;
@@ -153,8 +156,9 @@ export function compileRuntimeChain(
     const converted = rewriteNativeCommand(source, ctx);
     return converted.status === "unchanged" || converted.status === "rewritten" ? converted.command : undefined;
   };
-  const unsupportedStep = (ir: CommandIR) => ir.context.find(step => !compileModifier(step, host)
-    || ((step.kind === "if" || step.kind === "unless") && ["block", "blocks"].includes(step.nodes[0]?.name ?? "")));
+  const isBlockCondition = (step: CommandIR["context"][number]) =>
+    ["if", "unless"].includes(step.kind) && ["block", "blocks"].includes(step.nodes[0]?.name ?? "");
+  const unsupportedStep = (ir: CommandIR) => ir.context.find(step => !compileModifier(step, host));
 
   function assess(
     ir: CommandIR,
@@ -168,6 +172,15 @@ export function compileRuntimeChain(
     for (const step of ir.context) {
       const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
       if (rejection) return rejection;
+    }
+    for (const step of ir.context.filter(isBlockCondition)) {
+      if (!ir.command) return "末尾のブロック条件の結果の値は BE から得られない";
+      const source = nativeBlockConditionSource(step, ir.source);
+      const translated = rewriteCommand(source, ctx);
+      if (translated.status !== "rewritten" && translated.status !== "unchanged") return "ブロック条件を BE コマンドに変換できない";
+      delegates.set(source, `${translated.command} run gamerule commandblockoutput`);
+      // BE runCommand is unavailable in the custom command callback, even before any write.
+      deferred = true;
     }
     const unsupported = unsupportedStep(ir);
     if (unsupported) return `ランタイムで未対応の execute ${unsupported.kind} ${unsupported.nodes[0]?.name ?? ""}`.trimEnd();
@@ -190,7 +203,7 @@ export function compileRuntimeChain(
     for (const step of ir.context.slice(from)) {
       if (step.kind === "store" && ["entity", "block"].includes(step.nodes[1]?.name ?? "")) deferred = nbtDeferred = true;
       if (step.kind === "on" && delegated.entities) deferred = true;
-      const reason = read(step.nodes, step.kind === "if" || step.kind === "unless");
+      const reason = read(step.nodes, !isBlockCondition(step) && (step.kind === "if" || step.kind === "unless"));
       if (reason) return reason;
       if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "function") {
         // `if function` passes on a nonzero return value, which a delegation gives exactly when it succeeds.
@@ -205,6 +218,23 @@ export function compileRuntimeChain(
     if (!command) return;
     if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
     if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
+    const lectern = lecternPlacement(command);
+    if (lectern && lecterns) {
+      if ("reason" in lectern) return lectern.reason;
+      const version = resolve === fromBlock ? grammarVersion : irGrammarVersion(ir);
+      if (version !== lecternJavaVersion) return "本入り書見台の変換は Java 26.3 のコマンドに対応";
+      if (resolve === fromBlock) lecterns.add(lectern.book);
+      else if (!lecterns.ids.has(JSON.stringify(lectern.book))) {
+        return "本入り書見台の構造が対象の Java 文法から生成されていない";
+      }
+      deferred = nbtDeferred = true;
+      return;
+    }
+    const block = command.nodes[1]?.value;
+    if (command.name === "setblock" && block?.kind === "block" && block.sign) {
+      deferred = nbtDeferred = true;
+      return;
+    }
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
       if (entityNbtNeedsWritablePhase({...ir, context: []})) {
         // These reads use Script API in the writable phase, after the preceding delegate.
@@ -266,6 +296,8 @@ export function compileRuntimeChain(
     if (!parsed.ok) return { at, reason: `Java コマンドを解析できない: ${parsed.error.message}` };
     const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), grammarVersion);
     if (!normalized.ok) return { at, reason: normalized.reason };
+    const sign = prepareSignPlacement(normalized.ir, ctx);
+    if (sign && "reason" in sign) return { at, reason: sign.reason };
     const consumes: Consumer = blocks[index + 1]?.conditional ? "success" : false;
     let native: string | undefined;
     if (unsupportedStep(normalized.ir)) {
