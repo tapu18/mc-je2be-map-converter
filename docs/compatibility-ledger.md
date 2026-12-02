@@ -106,6 +106,12 @@ JSONL の `command` 行は文法の形ごとに集計する。次の表は `scor
 
 `impossible` は固定版 API で同じ基準を再現する方式の判定。未対応の基準を追加するコマンドは診断の対象になり、変換前から保存されている目的には既存値のみを移す。Java と BDS の操作の比較は [実機記録](findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md) を参照。
 
+## scoreboard の表示設定（#386、作業中）
+
+`objectives setdisplay` の2形は、通常の `sidebar` / `list` の設定・切替・解除をそのまま出力し、`below_name`（旧版の `belowName`）を `belowname` に書き換える。Java 26.3 と BDS 1.26.66.1 で通常3スロットの目的 ID と既存スコアの保持を比較した。画面描画、並び順、旧版での意味はこの比較の対象外。
+
+`sidebar.team.*` は全16色で BDS が構文拒否した。`objectives modify` と `players display` も列挙した全形で直接の BE コマンドがない。これはランタイムでの再現可否の判定ではないため、それらの台帳行は方式を確定するまで未調査のままにする。表示メタデータの保持と投影の方式は #564、`players enable` の中核実装は #446 に依存する。[実測の範囲](findings/05-コマンドの意味の違い/scoreboard-の表示設定-386.md)を参照。
+
 ## 再生成と差分
 
 固定サーバー資材に加え、JDK の `javap` を PATH に用意する。`commands.json` とレジストリに載らないテキスト操作の列挙を、データ生成に使った同じサーバー JAR から取得する。
