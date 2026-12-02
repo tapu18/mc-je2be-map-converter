@@ -14,7 +14,7 @@ export interface RuntimeChainBlock {
 export interface RuntimeChain {
   dimension: string;
   blocks: RuntimeChainBlock[];
-  /** Terminal BE commands delegated by command blocks, keyed by the Java source. */
+  /** BE terminals and block predicates, keyed by the Java source or the standalone execute condition. */
   nativeCommands: [string, string][];
   /**
    * Run the whole chain after this tick's command blocks, where delegated commands report BE's
