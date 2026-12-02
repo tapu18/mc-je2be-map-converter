@@ -9,6 +9,7 @@ import { readNbt, writeNbt, type MappingTables, type NbtTag } from "@je2be/core"
 import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer } from "./bedrock.ts";
 import { JavaServer } from "./java.ts";
+import type { JavaDumpRequest } from "./java-dump.ts";
 import { paths, repoRoot } from "./paths.ts";
 import { bedrockButton, geyserBlockMapper, javaButton, toPlaytest, type Playtest } from "./playtest.ts";
 import { waitBedrockTicks } from "./poc-kit.ts";
@@ -144,6 +145,23 @@ describe("playtest maps", () => {
     mapBlock = (type, states) => geyser(type, states) ?? minimalBlockMapper(type, states);
     await setupJavaGrammar(javaGrammarSources().find((g) => g.version === "26.3")!);
   }, 600_000);
+  it("execute-conditions comparison fixtures survive random ticks", async () => {
+    const s = loadScenarios().find((s) => s.id === "convert/execute-conditions")!;
+    const java = await JavaServer.start();
+    try {
+      await java.exec("tick freeze");
+      for (const run of s.setup) await javaAction(java, { run }, []);
+      const request: JavaDumpRequest = { blocks: { from: [20, -60, 20], to: [22, -60, 32] } };
+      const before = await java.dump(request);
+      // 土を使っていた時は周りの草が伝播し、同じはずの領域が別々に変化した（#518）。
+      // 短い観測中の偶然の成功で回帰を見逃さないよう、ランダム tick を増やす。
+      await java.exec("gamerule minecraft:random_tick_speed 4096");
+      await javaTicks(java, 20);
+      expect(await java.dump(request)).toEqual(before);
+    } finally {
+      await java.stop();
+    }
+  });
   for (const s of loadScenarios().filter((x) => x.play?.length)) {
     it(`${s.id}: buttons survive conversion and pressing them matches Java`, async () => {
       const p = toPlaytest(s);
