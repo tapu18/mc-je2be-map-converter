@@ -9,7 +9,7 @@
 - [環境・サーバー](findings/01-環境-サーバー/)
 - [Java版の保存形式（26.3、DataVersion 5023）](findings/02-Java版の保存形式-26-3-DataVersion-5023/)
 - [地形変換器（Chunker 1.21.0、Java 26.3 → BE 1.26.60 形式）](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/)
-- [Script API](findings/04-Script-API/)
+- [Script API](findings/04-Script-API/)（[進捗トリガー #411](findings/04-Script-API/411-advancement-triggers.md)）
 - [コマンドの意味の違い](findings/05-コマンドの意味の違い/)
 - [ブロック・座標](findings/06-ブロック-座標/)
 - [ID 対応表（Geyser 固定版）](findings/07-ID-対応表-Geyser-固定版/)
