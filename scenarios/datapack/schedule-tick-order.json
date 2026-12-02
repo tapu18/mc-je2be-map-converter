@@ -68,10 +68,5 @@
   "requiredObservations": [
     "scores.order",
     "storage.m2:order"
-  ],
-  "knownDiffs": {
-    "storage.m2:order.after_first": "BE のランタイムは期限の来た schedule を tick 関数より前に動かすが、Java は tick 関数の後に動かす（#440）",
-    "storage.m2:order.after_second": "BE のランタイムは期限の来た schedule を tick 関数より前に動かすが、Java は tick 関数の後に動かす（#440）",
-    "storage.m2:order.trace": "BE のランタイムは期限の来た schedule を tick 関数より前に動かすが、Java は tick 関数の後に動かす（#440）"
-  }
+  ]
 }

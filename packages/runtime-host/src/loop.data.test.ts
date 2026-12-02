@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
-import { CommandParser, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import { CommandParser, nbtToPlain, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { paths } from "../../bridge/src/paths.ts";
+import { loadScenarios, readGolden } from "../../bridge/src/scenario/load.ts";
 
 /** A BE scoreboard holding fake players only, which is all these tests write. */
 class Objective {
@@ -71,6 +72,31 @@ beforeEach(() => {
   fake.objectives.clear();
   fake.commands.length = 0;
   fake.failWrites = false;
+});
+
+it.each(["datapack/schedule-tick-order", "datapack/gimmick-door"])("%s follows the Java golden timing and order", id => {
+  const scenario = loadScenarios().find(s => s.id === id)!;
+  const {runtime, tick, running} = start({});
+  const run = (source: string) => {
+    const result = runtime.execute(parse(source));
+    expect(result).toMatchObject({status: "executed", projection: {ok: true}});
+  };
+  for (const source of scenario.setup) run(source);
+  for (const [name, lines] of Object.entries(scenario.datapack!.functions)) runtime.state.functions.set(name, lines.map(parse));
+  for (const [name, tag] of Object.entries(scenario.datapack!.functionTags!)) {
+    runtime.state.functionTags.set(name, tag.values.map(value => typeof value === "string" ? value : value.id));
+  }
+  runFunctionTag(runtime, "minecraft:load");
+  for (const action of scenario.actions) {
+    if ("run" in action) run(action.run);
+    else if ("ticks" in action) tick(action.ticks);
+    else throw Error("unexpected action");
+  }
+  expect(running()).toBe(true);
+  expect({
+    scores: Object.fromEntries(scenario.observe.scores!.map(id => [id, Object.fromEntries(runtime.state.scores.objectives.get(id)!)])),
+    storage: Object.fromEntries(scenario.observe.storage!.map(id => [id, nbtToPlain(runtime.state.storage.get(id))])),
+  }).toEqual(readGolden(scenario)!.state);
 });
 
 it("fails an undelegated line like a Java command and keeps running later lines every tick, warning once per line", () => {
