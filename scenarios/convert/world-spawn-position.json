@@ -1,0 +1,38 @@
+{
+  "description": "world-spawn-position：変換した命令を両版の試験プレイヤーで実行し、所持品・経験値・保存リスポーン位置を照合する",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add result dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "setworldspawn 32 -60 32",
+          "alwaysActive": false
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "worldSpawn": true
+  },
+  "requiredObservations": [
+    "worldSpawn"
+  ]
+}

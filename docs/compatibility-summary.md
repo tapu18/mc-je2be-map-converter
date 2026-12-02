@@ -7,10 +7,10 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | advancement_trigger | 58 | uninvestigated 58 | — 行・714 定義 | 0.00% | — | 8 |
 | attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
 | click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 23.26% | 4 |
-| command | 1489 | native 58 / rewrite 160 / runtime 122 / approximation 94 / impossible 7 / uninvestigated 1048 | 198030 行・— 定義 | 67.92% | — | 18 |
+| command | 1489 | native 63 / rewrite 167 / runtime 127 / approximation 96 / impossible 7 / uninvestigated 1029 | 198030 行・— 定義 | 68.14% | — | 18 |
 | component | 122 | uninvestigated 122 | 1702 行・— 定義 | 0.00% | 0.00% | 12 |
 | effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.54% | 16 |
-| entity | 161 | rewrite 126 / asset 5 / uninvestigated 30 | 8987 行・— 定義 | 31.59% | 7.27% | 17 |
+| entity | 161 | rewrite 126 / asset 5 / uninvestigated 30 | 8987 行・— 定義 | 31.59% | 7.37% | 17 |
 | game_rule | 59 | native 1 / rewrite 27 / impossible 31 | 181 行・— 定義 | 63.54% | 65.19% | 9 |
 | hover | 3 | uninvestigated 3 | 238 行・— 定義 | 0.00% | 1.26% | 3 |
 | loot_condition | 20 | uninvestigated 20 | — 行・271 定義 | 0.00% | — | 6 |
@@ -21,18 +21,18 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 
 | 方式 | 全項目数 |
 | --- | ---: |
-| native | 59 |
-| rewrite | 349 |
-| runtime | 122 |
+| native | 64 |
+| rewrite | 356 |
+| runtime | 127 |
 | asset | 5 |
-| approximation | 2103 |
+| approximation | 2105 |
 | impossible | 42 |
-| uninvestigated | 1490 |
+| uninvestigated | 1471 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
 全 115487 行のうち、版選択不能 5、範囲内で結果が異なる 90、マクロ 3630、構文不受理 2373、パース済みで形が対応づかない 1584。
-形が対応づいた 107805 行で書き換え器が出力したのは 21200 行（19.67%、全入力の 18.36%）。うち警告付き 3332 行。
+形が対応づいた 107805 行で書き換え器が出力したのは 21386 行（19.84%、全入力の 18.52%）。うち警告付き 3342 行。
 
 ## 未調査の頻度上位20件（行数）
 
@@ -53,11 +53,11 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | hover | `show_text` | 238 | 3 |
 | component | `minecraft:custom_data` | 197 | 5 |
 | command | `loot replace entity entities<minecraft:entity> slot<minecraft:item_slot> loot loot_table<minecraft:loot_table>` | 137 | 3 |
-| command | `experience add target<minecraft:entity> amount<brigadier:integer> points` | 118 | 1 |
 | command | `attribute target<minecraft:entity> attribute<minecraft:resource> base set value<brigadier:double>` | 115 | 6 |
 | component | `minecraft:tooltip_display` | 111 | 1 |
-| command | `clear targets<minecraft:entity> item<minecraft:item_predicate>` | 108 | 12 |
-| command | `clear targets<minecraft:entity> item<minecraft:item_predicate> maxCount<brigadier:integer>` | 95 | 8 |
+| component | `minecraft:enchantment_glint_override` | 92 | 3 |
+| component | `minecraft:attribute_modifiers` | 88 | 1 |
+| component | `minecraft:written_book_content` | 60 | 4 |
 
 ## 未調査の頻度上位20件（定義ファイル数）
 

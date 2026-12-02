@@ -1,0 +1,369 @@
+{
+  "description": "player-clear：変換した命令を両版の試験プレイヤーで実行し、所持品・経験値・保存リスポーン位置を照合する",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add result dummy",
+    "scoreboard players set #limited_success result 0",
+    "scoreboard players set #zero_success result 0",
+    "scoreboard players set #absent_success result 0"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "give Self minecraft:diamond 5",
+          "conditional": false,
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Self minecraft:stone 3",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give All minecraft:diamond 5",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give All minecraft:stone 3",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Item minecraft:diamond 5",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Item minecraft:stone 3",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Limited minecraft:diamond 5",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Limited minecraft:stone 3",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Zero minecraft:diamond 5",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Zero minecraft:stone 3",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Absent minecraft:diamond 5",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Absent minecraft:stone 3",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Filtered minecraft:diamond 5",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "give Filtered minecraft:stone 3",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            16
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as Self run clear",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            17
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clear All",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            18
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clear Item minecraft:diamond",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            19
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clear Limited minecraft:diamond 2",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            20
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #limited_success result 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            21
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clear Filtered minecraft:diamond[custom_data={probe:1b}]",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            22
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clear Zero minecraft:diamond 0",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            23
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #zero_success result 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            24
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clear Absent minecraft:emerald",
+          "conditional": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            25
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #absent_success result 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            5,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute store result score #limited result run clear Limited minecraft:diamond 0"
+        },
+        {
+          "pos": [
+            8,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute store result score #zero result run clear Zero minecraft:diamond 0"
+        },
+        {
+          "pos": [
+            11,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute store result score #absent result run clear Absent minecraft:emerald"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 5 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 8 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 11 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "players": [
+      "Self",
+      "All",
+      "Item",
+      "Limited",
+      "Zero",
+      "Absent",
+      "Filtered"
+    ],
+    "scores": [
+      "result"
+    ]
+  },
+  "requiredObservations": [
+    "players.Self",
+    "players.All",
+    "players.Item",
+    "players.Limited",
+    "players.Zero",
+    "players.Absent",
+    "players.Filtered",
+    "scores.result"
+  ],
+  "players": [
+    "Self",
+    "All",
+    "Item",
+    "Limited",
+    "Zero",
+    "Absent",
+    "Filtered"
+  ],
+  "knownDiffs": {
+    "scores.result.#limited": "BE の runCommand は成功件数しか返さず、除去・所持個数の数値 result は変換器が未対応と診断する（成否と所持品は別途照合）",
+    "scores.result.#zero": "BE の runCommand は成功件数しか返さず、除去・所持個数の数値 result は変換器が未対応と診断する（成否と所持品は別途照合）",
+    "scores.result.#absent": "BE の runCommand は成功件数しか返さず、除去・所持個数の数値 result は変換器が未対応と診断する（成否と所持品は別途照合）"
+  }
+}

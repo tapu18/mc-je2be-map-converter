@@ -3,6 +3,8 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "../simulated-player.ts";
+import { observeJavaPlayers, observeJavaWorldSpawn } from "./players.ts";
 import { buildMcstructure, commandBlock, type Facing as BeFacing } from "@je2be/core";
 import { convertWorld, INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar, type ConvertReport } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
@@ -61,11 +63,13 @@ export async function javaAction(java: JavaServer, a: Action, log: string[]): Pr
 }
 
 export async function runJava(s: Scenario, version?: ScenarioJavaVersion, start = JavaServer.start): Promise<{ state: NormalizedState; log: string[] }> {
+  if (s.players?.length && version) throw new ScenarioError("試験プレイヤーは固定版 Carpet 専用。旧版の記録には使えない");
   const log: string[] = [];
-  let java = await startScenarioJava(s.datapack, version, start);
+  let java = await startScenarioJava(s.datapack, version, s.players?.length ? JavaServer.startCarpet : start);
   try {
     // tick を止め、シナリオの ticks だけ進める（決定的にするため）
     await java.exec("tick freeze");
+    for (const name of s.players ?? []) await java.spawnFakePlayer(name, [8.5, -59, 8.5]);
     for (const c of s.setup) await javaAction(java, { run: c }, log);
     if (s.datapack) await loadScenarioDatapack(java, s.datapack, log, version);
     for (const a of s.actions) {
@@ -110,6 +114,8 @@ export async function observeJava(java: JavaServer, observe: Observe, log: strin
     blocks,
   });
   if (entityEffects) state.entityEffects = entityEffects;
+  if (observe.players) state.players = await observeJavaPlayers(java, observe.players);
+  if (observe.worldSpawn) state.worldSpawn = await observeJavaWorldSpawn(java);
   return state;
 }
 
@@ -202,11 +208,13 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
   const setup = converted ? [] : (s.bedrock?.setup ?? s.setup);
   const actions = converted ? (s.play ?? []) : (s.bedrock?.actions ?? s.actions);
   const pack = buildStructurePack(actions);
+  const playerPack = s.players?.length ? createSimulatedPlayerPack(s.players) : undefined;
   let bds: BedrockServer;
   try {
-    bds = await BedrockServer.start({ behaviorPacks: [pack.dir], ...(converted ? { world: converted.world, worldSettings: "preserve" as const } : {}) });
+    bds = await BedrockServer.start({ behaviorPacks: [pack.dir, ...(playerPack ? [playerPack] : [])], ...(converted ? { world: converted.world, worldSettings: "preserve" as const } : {}) });
   } catch (e) {
     rmSync(pack.dir, { recursive: true, force: true });
+    if (playerPack) rmSync(playerPack, { recursive: true, force: true });
     if (converted) rmSync(converted.work, { recursive: true, force: true });
     throw e;
   }
@@ -215,6 +223,12 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
       // 初期化パックがスコアを書き込み終えるのを待つ（初回読み込み時に1度だけ動く）
       const line = await bds.waitForLog((l) => l.includes(INIT_LOG_MARK), 30_000, "init pack");
       log.push(line);
+    }
+    if (s.players?.length) {
+      await spawnSimulatedPlayers(bds, s.players);
+      // GameTest は生成時に専用のリスポーン地点を設定する。Java の初期状態に合わせる。
+      const reset = await bds.request("playerResetSpawn", {names: s.players});
+      if (!reset.ok) throw new ScenarioError(`bedrock player reset failed: ${reset.error}`);
     }
     const run = async (c: string): Promise<void> => {
       const res = await bds.exec(c);
@@ -237,6 +251,7 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
   } finally {
     await bds.stop();
     rmSync(pack.dir, { recursive: true, force: true });
+    if (playerPack) rmSync(playerPack, { recursive: true, force: true });
     if (converted) rmSync(converted.work, { recursive: true, force: true });
   }
 }
@@ -259,5 +274,7 @@ export async function observeBedrock(bds: BedrockServer, spec: Observe, mapBlock
   const entities = spec.entityTags || spec.entityPoses ? await observe<RawEntity[]>("entities", { scoreObjectives: spec.entityScores ?? [] }) : undefined;
   const state = normalizeBedrock(spec, { ...(scores ? { scores } : {}), blocks, ...(entities ? { entities } : {}) }, mapBlock);
   if (entityEffects) state.entityEffects = entityEffects;
+  if (spec.players) state.players = await observe<NonNullable<NormalizedState["players"]>>("playerState", { names: spec.players });
+  if (spec.worldSpawn) state.worldSpawn = await observe<Vec3>("worldSpawn");
   return state;
 }

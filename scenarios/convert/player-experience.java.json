@@ -1,0 +1,43 @@
+{
+  "java": "26.3",
+  "state": {
+    "players": {
+      "Points": {
+        "inventory": {},
+        "level": 1,
+        "points": 5,
+        "spawn": null
+      },
+      "Default": {
+        "inventory": {},
+        "level": 1,
+        "points": 5,
+        "spawn": null
+      },
+      "Levels": {
+        "inventory": {},
+        "level": 8,
+        "points": 0,
+        "spawn": null
+      },
+      "Negative": {
+        "inventory": {},
+        "level": 5,
+        "points": 0,
+        "spawn": null
+      },
+      "SetLevels": {
+        "inventory": {},
+        "level": 5,
+        "points": 0,
+        "spawn": null
+      },
+      "SetPoints": {
+        "inventory": {},
+        "level": 0,
+        "points": 4,
+        "spawn": null
+      }
+    }
+  }
+}

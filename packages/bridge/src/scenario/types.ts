@@ -30,6 +30,9 @@ export type Action =
 export interface Observe {
   /** 見るスコアの目的変数 */
   scores?: string[];
+  /** 試験プレイヤーの所持品・経験値・保存リスポーン位置 */
+  players?: string[];
+  worldSpawn?: boolean;
   /** Java の command storage の ID（名前空間:パス） */
   storage?: string[];
   /** 見るブロックの範囲（両端を含む） */
@@ -63,6 +66,8 @@ export interface Scenario {
   description: string;
   /** 初期化。読み込み範囲（0..63）の中で行う */
   setup: string[];
+  /** Java は Carpet、BE は GameTest の試験プレイヤーを setup 前に生成する */
+  players?: string[];
   /** Java の setup の後にワールドに追加して reload する */
   datapack?: ScenarioDatapack;
   actions: Action[];
@@ -97,7 +102,16 @@ export interface ObservedEffect {
 export type ObservedEffects = Record<string, Record<string, ObservedEffect | null>>;
 
 /** 両エディションの結果をそろえた形。比較はこの形どうしで行う */
+export interface PlayerState {
+  inventory: Record<string, number>;
+  level: number;
+  points: number;
+  spawn: Vec3 | null;
+}
+
 export interface NormalizedState {
+  players?: Record<string, PlayerState>;
+  worldSpawn?: Vec3;
   /** 目的変数 → 参加者 → 値 */
   scores?: Record<string, Record<string, number>>;
   storage?: Record<string, unknown>;
