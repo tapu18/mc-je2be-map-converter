@@ -362,6 +362,9 @@ BDS 1.26.63.1 の使い捨てワールドで、Java が受理した候補のう�
 2026-11-23 UTC の Actions API では schedule の実行履歴が 0 件で、CI と Version canary の workflow はともに active、Actions は enabled だった。隔離登録が空の状態で `include_quarantine=true` を指定した [手動 CI](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/45154796628) は成功し、隔離ジョブは生成されなかった。
 
 同日の [手動 Version canary](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/45154550420) は検出、API、セットアップ、実機、Java 再記録、台帳生成がすべて成功し、`scenarios.diff` は空だった。artifact の候補は Java 26.3、BDS 1.26.66.1、Chunker 1.21.0 で、固定 BDS 1.26.63.1 との差を検出した。版上げの追跡は #227。
+
+2026-11-30 UTC の [定期 Version canary](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/46430231785) は、Chunker の最新リリースを取得する GitHub API が HTTP 403 を返し、検出で停止した。ログに `x-ratelimit-remaining` の値は記録されていなかった。追跡は #480。
+
 ### storage の NBT パス代入（#99）
 
 Java 26.3 では、同じ値を storage に再代入すると変更なしとなる。また `missing.list[0].x` への代入は対象なしで失敗するが、途中の `missing.list` は空リストとして生成される。同じテストで `insert -1` はリスト末尾に追加され、storage の compound merge は入れ子のキーを保持して再帰的に更新し、同値なら変更なしとなること、欠けたパスへの append と merge がそれぞれリストと compound を作り、文字列 `abcdef` の範囲 `1 -1` が `bcde` になることも確認した。根拠は `packages/bridge/src/nbt-mutation.servers.test.ts`（各3回成功）。
@@ -836,6 +839,79 @@ Java 26.3 で組み立てた初期ワールドを CLI で変換し、BDS 1.26.66
 - Carpet のリリースアセット `fabric-carpet-26.3+v260915.jar` は、jar 内の `fabric.mod.json` と `LICENSE_fabric-carpet` の両方が MIT を示した。取得した jar の SHA-256 は GitHub のアセットと一致した。[Carpet v26.3 リリース](https://github.com/gnembon/fabric-carpet/releases/tag/v26.3)
 - 偽プレイヤーにダイヤモンドを5個与え、`clear` で2個取り除いた。`save-all flush` 後の `players/data/<UUID>.dat` を `dump()` で読み、個数5と3を照合した。移動先からの右クリックでレバーがオンになった。[偽プレイヤーの実機テスト](../packages/bridge/src/carpet-player.servers.test.ts)
 
+## 素の Java と Carpet のシナリオ比較（#458）
+
+**`89e11a9` 時点の `scenarios/` 全51件が3回とも一致した（各回51一致・0不一致・0実行エラー）。** 素の Java 26.3 と、Fabric Loader 0.20.1・Carpet `26.3+v260915` を既定設定で入れた Java 26.3 を使った。展開された Minecraft サーバー jar の SHA-256 は両方とも `a362163eec5d1612d520772bc16e5b39c09e3b234fdc045f56bf544284ee8ae6` だった。両サーバーで各シナリオを新規ワールドから始め、プレイヤーのいない状態で同じコマンド・データパック・tick 操作を実行した。
+
+各シナリオの `observe` に従い、`JavaServer.dump()` の保存後に読み取ったブロック・スコア・storage・エンティティなどと、効果が指定された場合は RCON で取得した効果を、既存の Java 正解データと同じ形式にそろえた。この形式の値を、許容差なしで Java 同士で比較した。[比較スクリプト](../packages/bridge/src/scenario/compare-carpet.ts)、[シナリオ実行と観測](../packages/bridge/src/scenario/run.ts)
+
+`npm ci` と `npm run setup:servers` の後、1回ずつ番号を変えて再現できる。測定では両方の Java プロセスに同じ JVM オプションを指定した。
+
+```sh
+for run in 1 2 3; do
+  JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=3 -XX:TieredStopAtLevel=1' \
+    node packages/bridge/src/scenario/compare-carpet.ts > "servers/carpet-comparison-$run.jsonl"
+done
+```
+
+スクリプトは起動時に Fabric のログで固定版の Carpet が読み込まれたことを確かめる。各 JSONL 行にシナリオ ID と一致判定が出る。不一致の行には両サーバーの観測値も出る。起動や実行に失敗した場合はエラーとして記録し、終了コードは1になる。引数にシナリオ ID を渡すと、そのシナリオだけを再実行できる。
+
+### シナリオ別の結果
+
+| シナリオ ID | 1回目 | 2回目 | 3回目 |
+| --- | --- | --- | --- |
+| `blocks/setblock-fill` | 一致 | 一致 | 一致 |
+| `command-blocks/conditional-chain` | 一致 | 一致 | 一致 |
+| `convert/block-predicates` | 一致 | 一致 | 一致 |
+| `convert/deferred-success` | 一致 | 一致 | 一致 |
+| `convert/effects` | 一致 | 一致 | 一致 |
+| `convert/entity-commands` | 一致 | 一致 | 一致 |
+| `convert/execute-conditions` | 一致 | 一致 | 一致 |
+| `convert/gimmick-vault` | 一致 | 一致 | 一致 |
+| `convert/placed-entities` | 一致 | 一致 | 一致 |
+| `convert/redstone-block-ops` | 一致 | 一致 | 一致 |
+| `convert/runtime-command-chain` | 一致 | 一致 | 一致 |
+| `convert/scores-chain` | 一致 | 一致 | 一致 |
+| `convert/selectors` | 一致 | 一致 | 一致 |
+| `convert/sound-particles` | 一致 | 一致 | 一致 |
+| `datapack/calls` | 一致 | 一致 | 一致 |
+| `datapack/command-block-tick` | 一致 | 一致 | 一致 |
+| `datapack/delegated-entity-reads` | 一致 | 一致 | 一致 |
+| `datapack/entity-item-nbt` | 一致 | 一致 | 一致 |
+| `datapack/entity-nbt-equivalence` | 一致 | 一致 | 一致 |
+| `datapack/entity-nbt-fields` | 一致 | 一致 | 一致 |
+| `datapack/entity-nbt-read` | 一致 | 一致 | 一致 |
+| `datapack/entity-nbt-write` | 一致 | 一致 | 一致 |
+| `datapack/entity-nbt` | 一致 | 一致 | 一致 |
+| `datapack/execute-anchor` | 一致 | 一致 | 一致 |
+| `datapack/execute-conditions` | 一致 | 一致 | 一致 |
+| `datapack/execute-context` | 一致 | 一致 | 一致 |
+| `datapack/execute-dimension` | 一致 | 一致 | 一致 |
+| `datapack/execute-extra` | 一致 | 一致 | 一致 |
+| `datapack/execute-order-reload` | 一致 | 一致 | 一致 |
+| `datapack/execute-order` | 一致 | 一致 | 一致 |
+| `datapack/gimmick-door` | 一致 | 一致 | 一致 |
+| `datapack/gimmick-quest` | 一致 | 一致 | 一致 |
+| `datapack/load-tick` | 一致 | 一致 | 一致 |
+| `datapack/macro-arguments` | 一致 | 一致 | 一致 |
+| `datapack/macro-shapes` | 一致 | 一致 | 一致 |
+| `datapack/schedule-day` | 一致 | 一致 | 一致 |
+| `datapack/schedule-restart` | 一致 | 一致 | 一致 |
+| `datapack/schedule-tick-order` | 一致 | 一致 | 一致 |
+| `datapack/schedule-units` | 一致 | 一致 | 一致 |
+| `datapack/schedule` | 一致 | 一致 | 一致 |
+| `datapack/score-operations` | 一致 | 一致 | 一致 |
+| `datapack/score-selector-conditions` | 一致 | 一致 | 一致 |
+| `datapack/score-selector-holders` | 一致 | 一致 | 一致 |
+| `datapack/storage-macro` | 一致 | 一致 | 一致 |
+| `datapack/storage-paths` | 一致 | 一致 | 一致 |
+| `entities/summon-tag` | 一致 | 一致 | 一致 |
+| `scores/arithmetic` | 一致 | 一致 | 一致 |
+| `scores/offline-player-name` | 一致 | 一致 | 一致 |
+| `scores/runtime-boundaries` | 一致 | 一致 | 一致 |
+| `scores/uuid-holder` | 一致 | 一致 | 一致 |
+| `scores/zero-division-success` | 一致 | 一致 | 一致 |
+
 ## 代表マップのブロック区画（#404）
 
 Java 26.3 の6部屋で、ボタンを押すと所定の4行の看板と1ページの書見台が空だった位置に現れ、鉄扉の上下が開いた。間違ったレバーと感圧板では橋も通路も閉じたまま。正しいレバーで床の6ブロックがそろい、両方のレバーを上げると橋が引っ込んだ。正しい状態に戻して感圧板を踏むと3ブロックの模様が複製され、通路が開いた。最後の部屋で段階は1に進み、感圧板を再入力しても1のままだった。[Java の37観測点](../packages/bridge/src/representative-map/blocks.java.json)と[実機テスト](../packages/bridge/src/representative-map/blocks.servers.test.ts)に記録した。
@@ -865,3 +941,23 @@ Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象
 合成した区画1の6部屋で、Java 26.3 と BDS 1.26.66.1 はボタン前には書見台の位置が空気で、押した後には各部屋でレバーの番号が書かれた1ページを読み出せた。[区画1の実機テスト](../packages/bridge/src/representative-map/blocks.servers.test.ts)で Java の既存の正解データと突き合わせた。
 
 [書見台の実機テスト](../packages/bridge/src/representative-map/lecterns.servers.test.ts)では、相対座標の配置に続いて本文を差し替え、両サーバーで東向き、3ページの本文と順序、改行、初期ページ1（0始まり）を確認した。BDS では本の Script API と `structure save … disk` のブロックエンティティから別々に読み戻した。同じ本の再設置、金ブロックへの `keep`、高さ範囲外と未読み込み位置への設置は両サーバーで成否0になり、金ブロックは残った。クライアント画面での表示は #421 で確認する。
+
+## 落下アイテムと接地の NBT セレクタ（#482）
+
+Java 26.3 と BDS 1.26.66.1 で、種類・個数の異なる落下アイテム4個体を生成し、30 tick 後に同じセレクタで照合した。リンゴの ID と個数3を同時に指定すると1個体、その条件を否定すると3個体が一致した。個数を int の `3` から byte の `3b` に変えると一致は0個体だった。`OnGround:1b` には地面の3個体が一致し、その否定には落下中の1個体が一致した。BDS は生成パックの ID 対応表、`EntityItemComponent.itemStack`、`Entity.isOnGround` を使った。
+
+[Java の観測値](../packages/bridge/src/scenario/entity-nbt-selector.java.json)を [フェイクホスト](../packages/bridge/src/runtime-nbt-selector.data.test.ts)と [実機テスト](../packages/runtime-host/src/entity-nbt-selector.servers.test.ts)で照合した。記録を更新するには `JE2BE_RECORD=1 npx vitest run --config vitest.servers.config.ts packages/runtime-host/src/entity-nbt-selector.servers.test.ts` を使う。
+
+## marker の代替と仮想 NBT（#484）
+
+[marker の実機テスト](../poc/marker/marker.servers.test.ts)（Java 26.3、BDS 1.26.66.1）。Java の marker ではルートの `width`・`height` が残らず、`data` の中に置くとショート・フロートの型を保った。
+
+BDS ではランタイムのみの仮想個体、カスタム個体、防具立てを各300体で比較した。3案ともホストから Java 型を返して既存のランタイムで選択でき、`execute as … at @s` は個体 ID・位置・ディメンションを引き継いだ。BE の `minecraft:marker` 指定で3案とも選択できなかった。ネイティブの `as`・`at`・`as … at @s` は、カスタム個体と防具立てで型とタグを書き換えると動いた。仮想個体は、BE に対するタグだけの選択でも見つからなかった。
+
+カスタム個体は `getAABB()` の各軸の半寸法が約0.0025ブロックで、空中から10 tick 後も高さを保った。不可視効果付き防具立ては衝突範囲に幅・高さがあり、落下した。通常の防具立ては変換した防具立てと同じ BE 型で選択された。仮想個体ではワールド側、他の2案では個体側の動的プロパティを使い、正常停止・再起動の後に各案1体の Java UUID と更新済みの型付き `data` を読み戻せた。[300体の計測値](../poc/marker/results.json)と[未承認の提案](proposals/marker.md)を参照。
+
+## interaction のクリックと当たり判定（#490）
+
+- Java 26.3（Fabric + Carpet）では `response:0b` と `1b` の双方で、右クリックが `interaction`、左クリックが `attack` に実行者の UUID（int 配列）と `timestamp`（long）を書いた。tick 関数で初めて見えた時刻を記録し、`nbt=`、`if data`、`data remove` を確認した。Carpet 操作では `player_interacted_with_entity` の進捗・報酬は発火せず、対照の明示的な `advancement grant` では報酬関数が書き込み済みの値を読んだ。根拠は [Java 実サーバーテスト](../poc/interaction/java.servers.test.ts)。
+- BDS 1.26.66.1 の GameTest では、パックのカスタム個体への右クリックと同じ Script tick に定義イベントが発火した。試行では `playerInteractWithEntity` の before / after は観測されなかった。左クリックでは `entityHurt` の before をキャンセルした後も、同じ tick の `entityHitEntity` の after から攻撃者・対象を取得して仮想 `attack` を書けた。防具立ては左クリックでは通知があり、試した右クリックでは得られなかった。
+- カスタム個体の当たり判定を 0.5 × 0.5 から 2.5 × 1.5 に変えると、幅と高さを個別に測る2本のレイが外れから命中に変わった。両候補とも BE の実体型を使うネイティブチェーンで選べ、再起動後にも型付き寸法・応答・UUID・攻撃データを読み直せた。右クリックの下流は帰属済みの試験入力を使い、その tick に保存値を進捗の試験用受信口から読み、削除後の不在を確認した。根拠は [BDS 実サーバーテスト](../poc/interaction/bedrock.servers.test.ts) と [結果](../poc/interaction/results.json)。
