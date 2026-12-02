@@ -4,7 +4,7 @@ export interface Issue {
   body: string;
   state: string;
   labels: { name: string }[];
-  comments: { body: string }[];
+  comments: { body: string; author: { login: string } | null; viewerDidAuthor: boolean }[];
 }
 
 export interface PullRequest {
@@ -72,7 +72,7 @@ export function dependencies(body: string): number[] {
   return [...result];
 }
 
-export function activeClaims(comments: Issue['comments']): string[] {
+export function activeClaims(comments: Pick<Issue['comments'][number], 'body'>[]): string[] {
   const claims = new Set<string>();
   for (const comment of comments) {
     for (const line of comment.body.split('\n')) {
