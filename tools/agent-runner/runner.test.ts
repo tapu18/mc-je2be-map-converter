@@ -269,6 +269,29 @@ it('dry-run only reads; excludes other claims and unclosed dependencies', async 
   expect((await f.load()).calls.every(call => !call.some(arg => ['edit', 'comment', 'exec', 'merge'].includes(arg)))).toBe(true);
 });
 
+it('shows and claims high-priority ready issues first, in issue number order within each priority', async () => {
+  const f = await fixture();
+  await f.update(d => {
+    const base = d.issues[0]!;
+    const high = { ...base, labels: [...base.labels, { name: 'priority:high' }] };
+    d.issues.push(
+      { ...base, number: 6 },
+      { ...high, number: 10 },
+      { ...high, number: 9 },
+      { ...high, number: 8, body: 'Depends on: #6' },
+    );
+  });
+  const { stdout } = await f.run('--dry-run');
+  expect(stdout.match(/#\d+ (?:eligible|skip)/g)).toEqual([
+    '#8 skip', '#9 eligible', '#10 eligible', '#6 eligible', '#7 eligible',
+  ]);
+  await f.run();
+  expect((await f.state()).tasks).toEqual([expect.objectContaining({ issue: 9, phase: 'claiming' })]);
+  const { issues } = await f.load();
+  expect(issues.filter(issue => issue.comments.some(comment => comment.body.startsWith('claim:')))
+    .map(issue => issue.number)).toEqual([9]);
+});
+
 it('promotes only unclaimed issues blocked solely on closed dependencies and comments once', async () => {
   const f = await fixture();
   await f.update(d => {
