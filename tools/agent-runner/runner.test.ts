@@ -5,7 +5,8 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, access } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Issue, PullRequest } from './policy.ts';
+import type { Issue, PullRequest, WorkflowRun } from './policy.ts';
+import { SUPERVISED_ENV } from './self-update.ts';
 
 const exec = promisify(execFile);
 const runner = fileURLToPath(new URL('../agent-runner.ts', import.meta.url));
@@ -24,7 +25,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: Issue[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseFails?: boolean; createdIssues?: string[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
+  const initial: { issues: Issue[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -72,9 +73,14 @@ if (tool === 'git') {
   else if (args[0] !== 'fetch') throw Error('Unexpected git ' + args);
 } else if (tool === 'gh') {
   if (args[0] === 'repo') out({nameWithOwner: 'owner/repo'});
-  else if (args[0] === 'run' && args[1] === 'list') out(args.includes('--event') ? [{headSha:'base',event:'push',status:'completed',conclusion:d.baseFails ? 'failure' : 'success'}] : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
-  else if (args[0] === 'pr' && args[1] === 'list') out(d.prs);
-  else if (args[0] === 'pr' && args[1] === 'merge') { d.prs[0].state = 'MERGED'; d.issues[0].state = 'CLOSED'; }
+  else if (args[0] === 'run' && args[1] === 'list') out(args.includes('--event') ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
+  else if (args[0] === 'run' && args[1] === 'rerun') { /* The API may still report the old attempt on the next poll. */ }
+  else if (args[0] === 'pr' && args[1] === 'list') out(d.prs.filter(pr => pr.headRefName === value('--head')));
+  else if (args[0] === 'pr' && args[1] === 'merge') {
+    const pr = d.prs.find(pr => pr.number === Number(args[2]));
+    pr.state = 'MERGED';
+    for (const ref of pr.closingIssuesReferences) d.issues.find(item => item.number === ref.number).state = 'CLOSED';
+  }
   else if (args[0] === 'api' && args[1].includes('/commits/')) out([]);
   else if (args[0] === 'api' && args[1].includes('labels=status%3Ablocked')) {
     const blocked = d.issues.filter(i => has(i, 'status:blocked') && i.state === 'OPEN');
@@ -90,10 +96,18 @@ if (tool === 'git') {
   }
   else if (args[0] === 'issue') {
     const item = d.issues.find(i => i.number === Number(args[2]));
-    if (args[1] === 'list') out(d.issues.filter(i => has(i, 'status:ready') && i.state === 'OPEN'));
+    if (args[1] === 'list' && args.includes('--search')) {
+      out(d.issues.filter(i => value('--search').startsWith('"' + i.title + '"') && i.state === 'OPEN'));
+    }
+    else if (args[1] === 'list') out(d.issues.filter(i => has(i, 'status:ready') && i.state === 'OPEN'));
     else if (args[1] === 'view') out(item);
     else if (args[1] === 'comment') item.comments.push({body: value('--body'), author: { login: 'runner' }, viewerDidAuthor: true});
-    else if (args[1] === 'create') (d.createdIssues ??= []).push(value('--title'));
+    else if (args[1] === 'create') {
+      const number = Math.max(...d.issues.map(i => i.number), 0) + 1;
+      const labels = args.flatMap((arg, i) => arg === '--label' ? [{name: args[i+1]}] : []);
+      d.issues.push({number, title: value('--title'), body: value('--body'), state: 'OPEN', labels, comments: []});
+      out('https://github.com/owner/repo/issues/' + number);
+    }
     else if (args[1] === 'edit') {
       for (let i=3; i<args.length; i++) {
         if (args[i] === '--add-label' && !has(item,args[i+1])) item.labels.push({name:args[i+1]});
@@ -134,7 +148,7 @@ if ((tool === 'codex' || tool === 'claude') && d.workerFails) process.exitCode =
   const load = async () => JSON.parse(await readFile(dataPath, 'utf8')) as typeof initial;
   const update = async (fn: (d: typeof initial) => void) => { const d = await load(); fn(d); await writeFile(dataPath, JSON.stringify(d)); };
   // Tests opt in to running as if started by the supervisor (`npm run agents`).
-  const env: Record<string, string> = {};
+  const env: NodeJS.ProcessEnv = { [SUPERVISED_ENV]: undefined };
   const run = (...args: string[]) => execEntry(runner, ...args);
   const execEntry = (entry: string, ...args: string[]) => exec(process.execPath, [entry, '--config', config, '--once', ...args], {
     cwd: root, env: { ...process.env, PATH: bin + delimiter + process.env.PATH, RUNNER_ROOT: root, RUNNER_FIXTURE: dataPath, ...env }, timeout: 15_000,
@@ -395,21 +409,76 @@ it('claims, resumes in its own worktree, waits for all CI, and merges with a SHA
   expect((await f.state()).tasks[0].phase).toBe('done');
 }, 20_000);
 
-it('holds merges while the base CI is red and rechecks the base on the next tick', async () => {
+const failedBaseRun: WorkflowRun = {
+  databaseId: 42, attempt: 1, headSha: 'base', event: 'push', status: 'completed', conclusion: 'failure',
+};
+const greenChecks = ['check', 'servers / scenarios-1', 'servers / result'].map(name => ({
+  name, status: 'COMPLETED', conclusion: 'SUCCESS',
+}));
+const merges = (calls: string[][]) => calls.filter(call => call[1] === 'pr' && call[2] === 'merge');
+
+it('requests one failed-job rerun across polls and resumes merges when it succeeds', async () => {
   const f = await fixture();
   await f.run();
   await f.run();
   await f.update(d => {
-    d.baseFails = true;
-    d.prs[0]!.statusCheckRollup = ['check', 'servers / scenarios-1', 'servers / result'].map(name => ({ name, status: 'COMPLETED', conclusion: 'SUCCESS' }));
+    d.baseRuns = [failedBaseRun];
+    d.prs[0]!.statusCheckRollup = greenChecks;
   });
   await f.run();
-  expect((await f.load()).calls.some(call => call[2] === 'merge')).toBe(false);
-  expect((await f.load()).createdIssues).toEqual(['agent-runner base CI base']);
-  await f.update(d => { d.baseFails = false; });
+  await f.run(); // Restart while GitHub still reports the first failure.
+  await f.update(d => {
+    d.baseRuns = [
+      { ...failedBaseRun, attempt: 2, status: 'in_progress', conclusion: null },
+      { ...failedBaseRun, databaseId: 41, headSha: 'old-base', conclusion: 'success' },
+    ];
+  });
   await f.run();
-  expect((await f.load()).calls.some(call => call[2] === 'merge')).toBe(true);
-}, 20_000);
+  const waiting = await f.load();
+  expect(waiting.calls.filter(call => call[1] === 'run' && call[2] === 'rerun'))
+    .toEqual([['gh', 'run', 'rerun', '42', '--failed', '--repo', 'owner/repo']]);
+  expect(waiting.issues).toHaveLength(1);
+  expect(merges(waiting.calls)).toHaveLength(0);
+
+  await f.update(d => { d.baseRuns = [{ ...failedBaseRun, attempt: 2, conclusion: 'success' }]; });
+  await f.run();
+  expect(merges((await f.load()).calls)).toHaveLength(1);
+}, 25_000);
+
+it('queues a persistent base failure and only merges its green repair PR', async () => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', milestone: 'Project' }));
+  await f.run();
+  await f.run();
+  await f.update(d => {
+    d.issues.push({ number: 6, title: 'agent-runner base CI run 42', body: '', state: 'CLOSED', labels: [], comments: [] });
+    d.prs[0]!.statusCheckRollup = greenChecks;
+    d.baseRuns = [{ ...failedBaseRun, attempt: 2 }];
+  });
+  await f.run();
+  const queued = await f.load();
+  const repair = queued.issues.find(item => item.number === 8)!;
+  expect(repair).toMatchObject({ state: 'OPEN', labels: [{ name: 'status:ready' }, { name: 'priority:high' }, { name: 'type:bug' }] });
+  expect(repair.body).toContain('/actions/runs/42');
+  expect(repair.comments[0]?.body).toMatch(/^claim:/); // Visible in the actual ready queue.
+  expect(queued.calls.find(call => call[1] === 'issue' && call[2] === 'create')).toContain('Project');
+  expect(queued.issues.find(item => item.number === 6)?.comments).toEqual([]);
+  expect(merges(queued.calls)).toHaveLength(0);
+
+  const repairBranch: string = (await f.state()).tasks.find((task: { issue: number }) => task.issue === 8).branch;
+  await f.update(d => {
+    d.prs.push({ ...d.prs[0]!, number: 10, headRefName: repairBranch,
+      closingIssuesReferences: [{ number: 8 }], statusCheckRollup: [{ name: 'check', status: 'IN_PROGRESS' }] });
+  });
+  await f.run();
+  expect(merges((await f.load()).calls)).toHaveLength(0);
+  await f.update(d => { d.prs[1]!.statusCheckRollup = greenChecks; });
+  await f.run();
+  const repaired = await f.load();
+  expect(merges(repaired.calls).map(call => call[3])).toEqual(['10']);
+  expect(repaired.calls.filter(call => call[1] === 'issue' && call[2] === 'create')).toHaveLength(1);
+  expect(repaired.calls.some(call => call[1] === 'run' && call[2] === 'rerun')).toBe(false);
+}, 25_000);
 
 it('reports a paused owned issue once across polls and restarts without launching the worker', async () => {
   const f = await fixture();
