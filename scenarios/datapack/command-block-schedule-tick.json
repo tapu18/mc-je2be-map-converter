@@ -1,0 +1,108 @@
+{
+  "description": "コマンドブロックの保留書き込み → schedule・tick 関数の読み取りと、逆方向の依存を同時に比較する（#19）。起動直後は block が動くまで tick 関数を待機させ、4回の起動を観測する。schedule と tick 関数の順序差は #440 で追跡する",
+  "setup": [
+    "scoreboard objectives add dep dummy",
+    "data modify storage m2:dep trace set value []"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:dep/tick": [
+        "execute unless score #block dep matches 1.. run return 0",
+        "scoreboard players add #tick dep 1",
+        "data modify storage m2:dep trace append value {source:\"tick\"}",
+        "execute store result storage m2:dep trace[-1].tick int 1 run scoreboard players get #tick dep",
+        "execute store result storage m2:dep trace[-1].block int 1 run scoreboard players get #block dep",
+        "execute store result storage m2:dep trace[-1].mark int 1 run data get storage m2:dep mark",
+        "execute store result storage m2:dep trace[-1].scheduled int 1 run scoreboard players get #scheduled dep"
+      ],
+      "m2:dep/block": [
+        "scoreboard players add #block dep 1",
+        "execute store result storage m2:dep trace[-1].scheduledTick int 1 run scoreboard players get #scheduledTick dep",
+        "execute store result storage m2:dep trace[-1].tick int 1 run scoreboard players get #tick dep",
+        "execute store result storage m2:dep mark int 1 run scoreboard players get #block dep",
+        "schedule function m2:dep/scheduled 1t append"
+      ],
+      "m2:dep/scheduled": [
+        "data modify storage m2:dep trace append value {source:\"schedule\"}",
+        "execute store result storage m2:dep trace[-1].tick int 1 run scoreboard players get #tick dep",
+        "execute store result storage m2:dep trace[-1].block int 1 run scoreboard players get #block dep",
+        "execute store result storage m2:dep trace[-1].mark int 1 run data get storage m2:dep mark",
+        "execute store result score #scheduled dep run scoreboard players get #block dep",
+        "execute store result score #scheduledTick dep run scoreboard players get #tick dep"
+      ]
+    },
+    "functionTags": {
+      "minecraft:tick": {
+        "values": [
+          "m2:dep/tick"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            8,
+            -60,
+            8
+          ],
+          "kind": "repeat",
+          "facing": "east",
+          "command": "data modify storage m2:dep trace append value {source:\"block\"}"
+        },
+        {
+          "pos": [
+            9,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "east",
+          "command": "function m2:dep/block"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "east",
+          "command": "execute store result storage m2:dep trace[-1].chained int 1 run scoreboard players get #block dep"
+        },
+        {
+          "pos": [
+            11,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "east",
+          "command": "scoreboard players operation #copy dep = #block dep"
+        }
+      ]
+    },
+    {
+      "ticks": 4
+    }
+  ],
+  "observe": {
+    "scores": [
+      "dep"
+    ],
+    "storage": [
+      "m2:dep"
+    ]
+  },
+  "bedrockRuntime": "tick-end",
+  "requiredObservations": [
+    "scores.dep",
+    "storage.m2:dep"
+  ],
+  "knownDiffs": {
+    "scores.dep.#scheduledTick": "期限の来た schedule が BE では tick 関数より前に動くため、次のコマンドブロックが読む tick 番号が Java より1小さい（#440）。#19 の完了時にはこの差分を解消する",
+    "storage.m2:dep.trace": "Java は tick 関数 → schedule → コマンドブロック。BE はコマンドブロック → 保留書き込みの反映 → schedule → tick 関数で、schedule が読む tick 番号と tick 関数が読む scheduled がずれる（#440）。起動直後だけの差ではない"
+  }
+}
