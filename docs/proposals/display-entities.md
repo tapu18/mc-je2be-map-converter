@@ -1,6 +1,6 @@
 # 表示エンティティ3種の代替（未承認の提案）
 
-[#383](https://github.com/tapu18/mc-je2be-map-converter/issues/383) の比較。Java 26.3 と BDS 1.26.66.1、固定版 `@minecraft/server` 2.12.0-beta の [PoC](../../poc/display-entity/display-entity.servers.test.ts) を使った。[実測値](../../poc/display-entity/results.json) と [実測の要約](../findings.md#表示エンティティの変形・表示設定・仮想-nbt383) を参照。
+[#383](https://github.com/tapu18/mc-je2be-map-converter/issues/383) の比較。Java 26.3 と BDS 1.26.66.1、固定版 `@minecraft/server` 2.12.0-beta の [PoC](../../poc/display-entity/display-entity.servers.test.ts) を使った。[実測値](../../poc/display-entity/results.json) と [実測の要約](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/01-表示エンティティの変形-表示設定-仮想-NBT-383.md#表示エンティティの変形・表示設定・仮想-nbt383) を参照。
 
 ## 比較
 

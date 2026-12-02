@@ -72,6 +72,7 @@
 - `status:ready` の Issue を1件選び、claim してから着手する（[workflow.md](workflow.md) 1節）
 - 実装・調査・PoC・検証。完了条件を満たす PR を出し、CI を通してマージする
 - 区切りごとに Issue へ進捗を書き、別の worker が再開できる状態にする
+- 実測は [分類](findings.md) に従って `docs/findings/` に新しいファイルで記録する
 - 作業中に見つけた別の作業は、新しい Issue にする
 
 **してよいこと**
