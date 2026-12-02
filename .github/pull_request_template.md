@@ -6,7 +6,7 @@ Closes #
 
 - [ ] `npm run check`
 - [ ] `npm run test:servers`（サーバーに関わる変更のとき）
-- [ ] 実測した事実を `docs/findings.md` / `docs/design.md` に根拠付きで記録した（PoCのとき）
+- [ ] 実測した事実を `docs/findings/` の新しいファイル / `docs/design.md` に根拠付きで記録した（PoCのとき）
 
 ## 人に確認してほしいこと
 
