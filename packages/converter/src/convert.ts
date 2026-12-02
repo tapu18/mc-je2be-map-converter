@@ -59,7 +59,7 @@ export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[]
   const byUuid = new Map(entities.filter((e) => e.uuid).map((e) => [e.uuid, e]));
   const skipped: SkippedScore[] = [];
   const objectives = scores.map((o) => ({
-    objective: o.objective,
+    ...o,
     scores: o.scores.filter((s) => {
       if (!UUID.test(s.participant)) return true;
       const entity = byUuid.get(s.participant.toLowerCase());
@@ -85,7 +85,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   for (const {bedrockId} of items) targets.set(bedrockId, (targets.get(bedrockId) ?? 0) + 1);
   // Script ItemStack cannot reverse-map Bedrock auxiliary data. Omit ambiguous target IDs.
   const itemIds = items.filter(item => !item.data && targets.get(item.bedrockId) === 1).map(item => [item.javaId, item.bedrockId]);
-  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
+  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.criterion ? [o.criterion] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
   const scriptsDir = fileURLToPath(new URL("../../runtime-host/pack/scripts/", import.meta.url));
   const files = ["main.js"];
   const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + data;

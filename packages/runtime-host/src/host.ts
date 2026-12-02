@@ -1,3 +1,4 @@
+import type { EventCriterion } from "../../core/src/runtime/scores.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
 import { BlockPermutation, DyeColor, GameMode, SignSide, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
@@ -456,6 +457,31 @@ export class RuntimeSession {
     if (this.pendingScores) return;
     this.syncScores(false);
     this.pendingScores = snapshot(this.state);
+  }
+
+  /** Apply a game event through the same deferred projection used by restricted commands. */
+  recordScoreEvent(holder: string, criteria: readonly EventCriterion[]): void {
+    if (!this.consistent) return;
+    for (const [objective, criterion] of this.state.scores.eventCriteria) {
+      if (!criteria.includes(criterion)) continue;
+      this.beginRestricted();
+      this.state.scores.change(holder, objective, 1);
+    }
+  }
+
+  /** Count one tick of play and sneaking while the player is present. */
+  recordScoreTick(): void {
+    if (!this.consistent) return;
+    let players: Player[] | undefined;
+    for (const [objective, criterion] of this.state.scores.eventCriteria) {
+      if (criterion !== "minecraft.custom:minecraft.play_time" && criterion !== "minecraft.custom:minecraft.sneak_time") continue;
+      players ??= world.getPlayers();
+      for (const player of players) {
+        if (criterion === "minecraft.custom:minecraft.sneak_time" && !player.isSneaking) continue;
+        this.beginRestricted();
+        this.state.scores.change(player.name, objective, 1);
+      }
+    }
   }
 
   /** Evaluate during a custom command, leaving score projection for the next writable tick. */

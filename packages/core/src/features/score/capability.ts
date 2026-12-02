@@ -1,3 +1,4 @@
+import { eventCriterion } from "../../runtime/scores.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
@@ -14,7 +15,8 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
   const group = nodes[0]?.name, op = nodes[1]?.name;
   let supported = false;
   if (command?.name === "scoreboard" && group === "objectives") {
-    supported = !!text("objective") && (op === "remove" || (op === "add" && text("criteria") === "dummy"));
+    const criterion = text("criteria");
+    supported = !!text("objective") && (op === "remove" || (op === "add" && (criterion === "dummy" || eventCriterion(criterion) !== undefined)));
   } else if (command?.name === "scoreboard" && group === "players") {
     const holder = text("targets") ?? text("target");
     const objective = text("objective") ?? text("targetObjective");

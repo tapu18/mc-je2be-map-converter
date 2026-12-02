@@ -35,6 +35,7 @@ export function runFunctionTag(runtime: RuntimeSession, id: string): void {
 export function runTick(runtime: RuntimeSession): void {
   // Project pending launcher scores, then run chains moved after this tick's command blocks
   // (#93 decision 2), before the tick tag and schedule.
+  runtime.recordScoreTick();
   runtime.syncScores();
   runtime.runQueuedChains();
   runFunctionTag(runtime, "minecraft:tick");

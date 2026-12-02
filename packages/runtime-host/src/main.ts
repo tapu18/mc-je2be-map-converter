@@ -2,6 +2,7 @@ import { world, system } from "@minecraft/server";
 import { datapacks } from "./datapacks.js";
 import { initialize } from "./initialize.ts";
 import { RuntimeSession } from "./host.ts";
+import { registerScoreCriteria } from "./score-criteria.ts";
 import { loadDatapacks } from "../../core/src/runtime/datapacks.ts";
 import { commitState, type Properties } from "./persistence.ts";
 import { storage } from "./storage.js";
@@ -15,6 +16,7 @@ export let session: RuntimeSession | undefined;
 let chains: ReturnType<typeof loadChains>;
 registerLauncher(() => session, () => chains);
 trackEntityNbt();
+registerScoreCriteria(() => session);
 world.afterEvents.worldLoad.subscribe(() => {
   initialize(data.objectives, data.entities, storage).then(state => {
     loadDatapacks(state, datapacks);
