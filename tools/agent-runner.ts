@@ -125,10 +125,15 @@ async function main() {
     const existing = await json<{ number: number }[]>(['issue', 'list', '--state', 'all', '--search', `agent-runner base CI ${run.headSha} in:title`, '--json', 'number']);
     if (!existing.length) await gh(['issue', 'create', '--title', `agent-runner base CI ${run.headSha}`, '--body', `${marker}\n${config.base} の push CI が ${run.conclusion} です。自動マージを停止しています。Actions の CI を調査してください。`]);
   };
+  // A red base blocks every merge in the tick; checking and reporting it once per PR
+  // made a tick with many waiting PRs take minutes (#533). Reset at the start of each tick.
+  let baseFailed = false;
   const baseSafety = async (pr: PullRequest): Promise<boolean> => {
+    if (baseFailed) return false;
     const runs = await baseRuns();
     const latest = latestBaseRun(runs);
     if (latest && latest.conclusion !== 'success') {
+      baseFailed = true;
       log(`${config.base} push CI ${latest.headSha}: ${latest.conclusion}。自動マージ停止`);
       await reportBaseFailure(latest);
       return false;
@@ -443,6 +448,7 @@ async function main() {
       return false;
     };
     const tick = async () => {
+      baseFailed = false;
       await command('git', ['fetch', 'origin', config.base], { cwd: root, signal: abort.signal });
       const baseCode = await codeAt(`origin/${config.base}`);
       if (startupCode.some ( (hash, index) => hash !== baseCode[index])) {
@@ -528,6 +534,7 @@ async function main() {
         const pr = pulls.find(pr => pr.state === 'OPEN');
         if (pr) {
           if (hasLabel(pr, 'needs-approval')) { log(`#${task.issue} PR #${pr.number} 承認待ち`); continue; }
+          if (config.autoMerge && baseFailed) { log(`#${task.issue} PR #${pr.number} ${config.base} の CI 失敗のためマージ待ち`); continue; }
           if (config.autoMerge && canMerge(item, pr, config.base, await ciRuns(pr))) {
             // Recheck immediately; gh's SHA guard rejects head updates during merge.
             const freshIssue = await issue(task.issue);
