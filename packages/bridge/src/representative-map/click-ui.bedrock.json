@@ -1,0 +1,85 @@
+{
+  "inputStatus": "未実行",
+  "reason": "選択実行・看板アクション未実装 (#416)。UI操作の実確認は #421、全体照合は #420。",
+  "status": "不一致",
+  "initial": {
+    "scores": {
+      "repr_stage": {
+        "stage": 6
+      },
+      "repr_click": {
+        "cleared": 0,
+        "direct": 0,
+        "rewards": 0,
+        "chat": 0,
+        "sign": 0,
+        "actor": 0
+      }
+    },
+    "blocks": {
+      "15,-57,8": "minecraft:iron_block",
+      "15,-58,7": "minecraft:light_gray_wool"
+    }
+  },
+  "final": {
+    "scores": {
+      "repr_stage": {
+        "stage": 6
+      },
+      "repr_click": {
+        "cleared": 0,
+        "direct": 0,
+        "rewards": 0,
+        "chat": 0,
+        "sign": 0,
+        "actor": 0
+      }
+    },
+    "blocks": {
+      "15,-57,8": "minecraft:iron_block",
+      "15,-58,7": "minecraft:light_gray_wool"
+    }
+  },
+  "checkpoints": [
+    {
+      "id": "initial",
+      "passed": true
+    },
+    {
+      "id": "invalid",
+      "passed": true
+    },
+    {
+      "id": "locked-after-invalid",
+      "passed": true
+    },
+    {
+      "id": "chat",
+      "passed": false
+    },
+    {
+      "id": "chat-repeat",
+      "passed": false
+    },
+    {
+      "id": "direct",
+      "passed": false
+    },
+    {
+      "id": "direct-repeat",
+      "passed": false
+    },
+    {
+      "id": "sign",
+      "passed": false
+    },
+    {
+      "id": "completed-repeat",
+      "passed": false
+    },
+    {
+      "id": "exit",
+      "passed": false
+    }
+  ]
+}

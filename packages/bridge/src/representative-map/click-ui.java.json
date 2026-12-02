@@ -1,0 +1,227 @@
+[
+  {
+    "id": "click-ui",
+    "checkpoints": [
+      {
+        "id": "initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 6
+            },
+            "repr_click": {
+              "actor": 0,
+              "sign": 0,
+              "rewards": 0,
+              "direct": 0,
+              "chat": 0,
+              "cleared": 0
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:iron_block",
+            "15,-58,7": "minecraft:light_gray_wool"
+          }
+        }
+      },
+      {
+        "id": "invalid",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 6
+            },
+            "repr_click": {
+              "actor": 0,
+              "sign": 0,
+              "rewards": 0,
+              "direct": 0,
+              "chat": 0,
+              "cleared": 0
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:iron_block",
+            "15,-58,7": "minecraft:light_gray_wool"
+          }
+        }
+      },
+      {
+        "id": "locked-after-invalid",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 6
+            },
+            "repr_click": {
+              "actor": 0,
+              "sign": 0,
+              "rewards": 0,
+              "direct": 0,
+              "chat": 0,
+              "cleared": 0
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:iron_block",
+            "15,-58,7": "minecraft:light_gray_wool"
+          }
+        }
+      },
+      {
+        "id": "chat",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 6
+            },
+            "repr_click": {
+              "actor": 0,
+              "sign": 0,
+              "rewards": 0,
+              "direct": 0,
+              "chat": 1,
+              "cleared": 0
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:iron_block",
+            "15,-58,7": "minecraft:light_gray_wool"
+          }
+        }
+      },
+      {
+        "id": "chat-repeat",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 6
+            },
+            "repr_click": {
+              "actor": 0,
+              "sign": 0,
+              "rewards": 0,
+              "direct": 0,
+              "chat": 1,
+              "cleared": 0
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:iron_block",
+            "15,-58,7": "minecraft:light_gray_wool"
+          }
+        }
+      },
+      {
+        "id": "direct",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 6
+            },
+            "repr_click": {
+              "actor": 1,
+              "sign": 0,
+              "rewards": 1,
+              "direct": 3,
+              "chat": 1,
+              "cleared": 0
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:iron_block",
+            "15,-58,7": "minecraft:light_gray_wool"
+          }
+        }
+      },
+      {
+        "id": "direct-repeat",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 6
+            },
+            "repr_click": {
+              "actor": 1,
+              "sign": 0,
+              "rewards": 1,
+              "direct": 3,
+              "chat": 1,
+              "cleared": 0
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:iron_block",
+            "15,-58,7": "minecraft:light_gray_wool"
+          }
+        }
+      },
+      {
+        "id": "sign",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 7
+            },
+            "repr_click": {
+              "actor": 1,
+              "sign": 2,
+              "rewards": 1,
+              "direct": 3,
+              "chat": 1,
+              "cleared": 1
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:air",
+            "15,-58,7": "minecraft:gold_block"
+          }
+        }
+      },
+      {
+        "id": "completed-repeat",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 7
+            },
+            "repr_click": {
+              "actor": 1,
+              "sign": 2,
+              "rewards": 1,
+              "direct": 3,
+              "chat": 1,
+              "cleared": 1
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:air",
+            "15,-58,7": "minecraft:gold_block"
+          }
+        }
+      },
+      {
+        "id": "exit",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 7
+            },
+            "repr_click": {
+              "actor": 1,
+              "sign": 2,
+              "rewards": 1,
+              "direct": 3,
+              "chat": 1,
+              "cleared": 1
+            }
+          },
+          "blocks": {
+            "15,-57,8": "minecraft:air",
+            "15,-58,7": "minecraft:gold_block"
+          }
+        }
+      }
+    ]
+  }
+]

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { MappingTables } from "@je2be/core";
 import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
-import type { JavaServer } from "../java.ts";
+import { JavaServer } from "../java.ts";
 import { repoRoot } from "../paths.ts";
 import { bedrockButton, geyserBlockMapper, javaButton, type PlaytestButton, type PlaytestStep } from "../playtest.ts";
 import { waitBedrockTicks } from "../poc-kit.ts";
@@ -48,6 +48,8 @@ export interface Section {
 }
 
 export interface RepresentativeMap {
+  /** プレイヤー操作が必要な区画では承認済み Carpet を使う (#458)。 */
+  carpet?: boolean;
   spawn: Vec3;
   setup: string[];
   sections: Section[];
@@ -142,7 +144,7 @@ async function play(section: Section, driver: Driver): Promise<Reading[]> {
 async function recordJava(map: RepresentativeMap, source: string, datapack: ScenarioDatapack) {
   const log: string[] = [];
   const sections: { id: string; checkpoints: Reading[] }[] = [];
-  let java = await startScenarioJava(datapack);
+  let java = await startScenarioJava(datapack, undefined, map.carpet ? JavaServer.startCarpet : JavaServer.start);
   try {
     await java.exec("tick freeze");
     await javaAction(java, { run: `setworldspawn ${map.spawn.join(" ")}` }, log);
