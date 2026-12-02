@@ -8,6 +8,7 @@ export * from "./mappings/mappings.ts";
 export * from "./command/index.ts";
 
 export * from "./runtime/index.ts";
+export { prepareSignPlacement } from "./features/text/sign.ts";
 
 export * from "./runtime/scores.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";
@@ -17,6 +18,7 @@ export { gameRuleByJavaName, gameRules } from "./features/game_rule/rules.ts";
 export * from "./features/score/runtime.ts";
 export * from "./runtime/command.ts";
 export * from "./features/storage/runtime.ts";
+export { entitySelectorNbtRejection } from "./features/entity_nbt/selector.ts";
 export { entityNbtRejection } from "./features/entity_nbt/registration.ts";
 export { entityNbtNeedsWritablePhase } from "./features/entity_nbt/capability.ts";
 export type { Block, EntityTransform, ExecutionHost, Heightmap, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
@@ -24,3 +26,4 @@ export { entityTarget, resolvePosition, selectEntities } from "./runtime/context
 export * from "./runtime/datapacks.ts";
 export { compileModifier, entityConditionRejection, entityStorePathRejection } from "./runtime/execute-steps.ts";
 export * from "./runtime/command-chain.ts";
+export * from "./features/lectern/placement.ts";

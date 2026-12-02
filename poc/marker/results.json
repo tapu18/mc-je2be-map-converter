@@ -1,0 +1,241 @@
+{
+  "bedrockVersion": "1.26.66.1",
+  "scriptApiVersion": "2.12.0-beta.1.26.66-stable",
+  "startupAndReload": {
+    "physicalMarkerCount": 0,
+    "candidates": [
+      {
+        "kind": "virtual",
+        "count": 300,
+        "propertyBytes": 295790,
+        "totalSelected": 60000,
+        "runtimeAsAt": {
+          "as": true,
+          "at": true,
+          "success": true
+        },
+        "collisionExtent": null,
+        "invisibilityEffect": false,
+        "falls": null,
+        "beforeRestart": {
+          "count": 300,
+          "runtimeTypeCount": 300,
+          "scriptPhysicalCount": 0,
+          "positionsMatch": true,
+          "idsMatch": true,
+          "typedData": true,
+          "native": {
+            "literal": false,
+            "tagOnly": false,
+            "rewritten": false,
+            "as": false,
+            "at": false,
+            "asAt": false
+          }
+        }
+      },
+      {
+        "kind": "custom",
+        "count": 300,
+        "propertyBytes": 205990,
+        "totalSelected": 60000,
+        "runtimeAsAt": {
+          "as": true,
+          "at": true,
+          "success": true
+        },
+        "collisionExtent": {
+          "z": 0.0025000572204589844,
+          "y": 0.002498626708984375,
+          "x": 0.0025000572204589844
+        },
+        "invisibilityEffect": false,
+        "falls": false,
+        "beforeRestart": {
+          "count": 300,
+          "runtimeTypeCount": 300,
+          "scriptPhysicalCount": 300,
+          "positionsMatch": true,
+          "idsMatch": true,
+          "typedData": true,
+          "native": {
+            "literal": false,
+            "tagOnly": true,
+            "rewritten": true,
+            "as": true,
+            "at": true,
+            "asAt": true
+          }
+        }
+      },
+      {
+        "kind": "stand",
+        "count": 300,
+        "propertyBytes": 205990,
+        "totalSelected": 60000,
+        "runtimeAsAt": {
+          "as": true,
+          "at": true,
+          "success": true
+        },
+        "collisionExtent": {
+          "z": 0.25,
+          "y": 0.9874992370605469,
+          "x": 0.25
+        },
+        "invisibilityEffect": true,
+        "falls": true,
+        "beforeRestart": {
+          "count": 300,
+          "runtimeTypeCount": 300,
+          "scriptPhysicalCount": 300,
+          "positionsMatch": true,
+          "idsMatch": true,
+          "typedData": true,
+          "native": {
+            "literal": false,
+            "tagOnly": true,
+            "rewritten": true,
+            "as": true,
+            "at": true,
+            "asAt": true
+          }
+        }
+      }
+    ],
+    "reload": {
+      "candidates": [
+        {
+          "count": 1,
+          "runtimeTypeCount": 1,
+          "scriptPhysicalCount": 0,
+          "positionsMatch": true,
+          "idsMatch": true,
+          "typedData": true,
+          "native": {
+            "literal": false,
+            "tagOnly": false,
+            "rewritten": false,
+            "as": false,
+            "at": false,
+            "asAt": false
+          }
+        },
+        {
+          "count": 1,
+          "runtimeTypeCount": 1,
+          "scriptPhysicalCount": 1,
+          "positionsMatch": true,
+          "idsMatch": true,
+          "typedData": true,
+          "native": {
+            "literal": false,
+            "tagOnly": true,
+            "rewritten": true,
+            "as": true,
+            "at": true,
+            "asAt": true
+          }
+        },
+        {
+          "count": 1,
+          "runtimeTypeCount": 1,
+          "scriptPhysicalCount": 1,
+          "positionsMatch": true,
+          "idsMatch": true,
+          "typedData": true,
+          "native": {
+            "literal": false,
+            "tagOnly": true,
+            "rewritten": true,
+            "as": true,
+            "at": true,
+            "asAt": true
+          }
+        }
+      ],
+      "ordinaryStandCount": 1,
+      "allStandCount": 2
+    }
+  },
+  "runs": [
+    {
+      "baselineTickP95Ms": 50,
+      "candidates": [
+        {
+          "kind": "virtual",
+          "initMs": 146,
+          "selectionMs": 114,
+          "idleTickP95Ms": 51,
+          "loadedTickP95Ms": 50
+        },
+        {
+          "kind": "custom",
+          "initMs": 179,
+          "selectionMs": 520,
+          "idleTickP95Ms": 53,
+          "loadedTickP95Ms": 52
+        },
+        {
+          "kind": "stand",
+          "initMs": 193,
+          "selectionMs": 562,
+          "idleTickP95Ms": 53,
+          "loadedTickP95Ms": 51
+        }
+      ]
+    },
+    {
+      "baselineTickP95Ms": 51,
+      "candidates": [
+        {
+          "kind": "virtual",
+          "initMs": 145,
+          "selectionMs": 124,
+          "idleTickP95Ms": 50,
+          "loadedTickP95Ms": 51
+        },
+        {
+          "kind": "custom",
+          "initMs": 184,
+          "selectionMs": 562,
+          "idleTickP95Ms": 54,
+          "loadedTickP95Ms": 51
+        },
+        {
+          "kind": "stand",
+          "initMs": 185,
+          "selectionMs": 522,
+          "idleTickP95Ms": 52,
+          "loadedTickP95Ms": 54
+        }
+      ]
+    },
+    {
+      "baselineTickP95Ms": 50,
+      "candidates": [
+        {
+          "kind": "virtual",
+          "initMs": 149,
+          "selectionMs": 166,
+          "idleTickP95Ms": 51,
+          "loadedTickP95Ms": 51
+        },
+        {
+          "kind": "custom",
+          "initMs": 211,
+          "selectionMs": 548,
+          "idleTickP95Ms": 51,
+          "loadedTickP95Ms": 54
+        },
+        {
+          "kind": "stand",
+          "initMs": 181,
+          "selectionMs": 537,
+          "idleTickP95Ms": 53,
+          "loadedTickP95Ms": 55
+        }
+      ]
+    }
+  ]
+}

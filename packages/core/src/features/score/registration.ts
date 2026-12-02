@@ -14,7 +14,7 @@ export const scoreRuntime = {
       const target = entityTarget(source.value);
       if (!state.host || !target) return {success: false, error: "unsupported entity selection"};
       const entities = selectEntities(state.host, context, target, state.scores);
-      if (!entities) return {success: false, error: "unsupported entity selection"};
+      if (!Array.isArray(entities)) return entities;
       const [entity] = entities;
       if (!entity) return {success: false, error: "no execution targets"};
       command = {...command, nodes: command.nodes.map(node =>
@@ -24,8 +24,9 @@ export const scoreRuntime = {
     if (node?.value?.kind !== "selector") return executeScoreCommand(state.scores, command);
     if (!state.host) return {success: false, error: "unsupported command"};
     const target = entityTarget(node.value);
-    const entities = target && selectEntities(state.host, context, target, state.scores);
-    if (!entities) return {success: false, error: "unsupported entity selection"};
+    if (!target) return {success: false, error: "unsupported entity selection"};
+    const entities = selectEntities(state.host, context, target, state.scores);
+    if (!Array.isArray(entities)) return entities;
     if (!entities.length) return {success: false, error: "no execution targets"};
     if (command.nodes[1]?.name === "get" && entities.length !== 1) return {success: false, error: "expected one score holder"};
     let total = 0;

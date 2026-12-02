@@ -5,6 +5,9 @@ import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { StringReader } from "./reader.ts";
 import { readSnbtCompound, readSnbtValue, uuidToInts } from "./snbt.ts";
 
+import type { BedrockBlockState } from "../mappings/mappings.ts";
+import type { SignPlacement } from "../features/text/sign.ts";
+
 export type TextFormat = "json" | "snbt";
 
 export interface ArgumentOptions {
@@ -76,7 +79,7 @@ export type ArgumentValue =
   /** プレイヤー名、UUID、スコアの保持者名、`*` */
   | { kind: "name"; value: string }
   | { kind: "coordinates"; coordinates: Coordinate[] }
-  | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag }
+  | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag; sign?: SignPlacement; bedrockPredicate?: BedrockBlockState }
   | { kind: "item"; id: string; tag: boolean; components: ItemComponent[]; legacyTag?: NbtCompound }
   | { kind: "itemPredicate"; id: string; tag: boolean; alternatives: ItemPredicateTest[][]; legacyTag?: NbtCompound }
   | { kind: "nbt"; value: NbtTag }
@@ -519,7 +522,7 @@ const ROTATIONS = new Set(["none", "clockwise_90", "counterclockwise_90", "180"]
 const LEGACY_COLORS = new Set(["black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold", "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white", "reset"]);
 
 /** JSON の値の終端を見つける。SNBT で先に読むと JSON 固有の \/ 等を拒否してしまう。 */
-function readJsonText(r: StringReader): NbtTag {
+export function readJsonText(r: StringReader): NbtTag {
   r.skipWhitespace();
   const start = r.cursor;
   let end = start;
