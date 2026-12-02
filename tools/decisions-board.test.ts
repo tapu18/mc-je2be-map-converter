@@ -46,11 +46,12 @@ describe('decisions board', () => {
   it('lists worker waits with an active claim and only Blocked lines under owner tasks', () => {
     const body = '作業概要\nBlocked: 実クライアントでの確認結果待ち';
     const blocked = ['status:blocked'];
-    const claim = { body: 'claim: worker' };
+    const comment = (body: string) => ({ body, author: { login: 'tapu18' }, viewerDidAuthor: true });
+    const claim = comment('claim: worker');
     const board = buildBoard([
       { ...issue(10, blocked, body), comments: [claim] },
       issue(11, blocked, body),
-      { ...issue(12, blocked, body), comments: [claim, { body: 'claim-cancelled: worker' }] },
+      { ...issue(12, blocked, body), comments: [claim, comment('claim-cancelled: worker')] },
       { ...issue(13, blocked, `${body}\nDepends on: #20`), comments: [claim] },
       { ...issue(14, [...blocked, 'needs-approval'], body), comments: [claim] },
       { ...issue(15, blocked), comments: [claim] },
