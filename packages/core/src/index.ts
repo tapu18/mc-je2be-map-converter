@@ -22,5 +22,5 @@ export { entityNbtNeedsWritablePhase } from "./features/entity_nbt/capability.ts
 export type { Block, EntityTransform, ExecutionHost, Heightmap, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { entityTarget, resolvePosition, selectEntities } from "./runtime/context.ts";
 export * from "./runtime/datapacks.ts";
-export { compileModifier, entityConditionRejection, entityStorePathRejection } from "./runtime/execute-steps.ts";
+export { nativeBlockConditionSource, compileModifier, entityConditionRejection, entityStorePathRejection } from "./runtime/execute-steps.ts";
 export * from "./runtime/command-chain.ts";

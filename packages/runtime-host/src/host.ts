@@ -140,7 +140,7 @@ function relatedEntities(entity: Entity, relation: EntityRelation): readonly (En
   }
 }
 
-function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemIds: NonNullable<SessionOptions["itemIds"]>): ExecutionHost {
+function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemIds: NonNullable<SessionOptions["itemIds"]>, nativeBlockConditions: () => boolean): ExecutionHost {
   const items = entityItems(itemIds);
   return {
     entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities().map(entity => {
@@ -220,6 +220,7 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, itemI
       };
     },
     // Core block conditions need Java IDs and states, including block entity data.
+    get nativeBlockConditions() { return nativeBlockConditions(); },
     readBlock: () => undefined,
     runNative,
     // Script console output reaches the content log, where Java's macro errors would appear in the server log.
@@ -299,7 +300,7 @@ export class RuntimeSession {
       const native = resolveNative?.(source);
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
-    }, options.itemIds ?? []);
+    }, options.itemIds ?? [], () => this.chainCommands !== undefined);
   }
   get isConsistent(): boolean { return this.consistent; }
   /**
