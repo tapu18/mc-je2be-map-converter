@@ -1,5 +1,5 @@
 {
-  "description": "コマンドブロックの保留書き込み → schedule・tick 関数の読み取りと、逆方向の依存を同時に比較する（#19）。起動直後は block が動くまで tick 関数を待機させ、4回の起動を観測する。schedule と tick 関数の順序差は #440 で追跡する",
+  "description": "コマンドブロックの保留書き込み → schedule・tick 関数の読み取りと、逆方向の依存を同時に比較する（#19）。起動直後は block が動くまで tick 関数を待機させ、4回の起動を観測する。反映・tick 関数・schedule の順序も既知差分なしで照合する",
   "setup": [
     "scoreboard objectives add dep dummy",
     "data modify storage m2:dep trace set value []"
@@ -100,9 +100,5 @@
   "requiredObservations": [
     "scores.dep",
     "storage.m2:dep"
-  ],
-  "knownDiffs": {
-    "scores.dep.#scheduledTick": "期限の来た schedule が BE では tick 関数より前に動くため、次のコマンドブロックが読む tick 番号が Java より1小さい（#440）。#19 の完了時にはこの差分を解消する",
-    "storage.m2:dep.trace": "Java は tick 関数 → schedule → コマンドブロック。BE はコマンドブロック → 保留書き込みの反映 → schedule → tick 関数で、schedule が読む tick 番号と tick 関数が読む scheduled がずれる（#440）。起動直後だけの差ではない"
-  }
+  ]
 }
