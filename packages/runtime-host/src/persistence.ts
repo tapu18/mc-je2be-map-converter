@@ -10,6 +10,8 @@ export interface Properties {
 }
 type Entry = { kind: "score" | "storage" | "schedule"; id: string; generation: number; chunks: number; slot: number; criterion?: string };
 type Index = { version: 1; generation: number; entries: Entry[] };
+type Marker = { version: 2; generation: number; chunks: number };
+const indexKey = (generation: number, chunk: number) => `je2be:state:index:${generation}:${chunk}`;
 const marker = "je2be:state:commit";
 const scheduleId = "queue";
 const key = (generation: number, slot: number, chunk: number) => `je2be:state:${generation}:${slot}:${chunk}`;
@@ -25,11 +27,23 @@ export function splitUtf8(text: string): string[] {
   }
   chunks.push(part); return chunks;
 }
-function readIndex(properties: Properties): Index | undefined {
+function readIndex(properties: Properties): {index: Index; chunks: number} | undefined {
   const raw = properties.get(marker);
   if (raw === undefined) return undefined;
   if (typeof raw !== "string") throw Error("invalid state commit marker");
-  const index = JSON.parse(raw) as Index;
+  const committed = JSON.parse(raw) as Index | Marker;
+  let index: Index;
+  if (committed.version === 2) {
+    if (!Number.isSafeInteger(committed.generation) || committed.generation < 1 || !Number.isSafeInteger(committed.chunks) || committed.chunks < 1) throw Error("invalid state commit marker");
+    let encoded = "";
+    for (let i = 0; i < committed.chunks; i++) {
+      const part = properties.get(indexKey(committed.generation, i));
+      if (typeof part !== "string") throw Error(`missing state index chunk ${committed.generation}/${i}`);
+      encoded += part;
+    }
+    index = JSON.parse(encoded) as Index;
+    if (index.generation !== committed.generation) throw Error("state index generation mismatch");
+  } else index = committed;
   if (index.version !== 1 || !Number.isSafeInteger(index.generation) || index.generation < 1 || !Array.isArray(index.entries)) throw Error("invalid state index");
   const seen = new Set<string>();
   for (const e of index.entries) {
@@ -38,7 +52,7 @@ function readIndex(properties: Properties): Index | undefined {
     if ((e.kind !== "score" && e.kind !== "storage" && !(e.kind === "schedule" && e.id === scheduleId)) || typeof e.id !== "string" || !Number.isSafeInteger(e.generation) || e.generation < 1 || e.generation > index.generation || !Number.isSafeInteger(e.slot) || e.slot < 0 || !Number.isSafeInteger(e.chunks) || e.chunks < 1 || !validCriterion || seen.has(`${e.kind}:${e.id}`)) throw Error("invalid state index entry");
     seen.add(`${e.kind}:${e.id}`);
   }
-  return index;
+  return {index, chunks: committed.version === 2 ? committed.chunks : 0};
 }
 function payload(properties: Properties, e: Entry): string {
   let result = "";
@@ -59,7 +73,8 @@ function units(state: RuntimeState): Map<string, {kind: Entry["kind"]; id: strin
 }
 /** Restore only the committed index. Missing or malformed committed data is an error. */
 export function restoreState(properties: Properties, host?: ExecutionHost): RuntimeState | undefined {
-  const index = readIndex(properties); if (!index) return undefined;
+  const committed = readIndex(properties); if (!committed) return undefined;
+  const {index} = committed;
   const state = new RuntimeState(host);
   for (const e of index.entries) {
     const data = payload(properties, e);
@@ -81,7 +96,8 @@ export function restoreState(properties: Properties, host?: ExecutionHost): Runt
 /** Commit changed units together; a failed write leaves the previous marker untouched. */
 export function commitState(properties: Properties, state: RuntimeState): void {
   try {
-    const previous = readIndex(properties);
+    const committed = readIndex(properties);
+    const previous = committed?.index;
     const generation = (previous?.generation ?? 0) + 1;
     if (!Number.isSafeInteger(generation)) throw Error("generation exhausted");
     const old = new Map((previous?.entries ?? []).map(e => [`${e.kind}:${e.id}`, e]));
@@ -97,9 +113,12 @@ export function commitState(properties: Properties, state: RuntimeState): void {
     }
     if (previous && entries.length === previous.entries.length && entries.every((entry, i) => entry === previous.entries[i])) return;
     const index: Index = {version: 1, generation, entries};
-    const encoded = JSON.stringify(index);
-    if (splitUtf8(encoded).length !== 1) throw Error("state index exceeds dynamic property capacity");
+    const chunks = splitUtf8(JSON.stringify(index));
+    chunks.forEach((chunk, i) => properties.set(indexKey(generation, i), chunk));
+    const encoded = JSON.stringify({version: 2, generation, chunks: chunks.length} satisfies Marker);
+    if (splitUtf8(encoded).length !== 1) throw Error("state commit marker exceeds dynamic property capacity");
     properties.set(marker, encoded);
+    for (let i = 0; i < (committed?.chunks ?? 0); i++) properties.set(indexKey(previous!.generation, i), undefined);
     const retained = new Set(entries.map(e => `${e.generation}:${e.slot}`));
     for (const e of previous?.entries ?? []) if (!retained.has(`${e.generation}:${e.slot}`)) {
       for (let i = 0; i < e.chunks; i++) properties.set(key(e.generation, e.slot, i), undefined);
