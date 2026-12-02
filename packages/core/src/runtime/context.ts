@@ -1,3 +1,4 @@
+import type { LecternBook } from "../features/lectern/placement.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
 import type { ArgumentValue, Coordinate, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
@@ -70,6 +71,7 @@ export interface ExecutionHost {
   writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): ExecutionResult;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */
   readBlock(dimension: string, position: Position): Block | undefined;
+  placeLectern?(dimension: string, position: Position, book: LecternBook, keep: boolean): ExecutionResult;
   matchBlock?(dimension: string, position: Position, predicate: BedrockBlockState): boolean | undefined;
   placeSign?(dimension: string, position: Position, sign: SignPlacement): ExecutionResult;
   writeBlock?(dimension: string, position: Position, block: Block): ExecutionResult;

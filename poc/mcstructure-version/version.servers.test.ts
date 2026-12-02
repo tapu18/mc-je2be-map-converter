@@ -9,7 +9,7 @@ import {
 } from "@je2be/core";
 import { BedrockServer } from "@je2be/bridge";
 import { paths } from "../../packages/bridge/src/paths.ts";
-import { readSavedStructure } from "./leveldb-log.ts";
+import { readSavedStructure } from "../../packages/bridge/src/saved-structure.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pack = join(here, "pack");

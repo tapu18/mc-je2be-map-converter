@@ -68,13 +68,21 @@ it("records every block puzzle and compares the converted section on BDS", async
     const bedrock = result.sections[0]!;
     if (!("checkpoints" in bedrock)) throw new Error(JSON.stringify(bedrock));
     expect(bedrock.checkpoints.map(({ id }) => id)).toEqual(checkpoints.map(({ id }) => id));
-    const byBedrockId = new Map(bedrock.checkpoints.map(({ id, state }) => [id, state]));
+    const bedrockById = new Map(bedrock.checkpoints.map(({ id, state }) => [id, state]));
+    for (const [index, { lectern }] of blockRooms.entries()) {
+      const key = lectern.join(",");
+      const before = bedrockById.get(`${index + 1}-before-button`)!;
+      const clues = bedrockById.get(`${index + 1}-clues`)!;
+      expect(before.blocks?.[key]).toBe(air);
+      expect(before.blockText?.[key]).toBeNull();
+      expect(clues.blockText?.[key]).toEqual(blockClues[index]!.book);
+    }
     for (const [index, { sign }] of blockRooms.entries()) {
       const key = sign.join(",");
       for (const event of ["before-button", "clues"]) {
         const id = `${index + 1}-${event}`;
         const expected = byId.get(id)!;
-        const observed = byBedrockId.get(id)!;
+        const observed = bedrockById.get(id)!;
         if (event === "before-button") expect(observed.blocks?.[key], id).toEqual(expected.blocks?.[key]);
         else {
           // The general reverse mapper cannot distinguish dry and waterlogged standing signs.

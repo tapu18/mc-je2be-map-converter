@@ -5,6 +5,7 @@
 //
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
+import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
@@ -354,7 +355,13 @@ const COMMANDS: Record<string, CommandHandler> = {
   tag: (nodes, _head, _ctx, ed) => rewriteTag(nodes, ed),
   title: (nodes, head, _ctx, ed) => rewriteTitleHead(literals(nodes)[0], head, ed),
   teleport: (nodes, _head, _ctx, ed) => rewriteTeleport(nodes, ed),
-  setblock: (nodes, _head, _ctx, ed) => {
+  setblock: (nodes, _head, ctx, ed, ir) => {
+    const lectern = lecternPlacement(ir.command);
+    if (lectern) {
+      const version = ctx.sourceVersion ?? ctx.parser.options.version;
+      return ed.unsupported(version !== lecternJavaVersion ? "本入り書見台の変換は Java 26.3 のコマンドに対応"
+        : "reason" in lectern ? lectern.reason : "本入り書見台はランタイムで構造を配置する");
+    }
     if (literals(nodes).includes("strict")) ed.unsupported("setblock の strict は BE にない");
   },
   fill: (nodes, _head, _ctx, ed) => {

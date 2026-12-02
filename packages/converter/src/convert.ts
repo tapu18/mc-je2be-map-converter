@@ -1,3 +1,4 @@
+import { LecternStructures } from "./lectern-structures.ts";
 // Java ワールドを BE ワールドに変換する（#61、design.md 4章・5.10）。
 // 地形・ブロック・コマンドブロックは Chunker に任せ、スコアとエンティティは、
 // BE の初回読み込み時に書き込むビヘイビアーパック（初期化パック）として出す。
@@ -77,14 +78,14 @@ function stableUuid(seed: string): string {
 }
 
 /** 初期化パックを BE ワールドの behavior_packs/ に置き、world_behavior_packs.json に足す */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = []): void {
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures): void {
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const targets = new Map<string, number>();
   for (const {bedrockId} of items) targets.set(bedrockId, (targets.get(bedrockId) ?? 0) + 1);
   // Script ItemStack cannot reverse-map Bedrock auxiliary data. Omit ambiguous target IDs.
   const itemIds = items.filter(item => !item.data && targets.get(item.bedrockId) === 1).map(item => [item.javaId, item.bedrockId]);
-  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\n`;
+  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
   const scriptsDir = fileURLToPath(new URL("../../runtime-host/pack/scripts/", import.meta.url));
   const files = ["main.js"];
   const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + data;
@@ -98,13 +99,21 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
       {
         format_version: 2,
         header: { name: "je2be init", description: "Java ワールドのエンティティとスコアを復元する（je2be が生成）", uuid, version, min_engine_version: [1, 26, 60] },
-        modules: [{ type: "script", language: "javascript", uuid: stableUuid(`module:${script}:${datapackData}:${storageData}`), version, entry: "scripts/main.js" }],
+        modules: [
+          { type: "script", language: "javascript", uuid: stableUuid(`module:${script}:${datapackData}:${storageData}`), version, entry: "scripts/main.js" },
+          ...(lecterns?.assets.size ? [{ type: "data", uuid: stableUuid(`structures:${uuid}`), version }] : []),
+        ],
         dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }],
       },
       null,
       2,
     ),
   );
+  if (lecterns?.assets.size) {
+    const structures = join(dir, "structures", "je2be");
+    mkdirSync(structures, { recursive: true });
+    for (const [name, bytes] of lecterns.assets) writeFileSync(join(structures, `${name}.mcstructure`), bytes);
+  }
   for (const file of files) cpSync(join(scriptsDir, file), join(dir, "scripts", file));
   if (itemIds.length) cpSync(new URL("../../../THIRD_PARTY_NOTICES.md", import.meta.url), join(dir, "THIRD_PARTY_NOTICES.md"));
   writeFileSync(join(dir, "scripts", "data.js"), data);
@@ -158,7 +167,8 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const format = opts.format ?? DEFAULT_CHUNKER_FORMAT;
   const tables = opts.rewrite && JSON.parse(readFileSync(opts.rewrite.mappingsJson, "utf8")) as MappingTables;
   const mappings = tables && terrainCommandMappings(tables, opts.chunkerJar, format);
-  const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson} : undefined);
+  const lecterns = new LecternStructures();
+  const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, lecterns} : undefined);
   const datapackData: Datapacks = { schemaVersion: 1, packs: datapacks.packs };
   const source = new JavaWorld(javaDir);
   const { storageEntries, storageErrors } = collectInitialStorage(source);
@@ -179,7 +189,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       cpSync(javaDir, input, { recursive: true, dereference: true });
       if (hasEntities) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
       if (opts.rewrite) {
-        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands });
+        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns });
         commands = prepared.report;
         runtimeChains = prepared.runtimeChains;
       }
@@ -189,7 +199,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       timeout: 600_000,
     });
     if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
-    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items);
+    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns);
     configureOutputWorld(outDir);
     return {
       storage: { entries: storageEntries.length, errors: storageErrors },

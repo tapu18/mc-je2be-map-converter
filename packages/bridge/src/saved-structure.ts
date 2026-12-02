@@ -1,4 +1,4 @@
-// このPoCが新規ワールドに保存した構造物を、停止後のLevelDB WALから取り出す。
+// 検証用ワールドに保存した構造物を、停止後の LevelDB WAL から取り出す。
 // SST・圧縮・CRC検証は扱わない。汎用DBリーダーではなく、WALにない場合は失敗させる。
 // 形式の根拠: https://github.com/google/leveldb/blob/main/doc/log_format.md
 // WriteBatch: https://github.com/google/leveldb/blob/main/db/write_batch.cc

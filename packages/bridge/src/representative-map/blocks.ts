@@ -86,8 +86,10 @@ function room(index: number) {
   const bookNbt = `{Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:${JSON.stringify(name)},author:"The keeper",pages:[{raw:${JSON.stringify(clue.book[0])}}]}}},Page:0}`;
 
   const functions = {
+    [`${path}/book`]: [
+      `setblock ${lectern.join(" ")} minecraft:lectern[facing=west,has_book=true]${bookNbt} keep`,
+    ],
     [`${path}/clues`]: [
-      `setblock ${lectern.join(" ")} minecraft:lectern[facing=west,has_book=true]${bookNbt}`,
       `setblock ${at(1, floor, 10)} minecraft:${trim}`,
       `setblock ${at(1, floor, 11)} minecraft:${trim}`,
       ...pattern.map((id, i) => `setblock ${at(0, floor, 7 + i)} minecraft:${id}`),
@@ -132,9 +134,12 @@ function room(index: number) {
   const cb = (x: number, y: number, z: number, kind: ScenarioCommandBlock["kind"],
     facing: ScenarioCommandBlock["facing"], command: string, alwaysActive = true): ScenarioCommandBlock =>
     ({ pos: p(x, y, z), kind, facing, command, alwaysActive });
+  // Each clue has its own impulse block so neither placement gates the other.
+  // The floor marker guards the remaining setup independently of impulse execution order.
   const commandBlocks = [
+    cb(0, walk - 1, 7, "impulse", "down", `function ${path}/book`, false),
     cb(0, walk + 1, 7, "impulse", "up", `setblock ${sign.join(" ")} minecraft:oak_sign[rotation=4]${signNbt} keep`, false),
-    cb(0, walk, 6, "impulse", "north", `execute if block ${lectern.join(" ")} air run function ${path}/clues`, false),
+    cb(0, walk, 6, "impulse", "north", `execute if block ${at(1, floor, 10)} minecraft:smooth_stone run function ${path}/clues`, false),
     cb(0, walk, 5, "chain", "north", `execute if block ${lectern.join(" ")} lectern[has_book=true] if block ${at(2, walk, 8)} minecraft:iron_door[open=false] run function ${path}/door`),
     cb(0, walk, 4, "chain", "north", `execute ${openDoor} run setblock ~ ~-1 ~ minecraft:${trim}`),
     cb(3, floor - 1, 6, "repeat", "north", `execute ${openDoor} ${closedGate} ${correctLevers} if block ${at(3, floor, 8)} red_terracotta run function ${path}/bridge`),

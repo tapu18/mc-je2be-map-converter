@@ -7,6 +7,13 @@ export interface IrDocument { grammarVersion: string; textFormat: TextFormat; ir
 export type IrDecodeResult = { ok: true; document: IrDocument } | { ok: false; diagnostic: string };
 
 // The existing document envelope carries the source grammar's text format.
+const grammarVersions = new WeakMap<CommandIR, string>();
+export const irGrammarVersion = (ir: CommandIR): string | undefined => grammarVersions.get(ir);
+function setIrGrammarVersion(ir: CommandIR, version: string): void {
+  grammarVersions.set(ir, version);
+  if (ir.command?.run) setIrGrammarVersion(ir.command.run, version);
+}
+
 const textFormats = new WeakMap<CommandIR, TextFormat>();
 export const irTextFormat = (ir: CommandIR): TextFormat => textFormats.get(ir) ?? ir.macro?.textFormat ?? "snbt";
 export function setIrTextFormat(ir: CommandIR, format: TextFormat): void {
@@ -164,6 +171,7 @@ export function deserializeCommandIR(json: string): IrDecodeResult {
     if (!documentCheck(document)) throw new Error("invalid IR document");
     const irDocument = document as IrDocument;
     setIrTextFormat(irDocument.ir, irDocument.textFormat);
+    setIrGrammarVersion(irDocument.ir, irDocument.grammarVersion);
     return {ok: true, document: irDocument};
   } catch (e) { return {ok: false, diagnostic: e instanceof Error ? e.message : "invalid IR"}; }
 }

@@ -936,11 +936,18 @@ Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象
 
 変換後の BDS 1.26.66.1 では防具立てが召喚されず、全室の進行と鍵消費は0、扉は閉じたままだった。検証パックで床に置いた正しい鍵も残り、段階は3だった。変換レポートはコマンドブロック19本のうち18本を未対応とし、`summon`、`NoGravity`、`execute if entity`、`kill` の診断を出した。配置済みの `text_display` と `interaction` は合計6体が省かれた。差分ごとの追跡先は [#407](https://github.com/tapu18/mc-je2be-map-converter/issues/407) に記録した。
 
+## コマンドで置く書見台（#495）
+
+合成した区画1の6部屋で、Java 26.3 と BDS 1.26.66.1 はボタン前には書見台の位置が空気で、押した後には各部屋でレバーの番号が書かれた1ページを読み出せた。[区画1の実機テスト](../packages/bridge/src/representative-map/blocks.servers.test.ts)で Java の既存の正解データと突き合わせた。
+
+[書見台の実機テスト](../packages/bridge/src/representative-map/lecterns.servers.test.ts)では、相対座標の配置に続いて本文を差し替え、両サーバーで東向き、3ページの本文と順序、改行、初期ページ1（0始まり）を確認した。BDS では本の Script API と `structure save … disk` のブロックエンティティから別々に読み戻した。同じ本の再設置、金ブロックへの `keep`、高さ範囲外と未読み込み位置への設置は両サーバーで成否0になり、金ブロックは残った。クライアント画面での表示は #421 で確認する。
+
 ## コマンドで設置した看板の文（#494）
 
 Java 26.3 と BDS 1.26.66.1 の [区画1の実機テスト](../packages/bridge/src/representative-map/blocks.servers.test.ts) で、6部屋ともボタンを押す前は看板の座標が空で、押した後は Java の回転値4に対応する BDS の `ground_sign_direction=4` と所定の前面4行を読み戻せた。書見台や通路を含む区画全体の比較結果は不一致だった。
 
 [看板の配置成否の実機テスト](../packages/bridge/src/representative-map/signs.servers.test.ts) では、相対座標への配置結果が1、既存の看板への `keep` が0、向きを保った文の変更が1、同じ内容の再指定が0、回転変更が1だった。失敗した `keep` の位置には元の向き・両面の文・ワックス状態が残った。固定 BDS の `BlockSignComponent.getText` で、`setText` で書いた前後の面、空行、成分内の改行を読み戻し、Java の保存データと照合した。水没状態は `Block.isWaterlogged` で照合した。
+
 ## 落下アイテムと接地の NBT セレクタ（#482）
 
 Java 26.3 と BDS 1.26.66.1 で、種類・個数の異なる落下アイテム4個体を生成し、30 tick 後に同じセレクタで照合した。リンゴの ID と個数3を同時に指定すると1個体、その条件を否定すると3個体が一致した。個数を int の `3` から byte の `3b` に変えると一致は0個体だった。`OnGround:1b` には地面の3個体が一致し、その否定には落下中の1個体が一致した。BDS は生成パックの ID 対応表、`EntityItemComponent.itemStack`、`Entity.isOnGround` を使った。

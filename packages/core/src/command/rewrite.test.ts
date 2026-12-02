@@ -196,6 +196,19 @@ describe("command rewrite", () => {
     expect(rw("title @a times 1s 2 0.5s")).toMatchObject({ command: "title @a times 20 2 10" });
   });
 
+  it("explains unsupported lectern book versions, payloads and placement modes", () => {
+    const source = "setblock 1 2 3 lectern[has_book=true]{Book:{}}";
+    expect(rewriteCommand(source, { ...ctx, sourceVersion: "1.21.11" })).toMatchObject({
+      status: "unsupported", issues: [{ message: expect.stringContaining("Java 26.3") }],
+    });
+    expect(rewriteCommand(source, { ...ctx, sourceVersion: "26.3" })).toMatchObject({
+      status: "unsupported", issues: [{ message: expect.stringContaining("written_book") }],
+    });
+    expect(rewriteCommand(source + " strict", { ...ctx, sourceVersion: "26.3" })).toMatchObject({
+      status: "unsupported", issues: [{ message: expect.stringContaining("配置モード strict") }],
+    });
+  });
+
   it("maps blocks with Java defaults, block predicates, items and dimensions", () => {
     expect(rw("setblock 1 2 3 minecraft:oak_stairs[facing=west]")).toMatchObject({ command: 'setblock 1 2 3 minecraft:oak_stairs ["weirdo_direction"=1]' });
     expect(rw("setblock 1 2 3 oak_stairs")).toMatchObject({ command: 'setblock 1 2 3 minecraft:oak_stairs ["weirdo_direction"=0]' });
