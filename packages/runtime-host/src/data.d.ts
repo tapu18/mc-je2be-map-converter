@@ -5,3 +5,4 @@ export const entities: PlacedEntity[];
 export const nativeCommands: [string, string][] | undefined;
 export const chains: Record<string, RuntimeChain> | undefined;
 export const itemIds: [string, string][] | undefined;
+export const lecternIds: [string, string][] | undefined;

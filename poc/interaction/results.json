@@ -1,0 +1,288 @@
+{
+  "compare": [
+    {
+      "type": "probe:interaction",
+      "initial": {
+        "center": true,
+        "wide": false,
+        "tall": false,
+        "outside": false
+      },
+      "right": {
+        "aimed": true,
+        "accepted": true,
+        "trace": [
+          [
+            "probe:clicked",
+            0
+          ]
+        ],
+        "observed": {
+          "nbtMatch": false,
+          "timeType": null,
+          "worldTicks": false
+        },
+        "advancement": null,
+        "removed": {
+          "count": 0,
+          "absent": true
+        }
+      },
+      "left": {
+        "aimed": true,
+        "accepted": true,
+        "trace": [
+          [
+            "hurt-before",
+            0
+          ],
+          [
+            "hit-after",
+            0
+          ]
+        ],
+        "observed": {
+          "nbtMatch": true,
+          "timeType": "long",
+          "worldTicks": true
+        },
+        "advancement": null,
+        "removed": null
+      },
+      "secondRight": {
+        "aimed": true,
+        "accepted": true,
+        "trace": [
+          [
+            "probe:clicked_feedback",
+            0
+          ]
+        ],
+        "observed": {
+          "nbtMatch": false,
+          "timeType": null,
+          "worldTicks": false
+        },
+        "advancement": null,
+        "removed": {
+          "count": 0,
+          "absent": true
+        }
+      },
+      "directLeft": {
+        "aimed": true,
+        "accepted": true,
+        "trace": [
+          [
+            "hurt-before",
+            0
+          ],
+          [
+            "hit-after",
+            0
+          ]
+        ],
+        "observed": {
+          "nbtMatch": true,
+          "timeType": "long",
+          "worldTicks": true
+        },
+        "advancement": null,
+        "removed": null
+      },
+      "health": 20,
+      "standHead": null,
+      "injected": {
+        "observed": {
+          "nbtMatch": true,
+          "timeType": "long",
+          "worldTicks": true
+        },
+        "advancement": {
+          "sameTick": true,
+          "seesPlayer": true,
+          "sameTarget": true
+        },
+        "removed": {
+          "count": 1,
+          "absent": true
+        }
+      },
+      "snapshot": {
+        "rays": {
+          "center": true,
+          "wide": true,
+          "tall": true,
+          "outside": false
+        },
+        "runtime": true,
+        "native": 1,
+        "nativeJava": 0,
+        "javaId": true,
+        "attack": {
+          "nbtMatch": true,
+          "timeType": "long",
+          "worldTicks": true
+        },
+        "interactionAbsent": true
+      }
+    },
+    {
+      "type": "minecraft:armor_stand",
+      "initial": {
+        "center": true,
+        "wide": false,
+        "tall": true,
+        "outside": false
+      },
+      "right": {
+        "aimed": true,
+        "accepted": false,
+        "trace": [],
+        "observed": {
+          "nbtMatch": false,
+          "timeType": null,
+          "worldTicks": false
+        },
+        "advancement": null,
+        "removed": {
+          "count": 0,
+          "absent": true
+        }
+      },
+      "left": {
+        "aimed": true,
+        "accepted": true,
+        "trace": [
+          [
+            "hit-after",
+            0
+          ]
+        ],
+        "observed": {
+          "nbtMatch": true,
+          "timeType": "long",
+          "worldTicks": true
+        },
+        "advancement": null,
+        "removed": null
+      },
+      "secondRight": {
+        "aimed": true,
+        "accepted": false,
+        "trace": [],
+        "observed": {
+          "nbtMatch": false,
+          "timeType": null,
+          "worldTicks": false
+        },
+        "advancement": null,
+        "removed": {
+          "count": 0,
+          "absent": true
+        }
+      },
+      "directLeft": {
+        "aimed": true,
+        "accepted": true,
+        "trace": [
+          [
+            "hit-after",
+            0
+          ]
+        ],
+        "observed": {
+          "nbtMatch": true,
+          "timeType": "long",
+          "worldTicks": true
+        },
+        "advancement": null,
+        "removed": null
+      },
+      "health": 6,
+      "standHead": null,
+      "injected": {
+        "observed": {
+          "nbtMatch": true,
+          "timeType": "long",
+          "worldTicks": true
+        },
+        "advancement": {
+          "sameTick": true,
+          "seesPlayer": true,
+          "sameTarget": true
+        },
+        "removed": {
+          "count": 1,
+          "absent": true
+        }
+      },
+      "snapshot": {
+        "rays": {
+          "center": true,
+          "wide": false,
+          "tall": true,
+          "outside": false
+        },
+        "runtime": true,
+        "native": 1,
+        "nativeJava": 0,
+        "javaId": true,
+        "attack": {
+          "nbtMatch": true,
+          "timeType": "long",
+          "worldTicks": true
+        },
+        "interactionAbsent": true
+      }
+    }
+  ],
+  "reload": [
+    {
+      "type": "probe:interaction",
+      "rays": {
+        "center": true,
+        "wide": true,
+        "tall": true,
+        "outside": false
+      },
+      "runtime": true,
+      "native": 1,
+      "nativeJava": 0,
+      "javaId": true,
+      "attack": {
+        "nbtMatch": true,
+        "timeType": "long",
+        "worldTicks": true
+      },
+      "interactionAbsent": true,
+      "removedAttack": {
+        "count": 1,
+        "absent": true
+      }
+    },
+    {
+      "type": "minecraft:armor_stand",
+      "rays": {
+        "center": true,
+        "wide": false,
+        "tall": true,
+        "outside": false
+      },
+      "runtime": true,
+      "native": 1,
+      "nativeJava": 0,
+      "javaId": true,
+      "attack": {
+        "nbtMatch": true,
+        "timeType": "long",
+        "worldTicks": true
+      },
+      "interactionAbsent": true,
+      "removedAttack": {
+        "count": 1,
+        "absent": true
+      }
+    }
+  ]
+}

@@ -63,7 +63,7 @@ function select(node: ParsedNode | undefined, transform: (context: ExecutionCont
   if (!target) return;
   return function* (state, branch) {
     const entities = selectEntities(state.host, branch.context, target, state.scores);
-    if (!entities) return {success: false, error: "unsupported entity selection"};
+    if (!Array.isArray(entities)) return entities;
     const branches: ExecuteBranch[] = [];
     for (const entity of entities) {
       yield {kind: "branch"};
@@ -95,7 +95,7 @@ const conditions = new Map<string, Compile>([
       if (!target || entityConditionRejection(step)) return;
       return condition(step, function* (state, context) {
         const entities = selectEntities(state.host, context, target, state.scores);
-        if (!entities) return {success: false, error: "unsupported entity selection"};
+        if (!Array.isArray(entities)) return entities;
         if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
         const matches = matchVirtualEntityPath(state.host, entities[0]!, entityPath, textFormat);
         if (!matches.ok) return {success: false, error: matches.error};
@@ -150,7 +150,7 @@ const conditions = new Map<string, Compile>([
     if (!host || !target) return;
     return condition(step, function* (state, context) {
       const entities = selectEntities(state.host, context, target, state.scores);
-      if (!entities) return {success: false, error: "unsupported entity selection"};
+      if (!Array.isArray(entities)) return entities;
       return entities.length || false;
     }, true);
   }],
@@ -160,7 +160,12 @@ const conditions = new Map<string, Compile>([
     const block = predicate?.value;
     if (!host || !coordinates(position, 3) || block?.kind !== "block" || block.tag || block.nbt) return;
     return condition(step, function* (state, context, _depth, source) {
-      const actual = host.readBlock(context.dimension, blockPosition(position, source, context, state.host));
+      const at = blockPosition(position, source, context, state.host);
+      if (block.bedrockPredicate && host.matchBlock) {
+        return host.matchBlock(context.dimension, at, block.bedrockPredicate)
+          ?? {success: false, error: "block position not loaded"};
+      }
+      const actual = host.readBlock(context.dimension, at);
       // Java fails both if and unless at an unloaded position, like execute if blocks.
       if (!actual) return {success: false, error: "block position not loaded"};
       return actual.id === block.id && Object.entries(block.states).every(([key, value]) => actual.states[key] === value);
@@ -254,7 +259,7 @@ const stores = new Map<string, Compile>([
     if (!target || !store) return;
     return function* (state, branch) {
       const entities = selectEntities(host, branch.context, target, state.scores);
-      if (!entities) return {success: false, error: "unsupported entity selection"};
+      if (!Array.isArray(entities)) return entities;
       if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
       const id = entities[0]!.id;
       const apply: Store = outcome => {

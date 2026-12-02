@@ -1,3 +1,4 @@
+import type { LecternStructures } from "./lectern-structures.ts";
 // Java ワールドのコマンドブロックのコマンドを BE の書き方に書き換える（#62、design.md 5.3・5.10）。
 // Chunker はコマンド文字列を変えずに運ぶ（docs/findings.md）ため、Chunker に渡す前の Java ワールド（のコピー）を書き換える。
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -48,7 +49,7 @@ export interface RewriteResources {
 /** 書き換えに使う文法・対応表を読む。textFormat はワールドの DataVersion から決める */
 export function loadRewriteContext(res: RewriteResources, textFormat: TextFormat, mappings = loadRewriteMappings(res)): RewriteContext {
   const tree = parseCommandTree(readFileSync(res.commandsJson, "utf8"));
-  return rewriteContext(tree, { textFormat }, mappings, res.blocksJson);
+  return rewriteContext(tree, { textFormat, version: fixedJavaVersion }, mappings, res.blocksJson);
 }
 
 function loadRewriteMappings(res: RewriteResources): MappingLookup {
@@ -56,7 +57,7 @@ function loadRewriteMappings(res: RewriteResources): MappingLookup {
 }
 
 function rewriteContext(tree: CommandTreeNode, options: ParseOptions, mappings: MappingLookup, blocksJson: string): RewriteContext {
-  return { parser: new CommandParser(tree, options), mappings, blockDefaults: loadBlockDefaults(blocksJson) };
+  return { parser: new CommandParser(tree, options), ...(options.version && { sourceVersion: options.version }), mappings, blockDefaults: loadBlockDefaults(blocksJson) };
 }
 
 function worldRewriteContext(res: RewriteResources, dataVersion: number | undefined, mappings?: MappingLookup): { ctx: RewriteContext; version: string } | undefined {
@@ -116,6 +117,7 @@ function pullSharedState(
   textFormat: ReturnType<typeof textFormatFor>,
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
+  lecterns: LecternStructures | undefined,
 ): void {
   const parsed = new Map<string, CommandIR | undefined>();
   const parse = (source: string) => {
@@ -145,7 +147,7 @@ function pullSharedState(
       const decision = chains[other]!;
       if (decision.status === "native") {
         if (!runtimeDimensions.includes(group.blocks[0].dimension)) continue;
-        const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative);
+        const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns);
         if ("reason" in result) continue;
         compiled.set(other, { chain: result.chain });
       }
@@ -166,6 +168,7 @@ export function rewriteWorldCommands(javaDir: string, res: RewriteResources, map
 export function prepareWorldCommands(javaDir: string, res: RewriteResources, mappings?: MappingLookup, runtime?: {
   datapacks: Datapacks;
   nativeCommands: [string, string][];
+  lecterns?: LecternStructures;
 }): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain> } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
@@ -191,6 +194,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     }
   }
   const datapackNative = new Map(runtime?.nativeCommands);
+  const lecterns = runtime?.lecterns;
   const blocks: CommandBlockInfo[] = [];
   const comparators: Comparator[] = [];
   const dimensions = world.dimensions();
@@ -238,7 +242,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     } else if (!runtimeDimensions.includes(first.dimension)) {
       chains.push({ head, blocks: sites, status: "unsupported", reason: "ランタイムで未対応のディメンション" });
     } else {
-      const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative);
+      const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns);
       if ("reason" in result) {
         chains.push({ head, blocks: sites, status: "unsupported", reason: result.reason, at: result.at });
         continue;
@@ -252,7 +256,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     }
   }
   if (grammar && runtime && deferredSeeds.length) {
-    pullSharedState(groups, chains, compiled, deferredSeeds, grammar, textFormat, functions, datapackNative);
+    pullSharedState(groups, chains, compiled, deferredSeeds, grammar, textFormat, functions, datapackNative, lecterns);
   }
   for (const [index, group] of groups.entries()) {
     const entry = compiled.get(index);

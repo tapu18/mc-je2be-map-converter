@@ -1,6 +1,10 @@
+import type { LecternBook } from "../features/lectern/placement.ts";
+import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
 import type { ArgumentValue, Coordinate, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
+import type { BedrockBlockState } from "../mappings/mappings.ts";
+import type { SignPlacement } from "../features/text/sign.ts";
 import type { Scoreboard } from "./scores.ts";
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 
@@ -69,6 +73,9 @@ export interface ExecutionHost {
   nativeBlockConditions?: boolean;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */
   readBlock(dimension: string, position: Position): Block | undefined;
+  placeLectern?(dimension: string, position: Position, book: LecternBook, keep: boolean): ExecutionResult;
+  matchBlock?(dimension: string, position: Position, predicate: BedrockBlockState): boolean | undefined;
+  placeSign?(dimension: string, position: Position, sign: SignPlacement): ExecutionResult;
   writeBlock?(dimension: string, position: Position, block: Block): ExecutionResult;
   /** Java-format block entity data exposed by the host, including coordinates when available. */
   readBlockNbt?(dimension: string, position: Position): NbtCompound | undefined;
@@ -146,12 +153,13 @@ type EntityTarget = Extract<ArgumentValue, {kind: "selector" | "name"}>;
 const positionKeys = ["x", "y", "z"] as const;
 
 function supportsSelector(selector: EntitySelector): boolean {
-  return selector.arguments.every(({key, value}) => {
+  return !unsupportedSelectorNbt(selector) && selector.arguments.every(({key, value}) => {
     if (["x", "y", "z", "limit"].includes(key)) return value.kind === "number";
     if (key === "type") return value.kind === "resource" && !value.tag;
     if (key === "tag" || key === "name" || key === "team") return value.kind === "string";
     if (key === "gamemode") return value.kind === "string" && ["survival", "creative", "adventure", "spectator"].includes(value.value);
     if (key === "scores") return value.kind === "scores";
+    if (key === "nbt") return value.kind === "nbt" && value.value.type === "compound";
     if (key === "sort") return value.kind === "string" && ["arbitrary", "nearest", "furthest", "random"].includes(value.value);
     return key === "distance" && value.kind === "range";
   });
@@ -161,12 +169,18 @@ export function entityTarget(value?: ArgumentValue): EntityTarget | undefined {
   return value?.kind === "name" || (value?.kind === "selector" && supportsSelector(value.selector)) ? value : undefined;
 }
 
-/** Undefined indicates a selection requiring unavailable host capabilities or scoreboard state. */
-export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard): RuntimeEntity[] | undefined {
+type SelectionFailure = Extract<ExecutionResult, {success: false}>;
+const unsupportedSelection: SelectionFailure = {success: false, error: "unsupported entity selection"};
+
+/** A failure means the selection could not be evaluated. An empty array means no matches. */
+export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard): RuntimeEntity[] | SelectionFailure {
   const entities = host?.entities() ?? [];
   if (target.kind === "name") return entities.filter(entity => entity.id === target.value || (entity.type === "minecraft:player" && entity.name === target.value));
+  const rejection = unsupportedSelectorNbt(target.selector);
+  if (rejection) return {success: false, error: rejection};
   const {variable, arguments: args} = target.selector;
-  if (!scores && args.some(({value}) => value.kind === "scores" && Object.keys(value.scores).length > 0)) return undefined;
+  const nbtFilters = args.filter(arg => arg.key === "nbt");
+  if (!scores && args.some(({value}) => value.kind === "scores" && Object.keys(value.scores).length > 0)) return unsupportedSelection;
   const playersOnly = ["a", "p", "r"].includes(variable);
   const origin = [...context.position] as Position;
   let worldLimited = false;
@@ -182,7 +196,7 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
   }
 
   const distanceSquared = (entity: RuntimeEntity) => entity.position.reduce((sum, value, i) => sum + (value - origin[i]!) ** 2, 0);
-  const found = entities.filter(entity => {
+  let found = entities.filter(entity => {
     if (variable === "s" && entity.id !== context.executor) return false;
     if (playersOnly && entity.type !== "minecraft:player") return false;
     if (variable !== "s" && worldLimited && dimensionId(entity.dimension) !== context.dimension) return false;
@@ -205,13 +219,30 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
       return true;
     });
   });
+  if (nbtFilters.length) {
+    const matching: RuntimeEntity[] = [];
+    for (const entity of found) {
+      let matches = true;
+      for (const {value, negated} of nbtFilters) {
+        if (value.kind !== "nbt" || value.value.type !== "compound") return unsupportedSelection;
+        const match = matchesEntityNbt(host, entity, value.value);
+        if (typeof match === "string") {
+          const error = match.startsWith("unsupported entity NBT:") ? match : `unsupported entity NBT: ${match}`;
+          return {success: false, error};
+        }
+        if (match === negated) { matches = false; break; }
+      }
+      if (matches) matching.push(entity);
+    }
+    found = matching;
+  }
   // Arbitrary order and equal-distance ties retain the host's traversal order.
   // Apply the limit to the ordered candidates, including after a host shuffle.
   if (sort === "nearest" || sort === "furthest") {
     const sign = sort === "nearest" ? 1 : -1;
     found.sort((a, b) => sign * (distanceSquared(a) - distanceSquared(b)));
   } else if (sort === "random" && found.length > 1) {
-    if (!host?.shuffle) return undefined;
+    if (!host?.shuffle) return unsupportedSelection;
     host.shuffle(found);
   }
   return found.slice(0, limit);
