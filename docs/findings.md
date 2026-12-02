@@ -859,3 +859,24 @@ Java 26.3 の6室で、空振りは条件付きの記録が0、標的がある�
 Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象だけが `marker` の移動先、次いで `Pos` の指定先へ移った。各室で `NoGravity:1b` と所定の頭装備（鉄・金・ダイヤモンドのヘルメット）の照合が成功し、片付けると対象と `marker` が消えて対照1体が残った。個数違いと種類違いの鍵では鍵が残り、扉は閉じたままだった。正しい鍵だけが消え、各室で消費数は1、最後に段階は4になった。[Java の41観測点](../packages/bridge/src/representative-map/entities.java.json)、[実機テスト](../packages/bridge/src/representative-map/entities.servers.test.ts)
 
 変換後の BDS 1.26.66.1 では防具立てが召喚されず、全室の進行と鍵消費は0、扉は閉じたままだった。検証パックで床に置いた正しい鍵も残り、段階は3だった。変換レポートはコマンドブロック19本のうち18本を未対応とし、`summon`、`NoGravity`、`execute if entity`、`kill` の診断を出した。配置済みの `text_display` と `interaction` は合計6体が省かれた。差分ごとの追跡先は [#407](https://github.com/tapu18/mc-je2be-map-converter/issues/407) に記録した。
+
+## 変換済みワールドの beta Script API 依存（#499）
+
+2026-12-02、`89e11a9` の [変換 CLI 実機テスト](../packages/bridge/src/convert-cli.servers.test.ts) を Java 26.3 と BDS 1.26.66.1 で実行し、1 件成功した。`JE2BE_ACCEPTANCE_ARTIFACTS` で保存した `fixture.mcworld` の `je2be_init` は `@minecraft/server` の `2.12.0-beta` を要求していた。各 Linux BDS の新しいワールドディレクトリへ同じアーカイブを展開し、ブリッジパックを追加せずに起動した。3 版とも `Experiment(s) active: gtst` が出た。起動後にコンソールで `scoreboard players list kept` を実行した。
+
+| BDS | スクリプトとスコアのログ |
+| --- | --- |
+| 1.26.63.1 | 依存エラーなし。`[je2be] initialized 2 named scores, 0 entity placements, 0 entity errors`、`- t: 42 (t)` |
+| 1.26.66.1 | 依存エラーなし。`[je2be] initialized 2 named scores, 0 entity placements, 0 entity errors`、`- t: 42 (t)` |
+| 1.26.70.26 Preview | `Server started.` が出た。パックの実行はモジュール依存エラーで失敗し、初期化ログはなく、`Player kept has no scores recorded` が出た |
+
+BDS 1.26.70.26 Preview のスクリプトエラー（時刻の接頭辞を省略）。
+
+```text
+[Scripting] Plugin [je2be init - 0.1.0] - failed to create context.
+[Scripting] Plugin [je2be init] - module [je2be init - 0.1.0] requested invalid version [2.12.0-beta] of [@minecraft/server].
+Current [beta] version is [2.13.0-beta].
+[Scripting] Plugin [je2be init - 0.1.0] - run failed, no runtime or context available.
+```
+
+Preview は [公式の Linux 配布ファイル](https://www.minecraft.net/bedrockdedicatedserver/bin-linux-preview/bedrock-server-1.26.70.26.zip) を使用した。実行条件と型検査の結果は [#499](https://github.com/tapu18/mc-je2be-map-converter/issues/499) に記録した。
