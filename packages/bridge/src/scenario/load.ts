@@ -24,6 +24,9 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
     .sort()
     .map((p) => {
       const s = { ...(JSON.parse(readFileSync(p, "utf8")) as Scenario), id: relative(dir, p).replace(/\.json$/, "") };
+      if (s.players && (!s.players.length || new Set(s.players).size !== s.players.length || s.players.some(name => !/^[a-z0-9_]{1,16}$/i.test(name)))) {
+        throw new Error(`${s.id}: players は重複しないプレイヤー名の配列で書く`);
+      }
       if (s.play?.some((a) => "restart" in a) || s.bedrock?.actions?.some((a) => "restart" in a)
         || (s.actions.some((a) => "restart" in a) && !s.bedrockPending)) {
         throw new Error(`${s.id}: restart は bedrockPending の actions 専用`);

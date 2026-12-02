@@ -1,0 +1,47 @@
+{
+  "java": "26.3",
+  "state": {
+    "players": {
+      "Self": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": [
+          20,
+          -60,
+          20
+        ]
+      },
+      "Target": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": [
+          22,
+          -60,
+          22
+        ]
+      },
+      "Position": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": [
+          24,
+          -60,
+          24
+        ]
+      },
+      "Rotation": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": [
+          26,
+          -60,
+          26
+        ]
+      }
+    }
+  }
+}

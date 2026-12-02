@@ -1,0 +1,82 @@
+{
+  "description": "player-spawnpoint：変換した命令を両版の試験プレイヤーで実行し、所持品・経験値・保存リスポーン位置を照合する",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add result dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "execute positioned 20 -60 20 as Self run spawnpoint",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 22 -60 22 run spawnpoint Target"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "spawnpoint Position 24 -60 24"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "spawnpoint Rotation 26 -60 26 90 0"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "players": [
+      "Self",
+      "Target",
+      "Position",
+      "Rotation"
+    ]
+  },
+  "requiredObservations": [
+    "players.Self",
+    "players.Target",
+    "players.Position",
+    "players.Rotation"
+  ],
+  "players": [
+    "Self",
+    "Target",
+    "Position",
+    "Rotation"
+  ]
+}

@@ -6,6 +6,7 @@
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
+import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
@@ -408,6 +409,10 @@ const COMMANDS: Record<string, CommandHandler> = {
     ed.replace(name.start, nodes.at(-1)!.end, `${id} ${position}`);
     ed.warn("BE のパーティクルはエミッターを使うため、粒子の数や見た目が変わり得る");
   },
+  clear: (nodes, head, ctx, ed) => rewriteClear(nodes, head, ctx.mappings, ed),
+  experience: (nodes, head, _ctx, ed) => rewriteExperience(nodes, head, ed),
+  spawnpoint: (nodes, head, _ctx, ed) => rewriteSpawn(nodes, head, ed),
+  setworldspawn: (nodes, head, _ctx, ed) => rewriteSpawn(nodes, head, ed),
   effect: (nodes, head, _ctx, ed) => rewriteEffect(nodes, head, ed),
   gamemode: ok,
   time: (nodes, _head, ctx, ed) => {
@@ -495,6 +500,7 @@ const COMMANDS: Record<string, CommandHandler> = {
     ed.replace(item.start, count?.end ?? item.end, `${m.target.bedrockId}${data || count ? ` ${n}` : ""}${data ? ` ${data}` : ""}`);
   },
 };
+COMMANDS["xp"] = COMMANDS["experience"]!;
 COMMANDS["tp"] = COMMANDS["teleport"]!;
 
 /** execute のサブコマンドのうち、BE にもあるもの */
