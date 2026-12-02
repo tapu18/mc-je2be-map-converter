@@ -26,6 +26,14 @@ it("turns redstone triggers into buttons and other play commands into a prep cha
   expect(p.requiredObservations).toEqual(["scores.t"]);
 });
 
+it("keeps test players and their required observations in the button map", () => {
+  const scenario = {...base([{run: "setblock 2 -60 1 minecraft:redstone_block"}]), players: ["Probe"], observe: {players: ["Probe"], worldSpawn: true}, requiredObservations: ["players.Probe", "worldSpawn"]};
+  const p = toPlaytest(scenario);
+  expect(p.players).toEqual(["Probe"]);
+  expect(p.observe).toEqual(scenario.observe);
+  expect(p.requiredObservations).toEqual(scenario.requiredObservations);
+});
+
 it("waits after each button as long as the scenario waits after that trigger", () => {
   const blocks = { commandBlocks: [
     { pos: [2, -60, 2] as [number, number, number], kind: "impulse" as const, facing: "south" as const, alwaysActive: false, command: "say a" },

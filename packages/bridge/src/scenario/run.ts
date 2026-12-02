@@ -208,7 +208,7 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
   const setup = converted ? [] : (s.bedrock?.setup ?? s.setup);
   const actions = converted ? (s.play ?? []) : (s.bedrock?.actions ?? s.actions);
   const pack = buildStructurePack(actions);
-  const playerPack = s.players?.length ? createSimulatedPlayerPack(s.players) : undefined;
+  const playerPack = s.players?.length ? createSimulatedPlayerPack(s.players, true) : undefined;
   let bds: BedrockServer;
   try {
     bds = await BedrockServer.start({ behaviorPacks: [pack.dir, ...(playerPack ? [playerPack] : [])], ...(converted ? { world: converted.world, worldSettings: "preserve" as const } : {}) });
@@ -225,7 +225,7 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
       log.push(line);
     }
     if (s.players?.length) {
-      await spawnSimulatedPlayers(bds, s.players);
+      await spawnSimulatedPlayers(bds, s.players, true);
       // GameTest は生成時に専用のリスポーン地点を設定する。Java の初期状態に合わせる。
       const reset = await bds.request("playerResetSpawn", {names: s.players});
       if (!reset.ok) throw new ScenarioError(`bedrock player reset failed: ${reset.error}`);

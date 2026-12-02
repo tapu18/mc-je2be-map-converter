@@ -39,3 +39,15 @@ npx vitest run --config vitest.servers.config.ts \
 ```
 
 Java の記録を更新するときだけ `JE2BE_RECORD=1` を付ける。Vanilla/Carpet 比較はプレイヤーなしのシナリオに限定し、今回のプレイヤー付きシナリオは除外する。
+
+## ボタン操作経路
+
+初回 CI（run 46882188006）の `playtest.servers.test.ts` は、新しい6シナリオで失敗した。シナリオをボタン操作に組み替える際に試験プレイヤーを引き継がず、独自の観測関数が players/worldSpawn を返していなかった。Playtest に players を引き継ぎ、両版で試験プレイヤーを生成し、シナリオの共通観測関数で照合するよう修正した。テストを対象外にはしていない。
+
+ボタン経路の再現コマンド:
+
+```sh
+npx vitest run --config vitest.servers.config.ts   packages/bridge/src/playtest.servers.test.ts -t 'convert/(player-|world-spawn)'
+```
+
+GameTest の構造物を置いてプレイヤーを生成すると、ボタン経路の clear/experience/spawnpoint は BE 側で回路を実行できず、clear 後の所持品が全員空のままなどの差分が出た。`@minecraft/server-gametest` の単独 `spawnSimulatedPlayer` で構造物を置かない方式に変えると、clear と experience のボタン経路でも正解データに一致した（既知の5差分を除く）。この方式を通常シナリオとボタン経路で共用する。

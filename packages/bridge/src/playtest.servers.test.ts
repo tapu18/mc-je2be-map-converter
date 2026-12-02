@@ -7,6 +7,7 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readNbt, writeNbt, type MappingTables, type NbtTag } from "@je2be/core";
 import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
+import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "./simulated-player.ts";
 import { BedrockServer } from "./bedrock.ts";
 import { JavaServer } from "./java.ts";
 import type { JavaDumpRequest } from "./java-dump.ts";
@@ -15,48 +16,15 @@ import { bedrockButton, geyserBlockMapper, javaButton, toPlaytest, type Playtest
 import { waitBedrockTicks } from "./poc-kit.ts";
 import { rewriteResources } from "./rewrite-resources.ts";
 import { assessComparison, formatDiffs, unexpectedDiffs } from "./scenario/compare.ts";
-import { observeBedrockEffects, observeJavaEffects } from "./scenario/effects.ts";
 import { loadScenarioDatapack, startScenarioJava } from "./scenario/datapack.ts";
 import { loadScenarios, readGolden } from "./scenario/load.ts";
-import { minimalBlockMapper, normalizeBedrock, normalizeJava, type BedrockBlockMapper, type RawBlock, type RawEntity, type RawScores } from "./scenario/normalize.ts";
-import { blockRange, javaAction, javaTicks } from "./scenario/run.ts";
-import type { NormalizedState, Observe } from "./scenario/types.ts";
+import { minimalBlockMapper, type BedrockBlockMapper } from "./scenario/normalize.ts";
+import { observeJava, observeBedrock, javaAction, javaTicks } from "./scenario/run.ts";
+import type { NormalizedState } from "./scenario/types.ts";
 
 /** 人が入ったときに検証用の配置が見える位置 */
 const SPAWN = "setworldspawn 0 -60 -3";
 const cli = join(repoRoot, "packages/converter/src/cli.ts");
-
-async function observeJava(java: JavaServer, observe: Observe, log: string[]): Promise<NormalizedState> {
-  const entityEffects = observe.entityEffects && await observeJavaEffects(java, observe.entityEffects, log);
-  const dump = await java.dump({ scores: !!observe.scores, entities: !!observe.entityTags });
-  const blocks = [];
-  for (const b of observe.blocks ?? []) {
-    const [from, to] = blockRange(b);
-    blocks.push(...((await java.dump({ blocks: { from, to } })).blocks ?? []));
-  }
-  const state = normalizeJava(observe, { ...(dump.scores ? { scores: dump.scores } : {}), blocks, ...(dump.entities ? { entities: dump.entities } : {}) });
-  if (entityEffects) state.entityEffects = entityEffects;
-  return state;
-}
-
-async function observeBedrock(bds: BedrockServer, observe: Observe, mapBlock: BedrockBlockMapper): Promise<NormalizedState> {
-  const get = async <T>(op: string, args: Record<string, unknown> = {}): Promise<T> => {
-    const r = await bds.request<T>(op, args);
-    if (!r.ok || r.result === undefined) throw new Error(`bedrock observation failed: ${op}: ${r.error ?? "no result"}`);
-    return r.result;
-  };
-  const entityEffects = observe.entityEffects && await observeBedrockEffects(bds, observe.entityEffects);
-  const scores = observe.scores ? await get<RawScores[]>("scores") : undefined;
-  const blocks: RawBlock[] = [];
-  for (const b of observe.blocks ?? []) {
-    const [from, to] = blockRange(b);
-    blocks.push(...await get<RawBlock[]>("blocks", { from, to }));
-  }
-  const entities = observe.entityTags ? await get<RawEntity[]>("entities") : undefined;
-  const state = normalizeBedrock(observe, { ...(scores ? { scores } : {}), blocks, ...(entities ? { entities } : {}) }, mapBlock);
-  if (entityEffects) state.entityEffects = entityEffects;
-  return state;
-}
 
 /** 統合版のワールド一覧で見分けられるよう、変換前の Java ワールドの名前を変える */
 function renameJavaWorld(world: string, name: string): void {
@@ -78,14 +46,16 @@ function check(label: string, java: NormalizedState, bedrock: NormalizedState, r
 
 async function runPlaytest(p: Playtest, known: Record<string, string> | undefined, mapBlock: BedrockBlockMapper) {
   const work = mkdtempSync(join(paths.servers, "playtest-"));
+  const playerPack = p.players?.length ? createSimulatedPlayerPack(p.players, true) : undefined;
   try {
     // ---- Java：組み立てて保存し、同じセッションのままボタンを押す ----
-    const java = p.datapack ? await startScenarioJava(p.datapack) : await JavaServer.start();
+    const java = await startScenarioJava(p.datapack, undefined, p.players?.length ? JavaServer.startCarpet : JavaServer.start);
     const log: string[] = [];
     let javaButtons: NormalizedState;
     let javaState: NormalizedState;
     try {
       await java.exec("tick freeze");
+      for (const name of p.players ?? []) await java.spawnFakePlayer(name, [8.5, -59, 8.5]);
       await javaAction(java, { run: SPAWN }, log);
       for (const c of p.setup) await javaAction(java, { run: c }, log);
       if (p.datapack) await loadScenarioDatapack(java, p.datapack, log);
@@ -112,11 +82,16 @@ async function runPlaytest(p: Playtest, known: Record<string, string> | undefine
     execFileSync("unzip", ["-q", archive, "-d", loaded]);
 
     // ---- BE：変換後のワールドを設定補助なしで開き、同じ順にボタンを押す ----
-    const bds = await BedrockServer.start({ world: loaded, worldSettings: "preserve" });
+    const bds = await BedrockServer.start({ world: loaded, worldSettings: "preserve", behaviorPacks: playerPack ? [playerPack] : [] });
     let bedrockButtons: NormalizedState;
     let bedrockState: NormalizedState;
     try {
       await bds.waitForLog((l) => l.includes(INIT_LOG_MARK), 30_000, "init pack");
+      if (p.players?.length) {
+        await spawnSimulatedPlayers(bds, p.players, true);
+        const reset = await bds.request("playerResetSpawn", {names: p.players});
+        if (!reset.ok) throw new Error(`bedrock player reset failed: ${reset.error}`);
+      }
       bedrockButtons = await observeBedrock(bds, p.buttonObserve, mapBlock);
       for (const step of p.steps) {
         const command = `setblock ${step.button.pos.join(" ")} ${bedrockButton(step.button, true)}`;
@@ -132,6 +107,8 @@ async function runPlaytest(p: Playtest, known: Record<string, string> | undefine
   } catch (e) {
     rmSync(work, { recursive: true, force: true });
     throw e;
+  } finally {
+    if (playerPack) rmSync(playerPack, {recursive: true, force: true});
   }
 }
 
