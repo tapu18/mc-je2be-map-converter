@@ -7,7 +7,7 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | advancement_trigger | 58 | uninvestigated 58 | — 行・714 定義 | 0.00% | — | 8 |
 | attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
 | click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 23.26% | 4 |
-| command | 1489 | native 63 / rewrite 167 / runtime 127 / approximation 96 / impossible 7 / uninvestigated 1029 | 198030 行・— 定義 | 68.14% | — | 18 |
+| command | 1489 | native 63 / rewrite 169 / runtime 246 / approximation 96 / impossible 7 / uninvestigated 908 | 198030 行・— 定義 | 68.32% | — | 18 |
 | component | 122 | uninvestigated 122 | 1702 行・— 定義 | 0.00% | 0.00% | 12 |
 | effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.54% | 16 |
 | entity | 161 | rewrite 126 / asset 5 / uninvestigated 30 | 8987 行・— 定義 | 31.59% | 7.37% | 17 |
@@ -22,12 +22,12 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | 方式 | 全項目数 |
 | --- | ---: |
 | native | 64 |
-| rewrite | 356 |
-| runtime | 127 |
+| rewrite | 358 |
+| runtime | 246 |
 | asset | 5 |
 | approximation | 2105 |
 | impossible | 42 |
-| uninvestigated | 1471 |
+| uninvestigated | 1350 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
@@ -43,7 +43,6 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | command | `particle name<minecraft:particle> pos<minecraft:vec3> delta<minecraft:vec3> speed<brigadier:float> count<brigadier:integer> force viewers<minecraft:entity>` | 937 | 6 |
 | command | `particle name<minecraft:particle> pos<minecraft:vec3> delta<minecraft:vec3> speed<brigadier:float> count<brigadier:integer> force` | 501 | 5 |
 | component | `minecraft:custom_model_data` | 341 | 2 |
-| command | `data get storage target<minecraft:resource_location> path<minecraft:nbt_path>` | 334 | 5 |
 | click | `run_command` | 328 | 3 |
 | particle | `minecraft:dust` | 290 | 6 |
 | component | `minecraft:custom_name` | 276 | 9 |
@@ -58,6 +57,7 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | component | `minecraft:enchantment_glint_override` | 92 | 3 |
 | component | `minecraft:attribute_modifiers` | 88 | 1 |
 | component | `minecraft:written_book_content` | 60 | 4 |
+| command | `execute summon entity<minecraft:resource>` | 56 | 3 |
 
 ## 未調査の頻度上位20件（定義ファイル数）
 

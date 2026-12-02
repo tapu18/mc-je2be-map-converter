@@ -1,0 +1,351 @@
+{
+  "java": "26.3",
+  "state": {
+    "storage": {
+      "probe:out": {
+        "set_root": {
+          "x": 1
+        },
+        "prepend_value": [
+          {
+            "v": 7
+          },
+          {
+            "init": 0
+          },
+          {
+            "init": 1
+          }
+        ],
+        "prepend_string5": [
+          "bcde",
+          "old",
+          "last"
+        ],
+        "number_long": "9223372036854775807L",
+        "prepend_string2": [
+          "bcdef",
+          "old",
+          "last"
+        ],
+        "number_whole": "2.0d",
+        "numeric": "-2.5d",
+        "number_byte": "1b",
+        "multi": [
+          "bc",
+          "xy"
+        ],
+        "insert_string0": [
+          "old",
+          "abcdef",
+          "last"
+        ],
+        "merge_string2": {},
+        "zero": "",
+        "append_rootstring": [
+          "old",
+          "last"
+        ],
+        "insert_string2": [
+          "old",
+          "bcdef",
+          "last"
+        ],
+        "merge_string0": {},
+        "negative": "def",
+        "insert_string5": [
+          "old",
+          "bcde",
+          "last"
+        ],
+        "merge_string5": {},
+        "number_short": "-2s",
+        "prepend_string0": [
+          "abcdef",
+          "old",
+          "last"
+        ],
+        "results": {
+          "prepend_string5": 1,
+          "prepend_string2": 1,
+          "multi": 1,
+          "merge_string2": 0,
+          "zero": 1,
+          "merge_string0": 0,
+          "merge_string5": 0,
+          "prepend_string0": 1,
+          "merge_rootstring": 0,
+          "prepend_root": 1,
+          "merge_value": 1,
+          "listget": 3,
+          "number_zero": 1,
+          "set_rootstring": 0,
+          "insert_path": 1,
+          "bounds": 0,
+          "merge_path": 1,
+          "append_path": 1,
+          "set_path": 1,
+          "set_root": 1,
+          "prepend_value": 1,
+          "number_long": 1,
+          "number_whole": 1,
+          "scale": -8,
+          "numeric": 1,
+          "number_byte": 1,
+          "remove": 1,
+          "insert_string0": 1,
+          "append_rootstring": 0,
+          "insert_string2": 1,
+          "negative": 1,
+          "selfcopy": 0,
+          "insert_string5": 1,
+          "number_short": 1,
+          "missing": 0,
+          "number_int": 1,
+          "append_string5": 1,
+          "append_string2": 1,
+          "set_value": 1,
+          "prepend_path": 1,
+          "append_string0": 1,
+          "insert_value": 1,
+          "many": 0,
+          "reverse": 0,
+          "insert_root": 1,
+          "append_value": 1,
+          "append_root": 1,
+          "insert_rootstring": 0,
+          "rootget": 1,
+          "set_string5": 1,
+          "set_string2": 1,
+          "prepend_rootstring": 0,
+          "set_string0": 1,
+          "merge_root": 1
+        },
+        "merge_rootstring": {},
+        "number_int": "3",
+        "append_string5": [
+          "old",
+          "last",
+          "bcde"
+        ],
+        "prepend_root": [
+          {
+            "x": 1
+          },
+          {
+            "init": 0
+          },
+          {
+            "init": 1
+          }
+        ],
+        "merge_value": {
+          "v": 7
+        },
+        "append_string2": [
+          "old",
+          "last",
+          "bcdef"
+        ],
+        "number_zero": "0.0d",
+        "set_value": {},
+        "prepend_path": [
+          {
+            "a": 1
+          },
+          {
+            "b": 2
+          },
+          {
+            "init": 0
+          },
+          {
+            "init": 1
+          }
+        ],
+        "append_string0": [
+          "old",
+          "last",
+          "abcdef"
+        ],
+        "insert_value": [
+          {
+            "init": 0
+          },
+          {
+            "v": 7
+          },
+          {
+            "init": 1
+          }
+        ],
+        "set_rootstring": "old",
+        "insert_root": [
+          {
+            "init": 0
+          },
+          {
+            "x": 1
+          },
+          {
+            "init": 1
+          }
+        ],
+        "insert_path": [
+          {
+            "init": 0
+          },
+          {
+            "a": 1
+          },
+          {
+            "b": 2
+          },
+          {
+            "init": 1
+          }
+        ],
+        "append_value": [
+          {
+            "init": 0
+          },
+          {
+            "init": 1
+          },
+          {
+            "v": 7
+          }
+        ],
+        "append_root": [
+          {
+            "init": 0
+          },
+          {
+            "init": 1
+          },
+          {
+            "x": 1
+          }
+        ],
+        "insert_rootstring": [
+          "old",
+          "last"
+        ],
+        "success": {
+          "prepend_string5": 1,
+          "prepend_string2": 1,
+          "multi": 1,
+          "merge_string2": 0,
+          "zero": 1,
+          "merge_string0": 0,
+          "merge_string5": 0,
+          "prepend_string0": 1,
+          "merge_rootstring": 0,
+          "prepend_root": 1,
+          "merge_value": 1,
+          "listget": 1,
+          "number_zero": 1,
+          "set_rootstring": 0,
+          "insert_path": 1,
+          "bounds": 0,
+          "merge_path": 1,
+          "append_path": 1,
+          "set_path": 1,
+          "set_root": 1,
+          "prepend_value": 1,
+          "number_long": 1,
+          "number_whole": 1,
+          "scale": 1,
+          "numeric": 1,
+          "number_byte": 1,
+          "remove": 1,
+          "insert_string0": 1,
+          "append_rootstring": 0,
+          "insert_string2": 1,
+          "negative": 1,
+          "selfcopy": 0,
+          "insert_string5": 1,
+          "number_short": 1,
+          "missing": 0,
+          "number_int": 1,
+          "append_string5": 1,
+          "append_string2": 1,
+          "set_value": 1,
+          "prepend_path": 1,
+          "append_string0": 1,
+          "insert_value": 1,
+          "many": 0,
+          "reverse": 0,
+          "insert_root": 1,
+          "append_value": 1,
+          "append_root": 1,
+          "insert_rootstring": 0,
+          "rootget": 1,
+          "set_string5": 1,
+          "set_string2": 1,
+          "prepend_rootstring": 0,
+          "set_string0": 1,
+          "merge_root": 1
+        },
+        "set_string5": "bcde",
+        "merge_path": {
+          "a": 1,
+          "b": 2
+        },
+        "set_string2": "bcdef",
+        "prepend_rootstring": [
+          "old",
+          "last"
+        ],
+        "append_path": [
+          {
+            "init": 0
+          },
+          {
+            "init": 1
+          },
+          {
+            "a": 1
+          },
+          {
+            "b": 2
+          }
+        ],
+        "set_string0": "abcdef",
+        "set_path": {
+          "b": 2
+        },
+        "merge_root": {
+          "x": 1
+        }
+      },
+      "probe:source": {
+        "negative": -2.5,
+        "strings": [
+          "abcd",
+          "wxyz"
+        ],
+        "objects": [
+          {
+            "a": 1
+          },
+          {
+            "b": 2
+          }
+        ],
+        "text": "abcdef",
+        "nums": [
+          1,
+          2,
+          3
+        ],
+        "object": {
+          "x": 1
+        }
+      },
+      "probe:root": {
+        "x": 1
+      }
+    }
+  }
+}

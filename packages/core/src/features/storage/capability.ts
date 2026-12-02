@@ -16,7 +16,7 @@ export function assessStorage(input: CapabilityInput): CapabilityResult {
     const source = nodes.findIndex(n => n.name === "from" || n.name === "string");
     supported = arg("targetPath")?.kind === "nbtPath" && ["set", "merge", "insert", "prepend", "append"].includes(operation ?? "") &&
       (operation !== "insert" || arg("index")?.kind === "number") &&
-      (arg("value")?.kind === "nbt" || (source >= 0 && nodes[source + 1]?.name === "storage" && arg("source")?.kind === "resource" && (nodes[source]?.name !== "string" || arg("sourcePath")?.kind === "nbtPath")));
+      (arg("value")?.kind === "nbt" || (source >= 0 && nodes[source + 1]?.name === "storage" && arg("source")?.kind === "resource"));
   } else supported = false;
   return { status: supported ? "runtime" : "unsupported", reason: supported ? "storage runtime" : "unsupported storage form", warnings: [], requiredContext: [] };
 }
