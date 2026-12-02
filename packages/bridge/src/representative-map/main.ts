@@ -3,7 +3,8 @@ import { clickUiMap } from "./click-ui.ts";
 import { blockMap } from "./blocks.ts";
 import { circuitMap } from "./circuits.ts";
 import { entityMap } from "./entities.ts";
-import { playerMap, representativeMap } from "./players.ts";
+import { advancementMap, representativeMap } from "./advancements.ts";
+import { playerMap } from "./players.ts";
 import { progressMap } from "./progress.ts";
 import { runRepresentativeMap } from "./run.ts";
 import { smokeMap } from "./smoke.ts";
@@ -11,6 +12,7 @@ import { smokeMap } from "./smoke.ts";
 if (import.meta.main) {
   const [output, mode, ...rest] = process.argv.slice(2);
   const maps = new Map([
+    ["--advancements", advancementMap],
     ["--click-ui", clickUiMap],
     ["--players", playerMap],
     ["--blocks", blockMap],
@@ -21,7 +23,7 @@ if (import.meta.main) {
   ]);
   const map = mode ? maps.get(mode) : representativeMap;
   if (!output || !map || rest.length) {
-    console.error("usage: node packages/bridge/src/representative-map/main.ts <new-output-directory> [--players|--click-ui|--blocks|--progress|--circuits|--entities|--smoke]");
+    console.error("usage: node packages/bridge/src/representative-map/main.ts <new-output-directory> [--advancements|--players|--click-ui|--blocks|--progress|--circuits|--entities|--smoke]");
     process.exitCode = 2;
   } else {
     const result = await runRepresentativeMap(map, resolve(output));
