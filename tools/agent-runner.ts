@@ -156,8 +156,11 @@ async function main() {
     const remote = (await git(['ls-remote', 'origin', `refs/heads/${config.base}`])).split(/\s/)[0];
     return remote === baseSha;
   };
-  const ready = () => json<Issue[]>(['issue', 'list', '--state', 'open', '--label', 'status:ready', '--limit', '100',
-    ...(config.milestone ? ['--milestone', config.milestone] : []), '--json', 'number,title,body,state,labels,comments']);
+  const ready = async () => {
+    const items = await json<Issue[]>(['issue', 'list', '--state', 'open', '--label', 'status:ready', '--limit', '100',
+      ...(config.milestone ? ['--milestone', config.milestone] : []), '--json', 'number,title,body,state,labels,comments']);
+    return items.sort((a, b) => Number(hasLabel(b, 'priority:high')) - Number(hasLabel(a, 'priority:high')) || a.number - b.number);
+  };
   const eligible = async (item: Issue) => {
     if (['needs-approval', 'status:blocked', 'status:paused', 'status:in-progress', 'status:in-review'].some(label => hasLabel(item, label)) || activeClaims(item.comments).length) return false;
     for (const number of dependencies(item.body)) if ((await issue(number)).state !== 'CLOSED') return false;
@@ -182,7 +185,7 @@ async function main() {
   if (values['dry-run']) {
     log(`dry-run: ${config.repo}, ${config.agent}, base=${config.base}, autoMerge=${config.autoMerge}`);
     log(`PM: ${config.manager.enabled ? `${config.manager.agent}, interval=${config.manager.intervalSeconds}s, idle=${config.manager.runWhenIdle}, daily limit=${config.manager.maxRunsPerDay}` : 'disabled'}`);
-    for (const item of (await ready()).sort((a, b) => a.number - b.number)) {
+    for (const item of await ready()) {
       log(`#${item.number} ${await eligible(item) ? 'eligible' : 'skip'} ${item.title}`);
     }
     return;
@@ -555,7 +558,7 @@ async function main() {
       }
       // PM has its own budget; it may run even when worker runs are exhausted.
       if (state.runs >= config.maxRunsPerDay) { log(`日次起動上限 ${state.runs}/${config.maxRunsPerDay}。UTC の日付更新待ち`); return; }
-      for (const candidate of (await ready()).sort((a, b) => a.number - b.number)) {
+      for (const candidate of await ready()) {
         if (state.tasks.some(task => task.issue === candidate.number) || !await eligible(candidate)) continue;
         // Do not claim work its CLI cannot start; claims would pile up during a quota wait.
         if (limited(workerFor(candidate).agent)) continue;
