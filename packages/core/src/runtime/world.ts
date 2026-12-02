@@ -51,8 +51,12 @@ export function* executeWorldCommand(state: RuntimeState, command: NonNullable<C
   if (lectern && !("reason" in lectern) && grammarVersion === lecternJavaVersion && state.host?.placeLectern) {
     return state.host.placeLectern(context.dimension, blockPosition(command.nodes[0]!, source, context, state.host), lectern.book, lectern.keep);
   }
+  const [position, block] = command.nodes;
+  if (command.name === "setblock" && position && block?.value?.kind === "block" && block.value.sign) {
+    return state.host?.placeSign?.(context.dimension, blockPosition(position, source, context, state.host), block.value.sign)
+      ?? {success: false, error: "unsupported sign placement host"};
+  }
   if (state.host?.writeBlock && isRuntimeSetblock(command)) {
-    const [position, block] = command.nodes;
     const value = block!.value;
     if (value?.kind === "block") return state.host.writeBlock(context.dimension, blockPosition(position!, source, context, state.host), value);
   }

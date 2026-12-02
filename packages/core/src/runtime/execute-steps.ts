@@ -140,7 +140,12 @@ const conditions = new Map<string, Compile>([
     const block = predicate?.value;
     if (!host || !coordinates(position, 3) || block?.kind !== "block" || block.tag || block.nbt) return;
     return condition(step, function* (state, context, _depth, source) {
-      const actual = host.readBlock(context.dimension, blockPosition(position, source, context, state.host));
+      const at = blockPosition(position, source, context, state.host);
+      if (block.bedrockPredicate && host.matchBlock) {
+        return host.matchBlock(context.dimension, at, block.bedrockPredicate)
+          ?? {success: false, error: "block position not loaded"};
+      }
+      const actual = host.readBlock(context.dimension, at);
       // Java fails both if and unless at an unloaded position, like execute if blocks.
       if (!actual) return {success: false, error: "block position not loaded"};
       return actual.id === block.id && Object.entries(block.states).every(([key, value]) => actual.states[key] === value);

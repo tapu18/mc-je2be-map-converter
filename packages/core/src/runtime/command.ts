@@ -37,6 +37,8 @@ export function evaluatesInRuntime(ir: CommandIR): boolean {
   if (command.name === "function") return command.nodes[0]?.value?.kind === "resource";
   const lectern = lecternPlacement(command);
   if (lectern && !("reason" in lectern) && irGrammarVersion(ir) === lecternJavaVersion) return true;
+  const block = command.nodes[1]?.value;
+  if (command.name === "setblock" && block?.kind === "block" && block.sign) return true;
   return runtimeFamilies.some(family => family.assess({status: "parsed", ir}).status === "runtime") || isRuntimeSetblock(command);
 }
 

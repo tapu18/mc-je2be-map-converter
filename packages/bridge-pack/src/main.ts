@@ -1,7 +1,7 @@
 // BDSの検証用パック。
 // ブリッジがサーバーコンソールから `scriptevent je2be:req <JSON>` を送り、
 // このパックが処理して `JE2BE_RES <JSON>` をコンソールに出力する。
-import { EffectTypes, ItemStack, system, world, type BlockInventoryComponent, type BlockSignComponent, type Dimension, type ItemBookComponent, type Vector3 } from "@minecraft/server";
+import { EffectTypes, ItemStack, SignSide, system, world, type BlockInventoryComponent, type BlockSignComponent, type Dimension, type ItemBookComponent, type Vector3 } from "@minecraft/server";
 
 interface Request {
   id: number;
@@ -88,6 +88,16 @@ const handlers: Record<string, Handler> = {
     const book = item?.getComponent("minecraft:book") as ItemBookComponent | undefined;
     const raw = book?.rawContents;
     return [pos.join(","), sign?.getText()?.split("\n") ?? book?.contents.map((text, index) => text ?? raw?.[index]?.text) ?? null];
+  })),
+
+  signText: (req) => Object.fromEntries((req.positions as number[][]).map((pos) => {
+    const block = dim(req).getBlock(vec(pos));
+    if (!block) throw Error(`Block is unavailable at ${pos}`);
+    const sign = block.getComponent("minecraft:sign");
+    return [pos.join(","), {
+      type: block.typeId, rotation: block.permutation.getState("ground_sign_direction"), waterlogged: block.isWaterlogged,
+      text: sign ? [sign.getText(SignSide.Front) ?? "", sign.getText(SignSide.Back) ?? "", sign.isWaxed] : null,
+    }];
   })),
 
   entityEffects: (req) => {

@@ -106,12 +106,13 @@ const selectorValue: Check = one(
   obj({kind: lit("scores"), scores: record(range)}), obj({kind: lit("advancements"), advancements: record(one(bool, record(bool)))}),
 );
 const selector = obj({variable: str, arguments: arr(obj({key: str, negated: bool, value: selectorValue}))});
+const blockState = {id: str, states: record(one(str, num, bool))};
 const value = one(
   obj({kind: lit("bool"), value: bool}), obj({kind: lit("number"), value: num}),
   obj({kind: lit("long"), value: x => typeof x === "bigint" && x >= -(1n << 63n) && x < (1n << 63n)}),
   obj({kind: lit("string", "name", "word"), value: str}), obj({kind: lit("selector"), selector}),
   obj({kind: lit("coordinates"), coordinates: arr(obj({kind: lit("absolute", "relative", "local"), value: num}))}),
-  obj({kind: lit("block"), id: str, tag: bool, states: record(str)}, {nbt}),
+  obj({kind: lit("block"), id: str, tag: bool, states: record(str)}, {nbt, bedrockPredicate: obj(blockState), sign: obj({...blockState, mode: lit("replace", "keep", "destroy"), front: str, back: str, waxed: bool})}),
   obj({kind: lit("item"), id: str, tag: bool, components: arr(obj({removed: bool, key: str}, {value: nbt}))}),
   obj({kind: lit("itemPredicate"), id: str, tag: bool, alternatives: arr(arr(obj({key: str, negated: bool}, {op: lit("=", "~"), value: nbt})))}),
   obj({kind: lit("nbt"), value: nbt}),

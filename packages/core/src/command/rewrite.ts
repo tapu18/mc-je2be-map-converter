@@ -9,6 +9,7 @@ import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placem
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
+import { compileSignPlacement } from "../features/text/sign.ts";
 import { rewriteSound } from "../features/sound/rewrite.ts";
 import type { BlockDefaults } from "../java/world.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
@@ -551,6 +552,15 @@ function rewrite(source: string, ctx: RewriteContext, terminalOnly: boolean): Re
 
 function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteContext, start: number): RewriteResult {
   const ed = new Editor(ir.source);
+  const sign = compileSignPlacement(ir.command, ctx);
+  if (sign) {
+    if ("reason" in sign) ed.unsupported(sign.reason);
+    else {
+      ed.unsupported("看板の文の配置にはランタイムが必要");
+      sign.warnings.forEach(warning => ed.warn(warning));
+    }
+    return { status: "unsupported", issues: ed.issues };
+  }
   for (const step of ir.context) checkExecuteStep(step.kind, step.nodes, ed);
   if (ir.command) {
     const handler = Object.hasOwn(COMMANDS, ir.command.name) ? COMMANDS[ir.command.name] : undefined;

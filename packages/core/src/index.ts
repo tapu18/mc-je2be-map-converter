@@ -8,6 +8,7 @@ export * from "./mappings/mappings.ts";
 export * from "./command/index.ts";
 
 export * from "./runtime/index.ts";
+export { prepareSignPlacement } from "./features/text/sign.ts";
 
 export * from "./runtime/scores.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";
