@@ -38,14 +38,14 @@ def function_lines(text):
 def pack_format(z, prefix):
     try:
         pack = json.loads(z.read(prefix + "pack.mcmeta").decode("utf-8-sig")).get("pack", {})
-        def version(value):
+        def version(value, missing_minor=None):
             if type(value) is int and value >= 0:
-                return [value, 0]
-            if isinstance(value, list) and len(value) == 2 and all(type(x) is int and x >= 0 for x in value):
-                return value
+                return [value, missing_minor if missing_minor is not None else 0]
+            if isinstance(value, list) and (len(value) == 2 or (len(value) == 1 and missing_minor is not None)) and all(type(x) is int and x >= 0 for x in value):
+                return [value[0], value[1] if len(value) == 2 else missing_minor]
             return None
         if "min_format" in pack or "max_format" in pack:
-            lo, hi = version(pack.get("min_format")), version(pack.get("max_format"))
+            lo, hi = version(pack.get("min_format"), 0), version(pack.get("max_format"), 2147483647)
         elif "supported_formats" in pack:
             supported = pack["supported_formats"]
             if isinstance(supported, list) and len(supported) == 2:

@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  assessText, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareSignPlacement, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  assessText, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareSignPlacement, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -86,10 +86,10 @@ type Consumer = false | "success" | "result";
 /**
  * In the launcher callback, delegated commands run at the next writable phase, so a later runtime read would see the
  * world before them (#364). A chain whose runtime reads entities after a delegation moves whole to the writable phase,
- * where delegations run synchronously (#370). Block reads await #400.
+ * where delegations run synchronously (#370, #400). Other block reads remain unsupported.
  */
-export const readAfterDelegation = "#400 待ち: 委譲したブロックの書き込みの後に、ランタイムがブロックを読む";
-export const deferredReads = "委譲したエンティティの変化を後ろの命令が読むため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const readAfterDelegation = "委譲したブロックの書き込みの後に、未対応のブロック読み取りがある";
+export const deferredReads = "ワールドの読み取りに書き込み可能な段階が必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredNbt = "看板の配置、NBT の更新または装備の照合に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 
 type Nodes = CommandIR["context"][number]["nodes"];
@@ -118,6 +118,7 @@ const forks = (step: CommandIR["context"][number]) => (step.kind === "on" && ste
 // Mirror the production host's capabilities. Java block reads, loaded checks and heightmaps are not available.
 const unavailable = () => ({success: false, error: "conversion host"} as const);
 const host: ExecutionHost = {
+  nativeBlockConditions: true,
   entities: () => [], relatedEntities: () => [], readBlock: () => undefined,
   writeEntityTransform: unavailable, blockNbtStore: unavailable, matchBlock: () => undefined,
 };
@@ -134,12 +135,12 @@ export function compileRuntimeChain(
   const delegates = new Map<string, string>();
   // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
   const delegated: Writes = { entities: false, blocks: false };
-  // Set once a runtime read would observe a delegated entity write (#370).
+  // Entity reads after writes (#370), or native block predicates (#400), require a writable phase.
   let deferred = false;
   // Set once a delegated command's success is consumed later (#93 decision 2).
   let successDeferred = false;
   let nbtDeferred = false;
-  /** Defer the chain for entity reads; block reads remain unsupported. */
+  /** Block predicates use synchronous BE delegates; other block reads remain unsupported. */
   const read = (nodes: Nodes, blocks: boolean) => {
     const seen = readsWorld(nodes, blocks, delegated);
     if (seen.blocks) return readAfterDelegation;
@@ -155,9 +156,9 @@ export function compileRuntimeChain(
     const converted = rewriteNativeCommand(source, ctx);
     return converted.status === "unchanged" || converted.status === "rewritten" ? converted.command : undefined;
   };
-  const unsupportedStep = (ir: CommandIR) => ir.context.find(step => !compileModifier(step, host)
-    || ((step.kind === "if" || step.kind === "unless") && ["block", "blocks"].includes(step.nodes[0]?.name ?? "") &&
-      !(step.nodes[2]?.value?.kind === "block" && step.nodes[2].value.bedrockPredicate)));
+  const isBlockCondition = (step: CommandIR["context"][number]) =>
+    ["if", "unless"].includes(step.kind) && ["block", "blocks"].includes(step.nodes[0]?.name ?? "");
+  const unsupportedStep = (ir: CommandIR) => ir.context.find(step => !compileModifier(step, host));
 
   function assess(
     ir: CommandIR,
@@ -171,6 +172,15 @@ export function compileRuntimeChain(
     for (const step of ir.context) {
       const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
       if (rejection) return rejection;
+    }
+    for (const step of ir.context.filter(isBlockCondition)) {
+      if (!ir.command) return "末尾のブロック条件の結果の値は BE から得られない";
+      const source = nativeBlockConditionSource(step, ir.source);
+      const translated = rewriteCommand(source, ctx);
+      if (translated.status !== "rewritten" && translated.status !== "unchanged") return "ブロック条件を BE コマンドに変換できない";
+      delegates.set(source, `${translated.command} run gamerule commandblockoutput`);
+      // BE runCommand is unavailable in the custom command callback, even before any write.
+      deferred = true;
     }
     const unsupported = unsupportedStep(ir);
     if (unsupported) return `ランタイムで未対応の execute ${unsupported.kind} ${unsupported.nodes[0]?.name ?? ""}`.trimEnd();
@@ -193,7 +203,7 @@ export function compileRuntimeChain(
     for (const step of ir.context.slice(from)) {
       if (step.kind === "store" && ["entity", "block"].includes(step.nodes[1]?.name ?? "")) deferred = nbtDeferred = true;
       if (step.kind === "on" && delegated.entities) deferred = true;
-      const reason = read(step.nodes, step.kind === "if" || step.kind === "unless");
+      const reason = read(step.nodes, !isBlockCondition(step) && (step.kind === "if" || step.kind === "unless"));
       if (reason) return reason;
       if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "function") {
         // `if function` passes on a nonzero return value, which a delegation gives exactly when it succeeds.
