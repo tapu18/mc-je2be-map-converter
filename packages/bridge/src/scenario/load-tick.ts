@@ -33,7 +33,7 @@ const probe = system.runInterval(() => {
  * one in which a converted command block launched the runtime, since BE loads its chunk later than Java starts (the
  * scenario must keep its tick function idle until then). Sample in the runtime tick that follows the N-th such launch,
  * after projecting the scores its command blocks left pending and running the chains they moved after the command
- * blocks (#236, #370), before `schedule` and the tick function: the state at the end of Java's tick N.
+ * blocks (#236, #370), before the tick function and `schedule`: the state at the end of Java's tick N.
  */
 export function runBedrockTickEnd(scenario: Scenario, javaVersion: string): Promise<{ state: NormalizedState; log: string[] }> {
   return runConvertedProbe(scenario, javaVersion, ticks => `

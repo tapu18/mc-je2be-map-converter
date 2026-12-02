@@ -108,12 +108,12 @@ it("restores scores, a multi-chunk storage value and a pending schedule across g
   await expect.poll(async () => (await clock(bds!))["#later"], {timeout: 30_000}).toBeDefined();
   const second = await clock(bds);
   expect(second["#restored"]).toBeGreaterThanOrEqual(first["#tick"]!);
-  // A schedule made during the first load runs in tick 100, before the tick tag adds the 100th tick.
-  expect(second).toMatchObject({"#loads": 2, "#big": BIG, "#later": 99});
+  // A schedule made during the first load runs in tick 100, after the tick tag adds the 100th tick.
+  expect(second).toMatchObject({"#loads": 2, "#big": BIG, "#later": 100});
 
   bds = await bds.restart();
   await tickAbove(bds, second["#tick"]!);
-  expect(await clock(bds)).toMatchObject({"#loads": 3, "#big": BIG, "#later": 99});
+  expect(await clock(bds)).toMatchObject({"#loads": 3, "#big": BIG, "#later": 100});
   expect(runtimeLog(bds)).toEqual([]);
 });
 
