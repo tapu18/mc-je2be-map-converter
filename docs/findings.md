@@ -938,3 +938,11 @@ Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象
 Java 26.3 と BDS 1.26.66.1 で、種類・個数の異なる落下アイテム4個体を生成し、30 tick 後に同じセレクタで照合した。リンゴの ID と個数3を同時に指定すると1個体、その条件を否定すると3個体が一致した。個数を int の `3` から byte の `3b` に変えると一致は0個体だった。`OnGround:1b` には地面の3個体が一致し、その否定には落下中の1個体が一致した。BDS は生成パックの ID 対応表、`EntityItemComponent.itemStack`、`Entity.isOnGround` を使った。
 
 [Java の観測値](../packages/bridge/src/scenario/entity-nbt-selector.java.json)を [フェイクホスト](../packages/bridge/src/runtime-nbt-selector.data.test.ts)と [実機テスト](../packages/runtime-host/src/entity-nbt-selector.servers.test.ts)で照合した。記録を更新するには `JE2BE_RECORD=1 npx vitest run --config vitest.servers.config.ts packages/runtime-host/src/entity-nbt-selector.servers.test.ts` を使う。
+
+## marker の代替と仮想 NBT（#484）
+
+[marker の実機テスト](../poc/marker/marker.servers.test.ts)（Java 26.3、BDS 1.26.66.1）。Java の marker ではルートの `width`・`height` が残らず、`data` の中に置くとショート・フロートの型を保った。
+
+BDS ではランタイムのみの仮想個体、カスタム個体、防具立てを各300体で比較した。3案ともホストから Java 型を返して既存のランタイムで選択でき、`execute as … at @s` は個体 ID・位置・ディメンションを引き継いだ。BE の `minecraft:marker` 指定で3案とも選択できなかった。ネイティブの `as`・`at`・`as … at @s` は、カスタム個体と防具立てで型とタグを書き換えると動いた。仮想個体は、BE に対するタグだけの選択でも見つからなかった。
+
+カスタム個体は `getAABB()` の各軸の半寸法が約0.0025ブロックで、空中から10 tick 後も高さを保った。不可視効果付き防具立ては衝突範囲に幅・高さがあり、落下した。通常の防具立ては変換した防具立てと同じ BE 型で選択された。仮想個体ではワールド側、他の2案では個体側の動的プロパティを使い、正常停止・再起動の後に各案1体の Java UUID と更新済みの型付き `data` を読み戻せた。[300体の計測値](../poc/marker/results.json)と[未承認の提案](proposals/marker.md)を参照。
