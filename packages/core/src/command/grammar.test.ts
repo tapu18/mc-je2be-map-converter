@@ -54,7 +54,7 @@ describe("versioned command grammar selection", () => {
 
 describe("pack format ranges", () => {
   it.each([
-    [{ pack: { min_format: 107, max_format: 121 } }, { min: [107, 0], max: [121, 0] }],
+    [{ pack: { min_format: 107, max_format: 121 } }, { min: [107, 0], max: [121, 2147483647] }],
     [{ pack: { min_format: [107, 1], max_format: [121, 2] } }, { min: [107, 1], max: [121, 2] }],
     [{ pack: { pack_format: 41 } }, { min: [41, 0], max: [41, 0] }],
     [{ pack: { pack_format: 41, supported_formats: [41, 71] } }, { min: [41, 0], max: [71, 0] }],

@@ -936,6 +936,18 @@ Java 26.3 で3室を操作すると、対照は元の位置に留まり、対象
 
 変換後の BDS 1.26.66.1 では防具立てが召喚されず、全室の進行と鍵消費は0、扉は閉じたままだった。検証パックで床に置いた正しい鍵も残り、段階は3だった。変換レポートはコマンドブロック19本のうち18本を未対応とし、`summon`、`NoGravity`、`execute if entity`、`kill` の診断を出した。配置済みの `text_display` と `interaction` は合計6体が省かれた。差分ごとの追跡先は [#407](https://github.com/tapu18/mc-je2be-map-converter/issues/407) に記録した。
 
+## pack.mcmeta の minor を省略した範囲端点（#432）
+
+Java 26.3 で `packages/bridge/src/pack-format.servers.test.ts` を実行。合成パックを新規ワールドへ入れ、各関数による storage 書き込みとメタデータ警告を確認した。
+
+- `min_format: [107, 1], max_format: 107` はメタデータのフォールバックなしで読み込まれ、関数が動く。
+- `pack_format: 121, min_format: [107, 1], max_format: [999]` も同様。`max_format: [107]` も有効。
+- 上限の minor 省略は 0 ではなく全 minor を含む。整数 `107` と `[107]` の両方で、下限 `[107, 2147483647]` まで警告なしで受理された。下限 `108`・上限 `107` の逆転エラーでは上限が `107.*` と表示された。この範囲を読み取る実装では全 Java int minor の上限を `2147483647` で表す。
+- 下限 `[121]`・上限 `[121, 0]` は警告なしで関数が動く。下限の minor 省略は 0 として扱える。
+- 対照の下限 `[107, 1]`・上限 `[107, 0]` は `Pack min_format (107.1) is greater than max_format (107.0)` の警告が出る。ただし Java は `attempting fallback type` の後にパックを読み込み、関数も動く。したがって関数の実行成功だけでは範囲が有効とは判定できない。テストは逆転した2パックだけが警告を出すことも確認する。
+
+原本のマップは変更せず、実機テストは公開可能な合成パックのみを使う。TypeScript とコーパス用 Python の同じ表による検証は `tools/pack-format.test.ts`。
+
 ## 変換済みワールドの beta Script API 依存（#499）
 
 2026-12-02、`89e11a9` の [変換 CLI 実機テスト](../packages/bridge/src/convert-cli.servers.test.ts) を Java 26.3 と BDS 1.26.66.1 で実行し、1 件成功した。`JE2BE_ACCEPTANCE_ARTIFACTS` で保存した `fixture.mcworld` の `je2be_init` は `@minecraft/server` の `2.12.0-beta` を要求していた。各 Linux BDS の新しいワールドディレクトリへ同じアーカイブを展開し、ブリッジパックを追加せずに起動した。3 版とも `Experiment(s) active: gtst` が出た。起動後にコンソールで `scoreboard players list kept` を実行した。
