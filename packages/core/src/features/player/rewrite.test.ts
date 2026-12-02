@@ -1,0 +1,47 @@
+import { expect, it } from "vitest";
+import { CommandParser, type CommandTreeNode } from "../../command/parser.ts";
+import { MappingLookup } from "../../mappings/mappings.ts";
+import { rewriteCommand } from "../../command/rewrite.ts";
+
+const literal = (children: Record<string, CommandTreeNode> = {}, executable = true): CommandTreeNode => ({type: "literal", executable, children});
+const argument = (parser: string, children: Record<string, CommandTreeNode> = {}, executable = true): CommandTreeNode => ({type: "argument", parser, executable, children});
+const tree: CommandTreeNode = {type: "root", children: {
+  clear: literal({targets: argument("minecraft:entity", {item: argument("minecraft:item_predicate", {maxCount: argument("brigadier:integer")})})}),
+  experience: literal(Object.fromEntries(["add", "set"].map(action => [action, literal({target: argument("minecraft:entity", {amount: argument("brigadier:integer", {levels: literal(), points: literal()})}, false)}, false)])), false),
+  xp: {type: "literal", redirect: ["experience"]},
+  spawnpoint: literal({targets: argument("minecraft:entity", {pos: argument("minecraft:block_pos", {rotation: argument("minecraft:rotation")})})}),
+}};
+const ctx = {
+  parser: new CommandParser(tree, {version: "26.3", textFormat: "snbt"}),
+  mappings: new MappingLookup({schemaVersion: 1, source: {repository: "test", revision: "test", javaVersion: "26.3", bedrockVersion: "test", sha256: {}}, blocks: [], items: [
+    {javaId: "minecraft:diamond_sword", bedrockId: "minecraft:diamond_sword"},
+    {javaId: "minecraft:red_wool", bedrockId: "minecraft:wool", data: 14},
+  ]}),
+  blockDefaults: () => undefined,
+};
+const rw = (source: string) => rewriteCommand(source, ctx);
+
+it("preserves rewritten selectors while moving the experience amount before its target", () => {
+  expect(rw("experience add @a[distance=..3] 12 points")).toMatchObject({command: "xp 12 @a[r=3]"});
+  expect(rw("xp add @s -3 levels")).toMatchObject({command: "xp -3L @s"});
+  expect(rw("experience add @s -3 points")).toMatchObject({status: "unsupported"});
+  expect(rw("experience set @s 0 levels")).toMatchObject({status: "unsupported"});
+});
+
+it("clears all durability values unless the item mapping specifies a data variant", () => {
+  expect(rw("clear @a[distance=..3] diamond_sword 2")).toMatchObject({command: "clear @a[r=3] minecraft:diamond_sword -1 2"});
+  expect(rw("clear @s red_wool")).toMatchObject({command: "clear @s minecraft:wool 14 -1"});
+  expect(rw("clear @s diamond_sword 0")).toMatchObject({command: "clear @s minecraft:diamond_sword -1 0"});
+});
+
+it("diagnoses component, wildcard, tag and missing-item predicates", () => {
+  for (const item of ["diamond_sword[damage=1]", "*", "#minecraft:logs", "unknown"]) {
+    expect(rw(`clear @s ${item}`)).toMatchObject({status: "unsupported"});
+  }
+});
+
+it("makes spawnpoint defaults explicit and warns when dropping rotation", () => {
+  expect(rw("spawnpoint")).toMatchObject({command: "spawnpoint @s ~ ~ ~"});
+  expect(rw("spawnpoint @a[distance=..3]")).toMatchObject({command: "spawnpoint @a[r=3] ~ ~ ~"});
+  expect(rw("spawnpoint @s 1 2 3 90 0")).toMatchObject({command: "spawnpoint @s 1 2 3", issues: [{severity: "warning"}]});
+});

@@ -1,15 +1,16 @@
 // 代表マップを組み立て、初期状態を変換して同じ操作を両版で再現する。
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MappingTables } from "@je2be/core";
 import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
-import type { JavaServer } from "../java.ts";
+import { JavaServer } from "../java.ts";
 import { repoRoot } from "../paths.ts";
 import { bedrockButton, geyserBlockMapper, javaButton, type PlaytestButton, type PlaytestStep } from "../playtest.ts";
 import { waitBedrockTicks } from "../poc-kit.ts";
 import { rewriteResources } from "../rewrite-resources.ts";
+import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "../simulated-player.ts";
 import { assessComparison } from "../scenario/compare.ts";
 import { loadScenarioDatapack, startScenarioJava } from "../scenario/datapack.ts";
 import { minimalBlockMapper } from "../scenario/normalize.ts";
@@ -48,6 +49,9 @@ export interface Section {
 }
 
 export interface RepresentativeMap {
+  /** プレイヤー操作が必要な区画では承認済み Carpet を使う (#458)。 */
+  carpet?: boolean;
+  players?: string[];
   spawn: Vec3;
   setup: string[];
   sections: Section[];
@@ -59,6 +63,7 @@ function validate(map: RepresentativeMap): void {
   if (!map.sections.length || new Set(map.sections.map((s) => s.id)).size !== map.sections.length) {
     throw new Error("区画 ID は重複なく1つ以上指定してください");
   }
+  if (map.players?.length && !map.carpet) throw new Error("試験プレイヤーには Carpet が必要です");
   const loaded = ([x, y, z]: Vec3) => [x, y, z].every(Number.isInteger) && x >= 0 && x <= 63 && z >= 0 && z <= 63 && y >= -64 && y <= 319;
   if (!loaded(map.spawn)) throw new Error("スポーン位置が読み込み範囲外です");
   for (const [index, section] of map.sections.entries()) {
@@ -142,9 +147,10 @@ async function play(section: Section, driver: Driver): Promise<Reading[]> {
 async function recordJava(map: RepresentativeMap, source: string, datapack: ScenarioDatapack) {
   const log: string[] = [];
   const sections: { id: string; checkpoints: Reading[] }[] = [];
-  let java = await startScenarioJava(datapack);
+  let java = await startScenarioJava(datapack, undefined, map.carpet ? JavaServer.startCarpet : JavaServer.start);
   try {
     await java.exec("tick freeze");
+    for (const name of map.players ?? []) await java.spawnFakePlayer(name, map.spawn);
     await javaAction(java, { run: `setworldspawn ${map.spawn.join(" ")}` }, log);
     for (const run of [...map.setup, ...map.sections.flatMap((s) => s.setup)]) await javaAction(java, { run }, log);
     await loadScenarioDatapack(java, datapack, log);
@@ -163,6 +169,7 @@ async function recordJava(map: RepresentativeMap, source: string, datapack: Scen
       restart: async () => {
         java = await java.restart();
         await java.exec("tick freeze");
+        for (const name of map.players ?? []) await java.spawnFakePlayer(name, map.spawn);
       },
       input: (input) => input.java(java),
       read: async (checkpoint) => ({
@@ -206,9 +213,12 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
     execFileSync(process.execPath, [
       join(repoRoot, "packages/converter/src/cli.ts"), "convert", source, "--out", world,
     ], { encoding: "utf8", timeout: 600_000 });
-    let bds = await BedrockServer.start({ world, worldSettings: "preserve" });
+    const playerPack = map.players?.length ? createSimulatedPlayerPack(map.players, true) : undefined;
+    let bds!: BedrockServer;
     try {
+      bds = await BedrockServer.start({ world, worldSettings: "preserve", ...(playerPack ? { behaviorPacks: [playerPack] } : {}) });
       await bds.waitForLog((line) => line.includes(INIT_LOG_MARK), 30_000, "init pack");
+      if (map.players?.length) await spawnSimulatedPlayers(bds, map.players, true);
       const driver: Driver = {
         setButton: async (button, pressed) => {
           const command = `setblock ${button.pos.join(" ")} ${bedrockButton(button, pressed)}`;
@@ -216,7 +226,10 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
           if (!result.ok) throw new Error(`bedrock: ${command}: ${result.error}`);
         },
         wait: (ticks) => waitBedrockTicks(bds, ticks),
-        restart: async () => { bds = await bds.restart(); },
+        restart: async () => {
+          bds = await bds.restart();
+          if (map.players?.length) await spawnSimulatedPlayers(bds, map.players, true);
+        },
         input: (input) => input.bedrock(bds),
         read: async (checkpoint) => ({
           ...await observeBedrock(bds, checkpoint.observe, (id, states) => geyser(id, states) ?? minimalBlockMapper(id, states)),
@@ -234,7 +247,8 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
         compared.push({ id: section.id, status, checkpoints: comparisons });
       }
     } finally {
-      await bds.stop();
+      try { await bds?.stop(); }
+      finally { if (playerPack) rmSync(playerPack, { recursive: true, force: true }); }
     }
   }
   const result = { sections: [...compared, ...pending], elapsedMs: Math.round(performance.now() - started) };

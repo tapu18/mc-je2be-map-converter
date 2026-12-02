@@ -1,7 +1,7 @@
 # 文書の索引
 
 - [設計の正本](design.md)、[初期の検討履歴](design-notes.md)、[ランタイム構造](runtime-architecture.md)
-- [実測結果](findings.md)、[シナリオ](scenarios.md)、[PoC](poc.md)
+- [実測結果の分類](findings.md)、[シナリオ](scenarios.md)、[PoC](poc.md)
 - [役割（所有者・PM・worker）](roles.md)、[開発の進め方](workflow.md)、[agent-runner](agent-runner.md)
 - コマンド: [検証と警告](command-validation.md)、[版別文法](command-versions.md)
 - 配布マップ: [静的出力可否](static-coverage.md)、[追加調査](corpus-survey.md)、[パターン](corpus-patterns.md)、[成否を後段が使う委譲（#168）](research/success-consumers.md)、[マクロ行の型紙化（#349）](research/macro-template-coverage.md)、[NBT 付きの summon のキー（#357）](research/summon-nbt.md)、[data entity の対象と NBT パス（#379）](research/data-entity-nbt.md)、[コマンドで置くブロックエンティティと data block（#483）](research/block-entity-nbt.md)

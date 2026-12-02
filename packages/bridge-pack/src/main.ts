@@ -51,6 +51,36 @@ const handlers: Record<string, Handler> = {
     return { id: entity.id };
   },
 
+  worldSpawn: () => {
+    const p = world.getDefaultSpawnLocation();
+    return [p.x, p.y, p.z];
+  },
+
+  playerResetSpawn: (req) => {
+    for (const name of req.names as string[]) {
+      const player = world.getAllPlayers().find(p => p.name === name);
+      if (!player) throw new Error(`Missing player: ${name}`);
+      player.setSpawnPoint();
+    }
+    return true;
+  },
+
+  playerState: (req) => Object.fromEntries((req.names as string[]).map(name => {
+    const player = world.getAllPlayers().find(p => p.name === name);
+    if (!player) throw new Error(`Missing player: ${name}`);
+    const inventory: Record<string, number> = {};
+    const slots = [];
+    const container = player.getComponent("minecraft:inventory")!.container!;
+    for (let slot = 0; slot < container.size; slot++) {
+      const item = container.getItem(slot);
+      if (item) inventory[item.typeId] = (inventory[item.typeId] ?? 0) + item.amount;
+      if (item && req.details) slots.push({slot, id: item.typeId, count: item.amount, name: item.nameTag ?? "", lore: item.getLore()});
+    }
+    const spawn = player.getSpawnPoint();
+    return [name, {inventory: Object.fromEntries(Object.entries(inventory).sort()), level: player.level, points: player.xpEarnedAtCurrentLevel, spawn: spawn ? [spawn.x, spawn.y, spawn.z] : null,
+      ...(req.details ? { slots, gameMode: player.getGameMode() } : {})}];
+  })),
+
   scores: () =>
     world.scoreboard.getObjectives().map((o) => ({
       objective: o.id,

@@ -112,6 +112,15 @@ describe("scenario normalize/compare", () => {
       .toMatchObject({ passed: true, required: { "known-difference": 1 } });
   });
 
+  it("compares player fields separately and requires a missing player observation", () => {
+    const p = {inventory: {"minecraft:diamond": 5}, level: 3, points: 2, spawn: null};
+    const java = {players: {Probe: p}, worldSpawn: [1, 2, 3] as [number, number, number]};
+    const bedrock = {players: {Probe: {...p, level: 4, inventory: {"minecraft:diamond": 3}}}, worldSpawn: [1, 3, 3] as [number, number, number]};
+    expect(compareStates(java, bedrock).diffs.map(d => d.path)).toEqual(["players.Probe.inventory", "players.Probe.level", "worldSpawn"]);
+    expect(assessComparison(java, bedrock, ["players.Probe"], {"players.Probe.level": "known"}).passed).toBe(false);
+    expect(assessComparison(java, {}, ["players.Probe"]).required.missing).toBe(1);
+  });
+
   it("formats Java block states in a stable order", () => {
     expect(javaBlockString("minecraft:oak_stairs", { half: "top", facing: "east" })).toBe("minecraft:oak_stairs[facing=east,half=top]");
     expect(minimalBlockMapper("minecraft:stone", {})).toBeUndefined();

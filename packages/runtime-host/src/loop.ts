@@ -31,14 +31,14 @@ export function runFunctionTag(runtime: RuntimeSession, id: string): void {
   ]}});
 }
 
-/** Run one game tick of the runtime: pending scores, queued chains, schedule, then the tick tag. */
+/** Run one game tick of the runtime: pending scores, queued chains, tick tag, then schedule. */
 export function runTick(runtime: RuntimeSession): void {
   // Project pending launcher scores, then run chains moved after this tick's command blocks
-  // (#93 decision 2), before schedule and the tick tag.
+  // (#93 decision 2), before the tick tag and schedule.
   runtime.syncScores();
   runtime.runQueuedChains();
-  if (runtime.state.functions.size) for (const {ir} of scheduledFunctionCalls(runtime.state)) executeOrThrow(runtime, ir);
   runFunctionTag(runtime, "minecraft:tick");
+  if (runtime.state.functions.size) for (const {ir} of scheduledFunctionCalls(runtime.state)) executeOrThrow(runtime, ir);
 }
 
 /** Run every tick until a tick throws, then halt the session and stop the interval. */

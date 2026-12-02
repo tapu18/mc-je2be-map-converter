@@ -82,8 +82,5 @@
   "requiredObservations": [
     "scores.door",
     "storage.m2:door"
-  ],
-  "knownDiffs": {
-    "storage.m2:door.log": "BE のランタイムは期限の来た schedule を tick 関数より前に動かすが、Java は tick 関数の後に動かす。load で予約した pulse が1回分早い tick 関数の前に動き、記録の順序と tick 番号がずれる（#440）"
-  }
+  ]
 }

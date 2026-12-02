@@ -124,6 +124,9 @@ jobs:
   result:
     name: servers / result
     needs: [plan, servers]
+    permissions:
+      contents: read
+      actions: read
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -136,3 +139,14 @@ jobs:
           if [[ "$PLAN_RESULT" != success ]]; then exit 1; fi
           if [[ "$HAS_JOBS" == true && "$SERVERS_RESULT" == success ]] || [[ "$HAS_JOBS" == false && "$SERVERS_RESULT" == skipped ]]; then exit 0; fi
           exit 1
+      - uses: actions/checkout@v4
+        if: always()
+      - uses: actions/setup-node@v4
+        if: always()
+        with:
+          node-version: 24
+      - name: 実機ジョブの12分目安を監視
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/server-test-duration.ts

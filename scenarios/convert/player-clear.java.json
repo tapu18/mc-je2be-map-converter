@@ -1,0 +1,73 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "result": {
+        "#limited": 3,
+        "#limited_success": 1,
+        "#absent_success": 0,
+        "#zero_success": 1,
+        "#zero": 5,
+        "#absent": 0
+      }
+    },
+    "players": {
+      "Self": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "All": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "Item": {
+        "inventory": {
+          "minecraft:stone": 3
+        },
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "Limited": {
+        "inventory": {
+          "minecraft:diamond": 3,
+          "minecraft:stone": 3
+        },
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "Zero": {
+        "inventory": {
+          "minecraft:diamond": 5,
+          "minecraft:stone": 3
+        },
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "Absent": {
+        "inventory": {
+          "minecraft:diamond": 5,
+          "minecraft:stone": 3
+        },
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "Filtered": {
+        "inventory": {
+          "minecraft:diamond": 5,
+          "minecraft:stone": 3
+        },
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      }
+    }
+  }
+}

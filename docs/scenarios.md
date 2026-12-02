@@ -114,3 +114,11 @@ JE2BE_RECORD=1 npm run scenarios:record                                         
 `JE2BE_JAVA_VERSION=1.20.6 JE2BE_RECORD=1 npm run scenarios:record -- -t 'scenario (datapack|scores)/.*java'` のように版を指定すると、`<名前>.java.1.20.6.json` に記録する。`JE2BE_RECORD` を省くとその版の記録と照合する。既定版の記録と BE の比較は従来の `.java.json` を使う。版別実行では Java のテストだけを選ぶ。
 
 `execute-zero-observations.java*.json` は通常のシナリオ形式ではなく、#220 の保存 NBT とコマンド応答の実測記録である。`JE2BE_JAVA_VERSION=1.20.6 JE2BE_RECORD=1 npx vitest run --config vitest.servers.config.ts packages/bridge/src/execute-zero.servers.test.ts` で版別に記録し、`JE2BE_RECORD` を外して照合する。既定版は `JE2BE_JAVA_VERSION` も省く。旧版には上記 `setup:grammars` が必要。
+
+### 試験プレイヤーとワールドのスポーン（#358）
+
+`players: ["Probe"]` を指定すると Java は固定版 Carpet の偽プレイヤー、BE は GameTest の試験プレイヤーを生成する。位置は 8.5 -59 8.5。Java の setup 前、BE の setup/play 前に生成し、GameTest が自動設定する個人リスポーン地点は API で解除する。旧版 Java の実行や Vanilla/Carpet の同値性比較には使わない。
+
+`observe.players` に名前を指定すると、アイテム ID ごとの合計所持数、レベル、そのレベル内の経験値ポイント、保存された個人リスポーン座標を比較する。`observe.worldSpawn: true` はワールドのスポーン座標を比較する。向き・ディメンション・死亡後の実際の復活位置はこの観測の対象外。
+
+変換シナリオのプレイヤー状態は `play` 内で初期化する。Java のプレイヤーデータを BE の試験プレイヤーに引き継ぐ機能ではない。例は `convert/player-clear`、`player-experience`、`player-spawnpoint`。

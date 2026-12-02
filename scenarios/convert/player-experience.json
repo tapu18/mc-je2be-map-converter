@@ -1,0 +1,122 @@
+{
+  "description": "player-experience：変換した命令を両版の試験プレイヤーで実行し、所持品・経験値・保存リスポーン位置を照合する",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add result dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "experience add Points 12 points",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "experience add Default 12"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "experience add Levels 8 levels"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "experience add Negative 8 levels"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "experience add Negative -3 levels"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "experience set SetLevels 5 levels"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "experience set SetPoints 4 points"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "players": [
+      "Points",
+      "Default",
+      "Levels",
+      "Negative",
+      "SetLevels",
+      "SetPoints"
+    ]
+  },
+  "requiredObservations": [
+    "players.Points",
+    "players.Default",
+    "players.Levels",
+    "players.Negative",
+    "players.SetLevels",
+    "players.SetPoints"
+  ],
+  "players": [
+    "Points",
+    "Default",
+    "Levels",
+    "Negative",
+    "SetLevels",
+    "SetPoints"
+  ],
+  "knownDiffs": {
+    "players.SetLevels.level": "BE の xp は加算のみ。experience set levels は未対応と診断し、実行しない",
+    "players.SetPoints.points": "BE の xp は加算のみ。experience set points は未対応と診断し、実行しない"
+  }
+}

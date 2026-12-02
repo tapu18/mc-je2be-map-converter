@@ -7,11 +7,11 @@
     "scoreboard players set #b v 5",
     "scoreboard players set #c v 3",
     "setblock 20 -60 20 minecraft:stone",
-    "setblock 21 -60 20 minecraft:dirt",
+    "setblock 21 -60 20 minecraft:iron_block",
     "setblock 20 -60 24 minecraft:stone",
-    "setblock 21 -60 24 minecraft:dirt",
+    "setblock 21 -60 24 minecraft:iron_block",
     "setblock 20 -60 28 minecraft:stone",
-    "setblock 21 -60 28 minecraft:dirt",
+    "setblock 21 -60 28 minecraft:iron_block",
     "setblock 22 -60 28 minecraft:gold_block",
     "setblock 20 -60 32 minecraft:stone",
     "setblock 21 -60 32 minecraft:gold_block",
@@ -360,7 +360,7 @@
           ],
           "kind": "chain",
           "facing": "south",
-          "command": "execute if block 20 -60 20 minecraft:dirt run scoreboard players set if_block_mismatch r 1"
+          "command": "execute if block 20 -60 20 minecraft:iron_block run scoreboard players set if_block_mismatch r 1"
         },
         {
           "pos": [
@@ -470,7 +470,7 @@
           ],
           "kind": "chain",
           "facing": "south",
-          "command": "execute unless block 20 -60 20 minecraft:dirt run scoreboard players set unless_block_mismatch r 1"
+          "command": "execute unless block 20 -60 20 minecraft:iron_block run scoreboard players set unless_block_mismatch r 1"
         },
         {
           "pos": [

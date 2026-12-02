@@ -3,6 +3,21 @@ import { expect, it } from "vitest";
 import { CommandParser, executeCommand, nbtToPlain, RuntimeState, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { paths } from "./paths.ts";
 
+it("executes storage-forms and matches Java's values, command results and success flags", () => {
+  const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
+  const scenario = JSON.parse(readFileSync(new URL("../../../scenarios/datapack/storage-forms.json", import.meta.url), "utf8"));
+  const expected = JSON.parse(readFileSync(new URL("../../../scenarios/datapack/storage-forms.java.json", import.meta.url), "utf8"));
+  const state = new RuntimeState();
+  const parse = (line: string) => {
+    const parsed = parser.parse(line);
+    if (!parsed.ok) throw new Error(`${line}: ${parsed.error.message}`);
+    return toCommandIR(line, parsed.nodes);
+  };
+  for (const [id, lines] of Object.entries(scenario.datapack.functions) as [string, string[]][]) state.functions.set(id, lines.map(parse));
+  for (const line of [...scenario.setup, ...scenario.actions.map((a: {run: string}) => a.run)]) executeCommand(state, parse(line));
+  for (const id of scenario.observe.storage) expect(nbtToPlain(state.storage.get(id)), id).toEqual(expected.state.storage[id]);
+});
+
 it("executes storage-paths actions through CommandIR and matches Java's recorded state", () => {
   const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
   const scenario = JSON.parse(readFileSync(new URL("../../../scenarios/datapack/storage-paths.json", import.meta.url), "utf8"));

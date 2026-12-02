@@ -100,7 +100,7 @@ it("projects pending scores before the tick function, which reads the command bl
   ]);
   const projected: (number | undefined)[] = [];
   const runQueuedChains = session.runQueuedChains.bind(session);
-  // runTick runs queued chains after projecting and before schedule and the tick function.
+  // runTick runs queued chains after projecting and before the tick function and schedule.
   session.runQueuedChains = () => { projected.push(score("#block")); runQueuedChains(); };
   for (let tick = 1; tick <= 3; tick++) {
     restricted(() => executeChain(session, writer, launch));

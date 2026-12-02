@@ -32,6 +32,8 @@ export interface Playtest {
   actions: Action[];
   /** 押す順 */
   steps: PlaytestStep[];
+  /** 自動操作に使う試験プレイヤー（元のシナリオと同じ） */
+  players?: Scenario["players"];
   /** 押した後の観測（元のシナリオと同じ。正解データとも比べる） */
   observe: Scenario["observe"];
   requiredObservations: string[];
@@ -121,6 +123,7 @@ export function toPlaytest(s: Scenario): Playtest {
   if (!s.requiredObservations?.length) throw new Error(`${s.id}: requiredObservations がない`);
   return {
     id: s.id, setup: s.setup, ...(s.datapack ? { datapack: s.datapack } : {}), actions: [...s.actions, ...extra], steps,
+    ...(s.players ? {players: s.players} : {}),
     observe: s.observe, requiredObservations: s.requiredObservations, buttonObserve: { blocks: buttons.map((b) => ({ from: b.pos })) },
   };
 }
