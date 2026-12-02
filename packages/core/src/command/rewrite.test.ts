@@ -70,6 +70,9 @@ const tree: CommandTreeNode = {
   type: "root",
   children: {
     say: lit({ children: { message: arg("minecraft:message", { executable: true }) } }),
+    summon: lit({ children: { entity: arg("minecraft:resource", { executable: true, properties: { registry: "minecraft:entity_type" }, children: {
+      pos: arg("minecraft:vec3", { executable: true, children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }),
+    } }) } }),
     kill: lit({ executable: true, children: { targets: arg("minecraft:entity", { executable: true, properties: entities }) } }),
     tag: lit({ children: { targets: arg("minecraft:entity", { properties: entities, children: {
       add: lit({ children: { name: arg("brigadier:string", { executable: true, properties: { type: "word" } }) } }),
@@ -221,6 +224,15 @@ describe("command rewrite", () => {
     expect(rw("give @a stone 2")).toMatchObject({ status: "unchanged", command: "give @a stone 2" });
     expect(rw("scoreboard objectives add t dummy {\"text\":\"Time\"}")).toMatchObject({ command: 'scoreboard objectives add t dummy "Time"' });
     expect(rw('scoreboard objectives add t dummy {"text":"Time","color":"red"}')).toMatchObject({ command: "scoreboard objectives add t dummy", issues: [{ severity: "warning" }] });
+  });
+
+  it("maps summon types and rejects NBT and unmapped types", () => {
+    expect(rw("summon minecraft:end_crystal 4 -60 8")).toMatchObject({ status: "rewritten", command: "summon ender_crystal 4 -60 8" });
+    expect(rw("summon armor_stand")).toMatchObject({ status: "unchanged", command: "summon armor_stand" });
+    expect(rw("execute as @s run summon minecraft:armor_stand ~ ~ ~")).toMatchObject({ command: "execute as @s run summon armor_stand ~ ~ ~" });
+    for (const command of ["summon minecraft:area_effect_cloud", "summon minecraft:item", "summon minecraft:marker", "summon custom:entity", "summon armor_stand ~ ~ ~ {}", 'summon armor_stand ~ ~ ~ {Tags:["probe"]}']) {
+      expect(rw(command), command).toMatchObject({ status: "unsupported" });
+    }
   });
 
   it("keeps kill, tag and teleport, and drops entity and feet from tp facing entity (features/entity)", () => {

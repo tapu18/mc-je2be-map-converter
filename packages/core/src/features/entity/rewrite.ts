@@ -1,4 +1,5 @@
-// kill・tag・teleport（tp）の書き換え（#346）。BE との違いは scenarios/convert/entity-commands で実測する。
+// kill・tag・teleport（tp）・summon の書き換え（#346・#449）。意味の照合は scenarios/convert/。
+import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 import type { ParsedNode } from "../../command/parser.ts";
 
 interface EntityEditor {
@@ -29,4 +30,22 @@ export function rewriteTeleport(nodes: ParsedNode[], ed: EntityEditor): void {
   const facing = nodes[nodes.indexOf(entity) - 1]!;
   ed.replace(facing.end, entity.end, "");
   if (anchor) ed.replace(target.end, anchor.end, "");
+}
+
+// BDS 1.26.66.1 ではセレクタに書けるが summon の引数には書けない種類（rewrite.servers.test.ts）。
+const UNSUMMONABLE = new Set(`
+  area_effect_cloud breeze_wind_charge dragon_fireball ender_pearl eye_of_ender falling_block fireball
+  fishing_bobber item lingering_potion llama_spit ominous_item_spawner painting player shulker_bullet
+  small_fireball trident wither_skull
+`.trim().split(/\s+/).map(id => `minecraft:${id}`));
+
+/** NBT のない召喚。種類の別名はセレクタと同じ対応表を使う。 */
+export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
+  if (arg(nodes, "nbt")) return ed.unsupported("summon の NBT はランタイムで扱う（未実装）");
+  const entity = arg(nodes, "entity");
+  if (entity?.value?.kind !== "resource") return;
+  if (UNSUMMONABLE.has(entity.value.id)) return ed.unsupported(`BE で召喚できない種類 ${entity.value.id}`);
+  const type = bedrockEntityType(entity.value.id);
+  if (!type) return ed.unsupported(`BE に対応のない召喚エンティティ ${entity.value.id}`);
+  ed.replace(entity.start, entity.end, type);
 }

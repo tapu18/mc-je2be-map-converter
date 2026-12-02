@@ -7,7 +7,7 @@
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
-import { rewriteKill, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
+import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
 import { compileSignPlacement } from "../features/text/sign.ts";
 import { rewriteSound } from "../features/sound/rewrite.ts";
@@ -351,6 +351,7 @@ const ok: CommandHandler = () => {};
 const COMMANDS: Record<string, CommandHandler> = {
   say: ok,
   tellraw: ok,
+  summon: (nodes, _head, _ctx, ed) => rewriteSummon(nodes, ed),
   kill: (nodes, _head, _ctx, ed) => rewriteKill(nodes, ed),
   tag: (nodes, _head, _ctx, ed) => rewriteTag(nodes, ed),
   title: (nodes, head, _ctx, ed) => rewriteTitleHead(literals(nodes)[0], head, ed),

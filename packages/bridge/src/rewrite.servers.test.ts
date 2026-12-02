@@ -12,6 +12,11 @@ import { paths } from "./paths.ts";
 
 /** [Java のコマンド, 期待する BE のコマンド] */
 const REWRITTEN: [string, string][] = [
+  // NBT のない summon（#449）
+  ["summon minecraft:armor_stand", "summon armor_stand"],
+  ["summon minecraft:armor_stand 24.25 -60 20.75", "summon armor_stand 24.25 -60 20.75"],
+  ["summon minecraft:end_crystal 40 -59 40", "summon ender_crystal 40 -59 40"],
+  ["execute positioned 20 -60 20 run summon minecraft:armor_stand ^ ^ ^2", "execute positioned 20 -60 20 run summon armor_stand ^ ^ ^2"],
   // セレクタ（F4）
   ["tag @e[type=minecraft:armor_stand,distance=..3,limit=1,sort=nearest] add near", "tag @e[type=armor_stand,r=3,c=1] add near"],
   ["kill @e[tag=a,sort=furthest,limit=2]", "kill @e[tag=a,c=-2]"],
@@ -65,6 +70,7 @@ const REWRITTEN: [string, string][] = [
 
 /** 書き換えずにそのまま BE で受理されるもの */
 const UNCHANGED = [
+  "summon armor_stand ~ ~ ~",
   "gamemode creative",
   "gamemode spectator @a",
   "time set minecraft:noon",
@@ -99,6 +105,12 @@ const UNSUPPORTED = [
   "kill @e[type=minecraft:oak_boat]",
   "tp @s ~ ~ ~ facing entity @p eyes",
   "clone 0 -61 0 1 -61 1 5 -61 5 filtered #minecraft:logs",
+  "summon minecraft:armor_stand ~ ~ ~ {}",
+  'summon minecraft:armor_stand ~ ~ ~ {Tags:["probe"]}',
+  "summon minecraft:marker",
+  "summon minecraft:area_effect_cloud",
+  "summon minecraft:item",
+  "summon minecraft:oak_boat",
   "difficulty",
   "time pause",
   "function ns:f",
@@ -188,6 +200,23 @@ describe("command rewrite against the real grammar and mappings", () => {
     expect(await bds.exec("effect @e[type=pig] clear village_hero")).toMatchObject({ ok: true, result: { successCount: 1 } });
     expect(await bds.exec("effect @e[type=pig] clear village_hero")).toMatchObject({ ok: true, result: { successCount: 0 } });
     expect(await bds.exec("effect @e[type=pig] clear")).toMatchObject({ ok: true, result: { successCount: 1 } });
+  });
+
+  it("checks mapped summon IDs against the BDS command grammar", async () => {
+    for (const id of types) {
+      const selector = rewriteCommand(selectorProbe(id), ctx);
+      if (!("command" in selector)) continue;
+      const type = /type=([^\]]+)/.exec(selector.command)![1];
+      const output = rewriteCommand(`summon ${id} 20 -60 20`, ctx);
+      // 構文は検査するが、ドラゴンなどを実際に生成して他のテストへ干渉させない。
+      const command = `execute if entity @e[tag=je2be_missing_summon_probe] run summon ${type} 20 -60 20`;
+      const result = await bds.exec(command);
+      if ("command" in output) expect(result, command).toMatchObject({ ok: true });
+      else {
+        expect(output.status, id).toBe("unsupported");
+        expect(result, command).toMatchObject({ ok: false, error: expect.stringContaining("Syntax error") });
+      }
+    }
   });
 
   it("rewrites command blocks saved by Java 1.20.5 with that world's grammar", async () => {

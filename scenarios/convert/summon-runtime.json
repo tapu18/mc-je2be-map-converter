@@ -1,0 +1,89 @@
+{
+  "description": "NBT のない summon の座標・省略・種類別名を関数の委譲と後続セレクタで照合する（#449）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add ok dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function demo:summon",
+          "alwaysActive": false
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "entityTags": [
+      "probe"
+    ],
+    "entityPoses": [
+      "fraction",
+      "integer",
+      "relative",
+      "omitted",
+      "local",
+      "alias"
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "entities",
+    "entityPoses.fraction",
+    "entityPoses.integer",
+    "entityPoses.relative",
+    "entityPoses.omitted",
+    "entityPoses.local",
+    "entityPoses.alias"
+  ],
+  "datapack": {
+    "functions": {
+      "demo:summon": [
+        "summon minecraft:armor_stand 24.25 -60 20.75",
+        "scoreboard players set fraction ok 1",
+        "tag @e[tag=!probe,type=minecraft:armor_stand] add fraction",
+        "tag @e[tag=fraction] add probe",
+        "summon armor_stand 28 -60 20",
+        "scoreboard players set integer ok 1",
+        "tag @e[tag=!probe,type=minecraft:armor_stand] add integer",
+        "tag @e[tag=integer] add probe",
+        "summon armor_stand ~30 ~-2 ~",
+        "scoreboard players set relative ok 1",
+        "tag @e[tag=!probe,type=minecraft:armor_stand] add relative",
+        "tag @e[tag=relative] add probe",
+        "execute positioned 32.25 -60 24.75 run summon minecraft:armor_stand",
+        "scoreboard players set omitted ok 1",
+        "tag @e[tag=!probe,type=minecraft:armor_stand] add omitted",
+        "tag @e[tag=omitted] add probe",
+        "execute positioned 36.25 -60 28.75 rotated 90 0 run summon armor_stand ^ ^ ^2",
+        "scoreboard players set local ok 1",
+        "tag @e[tag=!probe,type=minecraft:armor_stand] add local",
+        "tag @e[tag=local] add probe",
+        "summon minecraft:end_crystal 44.25 -59 32.75",
+        "scoreboard players set alias ok 1",
+        "tag @e[tag=!probe,type=minecraft:end_crystal] add alias",
+        "tag @e[tag=alias] add probe"
+      ]
+    }
+  }
+}
