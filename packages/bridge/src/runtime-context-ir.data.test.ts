@@ -135,7 +135,7 @@ class FakeHost implements ExecutionHost {
       }
       const target = entityTarget(members?.value);
       const entities = target && selectEntities(this, context, target, this.state.scores);
-      if (action?.name !== "join" || !this.teams.has(name) || !entities?.length) throw new Error("Invalid fixture team join");
+      if (action?.name !== "join" || !this.teams.has(name) || !Array.isArray(entities) || !entities.length) throw new Error("Invalid fixture team join");
       for (const entity of entities) entity.team = name;
       return {success: true, result: entities.length} as const;
     }
@@ -151,7 +151,7 @@ class FakeHost implements ExecutionHost {
       const [target, position, rotation] = command.nodes;
       const selector = entityTarget(target?.value);
       const entities = selector && selectEntities(this, context, selector, this.state.scores);
-      if (!entities?.length) return {success: false, error: "no fixture targets"} as const;
+      if (!Array.isArray(entities) || !entities.length) return {success: false, error: "no fixture targets"} as const;
       for (const entity of entities) {
         if (command.name === "kill") {
           this.candidates.splice(this.candidates.indexOf(entity), 1);
@@ -426,7 +426,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1] Pos[]": "entity NBT path Pos[] is not supported",
     "data get entity @e[tag=probe,limit=1] {Pos:[0d]}": "entity NBT path {Pos:[0d]} is not supported",
     "data get entity @e[tag=probe,limit=1]": "reading an entity's whole NBT is not supported",
-    "data get entity @e[tag=probe,limit=1,nbt={OnGround:1b}] Pos": "entity selector @e[tag=probe,limit=1,nbt={OnGround:1b}] is not supported",
+    "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components. The dropped stack projection exposes id and count",
     "data merge entity @e[tag=probe,limit=1] {Invulnerable:1b}": "Invulnerable: there is no generic setter for immunity to damage",
     "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
     "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible, supported inventory entries and dropped Item",
