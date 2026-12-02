@@ -995,6 +995,12 @@ BDS ではランタイムのみの仮想個体、カスタム個体、防具立�
 
 カスタム個体は `getAABB()` の各軸の半寸法が約0.0025ブロックで、空中から10 tick 後も高さを保った。不可視効果付き防具立ては衝突範囲に幅・高さがあり、落下した。通常の防具立ては変換した防具立てと同じ BE 型で選択された。仮想個体ではワールド側、他の2案では個体側の動的プロパティを使い、正常停止・再起動の後に各案1体の Java UUID と更新済みの型付き `data` を読み戻せた。[300体の計測値](../poc/marker/results.json)と[未承認の提案](proposals/marker.md)を参照。
 
+## 委譲したブロック書き込みの後の条件（#400）
+
+`scenarios/convert/deferred-block-reads.json` を Java 26.3 で記録し、変換後の BDS 1.26.66.1 と照合した。`setblock` の後の `if block`、`fill` の後の `if/unless blocks all`、`clone replace move` の後の比較と元位置の `unless block` が一致した。関数・関数タグ・入れ子関数を経由し、条件の後で storage を更新してスコアへ取り出した値はそれぞれ 7・9、clone・移動元・ローカル座標・ブロック状態・後続チェーンの判定はそれぞれ 1 だった。誤った状態と未ロード位置の `unless block` の枝は実行されなかった。gold_block の複製先も一致し、必須観測の差分・比較不能は 0 件だった。
+
+ランタイムチェーン全体を既存の書き込み可能な段階へ移し、書き込みと条件を BE の `runCommand` で同期実行した。条件の末尾には `gamerule commandblockoutput` 問い合わせを付け、その成否で後続の処理を分岐させた。この結果はチェーン内と呼び出した関数内の順序の確認で、別のチェーンとの順序や、Java と BE で異なるブロックの挙動全般の一致は確認していない。
+
 ## interaction のクリックと当たり判定（#490）
 
 - Java 26.3（Fabric + Carpet）では `response:0b` と `1b` の双方で、右クリックが `interaction`、左クリックが `attack` に実行者の UUID（int 配列）と `timestamp`（long）を書いた。tick 関数で初めて見えた時刻を記録し、`nbt=`、`if data`、`data remove` を確認した。Carpet 操作では `player_interacted_with_entity` の進捗・報酬は発火せず、対照の明示的な `advancement grant` では報酬関数が書き込み済みの値を読んだ。根拠は [Java 実サーバーテスト](../poc/interaction/java.servers.test.ts)。
