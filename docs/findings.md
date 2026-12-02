@@ -266,6 +266,9 @@ Java 26.3 で `reload` 後に操作し、スコアと command storage をワー�
 
 最大 12 ファイルずつに分割した [PR #478 の全件 CI](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/46436663454) は実機ジョブ 12 本すべて成功した。bridge の 4 本は番号順に 4 分 54 秒、6 分 35 秒、6 分 10 秒、1 分 13 秒だった。実機ジョブ全体では版別文法の 7 分 28 秒が最長だった。
 
+#538 の所要時間表の出典とした [2026-12-02 の全件 CI](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/46859355454) では、bridge の 5 ジョブは番号順に 413、266、911、226、75 秒だった（ジョブ開始から完了まで）。最長と最短の差は 836 秒。Vitest のファイル別ログから bridge 対象の 52 ファイルの秒数を取得した。丸めた秒数と出典は `tools/server-test-durations.json` に保存している。
+
+
 ## schedule の保存・再起動（#123）
 
 Java 26.3 の [schedule-restart](../scenarios/datapack/schedule-restart.json) では、100 tick 後の関数を予約して 30 tick 進め、保存・停止して同じワールドを再起動した。再起動直後とさらに 50 tick 後は未実行、100 tick 後には実行済みだった（[記録](../scenarios/datapack/schedule-restart.java.json)）。予約時と関数の実行時のゲーム内時刻の差は 100 tick だった。したがって、この実験では停止前に進めた 30 tick を含め、予定は予約時からのゲーム内 tick を維持していた。再起動直後の残り時間は 50 tick より長く 100 tick 以下だった。起動中にも tick が進むため、再起動直後の正確な残り tick 数や長期停止中の実時間の影響はこの実験では測っていない。
