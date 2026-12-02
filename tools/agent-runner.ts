@@ -107,7 +107,7 @@ async function main() {
   const prs = (task: Task) => json<PullRequest[]>(['pr', 'list', '--head', task.branch, '--state', 'all', '--json',
     'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,reviewDecision,labels,closingIssuesReferences,statusCheckRollup']);
   const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'headSha,event,status,conclusion']);
-  const baseRuns = () => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--event', 'push', '--limit', '100', '--json', 'headSha,event,status,conclusion']);
+  const baseRuns = () => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--event', 'push', '--limit', '100', '--json', 'databaseId,headSha,event,status,conclusion']);
   const git = (args: string[]) => command('git', args, { cwd: root, signal: abort.signal });
   const api = async <T>(path: string, ...args: string[]): Promise<T> => JSON.parse(await command('gh', ['api', path, ...args], { cwd: root, signal: abort.signal })) as T;
   // Reuse membership decisions within one poll, then recheck on the next poll.
@@ -166,7 +166,9 @@ async function main() {
     const latest = latestBaseRun(runs);
     if (latest && latest.conclusion !== 'success') {
       baseFailed = true;
-      log(`${config.base} push CI ${latest.headSha}: ${latest.conclusion}。自動マージ停止`);
+      const reason = latest.conclusion === 'cancelled' ? '（より新しい push CI がないため失敗扱い）' : '';
+      const runId = latest.databaseId === undefined ? '' : ` run ${latest.databaseId}`;
+      log(`${config.base} push CI${runId} ${latest.headSha}: ${latest.conclusion}${reason}。自動マージ停止`);
       await reportBaseFailure(latest);
       return false;
     }
