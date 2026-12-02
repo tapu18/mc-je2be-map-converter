@@ -20,7 +20,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: Issue[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
+  const initial: { issues: Issue[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseFails?: boolean; createdIssues?: string[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -68,9 +68,10 @@ if (tool === 'git') {
   else if (args[0] !== 'fetch') throw Error('Unexpected git ' + args);
 } else if (tool === 'gh') {
   if (args[0] === 'repo') out({nameWithOwner: 'owner/repo'});
-  else if (args[0] === 'run' && args[1] === 'list') out(args.includes('--event') ? [{headSha:'base',event:'push',status:'completed',conclusion:'success'}] : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
+  else if (args[0] === 'run' && args[1] === 'list') out(args.includes('--event') ? [{headSha:'base',event:'push',status:'completed',conclusion:d.baseFails ? 'failure' : 'success'}] : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
   else if (args[0] === 'pr' && args[1] === 'list') out(d.prs);
   else if (args[0] === 'pr' && args[1] === 'merge') { d.prs[0].state = 'MERGED'; d.issues[0].state = 'CLOSED'; }
+  else if (args[0] === 'api' && args[1].includes('/commits/')) out([]);
   else if (args[0] === 'api' && args[1].includes('labels=status%3Ablocked')) {
     const blocked = d.issues.filter(i => has(i, 'status:blocked') && i.state === 'OPEN');
     out([blocked.slice(0, 1), blocked.slice(1)]);
@@ -79,6 +80,7 @@ if (tool === 'git') {
     const item = d.issues.find(i => i.number === Number(args[2]));
     if (args[1] === 'list') out(d.issues.filter(i => has(i, 'status:ready') && i.state === 'OPEN'));
     else if (args[1] === 'view') out(item);
+    else if (args[1] === 'create') (d.createdIssues ??= []).push(value('--title'));
     else if (args[1] === 'comment') item.comments.push({body: value('--body')});
     else if (args[1] === 'edit') {
       for (let i=3; i<args.length; i++) {
@@ -324,6 +326,22 @@ it('claims, resumes in its own worktree, waits for all CI, and merges with a SHA
   expect(calls.find(call => call[2] === 'merge')).toContain('abc');
   await f.run();
   expect((await f.state()).tasks[0].phase).toBe('done');
+}, 20_000);
+
+it('holds merges while the base CI is red and rechecks the base on the next tick', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  await f.update(d => {
+    d.baseFails = true;
+    d.prs[0]!.statusCheckRollup = ['check', 'servers / scenarios-1', 'servers / result'].map(name => ({ name, status: 'COMPLETED', conclusion: 'SUCCESS' }));
+  });
+  await f.run();
+  expect((await f.load()).calls.some(call => call[2] === 'merge')).toBe(false);
+  expect((await f.load()).createdIssues).toEqual(['agent-runner base CI base']);
+  await f.update(d => { d.baseFails = false; });
+  await f.run();
+  expect((await f.load()).calls.some(call => call[2] === 'merge')).toBe(true);
 }, 20_000);
 
 it('reports a paused owned issue once across polls and restarts without launching the worker', async () => {
