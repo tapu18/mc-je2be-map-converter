@@ -182,7 +182,7 @@ function placeSign(dimension: string, position: [number, number, number], sign: 
   return placed.value ? {success: true, result: 1} : {success: false, error: "sign placement failed"};
 }
 
-function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions): ExecutionHost {
+function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, nativeBlockConditions: () => boolean): ExecutionHost {
   const items = entityItems(options.itemIds ?? []);
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
   return {
@@ -269,6 +269,7 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
       };
     },
     // Core block conditions need Java IDs and states, including block entity data.
+    get nativeBlockConditions() { return nativeBlockConditions(); },
     readBlock: () => undefined,
     placeLectern: (dimension, position, book, keep) => placeLectern(bedrockDimension(dimension), position, book, keep),
     runNative,
@@ -349,7 +350,7 @@ export class RuntimeSession {
       const native = resolveNative?.(source);
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
-    }, options);
+    }, options, () => this.chainCommands !== undefined);
   }
   get isConsistent(): boolean { return this.consistent; }
   /**
