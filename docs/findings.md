@@ -949,3 +949,9 @@ Java 26.3 と BDS 1.26.66.1 で、種類・個数の異なる落下アイテム4
 BDS ではランタイムのみの仮想個体、カスタム個体、防具立てを各300体で比較した。3案ともホストから Java 型を返して既存のランタイムで選択でき、`execute as … at @s` は個体 ID・位置・ディメンションを引き継いだ。BE の `minecraft:marker` 指定で3案とも選択できなかった。ネイティブの `as`・`at`・`as … at @s` は、カスタム個体と防具立てで型とタグを書き換えると動いた。仮想個体は、BE に対するタグだけの選択でも見つからなかった。
 
 カスタム個体は `getAABB()` の各軸の半寸法が約0.0025ブロックで、空中から10 tick 後も高さを保った。不可視効果付き防具立ては衝突範囲に幅・高さがあり、落下した。通常の防具立ては変換した防具立てと同じ BE 型で選択された。仮想個体ではワールド側、他の2案では個体側の動的プロパティを使い、正常停止・再起動の後に各案1体の Java UUID と更新済みの型付き `data` を読み戻せた。[300体の計測値](../poc/marker/results.json)と[未承認の提案](proposals/marker.md)を参照。
+
+## interaction のクリックと当たり判定（#490）
+
+- Java 26.3（Fabric + Carpet）では `response:0b` と `1b` の双方で、右クリックが `interaction`、左クリックが `attack` に実行者の UUID（int 配列）と `timestamp`（long）を書いた。tick 関数で初めて見えた時刻を記録し、`nbt=`、`if data`、`data remove` を確認した。Carpet 操作では `player_interacted_with_entity` の進捗・報酬は発火せず、対照の明示的な `advancement grant` では報酬関数が書き込み済みの値を読んだ。根拠は [Java 実サーバーテスト](../poc/interaction/java.servers.test.ts)。
+- BDS 1.26.66.1 の GameTest では、パックのカスタム個体への右クリックと同じ Script tick に定義イベントが発火した。試行では `playerInteractWithEntity` の before / after は観測されなかった。左クリックでは `entityHurt` の before をキャンセルした後も、同じ tick の `entityHitEntity` の after から攻撃者・対象を取得して仮想 `attack` を書けた。防具立ては左クリックでは通知があり、試した右クリックでは得られなかった。
+- カスタム個体の当たり判定を 0.5 × 0.5 から 2.5 × 1.5 に変えると、幅と高さを個別に測る2本のレイが外れから命中に変わった。両候補とも BE の実体型を使うネイティブチェーンで選べ、再起動後にも型付き寸法・応答・UUID・攻撃データを読み直せた。右クリックの下流は帰属済みの試験入力を使い、その tick に保存値を進捗の試験用受信口から読み、削除後の不在を確認した。根拠は [BDS 実サーバーテスト](../poc/interaction/bedrock.servers.test.ts) と [結果](../poc/interaction/results.json)。
