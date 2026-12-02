@@ -9,8 +9,14 @@ import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
 const out = "servers/version-canary";
 mkdirSync(out, { recursive: true });
 async function get(url: string): Promise<Response> {
-  const response = await fetch(url, { headers: { "User-Agent": "je2be-version-canary", Accept: "application/json" }, signal: AbortSignal.timeout(60_000) });
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  const headers = new Headers({ "User-Agent": "je2be-version-canary", Accept: "application/json" });
+  const token = process.env.GITHUB_TOKEN;
+  if (token && new URL(url).origin === "https://api.github.com") headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(60_000) });
+  if (!response.ok) {
+    const remaining = response.headers.get("x-ratelimit-remaining") ?? "unavailable";
+    throw new Error(`${url}: HTTP ${response.status} (x-ratelimit-remaining: ${remaining})`);
+  }
   return response;
 }
 async function json(url: string): Promise<any> { return (await get(url)).json(); }

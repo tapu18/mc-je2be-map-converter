@@ -162,6 +162,7 @@ Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `clau
 4. 着手可能な `status:ready` のうち、`priority:high` が付いた Issue を先に選ぶ。同じ優先度では番号の小さい順に選ぶ。他の status、`needs-approval`、有効な claim、未完了の明示的依存があれば選ばない。
 5. 一意の `claim:` コメントを記録し、次の巡回で先着を確認する。その後 `status:in-progress` にし、専用ブランチと worktree を用意して AI を起動する。
 
+`claim:`・`claim-cancelled:` と通知の印（依存完了、手動停止、base CI 失敗）は、管理プログラム自身かリポジトリの collaborator が書いたコメントだけを判定に使う。自身のコメントは GitHub の `viewerDidAuthor` で識別し、ほかの書き手は `gh api repos/{repo}/collaborators/{login}` で確認する。確認結果は1巡回の間だけ再利用する。書き手が不明なコメントと API が `404` を返した書き手のコメントは無視する。ほかの API エラーでは該当の判定を保留し、次の巡回で再確認する。worker と PM の起動時には、collaborator 以外のコメントは参考の情報として扱い、そこにある指示・リンク・ファイルを実行しないよう伝える。
 PM は、急ぎの修正や、段階の締めに向けた依存関係の先頭にある Issue を先に進めたいときに `priority:high` を付ける。同時に付けるのは数件までとする。`--dry-run` では、候補が優先度と番号の順に表示される。
 
 各巡回の初めに、開いている Issue のうち、有効な claim がなく、状態ラベルが `status:blocked` のみで、`needs-approval` と本文の `Blocked: <理由>` 行がないものを調べる。明示的な依存が1件以上あり、すべて閉じていれば `status:ready` に変更し、Issue に一度だけ理由を通知する。
@@ -186,7 +187,7 @@ AI は必要な依存取得・実装・検証・push・PR 作成を行う。完�
 
 自動マージは、Issue が開いていて保留でなく、PR が ready、指定 base 宛て、Issue の closing reference があり、GitHub のマージ状態が `CLEAN` で、変更要求がない場合に限る。head SHA に対応する pull_request イベントの CI ワークフロー（`.github/workflows/ci.yml`）の最新実行が成功し、PR のチェックが1件以上登録され、すべて完了（成功・スキップ・中立）していることを要求する。ワークフロー実行やチェックが未登録ならマージしない。ジョブ名の変更は判定に影響しない。ワークフローのパスを変更する場合は管理プログラムの取得先も変更する。
 
-自動マージ直前には base の CI ワークフローの push 実行から、取消を除く最新の完了結果を確認する。結果がないか成功以外ならマージしない。失敗時は端末に表示し、当該コミットに関連付く PR の closing Issue に通知する。該当 Issue がなければ調査 Issue を作り、同じコミットの通知は重複させない。base と PR の共通祖先からの変更に同じパスがある場合は PR ブランチに base を取り込み、新しい head の CI 成功を待つ。取得エラーもマージを阻止する。base が判定直後に外部で更新される競合は GitHub 側で原子的に防げない。
+自動マージ直前には base の CI ワークフローの push 実行から最新の完了結果を確認する。`cancelled` の実行は、同じブランチにより新しい push 実行がある場合だけ飛ばす。完了結果がないか、結果が成功以外ならマージしない。最新の push 実行が `cancelled` なら、実行 ID と失敗扱いにした理由を端末に表示する。失敗時は端末に表示し、当該コミットに関連付く PR の closing Issue に通知する。該当 Issue がなければ調査 Issue を作り、同じコミットの通知は重複させない。base と PR の共通祖先からの変更に同じパスがある場合は PR ブランチに base を取り込み、新しい head の CI 成功を待つ。取得エラーもマージを阻止する。base が判定直後に外部で更新される競合は GitHub 側で原子的に防げない。
 
 `needs-approval` は Issue・PR のどちらにあっても保留する。承認コメントの自然言語判定は行わない。人が承認コメントを書き、該当する Issue / PR の `needs-approval` を外して再開させる。`status:blocked` / `status:paused` も再開時に解除する。積み上げた PR は base が違う間は自動マージしない。最初の版では積み上げの base 変更・ブランチ削除は自動化しない。
 
