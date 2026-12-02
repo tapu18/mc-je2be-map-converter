@@ -206,6 +206,7 @@ export function blockEntities(chunk: NbtCompound): NbtCompound[] {
 
 export interface ObjectiveScores {
   objective: string;
+  criterion?: string;
   scores: { participant: string; score: number }[];
 }
 
@@ -218,7 +219,8 @@ export function readScoreboard(root: NbtCompound): ObjectiveScores[] {
   if (objectives?.type === "list") {
     for (const o of objectives.value) {
       const name = child(o, "Name");
-      if (name?.type === "string") out.set(name.value, { objective: name.value, scores: [] });
+      const criterion = child(o, "CriteriaName");
+      if (name?.type === "string") out.set(name.value, { objective: name.value, scores: [], ...(criterion?.type === "string" && criterion.value !== "dummy" && { criterion: criterion.value }) });
     }
   }
   if (scores?.type === "list") {

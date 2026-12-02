@@ -1,5 +1,6 @@
 import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
+import { eventCriterion } from "../../core/src/runtime/scores.ts";
 import type { ExecutionHost } from "../../core/src/runtime/context.ts";
 
 /** Minimal synchronous dynamic-property interface, also usable by a Node fake. */
@@ -7,7 +8,7 @@ export interface Properties {
   get(key: string): unknown;
   set(key: string, value?: string): void;
 }
-type Entry = { kind: "score" | "storage" | "schedule"; id: string; generation: number; chunks: number; slot: number };
+type Entry = { kind: "score" | "storage" | "schedule"; id: string; generation: number; chunks: number; slot: number; criterion?: string };
 type Index = { version: 1; generation: number; entries: Entry[] };
 const marker = "je2be:state:commit";
 const scheduleId = "queue";
@@ -32,7 +33,9 @@ function readIndex(properties: Properties): Index | undefined {
   if (index.version !== 1 || !Number.isSafeInteger(index.generation) || index.generation < 1 || !Array.isArray(index.entries)) throw Error("invalid state index");
   const seen = new Set<string>();
   for (const e of index.entries) {
-    if ((e.kind !== "score" && e.kind !== "storage" && !(e.kind === "schedule" && e.id === scheduleId)) || typeof e.id !== "string" || !Number.isSafeInteger(e.generation) || e.generation < 1 || e.generation > index.generation || !Number.isSafeInteger(e.slot) || e.slot < 0 || !Number.isSafeInteger(e.chunks) || e.chunks < 1 || seen.has(`${e.kind}:${e.id}`)) throw Error("invalid state index entry");
+    const validCriterion = e.criterion === undefined ||
+      (e.kind === "score" && typeof e.criterion === "string" && eventCriterion(e.criterion) === e.criterion);
+    if ((e.kind !== "score" && e.kind !== "storage" && !(e.kind === "schedule" && e.id === scheduleId)) || typeof e.id !== "string" || !Number.isSafeInteger(e.generation) || e.generation < 1 || e.generation > index.generation || !Number.isSafeInteger(e.slot) || e.slot < 0 || !Number.isSafeInteger(e.chunks) || e.chunks < 1 || !validCriterion || seen.has(`${e.kind}:${e.id}`)) throw Error("invalid state index entry");
     seen.add(`${e.kind}:${e.id}`);
   }
   return index;
@@ -65,7 +68,7 @@ export function restoreState(properties: Properties, host?: ExecutionHost): Runt
     else {
       const scores: unknown = JSON.parse(data);
       if (!Array.isArray(scores)) throw Error(`invalid scores ${e.id}`);
-      state.scores.addObjective(e.id);
+      state.scores.addObjective(e.id, e.criterion);
       const seen = new Set<string>();
       for (const pair of scores) {
         if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== "string" || seen.has(pair[0]) || !state.scores.set(pair[0], e.id, pair[1])) throw Error(`invalid scores ${e.id}`);
@@ -85,9 +88,10 @@ export function commitState(properties: Properties, state: RuntimeState): void {
     const entries: Entry[] = []; let slot = 0;
     for (const [name, unit] of [...units(state)].sort(([a], [b]) => a.localeCompare(b))) {
       const prior = old.get(name);
-      if (prior && payload(properties, prior) === unit.data) { entries.push(prior); continue; }
+      const criterion = unit.kind === "score" ? state.scores.eventCriteria.get(unit.id) : undefined;
+      if (prior && prior.criterion === criterion && payload(properties, prior) === unit.data) { entries.push(prior); continue; }
       const chunks = splitUtf8(unit.data);
-      const entry: Entry = {kind: unit.kind, id: unit.id, generation, slot: slot++, chunks: chunks.length};
+      const entry: Entry = {kind: unit.kind, id: unit.id, generation, slot: slot++, chunks: chunks.length, ...(criterion && {criterion})};
       chunks.forEach((chunk, i) => properties.set(key(generation, entry.slot, i), chunk));
       entries.push(entry);
     }

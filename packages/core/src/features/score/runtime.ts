@@ -1,5 +1,5 @@
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
-import { Scoreboard, type ScoreOperation } from "../../runtime/scores.ts";
+import { eventCriterion, type Scoreboard, type ScoreOperation } from "../../runtime/scores.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 
 const fail = (error: string): ExecutionResult => ({ success: false, error });
@@ -21,7 +21,8 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
   if (group === "objectives") {
     const objective = text(nodes, "objective");
     if (!objective) return fail("unsupported objective");
-    if (op === "add" && text(nodes, "criteria") === "dummy") return scores.addObjective(objective) ? ok(1) : fail("objective exists");
+    const criterion = text(nodes, "criteria");
+    if (op === "add" && (criterion === "dummy" || eventCriterion(criterion))) return scores.addObjective(objective, criterion) ? ok(1) : fail("objective exists");
     if (op === "remove") return scores.removeObjective(objective) ? ok(1) : fail("unknown objective");
     return fail("unsupported objective operation");
   }

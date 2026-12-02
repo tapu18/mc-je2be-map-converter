@@ -44,8 +44,13 @@ describe("初期化パック", () => {
   });
   it("スコアをデータとして出力する", () => {
     const w = tmp();
-    writeInitPack(w, [{ objective: "t", scores: [{ participant: "#a", score: -3 }] }]);
-    expect(readFileSync(join(w, "behavior_packs/je2be_init/scripts/data.js"), "utf8")).toContain('[\"t\",[[\"#a\",-3]]]');
+    const { objectives } = selectScores([
+      { objective: "t", scores: [{ participant: "#a", score: -3 }] },
+      { objective: "deaths", criterion: "deathCount", scores: [] },
+    ]);
+    writeInitPack(w, objectives);
+    expect(readFileSync(join(w, "behavior_packs/je2be_init/scripts/data.js"), "utf8"))
+      .toContain('export const objectives = [["t",[["#a",-3]]],["deaths",[],"deathCount"]];');
   });
 
   it("world_behavior_packs.json の既存の記載を残して足す。同じ内容なら同じ UUID になる", () => {

@@ -81,6 +81,31 @@ ID 等の族の「書き換え器の出力行の割合」は、台帳に対応�
 
 1.21.11 で追加された延焼距離は BE の真偽値に対応づけられないため、旧版の `doFireTick` のみ延焼のオン・オフとして変換する。Java のコマンド実行系列の上限と BE の連鎖コマンド上限は、公式仕様に記載された計数対象が異なることから、別の制御と推定した。 [Java 1.21.11](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-11#game-rules) · [Java 1.20.3](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-20-3) · [BE GameRule](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/gamerule?view=minecraft-bedrock-stable)
 
+## scoreboard の評価基準（#385）
+
+JSONL の `command` 行は文法の形ごとに集計する。次の表は `scoreboard objectives add` の基準引数の値別の判定で、2つの文法形に共通する。対象は #385 のコーパス集計で観測した全30表記（465行、14本）。行数は表記別で、併記した表記もそれぞれ数えた。実装は保存済みの対応基準も読み直し、Java で作成したスコアがある場合はその値から加算する。
+
+| コーパスの基準 | 行数 | 方式 | 根拠・制約 |
+| --- | ---: | --- | --- |
+| `dummy` | 409 | native / rewrite / runtime | BE の基準をそのまま使える。表示名の変換・コマンド実行文脈は文法形の判定を参照。 |
+| `deathCount`、`custom:deaths` | 2、1 | runtime | プレイヤーの `entityDie`。 |
+| `minecraft.custom:minecraft.leave_game`、`custom:leave_game` | 4、2 | runtime | `playerLeave`。サーバー停止時の通知と保存の順序は未確認。 |
+| `minecraft.used:minecraft.carrot_on_a_stick`、`minecraft.used:minecraft.warped_fungus_on_a_stick` | 各3 | runtime | `itemUse`。非騎乗での空中使用を比較。騎乗時の消費・操作差は未確認。 |
+| `mined:oak_log`、`mined:iron_ore`、`mined:wheat`、`mined:red_mushroom`、`mined:brown_mushroom` | 各1 | runtime | `playerBreakBlock`。Java でカウントされるモードを選び、鉄鉱石は採取可能なピッケルを要求する。 |
+| `minecraft.used:minecraft.iron_pickaxe`、`used:stone_pickaxe` | 2、1 | approximation | `playerBreakBlock` の破壊直前の装備から採掘を数える。エンティティへの攻撃は対象外。 |
+| `minecraft.custom:play_time`、`minecraft.custom:minecraft.sneak_time` | 1、3 | approximation | オンラインのプレイヤーと `isSneaking` を tick ごとに観測する。両版の姿勢判定と tick 内の更新時点には差があり得る。 |
+| `trigger` | 14 | impossible | 固定版 BDS に Java と同じプレイヤー向け `/trigger` 入力はない。有効化の状態は #446、クリックの代替入力は #416 で追跡する。 |
+| `minecraft.custom:minecraft.bell_ring` | 1 | impossible | 固定版 API に発音したことと発音者を返す鐘イベントがない。ブロックへの操作だけでは、当たった面や別の要因による発音を区別できない。 |
+| `health` | 1 | impossible | `entityHealthChanged` は体力を返す。Java のスコアに含まれる現在の吸収量を返す API は固定版にない。 |
+| `custom:damage_taken` | 1 | impossible | `entityHurt` のダメージだけから Java の軽減・吸収後の値と 1/10 単位の丸めを復元できない。 |
+| `minecraft.used:zombie_spawn_egg` | 1 | impossible | ブロックへの使用とアイテム使用のイベントに分かれる。非消費の使用も含め、生成結果と操作したプレイヤーを対応づける API は固定版にない。 |
+| `minecraft.custom:minecraft.jump` | 1 | impossible | ボタンや `isJumping` は入力を示す。Java が統計に加える離地を表すイベントは固定版にない。 |
+| `minecraft.custom:minecraft.sprint_one_cm`、`minecraft.custom:minecraft.walk_one_cm` | 各2 | impossible | 位置差と姿勢は観測できるが、Java の移動区分、タイミング、丸めで集計した距離は得られない。 |
+| `minecraft.custom:minecraft.crouch_one_cm`、`minecraft.custom:minecraft.walk_on_water_one_cm`、`minecraft.custom:minecraft.walk_under_water_one_cm`、`minecraft.custom:minecraft.swim_one_cm` | 各1 | impossible | Java の接地・水面・水中の排他的な判定と、その移動区分ごとの距離をイベントから復元できない。 |
+| `minecraft.custom:minecraft.fly_one_cm`、`minecraft.custom:minecraft.fall_one_cm` | 各1 | impossible | 位置差から Java の空中移動の統計区分や着地時点の落下距離を復元できない。 |
+
+`impossible` は固定版 API で同じ基準を再現する方式の判定。未対応の基準を追加するコマンドは診断の対象になり、変換前から保存されている目的には既存値のみを移す。Java と BDS の操作の比較は [実機記録](findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md) を参照。
+
 ## 再生成と差分
 
 固定サーバー資材に加え、JDK の `javap` を PATH に用意する。`commands.json` とレジストリに載らないテキスト操作の列挙を、データ生成に使った同じサーバー JAR から取得する。
