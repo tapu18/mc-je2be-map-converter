@@ -940,3 +940,35 @@ it('npm run agents restarts the runner after it swaps itself in, then stops with
   expect(data.workerPrompts).toHaveLength(1); // The restarted runner did the tick's work.
   expect((await f.state()).tasks[0]).toMatchObject({ attempts: 1 });
 }, 20_000);
+
+
+it('reports missing pull_request CI after 15 minutes once per head and resumes when it appears', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  await f.update(d => { d.runs = [{ headSha: 'abc', event: 'workflow_dispatch', status: 'completed', conclusion: 'success' }]; });
+  await f.run();
+  const notices = async () => (await f.load()).issues[0]!.comments.filter(c => c.body.includes('agent-runner-missing-pr-ci:'));
+  expect(await notices()).toHaveLength(0);
+  await f.updateState(d => { d.tasks[0].missingPrCi.since = Date.now() - 15 * 60_000; });
+  expect((await f.run()).stdout).toContain('15分以上');
+  await f.run(); // persisted observation and trusted comment deduplicate across restarts
+  expect(await notices()).toHaveLength(1);
+  expect((await notices())[0]!.body).toContain('workflow_dispatch');
+  expect((await f.run('--report')).stdout).toContain('missingPrCi');
+  await f.update(d => { d.prs[0]!.headRefOid = 'next'; });
+  await f.run();
+  expect((await f.state()).tasks[0].missingPrCi.headSha).toBe('next');
+  expect(await notices()).toHaveLength(1);
+  await f.update(d => { d.prs[0]!.isDraft = true; });
+  await f.run();
+  expect((await f.state()).tasks[0].missingPrCi).toBeUndefined();
+  await f.update(d => {
+    d.prs[0]!.isDraft = false;
+    d.prs[0]!.headRefOid = 'abc';
+    d.prs[0]!.statusCheckRollup = [{ name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+    d.runs = [{ headSha: 'abc', event: 'pull_request', status: 'completed', conclusion: 'success' }];
+  });
+  await f.run();
+  expect((await f.load()).calls.some(call => call[2] === 'merge')).toBe(true);
+}, 30_000);
