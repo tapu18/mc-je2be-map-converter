@@ -42,6 +42,13 @@ function readManifest(dir: string): Manifest {
   return JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as Manifest;
 }
 
+/** The API module version used by beta probes, including candidate BDS canary runs. */
+export function bridgeScriptApiVersion(): string {
+  const version = readManifest(paths.bridgePack).dependencies?.find(dep => dep.module_name === "@minecraft/server")?.version;
+  if (!version) throw new Error("bridge pack has no @minecraft/server dependency");
+  return version;
+}
+
 async function writeProperties(dir: string, level: string, allowCheats = true): Promise<void> {
   const file = join(dir, "server.properties");
   let text = readFileSync(file, "utf8");

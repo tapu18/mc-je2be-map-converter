@@ -1,7 +1,7 @@
 // CI の使い捨て checkout でのみ実行する。公式配布情報を記録し、固定版の仮更新を行う。
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { selectBedrockBeta } from "./version-canary-select.ts";
 import { geyserSeriesMismatches } from "./version-series.ts";
 import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
@@ -96,9 +96,16 @@ writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
 // manifest の API module version は npm の prerelease suffix を除いたもの。
 const moduleVersion = pkg.dependencies["@minecraft/server"].match(/^(\d+\.\d+\.\d+-beta)/)?.[1];
 if (!moduleVersion) throw new Error("unexpected @minecraft/server version");
-for (const path of ["packages/bridge-pack/pack/manifest.json", "poc/launcher/pack/manifest.json", "poc/tick-order/pack/manifest.json", "poc/dynamic-properties/pack/manifest.json", "poc/repeat-performance/pack/manifest.json", "poc/repeat-density/pack/manifest.json", "poc/runtime-queue/pack/manifest.json"]) {
+const pocManifests = readdirSync("poc", { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .map(entry => `poc/${entry.name}/pack/manifest.json`)
+  .filter(path => existsSync(path));
+for (const path of ["packages/bridge-pack/pack/manifest.json", ...pocManifests]) {
   const manifest = JSON.parse(readFileSync(path, "utf8"));
-  for (const dep of manifest.dependencies ?? []) if (dep.module_name === "@minecraft/server") dep.version = moduleVersion;
+  const dependency = manifest.dependencies?.find((dep: { module_name: string; version: unknown }) =>
+    dep.module_name === "@minecraft/server" && typeof dep.version === "string" && dep.version.endsWith("-beta"));
+  if (!dependency || dependency.version === moduleVersion) continue;
+  dependency.version = moduleVersion;
   writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
 }
 console.log(JSON.stringify({ previous, candidate: config, npm: npmVersions, stableServer, geyser }, null, 2));
