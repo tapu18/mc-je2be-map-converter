@@ -23,7 +23,7 @@ it("shows a command block, a data pack function and an omitted entity with Java 
     await loadScenarioDatapack(java, pack, []);
     const command = 'tellraw @a {"keybind":"key.jump"}';
     expect(await java.exec(`setblock 2 -60 2 minecraft:command_block{Command:'${command}'}`)).toMatch(/Changed the block/);
-    expect(await java.exec("summon minecraft:marker 5 -60 5")).toMatch(/Summoned/);
+    expect(await java.exec("summon minecraft:interaction 5 -60 5")).toMatch(/Summoned/);
     await java.dump({});
     await java.stop();
     cpSync(java.worldDirectory, join(work, "java"), { recursive: true });
@@ -35,7 +35,7 @@ it("shows a command block, a data pack function and an omitted entity with Java 
     expect(json.warnings.map(w => w.code)).toEqual(expect.arrayContaining(["CMD_NOT_NATIVE", "DP_MACRO_SHAPE", "ENTITY_JAVA_ONLY"]));
     expect(md).toMatch(/\| minecraft:overworld \(2, -60, 2\) \| `tellraw @a \{"keybind":"key\.jump"\}` \| [^|]*[ぁ-んァ-ヶ一-龠][^|]* \|/);
     expect(md).toMatch(/\| je2be-scenario data\/demo\/function\/macro\.mcfunction:1[^|]* \| `\$\$\(command\) hello` \| マクロの値によってコマンドの形が変わり得る/);
-    expect(md).toMatch(/\| minecraft:overworld \(5\.50, -60, 5\.50\) \| `minecraft:marker[^`]*` \| Java 専用のエンティティ/);
+    expect(md).toMatch(/\| minecraft:overworld \(5\.50, -60, 5\.50\) \| `minecraft:interaction[^`]*` \| Java 専用のエンティティ/);
     expect(md).toContain(`入力の版: DataVersion ${config.java.dataVersion}`);
     for (const english of ["macro hole", "command parse failed", "not supported", "grammar unavailable"]) expect(md).not.toContain(english);
   } finally { await java.stop(); rmSync(work, { recursive: true, force: true }); }

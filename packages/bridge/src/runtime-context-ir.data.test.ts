@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { deserialize, serialize } from "node:v8";
 import { expect, it } from "vitest";
 import {
-  CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand,
+  advanceScheduledTick, CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand,
   MappingLookup, nbt, nbtToPlain, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity,
 } from "@je2be/core";
@@ -269,6 +269,10 @@ it.each(scenarioIds)("%s matches the recorded Java state through CommandIR", id 
   for (const line of scenario.setup) expect(run(line), line).toMatchObject({success: true});
   loadDatapack();
   for (const [index, action] of scenario.actions.entries()) {
+    if ("ticks" in action) {
+      for (let tick = 0; tick < action.ticks; tick++) advanceScheduledTick(state, undefined, source);
+      continue;
+    }
     if ("restart" in action) {
       // The saved entity list carries the traversal order and IDs used by the scoreboard.
       const world = {
