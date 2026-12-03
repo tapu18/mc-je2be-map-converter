@@ -1,11 +1,12 @@
-import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { CommandParser, defaultExecutionContext, deserializeCommandIR, executeCommand, normalizeCommandIR, prepareClickText, RuntimeState, serializeCommandIR, toCommandIR } from "@je2be/core";
+import { CommandParser, defaultExecutionContext, deserializeCommandIR, executeCommand, normalizeCommandIR, prepareClickText, MappingLookup, RuntimeState, serializeCommandIR, toCommandIR } from "@je2be/core";
 import { loadRewriteContext } from "@je2be/converter";
 import { paths } from "../../bridge/src/paths.ts";
 import { commitState, restoreState } from "./persistence.ts";
 
-const ctx = loadRewriteContext({commandsJson: paths.commandsReport, blocksJson: paths.blocksReport, mappingsJson: paths.mappings}, "snbt");
+// Only trigger/function text is compiled here; the Node CI job intentionally has no downloaded mappings.
+const mappings = new MappingLookup({schemaVersion:1,source:{repository:"",revision:"",javaVersion:"26.3",bedrockVersion:"1.26.60",sha256:{}},blocks:[],items:[]});
+const ctx = loadRewriteContext({commandsJson: paths.commandsReport, blocksJson: paths.blocksReport, mappingsJson: "unused"}, "snbt", mappings);
 const parse = (source: string, parser = ctx.parser) => {
   const parsed = parser.parse(source); if (!parsed.ok) throw Error(parsed.error.message);
   const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), parser.options.version ?? "26.3");
@@ -71,4 +72,11 @@ it("routes a click command block to the writable runtime phase", async () => {
   if (!("chain" in result)) throw Error(result.reason);
   const decoded = deserializeCommandIR(result.chain.blocks[0]!.command!);
   expect(decoded).toMatchObject({ok:true});
+});
+
+it("reports unsupported click execution contexts instead of offering failing choices", () => {
+  const ir = parse(`tellraw @a {text:'unavailable',click_event:{action:'run_command',command:'/execute if loaded ~ ~ ~ run function probe:a'}}`);
+  expect(prepareClickText(ir,ctx)).toEqual([expect.stringContaining("文脈")]);
+  const value = ir.command!.nodes[1]!.value;
+  expect(value?.kind === "text" && value.clicks?.choices).toEqual([]);
 });

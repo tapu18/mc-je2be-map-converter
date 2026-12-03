@@ -1,4 +1,7 @@
 // Conversion only: the parser and rewriter must never enter the game bundle.
+import { compileModifier, entityConditionRejection, entityStorePathRejection } from "../../runtime/execute-steps.ts";
+import { entitySelectorNbtRejection } from "../entity_nbt/selector.ts";
+import type { ExecutionHost } from "../../runtime/context.ts";
 import { evaluatesInRuntime } from "../../runtime/command.ts";
 import { normalizeCommandIR } from "../../command/normalize-command.ts";
 import { toCommandIR, type CommandIR } from "../../command/parser.ts";
@@ -11,6 +14,23 @@ import { profileText } from "./components.ts";
 const string = (t: NbtTag | undefined) => t?.type === "string" ? t.value : undefined;
 // #415 measured these Java operator commands; other permission mappings remain unsupported.
 const operatorClickCommands = new Set(["function", "setblock", "execute"]);
+const unavailable = () => ({success: false, error: "conversion host"} as const);
+const conversionHost: ExecutionHost = {
+  entities: () => [], relatedEntities: () => [], readBlock: () => undefined,
+  writeEntityTransform: unavailable, blockNbtStore: unavailable, matchBlock: () => undefined,
+};
+function contextProblem(ir: CommandIR, ctx: RewriteContext): string | undefined {
+  const selector = entitySelectorNbtRejection(ir);
+  if (selector) return selector;
+  for (const step of ir.context) {
+    // Block predicates need additional native delegates; a click choice carries only its terminal delegate.
+    if ((["if", "unless"].includes(step.kind) && ["block", "blocks"].includes(step.nodes[0]?.name ?? ""))
+      || !compileModifier(step, conversionHost, ctx.parser.options.textFormat)) return `execute ${step.kind} ${step.nodes[0]?.name ?? ""}`;
+    const reason = entityConditionRejection(step) ?? entityStorePathRejection(step);
+    if (reason) return reason;
+  }
+}
+
 
 export function prepareClickText(ir: CommandIR, ctx: RewriteContext, depth = 0): string[] {
   if (ir.command?.run) return prepareClickText(ir.command.run, ctx, depth);
@@ -43,7 +63,9 @@ export function prepareClickText(ir: CommandIR, ctx: RewriteContext, depth = 0):
         const parsed = ctx.parser.parse(command);
         const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(command, parsed.nodes), version) : undefined;
         const name = command.split(/\s/)[0]!;
+        const problem = normalized?.ok ? contextProblem(normalized.ir, ctx) : undefined;
         if (!normalized?.ok || (name !== "trigger" && !operatorClickCommands.has(name))) issues.push(`クリック命令の構文・権限を再現できない: ${source}`);
+        else if (problem) issues.push(`クリック命令の文脈を再現できない: ${source} (${problem})`);
         else {
           const nestedIssues = prepareClickText(normalized.ir, ctx, depth + 1);
           issues.push(...nestedIssues);
