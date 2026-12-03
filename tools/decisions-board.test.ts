@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoard, sectionFirstLine } from './decisions-board.ts';
+import { buildBoard, parseOwnerAnswers, sectionFirstLine } from './decisions-board.ts';
 import type { BoardIssue } from './decisions-board.ts';
 
 const issue = (number: number, labels: string[], body = '', title = `Issue ${number}`): BoardIssue =>
@@ -41,6 +41,70 @@ describe('decisions board', () => {
     ], 'now');
     expect(board.indexOf('| #2 |')).toBeLessThan(board.indexOf('| #1 |'));
     expect(board).toContain('| #2 | タイトル \\| 縦棒 | （未記入） | #3 |');
+  });
+
+  it('generates an empty answer column and explains direct editing', () => {
+    const board = buildBoard([issue(10, ['needs-approval'])], 'now');
+    expect(board).toContain('| Issue | 問い | PM の推奨 | 止めている Issue | 所有者の回答 |');
+    expect(board).toContain('| --- | --- | --- | --- | --- |');
+    expect(board).toContain('| #10 | Issue 10 | （未記入） | — |  |');
+    expect(board).toContain('「所有者の回答」欄を直接編集して埋める');
+    expect(board).toContain('「所有者の回答」欄以外は自動更新で上書き');
+    expect(parseOwnerAnswers(board).size).toBe(0);
+  });
+
+  it('preserves nonempty answers by issue number when order and generated columns change', () => {
+    const previous = buildBoard([
+      issue(10, ['needs-approval']), issue(11, ['needs-approval']),
+    ], 'old').replace('| — |  |', '| — | 案2。ただし条件あり |');
+    const board = buildBoard([
+      issue(10, ['needs-approval'], '## 問い\n新しい問い'),
+      issue(11, ['needs-approval']), issue(12, [], 'Depends on: #11'),
+    ], 'new', previous);
+    expect(board.indexOf('| #11 |')).toBeLessThan(board.indexOf('| #10 |'));
+    expect(board).toContain('| #10 | 新しい問い | （未記入） | — | 案2。ただし条件あり |');
+    expect(parseOwnerAnswers(board)).toEqual(new Map([[10, '案2。ただし条件あり']]));
+    expect(buildBoard([
+      issue(10, ['needs-approval'], '## 問い\n新しい問い'),
+      issue(11, ['needs-approval']), issue(12, [], 'Depends on: #11'),
+    ], 'new', board)).toBe(board);
+  });
+
+  it('preserves Markdown, escaped pipes and HTML line breaks across repeated updates', () => {
+    const open = [issue(10, ['needs-approval'], '## 問い\nA | B\n## 推奨\nA | B')];
+    const answer = String.raw`**案1**: A \| B<br>条件を残す<br />次の行`;
+    const previous = buildBoard(open, 'now').replace('| — |  |', `| — | ${answer} |`);
+    expect(parseOwnerAnswers(previous).get(10)).toBe(answer);
+    expect(buildBoard(open, 'now', previous)).toBe(previous);
+  });
+
+  it('escapes raw pipes and converts raw newlines to table line breaks without losing the answer', () => {
+    const open = [issue(10, ['needs-approval']), issue(11, ['needs-approval'])];
+    const previous = buildBoard(open, 'now').replace('| — |  |', '| — | A | B\n条件あり |');
+    const board = buildBoard(open, 'now', previous);
+    expect(board).toContain(String.raw`| #10 | Issue 10 | （未記入） | — | A \| B<br>条件あり |`);
+    expect(board).toContain('| #11 | Issue 11 | （未記入） | — |  |');
+    expect(buildBoard(open, 'now', board)).toBe(board);
+  });
+
+  it('drops answers for closed decisions and decisions no longer needing approval', () => {
+    const previous = buildBoard([
+      issue(10, ['needs-approval']), issue(11, ['needs-approval']), issue(12, ['needs-approval']),
+    ], 'old').replaceAll('| — |  |', '| — | 案1 |');
+    const board = buildBoard([issue(11, []), issue(12, ['needs-approval'])], 'new', previous);
+    expect(board).not.toContain('| #10 |');
+    expect(board).not.toContain('| #11 |');
+    expect(parseOwnerAnswers(board)).toEqual(new Map([[12, '案1']]));
+  });
+
+  it('accepts a legacy board without answers and ignores other sections', () => {
+    const legacy = '## 1. 判断できるもの\n| Issue | 問い | PM の推奨 | 止めている Issue |\n| #10 | 問い | 案1 | #20 |';
+    expect(parseOwnerAnswers(legacy).size).toBe(0);
+    const other = buildBoard([issue(10, ['needs-approval'])], 'old') +
+      '\n## 4. 別の表\n| Issue | 問い | PM の推奨 | 止めている Issue | 所有者の回答 |\n| #10 | x | y | z | 別の回答 |';
+    expect(parseOwnerAnswers(other).size).toBe(0);
+    expect(buildBoard([issue(10, ['needs-approval'])], 'now', legacy))
+      .toContain('| #10 | Issue 10 | （未記入） | — |  |');
   });
 
   it('lists worker waits with an active claim and only Blocked lines under owner tasks', () => {
