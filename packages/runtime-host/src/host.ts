@@ -332,7 +332,11 @@ function project(before: Scores, after: Scores, deferred: Set<string>): Projecti
     const label = after.displayNames.get(id) ?? id;
     const recreate = !before.has(id) || before.displayNames.get(id) !== label;
     if (recreate) {
-      const result = perform(id, () => { labeledObjective(id, label); });
+      const result = perform(id, () => {
+        // A new core objective must not adopt an unmanaged native objective with the same ID.
+        if (!before.has(id) && world.scoreboard.getObjective(id)) throw Error("objective already exists");
+        labeledObjective(id, label);
+      });
       if (!result.ok) return result;
     }
     const previous = before.get(id) ?? new Map<string, number>();
