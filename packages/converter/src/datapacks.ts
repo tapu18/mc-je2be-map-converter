@@ -93,7 +93,12 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
         if (grammar && directory !== expected) { omitted.add(directory!); continue; }
         let data: unknown;
         try { data = JSON.parse(bytes.toString("utf8")); } catch { /* diagnosed below */ }
-        const definition = readAdvancementDefinition(data);
+        const definition = readAdvancementDefinition(data, rewrite?.mappings, grammar?.version);
+        for (const [criterion, trigger] of Object.entries(definition?.triggers ?? {})) if ("reason" in trigger) {
+          diagnostics.push({pack: name, path: key, reason: "advancement trigger unsupported", error: `${criterion}: ${trigger.reason}`});
+        } else if (trigger.trigger === "inventory_changed") {
+          diagnostics.push({pack: name, path: key, reason: "advancement trigger approximated", error: `${criterion}: equipment-only changes have no inventory event; armor and offhand are sampled on the next main-inventory change; player predicates are sampled at payload replay; two extra Java 26.3 slots are represented as empty`});
+        }
         if (definition) (pack.advancements ??= {})[`${namespace}:${path}`] = definition;
         else diagnostics.push({pack: name, path: key, reason: "invalid advancement definition"});
         continue;
@@ -197,6 +202,16 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   }
   for (const {pack, path, id} of predicateSites) if (!definitions.has(id)) {
     diagnostics.push({pack, path, reason: "predicate unsupported", error: `missing predicate ${id}`});
+  }
+  for (const pack of packs) for (const [id, advancement] of Object.entries(pack.advancements ?? {})) {
+    for (const [criterion, trigger] of Object.entries(advancement.triggers ?? {})) {
+      if ("reason" in trigger) continue;
+      for (const p of [trigger.player, trigger.entity]) if (p) {
+        for (const reason of predicateProblems(p, definitions)) diagnostics.push({
+          pack: pack.name, path: id, reason: "advancement trigger unsupported", error: `${criterion}: ${reason}`,
+        });
+      }
+    }
   }
   const nativeLines = { delegated: 0, undelegated: 0 };
   for (const site of nativeSites) {

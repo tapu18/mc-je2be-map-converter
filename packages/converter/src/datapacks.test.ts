@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
-import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
 import { expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
 import { classifyReason } from "./convert-report.ts";
@@ -209,5 +209,31 @@ it("keeps functions with unsupported selector NBT and warns at the source line",
       error: "unsupported entity NBT: nbt= cannot read Inventory. Supported fields are Item.id, Item.count and OnGround",
     }]);
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_ENTITY_NBT_SELECTOR"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports unsupported advancement conditions and unresolved predicate references without dropping manual progress", () => {
+  const world = mkdtempSync(join(tmpdir(), "je2be-trigger-report-"));
+  try {
+    writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({name: "", tag: nbt.compound({Data: nbt.compound({
+      DataVersion: nbt.int(1), DataPacks: nbt.compound({Enabled: nbt.list("string", [nbt.string("file/probe")]), Disabled: nbt.list("string", [])}),
+    })})}, "java")));
+    const dir = join(world, "datapacks", "probe");
+    mkdirSync(join(dir, "data", "probe", "advancement"), {recursive: true});
+    writeFileSync(join(dir, "pack.mcmeta"), JSON.stringify({pack: {min_format: 42, max_format: 42}}));
+    writeFileSync(join(dir, "data", "probe", "advancement", "events.json"), JSON.stringify({criteria: {
+      tick: {trigger: "minecraft:tick", conditions: {player: [{condition: "minecraft:reference", name: "probe:missing"}]}},
+      damage: {trigger: "minecraft:player_hurt_entity", conditions: {damage: {dealt: {min: 2}}}},
+      component: {trigger: "minecraft:using_item", conditions: {item: {components: {"minecraft:damage": 1}}}},
+      manual: {trigger: "minecraft:impossible"},
+    }}));
+    const result = collectDatapacks(world);
+    const errors = result.report.diagnostics.filter(d => d.reason === "advancement trigger unsupported");
+    expect(errors.map(d => d.error)).toEqual(expect.arrayContaining([
+      "tick: missing predicate probe:missing", "damage: unsupported field damage", "component: unsupported field components",
+    ]));
+    expect(errors).toHaveLength(3);
+    expect(result.packs[0]!.advancements!["probe:events"]!.criteria).toHaveLength(4);
+    expect(classifyReason("datapack", errors[0]!.reason)?.code).toBe("DP_ADVANCEMENT_TRIGGER");
   } finally { rmSync(world, {recursive: true, force: true}); }
 });

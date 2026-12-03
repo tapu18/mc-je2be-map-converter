@@ -1,8 +1,12 @@
+import type { MappingLookup } from "../../mappings/mappings.ts";
+import { readAdvancementTrigger, type AdvancementTrigger } from "./triggers.ts";
+
 export interface AdvancementDefinition {
   criteria: string[];
   requirements: string[][];
   parent?: string;
   reward?: string;
+  triggers?: Record<string, AdvancementTrigger>;
 }
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -15,7 +19,7 @@ function resource(value: unknown): string | undefined {
 }
 
 /** Keep the parts of a Java definition used by manual commands and selectors. */
-export function readAdvancementDefinition(raw: unknown): AdvancementDefinition | undefined {
+export function readAdvancementDefinition(raw: unknown, mappings?: MappingLookup, sourceVersion?: string): AdvancementDefinition | undefined {
   if (!object(raw) || !object(raw.criteria)) return;
   const criteria = Object.keys(raw.criteria);
   if (!criteria.length || Object.values(raw.criteria).some(value => !object(value) || !resource(value.trigger))) return;
@@ -44,7 +48,13 @@ export function readAdvancementDefinition(raw: unknown): AdvancementDefinition |
     }
     if (used.size !== names.size) return;
   }
-  return {criteria, requirements, ...(parent !== undefined && {parent}), ...(reward !== undefined && {reward})};
+  const triggers: Record<string, AdvancementTrigger> = {};
+  for (const [name, value] of Object.entries(raw.criteria)) {
+    const trigger = readAdvancementTrigger(value, mappings, sourceVersion);
+    if (trigger) triggers[name] = trigger;
+  }
+  return {criteria, requirements, ...(parent !== undefined && {parent}), ...(reward !== undefined && {reward}),
+    ...(Object.keys(triggers).length && {triggers})};
 }
 
 export type AdvancementMode = "only" | "from" | "until" | "through" | "everything";
