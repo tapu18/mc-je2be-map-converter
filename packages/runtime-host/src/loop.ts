@@ -1,6 +1,7 @@
 import type { CommandIR } from "../../core/src/command/parser.ts";
 import { scheduledFunctionCalls } from "../../core/src/runtime/command.ts";
 import type { RuntimeSession } from "./host.ts";
+import { runAdvancementTick } from "./advancement-triggers.ts";
 
 export interface Scheduler {
   runInterval(callback: () => void, ticks: number): number;
@@ -40,6 +41,7 @@ export function runTick(runtime: RuntimeSession): void {
   runtime.runQueuedChains();
   runFunctionTag(runtime, "minecraft:tick");
   if (runtime.state.functions.size) for (const {ir} of scheduledFunctionCalls(runtime.state)) executeOrThrow(runtime, ir);
+  runAdvancementTick(runtime);
 }
 
 /** Run every tick until a tick throws, then halt the session and stop the interval. */

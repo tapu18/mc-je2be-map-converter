@@ -81,6 +81,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_GRAMMAR_UNAVAILABLE", pattern: /^(unavailable|grammar unavailable)$/, message: "パックの版に合うコマンド文法がなく、関数を読んでいない" },
     { code: "DP_GRAMMAR_AMBIGUOUS", pattern: /^ambiguous$/, message: "pack_format だけでは文法の版が一つに決まらず、関数を読んでいない" },
     { code: "DP_ADVANCEMENT_JSON", pattern: /^invalid advancement definition$/, message: "進捗の定義を読み取れず同梱していない", remedy: "Java 側で進捗の基準・達成条件・親・報酬関数の書式を確かめる" },
+    { code: "DP_ADVANCEMENT_TRIGGER", pattern: /^advancement trigger unsupported$/, message: "進捗の自動達成条件に未対応の項目があり、この基準は自動達成しない", remedy: "JSON レポートで基準名と未対応条件を確認する" },
+    { code: "DP_ADVANCEMENT_TRIGGER_APPROXIMATED", pattern: /^advancement trigger approximated$/, message: "在庫の進捗は装備だけの変更を検知せず、装備とプレイヤー条件は後の在庫イベント処理時に取得する", remedy: "装備だけの変更や同 tick 中の位置変更に依存する場合は動作を確認する" },
     { code: "DP_TAG_JSON", pattern: /^invalid tag JSON$/, message: "関数タグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
     { code: "DP_PARSE_FAILED", pattern: /^command parse failed$/, message: "パックの版のコマンドとして読めない行があり、この関数を同梱していない", remedy: "Java 側でこの行が対象の版で動くか確かめる" },
     { code: "DP_MACRO_PLACEHOLDER", pattern: /^invalid macro placeholder$/, message: "マクロ行の $(…) の書き方が正しくない", remedy: "Java 側で $(名前) の書き方を直す" },
@@ -218,7 +220,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
-    add("datapack", d.reason === "sign text approximated" ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
+    add("datapack", ["sign text approximated", "advancement trigger approximated"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
     if (d.error) warnings[warnings.length - 1]!.detail = d.error;
   }
   for (const dir of report.datapacks.omitted) {

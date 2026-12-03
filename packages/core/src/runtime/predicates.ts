@@ -171,7 +171,10 @@ export class PredicateState {
   evaluate(id: string, context: ExecutionContext, host?: ExecutionHost, entity?: RuntimeEntity): Result {
     const p = this.definitions.get(id);
     if (!p) return `missing predicate ${id}`;
-    const errors = predicateProblems(p, this.definitions, [id]);
+    return this.evaluateValue(p, context, host, entity, [id]);
+  }
+  evaluateValue(p: Predicate, context: ExecutionContext, host?: ExecutionHost, entity?: RuntimeEntity, stack: string[] = []): Result {
+    const errors = predicateProblems(p, this.definitions, stack);
     if (errors.length) return errors.join("; ");
     const test = (p: Predicate): Result => {
       switch (p.kind) {
