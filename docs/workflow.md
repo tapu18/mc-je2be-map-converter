@@ -156,7 +156,7 @@ gh run list --workflow version-canary.yml --limit 10
 
 ## サーバー・API の版上げ
 
-`Version canary` は毎週月曜に公式 BDS Linux 配布 API、Mojang の Java 安定版マニフェスト、npm の `@minecraft/*` beta、Chunker の最新リリース、GeyserMC/mappings の既定ブランチの最新 revision を照合する。Actions の `workflow_dispatch` でも起動できる。使い捨て checkout で候補版に差し替え、型・Node テスト、実サーバー、Java 正解データの再記録、互換性台帳の再生成を順に試す。main の固定版は更新しない。候補は BDS と同じ安定版系列の beta API を選び、npm の beta タグも記録する。配布元が期待した形式を返さない場合は失敗として扱う。
+`Version canary` は毎週月曜に公式 BDS Linux 配布 API、Mojang の Java 安定版マニフェスト、npm の `@minecraft/*` beta、Chunker の最新リリース、GeyserMC/mappings の既定ブランチの最新 revision を照合する。Actions の `workflow_dispatch` でも起動できる。使い捨て checkout で候補版に差し替え、型・Node テスト、実サーバー、Java 正解データの再記録、互換性台帳の再生成を順に試す。main の固定版は更新しない。検証パックには BDS と同じ安定版系列の beta API を選び、npm の beta タグも記録する。変換済みワールドは製品が固定している安定版 API で候補 BDS に読み込ませ、npm の最新安定版も記録する。配布元が期待した形式を返さない場合は失敗として扱う。
 
 Actions の `version-canary` artifact の `versions.json` に固定版・候補版・npm の beta タグと、`geyser`（固定 revision と最新 revision、使っている `blocks.nbt`・`items.json`・`sounds.json`・`particles.json`・`LICENSE` の SHA-256 の変化 `files.*.changed`・`usedFilesChanged`、候補版との系列のずれ `seriesMismatches`）、`outcomes.txt` に各段階の結果がある。`api-*.log` は API と型、`setup.log` と `mappings.log` は配布物と ID 対応、`servers.log` は文法・保存形式・実サーバーの失敗を調べる入口。`record.log` と `scenarios.diff` は Java の再記録結果、`ledger/compatibility-diff.json` は ID と文法の台帳差分を示す。失敗箇所はログから個別に判断し、差分を自動的に正解とはしない。配布マップは CI に持ち込まず、台帳の頻度は未計数となる。検出に失敗した場合は Actions の検出ステップのログを見る。
 

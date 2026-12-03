@@ -1,6 +1,6 @@
 import { countItems, itemConditionRejection } from "../features/item/command.ts";
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
-import type { ExecuteStep, ParsedNode } from "../command/parser.ts";
+import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
   anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, selectEntities,
   type ExecutionContext, type ExecutionHost, type Heightmap, type Position, type Rotation, type RuntimeEntity,
@@ -229,6 +229,15 @@ function numericStore(step: ExecuteStep) {
 
 function reportStoreFailure(host: ExecutionHost, result: ExecutionResult) {
   if (!result.success && result.error !== "nothing changed") host.diagnostic?.(`execute store: ${result.error}`);
+}
+
+/** Stable Script API cannot read a mob's current attack target. */
+export function executeTargetRejection(ir: CommandIR): string | undefined {
+  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
+    if (line.context.some(step => step.kind === "on" && step.nodes[0]?.name === "target")) {
+      return "unsupported execute on target (stable Script API)";
+    }
+  }
 }
 
 export function entityConditionRejection(step: ExecuteStep): string | undefined {

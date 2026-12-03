@@ -1,7 +1,7 @@
 import { spawnMarker } from "./marker.ts";
 import { deserializeStorage } from "../../core/src/command/ir-codec.ts";
 import { nbt } from "../../core/src/nbt/nbt.ts";
-import { world, system, ItemStack, type EquipmentSlot, type VanillaEntityIdentifier } from "@minecraft/server";
+import { world, system, ItemStack, type EquipmentSlot } from "@minecraft/server";
 import type { PlacedEntity } from "./types.ts";
 import { applyArmorStandInvisibility, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 
@@ -60,7 +60,7 @@ export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number>
             for (const [objective, score] of entry.scores) world.scoreboard.getObjective(objective)!.setScore(entity, score);
             return;
           }
-          const entity = dimension.spawnEntity(entry.type as VanillaEntityIdentifier, entry.pos, { initialRotation: entry.rot.y, ...(entry.persistent ? { initialPersistence: true } : {}) });
+          const entity = dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...(entry.persistent ? { initialPersistence: true } : {}) });
           if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
           attempt("Rotation", () => entity.setRotation(entry.rot));
           if (entry.invisible) attempt("Invisible", () => applyArmorStandInvisibility(entity, true));

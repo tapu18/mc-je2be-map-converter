@@ -1,7 +1,8 @@
 // BDSの起動・操作。検証パック（packages/bridge-pack）を経由して結果を受け取る。
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { nbt, readBedrockLevelDat, writeBedrockLevelDat, type NbtTag } from "@je2be/core";
+import { SCRIPT_API_VERSION } from "@je2be/converter";
+import { nbt, readBedrockLevelDat, writeBedrockLevelDat } from "@je2be/core";
 import { paths } from "./paths.ts";
 import { ServerProcess } from "./process.ts";
 import { DirLock, freeUdpPort } from "./resources.ts";
@@ -11,9 +12,9 @@ export interface BedrockStartOptions {
   behaviorPacks?: string[];
   /** 既存ワールドを使う場合のディレクトリ（コピーして使う） */
   world?: string;
-  /** ベータAPIを有効にするか（既定: true） */
+  /** ベータAPIを有効にするか（preserve 時は既存値、その他は既定 true） */
   betaApis?: boolean;
-  /** 製品の出力検証用。level.dat の実験・コマンド設定を補わない（world が必須） */
+  /** 製品の出力検証用。コマンド設定を補わない。実験設定は betaApis 指定時だけ変える（world が必須） */
   worldSettings?: "preserve";
   /** 検証パックの準備待ち。起動失敗の検証で短縮する */
   bridgeReadyTimeoutMs?: number;
@@ -33,6 +34,8 @@ const TEMPLATE = "je2be-template";
 
 interface Manifest {
   header: { uuid: string; version: number[] };
+  modules?: { type: string; entry?: string }[];
+  dependencies?: { module_name: string; version: string }[];
 }
 
 function readManifest(dir: string): Manifest {
@@ -121,21 +124,40 @@ export class BedrockServer {
     rmSync(worldDir, { recursive: true, force: true });
     cpSync(base, worldDir, { recursive: true });
 
-    // ビヘイビアーパックをワールドに入れる
-    const packs = [paths.bridgePack, ...(opts.behaviorPacks ?? [])];
-    for (const p of packs) {
-      const m = JSON.parse(readFileSync(join(p, "manifest.json"), "utf8")) as { modules?: { type: string; entry?: string }[] };
-      const entry = m.modules?.find((mod) => mod.type === "script")?.entry;
-      if (entry && !existsSync(join(p, entry))) {
-        throw new Error(`${join(p, entry)} がありません。先に npm run build:pack を実行してください`);
-      }
+    const datPath = join(worldDir, "level.dat");
+    const dat = readBedrockLevelDat(new Uint8Array(readFileSync(datPath)));
+    const root = dat.root.tag.value;
+    const preserve = opts.worldSettings === "preserve";
+    const previous = root.get("experiments");
+    const experiments = previous?.type === "compound" ? previous.value : new Map();
+    const beta = opts.betaApis ?? (preserve ? experiments.get("gametest")?.value === 1 : true);
+    if (!preserve || opts.betaApis !== undefined) {
+      experiments.set("gametest", nbt.byte(beta ? 1 : 0));
+      experiments.set("experiments_ever_used", nbt.byte(beta ? 1 : 0));
+      experiments.set("saved_with_toggled_experiments", nbt.byte(beta ? 1 : 0));
+      root.set("experiments", nbt.compound(experiments));
     }
+    if (!preserve) for (const key of ["cheatsEnabled", "commandsEnabled", "commandblocksenabled"]) root.set(key, nbt.byte(1));
+    if (!preserve || opts.betaApis !== undefined) writeFileSync(datPath, writeBedrockLevelDat(dat));
+
+    // ベータ実験が無効なワールドでは、観測用ブリッジも安定版で起動する。
+    const packs = [paths.bridgePack, ...(opts.behaviorPacks ?? [])];
     const packsDir = join(worldDir, "behavior_packs");
     mkdirSync(packsDir, { recursive: true });
     const refs = packs.map((p) => {
       const m = readManifest(p);
-      // ディレクトリ名は "pack" などで重なり得るため、UUIDで置く
-      cpSync(p, join(packsDir, m.header.uuid), { recursive: true });
+      const entry = m.modules?.find(mod => mod.type === "script")?.entry;
+      if (entry && !existsSync(join(p, entry))) {
+        throw new Error(`${join(p, entry)} がありません。先に npm run build:pack を実行してください`);
+      }
+      const dest = join(packsDir, m.header.uuid);
+      cpSync(p, dest, { recursive: true });
+      if (p === paths.bridgePack && !beta) {
+        const server = m.dependencies?.find(dep => dep.module_name === "@minecraft/server");
+        if (!server) throw new Error("bridge pack has no @minecraft/server dependency");
+        server.version = SCRIPT_API_VERSION;
+        writeFileSync(join(dest, "manifest.json"), JSON.stringify(m, null, 2));
+      }
       return { pack_id: m.header.uuid, version: m.header.version };
     });
     // 元のワールドが持つパック（変換器の初期化パックなど）は残す
@@ -143,23 +165,6 @@ export class BedrockServer {
     const existing = existsSync(refsPath) ? (JSON.parse(readFileSync(refsPath, "utf8")) as { pack_id: string; version: number[] }[]) : [];
     const merged = [...existing.filter((e) => !refs.some((r) => r.pack_id === e.pack_id)), ...refs];
     writeFileSync(refsPath, JSON.stringify(merged, null, 2));
-
-    if (opts.worldSettings === "preserve") return;
-
-    // ベータAPIとコマンドの許可
-    const datPath = join(worldDir, "level.dat");
-    const dat = readBedrockLevelDat(new Uint8Array(readFileSync(datPath)));
-    const root = dat.root.tag.value;
-    const exp = new Map<string, NbtTag>();
-    const beta = opts.betaApis ?? true;
-    exp.set("gametest", nbt.byte(beta ? 1 : 0));
-    exp.set("experiments_ever_used", nbt.byte(beta ? 1 : 0));
-    exp.set("saved_with_toggled_experiments", nbt.byte(beta ? 1 : 0));
-    root.set("experiments", nbt.compound(exp));
-    root.set("cheatsEnabled", nbt.byte(1));
-    root.set("commandsEnabled", nbt.byte(1));
-    root.set("commandblocksenabled", nbt.byte(1));
-    writeFileSync(datPath, writeBedrockLevelDat(dat));
   }
 
   /** 準備済みのワールドでサーバーを起動し、検証パックと読み込み範囲が使えるまで待つ。 */

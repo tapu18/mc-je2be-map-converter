@@ -48,7 +48,7 @@ export interface RuntimeEntity {
 
 export type Block = Extract<ArgumentValue, {kind: "block"}>;
 export type Heightmap = "world_surface" | "motion_blocking" | "motion_blocking_no_leaves" | "ocean_floor";
-export const entityRelations = ["controller", "leasher", "origin", "owner", "passengers", "target", "vehicle"] as const;
+export const entityRelations = ["controller", "leasher", "origin", "owner", "passengers", "vehicle"] as const;
 export type EntityRelation = typeof entityRelations[number];
 
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */

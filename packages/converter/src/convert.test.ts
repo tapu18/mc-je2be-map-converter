@@ -39,7 +39,7 @@ describe("初期化パック", () => {
     expect(level.storageVersion).toBe(10);
     expect(level.root.tag.value.get("LevelName")).toEqual(nbt.string("fixture"));
     const exp = level.root.tag.value.get("experiments");
-    expect(exp?.type === "compound" && exp.value.get("other_experiment")).toEqual(nbt.byte(1));
+    expect(exp).toEqual(nbt.compound({other_experiment: nbt.byte(1)}));
     for (const key of ["cheatsEnabled", "commandsEnabled", "commandblocksenabled"]) expect(level.root.tag.value.get(key)).toEqual(nbt.byte(1));
   });
   it("スコアをデータとして出力する", () => {
@@ -65,8 +65,16 @@ describe("初期化パック", () => {
     expect(refs[1]?.pack_id).toBe(manifest.header.uuid);
   });
 
-  it("@minecraft/server の版は検証パックと同じ", () => {
-    const m = JSON.parse(readFileSync(join(root, "packages/bridge-pack/pack/manifest.json"), "utf8")) as { dependencies: { module_name: string; version: string }[] };
-    expect(m.dependencies.find((d) => d.module_name === "@minecraft/server")?.version).toBe(SCRIPT_API_VERSION);
+  it("生成した manifest が runtime-host と同じ安定版を要求する", () => {
+    const world = tmp();
+    writeInitPack(world, []);
+    const manifest = JSON.parse(readFileSync(join(world, "behavior_packs/je2be_init/manifest.json"), "utf8"));
+    const server = manifest.dependencies.find((d: {module_name: string}) => d.module_name === "@minecraft/server");
+    const runtime = JSON.parse(readFileSync(join(root, "packages/runtime-host/package.json"), "utf8"));
+    const workspace = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    expect(server.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(server.version).toBe(SCRIPT_API_VERSION);
+    expect(runtime.dependencies["@minecraft/server"]).toBe(server.version);
+    expect(workspace.devDependencies["@minecraft/server"]).toBe(server.version);
   });
 });

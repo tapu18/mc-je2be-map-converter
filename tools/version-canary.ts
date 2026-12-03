@@ -51,8 +51,17 @@ config.chunker = { ...config.chunker, version: release.tag_name, url: asset.brow
 const pkgPath = "packages/bridge-pack/package.json";
 const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
 const npmVersions: Record<string, { previous: string; latestBeta: string; candidate: string }> = {};
+const runtime = JSON.parse(readFileSync("packages/runtime-host/package.json", "utf8"));
+const stableServer: { pinned: string; latest?: string } = { pinned: runtime.dependencies["@minecraft/server"] };
 for (const name of Object.keys(pkg.dependencies).filter((x) => x.startsWith("@minecraft/"))) {
   const registry = await json(`https://registry.npmjs.org/${encodeURIComponent(name)}`);
+  if (name === "@minecraft/server") {
+    if (!/^\d+\.\d+\.\d+$/.test(stableServer.pinned) || !Object.hasOwn(registry.versions, stableServer.pinned)) {
+      throw new Error(`invalid pinned stable @minecraft/server version: ${stableServer.pinned}`);
+    }
+    // 製品の最低 API 版を保持し、新しい BDS がその版で生成したワールドを起動できるかを試す。
+    stableServer.latest = registry["dist-tags"].latest;
+  }
   // beta の dist-tag は preview を指すこともある。BDS と同じ stable 系列だけを使う。
   const tagged = registry["dist-tags"].beta as string;
   const candidate = selectBedrockBeta(Object.keys(registry.versions as object), bdsVersion, tagged);
@@ -81,7 +90,7 @@ const geyser = {
   // 候補版に対する系列のずれ。空でなければ npm run check も落ちる（tools/version-series.test.ts）。
   seriesMismatches: geyserSeriesMismatches(GEYSER_SOURCE, config),
 };
-writeFileSync(`${out}/versions.json`, JSON.stringify({ previous, candidate: config, npm: npmVersions, geyser }, null, 2) + "\n");
+writeFileSync(`${out}/versions.json`, JSON.stringify({ previous, candidate: config, npm: npmVersions, stableServer, geyser }, null, 2) + "\n");
 writeFileSync("tools/servers.json", JSON.stringify(config, null, 2) + "\n");
 writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
 // manifest の API module version は npm の prerelease suffix を除いたもの。
@@ -92,4 +101,4 @@ for (const path of ["packages/bridge-pack/pack/manifest.json", "poc/launcher/pac
   for (const dep of manifest.dependencies ?? []) if (dep.module_name === "@minecraft/server") dep.version = moduleVersion;
   writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
 }
-console.log(JSON.stringify({ previous, candidate: config, npm: npmVersions, geyser }, null, 2));
+console.log(JSON.stringify({ previous, candidate: config, npm: npmVersions, stableServer, geyser }, null, 2));

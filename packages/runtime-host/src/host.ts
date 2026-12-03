@@ -137,7 +137,6 @@ function relatedEntities(entity: Entity, relation: EntityRelation): readonly (En
     case "owner": return [entity.getComponent("minecraft:is_tamed")?.tamedToPlayer
       ?? entity.getComponent("minecraft:tameable")?.tamedToPlayer
       ?? entity.getComponent("minecraft:tamemount")?.tamedToPlayer];
-    case "target": return [entity.target];
     case "controller": {
       const rideable = entity.getComponent("minecraft:rideable");
       if (!rideable || rideable.controllingSeat !== 0) return [];
