@@ -5,12 +5,14 @@
 集計（tools/parse-corpus.ts）は件数と失敗の分類だけを出す。
 
 Usage:
-    python3 -I scripts/dump_commands.py [sample-map ...] > <scratch>/commands.jsonl
+    python3 -I scripts/dump_commands.py [sample-map ...] [--definitions <scratch>/definitions.jsonl] > <scratch>/commands.jsonl
+
+--definitions は predicate・進捗の原文 JSON を別のローカルファイルに抽出する。公開しないこと。
 
 各行: {"map": 連番, "dataVersion": int|null, "packFormat": int|null, "source": "cb"|"fn", "cmd": str}
 関数の行は、行末の `\\` による継続（1.20.2 以降）をつないでから出す。マクロ行（`$` で始まる）もそのまま出す。
 """
-import gzip, io, json, sys, zipfile
+import argparse, gzip, io, json, re, sys, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_command_blocks as ex
@@ -84,6 +86,25 @@ def datapack_functions(z, prefix):
     return out
 
 
+def datapack_definitions(z, prefix, emit):
+    """Same archives as command extraction; private definitions go only to the requested scratch file."""
+    for name in z.namelist():
+        if not name.startswith(prefix):
+            continue
+        rel = name[len(prefix):]
+        pack = prefix + rel.split("/", 1)[0] + "/" if prefix.endswith("datapacks/") else prefix
+        match = re.fullmatch(r"data/([a-z0-9_.-]+)/(predicates?|advancements?)/([a-z0-9_./-]+)\.json", name[len(pack):])
+        if match:
+            try:
+                raw = json.loads(z.read(name).decode("utf-8-sig"))
+            except (ValueError, UnicodeError):
+                raw = None
+            emit({"packFormatRange": pack_format(z, pack), "source": "predicate" if match[2].startswith("predicate") else "advancement", "definition": raw})
+        elif name.lower().endswith(".zip") and prefix:
+            with zipfile.ZipFile(io.BytesIO(z.read(name))) as nested:
+                datapack_definitions(nested, "", emit)
+
+
 def data_version(z, base):
     try:
         root = NBT(gzip.decompress(z.read(base + "level.dat"))).root()
@@ -93,7 +114,7 @@ def data_version(z, base):
         return None
 
 
-def scan(z, emit):
+def scan(z, emit, emit_definition=None):
     names = z.namelist()
     levels = [n for n in names if n == "level.dat" or n.endswith("/level.dat")]
     for lv in levels:
@@ -102,11 +123,15 @@ def scan(z, emit):
         for c in ex.command_blocks(z, base):
             if c["cmd"].strip():
                 emit({"dataVersion": dv, "packFormatRange": None, "source": "cb", "cmd": c["cmd"]})
+        if emit_definition:
+            datapack_definitions(z, base + "datapacks/", lambda rec: emit_definition({"dataVersion": dv, **rec}))
         for pf, line in datapack_functions(z, base + "datapacks/"):
             emit({"dataVersion": dv, "packFormatRange": pf, "source": "fn", "cmd": line})
     if levels:
         return
     if "pack.mcmeta" in names and any(n.startswith("data/") for n in names):
+        if emit_definition:
+            datapack_definitions(z, "", lambda rec: emit_definition({"dataVersion": None, **rec}))
         for pf, line in datapack_functions(z, ""):
             emit({"dataVersion": None, "packFormatRange": pf, "source": "fn", "cmd": line})
         return
@@ -114,19 +139,27 @@ def scan(z, emit):
         if n.lower().endswith(".zip") and "resource" not in n.lower():
             try:
                 with zipfile.ZipFile(io.BytesIO(z.read(n))) as c:
-                    scan(c, emit)
+                    scan(c, emit, emit_definition)
             except Exception as err:
                 print(f"warn: {err}", file=sys.stderr)
 
 
 def main():
-    inputs = sys.argv[1:] or ["sample-map"]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("inputs", nargs="*", default=["sample-map"])
+    parser.add_argument("--definitions", help="private JSONL output for predicate/advancement definitions")
+    args = parser.parse_args()
+    inputs = args.inputs
+    definitions = open(args.definitions, "x", encoding="utf8") if args.definitions else None
     paths = []
     for src in map(Path, inputs):
         paths += sorted(src.glob("*.zip")) if src.is_dir() else [src]
     for i, p in enumerate(paths):
         with zipfile.ZipFile(p) as a:
-            scan(a, lambda rec: print(json.dumps({"map": i, **rec}, ensure_ascii=False)))
+            scan(a, lambda rec: print(json.dumps({"map": i, **rec}, ensure_ascii=False)),
+                 (lambda rec: print(json.dumps({"map": i, **rec}, ensure_ascii=False), file=definitions)) if definitions else None)
+    if definitions:
+        definitions.close()
 
 
 if __name__ == "__main__":
