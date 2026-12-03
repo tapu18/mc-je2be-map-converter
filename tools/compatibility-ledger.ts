@@ -2,10 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { evaluatesInRuntime, rewriteCommand, textFormatFor, toCommandIR, type MappingTables } from "@je2be/core";
-import { loadRewriteContext } from "@je2be/converter";
+import { evaluatesInRuntime, textFormatFor, toCommandIR, type MappingTables } from "@je2be/core";
+import { GEYSER_SOURCE, loadRewriteContext } from "@je2be/converter";
 import { applyVerdicts } from "./compatibility-verdicts.ts";
 import { attachCorpus } from "./compatibility-corpus.ts";
+import { findConfidenceDrops, formatConfidenceDropError, readServerVersions, registryVerdict, verifyRegistryEvidenceTests } from "./compatibility-registry.ts";
 import { runtimeScenarioLines } from "./compatibility-runtime.ts";
 import { executableShapes, executeModifiers, matchedModifiers, methods, probeShape, registries, rowKey, terminalShape, textActions, unknown, type Family, type Row, type Verdict } from "./compatibility-inventory.ts";
 
@@ -15,22 +16,25 @@ const { values } = parseArgs({ options: {
   definitions: { type: "string" },
   previous: { type: "string" },
   verdicts: { type: "string" },
+  servers: { type: "string" },
+  "allow-confidence-drop": { type: "boolean", default: false },
 } });
 if (!values.out || Boolean(values.commands) !== Boolean(values.definitions)) {
-  throw new Error("Usage: npm run ledger:compatibility -- --out DIR [--commands PRIVATE.jsonl --definitions PRIVATE.jsonl] [--previous LEDGER.jsonl]");
+  throw new Error("Usage: npm run ledger:compatibility -- --out DIR [--commands PRIVATE.jsonl --definitions PRIVATE.jsonl] [--previous LEDGER.jsonl] [--servers SERVERS.json] [--allow-confidence-drop]");
 }
 
 const readJson = <T>(file: string): T => JSON.parse(readFileSync(file, "utf8")) as T;
 const root = fileURLToPath(new URL("../", import.meta.url));
-const versions = readJson<{ java: { version: string; dataVersion: number }; bedrock: { version: string } }>(join(root, "tools/servers.json"));
+const versions = readServerVersions(values.servers ?? join(root, "tools/servers.json"));
 const java = versions.java.version;
 const bedrock = versions.bedrock.version;
 const reports = join(root, "servers", `reports-${java}`, "reports");
 const mappingsJson = join(root, "servers/mappings/mappings.json");
 const mappings = readJson<MappingTables>(mappingsJson);
-if (mappings.source.javaVersion !== java || !mappings.sounds || !mappings.particles) {
-  throw new Error("Run npm run setup:mappings with the matching Java reports");
+if (mappings.source.javaVersion !== java || mappings.source.revision !== GEYSER_SOURCE.revision || !mappings.sounds || !mappings.particles) {
+  throw new Error("Run npm run setup:mappings with the matching Java reports and Geyser revision");
 }
+verifyRegistryEvidenceTests(root);
 const context = loadRewriteContext({
   commandsJson: join(reports, "commands.json"), blocksJson: join(reports, "blocks.json"), mappingsJson,
 }, textFormatFor(versions.java.dataVersion));
@@ -40,54 +44,6 @@ for (const category of ["advancement", "predicate", "loot_table"]) {
   if (!packFormat.registries["minecraft:" + category]?.elements) {
     throw new Error(`Java datapack report no longer declares ${category} elements`);
   }
-}
-
-const fixedTests = java === "26.3" && bedrock === "1.26.63.1";
-const fixedIds = mappings.source.revision === "e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7";
-const rewriteTest = "packages/bridge/src/rewrite.servers.test.ts";
-const soundTest = "packages/bridge/src/sound-particles.servers.test.ts";
-const particleLoss = ["particle options (including color where applicable)", "delta", "speed", "count", "force", "viewers"];
-const customEntities = new Set(["marker", "interaction", "text_display", "item_display", "block_display"].map(id => "minecraft:" + id));
-
-function registryVerdict(family: Family, id: string): Verdict {
-  if (family === "particle" || family === "sound") {
-    const target = family === "particle" ? context.mappings.particle(id) : context.mappings.sound(id);
-    const loss = family === "particle" ? particleLoss : ["sound category"];
-    if (!target) {
-      const value = unknown("Geyser fixed command mapping", 90);
-      value.evidence.scope = "No command mapping in the fixed table";
-      value.loss = loss;
-      return value;
-    }
-    return {
-      method: "approximation", implementation: "partial", loss, issue: 90,
-      evidence: fixedTests && fixedIds
-        ? { confidence: "measured", source: soundTest, scope: "Mapped command has BDS successCount 1; nonexistent IDs do too. Rendering/playback and equivalence unverified" }
-        : { confidence: "unconfirmed", source: "Geyser fixed command mapping", scope: "Mapped ID; rendering/playback and equivalence unverified" },
-    };
-  }
-  if (family === "entity" || family === "effect") {
-    const probe = family === "entity" ? `execute if entity @e[type=${id}]` : `effect give @e[type=pig] ${id} 20`;
-    const result = rewriteCommand(probe, context);
-    const scope = family === "entity" ? "BDS selector accepts type; placement, NBT and behavior unverified"
-      : "BDS command applies effect to pig; equivalence unverified";
-    if (result.status === "rewritten" || result.status === "unchanged") return {
-      method: "rewrite", implementation: "partial", loss: null, issue: 72,
-      evidence: fixedTests ? { confidence: "measured", source: rewriteTest, scope }
-        : { confidence: "unconfirmed", source: family === "entity" ? "packages/core/src/command/bedrock-command-ids.ts" : "packages/core/src/features/effect/ids.ts", scope: "Existing command ID translation; target version unverified" },
-    };
-    if (family === "entity" && customEntities.has(id)) {
-      return { method: "asset", implementation: "planned", loss: null, issue: null,
-        evidence: { confidence: "estimated", source: "docs/design.md §5.8", scope: "Custom entity candidate; behavior and data migration unverified" } };
-    }
-    if (fixedTests) {
-      const value = unknown(rewriteTest, 72);
-      value.evidence = { confidence: "measured", source: rewriteTest,
-        scope: "BDS rejects the same-name ID in the existing command probe; replacement uninvestigated" };
-      return value;
-    }
-  }
-  return unknown("Java registry");
 }
 
 const rows = new Map<string, Row>();
@@ -136,7 +92,7 @@ for (const [shape, sources] of runtimeEvidence) {
 for (const [family, registry] of Object.entries(registries) as [keyof typeof registries, string][]) {
   const entries = registryData["minecraft:" + registry]?.entries;
   if (!entries || !Object.keys(entries).length) throw new Error(`Missing or empty Java registry: ${registry}`);
-  for (const id of Object.keys(entries)) add(family, id, `registries.json#minecraft:${registry}`, registryVerdict(family, id));
+  for (const id of Object.keys(entries)) add(family, id, `registries.json#minecraft:${registry}`, registryVerdict(family, id, context, { java, bedrock }));
 }
 const jar = join(root, "servers", `java-${java}`, "versions", java, `server-${java}.jar`);
 for (const [family, kind] of [["click", "Click"], ["hover", "Hover"]] as const) {
@@ -200,11 +156,13 @@ function summary(): string {
 
 function diff(previous: string) {
   const old = new Map<string, Row>();
+  const oldRows: Row[] = [];
   for (const line of readFileSync(previous, "utf8").split("\n").filter(Boolean)) {
     const row = JSON.parse(line) as Row;
     const key = rowKey(row.family, row.id);
     if (old.has(key)) throw new Error("Duplicate item in previous ledger");
     old.set(key, row);
+    oldRows.push(row);
   }
   const verdict = ({ method, implementation, loss, issue, evidence }: Row): Verdict => ({ method, implementation, loss, issue, evidence });
   const added: string[] = [];
@@ -216,10 +174,10 @@ function diff(previous: string) {
     if (!before) added.push(key);
     else if (JSON.stringify(verdict(before)) !== JSON.stringify(verdict(row))) changed.push({ key, before: verdict(before), after: verdict(row) });
   }
-  return { added, removed, changed };
+  return { added, removed, changed, confidenceDrops: findConfidenceDrops(oldRows, sorted) };
 }
 
-const changes = { ...(values.previous ? diff(values.previous) : { added: [], removed: [], changed: [] }), overrides };
+const changes = { ...(values.previous ? diff(values.previous) : { added: [], removed: [], changed: [], confidenceDrops: [] }), overrides };
 mkdirSync(values.out, { recursive: true });
 writeFileSync(join(values.out, "compatibility.jsonl"), jsonLines(sorted));
 writeFileSync(join(values.out, "compatibility-summary.md"), summary());
@@ -227,3 +185,6 @@ writeFileSync(join(values.out, "compatibility-sources.json"), JSON.stringify({
   schemaVersion: 1, java: versions.java, bedrock: versions.bedrock, geyser: mappings.source, corpus,
 }, null, 2) + "\n");
 writeFileSync(join(values.out, "compatibility-diff.json"), JSON.stringify(changes, null, 2) + "\n");
+if (!values["allow-confidence-drop"] && changes.confidenceDrops.length > 0) {
+  throw new Error(formatConfidenceDropError(changes.confidenceDrops));
+}
