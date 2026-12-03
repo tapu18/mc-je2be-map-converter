@@ -27,3 +27,9 @@ NODE_PATH="$probe_dir/node_modules" node docs/findings/04-Script-API/601-stable-
 変換済みワールドのコピーで `gametest`、`experiments_ever_used`、`saved_with_toggled_experiments` を 1 にして起動した。BDS は有効な実験に `gtst` を表示した。スコアを 123 に変更し、停止して保存した後も3フラグは 1 だった。
 
 保存済みワールドを別のディレクトリへ複製し、`level.dat` の `experiments` から3フラグだけを削除した。`level.dat_old` とワールド DB を保持したまま BDS で再起動すると、有効な実験に `gtst` は出ず、安定版の初期化パックのカスタムコマンドが動作した。保持スコアは 123 のままで、停止後に読み直した3フラグはいずれも有効になっていなかった。この検証は Beta APIs のみを有効にしたテストワールドで行った。他の実験によって保存されたデータは検証範囲外。
+
+## 擬似プレイヤーを使う実機シナリオ
+
+[PR CI の `scenarios-4`](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/47213800050/job/144638078453) で、`datapack/execute-score-holders` が擬似プレイヤーの起動待ちで失敗した。BDS 1.26.66.1 で再現すると、初期化パックと観測用ブリッジは起動し、擬似プレイヤー用パックは `2.12.0-beta` の読み込みを `the Beta APIs experiment is not enabled` で拒否された。
+
+[シナリオの起動処理](../../../packages/bridge/src/scenario/load-tick.ts) で擬似プレイヤー用パックをロードするとき、BDS が使うテスト用コピーに `betaApis: true` を指定した。BDS は `gtst`、プレイヤー `Probe` のスポーン、`JE2BE_SIMULATED_PLAYER_READY` を出力し、シナリオのスコアは Java の正解データと一致した。
