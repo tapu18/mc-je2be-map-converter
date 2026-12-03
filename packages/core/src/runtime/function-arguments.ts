@@ -11,7 +11,7 @@ function sourceNbt(state: RuntimeState, type: string, node: ParsedNode, source: 
   if (type === "entity") {
     const target = entityTarget(value);
     if (!target) return;
-    const entities = selectEntities(state.host, context, target, state.scores);
+    const entities = selectEntities(state.host, context, target, state.scores, state.advancements);
     if (!Array.isArray(entities)) return entities.error;
     if (entities.length === 1) return state.host?.readEntityNbt?.(entities[0]!.id);
   }

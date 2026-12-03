@@ -379,3 +379,43 @@ it("routes supported selector NBT to runtime and reports unsupported keys at the
     reason: "unsupported entity NBT: nbt= cannot read inGround. Supported fields are Item.id, Item.count and OnGround",
   });
 });
+
+it("compiles advancement state changes and defers native commands reached through rewards", () => {
+  const scope: CommandTreeNode = {type: "literal", children: {
+    advancement: {type: "argument", parser: "minecraft:resource_key", executable: true},
+  }};
+  const operation: CommandTreeNode = {type: "literal", children: {
+    targets: {...entities("multiple"), children: {only: scope}},
+  }};
+  const parser = new CommandParser({type: "root", children: {
+    ...readTree.children,
+    advancement: {type: "literal", children: {grant: operation, revoke: operation}},
+  }}, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}},
+    blocks: [], items: [],
+  });
+  const state = new RuntimeState();
+  state.advancements.setDefinitions(new Map([
+    ["test:flag", {criteria: ["flag"], requirements: [["flag"]], reward: "test:reward"}],
+  ]));
+  const native = "say reached";
+  for (const [id, command] of [["test:reward", "function test:nested"], ["test:nested", native]] as const) {
+    const parsed = parser.parse(command);
+    if (!parsed.ok) throw Error(parsed.error.message);
+    state.functions.set(id, [toCommandIR(command, parsed.nodes)]);
+  }
+  const compile = (command: string) => compileRuntimeChain([{
+    command, dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south",
+    conditional: false, auto: true, trackOutput: false,
+  }], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", state, new Map([[native, native]]));
+
+  expect(compile("advancement grant @a only test:flag")).toMatchObject({
+    deferred: "reward", chain: {deferred: true, nativeCommands: [[native, native]]},
+  });
+  expect(compile("advancement revoke @a only test:flag")).toMatchObject({
+    deferred: false, chain: {nativeCommands: []},
+  });
+  expect(compile("execute if entity @a[advancements={test:flag=true}] run scoreboard players set #seen gate 1"))
+    .toMatchObject({deferred: false, chain: {nativeCommands: []}});
+});

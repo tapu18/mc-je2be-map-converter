@@ -8,7 +8,7 @@ export interface Properties {
   get(key: string): unknown;
   set(key: string, value?: string): void;
 }
-type Entry = { kind: "score" | "storage" | "schedule"; id: string; generation: number; chunks: number; slot: number; criterion?: string };
+type Entry = { kind: "score" | "storage" | "schedule" | "advancement"; id: string; generation: number; chunks: number; slot: number; criterion?: string };
 type Index = { version: 1; generation: number; entries: Entry[] };
 type Marker = { version: 2; generation: number; chunks: number };
 const indexKey = (generation: number, chunk: number) => `je2be:state:index:${generation}:${chunk}`;
@@ -49,7 +49,7 @@ function readIndex(properties: Properties): {index: Index; chunks: number} | und
   for (const e of index.entries) {
     const validCriterion = e.criterion === undefined ||
       (e.kind === "score" && typeof e.criterion === "string" && eventCriterion(e.criterion) === e.criterion);
-    if ((e.kind !== "score" && e.kind !== "storage" && !(e.kind === "schedule" && e.id === scheduleId)) || typeof e.id !== "string" || !Number.isSafeInteger(e.generation) || e.generation < 1 || e.generation > index.generation || !Number.isSafeInteger(e.slot) || e.slot < 0 || !Number.isSafeInteger(e.chunks) || e.chunks < 1 || !validCriterion || seen.has(`${e.kind}:${e.id}`)) throw Error("invalid state index entry");
+    if ((e.kind !== "score" && e.kind !== "storage" && e.kind !== "advancement" && !(e.kind === "schedule" && e.id === scheduleId)) || typeof e.id !== "string" || !Number.isSafeInteger(e.generation) || e.generation < 1 || e.generation > index.generation || !Number.isSafeInteger(e.slot) || e.slot < 0 || !Number.isSafeInteger(e.chunks) || e.chunks < 1 || !validCriterion || seen.has(`${e.kind}:${e.id}`)) throw Error("invalid state index entry");
     seen.add(`${e.kind}:${e.id}`);
   }
   return {index, chunks: committed.version === 2 ? committed.chunks : 0};
@@ -67,6 +67,11 @@ function units(state: RuntimeState): Map<string, {kind: Entry["kind"]; id: strin
   const result = new Map<string, {kind: Entry["kind"]; id: string; data: string}>();
   for (const [id, scores] of state.scores.objectives) result.set(`score:${id}`, {kind: "score", id, data: JSON.stringify([...scores].sort(([a], [b]) => a.localeCompare(b)))});
   for (const [id, value] of state.storage.values) result.set(`storage:${id}`, {kind: "storage", id, data: serializeStorage(value)});
+  for (const [id, progress] of state.advancements.progress) {
+    result.set(`advancement:${id}`, {kind: "advancement", id,
+      data: JSON.stringify([...progress].sort(([a], [b]) => a.localeCompare(b)).map(([advancement, criteria]) =>
+        [advancement, [...criteria].sort()]))});
+  }
   const schedule = state.schedule.snapshot();
   if (schedule.tick || schedule.entries.length) result.set(`schedule:${scheduleId}`, {kind: "schedule", id: scheduleId, data: JSON.stringify(schedule)});
   return result;
@@ -79,6 +84,7 @@ export function restoreState(properties: Properties, host?: ExecutionHost): Runt
   for (const e of index.entries) {
     const data = payload(properties, e);
     if (e.kind === "storage") state.storage.values.set(e.id, deserializeStorage(data));
+    else if (e.kind === "advancement") state.advancements.restorePlayer(e.id, JSON.parse(data));
     else if (e.kind === "schedule") state.schedule.restore(JSON.parse(data));
     else {
       const scores: unknown = JSON.parse(data);

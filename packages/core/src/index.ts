@@ -27,3 +27,5 @@ export * from "./runtime/datapacks.ts";
 export { nativeBlockConditionSource, compileModifier, entityConditionRejection, entityStorePathRejection } from "./runtime/execute-steps.ts";
 export * from "./runtime/command-chain.ts";
 export * from "./features/lectern/placement.ts";
+export { readAdvancementDefinition, type AdvancementDefinition } from "./features/advancement/state.ts";
+export { readAdvancementCommand } from "./features/advancement/command.ts";

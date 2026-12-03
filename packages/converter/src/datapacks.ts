@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import AdmZip from "adm-zip";
-import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, normalizeCommandIR, prepareSignPlacement, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, type MappingLookup } from "@je2be/core";
+import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, normalizeCommandIR, prepareSignPlacement, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
@@ -12,7 +12,7 @@ import type { LecternStructures } from "./lectern-structures.ts";
 export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; lecterns?: LecternStructures}) {
   const context = readJavaValidationContext(world);
   const grammars = loadJavaGrammars();
-  const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown> }[] = [];
+  const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition> }[] = [];
   const diagnostics: { pack: string; path: string; reason: string; start?: number; end?: number; command?: string; error?: string }[] = [];
   const omitted = new Set<string>();
   const nativeCommands = new Map<string, string | null>();
@@ -73,6 +73,18 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();
     const pack: typeof packs[number] = { name, ...(grammar ? { grammar: grammar.version } : {}), functions: {}, tags: {} };
     for (const [key, bytes] of [...entries].sort(([a], [b]) => a.localeCompare(b))) {
+      const advancement = /^data\/([a-z0-9_.-]+)\/(advancements?)\/([a-z0-9_./-]+)\.json$/.exec(key);
+      if (advancement) {
+        const [, namespace, directory, path] = advancement;
+        const expected = grammar?.source.functionDirectory === "functions" ? "advancements" : "advancement";
+        if (grammar && directory !== expected) { omitted.add(directory!); continue; }
+        let data: unknown;
+        try { data = JSON.parse(bytes.toString("utf8")); } catch { /* diagnosed below */ }
+        const definition = readAdvancementDefinition(data);
+        if (definition) (pack.advancements ??= {})[`${namespace}:${path}`] = definition;
+        else diagnostics.push({pack: name, path: key, reason: "invalid advancement definition"});
+        continue;
+      }
       const match = /^data\/([^/]+)\/(functions?|tags\/functions?)\/(.+)\.(mcfunction|json)$/.exec(key);
       if (match && ((match[2]!.startsWith("tags/") && match[4] === "json") || (!match[2]!.startsWith("tags/") && match[4] === "mcfunction"))) {
         if (grammar && match[2]!.replace("tags/", "") !== grammar.source.functionDirectory) { omitted.add(match[2]!); continue; }

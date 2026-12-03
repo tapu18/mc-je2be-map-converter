@@ -139,9 +139,9 @@ export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
       case "team":
         return { ok: false, message: "BE にチームはない（team=）" };
       case "nbt":
-        return { ok: false, message: "nbt= はランタイムで評価する" };
-      case "predicate":
       case "advancements":
+        return { ok: false, message: `${a.key}= はランタイムで評価する` };
+      case "predicate":
         return { ok: false, message: `${a.key}= はランタイムで評価する（未実装）` };
       default:
         return { ok: false, message: `未対応のセレクタ引数 '${a.key}'` };

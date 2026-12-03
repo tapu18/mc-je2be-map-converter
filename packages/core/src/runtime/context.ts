@@ -1,3 +1,4 @@
+import type { AdvancementState } from "../features/advancement/state.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
 import type { ArgumentValue, Coordinate, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
@@ -158,6 +159,7 @@ function supportsSelector(selector: EntitySelector): boolean {
     if (key === "type") return value.kind === "resource" && !value.tag;
     if (key === "tag" || key === "name" || key === "team") return value.kind === "string";
     if (key === "gamemode") return value.kind === "string" && ["survival", "creative", "adventure", "spectator"].includes(value.value);
+    if (key === "advancements") return value.kind === "advancements";
     if (key === "scores") return value.kind === "scores";
     if (key === "nbt") return value.kind === "nbt" && value.value.type === "compound";
     if (key === "sort") return value.kind === "string" && ["arbitrary", "nearest", "furthest", "random"].includes(value.value);
@@ -173,15 +175,17 @@ type SelectionFailure = Extract<ExecutionResult, {success: false}>;
 const unsupportedSelection: SelectionFailure = {success: false, error: "unsupported entity selection"};
 
 /** A failure means the selection could not be evaluated. An empty array means no matches. */
-export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard): RuntimeEntity[] | SelectionFailure {
+export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard, advancements?: AdvancementState, playersOnly = false): RuntimeEntity[] | SelectionFailure {
   const entities = host?.entities() ?? [];
-  if (target.kind === "name") return entities.filter(entity => entity.id === target.value || (entity.type === "minecraft:player" && entity.name === target.value));
+  if (target.kind === "name") return entities.filter(entity => entity.type === "minecraft:player"
+    ? entity.id === target.value || entity.name === target.value : !playersOnly && entity.id === target.value);
   const rejection = unsupportedSelectorNbt(target.selector);
   if (rejection) return {success: false, error: rejection};
   const {variable, arguments: args} = target.selector;
   const nbtFilters = args.filter(arg => arg.key === "nbt");
   if (!scores && args.some(({value}) => value.kind === "scores" && Object.keys(value.scores).length > 0)) return unsupportedSelection;
-  const playersOnly = ["a", "p", "r"].includes(variable);
+  if (!advancements && args.some(({value}) => value.kind === "advancements" && Object.keys(value.advancements).length > 0)) return unsupportedSelection;
+  playersOnly ||= ["a", "p", "r"].includes(variable);
   const origin = [...context.position] as Position;
   let worldLimited = false;
   let sort = variable === "p" || variable === "n" ? "nearest" : variable === "r" ? "random" : "arbitrary";
@@ -214,6 +218,10 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
           const score = scores?.get(holder, objective);
           return score !== undefined && inRange(score, range);
         });
+      }
+      if (key === "advancements" && value.kind === "advancements") {
+        return !Object.keys(value.advancements).length || (entity.type === "minecraft:player"
+          && advancements?.matches(scoreHolder(entity), value.advancements) === true);
       }
       if (key === "distance" && value.kind === "range") return inRange(Math.sqrt(distanceSquared(entity)), value.range);
       return true;
