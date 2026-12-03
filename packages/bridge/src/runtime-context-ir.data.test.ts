@@ -46,6 +46,14 @@ class FakeHost implements ExecutionHost {
 
   entities() { return this.candidates; }
 
+  summonMarker(dimension: string, position: Position, initial: import("@je2be/core").NbtCompound) {
+    const data = nbtToPlain(initial) as {Tags?: string[]; Rotation?: Rotation; Motion?: Position; UUID?: [number, number, number, number]};
+    this.candidates.push({id: `entity-${this.nextEntityId++}`, type: "minecraft:marker", tags: data.Tags ?? [],
+      position, dimension, rotation: data.Rotation ?? [0, 0], eyeHeight: 0,
+      ...(data.Motion && {motion: data.Motion}), ...(data.UUID && {uuid: data.UUID})});
+    return {success: true, result: 1} as const;
+  }
+
   // Java gives every entity a Motion; summoned fixtures default to rest.
   entityMotion(id: string) { const entity = this.candidates.find(entity => entity.id === id); return entity && (entity.motion ?? [0, 0, 0]); }
 
@@ -437,7 +445,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
   for (const [line, reason] of Object.entries(rejected)) {
     const result = run(line);
     expect(result, line).toMatchObject({success: false});
-    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.startsWith("entity NBT path") ? "; readable keys are Pos, Rotation, Motion, UUID, Dimension, CustomName, Tags, Fire, OnGround, Invisible" : ""}`);
+    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.startsWith("entity NBT path") ? "; readable keys are Pos, Rotation, Motion, UUID, Dimension, CustomName, Tags, Fire, OnGround, Invisible, data" : ""}`);
     expect(evaluatesInRuntime(parse(line)), line).toBe(false);
   }
   // A rejected line stops its function like other unsupported commands.

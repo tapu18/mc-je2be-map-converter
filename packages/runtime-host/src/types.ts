@@ -4,6 +4,7 @@ export interface PlacedEntity {
   pos: { x: number; y: number; z: number };
   rot: { x: number; y: number };
   uuid?: string;
+  markerNbt?: string;
   name?: string;
   nameNbt?: string;
   tags: string[];

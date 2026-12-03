@@ -144,7 +144,8 @@ describe("compatibility ledger registry evidence (#585)", () => {
 
       const customEntity = registryVerdict("entity", "minecraft:marker", context, versions);
       expect(customEntity.method).toBe("asset");
-      expect(customEntity.evidence.confidence).toBe("estimated");
+      expect(customEntity.evidence.confidence).toBe("measured");
+      expect(customEntity.evidence.source).toBe(REGISTRY_EVIDENCE_TESTS.marker.path);
 
       const supportedEffect = registryVerdict("effect", "minecraft:speed", context, versions);
       expect(supportedEffect.evidence.confidence).toBe("measured");

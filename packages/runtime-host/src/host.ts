@@ -1,3 +1,4 @@
+import { spawnMarker } from "./marker.ts";
 import { rewriteRuntimeNative } from "../../core/src/command/runtime-native.ts";
 import { itemCommands } from "./item-command.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
@@ -219,6 +220,10 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
       const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})
         ?.matches(predicate.id, predicate.states));
       return result.ok ? result.value : undefined;
+    },
+    summonMarker: (dimension, [x, y, z], initial) => {
+      const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial));
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
     entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities().map(entity => {
       const {x, y, z} = entity.location;

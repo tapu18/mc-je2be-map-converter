@@ -18,6 +18,10 @@ export const REGISTRY_EVIDENCE_TESTS = {
     path: "packages/bridge/src/rewrite.servers.test.ts",
     marker: "checks vanilla entity and effect IDs against BDS",
   },
+  marker: {
+    path: "packages/runtime-host/src/marker.servers.test.ts",
+    marker: "preserves marker NBT and identities",
+  },
   soundParticles: {
     path: "packages/bridge/src/sound-particles.servers.test.ts",
     marker: "checks every distinct mapped ID",
@@ -69,6 +73,10 @@ export function registryVerdict(
         scope: `${versionTag}: Mapped command has BDS successCount 1; nonexistent IDs do too. Rendering/playback and equivalence unverified`,
       },
     };
+  }
+  if (family === "entity" && id === "minecraft:marker") {
+    return {method: "asset", implementation: "partial", loss: null, issue: 500,
+      evidence: {confidence: "measured", source: REGISTRY_EVIDENCE_TESTS.marker.path, scope: `${versionTag}: dedicated entity, typed data and UUID survive restart; client rendering unverified`}};
   }
   if (family === "entity" || family === "effect") {
     const probe = family === "entity" ? `execute if entity @e[type=${id}]` : `effect give @e[type=pig] ${id} 20`;

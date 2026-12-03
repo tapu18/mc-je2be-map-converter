@@ -1,0 +1,21 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ok": {
+        "killed": 1,
+        "bare": 1,
+        "context": 1,
+        "nested": 7,
+        "saved": 17,
+        "summoned": 23,
+        "done": 1,
+        "updated": 31
+      }
+    },
+    "blocks": {
+      "20,-51,20": "minecraft:gold_block",
+      "28,-51,28": "minecraft:diamond_block"
+    }
+  }
+}

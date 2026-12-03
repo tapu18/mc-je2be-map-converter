@@ -25,9 +25,9 @@ it("restores placed entities before observation, preserves identities on reopen 
   const { work, world, report } = await buildConvertedWorld(scenario, []);
   try {
     const { skipped, fields } = report.entities;
-    expect(report.entities.scheduled).toBe(3);
-    expect(skipped).toEqual([expect.objectContaining({ type: "minecraft:marker" })]);
-    expect(report.scores.skipped).toEqual([expect.objectContaining({ participant: skipped[0]!.uuid })]);
+    expect(report.entities.scheduled).toBe(4);
+    expect(skipped).toEqual([]);
+    expect(report.scores.skipped).toEqual([]);
     expect(fields.map((f) => f.field)).toEqual(expect.arrayContaining([
       "CustomNameVisible", "ShowArms", "Small", "Pose", "NoAI", "Invulnerable", "Silent", "VillagerData.level", "VillagerData.type", "Offers",
     ]));
@@ -41,10 +41,11 @@ it("restores placed entities before observation, preserves identities on reopen 
     };
     try {
       const line = await bds.waitForLog((l) => l.includes(INIT_LOG_MARK), 30_000, "placed entities initialization");
-      expect(line).toContain("3 entity placements, 0 entity errors");
+      expect(line).toContain("4 entity placements, 0 entity errors");
       // ここで初めて観測範囲を読み込む。初期化のチャンク読み込みにはブリッジの補助が入らない。
       expect((await bds.exec("tickingarea add 0 -60 0 63 -60 63 placement_observe true")).ok).toBe(true);
       await expect.poll(async () => (await bds.request("loaded", { pos: [48, -60, 48] })).result, { timeout: 10_000 }).toBe(true);
+      expect((await bds.exec("scoreboard players test @e[type=je2be:marker,tag=je2be_marker] entity_points 9 9")).result?.successCount).toBe(1);
       const before = await observe();
       expect(normalizeBedrock(scenario.observe, { entities: before })).toEqual(golden.state);
       const stand = before.find((e) => e.tags.includes("display_stand"))!;
