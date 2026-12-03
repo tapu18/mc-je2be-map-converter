@@ -5,7 +5,7 @@
 //
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
-import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
+import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, rewriteClone } from "../features/block/rewrite.ts";
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
@@ -14,7 +14,7 @@ import { compileSignPlacement } from "../features/text/sign.ts";
 import { rewriteSound } from "../features/sound/rewrite.ts";
 import type { BlockDefaults } from "../java/world.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
-import type { ArgumentValue, EntitySelector, Range } from "./arguments.ts";
+import type { EntitySelector, Range } from "./arguments.ts";
 import { readSelector } from "./arguments.ts";
 import { bedrockEntityType } from "./bedrock-command-ids.ts";
 import { isEarlierJavaRelease, normalizeCommandIR } from "./normalize-command.ts";
@@ -226,41 +226,6 @@ class Editor {
   }
 }
 
-type Value<K extends ArgumentValue["kind"]> = Extract<ArgumentValue, { kind: K }>;
-
-const beStates = (states: Record<string, string | number | boolean>): string => {
-  const entries = Object.entries(states);
-  return entries.length ? ` [${entries.map(([k, v]) => `${JSON.stringify(k)}=${typeof v === "string" ? JSON.stringify(v) : String(v)}`).join(",")}]` : "";
-};
-
-function rewriteBlockState(v: Value<"block">, ctx: RewriteContext, ed: Editor): string | undefined {
-  if (v.nbt) return ed.unsupported(`ブロックの NBT（${v.id}{...}）はランタイムで扱う（未実装）`), undefined;
-  const props = ctx.mappings.blockProperties(v.id);
-  if (!props) return ed.unsupported(`BE に対応のないブロック ${v.id}`), undefined;
-  const states = { ...(ctx.blockDefaults(v.id) ?? {}), ...v.states };
-  const m = ctx.mappings.block(v.id, states);
-  if (m.status !== "mapped") return ed.unsupported(`ブロックの状態を BE に対応させられない（${v.id}、${m.status}）`), undefined;
-  if (m.waterlogged) ed.warn(`水没（${v.id}[waterlogged=true]）は BE では別の層で、この書き換えでは水が入らない`);
-  return m.target.id + beStates(m.target.states);
-}
-
-function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed: Editor): string | undefined {
-  if (v.tag) return ed.unsupported(`ブロックタグ #${v.id} の展開は未実装`), undefined;
-  if (v.nbt) return ed.unsupported(`ブロックの NBT の条件（${v.id}{...}）はランタイムで評価する（未実装）`), undefined;
-  const m = ctx.mappings.blockPredicate(v.id, v.states);
-  if (m.status === "inexact") {
-    const reason = {
-      "multiple-ids": "対応先が複数の BE ブロック ID にまたがる",
-      overlap: "共通する BE プロパティでは別の状態にも一致する",
-      "collapsed-states": "条件に一致する状態と一致しない状態が同じ BE 主層の状態になる",
-      waterlogged: "BE 主層の状態では水没の有無を区別できない",
-    }[m.reason];
-    return ed.unsupported(`ブロックの条件 ${v.id}${JSON.stringify(v.states)} を BE では同じ範囲に書けない（${reason}）`), undefined;
-  }
-  if (m.status !== "mapped") return ed.unsupported(`ブロックの条件を BE に対応させられない（${v.id}、${m.status}）`), undefined;
-  return m.target.id + beStates(m.target.states);
-}
-
 /** 文中のセレクタ（`say` の @e[...] など）を書き換える */
 function rewriteMessage(message: string, ed: Editor): string {
   let out = "";
@@ -357,32 +322,9 @@ const COMMANDS: Record<string, CommandHandler> = {
   tag: (nodes, _head, _ctx, ed) => rewriteTag(nodes, ed),
   title: (nodes, head, _ctx, ed) => rewriteTitleHead(literals(nodes)[0], head, ed),
   teleport: (nodes, _head, _ctx, ed) => rewriteTeleport(nodes, ed),
-  setblock: (nodes, _head, ctx, ed, ir) => {
-    const lectern = lecternPlacement(ir.command);
-    if (lectern) {
-      const version = ctx.sourceVersion ?? ctx.parser.options.version;
-      return ed.unsupported(version !== lecternJavaVersion ? "本入り書見台の変換は Java 26.3 のコマンドに対応"
-        : "reason" in lectern ? lectern.reason : "本入り書見台はランタイムで構造を配置する");
-    }
-    if (literals(nodes).includes("strict")) ed.unsupported("setblock の strict は BE にない");
-  },
-  fill: (nodes, _head, _ctx, ed) => {
-    const lits = literals(nodes);
-    if (lits.includes("strict")) ed.unsupported("fill の strict は BE にない");
-    // BE の fill の replace の後ろには、置き方（destroy など）を書けない
-    if (lits[0] === "replace" && lits.length > 1) ed.unsupported(`fill の replace と ${lits[1]} の組み合わせは BE にない`);
-  },
-  clone: (nodes, _head, ctx, ed) => {
-    const lits = literals(nodes);
-    if (lits.includes("from") || lits.includes("to")) return ed.unsupported("clone のディメンション指定は BE にない");
-    if (lits.includes("strict")) return ed.unsupported("clone の strict は BE にない");
-    const filter = arg(nodes, "filter");
-    if (filter?.value?.kind !== "block") return;
-    const block = rewriteBlockPredicate(filter.value, ctx, ed);
-    if (block === undefined) return;
-    const mode = nodes[nodes.indexOf(filter) + 1];
-    ed.replace(filter.start, mode?.end ?? filter.end, `${mode?.name ?? "normal"} ${block}`);
-  },
+  setblock: (nodes, _head, ctx, ed, ir) => rewriteSetblock(nodes, ctx, ed, ir),
+  fill: (nodes, _head, _ctx, ed) => rewriteFill(nodes, ed),
+  clone: (nodes, _head, ctx, ed) => rewriteClone(nodes, ctx, ed),
   playsound: (_nodes, _head, ctx, ed, ir) => {
     rewriteSound(ir, (id) => ctx.mappings.sound(id), ed);
   },

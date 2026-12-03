@@ -7,7 +7,7 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | advancement_trigger | 58 | uninvestigated 58 | — 行・714 定義 | 0.00% | — | 8 |
 | attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
 | click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 23.26% | 4 |
-| command | 1489 | native 63 / rewrite 169 / runtime 246 / approximation 96 / impossible 7 / uninvestigated 908 | 198030 行・— 定義 | 68.32% | — | 18 |
+| command | 1489 | native 64 / rewrite 169 / runtime 245 / approximation 96 / impossible 7 / uninvestigated 908 | 198030 行・— 定義 | 68.32% | — | 18 |
 | component | 122 | uninvestigated 122 | 1702 行・— 定義 | 0.00% | 0.00% | 12 |
 | effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.54% | 16 |
 | entity | 161 | rewrite 126 / asset 5 / uninvestigated 30 | 8987 行・— 定義 | 31.59% | 7.37% | 17 |
@@ -21,9 +21,9 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 
 | 方式 | 全項目数 |
 | --- | ---: |
-| native | 64 |
+| native | 65 |
 | rewrite | 358 |
-| runtime | 246 |
+| runtime | 245 |
 | asset | 5 |
 | approximation | 2105 |
 | impossible | 42 |
