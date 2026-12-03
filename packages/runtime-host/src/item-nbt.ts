@@ -8,6 +8,16 @@ import { equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../core/src/ru
 import { getNbtPath, matchesNbt } from "../../core/src/runtime/nbt-path.ts";
 
 const custom = "je2be:item_components";
+export function storedItemComponents(stack: ItemStack): NbtCompound {
+  const stored = stack.getDynamicProperty(custom);
+  return typeof stored === "string" ? deserializeStorage(stored) : nbt.compound({});
+}
+
+export function storeItemComponents(stack: ItemStack, components: NbtCompound): void {
+  if (stack.isStackable) return unsupported("Bedrock cannot store custom item data on stackable items");
+  stack.setDynamicProperty(custom, components.value.size ? serializeStorage(components) : undefined);
+}
+
 const damageKey = "minecraft:damage";
 const virtualComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data"]);
 const modelFields = new Map([["floats", "float"], ["flags", "byte"], ["strings", "string"], ["colors", "int"]]);
@@ -91,11 +101,20 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
 
   const javaId = (stack: ItemStack) => toJava.get(stack.typeId) ?? unsupported("no unambiguous Java item mapping for " + stack.typeId);
 
-  function stackNbt(stack: ItemStack, slot?: number): NbtCompound {
-    const stored = stack.getDynamicProperty(custom);
-    const components = typeof stored === "string" ? deserializeStorage(stored) : nbt.compound({});
+  function stackComponents(stack: ItemStack): NbtCompound {
+    const components = storedItemComponents(stack);
     const damage = stack.getComponent("minecraft:durability")?.damage;
     if (damage) components.value.set(damageKey, nbt.int(damage));
+    return components;
+  }
+
+  function readStackComponents(stack: ItemStack, path: readonly NbtPathNode[]): NbtTag[] {
+    const components = stackComponents(stack);
+    return components.value.size ? getNbtPath(components, path) : [];
+  }
+
+  function stackNbt(stack: ItemStack, slot?: number): NbtCompound {
+    const components = stackComponents(stack);
     return nbt.compound({id: nbt.string(javaId(stack)), count: nbt.int(stack.amount),
       ...(slot !== undefined && {Slot: nbt.byte(slot)}), ...(components.value.size && {components})});
   }
@@ -130,10 +149,7 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
       const durability = stack.getComponent("minecraft:durability");
       if (durability) durability.damage = 0;
     }
-    if (retained.value.size > 0 || typeof stack.getDynamicProperty(custom) === "string") {
-      if (stack.isStackable) return unsupported("Bedrock cannot store custom item data on stackable items");
-      stack.setDynamicProperty(custom, retained.value.size ? serializeStorage(retained) : undefined);
-    }
+    if (retained.value.size || typeof stack.getDynamicProperty(custom) === "string") storeItemComponents(stack, retained);
     return stack;
   }
 
@@ -212,13 +228,17 @@ export function entityItems(mappings: readonly (readonly [string, string])[]) {
     if (field === "Item" || field === "SelectedItem") {
       if (entity.typeId === "minecraft:player" && field === "SelectedItem") {
         const stack = container(entity, "Inventory").getItem((entity as Player).selectedSlotIndex);
-        return stack ? getNbtPath(stackNbt(stack), parts) : [];
+        if (!stack) return [];
+        if (parts.length === 1 && key(parts[0]) === "count") return [nbt.int(stack.amount)];
+        if (key(parts[0]) === "components") return readStackComponents(stack, parts.slice(1));
+        return getNbtPath(stackNbt(stack), parts);
       }
       if (field !== "Item" || entity.typeId !== "minecraft:item") return unsupported(field + " has no supported Bedrock entity representation on " + entity.typeId);
       const item = entity.getComponent("minecraft:item")?.itemStack;
       if (!item) return [];
       if (parts.length === 1 && key(parts[0]) === "count") return [nbt.int(item.amount)];
       if (parts.length === 1 && key(parts[0]) === "id") return [nbt.string(javaId(item))];
+      if (key(parts[0]) === "components") return readStackComponents(item, parts.slice(1));
       return getNbtPath(stackNbt(item), parts);
     }
     const player = entity.typeId === "minecraft:player";

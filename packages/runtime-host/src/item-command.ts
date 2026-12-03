@@ -1,0 +1,209 @@
+import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
+import type { ItemOperation, ItemPredicate, ItemTarget, StackSpec } from "../../core/src/features/item/command.ts";
+import { nbt } from "../../core/src/nbt/nbt.ts";
+import type { ExecutionResult } from "../../core/src/runtime/index.ts";
+import { equalNbt } from "../../core/src/runtime/nbt-mutation.ts";
+import { matchesNbt } from "../../core/src/runtime/nbt-path.ts";
+import { storeItemComponents, storedItemComponents } from "./item-nbt.ts";
+
+interface Slot {
+  read(): ItemStack | undefined;
+  write(stack: ItemStack | undefined): boolean;
+}
+const success = (result: number): ExecutionResult => ({success: true, result});
+const fail = (error: string): ExecutionResult => ({success: false, error});
+const unsupported = (reason: string): never => { throw Error("unsupported item command: " + reason); };
+const equipment: Record<string, EquipmentSlot> = {
+  "weapon.mainhand": "Mainhand" as EquipmentSlot, "weapon.offhand": "Offhand" as EquipmentSlot, "armor.feet": "Feet" as EquipmentSlot,
+  "armor.legs": "Legs" as EquipmentSlot, "armor.chest": "Chest" as EquipmentSlot, "armor.head": "Head" as EquipmentSlot,
+};
+const customData = "minecraft:custom_data";
+const air = "minecraft:air";
+
+function entity(id: string): Entity {
+  const value = world.getEntity(id);
+  return value?.isValid ? value : unsupported("target entity is unavailable");
+}
+
+function containerSlot(container: Container | undefined, index: number): Slot | undefined {
+  if (!container || index >= container.size) return;
+  return {
+    read: () => container.getItem(index),
+    write: stack => { container.setItem(index, stack); return true; },
+  };
+}
+
+function entitySlot(entity: Entity, slot: string): Slot | undefined {
+  const inventory = entity.getComponent("minecraft:inventory")?.container;
+  const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
+  const [kind, index] = slot.split(".");
+  if (player) {
+    if (slot === "weapon.mainhand") return containerSlot(inventory, player.selectedSlotIndex);
+    if (kind === "hotbar") return containerSlot(inventory, Number(index));
+    if (kind === "inventory") return containerSlot(inventory, 9 + Number(index));
+  }
+  if (kind === "container") {
+    if (!inventory) return unsupported("entity container is unavailable on " + entity.typeId);
+    return containerSlot(inventory, Number(index));
+  }
+  const gear = entity.getComponent("minecraft:equippable");
+  const name = equipment[slot];
+  if (!gear || !name) return unsupported("cannot address " + slot + " on " + entity.typeId);
+  return {read: () => gear.getEquipment(name), write: stack => gear.setEquipment(name, stack)};
+}
+
+function clearSlots(player: Entity): Slot[] {
+  const inventory = player.getComponent("minecraft:inventory")?.container;
+  if (!inventory) return unsupported("player inventory is unavailable");
+  const slots = Array.from({length: inventory.size}, (_, index) => containerSlot(inventory, index)!);
+  for (const name of ["armor.feet", "armor.legs", "armor.chest", "armor.head", "weapon.offhand"]) {
+    const slot = entitySlot(player, name);
+    if (slot) slots.push(slot);
+  }
+  return slots;
+}
+
+export function itemCommands(mappings: readonly (readonly [string, string])[], dimension: (id: string) => Dimension) {
+  const ids = new Map(mappings);
+  const mapped = (id: string) => ids.get(id) ?? unsupported("no unambiguous Bedrock item mapping for " + id);
+
+  function slots(target: ItemTarget): Slot[][] {
+    if ("entities" in target) return target.entities.map(id => {
+      const e = entity(id);
+      return target.slots.flatMap(name => {
+        const slot = entitySlot(e, name);
+        return slot ? [slot] : [];
+      });
+    });
+    const [x, y, z] = target.position;
+    const block = dimension(target.dimension).getBlock({x, y, z});
+    const inventory = block?.getComponent("minecraft:inventory")?.container;
+    if (!inventory) return unsupported("block container is unavailable");
+    // Java addresses either half of a double chest independently.
+    if (inventory.size > 27 && (block.typeId === "minecraft:chest" || block.typeId === "minecraft:trapped_chest")) {
+      return unsupported("double chest has no verified Java slot mapping");
+    }
+    return [target.slots.flatMap(name => {
+      const slot = containerSlot(inventory, Number(name.split(".")[1]));
+      return slot ? [slot] : [];
+    })];
+  }
+
+  function stackFor(spec: StackSpec): ItemStack {
+    const stack = new ItemStack(mapped(spec.book ? "minecraft:writable_book" : spec.id));
+    if (spec.name !== undefined) stack.nameTag = spec.name;
+    if (spec.lore !== undefined) stack.setLore(spec.lore);
+    if (spec.enchantments?.length) {
+      const component = stack.getComponent("minecraft:enchantable");
+      if (!component) return unsupported("item is not enchantable in Bedrock");
+      for (const [id, level] of spec.enchantments) {
+        const type = EnchantmentTypes.get(id);
+        if (!type) return unsupported("Bedrock has no enchantment " + id);
+        const enchantment = {type, level};
+        if (!component.canAddEnchantment(enchantment)) return unsupported("Bedrock rejected enchantment " + id);
+        component.addEnchantment(enchantment);
+      }
+    }
+    if (spec.book) {
+      const book = stack.getComponent("minecraft:book");
+      if (!book) return unsupported("book component is unavailable");
+      book.setContents(spec.book.pages);
+      book.signBook(spec.book.title, spec.book.author);
+      if (!stack.getComponent("minecraft:book")?.isSigned) return unsupported("Bedrock rejected signing a book");
+    }
+    if (spec.customData) storeItemComponents(stack, nbt.compound({[customData]: spec.customData}));
+    return stack;
+  }
+
+  function matcher(predicate: ItemPredicate): (stack: ItemStack) => boolean {
+    const id = predicate.id === "*" || predicate.id === air ? undefined : mapped(predicate.id);
+    return stack => {
+      if (predicate.id === air || id && id !== stack.typeId) return false;
+      if (!predicate.alternatives.length) return true;
+      return predicate.alternatives.some(group => group.every(test => {
+        const value = test.value;
+        let match: boolean;
+        if (test.key === customData) {
+          const data = storedItemComponents(stack).value.get(customData);
+          match = data !== undefined && (!value || (test.op === "~" ? matchesNbt(data, value) : equalNbt(data, value)));
+        } else if (value?.type === "int") match = value.value === stack.amount;
+        else if (value?.type === "compound") {
+          const min = value.value.get("min"), max = value.value.get("max");
+          match = (min?.type !== "int" || stack.amount >= min.value) && (max?.type !== "int" || stack.amount <= max.value);
+        } else match = false;
+        return match !== test.negated;
+      }));
+    };
+  }
+
+  return function execute(operation: ItemOperation): ExecutionResult {
+    switch (operation.kind) {
+      case "give": {
+        const stack = stackFor(operation.stack);
+        const amount = operation.stack.amount;
+        if (amount > stack.maxAmount * 100) return fail("give exceeds 100 stacks");
+        for (const id of operation.players) {
+          const player = entity(id);
+          const inventory = player.getComponent("minecraft:inventory")?.container;
+          if (!inventory) return unsupported("player inventory is unavailable");
+          for (let remaining = amount; remaining > 0; remaining -= stack.maxAmount) {
+            const delivery = stack.clone();
+            delivery.amount = Math.min(remaining, stack.maxAmount);
+            const overflow = inventory.addItem(delivery);
+            if (overflow) player.dimension.spawnItem(overflow, player.location);
+          }
+        }
+        return success(operation.players.length);
+      }
+      case "clear": {
+        const matches = matcher(operation.predicate);
+        let removed = 0;
+        for (const id of operation.players) {
+          let remaining = operation.max;
+          for (const slot of clearSlots(entity(id))) {
+            if (operation.max > 0 && remaining === 0) break;
+            const stack = slot.read();
+            if (!stack || !matches(stack)) continue;
+            const count = operation.max > 0 ? Math.min(remaining, stack.amount) : stack.amount;
+            if (operation.max !== 0) {
+              const after = stack.amount > count ? stack : undefined;
+              if (after) after.amount -= count;
+              if (!slot.write(after)) return fail("Bedrock rejected clearing the slot");
+            }
+            removed += count;
+            remaining -= count;
+          }
+        }
+        return removed ? success(removed) : fail("no matching items");
+      }
+      case "replace": {
+        let stack: ItemStack | undefined;
+        if ("id" in operation.source) {
+          if (operation.source.id !== air) {
+            stack = stackFor(operation.source);
+            if (operation.source.amount > stack.maxAmount) return unsupported("count exceeds Bedrock maximum stack size");
+            stack.amount = operation.source.amount;
+          }
+        } else {
+          const from = slots(operation.source).flat();
+          if (from.length !== 1) return fail("item source must have one accessible slot");
+          stack = from[0]!.read();
+        }
+        let changed = 0;
+        for (const group of slots(operation.to)) {
+          for (const slot of group) if (slot.write(stack?.clone())) changed++;
+        }
+        return changed ? success(changed) : fail("no destination slots were replaced");
+      }
+      case "count": {
+        const matches = matcher(operation.predicate);
+        let count = 0;
+        for (const slot of slots(operation.from).flat()) {
+          const stack = slot.read();
+          if (stack && matches(stack)) count += stack.amount;
+        }
+        return success(count);
+      }
+    }
+  };
+}

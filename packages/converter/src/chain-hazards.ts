@@ -106,6 +106,10 @@ export const accessesConflict = (a: StateAccess, b: StateAccess): boolean =>
 function selectorReads(selector: EntitySelector, add: (state: string, write: boolean, holder?: string) => void) {
   for (const argument of selector.arguments) {
     if (argument.key === "tag" && argument.value.kind === "string" && argument.value.value) add(`tag ${argument.value.value}`, false);
+    if (argument.value.kind === "nbt" && argument.value.value.type === "compound") {
+      const fields = argument.value.value.value;
+      if (fields.has("Item") || fields.has("SelectedItem")) add("items", false);
+    }
     if (argument.value.kind === "advancements") {
       for (const id of Object.keys(argument.value.advancements)) add(`advancement ${id}`, false);
     }
@@ -144,12 +148,17 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
         }
       }
       if (head === "data") storage(step.nodes, () => false);
+      if (head === "items") add("items", false);
       if (head === "function" && step.nodes[1]?.value?.kind === "resource") calls(step.nodes[1].value.id, step.nodes[1].value.tag);
     }
   }
   const command = ir.command;
   if (!command) return;
   const nodes = command.nodes;
+  if (command.name === "give" || command.name === "item" || command.name === "clear") {
+    const max = named(nodes, "maxCount")?.value;
+    add("items", command.name !== "clear" || max?.kind !== "number" || max.value !== 0);
+  }
   if (command.name === "return" && command.run) return stateAccesses(command.run, add, calls, advancements, predicates);
   if (command.name === "function" && nodes[0]?.value?.kind === "resource") return calls(nodes[0].value.id, nodes[0].value.tag);
   const advancement = readAdvancementCommand(ir);

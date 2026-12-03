@@ -10,10 +10,13 @@ export function unsupportedSelectorNbt(selector: EntitySelector): string | undef
     if (value.kind !== "nbt" || value.value.type !== "compound") continue;
     for (const [key, tag] of value.value.value) {
       if (key === "OnGround") continue;
-      if (key !== "Item") return `unsupported entity NBT: nbt= cannot read ${key}. Supported fields are Item.id, Item.count and OnGround`;
+      if (key !== "Item" && key !== "SelectedItem") return `unsupported entity NBT: nbt= cannot read ${key}. Supported fields are Item, SelectedItem and OnGround`;
       if (tag.type !== "compound") continue;
-      for (const name of tag.value.keys()) {
-        if (name !== "id" && name !== "count") return `unsupported entity NBT: nbt= cannot read Item.${name}. The dropped stack projection exposes id and count`;
+      for (const [name, field] of tag.value) {
+        if (name === "id" || name === "count") continue;
+        if (name === "components" && field.type === "compound" && field.value.size
+          && [...field.value].every(([key, data]) => key === "minecraft:custom_data" && data.type === "compound")) continue;
+        return `unsupported entity NBT: nbt= cannot read ${key}.${name}; only custom_data is supported under components`;
       }
     }
   }
@@ -37,16 +40,17 @@ export function matchesEntityNbt(host: ExecutionHost | undefined, entity: Runtim
     if (!field.ok) return field.error;
     if (field.values[0]) root.value.set("OnGround", field.values[0]);
   }
-  const item = pattern.value.get("Item");
-  if (item?.type === "compound" && entity.type === "minecraft:item") {
+  for (const [name, type] of [["Item", "minecraft:item"], ["SelectedItem", "minecraft:player"]] as const) {
+    const item = pattern.value.get(name);
+    if (item?.type !== "compound" || entity.type !== type) continue;
     const stack = nbt.compound({});
     // A serialized stack always has a count. Use it also to check Item:{}.
     for (const key of item.value.size ? item.value.keys() : ["count"]) {
-      const field = matchVirtualEntityPath(host, entity, [{kind: "key", key: "Item"}, {kind: "key", key}]);
+      const field = matchVirtualEntityPath(host, entity, [{kind: "key", key: name}, {kind: "key", key}]);
       if (!field.ok) return field.error;
       if (field.values[0]) stack.value.set(key, field.values[0]);
     }
-    if (stack.value.size) root.value.set("Item", stack);
+    if (stack.value.size) root.value.set(name, stack);
   }
   return matchesNbt(root, pattern);
 }

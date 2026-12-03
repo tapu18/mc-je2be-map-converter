@@ -1,3 +1,4 @@
+import { itemCommandRejection, itemRuntime } from "../features/item/command.ts";
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import type { CommandIR } from "../command/parser.ts";
 import type { NbtCompound } from "../nbt/nbt.ts";
@@ -26,7 +27,7 @@ import { PredicateState } from "./predicates.ts";
 import { AdvancementState } from "../features/advancement/state.ts";
 import { advancementRuntime, readAdvancementCommand } from "../features/advancement/command.ts";
 
-const synchronousFamilies = [scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime] as const;
+const synchronousFamilies = [scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, advancementRuntime, clickRuntime] as const;
 
 /**
@@ -244,10 +245,10 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
     const advancement = readAdvancementCommand(ir);
     if (advancement) return yield* advancementRuntime.execute(state, advancement, context);
     const family = synchronousFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
-    const rejection = family ? undefined : entityNbtRejection(ir);
+    const rejection = family ? undefined : entityNbtRejection(ir) ?? itemCommandRejection(ir);
     // Entity NBT has no native BE counterpart: report why instead of delegating it.
     outcome = family ? family.execute(state, ir, context)
-      : rejection ? fail(rejection)
+      : rejection ? fail(rejection.startsWith("unsupported") ? rejection : "unsupported: " + rejection)
       : (yield* executeWorldCommand(state, command, context, ir.source, irGrammarVersion(ir))) ?? fail("unsupported command");
   }
   return outcome;

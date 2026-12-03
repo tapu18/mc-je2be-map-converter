@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import AdmZip from "adm-zip";
-import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
+import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
@@ -141,6 +141,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               valid = false;
               continue;
             }
+            setIrTextFormat(normalized.ir, grammar.textFormat);
             if (nativeContext) for (const error of prepareClickText(normalized.ir, nativeContext)) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "click event unsupported", command: line, error});
             const sign = nativeContext && prepareSignPlacement(normalized.ir, nativeContext);
             if (sign && "placement" in sign) {
@@ -157,7 +158,21 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             }
             if (sign && "placement" in sign) continue;
             let terminal = normalized.ir;
-            while (terminal.command?.name === "return" && terminal.command.run) terminal = terminal.command.run;
+            for (;;) {
+              for (const step of terminal.context) {
+                if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "items") {
+                  const error = itemConditionRejection(step.nodes, rewrite?.mappings);
+                  if (error) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "item condition unsupported", command: line, error});
+                }
+              }
+              if (terminal.command?.name !== "return" || !terminal.command.run) break;
+              terminal = terminal.command.run;
+            }
+            const itemRejection = itemCommandRejection(terminal, rewrite?.mappings);
+            if (itemRejection) {
+              diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "item command unsupported", command: line, error: itemRejection});
+              continue;
+            }
             const lectern = lecternPlacement(terminal.command);
             if (rewrite?.lecterns && grammar.version === lecternJavaVersion && lectern && !("reason" in lectern)) {
               lecterns.push(lectern.book);

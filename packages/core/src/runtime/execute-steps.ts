@@ -1,3 +1,4 @@
+import { countItems, itemConditionRejection } from "../features/item/command.ts";
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
@@ -87,6 +88,14 @@ const comparisons = new Map<string, (left: number, right: number) => boolean>([
 const unknownObjective = {success: false, error: "unknown objective"} as const;
 
 const conditions = new Map<string, Compile>([
+  ["items", step => {
+    if (itemConditionRejection(step.nodes)) return;
+    return condition(step, function* (state, context, _depth, source) {
+      const result = countItems(state, context, source, step.nodes);
+      if (!result.success) return result;
+      return step.kind === "if" ? result.result || false : result.result > 0;
+    }, true);
+  }],
   ["predicate", step => {
     const value = step.nodes[1]?.value;
     if (value?.kind !== "resource" || value.tag) return;

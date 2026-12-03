@@ -13,7 +13,7 @@ export function rewriteClear(nodes: ParsedNode[], _head: ParsedNode, mappings: M
   if (item?.value?.kind !== "itemPredicate") return;
   const predicate = item.value;
   if (predicate.tag || predicate.id === "*" || predicate.alternatives.length || predicate.legacyTag) {
-    return ed.unsupported("clear のアイテムタグ・ワイルドカード・コンポーネント/NBT 条件は BE の clear に書けない（#180）");
+    return ed.unsupported("clear のワイルドカード・コンポーネント条件にはランタイムが必要");
   }
   const mapped = mappings.item(predicate.id);
   if (mapped.status !== "mapped") return ed.unsupported(`BE に対応のないアイテム ${predicate.id}`);
