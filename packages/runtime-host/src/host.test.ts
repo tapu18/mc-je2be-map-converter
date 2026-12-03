@@ -24,12 +24,13 @@ class Objective {
 }
 const fake = vi.hoisted(() => ({entities: new Map<string, unknown>(), players: [] as unknown[], objectives: new Map<string, unknown>()}));
 vi.mock("@minecraft/server", () => ({
+  DisplaySlotId: {Sidebar: "Sidebar", List: "List", BelowName: "BelowName"},
   ScoreboardIdentityType: {FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player"},
   BlockPermutation: {}, GameMode: {},
   world: {
     getPlayers: () => fake.players,
     getEntity: (id: string) => fake.entities.get(id),
-    scoreboard: {getObjective: (id: string) => fake.objectives.get(id)},
+    scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined,getObjective: (id: string) => fake.objectives.get(id)},
   },
 }));
 import { RuntimeSession } from "./host.ts";

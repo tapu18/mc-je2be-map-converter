@@ -22,6 +22,11 @@ vi.mock("./java-grammars.ts", () => ({
     { version: "1.21.5", dataVersion: 4325, packFormat: 71, textFormat: "snbt", commandsPath: "/grammars/1.21.5/commands.json", source: { functionDirectory: "function" } },
   ],
   loadGrammarTree: () => ({ type: "root", children: {
+    scoreboard: {type: "literal", children: {players: {type: "literal", children: {display: {type: "literal", children: {name: {type: "literal", children: {
+      targets: {type: "argument", parser: "minecraft:score_holder", children: {objective: {type: "argument", parser: "minecraft:objective", children: {
+        name: {type: "argument", parser: "minecraft:component", executable: true},
+      }}}},
+    }}}}}}}},
     say: { type: "literal", executable: true },
     spectate: { type: "literal", executable: true },
     tellraw: { type: "literal", children: { targets: {
@@ -235,5 +240,20 @@ it("reports unsupported advancement conditions and unresolved predicate referenc
     expect(errors).toHaveLength(3);
     expect(result.packs[0]!.advancements!["probe:events"]!.criteria).toHaveLength(4);
     expect(classifyReason("datapack", errors[0]!.reason)?.code).toBe("DP_ADVANCEMENT_TRIGGER");
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports runtime scoreboard alias loss at its function line without omitting the function (#386)", () => {
+  const command = 'scoreboard players display name Alice shown {"text":"Alias"}';
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": command + "\n"}]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(1);
+    expect(result.nativeCommands).toEqual([]);
+    expect(result.report.diagnostics).toEqual([{
+      pack: "one", path: "data/demo/function/a.mcfunction:1", reason: "score display approximated", command,
+      error: expect.stringContaining("per-score display names"),
+    }]);
+    expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_SCORE_DISPLAY"});
   } finally { rmSync(world, {recursive: true, force: true}); }
 });

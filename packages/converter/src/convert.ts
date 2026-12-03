@@ -57,7 +57,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** UUID のスコアを、再配置時に BE のエンティティへ設定する。 */
 export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[] = []): { objectives: ObjectiveScores[]; skipped: SkippedScore[] } {
   const byUuid = new Map(entities.filter((e) => e.uuid).map((e) => [e.uuid, e]));
-  const skipped: SkippedScore[] = [];
+  const skipped: SkippedScore[] = scores.flatMap(o => (o.displayLoss ?? []).map(reason => ({objective: o.objective, participant: "表示設定", reason})));
   const objectives = scores.map((o) => ({
     ...o,
     scores: o.scores.filter((s) => {
@@ -82,7 +82,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const itemIds = scriptItemMappings(items);
-  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.criterion ? [o.criterion, ...(o.criterion === "trigger" ? [o.enabled ?? []] : [])] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
+  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.display ? [o.criterion ?? null, o.enabled ?? null, o.display] : o.criterion ? [o.criterion, ...(o.criterion === "trigger" ? [o.enabled ?? []] : [])] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
   const scriptsDir = fileURLToPath(new URL("../../runtime-host/pack/scripts/", import.meta.url));
   const files = ["main.js"];
   const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + data;

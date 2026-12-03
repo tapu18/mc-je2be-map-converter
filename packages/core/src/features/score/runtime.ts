@@ -1,3 +1,4 @@
+import { scoreDisplayText } from "./display.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import { eventCriterion, type Scoreboard, type ScoreOperation } from "../../runtime/scores.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
@@ -20,9 +21,22 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
   const group = nodes[0]?.name, op = nodes[1]?.name;
   if (group === "objectives") {
     const objective = text(nodes, "objective");
+    if (op === "setdisplay") {
+      const slot = text(nodes, "slot");
+      if (!slot || (objective !== undefined && !scores.objectives.has(objective))) return fail("unknown objective or display slot");
+      if (scores.displaySlots.get(slot) === objective) return fail("display slot unchanged");
+      if (objective === undefined) scores.displaySlots.delete(slot); else scores.displaySlots.set(slot, objective);
+      return ok(0);
+    }
     if (!objective) return fail("unsupported objective");
+    if (op === "modify" && nodes.some(node => node.name === "displayname")) {
+      const label = scoreDisplayText(nodes, "displayName");
+      if (label === undefined || !scores.objectives.has(objective)) return fail("unsupported display name or unknown objective");
+      scores.displayNames.set(objective, label);
+      return ok(0);
+    }
     const criterion = text(nodes, "criteria");
-    if (op === "add" && (criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion))) return scores.addObjective(objective, criterion) ? ok(1) : fail("objective exists");
+    if (op === "add" && (criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion))) return scores.addObjective(objective, criterion, scoreDisplayText(nodes, "displayName")) ? ok(1) : fail("objective exists");
     if (op === "remove") return scores.removeObjective(objective) ? ok(1) : fail("unknown objective");
     return fail("unsupported objective operation");
   }
@@ -37,6 +51,15 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
     return ok(1);
   }
   if (!objective) return fail("missing objective");
+  if (op === "display" && nodes.some(node => node.name === "name" && node.kind === "literal")) {
+    if (!scores.objectives.has(objective)) return fail("unknown objective");
+    const label = scoreDisplayText(nodes, "name");
+    if (nodes.some(node => node.kind === "argument" && node.name === "name") && label === undefined) return fail("unsupported display name");
+    if (scores.get(holder, objective) === undefined) scores.set(holder, objective, 0);
+    const names = scores.playerNames.get(objective)!;
+    if (label === undefined) names.delete(holder); else names.set(holder, label);
+    return ok(1);
+  }
   if (op === "enable") {
     const enabled = scores.triggers.get(objective);
     if (!enabled || enabled.has(holder)) return fail("trigger enable failed");

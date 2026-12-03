@@ -129,3 +129,22 @@ describe("java world", () => {
     expect(Object.fromEntries([...readCommandStorage("je2be", st)].map(([k, v]) => [k, nbtToPlain(v)]))).toEqual({ "je2be:s": { b: "x" } });
   });
 });
+
+it("reads saved scoreboard names, slots and per-holder aliases (#386)", () => {
+  const sb = nbt.compound({data: nbt.compound({
+    Objectives: nbt.list("compound", [nbt.compound({Name: nbt.string("shown"), DisplayName: nbt.string("Initial")})]),
+    DisplaySlots: nbt.compound({sidebar: nbt.string("shown")}),
+    PlayerScores: nbt.list("compound", [nbt.compound({Objective: nbt.string("shown"), Name: nbt.string("Alice"), Score: nbt.int(23), display: nbt.string("Alias")})]),
+  })});
+  expect(readScoreboard(sb)).toEqual([{objective: "shown", scores: [{participant: "Alice", score: 23}],
+    display: {displayName: "Initial", slots: ["sidebar"], playerNames: [["Alice", "Alias"]]},
+    displayLoss: [expect.stringContaining("identity")] }]);
+});
+
+it("distinguishes current literal labels from legacy JSON scoreboard components (#386)", () => {
+  const saved = (version: number, label: string) => nbt.compound({DataVersion: nbt.int(version), data: nbt.compound({
+    Objectives: nbt.list("compound", [nbt.compound({Name: nbt.string("shown"), DisplayName: nbt.string(label)})]),
+  })});
+  expect(readScoreboard(saved(5023, "[Welcome]"))[0]?.display?.displayName).toBe("[Welcome]");
+  expect(readScoreboard(saved(3839, '{"text":"Legacy"}'))[0]?.display?.displayName).toBe("Legacy");
+});

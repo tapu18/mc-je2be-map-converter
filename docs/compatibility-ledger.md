@@ -107,6 +107,16 @@ JSONL の `command` 行は文法の形ごとに集計する。次の表は `scor
 
 `impossible` は固定版 API で同じ基準を再現する方式の判定。未対応の基準を追加するコマンドは診断の対象になり、変換前から保存されている目的には既存値のみを移す。Java と BDS の操作の比較は [実機記録](findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md) を参照。
 
+## scoreboard の表示設定（#386）
+
+`objectives setdisplay` の2形は、通常の `sidebar` / `list` の設定・切替・解除をそのまま出力し、`below_name`（旧版の `belowName`）を `belowname` に書き換える。Java 26.3 と BDS 1.26.66.1 で通常3スロットの目的 ID と既存スコアの保持を比較した。画面描画、並び順、旧版での意味はこの比較の対象外。
+
+静的で書式なしの目的表示名、通常3表示スロット、`players display name` の別名は中核に保持し、値・trigger 状態と同じ確定世代へ保存する。目的の表示名は、identity を退避用の目的へ一時保持してから削除・再作成し、スコアとスロットを戻す。Java の保存データ・戻り値・成否との照合、BDS でのエンティティ／オフラインプレイヤーの identity・値の保持と再起動後の復元を実測した。
+
+保持者の別名は中核に保存できるが、BDS の `ScoreboardIdentity.displayName` への代入は拒否される。BE の表示には元の保持者名を使い、台帳では近似とする。動的・書式付きの表示名は未対応として理由を出す。`sidebar.team.*`、hearts、numberformat、displayautoupdate は専用の描画を実装せず省略し、通常の数値表示を残す近似とする。構文拒否だけで全方式が不可能だとは判定していない。PM #564 の範囲に従い、これらの表示書式の実装は完了条件に含めない。画面描画は比較していない。
+
+`players enable` は #446 の Java 正解との中核／BDS 照合を引き継ぐ。表示の再作成・再起動時にも trigger の値と有効化状態を保持する。[初回の直接書き換え実測](findings/05-コマンドの意味の違い/scoreboard-の表示設定-386.md)、[中核と投影の実測](findings/05-コマンドの意味の違い/386-score-display-runtime.md)を参照。
+
 ## 再生成と差分
 
 固定サーバー資材に加え、JDK の `javap` を PATH に用意する。`commands.json` とレジストリに載らないテキスト操作の列挙を、データ生成に使った同じサーバー JAR から取得する。

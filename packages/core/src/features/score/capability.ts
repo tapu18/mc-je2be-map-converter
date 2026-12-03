@@ -1,3 +1,4 @@
+import { scoreDisplayText, scoreDisplayLoss } from "./display.ts";
 import { eventCriterion } from "../../runtime/scores.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
@@ -16,14 +17,17 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
   let supported = command?.name === "trigger";
   if (command?.name === "scoreboard" && group === "objectives") {
     const criterion = text("criteria");
-    supported = !!text("objective") && (op === "remove" || (op === "add" && (criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion) !== undefined)));
+    if (op === "setdisplay") supported = !!text("slot") && ["sidebar", "list", "below_name"].includes(text("slot")!);
+    else if (op === "modify") supported = nodes.some(n => n.name === "displayname") && scoreDisplayText(nodes, "displayName") !== undefined;
+    else supported = !!text("objective") && (op === "remove" || (op === "add" && (criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion) !== undefined)) && (!nodes.some(n => n.name === "displayName") || scoreDisplayText(nodes, "displayName") !== undefined));
   } else if (command?.name === "scoreboard" && group === "players") {
     const holder = text("targets") ?? text("target");
     const objective = text("objective") ?? text("targetObjective");
     const selection = nodes.find(n => n.name === "target" || n.name === "targets")?.value;
     const selected = selection?.kind === "selector" && !!entityTarget(selection);
     if (selected || (holder && holder !== "*")) {
-      if (op === "reset" || (op === "enable" && objective)) supported = true;
+      if (op === "display" && objective) supported = nodes.some(n => n.name === "name" && n.kind === "literal") && (!nodes.some(n => n.kind === "argument" && n.name === "name") || scoreDisplayText(nodes, "name") !== undefined);
+      else if (op === "reset" || (op === "enable" && objective)) supported = true;
       else if (objective && op === "get") supported = true;
       else if (objective && op === "operation") {
         const source = text("source"), operator = text("operation");
@@ -35,5 +39,5 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
       }
     }
   }
-  return { status: supported ? "runtime" : "unsupported", reason: supported ? "score runtime" : "unsupported score form", warnings: [], requiredContext: [] };
+  return { status: supported ? "runtime" : "unsupported", reason: supported ? "score runtime" : (op === "modify" || op === "display" || op === "setdisplay") ? scoreDisplayLoss : "unsupported score form", warnings: op === "display" ? [scoreDisplayLoss] : [], requiredContext: [] };
 }

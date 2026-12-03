@@ -65,7 +65,9 @@ function payload(properties: Properties, e: Entry): string {
 }
 function units(state: RuntimeState): Map<string, {kind: Entry["kind"]; id: string; data: string}> {
   const result = new Map<string, {kind: Entry["kind"]; id: string; data: string}>();
-  for (const [id, scores] of state.scores.objectives) result.set(`score:${id}`, {kind: "score", id, data: JSON.stringify([...scores].sort(([a], [b]) => a.localeCompare(b)))});
+  for (const [id, scores] of state.scores.objectives) result.set(`score:${id}`, {kind: "score", id, data: JSON.stringify({scores: [...scores].sort(([a], [b]) => a.localeCompare(b)), displayName: state.scores.displayNames.get(id) ?? id,
+    slots: [...state.scores.displaySlots].filter(([, objective]) => objective === id).map(([slot]) => slot).sort(),
+    playerNames: [...state.scores.playerNames.get(id) ?? []].sort(([a], [b]) => a.localeCompare(b))})});
   for (const [id, value] of state.storage.values) result.set(`storage:${id}`, {kind: "storage", id, data: serializeStorage(value)});
   for (const [id, progress] of state.advancements.progress) {
     result.set(`advancement:${id}`, {kind: "advancement", id,
@@ -87,9 +89,23 @@ export function restoreState(properties: Properties, host?: ExecutionHost): Runt
     else if (e.kind === "advancement") state.advancements.restorePlayer(e.id, JSON.parse(data));
     else if (e.kind === "schedule") state.schedule.restore(JSON.parse(data));
     else {
-      const scores: unknown = JSON.parse(data);
+      const decoded = JSON.parse(data);
+      // Older generations store just the array of values.
+      const scores: unknown = Array.isArray(decoded) ? decoded : decoded?.scores;
       if (!Array.isArray(scores)) throw Error(`invalid scores ${e.id}`);
       state.scores.addObjective(e.id, e.criterion);
+      if (!Array.isArray(decoded)) {
+        if (typeof decoded.displayName !== "string" || !Array.isArray(decoded.slots) || !decoded.slots.every((slot: unknown) => ["sidebar", "list", "below_name"].includes(String(slot))) || !Array.isArray(decoded.playerNames)) throw Error(`invalid display metadata ${e.id}`);
+        state.scores.displayNames.set(e.id, decoded.displayName);
+        for (const slot of decoded.slots) {
+          if (state.scores.displaySlots.has(slot)) throw Error(`duplicate display slot ${slot}`);
+          state.scores.displaySlots.set(slot, e.id);
+        }
+        for (const pair of decoded.playerNames) {
+          if (!Array.isArray(pair) || pair.length !== 2 || pair.some((value: unknown) => typeof value !== "string") || state.scores.playerNames.get(e.id)!.has(pair[0])) throw Error(`invalid player display name ${e.id}`);
+          state.scores.playerNames.get(e.id)!.set(pair[0], pair[1]);
+        }
+      }
       for (const holder of e.enabled ?? []) state.scores.triggers.get(e.id)!.add(holder);
       const seen = new Set<string>();
       for (const pair of scores) {

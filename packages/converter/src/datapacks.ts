@@ -173,6 +173,10 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "item command unsupported", command: line, error: itemRejection});
               continue;
             }
+            if (terminal.command?.name === "scoreboard") {
+              const warnings = runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir: terminal}).warnings);
+              for (const error of warnings) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "score display approximated", command: line, error});
+            }
             const lectern = lecternPlacement(terminal.command);
             if (rewrite?.lecterns && grammar.version === lecternJavaVersion && lectern && !("reason" in lectern)) {
               lecterns.push(lectern.book);

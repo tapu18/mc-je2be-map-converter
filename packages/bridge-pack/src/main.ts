@@ -1,7 +1,7 @@
 // BDSの検証用パック。
 // ブリッジがサーバーコンソールから `scriptevent je2be:req <JSON>` を送り、
 // このパックが処理して `JE2BE_RES <JSON>` をコンソールに出力する。
-import { EffectTypes, ItemStack, SignSide, system, world, type BlockInventoryComponent, type BlockSignComponent, type Dimension, type ItemBookComponent, type Vector3 } from "@minecraft/server";
+import { DisplaySlotId, EffectTypes, ItemStack, SignSide, system, world, type BlockInventoryComponent, type BlockSignComponent, type Dimension, type ItemBookComponent, type Vector3 } from "@minecraft/server";
 
 interface Request {
   id: number;
@@ -80,6 +80,10 @@ const handlers: Record<string, Handler> = {
     return [name, {inventory: Object.fromEntries(Object.entries(inventory).sort()), level: player.level, points: player.xpEarnedAtCurrentLevel, spawn: spawn ? [spawn.x, spawn.y, spawn.z] : null,
       ...(req.details ? { slots, gameMode: player.getGameMode() } : {})}];
   })),
+
+  scoreboardDisplay: () => Object.fromEntries(Object.values(DisplaySlotId).map(slot => [
+    slot, world.scoreboard.getObjectiveAtDisplaySlot(slot)?.objective.id ?? null,
+  ])),
 
   scores: () =>
     world.scoreboard.getObjectives().map((o) => ({
