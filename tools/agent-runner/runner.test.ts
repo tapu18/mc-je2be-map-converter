@@ -295,6 +295,43 @@ it('dry-run only reads; excludes other claims and unclosed dependencies', async 
   expect((await f.load()).calls.every(call => !call.some(arg => ['edit', 'comment', 'exec', 'merge'].includes(arg)))).toBe(true);
 });
 
+it('does not claim a ready owner task', async () => {
+  const f = await fixture();
+  await f.update(d => { d.issues[0]!.labels.push({ name: 'owner-task' }); });
+  expect((await f.run('--dry-run')).stdout).toContain('#7 skip');
+  await f.run();
+  expect((await f.state()).tasks).toHaveLength(0);
+  expect((await f.load()).issues[0]!.comments).toHaveLength(0);
+});
+
+it('notifies once when an owner task dependency closes without changing its status', async () => {
+  const f = await fixture();
+  await f.update(d => {
+    d.issues[0]!.body = 'Depends on: #8';
+    d.issues[0]!.labels = [{ name: 'status:blocked' }, { name: 'owner-task' }];
+    d.issues.push({ ...d.issues[0]!, number: 8, body: '', state: 'CLOSED', labels: [], comments: [] });
+  });
+  await f.run();
+  await f.run();
+  const item = (await f.load()).issues[0]!;
+  expect(item.labels).toEqual([{ name: 'status:blocked' }, { name: 'owner-task' }]);
+  expect(item.comments).toEqual([expect.objectContaining({ body: expect.stringContaining('依存先（#8）がすべて閉じました') })]);
+  expect((await f.state()).tasks).toHaveLength(0);
+});
+
+it('holds an already claimed owner task without launching or resuming a worker', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.update(d => { d.issues[0]!.labels.push({ name: 'owner-task' }); });
+  await f.run();
+  await f.run();
+  const data = await f.load();
+  expect((await f.state()).tasks[0]).toMatchObject({ phase: 'blocked', attempts: 0 });
+  expect(data.workerPrompts ?? []).toHaveLength(0);
+  expect(data.issues[0]!.labels).toContainEqual({ name: 'status:blocked' });
+  expect(data.issues[0]!.comments.filter(c => c.body.includes('owner-task は所有者の作業'))).toHaveLength(1);
+});
+
 it('ignores outside claims and cancellations while keeping the runner claim across polls', async () => {
   const f = await fixture();
   await f.update(d => {
