@@ -33,7 +33,7 @@ export function rewriteTeleport(nodes: ParsedNode[], ed: EntityEditor): void {
 }
 
 // BDS 1.26.66.1 ではセレクタに書けるが summon の引数には書けない種類（rewrite.servers.test.ts）。
-const UNSUMMONABLE = new Set(`
+export const UNSUMMONABLE = new Set(`
   area_effect_cloud breeze_wind_charge dragon_fireball ender_pearl eye_of_ender falling_block fireball
   fishing_bobber item lingering_potion llama_spit ominous_item_spawner painting player shulker_bullet
   small_fireball trident wither_skull
@@ -41,7 +41,13 @@ const UNSUMMONABLE = new Set(`
 
 /** NBT のない召喚。種類の別名はセレクタと同じ対応表を使う。 */
 export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
-  if (arg(nodes, "nbt")) return ed.unsupported("summon の NBT はランタイムで扱う（未実装）");
+  const initial = arg(nodes, "nbt")?.value;
+  if (initial?.kind === "nbt") {
+    if (initial.value.type === "compound") for (const key of initial.value.value.keys()) {
+      if (key !== "Tags" && key !== "Rotation") ed.unsupported(`summon NBT 未対応キー: ${key}`);
+    }
+    return ed.unsupported("summon の NBT はランタイムで扱う（Tags・Rotation のみ対応）");
+  }
   const entity = arg(nodes, "entity");
   if (entity?.value?.kind !== "resource") return;
   if (entity.value.id === "minecraft:marker") return ed.unsupported("marker の召喚はランタイムで扱う");

@@ -58,6 +58,7 @@ const RULES: Record<WarningArea, Rule[]> = {
   command_block: [
     { code: "CMD_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、コマンドを書き換えていない" },
     versionUpgrade,
+    { code: "CMD_SUMMON_NBT", pattern: /^summon NBT 未対応キー:/, message: "召喚の NBT の一部のキーを再現しない" },
     { code: "CMD_SIGN_UNSUPPORTED", pattern: /^看板の配置を変換できない/, message: "看板の配置を変換できない" },
     { code: "CMD_NOT_NATIVE", pattern: JAPANESE, message: "BE のコマンド 1 個に書き換えられない" },
   ],
@@ -90,6 +91,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_MACRO_PLACEHOLDER", pattern: /^invalid macro placeholder$/, message: "マクロ行の $(…) の書き方が正しくない", remedy: "Java 側で $(名前) の書き方を直す" },
     { code: "DP_MACRO_SHAPE", pattern: /^(macro hole can change command shape|macro values produce different command shapes|cannot determine fixed command shape)/, message: "マクロの値によってコマンドの形が変わり得るため、事前に変換できない", remedy: "Java 側でマクロの値がコマンド名やサブコマンドを変えないようにする" },
     { code: "DP_MACRO_BOUNDARY", pattern: /^(macro hole crosses an argument boundary|macro values produce different argument boundaries|macro value changes argument boundaries)/, message: "マクロの値が引数の区切りをまたぐため、事前に変換できない", remedy: "Java 側でマクロの値を引数 1 個の中に収める" },
+    { code: "DP_SUMMON_NBT", pattern: /^summon NBT approximated$/, message: "召喚の NBT の一部のキーを再現しない" },
     { code: "DP_SIGN_APPROXIMATED", pattern: /^sign text approximated$/, message: "看板の文の一部を近似または省略した" },
     { code: "DP_ENTITY_NBT_SELECTOR", pattern: /^entity NBT selector unsupported$/, message: "関数の行に未対応のエンティティ NBT セレクタがある。この行は実行時に失敗する" },
     { code: "DP_ITEM_COMMAND", pattern: /^item command unsupported$/, message: "関数のアイテム操作を再現できない", remedy: "JSON レポートで対象スロットやコンポーネントを確認する" },
@@ -204,7 +206,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       }
       const signRuntime = runtime && block.issues.some(entry => entry.message === "看板の文の配置にはランタイムが必要");
       for (const issue of block.issues) {
-        const severity = runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
+        const severity = issue.message.startsWith("summon NBT 未対応キー:") ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
         if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, { code: "CMD_REWRITE_CHANGED", message: "BE のコマンドに書き換えたが、意味や見た目が変わり得る" });
         else add("command_block", severity, where, issue.message, block.java);
       }
@@ -225,7 +227,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
-    add("datapack", ["sign text approximated", "advancement trigger approximated", "score display approximated"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
+    add("datapack", ["sign text approximated", "advancement trigger approximated", "score display approximated", "summon NBT approximated"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
     if (d.error) warnings[warnings.length - 1]!.detail = d.error;
   }
   for (const dir of report.datapacks.omitted) {

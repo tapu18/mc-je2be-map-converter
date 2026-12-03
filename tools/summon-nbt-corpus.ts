@@ -9,7 +9,8 @@
 // 出力は件数と作品数だけ（コマンドの文面、作品名は出さない）。
 import { createReadStream, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { textFormatFor, type NbtTag, type ParsedNode, type RewriteContext } from "@je2be/core";
+import { summonInitial } from "../packages/core/src/features/entity/summon.ts";
+import { toCommandIR, textFormatFor, type NbtTag, type ParsedNode, type RewriteContext } from "@je2be/core";
 import { loadJavaGrammars, loadRewriteContext } from "@je2be/converter";
 import { join } from "node:path";
 import { corpusContext, type CorpusVersion } from "./corpus-grammar.ts";
@@ -53,6 +54,7 @@ const groups = new Map<string, Count>();
 // BE に同じ種類がない Java 専用のエンティティ（packages/converter/src/placed-entities.ts の JAVA_ONLY と同じ）
 const javaOnly = new Set(["minecraft:marker", "minecraft:interaction", "minecraft:block_display", "minecraft:item_display", "minecraft:text_display"]);
 const keyCounts = new Map<string, Count>();
+const tagsRotationSupport = new Map<string, Count>();
 const skipped = { macro: 0, different: 0, unavailable: 0, invalid: 0 };
 
 const namespaced = (id: string) => id.includes(":") ? id : "minecraft:" + id;
@@ -101,6 +103,13 @@ for await (const raw of createInterface({ input: createReadStream(input), crlfDe
   add(shapes, shape, row.map);
   const { entity, nbt } = summonParts(parsed.nodes);
   if (!nbt) continue;
+  let ir = toCommandIR(text, parsed.nodes);
+  while (ir.command?.run) ir = ir.command.run;
+  const initial = summonInitial(ir);
+  const verdict = entity && javaOnly.has(entity) ? "excludedJavaOnly"
+    : !initial || "error" in initial ? "excludedTypeOrValue"
+    : initial.warnings.length ? "partialOtherKeys" : "completeTagsRotation";
+  add(tagsRotationSupport, verdict, row.map);
   const version = [...contexts].find(([, context]) => context === chosen.context)?.[0] ?? "(不明)";
   add(versions, version, row.map);
   add(entities, entity ?? "(不明)", row.map);
@@ -125,6 +134,7 @@ const result = {
   nbtLines: withNbt.reduce((n, [, c]) => n + c.lines, 0),
   nbtMaps: new Set(withNbt.flatMap(([, c]) => [...c.maps])).size,
   grammarVersions: summary(versions),
+  tagsRotationSupport: summary(tagsRotationSupport),
   groups: summary(groups),
   topLevelKeyCount: summary(keyCounts),
   entities: summary(entities),
@@ -142,6 +152,7 @@ if (args.includes("--json")) {
     for (const [key, { lines, maps }] of Object.entries(data).slice(0, limit)) console.log(`| \`${key}\` | ${lines} | ${maps} |`);
   };
   table("形", result.shapes);
+  table("Tags・Rotation の対応範囲（#459、静的判定）", result.tagsRotationSupport);
   table("読んだ文法の版", result.grammarVersions);
   table("種類のまとまり", result.groups);
   table("トップレベルのキーの数", result.topLevelKeyCount);
