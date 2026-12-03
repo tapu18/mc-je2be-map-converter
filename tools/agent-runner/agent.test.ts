@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { agentArguments, failedBeforeWork, limitResetAt, usageLimit, workerPrompt } from './agent.ts';
+import { agentArguments, agentInput, failedBeforeWork, limitResetAt, usageLimit, workerPrompt } from './agent.ts';
 
 it('does not combine Codex automatic approval with an explicit sandbox', () => {
   const args = agentArguments('codex', ['--approve-for-me']);
@@ -39,6 +39,20 @@ it('requires a permission mode for non-interactive Claude', () => {
   expect(agentArguments('claude', ['--allowedTools', 'Read,Bash'])).toContain('-p');
 });
 
+it('builds stream-json arguments and NDJSON input for agy while rejecting conflicting flags', () => {
+  const args = agentArguments('agy', ['--model', 'gemini-4-neon-high', '--dangerously-skip-permissions']);
+  expect(args).toEqual(['--input-format', 'stream-json', '--output-format', 'stream-json', '--disable-slash-commands', '--model', 'gemini-4-neon-high', '--dangerously-skip-permissions']);
+  expect(agentArguments('agy', ['--disable-slash-commands']).filter(arg => arg === '--disable-slash-commands')).toHaveLength(1);
+  for (const bad of [['-p', 'hi'], ['--print=hi'], ['--prompt', 'hi'], ['--input-format', 'text'], ['--output-format=json']]) {
+    expect(() => agentArguments('agy', bad)).toThrow('stream-json');
+  }
+  expect(agentInput('codex', 'hello')).toBe('hello');
+  expect(agentInput('claude', 'hello')).toBe('hello');
+  const agyLine = agentInput('agy', 'line1\nline2');
+  expect(agyLine.endsWith('\n')).toBe(true);
+  expect(JSON.parse(agyLine)).toEqual({ event: 'user', message: { content: 'line1\nline2' } });
+});
+
 it('reads quota reset times from Codex and Claude messages', () => {
   const now = new Date(2026, 10, 26, 13, 40).getTime();
   const codex = 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 2:21 PM.';
@@ -52,6 +66,9 @@ it('reads quota reset times from Codex and Claude messages', () => {
   expect(limitResetAt('try again at Jan 2nd 9:05 AM', now)).toBe(new Date(2027, 0, 2, 9, 5).getTime());
   expect(limitResetAt('try again at Feb 31st, 2027 9:05 AM', now)).toBeUndefined();
   expect(limitResetAt('usage limit reached', now)).toBeUndefined();
+  expect(limitResetAt('RESOURCE_EXHAUSTED: resets at 2026-12-03T16:10:44Z', now)).toBe(Date.parse('2026-12-03T16:10:44Z'));
+  expect(limitResetAt('Your quota will reset after 4h59m.', now)).toBe(now + (4 * 60 + 59) * 60_000);
+  expect(limitResetAt('it will fully refresh in 4 hours, 15 minutes.', now)).toBe(now + (4 * 60 + 15) * 60_000);
 });
 
 it('detects quota failures only in CLI failure events', async () => {
@@ -81,5 +98,16 @@ it('detects quota failures only in CLI failure events', async () => {
     expect(await usageLimit(log)).toBeUndefined();
     await write('Error: rate limit reached for requests');
     expect(await usageLimit(log)).toContain('rate limit');
+    // Antigravity (agy) stream-json result and tool steps.
+    await write({ event: 'result', result: { status: 'ERROR', error: 'RESOURCE_EXHAUSTED: quota exceeded. Reset after 2h30m' } });
+    expect(await usageLimit(log)).toContain('RESOURCE_EXHAUSTED');
+    expect(await failedBeforeWork(log)).toBe(true);
+    await write(
+      { event: 'step_update', step_update: { step_index: 2, state: 'DONE', step_type: 'tool', tool_name: 'run_command' } },
+      { event: 'result', result: { status: 'ERROR', error: 'command failed' } },
+    );
+    expect(await failedBeforeWork(log)).toBe(false);
+    await write({ event: 'result', result: { status: 'SUCCESS', response: 'quota exceeded is documented here' } });
+    expect(await usageLimit(log)).toBeUndefined();
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

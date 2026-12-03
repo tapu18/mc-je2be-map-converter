@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { command, CommandError } from './agent-runner/process.ts';
-import { agentArguments, AgentLaunchError, failedBeforeWork, limitResetAt, usageLimit, validateWorkerArgs, workerPrompt } from './agent-runner/agent.ts';
+import { agentArguments, agentInput, AgentLaunchError, failedBeforeWork, isAgent, limitResetAt, usageLimit, validateWorkerArgs, workerPrompt } from './agent-runner/agent.ts';
+import type { Agent } from './agent-runner/agent.ts';
 import { followProgress } from './agent-runner/progress.ts';
 import { managerConfig, managerDue, managerPrompt, managerReport } from './agent-runner/manager.ts';
 import type { ManagerConfig, ManagerState } from './agent-runner/manager.ts';
@@ -13,7 +14,6 @@ import { activeClaims, baseAllowsMerge, canMerge, checksFailed, dependencies, ha
 import type { Issue, PullRequest, WorkflowRun } from './agent-runner/policy.ts';
 import { checkoutBlockers, codeWarning, RESTART_EXIT_CODE, runningClis, SUPERVISED_ENV } from './agent-runner/self-update.ts';
 
-type Agent = 'codex' | 'claude';
 interface Config {
   repo: string;
   agent: Agent;
@@ -69,7 +69,7 @@ const { values } = parseArgs({ options: {
   report: { type: 'boolean', default: false },
 } });
 if (values.help) {
-  console.log('npm run agents -- --config agent-runner.json [--once] [--dry-run]\nLinux/macOS, Node >=24, git, gh and an authenticated codex or claude CLI required.');
+  console.log('npm run agents -- --config agent-runner.json [--once] [--dry-run]\nLinux/macOS, Node >=24, git, gh and an authenticated codex, claude or agy CLI required.');
   process.exit(0);
 }
 const abort = new AbortController();
@@ -347,7 +347,7 @@ async function main() {
         await command(config.manager.agent, managerArgs, {
           onSpawn: pid => { manager.pid = pid; save().catch(error => log(`状態の保存に失敗: ${String(error)}`)); },
           cwd: root, timeoutMs: config.manager.timeoutSeconds * 1000, signal: abort.signal, log: logfile,
-          input: managerPrompt(config.repo, config.base, config.milestone, config.manager.instructions, join(stateDir, 'manager-latest.md')) + (state.codeWarning ? `\n\n${state.codeWarning}` : ''),
+          input: agentInput(config.manager.agent, managerPrompt(config.repo, config.base, config.milestone, config.manager.instructions, join(stateDir, 'manager-latest.md')) + (state.codeWarning ? `\n\n${state.codeWarning}` : '')),
         });
         const report = await managerReport(logfile);
         const document = `# PM 巡回報告\n\n${new Date().toISOString()} / ${config.manager.agent}\n\n${report}\n`;
@@ -463,7 +463,7 @@ async function main() {
       let refunded = false;
       try {
         await command(agent, args,
-        { onSpawn: pid => { launch.pid = pid; save().catch(error => log(`状態の保存に失敗: ${String(error)}`)); }, cwd: task.worktree, timeoutMs: config.timeoutSeconds * 1000, signal: abort.signal, log: logfile, input: prompt });
+        { onSpawn: pid => { launch.pid = pid; save().catch(error => log(`状態の保存に失敗: ${String(error)}`)); }, cwd: task.worktree, timeoutMs: config.timeoutSeconds * 1000, signal: abort.signal, log: logfile, input: agentInput(agent, prompt) });
         delete task.error;
       } catch (error) {
         task.error = String(error);
@@ -731,11 +731,11 @@ function validateConfig(input: unknown): Config {
   if (!config.workerOverrides || typeof config.workerOverrides !== 'object' || Array.isArray(config.workerOverrides)) throw new Error('Invalid workerOverrides');
   for (const [label, override] of Object.entries(config.workerOverrides)) {
     if (!label || !override || typeof override !== 'object' || Array.isArray(override) || Object.keys(override).some(key => !['agent', 'agentArgs'].includes(key)) ||
-      (override.agent !== undefined && !['codex', 'claude'].includes(override.agent)) ||
+      (override.agent !== undefined && !isAgent(override.agent)) ||
       (override.agentArgs !== undefined && (!Array.isArray(override.agentArgs) || !override.agentArgs.every(arg => typeof arg === 'string')))) throw new Error(`Invalid worker override: ${label}`);
   }
   if (typeof config.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(config.repo)) throw new Error('repo must be owner/repository');
-  if (!['codex', 'claude'].includes(config.agent)) throw new Error('agent must be codex or claude');
+  if (!isAgent(config.agent)) throw new Error('agent must be codex, claude, or agy');
   if (typeof config.base !== 'string' || !/^[\w][\w./-]*$/.test(config.base)) throw new Error('Invalid base branch');
   if (config.milestone !== undefined && (typeof config.milestone !== 'string' || !config.milestone)) throw new Error('Invalid milestone');
   for (const key of ['pollSeconds', 'timeoutSeconds', 'maxAttempts', 'maxTotalAttempts', 'maxRunsPerDay', 'limitWaitSeconds'] as const) {
