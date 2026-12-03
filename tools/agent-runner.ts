@@ -164,7 +164,7 @@ async function main() {
     return items.sort((a, b) => Number(hasLabel(b, 'priority:high')) - Number(hasLabel(a, 'priority:high')) || a.number - b.number);
   };
   const eligible = async (item: Issue) => {
-    if (['needs-approval', 'status:blocked', 'status:paused', 'status:in-progress', 'status:in-review'].some(label => hasLabel(item, label)) || (await claimsOf(item)).length) return false;
+    if (['owner-task', 'needs-approval', 'status:blocked', 'status:paused', 'status:in-progress', 'status:in-review'].some(label => hasLabel(item, label)) || (await claimsOf(item)).length) return false;
     for (const number of dependencies(item.body)) if ((await issue(number)).state !== 'CLOSED') return false;
     return true;
   };
@@ -405,6 +405,12 @@ async function main() {
           const fresh = await issue(candidate.number);
           if (fresh.state !== 'OPEN' || fresh.body !== candidate.body ||
               !isDependencyBlocked(fresh) || (await claimsOf(fresh)).length) continue;
+          if (hasLabel(fresh, 'owner-task')) {
+            const ownerMarker = '<!-- agent-runner-owner-dependencies-closed -->';
+            if (!await hasMarker(fresh, ownerMarker))
+              await comment(fresh.number, `${ownerMarker}\n依存先（${deps.map(n => `#${n}`).join('、')}）がすべて閉じました。所有者の作業として確認してください。`);
+            continue;
+          }
           // Leave a notice before editing labels so retries after a failed edit reuse it.
           if (!await hasMarker(fresh, marker))
             await comment(fresh.number, `${marker}\n依存先（${deps.map(n => `#${n}`).join('、')}）がすべて閉じたため、管理プログラムがこの Issue を status:ready に変更します。`);
@@ -572,6 +578,16 @@ async function main() {
           log(`#${task.issue}: claim no longer owned; leaving the task untouched.`);
           task.phase = 'done';
           await save();
+          continue;
+        }
+        if (hasLabel(item, 'owner-task')) {
+          const marker = '<!-- agent-runner-owner-task-held -->';
+          task.phase = 'blocked';
+          task.error = 'owner-task は所有者の作業のため worker を起動しません。所有者が対応してください。';
+          await save();
+          if (!await hasMarker(item, marker))
+            await comment(task.issue, `${marker}\n管理プログラムが保留しました: ${task.error}\nブランチ: ${task.branch}\nworktree: ${task.worktree}\nworker が担当すべき場合は owner-task を外し、status:ready に戻してください。`);
+          if (!hasLabel(item, 'status:blocked')) await status(task.issue, 'status:blocked');
           continue;
         }
         if (hasLabel(item, 'status:paused')) {

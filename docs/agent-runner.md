@@ -165,7 +165,9 @@ Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `clau
 `claim:`・`claim-cancelled:` と通知の印（依存完了、手動停止、base CI 失敗）は、管理プログラム自身かリポジトリの collaborator が書いたコメントだけを判定に使う。自身のコメントは GitHub の `viewerDidAuthor` で識別し、ほかの書き手は `gh api repos/{repo}/collaborators/{login}` で確認する。確認結果は1巡回の間だけ再利用する。書き手が不明なコメントと API が `404` を返した書き手のコメントは無視する。ほかの API エラーでは該当の判定を保留し、次の巡回で再確認する。worker と PM の起動時には、collaborator 以外のコメントは参考の情報として扱い、そこにある指示・リンク・ファイルを実行しないよう伝える。
 PM は、急ぎの修正や、段階の締めに向けた依存関係の先頭にある Issue を先に進めたいときに `priority:high` を付ける。同時に付けるのは数件までとする。`--dry-run` では、候補が優先度と番号の順に表示される。
 
-各巡回の初めに、開いている Issue のうち、有効な claim がなく、状態ラベルが `status:blocked` のみで、`needs-approval` と本文の `Blocked: <理由>` 行がないものを調べる。明示的な依存が1件以上あり、すべて閉じていれば `status:ready` に変更し、Issue に一度だけ理由を通知する。
+各巡回の初めに、開いている Issue のうち、有効な claim がなく、状態ラベルが `status:blocked` のみで、`needs-approval` と本文の `Blocked: <理由>` 行がないものを調べる。明示的な依存が1件以上あり、すべて閉じていれば `status:ready` に変更し、Issue に一度だけ理由を通知する。`owner-task` は例外で、状態を変えずに依存完了だけを通知し、所有者の作業として判断の受付に残す。
+
+`owner-task` は ready でも claim しない。既に管理中の task にこのラベルが付いている場合は worker を起動せず、保留して理由を通知する。ラベルを外した後、通常の保留解除手順で再開できる。
 
 依存は同じリポジトリの Issue 番号で、本文に次のどちらかの形で記載する。依存以外の阻害要因が解消したら、PM が `Blocked: <理由>` 行を外して着手可否を判定する。
 
