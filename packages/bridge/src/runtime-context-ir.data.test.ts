@@ -221,7 +221,7 @@ it("delegates rewritten and unchanged terminals with the resolved execute contex
   ]);
   expect(observed).toEqual([42, 43]);
 
-  host.state.functions.set("test:unsupported", [parse("advancement grant @a everything"), parse("scoreboard players set alice t 99")]);
+  host.state.functions.set("test:unsupported", [parse("ban alice"), parse("scoreboard players set alice t 99")]);
   expect(executeCommand(host.state, parse("function test:unsupported"))).toEqual({success: false, error: "unsupported command"});
   expect(host.state.scores.get("alice", "t")).toBe(43);
 });

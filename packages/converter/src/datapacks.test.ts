@@ -46,16 +46,22 @@ it("collects enabled folder and zip functions and tags in saved order and report
     writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { min_format: 42, max_format: 42 } }));
     writeFileSync(join(folder, "data", "demo", "function", "a.mcfunction"), "# comment\nsay\n");
     writeFileSync(join(folder, "data", "minecraft", "tags", "function", "load.json"), JSON.stringify({ values: ["demo:a"] }));
-    writeFileSync(join(folder, "data", "demo", "advancement", "a.json"), "{}");
+    writeFileSync(join(folder, "data", "demo", "advancement", "a.json"), '{"criteria":{"first":{"trigger":"minecraft:impossible"}}}');
+    writeFileSync(join(folder, "data", "demo", "advancement", "bad.json"), "{}");
     const zip = new AdmZip();
     zip.addFile("pack.mcmeta", Buffer.from(JSON.stringify({ pack: { pack_format: 42 }, overlays: { entries: [{ directory: "extra", formats: 42 }] } })));
     zip.addFile("data/demo/function/b.mcfunction", Buffer.from("invalid\n"));
     zip.addFile("extra/data/demo/function/b.mcfunction", Buffer.from("say\n"));
     zip.addFile("data/minecraft/tags/function/tick.json", Buffer.from('{"replace":true,"values":["demo:b"]}'));
+    zip.addFile("data/demo/advancement/a.json", Buffer.from('{"criteria":{"second":{"trigger":"minecraft:impossible"}},"rewards":{"function":"demo:b"}}'));
     zip.writeZip(join(world, "datapacks", "two.zip"));
     const result = collectDatapacks(world);
-    expect(result.report).toEqual({ functions: 2, omitted: ["advancement"], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [] });
+    expect(result.report).toEqual({ functions: 2, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [
+      {pack: "one", path: "data/demo/advancement/bad.json", reason: "invalid advancement definition"},
+    ] });
     expect(result.packs.map(p => p.name)).toEqual(["one", "two.zip"]);
+    expect(result.packs[0]!.advancements?.["demo:a"]).toEqual({criteria: ["first"], requirements: [["first"]]});
+    expect(result.packs[1]!.advancements?.["demo:a"]).toEqual({criteria: ["second"], requirements: [["second"]], reward: "demo:b"});
     expect(result.packs[0]!.tags["minecraft:load"]).toEqual({ values: ["demo:a"] });
     expect(result.packs[1]!.tags["minecraft:tick"]).toEqual({ replace: true, values: ["demo:b"] });
     expect(deserializeCommandIR(result.packs[0]!.functions["demo:a"]![0]!)).toMatchObject({ ok: true, document: { grammarVersion: "test", ir: { source: "say" } } });
@@ -78,12 +84,15 @@ it("selects 1.20.4 for a saved world and its legacy data pack", () => {
     writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: compound([["Data", compound([["DataVersion", { type: "int", value: 3700 }], ["DataPacks", compound([["Enabled", enabled], ["Disabled", { type: "list", elementType: "string", value: [] }]])]])]]) }, "java")));
     const pack = join(world, "datapacks", "old");
     mkdirSync(join(pack, "data", "demo", "functions"), { recursive: true });
+    const advancements = join(pack, "data", "demo", "advancements");
+    mkdirSync(advancements);
+    writeFileSync(join(advancements, "legacy.json"), '{"criteria":{"flag":{"trigger":"minecraft:impossible"}}}');
     writeFileSync(join(pack, "pack.mcmeta"), JSON.stringify({ pack: { pack_format: 26 } }));
     const dir = join(pack, "data", "demo", "functions");
     writeFileSync(join(dir, "a.mcfunction"), "give @s stick{foo:1b}\n");
     writeFileSync(join(dir, "unsupported.mcfunction"), "  give @s stick{HideFlags:1}\n");
     const result = collectDatapacks(world);
-    expect(result.packs[0]).toMatchObject({ grammar: "1.20.4" });
+    expect(result.packs[0]).toMatchObject({ grammar: "1.20.4", advancements: {"demo:legacy": {criteria: ["flag"], requirements: [["flag"]]}} });
     const decoded = deserializeCommandIR(result.packs[0]!.functions["demo:a"]![0]!);
     expect(decoded).toMatchObject({ ok: true, document: { grammarVersion: "1.20.4", ir: { command: { nodes: [
       expect.anything(), { value: { kind: "item", components: [{ key: "minecraft:custom_data" }] } },
