@@ -1,0 +1,137 @@
+{
+  "description": "#605 execute score: selector matches/comparisons, empty holders, stores captured before movement/removal",
+  "setup": [
+    "scoreboard objectives add v dummy",
+    "scoreboard objectives add w dummy",
+    "scoreboard objectives add result dummy",
+    "summon armor_stand 9.5 -60 8.5 {Tags:[\"probe\",\"a\"],NoGravity:1b,Invulnerable:1b}",
+    "summon armor_stand 11.5 -60 8.5 {Tags:[\"probe\",\"b\"],NoGravity:1b,Invulnerable:1b}",
+    "summon armor_stand 13.5 -60 8.5 {Tags:[\"probe\",\"unset\"],NoGravity:1b,Invulnerable:1b}",
+    "scoreboard players set @e[tag=a] v 5",
+    "scoreboard players set @e[tag=b] v 7",
+    "scoreboard players set #five v 5",
+    "scoreboard players set Probe v 5"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:test": [
+        "execute if score @p v matches 5 run scoreboard players set #nearest result 1",
+        "execute if score @r v = Probe v run scoreboard players set #random result 1",
+        "execute store result score @a w run scoreboard players get #five v",
+        "execute as @a store success score @s w run scoreboard players get #five v",
+        "execute as @a if score @s w matches 1 run scoreboard players set #player_store result 1",
+        "execute store success score @e[tag=probe] w run scoreboard players get #five v",
+        "execute as @e[tag=probe] if score @s w matches 1 run scoreboard players add #success_count result 1",
+        "execute store result score @e[tag=probe] w run scoreboard players get #absent v",
+        "execute as @e[tag=probe] if score @s w matches 0 run scoreboard players add #failure_count result 1",
+        "scoreboard players set #if_a result -9",
+        "execute store result score #if_a result run execute if score @e[tag=a,limit=1] v matches 5",
+        "scoreboard players set #if_unset result -9",
+        "execute store result score #if_unset result run execute if score @e[tag=unset,limit=1] v matches 5",
+        "scoreboard players set #if_missing result -9",
+        "execute store result score #if_missing result run execute if score @e[tag=missing,limit=1] v matches 5",
+        "scoreboard players set #if_eq result -9",
+        "execute store result score #if_eq result run execute if score @e[tag=a,limit=1] v = @e[tag=b,limit=1] v",
+        "scoreboard players set #if_eq_name result -9",
+        "execute store result score #if_eq_name result run execute if score #five v = @e[tag=a,limit=1] v",
+        "scoreboard players set #if_lt result -9",
+        "execute store result score #if_lt result run execute if score @e[tag=a,limit=1] v < @e[tag=b,limit=1] v",
+        "scoreboard players set #if_lt_name result -9",
+        "execute store result score #if_lt_name result run execute if score #five v < @e[tag=a,limit=1] v",
+        "scoreboard players set #if_le result -9",
+        "execute store result score #if_le result run execute if score @e[tag=a,limit=1] v <= @e[tag=b,limit=1] v",
+        "scoreboard players set #if_le_name result -9",
+        "execute store result score #if_le_name result run execute if score #five v <= @e[tag=a,limit=1] v",
+        "scoreboard players set #if_gt result -9",
+        "execute store result score #if_gt result run execute if score @e[tag=a,limit=1] v > @e[tag=b,limit=1] v",
+        "scoreboard players set #if_gt_name result -9",
+        "execute store result score #if_gt_name result run execute if score #five v > @e[tag=a,limit=1] v",
+        "scoreboard players set #if_ge result -9",
+        "execute store result score #if_ge result run execute if score @e[tag=a,limit=1] v >= @e[tag=b,limit=1] v",
+        "scoreboard players set #if_ge_name result -9",
+        "execute store result score #if_ge_name result run execute if score #five v >= @e[tag=a,limit=1] v",
+        "scoreboard players set #if_rhs_empty result -9",
+        "execute store result score #if_rhs_empty result run execute if score #five v = @e[tag=missing,limit=1] v",
+        "scoreboard players set #if_self_empty result -9",
+        "execute store result score #if_self_empty result run execute if score @s v matches 5",
+        "scoreboard players set #unless_a result -9",
+        "execute store result score #unless_a result run execute unless score @e[tag=a,limit=1] v matches 5",
+        "scoreboard players set #unless_unset result -9",
+        "execute store result score #unless_unset result run execute unless score @e[tag=unset,limit=1] v matches 5",
+        "scoreboard players set #unless_missing result -9",
+        "execute store result score #unless_missing result run execute unless score @e[tag=missing,limit=1] v matches 5",
+        "scoreboard players set #unless_eq result -9",
+        "execute store result score #unless_eq result run execute unless score @e[tag=a,limit=1] v = @e[tag=b,limit=1] v",
+        "scoreboard players set #unless_eq_name result -9",
+        "execute store result score #unless_eq_name result run execute unless score #five v = @e[tag=a,limit=1] v",
+        "scoreboard players set #unless_lt result -9",
+        "execute store result score #unless_lt result run execute unless score @e[tag=a,limit=1] v < @e[tag=b,limit=1] v",
+        "scoreboard players set #unless_lt_name result -9",
+        "execute store result score #unless_lt_name result run execute unless score #five v < @e[tag=a,limit=1] v",
+        "scoreboard players set #unless_le result -9",
+        "execute store result score #unless_le result run execute unless score @e[tag=a,limit=1] v <= @e[tag=b,limit=1] v",
+        "scoreboard players set #unless_le_name result -9",
+        "execute store result score #unless_le_name result run execute unless score #five v <= @e[tag=a,limit=1] v",
+        "scoreboard players set #unless_gt result -9",
+        "execute store result score #unless_gt result run execute unless score @e[tag=a,limit=1] v > @e[tag=b,limit=1] v",
+        "scoreboard players set #unless_gt_name result -9",
+        "execute store result score #unless_gt_name result run execute unless score #five v > @e[tag=a,limit=1] v",
+        "scoreboard players set #unless_ge result -9",
+        "execute store result score #unless_ge result run execute unless score @e[tag=a,limit=1] v >= @e[tag=b,limit=1] v",
+        "scoreboard players set #unless_ge_name result -9",
+        "execute store result score #unless_ge_name result run execute unless score #five v >= @e[tag=a,limit=1] v",
+        "scoreboard players set #unless_rhs_empty result -9",
+        "execute store result score #unless_rhs_empty result run execute unless score #five v = @e[tag=missing,limit=1] v",
+        "scoreboard players set #unless_self_empty result -9",
+        "execute store result score #unless_self_empty result run execute unless score @s v matches 5",
+        "execute as @e[tag=a] if score @s v matches 5 run scoreboard players set #self result 1",
+        "execute store result score @e[tag=probe] w run scoreboard players get #five v",
+        "execute as @e[tag=probe] run scoreboard players operation @s v = @s w",
+        "execute store success score @e[tag=probe] w run scoreboard players get #absent v",
+        "execute as @e[tag=a] run scoreboard players operation #result_a result = @s v",
+        "execute as @e[tag=a] run scoreboard players operation #success_a result = @s w",
+        "execute as @e[tag=b] run scoreboard players operation #result_b result = @s v",
+        "execute as @e[tag=b] run scoreboard players operation #success_b result = @s w",
+        "execute as @e[tag=unset] run scoreboard players operation #result_unset result = @s v",
+        "execute as @e[tag=unset] run scoreboard players operation #success_unset result = @s w",
+        "scoreboard players set #empty_run result -9",
+        "execute store result score @e[tag=missing] w run scoreboard players set #empty_run result 42",
+        "execute store result score @e[tag=a,limit=1] w run tp @e[tag=a] 40 -60 8",
+        "execute as @e[tag=a] run scoreboard players operation #moved result = @s w",
+        "execute store result score @e[tag=b] w run tag @e[tag=b] remove b",
+        "execute as @e[tag=probe,tag=!a,tag=!unset] run scoreboard players operation #retagged result = @s w",
+        "execute store result score @e[tag=a] w run function probe:remove",
+        "scoreboard players set @e[tag=unset] w -9",
+        "execute store result score @e[tag=unset] w if score @e[tag=missing,limit=1] v matches 1 run scoreboard players set #unexpected result 1",
+        "execute as @e[tag=unset] run scoreboard players operation #redirect_empty result = @s w",
+        "execute store result score @a w run function probe:remove_player",
+        "execute if score Probe w matches 29 run scoreboard players set #removed_player result 1"
+      ],
+      "probe:remove": [
+        "kill @e[tag=a]",
+        "return 23"
+      ],
+      "probe:remove_player": [
+        "kill @a",
+        "return 29"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:test"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "result"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.result"
+  ],
+  "players": [
+    "Probe"
+  ]
+}
