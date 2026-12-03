@@ -2,7 +2,7 @@
 // 振り分け（command-chains.ts）の後に、チェーンどうし・比較器との関係から、BE で動きが変わり得る箇所を探す。
 // 直し方は Java 側の修正として書く（#117）。検出は保守的で、実行時に同じ tick に動くかまでは確かめない。
 import {
-  blockAt, blockEntities, child, commandBlockBehind, readAdvancementCommand, toCommandIR,
+  blockAt, blockEntities, child, predicateReferences, commandBlockBehind, readAdvancementCommand, toCommandIR,
   type BlockDefaults, type CommandBlockInfo, type CommandIR, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type RuntimeState,
 } from "@je2be/core";
 import type { ChainDecision } from "./command-chains.ts";
@@ -93,7 +93,7 @@ export function chainStateAccesses(
           visited.add(target);
           for (const next of functions.functions.get(target) ?? []) walk(next, target);
         }
-      }, functions.advancements);
+      }, functions.advancements, functions.predicates);
     walk(ir, undefined);
   }
   return accesses;
@@ -119,7 +119,8 @@ const wordOf = (node: Nodes[number] | undefined): string | undefined =>
 const named = (nodes: Nodes, name: string) => nodes.find(node => node.kind === "argument" && node.name === name);
 
 /** 1 行のコマンドが読み書きするスコア・タグ・storage。関数呼び出しは `calls` に返す。 */
-export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void, advancements?: RuntimeState["advancements"]): void {
+export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void, advancements?: RuntimeState["advancements"], predicates?: RuntimeState["predicates"]): void {
+  for (const id of predicateReferences(ir)) for (const tag of predicates?.tagReads(id) ?? []) add(`tag ${tag}`, false);
   const all: Nodes = [...ir.context.flatMap(step => step.nodes), ...(ir.command?.nodes ?? [])];
   for (const node of all) if (node.value?.kind === "selector") selectorReads(node.value.selector, add);
   const storage = (nodes: Nodes, write: (node: Nodes[number]) => boolean) => {
@@ -149,7 +150,7 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
   const command = ir.command;
   if (!command) return;
   const nodes = command.nodes;
-  if (command.name === "return" && command.run) return stateAccesses(command.run, add, calls, advancements);
+  if (command.name === "return" && command.run) return stateAccesses(command.run, add, calls, advancements, predicates);
   if (command.name === "function" && nodes[0]?.value?.kind === "resource") return calls(nodes[0].value.id, nodes[0].value.tag);
   const advancement = readAdvancementCommand(ir);
   if (advancement && advancements) {

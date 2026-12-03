@@ -61,6 +61,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 }
 ```
 
+- `datapack.predicates` は名前空間付き ID から predicate JSON への対応。指定した Java 版の predicate(s) ディレクトリへ配置する。例は `datapack/predicates`。
 - `datapack.functions` は、名前空間付きの関数 ID から .mcfunction の行の配列への対応。先頭の `/` を省き、マクロ行は `$` で始める。
 - `datapack.functionTags` は、名前空間付きのタグ ID から Java のタグ JSON への対応。入れ子のタグは `"#example:other"` で参照する。`minecraft:load` と `minecraft:tick` も同じ形式で書く。
 - Java は有効な空パックで起動する。tick を止めて `setup` を実行し、関数とタグを書き込んで `reload` を行う。関数が読み込まれてから `actions` へ進む。load・tick 関数を動かすには `ticks` で明示的に進める。

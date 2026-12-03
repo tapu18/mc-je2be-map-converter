@@ -94,3 +94,15 @@ Node のフェイクホストでは Java の正解データ（#96）と意味論
 変換器は初期化パックの `scripts/datapacks.js` に `datapacks` を出力する。`schemaVersion: 1` と保存された有効順の `packs` を持ち、各パックの `functions` は関数 ID から行順の IR codec JSON 文字列の配列への対応、`tags` は関数タグ ID から元の JSON への対応である。ワールドの版で選んだオーバーレイを順に適用する。パック順とタグの `replace`・任意参照を保持し、ワールド起動時にホストが入れ子のタグを解決する。`minecraft:load` と `minecraft:tick` も通常のタグとして保存する。版を選べないパックや、通常行の解析またはマクロ行の型紙化ができない関数は、レポートに理由を記録して関数単位で除外する。
 
 変換器の storage 初期データは初期化パックの `scripts/storage.js` に `storage` 配列として収める。各要素は `id`（名前空間付きキー）と順序付き `chunks` を持ち、連結すると `schemaVersion: 1` の JSON になる。値は IR と同じ型付き符号化であり、`deserializeStorage` で compound に復号する。各片は UTF-8 で 32,767 バイト以下。読み取り・符号化の失敗は変換レポートの `storage.errors` に記録する。起動時に確定済み状態がなければ取り込んで確定し、以後は確定状態を復元する。管理対象 objective の fake-player スコアは BE 側の変更も取り込み、storage と共に tick 境界で同じ世代として確定する（#303）。
+
+## predicate（#414）
+
+`data/<namespace>/predicate(s)/` は有効パック順に読み、任意の `predicates` 辞書として既存の datapacks データに含める。同じ ID は後のパックで置き換える。定義は中核の判定木へ変換し、NBT の条件は SNBT 文字列のまま保存する。再読込時に定義を更新し、プレイヤー状態として永続化する対象には含めない。
+
+`PredicateState` を execute の if/unless と、全ランタイムのエンティティ選択で共有する。selector の predicate は候補エンティティを実行者・原点にして sort/limit の前に評価する。execute は現在の実行コンテキストを使う。ホストは entity flag と乱数、既存のブロック照合を提供する。定義を参照するコマンドブロックのチェーンは、参照先に隠れた読み取りが委譲した書き込みを観測できるよう、全体を書き込み可能な段階に移す。
+
+対象は entity_properties（this の種類・距離・位置・主要フラグ・Tags/OnGround/Item の NBT 部分集合）、location_check（座標範囲・dimension・ブロック ID/文字列状態・整数offset）、random_chance（固定値）、all_of・any_of・inverted・reference。旧 condition/配列/reference と、新 type/名前空間付き entity 条件/参照文字列を同じ判定木にする。ブロック条件は Geyser の既存 blockPredicate 対応表で変換する。
+
+未対応の種類・項目・タグ参照・動的な数値プロバイダー・欠けた参照・循環参照は変換レポートに記録する。判定不能は真偽値と区別し、unless・inverted・any_of でも成功へ変えない。装備・効果・biome・light・fluid・構造物などは対象外。確率の分布や Java と同じ乱数列は保証せず、実機照合は確率0/1を対象とする。
+
+NBT Tags のリテラル参照は参照先の predicate まで走査し、既存のチェーン間のタグ共有状態の検出にも渡す。

@@ -15,7 +15,7 @@ const fail = (error: string): ExecutionResult => ({success: false, error});
 type Selection = {entity: RuntimeEntity} | Extract<ExecutionResult, {success: false}>;
 
 function selectOne(state: RuntimeState, context: ExecutionContext, node: ParsedNode): Selection {
-  const entities = selectEntities(state.host, context, entityTarget(node.value)!, state.scores, state.advancements);
+  const entities = selectEntities(state.host, context, entityTarget(node.value)!, state.scores, state.advancements, false, state.predicates);
   if (!Array.isArray(entities)) return entities;
   if (!entities.length) return {success: false, error: "no entity was found"};
   if (entities.length > 1) return {success: false, error: "only one entity is allowed"};

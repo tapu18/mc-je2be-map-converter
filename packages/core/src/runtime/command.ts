@@ -21,6 +21,7 @@ import { readFunctionArguments } from "./function-arguments.ts";
 export type { ExecutionContext, FunctionLine } from "./context.ts";
 export { defaultExecutionContext } from "./context.ts";
 
+import { PredicateState } from "./predicates.ts";
 import { AdvancementState } from "../features/advancement/state.ts";
 import { advancementRuntime, readAdvancementCommand } from "../features/advancement/command.ts";
 
@@ -52,6 +53,7 @@ export class RuntimeState {
   readonly storage = new StorageState();
   readonly schedule = new ScheduleState();
   readonly advancements = new AdvancementState();
+  readonly predicates = new PredicateState();
   readonly functions = new Map<string, CommandIR[]>();
   readonly functionTags = new Map<string, string[]>();
   host: ExecutionHost | undefined;
