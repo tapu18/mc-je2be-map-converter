@@ -2,7 +2,7 @@ import { countItems, itemConditionRejection } from "../features/item/command.ts"
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
-  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, selectEntities,
+  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, scoreHolder, selectEntities,
   type ExecutionContext, type ExecutionHost, type Heightmap, type Position, type Rotation, type RuntimeEntity,
 } from "./context.ts";
 import { blockPosition, compareBlockRegions } from "./world.ts";
@@ -87,6 +87,28 @@ const comparisons = new Map<string, (left: number, right: number) => boolean>([
 ]);
 const unknownObjective = {success: false, error: "unknown objective"} as const;
 
+/** Resolve at the modifier, before a store's command can change its selection. */
+function scoreHolders(value: ArgumentValue, state: RuntimeState, context: ExecutionContext): string[] | Extract<ExecutionResult, {success: false}> {
+  if (value.kind === "name") return [value.value];
+  const target = entityTarget(value);
+  if (!target || !state.host) return {success: false, error: "unsupported entity selection"};
+  const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
+  return Array.isArray(entities) ? entities.map(scoreHolder) : entities;
+}
+function scoreHolderArgument(value: ArgumentValue | undefined, single = false): value is ArgumentValue {
+  if (value?.kind === "name") return true;
+  if (value?.kind !== "selector" || !entityTarget(value)) return false;
+  if (!single || value.selector.variable === "s") return true;
+  const limit = value.selector.arguments.find(arg => arg.key === "limit")?.value;
+  return limit?.kind === "number" ? limit.value === 1 : ["p", "r", "n"].includes(value.selector.variable);
+}
+function singleScoreHolder(value: ArgumentValue, state: RuntimeState, context: ExecutionContext): string | Extract<ExecutionResult, {success: false}> {
+  const holders = scoreHolders(value, state, context);
+  if (!Array.isArray(holders)) return holders;
+  if (holders.length !== 1) return {success: false, error: holders.length ? "expected one score holder" : "no execution targets"};
+  return holders[0]!;
+}
+
 const conditions = new Map<string, Compile>([
   ["items", step => {
     if (itemConditionRejection(step.nodes)) return;
@@ -128,22 +150,27 @@ const conditions = new Map<string, Compile>([
   }],
   ["score", step => {
     const [, holder, objective, operator, arg, otherObjective] = step.nodes;
-    if (holder?.value?.kind !== "name" || objective?.value?.kind !== "word") return;
-    const left = holder.value.value, leftObjective = objective.value.value;
+    if (!scoreHolderArgument(holder?.value, true) || objective?.value?.kind !== "word") return;
+    const left = holder.value, leftObjective = objective.value.value;
     if (operator?.name === "matches" && arg?.value?.kind === "range") {
       const range = arg.value.range;
-      return condition(step, function* (state) {
+      return condition(step, function* (state, context) {
+        const name = singleScoreHolder(left, state, context);
+        if (typeof name !== "string") return name;
         if (!state.scores.objectives.has(leftObjective)) return unknownObjective;
-        const value = state.scores.get(left, leftObjective);
+        const value = state.scores.get(name, leftObjective);
         return value !== undefined && inRange(value, range);
       }, true);
     }
     const compare = comparisons.get(operator?.name ?? "");
-    if (!compare || arg?.value?.kind !== "name" || otherObjective?.value?.kind !== "word") return;
-    const right = arg.value.value, rightObjective = otherObjective.value.value;
-    return condition(step, function* (state) {
+    if (!compare || !scoreHolderArgument(arg?.value, true) || otherObjective?.value?.kind !== "word") return;
+    const right = arg.value, rightObjective = otherObjective.value.value;
+    return condition(step, function* (state, context) {
+      const leftName = singleScoreHolder(left, state, context), rightName = singleScoreHolder(right, state, context);
+      if (typeof leftName !== "string") return leftName;
+      if (typeof rightName !== "string") return rightName;
       if (!state.scores.objectives.has(leftObjective) || !state.scores.objectives.has(rightObjective)) return unknownObjective;
-      const lhs = state.scores.get(left, leftObjective), rhs = state.scores.get(right, rightObjective);
+      const lhs = state.scores.get(leftName, leftObjective), rhs = state.scores.get(rightName, rightObjective);
       return lhs !== undefined && rhs !== undefined && compare(lhs, rhs);
     }, true);
   }],
@@ -253,10 +280,16 @@ export function entityStorePathRejection(step: ExecuteStep): string | undefined 
 const stores = new Map<string, Compile>([
   ["score", step => {
     const [mode, , holder, objective] = step.nodes;
-    if (holder?.value?.kind !== "name" || objective?.value?.kind !== "word") return;
-    const name = holder.value.value, key = objective.value.value;
+    if (!scoreHolderArgument(holder?.value) || objective?.value?.kind !== "word") return;
+    const target = holder.value, key = objective.value.value;
     return function* (state, branch) {
-      const store: Store = outcome => { state.scores.set(name, key, storeValue(mode?.name === "success", outcome)); };
+      if (!state.scores.objectives.has(key)) return unknownObjective;
+      const names = scoreHolders(target, state, branch.context);
+      if (!Array.isArray(names)) return names;
+      if (!names.length) return {success: false, error: "no execution targets"};
+      const store: Store = outcome => {
+        for (const name of names) state.scores.set(name, key, storeValue(mode?.name === "success", outcome));
+      };
       return [{...branch, stores: [...branch.stores, store]}];
     };
   }],

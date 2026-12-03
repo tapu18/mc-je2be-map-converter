@@ -33,7 +33,7 @@ export const runtimeReasons = {
   summonInteraction: ["summon の interaction が未対応", 1, 491],
   summonType: ["summon のエンティティ種別が未対応", 2, 182],
   scoreDisplay: ["scoreboard の表示・設定が未対応", 1, 386],
-  score: ["scoreboard の未対応の形", 1, 446],
+  score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
   native: ["中核の受け手・BE 委譲がない命令", 2, 179],
   predicate: ["predicate の条件が未対応", 2, 582],
   predicateEquipment: ["predicate の equipment が未対応", 2, 582],
