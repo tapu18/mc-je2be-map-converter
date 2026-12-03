@@ -4,6 +4,7 @@ import type { NbtTag } from "@je2be/core";
 import { nbtToPlain } from "@je2be/core";
 import { javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
+import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "../simulated-player.ts";
 import { observeBedrock, buildConvertedWorld } from "./run.ts";
 import type { NormalizedState, Scenario } from "./types.ts";
 
@@ -137,6 +138,7 @@ export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: 
     ...scenario, actions: [],
     datapack: {...scenario.datapack, functions: {...scenario.datapack?.functions, ...functions}},
   }, log);
+  const playerPack = scenario.players?.length ? createSimulatedPlayerPack(scenario.players, true) : undefined;
   try {
     if (bundlingErrors(converted.report.datapacks.diagnostics).length) throw Error(log.join("\n"));
     const scripts = join(converted.world, "behavior_packs", "je2be_init", "scripts");
@@ -153,9 +155,14 @@ const call = id => {
   ]}};
 };
 let step = 0, due;
+let playersReady = ${!scenario.players?.length};
+system.afterEvents.scriptEventReceive.subscribe(event => {
+  if (event.id === "je2be_scenario:players_ready") playersReady = true;
+});
 const unsupported = [];
 const probe = system.runInterval(() => {
   if (!session) return;
+  if (!playersReady) return;
   // schedule.tick advances only in the runtime's tick, so this is the gap after that tick in either callback order.
   const tick = session.state.schedule.tick;
   try {
@@ -192,8 +199,13 @@ const probe = system.runInterval(() => {
   }
 }, 1);
 `);
-    const bds = await BedrockServer.start({world: converted.world, worldSettings: "preserve"});
+    const bds = await BedrockServer.start({world: converted.world, worldSettings: "preserve", ...(playerPack && {behaviorPacks: [playerPack]})});
     try {
+      if (scenario.players?.length) {
+        await spawnSimulatedPlayers(bds, scenario.players, true);
+        const ready = await bds.exec("scriptevent je2be_scenario:players_ready ready");
+        if (!ready.ok) throw Error(`bedrock runtime players ready: ${ready.error}`);
+      }
       const line = await bds.waitForLog(l => l.includes(ACTIONS_SNAPSHOT), 60_000, "actions snapshot");
       const snapshot = JSON.parse(line.slice(line.indexOf(ACTIONS_SNAPSHOT) + ACTIONS_SNAPSHOT.length),
         (_key, value) => value?.entries && Array.isArray(value.entries) ? new Map(value.entries) : value) as (Snapshot & {unsupported: string[]}) | {error: string};
@@ -209,6 +221,7 @@ const probe = system.runInterval(() => {
       await bds.stop();
     }
   } finally {
+    if (playerPack) rmSync(playerPack, {recursive: true, force: true});
     rmSync(converted.work, {recursive: true, force: true});
   }
 }
