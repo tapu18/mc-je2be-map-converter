@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, mkdir, writeFile, readFile, rm, access } from 'node:fs/promises';
@@ -185,7 +185,10 @@ it('refunds pushed progress but counts idle runs and enforces the total limit', 
   expect((await f.load()).workerPrompts).toHaveLength(3);
 }, 20_000);
 
-it('warns in the terminal, state, and PM prompt when base code changes but cannot be swapped in', async () => {
+it.each([undefined, '1'])('warns in the terminal, state, and PM prompt when base code changes but cannot be swapped in (parent supervised=%s)', async (supervised) => {
+  // Reproduce #434 even when the test suite itself is not launched by the supervisor.
+  vi.stubEnv(SUPERVISED_ENV, supervised);
+  onTestFinished(() => { vi.unstubAllEnvs(); });
   const f = await fixture();
   await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', manager: { enabled: true } }));
   await f.update(d => { d.baseCode = 'new-file\ntree'; });
