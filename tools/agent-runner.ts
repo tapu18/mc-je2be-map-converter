@@ -40,6 +40,7 @@ interface Task {
   totalAttempts?: number;
   phase: 'claiming' | 'working' | 'review' | 'blocked' | 'done';
   error?: string;
+  missingPrCi?: { headSha: string; since: number };
   /** Set once the worktree and branches are removed; done tasks stay so the issue is not claimed again. */
   cleaned?: boolean;
   launches?: { agent: string; args: string[]; startedAt: number; finishedAt?: number; pid?: number; counted: boolean; limited?: boolean }[];
@@ -175,7 +176,7 @@ async function main() {
     for (const task of state.tasks) {
       const pulls = await prs(task);
       const launches = task.launches ?? [];
-      console.log(JSON.stringify({ issue: task.issue, launches: launches.length, legacyAttempts: task.launches ? undefined : task.attempts, merged: pulls.some(pr => pr.state === 'MERGED'), runs: launches.map(run => ({ ...run, durationMs: run.finishedAt === undefined ? null : run.finishedAt - run.startedAt })) }));
+      console.log(JSON.stringify({ issue: task.issue, launches: launches.length, legacyAttempts: task.launches ? undefined : task.attempts, merged: pulls.some(pr => pr.state === 'MERGED'), missingPrCi: task.missingPrCi, runs: launches.map(run => ({ ...run, durationMs: run.finishedAt === undefined ? null : run.finishedAt - run.startedAt })) }));
     }
     for (const [agent, limit] of Object.entries(state.limits ?? {})) {
       console.log(JSON.stringify({ limit: agent, until: new Date(limit.until).toISOString(), active: limit.until > Date.now(), message: limit.message }));
@@ -644,8 +645,24 @@ async function main() {
         const pr = pulls.find(pr => pr.state === 'OPEN');
         if (pr) {
           if (hasLabel(pr, 'needs-approval')) { log(`#${task.issue} PR #${pr.number} 承認待ち`); continue; }
+          const runs = await ciRuns(pr);
+          if (!pr.isDraft && !runs.some(run => run.headSha === pr.headRefOid && run.event === 'pull_request')) {
+            if (task.missingPrCi?.headSha !== pr.headRefOid) {
+              task.missingPrCi = { headSha: pr.headRefOid, since: Date.now() };
+              await save();
+            }
+            if (Date.now() - task.missingPrCi.since >= 15 * 60_000) {
+              const marker = `<!-- agent-runner-missing-pr-ci:${pr.number}:${pr.headRefOid} -->`;
+              const reason = `PR #${pr.number} head ${pr.headRefOid} に pull_request の CI が観測開始から15分以上登録されていません。workflow_dispatch の成功はマージ条件を満たしません。登録されない原因は未確認です。担当 worker または所有者は Actions を確認し、必要なら PR を閉じて開き直して pull_request の CI を起動し、tools/wait-pr-ci.sh ${pr.number} で確認してください。`;
+              log(`#${task.issue} ${reason}`);
+              if (!await hasMarker(item, marker)) await comment(task.issue, `${marker}\n${reason}`);
+            }
+          } else if (task.missingPrCi) {
+            delete task.missingPrCi;
+            await save();
+          }
           if (config.autoMerge && baseBlocked && baseBlocked.repairIssue !== item.number) { log(`#${task.issue} PR #${pr.number} ${config.base} の CI 失敗のためマージ待ち`); continue; }
-          if (config.autoMerge && canMerge(item, pr, config.base, await ciRuns(pr))) {
+          if (config.autoMerge && canMerge(item, pr, config.base, runs)) {
             // Recheck immediately; gh's SHA guard rejects head updates during merge.
             const freshIssue = await issue(task.issue);
             const fresh = (await prs(task)).find(p => p.number === pr.number);
