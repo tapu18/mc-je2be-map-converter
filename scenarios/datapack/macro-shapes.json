@@ -3,9 +3,9 @@
   "setup": [
     "scoreboard objectives add ran dummy",
     "scoreboard objectives add hits dummy",
-    "summon marker 8 -60 8 {Tags:[\"shape\"]}",
-    "summon marker 8 -60 8 {Tags:[\"shape\"]}",
-    "summon marker 12 -60 12 {Tags:[\"mover\"]}",
+    "summon armor_stand 8.0 -60 8.0 {NoGravity:1b,Tags:[\"shape\"]}",
+    "summon armor_stand 8.0 -60 8.0 {NoGravity:1b,Tags:[\"shape\"]}",
+    "summon armor_stand 10.0 -60 10.0 {NoGravity:1b,Tags:[\"mover\"]}",
     "data modify storage m2:shapes obj set value {v:3}"
   ],
   "datapack": {
@@ -52,11 +52,13 @@
       ],
       "m2:shapes/tp_targets": [
         "scoreboard players add #tp_targets ran 1",
-        "$tp $(t) 12 -60 12"
+        "$tp $(t) 12 -60 12",
+        "execute store result storage m2:shapes after_targets int 1 run data get entity @e[tag=mover,limit=1] Pos[0]"
       ],
       "m2:shapes/tp_location": [
         "scoreboard players add #tp_location ran 1",
-        "$tp @e[tag=mover] $(x) $(y) $(z)"
+        "$tp @e[tag=mover] $(x) $(y) $(z)",
+        "execute store result storage m2:shapes after_location int 1 run data get entity @e[tag=mover,limit=1] Pos[0]"
       ],
       "m2:shapes/call/entity_single": [
         "function m2:shapes/entity_single {t:\"@e[tag=shape]\"}"
@@ -140,7 +142,7 @@
       "run": "function m2:shapes/tp_targets {t:\"@e[tag=mover]\"}"
     },
     {
-      "run": "function m2:shapes/tp_location {x:12,y:-60,z:12}"
+      "run": "function m2:shapes/tp_location {x:14,y:-60,z:14}"
     },
     {
       "run": "function m2:shapes/call/tp_location_name"
@@ -157,7 +159,22 @@
     ],
     "entityTags": [
       "tagged"
+    ],
+    "entityPoses": [
+      "mover"
     ]
   },
-  "bedrockPending": "マクロ行のネイティブコマンドは実行時に BE へ委譲できない（#452）。BDS での突き合わせは #374"
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "entities",
+    "entityPoses.mover",
+    "storage.m2:shapes.after_targets",
+    "storage.m2:shapes.after_location"
+  ],
+  "knownDiffs": {
+    "scores.ran.#team_add": "マクロの穴をまたぐ引数の追加（shape_b と表示名）は型紙で拒否される。既存の型紙制約（#615）。",
+    "scores.ran.#storage_path": "マクロの穴をまたぐ引数の追加（obj.v と scale）は型紙で拒否される。既存の型紙制約（#615）。",
+    "scores.hits.#storage_path": "scale を追加する呼び出しは型紙で拒否され、obj.v の3だけが記録される（#615）。",
+    "scores.ran.#positioned": "座標の穴を positioned as に切り替える呼び出しは型紙で拒否される。既存の型紙制約（#615）。"
+  }
 }

@@ -35,3 +35,5 @@ export * from "./runtime/predicates.ts";
 
 export { setIrTextFormat } from "./command/ir-codec.ts";
 export { itemCommandRejection, itemConditionRejection, itemRuntime } from "./features/item/command.ts";
+
+export { rewriteRuntimeNative } from "./command/runtime-native.ts";

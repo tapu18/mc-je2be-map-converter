@@ -4,7 +4,7 @@ import type { NbtTag } from "@je2be/core";
 import { nbtToPlain } from "@je2be/core";
 import { javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
-import { buildConvertedWorld } from "./run.ts";
+import { observeBedrock, buildConvertedWorld } from "./run.ts";
 import type { NormalizedState, Scenario } from "./types.ts";
 
 const SNAPSHOT = "JE2BE_LOAD_TICK ";
@@ -198,13 +198,13 @@ const probe = system.runInterval(() => {
       const snapshot = JSON.parse(line.slice(line.indexOf(ACTIONS_SNAPSHOT) + ACTIONS_SNAPSHOT.length),
         (_key, value) => value?.entries && Array.isArray(value.entries) ? new Map(value.entries) : value) as (Snapshot & {unsupported: string[]}) | {error: string};
       if ("error" in snapshot) throw Error(`bedrock runtime actions: ${snapshot.error}\n${log.join("\n")}`);
-      const state: NormalizedState = {};
+      const state: NormalizedState = await observeBedrock(bds, scenario.observe);
       if (scenario.observe.scores) state.scores = snapshot.scores;
       if (scenario.observe.storage) {
         state.storage = Object.fromEntries(Object.entries(snapshot.storage).map(([id, tag]) => [id, tag === undefined ? undefined : nbtToPlain(tag)]));
       }
       if (snapshot.unsupported.length) console.log(`${scenario.id}: BE ランタイムが未対応として失敗した操作\n  ${snapshot.unsupported.map(id => `${id}: ${functions[id]![0]}`).join("\n  ")}`);
-      return {state, log: [...log, line]};
+      return {state, log: [...log, ...bds.log, line]};
     } finally {
       await bds.stop();
     }

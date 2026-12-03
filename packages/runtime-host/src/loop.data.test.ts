@@ -38,7 +38,7 @@ vi.mock("@minecraft/server", () => ({
   },
 }));
 import { RuntimeState } from "../../core/src/runtime/command.ts";
-import { RuntimeSession } from "./host.ts";
+import { RuntimeSession, type SessionOptions } from "./host.ts";
 import { runFunctionTag, startTicking, type Scheduler } from "./loop.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
@@ -51,7 +51,7 @@ const undelegated = "particle minecraft:flame ~ ~ ~";
 const stored = `execute store success score #stored clock run ${undelegated}`;
 
 /** Run load, then start the tick loop on a scheduler the test advances by hand. */
-function start(functions: Record<string, string[]>, options: {failUndelegated?: boolean} = {failUndelegated: true}) {
+function start(functions: Record<string, string[]>, options: SessionOptions = {failUndelegated: true}) {
   const state = new RuntimeState();
   for (const [id, lines] of Object.entries(functions)) state.functions.set(id, lines.map(parse));
   for (const tag of ["load", "tick"]) if (state.functions.has(`test:${tag}`)) state.functionTags.set(`minecraft:${tag}`, [`test:${tag}`]);
@@ -174,4 +174,23 @@ it("still stops the tick loop when a budget is exceeded", () => {
   expect(runtime.isConsistent).toBe(false);
   expect(scheduler.clearRun).toHaveBeenCalledWith(7);
   expect(warnings.at(-1)).toMatch(/^\[je2be\] tick stopped: .*depth budget exceeded/);
+});
+
+
+it("rewrites concrete native lines and diagnoses unsupported terminals without stopping the function", () => {
+  const {warnings, tick, score} = start({"test:tick": [
+    "tag @e[tag=shape,limit=1] add marked",
+    "execute positioned 8 -60 8 run tp @e[tag=mover,limit=1] 14 -60 14",
+    "team add unsupported_team",
+    "particle minecraft:flame ~ ~ ~",
+    "scoreboard players add #after clock 1",
+  ]}, {failUndelegated: true, rewriteNative: true});
+  tick(2);
+  expect(score("#after")).toBe(2);
+  expect(fake.commands.filter(command => command.endsWith("run tag @e[tag=shape,c=1] add marked"))).toHaveLength(2);
+  expect(fake.commands.filter(command => command.endsWith("run tp @e[tag=mover,c=1] 14 -60 14"))).toHaveLength(2);
+  expect(warnings).toHaveLength(2);
+  expect(warnings[0]).toContain("function test:tick command 3");
+  expect(warnings[0]).toContain("team の実行時書き換えは未対応");
+  expect(warnings[1]).toContain("particle の実行時書き換えには対応表が必要 (#240)");
 });

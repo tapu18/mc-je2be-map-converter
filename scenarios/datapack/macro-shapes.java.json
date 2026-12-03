@@ -19,8 +19,7 @@
       "hits": {
         "#entity_as": 2,
         "#storage_path": 6,
-        "#dimension": 1,
-        "#positioned": 1
+        "#dimension": 1
       }
     },
     "storage": {
@@ -28,14 +27,29 @@
         "single": 8,
         "obj": {
           "v": 3
-        }
+        },
+        "after_location": 14,
+        "after_targets": 12
       },
       "m2:dynamic": {
         "value": 1
       }
     },
     "entities": {
-      "minecraft:marker shape,tagged": 2
+      "minecraft:armor_stand shape,tagged": 2
+    },
+    "entityPoses": {
+      "mover": {
+        "pos": [
+          14.5,
+          -60,
+          14.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      }
     }
   }
 }

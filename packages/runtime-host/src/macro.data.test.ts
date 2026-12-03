@@ -111,17 +111,25 @@ it("rejects missing keys and invalid values before any function line runs", () =
 it("runs the #373 hole shapes like the Java golden state, except for the diagnosed values", () => {
   const scenario = scenarios.find(s => s.id === "datapack/macro-shapes")!;
   const golden = readGolden(scenario)!;
-  const marker = (id: string, tag: string, position: [number, number, number]): RuntimeEntity => ({
-    id, type: "minecraft:marker", tags: [tag], position, dimension: "minecraft:overworld", rotation: [0, 0], eyeHeight: 0,
+  const stand = (id: string, tag: string, position: [number, number, number]): RuntimeEntity => ({
+    id, type: "minecraft:armor_stand", tags: [tag], position, dimension: "minecraft:overworld", rotation: [0, 0], eyeHeight: 0,
   });
-  const entities = [marker("shape-1", "shape", [8.5, -60, 8.5]), marker("shape-2", "shape", [8.5, -60, 8.5]), marker("mover", "mover", [12.5, -60, 12.5])];
+  const entities = [stand("shape-1", "shape", [8, -60, 8]), stand("shape-2", "shape", [8, -60, 8]), stand("mover", "mover", [10, -60, 10])];
   // Lines without a runtime family reach the host as Java text; their effects are the host's (#374).
   const native: string[] = [];
   const diagnostics: string[] = [];
   const host: ExecutionHost = {
     entities: () => entities,
     readBlock: () => undefined,
-    runNative: (_command, _context, source) => { native.push(source); return {success: true, result: 1}; },
+    runNative: (command, _context, source) => {
+      native.push(source);
+      // The host supplies native effects; the BDS scenario checks actual tag and teleport behavior (#452).
+      if (command.name === "tp") {
+        const position = command.nodes.find(node => node.name === "location")?.value;
+        if (position?.kind === "coordinates") entities[2]!.position = position.coordinates.map(c => c.value) as [number, number, number];
+      }
+      return {success: true, result: 1};
+    },
     diagnostic: message => diagnostics.push(message),
   };
   const state = new RuntimeState(host);
@@ -143,7 +151,7 @@ it("runs the #373 hole shapes like the Java golden state, except for the diagnos
     }));
   }
   for (const line of scenario.setup) {
-    // The fake host supplies the summoned markers above.
+    // The fake host supplies the summoned armor stands above.
     if (line.startsWith("summon ")) continue;
     expect(executeCommand(state, parse(line)), line).toMatchObject({success: true});
   }
@@ -177,6 +185,6 @@ it("runs the #373 hole shapes like the Java golden state, except for the diagnos
   ]);
   expect(native).toEqual([
     "tag @e[tag=shape] add tagged", "team add shape_a", "random value 4..4", 'bossbar add m2:bar "bar"',
-    "tp @e[tag=mover] 12 -60 12", "tp @e[tag=mover] 12 -60 12",
+    "tp @e[tag=mover] 12 -60 12", "tp @e[tag=mover] 14 -60 14",
   ]);
 });

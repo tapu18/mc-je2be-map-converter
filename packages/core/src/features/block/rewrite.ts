@@ -2,7 +2,7 @@
 import { lecternJavaVersion, lecternPlacement } from "../lectern/placement.ts";
 import type { ArgumentValue } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
-import type { RewriteContext } from "../../command/rewrite.ts";
+import type { RewriteIRContext as RewriteContext } from "../../command/rewrite-ir.ts";
 
 interface BlockEditor {
   replace(start: number, end: number, text: string): void;
