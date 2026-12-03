@@ -117,7 +117,7 @@ const value = one(
   obj({kind: lit("itemPredicate"), id: str, tag: bool, alternatives: arr(arr(obj({key: str, negated: bool}, {op: lit("=", "~"), value: nbt})))}),
   obj({kind: lit("nbt"), value: nbt}),
   obj({kind: lit("nbtPath"), path: arr(one(obj({kind: lit("key"), key: str}), obj({kind: lit("index"), index: num}), obj({kind: lit("all")}), obj({kind: lit("filter"), filter: nbt})))}),
-  obj({kind: lit("text"), format: lit("json", "snbt"), value: nbt}), obj({kind: lit("resource"), id: str, tag: bool}),
+  obj({kind: lit("text"), format: lit("json", "snbt"), value: nbt}, {clicks: obj({chat: str, choices: arr(obj({label: str, command: str, permission: lit("operator", "trigger")}, {native: str}))})}), obj({kind: lit("resource"), id: str, tag: bool}),
   obj({kind: lit("particle"), id: str}, {options: nbt}), obj({kind: lit("range"), range}), obj({kind: lit("time"), ticks: num}),
 );
 const node = one(

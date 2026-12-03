@@ -13,6 +13,8 @@ import {
   loadDatapacks,
   MappingLookup,
   nbt,
+  normalizeCommandIR,
+  prepareClickText,
   rewriteCommand,
   rewriteRegion,
   selectCommandGrammar,
@@ -213,7 +215,12 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       rewritten.set(source, r);
     }
     counts[r.status]++;
-    const entry: CommandBlockRewrite = { dimension: block.dimension, pos: block.pos, java: block.command, status: r.status, issues: r.status === "invalid" ? [] : r.issues };
+    const entry: CommandBlockRewrite = { dimension: block.dimension, pos: block.pos, java: block.command, status: r.status, issues: r.status === "invalid" ? [] : [...r.issues] };
+    if (ctx) {
+      const parsed = ctx.parser.parse(source);
+      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), ctx.sourceVersion ?? fixedJavaVersion) : undefined;
+      if (normalized?.ok) for (const message of prepareClickText(normalized.ir, ctx)) entry.issues.push({severity: "warning", message});
+    }
     if (r.status === "invalid") entry.error = `${r.message}（${r.position}文字目）`;
     const native = r.status === "rewritten" || r.status === "unchanged" ? r.command : undefined;
     if (native !== undefined) entry.bedrock = native;

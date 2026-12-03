@@ -22,7 +22,7 @@ it("executes the score-operations scenario through CommandIR against Java's reco
 it("rejects unsupported score and storage forms before runtime dispatch", () => {
   const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
   const state = new RuntimeState();
-  for (const line of ["scoreboard objectives add test trigger", "scoreboard players set @a test 1", "data get entity @s foo", "data modify storage test:x a set from entity @s foo"]) {
+  for (const line of ["scoreboard objectives add test health", "scoreboard players set @a test 1", "data get entity @s foo", "data modify storage test:x a set from entity @s foo"]) {
     const parsed = parser.parse(line);
     if (!parsed.ok) throw new Error(`${line}: ${parsed.error.message}`);
     // Entity NBT outside the virtual layer is rejected with its reason (#345).

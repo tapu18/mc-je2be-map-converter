@@ -2,6 +2,7 @@ import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placem
 import type { CommandIR } from "../command/parser.ts";
 import type { NbtCompound } from "../nbt/nbt.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
+import { clickRuntime, clickText } from "../features/text/click.ts";
 import { scoreRuntime } from "../features/score/registration.ts";
 import { Scoreboard } from "./scores.ts";
 import { StorageState } from "../features/storage/runtime.ts";
@@ -26,7 +27,7 @@ import { AdvancementState } from "../features/advancement/state.ts";
 import { advancementRuntime, readAdvancementCommand } from "../features/advancement/command.ts";
 
 const synchronousFamilies = [scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime] as const;
-export const runtimeFamilies = [...synchronousFamilies, advancementRuntime] as const;
+export const runtimeFamilies = [...synchronousFamilies, advancementRuntime, clickRuntime] as const;
 
 /**
  * Whether the runtime evaluates this line's terminal itself rather than delegating it to `ExecutionHost.runNative`.
@@ -39,6 +40,7 @@ export function evaluatesInRuntime(ir: CommandIR): boolean {
     if (command.run) return evaluatesInRuntime(command.run);
     return command.nodes[0]?.value?.kind === "number" || command.nodes[0]?.name === "fail";
   }
+  if (command.name === "trigger") return true;
   if (command.name === "function") return command.nodes[0]?.value?.kind === "resource";
   const lectern = lecternPlacement(command);
   if (lectern && !("reason" in lectern) && irGrammarVersion(ir) === lecternJavaVersion) return true;
@@ -94,7 +96,7 @@ export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, de
 export type RewardCall = {id: string; context: ExecutionContext};
 export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: boolean; rewards?: RewardCall[]};
 type NativeRequest = {kind: "native"; command: NonNullable<CommandIR["command"]>; context: ExecutionContext; source: string};
-type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest;
+type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext};
 export type Frame<T = Outcome> = Generator<Request, T, Outcome>;
 type BeforeNative = () => Extract<ExecutionResult, {success: false}> | undefined;
 
@@ -114,10 +116,11 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
       if (request.depth > budget.depth) return {success: false, error: "depth budget exceeded"};
       origins.push(request.origin ?? origins[origins.length - 1]);
       frames.push(execute(state, request.ir, request.depth, request.context));
-    } else if (request.kind === "native") {
+    } else if (request.kind === "native" || request.kind === "click") {
       const failure = beforeNative?.();
       if (failure) return failure;
-      const native = state.host?.runNative?.(request.command, request.context, request.source, origins[origins.length - 1]);
+      const native = request.kind === "click" ? state.host?.showClickText?.(request.ir, request.context)
+        : state.host?.runNative?.(request.command, request.context, request.source, origins[origins.length - 1]);
       if (native && "status" in native) {
         if (!continueAfterUnknownNative) return native;
         // The converter has ruled out consumers of this result. Keep evaluating independent branches and lines.
@@ -237,6 +240,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
       }
     }
   } else {
+    if (clickText(ir)) return yield {kind: "click", ir, context};
     const advancement = readAdvancementCommand(ir);
     if (advancement) return yield* advancementRuntime.execute(state, advancement, context);
     const family = synchronousFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");

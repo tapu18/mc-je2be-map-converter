@@ -84,7 +84,7 @@ export type ArgumentValue =
   | { kind: "itemPredicate"; id: string; tag: boolean; alternatives: ItemPredicateTest[][]; legacyTag?: NbtCompound }
   | { kind: "nbt"; value: NbtTag }
   | { kind: "nbtPath"; path: NbtPathNode[] }
-  | { kind: "text"; format: TextFormat; value: NbtTag }
+  | { kind: "text"; format: TextFormat; value: NbtTag; clicks?: import("../features/text/click.ts").ClickText }
   | { kind: "resource"; id: string; tag: boolean }
   | { kind: "particle"; id: string; options?: NbtTag }
   | { kind: "range"; range: Range }

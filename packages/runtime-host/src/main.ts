@@ -1,3 +1,4 @@
+import { ActionFormData } from "@minecraft/server-ui";
 import { world, system } from "@minecraft/server";
 import { datapacks } from "./datapacks.js";
 import { initialize } from "./initialize.ts";
@@ -27,7 +28,11 @@ world.afterEvents.worldLoad.subscribe(() => {
     const runtime = new RuntimeSession(state, source => {
       const command = commands.get(source);
       if (command !== undefined) return {command, completion: "synchronous"};
-    }, {failUndelegated: true, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds})});
+    }, {failUndelegated: true, clickForm: (player, choices) => {
+      const form = new ActionFormData().title("選択してください");
+      for (const choice of choices) form.button(choice.label);
+      return form.show(player);
+    }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds})});
     const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
     runFunctionTag(runtime, "minecraft:load");
     commitState(properties, state);

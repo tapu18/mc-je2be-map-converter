@@ -1,3 +1,4 @@
+import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import type { EventCriterion } from "../../core/src/runtime/scores.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
@@ -75,6 +76,7 @@ export type SessionOptions = {
    * `unsupported command`, which stops the function. Warns once per line. Command-block chains keep their own routing.
    */
   failUndelegated?: boolean;
+  clickForm?: FormPresenter;
   warn?: (message: string) => void;
   itemIds?: readonly (readonly [string, string])[];
   lecternIds?: readonly (readonly [string, string])[];
@@ -372,6 +374,14 @@ export class RuntimeSession {
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
     }, options, () => this.chainCommands !== undefined);
+    const forms = new ClickForms(this, options.clickForm);
+    state.host.showClickText = (ir, context) => {
+      if (this.restricted) {
+        this.queueChain(() => { this.execute(ir, context); });
+        return {success: true, result: 1};
+      }
+      return forms.display(ir, context);
+    };
   }
   get isConsistent(): boolean { return this.consistent; }
   /**

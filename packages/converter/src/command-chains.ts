@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -256,6 +256,7 @@ export function compileRuntimeChain(
       }
       return;
     }
+    if (command.name === "tellraw" && command.nodes.some(n => n.value?.kind === "text" && n.value.clicks)) deferred = nbtDeferred = true;
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
       if (entityNbtNeedsWritablePhase({...ir, context: []})) {
         // These reads use Script API in the writable phase, after the preceding delegate.
@@ -319,6 +320,7 @@ export function compileRuntimeChain(
     if (!parsed.ok) return { at, reason: `Java コマンドを解析できない: ${parsed.error.message}` };
     const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), grammarVersion);
     if (!normalized.ok) return { at, reason: normalized.reason };
+    prepareClickText(normalized.ir, ctx);
     const sign = prepareSignPlacement(normalized.ir, ctx);
     if (sign && "reason" in sign) return { at, reason: sign.reason };
     const consumes: Consumer = blocks[index + 1]?.conditional ? "success" : false;

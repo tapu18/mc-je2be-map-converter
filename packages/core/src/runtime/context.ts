@@ -98,6 +98,7 @@ export interface ExecutionHost {
    * Delegate a terminal command. `origin` is the innermost function line being executed, if any; undefined means the host has no
    * delegate for the command, which the core reports as `unsupported command`.
    */
+  showClickText?(ir: CommandIR, context: ExecutionContext): ExecutionResult;
   runNative?(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, origin?: FunctionLine): CommandResult | undefined;
   /** Report a failure Java writes to the server log instead of the command result (e.g. macro instantiation). */
   diagnostic?(message: string): void;

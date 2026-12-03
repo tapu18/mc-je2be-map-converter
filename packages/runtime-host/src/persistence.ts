@@ -8,7 +8,7 @@ export interface Properties {
   get(key: string): unknown;
   set(key: string, value?: string): void;
 }
-type Entry = { kind: "score" | "storage" | "schedule" | "advancement"; id: string; generation: number; chunks: number; slot: number; criterion?: string };
+type Entry = { kind: "score" | "storage" | "schedule" | "advancement"; id: string; generation: number; chunks: number; slot: number; criterion?: string; enabled?: string[] };
 type Index = { version: 1; generation: number; entries: Entry[] };
 type Marker = { version: 2; generation: number; chunks: number };
 const indexKey = (generation: number, chunk: number) => `je2be:state:index:${generation}:${chunk}`;
@@ -48,8 +48,8 @@ function readIndex(properties: Properties): {index: Index; chunks: number} | und
   const seen = new Set<string>();
   for (const e of index.entries) {
     const validCriterion = e.criterion === undefined ||
-      (e.kind === "score" && typeof e.criterion === "string" && eventCriterion(e.criterion) === e.criterion);
-    if ((e.kind !== "score" && e.kind !== "storage" && e.kind !== "advancement" && !(e.kind === "schedule" && e.id === scheduleId)) || typeof e.id !== "string" || !Number.isSafeInteger(e.generation) || e.generation < 1 || e.generation > index.generation || !Number.isSafeInteger(e.slot) || e.slot < 0 || !Number.isSafeInteger(e.chunks) || e.chunks < 1 || !validCriterion || seen.has(`${e.kind}:${e.id}`)) throw Error("invalid state index entry");
+      (e.kind === "score" && typeof e.criterion === "string" && (e.criterion === "trigger" || eventCriterion(e.criterion) === e.criterion));
+    if ((e.kind !== "score" && e.kind !== "storage" && e.kind !== "advancement" && !(e.kind === "schedule" && e.id === scheduleId)) || typeof e.id !== "string" || !Number.isSafeInteger(e.generation) || e.generation < 1 || e.generation > index.generation || !Number.isSafeInteger(e.slot) || e.slot < 0 || !Number.isSafeInteger(e.chunks) || e.chunks < 1 || !validCriterion || (e.enabled !== undefined && (e.criterion !== "trigger" || !Array.isArray(e.enabled) || !e.enabled.every(x => typeof x === "string"))) || seen.has(`${e.kind}:${e.id}`)) throw Error("invalid state index entry");
     seen.add(`${e.kind}:${e.id}`);
   }
   return {index, chunks: committed.version === 2 ? committed.chunks : 0};
@@ -90,6 +90,7 @@ export function restoreState(properties: Properties, host?: ExecutionHost): Runt
       const scores: unknown = JSON.parse(data);
       if (!Array.isArray(scores)) throw Error(`invalid scores ${e.id}`);
       state.scores.addObjective(e.id, e.criterion);
+      for (const holder of e.enabled ?? []) state.scores.triggers.get(e.id)!.add(holder);
       const seen = new Set<string>();
       for (const pair of scores) {
         if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== "string" || seen.has(pair[0]) || !state.scores.set(pair[0], e.id, pair[1])) throw Error(`invalid scores ${e.id}`);
@@ -110,10 +111,11 @@ export function commitState(properties: Properties, state: RuntimeState): void {
     const entries: Entry[] = []; let slot = 0;
     for (const [name, unit] of [...units(state)].sort(([a], [b]) => a.localeCompare(b))) {
       const prior = old.get(name);
-      const criterion = unit.kind === "score" ? state.scores.eventCriteria.get(unit.id) : undefined;
-      if (prior && prior.criterion === criterion && payload(properties, prior) === unit.data) { entries.push(prior); continue; }
+      const criterion = unit.kind === "score" ? state.scores.triggers.has(unit.id) ? "trigger" : state.scores.eventCriteria.get(unit.id) : undefined;
+      const enabled = criterion === "trigger" ? [...state.scores.triggers.get(unit.id)!].sort() : undefined;
+      if (prior && JSON.stringify(prior.enabled) === JSON.stringify(enabled) && prior.criterion === criterion && payload(properties, prior) === unit.data) { entries.push(prior); continue; }
       const chunks = splitUtf8(unit.data);
-      const entry: Entry = {kind: unit.kind, id: unit.id, generation, slot: slot++, chunks: chunks.length, ...(criterion && {criterion})};
+      const entry: Entry = {kind: unit.kind, id: unit.id, generation, slot: slot++, chunks: chunks.length, ...(criterion && {criterion}), ...(enabled && {enabled})};
       chunks.forEach((chunk, i) => properties.set(key(generation, entry.slot, i), chunk));
       entries.push(entry);
     }

@@ -9,7 +9,7 @@ it.each([
   ["execute if entity @e[type=marker]", true],
   ["execute as @e at @s run scoreboard players remove @s t 1", true],
   ["execute as @e run scoreboard players add @s t 1", true],
-  ["execute as @e run scoreboard players enable @s t", false],
+  ["execute as @e run scoreboard players enable @s t", true],
   ["execute as @e run summon marker ~ ~ ~", false],
   ["function demo:a", true],
   ["return run function demo:a", true],

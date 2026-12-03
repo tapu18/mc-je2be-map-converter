@@ -13,17 +13,17 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
     return v && (v.kind === "name" || v.kind === "word" || v.kind === "string") ? v.value : undefined;
   };
   const group = nodes[0]?.name, op = nodes[1]?.name;
-  let supported = false;
+  let supported = command?.name === "trigger";
   if (command?.name === "scoreboard" && group === "objectives") {
     const criterion = text("criteria");
-    supported = !!text("objective") && (op === "remove" || (op === "add" && (criterion === "dummy" || eventCriterion(criterion) !== undefined)));
+    supported = !!text("objective") && (op === "remove" || (op === "add" && (criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion) !== undefined)));
   } else if (command?.name === "scoreboard" && group === "players") {
     const holder = text("targets") ?? text("target");
     const objective = text("objective") ?? text("targetObjective");
     const selection = nodes.find(n => n.name === "target" || n.name === "targets")?.value;
     const selected = selection?.kind === "selector" && !!entityTarget(selection);
     if (selected || (holder && holder !== "*")) {
-      if (op === "reset") supported = true;
+      if (op === "reset" || (op === "enable" && objective)) supported = true;
       else if (objective && op === "get") supported = true;
       else if (objective && op === "operation") {
         const source = text("source"), operator = text("operation");
