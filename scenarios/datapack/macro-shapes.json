@@ -130,7 +130,7 @@
       "run": "function m2:shapes/dimension {d:\"minecraft:overworld\"}"
     },
     {
-      "run": "function m2:shapes/positioned {p:\"8 -60 8\"}"
+      "run": "function m2:shapes/positioned {p:\"8.0 -60 8.0\"}"
     },
     {
       "run": "function m2:shapes/positioned {p:\"0 0 0\"}"
@@ -169,7 +169,8 @@
     "entities",
     "entityPoses.mover",
     "storage.m2:shapes.after_targets",
-    "storage.m2:shapes.after_location"
+    "storage.m2:shapes.after_location",
+    "scores.hits.#positioned"
   ],
   "knownDiffs": {
     "scores.ran.#team_add": "マクロの穴をまたぐ引数の追加（shape_b と表示名）は型紙で拒否される。既存の型紙制約（#615）。",

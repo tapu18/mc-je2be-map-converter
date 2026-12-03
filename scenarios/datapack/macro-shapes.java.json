@@ -19,7 +19,8 @@
       "hits": {
         "#entity_as": 2,
         "#storage_path": 6,
-        "#dimension": 1
+        "#dimension": 1,
+        "#positioned": 1
       }
     },
     "storage": {
