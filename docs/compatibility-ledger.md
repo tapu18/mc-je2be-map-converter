@@ -29,6 +29,7 @@
 確度は未確認。値の組み合わせ、連鎖、実行成功の検証は #112 で追跡する。
 対応表付きの音・粒子は近似扱い。BDS で成功件数 1 が返ったという実測には架空 ID も含まれるため、各 ID の再生・描画は引き続き未確認。
 エンティティの ID はセレクター書き換えに限る。配置・振る舞いは別途確認が要る。
+音・粒子・エンティティ・効果の実測根拠は、生成器に固定のサーバー版を書かず、`tools/servers.json` の Java・BDS 版を `evidence.scope` に記録する（#585）。これは CI と版上げ手順で `packages/bridge/src/sound-particles.servers.test.ts` と `packages/bridge/src/rewrite.servers.test.ts` が対象版に対して通ることを前提とする。生成器は両テストファイルが存在し対応する検証を含むこと、および `servers/mappings/mappings.json` の revision が `packages/converter/src/geyser-source.ts` の `GEYSER_SOURCE.revision` と一致することを確かめ、満たさない場合は失敗する。
 `runtime` は、Java で記録したシナリオをランタイムがフェイクホスト上で実行し、Java の結果と照合した形に限る（#343）。対象のシナリオと試験は `tools/compatibility-runtime.ts` に列挙する。試験ファイルが存在しないか、シナリオ名を含まなければ生成は失敗する。
 シナリオの各行の `execute` 修飾句と、ランタイム自身が評価する末尾（`function`、`return`、スコア・storage・schedule、ブロック API で書く単純な `setblock`、`run` のない条件）に付ける。フェイクホストのネイティブ実行に任せた末尾（`summon` など）には付けない。マクロの `$` 行は固定の形として数えない。
 確度は実測だが範囲は「フェイクホストでの照合」で、BDS での実行（#200・#102）、他の値と文脈は未確認。
@@ -131,7 +132,7 @@ npm run ledger:compatibility -- --out "$scratch/generated" \
 ```
 
 Java・BE を更新したら、固定バージョンと対応表を更新して資材のセットアップと実サーバーテストを再実行する。
-出力の `compatibility-diff.json` は、キーの追加・削除と、方式・実装状況・欠落・担当・根拠の前後を一覧にする。
+出力の `compatibility-diff.json` は、キーの追加・削除と、方式・実装状況・欠落・担当・根拠の前後、および `measured` から別の確度へ下がった行（`confidenceDrops`）を一覧にする。`--previous` を指定した再生成で `confidenceDrops` が空でない場合は、`compatibility-diff.json` を書き出したうえでエラー終了する。意図的に確度を下げる場合のみ `--allow-confidence-drop` を指定する。
 頻度の変化は `compatibility-summary.md` と行の `frequency`、入力の差は `compatibility-sources.json` で確認する。
 確認後に `compatibility.jsonl`、`compatibility-summary.md`、`compatibility-sources.json` を `docs/` へ反映する。
 
