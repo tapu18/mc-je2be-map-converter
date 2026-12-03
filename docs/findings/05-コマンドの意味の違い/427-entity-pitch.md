@@ -45,4 +45,4 @@ python3 -I poc/entity-pitch/test_count_corpus.py
 JE2BE_PITCH_RESULTS=/tmp/pitch.json npm run test:servers -- poc/entity-pitch
 ```
 
-方式の比較と未承認の推奨は [提案](../../proposals/entity-pitch.md) に分けている。
+方式の比較とPMの採用決定・後続Issueは [比較・決定記録](../../proposals/entity-pitch.md) に分けている。
