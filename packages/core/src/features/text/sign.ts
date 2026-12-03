@@ -2,7 +2,7 @@ import { readJsonText, type TextFormat } from "../../command/arguments.ts";
 import { isEarlierJavaRelease } from "../../command/normalize-command.ts";
 import type { CommandIR } from "../../command/parser.ts";
 import { StringReader } from "../../command/reader.ts";
-import type { RewriteContext } from "../../command/rewrite.ts";
+import type { RewriteIRContext as RewriteContext } from "../../command/rewrite-ir.ts";
 import type { NbtTag } from "../../nbt/nbt.ts";
 import { profileText } from "./components.ts";
 import { toRawText } from "./rawtext.ts";

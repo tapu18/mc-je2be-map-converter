@@ -28,7 +28,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     const runtime = new RuntimeSession(state, source => {
       const command = commands.get(source);
       if (command !== undefined) return {command, completion: "synchronous"};
-    }, {failUndelegated: true, clickForm: (player, choices) => {
+    }, {failUndelegated: true, rewriteNative: true, clickForm: (player, choices) => {
       const form = new ActionFormData().title("選択してください");
       for (const choice of choices) form.button(choice.label);
       return form.show(player);

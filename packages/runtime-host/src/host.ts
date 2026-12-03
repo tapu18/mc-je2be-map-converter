@@ -1,3 +1,4 @@
+import { rewriteRuntimeNative } from "../../core/src/command/runtime-native.ts";
 import { itemCommands } from "./item-command.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import type { EventCriterion } from "../../core/src/runtime/scores.ts";
@@ -77,6 +78,8 @@ export type SessionOptions = {
    * `unsupported command`, which stops the function. Warns once per line. Command-block chains keep their own routing.
    */
   failUndelegated?: boolean;
+  /** Rewrite concrete native terminals that need no external mapping table (#452). */
+  rewriteNative?: boolean;
   clickForm?: FormPresenter;
   warn?: (message: string) => void;
   itemIds?: readonly (readonly [string, string])[];
@@ -376,7 +379,7 @@ export class RuntimeSession {
   constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
     this.state = state;
     const warn = options.warn ?? (message => console.warn(message));
-    state.host ??= executionHost((_command, context, source, origin) => {
+    state.host ??= executionHost((terminal, context, source, origin) => {
       if (this.chainCommands) {
         const command = this.chainCommands.get(source);
         if (command !== undefined) return this.restricted
@@ -386,6 +389,14 @@ export class RuntimeSession {
       }
       const native = resolveNative?.(source);
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
+      if (options.rewriteNative && !this.chainCommands) {
+        const rewritten = rewriteRuntimeNative(terminal, source);
+        if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
+          return this.restricted ? {status: "unknown"} : executeNative(context, {command: rewritten.command, completion: "synchronous"});
+        }
+        const reason = rewritten.status === "invalid" ? rewritten.message : rewritten.issues.map(issue => issue.message).join("; ");
+        return this.undelegated(source, origin, warn, reason);
+      }
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
     }, options, () => this.chainCommands !== undefined);
     const forms = new ClickForms(this, options.clickForm);
@@ -454,13 +465,13 @@ export class RuntimeSession {
   }
   halt(): void { this.consistent = false; }
 
-  private undelegated(source: string, origin: FunctionLine | undefined, warn: (message: string) => void): CommandResult {
+  private undelegated(source: string, origin: FunctionLine | undefined, warn: (message: string) => void, reason?: string): CommandResult {
     const key = origin ? `${origin.function}:${origin.line}` : source;
     if (!this.undelegatedLines.has(key)) {
       this.undelegatedLines.add(key);
-      warn(`[je2be] ${origin ? `function ${origin.function} command ${origin.line}` : "command"} fails without a BE command: ${source}`);
+      warn(`[je2be] ${origin ? `function ${origin.function} command ${origin.line}` : "command"} fails without a BE command: ${source}${reason ? ` (${reason})` : ""}`);
     }
-    return {success: false, error: UNDELEGATED};
+    return {success: false, error: reason ? `${UNDELEGATED}: ${reason}` : UNDELEGATED};
   }
 
   deferChainCommand(source: string, command: string, context: ExecutionContext): CommandResult {
