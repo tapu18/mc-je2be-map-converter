@@ -149,6 +149,8 @@ Java・BE を更新したら、固定バージョンと対応表を更新して�
 
 ## clone・fill・setblock のモードの実測（#387）
 
-Java 26.3 / BDS 1.26.66.1 の全121文法形を検査し、通常24形のネイティブ構文と具体的な配置結果を確認した。フィルタ付き clone は BE の引数順に書き換える。`clone move` の重複領域は BDS で移動しないため、静的に分かる重複は拒否し、実行時の原点による場合は警告する。[実機記録](findings/05-コマンドの意味の違い/clone-fill-setblock-387.md) に照合範囲と未比較の性質を記す。
+Java 26.3 / BDS 1.26.66.1 の全121文法形を検査し、通常24形のネイティブ構文と具体的な配置結果を確認した。フィルタ付き clone は BE の引数順に書き換える。`clone move` の重複領域は BDS で移動しないため、静的に分かる重複は拒否し、実行時の原点による場合は警告する。[実機記録](findings/05-コマンドの意味の違い/clone-fill-setblock-387.md) に照合範囲と未比較の性質を記す。通常24形は `native` または `rewrite` とし、基本 setblock も今回の BDS 配置比較を根拠に更新した（実行文脈によってはランタイムを使う）。
 
-残る97形には、strict、ディメンション指定 clone、fill のフィルタと追加モードの組合せがある。BDS に直接渡すと構文エラーになることは実測したが、それだけではランタイムを含めた再現不能の根拠にならない。方式を決める作業分割は [#566](https://github.com/tapu18/mc-je2be-map-converter/issues/566) で確認する。これらの行は、実測した非対応理由と根拠を上書きに保存し、方式は `uninvestigated`、実装は `unknown` のままとする。実装済みの対応として数えない。
+残る97形には、strict、ディメンション指定 clone、fill のフィルタと追加モードの組合せがある。BDS に直接渡すと構文エラーになることは実測したが、それだけではランタイムを含めた再現不能の根拠にならない。PM の [#566 の判断](https://github.com/tapu18/mc-je2be-map-converter/issues/566#issuecomment-7362828238) に従い、ランタイムの実装と Java 正解との照合は段階2の [#574](https://github.com/tapu18/mc-je2be-map-converter/issues/574) で追跡する。これらの行は、実測した非対応理由と根拠を上書きに保存し、方式は `uninvestigated`、実装は `unknown` のままとする。実装済みの対応として数えない。
+
+変換レポートは未対応の行を元の関数パス・行番号と理由付きで示す。`packages/bridge/src/block-placement-report.servers.test.ts` は97形それぞれについて、通常行と `execute ... run` 内の行をパックの収集から Markdown 出力まで通して検証する。
