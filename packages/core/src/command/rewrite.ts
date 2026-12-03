@@ -1,3 +1,5 @@
+import { itemCommandRejection, itemConditionRejection } from "../features/item/command.ts";
+import { setIrTextFormat } from "./ir-codec.ts";
 import { profileText } from "../features/text/components.ts";
 // Java のコマンドを BE のコマンドに書き換える（design.md 5.3・5.4、#62）。
 // パースした節の位置を使って、元の文字列のうち変える必要のある部分だけを差し替える。
@@ -429,11 +431,12 @@ const COMMANDS: Record<string, CommandHandler> = {
       } else if (!["set", "add", "remove", "reset", "list"].includes(sub ?? "")) ed.unsupported(`scoreboard players ${sub} は BE にない`);
     }
   },
+  item: (_nodes, _head, _ctx, ed) => ed.unsupported("item replace のスロット操作にはランタイムが必要"),
   give: (nodes, _head, ctx, ed) => {
     const item = arg(nodes, "item");
     const count = arg(nodes, "count");
     if (item?.value?.kind !== "item") return;
-    if (item.value.components.length) return ed.unsupported(`アイテムのコンポーネント（${item.value.id}[...]）の書き換えは未実装`);
+    if (item.value.components.length) return ed.unsupported("コンポーネント付きの give にはランタイムが必要");
     const m = ctx.mappings.item(item.value.id);
     if (m.status !== "mapped") return ed.unsupported(`BE に対応のないアイテム ${item.value.id}`);
     const n = count?.value?.kind === "number" ? count.value.value : 1;
@@ -458,7 +461,8 @@ function checkExecuteStep(kind: string, nodes: ParsedNode[], ed: Editor): void {
     case "if":
     case "unless": {
       const what = first?.name ?? "";
-      if (!["score", "entity", "block", "blocks"].includes(what)) ed.unsupported(`execute ${kind} ${what} は BE にない（ランタイムで評価する。未実装）`);
+      if (what === "items") ed.unsupported(itemConditionRejection(nodes) ?? "execute items の照合にはランタイムが必要");
+      else if (!["score", "entity", "block", "blocks"].includes(what)) ed.unsupported(`execute ${kind} ${what} は BE にない（ランタイムで評価する。未実装）`);
       return;
     }
     default:
@@ -508,6 +512,9 @@ function rewrite(source: string, ctx: RewriteContext, terminalOnly: boolean): Re
 
 function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteContext, start: number): RewriteResult {
   const ed = new Editor(ir.source);
+  setIrTextFormat(ir, ctx.parser.options.textFormat);
+  const item = itemCommandRejection(ir, ctx.mappings);
+  if (item) return {status: "unsupported", issues: [{severity: "unsupported", message: item}]};
   const sign = compileSignPlacement(ir.command, ctx);
   if (sign) {
     if ("reason" in sign) ed.unsupported(sign.reason);

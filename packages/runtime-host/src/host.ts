@@ -1,3 +1,4 @@
+import { itemCommands } from "./item-command.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import type { EventCriterion } from "../../core/src/runtime/scores.ts";
 import { lecternPlacer } from "./lectern.ts";
@@ -187,9 +188,14 @@ function placeSign(dimension: string, position: [number, number, number], sign: 
 
 function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, nativeBlockConditions: () => boolean): ExecutionHost {
   const items = entityItems(options.itemIds ?? []);
+  const executeItem = itemCommands(options.itemIds ?? [], id => world.getDimension(bedrockDimension(id)));
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
   return {
     placeSign,
+    itemCommand: operation => {
+      const result = attempt(() => executeItem(operation));
+      return result.ok ? result.value : {success: false, error: result.error.message};
+    },
     random: Math.random,
     entityPredicateFlag: (id, flag) => {
       const result = attempt(() => {

@@ -1,3 +1,4 @@
+import type { ItemOperation } from "../features/item/command.ts";
 import type { PredicateState } from "./predicates.ts";
 import type { AdvancementState } from "../features/advancement/state.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
@@ -79,6 +80,7 @@ export interface ExecutionHost {
   nativeBlockConditions?: boolean;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */
   readBlock(dimension: string, position: Position): Block | undefined;
+  itemCommand?(operation: ItemOperation): ExecutionResult;
   placeLectern?(dimension: string, position: Position, book: LecternBook, keep: boolean): ExecutionResult;
   matchBlock?(dimension: string, position: Position, predicate: BedrockBlockState): boolean | undefined;
   placeSign?(dimension: string, position: Position, sign: SignPlacement): ExecutionResult;
