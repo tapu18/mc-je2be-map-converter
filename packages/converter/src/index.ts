@@ -13,3 +13,5 @@ export * from "./evaluation.ts";
 export * from "./static-coverage.ts";
 export { convertOutput } from "./convert-output.ts";
 export { classifyReason, collectWarnings, renderMarkdownReport, type ReportWarning } from "./convert-report.ts";
+
+export { collectDatapacks } from "./datapacks.ts";

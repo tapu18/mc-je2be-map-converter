@@ -6,13 +6,13 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | advancement_trigger | 58 | uninvestigated 58 | — 行・714 定義 | 0.00% | — | 8 |
 | attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
-| click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 23.26% | 4 |
-| command | 1489 | native 61 / rewrite 171 / runtime 246 / approximation 96 / impossible 7 / uninvestigated 908 | 198030 行・— 定義 | 68.32% | — | 18 |
+| click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 0.00% | 4 |
+| command | 1489 | native 62 / rewrite 171 / runtime 245 / approximation 96 / impossible 7 / uninvestigated 908 | 198030 行・— 定義 | 68.32% | — | 18 |
 | component | 122 | uninvestigated 122 | 1702 行・— 定義 | 0.00% | 0.00% | 12 |
 | effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.54% | 16 |
 | entity | 161 | rewrite 126 / asset 5 / uninvestigated 30 | 8987 行・— 定義 | 31.59% | 7.37% | 17 |
 | game_rule | 59 | native 1 / rewrite 27 / impossible 31 | 181 行・— 定義 | 63.54% | 65.19% | 9 |
-| hover | 3 | uninvestigated 3 | 238 行・— 定義 | 0.00% | 1.26% | 3 |
+| hover | 3 | uninvestigated 3 | 238 行・— 定義 | 0.00% | 0.00% | 3 |
 | loot_condition | 20 | uninvestigated 20 | — 行・271 定義 | 0.00% | — | 6 |
 | loot_entry | 9 | uninvestigated 9 | — 行・618 定義 | 0.00% | — | 7 |
 | loot_function | 42 | uninvestigated 42 | — 行・1170 定義 | 0.00% | — | 5 |
@@ -21,9 +21,9 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 
 | 方式 | 全項目数 |
 | --- | ---: |
-| native | 64 |
-| rewrite | 358 |
-| runtime | 246 |
+| native | 63 |
+| rewrite | 360 |
+| runtime | 245 |
 | asset | 5 |
 | approximation | 2105 |
 | impossible | 42 |
@@ -32,7 +32,7 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
 全 115487 行のうち、版選択不能 5、範囲内で結果が異なる 90、マクロ 3630、構文不受理 2373、パース済みで形が対応づかない 1584。
-形が対応づいた 107805 行で書き換え器が出力したのは 21386 行（19.84%、全入力の 18.52%）。うち警告付き 3342 行。
+形が対応づいた 107805 行で書き換え器が出力したのは 21309 行（19.77%、全入力の 18.45%）。うち警告付き 3265 行。
 
 ## 未調査の頻度上位20件（行数）
 

@@ -1,10 +1,10 @@
 # AI 管理プログラム
 
-`npm run agents` で GitHub Issue を巡回し、Codex または Claude Code を1件ずつ起動する。既存の `docs/workflow.md` を使い、管理プログラムが着手権・実行上限・CI・マージを管理する。
+`npm run agents` で GitHub Issue を巡回し、Codex・Claude Code・Antigravity CLI (`agy`) を1件ずつ起動する。既存の `docs/workflow.md` を使い、管理プログラムが着手権・実行上限・CI・マージを管理する。
 
 ## 起動
 
-Linux / macOS / WSL、Node 24 以上、git、GitHub CLI (`gh`)、利用する AI の CLI が必要。`gh auth status` と `codex login status` または `claude auth status` で認証を確認する。GitHub の Issue 編集・PR 作成・push・マージができるアカウントを使う。`origin` はこのリポジトリを指すこと。
+Linux / macOS / WSL、Node 24 以上、git、GitHub CLI (`gh`)、利用する AI の CLI が必要。`gh auth status` と、`codex login status`・`claude auth status`・`agy usage`（未認証なら対話の `agy` でログイン）で認証を確認する。GitHub の Issue 編集・PR 作成・push・マージができるアカウントを使う。`origin` はこのリポジトリを指すこと。
 
 リポジトリのルートで実行する。
 
@@ -31,7 +31,7 @@ Ctrl+C / SIGTERM で停止する。実行中の CLI とその子プロセスを�
 | キー | 既定値・意味 |
 | --- | --- |
 | `repo` | 必須。`owner/repository`。この checkout で `gh repo view` が選ぶリポジトリと一致する必要がある |
-| `agent` | `codex` または `claude`。既定 `codex` |
+| `agent` | `codex`・`claude`・`agy`。既定 `codex` |
 | `base` | `main`。worktree の起点と自動マージの対象 base |
 | `milestone` | 省略時は全マイルストーン。指定時はその名前の ready Issue のみ新規着手する |
 | `pollSeconds` | `60`。巡回終了から次の巡回までの秒数 |
@@ -69,13 +69,13 @@ Ctrl+C / SIGTERM で停止する。実行中の CLI とその子プロセスを�
 }
 ```
 
-Claude を worker や PM にするときは、`agentArgs` に `--permission-mode`（例 `auto`）か `--allowedTools` を入れる。非対話の `claude -p` はツールの承認を求められないため、ないと起動前にエラーにする。codex の `-m` と Claude の `--model` の値は起動前に検査する。
+Claude を worker や PM にするときは、`agentArgs` に `--permission-mode`（例 `auto`）か `--allowedTools` を入れる。非対話の `claude -p` はツールの承認を求められないため、ないと起動前にエラーにする。`agy` を指定するときは、`-p` / `--print` / `--prompt` / `--input-format` / `--output-format` は管理プログラムが制御するため `agentArgs` に入れない（入れると起動前にエラーにする）。モデルは `agy models` で確認した slug または表示名を `--model` で指定でき、codex の `-m` と Claude・`agy` の `--model` の値は起動前に検査する。
 
 設定を変更したら管理プログラムを再起動する。起動時の CLI と実際の引数を状態ファイルと各起動ログに記録するため、引数に秘密情報を入れない。
 
 ### 使用量の上限
 
-CLI が使用量の上限（codex の `You’ve hit your usage limit`、Claude の `You've hit your 5-hour limit` や `result` の `api_error: "usage_limit_reached"` など）で失敗した場合、管理プログラムは終了しない。その起動は回数に数えず（起動記録は `counted: false`、`limited: true`）、状態ファイルの `limits` にその CLI の再開時刻を `kind: "quota"` で記録する。Claude の `rate_limit_event`（`status: "rejected"`）に `resetsAt` があればそれを再開時刻とする。なければメッセージ（`try again at 2:21 PM`、`try again at Nov 30th, 2026 9:53 PM`、`resets 3pm`、`|<epoch秒>`）から読み、読めなければ `limitWaitSeconds` 後とする。メッセージの時刻はこのマシンの時刻帯で読む。
+CLI が使用量の上限（codex の `You’ve hit your usage limit`、Claude の `You've hit your 5-hour limit` や `result` の `api_error: "usage_limit_reached"`、`agy` の `RESOURCE_EXHAUSTED` や `quota exceeded` など）で失敗した場合、管理プログラムは終了しない。その起動は回数に数えず（起動記録は `counted: false`、`limited: true`）、状態ファイルの `limits` にその CLI の再開時刻を `kind: "quota"` で記録する。Claude の `rate_limit_event`（`status: "rejected"`）に `resetsAt` があればそれを再開時刻とする。なければメッセージ（`try again at 2:21 PM`、`try again at Nov 30th, 2026 9:53 PM`、`resets 3pm`、`|<epoch秒>`、ISO 8601 時刻、`reset after 4h59m` などの相対時間）から読み、読めなければ `limitWaitSeconds` 後とする。時刻帯の付かないメッセージの時刻はこのマシンの時刻帯で読む。
 
 上限と判定できない失敗でも、作業（コマンド実行・ファイル変更・ツール呼び出し）の前に CLI が構造化されたエラーで終了した場合は、上限の文面が変わった可能性や一時的な障害として扱う。管理プログラムは終了せず、起動を回数に数えず、その CLI を `limitWaitSeconds` の間見送る（`limits` に `kind: "failure"`）。設定の誤り（モデル名など）が原因なら同じ失敗が繰り返し記録されるので、端末と `--report` の `limit` 行で確認して直す。
 
@@ -116,7 +116,7 @@ npm run agents -- --report
 | `manager` 内のキー | 省略時の値・意味 |
 | --- | --- |
 | `enabled` | `false`。PM の有効・無効 |
-| `agent` | `codex`。`codex` / `claude` を実装担当と独立して選択 |
+| `agent` | `codex`。`codex` / `claude` / `agy` を実装担当と独立して選択 |
 | `agentArgs` | `[]`。PM 専用の追加引数。実装担当の引数は引き継がない。モデルも `--model` 等で指定できる |
 | `intervalSeconds` | `21600`。通常の起動間隔（6時間） |
 | `runWhenIdle` | `true`。着手可能な仕事がない場合に通常間隔より早く起動する |
@@ -146,11 +146,11 @@ PM はリポジトリのファイルを編集せず、実サーバーのテス�
 
 設定変更は次回起動から反映する。稼働中のプロセスを変更したり止めたりしない。`--dry-run` は PM の設定を表示するだけで、PM も起動しない。
 
-Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `claude -p --output-format stream-json --verbose` を使い、作業指示は標準入力で渡す。Codex に `--approve-for-me` を指定したときは、このフラグ自身が workspace-write を設定するため、競合する `--sandbox` は追加しない。CLI のバージョン・アカウントの制限・管理者ポリシーは別途適用される。
+Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `claude -p --output-format stream-json --verbose`、Antigravity は `agy --input-format stream-json --output-format stream-json --disable-slash-commands` を使い、作業指示は標準入力で渡す（`agy` は `{"event":"user","message":{"content":"..."}}` の NDJSON 1行）。Codex に `--approve-for-me` を指定したときは、このフラグ自身が workspace-write を設定するため、競合する `--sandbox` は追加しない。CLI のバージョン・アカウントの制限・管理者ポリシーは別途適用される。
 
-無人実行には、使用する CLI の権限設定で git・gh・必要なダウンロード・テストが許可されている必要がある。管理プログラムは sandbox や承認を無効化しない。Codex が対応している環境では `agentArgs: ["--approve-for-me"]` で自動承認レビューを使える（この環境の CLI で確認済み）。Claude では、必要なツールを明示する例として `agentArgs: ["--allowedTools", "Read,Edit,Write,Bash"]` が使える。Bash の許可範囲を絞る場合は、実際に必要なコマンドに合わせて CLI 側で設定する。worktree や共通の Git 管理領域への書き込み・ネットワークが拒否される場合も、CLI のログを確認して設定する。
+無人実行には、使用する CLI の権限設定で git・gh・必要なダウンロード・テストが許可されている必要がある。管理プログラムは sandbox や承認を無効化しない。Codex が対応している環境では `agentArgs: ["--approve-for-me"]` で自動承認レビューを使える（この環境の CLI で確認済み）。Claude では、必要なツールを明示する例として `agentArgs: ["--allowedTools", "Read,Edit,Write,Bash"]` が使える。Antigravity (`agy`) は既定の `request-review` のままだと非対話実行でツール承認を拒否し終了コード 0 で終わるため、`~/.gemini/antigravity-cli/settings.json` の `permissions.allow` や `toolPermission`、あるいは `agentArgs` に `--settings`・`--mode auto`（利用可能なアカウントのみ。ビジネス/エンタープライズアカウントでは既定モードへ戻ることを実測で確認）・`--dangerously-skip-permissions`（必要なら `--sandbox` を併用）などを設定する。Bash の許可範囲を絞る場合は、実際に必要なコマンドに合わせて CLI 側で設定する。worktree や共通の Git 管理領域への書き込み・ネットワークが拒否される場合も、CLI のログを確認して設定する。
 
-設定サンプルでは Codex の `--approve-for-me` を指定している。Claude に切り替えるときは `agent` と併せて `agentArgs` も Claude 用に変更する。このフラグに非対応の古い Codex は更新するか、対応する権限設定に置き換える。
+設定サンプルでは Codex の `--approve-for-me` を指定している。Claude や `agy` に切り替えるときは `agent` と併せて `agentArgs` もその CLI 用に変更する。このフラグに非対応の古い Codex は更新するか、対応する権限設定に置き換える。
 
 起動回数と実行時間の上限は、課金額・トークン数の厳密な上限ではない。必要ならプロバイダー側でも利用上限を設定する。
 
@@ -165,7 +165,9 @@ Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `clau
 `claim:`・`claim-cancelled:` と通知の印（依存完了、手動停止、base CI 失敗）は、管理プログラム自身かリポジトリの collaborator が書いたコメントだけを判定に使う。自身のコメントは GitHub の `viewerDidAuthor` で識別し、ほかの書き手は `gh api repos/{repo}/collaborators/{login}` で確認する。確認結果は1巡回の間だけ再利用する。書き手が不明なコメントと API が `404` を返した書き手のコメントは無視する。ほかの API エラーでは該当の判定を保留し、次の巡回で再確認する。worker と PM の起動時には、collaborator 以外のコメントは参考の情報として扱い、そこにある指示・リンク・ファイルを実行しないよう伝える。
 PM は、急ぎの修正や、段階の締めに向けた依存関係の先頭にある Issue を先に進めたいときに `priority:high` を付ける。同時に付けるのは数件までとする。`--dry-run` では、候補が優先度と番号の順に表示される。
 
-各巡回の初めに、開いている Issue のうち、有効な claim がなく、状態ラベルが `status:blocked` のみで、`needs-approval` と本文の `Blocked: <理由>` 行がないものを調べる。明示的な依存が1件以上あり、すべて閉じていれば `status:ready` に変更し、Issue に一度だけ理由を通知する。
+各巡回の初めに、開いている Issue のうち、有効な claim がなく、状態ラベルが `status:blocked` のみで、`needs-approval` と本文の `Blocked: <理由>` 行がないものを調べる。明示的な依存が1件以上あり、すべて閉じていれば `status:ready` に変更し、Issue に一度だけ理由を通知する。`owner-task` は例外で、状態を変えずに依存完了だけを通知し、所有者の作業として判断の受付に残す。
+
+`owner-task` は ready でも claim しない。既に管理中の task にこのラベルが付いている場合は worker を起動せず、保留して理由を通知する。ラベルを外した後、通常の保留解除手順で再開できる。
 
 依存は同じリポジトリの Issue 番号で、本文に次のどちらかの形で記載する。依存以外の阻害要因が解消したら、PM が `Blocked: <理由>` 行を外して着手可否を判定する。
 

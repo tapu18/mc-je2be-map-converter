@@ -13,6 +13,20 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
   try {
     let result;
     if (req.op === "get") result = req.keys.map(key => world.getDynamicProperty(key) ?? null);
+    else if (req.op === "stateIndex") {
+      // Read marker and fragments in one synchronous callback: a tick can reclaim the old index.
+      const marker = JSON.parse(world.getDynamicProperty("je2be:state:commit"));
+      if (marker.version === 1) result = marker;
+      else {
+        let encoded = "";
+        for (let i = 0; i < marker.chunks; i++) {
+          const part = world.getDynamicProperty("je2be:state:index:" + marker.generation + ":" + i);
+          if (typeof part !== "string") throw Error("missing index fragment");
+          encoded += part;
+        }
+        result = JSON.parse(encoded);
+      }
+    }
     else if (req.op === "set") { for (const [key, value] of req.entries) world.setDynamicProperty(key, value ?? undefined); }
     else if (req.op === "put") world.setDynamicProperty(req.key, req.char.repeat(req.length));
     else if (req.op === "keys") result = world.getDynamicPropertyIds().filter(key => key.startsWith(req.prefix)).sort();

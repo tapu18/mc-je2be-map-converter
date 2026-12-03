@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@je2be/core": "*",
     "@minecraft/server": "2.12.0-beta.1.26.66-stable",
-    "@je2be/core": "*"
+    "@minecraft/server-ui": "2.0.0"
   }
 }

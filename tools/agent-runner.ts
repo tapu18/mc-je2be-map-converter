@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { command, CommandError } from './agent-runner/process.ts';
-import { agentArguments, AgentLaunchError, failedBeforeWork, limitResetAt, usageLimit, validateWorkerArgs, workerPrompt } from './agent-runner/agent.ts';
+import { agentArguments, agentInput, AgentLaunchError, failedBeforeWork, isAgent, limitResetAt, usageLimit, validateWorkerArgs, workerPrompt } from './agent-runner/agent.ts';
+import type { Agent } from './agent-runner/agent.ts';
 import { followProgress } from './agent-runner/progress.ts';
 import { managerConfig, managerDue, managerPrompt, managerReport } from './agent-runner/manager.ts';
 import type { ManagerConfig, ManagerState } from './agent-runner/manager.ts';
@@ -13,7 +14,6 @@ import { activeClaims, baseAllowsMerge, canMerge, checksFailed, dependencies, ha
 import type { Issue, PullRequest, WorkflowRun } from './agent-runner/policy.ts';
 import { checkoutBlockers, codeWarning, RESTART_EXIT_CODE, runningClis, SUPERVISED_ENV } from './agent-runner/self-update.ts';
 
-type Agent = 'codex' | 'claude';
 interface Config {
   repo: string;
   agent: Agent;
@@ -40,6 +40,7 @@ interface Task {
   totalAttempts?: number;
   phase: 'claiming' | 'working' | 'review' | 'blocked' | 'done';
   error?: string;
+  missingPrCi?: { headSha: string; since: number };
   /** Set once the worktree and branches are removed; done tasks stay so the issue is not claimed again. */
   cleaned?: boolean;
   launches?: { agent: string; args: string[]; startedAt: number; finishedAt?: number; pid?: number; counted: boolean; limited?: boolean }[];
@@ -68,7 +69,7 @@ const { values } = parseArgs({ options: {
   report: { type: 'boolean', default: false },
 } });
 if (values.help) {
-  console.log('npm run agents -- --config agent-runner.json [--once] [--dry-run]\nLinux/macOS, Node >=24, git, gh and an authenticated codex or claude CLI required.');
+  console.log('npm run agents -- --config agent-runner.json [--once] [--dry-run]\nLinux/macOS, Node >=24, git, gh and an authenticated codex, claude or agy CLI required.');
   process.exit(0);
 }
 const abort = new AbortController();
@@ -164,7 +165,7 @@ async function main() {
     return items.sort((a, b) => Number(hasLabel(b, 'priority:high')) - Number(hasLabel(a, 'priority:high')) || a.number - b.number);
   };
   const eligible = async (item: Issue) => {
-    if (['needs-approval', 'status:blocked', 'status:paused', 'status:in-progress', 'status:in-review'].some(label => hasLabel(item, label)) || (await claimsOf(item)).length) return false;
+    if (['owner-task', 'needs-approval', 'status:blocked', 'status:paused', 'status:in-progress', 'status:in-review'].some(label => hasLabel(item, label)) || (await claimsOf(item)).length) return false;
     for (const number of dependencies(item.body)) if ((await issue(number)).state !== 'CLOSED') return false;
     return true;
   };
@@ -175,7 +176,7 @@ async function main() {
     for (const task of state.tasks) {
       const pulls = await prs(task);
       const launches = task.launches ?? [];
-      console.log(JSON.stringify({ issue: task.issue, launches: launches.length, legacyAttempts: task.launches ? undefined : task.attempts, merged: pulls.some(pr => pr.state === 'MERGED'), runs: launches.map(run => ({ ...run, durationMs: run.finishedAt === undefined ? null : run.finishedAt - run.startedAt })) }));
+      console.log(JSON.stringify({ issue: task.issue, launches: launches.length, legacyAttempts: task.launches ? undefined : task.attempts, merged: pulls.some(pr => pr.state === 'MERGED'), missingPrCi: task.missingPrCi, runs: launches.map(run => ({ ...run, durationMs: run.finishedAt === undefined ? null : run.finishedAt - run.startedAt })) }));
     }
     for (const [agent, limit] of Object.entries(state.limits ?? {})) {
       console.log(JSON.stringify({ limit: agent, until: new Date(limit.until).toISOString(), active: limit.until > Date.now(), message: limit.message }));
@@ -346,7 +347,7 @@ async function main() {
         await command(config.manager.agent, managerArgs, {
           onSpawn: pid => { manager.pid = pid; save().catch(error => log(`状態の保存に失敗: ${String(error)}`)); },
           cwd: root, timeoutMs: config.manager.timeoutSeconds * 1000, signal: abort.signal, log: logfile,
-          input: managerPrompt(config.repo, config.base, config.milestone, config.manager.instructions, join(stateDir, 'manager-latest.md')) + (state.codeWarning ? `\n\n${state.codeWarning}` : ''),
+          input: agentInput(config.manager.agent, managerPrompt(config.repo, config.base, config.milestone, config.manager.instructions, join(stateDir, 'manager-latest.md')) + (state.codeWarning ? `\n\n${state.codeWarning}` : '')),
         });
         const report = await managerReport(logfile);
         const document = `# PM 巡回報告\n\n${new Date().toISOString()} / ${config.manager.agent}\n\n${report}\n`;
@@ -405,6 +406,12 @@ async function main() {
           const fresh = await issue(candidate.number);
           if (fresh.state !== 'OPEN' || fresh.body !== candidate.body ||
               !isDependencyBlocked(fresh) || (await claimsOf(fresh)).length) continue;
+          if (hasLabel(fresh, 'owner-task')) {
+            const ownerMarker = '<!-- agent-runner-owner-dependencies-closed -->';
+            if (!await hasMarker(fresh, ownerMarker))
+              await comment(fresh.number, `${ownerMarker}\n依存先（${deps.map(n => `#${n}`).join('、')}）がすべて閉じました。所有者の作業として確認してください。`);
+            continue;
+          }
           // Leave a notice before editing labels so retries after a failed edit reuse it.
           if (!await hasMarker(fresh, marker))
             await comment(fresh.number, `${marker}\n依存先（${deps.map(n => `#${n}`).join('、')}）がすべて閉じたため、管理プログラムがこの Issue を status:ready に変更します。`);
@@ -456,7 +463,7 @@ async function main() {
       let refunded = false;
       try {
         await command(agent, args,
-        { onSpawn: pid => { launch.pid = pid; save().catch(error => log(`状態の保存に失敗: ${String(error)}`)); }, cwd: task.worktree, timeoutMs: config.timeoutSeconds * 1000, signal: abort.signal, log: logfile, input: prompt });
+        { onSpawn: pid => { launch.pid = pid; save().catch(error => log(`状態の保存に失敗: ${String(error)}`)); }, cwd: task.worktree, timeoutMs: config.timeoutSeconds * 1000, signal: abort.signal, log: logfile, input: agentInput(agent, prompt) });
         delete task.error;
       } catch (error) {
         task.error = String(error);
@@ -574,6 +581,16 @@ async function main() {
           await save();
           continue;
         }
+        if (hasLabel(item, 'owner-task')) {
+          const marker = '<!-- agent-runner-owner-task-held -->';
+          task.phase = 'blocked';
+          task.error = 'owner-task は所有者の作業のため worker を起動しません。所有者が対応してください。';
+          await save();
+          if (!await hasMarker(item, marker))
+            await comment(task.issue, `${marker}\n管理プログラムが保留しました: ${task.error}\nブランチ: ${task.branch}\nworktree: ${task.worktree}\nworker が担当すべき場合は owner-task を外し、status:ready に戻してください。`);
+          if (!hasLabel(item, 'status:blocked')) await status(task.issue, 'status:blocked');
+          continue;
+        }
         if (hasLabel(item, 'status:paused')) {
           const marker = '<!-- agent-runner-paused-notice -->';
           log(`#${task.issue} status:paused: 人がラベルを外すまで再開しません`);
@@ -628,8 +645,24 @@ async function main() {
         const pr = pulls.find(pr => pr.state === 'OPEN');
         if (pr) {
           if (hasLabel(pr, 'needs-approval')) { log(`#${task.issue} PR #${pr.number} 承認待ち`); continue; }
+          const runs = await ciRuns(pr);
+          if (!pr.isDraft && !runs.some(run => run.headSha === pr.headRefOid && run.event === 'pull_request')) {
+            if (task.missingPrCi?.headSha !== pr.headRefOid) {
+              task.missingPrCi = { headSha: pr.headRefOid, since: Date.now() };
+              await save();
+            }
+            if (Date.now() - task.missingPrCi.since >= 15 * 60_000) {
+              const marker = `<!-- agent-runner-missing-pr-ci:${pr.number}:${pr.headRefOid} -->`;
+              const reason = `PR #${pr.number} head ${pr.headRefOid} に pull_request の CI が観測開始から15分以上登録されていません。workflow_dispatch の成功はマージ条件を満たしません。登録されない原因は未確認です。担当 worker または所有者は Actions を確認し、必要なら PR を閉じて開き直して pull_request の CI を起動し、tools/wait-pr-ci.sh ${pr.number} で確認してください。`;
+              log(`#${task.issue} ${reason}`);
+              if (!await hasMarker(item, marker)) await comment(task.issue, `${marker}\n${reason}`);
+            }
+          } else if (task.missingPrCi) {
+            delete task.missingPrCi;
+            await save();
+          }
           if (config.autoMerge && baseBlocked && baseBlocked.repairIssue !== item.number) { log(`#${task.issue} PR #${pr.number} ${config.base} の CI 失敗のためマージ待ち`); continue; }
-          if (config.autoMerge && canMerge(item, pr, config.base, await ciRuns(pr))) {
+          if (config.autoMerge && canMerge(item, pr, config.base, runs)) {
             // Recheck immediately; gh's SHA guard rejects head updates during merge.
             const freshIssue = await issue(task.issue);
             const fresh = (await prs(task)).find(p => p.number === pr.number);
@@ -698,11 +731,11 @@ function validateConfig(input: unknown): Config {
   if (!config.workerOverrides || typeof config.workerOverrides !== 'object' || Array.isArray(config.workerOverrides)) throw new Error('Invalid workerOverrides');
   for (const [label, override] of Object.entries(config.workerOverrides)) {
     if (!label || !override || typeof override !== 'object' || Array.isArray(override) || Object.keys(override).some(key => !['agent', 'agentArgs'].includes(key)) ||
-      (override.agent !== undefined && !['codex', 'claude'].includes(override.agent)) ||
+      (override.agent !== undefined && !isAgent(override.agent)) ||
       (override.agentArgs !== undefined && (!Array.isArray(override.agentArgs) || !override.agentArgs.every(arg => typeof arg === 'string')))) throw new Error(`Invalid worker override: ${label}`);
   }
   if (typeof config.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(config.repo)) throw new Error('repo must be owner/repository');
-  if (!['codex', 'claude'].includes(config.agent)) throw new Error('agent must be codex or claude');
+  if (!isAgent(config.agent)) throw new Error('agent must be codex, claude, or agy');
   if (typeof config.base !== 'string' || !/^[\w][\w./-]*$/.test(config.base)) throw new Error('Invalid base branch');
   if (config.milestone !== undefined && (typeof config.milestone !== 'string' || !config.milestone)) throw new Error('Invalid milestone');
   for (const key of ['pollSeconds', 'timeoutSeconds', 'maxAttempts', 'maxTotalAttempts', 'maxRunsPerDay', 'limitWaitSeconds'] as const) {

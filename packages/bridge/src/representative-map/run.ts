@@ -99,9 +99,14 @@ function validate(map: RepresentativeMap): void {
 }
 
 function collectDatapack(sections: Section[]): ScenarioDatapack {
+  const advancements: NonNullable<ScenarioDatapack["advancements"]> = Object.create(null);
   const functions: ScenarioDatapack["functions"] = Object.create(null);
   const functionTags: NonNullable<ScenarioDatapack["functionTags"]> = Object.create(null);
   for (const { id, datapack } of sections) {
+    for (const [name, value] of Object.entries(datapack?.advancements ?? {})) {
+      if (Object.hasOwn(advancements, name)) throw new Error(`${id}: 進捗 ID が重複しています (${name})`);
+      advancements[name] = value;
+    }
     for (const [name, lines] of Object.entries(datapack?.functions ?? {})) {
       if (Object.hasOwn(functions, name)) throw new Error(`${id}: 関数 ID が重複しています (${name})`);
       functions[name] = lines;
@@ -112,7 +117,7 @@ function collectDatapack(sections: Section[]): ScenarioDatapack {
       functionTags[name] = previous ? { values: [...previous.values, ...tag.values] } : tag;
     }
   }
-  return { functions, functionTags };
+  return { functions, functionTags, advancements };
 }
 
 interface Driver {

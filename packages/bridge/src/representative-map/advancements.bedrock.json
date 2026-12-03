@@ -1,0 +1,702 @@
+{
+  "status": "不一致",
+  "inputPending": "BDS のアイテム使用・消費は #413/#421、interaction 操作は #491。クリック進捗は任意で #413 の入力注入試験と #421 の通常クライアント確認へ。",
+  "checkpoints": [
+    {
+      "id": "initial",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": true,
+      "differences": [],
+      "incomplete": []
+    },
+    {
+      "id": "granted",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "grant-repeat",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "revoked",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "regranted",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "wrong-inventory",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "wrong-use",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "wrong-consume",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "outside-location",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "wrong-target",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "inventory",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.rewards"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "using",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.rewards",
+        "scores.repr_adv.using"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "location",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.flag",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.location",
+        "scores.repr_adv.rewards",
+        "scores.repr_adv.using"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "consume",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.consume",
+        "scores.repr_adv.flag",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.location",
+        "scores.repr_adv.rewards",
+        "scores.repr_adv.using"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "interaction",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.consume",
+        "scores.repr_adv.flag",
+        "scores.repr_adv.interaction",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.location",
+        "scores.repr_adv.rewards",
+        "scores.repr_adv.using"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "interaction-cleared",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_adv.consume",
+        "scores.repr_adv.flag",
+        "scores.repr_adv.interaction",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.location",
+        "scores.repr_adv.rewards",
+        "scores.repr_adv.using"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "attack",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_stage.stage",
+        "scores.repr_adv.attack",
+        "scores.repr_adv.consume",
+        "scores.repr_adv.flag",
+        "scores.repr_adv.interaction",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.location",
+        "scores.repr_adv.rewards",
+        "scores.repr_adv.using",
+        "blocks.17,-56,30",
+        "blocks.17,-57,30",
+        "blocks.17,-58,31"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "attack-cleared",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_stage.stage",
+        "scores.repr_adv.attack",
+        "scores.repr_adv.consume",
+        "scores.repr_adv.flag",
+        "scores.repr_adv.interaction",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.location",
+        "scores.repr_adv.rewards",
+        "scores.repr_adv.using",
+        "blocks.17,-56,30",
+        "blocks.17,-57,30",
+        "blocks.17,-58,31"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "completed-repeat",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_stage.stage",
+        "scores.repr_adv.attack",
+        "scores.repr_adv.consume",
+        "scores.repr_adv.flag",
+        "scores.repr_adv.interaction",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.location",
+        "scores.repr_adv.rewards",
+        "scores.repr_adv.using",
+        "blocks.17,-56,30",
+        "blocks.17,-57,30",
+        "blocks.17,-58,31"
+      ],
+      "incomplete": []
+    },
+    {
+      "id": "exit",
+      "state": {
+        "scores": {
+          "repr_stage": {
+            "stage": 5
+          },
+          "repr_adv": {
+            "attack": 0,
+            "using": 0,
+            "inventory": 0,
+            "interaction": 0,
+            "click": 0,
+            "rewards": 0,
+            "flag": 0,
+            "consume": 0,
+            "location": 0
+          }
+        },
+        "blocks": {
+          "17,-57,30": "minecraft:iron_block",
+          "17,-56,30": "minecraft:polished_andesite",
+          "17,-58,31": "minecraft:light_gray_wool"
+        }
+      },
+      "passed": false,
+      "differences": [
+        "scores.repr_stage.stage",
+        "scores.repr_adv.attack",
+        "scores.repr_adv.consume",
+        "scores.repr_adv.flag",
+        "scores.repr_adv.interaction",
+        "scores.repr_adv.inventory",
+        "scores.repr_adv.location",
+        "scores.repr_adv.rewards",
+        "scores.repr_adv.using",
+        "blocks.17,-56,30",
+        "blocks.17,-57,30",
+        "blocks.17,-58,31"
+      ],
+      "incomplete": []
+    }
+  ]
+}

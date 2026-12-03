@@ -2,7 +2,7 @@
 // 変換の JSON（ConvertReport）の reason・issues を安定した警告コードと日本語の文に対応づけ、Markdown にする。
 // 作者は Java 側だけを直せる前提で書く（#117）。英語の内部の理由は Markdown にそのまま出さない。
 import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
-import { deferredNbt, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
+import { deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
 import type { ConvertReport } from "./convert.ts";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
@@ -39,7 +39,8 @@ function runtimeRule(chain: ChainDecision): { code: string; message: string } {
   if (!chain.deferred) return { code: "CHAIN_RUNTIME", message: "BE のコマンド 1 個にできない命令があり、チェーン全体をランタイムで実行する（BE での動作は確認していない）" };
   if (chain.reason === deferredSuccess) return { code: "CHAIN_RUNTIME_DEFERRED_SUCCESS", message: `BE に任せた命令の成否を後ろの命令が使うため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。成否は BE の successCount で得る。${DEFERRED_EFFECT}` };
   if (chain.reason === deferredNbt) return { code: "CHAIN_RUNTIME_DEFERRED_NBT", message: `${deferredNbt}。${DEFERRED_EFFECT}` };
-  if (chain.reason.startsWith(sharedStatePrefix)) return { code: "CHAIN_RUNTIME_DEFERRED_SHARED", message: `後に回したチェーンと同じ状態（スコア・タグ・storage）を読み書きするため、前後関係を保つようにまとめて、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
+  if (chain.reason === deferredReward) return { code: "CHAIN_RUNTIME_DEFERRED_REWARD", message: `${deferredReward}。${DEFERRED_EFFECT}` };
+  if (chain.reason.startsWith(sharedStatePrefix)) return { code: "CHAIN_RUNTIME_DEFERRED_SHARED", message: `後に回したチェーンと同じ状態（スコア・タグ・storage・進捗・アイテム）を読み書きするため、前後関係を保つようにまとめて、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
   return { code: "CHAIN_RUNTIME_DEFERRED", message: `委譲後のワールド読み取り、またはブロック条件の同期判定に書き込み可能な段階が必要なため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
 }
 
@@ -73,11 +74,16 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_UNSUPPORTED", pattern: JAPANESE, message: "チェーンの命令にランタイム・BE のどちらでも実行できないものがある" },
   ],
   datapack: [
+    { code: "DP_PREDICATE_UNSUPPORTED", pattern: /^predicate unsupported$/, message: "predicate に評価できない条件がある", remedy: "JSON レポートの理由を確認し、対応する条件へ変更する" },
     { code: "DP_BUILTIN_PACK", pattern: /^builtin pack not bundled$/, message: "Java 組み込みのデータパック（実験的機能など）は同梱しない" },
     { code: "DP_OVERLAY", pattern: /^(overlay selection unavailable|invalid overlay)$/, message: "pack.mcmeta のオーバーレイを選べず、オーバーレイの中身を使っていない", remedy: "Java 側で overlays の directory と formats を確かめる" },
     { code: "DP_PACK_FORMAT", pattern: /^invalid pack format$/, message: "pack.mcmeta の pack_format を読み取れず、関数を読んでいない", remedy: "Java 側で pack.mcmeta の pack_format（または min_format・max_format）を確かめる" },
     { code: "DP_GRAMMAR_UNAVAILABLE", pattern: /^(unavailable|grammar unavailable)$/, message: "パックの版に合うコマンド文法がなく、関数を読んでいない" },
     { code: "DP_GRAMMAR_AMBIGUOUS", pattern: /^ambiguous$/, message: "pack_format だけでは文法の版が一つに決まらず、関数を読んでいない" },
+    { code: "DP_ADVANCEMENT_JSON", pattern: /^invalid advancement definition$/, message: "進捗の定義を読み取れず同梱していない", remedy: "Java 側で進捗の基準・達成条件・親・報酬関数の書式を確かめる" },
+    { code: "DP_CLICK_EVENT", pattern: /^click event unsupported$/, message: "クリック操作を再現できない", remedy: "JSON レポートで操作と命令を確認する" },
+    { code: "DP_ADVANCEMENT_TRIGGER", pattern: /^advancement trigger unsupported$/, message: "進捗の自動達成条件に未対応の項目があり、この基準は自動達成しない", remedy: "JSON レポートで基準名と未対応条件を確認する" },
+    { code: "DP_ADVANCEMENT_TRIGGER_APPROXIMATED", pattern: /^advancement trigger approximated$/, message: "在庫の進捗は装備だけの変更を検知せず、装備とプレイヤー条件は後の在庫イベント処理時に取得する", remedy: "装備だけの変更や同 tick 中の位置変更に依存する場合は動作を確認する" },
     { code: "DP_TAG_JSON", pattern: /^invalid tag JSON$/, message: "関数タグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
     { code: "DP_PARSE_FAILED", pattern: /^command parse failed$/, message: "パックの版のコマンドとして読めない行があり、この関数を同梱していない", remedy: "Java 側でこの行が対象の版で動くか確かめる" },
     { code: "DP_MACRO_PLACEHOLDER", pattern: /^invalid macro placeholder$/, message: "マクロ行の $(…) の書き方が正しくない", remedy: "Java 側で $(名前) の書き方を直す" },
@@ -85,6 +91,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_MACRO_BOUNDARY", pattern: /^(macro hole crosses an argument boundary|macro values produce different argument boundaries|macro value changes argument boundaries)/, message: "マクロの値が引数の区切りをまたぐため、事前に変換できない", remedy: "Java 側でマクロの値を引数 1 個の中に収める" },
     { code: "DP_SIGN_APPROXIMATED", pattern: /^sign text approximated$/, message: "看板の文の一部を近似または省略した" },
     { code: "DP_ENTITY_NBT_SELECTOR", pattern: /^entity NBT selector unsupported$/, message: "関数の行に未対応のエンティティ NBT セレクタがある。この行は実行時に失敗する" },
+    { code: "DP_ITEM_COMMAND", pattern: /^item command unsupported$/, message: "関数のアイテム操作を再現できない", remedy: "JSON レポートで対象スロットやコンポーネントを確認する" },
+    { code: "DP_ITEM_CONDITION", pattern: /^item condition unsupported$/, message: "関数のアイテム条件を再現できない", remedy: "JSON レポートで未対応のアイテム条件を確認する" },
     { code: "DP_NATIVE_UNSUPPORTED", pattern: /^native rewrite unsupported$/, message: "関数の行を BE のコマンドに書き換えられない。関数は同梱したが、この行は実行時に失敗する" },
     { code: "DP_NATIVE_VERSION_CONFLICT", pattern: /^native rewrite differs across grammar versions$/, message: "同じ関数の行が、パックの版ごとに違う BE のコマンドになるため委譲しない。関数は同梱したが、この行は実行時に失敗する" },
     { code: "DP_MACRO_ARGUMENT_TYPE", pattern: /^macro argument type (\S+) is unsupported or requires an ID mapping/, message: (m) => `マクロの値が入る引数の型（${m[1]}）は、値を ID の対応表で変換する必要があるか未対応` },
@@ -215,7 +223,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
-    add("datapack", d.reason === "sign text approximated" ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
+    add("datapack", ["sign text approximated", "advancement trigger approximated"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
     if (d.error) warnings[warnings.length - 1]!.detail = d.error;
   }
   for (const dir of report.datapacks.omitted) {

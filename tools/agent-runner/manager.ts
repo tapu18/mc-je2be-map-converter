@@ -1,9 +1,11 @@
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { isAgent } from './agent.ts';
+import type { Agent } from './agent.ts';
 
 export interface ManagerConfig {
   enabled: boolean;
-  agent: 'codex' | 'claude';
+  agent: Agent;
   agentArgs: string[];
   intervalSeconds: number;
   runWhenIdle: boolean;
@@ -33,7 +35,7 @@ export function managerConfig(input: unknown): ManagerConfig {
   for (const key of Object.keys(input)) if (!Object.hasOwn(defaults, key)) throw new Error(`Unknown manager key: ${key}`);
   const config = { ...defaults, ...input } as ManagerConfig;
   if (typeof config.enabled !== 'boolean' || typeof config.runWhenIdle !== 'boolean') throw new Error('Invalid manager enabled/runWhenIdle');
-  if (!['codex', 'claude'].includes(config.agent) || !Array.isArray(config.agentArgs) || !config.agentArgs.every(arg => typeof arg === 'string')) throw new Error('Invalid manager agent/agentArgs');
+  if (!isAgent(config.agent) || !Array.isArray(config.agentArgs) || !config.agentArgs.every(arg => typeof arg === 'string')) throw new Error('Invalid manager agent/agentArgs');
   if (typeof config.instructions !== 'string') throw new Error('manager.instructions must be a string');
   for (const key of ['intervalSeconds', 'minIntervalSeconds', 'timeoutSeconds', 'maxRunsPerDay'] as const) {
     if (!Number.isSafeInteger(config[key]) || config[key] < 1) throw new Error(`manager.${key} must be a positive integer`);
@@ -138,6 +140,7 @@ export async function managerReport(logfile: string): Promise<string> {
     try { event = JSON.parse(line); } catch { continue; }
     if (event?.type === 'item.completed' && event.item?.type === 'agent_message' && typeof event.item.text === 'string') final = event.item.text;
     if (event?.type === 'result' && !event.is_error && typeof event.result === 'string') final = event.result;
+    if (event?.event === 'result' && event.result?.status === 'SUCCESS' && typeof event.result.response === 'string') final = event.result.response;
   }
   if (!final.trim()) throw new Error('PM returned no final report; inspect the log');
   return final;

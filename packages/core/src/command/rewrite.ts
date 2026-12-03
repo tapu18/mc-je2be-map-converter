@@ -1,3 +1,6 @@
+import { itemCommandRejection, itemConditionRejection } from "../features/item/command.ts";
+import { setIrTextFormat } from "./ir-codec.ts";
+import { profileText } from "../features/text/components.ts";
 // Java のコマンドを BE のコマンドに書き換える（design.md 5.3・5.4、#62）。
 // パースした節の位置を使って、元の文字列のうち変える必要のある部分だけを差し替える。
 // 書き換えられるコマンドの形は COMMANDS と EXECUTE_STEPS に列挙したものだけで、それ以外は unsupported として返す
@@ -5,7 +8,7 @@
 //
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
-import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
+import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, rewriteClone } from "../features/block/rewrite.ts";
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
@@ -14,7 +17,7 @@ import { compileSignPlacement } from "../features/text/sign.ts";
 import { rewriteSound } from "../features/sound/rewrite.ts";
 import type { BlockDefaults } from "../java/world.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
-import type { ArgumentValue, EntitySelector, Range } from "./arguments.ts";
+import type { EntitySelector, Range } from "./arguments.ts";
 import { readSelector } from "./arguments.ts";
 import { bedrockEntityType } from "./bedrock-command-ids.ts";
 import { isEarlierJavaRelease, normalizeCommandIR } from "./normalize-command.ts";
@@ -139,9 +142,9 @@ export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
       case "team":
         return { ok: false, message: "BE にチームはない（team=）" };
       case "nbt":
-        return { ok: false, message: "nbt= はランタイムで評価する" };
-      case "predicate":
       case "advancements":
+        return { ok: false, message: `${a.key}= はランタイムで評価する` };
+      case "predicate":
         return { ok: false, message: `${a.key}= はランタイムで評価する（未実装）` };
       default:
         return { ok: false, message: `未対応のセレクタ引数 '${a.key}'` };
@@ -224,41 +227,6 @@ class Editor {
     }
     return out + this.source.slice(at);
   }
-}
-
-type Value<K extends ArgumentValue["kind"]> = Extract<ArgumentValue, { kind: K }>;
-
-const beStates = (states: Record<string, string | number | boolean>): string => {
-  const entries = Object.entries(states);
-  return entries.length ? ` [${entries.map(([k, v]) => `${JSON.stringify(k)}=${typeof v === "string" ? JSON.stringify(v) : String(v)}`).join(",")}]` : "";
-};
-
-function rewriteBlockState(v: Value<"block">, ctx: RewriteContext, ed: Editor): string | undefined {
-  if (v.nbt) return ed.unsupported(`ブロックの NBT（${v.id}{...}）はランタイムで扱う（未実装）`), undefined;
-  const props = ctx.mappings.blockProperties(v.id);
-  if (!props) return ed.unsupported(`BE に対応のないブロック ${v.id}`), undefined;
-  const states = { ...(ctx.blockDefaults(v.id) ?? {}), ...v.states };
-  const m = ctx.mappings.block(v.id, states);
-  if (m.status !== "mapped") return ed.unsupported(`ブロックの状態を BE に対応させられない（${v.id}、${m.status}）`), undefined;
-  if (m.waterlogged) ed.warn(`水没（${v.id}[waterlogged=true]）は BE では別の層で、この書き換えでは水が入らない`);
-  return m.target.id + beStates(m.target.states);
-}
-
-function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed: Editor): string | undefined {
-  if (v.tag) return ed.unsupported(`ブロックタグ #${v.id} の展開は未実装`), undefined;
-  if (v.nbt) return ed.unsupported(`ブロックの NBT の条件（${v.id}{...}）はランタイムで評価する（未実装）`), undefined;
-  const m = ctx.mappings.blockPredicate(v.id, v.states);
-  if (m.status === "inexact") {
-    const reason = {
-      "multiple-ids": "対応先が複数の BE ブロック ID にまたがる",
-      overlap: "共通する BE プロパティでは別の状態にも一致する",
-      "collapsed-states": "条件に一致する状態と一致しない状態が同じ BE 主層の状態になる",
-      waterlogged: "BE 主層の状態では水没の有無を区別できない",
-    }[m.reason];
-    return ed.unsupported(`ブロックの条件 ${v.id}${JSON.stringify(v.states)} を BE では同じ範囲に書けない（${reason}）`), undefined;
-  }
-  if (m.status !== "mapped") return ed.unsupported(`ブロックの条件を BE に対応させられない（${v.id}、${m.status}）`), undefined;
-  return m.target.id + beStates(m.target.states);
 }
 
 /** 文中のセレクタ（`say` の @e[...] など）を書き換える */
@@ -357,32 +325,9 @@ const COMMANDS: Record<string, CommandHandler> = {
   tag: (nodes, _head, _ctx, ed) => rewriteTag(nodes, ed),
   title: (nodes, head, _ctx, ed) => rewriteTitleHead(literals(nodes)[0], head, ed),
   teleport: (nodes, _head, _ctx, ed) => rewriteTeleport(nodes, ed),
-  setblock: (nodes, _head, ctx, ed, ir) => {
-    const lectern = lecternPlacement(ir.command);
-    if (lectern) {
-      const version = ctx.sourceVersion ?? ctx.parser.options.version;
-      return ed.unsupported(version !== lecternJavaVersion ? "本入り書見台の変換は Java 26.3 のコマンドに対応"
-        : "reason" in lectern ? lectern.reason : "本入り書見台はランタイムで構造を配置する");
-    }
-    if (literals(nodes).includes("strict")) ed.unsupported("setblock の strict は BE にない");
-  },
-  fill: (nodes, _head, _ctx, ed) => {
-    const lits = literals(nodes);
-    if (lits.includes("strict")) ed.unsupported("fill の strict は BE にない");
-    // BE の fill の replace の後ろには、置き方（destroy など）を書けない
-    if (lits[0] === "replace" && lits.length > 1) ed.unsupported(`fill の replace と ${lits[1]} の組み合わせは BE にない`);
-  },
-  clone: (nodes, _head, ctx, ed) => {
-    const lits = literals(nodes);
-    if (lits.includes("from") || lits.includes("to")) return ed.unsupported("clone のディメンション指定は BE にない");
-    if (lits.includes("strict")) return ed.unsupported("clone の strict は BE にない");
-    const filter = arg(nodes, "filter");
-    if (filter?.value?.kind !== "block") return;
-    const block = rewriteBlockPredicate(filter.value, ctx, ed);
-    if (block === undefined) return;
-    const mode = nodes[nodes.indexOf(filter) + 1];
-    ed.replace(filter.start, mode?.end ?? filter.end, `${mode?.name ?? "normal"} ${block}`);
-  },
+  setblock: (nodes, _head, ctx, ed, ir) => rewriteSetblock(nodes, ctx, ed, ir),
+  fill: (nodes, _head, _ctx, ed) => rewriteFill(nodes, ed),
+  clone: (nodes, _head, ctx, ed) => rewriteClone(nodes, ctx, ed),
   playsound: (_nodes, _head, ctx, ed, ir) => {
     rewriteSound(ir, (id) => ctx.mappings.sound(id), ed);
   },
@@ -486,11 +431,12 @@ const COMMANDS: Record<string, CommandHandler> = {
       } else if (!["set", "add", "remove", "reset", "list"].includes(sub ?? "")) ed.unsupported(`scoreboard players ${sub} は BE にない`);
     }
   },
+  item: (_nodes, _head, _ctx, ed) => ed.unsupported("item replace のスロット操作にはランタイムが必要"),
   give: (nodes, _head, ctx, ed) => {
     const item = arg(nodes, "item");
     const count = arg(nodes, "count");
     if (item?.value?.kind !== "item") return;
-    if (item.value.components.length) return ed.unsupported(`アイテムのコンポーネント（${item.value.id}[...]）の書き換えは未実装`);
+    if (item.value.components.length) return ed.unsupported("コンポーネント付きの give にはランタイムが必要");
     const m = ctx.mappings.item(item.value.id);
     if (m.status !== "mapped") return ed.unsupported(`BE に対応のないアイテム ${item.value.id}`);
     const n = count?.value?.kind === "number" ? count.value.value : 1;
@@ -515,7 +461,8 @@ function checkExecuteStep(kind: string, nodes: ParsedNode[], ed: Editor): void {
     case "if":
     case "unless": {
       const what = first?.name ?? "";
-      if (!["score", "entity", "block", "blocks"].includes(what)) ed.unsupported(`execute ${kind} ${what} は BE にない（ランタイムで評価する。未実装）`);
+      if (what === "items") ed.unsupported(itemConditionRejection(nodes) ?? "execute items の照合にはランタイムが必要");
+      else if (!["score", "entity", "block", "blocks"].includes(what)) ed.unsupported(`execute ${kind} ${what} は BE にない（ランタイムで評価する。未実装）`);
       return;
     }
     default:
@@ -546,6 +493,12 @@ function rewrite(source: string, ctx: RewriteContext, terminalOnly: boolean): Re
     }
     ir = normalized.ir;
   }
+  if (!terminalOnly) {
+    let textIR = ir;
+    while (textIR.command?.run) textIR = textIR.command.run;
+    const text = textIR.command?.name === "tellraw" && textIR.command.nodes.find(n => n.value?.kind === "text")?.value;
+    if (text && text.kind === "text" && profileText(text.value).styles.has("click")) return {status: "unsupported", issues: [{severity: "unsupported", message: "クリック付き tellraw はフォームを使うランタイムで実行する"}]};
+  }
   const head = [...parsed.nodes].reverse().find(node => node.jump === "root") ?? parsed.nodes[0]!;
   if (terminalOnly) {
     while (ir.command?.name === "return" && ir.command.run) ir = ir.command.run;
@@ -559,6 +512,9 @@ function rewrite(source: string, ctx: RewriteContext, terminalOnly: boolean): Re
 
 function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteContext, start: number): RewriteResult {
   const ed = new Editor(ir.source);
+  setIrTextFormat(ir, ctx.parser.options.textFormat);
+  const item = itemCommandRejection(ir, ctx.mappings);
+  if (item) return {status: "unsupported", issues: [{severity: "unsupported", message: item}]};
   const sign = compileSignPlacement(ir.command, ctx);
   if (sign) {
     if ("reason" in sign) ed.unsupported(sign.reason);

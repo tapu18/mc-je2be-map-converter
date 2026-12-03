@@ -1,7 +1,9 @@
+import { itemCommandRejection, itemRuntime } from "../features/item/command.ts";
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import type { CommandIR } from "../command/parser.ts";
 import type { NbtCompound } from "../nbt/nbt.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
+import { clickRuntime, clickText } from "../features/text/click.ts";
 import { scoreRuntime } from "../features/score/registration.ts";
 import { Scoreboard } from "./scores.ts";
 import { StorageState } from "../features/storage/runtime.ts";
@@ -21,7 +23,12 @@ import { readFunctionArguments } from "./function-arguments.ts";
 export type { ExecutionContext, FunctionLine } from "./context.ts";
 export { defaultExecutionContext } from "./context.ts";
 
-export const runtimeFamilies = [scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime] as const;
+import { PredicateState } from "./predicates.ts";
+import { AdvancementState } from "../features/advancement/state.ts";
+import { advancementRuntime, readAdvancementCommand } from "../features/advancement/command.ts";
+
+const synchronousFamilies = [scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime] as const;
+export const runtimeFamilies = [...synchronousFamilies, advancementRuntime, clickRuntime] as const;
 
 /**
  * Whether the runtime evaluates this line's terminal itself rather than delegating it to `ExecutionHost.runNative`.
@@ -34,6 +41,7 @@ export function evaluatesInRuntime(ir: CommandIR): boolean {
     if (command.run) return evaluatesInRuntime(command.run);
     return command.nodes[0]?.value?.kind === "number" || command.nodes[0]?.name === "fail";
   }
+  if (command.name === "trigger") return true;
   if (command.name === "function") return command.nodes[0]?.value?.kind === "resource";
   const lectern = lecternPlacement(command);
   if (lectern && !("reason" in lectern) && irGrammarVersion(ir) === lecternJavaVersion) return true;
@@ -47,6 +55,8 @@ export class RuntimeState {
   readonly scores = new Scoreboard();
   readonly storage = new StorageState();
   readonly schedule = new ScheduleState();
+  readonly advancements = new AdvancementState();
+  readonly predicates = new PredicateState();
   readonly functions = new Map<string, CommandIR[]>();
   readonly functionTags = new Map<string, string[]>();
   host: ExecutionHost | undefined;
@@ -62,12 +72,16 @@ export function* scheduledFunctionCalls(state: RuntimeState): IterableIterator<{
     const names = target.tag ? state.functionTags.get(target.id) ?? [] : [target.id];
     for (const id of names) {
       if (!state.functions.has(id)) continue;
-      const ir: CommandIR = {source: `function ${id}`, context: [], command: {name: "function", nodes: [
-        {kind: "argument", name: "name", start: 9, end: 9 + id.length, value: {kind: "resource", id, tag: false}},
-      ]}};
-      yield {id, ir};
+      yield {id, ir: functionCall(id)};
     }
   }
+}
+
+function functionCall(id: string): CommandIR {
+  const source = `function ${id}`;
+  return {source, context: [], command: {name: "function", nodes: [
+    {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id, tag: false}},
+  ]}};
 }
 
 /** Run one tick's callbacks using the game loop's execution source. */
@@ -80,9 +94,10 @@ export function advanceScheduledTick(state: RuntimeState, budget: ExecutionBudge
 /** Per-invocation safety limits, independent of Java's unmeasured limits. */
 export interface ExecutionBudget { instructions: number; depth: number; branches: number }
 export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, depth: 128, branches: 10000};
-export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: boolean};
+export type RewardCall = {id: string; context: ExecutionContext};
+export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: boolean; rewards?: RewardCall[]};
 type NativeRequest = {kind: "native"; command: NonNullable<CommandIR["command"]>; context: ExecutionContext; source: string};
-type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest;
+type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext};
 export type Frame<T = Outcome> = Generator<Request, T, Outcome>;
 type BeforeNative = () => Extract<ExecutionResult, {success: false}> | undefined;
 
@@ -102,10 +117,11 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
       if (request.depth > budget.depth) return {success: false, error: "depth budget exceeded"};
       origins.push(request.origin ?? origins[origins.length - 1]);
       frames.push(execute(state, request.ir, request.depth, request.context));
-    } else if (request.kind === "native") {
+    } else if (request.kind === "native" || request.kind === "click") {
       const failure = beforeNative?.();
       if (failure) return failure;
-      const native = state.host?.runNative?.(request.command, request.context, request.source, origins[origins.length - 1]);
+      const native = request.kind === "click" ? state.host?.showClickText?.(request.ir, request.context)
+        : state.host?.runNative?.(request.command, request.context, request.source, origins[origins.length - 1]);
       if (native && "status" in native) {
         if (!continueAfterUnknownNative) return native;
         // The converter has ruled out consumers of this result. Keep evaluating independent branches and lines.
@@ -159,9 +175,17 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
   let succeeded = false;
   let last: Outcome = failure;
   for (const branch of branches) {
-    const outcome: Outcome = branch.conditionOutcome ?? (yield* executeTerminal(state, ir, depth, branch.context));
+    let outcome: Outcome = branch.conditionOutcome ?? (yield* executeTerminal(state, ir, depth, branch.context));
     if (!outcome.success && outcome.error.startsWith("unsupported")) return outcome;
     applyStores(branch, outcome);
+    if (outcome.rewards) {
+      const {rewards, ...result} = outcome;
+      // Java applies the grant result and all criterion updates before running the reward functions.
+      for (const reward of rewards) {
+        yield {kind: "command", ir: functionCall(reward.id), depth: depth + 1, context: reward.context};
+      }
+      outcome = result;
+    }
     if (outcome.returned) return outcome;
     last = outcome;
     if (outcome.success) { total += outcome.result; succeeded = true; }
@@ -217,11 +241,14 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
       }
     }
   } else {
-    const family = runtimeFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
-    const rejection = family ? undefined : entityNbtRejection(ir);
+    if (clickText(ir)) return yield {kind: "click", ir, context};
+    const advancement = readAdvancementCommand(ir);
+    if (advancement) return yield* advancementRuntime.execute(state, advancement, context);
+    const family = synchronousFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
+    const rejection = family ? undefined : entityNbtRejection(ir) ?? itemCommandRejection(ir);
     // Entity NBT has no native BE counterpart: report why instead of delegating it.
     outcome = family ? family.execute(state, ir, context)
-      : rejection ? fail(rejection)
+      : rejection ? fail(rejection.startsWith("unsupported") ? rejection : "unsupported: " + rejection)
       : (yield* executeWorldCommand(state, command, context, ir.source, irGrammarVersion(ir))) ?? fail("unsupported command");
   }
   return outcome;

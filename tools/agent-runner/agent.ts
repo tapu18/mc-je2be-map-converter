@@ -4,9 +4,16 @@ import { join } from 'node:path';
 import { failedChecks } from './policy.ts';
 import type { Issue, PullRequest } from './policy.ts';
 
+export const AGENTS = ['codex', 'claude', 'agy'] as const;
+export type Agent = (typeof AGENTS)[number];
+
+export function isAgent(value: unknown): value is Agent {
+  return typeof value === 'string' && (AGENTS as readonly string[]).includes(value);
+}
+
 export class AgentLaunchError extends Error {}
 
-export function agentArguments(agent: 'codex' | 'claude', extra: string[]): string[] {
+export function agentArguments(agent: Agent, extra: string[]): string[] {
   if (agent === 'claude') {
     // `claude -p` cannot ask for approval, so without a mode every tool call is refused.
     const grants = ['--permission-mode', '--allowedTools', '--allowed-tools'];
@@ -15,12 +22,32 @@ export function agentArguments(agent: 'codex' | 'claude', extra: string[]): stri
     }
     return ['-p', '--output-format', 'stream-json', '--verbose', ...extra];
   }
+  if (agent === 'agy') {
+    // Stream-json input passes prompts over stdin (avoiding ARG_MAX and log bloat)
+    // and requires --output-format stream-json; passing -p/--print ignores stdin.
+    const managed = ['-p', '--print', '--prompt', '--input-format', '--output-format'];
+    const conflict = extra.find(arg => managed.some(flag => arg === flag || arg.startsWith(`${flag}=`)));
+    if (conflict) {
+      throw new AgentLaunchError(`Do not pass ${conflict} in agy agentArgs: agent-runner manages stream-json input/output over stdin.`);
+    }
+    return [
+      '--input-format', 'stream-json',
+      '--output-format', 'stream-json',
+      ...(extra.includes('--disable-slash-commands') ? [] : ['--disable-slash-commands']),
+      ...extra,
+    ];
+  }
   const explicitSandbox = extra.some(arg => arg === '-s' || arg.startsWith('-s=') || arg === '--sandbox' || arg.startsWith('--sandbox='));
   const automatic = extra.includes('--approve-for-me');
   const bypass = extra.includes('--dangerously-bypass-approvals-and-sandbox');
   if (automatic && (explicitSandbox || bypass)) throw new Error('--approve-for-me cannot be combined with --sandbox or sandbox bypass');
   // --approve-for-me selects workspace-write itself; Clap rejects an explicit --sandbox.
   return ['exec', ...(!automatic && !bypass && !explicitSandbox ? ['--sandbox', 'workspace-write'] : []), '--json', ...extra, '-'];
+}
+
+export function agentInput(agent: Agent, prompt: string): string {
+  if (agent === 'agy') return `${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`;
+  return prompt;
 }
 
 
@@ -47,8 +74,10 @@ export async function failedBeforeWork(logfile: string): Promise<boolean> {
     try {
       const event = JSON.parse(line);
       if (event.type === 'turn.failed' || event.type === 'error' || (event.type === 'result' && event.is_error)) failed = true;
+      if (event.event === 'result' && event.result?.status && event.result.status !== 'SUCCESS') failed = true;
       if (event.type === 'item.completed' && ['command_execution', 'file_change', 'mcp_tool_call'].includes(event.item?.type)) worked = true;
       if (event.type === 'assistant' && event.message?.content?.some((block: { type: string }) => block.type === 'tool_use')) worked = true;
+      if (event.event === 'step_update' && event.step_update?.step_type === 'tool') worked = true;
     } catch { /* CLI diagnostics can be plain text. */ }
   }
   return failed && !worked;
@@ -57,7 +86,8 @@ export async function failedBeforeWork(logfile: string): Promise<boolean> {
 // Provider quota messages, e.g. Codex: "You’ve hit your usage limit ... try again at 2:21 PM."
 // Claude: "Claude AI usage limit reached|<epoch seconds>", "You've hit your limit · resets 3pm"
 // or "You've hit your 5-hour limit · resets 3:50am".
-const limitPattern = /usage limit|hit your (?:[\w-]+ )?limit|limit reached|rate limit/i;
+// Antigravity / Gemini: "RESOURCE_EXHAUSTED", "quota exceeded", "exhausted your capacity".
+const limitPattern = /usage limit|hit your (?:[\w-]+ )?limit|limit reached|rate limit|resource_exhausted|quota (?:exceeded|exhausted|limit)|out of quota|insufficient quota|exhausted your (?:capacity|quota)/i;
 
 type LimitEvent = { message?: string; resetsAt?: number };
 
@@ -75,6 +105,7 @@ function limitEvent(line: string): LimitEvent | undefined {
   const text = event.type === 'error' ? event.message
     : event.type === 'turn.failed' ? event.error?.message
     : event.type === 'result' && event.is_error ? event.result
+    : event.event === 'result' && event.result?.status && event.result.status !== 'SUCCESS' ? event.result.error
     : undefined;
   if (typeof text !== 'string') return undefined;
   if (event.type === 'result' && (event.api_error === 'usage_limit_reached' || event.error === 'rate_limit')) return { message: text };
@@ -87,6 +118,21 @@ const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 export function limitResetAt(message: string, now: number): number | undefined {
   const epoch = /\|(\d{10})\b/.exec(message);
   if (epoch) return Number(epoch[1]) * 1000;
+  const iso = /\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))\b/.exec(message);
+  if (iso) {
+    const parsed = Date.parse(iso[1]!);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  const relative = /(?:resets?|refresh(?:es)?|try again)\s+(?:after|in)\s+((?:\d+\s*(?:days?|hours?|hrs?|minutes?|mins?|seconds?|secs?|d|h|m|s)(?![a-z])(?:\s*,\s*|\s+and\s+|\s*)?)+)/i.exec(message);
+  if (relative) {
+    let totalMs = 0;
+    for (const part of relative[1]!.matchAll(/(\d+)\s*(days?|hours?|hrs?|minutes?|mins?|seconds?|secs?|d|h|m|s)(?![a-z])/gi)) {
+      const amount = Number(part[1]);
+      const unit = part[2]![0]!.toLowerCase();
+      totalMs += amount * (unit === 'd' ? 86_400_000 : unit === 'h' ? 3_600_000 : unit === 'm' ? 60_000 : 1_000);
+    }
+    if (totalMs > 0) return now + totalMs;
+  }
   // "try again at 2:21 PM", "resets 3pm", or with a date: "try again at Nov 30th, 2026 9:53 PM".
   const clock = /(?:try again at|resets(?: at)?)\s+(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(?:(\d{4}),?\s+)?(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*([ap]\.?m\.?)?/i.exec(message);
   if (!clock) return undefined;

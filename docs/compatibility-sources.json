@@ -43,14 +43,12 @@
       "sound": 15
     },
     "familyOutput": {
-      "command": 29398,
+      "command": 29297,
       "game_rule": 118,
       "sound": 1657,
       "effect": 520,
       "entity": 662,
-      "particle": 72,
-      "click": 77,
-      "hover": 3
+      "particle": 72
     },
     "definitionFiles": 1325,
     "commands": {
@@ -61,8 +59,8 @@
       "invalid": 2373,
       "unmatched": 1584,
       "matched": 107805,
-      "output": 21386,
-      "outputWithWarnings": 3342
+      "output": 21309,
+      "outputWithWarnings": 3265
     }
   }
 }

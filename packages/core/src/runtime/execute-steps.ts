@@ -1,3 +1,4 @@
+import { countItems, itemConditionRejection } from "../features/item/command.ts";
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
@@ -62,7 +63,7 @@ function select(node: ParsedNode | undefined, transform: (context: ExecutionCont
   const target = entityTarget(node?.value);
   if (!target) return;
   return function* (state, branch) {
-    const entities = selectEntities(state.host, branch.context, target, state.scores);
+    const entities = selectEntities(state.host, branch.context, target, state.scores, state.advancements, false, state.predicates);
     if (!Array.isArray(entities)) return entities;
     const branches: ExecuteBranch[] = [];
     for (const entity of entities) {
@@ -87,6 +88,22 @@ const comparisons = new Map<string, (left: number, right: number) => boolean>([
 const unknownObjective = {success: false, error: "unknown objective"} as const;
 
 const conditions = new Map<string, Compile>([
+  ["items", step => {
+    if (itemConditionRejection(step.nodes)) return;
+    return condition(step, function* (state, context, _depth, source) {
+      const result = countItems(state, context, source, step.nodes);
+      if (!result.success) return result;
+      return step.kind === "if" ? result.result || false : result.result > 0;
+    }, true);
+  }],
+  ["predicate", step => {
+    const value = step.nodes[1]?.value;
+    if (value?.kind !== "resource" || value.tag) return;
+    return condition(step, function* (state, context) {
+      const result = state.predicates.evaluate(value.id, context, state.host);
+      return typeof result === "string" ? {success: false, error: `unsupported predicate: ${result}`} : result;
+    }, true);
+  }],
   ["data", (step, host, textFormat) => {
     const [, kind, id, path] = step.nodes;
     if (kind?.name === "entity" && host && path?.value?.kind === "nbtPath") {
@@ -94,7 +111,7 @@ const conditions = new Map<string, Compile>([
       const entityPath = path.value.path;
       if (!target || entityConditionRejection(step)) return;
       return condition(step, function* (state, context) {
-        const entities = selectEntities(state.host, context, target, state.scores);
+        const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
         if (!Array.isArray(entities)) return entities;
         if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
         const matches = matchVirtualEntityPath(state.host, entities[0]!, entityPath, textFormat);
@@ -149,7 +166,7 @@ const conditions = new Map<string, Compile>([
     const target = entityTarget(step.nodes[1]?.value);
     if (!host || !target) return;
     return condition(step, function* (state, context) {
-      const entities = selectEntities(state.host, context, target, state.scores);
+      const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
       if (!Array.isArray(entities)) return entities;
       return entities.length || false;
     }, true);
@@ -258,7 +275,7 @@ const stores = new Map<string, Compile>([
     const store = numericStore(step);
     if (!target || !store) return;
     return function* (state, branch) {
-      const entities = selectEntities(host, branch.context, target, state.scores);
+      const entities = selectEntities(host, branch.context, target, state.scores, state.advancements, false, state.predicates);
       if (!Array.isArray(entities)) return entities;
       if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
       const id = entities[0]!.id;

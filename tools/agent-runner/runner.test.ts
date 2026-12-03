@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, mkdir, writeFile, readFile, rm, access } from 'node:fs/promises';
@@ -115,31 +115,43 @@ if (tool === 'git') {
       }
     } else throw Error('Unexpected gh ' + args);
   } else throw Error('Unexpected gh ' + args);
-} else if (tool === 'codex' || tool === 'claude') {
+} else if (tool === 'codex' || tool === 'claude' || tool === 'agy') {
   if (d.launchFails || (tool === 'codex' && args.includes('--approve-for-me') && args.includes('--sandbox'))) {
     save(d);
     console.error('error: invalid CLI arguments');
     process.exit(2);
   }
-  let prompt = ''; for await (const chunk of process.stdin) prompt += chunk;
+  let raw = ''; for await (const chunk of process.stdin) raw += chunk;
+  let prompt = raw;
+  if (tool === 'agy') {
+    const parsed = JSON.parse(raw.trim());
+    if (parsed.event !== 'user' || typeof parsed.message?.content !== 'string') throw Error('Expected agy stream-json user message');
+    prompt = parsed.message.content;
+  }
   if (prompt.includes('の PM 巡回です')) {
     (d.managerPrompts ??= []).push(prompt);
     if (d.managerLog) { for (const line of d.managerLog) out(line); save(d); process.exit(1); }
-    out({type:'item.completed', item:{type:'agent_message',text:'PM報告: 次は #7。承認待ちを確認しました。'}});
+    if (tool === 'agy') out({event:'result', result:{status:'SUCCESS', response:'PM報告: 次は #7。承認待ちを確認しました。\n'}});
+    else out({type:'item.completed', item:{type:'agent_message',text:'PM報告: 次は #7。承認待ちを確認しました。'}});
     if (d.managerFails) process.exitCode = 1;
   } else {
     if (!prompt.includes('Issue #7')) throw Error('No prompt supplied via stdin');
     (d.workerPrompts ??= []).push(prompt);
     if (d.pushHead) d.remoteHead = d.pushHead;
     if (d.workerLog) { for (const line of d.workerLog) out(line); save(d); process.exit(1); }
-    out({type:'item.completed', item:{type:'agent_message', text:'テストとPR作成を進めています'}});
+    if (tool === 'agy') {
+      out({event:'init', init:{model:'gemini-4-carbon-low'}});
+      out({event:'step_update', step_update:{step_index:1, state:'ACTIVE', step_type:'agent_response', text_delta:'テストとPR作成を'}});
+      out({event:'step_update', step_update:{step_index:1, state:'DONE', step_type:'agent_response', text_delta:'進めています\n'}});
+      out({event:'result', result:{status:'SUCCESS', response:'テストとPR作成を進めています\n'}});
+    } else out({type:'item.completed', item:{type:'agent_message', text:'テストとPR作成を進めています'}});
     if (!d.workerFails) d.prs = [{number:9,state:'OPEN',isDraft:false,baseRefName:'main',headRefName:d.branch,headRefOid:'abc',mergeStateStatus:'CLEAN',reviewDecision:'',labels:[],closingIssuesReferences:[{number:7}],statusCheckRollup:[]}];
   }
 } else throw Error('Unexpected executable ' + tool);
 save(d);
-if ((tool === 'codex' || tool === 'claude') && d.workerFails) process.exitCode = 1;
+if ((tool === 'codex' || tool === 'claude' || tool === 'agy') && d.workerFails) process.exitCode = 1;
 `;
-  for (const tool of ['git', 'gh', 'codex', 'claude']) {
+  for (const tool of ['git', 'gh', 'codex', 'claude', 'agy']) {
     await writeFile(join(bin, tool), `#!${process.execPath}\n${script}`, { mode: 0o755 });
   }
   await writeFile(join(root, 'package.json'), '{"type":"module"}');
@@ -185,7 +197,10 @@ it('refunds pushed progress but counts idle runs and enforces the total limit', 
   expect((await f.load()).workerPrompts).toHaveLength(3);
 }, 20_000);
 
-it('warns in the terminal, state, and PM prompt when base code changes but cannot be swapped in', async () => {
+it.each([undefined, '1'])('warns in the terminal, state, and PM prompt when base code changes but cannot be swapped in (parent supervised=%s)', async (supervised) => {
+  // Reproduce #434 even when the test suite itself is not launched by the supervisor.
+  vi.stubEnv(SUPERVISED_ENV, supervised);
+  onTestFinished(() => { vi.unstubAllEnvs(); });
   const f = await fixture();
   await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', manager: { enabled: true } }));
   await f.update(d => { d.baseCode = 'new-file\ntree'; });
@@ -293,6 +308,43 @@ it('dry-run only reads; excludes other claims and unclosed dependencies', async 
   expect(stdout).toContain('#8 skip');
   await expect(access(join(f.root, '.git'))).rejects.toThrow();
   expect((await f.load()).calls.every(call => !call.some(arg => ['edit', 'comment', 'exec', 'merge'].includes(arg)))).toBe(true);
+});
+
+it('does not claim a ready owner task', async () => {
+  const f = await fixture();
+  await f.update(d => { d.issues[0]!.labels.push({ name: 'owner-task' }); });
+  expect((await f.run('--dry-run')).stdout).toContain('#7 skip');
+  await f.run();
+  expect((await f.state()).tasks).toHaveLength(0);
+  expect((await f.load()).issues[0]!.comments).toHaveLength(0);
+});
+
+it('notifies once when an owner task dependency closes without changing its status', async () => {
+  const f = await fixture();
+  await f.update(d => {
+    d.issues[0]!.body = 'Depends on: #8';
+    d.issues[0]!.labels = [{ name: 'status:blocked' }, { name: 'owner-task' }];
+    d.issues.push({ ...d.issues[0]!, number: 8, body: '', state: 'CLOSED', labels: [], comments: [] });
+  });
+  await f.run();
+  await f.run();
+  const item = (await f.load()).issues[0]!;
+  expect(item.labels).toEqual([{ name: 'status:blocked' }, { name: 'owner-task' }]);
+  expect(item.comments).toEqual([expect.objectContaining({ body: expect.stringContaining('依存先（#8）がすべて閉じました') })]);
+  expect((await f.state()).tasks).toHaveLength(0);
+});
+
+it('holds an already claimed owner task without launching or resuming a worker', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.update(d => { d.issues[0]!.labels.push({ name: 'owner-task' }); });
+  await f.run();
+  await f.run();
+  const data = await f.load();
+  expect((await f.state()).tasks[0]).toMatchObject({ phase: 'blocked', attempts: 0 });
+  expect(data.workerPrompts ?? []).toHaveLength(0);
+  expect(data.issues[0]!.labels).toContainEqual({ name: 'status:blocked' });
+  expect(data.issues[0]!.comments.filter(c => c.body.includes('owner-task は所有者の作業'))).toHaveLength(1);
 });
 
 it('ignores outside claims and cancellations while keeping the runner claim across polls', async () => {
@@ -903,3 +955,71 @@ it('npm run agents restarts the runner after it swaps itself in, then stops with
   expect(data.workerPrompts).toHaveLength(1); // The restarted runner did the tick's work.
   expect((await f.state()).tasks[0]).toMatchObject({ attempts: 1 });
 }, 20_000);
+
+
+it('reports missing pull_request CI after 15 minutes once per head and resumes when it appears', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  await f.update(d => { d.runs = [{ headSha: 'abc', event: 'workflow_dispatch', status: 'completed', conclusion: 'success' }]; });
+  await f.run();
+  const notices = async () => (await f.load()).issues[0]!.comments.filter(c => c.body.includes('agent-runner-missing-pr-ci:'));
+  expect(await notices()).toHaveLength(0);
+  await f.updateState(d => { d.tasks[0].missingPrCi.since = Date.now() - 15 * 60_000; });
+  expect((await f.run()).stdout).toContain('15分以上');
+  await f.run(); // persisted observation and trusted comment deduplicate across restarts
+  expect(await notices()).toHaveLength(1);
+  expect((await notices())[0]!.body).toContain('workflow_dispatch');
+  expect((await f.run('--report')).stdout).toContain('missingPrCi');
+  await f.update(d => { d.prs[0]!.headRefOid = 'next'; });
+  await f.run();
+  expect((await f.state()).tasks[0].missingPrCi.headSha).toBe('next');
+  expect(await notices()).toHaveLength(1);
+  await f.update(d => { d.prs[0]!.isDraft = true; });
+  await f.run();
+  expect((await f.state()).tasks[0].missingPrCi).toBeUndefined();
+  await f.update(d => {
+    d.prs[0]!.isDraft = false;
+    d.prs[0]!.headRefOid = 'abc';
+    d.prs[0]!.statusCheckRollup = [{ name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+    d.runs = [{ headSha: 'abc', event: 'pull_request', status: 'completed', conclusion: 'success' }];
+  });
+  await f.run();
+  expect((await f.load()).calls.some(call => call[2] === 'merge')).toBe(true);
+}, 30_000);
+
+it('runs agy for worker, PM, and quota/pre-work failure handling', async () => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({
+    repo: 'owner/repo',
+    agent: 'agy',
+    agentArgs: ['--model', 'gemini-4-neon-high', '--dangerously-skip-permissions'],
+    manager: { enabled: true, agent: 'agy', agentArgs: ['--model', 'gemini-4-carbon-low'] },
+  }));
+  const pm = await f.run();
+  expect(pm.stdout).toContain('[PM]');
+  expect((await f.load()).calls.find(call => call[0] === 'agy')).toContain('--input-format');
+  expect(await readFile(join(f.root, '.git', 'agent-runner', 'manager-latest.md'), 'utf8')).toContain('PM報告');
+  await f.run(); // Claim #7.
+  await f.update(d => {
+    d.workerLog = [JSON.stringify({ event: 'result', result: { status: 'ERROR', error: 'RESOURCE_EXHAUSTED: quota exceeded. Reset after 2h30m' } })];
+  });
+  const limited = await f.run();
+  expect(limited.stdout).toContain('agy の使用量の上限');
+  const limitedState = await f.state();
+  expect(limitedState.runs).toBe(0);
+  expect(limitedState.limits.agy).toMatchObject({ kind: 'quota' });
+  expect(limitedState.limits.agy.until).toBeGreaterThan(Date.now() + 2 * 3600_000);
+  await f.updateState(d => { d.limits.agy.until = Date.now() - 1; });
+  await f.update(d => {
+    d.workerLog = [JSON.stringify({ event: 'result', result: { status: 'ERROR', error: 'invalid model selection' } })];
+  });
+  const preWork = await f.run();
+  expect(preWork.stdout).toContain('agy が作業前に失敗');
+  expect((await f.state()).limits.agy).toMatchObject({ kind: 'failure' });
+  await f.updateState(d => { d.limits.agy.until = Date.now() - 1; });
+  await f.update(d => { delete d.workerLog; });
+  const ok = await f.run();
+  expect(ok.stdout).toContain('テストとPR作成を進めています');
+  expect((await f.load()).prs).toHaveLength(1);
+});

@@ -55,3 +55,50 @@ describe("committed runtime state", () => {
     expect(restoreOrInitialize(fake, () => { throw Error("initial values used"); })).toEqual(sample());
   });
 });
+
+it("reads a legacy inline index and migrates on the next changed commit", () => {
+  const fake = new Fake();
+  fake.values.set("je2be:state:commit", JSON.stringify({version: 1, generation: 1, entries: [
+    {kind: "score", id: "points", generation: 1, slot: 0, chunks: 1},
+  ]}));
+  fake.values.set("je2be:state:1:0:0", '[["alice",-42]]');
+  const state = restoreState(fake)!;
+  expect(state.scores.get("alice", "points")).toBe(-42);
+  state.scores.set("alice", "points", 5);
+  commitState(fake, state);
+  expect(JSON.parse(fake.get("je2be:state:commit")!)).toEqual({version: 2, generation: 2, chunks: 1});
+  expect(restoreState(fake)).toEqual(state);
+});
+
+it("keeps the previous 600-objective commit when index writes or the marker fail", () => {
+  const fake = new Fake(), state = new RuntimeState();
+  for (let i = 0; i < 600; i++) state.scores.addObjective(`o${i}`);
+  commitState(fake, state);
+  const before = new Map(fake.values);
+  expect(JSON.parse(fake.get("je2be:state:commit")!).chunks).toBeGreaterThan(1);
+  expect([...fake.values.values()].every(v => Buffer.byteLength(v) <= 32767)).toBe(true);
+  const set = fake.set.bind(fake);
+  state.scores.set("alice", "o0", 7);
+  for (const failedKey of ["je2be:state:index:2:1", "je2be:state:commit"]) {
+    fake.set = (key, value) => {
+      if (key === failedKey) throw Error("capacity");
+      set(key, value);
+    };
+    expect(() => commitState(fake, state)).toThrow("capacity");
+    expect(fake.get("je2be:state:commit")).toBe(before.get("je2be:state:commit"));
+    expect(restoreState(fake)?.scores.get("alice", "o0")).toBeUndefined();
+  }
+  fake.set = set;
+  commitState(fake, state);
+  expect(restoreState(fake)).toEqual(state);
+  expect([...fake.values.keys()].some(k => k.startsWith("je2be:state:index:1:"))).toBe(false);
+});
+
+it("rejects missing index fragments and mismatched index generations", () => {
+  const fake = new Fake(); commitState(fake, sample());
+  const key = "je2be:state:index:1:0", original = fake.get(key)!;
+  fake.set(key, undefined);
+  expect(() => restoreState(fake)).toThrow("missing state index chunk 1/0");
+  fake.set(key, original.replace('"generation":1', '"generation":2'));
+  expect(() => restoreState(fake)).toThrow("state index generation mismatch");
+});

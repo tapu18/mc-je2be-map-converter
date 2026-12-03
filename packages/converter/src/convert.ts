@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type Datapacks, type ItemMapping, type MappingTables, type ObjectiveScores, type NbtTag, type RuntimeChain } from "@je2be/core";
+import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type Datapacks, type ItemMapping, type MappingTables, type ObjectiveScores, type NbtTag, type RuntimeChain } from "@je2be/core";
 import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
@@ -81,11 +81,8 @@ function stableUuid(seed: string): string {
 export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures): void {
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
-  const targets = new Map<string, number>();
-  for (const {bedrockId} of items) targets.set(bedrockId, (targets.get(bedrockId) ?? 0) + 1);
-  // Script ItemStack cannot reverse-map Bedrock auxiliary data. Omit ambiguous target IDs.
-  const itemIds = items.filter(item => !item.data && targets.get(item.bedrockId) === 1).map(item => [item.javaId, item.bedrockId]);
-  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.criterion ? [o.criterion] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
+  const itemIds = scriptItemMappings(items);
+  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.criterion ? [o.criterion, ...(o.criterion === "trigger" ? [o.enabled ?? []] : [])] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
   const scriptsDir = fileURLToPath(new URL("../../runtime-host/pack/scripts/", import.meta.url));
   const files = ["main.js"];
   const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + data;
@@ -103,7 +100,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
           { type: "script", language: "javascript", uuid: stableUuid(`module:${script}:${datapackData}:${storageData}`), version, entry: "scripts/main.js" },
           ...(lecterns?.assets.size ? [{ type: "data", uuid: stableUuid(`structures:${uuid}`), version }] : []),
         ],
-        dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }],
+        dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: "2.0.0" }],
       },
       null,
       2,

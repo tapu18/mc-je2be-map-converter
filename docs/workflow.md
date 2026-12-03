@@ -2,7 +2,7 @@
 
 複数のAIエージェントが並行して開発し、人は判断と実機確認を担う。作業の正本は GitHub の Issue と PR で、リポジトリ内の文書は設計（`design.md`）と実測した事実（`findings.md`）を持つ。
 
-定期巡回で Codex / Claude Code を起動する管理プログラムは [agent-runner.md](agent-runner.md) を参照。`npm run agents -- --dry-run` で候補を確認できる。
+定期巡回で Codex / Claude Code / Antigravity CLI を起動する管理プログラムは [agent-runner.md](agent-runner.md) を参照。`npm run agents -- --dry-run` で候補を確認できる。
 
 ## 役割
 
@@ -54,6 +54,7 @@
 
 1. `gh pr create` で PR を出す。本文に `Closes #<番号>` を書く（テンプレートあり）。
 2. CI の `check` と、実機テストの選択・結果を集約する `servers / result` が通るのを待つ。待つときは `tools/wait-pr-ci.sh <PR番号>` を使う（push 直後に実行が未登録のことがあるため、#28）。失敗したら直す。
+   - head に対する `pull_request` の CI と、空でない成功済みチェックが必要。手動の `workflow_dispatch` の成功はマージの条件にならない。CI が登録されない場合は Actions を確認し、担当 worker または所有者が必要に応じて PR を閉じて開き直してから、再び待つ。管理プログラムは観測開始から15分以上未登録の ready PR を Issue と巡回ログに報告する（head 更新で計時をリセット）。
 3. マージの条件：
    - CI が通っている
    - Issue の完了条件を満たしている

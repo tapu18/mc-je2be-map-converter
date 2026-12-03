@@ -1,3 +1,5 @@
+import { itemCommands } from "./item-command.ts";
+import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import type { EventCriterion } from "../../core/src/runtime/scores.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
@@ -75,6 +77,7 @@ export type SessionOptions = {
    * `unsupported command`, which stops the function. Warns once per line. Command-block chains keep their own routing.
    */
   failUndelegated?: boolean;
+  clickForm?: FormPresenter;
   warn?: (message: string) => void;
   itemIds?: readonly (readonly [string, string])[];
   lecternIds?: readonly (readonly [string, string])[];
@@ -185,9 +188,30 @@ function placeSign(dimension: string, position: [number, number, number], sign: 
 
 function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, nativeBlockConditions: () => boolean): ExecutionHost {
   const items = entityItems(options.itemIds ?? []);
+  const executeItem = itemCommands(options.itemIds ?? [], id => world.getDimension(bedrockDimension(id)));
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
   return {
     placeSign,
+    itemCommand: operation => {
+      const result = attempt(() => executeItem(operation));
+      return result.ok ? result.value : {success: false, error: result.error.message};
+    },
+    random: Math.random,
+    entityPredicateFlag: (id, flag) => {
+      const result = attempt(() => {
+        const e = world.getEntity(id);
+        if (!e?.isValid) return undefined;
+        switch (flag) {
+          case "is_on_ground": return e.isOnGround;
+          case "is_on_fire": return !!e.getComponent("minecraft:onfire");
+          case "is_sneaking": return e.isSneaking;
+          case "is_sprinting": return e.isSprinting;
+          case "is_swimming": return e.isSwimming;
+          case "is_baby": return !!e.getComponent("minecraft:is_baby");
+        }
+      });
+      return result.ok ? result.value : undefined;
+    },
     matchBlock: (dimension, [x, y, z], predicate) => {
       const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})
         ?.matches(predicate.id, predicate.states));
@@ -268,6 +292,10 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
         const written = attempt(() => store(value));
         return written.ok ? written.value : {success: false, error: written.error.message};
       };
+    },
+    isBlockLoaded: (dimension, [x, y, z]) => {
+      const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z}));
+      return result.ok && result.value !== undefined;
     },
     // Core block conditions need Java IDs and states, including block entity data.
     get nativeBlockConditions() { return nativeBlockConditions(); },
@@ -352,6 +380,14 @@ export class RuntimeSession {
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
     }, options, () => this.chainCommands !== undefined);
+    const forms = new ClickForms(this, options.clickForm);
+    state.host.showClickText = (ir, context) => {
+      if (this.restricted) {
+        this.queueChain(() => { this.execute(ir, context); });
+        return {success: true, result: 1};
+      }
+      return forms.display(ir, context);
+    };
   }
   get isConsistent(): boolean { return this.consistent; }
   /**

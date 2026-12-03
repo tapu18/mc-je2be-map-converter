@@ -1,0 +1,106 @@
+{
+  "idle": [
+    [0,"action"],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",null]
+  ],
+  "inventory": [
+    [0,"action"],
+    [0,"inventory","Hotbar",3,null,["minecraft:emerald",2],["minecraft:emerald",2],null,null],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",null]
+  ],
+  "pulse": [
+    [0,"action"],
+    [0,"inventory","Hotbar",3,["minecraft:emerald",2],["minecraft:diamond",1],["minecraft:emerald",2],null,null],
+    [0,"inventory","Hotbar",3,["minecraft:diamond",1],["minecraft:emerald",2],["minecraft:emerald",2],null,null],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",null]
+  ],
+  "locationPulse": [
+    [0,"action"],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",null]
+  ],
+  "location": [
+    [0,"action"],
+    [1,"sample",true,"minecraft:overworld","minecraft:emerald_block","minecraft:plains",null]
+  ],
+  "stick": [
+    [0,"action"],
+    [0,"accepted",true],
+    [0,"use",["minecraft:stick",1]],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:stick",1]]
+  ],
+  "bow": [
+    [0,"action"],
+    [0,"accepted",false],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:bow",1]],
+    [6,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:bow",1]],
+    [6,"stop-action"],
+    [7,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:bow",1]]
+  ],
+  "foodAbort": [
+    [0,"action"],
+    [0,"accepted",true],
+    [0,"use",["minecraft:apple",2]],
+    [0,"start",["minecraft:apple",2],32],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:apple",2]],
+    [6,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:apple",2]],
+    [6,"stop-action"],
+    [6,"release",["minecraft:apple",2],26],
+    [6,"stop",["minecraft:apple",2],26],
+    [7,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:apple",2]]
+  ],
+  "food": [
+    [0,"action"],
+    [0,"accepted",true],
+    [0,"use",["minecraft:apple",2]],
+    [0,"start",["minecraft:apple",2],32],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:apple",2]],
+    [32,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:apple",1]],
+    [32,"complete",["minecraft:apple",2],0,["minecraft:apple",1]],
+    [32,"stop",["minecraft:apple",2],0],
+    [32,"inventory","Hotbar",0,["minecraft:apple",2],["minecraft:apple",1],["minecraft:apple",1],null,null],
+    [33,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:apple",1]]
+  ],
+  "interactCow": [
+    [0,"action"],
+    [0,"accepted",true],
+    [0,"inventory","Hotbar",0,["minecraft:wheat",2],["minecraft:wheat",1],["minecraft:wheat",1],null,null],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:wheat",1]]
+  ],
+  "interactCustom": [
+    [0,"action"],
+    [0,"accepted",true],
+    [0,"custom-click","probe:interaction"],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:wheat",1]]
+  ],
+  "attackCow": [
+    [0,"action"],
+    [0,"hurt-before","minecraft:cow","entityAttack",5,true,null],
+    [0,"accepted",true],
+    [0,"hit","minecraft:cow"],
+    [0,"hurt-after","minecraft:cow","entityAttack",5,true,null],
+    [0,"inventory","Hotbar",0,["minecraft:wooden_sword",1],["minecraft:wooden_sword",1],["minecraft:wooden_sword",1],0,1],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:wooden_sword",1]]
+  ],
+  "attackCustom": [
+    [0,"action"],
+    [0,"hurt-before","probe:interaction","entityAttack",5,true,null],
+    [0,"accepted",true],
+    [0,"hit","probe:interaction"],
+    [0,"inventory","Hotbar",0,["minecraft:wooden_sword",1],["minecraft:wooden_sword",1],["minecraft:wooden_sword",1],1,2],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:wooden_sword",1]]
+  ],
+  "scriptDamage": [
+    [0,"action"],
+    [0,"hurt-before","minecraft:cow","none",1,false,null],
+    [0,"accepted",true],
+    [0,"hurt-after","minecraft:cow","none",1,false,null],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:wooden_sword",1]]
+  ],
+  "projectile": [
+    [0,"action"],
+    [1,"hurt-before","minecraft:cow","projectile",4,true,"minecraft:arrow"],
+    [1,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:wooden_sword",1]],
+    [1,"hurt-after","minecraft:cow","projectile",4,true,"minecraft:arrow"],
+    [2,"sample",false,"minecraft:overworld","minecraft:stone","minecraft:plains",["minecraft:wooden_sword",1]]
+  ]
+}
