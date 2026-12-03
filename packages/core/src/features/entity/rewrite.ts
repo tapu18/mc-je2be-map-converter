@@ -44,6 +44,7 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
   if (arg(nodes, "nbt")) return ed.unsupported("summon の NBT はランタイムで扱う（未実装）");
   const entity = arg(nodes, "entity");
   if (entity?.value?.kind !== "resource") return;
+  if (entity.value.id === "minecraft:marker") return ed.unsupported("marker の召喚はランタイムで扱う");
   if (UNSUMMONABLE.has(entity.value.id)) return ed.unsupported(`BE で召喚できない種類 ${entity.value.id}`);
   const type = bedrockEntityType(entity.value.id);
   if (!type) return ed.unsupported(`BE に対応のない召喚エンティティ ${entity.value.id}`);

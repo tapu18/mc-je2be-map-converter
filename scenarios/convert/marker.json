@@ -1,0 +1,236 @@
+{
+  "description": "保存済みと召喚した marker の型・タグ・data・削除を Java 正解と照合する。x=2 はランタイム、x=6 はネイティブのチェーン（#500）。",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add ok dummy",
+    "summon marker 12.25 -50 12.75 {Tags:[\"saved\"],UUID:[I;500,2,3,4],data:{value:17s}}",
+    "summon minecraft:marker 28.25 -50 28.75 {Tags:[\"native\"],data:{value:41b}}"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "summon marker 20.25 -50 20.75 {Tags:[\"summoned\"],data:{value:23s,nested:{value:7b},big:9007199254740993L}}",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score saved ok run data get entity @e[type=marker,tag=saved,limit=1] data.value"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score summoned ok run data get entity @e[type=minecraft:marker,tag=summoned,limit=1] data.value"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score nested ok run data get entity @e[type=marker,tag=summoned,limit=1] data.nested.value"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "data modify entity @e[type=marker,tag=summoned,limit=1] data.value set value 31s"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score updated ok run data get entity @e[type=marker,tag=summoned,limit=1] data.value"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=marker,tag=summoned] at @s run setblock ~ ~-1 ~ gold_block"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=marker,tag=summoned] at @s if block ~ ~-1 ~ gold_block run scoreboard players set context ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "kill @e[type=marker,tag=saved]"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "kill @e[type=minecraft:marker,tag=summoned]"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless entity @e[type=marker,tag=saved] unless entity @e[type=marker,tag=summoned] run scoreboard players set killed ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon minecraft:marker 24 -50 24"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if entity @e[type=marker,tag=!native] run scoreboard players set bare ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set done ok 1"
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "tag @e[type=marker,tag=native] add native_selected",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:marker,tag=native_selected] at @s run setblock ~ ~-1 ~ diamond_block"
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "kill @e[type=marker,tag=native_selected]"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "blocks": [
+      {
+        "to": [
+          20,
+          -51,
+          20
+        ],
+        "from": [
+          20,
+          -51,
+          20
+        ]
+      },
+      {
+        "to": [
+          28,
+          -51,
+          28
+        ],
+        "from": [
+          28,
+          -51,
+          28
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "blocks"
+  ]
+}

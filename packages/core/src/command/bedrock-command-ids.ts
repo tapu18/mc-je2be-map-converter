@@ -30,12 +30,14 @@ const ENTITY_ALIASES = new Map([
 ]);
 
 export function bedrockEntityType(javaId: string): string | undefined {
+  if (javaId === "minecraft:marker") return "je2be:marker";
   if (!javaId.startsWith("minecraft:")) return undefined;
   const id = javaId.slice("minecraft:".length);
   return ENTITY_ALIASES.get(id) ?? (ENTITY_TYPES.has(id) ? id : undefined);
 }
 
 const JAVA_ENTITY_IDS = new Map([
+  ["je2be:marker", "minecraft:marker"],
   ...Array.from(ENTITY_ALIASES, ([java, bedrock]) => [`minecraft:${bedrock}`, `minecraft:${java}`] as const),
   ["minecraft:villager_v2", "minecraft:villager"],
   ["minecraft:zombie_villager_v2", "minecraft:zombie_villager"],

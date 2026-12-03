@@ -1,10 +1,10 @@
 import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
-import { nbt, type NbtTag } from "../../nbt/nbt.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { parseSnbt } from "../../command/snbt.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = ["CustomName", "Tags", "Fire", "OnGround", "Invisible"] as const;
+export const entityFields = ["CustomName", "Tags", "Fire", "OnGround", "Invisible", "data"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -13,6 +13,7 @@ export interface EntityFieldUpdate {
   tags?: string[];
   fire?: number;
   invisible?: boolean;
+  data?: NbtCompound;
 }
 
 const unavailable = new Map([
@@ -38,6 +39,7 @@ export function entityFieldRejection(key: string, write: boolean): string | unde
 }
 
 export function entityFieldPath(key: EntityField, parts: readonly NbtPathNode[], write: boolean): boolean {
+  if (key === "data") return true;
   if (!parts.length) return true;
   if (key === "CustomName") return !write;
   return key === "Tags" && parts.length === 1 && (parts[0]?.kind === "index" || parts[0]?.kind === "all");
@@ -105,7 +107,10 @@ export function updateEntityField(
     : removeNbtPath(root, path);
   if (!changed) return 0;
   const next = root.value.get(key);
-  if (key === "CustomName") {
+  if (key === "data") {
+    if (next && next.type !== "compound") return "data: expected a compound";
+    update.data = next ?? nbt.compound({});
+  } else if (key === "CustomName") {
     if (!next) {
       update.name = {display: ""};
       return changed;

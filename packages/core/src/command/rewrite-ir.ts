@@ -49,7 +49,7 @@ export type RewriteResult =
   | { status: "invalid"; message: string; position: number };
 
 /** Java だけにあるエンティティ（BE に同じ種類がない）。代替エンティティは design.md 5.8 */
-const JAVA_ONLY_ENTITIES = new Set(["marker", "interaction", "text_display", "block_display", "item_display"].map((s) => `minecraft:${s}`));
+const JAVA_ONLY_ENTITIES = new Set(["interaction", "text_display", "block_display", "item_display"].map((s) => `minecraft:${s}`));
 
 const DIMENSIONS: Record<string, string> = {
   "minecraft:overworld": "overworld",

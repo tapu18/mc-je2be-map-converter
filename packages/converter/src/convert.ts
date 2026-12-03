@@ -89,6 +89,8 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   const uuid = stableUuid(`pack:${script}:${datapackData}:${storageData}`);
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
+  mkdirSync(join(dir, "entities"), {recursive: true});
+  cpSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), join(dir, "entities", "marker.json"));
   const version = [0, 1, 0];
   writeFileSync(
     join(dir, "manifest.json"),
@@ -98,7 +100,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
         header: { name: "je2be init", description: "Java ワールドのエンティティとスコアを復元する（je2be が生成）", uuid, version, min_engine_version: [1, 26, 60] },
         modules: [
           { type: "script", language: "javascript", uuid: stableUuid(`module:${script}:${datapackData}:${storageData}`), version, entry: "scripts/main.js" },
-          ...(lecterns?.assets.size ? [{ type: "data", uuid: stableUuid(`structures:${uuid}`), version }] : []),
+          { type: "data", uuid: stableUuid(`entities:${uuid}`), version },
         ],
         dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: "2.0.0" }],
       },

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { deserialize, serialize } from "node:v8";
 import { expect, it } from "vitest";
 import {
-  CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand,
+  advanceScheduledTick, CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand,
   MappingLookup, nbt, nbtToPlain, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity,
 } from "@je2be/core";
@@ -45,6 +45,14 @@ class FakeHost implements ExecutionHost {
   }
 
   entities() { return this.candidates; }
+
+  summonMarker(dimension: string, position: Position, initial: import("@je2be/core").NbtCompound) {
+    const data = nbtToPlain(initial) as {Tags?: string[]; Rotation?: Rotation; Motion?: Position; UUID?: [number, number, number, number]};
+    this.candidates.push({id: `entity-${this.nextEntityId++}`, type: "minecraft:marker", tags: data.Tags ?? [],
+      position, dimension, rotation: data.Rotation ?? [0, 0], eyeHeight: 0,
+      ...(data.Motion && {motion: data.Motion}), ...(data.UUID && {uuid: data.UUID})});
+    return {success: true, result: 1} as const;
+  }
 
   // Java gives every entity a Motion; summoned fixtures default to rest.
   entityMotion(id: string) { const entity = this.candidates.find(entity => entity.id === id); return entity && (entity.motion ?? [0, 0, 0]); }
@@ -261,6 +269,10 @@ it.each(scenarioIds)("%s matches the recorded Java state through CommandIR", id 
   for (const line of scenario.setup) expect(run(line), line).toMatchObject({success: true});
   loadDatapack();
   for (const [index, action] of scenario.actions.entries()) {
+    if ("ticks" in action) {
+      for (let tick = 0; tick < action.ticks; tick++) advanceScheduledTick(state, undefined, source);
+      continue;
+    }
     if ("restart" in action) {
       // The saved entity list carries the traversal order and IDs used by the scoreboard.
       const world = {
@@ -437,7 +449,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
   for (const [line, reason] of Object.entries(rejected)) {
     const result = run(line);
     expect(result, line).toMatchObject({success: false});
-    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.startsWith("entity NBT path") ? "; readable keys are Pos, Rotation, Motion, UUID, Dimension, CustomName, Tags, Fire, OnGround, Invisible" : ""}`);
+    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.startsWith("entity NBT path") ? "; readable keys are Pos, Rotation, Motion, UUID, Dimension, CustomName, Tags, Fire, OnGround, Invisible, data" : ""}`);
     expect(evaluatesInRuntime(parse(line)), line).toBe(false);
   }
   // A rejected line stops its function like other unsupported commands.

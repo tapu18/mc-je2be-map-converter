@@ -58,6 +58,9 @@
       "run": "execute if score #return result matches 8 run function m2:calls/fail"
     },
     {
+      "ticks": 20
+    },
+    {
       "run": "summon minecraft:marker 13 -60 8 {Tags:[\"worker\",\"far\"]}"
     },
     {
@@ -94,8 +97,5 @@
   "requiredObservations": [
     "scores.result",
     "storage.m2:calls"
-  ],
-  "knownDiffs": {
-    "storage.m2:calls.executors": "marker は BE にない Java 専用のエンティティで、変換器が summon を未対応として拒否する（代替エンティティは #383）。marker を実行者にする関数が一度も動かず、executors が空になる。"
-  }
+  ]
 }

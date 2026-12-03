@@ -31,7 +31,8 @@ describe("selector rewrite", () => {
     expect(sel("@e[limit=1,sort=random]")).toMatchObject({ ok: false });
     expect(sel("@e[team=red]")).toMatchObject({ ok: false });
     expect(sel("@e[nbt={a:1b}]")).toMatchObject({ ok: false, message: expect.stringContaining("ランタイム") });
-    expect(sel("@e[type=minecraft:marker]")).toMatchObject({ ok: false });
+    expect(sel("@e[type=minecraft:marker]")).toMatchObject({ ok: true, value: "@e[type=je2be:marker]" });
+    expect(sel("@e[type=!marker,tag=probe]")).toMatchObject({ ok: true, value: "@e[type=!je2be:marker,tag=probe]" });
     expect(sel("@e[type=#minecraft:skeletons]")).toMatchObject({ ok: false });
   });
 });
