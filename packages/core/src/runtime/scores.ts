@@ -28,17 +28,21 @@ export function eventCriterion(criterion: string | undefined): EventCriterion | 
 export class Scoreboard {
   readonly objectives = new Map<string, Map<string, number>>();
 
+  readonly triggers = new Map<string, Set<string>>();
+
   readonly eventCriteria = new Map<string, EventCriterion>();
 
   addObjective(name: string, criterion?: string): boolean {
     if (this.objectives.has(name)) return false;
     this.objectives.set(name, new Map());
+    if (criterion === "trigger") this.triggers.set(name, new Set());
     const event = eventCriterion(criterion);
     if (event) this.eventCriteria.set(name, event);
     return true;
   }
 
   removeObjective(name: string): boolean {
+    this.triggers.delete(name);
     this.eventCriteria.delete(name);
     return this.objectives.delete(name);
   }
@@ -53,7 +57,8 @@ export class Scoreboard {
 
   /** Remove the holder's scores and return how many were removed. Java reports success either way. */
   reset(holder: string, objective?: string): number {
-    if (objective !== undefined) return this.objectives.get(objective)?.delete(holder) ? 1 : 0;
+    if (objective !== undefined) { this.triggers.get(objective)?.delete(holder); return this.objectives.get(objective)?.delete(holder) ? 1 : 0; }
+    for (const enabled of this.triggers.values()) enabled.delete(holder);
     let count = 0;
     for (const scores of this.objectives.values()) if (scores.delete(holder)) count++;
     return count;

@@ -9,6 +9,21 @@ export const scoreRuntime = {
   assess: assessScore,
   execute(state: RuntimeState, ir: CommandIR, context: ExecutionContext): ExecutionResult {
     let command = ir.command!;
+    if (command.name === "trigger") {
+      const player = state.host?.entities().find(e => e.id === context.executor && e.type === "minecraft:player");
+      const objective = command.nodes[0]?.value;
+      if (!player || !objective || !("value" in objective) || typeof objective.value !== "string") return {success: false, error: "trigger requires player and objective"};
+      const holder = scoreHolder(player), id = objective.value;
+      const enabled = state.scores.triggers.get(id);
+      const old = state.scores.get(holder, id);
+      if (!enabled?.has(holder) || old === undefined) return {success: false, error: "trigger not enabled"};
+      const amount = command.nodes[2]?.value;
+      const value = amount?.kind === "number" ? amount.value : 1;
+      const result = command.nodes[1]?.name === "set" ? value : (old + value) | 0;
+      if (!state.scores.set(holder, id, result)) return {success: false, error: "invalid trigger value"};
+      enabled.delete(holder);
+      return {success: true, result};
+    }
     const source = command.nodes.find(node => node.name === "source");
     if (source?.value?.kind === "selector") {
       const target = entityTarget(source.value);
@@ -34,9 +49,13 @@ export const scoreRuntime = {
       const holder = scoreHolder(entity);
       const nodes = command.nodes.map(arg => arg === node ? {...arg, value: {kind: "name" as const, value: holder}} : arg);
       const result = executeScoreCommand(state.scores, {...command, nodes});
-      if (!result.success) return result;
+      if (!result.success) {
+        if (command.nodes[1]?.name === "enable") continue;
+        return result;
+      }
       total = (total + result.result) | 0;
     }
+    if (!total && command.nodes[1]?.name === "enable") return {success: false, error: "no triggers enabled"};
     return {success: true, result: total};
   },
 };

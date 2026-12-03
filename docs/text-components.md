@@ -29,7 +29,8 @@
 | `keybind`・`object` | unsupported | BE の rawtext にない |
 | 色の名前・`bold`・`italic`・`underlined`・`strikethrough`・`obfuscated` | `§` の書式コード | 見た目の一致は未確認 |
 | 16 進の色 | 16 色のうち近い色の `§` コード。警告 | BE の rawtext に 16 進の色はない |
-| `click_event`・`hover_event`（旧 `clickEvent`・`hoverEvent`）・`insertion`・`font`・`shadow_color` | 落として警告 | BE にない。クリック・ホバーの再現は #178・#184 |
+| `click_event`（旧 `clickEvent`） | tellraw はチャット＋フォームへ変換（#416） | 静的ラベルの `trigger`・`function`・`setblock`・`execute`。未対応操作はレポート。看板は #589 |
+| `hover_event`（旧 `hoverEvent`）・`insertion`・`font`・`shadow_color` | 落として警告 | BE にない。ホバーの再現は #184 |
 
 集計中に見つけた不具合を直した：型の混ざったリスト（SNBT では文字列の要素が `{"": …}` に包まれる）の先頭が文字列のとき、その文字列を落とし「未知のキー ''」と警告していた。26.3 の文法で読んだ場合、この修正で rawtext が変わる行は 68 行・4 作品（`return run` の先を除く）。`return run tellraw …` の 105 行も、テキストのコマンドとして数えるようにした。
 

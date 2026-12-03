@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import AdmZip from "adm-zip";
-import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, normalizeCommandIR, prepareSignPlacement, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
+import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
@@ -120,6 +120,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             if (line.startsWith("$")) {
               const template = compileMacroTemplate(parser, line, grammar.version);
               if (template.ok) {
+                if (textCommandPlan(template.ir)?.profile.styles.has("click")) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "click event unsupported", command: line, error: "マクロ内のクリック選択肢は変換時に固定できない"});
                 const selectorRejection = entitySelectorNbtRejection(template.ir);
                 if (selectorRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});
                 lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: template.ir }));
@@ -140,6 +141,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               valid = false;
               continue;
             }
+            if (nativeContext) for (const error of prepareClickText(normalized.ir, nativeContext)) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "click event unsupported", command: line, error});
             const sign = nativeContext && prepareSignPlacement(normalized.ir, nativeContext);
             if (sign && "placement" in sign) {
               for (const warning of sign.warnings) diagnostics.push({

@@ -1,3 +1,4 @@
+import { profileText } from "../features/text/components.ts";
 // Java のコマンドを BE のコマンドに書き換える（design.md 5.3・5.4、#62）。
 // パースした節の位置を使って、元の文字列のうち変える必要のある部分だけを差し替える。
 // 書き換えられるコマンドの形は COMMANDS と EXECUTE_STEPS に列挙したものだけで、それ以外は unsupported として返す
@@ -487,6 +488,12 @@ function rewrite(source: string, ctx: RewriteContext, terminalOnly: boolean): Re
       return { status: "unsupported", issues: [{ severity: "unsupported", message: `${reason}（${start}–${end}文字目）` }] };
     }
     ir = normalized.ir;
+  }
+  if (!terminalOnly) {
+    let textIR = ir;
+    while (textIR.command?.run) textIR = textIR.command.run;
+    const text = textIR.command?.name === "tellraw" && textIR.command.nodes.find(n => n.value?.kind === "text")?.value;
+    if (text && text.kind === "text" && profileText(text.value).styles.has("click")) return {status: "unsupported", issues: [{severity: "unsupported", message: "クリック付き tellraw はフォームを使うランタイムで実行する"}]};
   }
   const head = [...parsed.nodes].reverse().find(node => node.jump === "root") ?? parsed.nodes[0]!;
   if (terminalOnly) {

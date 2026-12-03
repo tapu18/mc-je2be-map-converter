@@ -96,7 +96,7 @@ world.afterEvents.worldLoad.subscribe(async () => {
  } catch (error) { console.warn("HOST_PROBE_ERROR " + String(error) + " " + error.stack); }
 });
 `);
-    writeFileSync(join(pack, "manifest.json"), JSON.stringify({ format_version: 2, header: { name: "host test", description: "host probe", uuid: "e5693acb-1af8-49b3-8a8a-126525bca607", version: [0, 1, 0], min_engine_version: [1, 26, 60] }, modules: [{ type: "script", language: "javascript", uuid: "6f6b1259-bf61-4f01-93b2-27ff5b28ad98", version: [0, 1, 0], entry: "scripts/probe.js" }], dependencies: [{ module_name: "@minecraft/server", version: "2.12.0-beta" }] }));
+    writeFileSync(join(pack, "manifest.json"), JSON.stringify({ format_version: 2, header: { name: "host test", description: "host probe", uuid: "e5693acb-1af8-49b3-8a8a-126525bca607", version: [0, 1, 0], min_engine_version: [1, 26, 60] }, modules: [{ type: "script", language: "javascript", uuid: "6f6b1259-bf61-4f01-93b2-27ff5b28ad98", version: [0, 1, 0], entry: "scripts/probe.js" }], dependencies: [{module_name: "@minecraft/server-ui", version: "2.0.0"}, { module_name: "@minecraft/server", version: "2.12.0-beta" }] }));
     for (let i = 0; i < 3; i++) {
       const bds = await BedrockServer.start({ behaviorPacks: [pack], tickingArea: false });
       try {
@@ -193,7 +193,7 @@ register("je2be", "native_delegate", test => {
       format_version: 2,
       header: {name: "native test", description: "native probe", uuid: "abe092b0-3457-4e73-b041-9024e6eee86b", version: [0, 1, 0], min_engine_version: [1, 26, 60]},
       modules: [{type: "script", language: "javascript", uuid: "ca21baf0-a8ad-4932-9210-3a9226b2f44d", version: [0, 1, 0], entry: "scripts/probe.js"}],
-      dependencies: [{module_name: "@minecraft/server", version: "2.12.0-beta"}, {module_name: "@minecraft/server-gametest", version: "1.0.0-beta"}],
+      dependencies: [{module_name: "@minecraft/server-ui", version: "2.0.0"}, {module_name: "@minecraft/server", version: "2.12.0-beta"}, {module_name: "@minecraft/server-gametest", version: "1.0.0-beta"}],
     }));
     for (let i = 0; i < 3; i++) {
       const bds = await BedrockServer.start({behaviorPacks: [pack]});

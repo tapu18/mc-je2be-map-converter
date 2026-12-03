@@ -22,7 +22,7 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
     const objective = text(nodes, "objective");
     if (!objective) return fail("unsupported objective");
     const criterion = text(nodes, "criteria");
-    if (op === "add" && (criterion === "dummy" || eventCriterion(criterion))) return scores.addObjective(objective, criterion) ? ok(1) : fail("objective exists");
+    if (op === "add" && (criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion))) return scores.addObjective(objective, criterion) ? ok(1) : fail("objective exists");
     if (op === "remove") return scores.removeObjective(objective) ? ok(1) : fail("unknown objective");
     return fail("unsupported objective operation");
   }
@@ -37,6 +37,12 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
     return ok(1);
   }
   if (!objective) return fail("missing objective");
+  if (op === "enable") {
+    const enabled = scores.triggers.get(objective);
+    if (!enabled || enabled.has(holder)) return fail("trigger enable failed");
+    if (scores.get(holder, objective) === undefined) scores.set(holder, objective, 0);
+    enabled.add(holder); return ok(1);
+  }
   if (op === "get") { const value = scores.get(holder, objective); return value === undefined ? fail("score missing") : ok(value); }
   if (op === "operation") {
     const source = text(nodes, "source"), sourceObjective = text(nodes, "sourceObjective"), operator = text(nodes, "operation");

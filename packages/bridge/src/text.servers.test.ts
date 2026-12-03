@@ -4,7 +4,7 @@
 // - BE の rawtext に移せない成分（nbt・keybind）は unsupported、落とす書式は警告になる
 // 見た目（色・書式が同じに見えるか）は比べない（層4、#114）。成分の頻度は docs/text-components.md。
 import { beforeAll, describe, expect, it } from "vitest";
-import { nbtTextRuntimeReason, rewriteCommand, type RewriteContext } from "@je2be/core";
+import { nbtTextRuntimeReason, rewriteNativeCommand, rewriteCommand, type RewriteContext } from "@je2be/core";
 import { loadRewriteContext } from "@je2be/converter";
 import { checkJavaSyntax, rewriteResources } from "./index.ts";
 import { withSimulatedPlayer } from "./simulated-player.ts";
@@ -85,7 +85,7 @@ describe("text components on BDS", () => {
 
   it("rewrites each kind and style, and BDS succeeds once for the one player", async () => {
     for (const [label, java, warnings] of CASES) {
-      const r = rewriteCommand(java, ctx);
+      const r = label === "click" ? rewriteNativeCommand(java, ctx) : rewriteCommand(java, ctx);
       expect(r, label).toMatchObject({ status: "rewritten" });
       if (r.status !== "rewritten") continue;
       expect(r.issues.map(i => i.message), label).toEqual(warnings.map(w => expect.stringContaining(w)));
@@ -100,7 +100,7 @@ describe("text components on BDS", () => {
       const counts: Record<string, unknown> = {};
       const expected: Record<string, unknown> = {};
       for (const [label, java] of CASES) {
-        const r = rewriteCommand(java, ctx);
+        const r = label === "click" ? rewriteNativeCommand(java, ctx) : rewriteCommand(java, ctx);
         if (r.status !== "rewritten") continue;
         const res = await bds.exec(r.command);
         counts[label] = res.ok ? res.result?.successCount : res.error;
