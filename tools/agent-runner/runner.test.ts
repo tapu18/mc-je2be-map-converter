@@ -115,31 +115,43 @@ if (tool === 'git') {
       }
     } else throw Error('Unexpected gh ' + args);
   } else throw Error('Unexpected gh ' + args);
-} else if (tool === 'codex' || tool === 'claude') {
+} else if (tool === 'codex' || tool === 'claude' || tool === 'agy') {
   if (d.launchFails || (tool === 'codex' && args.includes('--approve-for-me') && args.includes('--sandbox'))) {
     save(d);
     console.error('error: invalid CLI arguments');
     process.exit(2);
   }
-  let prompt = ''; for await (const chunk of process.stdin) prompt += chunk;
+  let raw = ''; for await (const chunk of process.stdin) raw += chunk;
+  let prompt = raw;
+  if (tool === 'agy') {
+    const parsed = JSON.parse(raw.trim());
+    if (parsed.event !== 'user' || typeof parsed.message?.content !== 'string') throw Error('Expected agy stream-json user message');
+    prompt = parsed.message.content;
+  }
   if (prompt.includes('の PM 巡回です')) {
     (d.managerPrompts ??= []).push(prompt);
     if (d.managerLog) { for (const line of d.managerLog) out(line); save(d); process.exit(1); }
-    out({type:'item.completed', item:{type:'agent_message',text:'PM報告: 次は #7。承認待ちを確認しました。'}});
+    if (tool === 'agy') out({event:'result', result:{status:'SUCCESS', response:'PM報告: 次は #7。承認待ちを確認しました。\n'}});
+    else out({type:'item.completed', item:{type:'agent_message',text:'PM報告: 次は #7。承認待ちを確認しました。'}});
     if (d.managerFails) process.exitCode = 1;
   } else {
     if (!prompt.includes('Issue #7')) throw Error('No prompt supplied via stdin');
     (d.workerPrompts ??= []).push(prompt);
     if (d.pushHead) d.remoteHead = d.pushHead;
     if (d.workerLog) { for (const line of d.workerLog) out(line); save(d); process.exit(1); }
-    out({type:'item.completed', item:{type:'agent_message', text:'テストとPR作成を進めています'}});
+    if (tool === 'agy') {
+      out({event:'init', init:{model:'gemini-4-carbon-low'}});
+      out({event:'step_update', step_update:{step_index:1, state:'ACTIVE', step_type:'agent_response', text_delta:'テストとPR作成を'}});
+      out({event:'step_update', step_update:{step_index:1, state:'DONE', step_type:'agent_response', text_delta:'進めています\n'}});
+      out({event:'result', result:{status:'SUCCESS', response:'テストとPR作成を進めています\n'}});
+    } else out({type:'item.completed', item:{type:'agent_message', text:'テストとPR作成を進めています'}});
     if (!d.workerFails) d.prs = [{number:9,state:'OPEN',isDraft:false,baseRefName:'main',headRefName:d.branch,headRefOid:'abc',mergeStateStatus:'CLEAN',reviewDecision:'',labels:[],closingIssuesReferences:[{number:7}],statusCheckRollup:[]}];
   }
 } else throw Error('Unexpected executable ' + tool);
 save(d);
-if ((tool === 'codex' || tool === 'claude') && d.workerFails) process.exitCode = 1;
+if ((tool === 'codex' || tool === 'claude' || tool === 'agy') && d.workerFails) process.exitCode = 1;
 `;
-  for (const tool of ['git', 'gh', 'codex', 'claude']) {
+  for (const tool of ['git', 'gh', 'codex', 'claude', 'agy']) {
     await writeFile(join(bin, tool), `#!${process.execPath}\n${script}`, { mode: 0o755 });
   }
   await writeFile(join(root, 'package.json'), '{"type":"module"}');
@@ -975,3 +987,39 @@ it('reports missing pull_request CI after 15 minutes once per head and resumes w
   await f.run();
   expect((await f.load()).calls.some(call => call[2] === 'merge')).toBe(true);
 }, 30_000);
+
+it('runs agy for worker, PM, and quota/pre-work failure handling', async () => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({
+    repo: 'owner/repo',
+    agent: 'agy',
+    agentArgs: ['--model', 'gemini-4-neon-high', '--dangerously-skip-permissions'],
+    manager: { enabled: true, agent: 'agy', agentArgs: ['--model', 'gemini-4-carbon-low'] },
+  }));
+  const pm = await f.run();
+  expect(pm.stdout).toContain('[PM]');
+  expect((await f.load()).calls.find(call => call[0] === 'agy')).toContain('--input-format');
+  expect(await readFile(join(f.root, '.git', 'agent-runner', 'manager-latest.md'), 'utf8')).toContain('PM報告');
+  await f.run(); // Claim #7.
+  await f.update(d => {
+    d.workerLog = [JSON.stringify({ event: 'result', result: { status: 'ERROR', error: 'RESOURCE_EXHAUSTED: quota exceeded. Reset after 2h30m' } })];
+  });
+  const limited = await f.run();
+  expect(limited.stdout).toContain('agy の使用量の上限');
+  const limitedState = await f.state();
+  expect(limitedState.runs).toBe(0);
+  expect(limitedState.limits.agy).toMatchObject({ kind: 'quota' });
+  expect(limitedState.limits.agy.until).toBeGreaterThan(Date.now() + 2 * 3600_000);
+  await f.updateState(d => { d.limits.agy.until = Date.now() - 1; });
+  await f.update(d => {
+    d.workerLog = [JSON.stringify({ event: 'result', result: { status: 'ERROR', error: 'invalid model selection' } })];
+  });
+  const preWork = await f.run();
+  expect(preWork.stdout).toContain('agy が作業前に失敗');
+  expect((await f.state()).limits.agy).toMatchObject({ kind: 'failure' });
+  await f.updateState(d => { d.limits.agy.until = Date.now() - 1; });
+  await f.update(d => { delete d.workerLog; });
+  const ok = await f.run();
+  expect(ok.stdout).toContain('テストとPR作成を進めています');
+  expect((await f.load()).prs).toHaveLength(1);
+});

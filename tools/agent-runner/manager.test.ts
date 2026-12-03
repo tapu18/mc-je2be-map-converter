@@ -1,9 +1,13 @@
 import { expect, it } from 'vitest';
-import { managerConfig, managerDue, managerPrompt } from './manager.ts';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { managerConfig, managerDue, managerPrompt, managerReport } from './manager.ts';
 
 it('keeps old configurations disabled and validates PM fields independently', () => {
   expect(managerConfig(undefined).enabled).toBe(false);
   expect(managerConfig({ enabled: true, agent: 'claude' }).agentArgs).toEqual([]);
+  expect(managerConfig({ enabled: true, agent: 'agy' }).agent).toBe('agy');
   for (const bad of [null, [], { enabled: 'true' }, { agent: 'other' }, { agentArgs: [1] },
     { intervalSeconds: 0 }, { maxRunsPerDay: 1.5 }, { timeoutSeconds: -1 }, { instructions: 1 },
     { minIntervalSeconds: 30000 }, { unexpected: true }]) {
@@ -38,4 +42,19 @@ it('builds the PM prompt with the target, previous report and optional extra ins
   const plain = managerPrompt('o/r', 'main', undefined, '', '/state/manager-latest.md');
   expect(plain).toContain('指定なし');
   expect(plain).not.toContain('追加の指示');
+});
+
+it('extracts the final PM report from Codex, Claude, and agy logs', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'je2be-manager-'));
+  try {
+    const log = join(dir, 'pm.log');
+    await writeFile(log, JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'codex report' } }) + '\n');
+    expect(await managerReport(log)).toBe('codex report');
+    await writeFile(log, JSON.stringify({ type: 'result', is_error: false, result: 'claude report' }) + '\n');
+    expect(await managerReport(log)).toBe('claude report');
+    await writeFile(log, JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'agy report\n' } }) + '\n');
+    expect(await managerReport(log)).toBe('agy report\n');
+    await writeFile(log, JSON.stringify({ event: 'result', result: { status: 'ERROR', error: 'failed', response: '' } }) + '\n');
+    await expect(managerReport(log)).rejects.toThrow('no final report');
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
