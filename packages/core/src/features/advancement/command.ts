@@ -35,7 +35,7 @@ function* executeAdvancement(state: RuntimeState, command: AdvancementCommand, c
     return {success: false, error: "unknown advancement criterion"};
   }
 
-  const players = selectEntities(state.host, context, target, state.scores, state.advancements, true);
+  const players = selectEntities(state.host, context, target, state.scores, state.advancements, true, state.predicates);
   if (!Array.isArray(players)) return players;
   let result = 0;
   const rewards: RewardCall[] = [];

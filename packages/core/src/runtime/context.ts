@@ -1,3 +1,4 @@
+import type { PredicateState } from "./predicates.ts";
 import type { AdvancementState } from "../features/advancement/state.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
@@ -53,6 +54,10 @@ export type EntityRelation = typeof entityRelations[number];
 export interface ExecutionHost {
   /** Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). */
   entities(): readonly RuntimeEntity[];
+  random?(): number;
+  entityPredicateFlag?(id: string, flag: string): boolean | undefined;
+  /** An empty location block constraint still requires a readable block, including valid Y bounds. */
+  isBlockLoaded?(dimension: string, position: Position): boolean;
   /** Resolve a live relationship in host order. An absent relationship produces no executors. */
   relatedEntities?(id: string, relation: EntityRelation): readonly string[];
   /** Read the current Java-format NBT for a selected entity, when available. */
@@ -156,7 +161,7 @@ const positionKeys = ["x", "y", "z"] as const;
 function supportsSelector(selector: EntitySelector): boolean {
   return !unsupportedSelectorNbt(selector) && selector.arguments.every(({key, value}) => {
     if (["x", "y", "z", "limit"].includes(key)) return value.kind === "number";
-    if (key === "type") return value.kind === "resource" && !value.tag;
+    if (key === "type" || key === "predicate") return value.kind === "resource" && !value.tag;
     if (key === "tag" || key === "name" || key === "team") return value.kind === "string";
     if (key === "gamemode") return value.kind === "string" && ["survival", "creative", "adventure", "spectator"].includes(value.value);
     if (key === "advancements") return value.kind === "advancements";
@@ -175,7 +180,7 @@ type SelectionFailure = Extract<ExecutionResult, {success: false}>;
 const unsupportedSelection: SelectionFailure = {success: false, error: "unsupported entity selection"};
 
 /** A failure means the selection could not be evaluated. An empty array means no matches. */
-export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard, advancements?: AdvancementState, playersOnly = false): RuntimeEntity[] | SelectionFailure {
+export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard, advancements?: AdvancementState, playersOnly = false, predicates?: PredicateState): RuntimeEntity[] | SelectionFailure {
   const entities = host?.entities() ?? [];
   if (target.kind === "name") return entities.filter(entity => entity.type === "minecraft:player"
     ? entity.id === target.value || entity.name === target.value : !playersOnly && entity.id === target.value);
@@ -239,6 +244,22 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
           return {success: false, error};
         }
         if (match === negated) { matches = false; break; }
+      }
+      if (matches) matching.push(entity);
+    }
+    found = matching;
+  }
+  const predicateFilters = args.filter(arg => arg.key === "predicate");
+  if (predicateFilters.length) {
+    const matching: RuntimeEntity[] = [];
+    for (const entity of found) {
+      let matches = true;
+      for (const {value, negated} of predicateFilters) {
+        if (value.kind !== "resource" || !predicates) return unsupportedSelection;
+        // Selector loot context has the candidate as both this_entity and origin.
+        const result = predicates.evaluate(value.id, {...context, executor: entity.id, position: entity.position, dimension: entity.dimension}, host, entity);
+        if (typeof result === "string") return {success: false, error: `unsupported predicate: ${result}`};
+        if (result === negated) { matches = false; break; }
       }
       if (matches) matching.push(entity);
     }

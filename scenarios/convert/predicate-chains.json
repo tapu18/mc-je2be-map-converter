@@ -1,0 +1,84 @@
+{
+  "description": "predicate の参照先に隠れたブロック参照を、関数とコマンドブロックで先行する委譲書き込み後に評価する (#414)",
+  "setup": [
+    "scoreboard objectives add p dummy"
+  ],
+  "datapack": {
+    "predicates": {
+      "p:block": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:stone"
+          }
+        }
+      },
+      "p:ref": {
+        "type": "minecraft:all_of",
+        "terms": "p:block"
+      }
+    },
+    "functions": {
+      "p:run": [
+        "setblock 20 -58 20 minecraft:stone",
+        "execute positioned 20 -58 20 if predicate p:ref run scoreboard players set function p 1",
+        "setblock 20 -58 20 minecraft:air",
+        "execute positioned 20 -58 20 unless predicate p:ref run scoreboard players set removed p 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function p:run"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "setblock 21 -58 20 minecraft:stone"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 21 -58 20 if predicate p:ref run scoreboard players set chain p 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "p"
+    ]
+  },
+  "requiredObservations": [
+    "scores.p"
+  ]
+}

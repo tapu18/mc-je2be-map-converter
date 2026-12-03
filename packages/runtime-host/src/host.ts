@@ -188,6 +188,22 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
   return {
     placeSign,
+    random: Math.random,
+    entityPredicateFlag: (id, flag) => {
+      const result = attempt(() => {
+        const e = world.getEntity(id);
+        if (!e?.isValid) return undefined;
+        switch (flag) {
+          case "is_on_ground": return e.isOnGround;
+          case "is_on_fire": return !!e.getComponent("minecraft:onfire");
+          case "is_sneaking": return e.isSneaking;
+          case "is_sprinting": return e.isSprinting;
+          case "is_swimming": return e.isSwimming;
+          case "is_baby": return !!e.getComponent("minecraft:is_baby");
+        }
+      });
+      return result.ok ? result.value : undefined;
+    },
     matchBlock: (dimension, [x, y, z], predicate) => {
       const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})
         ?.matches(predicate.id, predicate.states));
@@ -268,6 +284,10 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
         const written = attempt(() => store(value));
         return written.ok ? written.value : {success: false, error: written.error.message};
       };
+    },
+    isBlockLoaded: (dimension, [x, y, z]) => {
+      const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z}));
+      return result.ok && result.value !== undefined;
     },
     // Core block conditions need Java IDs and states, including block entity data.
     get nativeBlockConditions() { return nativeBlockConditions(); },

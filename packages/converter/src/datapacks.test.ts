@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
-import { CommandParser, deserializeCommandIR, executeCommand, MappingLookup, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
 import { expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
 import { classifyReason } from "./convert-report.ts";
@@ -48,20 +48,29 @@ it("collects enabled folder and zip functions and tags in saved order and report
     writeFileSync(join(folder, "data", "minecraft", "tags", "function", "load.json"), JSON.stringify({ values: ["demo:a"] }));
     writeFileSync(join(folder, "data", "demo", "advancement", "a.json"), '{"criteria":{"first":{"trigger":"minecraft:impossible"}}}');
     writeFileSync(join(folder, "data", "demo", "advancement", "bad.json"), "{}");
+    mkdirSync(join(folder, "data", "demo", "predicate"), {recursive: true});
+    writeFileSync(join(folder, "data", "demo", "predicate", "a.json"), '{"condition":"minecraft:random_chance","chance":1}');
+    writeFileSync(join(folder, "data", "demo", "predicate", "bad.json"), '{"condition":"minecraft:inverted","term":{"condition":"minecraft:weather_check","raining":true}}');
     const zip = new AdmZip();
     zip.addFile("pack.mcmeta", Buffer.from(JSON.stringify({ pack: { pack_format: 42 }, overlays: { entries: [{ directory: "extra", formats: 42 }] } })));
     zip.addFile("data/demo/function/b.mcfunction", Buffer.from("invalid\n"));
     zip.addFile("extra/data/demo/function/b.mcfunction", Buffer.from("say\n"));
     zip.addFile("data/minecraft/tags/function/tick.json", Buffer.from('{"replace":true,"values":["demo:b"]}'));
     zip.addFile("data/demo/advancement/a.json", Buffer.from('{"criteria":{"second":{"trigger":"minecraft:impossible"}},"rewards":{"function":"demo:b"}}'));
+    zip.addFile("data/demo/predicate/a.json", Buffer.from('{"type":"minecraft:random_chance","chance":0}'));
     zip.writeZip(join(world, "datapacks", "two.zip"));
     const result = collectDatapacks(world);
     expect(result.report).toEqual({ functions: 2, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [
       {pack: "one", path: "data/demo/advancement/bad.json", reason: "invalid advancement definition"},
+      {pack: "one", path: "data/demo/predicate/bad.json", reason: "predicate unsupported", error: "unsupported condition minecraft:weather_check"},
     ] });
     expect(result.packs.map(p => p.name)).toEqual(["one", "two.zip"]);
     expect(result.packs[0]!.advancements?.["demo:a"]).toEqual({criteria: ["first"], requirements: [["first"]]});
     expect(result.packs[1]!.advancements?.["demo:a"]).toEqual({criteria: ["second"], requirements: [["second"]], reward: "demo:b"});
+    const predicateState = new RuntimeState();
+    loadDatapacks(predicateState, JSON.parse(JSON.stringify({schemaVersion: 1, packs: result.packs})));
+    expect(predicateState.predicates.evaluate("demo:a", defaultExecutionContext())).toBe(false);
+    expect(predicateState.predicates.evaluate("demo:bad", defaultExecutionContext())).toContain("unsupported condition");
     expect(result.packs[0]!.tags["minecraft:load"]).toEqual({ values: ["demo:a"] });
     expect(result.packs[1]!.tags["minecraft:tick"]).toEqual({ replace: true, values: ["demo:b"] });
     expect(deserializeCommandIR(result.packs[0]!.functions["demo:a"]![0]!)).toMatchObject({ ok: true, document: { grammarVersion: "test", ir: { source: "say" } } });
@@ -86,12 +95,15 @@ it("selects 1.20.4 for a saved world and its legacy data pack", () => {
     mkdirSync(join(pack, "data", "demo", "functions"), { recursive: true });
     const advancements = join(pack, "data", "demo", "advancements");
     mkdirSync(advancements);
+    mkdirSync(join(pack, "data", "demo", "predicates"));
+    writeFileSync(join(pack, "data", "demo", "predicates", "legacy.json"), '[{"condition":"minecraft:random_chance","chance":1}]');
     writeFileSync(join(advancements, "legacy.json"), '{"criteria":{"flag":{"trigger":"minecraft:impossible"}}}');
     writeFileSync(join(pack, "pack.mcmeta"), JSON.stringify({ pack: { pack_format: 26 } }));
     const dir = join(pack, "data", "demo", "functions");
     writeFileSync(join(dir, "a.mcfunction"), "give @s stick{foo:1b}\n");
     writeFileSync(join(dir, "unsupported.mcfunction"), "  give @s stick{HideFlags:1}\n");
     const result = collectDatapacks(world);
+    expect(result.packs[0]!.predicates?.["demo:legacy"]).toEqual({kind: "all", terms: [{kind: "random", chance: 1}]});
     expect(result.packs[0]).toMatchObject({ grammar: "1.20.4", advancements: {"demo:legacy": {criteria: ["flag"], requirements: [["flag"]]}} });
     const decoded = deserializeCommandIR(result.packs[0]!.functions["demo:a"]![0]!);
     expect(decoded).toMatchObject({ ok: true, document: { grammarVersion: "1.20.4", ir: { command: { nodes: [

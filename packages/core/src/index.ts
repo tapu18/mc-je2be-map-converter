@@ -29,3 +29,5 @@ export * from "./runtime/command-chain.ts";
 export * from "./features/lectern/placement.ts";
 export { readAdvancementDefinition, type AdvancementDefinition } from "./features/advancement/state.ts";
 export { readAdvancementCommand } from "./features/advancement/command.ts";
+
+export * from "./runtime/predicates.ts";

@@ -1,4 +1,4 @@
-import { CommandParser, RuntimeState, toCommandIR, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
+import { CommandParser, readPredicate, RuntimeState, toCommandIR, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { detectChainHazards, type Comparator, type HazardInput } from "./chain-hazards.ts";
 import type { ChainDecision } from "./command-chains.ts";
@@ -156,4 +156,14 @@ describe("コマンドブロックを書き換えるコマンド", () => {
     expect(one("execute positioned 5 0 0 run setblock ~ ~ ~ minecraft:air", [block([5, 0, 0], "say x")])).toEqual([]);
     expect(one("fill 6 0 0 8 0 0 minecraft:air", [block([5, 0, 0], "say x")])).toEqual([]);
   });
+});
+
+it("detects tag reads hidden behind selector predicate references", () => {
+  const functions = new RuntimeState();
+  functions.predicates.definitions.set("demo:ref", readPredicate({condition: "minecraft:reference", name: "demo:tag"}));
+  functions.predicates.definitions.set("demo:tag", readPredicate({condition: "minecraft:entity_properties", entity: "this", predicate: {nbt: '{Tags:["ready"]}'}}));
+  expect(detect([
+    chain([block([0, 0, 0], "execute as @e[predicate=demo:ref] run say hi")], "runtime"),
+    chain([block([0, 0, 5], "tag @e add ready")], "native"),
+  ], [], functions)).toMatchObject([{kind: "runtime_native_state", state: "tag ready"}]);
 });

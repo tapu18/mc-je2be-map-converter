@@ -54,6 +54,7 @@ export interface EditionSteps {
 }
 
 export interface ScenarioDatapack {
+  predicates?: Record<string, unknown>;
   /** 名前空間:パス → 進捗 JSON。 */
   advancements?: Record<string, unknown>;
   /** 名前空間:パス → .mcfunction の行（先頭の / なし） */

@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import AdmZip from "adm-zip";
-import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, normalizeCommandIR, prepareSignPlacement, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
+import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, normalizeCommandIR, prepareSignPlacement, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
@@ -12,8 +12,9 @@ import type { LecternStructures } from "./lectern-structures.ts";
 export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; lecterns?: LecternStructures}) {
   const context = readJavaValidationContext(world);
   const grammars = loadJavaGrammars();
-  const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition> }[] = [];
+  const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate> }[] = [];
   const diagnostics: { pack: string; path: string; reason: string; start?: number; end?: number; command?: string; error?: string }[] = [];
+  const predicateSites: {pack: string; path: string; id: string}[] = [];
   const omitted = new Set<string>();
   const nativeCommands = new Map<string, string | null>();
   /** Every function line offered for delegation, in reading order. `reason` is set when this site's own rewrite failed. */
@@ -73,6 +74,18 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();
     const pack: typeof packs[number] = { name, ...(grammar ? { grammar: grammar.version } : {}), functions: {}, tags: {} };
     for (const [key, bytes] of [...entries].sort(([a], [b]) => a.localeCompare(b))) {
+      const predicate = /^data\/([a-z0-9_.-]+)\/(predicates?)\/([a-z0-9_./-]+)\.json$/.exec(key);
+      if (predicate) {
+        const [, namespace, directory, path] = predicate;
+        const expected = grammar?.source.functionDirectory === "functions" ? "predicates" : "predicate";
+        if (grammar && directory !== expected) { omitted.add(directory!); continue; }
+        let raw: unknown;
+        try { raw = JSON.parse(bytes.toString("utf8")); } catch { /* compiler diagnoses invalid JSON */ }
+        const definition = readPredicate(raw, rewrite?.mappings);
+        (pack.predicates ??= {})[`${namespace}:${path}`] = definition;
+        for (const reason of predicateProblems(definition)) diagnostics.push({pack: name, path: key, reason: "predicate unsupported", error: reason});
+        continue;
+      }
       const advancement = /^data\/([a-z0-9_.-]+)\/(advancements?)\/([a-z0-9_./-]+)\.json$/.exec(key);
       if (advancement) {
         const [, namespace, directory, path] = advancement;
@@ -129,6 +142,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               });
             }
             lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: normalized.ir }));
+            for (const id of predicateReferences(normalized.ir)) predicateSites.push({pack: name, path: `${key}:${index + 1}`, id});
             const selectorRejection = entitySelectorNbtRejection(normalized.ir);
             if (selectorRejection) {
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});
@@ -173,6 +187,16 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       }
     }
     packs.push(pack);
+  }
+  const definitions = new Map(packs.flatMap(pack => Object.entries(pack.predicates ?? {})));
+  for (const [id, definition] of definitions) {
+    const own = new Set(predicateProblems(definition));
+    for (const reason of predicateProblems(definition, definitions, [id])) if (!own.has(reason)) {
+      diagnostics.push({pack: packs.findLast(p => p.predicates?.[id])!.name, path: id, reason: "predicate unsupported", error: reason});
+    }
+  }
+  for (const {pack, path, id} of predicateSites) if (!definitions.has(id)) {
+    diagnostics.push({pack, path, reason: "predicate unsupported", error: `missing predicate ${id}`});
   }
   const nativeLines = { delegated: 0, undelegated: 0 };
   for (const site of nativeSites) {
