@@ -28,8 +28,8 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
       else if (objective && op === "operation") {
         const source = text("source"), operator = text("operation");
         const sourceTarget = entityTarget(nodes.find(n => n.name === "source")?.value);
-        const self = sourceTarget?.kind === "selector" && sourceTarget.selector.variable === "s";
-        supported = ((!!source && source !== "*") || self) && !!text("sourceObjective") && !!operator && ["=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"].includes(operator);
+        const selectedSource = sourceTarget?.kind === "selector";
+        supported = ((!!source && source !== "*") || selectedSource) && !!text("sourceObjective") && !!operator && ["=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"].includes(operator);
       } else if (objective && ["set", "add", "remove"].includes(op ?? "")) {
         supported = nodes.some(n => n.name === "score" && n.value?.kind === "number");
       }
