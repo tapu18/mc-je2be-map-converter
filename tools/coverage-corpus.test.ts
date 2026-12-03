@@ -2,10 +2,37 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
-import { fixedJavaDataVersion, fixedJavaVersion, loadRewriteContext } from "@je2be/converter";
+import { expect, it, vi } from "vitest";
+import { fixedJavaDataVersion, fixedJavaVersion, parseCommandTree, type JavaGrammarInstallation } from "@je2be/converter";
+import { CommandParser, MappingLookup, type RewriteContext } from "@je2be/core";
+import { createHash } from "node:crypto";
+import { reportCorpus } from "./coverage-corpus.ts";
 import { runtimeCommandCoverage } from "./runtime-coverage.ts";
 const commandsJson = `servers/reports-${fixedJavaVersion}/reports/commands.json`;
+// check CI prepares JE reports, but does not install versioned grammars or Geyser mappings.
+// Supply a fixed-report grammar and a minimal mapping fixture explicitly.
+function fixture() {
+  const bytes = readFileSync(commandsJson);
+  const grammar: JavaGrammarInstallation = {
+    version: fixedJavaVersion, dataVersion: fixedJavaDataVersion, packFormat: 121, packMinor: 0, textFormat: "snbt",
+    source: {version: fixedJavaVersion, sha1: "fixture", url: "fixture", functionDirectory: "function"},
+    java: "unused", serverDirectory: "unused", commandsPath: commandsJson,
+    commandsSha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+  const base: RewriteContext = {
+    parser: new CommandParser(parseCommandTree(bytes.toString("utf8")), grammar), blockDefaults: () => ({}),
+    mappings: new MappingLookup({schemaVersion: 1, source: {repository: "fixture", revision: "fixture", javaVersion: fixedJavaVersion, bedrockVersion: "test", sha256: {}},
+      blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}], items: []}),
+  };
+  return {grammar, base};
+}
+function output(input: string, definitions?: string): string {
+  const {grammar, base} = fixture();
+  const lines: string[] = [];
+  const logger = vi.spyOn(console, "log").mockImplementation((line: string) => { lines.push(line); });
+  try { reportCorpus(input, definitions, [grammar], base, fixedJavaVersion); return lines.join("\n"); }
+  finally { logger.mockRestore(); }
+}
 it.skipIf(!existsSync(commandsJson))("reports core, delegates, unsupported arguments and definitions without publishing input", () => {
   const dir = mkdtempSync(join(tmpdir(), "coverage-419-"));
   try {
@@ -17,17 +44,17 @@ it.skipIf(!existsSync(commandsJson))("reports core, delegates, unsupported argum
       {map: 3, definition: {condition: "minecraft:entity_properties", entity: "this", predicate: {equipment: {ConfidentialSlot: 1}}}},
       {map: 4, definition: {condition: "confidential:secret"}},
     ].map(r => JSON.stringify({...r, dataVersion: fixedJavaDataVersion, source: "predicate"})).join("\n"));
-    const out = execFileSync(process.execPath, ["tools/coverage-corpus.ts", input, definitions], {encoding: "utf8"});
+    const out = output(input, definitions);
     expect(out).not.toMatch(/confidential|Private|Confidential/);
     expect(out).toContain("| map-3 | 8 | 5 | 1 | 75.00% | 2 |");
     expect(out).toContain("predicate の equipment が未対応 | 段階2 / #582 | 1 |");
     expect(out).toContain("| map-4 | 1 | 1 |");
-    const withoutDefinitions = execFileSync(process.execPath, ["tools/coverage-corpus.ts", input], {encoding: "utf8"});
+    const withoutDefinitions = output(input);
     expect(withoutDefinitions).toContain("定義は未集計");
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
 it.skipIf(!existsSync(commandsJson))("uses runtime context selectors while allowing native terminal selectors and rejects missing host readers", () => {
-  const context = loadRewriteContext({commandsJson, blocksJson: `servers/reports-${fixedJavaVersion}/reports/blocks.json`, mappingsJson: "servers/mappings/mappings.json"}, "snbt");
+  const {base: context} = fixture();
   const cases = [
     ["execute as @e[dx=1] run function confidential:secret", "selectorBox"],
     ["execute as @e[level=1] run say Confidential", "selectorOther"],
