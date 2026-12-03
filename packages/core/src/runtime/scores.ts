@@ -32,9 +32,15 @@ export class Scoreboard {
 
   readonly eventCriteria = new Map<string, EventCriterion>();
 
-  addObjective(name: string, criterion?: string): boolean {
+  readonly displayNames = new Map<string, string>();
+  readonly displaySlots = new Map<string, string>();
+  readonly playerNames = new Map<string, Map<string, string>>();
+
+  addObjective(name: string, criterion?: string, displayName = name): boolean {
     if (this.objectives.has(name)) return false;
     this.objectives.set(name, new Map());
+    this.displayNames.set(name, displayName);
+    this.playerNames.set(name, new Map());
     if (criterion === "trigger") this.triggers.set(name, new Set());
     const event = eventCriterion(criterion);
     if (event) this.eventCriteria.set(name, event);
@@ -42,6 +48,9 @@ export class Scoreboard {
   }
 
   removeObjective(name: string): boolean {
+    this.displayNames.delete(name);
+    this.playerNames.delete(name);
+    for (const [slot, id] of this.displaySlots) if (id === name) this.displaySlots.delete(slot);
     this.triggers.delete(name);
     this.eventCriteria.delete(name);
     return this.objectives.delete(name);
@@ -57,7 +66,8 @@ export class Scoreboard {
 
   /** Remove the holder's scores and return how many were removed. Java reports success either way. */
   reset(holder: string, objective?: string): number {
-    if (objective !== undefined) { this.triggers.get(objective)?.delete(holder); return this.objectives.get(objective)?.delete(holder) ? 1 : 0; }
+    if (objective !== undefined) { this.playerNames.get(objective)?.delete(holder); this.triggers.get(objective)?.delete(holder); return this.objectives.get(objective)?.delete(holder) ? 1 : 0; }
+    for (const names of this.playerNames.values()) names.delete(holder);
     for (const enabled of this.triggers.values()) enabled.delete(holder);
     let count = 0;
     for (const scores of this.objectives.values()) if (scores.delete(holder)) count++;

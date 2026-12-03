@@ -1,4 +1,4 @@
-import { ScoreboardIdentityType, world, type Entity, type Player, type ScoreboardIdentity, type ScoreboardObjective } from "@minecraft/server";
+import { DisplaySlotId, ScoreboardIdentityType, world, type Entity, type Player, type ScoreboardIdentity, type ScoreboardObjective } from "@minecraft/server";
 import type { RuntimeState } from "../../core/src/runtime/command.ts";
 
 /**
@@ -22,12 +22,64 @@ export function holderTarget(holder: string, players = onlinePlayers()): HolderT
 export function onlinePlayers(): Map<string, Player> { return new Map(world.getPlayers().map(player => [player.name, player])); }
 const identityHolder = (entity: Entity) => entity.typeId === "minecraft:player" ? (entity as Player).name : entity.id;
 
+export const displaySlots = {sidebar: DisplaySlotId.Sidebar, list: DisplaySlotId.List, below_name: DisplaySlotId.BelowName} as const;
+
+/** Objective labels are readonly; recreate while retaining each actual BE identity and display slot. */
+export function labeledObjective(id: string, label: string): {objective: ScoreboardObjective; recreated: boolean} {
+  let objective = world.scoreboard.getObjective(id);
+  if (objective?.displayName === label) return {objective, recreated: false};
+  const scores = objective?.getScores() ?? [];
+  const slots = Object.values(displaySlots).flatMap(slot => {
+    const options = world.scoreboard.getObjectiveAtDisplaySlot(slot);
+    return options?.objective.id === id ? [{slot, sortOrder: options.sortOrder}] : [];
+  });
+  // Removing the last objective holding an identity invalidates it (including offline players).
+  // Keep the identity alive until the replacement owns it. Never reuse an existing objective.
+  let anchor: ScoreboardObjective | undefined;
+  try {
+    if (scores.length) {
+      let suffix = 0;
+      while (world.scoreboard.getObjective(`je2be_label_${suffix}`)) suffix++;
+      anchor = world.scoreboard.addObjective(`je2be_label_${suffix}`, "");
+      for (const {participant, score} of scores) anchor.setScore(participant, score);
+    }
+    if (objective && !world.scoreboard.removeObjective(objective)) throw Error("objective missing");
+    objective = world.scoreboard.addObjective(id, label);
+    for (const {participant, score} of scores) objective.setScore(participant, score);
+    for (const {slot, sortOrder} of slots) world.scoreboard.setObjectiveAtDisplaySlot(slot, {objective, ...(sortOrder !== undefined && {sortOrder})});
+    return {objective, recreated: true};
+  } finally { if (anchor) world.scoreboard.removeObjective(anchor); }
+}
+
+export function projectDisplaySlots(slots: ReadonlyMap<string, string>, previous?: ReadonlyMap<string, string>): void {
+  for (const [name, slot] of Object.entries(displaySlots)) {
+    if (previous && slots.get(name) === previous.get(name)) continue;
+    const id = slots.get(name);
+    if (id) {
+      const objective = world.scoreboard.getObjective(id);
+      if (!objective) throw Error(`display objective missing: ${id}`);
+      world.scoreboard.setObjectiveAtDisplaySlot(slot, {objective});
+    } else if (!previous || previous.has(name)) world.scoreboard.clearObjectiveAtDisplaySlot(slot);
+  }
+}
+
+/** Capture native setdisplay changes to managed objectives at the same boundary as native values. */
+export function readDisplaySlots(state: RuntimeState): void {
+  for (const [name, slot] of Object.entries(displaySlots)) {
+    const id = world.scoreboard.getObjectiveAtDisplaySlot(slot)?.objective.id;
+    if (id && state.scores.objectives.has(id)) state.scores.displaySlots.set(name, id);
+    else state.scores.displaySlots.delete(name);
+  }
+}
+
 /** Write one runtime value (or its absence) to the holder's BE target. */
 export function projectHolder(objective: ScoreboardObjective, holder: string, value: number | undefined, players: Map<string, Player>): boolean {
   const target = holderTarget(holder, players);
   if (target.kind === "unavailable") return false;
   // A player name may also exist as a fake player (projected while the player was offline).
-  if (target.kind === "entity" && objective.hasParticipant(holder)) objective.removeParticipant(holder);
+  if (target.kind === "entity") for (const participant of objective.getParticipants()) {
+    if (participant.type === ScoreboardIdentityType.FakePlayer && participant.displayName === holder) objective.removeParticipant(participant);
+  }
   const participant = target.kind === "entity" ? target.entity : target.name;
   if (value === undefined) {
     if (objective.hasParticipant(participant) && !objective.removeParticipant(participant)) throw Error("score missing");
@@ -42,9 +94,10 @@ export function projectHolder(objective: ScoreboardObjective, holder: string, va
 export function projectAllScores(state: RuntimeState): void {
   const players = onlinePlayers();
   for (const [id, scores] of state.scores.objectives) {
-    const objective = world.scoreboard.getObjective(id) ?? world.scoreboard.addObjective(id, id);
+    const {objective} = labeledObjective(id, state.scores.displayNames.get(id) ?? id);
     for (const [holder, score] of scores) projectHolder(objective, holder, score, players);
   }
+  projectDisplaySlots(state.scores.displaySlots);
 }
 
 /**

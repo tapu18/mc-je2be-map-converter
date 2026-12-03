@@ -421,13 +421,17 @@ const COMMANDS: Record<string, CommandHandler> = {
         const be = SCOREBOARD_SLOTS[name];
         if (!be) ed.unsupported(`表示場所 ${name} は BE にない`);
         else if (slot) ed.replace(slot.start, slot.end, be);
-      } else if (sub !== "remove" && sub !== "list") ed.unsupported(`scoreboard objectives ${sub} は BE にない`);
+      } else if (sub === "modify") ed.unsupported("scoreboard objectives modify は BE にない。静的な表示名はランタイムで目的を再作成し、hearts・数値書式・自動表示名更新は省略する (#386)");
+      else if (sub !== "remove" && sub !== "list") ed.unsupported(`scoreboard objectives ${sub} は BE にない`);
     } else if (group === "players") {
       if (sub === "operation") {
         const op = arg(nodes, "operation");
         if (op?.value?.kind === "word" && (op.value.value === "/=" || op.value.value === "%=")) {
           ed.warn(`${op.value.value} は負の数で Java と結果が違う（docs/findings.md）`);
         }
+      } else if (sub === "display") {
+        ed.warn("保持者ごとの別名は中核に保持するが、BE の identity 表示名へは投影できない。表示には元の保持者名を使う。数値書式は省略する (#386)");
+        ed.unsupported("scoreboard players display は BE にない (#386)");
       } else if (!["set", "add", "remove", "reset", "list"].includes(sub ?? "")) ed.unsupported(`scoreboard players ${sub} は BE にない`);
     }
   },

@@ -12,3 +12,5 @@ Java 26.3 と BDS 1.26.66.1 を [実サーバーテスト](../../../packages/bri
 | 存在しない目的を sidebar に設定 | Java は Unknown scoreboard objective。BDS ブリッジの応答は `ok: true` だが `successCount: 0`。構文受理と操作成功は区別する必要がある。 |
 
 チーム色は black、dark_blue、dark_green、dark_aqua、dark_red、dark_purple、gold、gray、dark_gray、blue、green、aqua、red、light_purple、yellow、white を確認した。Java 専用設定の入力はテスト内に列挙している。表示名や数値形式のコマンドを BDS が直接受理しないことは、ランタイムでの再現不可能を意味しない。残る方式・実装の判断は #564、有効化の中核実装と Java 正解照合は #446 で追跡する。
+
+続く実装と実測は [表示メタデータと投影](386-score-display-runtime.md) に記録した。#564 の方式は決定済みで、enable は #446 の Java 照合を引き継いだ。上表は初回の直接コマンド比較の範囲を表す。

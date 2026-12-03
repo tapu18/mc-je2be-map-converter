@@ -4,7 +4,7 @@ import type { EventCriterion } from "../../core/src/runtime/scores.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
 import { BlockPermutation, DyeColor, GameMode, SignSide, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
-import { holderTarget, onlinePlayers, projectHolder, readScores } from "./holders.ts";
+import { holderTarget, onlinePlayers, projectHolder, readScores, labeledObjective, projectDisplaySlots, readDisplaySlots } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
 import { dimensionId, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type RuntimeEntity } from "../../core/src/runtime/context.ts";
@@ -309,8 +309,10 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
 export function readProperty(key: string): HostResult<Property | undefined> { return attempt(() => world.getDynamicProperty(key)); }
 export function writeProperty(key: string, value?: Property): HostResult<void> { return attempt(() => world.setDynamicProperty(key, value)); }
 
-type Scores = Map<string, Map<string, number>>;
-const snapshot = (state: RuntimeState): Scores => new Map([...state.scores.objectives].map(([id, scores]) => [id, new Map(scores)]));
+type Scores = Map<string, Map<string, number>> & {displayNames: Map<string, string>; displaySlots: Map<string, string>};
+const snapshot = (state: RuntimeState): Scores => Object.assign(new Map([...state.scores.objectives].map(([id, scores]) => [id, new Map(scores)])), {
+  displayNames: new Map(state.scores.displayNames), displaySlots: new Map(state.scores.displaySlots),
+});
 const ordered = (values: Iterable<string>): string[] => [...values].sort();
 type Projection = { ok: true } | { ok: false; target: string; error: HostError };
 
@@ -327,13 +329,15 @@ function project(before: Scores, after: Scores, deferred: Set<string>): Projecti
   }
   for (const id of ordered(after.keys())) {
     const scores = after.get(id)!;
-    if (!before.has(id)) {
-      const result = perform(id, () => { world.scoreboard.addObjective(id, id); });
+    const label = after.displayNames.get(id) ?? id;
+    const recreate = !before.has(id) || before.displayNames.get(id) !== label;
+    if (recreate) {
+      const result = perform(id, () => { labeledObjective(id, label); });
       if (!result.ok) return result;
     }
     const previous = before.get(id) ?? new Map<string, number>();
     const changed = [...previous.keys()].filter(holder => !scores.has(holder));
-    for (const holder of scores.keys()) if (previous.get(holder) !== scores.get(holder)) changed.push(holder);
+    for (const holder of scores.keys()) if (recreate || previous.get(holder) !== scores.get(holder)) changed.push(holder);
     for (const holder of ordered(changed)) {
       const result = perform(`${id}/${holder}`, () => {
         const objective = world.scoreboard.getObjective(id);
@@ -345,7 +349,7 @@ function project(before: Scores, after: Scores, deferred: Set<string>): Projecti
       if (!result.ok) return result;
     }
   }
-  return { ok: true };
+  return perform("display slots", () => projectDisplaySlots(after.displaySlots, before.displaySlots));
 }
 
 /** One instance tracks whether a failed projection makes subsequent execution unsafe. */
@@ -410,9 +414,10 @@ export class RuntimeSession {
           if (!("status" in result) && !result.success) console.warn(`[je2be] deferred ${pending.source}: ${result.error}`);
         }
         this.pendingNative = [];
-        flush(this.state.scores.objectives);
+        flush(snapshot(this.state));
         this.pendingScores = undefined;
       }
+      readDisplaySlots(this.state);
       const players = onlinePlayers();
       // A player who joined or left changes the holder's BE target: an offline player's own
       // identity cannot be found by name, and a rejoining player's identity holds a stale value.

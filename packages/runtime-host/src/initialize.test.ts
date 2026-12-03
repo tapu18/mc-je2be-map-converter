@@ -7,10 +7,11 @@ const fake = vi.hoisted(() => ({
   getObjective: vi.fn(),
   restore: vi.fn(),
 }));
-vi.mock("@minecraft/server", () => ({ world: {
+vi.mock("@minecraft/server", () => ({
+  DisplaySlotId: {Sidebar: "Sidebar", List: "List", BelowName: "BelowName"}, world: {
   getDynamicProperty: (key: string) => fake.properties.get(key),
   setDynamicProperty: (key: string, value: unknown) => fake.properties.set(key, value),
-  scoreboard: { getObjective: fake.getObjective, addObjective: fake.addObjective },
+  scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined, getObjective: fake.getObjective, addObjective: fake.addObjective },
   getPlayers: () => [],
   getEntity: () => undefined,
 } }));
@@ -53,4 +54,19 @@ describe("initialize", () => {
     expect(fake.setScore).toHaveBeenCalledTimes(2);
     expect(fake.properties.get(INIT_PROPERTY)).toBe(true);
   });
+});
+
+it("initializes display metadata with score and trigger state, then restores committed metadata (#386)", async () => {
+  fake.addObjective.mockImplementationOnce((_id, displayName) => {
+    const objective = {displayName, setScore: fake.setScore};
+    fake.getObjective.mockReturnValue(objective);
+    return objective;
+  });
+  const state = await initialize([["shown", [["Alice", 23]], "trigger", ["Alice"],
+    {displayName: "Initial", slots: ["sidebar"], playerNames: [["Alice", "Alias"]]}]], []);
+  expect(fake.addObjective).toHaveBeenCalledWith("shown", "Initial");
+  expect(state.scores.displayNames.get("shown")).toBe("Initial");
+  expect(state.scores.displaySlots.get("sidebar")).toBe("shown");
+  expect(state.scores.playerNames.get("shown")?.get("Alice")).toBe("Alias");
+  expect((await initialize([], [])).scores).toEqual(state.scores);
 });

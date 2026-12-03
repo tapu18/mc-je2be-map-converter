@@ -23,10 +23,11 @@ const fake = vi.hoisted(() => ({
   failWrites: false,
 }));
 vi.mock("@minecraft/server", () => ({
+  DisplaySlotId: {Sidebar: "Sidebar", List: "List", BelowName: "BelowName"},
   ScoreboardIdentityType: {FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player"},
   GameMode: {Survival: "Survival", Creative: "Creative", Adventure: "Adventure", Spectator: "Spectator"},
   world: {
-    scoreboard: {
+    scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined,
       getObjective: (id: string) => fake.objectives.get(id),
       addObjective: (id: string) => { const objective = new Objective(id); fake.objectives.set(id, objective); return objective; },
       removeObjective: (id: string) => fake.objectives.delete(id),

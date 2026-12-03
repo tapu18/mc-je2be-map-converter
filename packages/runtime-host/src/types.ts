@@ -13,4 +13,5 @@ export interface PlacedEntity {
   equipment: { slot: string; type: string; count: number; damage?: number }[];
   scores: [string, number][];
 }
-export type ObjectiveData = [string, [string, number][], string?, string[]?][];
+export type ScoreDisplayData = {displayName?: string; slots: string[]; playerNames: [string, string][]};
+export type ObjectiveData = [string, [string, number][], (string | null)?, (string[] | null)?, ScoreDisplayData?][];

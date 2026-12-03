@@ -102,3 +102,21 @@ it("rejects missing index fragments and mismatched index generations", () => {
   fake.set(key, original.replace('"generation":1', '"generation":2'));
   expect(() => restoreState(fake)).toThrow("state index generation mismatch");
 });
+
+it("commits display metadata with scores and trigger flags and preserves the last generation after failure (#386)", () => {
+  const fake = new Fake(), state = new RuntimeState();
+  state.scores.addObjective("shown", "trigger", "Initial");
+  state.scores.set("Alice", "shown", 17);
+  state.scores.triggers.get("shown")!.add("Alice");
+  state.scores.playerNames.get("shown")!.set("Alice", "Alias");
+  state.scores.displaySlots.set("sidebar", "shown");
+  commitState(fake, state);
+  expect(restoreState(fake)?.scores).toEqual(state.scores);
+  state.scores.displayNames.set("shown", "Changed"); fake.fail = true;
+  expect(() => commitState(fake, state)).toThrow("capacity");
+  expect(restoreState(fake)?.scores.displayNames.get("shown")).toBe("Initial");
+  fake.fail = false; commitState(fake, state);
+  expect(restoreState(fake)?.scores).toEqual(state.scores);
+  state.scores.removeObjective("shown"); commitState(fake, state);
+  expect(restoreState(fake)?.scores.displaySlots.size).toBe(0);
+});

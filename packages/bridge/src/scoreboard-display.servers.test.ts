@@ -77,6 +77,10 @@ it("compares scoreboard display settings with Java and rejects Java-only setting
       expect(result, command).not.toContain("Unknown scoreboard objective");
       expect(rewriteCommand(command, ctx), command).toMatchObject({ status: "unsupported" });
       expect(await bds.exec(command), command).toMatchObject({ ok: false, error: expect.stringContaining("Syntax error") });
+      // The reported fallback is omission: these rejected settings leave the BE numeric score intact.
+      expect(await bds.request("scores"), command).toMatchObject({ok: true, result: expect.arrayContaining([
+        {objective: "display", scores: [{participant: "probe", score: 17, type: "FakePlayer"}]},
+      ])});
     }
     // Command syntax failure is distinct from an execution failure for an unknown objective.
     expect(await bds.exec("scoreboard objectives setdisplay sidebar missing_objective")).toMatchObject({ ok: true, result: { successCount: 0 } });
