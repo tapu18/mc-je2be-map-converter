@@ -152,7 +152,7 @@ gh run list --workflow version-canary.yml --limit 10
 
 判断の Issue は、テンプレート「判断」（`.github/ISSUE_TEMPLATE/decision.yml`）の節（問い・選択肢・推奨）で書き、所有者がその Issue だけで選べるようにする。書き方は [roles.md の判断の Issue の書き方](roles.md#判断の-issue-の書き方)。所有者には[判断の受付](roles.md#判断の受付)の一覧で届く。調査・比較・PoC がまだ必要なら、着手可能な子 Issue に分ける。子の本文先頭に `親（判断）: #番号`、親の本文に `Depends on: #子` を書く。子の提案は `docs/proposals/<名前>.md` に「未承認の提案」と明記して置く。承認後に親の作業で `docs/design.md` を更新する。
 
-判断が出たら、まず親の Issue にその内容を記録し（形は [roles.md の受け渡し](roles.md#受け渡し)）、`needs-approval` を外してから、必要な実装の Issue に進む。判断の受付で受けた答えなら、元のコメントに「記録しました → #番号」と返信し、`npm run decisions -- --update` で一覧を更新する。
+判断が出たら、まず親の Issue にその内容を記録し（形は [roles.md の受け渡し](roles.md#受け渡し)）、`needs-approval` を外してから、必要な実装の Issue に進む。判断の受付では、PM 巡回が本文の「所有者の回答」欄にある未転記の回答と返信のない所有者のコメントの両方を読む。所有者の言葉にある判断だけを判断の Issue に記録し、記録後に `needs-approval` を外す。コメントで受けた回答には元のコメントに「記録しました → #番号」と返信し、`npm run decisions -- --update` で一覧を再生成する。意味が曖昧なら転記やラベル解除をせず、コメントで問い直し、回答欄は残す。回答欄以外の本文は自動更新で上書きされる。
 
 ## サーバー・API の版上げ
 

@@ -41,7 +41,39 @@ function refs(numbers: number[], limit = 6): string {
   return numbers.length > limit ? `${shown} ほか${numbers.length - limit}件` : shown;
 }
 
-export function buildBoard(open: BoardIssue[], generatedAt: string): string {
+// 回答は Markdown のまま保持する（\| や <br> を再エスケープしない）。
+// 生の改行で続けた回答も読み、出力時に表内の改行へ変換する。
+export function parseOwnerAnswers(body: string): Map<number, string> {
+  const answers = new Map<number, string>();
+  const section = body.split(/^## 1\. /m)[1]?.split(/^## /m)[0];
+  if (!section) return answers;
+  const lines = section.split('\n');
+  let answerColumn = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (/^\|\s*Issue\s*\|/.test(line)) {
+      answerColumn = line.split('|').map(s => s.trim())[5] === '所有者の回答';
+      continue;
+    }
+    if (!answerColumn || !/^\|\s*#\d+\s*\|/.test(line)) continue;
+    let row = line;
+    while (i + 1 < lines.length && lines[i + 1]!.trim() && !/^\s*[|#]/.test(lines[i + 1]!)) {
+      row += '\n' + lines[++i]!;
+    }
+    const cells = row.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/);
+    const number = Number(cells[0]!.trim().slice(1));
+    const answer = cells.slice(4).join('|').trim();
+    if (answer) answers.set(number, answer);
+  }
+  return answers;
+}
+
+function answerCell(answer: string): string {
+  return answer.replace(/(?<!\\)\|/g, '\\|').replace(/\r?\n/g, '<br>');
+}
+
+export function buildBoard(open: BoardIssue[], generatedAt: string, previousBody = ''): string {
+  const answers = parseOwnerAnswers(previousBody);
   const openNumbers = new Set(open.map(issue => issue.number));
   const blockedBy = new Map<number, number[]>();
   for (const issue of open) {
@@ -70,9 +102,9 @@ export function buildBoard(open: BoardIssue[], generatedAt: string): string {
   }).sort(byImpact);
 
   const out: string[] = [
-    '所有者が判断すること・すべきことの一覧です。PM が `npm run decisions -- --update` で更新します。手で編集しないでください。',
+    '所有者が判断すること・すべきことの一覧です。PM が `npm run decisions -- --update` で更新します。「所有者の回答」欄以外は自動更新で上書きされます。',
     '',
-    '**答え方**：このIssueに `#番号: 答え` の形でコメントしてください（例：`#119: 案2。ただし…`）。自由な文章でも、チャットでも構いません。PM が判断のIssueに記録し、このコメントに「記録しました」と返信します。',
+    '**答え方**：表の「所有者の回答」欄を直接編集して埋めるか、従来どおりこのIssueに `#番号: 答え` の形でコメントしてください（例：`#119: 案2。ただし…`）。自由な文章でも、チャットでも構いません。回答内の改行は `<br>`、パイプ文字は `\\|` と書けます。PM が判断のIssueに記録し、コメントで受けた回答には「記録しました」と返信します。',
     '',
     `## 1. 判断できるもの（${ready.length}件）`,
     '',
@@ -81,8 +113,8 @@ export function buildBoard(open: BoardIssue[], generatedAt: string): string {
   ];
   if (ready.length === 0) out.push('なし');
   else {
-    out.push('| Issue | 問い | PM の推奨 | 止めている Issue |', '| --- | --- | --- | --- |');
-    for (const e of ready) out.push(`| #${e.issue.number} | ${cell(e.question)} | ${cell(e.recommendation ?? '（未記入）')} | ${refs(e.blocks)} |`);
+    out.push('| Issue | 問い | PM の推奨 | 止めている Issue | 所有者の回答 |', '| --- | --- | --- | --- | --- |');
+    for (const e of ready) out.push(`| #${e.issue.number} | ${cell(e.question)} | ${cell(e.recommendation ?? '（未記入）')} | ${refs(e.blocks)} | ${answerCell(answers.get(e.issue.number) ?? '')} |`);
   }
   out.push('', `## 2. 所有者の作業（${tasks.length}件）`, '', '実クライアントでのプレイ確認、作者への依頼、worker が結果を待っている作業などです。', '');
   if (tasks.length === 0) out.push('なし');
