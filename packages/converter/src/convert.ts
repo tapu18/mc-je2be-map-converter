@@ -1,3 +1,4 @@
+import { interactionDefinition } from "./interaction-pack.ts";
 import { LecternStructures } from "./lectern-structures.ts";
 // Java ワールドを BE ワールドに変換する（#61、design.md 4章・5.10）。
 // 地形・ブロック・コマンドブロックは Chunker に任せ、スコアとエンティティは、
@@ -92,6 +93,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "entities"), {recursive: true});
   cpSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), join(dir, "entities", "marker.json"));
+  writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition([entities.map(e => e.interactionNbt), chains, datapackData])));
   const version = [0, 1, 0];
   writeFileSync(
     join(dir, "manifest.json"),

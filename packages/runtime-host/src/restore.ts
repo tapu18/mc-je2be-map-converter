@@ -1,3 +1,4 @@
+import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { deserializeStorage } from "../../core/src/command/ir-codec.ts";
 import { nbt } from "../../core/src/nbt/nbt.ts";
@@ -44,17 +45,18 @@ export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number>
       while (index < end) {
         const entry = ENTITIES[index]!;
         const attempt = (field: string, run: () => void) => {
-          try { run(); } catch (error) { report(entry, field, error); if (entry.type === "je2be:marker") throw error; }
+          try { run(); } catch (error) { report(entry, field, error); if (["je2be:marker", "je2be:interaction"].includes(entry.type)) throw error; }
         };
         attempt("spawn", () => {
-          if (entry.type === "je2be:marker") {
-            let entity = entry.uuid ? dimension.getEntities({type: "je2be:marker"}).find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
-            if (entity && entity.getDynamicProperty("je2be:marker_ready") !== true) { entity.remove(); entity = undefined; }
+          if (["je2be:marker", "je2be:interaction"].includes(entry.type)) {
+            let entity = entry.uuid ? dimension.getEntities({type: entry.type}).find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
+            if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
             if (!entity) {
-              const initial = entry.markerNbt ? deserializeStorage(entry.markerNbt) : nbt.compound({});
+              const encoded = entry.type === "je2be:interaction" ? entry.interactionNbt : entry.markerNbt;
+              const initial = encoded ? deserializeStorage(encoded) : nbt.compound({});
               initial.value.set("Tags", nbt.list("string", entry.tags.map(nbt.string)));
               initial.value.set("Rotation", nbt.list("float", [nbt.float(entry.rot.y), nbt.float(entry.rot.x)]));
-              entity = spawnMarker(entry.dimension, entry.pos, initial, entry.uuid);
+              entity = (entry.type === "je2be:interaction" ? spawnInteraction : spawnMarker)(entry.dimension, entry.pos, initial, entry.uuid);
             }
             if (entry.name !== undefined) setEntityName(entity, entry.name, entry.nameNbt);
             for (const [objective, score] of entry.scores) world.scoreboard.getObjective(objective)!.setScore(entity, score);

@@ -4,7 +4,7 @@ import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-
 import { parseSnbt } from "../../command/snbt.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = ["CustomName", "Tags", "Fire", "OnGround", "Invisible", "data"] as const;
+export const entityFields = ["CustomName", "Tags", "Fire", "OnGround", "Invisible", "data", "interaction", "attack", "width", "height", "response"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -14,6 +14,7 @@ export interface EntityFieldUpdate {
   fire?: number;
   invisible?: boolean;
   data?: NbtCompound;
+  interactionFields?: Partial<Record<"interaction" | "attack" | "width" | "height" | "response", NbtTag | null>>;
 }
 
 const unavailable = new Map([
@@ -39,7 +40,7 @@ export function entityFieldRejection(key: string, write: boolean): string | unde
 }
 
 export function entityFieldPath(key: EntityField, parts: readonly NbtPathNode[], write: boolean): boolean {
-  if (key === "data") return true;
+  if (["data", "interaction", "attack"].includes(key)) return true;
   if (!parts.length) return true;
   if (key === "CustomName") return !write;
   return key === "Tags" && parts.length === 1 && (parts[0]?.kind === "index" || parts[0]?.kind === "all");
@@ -107,7 +108,17 @@ export function updateEntityField(
     : removeNbtPath(root, path);
   if (!changed) return 0;
   const next = root.value.get(key);
-  if (key === "data") {
+  if (["interaction", "attack", "width", "height", "response"].includes(key)) {
+    let normalized = next;
+    if (key === "width" || key === "height") {
+      if (next && (typeof next.value !== "number" || !Number.isFinite(next.value) || next.value < 0)) return `${key}: expected a finite nonnegative number`;
+      normalized = nbt.float(Math.fround(Number(next?.value ?? 1)));
+    } else if (key === "response") {
+      if (next && typeof next.value !== "number") return "response: expected a numeric boolean";
+      normalized = nbt.byte(next?.value ? 1 : 0);
+    } else if (next && next.type !== "compound") return `${key}: expected a compound`;
+    (update.interactionFields ??= {})[key as "interaction" | "attack" | "width" | "height" | "response"] = normalized ?? null;
+  } else if (key === "data") {
     if (next && next.type !== "compound") return "data: expected a compound";
     update.data = next ?? nbt.compound({});
   } else if (key === "CustomName") {

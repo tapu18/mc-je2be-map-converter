@@ -273,6 +273,14 @@ NBT付き `summon` の Tags・Rotation はランタイムで処理する（#459�
 
 Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する。`data` は既存の型付き NBT codec（schemaVersion 1）で個体の動的プロパティへ分割保存し、`je2be:marker_nbt` の版・世代・分割数を最後に確定する。`data` の入れ子のキーは表示・当たり判定用のルートキーとは区別する。初期化の再試行は Java UUID と完了印で既存個体を照合し、二重生成を防ぐ。個体の削除とともに仮想 NBT も消える。クライアントでの描画は未確認（#484 の PoC と同じ制限）。`function … with entity` の読み取りは #465 で扱う。
 
+`interaction` は [判断 #528](https://github.com/tapu18/mc-je2be-map-converter/issues/528) の案1に従い、生成パックの `je2be:interaction` で置き換える。保存個体と `summon interaction` を同じ初期化経路へ渡し、Java の型は `minecraft:interaction`、BE のネイティブセレクタは `je2be:interaction` とする。元の Java UUID と完了印で復元の再試行を照合する。
+
+`width`・`height` は float、`response` は byte、`interaction`・`attack` の `player` は int 配列4要素、`timestamp` は long として既存の型付き codec で `je2be:interaction_nbt` に保持する。型付き状態は個体の削除とともに消える。変換時に保存NBT・関数・チェーンから得た定数の寸法を component group に生成し、幅と高さを一緒に切り替える。生成していない動的な寸法への更新は失敗させ、古い当たり判定のまま成功を返さない。状態は1つの動的文字列に収まる範囲（32,767 UTF-8 byte）とする。
+
+プレイヤーを伴う `playerInteractWithEntity` 通知では、`interaction` を最新の UUID・ワールド時刻で上書きした後、同じコールバックで進捗を評価する。`entityHitEntity` は独立した `attack` を上書きし、カスタム個体へのダメージはキャンセルする。BE 側で新しく参加したプレイヤーに Java UUID がなければ論理 UUID を一度割り当て、個体の動的プロパティに保存する。クリック履歴は仮想 NBT のパス読み取り・削除と型付き `nbt=` に公開する。
+
+通常クライアントの右クリック通知・透明個体の選択と `response` の音・振りは未確認であり、保存個体と召喚の変換レポートに記録する。#409 の PM 決定どおり、GameTest で欠測する右クリックは帰属付き入力を注入して更新・進捗評価を検証し、通常入力は #421 へ渡す。実機の根拠は [#491 の記録](findings/04-Script-API/491-interaction-runtime.md)。
+
 Animated Javaなどの機械生成アニメーションは、1行ずつ解釈実行すると性能も再現度も見込めない。生成物のパターンを認識し、BEのエンティティアニメーションへ直接変換する専用経路を別に設ける。初期は未対応としてレポートに出す。
 
 ### 5.9 クリックUIとイベント検知

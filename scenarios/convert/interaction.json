@@ -1,0 +1,231 @@
+{
+  "description": "interaction の保存個体・summon・型付き寸法・クリック履歴の読み取りと削除（#491）。実入力は interaction.servers.test.ts で別に検証する。",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add ok dummy",
+    "summon interaction 12.5 -50 12.5 {Tags:[\"saved\"],UUID:[I;491,2,3,4],width:2.5f,height:1.5f,interaction:{player:[I;201,-202,203,-204],timestamp:9007199254740993L}}"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "summon interaction 20.5 -50 20.5 {Tags:[\"summoned\"],width:0.5f,height:0.5f}",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score width ok run data get entity @e[type=interaction,tag=saved,limit=1] width 10"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score height ok run data get entity @e[type=interaction,tag=summoned,limit=1] height 10"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if entity @e[type=interaction,tag=saved,nbt={interaction:{player:[I;201,-202,203,-204]}}] if data entity @e[type=interaction,tag=saved,limit=1] interaction.timestamp run scoreboard players add watched ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "data remove entity @e[type=interaction,tag=saved,limit=1] interaction"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if data entity @e[type=interaction,tag=saved,limit=1] interaction run scoreboard players add watched ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless data entity @e[type=interaction,tag=saved,limit=1] interaction run scoreboard players set removed ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "data modify entity @e[type=interaction,tag=summoned,limit=1] width set value 2.5f"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score changed ok run data get entity @e[type=interaction,tag=summoned,limit=1] width 10"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if entity @e[type=interaction,tag=saved,distance=..5] run scoreboard players set outside ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if entity @e[type=interaction,tag=summoned,nbt={interaction:{}}] run scoreboard players set wrong ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=interaction,tag=saved] at @s run setblock ~ ~-1 ~ gold_block"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set done ok 1"
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "tag @e[type=interaction,tag=saved] add native_selected"
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=interaction,tag=native_selected] at @s run setblock ~ ~-1 ~ diamond_block"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "blocks": [
+      {
+        "from": [
+          12,
+          -51,
+          12
+        ],
+        "to": [
+          12,
+          -51,
+          12
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "blocks"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:reward": [
+        "execute if entity @e[type=interaction,nbt={interaction:{}}] run scoreboard players add rewarded ok 1"
+      ]
+    },
+    "advancements": {
+      "probe:click": {
+        "criteria": {
+          "click": {
+            "trigger": "minecraft:player_interacted_with_entity",
+            "conditions": {
+              "entity": {
+                "type": "minecraft:entity_properties",
+                "entity": "this",
+                "predicate": {
+                  "minecraft:entity_type": "minecraft:interaction"
+                }
+              }
+            }
+          }
+        },
+        "rewards": {
+          "function": "probe:reward"
+        }
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { interactionLimitations } from "./interaction.ts";
 // kill・tag・teleport（tp）・summon の書き換え（#346・#449）。意味の照合は scenarios/convert/。
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 import type { ParsedNode } from "../../command/parser.ts";
@@ -41,14 +42,21 @@ export const UNSUMMONABLE = new Set(`
 
 /** NBT のない召喚。種類の別名はセレクタと同じ対応表を使う。 */
 export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
+  const entity = arg(nodes, "entity");
   const initial = arg(nodes, "nbt")?.value;
+  if (entity?.value?.kind === "resource" && entity.value.id === "minecraft:interaction") {
+    ed.unsupported(`summon NBT 未対応キー: ${interactionLimitations}`);
+    if (initial?.kind === "nbt" && initial.value.type === "compound") for (const key of initial.value.value.keys()) {
+      if (!["Tags", "Rotation", "UUID", "width", "height", "response", "interaction", "attack"].includes(key)) ed.unsupported(`summon NBT 未対応キー: ${key}`);
+    }
+    return ed.unsupported("interaction の召喚はランタイムで扱う");
+  }
   if (initial?.kind === "nbt") {
     if (initial.value.type === "compound") for (const key of initial.value.value.keys()) {
       if (key !== "Tags" && key !== "Rotation") ed.unsupported(`summon NBT 未対応キー: ${key}`);
     }
     return ed.unsupported("summon の NBT はランタイムで扱う（Tags・Rotation のみ対応）");
   }
-  const entity = arg(nodes, "entity");
   if (entity?.value?.kind !== "resource") return;
   if (entity.value.id === "minecraft:marker") return ed.unsupported("marker の召喚はランタイムで扱う");
   if (UNSUMMONABLE.has(entity.value.id)) return ed.unsupported(`BE で召喚できない種類 ${entity.value.id}`);

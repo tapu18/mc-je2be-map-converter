@@ -57,6 +57,7 @@ export interface ExecutionHost {
   entities(): readonly RuntimeEntity[];
   random?(): number;
   summonEntity?(dimension: string, position: Position, initial: {type: string; tags: string[]; rotation: Rotation}): ExecutionResult;
+  summonInteraction?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   summonMarker?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   entityPredicateFlag?(id: string, flag: string): boolean | undefined;
   /** An empty location block constraint still requires a readable block, including valid Y bounds. */

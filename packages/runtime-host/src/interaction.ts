@@ -1,0 +1,87 @@
+import { world, type Entity } from "@minecraft/server";
+import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
+import { entityUuid } from "../../core/src/java/world.ts";
+import { nbt, type NbtCompound } from "../../core/src/nbt/nbt.ts";
+import type { EntityFieldUpdate } from "../../core/src/features/entity_nbt/fields.ts";
+import { interactionSizeEvent } from "../../core/src/features/entity/interaction.ts";
+import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
+
+const property = "je2be:interaction_nbt";
+const fields = ["width", "height", "response", "interaction", "attack"];
+const freshUuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+  const r = Math.floor(Math.random() * 16);
+  return (c === "x" ? r : (r & 3) | 8).toString(16);
+});
+
+export function readInteraction(entity: Entity): NbtCompound {
+  const encoded = entity.getDynamicProperty(property);
+  if (typeof encoded !== "string") throw Error("interaction NBT is not initialized");
+  return deserializeStorage(encoded);
+}
+
+export function writeInteractionFields(entity: Entity, update: NonNullable<EntityFieldUpdate["interactionFields"]>): void {
+  const previous = readInteraction(entity);
+  const next = nbt.compound(new Map(previous.value));
+  for (const [key, value] of Object.entries(update)) {
+    if (value) next.value.set(key, value);
+    else next.value.delete(key);
+  }
+  const encoded = serializeStorage(next);
+  // Dynamic strings have a UTF-8 byte limit. This state contains only the five interaction fields.
+  if (Array.from(encoded).reduce((n, c) => n + (c.codePointAt(0)! > 0xffff ? 4 : c.charCodeAt(0) > 0x7ff ? 3 : c.charCodeAt(0) > 0x7f ? 2 : 1), 0) > 32767) throw Error("interaction NBT exceeds dynamic property capacity");
+  const width = next.value.get("width"), height = next.value.get("height");
+  if (width?.type !== "float" || height?.type !== "float" || !Number.isFinite(width.value) || !Number.isFinite(height.value) || width.value < 0 || height.value < 0) throw Error("invalid interaction dimensions");
+  if (width.value !== previous.value.get("width")?.value || height.value !== previous.value.get("height")?.value) {
+    // Missing generated events throw rather than silently keeping a different collision box.
+    entity.triggerEvent(interactionSizeEvent(width.value, height.value));
+  }
+  entity.setDynamicProperty(property, encoded);
+}
+
+export function spawnInteraction(dimension: string, position: {x: number; y: number; z: number}, initial: NbtCompound, uuid?: string): Entity {
+  uuid ??= entityUuid(initial) ?? freshUuid();
+  for (const id of ["overworld", "nether", "the_end"]) {
+    if (world.getDimension(id).getEntities().some(e => e.getDynamicProperty(javaUuidProperty) === uuid)) throw Error("an entity with this Java UUID already exists");
+  }
+  const entity = world.getDimension(dimension).spawnEntity("je2be:interaction", position);
+  try {
+    entity.setDynamicProperty(javaUuidProperty, uuid);
+    const value = nbt.compound({width: nbt.float(1), height: nbt.float(1), response: nbt.byte(0)});
+    entity.setDynamicProperty(property, serializeStorage(value));
+    const update: NonNullable<EntityFieldUpdate["interactionFields"]> = {};
+    for (const key of fields) {
+      const tag = initial.value.get(key);
+      if (!tag) continue;
+      if (key === "width" || key === "height") {
+        if (typeof tag.value !== "number") throw Error("interaction dimensions must be numeric");
+        update[key] = nbt.float(Math.fround(tag.value));
+      } else if (key === "response") update.response = nbt.byte(tag.value ? 1 : 0);
+      else if ((key === "interaction" || key === "attack") && tag.type === "compound") update[key] = tag;
+    }
+    writeInteractionFields(entity, update);
+    const tags = initial.value.get("Tags");
+    if (tags?.type === "list") for (const tag of tags.value) {
+      if (tag.type !== "string" || (!entity.addTag(tag.value) && !entity.hasTag(tag.value))) throw Error("interaction tag was rejected");
+    }
+    const rotation = initial.value.get("Rotation");
+    if (rotation?.type === "list" && rotation.value.length === 2) entity.setRotation({x: Number(rotation.value[1]!.value), y: Number(rotation.value[0]!.value)});
+    entity.setDynamicProperty("je2be:interaction_ready", true);
+    return entity;
+  } catch (error) { entity.remove(); throw error; }
+}
+
+/** The caller supplies an attributed event. Commit before delivering advancement rewards. */
+export function recordInteraction(target: Entity, player: Entity, field: "interaction" | "attack"): void {
+  if (target.typeId !== "je2be:interaction" || player.typeId !== "minecraft:player") return;
+  if (!javaUuid(player)) player.setDynamicProperty(javaUuidProperty, freshUuid());
+  writeInteractionFields(target, {[field]: nbt.compound({player: {type: "intArray", value: Int32Array.from(javaUuid(player)!)}, timestamp: nbt.long(BigInt(world.getAbsoluteTime()))})});
+}
+
+export function registerInteractions(): void {
+  world.beforeEvents.entityHurt.subscribe(e => { if (e.hurtEntity.typeId === "je2be:interaction") e.cancel = true; });
+  world.afterEvents.entityHitEntity.subscribe(e => {
+    if (e.hitEntity.typeId !== "je2be:interaction") return;
+    try { recordInteraction(e.hitEntity, e.damagingEntity, "attack"); }
+    catch (error) { console.warn("[je2be] interaction event failed: " + error); }
+  });
+}

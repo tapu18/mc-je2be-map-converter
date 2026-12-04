@@ -1,3 +1,4 @@
+import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { system, world, type Entity } from "@minecraft/server";
 import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
 import type { EntityField, EntityFieldUpdate } from "../../core/src/features/entity_nbt/fields.ts";
@@ -107,6 +108,10 @@ export function setEntityName(entity: Entity, display: string, stored?: string):
 
 export function readEntityField(entity: Entity, key: EntityField): {value?: NbtTag} | {error: string} {
   switch (key) {
+    case "interaction": case "attack": case "width": case "height": case "response": {
+      const value = entity.typeId === "je2be:interaction" ? readInteraction(entity).value.get(key) : undefined;
+      return value ? {value} : {};
+    }
     case "data": return entity.typeId === "je2be:marker"
       ? {value: readMarkerData(entity)} : {error: "data is available for marker entities only"};
     case "CustomName": {
@@ -192,8 +197,10 @@ function setFire(entity: Entity, ticks: number): void {
   else fireAdjustments.delete(entity.id);
 }
 
-export function applyEntityFields(entity: Entity, {tags, name, fire, invisible, data}: EntityFieldUpdate): void {
+export function applyEntityFields(entity: Entity, {tags, name, fire, invisible, data, interactionFields}: EntityFieldUpdate): void {
   if (data && entity.typeId !== "je2be:marker") throw Error("data is available for marker entities only");
+  if (interactionFields && entity.typeId !== "je2be:interaction") throw Error("interaction fields are available for interaction entities only");
+  const beforeInteraction = interactionFields && readInteraction(entity);
   const beforeData = data && readMarkerData(entity);
   const beforeInvisible = invisible === undefined ? undefined : entity.getDynamicProperty(invisibleProperty) === true;
   const beforeTags = tags && entity.getTags();
@@ -201,12 +208,14 @@ export function applyEntityFields(entity: Entity, {tags, name, fire, invisible, 
   const beforeProperty = name && entity.getDynamicProperty(nameProperty);
   const property = name?.component && serializeStorage(nbt.compound({name: name.component, display: nbt.string(name.display)}));
   try {
+    if (interactionFields) writeInteractionFields(entity, interactionFields);
     if (data) writeMarkerData(entity, data);
     if (tags) setTags(entity, tags);
     if (name) setEntityName(entity, name.display, property);
     if (invisible !== undefined) applyArmorStandInvisibility(entity, invisible);
     if (fire !== undefined) setFire(entity, fire);
   } catch (error) {
+    if (beforeInteraction) writeInteractionFields(entity, {interaction: null, attack: null, ...Object.fromEntries(beforeInteraction.value)});
     if (beforeData) writeMarkerData(entity, beforeData);
     if (beforeInvisible !== undefined) applyArmorStandInvisibility(entity, beforeInvisible);
     if (beforeTags) setTags(entity, beforeTags);
