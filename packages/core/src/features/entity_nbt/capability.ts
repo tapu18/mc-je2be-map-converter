@@ -83,7 +83,7 @@ export function assessEntityNbt(input: CapabilityInput): CapabilityResult {
 
 /** Equipment reads can use native slot probes, which need the same writable phase as NBT writes. */
 export function entityNbtNeedsWritablePhase(ir: CommandIR): boolean {
-  if (ir.command?.name === "summon" && ir.command.nodes[0]?.value?.kind === "resource" && ir.command.nodes[0].value.id === "minecraft:marker") return true;
+  if (ir.command?.name === "summon" && ir.command.nodes[0]?.value?.kind === "resource" && ["minecraft:marker", "minecraft:interaction"].includes(ir.command.nodes[0].value.id)) return true;
   const equipmentRead = (path: ParsedNode | undefined) => {
     const key = path?.value?.kind === "nbtPath" ? itemPathKey(path.value.path) : undefined;
     return key === "equipment" || (key !== undefined && legacyEquipmentSlots.has(key));

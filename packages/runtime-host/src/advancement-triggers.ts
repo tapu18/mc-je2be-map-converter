@@ -1,3 +1,4 @@
+import { recordInteraction } from "./interaction.ts";
 import { system, world, EquipmentSlot, type Entity, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
 import { advancementGrants, type AdvancementEvent, type TriggerItem } from "../../core/src/features/advancement/triggers.ts";
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
@@ -18,6 +19,13 @@ export function dispatchAdvancement(runtime: RuntimeSession, event: AdvancementE
     if (result.status !== "executed" || !result.projection.ok || "status" in result.core) throw Error("advancement grant failed: " + JSON.stringify(result));
   }
 }
+/** The attributed input boundary shared by real events and the server fixture. */
+export function dispatchEntityInteraction(runtime: RuntimeSession, player: Player, target: Entity, stack?: ItemStack): void {
+  if (target.typeId === "je2be:interaction") recordInteraction(target, player, "interaction");
+  dispatchAdvancement(runtime, {trigger: "player_interacted_with_entity", player: entity(player), entity: entity(target),
+    ...(stack && {item: item(stack)!})});
+}
+
 const using = new Map<string, TriggerItem>();
 const ages = new Map<string, number>();
 export function runAdvancementTick(runtime: RuntimeSession): void {
@@ -50,10 +58,7 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
     using.delete(e.source.id);
     if (e.itemStack.typeId === "minecraft:apple") safe(r => dispatchAdvancement(r, {trigger: "consume_item", player: entity(e.source), item: item(e.itemStack)!}));
   });
-  world.afterEvents.playerInteractWithEntity.subscribe(e => safe(r => dispatchAdvancement(r, {
-    trigger: "player_interacted_with_entity", player: entity(e.player), entity: entity(e.target),
-    ...(e.beforeItemStack && {item: item(e.beforeItemStack)!}),
-  })));
+  world.afterEvents.playerInteractWithEntity.subscribe(e => safe(r => dispatchEntityInteraction(r, e.player, e.target, e.beforeItemStack)));
   world.afterEvents.entityHurt.subscribe(e => {
     const source = e.damageSource.damagingEntity;
     if (source?.typeId === "minecraft:player") safe(r => dispatchAdvancement(r, {trigger: "player_hurt_entity", player: entity(source), entity: entity(e.hurtEntity)}));

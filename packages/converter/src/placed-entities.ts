@@ -8,6 +8,7 @@ export interface PlacedEntity {
   rot: { x: number; y: number };
   uuid?: string;
   markerNbt?: string;
+  interactionNbt?: string;
   name?: string;
   nameNbt?: string;
   tags: string[];
@@ -36,7 +37,7 @@ const BEDROCK_IDS = new Map([
 ]);
 const VILLAGER_PROFESSIONS = new Set(["armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman",
   "fletcher", "leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith"]);
-const JAVA_ONLY = new Set(["minecraft:interaction", "minecraft:block_display", "minecraft:item_display", "minecraft:text_display"]);
+const JAVA_ONLY = new Set(["minecraft:block_display", "minecraft:item_display", "minecraft:text_display"]);
 const SPECIAL = new Set(["minecraft:item", "minecraft:item_frame", "minecraft:glow_item_frame", "minecraft:painting", "minecraft:leash_knot",
   "minecraft:experience_orb", "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:player", "minecraft:fishing_bobber"]);
 const OMITTED_FIELDS = [
@@ -97,13 +98,18 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
 
     const [yaw, pitch] = list(child(entity, "Rotation")).map(number);
     const next: PlacedEntity = {
-      type: type === "minecraft:marker" ? "je2be:marker" : BEDROCK_IDS.get(type) ?? type, dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
+      type: type === "minecraft:interaction" ? "je2be:interaction" : type === "minecraft:marker" ? "je2be:marker" : BEDROCK_IDS.get(type) ?? type, dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
       ...(uuid ? { uuid } : {}), tags: [], persistent: number(child(entity, "PersistenceRequired")) === 1, equipment: [], scores: [],
     };
     if (type === "minecraft:marker") {
       next.persistent = true;
       const data = child(entity, "data");
       next.markerNbt = serializeStorage(nbt.compound({data: data?.type === "compound" ? data : nbt.compound({})}));
+    }
+    if (type === "minecraft:interaction") {
+      next.persistent = true;
+      next.interactionNbt = serializeStorage(nbt.compound(new Map([...entity.value].filter(([key]) => ["width", "height", "response", "interaction", "attack"].includes(key)))));
+      omit("response", "音・振りと実クライアントの右クリック通知は未検証。寸法は変換時の定数のみ投影。GameTest の右クリックはプレイヤー付き通知を返さない（#490）");
     }
     const name = child(entity, "CustomName");
     if (name) {

@@ -1,3 +1,4 @@
+import { registerInteractions } from "./interaction.ts";
 import { ActionFormData } from "@minecraft/server-ui";
 import { world, system } from "@minecraft/server";
 import { datapacks } from "./datapacks.js";
@@ -19,6 +20,7 @@ let chains: ReturnType<typeof loadChains>;
 registerLauncher(() => session, () => chains);
 trackEntityNbt();
 registerScoreCriteria(() => session);
+registerInteractions();
 registerAdvancementTriggers(() => session);
 world.afterEvents.worldLoad.subscribe(() => {
   initialize(data.objectives, data.entities, storage).then(state => {
@@ -46,5 +48,6 @@ export { executeInstruction } from "@je2be/core/runtime";
 export { RuntimeSession, candidates, entity, readBlock, writeBlock, nativeCommand, readProperty, writeProperty } from "./host.ts";
 export { RuntimeState } from "../../core/src/runtime/command.ts";
 export { deserializeCommandIR } from "../../core/src/command/ir-codec.ts";
-export { dispatchAdvancement } from "./advancement-triggers.ts";
+export { recordInteraction } from "./interaction.ts";
+export { dispatchAdvancement, dispatchEntityInteraction } from "./advancement-triggers.ts";
 export { commitState, restoreState, restoreOrInitialize } from "./persistence.ts";

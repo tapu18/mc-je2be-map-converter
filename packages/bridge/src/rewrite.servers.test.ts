@@ -162,8 +162,9 @@ describe("command rewrite against the real grammar and mappings", () => {
     expect(rejected).toEqual([]);
   });
 
+  // Custom types are exercised with the generated pack by marker/interaction server tests.
   it("checks vanilla entity and effect IDs against BDS", async () => {
-    for (const id of types.filter(id => id !== "minecraft:marker")) {
+    for (const id of types.filter(id => !["minecraft:marker", "minecraft:interaction"].includes(id))) {
       const output = rewriteCommand(selectorProbe(id), ctx);
       if ("command" in output) {
         expect(await bds.exec(output.command), output.command).toMatchObject({ ok: true });
@@ -202,7 +203,7 @@ describe("command rewrite against the real grammar and mappings", () => {
   });
 
   it("checks mapped summon IDs against the BDS command grammar", async () => {
-    for (const id of types.filter(id => id !== "minecraft:marker")) {
+    for (const id of types.filter(id => !["minecraft:marker", "minecraft:interaction"].includes(id))) {
       const selector = rewriteCommand(selectorProbe(id), ctx);
       if (!("command" in selector)) continue;
       const type = /type=([^\]]+)/.exec(selector.command)![1];

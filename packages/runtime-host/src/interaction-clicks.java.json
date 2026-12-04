@@ -1,0 +1,23 @@
+{
+  "java": "26.3",
+  "observations": [
+    {
+      "tag": "saved",
+      "count": 1,
+      "first": true,
+      "second": false,
+      "outside": false,
+      "wrong": false,
+      "attack": true
+    },
+    {
+      "tag": "summoned",
+      "count": 1,
+      "first": true,
+      "second": false,
+      "outside": false,
+      "wrong": false,
+      "attack": true
+    }
+  ]
+}

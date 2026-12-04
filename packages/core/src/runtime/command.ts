@@ -1,3 +1,4 @@
+import { interactionRuntime } from "../features/entity/interaction-runtime.ts";
 import { itemCommandRejection, itemRuntime } from "../features/item/command.ts";
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import type { CommandIR } from "../command/parser.ts";
@@ -30,7 +31,7 @@ import { advancementRuntime, readAdvancementCommand } from "../features/advancem
 import { summonRuntime } from "../features/entity/summon.ts";
 import { markerRuntime } from "../features/entity/marker.ts";
 
-const synchronousFamilies = [markerRuntime, summonRuntime, scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime] as const;
+const synchronousFamilies = [markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, advancementRuntime, clickRuntime] as const;
 
 /**

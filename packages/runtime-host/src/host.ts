@@ -1,3 +1,4 @@
+import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { rewriteRuntimeNative } from "../../core/src/command/runtime-native.ts";
 import { itemCommands } from "./item-command.ts";
@@ -234,6 +235,10 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
         for (const tag of initial.tags) entity.addTag(tag);
         applyTransform(entity, {rotation: initial.rotation});
       });
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    summonInteraction: (dimension, [x, y, z], initial) => {
+      const result = attempt(() => spawnInteraction(bedrockDimension(dimension), {x, y, z}, initial));
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
     summonMarker: (dimension, [x, y, z], initial) => {

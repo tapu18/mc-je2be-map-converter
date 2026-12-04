@@ -24,5 +24,5 @@ it.each(['{Tags:[1]}', '{Tags:[""]}', `{Tags:["${"a".repeat(256)}"]}`, '{Rotatio
 it("reports omitted keys and leaves Java-only and unsummonable types outside this implementation", () => {
   const assess = (source: string) => runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)}));
   expect(assess('summon armor_stand ~ ~ ~ {Tags:["a"],NoGravity:1b,Passengers:[]}')).toContainEqual(expect.objectContaining({status: "runtime", warnings: ['summon NBT 未対応キー: NoGravity', 'summon NBT 未対応キー: Passengers']}));
-  for (const type of ['item', 'text_display', 'interaction']) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
+  for (const type of ['item', 'text_display']) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
 });
