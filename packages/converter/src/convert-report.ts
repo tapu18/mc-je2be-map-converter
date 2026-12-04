@@ -151,7 +151,7 @@ export const HAZARD_RULES: Record<HazardKind, { code: string; severity: WarningS
   },
   runtime_native_state: {
     code: "CHAIN_SHARED_STATE", severity: "caution",
-    message: "ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きし、同じ tick に動くと前後関係が変わり得る",
+    message: "実行フェーズ（BE コマンド・即時ランタイム・tick の最後のランタイム）が異なるチェーンが同じ状態を読み書きし、同じ tick に動くと前後関係が変わり得る",
     remedy: "Java 側で、同じ状態を読み書きするチェーンを 1 本にまとめる",
   },
   repeat_chunk_state: {

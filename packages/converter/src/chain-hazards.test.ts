@@ -2,6 +2,7 @@ import { CommandParser, readPredicate, RuntimeState, toCommandIR, type CommandBl
 import { describe, expect, it } from "vitest";
 import { detectChainHazards, type Comparator, type HazardInput } from "./chain-hazards.ts";
 import type { ChainDecision } from "./command-chains.ts";
+import { collectWarnings } from "./convert-report.ts";
 
 // commands.json と同じ形の小さな木（本物の木での確認は packages/bridge/src/chain-hazards.servers.test.ts）
 const arg = (parser: string, extra: Partial<CommandTreeNode> = {}): CommandTreeNode => ({ type: "argument", parser, ...extra });
@@ -80,6 +81,30 @@ describe("ランタイムに回したチェーンの成否を読む箇所", () =
 });
 
 describe("ランタイムと BE のチェーンが同じ状態を読み書きする箇所", () => {
+  it.each([
+    ["native", false, "runtime", false, true],
+    ["native", false, "runtime", true, true],
+    ["runtime", false, "runtime", true, true],
+    ["runtime", true, "runtime", false, true],
+    ["runtime", false, "runtime", false, false],
+    ["runtime", true, "runtime", true, false],
+    ["native", false, "native", false, false],
+  ] as const)("compares execution phases: %s deferred=%s vs %s deferred=%s (#625)", (a, aDeferred, b, bDeferred, warns) => {
+    const hazards = detect([
+      chain([block([0, 0, 0], "scoreboard players set #t s 1")], a, aDeferred ? {deferred: true} : {}),
+      chain([block([0, 0, 5], "execute if score #t s matches 1 run say hi")], b, bDeferred ? {deferred: true} : {}),
+    ]);
+    expect(hazards).toHaveLength(warns ? 1 : 0);
+    if (warns) expect(hazards[0]).toMatchObject({kind: "runtime_native_state", state: "score s"});
+    const warnings = collectWarnings({
+      scores: {objectives: 0, participants: 0, skipped: []}, storage: {entries: 0, errors: []},
+      entities: {scheduled: 0, skipped: [], fields: []},
+      datapacks: {functions: 0, omitted: [], nativeLines: {delegated: 0, undelegated: 0}, diagnostics: []},
+      commands: {textFormat: "snbt", counts: {unchanged: 0, rewritten: 0, unsupported: 0, invalid: 0}, commandBlocks: [], chains: [], hazards},
+    });
+    expect(warnings.filter(w => w.code === "CHAIN_SHARED_STATE")).toHaveLength(warns ? 1 : 0);
+  });
+
   it("ランタイムが書き、BE が読むスコアを検出する", () => {
     const hazards = detect([
       chain([block([0, 0, 0], "scoreboard players set #t s 1")], "runtime"),

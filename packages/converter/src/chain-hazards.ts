@@ -12,7 +12,7 @@ type Pos = [number, number, number];
 export type HazardKind =
   /** ランタイムに回したチェーンの成否を、比較器やチェーンの外の条件付きブロックが読む */
   | "runtime_success_read"
-  /** ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きする */
+  /** 実行フェーズ（BE ネイティブ・即時ランタイム・遅延ランタイム）が違うチェーンが同じ状態を読み書きする */
   | "runtime_native_state"
   /** チャンクをまたぐ独立したリピートチェーンどうしが同じ状態を読み書きする（#18） */
   | "repeat_chunk_state"
@@ -369,9 +369,10 @@ export function detectChainHazards(input: HazardInput): ChainHazard[] {
     }
   };
   const status = (chain: number) => input.chains[chain]!.decision.status;
+  const phase = (chain: number) => status(chain) === "runtime" && input.chains[chain]!.decision.deferred ? "deferred" : status(chain);
   const runtimeOrNative = input.chains.map((_, i) => i).filter(i => status(i) === "runtime" || status(i) === "native");
-  shared("runtime_native_state", runtimeOrNative, (a, b) => status(a) !== status(b),
-    () => "ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きする。同じ tick に動くと、ランタイムの書き込みは次の tick の先頭まで BE に反映されず、読む順序が Java と変わり得る");
+  shared("runtime_native_state", runtimeOrNative, (a, b) => phase(a) !== phase(b),
+    () => "実行フェーズ（BE コマンド・即時ランタイム・tick の最後のランタイム）が異なるチェーンが同じ状態を読み書きする。同じ tick に動くと、実行時期や BE への書き込みの反映時期の違いにより、読む順序が Java と変わり得る");
   const chunk = (chain: number) => { const head = input.chains[chain]!.blocks[0]!; return `${head.dimension} ${head.pos[0] >> 4},${head.pos[2] >> 4}`; };
   const repeats = input.chains.map((_, i) => i).filter(i => input.chains[i]!.blocks[0]!.kind === "repeat");
   shared("repeat_chunk_state", repeats, (a, b) => chunk(a) !== chunk(b),

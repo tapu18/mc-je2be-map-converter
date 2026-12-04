@@ -105,7 +105,7 @@ const key = (dimension: string, pos: number[]) => `${dimension} ${pos.join(",")}
 const runtimeDimensions = ["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"];
 
 /**
- * #93 decision 2: a partial tick shift is fatal. A chain deferred for a delegated command's success, an NBT write or a reward delegate takes along every
+ * #93 decision 2: a partial tick shift is fatal. Every deferred chain takes along every
  * chain that reads or writes the same score, tag, storage or advancement, transitively, so that they keep their order after the
  * shift. The detection is conservative and does not check whether the chains actually run in the same tick.
  * A chain that cannot run on the runtime stays as it is; the `runtime_native_state` hazard reports it.
@@ -256,7 +256,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       }
       const at = { dimension: unsupported.dimension, pos: unsupported.pos };
       compiled.set(index, { chain: result.chain, at });
-      if (result.deferred === "success" || result.deferred === "nbt" || result.deferred === "reward") deferredSeeds.push(index);
+      if (result.deferred) deferredSeeds.push(index);
       chains.push({ head, blocks: sites, status: "runtime", launcherId: `${chainLaunchPrefix}${index}`, ...(result.deferred ? { deferred: true as const } : {}),
         reason: result.deferred === "success" ? deferredSuccess : result.deferred === "nbt" ? deferredNbt : result.deferred === "reward" ? deferredReward : result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
         at });
