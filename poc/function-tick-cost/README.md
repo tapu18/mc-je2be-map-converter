@@ -12,7 +12,7 @@ npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/tick-cos
 
 `results.json` に3回分の環境・全raw sample・集計・警告・実行結果を保存する。途中の結果とサンプル以外のBDSログは `servers/function-tick-cost-{1,2,3}.json[.log]` に残す。成功した回だけを集約する。新しい平坦ワールド・BDSプロセスを各回で作り、条件間でエンティティ、objective、動的プロパティを消す。固定のJE文法はテストで準備する。
 
-- 50/200/800行、エンティティ0/50/200体の直積。プレイヤーは0人。石の床にarmor standを1ブロック間隔で置き、すべてに `bench` タグを付ける。ロード済み範囲内のみ。5行ごとに operation、score条件、`as @e[tag=bench] at @s if block … run scoreboard players add @s`、storage変更、ネイティブsetblockを1行ずつ繰り返す。setblockはiron/goldを交互にして毎回変更する。各条件で全selectorが全fixtureエンティティに一致する。
+- 50/200/800行、エンティティ0/50/200体の直積。プレイヤーは0人。石の床にarmor standを1ブロック間隔で置き、すべてに `bench` タグを付ける。ロード済み範囲内のみ。5行ごとに operation、score条件、`as @e[tag=bench] at @s if block … run scoreboard players add @s`、storage変更、ネイティブsetblockを1行ずつ繰り返す。`method.mix` は基底5行を記録している。setblockは生成時にiron/goldを交互にして毎回変更する。各条件で `@e[tag=bench]` が全fixtureエンティティに一致する。
 - #573より前の確定処理。objectiveは1つ、fake holderは3つ、エンティティごとのscore、storageはint 1値、schedule時計は通常どおり毎tick進む。storageの代入値は同じだがscoreとscheduleは変わる。#401の大きな保存状態の再現ではない。
 - まず既定の分岐上限10000で各条件を1tick試し、停止した場合は `defaultBudget.verified.completed: false` とエラー、停止までの時間・呼出し数を保存する。次に全行の費用を測るため、PoCの計測ラッパー内だけ分岐上限を200000にする（命令100000・深さ128は既定のまま）。主表の値はこの全行実行のもの。既定で停止する条件を成功と取り違えない。製品の上限は変えない。
 - 全行実行の小負荷（0体）は10tickウォームアップ＋60tick。50体は1＋3tick、200体はウォームアップなしの1tick。重い条件で長時間の採取を避けるため。各条件を別プロセス3回で測る。重い条件のp95は事実上最大値であり、安定状態の分位や長期の揺れを示さない。条件順は固定（0→50→200体、50→200→800行）。

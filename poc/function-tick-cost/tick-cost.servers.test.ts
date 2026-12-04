@@ -101,7 +101,7 @@ it("measures converted synthetic tick functions and verifies effects and persist
           expect(verified.completed).toBe(true);
           expect(samples.every(s => s.nativeCalls === lines / 5 && s.selectorCalls === lines / 5 * (1 + 2 * entities))).toBe(true);
         } else expect(verified.coreError).toContain("branch budget exceeded");
-        expect(samples.every(s => s.totalMs === s.selectorMs! + s.nativeMs! + s.coreMs! + s.hostMs! + s.commitMs! && s.coreMs! >= 0)).toBe(true);
+        expect(samples.every(s => s.totalMs === s.selectorMs! + s.nativeMs! + s.coreMs! + s.hostMs! + s.commitMs! && s.coreMs! >= 0 && s.hostMs! >= 0)).toBe(true);
         const metrics = Object.fromEntries(["totalMs", "selectorMs", "nativeMs", "coreMs", "hostMs", "commitMs", "intervalMs"].map(key => [key, stats(samples.map(s => s[key]!))]));
         const run = {id, lines, entities, sampling, startLoad, metrics, samples, verified};
         console.log(JSON.stringify({id, metrics, completed: verified.completed}));
