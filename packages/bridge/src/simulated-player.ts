@@ -18,7 +18,7 @@ export async function withSimulatedPlayer(
   const pack = createSimulatedPlayerPack([name]);
   let bds: BedrockServer | undefined;
   try {
-    bds = await BedrockServer.start({ behaviorPacks: [pack], ...(world ? { world, worldSettings: "preserve" } : {}) });
+    bds = await BedrockServer.start({ behaviorPacks: [pack], betaApis: true, ...(world ? { world, worldSettings: "preserve" } : {}) });
     await spawnSimulatedPlayers(bds, [name]);
     await run(bds);
   } finally {

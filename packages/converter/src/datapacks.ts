@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import AdmZip from "adm-zip";
-import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
+import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
@@ -121,6 +121,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               const template = compileMacroTemplate(parser, line, grammar.version);
               if (template.ok) {
                 if (textCommandPlan(template.ir)?.profile.styles.has("click")) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "click event unsupported", command: line, error: "マクロ内のクリック選択肢は変換時に固定できない"});
+                const targetRejection = executeTargetRejection(template.ir);
+                if (targetRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "execute on target unsupported", command: line, error: targetRejection});
                 const selectorRejection = entitySelectorNbtRejection(template.ir);
                 if (selectorRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});
                 lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: template.ir }));
@@ -151,6 +153,11 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             }
             lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: normalized.ir }));
             for (const id of predicateReferences(normalized.ir)) predicateSites.push({pack: name, path: `${key}:${index + 1}`, id});
+            const targetRejection = executeTargetRejection(normalized.ir);
+            if (targetRejection) {
+              diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "execute on target unsupported", command: line, error: targetRejection});
+              continue;
+            }
             const selectorRejection = entitySelectorNbtRejection(normalized.ir);
             if (selectorRejection) {
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});

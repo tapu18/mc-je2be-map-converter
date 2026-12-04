@@ -132,12 +132,6 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     spawn("cow", "leashed", 3.5, 2.5).getComponent("minecraft:leashable").leashTo(owner);
     const pet = spawn("wolf", "pet", 2.5, 3.5);
     if (!pet.getComponent("minecraft:tameable").tame(owner)) throw Error("tame failed");
-    const hunter = spawn("iron_golem", "hunter", 18.5, 7.5);
-    const prey = spawn("zombie", "prey", 17.5, 7.5);
-    prey.addEffect("resistance", 500, {amplifier: 4});
-    for (let tick = 0; tick < 100 && hunter.target?.id !== prey.id; tick++) await system.waitTicks(1);
-    if (hunter.target?.id !== prey.id) throw Error("hunter did not target prey");
-
     const runtime = new RuntimeSession();
     const run = command => runtime.execute(command).core;
     run(${JSON.stringify(parse("scoreboard objectives add probe dummy"))});
@@ -156,8 +150,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     mount(controlled, owner);
     mount(controlled, spawn("chicken", "other", 3.5, 3.5));
     const controller = run(${JSON.stringify(parse("execute as @e[tag=controlled] on controller if entity @s[tag=owner]"))});
+    const target = run(${JSON.stringify(parse("execute on target run scoreboard players add #target probe 1"))});
     const attacker = run(${JSON.stringify(parse("execute as @e[tag=pet] on attacker run scoreboard players add #missing probe 1"))});
-    console.warn("RELATION_RESULT " + JSON.stringify({scores, controller, attacker, nativeSyntaxRejected}));
+    console.warn("RELATION_RESULT " + JSON.stringify({scores, controller, attacker, target, nativeSyntaxRejected}));
   } catch (error) {
     console.warn("RELATION_RESULT " + JSON.stringify({error: String(error)}));
   }
@@ -176,7 +171,8 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       await waitForLog(bds.log, line => line.includes("RELATION_RESULT ")).catch(() => { throw Error(bds.log.join("\n")); });
       const [result] = jsonLines<{scores: number[]}>(bds.log, "RELATION_RESULT");
       expect(result).toMatchObject({
-        scores: javaScores, nativeSyntaxRejected: true,
+        scores: keys.map((key, i) => key === "target" ? 0 : javaScores[i]), nativeSyntaxRejected: true,
+        target: {success: false, error: "unsupported execute on target (stable Script API)"},
         controller: {success: true, result: 1},
         attacker: {success: false, error: "unsupported execute step"},
       });

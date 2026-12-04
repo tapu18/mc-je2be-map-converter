@@ -1,4 +1,4 @@
-import { world, type Entity, type VanillaEntityIdentifier } from "@minecraft/server";
+import { world, type Entity } from "@minecraft/server";
 import { nbt, type NbtCompound } from "../../core/src/nbt/nbt.ts";
 import { entityUuid } from "../../core/src/java/world.ts";
 import { javaUuidProperty, writeMarkerData } from "./entity-nbt.ts";
@@ -21,7 +21,7 @@ export function spawnMarker(dimension: string, position: {x: number; y: number; 
       throw Error("an entity with this Java UUID already exists");
     }
   }
-  const entity = world.getDimension(dimension).spawnEntity("je2be:marker" as VanillaEntityIdentifier, position);
+  const entity = world.getDimension(dimension).spawnEntity("je2be:marker", position);
   try {
     entity.setDynamicProperty(javaUuidProperty, uuid);
     writeMarkerData(entity, data?.type === "compound" ? data : nbt.compound({}));

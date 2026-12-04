@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type Datapacks, type ItemMapping, type MappingTables, type ObjectiveScores, type NbtTag, type RuntimeChain } from "@je2be/core";
+import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type Datapacks, type ItemMapping, type MappingTables, type ObjectiveScores, type RuntimeChain } from "@je2be/core";
 import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
@@ -16,8 +16,8 @@ import { JavaWorld } from "./java-world.ts";
 import { collectPlacedEntities, type PlacedEntity, type PlacedEntityReport } from "./placed-entities.ts";
 import { fileURLToPath } from "node:url";
 
-/** 初期化パックが使う @minecraft/server の版。bridge-pack と同じ版に保つ（convert.test.ts で確かめる） */
-export const SCRIPT_API_VERSION = "2.12.0-beta";
+/** 初期化パックが使う @minecraft/server の安定版。runtime-host の依存と揃える。 */
+export const SCRIPT_API_VERSION = "2.11.0";
 /** Chunker の出力形式の既定値（BE 1.26.60 形式。#6 で確かめたもの） */
 export const DEFAULT_CHUNKER_FORMAT = "BEDROCK_R26_60";
 /** 初期化パックが一度だけ動いたことを記録する動的プロパティ */
@@ -123,17 +123,11 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   writeFileSync(refsPath, JSON.stringify([...refs.filter((r) => r.pack_id !== uuid), { pack_id: uuid, version }], null, 2));
 }
 
-/** 生成パックが要求するBeta APIsと、移植したコマンドブロックの実行を出力ワールド自身で許可する。 */
+/** 移植したコマンドブロックの実行を出力ワールド自身で許可する。 */
 export function configureOutputWorld(worldDir: string): void {
   const file = join(worldDir, "level.dat");
   const level = readBedrockLevelDat(new Uint8Array(readFileSync(file)));
   const root = level.root.tag.value;
-  const previous = root.get("experiments");
-  const experiments = new Map<string, NbtTag>(previous?.type === "compound" ? previous.value : []);
-  experiments.set("gametest", nbt.byte(1));
-  experiments.set("experiments_ever_used", nbt.byte(1));
-  experiments.set("saved_with_toggled_experiments", nbt.byte(1));
-  root.set("experiments", nbt.compound(experiments));
   for (const key of ["cheatsEnabled", "commandsEnabled", "commandblocksenabled"]) root.set(key, nbt.byte(1));
   writeFileSync(file, writeBedrockLevelDat(level));
 }

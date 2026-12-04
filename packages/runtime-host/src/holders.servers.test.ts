@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
 import { buildMcstructure, rewriteNativeCommand, toCommandIR } from "@je2be/core";
-import { loadRewriteContext } from "@je2be/converter";
+import { SCRIPT_API_VERSION, loadRewriteContext } from "@je2be/converter";
 import { writeStructure } from "../../bridge/src/poc-kit.ts";
 import { rewriteResources } from "../../bridge/src/rewrite-resources.ts";
 
@@ -29,7 +29,7 @@ function writePack(pack: string, data: string, probe: string, gametest: boolean)
     format_version: 2,
     header: {name: "holder test", description: "holder probe", uuid: "0b6a3a51-87c4-4d71-9d1e-5d63c2b3f1a7", version: [0, 1, 0], min_engine_version: [1, 26, 60]},
     modules: [{type: "script", language: "javascript", uuid: "5e0d0a8e-3f6c-4c39-a2b4-7f3f3c8c51d2", version: [0, 1, 0], entry: "scripts/probe.js"}],
-    dependencies: [{module_name: "@minecraft/server-ui", version: "2.0.0"}, {module_name: "@minecraft/server", version: "2.12.0-beta"}, ...gametest ? [{module_name: "@minecraft/server-gametest", version: "1.0.0-beta"}] : []],
+    dependencies: [{module_name: "@minecraft/server-ui", version: "2.0.0"}, {module_name: "@minecraft/server", version: SCRIPT_API_VERSION}, ...gametest ? [{module_name: "@minecraft/server-gametest", version: "1.0.0-beta"}] : []],
   }));
 }
 /** Core resets entity holders by their runtime holder (the BE entity ID); the probe fills in the ID. */

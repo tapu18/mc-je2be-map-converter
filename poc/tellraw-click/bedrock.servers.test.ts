@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { BedrockServer } from "@je2be/bridge";
+import { BedrockServer, bridgeScriptApiVersion } from "@je2be/bridge";
 import { expect, it } from "vitest";
 import { createDataPack, jsonLines } from "../../packages/bridge/src/poc-kit.ts";
 
@@ -13,7 +13,7 @@ function writePack(dir: string) {
     type: "script", language: "javascript", uuid: randomUUID(), version: [0, 1, 0], entry: "scripts/main.js",
   });
   manifest.dependencies = [
-    { module_name: "@minecraft/server", version: "2.12.0-beta" },
+    { module_name: "@minecraft/server", version: bridgeScriptApiVersion() },
     { module_name: "@minecraft/server-gametest", version: "1.0.0-beta" },
     { module_name: "@minecraft/server-ui", version: "2.0.0" },
   ];
