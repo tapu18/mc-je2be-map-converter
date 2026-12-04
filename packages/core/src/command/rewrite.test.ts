@@ -7,6 +7,7 @@ import { prepareSignPlacement } from "../features/text/sign.ts";
 import { toRawText } from "../features/text/rawtext.ts";
 import { StringReader } from "./reader.ts";
 import { rewriteCommand, rewriteSelector, type RewriteContext } from "./rewrite.ts";
+import { rewriteRuntimeNative } from "./runtime-native.ts";
 import { readSnbtValue } from "./snbt.ts";
 
 const sel = (s: string) => rewriteSelector(readSelector(new StringReader(s)));
@@ -206,6 +207,12 @@ describe("command rewrite", () => {
     expect(rw("forceload add 0 0 159 159")).toMatchObject({ status: "unsupported" });
     expect(rw("forceload add ~ ~")).toMatchObject({ status: "unsupported" });
     expect(rw("forceload query")).toMatchObject({ status: "unsupported" });
+    const source = "execute in minecraft:the_nether run forceload add 1 1";
+    const parsed = ctx.parser.parse(source);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    const command = toCommandIR(source, parsed.nodes).command;
+    if (!command) throw new Error("missing command");
+    expect(rewriteRuntimeNative(command, source)).toMatchObject({ command: "tickingarea add 0 0 0 15 0 15 je2be_fl_p0_p0_p0_p0" });
   });
 
   it("rewrites only the parts that differ and keeps the rest of the text", () => {

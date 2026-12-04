@@ -5,7 +5,7 @@ import { rewriteIR, type RewriteResult } from "./rewrite-ir.ts";
 
 const independent = new Set([
   "say", "kill", "tag", "tp", "teleport", "summon", "effect", "xp", "experience", "spawnpoint", "setworldspawn",
-  "gamemode", "weather", "difficulty", "gamerule",
+  "gamemode", "weather", "difficulty", "gamerule", "forceload",
 ]);
 const mapped = new Set(["setblock", "fill", "clone", "give", "clear", "playsound", "particle"]);
 const mappings = new MappingLookup({schemaVersion: 1, source: {
