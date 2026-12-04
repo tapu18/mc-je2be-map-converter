@@ -58,6 +58,8 @@ export type EntityRelation = typeof entityRelations[number];
 export interface ExecutionHost {
   /** Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). */
   entities(): readonly RuntimeEntity[];
+  /** Resolve a fresh snapshot by ID, restricted to the same loaded entities as entities(). */
+  entityById?(id: string): RuntimeEntity | undefined;
   random?(): number;
   summonEntity?(dimension: string, position: Position, initial: SummonInitial): ExecutionResult;
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
@@ -197,8 +199,7 @@ const unsupportedSelection: SelectionFailure = {success: false, error: "unsuppor
 
 /** A failure means the selection could not be evaluated. An empty array means no matches. */
 export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard, advancements?: AdvancementState, playersOnly = false, predicates?: PredicateState): RuntimeEntity[] | SelectionFailure {
-  const entities = host?.entities() ?? [];
-  if (target.kind === "name") return entities.filter(entity => entity.type === "minecraft:player"
+  if (target.kind === "name") return (host?.entities() ?? []).filter(entity => entity.type === "minecraft:player"
     ? entity.id === target.value || entity.name === target.value : !playersOnly && entity.id === target.value);
   const rejection = unsupportedSelectorNbt(target.selector);
   if (rejection) return {success: false, error: rejection};
@@ -206,6 +207,17 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
   const nbtFilters = args.filter(arg => arg.key === "nbt");
   if (!scores && args.some(({value}) => value.kind === "scores" && Object.keys(value.scores).length > 0)) return unsupportedSelection;
   if (!advancements && args.some(({value}) => value.kind === "advancements" && Object.keys(value.advancements).length > 0)) return unsupportedSelection;
+  let entities: readonly RuntimeEntity[];
+  if (variable === "s") {
+    const id = context.executor;
+    const executor = id === undefined ? undefined : host?.entityById
+      ? host.entityById(id) : host?.entities().find(entity => entity.id === id);
+    if (!executor || (playersOnly && executor.type !== "minecraft:player")) return [];
+    if (args.length === 0) return [executor];
+    entities = [executor];
+  } else {
+    entities = host?.entities() ?? [];
+  }
   playersOnly ||= ["a", "p", "r"].includes(variable);
   const origin = [...context.position] as Position;
   let worldLimited = false;
@@ -231,7 +243,6 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
   } : undefined;
   const distanceSquared = (entity: RuntimeEntity) => entity.position.reduce((sum, value, i) => sum + (value - origin[i]!) ** 2, 0);
   let found = entities.filter(entity => {
-    if (variable === "s" && entity.id !== context.executor) return false;
     if (playersOnly && entity.type !== "minecraft:player") return false;
     if (variable !== "s" && worldLimited && dimensionId(entity.dimension) !== context.dimension) return false;
     return args.every(({key, value, negated}) => {

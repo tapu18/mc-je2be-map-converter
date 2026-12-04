@@ -94,6 +94,10 @@ it("measures converted synthetic tick functions and verifies effects and persist
         expect(logs.filter(line => line.includes("TICK_ERROR"))).toEqual([]);
         const verified = decode("TICK_DONE ")[0];
         expect(verified).toMatchObject({id, ok: true, entities});
+        if (mode === "default" && recording) {
+          const exceedsBudget = (lines === 800 && entities === 50) || (lines >= 200 && entities === 200);
+          expect(verified.completed).toBe(!exceedsBudget);
+        }
         const samples: Sample[] = decode("TICK_SAMPLES ").flatMap(row => row.samples);
         expect(samples).toHaveLength(sampling.samples);
         expect(samples.every(s => s.gap === 1)).toBe(true);
