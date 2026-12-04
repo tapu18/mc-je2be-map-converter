@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -173,8 +173,8 @@ export function compileRuntimeChain(
     stack: Set<string>,
   ): string | undefined {
     if (ir.macro) return "呼び出し先のマクロ命令は静的に判定できない";
-    const selectorRejection = entitySelectorNbtRejection(ir);
-    if (selectorRejection) return selectorRejection;
+    const rejection = executeTargetRejection(ir) ?? entitySelectorNbtRejection(ir);
+    if (rejection) return rejection;
     for (const step of ir.context) {
       const items = (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "items";
       if (items) deferred = nbtDeferred = true;

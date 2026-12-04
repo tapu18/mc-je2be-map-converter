@@ -221,7 +221,7 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
     const playerPack = map.players?.length ? createSimulatedPlayerPack(map.players, true) : undefined;
     let bds!: BedrockServer;
     try {
-      bds = await BedrockServer.start({ world, worldSettings: "preserve", ...(playerPack ? { behaviorPacks: [playerPack] } : {}) });
+      bds = await BedrockServer.start({ world, worldSettings: "preserve", ...(playerPack ? { behaviorPacks: [playerPack], betaApis: true } : {}) });
       await bds.waitForLog((line) => line.includes(INIT_LOG_MARK), 30_000, "init pack");
       if (map.players?.length) await spawnSimulatedPlayers(bds, map.players, true);
       const driver: Driver = {

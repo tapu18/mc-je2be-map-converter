@@ -82,7 +82,7 @@ async function runPlaytest(p: Playtest, known: Record<string, string> | undefine
     execFileSync("unzip", ["-q", archive, "-d", loaded]);
 
     // ---- BE：変換後のワールドを設定補助なしで開き、同じ順にボタンを押す ----
-    const bds = await BedrockServer.start({ world: loaded, worldSettings: "preserve", behaviorPacks: playerPack ? [playerPack] : [] });
+    const bds = await BedrockServer.start({ world: loaded, worldSettings: "preserve", ...(playerPack ? { behaviorPacks: [playerPack], betaApis: true } : {}) });
     let bedrockButtons: NormalizedState;
     let bedrockState: NormalizedState;
     try {

@@ -211,7 +211,7 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
   const playerPack = s.players?.length ? createSimulatedPlayerPack(s.players, true) : undefined;
   let bds: BedrockServer;
   try {
-    bds = await BedrockServer.start({ behaviorPacks: [pack.dir, ...(playerPack ? [playerPack] : [])], ...(converted ? { world: converted.world, worldSettings: "preserve" as const } : {}) });
+    bds = await BedrockServer.start({ behaviorPacks: [pack.dir, ...(playerPack ? [playerPack] : [])], ...(playerPack ? { betaApis: true } : {}), ...(converted ? { world: converted.world, worldSettings: "preserve" as const } : {}) });
   } catch (e) {
     rmSync(pack.dir, { recursive: true, force: true });
     if (playerPack) rmSync(playerPack, { recursive: true, force: true });
