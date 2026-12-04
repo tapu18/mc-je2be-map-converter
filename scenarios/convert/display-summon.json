@@ -1,0 +1,507 @@
+{
+  "description": "#461: 表示3種の召喚初期値・既定値・複合体/行列変形を data get と型付き storage コピーで Java と照合する",
+  "setup": [
+    "scoreboard objectives add ok dummy"
+  ],
+  "actions": [
+    {
+      "run": "execute store result score text_display_defaults ok run summon text_display 8 -50 8 {Tags:[\"text_display_defaults\"]}"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.transformation set from entity @e[tag=text_display_defaults,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.interpolation_duration set from entity @e[tag=text_display_defaults,limit=1] interpolation_duration"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.teleport_duration set from entity @e[tag=text_display_defaults,limit=1] teleport_duration"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.brightness set from entity @e[tag=text_display_defaults,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.view_range set from entity @e[tag=text_display_defaults,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.glow_color_override set from entity @e[tag=text_display_defaults,limit=1] glow_color_override"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.height set from entity @e[tag=text_display_defaults,limit=1] height"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.width set from entity @e[tag=text_display_defaults,limit=1] width"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.billboard set from entity @e[tag=text_display_defaults,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.shadow_radius set from entity @e[tag=text_display_defaults,limit=1] shadow_radius"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.shadow_strength set from entity @e[tag=text_display_defaults,limit=1] shadow_strength"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.text set from entity @e[tag=text_display_defaults,limit=1] text"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.background set from entity @e[tag=text_display_defaults,limit=1] background"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.shadow set from entity @e[tag=text_display_defaults,limit=1] shadow"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.line_width set from entity @e[tag=text_display_defaults,limit=1] line_width"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.text_opacity set from entity @e[tag=text_display_defaults,limit=1] text_opacity"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.alignment set from entity @e[tag=text_display_defaults,limit=1] alignment"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.see_through set from entity @e[tag=text_display_defaults,limit=1] see_through"
+    },
+    {
+      "run": "data modify storage probe:display text_display_defaults.default_background set from entity @e[tag=text_display_defaults,limit=1] default_background"
+    },
+    {
+      "run": "execute store result score text_display_defaults_scale ok run data get entity @e[tag=text_display_defaults,limit=1] transformation.scale[0] 10"
+    },
+    {
+      "run": "execute store success score text_display_defaults_start ok run data get entity @e[tag=text_display_defaults,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score text_display_custom ok run summon text_display 8 -50 8 {Tags:[\"text_display_custom\"],start_interpolation:3,interpolation_duration:6,teleport_duration:4,brightness:{block:7,sky:12},view_range:2f,glow_color_override:65280,height:1.5f,width:2.5f,billboard:\"center\",shadow_radius:0.5f,shadow_strength:0.75f,text:{text:\"Probe\",extra:[{text:\"!\",bold:true}]},background:1073807104,shadow:1b,line_width:64,text_opacity:96b,alignment:\"left\",see_through:1b,default_background:0b,transformation:{translation:[1f,2f,3f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.transformation set from entity @e[tag=text_display_custom,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.interpolation_duration set from entity @e[tag=text_display_custom,limit=1] interpolation_duration"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.teleport_duration set from entity @e[tag=text_display_custom,limit=1] teleport_duration"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.brightness set from entity @e[tag=text_display_custom,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.view_range set from entity @e[tag=text_display_custom,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.glow_color_override set from entity @e[tag=text_display_custom,limit=1] glow_color_override"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.height set from entity @e[tag=text_display_custom,limit=1] height"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.width set from entity @e[tag=text_display_custom,limit=1] width"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.billboard set from entity @e[tag=text_display_custom,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.shadow_radius set from entity @e[tag=text_display_custom,limit=1] shadow_radius"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.shadow_strength set from entity @e[tag=text_display_custom,limit=1] shadow_strength"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.text set from entity @e[tag=text_display_custom,limit=1] text"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.background set from entity @e[tag=text_display_custom,limit=1] background"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.shadow set from entity @e[tag=text_display_custom,limit=1] shadow"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.line_width set from entity @e[tag=text_display_custom,limit=1] line_width"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.text_opacity set from entity @e[tag=text_display_custom,limit=1] text_opacity"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.alignment set from entity @e[tag=text_display_custom,limit=1] alignment"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.see_through set from entity @e[tag=text_display_custom,limit=1] see_through"
+    },
+    {
+      "run": "data modify storage probe:display text_display_custom.default_background set from entity @e[tag=text_display_custom,limit=1] default_background"
+    },
+    {
+      "run": "execute store result score text_display_custom_scale ok run data get entity @e[tag=text_display_custom,limit=1] transformation.scale[0] 10"
+    },
+    {
+      "run": "execute store success score text_display_custom_start ok run data get entity @e[tag=text_display_custom,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score text_display_matrix ok run summon text_display 8 -50 8 {Tags:[\"text_display_matrix\"],start_interpolation:3,interpolation_duration:6,teleport_duration:4,brightness:{block:7,sky:12},view_range:2f,glow_color_override:65280,height:1.5f,width:2.5f,billboard:\"center\",shadow_radius:0.5f,shadow_strength:0.75f,text:{text:\"Probe\",extra:[{text:\"!\",bold:true}]},background:1073807104,shadow:1b,line_width:64,text_opacity:96b,alignment:\"left\",see_through:1b,default_background:0b,transformation:[2f,0f,0f,1f,0f,2f,0f,2f,0f,0f,2f,3f,0f,0f,0f,1f]}"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.transformation set from entity @e[tag=text_display_matrix,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.interpolation_duration set from entity @e[tag=text_display_matrix,limit=1] interpolation_duration"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.teleport_duration set from entity @e[tag=text_display_matrix,limit=1] teleport_duration"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.brightness set from entity @e[tag=text_display_matrix,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.view_range set from entity @e[tag=text_display_matrix,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.glow_color_override set from entity @e[tag=text_display_matrix,limit=1] glow_color_override"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.height set from entity @e[tag=text_display_matrix,limit=1] height"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.width set from entity @e[tag=text_display_matrix,limit=1] width"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.billboard set from entity @e[tag=text_display_matrix,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.shadow_radius set from entity @e[tag=text_display_matrix,limit=1] shadow_radius"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.shadow_strength set from entity @e[tag=text_display_matrix,limit=1] shadow_strength"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.text set from entity @e[tag=text_display_matrix,limit=1] text"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.background set from entity @e[tag=text_display_matrix,limit=1] background"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.shadow set from entity @e[tag=text_display_matrix,limit=1] shadow"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.line_width set from entity @e[tag=text_display_matrix,limit=1] line_width"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.text_opacity set from entity @e[tag=text_display_matrix,limit=1] text_opacity"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.alignment set from entity @e[tag=text_display_matrix,limit=1] alignment"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.see_through set from entity @e[tag=text_display_matrix,limit=1] see_through"
+    },
+    {
+      "run": "data modify storage probe:display text_display_matrix.default_background set from entity @e[tag=text_display_matrix,limit=1] default_background"
+    },
+    {
+      "run": "execute store result score text_display_matrix_scale ok run data get entity @e[tag=text_display_matrix,limit=1] transformation.scale[0] 10"
+    },
+    {
+      "run": "execute store success score text_display_matrix_start ok run data get entity @e[tag=text_display_matrix,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score item_display_defaults ok run summon item_display 12 -50 8 {Tags:[\"item_display_defaults\"]}"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.transformation set from entity @e[tag=item_display_defaults,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.interpolation_duration set from entity @e[tag=item_display_defaults,limit=1] interpolation_duration"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.teleport_duration set from entity @e[tag=item_display_defaults,limit=1] teleport_duration"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.brightness set from entity @e[tag=item_display_defaults,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.view_range set from entity @e[tag=item_display_defaults,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.glow_color_override set from entity @e[tag=item_display_defaults,limit=1] glow_color_override"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.height set from entity @e[tag=item_display_defaults,limit=1] height"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.width set from entity @e[tag=item_display_defaults,limit=1] width"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.billboard set from entity @e[tag=item_display_defaults,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.shadow_radius set from entity @e[tag=item_display_defaults,limit=1] shadow_radius"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.shadow_strength set from entity @e[tag=item_display_defaults,limit=1] shadow_strength"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.item set from entity @e[tag=item_display_defaults,limit=1] item"
+    },
+    {
+      "run": "data modify storage probe:display item_display_defaults.item_display set from entity @e[tag=item_display_defaults,limit=1] item_display"
+    },
+    {
+      "run": "execute store result score item_display_defaults_scale ok run data get entity @e[tag=item_display_defaults,limit=1] transformation.scale[0] 10"
+    },
+    {
+      "run": "execute store success score item_display_defaults_start ok run data get entity @e[tag=item_display_defaults,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score item_display_custom ok run summon item_display 12 -50 8 {Tags:[\"item_display_custom\"],start_interpolation:3,interpolation_duration:6,teleport_duration:4,brightness:{block:7,sky:12},view_range:2f,glow_color_override:65280,height:1.5f,width:2.5f,billboard:\"center\",shadow_radius:0.5f,shadow_strength:0.75f,item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:damage\":7,\"minecraft:custom_data\":{probe:7s}}},item_display:\"gui\",transformation:{translation:[1f,2f,3f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.transformation set from entity @e[tag=item_display_custom,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.interpolation_duration set from entity @e[tag=item_display_custom,limit=1] interpolation_duration"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.teleport_duration set from entity @e[tag=item_display_custom,limit=1] teleport_duration"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.brightness set from entity @e[tag=item_display_custom,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.view_range set from entity @e[tag=item_display_custom,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.glow_color_override set from entity @e[tag=item_display_custom,limit=1] glow_color_override"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.height set from entity @e[tag=item_display_custom,limit=1] height"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.width set from entity @e[tag=item_display_custom,limit=1] width"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.billboard set from entity @e[tag=item_display_custom,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.shadow_radius set from entity @e[tag=item_display_custom,limit=1] shadow_radius"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.shadow_strength set from entity @e[tag=item_display_custom,limit=1] shadow_strength"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.item set from entity @e[tag=item_display_custom,limit=1] item"
+    },
+    {
+      "run": "data modify storage probe:display item_display_custom.item_display set from entity @e[tag=item_display_custom,limit=1] item_display"
+    },
+    {
+      "run": "execute store result score item_display_custom_scale ok run data get entity @e[tag=item_display_custom,limit=1] transformation.scale[0] 10"
+    },
+    {
+      "run": "execute store success score item_display_custom_start ok run data get entity @e[tag=item_display_custom,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score item_display_matrix ok run summon item_display 12 -50 8 {Tags:[\"item_display_matrix\"],start_interpolation:3,interpolation_duration:6,teleport_duration:4,brightness:{block:7,sky:12},view_range:2f,glow_color_override:65280,height:1.5f,width:2.5f,billboard:\"center\",shadow_radius:0.5f,shadow_strength:0.75f,item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:damage\":7,\"minecraft:custom_data\":{probe:7s}}},item_display:\"gui\",transformation:[2f,0f,0f,1f,0f,2f,0f,2f,0f,0f,2f,3f,0f,0f,0f,1f]}"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.transformation set from entity @e[tag=item_display_matrix,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.interpolation_duration set from entity @e[tag=item_display_matrix,limit=1] interpolation_duration"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.teleport_duration set from entity @e[tag=item_display_matrix,limit=1] teleport_duration"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.brightness set from entity @e[tag=item_display_matrix,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.view_range set from entity @e[tag=item_display_matrix,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.glow_color_override set from entity @e[tag=item_display_matrix,limit=1] glow_color_override"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.height set from entity @e[tag=item_display_matrix,limit=1] height"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.width set from entity @e[tag=item_display_matrix,limit=1] width"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.billboard set from entity @e[tag=item_display_matrix,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.shadow_radius set from entity @e[tag=item_display_matrix,limit=1] shadow_radius"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.shadow_strength set from entity @e[tag=item_display_matrix,limit=1] shadow_strength"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.item set from entity @e[tag=item_display_matrix,limit=1] item"
+    },
+    {
+      "run": "data modify storage probe:display item_display_matrix.item_display set from entity @e[tag=item_display_matrix,limit=1] item_display"
+    },
+    {
+      "run": "execute store result score item_display_matrix_scale ok run data get entity @e[tag=item_display_matrix,limit=1] transformation.scale[0] 10"
+    },
+    {
+      "run": "execute store success score item_display_matrix_start ok run data get entity @e[tag=item_display_matrix,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score block_display_defaults ok run summon block_display 16 -50 8 {Tags:[\"block_display_defaults\"]}"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.transformation set from entity @e[tag=block_display_defaults,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.interpolation_duration set from entity @e[tag=block_display_defaults,limit=1] interpolation_duration"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.teleport_duration set from entity @e[tag=block_display_defaults,limit=1] teleport_duration"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.brightness set from entity @e[tag=block_display_defaults,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.view_range set from entity @e[tag=block_display_defaults,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.glow_color_override set from entity @e[tag=block_display_defaults,limit=1] glow_color_override"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.height set from entity @e[tag=block_display_defaults,limit=1] height"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.width set from entity @e[tag=block_display_defaults,limit=1] width"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.billboard set from entity @e[tag=block_display_defaults,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.shadow_radius set from entity @e[tag=block_display_defaults,limit=1] shadow_radius"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.shadow_strength set from entity @e[tag=block_display_defaults,limit=1] shadow_strength"
+    },
+    {
+      "run": "data modify storage probe:display block_display_defaults.block_state set from entity @e[tag=block_display_defaults,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score block_display_defaults_scale ok run data get entity @e[tag=block_display_defaults,limit=1] transformation.scale[0] 10"
+    },
+    {
+      "run": "execute store success score block_display_defaults_start ok run data get entity @e[tag=block_display_defaults,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score block_display_custom ok run summon block_display 16 -50 8 {Tags:[\"block_display_custom\"],start_interpolation:3,interpolation_duration:6,teleport_duration:4,brightness:{block:7,sky:12},view_range:2f,glow_color_override:65280,height:1.5f,width:2.5f,billboard:\"center\",shadow_radius:0.5f,shadow_strength:0.75f,block_state:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}},transformation:{translation:[1f,2f,3f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.transformation set from entity @e[tag=block_display_custom,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.interpolation_duration set from entity @e[tag=block_display_custom,limit=1] interpolation_duration"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.teleport_duration set from entity @e[tag=block_display_custom,limit=1] teleport_duration"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.brightness set from entity @e[tag=block_display_custom,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.view_range set from entity @e[tag=block_display_custom,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.glow_color_override set from entity @e[tag=block_display_custom,limit=1] glow_color_override"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.height set from entity @e[tag=block_display_custom,limit=1] height"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.width set from entity @e[tag=block_display_custom,limit=1] width"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.billboard set from entity @e[tag=block_display_custom,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.shadow_radius set from entity @e[tag=block_display_custom,limit=1] shadow_radius"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.shadow_strength set from entity @e[tag=block_display_custom,limit=1] shadow_strength"
+    },
+    {
+      "run": "data modify storage probe:display block_display_custom.block_state set from entity @e[tag=block_display_custom,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score block_display_custom_scale ok run data get entity @e[tag=block_display_custom,limit=1] transformation.scale[0] 10"
+    },
+    {
+      "run": "execute store success score block_display_custom_start ok run data get entity @e[tag=block_display_custom,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score block_display_matrix ok run summon block_display 16 -50 8 {Tags:[\"block_display_matrix\"],start_interpolation:3,interpolation_duration:6,teleport_duration:4,brightness:{block:7,sky:12},view_range:2f,glow_color_override:65280,height:1.5f,width:2.5f,billboard:\"center\",shadow_radius:0.5f,shadow_strength:0.75f,block_state:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}},transformation:[2f,0f,0f,1f,0f,2f,0f,2f,0f,0f,2f,3f,0f,0f,0f,1f]}"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.transformation set from entity @e[tag=block_display_matrix,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.interpolation_duration set from entity @e[tag=block_display_matrix,limit=1] interpolation_duration"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.teleport_duration set from entity @e[tag=block_display_matrix,limit=1] teleport_duration"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.brightness set from entity @e[tag=block_display_matrix,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.view_range set from entity @e[tag=block_display_matrix,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.glow_color_override set from entity @e[tag=block_display_matrix,limit=1] glow_color_override"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.height set from entity @e[tag=block_display_matrix,limit=1] height"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.width set from entity @e[tag=block_display_matrix,limit=1] width"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.billboard set from entity @e[tag=block_display_matrix,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.shadow_radius set from entity @e[tag=block_display_matrix,limit=1] shadow_radius"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.shadow_strength set from entity @e[tag=block_display_matrix,limit=1] shadow_strength"
+    },
+    {
+      "run": "data modify storage probe:display block_display_matrix.block_state set from entity @e[tag=block_display_matrix,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score block_display_matrix_scale ok run data get entity @e[tag=block_display_matrix,limit=1] transformation.scale[0] 10"
+    },
+    {
+      "run": "execute store success score block_display_matrix_start ok run data get entity @e[tag=block_display_matrix,limit=1] start_interpolation"
+    },
+    {
+      "run": "summon text_display 24 -50 8"
+    }
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "storage": [
+      "probe:display"
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "storage.probe:display"
+  ],
+  "players": [
+    "Probe"
+  ]
+}

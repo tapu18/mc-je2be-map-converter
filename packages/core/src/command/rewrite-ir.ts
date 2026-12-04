@@ -48,9 +48,6 @@ export type RewriteResult =
   /** Java の文法で読めない（Java でも動かない） */
   | { status: "invalid"; message: string; position: number };
 
-/** Java だけにあるエンティティ（BE に同じ種類がない）。代替エンティティは design.md 5.8 */
-const JAVA_ONLY_ENTITIES = new Set(["text_display", "block_display", "item_display"].map((s) => `minecraft:${s}`));
-
 const DIMENSIONS: Record<string, string> = {
   "minecraft:overworld": "overworld",
   "minecraft:the_nether": "nether",
@@ -108,7 +105,6 @@ export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
       case "type": {
         if (v.kind !== "resource") break;
         if (v.tag) return { ok: false, message: `エンティティの種類のタグ（type=#${v.id}）は BE にない` };
-        if (JAVA_ONLY_ENTITIES.has(v.id)) return { ok: false, message: `${v.id} は BE にない（代替エンティティは未実装）` };
         const be = bedrockEntityType(v.id);
         if (!be) return { ok: false, message: `BE に対応のないエンティティの種類 ${v.id}` };
         out.push(`type=${not}${be}`);

@@ -1,0 +1,135 @@
+{
+  "description": "#461: 表示3種の summon と data get をコマンドブロックの書き込み可能フェーズで実行し、同じチェーンから Java 種類で選択する",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add ok dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "summon text_display 16.5 -50 16.5 {Tags:[\"text_display\"],Rotation:[90f,0f],text:\"chain\",background:42}",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score text_display ok run data get entity @e[type=text_display,tag=text_display,limit=1] background 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=text_display,tag=text_display] run scoreboard players add selected ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon item_display 20.5 -50 16.5 {Tags:[\"item_display\"],Rotation:[90f,0f],item:{id:\"minecraft:stone\",count:3}}"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score item_display ok run data get entity @e[type=item_display,tag=item_display,limit=1] item.count 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=item_display,tag=item_display] run scoreboard players add selected ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon block_display 24.5 -50 16.5 {Tags:[\"block_display\"],Rotation:[90f,0f],block_state:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}},view_range:2f}"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score block_display ok run data get entity @e[type=block_display,tag=block_display,limit=1] view_range 10"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=block_display,tag=block_display] run scoreboard players add selected ok 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "entityTags": [
+      "text_display",
+      "item_display",
+      "block_display"
+    ],
+    "entityPoses": [
+      "text_display",
+      "item_display",
+      "block_display"
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "entities",
+    "entityPoses.text_display",
+    "entityPoses.item_display",
+    "entityPoses.block_display"
+  ]
+}

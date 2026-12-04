@@ -1,3 +1,5 @@
+import { isDisplayType } from "./display-schema.ts";
+import { displayWarnings } from "./display.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState } from "./initial-state.ts";
 import { interactionLimitations } from "./interaction.ts";
 // kill・tag・teleport（tp）・summon の書き換え（#346・#449）。意味の照合は scenarios/convert/。
@@ -45,6 +47,10 @@ export const UNSUMMONABLE = new Set(`
 export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
   const entity = arg(nodes, "entity");
   const initial = arg(nodes, "nbt")?.value;
+  if (entity?.value?.kind === "resource" && isDisplayType(entity.value.id)) {
+    for (const warning of displayWarnings(entity.value.id, initial?.kind === "nbt" && initial.value.type === "compound" ? initial.value : undefined)) ed.unsupported(warning);
+    return ed.unsupported("display summon uses runtime initialization");
+  }
   if (entity?.value?.kind === "resource" && entity.value.id === "minecraft:interaction") {
     ed.unsupported(`summon NBT 未対応キー: ${interactionLimitations}`);
     if (initial?.kind === "nbt" && initial.value.type === "compound") for (const key of initial.value.value.keys()) {

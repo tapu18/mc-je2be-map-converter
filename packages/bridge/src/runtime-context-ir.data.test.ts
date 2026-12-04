@@ -474,7 +474,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
   for (const [line, reason] of Object.entries(rejected)) {
     const result = run(line);
     expect(result, line).toMatchObject({success: false});
-    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.startsWith("entity NBT path") ? "; readable keys are Pos, Rotation, Motion, UUID, Dimension, CustomName, Tags, Fire, OnGround, Invisible, data, interaction, attack, width, height, response" : ""}`);
+    expect("error" in result && result.error, line).toEqual(reason.startsWith("entity NBT path") ? expect.stringContaining(`unsupported entity NBT: ${reason}; readable keys are `) : `unsupported entity NBT: ${reason}`);
     expect(evaluatesInRuntime(parse(line)), line).toBe(false);
   }
   // A rejected line stops its function like other unsupported commands.

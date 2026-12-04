@@ -1,3 +1,4 @@
+import { trackDisplays } from "./display.ts";
 import { registerInteractions } from "./interaction.ts";
 import { ActionFormData } from "@minecraft/server-ui";
 import { world, system } from "@minecraft/server";
@@ -19,6 +20,7 @@ export let session: RuntimeSession | undefined;
 let chains: ReturnType<typeof loadChains>;
 registerLauncher(() => session, () => chains);
 trackEntityNbt();
+trackDisplays();
 registerScoreCriteria(() => session);
 registerInteractions();
 registerAdvancementTriggers(() => session);

@@ -4,7 +4,7 @@ import type { PredicateState } from "./predicates.ts";
 import type { AdvancementState } from "../features/advancement/state.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
-import type { ArgumentValue, Coordinate, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
+import type { ArgumentValue, Coordinate, TextFormat, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
 import type { BedrockBlockState } from "../mappings/mappings.ts";
@@ -61,6 +61,7 @@ export interface ExecutionHost {
   random?(): number;
   summonEntity?(dimension: string, position: Position, initial: SummonInitial): ExecutionResult;
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
+  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): ExecutionResult;
   summonMarker?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   entityPredicateFlag?(id: string, flag: string): boolean | undefined;
   /** An empty location block constraint still requires a readable block, including valid Y bounds. */
