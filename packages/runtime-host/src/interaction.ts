@@ -1,4 +1,4 @@
-import { world, type Entity } from "@minecraft/server";
+import { world, type Entity, type VanillaEntityIdentifier } from "@minecraft/server";
 import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
 import { entityUuid } from "../../core/src/java/world.ts";
 import { nbt, type NbtCompound } from "../../core/src/nbt/nbt.ts";
@@ -43,7 +43,7 @@ export function spawnInteraction(dimension: string, position: {x: number; y: num
   for (const id of ["overworld", "nether", "the_end"]) {
     if (world.getDimension(id).getEntities().some(e => e.getDynamicProperty(javaUuidProperty) === uuid)) throw Error("an entity with this Java UUID already exists");
   }
-  const entity = world.getDimension(dimension).spawnEntity<string>("je2be:interaction", position);
+  const entity = world.getDimension(dimension).spawnEntity("je2be:interaction" as VanillaEntityIdentifier, position);
   try {
     entity.setDynamicProperty(javaUuidProperty, uuid);
     const value = nbt.compound({width: nbt.float(1), height: nbt.float(1), response: nbt.byte(0)});
