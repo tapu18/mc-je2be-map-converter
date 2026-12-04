@@ -9,12 +9,14 @@ import { BlockPermutation, DyeColor, GameMode, SignSide, world, type Entity, typ
 import { holderTarget, onlinePlayers, projectHolder, readScores, labeledObjective, projectDisplaySlots, readDisplaySlots } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
-import { dimensionId, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type RuntimeEntity } from "../../core/src/runtime/context.ts";
+import { dimensionId, type Block, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type Position, type RuntimeEntity } from "../../core/src/runtime/context.ts";
+import type { BlockReadMappings } from "../../core/src/mappings/mappings.ts";
 import type { SignPlacement } from "../../core/src/features/text/sign.ts";
 import type { CommandResult, ExecutionResult } from "../../core/src/runtime/index.ts";
 import { applyEntityFields, applyTransform, entityMotion, entityRotation, javaUuid, readEntityField } from "./entity-nbt.ts";
-import { blockNbtStore, readBlockNbt } from "./block-nbt.ts";
+import { blockNbtStore, readBlockNbt, virtualBlockNbt } from "./block-nbt.ts";
 import { entityItems } from "./item-nbt.ts";
+import { javaBiomeId } from "./biome.ts";
 
 export type HostError = { kind: "unloaded" | "out-of-bounds" | "absent" | "invalid" | "exception" | "unsupported"; message: string };
 export type HostResult<T> = { ok: true; value: T } | { ok: false; error: HostError };
@@ -85,6 +87,7 @@ export type SessionOptions = {
   warn?: (message: string) => void;
   itemIds?: readonly (readonly [string, string])[];
   lecternIds?: readonly (readonly [string, string])[];
+  blockStates?: BlockReadMappings;
 };
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
@@ -189,10 +192,26 @@ function placeSign(dimension: string, position: [number, number, number], sign: 
   return placed.value ? {success: true, result: 1} : {success: false, error: "sign placement failed"};
 }
 
-function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, nativeBlockConditions: () => boolean): ExecutionHost {
+function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
   const items = entityItems(options.itemIds ?? []);
   const executeItem = itemCommands(options.itemIds ?? [], id => world.getDimension(bedrockDimension(id)));
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
+  const readCandidates = (dimension: string, [x, y, z]: Position) => {
+    const result = attempt(() => {
+      const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+      if (!block) return {success: false, error: "block position not loaded"} as const;
+      const id = block.typeId;
+      const observed = block.permutation.getAllStates();
+      const waterlogged = String(block.isWaterlogged);
+      const rows = options.blockStates?.[id]?.filter(([states, , java]) =>
+        (java.waterlogged === undefined || java.waterlogged === waterlogged)
+        && Object.entries(states).every(([key, value]) => observed[key] === value));
+      if (!rows?.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`} as const;
+      const nbt = virtualBlockNbt(block);
+      return rows.map(([, id, states]): Block => ({kind: "block", id, states, tag: false, ...(nbt && {nbt})}));
+    });
+    return result.ok ? result.value : {success: false as const, error: result.error.message};
+  };
   return {
     placeSign,
     itemCommand: operation => {
@@ -319,9 +338,25 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
       const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z}));
       return result.ok && result.value !== undefined;
     },
-    // Core block conditions need Java IDs and states, including block entity data.
-    get nativeBlockConditions() { return nativeBlockConditions(); },
-    readBlock: () => undefined,
+    isLoaded: (dimension, [x, , z]) => {
+      const result = attempt(() => {
+        const target = world.getDimension(bedrockDimension(dimension));
+        // Java checks the chunk column even when the condition's Y is outside the build range.
+        return target.isChunkLoaded({x, y: target.heightRange.min, z});
+      });
+      return result.ok && result.value;
+    },
+    readBiome: (dimension, [x, y, z]) => {
+      const result = attempt(() => javaBiomeId(world.getDimension(bedrockDimension(dimension)).getBiome({x, y, z}).id));
+      return result.ok ? result.value : undefined;
+    },
+    get nativeBlockConditions() { return chainCommands() !== undefined; },
+    hasNativeBlockCondition: source => chainCommands()?.has(source) ?? false,
+    readBlockCandidates: readCandidates,
+    readBlock: (dimension, position) => {
+      const candidates = readCandidates(dimension, position);
+      return Array.isArray(candidates) && candidates.length === 1 ? candidates[0] : undefined;
+    },
     placeLectern: (dimension, position, book, keep) => placeLectern(bedrockDimension(dimension), position, book, keep),
     runNative,
     // Script console output reaches the content log, where Java's macro errors would appear in the server log.
@@ -417,7 +452,7 @@ export class RuntimeSession {
         return this.undelegated(source, origin, warn, reason);
       }
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
-    }, options, () => this.chainCommands !== undefined);
+    }, options, () => this.chainCommands);
     const forms = new ClickForms(this, options.clickForm);
     state.host.showClickText = (ir, context) => {
       if (this.restricted) {

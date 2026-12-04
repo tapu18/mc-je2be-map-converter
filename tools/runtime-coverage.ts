@@ -2,8 +2,8 @@
 import {
   compileModifier, entityConditionRejection, entityStorePathRejection, entitySelectorNbtRejection,
   entityNbtRejection, entityTarget, evaluatesInRuntime, itemCommandRejection, itemConditionRejection,
-  lecternPlacement, lecternJavaVersion, nativeBlockConditionSource, normalizeCommandIR, prepareClickText,
-  prepareSignPlacement, rewriteCommand, rewriteNativeCommand, setIrTextFormat, toCommandIR,
+  lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
+  prepareSignPlacement, rewriteNativeCommand, setIrTextFormat, toCommandIR,
   readPredicate, predicateProblems, readAdvancementDefinition,
   type CommandIR, type ExecutionHost, type RewriteContext,
 } from "@je2be/core";
@@ -21,7 +21,7 @@ export const runtimeReasons = {
   blockArguments: ["function with block のホスト読み出しなし", 0, 0],
   entityArguments: ["function with entity のホスト読み出しなし", 1, 465],
   execute: ["execute の中核・ホストが未対応", 2, 179],
-  blockRead: ["ブロック条件・読み込み状態・heightmap が未対応", 1, 470],
+  blockRead: ["ワールドの読み取り条件が未対応", 1, 470],
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 0, 0],
   item: ["アイテム操作・条件・コンポーネントが未対応", 2, 180],
   click: ["クリックの変換が未対応", 2, 178],
@@ -50,6 +50,7 @@ const unused = (): never => { throw Error("coverage must not execute commands");
 const host: ExecutionHost = {
   entities: unused, readBlock: unused, relatedEntities: unused, writeEntityTransform: unused,
   blockNbtStore: unused, nativeBlockConditions: true, matchBlock: unused,
+  isLoaded: unused, readBiome: unused,
 };
 function selectorReason(ir: CommandIR, terminal: boolean): RuntimeReason | undefined {
   const nodes = [...ir.context.flatMap(step => step.nodes), ...(terminal ? ir.command?.nodes ?? [] : [])];
@@ -78,10 +79,9 @@ function assess(ir: CommandIR, ctx: RewriteContext): RuntimeVerdict {
   for (const step of ir.context) {
     if (entityConditionRejection(step) || entityStorePathRejection(step)) return fail("entityNbt");
     if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "items" && itemConditionRejection(step.nodes, ctx.mappings)) return fail("item");
-    if (["if", "unless"].includes(step.kind) && ["block", "blocks"].includes(step.nodes[0]?.name ?? "")) {
-      if (!ir.command) return fail("blockRead");
-      const native = rewriteCommand(nativeBlockConditionSource(step, ir.source), ctx);
-      if (native.status !== "rewritten" && native.status !== "unchanged") return fail("blockRead");
+    if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "block") {
+      const predicate = step.nodes[2]?.value;
+      if (predicate?.kind === "block" && (predicate.tag || !ctx.mappings.blockProperties(predicate.id))) return fail("blockRead");
     }
     if (!compileModifier(step, host, ctx.parser.options.textFormat)) {
       return fail(step.nodes[0]?.name === "loaded" || step.nodes[0]?.name === "biome" || step.kind === "positioned" && step.nodes[0]?.name === "over" ? "blockRead" : "execute");
