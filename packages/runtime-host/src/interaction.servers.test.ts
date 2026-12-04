@@ -9,6 +9,7 @@ import { javaTicks, buildConvertedWorld } from "../../bridge/src/scenario/run.ts
 it("delivers attributed clicks for placed and summoned interactions, with removal, range controls and persistence", async () => {
   const scenario = loadScenarios().find(s => s.id === "convert/interaction")!;
   const {work, world: converted, report} = await buildConvertedWorld(scenario, []);
+  expect(report.datapacks.diagnostics).toEqual([]);
   const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
   const encode = (source: string) => {
     const parsed = parser.parse(source);

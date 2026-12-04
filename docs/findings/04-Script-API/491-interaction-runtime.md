@@ -11,3 +11,5 @@
 固定型定義の `PlayerInteractWithEntityAfterEvent` は player・target・beforeItemStack、`EntityHitEntityAfterEvent` は damagingEntity・hitEntity を公開する。`Entity.triggerEvent` による生成済み component group の切替と、`beforeEvents.entityHurt` のキャンセルを使用する。
 
 最終のシナリオ2件（Java・BDS）とクリック試験2件（Java・BDS）は、同じ正解データで連続3回すべて成功した（4件×3回、75.96秒・74.78秒・75.80秒）。右クリックの帰属付き入力注入、実攻撃、進捗報酬の即時参照、初期化再試行を伴う再起動は各回で実行する。
+
+PR #628 の初回 CI（[run 47250993917](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/47250993917/job/144766444162)）では、BDS クリック試験の初回・再試行とも報酬スコア `rewarded` が未作成で失敗した。`buildConvertedWorld` を直接呼ぶ経路にはデータパック変換用の文法準備がなかった。修正後は文法準備をこの共通ヘルパーで行い、テストでもデータパックの変換診断が空であることを確認する。ローカルの `servers/grammars/26.3` を退避した状態から実行したクリック試験2件（Java・BDS）は成功した（51.41秒）。
