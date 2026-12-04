@@ -1,3 +1,4 @@
+import { applyEntityInitialState, initialSpawnOptions } from "./entity-initial-state.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { rewriteRuntimeNative } from "../../core/src/command/runtime-native.ts";
@@ -245,11 +246,17 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
         const target = world.getDimension(bedrockDimension(dimension));
         const before = new Set(target.getEntities().map(entity => entity.id));
         const [yaw, pitch] = initial.rotation;
-        if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}`).successCount) throw Error("summon failed");
-        const created = target.getEntities().filter(entity => !before.has(entity.id)
-          && javaEntityType(entity.typeId) === javaEntityType(`minecraft:${initial.type}`));
-        if (created.length !== 1) throw Error("summon did not create exactly one identifiable entity");
-        const entity = created[0]!;
+        let entity: Entity;
+        if (initial.state.persistent !== undefined) {
+          entity = target.spawnEntity(`minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(initial.state)});
+        } else {
+          if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}`).successCount) throw Error("summon failed");
+          const created = target.getEntities().filter(entity => !before.has(entity.id)
+            && javaEntityType(entity.typeId) === javaEntityType(`minecraft:${initial.type}`));
+          if (created.length !== 1) throw Error("summon did not create exactly one identifiable entity");
+          entity = created[0]!;
+        }
+        applyEntityInitialState(entity, initial.state);
         for (const tag of initial.tags) entity.addTag(tag);
         applyTransform(entity, {rotation: initial.rotation});
       });

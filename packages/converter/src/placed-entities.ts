@@ -1,4 +1,4 @@
-import { child, entityUuid, nbt, parseSnbt, serializeStorage, textFormatFor, toRawText, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, type EntityInitialState, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 
 export interface PlacedEntity {
@@ -9,6 +9,7 @@ export interface PlacedEntity {
   uuid?: string;
   markerNbt?: string;
   interactionNbt?: string;
+  initialState?: EntityInitialState;
   name?: string;
   nameNbt?: string;
   tags: string[];
@@ -41,8 +42,7 @@ const JAVA_ONLY = new Set(["minecraft:block_display", "minecraft:item_display", 
 const SPECIAL = new Set(["minecraft:item", "minecraft:item_frame", "minecraft:glow_item_frame", "minecraft:painting", "minecraft:leash_knot",
   "minecraft:experience_orb", "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:player", "minecraft:fishing_bobber"]);
 const OMITTED_FIELDS = [
-  "CustomNameVisible", "NoAI", "Invulnerable", "Silent", "Small", "ShowArms", "NoBasePlate", "NoGravity", "Marker",
-  "Pose", "DisabledSlots", "Offers", "Age", "Owner", "Leash", "Passengers", "Inventory", "Items",
+  "DisabledSlots", "Offers", "Age", "Owner", "Leash", "Passengers", "Inventory", "Items",
 ];
 
 const string = (tag: NbtTag | undefined) => tag?.type === "string" ? tag.value : undefined;
@@ -99,7 +99,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     const [yaw, pitch] = list(child(entity, "Rotation")).map(number);
     const next: PlacedEntity = {
       type: type === "minecraft:interaction" ? "je2be:interaction" : type === "minecraft:marker" ? "je2be:marker" : BEDROCK_IDS.get(type) ?? type, dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
-      ...(uuid ? { uuid } : {}), tags: [], persistent: number(child(entity, "PersistenceRequired")) === 1, equipment: [], scores: [],
+      ...(uuid ? { uuid } : {}), tags: [], persistent: false, equipment: [], scores: [],
     };
     if (type === "minecraft:marker") {
       next.persistent = true;
@@ -111,29 +111,15 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
       next.interactionNbt = serializeStorage(nbt.compound(new Map([...entity.value].filter(([key]) => ["width", "height", "response", "interaction", "attack"].includes(key)))));
       omit("response", "音・振りと実クライアントの右クリック通知は未検証。寸法は変換時の定数のみ投影。GameTest の右クリックはプレイヤー付き通知を返さない（#490）");
     }
-    const name = child(entity, "CustomName");
-    if (name) {
-      let text = name;
-      // 1.21.4 以前は文字列に JSON が入る。新しい版の文字列はそのままのテキスト。
-      if (name.type === "string" && textFormatFor(dataVersion) === "json") {
-        try { text = parseSnbt(name.value); } catch { omit("CustomName", "旧版の名前の JSON を読み取れない"); }
-      }
-      const converted = toRawText(text, { selector: () => ({ ok: false, message: "名前の動的セレクタは未対応" }) });
-      for (const issue of converted.issues) omit("CustomName", issue.message);
-      if (converted.rawtext.rawtext.some((part) => part.text === undefined)) omit("CustomName", "翻訳・スコア等の動的テキストは未対応");
-      const value = converted.rawtext.rawtext.map((part) => part.text ?? "").join("");
-      next.name = value;
-      if (text.type !== "string" || text.value !== value || !value) {
-        next.nameNbt = serializeStorage(nbt.compound({name: text, display: nbt.string(value)}));
-      }
+    const prepared = prepareEntityInitialState(type, entity, textFormatFor(dataVersion));
+    next.initialState = prepared.state;
+    next.persistent = prepared.state.persistent ?? next.persistent;
+    for (const issue of prepared.issues) {
+      if (hasNonDefault(child(entity, issue.field))) omit(issue.field, issue.reason);
     }
     for (const tag of list(child(entity, "Tags"))) {
       if (tag.type === "string" && tag.value.length > 0 && tag.value.length < 256) next.tags.push(tag.value);
       else omit("Tags", "空または長すぎるタグを省略");
-    }
-    if (number(child(entity, "Invisible")) === 1) {
-      if (type === "minecraft:armor_stand") next.invisible = true;
-      else omit("Invisible", "この種類の透明化は未対応");
     }
     const villager = child(entity, "VillagerData");
     if (villager) {

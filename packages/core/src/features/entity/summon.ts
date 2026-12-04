@@ -1,3 +1,5 @@
+import { irTextFormat } from "../../command/ir-codec.ts";
+import { initialEntityKeys, initialStateWarning, prepareEntityInitialState, type EntityInitialState } from "./initial-state.ts";
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 import type { CommandIR } from "../../command/parser.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
@@ -6,7 +8,7 @@ import { resolvePosition, type ExecutionContext, type Rotation } from "../../run
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { UNSUMMONABLE } from "./rewrite.ts";
 
-export interface SummonInitial { type: string; tags: string[]; rotation: Rotation }
+export interface SummonInitial { type: string; tags: string[]; rotation: Rotation; state: EntityInitialState }
 export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string[]}) | {error: string} | undefined {
   if (ir.command?.name !== "summon") return;
   const nodes = ir.command.nodes;
@@ -25,17 +27,18 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
     || rotation.value.some(tag => !["float", "double", "int", "short", "byte"].includes(tag.type) || !Number.isFinite(tag.value)))) {
     return {error: "summon Rotation requires two finite numbers"};
   }
-  return {type, tags: tags?.type === "list" ? [...new Set(tags.value.map(tag => String(tag.value)))] : [],
+  const prepared = prepareEntityInitialState(entity.id, initial.value, irTextFormat(ir));
+  return {type, state: prepared.state, tags: tags?.type === "list" ? [...new Set(tags.value.map(tag => String(tag.value)))] : [],
     rotation: rotation?.type === "list" ? rotation.value.map(tag => Number(tag.value)) as Rotation : [0, 0],
-    warnings: [...initial.value.value.keys()].filter(key => key !== "Tags" && key !== "Rotation")
-      .map(key => `summon NBT 未対応キー: ${key}`)};
+    warnings: [...prepared.issues.map(initialStateWarning), ...[...initial.value.value.keys()].filter(key => key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key))
+      .map(key => `summon NBT 未対応キー: ${key} (no initial-state mapping)`)]};
 }
 
 export const summonRuntime = {
   assess(input: CapabilityInput): CapabilityResult {
     const initial = input.status === "parsed" ? summonInitial(input.ir) : undefined;
     return {status: initial && !("error" in initial) ? "runtime" : "unsupported",
-      reason: initial && "error" in initial ? initial.error : "summon Tags/Rotation", warnings: initial && !("error" in initial) ? initial.warnings : [], requiredContext: []};
+      reason: initial && "error" in initial ? initial.error : "summon initial entity state", warnings: initial && !("error" in initial) ? initial.warnings : [], requiredContext: []};
   },
   execute(state: RuntimeState, ir: CommandIR, context: ExecutionContext): ExecutionResult {
     const initial = summonInitial(ir);

@@ -1,3 +1,4 @@
+import type { SummonInitial } from "../features/entity/summon.ts";
 import type { ItemOperation } from "../features/item/command.ts";
 import type { PredicateState } from "./predicates.ts";
 import type { AdvancementState } from "../features/advancement/state.ts";
@@ -58,7 +59,7 @@ export interface ExecutionHost {
   /** Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). */
   entities(): readonly RuntimeEntity[];
   random?(): number;
-  summonEntity?(dimension: string, position: Position, initial: {type: string; tags: string[]; rotation: Rotation}): ExecutionResult;
+  summonEntity?(dimension: string, position: Position, initial: SummonInitial): ExecutionResult;
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   summonMarker?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   entityPredicateFlag?(id: string, flag: string): boolean | undefined;

@@ -1,0 +1,28 @@
+# エンティティ初期状態の対応台帳（#460）
+
+対象は BE にもある通常の種類。召喚と保存エンティティ再配置の両方が
+`packages/core/src/features/entity/initial-state.ts` の対応表・準備関数を使い、
+`packages/runtime-host/src/entity-initial-state.ts` の生成オプション・適用関数を使う。
+既存個体への `data` は #381 の経路で、初期化専用の対応がそのまま書き込み対応になるわけではない。
+Tags・Rotation は #459、Java 専用種類・Passengers は対象外。
+
+| キー（頻度上位10） | 判定 | 反映方法・理由と制約 |
+| --- | --- | --- |
+| `Invulnerable` | 未対応 | 汎用の被ダメージ無効化 setter がない。仮想値だけ保存して無敵と見せることはしない。既存個体の差は #381 のシナリオに記録。 |
+| `PersistenceRequired` | 反映 | `SpawnEntityOptions.initialPersistence` を生成時に渡す。true / false を区別する。生成後の変更口はない。長期間の自然消滅・全種類での挙動は未確認。 |
+| `DeathLootTable` | 未対応 | 戦利品は BE エンティティ定義に属し、個体別に差し替える API がない。既存個体の差は #381 のシナリオに記録。 |
+| `Invisible` | 近似 | 防具立てのみ既存の無期限透明化効果と仮想 NBT を使用。元から別の透明化効果がある場合は拒否する。他の種類は理由付きで省略。 |
+| `NoGravity` | 未対応 | 汎用の重力 setter がない。毎 tick のテレポートは衝突・運動を再現しない。既存個体の差は #381 のシナリオに記録。 |
+| `Marker` | 未対応 | 防具立ての Java Marker フラグに相当する当たり判定変更口がない。Java の `marker` 種類とは別のキー。 |
+| `Health` | 近似 | 実際の `minecraft:health.setCurrentValue`。BE の effectiveMin / effectiveMax の範囲に収める。体力コンポーネントがない個体は実行時に失敗を報告。最大体力・ダメージ閾値の版間差があり得るため、変換時にも必ず近似理由を報告する。死亡個体（0以下）の初期化は未対応。 |
+| `Silent` | 未対応 | 汎用の個体別発音無効化 setter がない。既存個体の差は #381 のシナリオに記録。 |
+| `NoAI` | 未対応 | 汎用の AI 無効化 setter がない。定義固有のイベントが存在するとは仮定しない。既存個体の差は #381 のシナリオに記録。 |
+| `CustomName` | 反映（静的テキスト） | #381 と同じ正規化・旧版 JSON 解析を使用。nameTag と型付き名前成分の両方を保持。動的 selector / 翻訳 / score 等は省略理由を報告。描画・装飾の差は既存のテキスト変換の制約に従う。 |
+
+追加の `active_effects`、`Small`、`ShowArms`、`NoBasePlate`、`CustomNameVisible`、`Pose` は
+今回の表では未対応と明記し、省略理由を両経路から報告する。定義固有イベントやリソースの生成は行わない。
+保存NBTに含まれる未対応フラグの既定値（0等）は従来どおり省略一覧に数えない。
+
+API の根拠は固定版 `node_modules/@minecraft/server/index.d.ts`（2.11.0）。
+setter の不存在は型定義による調査であり、全実装方式の不可能性を実証するものではない。
+実測の根拠・照合範囲は [実測記録](findings/05-コマンドの意味の違い/460-entity-initial-state.md)。

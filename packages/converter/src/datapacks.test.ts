@@ -270,7 +270,7 @@ it("reports every unsupported summon NBT key while retaining the runtime functio
     expect(result.nativeCommands).toEqual([]);
     expect(result.report.diagnostics).toEqual(["NoGravity", "Passengers"].map(key => ({
       pack: "one", path: "data/demo/function/a.mcfunction:1", reason: "summon NBT approximated", command,
-      error: `summon NBT 未対応キー: ${key}`,
+      error: expect.stringContaining(`summon NBT 未対応キー: ${key} (`),
     })));
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_SUMMON_NBT"});
   } finally { rmSync(world, {recursive: true, force: true}); }
