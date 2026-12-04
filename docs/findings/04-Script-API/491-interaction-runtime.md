@@ -14,4 +14,6 @@
 
 PR #628 の初回 CI（[run 47250993917](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/47250993917/job/144766444162)）では、BDS クリック試験の初回・再試行とも報酬スコア `rewarded` が未作成で失敗した。`buildConvertedWorld` を直接呼ぶ経路にはデータパック変換用の文法準備がなかった。修正後は文法準備をこの共通ヘルパーで行い、テストでもデータパックの変換診断が空であることを確認する。ローカルの `servers/grammars/26.3` を退避した状態から実行したクリック試験2件（Java・BDS）は成功した（51.41秒）。
 
-文法準備の修正後、同じクリック試験2件は連続3回成功（51.41秒・41.18秒・40.27秒）。変換シナリオ2件も成功した（35.11秒）。更新 CI（[run 47270376189](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/47270376189/job/144831257381)）は `spawnEntity<string>` に対して TS2558 を報告したため、カスタム ID の受け渡しを既存の marker と同じ `VanillaEntityIdentifier` の型アサーションへ揃えた。
+文法準備の修正後、同じクリック試験2件は連続3回成功（51.41秒・41.18秒・40.27秒）。変換シナリオ2件も成功した（35.11秒）。更新 CI（[run 47270376189](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/47270376189/job/144831257381)）は `spawnEntity<string>` に対して TS2558 を報告した。続く [run 47270791700](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/47270791700/job/144832598617) は `VanillaEntityIdentifier` の import に TS2305 を報告した。PR のマージ検証コミットでは、main の #601 による stable API 2.11.0 への移行が既に含まれていた。
+
+main を取り込み、stable API 2.11.0 の `spawnEntity` へカスタム ID を文字列で渡す形に変更した。GameTest を追加するクリック試験だけは、BDS のテスト用コピーに `betaApis: true` を明示する。stable API でのクリック試験と変換シナリオの4件が成功し（79.57秒）、`npm run check` は93ファイル・651件成功した。

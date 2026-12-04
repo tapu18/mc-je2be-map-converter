@@ -120,7 +120,7 @@ system.afterEvents.scriptEventReceive.subscribe(async event => {
     expect(report.entities.skipped).toEqual([]);
     expect(report.entities.scheduled).toBe(1);
     expect(report.entities.fields).toContainEqual(expect.objectContaining({field: "response", reason: expect.stringContaining("未検証")}));
-    server = await BedrockServer.start({world:converted, worldSettings:"preserve"});
+    server = await BedrockServer.start({world:converted, worldSettings:"preserve", betaApis:true});
     await server.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "initialize");
     expect(await probe("removeSaved")).toMatchObject({success:true});
     expect(await probe("spawn")).toMatchObject({success:true});
