@@ -1,3 +1,6 @@
+import { checksSucceeded, latestChecks } from './checks.ts';
+import type { Check } from './checks.ts';
+
 export interface Issue {
   number: number;
   title: string;
@@ -18,13 +21,7 @@ export interface PullRequest {
   reviewDecision: string;
   labels: { name: string }[];
   closingIssuesReferences: { number: number }[];
-  statusCheckRollup: {
-    name?: string;
-    context?: string;
-    status?: string;
-    conclusion?: string;
-    state?: string;
-  }[];
+  statusCheckRollup: Check[];
 }
 
 export interface WorkflowRun {
@@ -100,8 +97,8 @@ export function isDependencyBlocked(item: Pick<Issue, 'labels'> & { body: string
 }
 
 export function failedChecks(pr: PullRequest): string[] {
-  return pr.statusCheckRollup.filter(check =>
-    ['FAILURE', 'ERROR', 'failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure'].includes(check.conclusion ?? check.state ?? ''))
+  return latestChecks(pr.statusCheckRollup).filter(check =>
+    ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes((check.conclusion ?? check.state ?? '').toUpperCase()))
     .map(check => check.name ?? check.context ?? '名前不明のチェック');
 }
 
@@ -117,9 +114,7 @@ export function canMerge(issue: Issue, pr: PullRequest, base: string, runs: Work
   // Runs are newest first. Do not accept a previous success when a rerun is pending or failed.
   const run = runs.find(run => run.headSha === pr.headRefOid && run.event === 'pull_request');
   if (!run || run.status !== 'completed' || run.conclusion !== 'success' || !pr.statusCheckRollup.length) return false;
-  return pr.statusCheckRollup.every(check => check.status
-    ? check.status === 'COMPLETED' && ['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(check.conclusion ?? '')
-    : check.state === 'SUCCESS');
+  return checksSucceeded(pr.statusCheckRollup);
 }
 
 // Runs are newest first and belong to one branch. A newer push can supersede

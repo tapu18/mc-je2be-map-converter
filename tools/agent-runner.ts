@@ -1,3 +1,4 @@
+import { checkSucceeded, latestChecks } from './agent-runner/checks.ts';
 import { cleanupMerged } from './agent-runner/cleanup.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename, open, unlink } from 'node:fs/promises';
@@ -106,6 +107,7 @@ async function main() {
   const gh = (args: string[]) => command('gh', [...args, '--repo', config.repo], { cwd: root, signal: abort.signal });
   const json = async <T>(args: string[]): Promise<T> => JSON.parse(await gh(args)) as T;
   const issue = (number: number) => json<Issue>(['issue', 'view', String(number), '--json', 'number,title,body,state,labels,comments']);
+  // gh includes workflowName, name/context, timestamps and detailsUrl inside statusCheckRollup.
   const prs = (task: Task) => json<PullRequest[]>(['pr', 'list', '--head', task.branch, '--state', 'all', '--json',
     'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,reviewDecision,labels,closingIssuesReferences,statusCheckRollup']);
   const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'headSha,event,status,conclusion']);
@@ -673,8 +675,9 @@ async function main() {
             continue;
           }
           if (!pr.isDraft && !checksFailed(pr) && pr.mergeStateStatus !== 'DIRTY' && pr.reviewDecision !== 'CHANGES_REQUESTED') {
-            const passed = pr.statusCheckRollup.filter(check => (check.conclusion ?? check.state) === 'SUCCESS').length;
-            log(`#${task.issue} PR #${pr.number} CI・マージ待ち（チェック成功 ${passed}/${pr.statusCheckRollup.length}、状態 ${pr.mergeStateStatus}、自動マージ ${config.autoMerge ? '有効' : '無効'}）`);
+            const checks = latestChecks(pr.statusCheckRollup);
+            const passed = checks.filter(checkSucceeded).length;
+            log(`#${task.issue} PR #${pr.number} CI・マージ待ち（チェック成功 ${passed}/${checks.length}、状態 ${pr.mergeStateStatus}、自動マージ ${config.autoMerge ? '有効' : '無効'}）`);
             if (task.phase !== 'review') { await status(task.issue, 'status:in-review'); task.phase = 'review'; await save(); }
             continue;
           }
