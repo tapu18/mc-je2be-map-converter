@@ -116,12 +116,13 @@ function readsWorld(nodes: Nodes, blocks: boolean, written: Writes): Writes {
 const forks = (step: CommandIR["context"][number]) => (step.kind === "on" && step.nodes[0]?.name === "passengers")
   || (["as", "at", "positioned", "rotated", "facing"].includes(step.kind)
     && step.nodes.some(node => node.value?.kind === "selector" && node.value.selector.variable !== "s"));
-// Mirror the production host's capabilities. Java block reads, loaded checks and heightmaps are not available.
+// Mirror the production host's capabilities for static planning.
 const unavailable = () => ({success: false, error: "conversion host"} as const);
 const host: ExecutionHost = {
   nativeBlockConditions: true,
   entities: () => [], relatedEntities: () => [], readBlock: () => undefined,
   writeEntityTransform: unavailable, blockNbtStore: unavailable, matchBlock: () => undefined,
+  isLoaded: () => false, readBiome: () => undefined,
 };
 
 export function compileRuntimeChain(
@@ -143,7 +144,7 @@ export function compileRuntimeChain(
   let nbtDeferred = false;
   let rewardDeferred = false;
   let rewardDepth = 0;
-  /** Block predicates use synchronous BE delegates; other block reads remain unsupported. */
+  /** Reads that still lack a writable-phase implementation must reject a preceding block write. */
   const read = (nodes: Nodes, blocks: boolean) => {
     const seen = readsWorld(nodes, blocks, delegated);
     if (seen.blocks) return readAfterDelegation;
@@ -160,7 +161,9 @@ export function compileRuntimeChain(
     return converted.status === "unchanged" || converted.status === "rewritten" ? converted.command : undefined;
   };
   const isBlockCondition = (step: CommandIR["context"][number]) =>
-    ["if", "unless"].includes(step.kind) && ["block", "blocks"].includes(step.nodes[0]?.name ?? "");
+    ["block", "blocks"].includes(step.nodes[0]?.name ?? "");
+  const readsBlockCondition = (step: CommandIR["context"][number]) =>
+    ["if", "unless"].includes(step.kind) && (isBlockCondition(step) || ["loaded", "biome"].includes(step.nodes[0]?.name ?? ""));
   const unsupportedStep = (ir: CommandIR) => ir.context.find(step => !compileModifier(step, host));
 
   function assess(
@@ -178,13 +181,19 @@ export function compileRuntimeChain(
       const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step) ?? (items ? itemConditionRejection(step.nodes, ctx.mappings) : undefined);
       if (rejection) return rejection;
     }
-    for (const step of ir.context.filter(isBlockCondition)) {
-      if (!ir.command) return "末尾のブロック条件の結果の値は BE から得られない";
-      const source = nativeBlockConditionSource(step, ir.source);
-      const translated = rewriteCommand(source, ctx);
-      if (translated.status !== "rewritten" && translated.status !== "unchanged") return "ブロック条件を BE コマンドに変換できない";
-      delegates.set(source, `${translated.command} run gamerule commandblockoutput`);
-      // BE runCommand is unavailable in the custom command callback, even before any write.
+    for (const step of ir.context.filter(readsBlockCondition)) {
+      const predicate = step.nodes[2]?.value;
+      if (predicate?.kind === "block" && !predicate.tag && !ctx.mappings?.blockProperties(predicate.id)) {
+        return "ブロック条件に対応する Java ブロックが対応表にない";
+      }
+      if (isBlockCondition(step) && (ir.command || ir.context.at(-1) !== step)) {
+        const source = nativeBlockConditionSource(step, ir.source);
+        const translated = rewriteCommand(source, ctx);
+        if (translated.status === "rewritten" || translated.status === "unchanged") {
+          delegates.set(source, `${translated.command} run gamerule commandblockoutput`);
+        }
+      }
+      // Run the read in the writable phase so preceding delegates have taken effect.
       deferred = true;
     }
     const unsupported = unsupportedStep(ir);
@@ -211,7 +220,7 @@ export function compileRuntimeChain(
     for (const step of ir.context.slice(from)) {
       if (step.kind === "store" && ["entity", "block"].includes(step.nodes[1]?.name ?? "")) deferred = nbtDeferred = true;
       if (step.kind === "on" && delegated.entities) deferred = true;
-      const reason = read(step.nodes, !isBlockCondition(step) && (step.kind === "if" || step.kind === "unless"));
+      const reason = read(step.nodes, !readsBlockCondition(step) && (step.kind === "if" || step.kind === "unless"));
       if (reason) return reason;
       if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "function") {
         // `if function` passes on a nonzero return value, which a delegation gives exactly when it succeeds.

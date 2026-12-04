@@ -356,9 +356,9 @@ it("compiles block reads after delegated writes, including nested functions, wit
   ]);
   // A condition that cannot be represented on BE must reject the whole chain, never just the read.
   functions.functions.set("t:read", [parse("execute if block 1 2 3 minecraft:unmapped run scoreboard players set #yes flag 1")]);
-  expect(compile("function t:entry")).toMatchObject({reason: "ブロック条件を BE コマンドに変換できない"});
+  expect(compile("function t:entry")).toMatchObject({reason: "ブロック条件に対応する Java ブロックが対応表にない"});
   functions.functions.set("t:read", [parse("execute if blocks 1 2 3 2 2 3 4 2 3 all")]);
-  expect(compile("function t:entry")).toMatchObject({reason: "末尾のブロック条件の結果の値は BE から得られない"});
+  expect(compile("function t:entry")).toMatchObject({deferred: "reads", chain: {deferred: true}});
 });
 
 it("routes supported selector NBT to runtime and reports unsupported keys at the command block", () => {

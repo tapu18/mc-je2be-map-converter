@@ -15,6 +15,9 @@ export interface BlockMapping {
   bedrock: BedrockBlockState;
 }
 
+/** BE ID → rows using the states visible to a Bedrock block predicate. */
+export type BlockReadMappings = Record<string, [bedrockStates: BedrockBlockState["states"], javaId: string, javaStates: JavaBlockState["states"]][]>;
+
 export interface ItemMapping {
   javaId: string;
   bedrockId: string;
@@ -116,6 +119,12 @@ export class MappingLookup {
 
   scriptItem(id: string): string | undefined {
     return this.scriptItems.get(id);
+  }
+
+  blockReadMappings(): BlockReadMappings {
+    return Object.fromEntries(Array.from(this.rowsByBedrock, ([id, rows]) => [
+      id, rows.map(({bedrock, java}) => [bedrock.states, java.id, java.states]),
+    ]));
   }
 
   block(id: string, states: Record<string, string> = {}): BlockMappingResult {

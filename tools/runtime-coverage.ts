@@ -50,6 +50,7 @@ const unused = (): never => { throw Error("coverage must not execute commands");
 const host: ExecutionHost = {
   entities: unused, readBlock: unused, relatedEntities: unused, writeEntityTransform: unused,
   blockNbtStore: unused, nativeBlockConditions: true, matchBlock: unused,
+  isLoaded: unused, readBiome: unused,
 };
 function selectorReason(ir: CommandIR, terminal: boolean): RuntimeReason | undefined {
   const nodes = [...ir.context.flatMap(step => step.nodes), ...(terminal ? ir.command?.nodes ?? [] : [])];

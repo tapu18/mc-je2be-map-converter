@@ -23,18 +23,28 @@ function stacks(container: Container) {
 export const readBlockNbt: NonNullable<ExecutionHost["readBlockNbt"]> = (dimension, position) => {
   const block = at(dimension, position);
   if (!block) return;
+  return virtualBlockNbt(block, position);
+};
+
+/** The optional position adds coordinates to Java block entity queries that expose them. */
+export function virtualBlockNbt(block: Block, position?: Position) {
   const sign = block.getComponent("minecraft:sign");
   const container = inventory(block);
   if (!sign && !container) return;
-  const [x, y, z] = position;
-  const root = nbt.compound({x: nbt.int(x), y: nbt.int(y), z: nbt.int(z)});
+  const root = nbt.compound({});
+  if (position) {
+    const [x, y, z] = position;
+    root.value.set("x", nbt.int(x));
+    root.value.set("y", nbt.int(y));
+    root.value.set("z", nbt.int(z));
+  }
   if (sign) root.value.set("is_waxed", nbt.byte(Number(sign.isWaxed)));
   if (container) {
     root.value.set("Items", nbt.list("compound", stacks(container).map(({slot, item}) =>
       nbt.compound({Slot: nbt.byte(slot), count: nbt.int(item.amount), Count: nbt.byte(item.amount)}))));
   }
   return root;
-};
+}
 
 const fail = (error: string) => ({success: false as const, error});
 const saved = {success: true, result: 1} as const;
