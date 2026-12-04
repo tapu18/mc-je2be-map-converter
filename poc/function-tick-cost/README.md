@@ -1,16 +1,16 @@
 # 関数の毎tick解釈費用（#583）
 
-配布マップ由来の文字列を使わない合成JE datapackを `collectDatapacks` で変換し、製品の `loadDatapacks` → `RuntimeSession` → `runTick` → `commitState` で実行する。製品の最適化や保存形式は変更しない。
+配布マップ由来の文字列を使わない合成JE datapackを `collectDatapacks` で変換し、製品の `loadDatapacks` → `RuntimeSession` → `runTick` → `commitState` で実行する。`results.json` は #583 の基準値で、現在の `record.ts` は @s の直接参照を導入した #647 の再計測に使う。
 
 ```sh
 node tools/agent-runner/prepare.ts
-# 9条件 × 既定上限の1tick試行と全行実行 × 独立したBDSプロセス3回。重い条件は1tickが数十秒以上かかる。
+# 9条件 × 既定上限の1tick試行と全行実行 × 独立したBDSプロセス3回
 node poc/function-tick-cost/record.ts
 # CIと同じ意味的な検証（50行・0/50体、既存の結果ファイルを変更しない）
 npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/tick-cost.servers.test.ts
 ```
 
-`results.json` に3回分の環境・全raw sample・集計・警告・実行結果を保存する。途中の結果とサンプル以外のBDSログは `servers/function-tick-cost-{1,2,3}.json[.log]` に残す。成功した回だけを集約する。新しい平坦ワールド・BDSプロセスを各回で作り、条件間でエンティティ、objective、動的プロパティを消す。固定のJE文法はテストで準備する。
+`results-647.json` に3回分の環境・全raw sample・集計・警告・実行結果を保存する。途中の結果とサンプル以外のBDSログは `servers/function-tick-cost-647-{1,2,3}.json[.log]` に残す。成功した回だけを集約する。新しい平坦ワールド・BDSプロセスを各回で作り、条件間でエンティティ、objective、動的プロパティを消す。固定のJE文法はテストで準備する。
 
 - 50/200/800行、エンティティ0/50/200体の直積。プレイヤーは0人。石の床にarmor standを1ブロック間隔で置き、すべてに `bench` タグを付ける。ロード済み範囲内のみ。5行ごとに operation、score条件、`as @e[tag=bench] at @s if block … run scoreboard players add @s`、storage変更、ネイティブsetblockを1行ずつ繰り返す。`method.mix` は基底5行を記録している。setblockは生成時にiron/goldを交互にして毎回変更する。各条件で `@e[tag=bench]` が全fixtureエンティティに一致する。
 - #573より前の確定処理。objectiveは1つ、fake holderは3つ、エンティティごとのscore、storageはint 1値、schedule時計は通常どおり毎tick進む。storageの代入値は同じだがscoreとscheduleは変わる。#401の大きな保存状態の再現ではない。

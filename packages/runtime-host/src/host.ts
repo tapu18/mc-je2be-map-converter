@@ -195,6 +195,19 @@ function placeSign(dimension: string, position: [number, number, number], sign: 
   return placed.value ? {success: true, result: 1} : {success: false, error: "sign placement failed"};
 }
 
+function runtimeEntity(entity: Entity, dimension: string, {x, y, z} = entity.location): RuntimeEntity {
+  const {x: pitch, y: yaw} = entityRotation(entity);
+  const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
+  const {center, extent} = entity.getAABB();
+  const boundingBox = {
+    min: [center.x - extent.x, center.y - extent.y, center.z - extent.z] as Position,
+    max: [center.x + extent.x, center.y + extent.y, center.z + extent.z] as Position,
+  };
+  return {id: entity.id, type: javaEntityType(entity.typeId), tags: entity.getTags(),
+    position: [x, y, z], boundingBox, rotation: [yaw, pitch], dimension: dimensionId(dimension),
+    eyeHeight: entity.getHeadLocation().y - y, ...(player && {name: player.name, gamemode: gameModes[player.getGameMode()]})};
+}
+
 function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
   const items = entityItems(options.itemIds ?? []);
   const executeItem = itemCommands(options.itemIds ?? [], id => world.getDimension(bedrockDimension(id)));
@@ -276,19 +289,24 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
       const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial));
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
-    entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities().map(entity => {
-      const {x, y, z} = entity.location;
-      const {x: pitch, y: yaw} = entityRotation(entity);
-      const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
-      const {center, extent} = entity.getAABB();
-      const boundingBox = {
-        min: [center.x - extent.x, center.y - extent.y, center.z - extent.z] as Position,
-        max: [center.x + extent.x, center.y + extent.y, center.z + extent.z] as Position,
-      };
-      return {id: entity.id, type: javaEntityType(entity.typeId), tags: entity.getTags(),
-        position: [x, y, z], boundingBox, rotation: [yaw, pitch], dimension: dimensionId(dimension),
-        eyeHeight: entity.getHeadLocation().y - y, ...(player && {name: player.name, gamemode: gameModes[player.getGameMode()]})};
-    })),
+    entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities()
+      .map(entity => runtimeEntity(entity, dimension))),
+    entityById: id => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) return undefined;
+        const dimension = entity.dimension;
+        const location = entity.location;
+        if (!dimensions.includes(bedrockDimension(dimension.id))) return undefined;
+        if (!dimension.isChunkLoaded(location)) {
+          // An entity can still be enumerated while its chunk is unloading.
+          const loaded = dimension.getEntities().find(candidate => candidate.id === id);
+          return loaded && runtimeEntity(loaded, dimension.id);
+        }
+        return runtimeEntity(entity, dimension.id, location);
+      });
+      return result.ok ? result.value : undefined;
+    },
     relatedEntities: (id, relation) => {
       const result = attempt(() => {
         const entity = world.getEntity(id);
