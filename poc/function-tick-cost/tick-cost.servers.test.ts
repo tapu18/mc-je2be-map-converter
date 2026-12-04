@@ -57,7 +57,7 @@ it("measures converted synthetic tick functions and verifies effects and persist
     builder.onLoad({filter: /packages\/(core\/src\/runtime\/(context|command)|runtime-host\/src\/host)\.ts$/}, args => {
       let contents = readFileSync(args.path, "utf8");
       const profile = JSON.stringify(resolve(new URL("profile.ts", here).pathname));
-      contents = `import { profile as costProfile } from ${profile};\n` + contents;
+      contents = `import { profile as costProfile, costLimits } from ${profile};\n` + contents;
       const replace = (from: string, to: string) => { if (!contents.includes(from)) throw Error(`profiling boundary missing: ${from}`); contents = contents.replace(from, to); };
       if (args.path.endsWith("context.ts")) {
         replace("export function selectEntities(", "function measuredSelectEntities(");
@@ -65,7 +65,7 @@ it("measures converted synthetic tick functions and verifies effects and persist
       } else if (args.path.endsWith("command.ts")) {
         replace("export function executeCommand(", "function measuredExecuteCommand(");
         replace("const failure = beforeNative?.();", "const beforeStart = Date.now(); const failure = beforeNative?.(); costProfile.beforeNativeMs += Date.now() - beforeStart;");
-        contents += '\nexport function executeCommand(...args: Parameters<typeof measuredExecuteCommand>): ReturnType<typeof measuredExecuteCommand> { const start = Date.now(); try { return measuredExecuteCommand(...args); } finally { costProfile.commandMs += Date.now() - start; } }';
+        contents += '\nexport function executeCommand(...args: Parameters<typeof measuredExecuteCommand>): ReturnType<typeof measuredExecuteCommand> { if (costLimits.extended) args[2] = {...defaultExecutionBudget, branches: 200000}; const start = Date.now(); try { return measuredExecuteCommand(...args); } finally { costProfile.commandMs += Date.now() - start; } }';
       } else {
         replace("const result = source().runCommand(command);", "const commandSource = source(); const start = Date.now(); costProfile.nativeCalls++; let result; try { result = commandSource.runCommand(command); } finally { costProfile.nativeMs += Date.now() - start; }");
       }
@@ -73,7 +73,7 @@ it("measures converted synthetic tick functions and verifies effects and persist
     });
   }}]});
   const recording = !!process.env.JE2BE_TICK_COST_OUTPUT;
-  const results = {date: new Date().toISOString(), environment: {bedrock: servers.bedrock.version, javaGrammar: grammar.version, scriptApi: SCRIPT_API_VERSION, node: process.version, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), revision: execFileSync("git", ["rev-parse", "HEAD"], {encoding: "utf8"}).trim(), persistence573: "before"}, method: {timerResolutionMs: 1, mix, profiling: true, recording, hangThresholdMs: recording ? 300000 : 10000, bundleSha256: createHash("sha256").update(readFileSync(join(pack, "scripts/main.js"))).digest("hex")}, runs: [] as Record<string, unknown>[], warnings: [] as string[]};
+  const results = {date: new Date().toISOString(), environment: {bedrock: servers.bedrock.version, javaGrammar: grammar.version, scriptApi: SCRIPT_API_VERSION, node: process.version, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), revision: execFileSync("git", ["rev-parse", "HEAD"], {encoding: "utf8"}).trim(), persistence573: "before"}, method: {timerResolutionMs: 1, mix, profiling: true, recording, hangThresholdMs: recording ? 300000 : 10000, fullWorkloadBranches: 200000, defaultBranches: 10000, bundleSha256: createHash("sha256").update(readFileSync(join(pack, "scripts/main.js"))).digest("hex")}, runs: [] as Record<string, unknown>[], warnings: [] as string[]};
   let bds: BedrockServer | undefined;
   const propertiesPath = join(paths.bedrockServer, "server.properties");
   const originalProperties = readFileSync(propertiesPath, "utf8");
@@ -81,31 +81,44 @@ it("measures converted synthetic tick functions and verifies effects and persist
     if (recording) writeFileSync(propertiesPath, originalProperties + "\nscript-watchdog-hang-threshold=300000\n");
     bds = await BedrockServer.start({behaviorPacks: [pack]});
     for (const entities of recording ? [0, 50, 200] : [0, 50]) for (const lines of recording ? [50, 200, 800] : [50]) {
-      const sampling = entities === 0 && recording ? {samples: 60, warmup: 10} : entities === 200 ? {samples: 1, warmup: 0} : {samples: 3, warmup: 1};
-      const id = `${lines}lines-${entities}entities`, startLoad = loadavg();
-      const offset = bds.log.length;
-      bds.console(`scriptevent je2be:tick-cost ${JSON.stringify({id, lines, entities, ...sampling})}`);
-      await bds.waitForLog(line => line.includes(`TICK_DONE {"id":"${id}"`) || line.includes("TICK_ERROR"), 900000, id);
-      const logs = bds.log.slice(offset);
-      const decode = (label: string) => logs.filter(line => line.includes(label)).map(line => JSON.parse(line.slice(line.indexOf(label) + label.length)));
-      expect(decode("TICK_ERROR ")).toEqual([]);
-      expect(decode("TICK_DONE ")[0]).toMatchObject({id, ok: true, entities});
-      const samples: Sample[] = decode("TICK_SAMPLES ").flatMap(row => row.samples);
-      expect(samples).toHaveLength(sampling.samples);
-      expect(samples.every(s => s.gap === 1 && s.nativeCalls === lines / 5 && s.selectorCalls === lines / 5 * (1 + 2 * entities))).toBe(true);
-      expect(samples.every(s => s.totalMs === s.selectorMs! + s.nativeMs! + s.coreMs! + s.hostMs! + s.commitMs! && s.coreMs! >= 0)).toBe(true);
-      const metrics = Object.fromEntries(["totalMs", "selectorMs", "nativeMs", "coreMs", "hostMs", "commitMs", "intervalMs"].map(key => [key, stats(samples.map(s => s[key]!))]));
-      results.runs.push({id, lines, entities, sampling, startLoad, metrics, samples, verified: decode("TICK_DONE ")[0]});
-      console.log(JSON.stringify({id, metrics}));
-      if (recording) writeFileSync(process.env.JE2BE_TICK_COST_OUTPUT!, JSON.stringify(results, null, 2) + "\n");
+      let defaultBudget: unknown;
+      for (const mode of recording ? ["default", "extended"] as const : ["default"] as const) {
+        const sampling = mode === "default" && recording ? {samples: 1, warmup: 0}
+          : entities === 0 && recording ? {samples: 60, warmup: 10} : entities === 200 ? {samples: 1, warmup: 0} : {samples: 3, warmup: 1};
+        const id = `${lines}lines-${entities}entities-${mode}`, startLoad = loadavg();
+        const offset = bds.log.length;
+        bds.console(`scriptevent je2be:tick-cost ${JSON.stringify({id, lines, entities, mode, ...sampling})}`);
+        await bds.waitForLog(line => line.includes(`TICK_DONE {"id":"${id}"`) || line.includes("TICK_ERROR"), 900000, id);
+        const logs = bds.log.slice(offset);
+        const decode = (label: string) => logs.filter(line => line.includes(label)).map(line => JSON.parse(line.slice(line.indexOf(label) + label.length)));
+        expect(logs.filter(line => line.includes("TICK_ERROR"))).toEqual([]);
+        const verified = decode("TICK_DONE ")[0];
+        expect(verified).toMatchObject({id, ok: true, entities});
+        const samples: Sample[] = decode("TICK_SAMPLES ").flatMap(row => row.samples);
+        expect(samples).toHaveLength(sampling.samples);
+        expect(samples.every(s => s.gap === 1)).toBe(true);
+        if (mode === "extended" || verified.completed) {
+          expect(verified.completed).toBe(true);
+          expect(samples.every(s => s.nativeCalls === lines / 5 && s.selectorCalls === lines / 5 * (1 + 2 * entities))).toBe(true);
+        } else expect(verified.coreError).toContain("branch budget exceeded");
+        expect(samples.every(s => s.totalMs === s.selectorMs! + s.nativeMs! + s.coreMs! + s.hostMs! + s.commitMs! && s.coreMs! >= 0)).toBe(true);
+        const metrics = Object.fromEntries(["totalMs", "selectorMs", "nativeMs", "coreMs", "hostMs", "commitMs", "intervalMs"].map(key => [key, stats(samples.map(s => s[key]!))]));
+        const run = {id, lines, entities, sampling, startLoad, metrics, samples, verified};
+        console.log(JSON.stringify({id, metrics, completed: verified.completed}));
+        if (mode === "default") defaultBudget = run;
+        if (mode === "extended" || !recording) {
+          results.runs.push({...run, defaultBudget});
+          if (recording) writeFileSync(process.env.JE2BE_TICK_COST_OUTPUT!, JSON.stringify(results, null, 2) + "\n");
+        }
+      }
     }
-    results.warnings = bds.log.filter(line => /watchdog|slow|spike|\[Scripting\].*ERROR/i.test(line));
+    results.warnings = bds.log.filter(line => /\b(?:WARN|ERROR)\].*?(?:watchdog|slow|spike)|\bERROR\].*\[Scripting\]/i.test(line));
     if (process.env.JE2BE_TICK_COST_OUTPUT) writeFileSync(process.env.JE2BE_TICK_COST_OUTPUT, JSON.stringify(results, null, 2) + "\n");
-    expect(results.warnings.filter(line => /\[Scripting\].*ERROR/i.test(line))).toEqual([]);
+    expect(results.warnings.filter(line => /\bERROR\].*\[Scripting\]/i.test(line))).toEqual([]);
   } finally {
     try {
       if (bds) {
-      if (recording) writeFileSync(process.env.JE2BE_TICK_COST_OUTPUT! + ".log", bds.log.filter(line => !line.includes("TICK_SAMPLES ")).join("\n") + "\n");
+        if (recording) writeFileSync(process.env.JE2BE_TICK_COST_OUTPUT! + ".log", bds.log.filter(line => !line.includes("TICK_SAMPLES ")).join("\n") + "\n");
         await bds.stop();
       }
     } finally {

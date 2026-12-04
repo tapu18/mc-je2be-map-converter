@@ -6,13 +6,14 @@ import { RuntimeSession } from "../../packages/runtime-host/src/host.ts";
 import { runTick } from "../../packages/runtime-host/src/loop.ts";
 import { projectAllScores } from "../../packages/runtime-host/src/holders.ts";
 import { commitState, restoreState } from "../../packages/runtime-host/src/persistence.ts";
-import { profile, resetProfile } from "./profile.ts";
+import { profile, resetProfile, costLimits } from "./profile.ts";
 import { datapacks, nativeCommands, blockStates } from "./fixture.js";
 
 system.afterEvents.scriptEventReceive.subscribe(event => {
   if (event.id !== "je2be:tick-cost") return;
-  const config = JSON.parse(event.message) as {id: string; lines: number; entities: number; samples: number; warmup: number};
+  const config = JSON.parse(event.message) as {id: string; lines: number; entities: number; samples: number; warmup: number; mode: "default" | "extended"};
   try {
+    costLimits.extended = config.mode === "extended";
     const dimension = world.getDimension("overworld");
     for (const entity of dimension.getEntities()) entity.remove();
     dimension.runCommand("gamerule domobspawning false");
@@ -47,11 +48,13 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         const tick = system.currentTick, now = Date.now();
         resetProfile();
         const start = Date.now();
-        runTick(session);
+        let coreError: string | undefined;
+        try { runTick(session); } catch (error) { coreError = String(error); session.halt(); }
         const commitStart = Date.now();
-        commitState(properties, state);
+        if (!coreError) commitState(properties, state);
         const end = Date.now();
         const totalMs = end - start, commitMs = end - commitStart;
+        if (coreError && config.mode !== "default") throw Error(coreError);
         const sample = {tick, gap: tick - previousTick, intervalMs: now - previousTime, totalMs, commitMs, ...profile,
           coreMs: profile.commandMs - profile.selectorMs - profile.nativeMs - profile.beforeNativeMs,
           hostMs: commitStart - start - profile.commandMs + profile.beforeNativeMs};
@@ -60,16 +63,16 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         if (batch.length === 10 || iteration === config.warmup + config.samples) {
           console.warn(`TICK_SAMPLES ${JSON.stringify({id: config.id, samples: batch})}`); batch = [];
         }
-        if (iteration === config.warmup + config.samples) {
+        if (coreError || iteration === config.warmup + config.samples) {
           system.clearRun(handle);
           const restored = restoreState(properties)!;
           const expected = iteration * config.lines / 5;
           const entities = dimension.getEntities({tags: ["bench"]});
-          const ok = state.scores.get("#value", "bench") === expected && restored.scores.get("#value", "bench") === expected
+          const effectsEqual = state.scores.get("#value", "bench") === expected && restored.scores.get("#value", "bench") === expected
             && entities.length === config.entities && entities.every(entity => state.scores.get(entity.id, "bench") === expected && restored.scores.get(entity.id, "bench") === expected)
             && dimension.getBlock({x: 20, y: -59, z: 0})?.typeId === "minecraft:gold_block"
             && restored.storage.values.get("bench:state")?.value.get("value")?.value === 1;
-          console.warn(`TICK_DONE ${JSON.stringify({id: config.id, ok, expected, actual: state.scores.get("#value", "bench"), entities: entities.length, entityExamples: entities.slice(0, 3).map(e => ({position: e.location, score: state.scores.get(e.id, "bench"), below: dimension.getBlock({x: Math.floor(e.location.x), y: Math.floor(e.location.y - 1), z: Math.floor(e.location.z)})?.typeId})), storage: restored.storage.values.get("bench:state")?.value.get("value")?.value})}`);
+          console.warn(`TICK_DONE ${JSON.stringify({id: config.id, ok: coreError ? /branch budget exceeded/.test(coreError) : effectsEqual, completed: !coreError, coreError: coreError ?? null, expected, actual: state.scores.get("#value", "bench"), entities: entities.length, entityExamples: entities.slice(0, 3).map(e => ({position: e.location, score: state.scores.get(e.id, "bench"), below: dimension.getBlock({x: Math.floor(e.location.x), y: Math.floor(e.location.y - 1), z: Math.floor(e.location.z)})?.typeId})), storage: restored.storage.values.get("bench:state")?.value.get("value")?.value})}`);
         }
       } catch (error) { system.clearRun(handle); console.error(`TICK_ERROR ${String(error)}`); }
     }, 1);

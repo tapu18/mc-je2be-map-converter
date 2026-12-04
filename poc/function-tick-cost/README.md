@@ -4,7 +4,7 @@
 
 ```sh
 node tools/agent-runner/prepare.ts
-# 9条件 × 独立したBDSプロセス3回。重い条件は1tickが数十秒以上かかる。
+# 9条件 × 既定上限の1tick試行と全行実行 × 独立したBDSプロセス3回。重い条件は1tickが数十秒以上かかる。
 node poc/function-tick-cost/record.ts
 # CIと同じ意味的な検証（50行・0/50体、既存の結果ファイルを変更しない）
 npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/tick-cost.servers.test.ts
@@ -14,11 +14,12 @@ npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/tick-cos
 
 - 50/200/800行、エンティティ0/50/200体の直積。プレイヤーは0人。石の床にarmor standを1ブロック間隔で置き、すべてに `bench` タグを付ける。ロード済み範囲内のみ。5行ごとに operation、score条件、`as @e[tag=bench] at @s if block … run scoreboard players add @s`、storage変更、ネイティブsetblockを1行ずつ繰り返す。setblockはiron/goldを交互にして毎回変更する。各条件で全selectorが全fixtureエンティティに一致する。
 - #573より前の確定処理。objectiveは1つ、fake holderは3つ、エンティティごとのscore、storageはint 1値、schedule時計は通常どおり毎tick進む。storageの代入値は同じだがscoreとscheduleは変わる。#401の大きな保存状態の再現ではない。
-- 小負荷（0体）は10tickウォームアップ＋60tick。50体は1＋3tick、200体はウォームアップなしの1tick。重い条件で長時間の採取を避けるため。各条件を別プロセス3回で測る。重い条件のp95は事実上最大値であり、安定状態の分位や長期の揺れを示さない。条件順は固定（0→50→200体、50→200→800行）。
+- まず既定の分岐上限10000で各条件を1tick試し、停止した場合は `defaultBudget.verified.completed: false` とエラー、停止までの時間・呼出し数を保存する。次に全行の費用を測るため、PoCの計測ラッパー内だけ分岐上限を200000にする（命令100000・深さ128は既定のまま）。主表の値はこの全行実行のもの。既定で停止する条件を成功と取り違えない。製品の上限は変えない。
+- 全行実行の小負荷（0体）は10tickウォームアップ＋60tick。50体は1＋3tick、200体はウォームアップなしの1tick。重い条件で長時間の採取を避けるため。各条件を別プロセス3回で測る。重い条件のp95は事実上最大値であり、安定状態の分位や長期の揺れを示さない。条件順は固定（0→50→200体、50→200→800行）。
 - 高負荷の1tickを最後まで測るため、記録モードではこのworktreeのBDSの `script-watchdog-hang-threshold` のみ10000→300000msへ一時変更し、終了時に元の設定ファイルを戻す。spike・slow警告、メモリ上限は既定のまま。通常のCI検証は設定を変えない。通常の停止閾値で高負荷を完走できるという意味ではない。
 - PoCのesbuildプラグインだけで計時を挿入し、境界が見つからなくなれば失敗する。`selectEntities` 全体（ホストの列挙、BE APIでの属性読み出し、絞り込みを含む）、`runCommand` 呼出し、中核 `executeCommand` 全体、その `beforeNative` 射影コールバックを `Date.now()` で測る。解像度1ms、ラッパー・計時の費用とGC・OSの揺れを含む。負の残差、呼出し回数の不一致、tick番号の飛びは失敗する。
 - `coreMs = commandMs - selectorMs - nativeMs - beforeNativeMs`。これは解釈・条件評価・ブロック読み・nativeの前処理などの残差。`hostMs` はtick全体から中核と確定を引き、beforeNativeを戻したもの（同期、スナップショット、スコア射影、schedule・advancement処理）。`totalMs = selectorMs + nativeMs + coreMs + hostMs + commitMs`。各部の分位値は加算できない。
 - 1tick1回実行。初期化、変換、初回確定、結果のログ出力、復元確認は計時外。直前のコールバックからの実時間 `intervalMs` も保存するが、最初のsampleには初期化やwarmupからの遷移が入る。Script以外のBDS全体のtick費用やディスク同期、クライアントの費用は測らない。
-- 各tickのselector呼出し数は `行数/5 × (1 + 2×体数)`、runCommandは `行数/5` と検証。最後にfake holderと全エンティティのscore、ブロック、storageと保存復元を検証する。性能の固定閾値は合否条件にしない。
+- 各tickのselector呼出し数は `行数/5 × (1 + 2×体数)`、runCommandは `行数/5` と検証。全行実行では最後にfake holderと全エンティティのscore、ブロック、storageと保存復元を検証する。既定上限での停止は確定を行わずセッションを停止する。性能の固定閾値は合否条件にしない。
 
 測定値の限界と50ms予算への評価はfindingsとIssue #583を参照。
