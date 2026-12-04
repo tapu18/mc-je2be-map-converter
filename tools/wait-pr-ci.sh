@@ -49,10 +49,12 @@ if [ "$now_sha" != "$sha" ]; then
   exit 1
 fi
 # 4. PR に関連付いたチェックも全て完了・成功していること（管理プログラムと同じ条件）。
-checks_ok="$(gh pr view "$pr" -R "$repo" --json statusCheckRollup --jq '
-  .statusCheckRollup | length > 0 and all(.[];
-    if .status then .status == "COMPLETED" and (.conclusion == "SUCCESS" or .conclusion == "SKIPPED" or .conclusion == "NEUTRAL")
-    else .state == "SUCCESS" end)')"
+checks_ok="$(gh pr view "$pr" -R "$repo" --json statusCheckRollup | node --input-type=module -e '
+  import { readFileSync } from "node:fs";
+  import { pathToFileURL } from "node:url";
+  const { checksSucceeded } = await import(pathToFileURL(process.argv[1]).href);
+  console.log(checksSucceeded(JSON.parse(readFileSync(0, "utf8")).statusCheckRollup));
+' "$(dirname "${BASH_SOURCE[0]}")/agent-runner/checks.ts")"
 if [ "$checks_ok" != "true" ]; then
   echo "PR checks are absent, pending or unsuccessful"
   exit 1

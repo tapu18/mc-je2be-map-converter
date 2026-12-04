@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { activeClaims, baseAllowsMerge, canMerge, checksFailed, dependencies } from './policy.ts';
+import { activeClaims, baseAllowsMerge, canMerge, checksFailed, dependencies, failedChecks } from './policy.ts';
+import { latestChecks } from './checks.ts';
 import type { Issue, PullRequest } from './policy.ts';
 
 const issue: Issue = { number: 7, title: 'test', body: '', state: 'OPEN', labels: [], comments: [] };
@@ -50,7 +51,7 @@ describe('runner policy', () => {
     pr.statusCheckRollup = [];
     expect(canMerge(issue, pr, 'main', runs)).toBe(false);
   });
-  it('rejects pending, failed and duplicate stale checks', () => {
+  it('rejects pending, failed and unordered duplicate checks', () => {
     for (const check of [
       { name: 'check', status: 'IN_PROGRESS', conclusion: '' },
       { name: 'extra', status: 'COMPLETED', conclusion: 'FAILURE' },
@@ -59,6 +60,66 @@ describe('runner policy', () => {
       const pr = passing();
       pr.statusCheckRollup.push(check);
       expect(canMerge(issue, pr, 'main', runs)).toBe(false);
+    }
+  });
+  it.each([false, true])('uses newer success over old cancellation regardless of order: %s', reverse => {
+    const pr = passing();
+    const old = { ...pr.statusCheckRollup[0]!, workflowName: 'CI', startedAt: '2026-12-04T01:00:00Z', conclusion: 'CANCELLED' };
+    const current = { ...old, startedAt: '2026-12-04T02:00:00Z', conclusion: 'SUCCESS' };
+    pr.statusCheckRollup = reverse ? [current, old] : [old, current];
+    expect(canMerge(issue, pr, 'main', runs)).toBe(true);
+    expect(failedChecks(pr)).toEqual([]);
+    expect(latestChecks(pr.statusCheckRollup)).toEqual([current]);
+  });
+  it.each(['CANCELLED', 'FAILURE', 'IN_PROGRESS'])('rejects newer %s over old success', result => {
+    const pr = passing();
+    const old = { ...pr.statusCheckRollup[0]!, startedAt: '2026-12-04T01:00:00Z' };
+    const current = { ...old, startedAt: '2026-12-04T02:00:00Z', status: result === 'IN_PROGRESS' ? result : 'COMPLETED', conclusion: result === 'IN_PROGRESS' ? '' : result };
+    for (const checks of [[old, current], [current, old]]) {
+      pr.statusCheckRollup = checks;
+      expect(canMerge(issue, pr, 'main', runs)).toBe(false);
+      expect(failedChecks(pr)).toEqual(result === 'IN_PROGRESS' ? [] : ['check']);
+    }
+  });
+  it.each(['CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'FAILURE', 'ERROR', 'cancelled'])('detects failed conclusion %s', conclusion => {
+    expect(failedChecks({ ...passing(), statusCheckRollup: [{ name: 'job', conclusion }] })).toEqual(['job']);
+  });
+  it('keeps workflows and legacy status contexts separate', () => {
+    const checks = [
+      { name: 'check', workflowName: 'CI', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { name: 'check', workflowName: 'other', status: 'COMPLETED', conclusion: 'FAILURE' },
+      { context: 'check', state: 'FAILURE', createdAt: '2026-12-04T01:00:00Z' },
+      { context: 'check', state: 'SUCCESS', createdAt: '2026-12-04T02:00:00Z' },
+    ];
+    expect(latestChecks(checks)).toEqual([checks[0], checks[1], checks[3]]);
+  });
+  it('orders queued jobs by job ID even before they have a start time', () => {
+    const old = { name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: '2026-12-04T01:00:00Z', detailsUrl: 'https://github.com/owner/repo/actions/runs/10/job/100' };
+    const queued = { ...old, status: 'QUEUED', conclusion: '', startedAt: '0001-01-01T00:00:00Z', detailsUrl: 'https://github.com/owner/repo/actions/runs/11/job/101' };
+    expect(latestChecks([queued, old])).toEqual([queued]);
+    expect(canMerge(issue, { ...passing(), statusCheckRollup: [queued, old] }, 'main', runs)).toBe(false);
+  });
+  it('retains ambiguous duplicate results when timestamps are missing or equal', () => {
+    for (const dates of [{}, { startedAt: '2026-12-04T01:00:00Z' }]) {
+      const checks = [{ name: 'check', conclusion: 'SUCCESS', ...dates }, { name: 'check', conclusion: 'CANCELLED', ...dates }];
+      expect(latestChecks(checks)).toEqual(checks);
+      expect(failedChecks({ ...passing(), statusCheckRollup: checks })).toEqual(['check']);
+    }
+  });
+  it('uses a consistent timestamp ordering when providers are mixed', () => {
+    const old = { name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: '2026-12-04T01:00:00Z', detailsUrl: 'https://github.com/owner/repo/actions/runs/10/job/101' };
+    const current = { ...old, conclusion: 'CANCELLED', startedAt: '2026-12-04T03:00:00Z', detailsUrl: 'https://github.com/owner/repo/actions/runs/11/job/100' };
+    const external = { ...old, startedAt: '2026-12-04T02:00:00Z', detailsUrl: 'https://external.example/check' };
+    expect(latestChecks([old, current, external])).toEqual([current]);
+    expect(canMerge(issue, { ...passing(), statusCheckRollup: [old, current, external] }, 'main', runs)).toBe(false);
+  });
+  it('preserves undated failures alongside dated reruns in every order', () => {
+    const unknown = { name: 'check', conclusion: 'CANCELLED' };
+    const old = { name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: '2026-12-04T01:00:00Z' };
+    const current = { ...old, startedAt: '2026-12-04T02:00:00Z' };
+    for (const checks of [[old, unknown, current], [unknown, current, old], [current, old, unknown]]) {
+      expect(latestChecks(checks)).toHaveLength(2);
+      expect(failedChecks({ ...passing(), statusCheckRollup: checks })).toEqual(['check']);
     }
   });
   it('accepts an aggregate result with no selected jobs or a successful subset', () => {
