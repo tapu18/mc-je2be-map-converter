@@ -44,6 +44,8 @@ export interface RuntimeEntity {
   rotation: Rotation;
   dimension: string;
   eyeHeight: number;
+  /** Live collision bounds in world coordinates, used by dx/dy/dz selection. */
+  boundingBox?: {min: Position; max: Position};
 }
 
 export type Block = Extract<ArgumentValue, {kind: "block"}>;
@@ -172,7 +174,7 @@ const positionKeys = ["x", "y", "z"] as const;
 
 function supportsSelector(selector: EntitySelector): boolean {
   return !unsupportedSelectorNbt(selector) && selector.arguments.every(({key, value}) => {
-    if (["x", "y", "z", "limit"].includes(key)) return value.kind === "number";
+    if (["x", "y", "z", "dx", "dy", "dz", "limit"].includes(key)) return value.kind === "number";
     if (key === "type" || key === "predicate") return value.kind === "resource" && !value.tag;
     if (key === "tag" || key === "name" || key === "team") return value.kind === "string";
     if (key === "gamemode") return value.kind === "string" && ["survival", "creative", "adventure", "spectator"].includes(value.value);
@@ -205,17 +207,26 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
   playersOnly ||= ["a", "p", "r"].includes(variable);
   const origin = [...context.position] as Position;
   let worldLimited = false;
+  const deltas: (number | undefined)[] = [undefined, undefined, undefined];
   let sort = variable === "p" || variable === "n" ? "nearest" : variable === "r" ? "random" : "arbitrary";
   let limit = ["p", "r", "s", "n"].includes(variable) ? 1 : Infinity;
   for (const {key, value} of args) {
     if (key === "sort" && value.kind === "string") sort = value.value;
     if (key === "limit" && value.kind === "number") limit = value.value;
     if (key === "distance") worldLimited = true;
+    for (const [axis, name] of ["dx", "dy", "dz"].entries()) {
+      if (key === name && value.kind === "number") { deltas[axis] = value.value; worldLimited = true; }
+    }
     for (const [axis, name] of positionKeys.entries()) {
       if (key === name && value.kind === "number") { origin[axis] = value.value; worldLimited = true; }
     }
   }
 
+  // Java includes one block beyond either signed extent; omitted axes have extent zero.
+  const volume = deltas.some(value => value !== undefined) ? {
+    min: origin.map((value, i) => value + Math.min(0, deltas[i] ?? 0)),
+    max: origin.map((value, i) => value + Math.max(0, deltas[i] ?? 0) + 1),
+  } : undefined;
   const distanceSquared = (entity: RuntimeEntity) => entity.position.reduce((sum, value, i) => sum + (value - origin[i]!) ** 2, 0);
   let found = entities.filter(entity => {
     if (variable === "s" && entity.id !== context.executor) return false;
@@ -244,6 +255,15 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
       return true;
     });
   });
+  if (volume) {
+    let missingBounds = false;
+    found = found.filter(entity => {
+      const box = entity.boundingBox;
+      if (!box) { missingBounds = true; return false; }
+      return volume.min.every((min, i) => box.max[i]! > min && box.min[i]! < volume.max[i]!);
+    });
+    if (missingBounds) return {success: false, error: "entity collision bounds unavailable"};
+  }
   if (nbtFilters.length) {
     const matching: RuntimeEntity[] = [];
     for (const entity of found) {

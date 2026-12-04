@@ -44,6 +44,11 @@ test("advancement station records real triggers, repeat grants, and consumed int
     const bedrock = result.sections[0]!;
     if (!("checkpoints" in bedrock)) throw new Error(JSON.stringify(bedrock));
     expect(bedrock.checkpoints.map(c => c.id)).toEqual(checkpoints.map(c => c.id));
+    // #577: the converted button chains must select the station player and preserve grant/revoke rewards.
+    for (const id of ["granted", "grant-repeat", "revoked", "regranted"]) {
+      const actual = bedrock.checkpoints.find(c => c.id === id)!.state.scores!.repr_adv!;
+      expect({flag: actual.flag, rewards: actual.rewards}, id).toEqual({flag: score(id).flag, rewards: score(id).rewards});
+    }
     if (process.env.JE2BE_RECORD === "1") writeFileSync(new URL("./advancements.bedrock.json", import.meta.url), JSON.stringify({
       status: bedrock.status,
       inputPending: "BDS のアイテム使用・消費は #413/#421、interaction 操作は #491。クリック進捗は任意で #413 の入力注入試験と #421 の通常クライアント確認へ。",
