@@ -1,3 +1,4 @@
+import { isDisplayType } from "./display-schema.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState, type EntityInitialState } from "./initial-state.ts";
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
@@ -14,7 +15,7 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
   const nodes = ir.command.nodes;
   const entity = nodes[0]?.value;
   const initial = nodes.find(node => node.value?.kind === "nbt")?.value;
-  if (entity?.kind !== "resource" || ["minecraft:marker", "minecraft:interaction"].includes(entity.id) || initial?.kind !== "nbt") return;
+  if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id) || initial?.kind !== "nbt") return;
   const type = bedrockEntityType(entity.id);
   if (!type || UNSUMMONABLE.has(entity.id)) return {error: `BE に対応のない召喚エンティティ ${entity.id}`};
   if (initial.value.type !== "compound") return {error: "summon NBT must be a compound"};

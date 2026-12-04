@@ -21,10 +21,10 @@ it.each(['{Tags:[1]}', '{Tags:[""]}', `{Tags:["${"a".repeat(256)}"]}`, '{Rotatio
   expect(executeCommand(state, parse(`summon armor_stand ~ ~ ~ ${nbt}`)).success).toBe(false);
   expect(summonEntity).not.toHaveBeenCalled();
 });
-it("reports omitted keys and leaves Java-only and unsummonable types outside this implementation", () => {
+it("reports omitted keys and leaves unsummonable types outside this implementation", () => {
   const assess = (source: string) => runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)}));
   expect(assess('summon armor_stand ~ ~ ~ {Tags:["a"],NoGravity:1b,Passengers:[]}')).toContainEqual(expect.objectContaining({status: "runtime", warnings: [expect.stringContaining('NoGravity: there is no generic setter for entity gravity'), expect.stringContaining('Passengers (no initial-state mapping)')]}));
-  for (const type of ['item', 'text_display']) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
+  for (const type of ['item']) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
 });
 
 it("shares static name, invisibility, persistence and health preparation with placement", () => {

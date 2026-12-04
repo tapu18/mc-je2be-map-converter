@@ -1,3 +1,4 @@
+import { spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, initialSpawnOptions } from "./entity-initial-state.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
@@ -261,6 +262,11 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
         applyTransform(entity, {rotation: initial.rotation});
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    summonDisplay: (dimension, [x,y,z], type, initial, textFormat) => {
+      const result = attempt(() => spawnDisplay(bedrockDimension(dimension), {x,y,z}, type, initial, textFormat));
+      if (!result.ok) console.warn("[je2be] display summon failed: " + result.error.message);
+      return result.ok ? {success:true, result:1} : {success:false,error:result.error.message};
     },
     summonInteraction: (dimension, [x, y, z], initial) => {
       const result = attempt(() => spawnInteraction(bedrockDimension(dimension), {x, y, z}, initial));

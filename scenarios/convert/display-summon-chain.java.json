@@ -1,0 +1,53 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ok": {
+        "block_display": 20,
+        "selected": 3,
+        "item_display": 3,
+        "text_display": 42
+      }
+    },
+    "entities": {
+      "minecraft:text_display text_display": 1,
+      "minecraft:item_display item_display": 1,
+      "minecraft:block_display block_display": 1
+    },
+    "entityPoses": {
+      "text_display": {
+        "pos": [
+          16.5,
+          -50,
+          16.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "item_display": {
+        "pos": [
+          20.5,
+          -50,
+          16.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "block_display": {
+        "pos": [
+          24.5,
+          -50,
+          16.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      }
+    }
+  }
+}

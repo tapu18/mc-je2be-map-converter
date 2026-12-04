@@ -1,3 +1,5 @@
+import { readDisplay } from "./display.ts";
+import { isDisplayField, isDisplayType } from "../../core/src/features/entity/display-schema.ts";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { system, world, type Entity } from "@minecraft/server";
 import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
@@ -107,6 +109,11 @@ export function setEntityName(entity: Entity, display: string, stored?: string):
 }
 
 export function readEntityField(entity: Entity, key: EntityField): {value?: NbtTag} | {error: string} {
+  if (isDisplayType(entity.typeId) && (isDisplayField(key) || key === "width" || key === "height")) {
+    const value = readDisplay(entity).value.get(key);
+    return value ? {value} : {};
+  }
+  if (isDisplayField(key)) return {};
   switch (key) {
     case "interaction": case "attack": case "width": case "height": case "response": {
       const value = entity.typeId === "je2be:interaction" ? readInteraction(entity).value.get(key) : undefined;

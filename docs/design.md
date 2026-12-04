@@ -273,6 +273,12 @@ NBT付き `summon` の Tags・Rotation はランタイムで処理する（#459�
 
 Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する。`data` は既存の型付き NBT codec（schemaVersion 1）で個体の動的プロパティへ分割保存し、`je2be:marker_nbt` の版・世代・分割数を最後に確定する。`data` の入れ子のキーは表示・当たり判定用のルートキーとは区別する。初期化の再試行は Java UUID と完了印で既存個体を照合し、二重生成を防ぐ。個体の削除とともに仮想 NBT も消える。クライアントでの描画は未確認（#484 の PoC と同じ制限）。`function … with entity` の読み取りは #465 で扱う。
 
+表示3種は [判断 #503](https://github.com/tapu18/mc-je2be-map-converter/issues/503) の案1に従い、`je2be:text_display`・`je2be:item_display`・`je2be:block_display` と型付き仮想 NBT を生成パックに同梱する。`summon` は NBT の有無にかかわらずランタイムで初期化し、Java の種類を使うセレクタと `data get` に公開する（#461）。個体の `je2be:java_uuid` に論理 UUID、`je2be:display_nbt` に schemaVersion 1 の型付き codec で表示フィールドを保存する。文字列上限は 32,767 UTF-8 byte。初期化中に失敗した個体は削除し、容量超過を成功扱いしない。保存済み Java 個体の復元は #640、モデル用リソースパック生成は #658 が担当する。
+
+初期値は Java の読み戻し形式へ正規化する。変形は `translation`・`scale`・左右の quaternion の float リスト、表示寸法は float、duration は int、テキストのフラグと不透明度は byte とする。`start_interpolation` は保存パスに現れず、既定の空 `item` は存在しない。複合体変形と正の等方スケール＋平行移動の行列を受け、一般行列の分解は未対応として報告する。表示フィールドの更新・補間は本実装の対象外で、読み取りと初期化を先に接続する。
+
+`text_display` は安定版 Script API の `TextPrimitive` を付け、静的テキスト・背景 ARGB・深度テスト・平行移動・個体の向き・等方スケール・描画距離を近似する。形状は再起動後と個体ロード時に再構築し、アンロード・削除時に解放する。非等方スケール、quaternion の投影、軸限定 billboard、文字の不透明度・折返し・行揃え、照明・影・描画間引き・補間、形状上限による表示欠落は変換レポートに明記する。アイテムとブロックは型付き初期値の保持までで、モデル投影の未対応を報告する（#658）。クライアントでの見た目の一致は未確認で、層4で別途比較する。
+
 `interaction` は [判断 #528](https://github.com/tapu18/mc-je2be-map-converter/issues/528) の案1に従い、生成パックの `je2be:interaction` で置き換える。保存個体と `summon interaction` を同じ初期化経路へ渡し、Java の型は `minecraft:interaction`、BE のネイティブセレクタは `je2be:interaction` とする。元の Java UUID と完了印で復元の再試行を照合する。
 
 `width`・`height` は float、`response` は byte、`interaction`・`attack` の `player` は int 配列4要素、`timestamp` は long として既存の型付き codec で `je2be:interaction_nbt` に保持する。型付き状態は個体の削除とともに消える。変換時に保存NBT・関数・チェーンから得た定数の寸法を component group に生成し、幅と高さを一緒に切り替える。生成していない動的な寸法への更新は失敗させ、古い当たり判定のまま成功を返さない。状態は1つの動的文字列に収まる範囲（32,767 UTF-8 byte）とする。
@@ -406,7 +412,7 @@ M0 の結論（#11、2026-11-15 確定）：
 - 地形変換器の選定：Chunker 1.21.0 を採用する（#6、#11 で 2026-11-15 確定。MIT、Java 26.x と BE 1.26.60 に追従、CLI あり、コマンドブロックを正しく運ぶ）。エンティティ・スコア・storage は運ばないため自前で再注入する。
 - ID対応表の入手元：Geyser mappings を採用し、MIT の著作権表示・許諾文を同梱する（#14、2026-11-15 所有者承認）。#56 でブロック・アイテム対応表の生成・参照と代表状態の BDS 検証を実装。全状態の挙動検証・地形との比較は後続。
 - レポートは変換できなかった箇所と理由を中心とし、手修正を保つ上書きの仕組みは今の設計の対象にしない（#117）。
-- リソースパックは段階的に扱い、M2 では変換しない（#119）。M3 以降は [段階計画](proposals/compatibility-milestones.md) に合わせ、M3 で進行に関わる状態・エンティティ、M4 でアイテム・UI、M5 で粒子・音を扱う。独自粒子の方式は #135 の決定を維持する。資源ごとの詳細は後続で検討する。
+- リソースパックは段階的に扱う（#119）。ただし判断 #503 により表示3種の必要なモデル用リソースパック生成を段階1に追加する（#658）。生成時にはビヘイビアーパックとリソースパックの2種類をワールドへ登録する。表示以外は旧方針を維持し、M2 では変換しない。M3 以降は [段階計画](proposals/compatibility-milestones.md) に合わせ、M3 で進行に関わる状態・エンティティ、M4 でアイテム・UI、M5 で粒子・音を扱う。独自粒子の方式は #135 の決定を維持する。資源ごとの詳細は後続で検討する。
 
 **リスク**
 

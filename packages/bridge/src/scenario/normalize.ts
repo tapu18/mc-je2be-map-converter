@@ -1,3 +1,4 @@
+import { isDisplayType } from "@je2be/core";
 // 両エディションの観測結果を、比較できる同じ形（NormalizedState）にそろえる。サーバーに依存しない純粋な関数。
 import type { EntityPose, NormalizedState, Observe } from "./types.ts";
 
@@ -116,7 +117,7 @@ export function normalizeJava(
 }
 
 function javaEntityType(e: RawEntity): RawEntity {
-  const type = e.type === "minecraft:villager_v2" ? "minecraft:villager"
+  const type = isDisplayType(e.type) ? e.type.replace("je2be:", "minecraft:") : e.type === "minecraft:villager_v2" ? "minecraft:villager"
     : e.type === "minecraft:zombie_villager_v2" ? "minecraft:zombie_villager"
       : e.type === "minecraft:ender_crystal" ? "minecraft:end_crystal" : e.type;
   return { ...e, type };

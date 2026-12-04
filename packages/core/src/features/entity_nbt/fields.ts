@@ -1,10 +1,11 @@
+import { displayFields, isDisplayField } from "../entity/display-schema.ts";
 import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { parseSnbt } from "../../command/snbt.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = ["CustomName", "Tags", "Fire", "OnGround", "Invisible", "data", "interaction", "attack", "width", "height", "response"] as const;
+export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "data", "interaction", "attack", "width", "height", "response"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -34,12 +35,14 @@ const unavailable = new Map([
 ]);
 
 export function entityFieldRejection(key: string, write: boolean): string | undefined {
+  if (isDisplayField(key) && write) return `${key}: display NBT updates are not implemented`;
   if (key === "OnGround" && write) return "OnGround: the Bedrock API can only observe physical contact with the ground";
   const reason = unavailable.get(key);
   if (reason) return `${key}: ${reason}`;
 }
 
 export function entityFieldPath(key: EntityField, parts: readonly NbtPathNode[], write: boolean): boolean {
+  if (isDisplayField(key)) return !write;
   if (["data", "interaction", "attack"].includes(key)) return true;
   if (!parts.length) return true;
   if (key === "CustomName") return !write;
@@ -93,7 +96,7 @@ function jsonName(tag: NbtTag): unknown {
 
 /** Emit the name in the querying command's Java text format. */
 export function entityFieldValue(key: EntityField, value: NbtTag | undefined, textFormat: TextFormat | undefined): NbtTag | undefined {
-  return key === "CustomName" && value && textFormat === "json" ? nbt.string(JSON.stringify(jsonName(value))) : value;
+  return (key === "CustomName" || key === "text") && value && textFormat === "json" ? nbt.string(JSON.stringify(jsonName(value))) : value;
 }
 
 export function updateEntityField(
