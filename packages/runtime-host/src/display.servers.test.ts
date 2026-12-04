@@ -52,6 +52,9 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     for (const command of ["text","item","block"]) expect(await probe(bds,"run",{command})).toEqual({success:true,result:1});
     const snapshot = await probe<any[]>(bds,"snapshot");
     expect(snapshot).toHaveLength(3);
+    for (const kind of ["text_display", "item_display", "block_display"]) {
+      expect(await bds.exec(`execute if entity @e[type=je2be:${kind}]`)).toMatchObject({ok:true,result:{successCount:1}});
+    }
     expect(await probe(bds,"run",{command:"duplicate"})).toMatchObject({success:false,error:expect.stringContaining("UUID")});
     expect(await probe(bds,"run",{command:"invalid"})).toMatchObject({success:false});
     expect(await probe(bds,"snapshot")).toEqual(snapshot);
