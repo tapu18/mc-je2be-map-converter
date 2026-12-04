@@ -27,9 +27,10 @@ import { PredicateState } from "./predicates.ts";
 import { AdvancementState } from "../features/advancement/state.ts";
 import { advancementRuntime, readAdvancementCommand } from "../features/advancement/command.ts";
 
+import { summonRuntime } from "../features/entity/summon.ts";
 import { markerRuntime } from "../features/entity/marker.ts";
 
-const synchronousFamilies = [markerRuntime, scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime] as const;
+const synchronousFamilies = [markerRuntime, summonRuntime, scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, advancementRuntime, clickRuntime] as const;
 
 /**

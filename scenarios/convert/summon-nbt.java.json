@@ -1,0 +1,90 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ok": {
+        "#same_tick": 1,
+        "#result": 1,
+        "#inside_function": 1,
+        "#untouched": 1,
+        "#function_visible": 1
+      }
+    },
+    "entities": {
+      "minecraft:armor_stand first,probe": 1,
+      "minecraft:armor_stand existing,probe": 1,
+      "minecraft:armor_stand probe,second,日本語": 1,
+      "minecraft:armor_stand probe,stored": 1,
+      "minecraft:armor_stand local,probe": 1,
+      "minecraft:armor_stand function_spawn,probe": 1
+    },
+    "entityPoses": {
+      "existing": {
+        "pos": [
+          16.5,
+          -60,
+          16.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "first": {
+        "pos": [
+          14.768,
+          -60,
+          16.5
+        ],
+        "rot": [
+          -30,
+          90
+        ]
+      },
+      "second": {
+        "pos": [
+          16.5,
+          -60,
+          16.5
+        ],
+        "rot": [
+          20,
+          -45
+        ]
+      },
+      "stored": {
+        "pos": [
+          24.5,
+          -60,
+          24.5
+        ],
+        "rot": [
+          0,
+          -180
+        ]
+      },
+      "local": {
+        "pos": [
+          26.5,
+          -60,
+          28.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "function_spawn": {
+        "pos": [
+          32.5,
+          -60,
+          32.5
+        ],
+        "rot": [
+          0,
+          -90
+        ]
+      }
+    }
+  }
+}

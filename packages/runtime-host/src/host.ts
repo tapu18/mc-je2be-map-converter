@@ -220,6 +220,21 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
         ?.matches(predicate.id, predicate.states));
       return result.ok ? result.value : undefined;
     },
+    summonEntity: (dimension, position, initial) => {
+      const result = attempt(() => {
+        const target = world.getDimension(bedrockDimension(dimension));
+        const before = new Set(target.getEntities().map(entity => entity.id));
+        const [yaw, pitch] = initial.rotation;
+        if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}`).successCount) throw Error("summon failed");
+        const created = target.getEntities().filter(entity => !before.has(entity.id)
+          && javaEntityType(entity.typeId) === javaEntityType(`minecraft:${initial.type}`));
+        if (created.length !== 1) throw Error("summon did not create exactly one identifiable entity");
+        const entity = created[0]!;
+        for (const tag of initial.tags) entity.addTag(tag);
+        applyTransform(entity, {rotation: initial.rotation});
+      });
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
     summonMarker: (dimension, [x, y, z], initial) => {
       const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial));
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
