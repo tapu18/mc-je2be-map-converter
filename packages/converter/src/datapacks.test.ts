@@ -27,6 +27,9 @@ vi.mock("./java-grammars.ts", () => ({
         name: {type: "argument", parser: "minecraft:component", executable: true},
       }}}},
     }}}}}}}},
+    summon: {type: "literal", children: {entity: {type: "argument", parser: "minecraft:resource_location", children: {
+      pos: {type: "argument", parser: "minecraft:vec3", children: {nbt: {type: "argument", parser: "minecraft:nbt_compound_tag", executable: true}}},
+    }}}},
     say: { type: "literal", executable: true },
     spectate: { type: "literal", executable: true },
     tellraw: { type: "literal", children: { targets: {
@@ -255,5 +258,20 @@ it("reports runtime scoreboard alias loss at its function line without omitting 
       error: expect.stringContaining("per-score display names"),
     }]);
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_SCORE_DISPLAY"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports every unsupported summon NBT key while retaining the runtime function (#459)", () => {
+  const command = 'summon armor_stand ~ ~ ~ {Tags:["probe"],Rotation:[90f,0f],NoGravity:1b,Passengers:[]}';
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": command + "\n"}]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(1);
+    expect(result.nativeCommands).toEqual([]);
+    expect(result.report.diagnostics).toEqual(["NoGravity", "Passengers"].map(key => ({
+      pack: "one", path: "data/demo/function/a.mcfunction:1", reason: "summon NBT approximated", command,
+      error: `summon NBT 未対応キー: ${key}`,
+    })));
+    expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_SUMMON_NBT"});
   } finally { rmSync(world, {recursive: true, force: true}); }
 });

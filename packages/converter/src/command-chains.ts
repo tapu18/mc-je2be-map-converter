@@ -267,6 +267,7 @@ export function compileRuntimeChain(
       return;
     }
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
+      if (command.name === "summon") deferred = nbtDeferred = true;
       if (entityNbtNeedsWritablePhase({...ir, context: []})) {
         // These reads use Script API in the writable phase, after the preceding delegate.
         return;

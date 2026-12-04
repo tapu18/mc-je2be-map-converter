@@ -56,6 +56,7 @@ export interface ExecutionHost {
   /** Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). */
   entities(): readonly RuntimeEntity[];
   random?(): number;
+  summonEntity?(dimension: string, position: Position, initial: {type: string; tags: string[]; rotation: Rotation}): ExecutionResult;
   summonMarker?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   entityPredicateFlag?(id: string, flag: string): boolean | undefined;
   /** An empty location block constraint still requires a readable block, including valid Y bounds. */

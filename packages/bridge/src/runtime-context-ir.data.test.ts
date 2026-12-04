@@ -266,7 +266,11 @@ it.each(scenarioIds)("%s matches the recorded Java state through CommandIR", id 
       state.functionTags.set(name, tag.values.map(value => typeof value === "string" ? value : value.id));
     }
   };
-  for (const line of scenario.setup) expect(run(line), line).toMatchObject({success: true});
+  for (const line of scenario.setup) {
+    // Setup is Java fixture state, including NBT outside the converted summon subset.
+    const ir = parse(line);
+    expect(ir.command?.name === "summon" ? host.runNative(ir.command, source, line) : run(line), line).toMatchObject({success: true});
+  }
   loadDatapack();
   for (const [index, action] of scenario.actions.entries()) {
     if ("ticks" in action) {
@@ -482,7 +486,10 @@ it("entity-nbt-write matches Java's command results before physics ticks", () =>
   const {state} = host;
   const run = (line: string) => executeCommand(state, parse(line));
   for (const line of scenario.setup) {
-    if (!line.startsWith("item replace ")) expect(run(line), line).toMatchObject({success: true});
+    if (!line.startsWith("item replace ")) {
+      const ir = parse(line);
+      expect(ir.command?.name === "summon" ? host.runNative(ir.command, defaultExecutionContext(), line) : run(line), line).toMatchObject({success: true});
+    }
   }
   const chest = host.readBlock(overworld, [5, 90, 3])!;
   host.blocks.set(`${overworld}:5,90,3`, {...chest, nbt: nbt.compound({

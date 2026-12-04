@@ -153,3 +153,15 @@ describe("Markdown のレポート", () => {
     expect(renderMarkdownReport(empty, [], ctx)).toContain("警告はありません。");
   });
 });
+
+it("keeps omitted summon keys visible as caution on a runtime chain (#459)", () => {
+  const omitted = 'summon NBT 未対応キー: Passengers';
+  const input: ConvertReport = {...empty, commands: {
+    ...report.commands!,
+    commandBlocks: [{dimension: "minecraft:overworld", pos: [2, -60, 2], java: 'summon armor_stand ~ ~ ~ {Tags:["a"],Passengers:[]}', status: "unsupported", issues: [{severity: "unsupported", message: omitted}]}],
+    chains: [{head: {dimension: "minecraft:overworld", pos: [2, -60, 2]}, blocks: [[2, -60, 2]], status: "runtime", reason: "test"}],
+  }};
+  const warnings = collectWarnings(input);
+  expect(warnings).toContainEqual(expect.objectContaining({code: "CMD_SUMMON_NBT", severity: "caution", detail: omitted}));
+  expect(renderMarkdownReport(input, warnings, ctx)).toContain("Passengers");
+});
