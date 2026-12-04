@@ -2,6 +2,8 @@
 
 [台帳（JSONL）](compatibility.jsonl) · [族別・方式別の集計と未調査の頻度上位](compatibility-summary.md) · [生成元の版・コーパス集計（JSON）](compatibility-sources.json)
 
+召喚・保存エンティティの状態キー別の判定は [初期状態の対応台帳](entity-initial-state.md) を参照。
+
 ## 対象と行の意味
 
 | 族 | Java 側の正本と項目 |

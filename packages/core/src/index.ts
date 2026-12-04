@@ -39,3 +39,5 @@ export { itemCommandRejection, itemConditionRejection, itemRuntime } from "./fea
 export { rewriteRuntimeNative } from "./command/runtime-native.ts";
 
 export { interactionSizeEvent } from "./features/entity/interaction.ts";
+
+export * from "./features/entity/initial-state.ts";

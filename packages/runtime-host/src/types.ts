@@ -1,3 +1,4 @@
+import type { EntityInitialState } from "../../core/src/features/entity/initial-state.ts";
 export interface PlacedEntity {
   type: string;
   dimension: string;
@@ -6,6 +7,7 @@ export interface PlacedEntity {
   uuid?: string;
   markerNbt?: string;
   interactionNbt?: string;
+  initialState?: EntityInitialState;
   name?: string;
   nameNbt?: string;
   tags: string[];

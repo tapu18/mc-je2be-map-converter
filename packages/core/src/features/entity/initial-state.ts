@@ -1,0 +1,52 @@
+import type { TextFormat } from "../../command/arguments.ts";
+import { serializeStorage } from "../../command/ir-codec.ts";
+import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
+import { entityFieldRejection, updateEntityField, type EntityFieldUpdate } from "../entity_nbt/fields.ts";
+
+/** Shared by summon and saved-entity placement. Unsupported flags are never simulated by an inert property. */
+export const initialEntityKeys = {
+  Invulnerable: "unsupported", PersistenceRequired: "spawn", DeathLootTable: "unsupported", Invisible: "armor_stand",
+  NoGravity: "unsupported", Marker: "unsupported", Health: "health", Silent: "unsupported", NoAI: "unsupported", CustomName: "name",
+  active_effects: "unsupported", Small: "unsupported", ShowArms: "unsupported", NoBasePlate: "unsupported",
+  CustomNameVisible: "unsupported", Pose: "unsupported",
+} as const;
+export interface EntityInitialState {
+  persistent?: boolean;
+  invisible?: boolean;
+  health?: number;
+  name?: {display: string; stored?: string};
+}
+export interface InitialStateIssue { field: string; reason: string; approximation?: true }
+
+export function prepareEntityInitialState(type: string, source: NbtCompound, textFormat: TextFormat = "snbt") {
+  const state: EntityInitialState = {};
+  const issues: InitialStateIssue[] = [];
+  const reject = (field: string, reason: string) => issues.push({field, reason});
+  for (const [field, value] of source.value) {
+    if (!Object.hasOwn(initialEntityKeys, field)) continue;
+    const mode = initialEntityKeys[field as keyof typeof initialEntityKeys];
+    if (mode === "unsupported") {
+      reject(field, entityFieldRejection(field, true) ?? `${field}: no generic Bedrock setter for this Java entity state`);
+    } else if (mode === "name") {
+      const update: EntityFieldUpdate = {};
+      const result = updateEntityField(update, "CustomName", [{kind: "key", key: "CustomName"}], undefined, value, false, textFormat);
+      if (typeof result === "string") reject(field, result);
+      else if (update.name) state.name = {display: update.name.display, ...(update.name.component && {
+        stored: serializeStorage(nbt.compound({name: update.name.component, display: nbt.string(update.name.display)})),
+      })};
+    } else if (mode === "health") {
+      if (typeof value.value !== "number" || !Number.isFinite(value.value) || value.value <= 0) reject(field, "Health: expected a finite positive health; dead entities cannot be initialized");
+      else {
+        state.health = value.value;
+        issues.push({field, reason: "Health: clamped to the native Bedrock health range; maximum health and damage thresholds may differ, and entities without a health component cannot apply it", approximation: true});
+      }
+    } else {
+      if (!["byte", "short", "int"].includes(value.type)) { reject(field, `${field}: expected an integer boolean`); continue; }
+      if (mode === "spawn") state.persistent = Boolean(value.value);
+      else if (type !== "minecraft:armor_stand") reject(field, "Invisible: implemented for armor stands only");
+      else state.invisible = Boolean(value.value);
+    }
+  }
+  return {state, issues};
+}
+export const initialStateWarning = ({field, reason, approximation}: InitialStateIssue) => `summon NBT ${approximation ? "近似" : "未対応"}キー: ${field} (${reason})`;

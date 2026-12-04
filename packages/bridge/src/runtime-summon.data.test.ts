@@ -23,6 +23,15 @@ it.each(['{Tags:[1]}', '{Tags:[""]}', `{Tags:["${"a".repeat(256)}"]}`, '{Rotatio
 });
 it("reports omitted keys and leaves Java-only and unsummonable types outside this implementation", () => {
   const assess = (source: string) => runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)}));
-  expect(assess('summon armor_stand ~ ~ ~ {Tags:["a"],NoGravity:1b,Passengers:[]}')).toContainEqual(expect.objectContaining({status: "runtime", warnings: ['summon NBT 未対応キー: NoGravity', 'summon NBT 未対応キー: Passengers']}));
+  expect(assess('summon armor_stand ~ ~ ~ {Tags:["a"],NoGravity:1b,Passengers:[]}')).toContainEqual(expect.objectContaining({status: "runtime", warnings: [expect.stringContaining('NoGravity: there is no generic setter for entity gravity'), expect.stringContaining('Passengers (no initial-state mapping)')]}));
   for (const type of ['item', 'text_display']) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
+});
+
+it("shares static name, invisibility, persistence and health preparation with placement", () => {
+  const summonEntity = vi.fn(() => ({success: true, result: 1} as const));
+  const state = new RuntimeState({entities: () => [], readBlock: () => undefined, summonEntity});
+  expect(executeCommand(state, parse('summon armor_stand ~ ~ ~ {CustomName:{text:"Named",color:"gold"},Invisible:1b,PersistenceRequired:1b,Health:8f}')).success).toBe(true);
+  expect(summonEntity).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({state: {
+    name: {display: "§6Named", stored: expect.any(String)}, invisible: true, persistent: true, health: 8,
+  }}));
 });

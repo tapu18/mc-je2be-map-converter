@@ -1,3 +1,4 @@
+import { initialEntityKeys, initialStateWarning, prepareEntityInitialState } from "./initial-state.ts";
 import { interactionLimitations } from "./interaction.ts";
 // kill・tag・teleport（tp）・summon の書き換え（#346・#449）。意味の照合は scenarios/convert/。
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
@@ -52,10 +53,12 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
     return ed.unsupported("interaction の召喚はランタイムで扱う");
   }
   if (initial?.kind === "nbt") {
-    if (initial.value.type === "compound") for (const key of initial.value.value.keys()) {
-      if (key !== "Tags" && key !== "Rotation") ed.unsupported(`summon NBT 未対応キー: ${key}`);
+    if (initial.value.type === "compound") {
+      const type = entity?.value?.kind === "resource" ? entity.value.id : "";
+      for (const issue of prepareEntityInitialState(type, initial.value).issues) ed.unsupported(initialStateWarning(issue));
+      for (const key of initial.value.value.keys()) if (key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key)) ed.unsupported(`summon NBT 未対応キー: ${key} (no initial-state mapping)`);
     }
-    return ed.unsupported("summon の NBT はランタイムで扱う（Tags・Rotation のみ対応）");
+    return ed.unsupported("summon の NBT はランタイムで扱う（初期状態の共通表を適用）");
   }
   if (entity?.value?.kind !== "resource") return;
   if (entity.value.id === "minecraft:marker") return ed.unsupported("marker の召喚はランタイムで扱う");
