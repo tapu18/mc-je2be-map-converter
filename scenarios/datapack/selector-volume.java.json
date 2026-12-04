@@ -1,0 +1,34 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "box": {
+        "fraction": 8,
+        "left_touch": 0,
+        "nether": 1,
+        "positive": 9,
+        "right_touch": 0,
+        "origin_only": 1,
+        "above_overlap": 1,
+        "below_overlap": 1,
+        "negative": 9,
+        "above_touch": 0,
+        "z_overlap": 1,
+        "below_touch": 0,
+        "right_overlap": 1,
+        "remote_self": 2,
+        "player_overlap": 1,
+        "inside": 1,
+        "local": 1,
+        "omitted": 6,
+        "player_dy": 1,
+        "global": 2,
+        "z_touch": 0,
+        "player_outside": 0,
+        "left_overlap": 1,
+        "player_dz": 1,
+        "player_inside": 1
+      }
+    }
+  }
+}

@@ -23,7 +23,8 @@ describe("runtime corpus coverage", () => {
   it("detects unsupported argument NBT even when the grammar accepts the command", () => {
     expect(runtimeCommandCoverage("kill @e[nbt={PrivateSecret:1b}]", context)).toEqual({handled: false, reason: "entityNbt"});
     expect(runtimeCommandCoverage("data get entity @s PrivateSecret", context)).toEqual({handled: false, reason: "entityNbt"});
-    expect(runtimeCommandCoverage("data get entity @e[dx=1] Pos", context)).toEqual({handled: false, reason: "selectorBox"});
+    expect(runtimeCommandCoverage("data get entity @e[dx=1,limit=1] Pos", context)).toEqual({handled: true, route: "core"});
+    expect(runtimeCommandCoverage("data get entity @e[dx=1,x_rotation=0..90] Pos", context)).toEqual({handled: false, reason: "selectorOther"});
     expect(runtimeCommandCoverage("data get entity @e[x_rotation=0..90] Pos", context)).toEqual({handled: false, reason: "selectorOther"});
   });
   it("never emits parser errors, input names, definition fields or values", () => {

@@ -267,8 +267,13 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
       const {x, y, z} = entity.location;
       const {x: pitch, y: yaw} = entityRotation(entity);
       const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
+      const {center, extent} = entity.getAABB();
+      const boundingBox = {
+        min: [center.x - extent.x, center.y - extent.y, center.z - extent.z] as Position,
+        max: [center.x + extent.x, center.y + extent.y, center.z + extent.z] as Position,
+      };
       return {id: entity.id, type: javaEntityType(entity.typeId), tags: entity.getTags(),
-        position: [x, y, z], rotation: [yaw, pitch], dimension: dimensionId(dimension),
+        position: [x, y, z], boundingBox, rotation: [yaw, pitch], dimension: dimensionId(dimension),
         eyeHeight: entity.getHeadLocation().y - y, ...(player && {name: player.name, gamemode: gameModes[player.getGameMode()]})};
     })),
     relatedEntities: (id, relation) => {

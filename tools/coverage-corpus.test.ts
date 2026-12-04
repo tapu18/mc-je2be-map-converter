@@ -56,7 +56,6 @@ it.skipIf(!existsSync(commandsJson))("reports core, delegates, unsupported argum
 it.skipIf(!existsSync(commandsJson))("uses runtime context selectors while allowing native terminal selectors and rejects missing host readers", () => {
   const {base: context} = fixture();
   const cases = [
-    ["execute as @e[dx=1] run function confidential:secret", "selectorBox"],
     ["execute as @e[level=1] run say Confidential", "selectorOther"],
     ["execute if block ~ ~ ~ #minecraft:logs", "blockRead"],
     ["execute positioned over world_surface run return 1", "blockRead"],
@@ -69,6 +68,7 @@ it.skipIf(!existsSync(commandsJson))("uses runtime context selectors while allow
   expect(runtimeCommandCoverage("execute if biome ~ ~ ~ minecraft:plains run return 1", context)).toEqual({handled: true, route: "core"});
   expect(runtimeCommandCoverage("execute if blocks ~ ~ ~ ~ ~ ~ ~ ~ ~ all", context)).toEqual({handled: true, route: "core"});
   expect(runtimeCommandCoverage("setblock ~ ~ ~ stone", context)).toEqual({handled: true, route: "host"});
+  expect(runtimeCommandCoverage("execute as @e[dx=1] run function confidential:secret", context)).toEqual({handled: true, route: "core"});
   expect(runtimeCommandCoverage("kill @e[dx=1]", context)).toEqual({handled: true, route: "host"});
 });
 it("extracts predicate and advancement JSON beside function lines, including nested ZIPs and definition-only maps", () => {

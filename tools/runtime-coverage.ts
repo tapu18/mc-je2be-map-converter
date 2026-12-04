@@ -14,7 +14,6 @@ export const runtimeReasons = {
   grammar: ["文法なし・版の候補で不一致", 0, 0],
   syntax: ["構文不受理", 0, 0], normalization: ["旧版の意味の正規化が未対応", 0, 0],
   macro: ["マクロの具体値がなく判定できない", 1, 452],
-  selectorBox: ["中核セレクタの dx/dy/dz", 1, 577],
   selectorOther: ["中核セレクタの回転・level・type タグ", 1, 581],
   selector: ["その他の中核セレクタ", 0, 0],
   entityNbt: ["エンティティ NBT の未対応の投影・操作", 2, 492],
@@ -56,7 +55,6 @@ function selectorReason(ir: CommandIR, terminal: boolean): RuntimeReason | undef
   const nodes = [...ir.context.flatMap(step => step.nodes), ...(terminal ? ir.command?.nodes ?? [] : [])];
   for (const {value} of nodes) {
     if (value?.kind !== "selector" || entityTarget(value)) continue;
-    if (value.selector.arguments.some(a => ["dx", "dy", "dz"].includes(a.key))) return "selectorBox";
     if (value.selector.arguments.some(a => ["x_rotation", "y_rotation", "level"].includes(a.key) || a.key === "type" && a.value.kind === "resource" && a.value.tag)) return "selectorOther";
     return "selector";
   }

@@ -85,6 +85,8 @@ export interface Scenario {
   chainRoute?: "native" | "runtime";
   /** BE で実行する内容を変える場合（変換器ができるまでの手書きの対応）。省略時は同じものを実行する */
   bedrock?: EditionSteps;
+  /** Extra observer chunk areas (0..63) in runtime-actions tests; never changes the product world. */
+  loadedDimensions?: ("nether" | "the_end")[];
   /** 変換済みランタイムを起動し、指定 tick の確定世代を観測する */
   bedrockRuntime?: "load-tick" | "actions" | "tick-end";
   /** BE の比較を実行できない理由。テストではスキップになる */

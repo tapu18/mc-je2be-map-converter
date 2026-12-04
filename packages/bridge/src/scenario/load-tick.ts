@@ -155,7 +155,7 @@ const call = id => {
   ]}};
 };
 let step = 0, due;
-let playersReady = ${!scenario.players?.length};
+let playersReady = ${!scenario.players?.length && !scenario.loadedDimensions?.length};
 system.afterEvents.scriptEventReceive.subscribe(event => {
   if (event.id === "je2be_scenario:players_ready") playersReady = true;
 });
@@ -205,8 +205,20 @@ const probe = system.runInterval(() => {
       ...(playerPack && {behaviorPacks: [playerPack], betaApis: true}),
     });
     try {
+      // Observer loading only: simulated players do not make other dimensions tick.
+      for (const dimension of scenario.loadedDimensions ?? []) {
+        const loaded = await bds.exec(`execute in ${dimension} run tickingarea add 0 0 0 63 0 63 scenario_observe true`);
+        if (!loaded.ok) throw Error(`scenario dimension ${dimension}: ${loaded.error}`);
+        const deadline = Date.now() + 60_000;
+        while (!(await bds.request<boolean>("loaded", {dimension, pos: [0, 80, 0]})).result) {
+          if (Date.now() > deadline) throw Error(`scenario dimension ${dimension} did not load`);
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      }
       if (scenario.players?.length) {
         await spawnSimulatedPlayers(bds, scenario.players, true);
+      }
+      if (scenario.players?.length || scenario.loadedDimensions?.length) {
         const ready = await bds.exec("scriptevent je2be_scenario:players_ready ready");
         if (!ready.ok) throw Error(`bedrock runtime players ready: ${ready.error}`);
       }
