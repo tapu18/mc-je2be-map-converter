@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type Datapacks, type ItemMapping, type MappingTables, type ObjectiveScores, type NbtTag, type RuntimeChain } from "@je2be/core";
+import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type ItemMapping, type MappingTables, type ObjectiveScores, type RuntimeChain } from "@je2be/core";
 import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
@@ -17,8 +17,8 @@ import { JavaWorld } from "./java-world.ts";
 import { collectPlacedEntities, type PlacedEntity, type PlacedEntityReport } from "./placed-entities.ts";
 import { fileURLToPath } from "node:url";
 
-/** 初期化パックが使う @minecraft/server の版。bridge-pack と同じ版に保つ（convert.test.ts で確かめる） */
-export const SCRIPT_API_VERSION = "2.12.0-beta";
+/** 初期化パックが使う @minecraft/server の安定版。runtime-host の依存と揃える。 */
+export const SCRIPT_API_VERSION = "2.11.0";
 /** Chunker の出力形式の既定値（BE 1.26.60 形式。#6 で確かめたもの） */
 export const DEFAULT_CHUNKER_FORMAT = "BEDROCK_R26_60";
 /** 初期化パックが一度だけ動いたことを記録する動的プロパティ */
@@ -79,14 +79,15 @@ function stableUuid(seed: string): string {
 }
 
 /** 初期化パックを BE ワールドの behavior_packs/ に置き、world_behavior_packs.json に足す */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures): void {
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings): void {
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const itemIds = scriptItemMappings(items);
   const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.display ? [o.criterion ?? null, o.enabled ?? null, o.display] : o.criterion ? [o.criterion, ...(o.criterion === "trigger" ? [o.enabled ?? []] : [])] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
   const scriptsDir = fileURLToPath(new URL("../../runtime-host/pack/scripts/", import.meta.url));
   const files = ["main.js"];
-  const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + data;
+  const scriptData = blockStates ? data + `export const blockStates = ${JSON.stringify(blockStates)};\n` : data;
+  const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + scriptData;
   const uuid = stableUuid(`pack:${script}:${datapackData}:${storageData}`);
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
@@ -116,8 +117,8 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     for (const [name, bytes] of lecterns.assets) writeFileSync(join(structures, `${name}.mcstructure`), bytes);
   }
   for (const file of files) cpSync(join(scriptsDir, file), join(dir, "scripts", file));
-  if (itemIds.length) cpSync(new URL("../../../THIRD_PARTY_NOTICES.md", import.meta.url), join(dir, "THIRD_PARTY_NOTICES.md"));
-  writeFileSync(join(dir, "scripts", "data.js"), data);
+  if (itemIds.length || blockStates) cpSync(new URL("../../../THIRD_PARTY_NOTICES.md", import.meta.url), join(dir, "THIRD_PARTY_NOTICES.md"));
+  writeFileSync(join(dir, "scripts", "data.js"), scriptData);
   writeFileSync(join(dir, "scripts", "datapacks.js"), `export const datapacks = ${datapackData || '{"schemaVersion":1,"packs":[]}'};\n`);
   writeFileSync(join(dir, "scripts", "storage.js"), `export const storage = ${storageData};\n`);
   const refsPath = join(worldDir, "world_behavior_packs.json");
@@ -125,17 +126,11 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   writeFileSync(refsPath, JSON.stringify([...refs.filter((r) => r.pack_id !== uuid), { pack_id: uuid, version }], null, 2));
 }
 
-/** 生成パックが要求するBeta APIsと、移植したコマンドブロックの実行を出力ワールド自身で許可する。 */
+/** 移植したコマンドブロックの実行を出力ワールド自身で許可する。 */
 export function configureOutputWorld(worldDir: string): void {
   const file = join(worldDir, "level.dat");
   const level = readBedrockLevelDat(new Uint8Array(readFileSync(file)));
   const root = level.root.tag.value;
-  const previous = root.get("experiments");
-  const experiments = new Map<string, NbtTag>(previous?.type === "compound" ? previous.value : []);
-  experiments.set("gametest", nbt.byte(1));
-  experiments.set("experiments_ever_used", nbt.byte(1));
-  experiments.set("saved_with_toggled_experiments", nbt.byte(1));
-  root.set("experiments", nbt.compound(experiments));
   for (const key of ["cheatsEnabled", "commandsEnabled", "commandblocksenabled"]) root.set(key, nbt.byte(1));
   writeFileSync(file, writeBedrockLevelDat(level));
 }
@@ -200,7 +195,9 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       timeout: 600_000,
     });
     if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
-    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns);
+    const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0;
+    const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
+    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates);
     configureOutputWorld(outDir);
     return {
       storage: { entries: storageEntries.length, errors: storageErrors },

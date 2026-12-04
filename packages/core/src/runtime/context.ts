@@ -48,7 +48,7 @@ export interface RuntimeEntity {
 
 export type Block = Extract<ArgumentValue, {kind: "block"}>;
 export type Heightmap = "world_surface" | "motion_blocking" | "motion_blocking_no_leaves" | "ocean_floor";
-export const entityRelations = ["controller", "leasher", "origin", "owner", "passengers", "target", "vehicle"] as const;
+export const entityRelations = ["controller", "leasher", "origin", "owner", "passengers", "vehicle"] as const;
 export type EntityRelation = typeof entityRelations[number];
 
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
@@ -81,8 +81,12 @@ export interface ExecutionHost {
   writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): ExecutionResult;
   /** Block predicates are delegated as complete BE conditions in a writable phase. */
   nativeBlockConditions?: boolean;
+  /** Whether the chain provides a native delegate for this particular block condition. */
+  hasNativeBlockCondition?(source: string): boolean;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */
   readBlock(dimension: string, position: Position): Block | undefined;
+  /** Possible Java states when the host can read a block but conversion may have merged states. */
+  readBlockCandidates?(dimension: string, position: Position): readonly Block[] | {success: false; error: string};
   itemCommand?(operation: ItemOperation): ExecutionResult;
   placeLectern?(dimension: string, position: Position, book: LecternBook, keep: boolean): ExecutionResult;
   matchBlock?(dimension: string, position: Position, predicate: BedrockBlockState): boolean | undefined;
@@ -95,6 +99,8 @@ export interface ExecutionHost {
     ((value: NbtTag) => ExecutionResult) | Extract<ExecutionResult, {success: false}>;
   /** Report whether the chunk has reached the loaded state required by Java's execute if loaded. */
   isLoaded?(dimension: string, position: Position): boolean;
+  /** Java biome ID, or undefined when the position or mapping is unavailable. */
+  readBiome?(dimension: string, position: Position): string | undefined;
   /** Return the first Y above the heightmap surface, or undefined for an unloaded column. */
   heightmapY?(dimension: string, x: number, z: number, heightmap: Heightmap): number | undefined;
   /** Order a mutable candidate list using the host's random source. */

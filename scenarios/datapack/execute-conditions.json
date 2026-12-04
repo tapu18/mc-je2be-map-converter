@@ -1,5 +1,6 @@
 {
-  "description": "execute if/unless のスコア比較（5 演算子 × 大小・等しい・未設定）、data storage、function、dimension、block・blocks・loaded の条件を関数から評価し、成り立った条件だけスコアを立てる（#377）",
+  "description": "execute if/unless のスコア比較（5 演算子 × 大小・等しい・未設定）、data storage、function、dimension、block・blocks・loaded・biome の条件を関数から評価し、成り立った条件だけスコアを立てる（#377、#470）",
+  "players": ["ChunkAnchor"],
   "setup": [
     "scoreboard objectives add v dummy",
     "scoreboard objectives add r dummy",
@@ -7,7 +8,9 @@
     "scoreboard players set #b v 5",
     "scoreboard players set #c v 3",
     "data modify storage probe:cond value set value {present:1b,list:[1,2]}",
-    "setblock 20 -60 20 minecraft:stone"
+    "setblock 20 -60 20 minecraft:stone",
+    "setblock 22 -60 20 minecraft:oak_log[axis=x]",
+    "setblock 23 -60 20 minecraft:oak_sign"
   ],
   "datapack": {
     "functions": {
@@ -86,11 +89,29 @@
         "execute if blocks 20 -60 20 20 -60 20 20 -60 20 all run scoreboard players set if_blocks_self r 1",
         "execute unless blocks 20 -60 20 20 -60 20 21 -60 20 all run scoreboard players set unless_blocks_air r 1",
         "execute if block 1000000 0 1000000 minecraft:stone run scoreboard players set if_block_unloaded r 1",
-        "execute unless block 1000000 0 1000000 minecraft:stone run scoreboard players set unless_block_unloaded r 1"
+        "execute unless block 1000000 0 1000000 minecraft:stone run scoreboard players set unless_block_unloaded r 1",
+        "execute if block 22 -60 20 minecraft:oak_log[axis=x] run scoreboard players set if_block_state r 1",
+        "execute unless block 22 -60 20 minecraft:oak_log[axis=y] run scoreboard players set unless_block_state r 1",
+        "execute if block 23 -60 20 minecraft:oak_sign{is_waxed:0b} run scoreboard players set if_block_nbt r 1",
+        "execute unless block 23 -60 20 minecraft:oak_sign{is_waxed:1b} run scoreboard players set unless_block_nbt r 1",
+        "execute if blocks 20 -60 20 20 -60 20 1000000 0 1000000 all run scoreboard players set if_blocks_unloaded r 1",
+        "execute unless blocks 20 -60 20 20 -60 20 1000000 0 1000000 all run scoreboard players set unless_blocks_unloaded r 1"
       ],
       "probe:cond/loaded": [
         "execute if loaded 8 -60 8 run scoreboard players set if_loaded_spawn r 1",
-        "execute unless loaded 8 -60 8 run scoreboard players set unless_loaded_spawn r 1"
+        "execute unless loaded 8 -60 8 run scoreboard players set unless_loaded_spawn r 1",
+        "execute if loaded 8 1000 8 run scoreboard players set if_loaded_above_build_height r 1",
+        "execute if loaded 1000000 0 1000000 run scoreboard players set if_loaded_far r 1",
+        "execute unless loaded 1000000 0 1000000 run scoreboard players set unless_loaded_far r 1"
+      ],
+      "probe:cond/biome": [
+        "execute positioned 8 -60 8 if biome ~ ~ ~ minecraft:plains run scoreboard players set if_biome_plains r 1",
+        "execute if biome 8 -60 8 minecraft:desert run scoreboard players set if_biome_desert r 1",
+        "execute unless biome 8 -60 8 minecraft:plains run scoreboard players set unless_biome_plains r 1",
+        "execute unless biome 8 -60 8 minecraft:desert run scoreboard players set unless_biome_desert r 1",
+        "execute if biome 1000000 0 1000000 minecraft:plains run scoreboard players set if_biome_unloaded r 1",
+        "execute unless biome 1000000 0 1000000 minecraft:plains run scoreboard players set unless_biome_unloaded r 1",
+        "execute store result score biome_result r if biome 8 -60 8 minecraft:plains"
       ]
     }
   },
@@ -112,6 +133,9 @@
     },
     {
       "run": "function probe:cond/loaded"
+    },
+    {
+      "run": "function probe:cond/biome"
     }
   ],
   "observe": {
@@ -122,12 +146,5 @@
   "bedrockRuntime": "actions",
   "requiredObservations": [
     "scores.r"
-  ],
-  "knownDiffs": {
-    "scores.r.if_block_match": "BE のランタイムホストの readBlock が未実装で、どの位置も未読み込みとして if・unless の両方が失敗する（#470）",
-    "scores.r.unless_block_mismatch": "BE のランタイムホストの readBlock が未実装で、どの位置も未読み込みとして if・unless の両方が失敗する（#470）",
-    "scores.r.if_blocks_self": "BE のランタイムホストの readBlock が未実装で、どの位置も未読み込みとして if・unless の両方が失敗する（#470）",
-    "scores.r.unless_blocks_air": "BE のランタイムホストの readBlock が未実装で、どの位置も未読み込みとして if・unless の両方が失敗する（#470）",
-    "scores.r.if_loaded_spawn": "BE のランタイムホストに isLoaded がなく、execute if loaded を未対応として関数が止まる（#470）"
-  }
+  ]
 }

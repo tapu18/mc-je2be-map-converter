@@ -34,7 +34,8 @@ world.afterEvents.worldLoad.subscribe(() => {
       const form = new ActionFormData().title("選択してください");
       for (const choice of choices) form.button(choice.label);
       return form.show(player);
-    }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds})});
+    }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
+    ...(data.blockStates && {blockStates: data.blockStates})});
     const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
     runFunctionTag(runtime, "minecraft:load");
     commitState(properties, state);

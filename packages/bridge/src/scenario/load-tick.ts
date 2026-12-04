@@ -199,7 +199,11 @@ const probe = system.runInterval(() => {
   }
 }, 1);
 `);
-    const bds = await BedrockServer.start({world: converted.world, worldSettings: "preserve", ...(playerPack && {behaviorPacks: [playerPack]})});
+    const bds = await BedrockServer.start({
+      world: converted.world,
+      worldSettings: "preserve",
+      ...(playerPack && {behaviorPacks: [playerPack], betaApis: true}),
+    });
     try {
       if (scenario.players?.length) {
         await spawnSimulatedPlayers(bds, scenario.players, true);

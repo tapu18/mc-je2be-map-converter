@@ -1,12 +1,12 @@
 import { countItems, itemConditionRejection } from "../features/item/command.ts";
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
-import type { ExecuteStep, ParsedNode } from "../command/parser.ts";
+import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
   anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, scoreHolder, selectEntities,
   type ExecutionContext, type ExecutionHost, type Heightmap, type Position, type Rotation, type RuntimeEntity,
 } from "./context.ts";
-import { blockPosition, compareBlockRegions } from "./world.ts";
-import { getNbtPath } from "./nbt-path.ts";
+import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions } from "./world.ts";
+import { getNbtPath, matchesNbt } from "./nbt-path.ts";
 import { setNbtPath } from "./nbt-mutation.ts";
 import type { Frame, Outcome, RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
@@ -49,13 +49,21 @@ export function nativeBlockConditionSource(step: ExecuteStep, source: string): s
 }
 
 function nativeBlockCondition(step: ExecuteStep): Modifier {
-  return function* (_state, branch, _depth, source, terminal) {
+  return function* (_state, branch, _depth, source) {
     yield {kind: "branch"};
-    // A terminal `if blocks` has a Java result count, which BE's successCount cannot supply.
-    if (terminal) return {success: false, error: "unsupported terminal native block condition"};
     const result = yield {kind: "native", command: {name: "gamerule", nodes: []}, context: branch.context,
       source: nativeBlockConditionSource(step, source)};
     return result.success ? [branch] : {success: false, error: "condition failed", skipStores: true};
+  };
+}
+
+function withNativeBlockCondition(step: ExecuteStep, host: ExecutionHost, fallback: Modifier): Modifier {
+  if (!host.nativeBlockConditions) return fallback;
+  const native = nativeBlockCondition(step);
+  return function* (state, branch, depth, source, terminal) {
+    // Terminal block conditions can supply a Java result count through the runtime.
+    const useNative = !terminal && host.hasNativeBlockCondition?.(nativeBlockConditionSource(step, source)) !== false;
+    return yield* (useNative ? native : fallback)(state, branch, depth, source, terminal);
   };
 }
 
@@ -199,21 +207,25 @@ const conditions = new Map<string, Compile>([
     }, true);
   }],
   ["block", (step, host) => {
-    if (host?.nativeBlockConditions) return nativeBlockCondition(step);
     const [, position, predicate] = step.nodes;
     const block = predicate?.value;
-    if (!host || !coordinates(position, 3) || block?.kind !== "block" || block.tag || block.nbt) return;
-    return condition(step, function* (state, context, _depth, source) {
+    if (!host || !coordinates(position, 3) || block?.kind !== "block" || block.tag) return;
+    return withNativeBlockCondition(step, host, condition(step, function* (state, context, _depth, source) {
       const at = blockPosition(position, source, context, state.host);
-      if (block.bedrockPredicate && host.matchBlock) {
+      if (!block.nbt && block.bedrockPredicate && host.matchBlock) {
         return host.matchBlock(context.dimension, at, block.bedrockPredicate)
           ?? {success: false, error: "block position not loaded"};
       }
-      const actual = host.readBlock(context.dimension, at);
-      // Java fails both if and unless at an unloaded position, like execute if blocks.
-      if (!actual) return {success: false, error: "block position not loaded"};
-      return actual.id === block.id && Object.entries(block.states).every(([key, value]) => actual.states[key] === value);
-    });
+      const candidates = blockCandidates(host, context.dimension, at);
+      if ("error" in candidates) return candidates;
+      const matches = candidates.filter(actual => actual.id === block.id
+        && Object.entries(block.states).every(([key, value]) => actual.states[key] === value));
+      if (matches.length === 0) return false;
+      if (matches.length !== candidates.length) return ambiguousBlock;
+      if (!block.nbt) return true;
+      const data = host.readBlockNbt?.(context.dimension, at) ?? matches[0]?.nbt;
+      return !!data && matchesNbt(data, block.nbt);
+    }, true));
   }],
   ["dimension", step => {
     const dimension = step.nodes[1]?.value;
@@ -229,16 +241,24 @@ const conditions = new Map<string, Compile>([
       return host.isLoaded!(context.dimension, blockPosition(position, source, context, host));
     }, true);
   }],
+  ["biome", (step, host) => {
+    const [, position, biome] = step.nodes;
+    const target = biome?.value;
+    if (!host?.readBiome || !coordinates(position, 3) || target?.kind !== "resource" || target.tag) return;
+    return condition(step, function* (_state, context, _depth, source) {
+      const actual = host.readBiome!(context.dimension, blockPosition(position, source, context, host));
+      return actual === undefined ? {success: false, error: "biome position or Java biome mapping unavailable"} : actual === target.id;
+    }, true);
+  }],
   ["blocks", (step, host) => {
-    if (host?.nativeBlockConditions) return nativeBlockCondition(step);
     const [, start, end, destination, mode] = step.nodes;
     if (!host || !coordinates(start, 3) || !coordinates(end, 3) || !coordinates(destination, 3)
       || (mode?.name !== "all" && mode?.name !== "masked")) return;
-    return condition(step, function* (_state, context, _depth, source) {
+    return withNativeBlockCondition(step, host, condition(step, function* (_state, context, _depth, source) {
       return compareBlockRegions(host, context.dimension,
         blockPosition(start, source, context, host), blockPosition(end, source, context, host),
         blockPosition(destination, source, context, host), mode.name === "masked");
-    }, true);
+    }, true));
   }],
 ]);
 
@@ -256,6 +276,15 @@ function numericStore(step: ExecuteStep) {
 
 function reportStoreFailure(host: ExecutionHost, result: ExecutionResult) {
   if (!result.success && result.error !== "nothing changed") host.diagnostic?.(`execute store: ${result.error}`);
+}
+
+/** Stable Script API cannot read a mob's current attack target. */
+export function executeTargetRejection(ir: CommandIR): string | undefined {
+  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
+    if (line.context.some(step => step.kind === "on" && step.nodes[0]?.name === "target")) {
+      return "unsupported execute on target (stable Script API)";
+    }
+  }
 }
 
 export function entityConditionRejection(step: ExecuteStep): string | undefined {

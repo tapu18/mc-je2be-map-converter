@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
 import { CommandParser, RuntimeState, executeCommand, nbtToPlain, readScoreboard, toCommandIR } from "@je2be/core";
-import { readGzipNbt } from "@je2be/converter";
+import { SCRIPT_API_VERSION, readGzipNbt } from "@je2be/converter";
 import { commitState, restoreState, type Properties } from "./persistence.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")), {textFormat: "snbt"});
@@ -68,7 +68,7 @@ it("recreates objective labels preserving identities, offline values, slots and 
     writeFileSync(join(pack, "manifest.json"), JSON.stringify({format_version: 2,
       header: {name: "score display probe", description: "#386", uuid: "df940bfd-4075-4fcf-9e76-7d9fe90ef5aa", version: [0, 1, 0], min_engine_version: [1, 26, 60]},
       modules: [{type: "script", language: "javascript", uuid: "091f8816-4440-43cf-9e37-96b3c2a1a919", version: [0, 1, 0], entry: "scripts/probe.js"}],
-      dependencies: [{module_name: "@minecraft/server", version: "2.12.0-beta"}, {module_name: "@minecraft/server-ui", version: "2.0.0"}, {module_name: "@minecraft/server-gametest", version: "1.0.0-beta"}],
+      dependencies: [{module_name: "@minecraft/server", version: SCRIPT_API_VERSION}, {module_name: "@minecraft/server-ui", version: "2.0.0"}, {module_name: "@minecraft/server-gametest", version: "1.0.0-beta"}],
     }));
     const setup = ["scoreboard objectives add shown trigger 'Initial'", "scoreboard objectives setdisplay sidebar shown", "scoreboard players set fake shown 17", "scoreboard players set removed shown 41"];
     writeFileSync(join(pack, "scripts/probe.js"), `

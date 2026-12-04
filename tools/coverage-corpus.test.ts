@@ -58,13 +58,16 @@ it.skipIf(!existsSync(commandsJson))("uses runtime context selectors while allow
   const cases = [
     ["execute as @e[dx=1] run function confidential:secret", "selectorBox"],
     ["execute as @e[level=1] run say Confidential", "selectorOther"],
-    ["execute if loaded ~ ~ ~ run return 1", "blockRead"],
+    ["execute if block ~ ~ ~ #minecraft:logs", "blockRead"],
     ["execute positioned over world_surface run return 1", "blockRead"],
     ["function confidential:secret with entity @s", "entityArguments"],
     ["function confidential:secret with block ~ ~ ~", "blockArguments"],
     ["setblock ~ ~ ~ chest{Items:[]}", "blockNbt"],
   ] as const;
   for (const [source, reason] of cases) expect(runtimeCommandCoverage(source, context), source).toEqual({handled: false, reason});
+  expect(runtimeCommandCoverage("execute if loaded ~ ~ ~ run return 1", context)).toEqual({handled: true, route: "core"});
+  expect(runtimeCommandCoverage("execute if biome ~ ~ ~ minecraft:plains run return 1", context)).toEqual({handled: true, route: "core"});
+  expect(runtimeCommandCoverage("execute if blocks ~ ~ ~ ~ ~ ~ ~ ~ ~ all", context)).toEqual({handled: true, route: "core"});
   expect(runtimeCommandCoverage("setblock ~ ~ ~ stone", context)).toEqual({handled: true, route: "host"});
   expect(runtimeCommandCoverage("kill @e[dx=1]", context)).toEqual({handled: true, route: "host"});
 });

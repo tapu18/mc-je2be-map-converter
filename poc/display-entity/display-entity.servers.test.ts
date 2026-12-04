@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { expect, it } from "vitest";
-import { BedrockServer, JavaServer } from "@je2be/bridge";
+import { BedrockServer, bridgeScriptApiVersion, JavaServer } from "@je2be/bridge";
 import { jsonLines } from "../../packages/bridge/src/poc-kit.ts";
 import { common, kinds, matrix, rootUpdate, specific, transform, translations } from "./fixtures.ts";
 
@@ -81,7 +81,7 @@ async function writePack(dir: string) {
       {type: "data", uuid: "7f22d27a-35ca-4a17-872a-3a9fc5f08411", version: [1, 0, 0]},
       {type: "script", language: "javascript", uuid: "33f7a959-6ff0-4658-ab3c-6cbd39f367c5", version: [1, 0, 0], entry: "scripts/main.js"},
     ],
-    dependencies: [{module_name: "@minecraft/server", version: "2.12.0-beta"}],
+    dependencies: [{module_name: "@minecraft/server", version: bridgeScriptApiVersion()}],
   });
   put("entities/display.json", {
     format_version: "1.21.0",

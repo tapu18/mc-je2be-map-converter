@@ -102,6 +102,10 @@ class FakeHost implements ExecutionHost {
     return spawnArea || this.forcedChunks.has(chunkKey(dimension, x, z));
   }
 
+  readBiome(dimension: string, position: Position) {
+    return dimension === overworld && this.isLoaded(dimension, position) ? "minecraft:plains" : undefined;
+  }
+
   heightmapY(dimension: string, x: number, z: number, heightmap: Parameters<NonNullable<ExecutionHost["heightmapY"]>>[3]) {
     if (!this.isLoaded(dimension, [x, 0, z])) return;
     let height = -60; // Surface of the fixture's flat overworld.
@@ -425,8 +429,25 @@ it("resets the eyes anchor after resolving positioned and validates before execu
   expect(run("execute as @e[type=armor_stand] at @s anchored eyes positioned ^ ^ ^1 run setblock ^ ^ ^1 minecraft:stone").success).toBe(true);
   expect(host.readBlock(overworld, [8, -59, 10])?.id).toBe("minecraft:stone");
   state.functions.set("test:condition", [parse("data modify storage test:probe touched set value 1"), parse("return 1")]);
-  expect(run("execute if function test:condition if biome ~ ~ ~ plains run setblock ~ ~ ~ minecraft:stone")).toEqual({success: false, error: "unsupported execute step"});
+  expect(run("execute if function test:condition if biome ~ ~ ~ #minecraft:is_overworld run setblock ~ ~ ~ minecraft:stone")).toEqual({success: false, error: "unsupported execute step"});
   expect(state.storage.values.size).toBe(0);
+});
+
+it("only branches on block comparisons that agree across all reverse mappings", () => {
+  const caveAir = {...air, id: "minecraft:cave_air"};
+  const stone = {...air, id: "minecraft:stone"};
+  const state = new RuntimeState({
+    entities: () => [], readBlock: () => undefined,
+    readBlockCandidates: (_dimension, [x]) => x === 0 ? [stone] : [air, caveAir],
+  });
+  const run = (line: string) => executeCommand(state, parse(line));
+  for (const mode of ["if", "unless"]) {
+    expect(run(`execute ${mode} block 1 0 0 minecraft:air`))
+      .toEqual({success: false, error: "ambiguous Java block state for this condition"});
+    expect(run(`execute ${mode} blocks 1 0 0 1 0 0 2 0 0 all`))
+      .toEqual({success: false, error: "ambiguous Java block state for this condition"});
+  }
+  expect(run("execute unless blocks 0 0 0 0 0 0 1 0 0 all")).toEqual({success: true, result: 1});
 });
 
 it("rejects entity NBT outside the virtual layer with a reason instead of delegating it", () => {
