@@ -1,0 +1,60 @@
+// 保存エンティティの既定の Health（#665）。変換器の表（JAVA_DEFAULT_HEALTH）を Java 版サーバーで測り直し、
+// 実際に保存される Health と max_health 属性の組で hasDefaultHealth が満タンを見分けることを確かめる。
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { nbt, parseSnbt, type NbtTag } from "@je2be/core";
+import { hasDefaultHealth, JAVA_DEFAULT_HEALTH } from "@je2be/converter";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { JavaServer } from "./index.ts";
+import { repoRoot } from "./paths.ts";
+
+const fixed = JSON.parse(readFileSync(join(repoRoot, "tools", "servers.json"), "utf8")) as { java: { version: string } };
+const registries = JSON.parse(readFileSync(join(repoRoot, "servers", `reports-${fixed.java.version}`, "reports", "registries.json"), "utf8")) as
+  Record<string, { entries: Record<string, unknown> }>;
+const DATA = /has the following entity data: (.*)$/s;
+
+describe("Java の既定の Health", () => {
+  let java: JavaServer;
+  beforeAll(async () => { java = await JavaServer.start(); }, 240_000);
+  afterAll(async () => { await java?.stop(); });
+
+  it("召喚直後の Health の表が実測と一致する", async () => {
+    const measured: Record<string, number> = {};
+    for (const id of Object.keys(registries["minecraft:entity_type"]!.entries).sort()) {
+      // execute summon の run は召喚と同じ tick で読むため、日光やAIで体力が変わる前の値になる。
+      const values = new Set<string>();
+      for (let i = 0; i < 3; i++) values.add(await java.exec(`execute positioned 8.5 -60 8.5 summon ${id} run data get entity @s Health`));
+      await java.exec("kill @e[type=!player]");
+      const health = [...values].map(v => /entity data: ([\d.]+)f$/.exec(v)?.[1]);
+      // 召喚ごとに変わる種類（大きさで変わる slime など）と、Health のない・float でない種類は表に載せない。
+      if (health.length === 1 && health[0] !== undefined) measured[id.replace(/^minecraft:/, "")] = Number(health[0]);
+    }
+    expect(measured).toEqual(JAVA_DEFAULT_HEALTH);
+  }, 300_000);
+
+  it("保存された満タン・減った体力を見分ける", async () => {
+    const read = async (tag: string): Promise<NbtTag> => {
+      const fields = new Map<string, NbtTag>();
+      for (const key of ["Health", "attributes"]) {
+        const out = await java.exec(`data get entity @e[tag=${tag},limit=1] ${key}`);
+        const m = DATA.exec(out);
+        if (m) fields.set(key, parseSnbt(m[1]!));
+      }
+      return nbt.compound(fields);
+    };
+    await java.exec("difficulty normal");
+    await java.exec("time set midnight");
+    for (const [type, tag] of [["zombie", "hp_zombie"], ["zombie", "hp_hurt"], ["horse", "hp_horse"], ["slime", "hp_slime"], ["villager", "hp_villager"]]) {
+      await java.exec(`summon minecraft:${type} 8.5 -60 8.5 {Tags:["${tag}"],NoAI:1b,PersistenceRequired:1b}`);
+    }
+    await java.exec("damage @e[tag=hp_hurt,limit=1] 3 minecraft:generic");
+    // 召喚の後の tick を進め、保存して読み直した状態でも同じになることを見る。
+    await new Promise(r => setTimeout(r, 500));
+    await java.exec("save-all flush");
+    for (const tag of ["hp_zombie", "hp_horse", "hp_slime", "hp_villager"]) {
+      const saved = await read(tag);
+      expect(hasDefaultHealth(tag === "hp_zombie" ? "minecraft:zombie" : `minecraft:${tag.slice(3)}`, saved as never), `${tag}: ${JSON.stringify([...(saved.value as Map<string, NbtTag>).keys()])}`).toBe(true);
+    }
+    expect(hasDefaultHealth("minecraft:zombie", await read("hp_hurt") as never)).toBe(false);
+  }, 120_000);
+});

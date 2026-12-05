@@ -4,6 +4,7 @@
 import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
 import { deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
 import type { ConvertReport } from "./convert.ts";
+import type { initialEntityKeys } from "@je2be/core";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
 export type WarningSeverity = "action" | "caution" | "info";
@@ -53,12 +54,33 @@ const versionUpgrade: Rule = {
   message: "旧版の書き方を新しい版の形に正確に直せない", remedy: "Java 側で対象の版の書き方に直す",
 };
 
+type UnsupportedInitialKey = { [K in keyof typeof initialEntityKeys]: typeof initialEntityKeys[K] extends "unsupported" ? K : never }[keyof typeof initialEntityKeys];
+/** 保存エンティティ・召喚の初期状態（core の initialEntityKeys）で再現しないキーの日本語名。キーを足すと型で落ちる。 */
+const UNSUPPORTED_INITIAL_KEYS: Record<UnsupportedInitialKey, string> = {
+  Invulnerable: "ダメージを受けない設定", DeathLootTable: "倒したときのドロップ（ルートテーブル）", Marker: "防具立てのマーカー化（当たり判定なし）",
+  Silent: "音を出さない設定", NoAI: "AI の停止", active_effects: "ステータス効果", Small: "防具立ての小型化", ShowArms: "防具立ての腕の表示",
+  NoBasePlate: "防具立ての台座の非表示", CustomNameVisible: "名前の常時表示", Pose: "防具立てのポーズ",
+};
+/** prepareEntityInitialState（core の features/entity/initial-state.ts）が返す英語の理由。保存エンティティと召喚 NBT で共通 */
+const initialStateRules: Rule[] = [
+  { code: "ENTITY_HEALTH_APPROXIMATED", pattern: /^Health: clamped to the native Bedrock health range/, message: "満タンでない体力（Health）を BE の体力の範囲に収めて設定した。最大体力が Java と違う種類では割合が変わり、体力を持たない種類には設定しない" },
+  { code: "ENTITY_HEALTH_INVALID", pattern: /^Health: expected a finite positive health/, message: "体力（Health）が 0 以下か数でなく、BE では初期化できない" },
+  { code: "ENTITY_ARMOR_STAND_ONLY", pattern: /^(Invisible|NoGravity): implemented for armor stands only$/, message: (m) => `${m[1] === "Invisible" ? "透明化" : "重力の無効化"}（${m[1]}）は防具立てでだけ再現し、この種類では再現しない` },
+  { code: "ENTITY_STATE_INVALID", pattern: /^(\w+): expected an integer boolean$/, message: (m) => `${m[1]} の値が整数の真偽値でなく、再現しない`, remedy: "Java 側で値を 0b または 1b にする" },
+  { code: "ENTITY_NAME", pattern: /^(CustomName: |unsupported entity NBT: CustomName )/, message: "名前（CustomName）の一部を再現できない" },
+  {
+    code: "ENTITY_STATE_UNSUPPORTED", pattern: new RegExp(`^(${Object.keys(UNSUPPORTED_INITIAL_KEYS).join("|")}): `),
+    message: (m) => `${UNSUPPORTED_INITIAL_KEYS[m[1] as UnsupportedInitialKey]}（${m[1]}）は BE で設定する汎用の方法がなく、再現しない`,
+  },
+];
+
 /** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
 const RULES: Record<WarningArea, Rule[]> = {
   command_block: [
     { code: "CMD_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、コマンドを書き換えていない" },
     versionUpgrade,
     { code: "CMD_SUMMON_NBT", pattern: /^summon NBT 未対応キー:/, message: "召喚の NBT の一部のキーを再現しない" },
+    { code: "CMD_SUMMON_NBT_APPROXIMATED", pattern: /^summon NBT 近似キー:/, message: "召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する" },
     { code: "CMD_SIGN_UNSUPPORTED", pattern: /^看板の配置を変換できない/, message: "看板の配置を変換できない" },
     { code: "CMD_NOT_NATIVE", pattern: JAPANESE, message: "BE のコマンド 1 個に書き換えられない" },
   ],
@@ -116,6 +138,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_INVISIBLE", pattern: /^この種類の透明化は未対応$/, message: "この種類の透明化（Invisible）は再現しない" },
     { code: "ENTITY_VILLAGER", pattern: /^(職業に対応する|取引レベル|.+ の服装を)/, message: "村人の職業・レベル・服装の一部を再現しない" },
     { code: "ENTITY_EQUIPMENT", pattern: /のスロットまたはデータ値は未対応$|の追加データを省略$/, message: "装備の一部（スロット、データ値、追加データ）を再現しない" },
+    ...initialStateRules,
     { code: "ENTITY_FIELD_NOT_RESTORED", pattern: /^保存値の復元は未対応$/, message: "この保存値は再現しない" },
     { code: "ENTITY_FIELD", pattern: JAPANESE, message: "エンティティの属性の一部を再現しない" },
   ],
@@ -179,6 +202,9 @@ function hazardWhere(h: ChainHazard): string {
   return `${hazardSite(h.at)}${h.state ? `（${h.state}）` : ""}${related.length ? `／関係: ${shown}${more}` : ""}`;
 }
 
+/** 召喚の NBT のキーの省略・近似。チェーンをランタイムで実行しても残る差なので注意として出す */
+const SUMMON_NBT_KEY = /^summon NBT (未対応|近似)キー:/;
+
 /** ConvertReport の全項目を警告の一覧にする。 */
 export function collectWarnings(report: ConvertReport): ReportWarning[] {
   const warnings: ReportWarning[] = [];
@@ -208,7 +234,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       }
       const signRuntime = runtime && block.issues.some(entry => entry.message === "看板の文の配置にはランタイムが必要");
       for (const issue of block.issues) {
-        const severity = issue.message.startsWith("summon NBT 未対応キー:") ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
+        const severity = SUMMON_NBT_KEY.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
         if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, { code: "CMD_REWRITE_CHANGED", message: "BE のコマンドに書き換えたが、意味や見た目が変わり得る" });
         else add("command_block", severity, where, issue.message, block.java);
       }
