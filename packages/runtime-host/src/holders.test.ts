@@ -14,7 +14,7 @@ vi.mock("@minecraft/server", () => ({
     getEntity: (id: string) => fake.entities.get(id),
   },
 }));
-import { holderTarget, projectHolder, readScores } from "./holders.ts";
+import { FakePlayers, holderTarget, projectHolder, readScores } from "./holders.ts";
 
 /** Scores keyed by fake-player name or by entity object, as the BE scoreboard does. */
 class Objective {
@@ -29,7 +29,9 @@ class Objective {
   removeParticipant(participant: string | FakeEntity) { return this.scores.delete(this.key(participant)); }
   setScore(participant: string | FakeEntity, value: number) { this.scores.set(this.key(participant), value); }
   getScore(participant: Identity) { return this.scores.get(this.key(participant)); }
+  scans = 0;
   getParticipants(): (Identity & { getEntity(): FakeEntity | undefined })[] {
+    this.scans++;
     return [...this.scores.keys()].map(key => typeof key === "string"
       ? {type: "FakePlayer", displayName: key, getEntity: () => undefined}
       : {type: key.typeId === "minecraft:player" ? "Player" : "Entity", displayName: key.name ?? key.typeId, entity: key, getEntity: () => { if (!key.isValid) throw Error("Failed to call function 'getEntity'"); return key; }});
@@ -110,5 +112,52 @@ describe("projectHolder と readScores", () => {
     expect(Object.fromEntries(scores)).toEqual({Steve: 9, Alex: 4});
     readScores(obj, scores, players(), new Set());
     expect(Object.fromEntries(scores)).toEqual({Steve: 1});
+  });
+});
+
+describe("FakePlayers", () => {
+  it("1回の投影では参加者を objective ごとに1度だけ読み、同名の偽プレイヤーを除く", () => {
+    const steve = {id: "-4294967295", typeId: "minecraft:player", name: "Steve", isValid: true};
+    const alex = {id: "-4294967294", typeId: "minecraft:player", name: "Alex", isValid: true};
+    const stands = Array.from({length: 50}, (_, i) => ({id: String(-8589934591 - i), typeId: "minecraft:armor_stand", isValid: true}));
+    fake.players.push(steve, alex);
+    for (const stand of stands) fake.entities.set(stand.id, stand);
+    const obj = objective();
+    obj.setScore("Steve", 1); obj.setScore("Alex", 2); obj.setScore("#c", 3);
+    const fakes = new FakePlayers(obj);
+    for (const stand of stands) expect(projectHolder(obj, stand.id, 4, players(), fakes)).toBe(true);
+    // An entity ID outside the 32-bit range never names a fake player: nothing is read.
+    expect(obj.scans).toBe(0);
+    expect(projectHolder(obj, "Steve", 5, players(), fakes)).toBe(true);
+    expect(projectHolder(obj, "Alex", undefined, players(), fakes)).toBe(true);
+    expect(projectHolder(obj, "#c", 6, players(), fakes)).toBe(true);
+    expect(obj.scans).toBe(1);
+    expect([...obj.scores].filter(([key]) => typeof key === "string")).toEqual([["#c", 6]]);
+    expect(obj.scores.get(steve)).toBe(5);
+    expect(obj.hasParticipant(alex as never)).toBe(false);
+  });
+  it("索引を読んだ後に書いた偽プレイヤーも、同名の実体へ書くときに除く", () => {
+    const steve = {id: "-4294967295", typeId: "minecraft:player", name: "Steve", isValid: true};
+    const obj = objective();
+    const fakes = new FakePlayers(obj);
+    fake.players.push(steve);
+    expect(projectHolder(obj, "#c", 1, players(), fakes)).toBe(true);
+    expect(projectHolder(obj, "Steve", 2, players(), fakes)).toBe(true);
+    expect(obj.scans).toBe(1);
+    // Steve left: the holder becomes a fake player, then Steve rejoins within the same projection.
+    fake.players.length = 0;
+    expect(projectHolder(obj, "Steve", 3, players(), fakes)).toBe(true);
+    fake.players.push(steve);
+    expect(projectHolder(obj, "Steve", 4, players(), fakes)).toBe(true);
+    expect(obj.scans).toBe(2);
+    expect([...obj.scores]).toEqual([["#c", 1], [steve, 4]]);
+  });
+  it("32 ビットの範囲の数字の保持者が読み込み済みのエンティティなら、同名の偽プレイヤーを除く", () => {
+    const stand = {id: "100", typeId: "minecraft:armor_stand", isValid: true};
+    const obj = objective();
+    obj.setScore("100", 1);
+    fake.entities.set(stand.id, stand);
+    expect(projectHolder(obj, "100", 2, players())).toBe(true);
+    expect([...obj.scores]).toEqual([[stand, 2]]);
   });
 });
