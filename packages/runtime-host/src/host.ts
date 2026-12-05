@@ -214,54 +214,76 @@ function placeSign(dimension: string, position: [number, number, number], sign: 
  * Each attribute is read from BE when a selector or modifier first uses it, then kept for the object (#675). Reading every
  * attribute up front cost about 13 µs per enumerated candidate and 20 µs per @s lookup (#663). The core uses an object only
  * within the selection or modifier that produced it, before any command can change the entity, so a first-use read sees
- * the same state as a read at selection.
+ * the same state as a read at selection. Getters live on the prototype: an object literal with a closure per attribute
+ * cost about 7 µs per candidate to build and made the next runCommand slower (#675).
  */
-function runtimeEntity(entity: Entity, dimension: string, location?: Vector3, knownId?: string): RuntimeEntity {
-  let id = knownId, typeId: string | undefined, type: string | undefined, tags: string[] | undefined;
-  let position: Position | undefined, rotation: Rotation | undefined, eyeHeight: number | undefined;
-  let boundingBox: {min: Position; max: Position} | undefined;
-  let player: {name: string; gamemode: RuntimeEntity["gamemode"]} | null | undefined;
-  const feet = (): Position => {
-    if (!position) {
-      const {x, y, z} = location ?? entity.location;
-      position = [x, y, z];
+class LazyEntity implements RuntimeEntity {
+  readonly dimension: string;
+  #entity: Entity;
+  #location: Vector3 | undefined;
+  #id: string | undefined;
+  #typeId: string | undefined;
+  #type: string | undefined;
+  #tags: string[] | undefined;
+  #position: Position | undefined;
+  #rotation: Rotation | undefined;
+  #eyeHeight: number | undefined;
+  #boundingBox: {min: Position; max: Position} | undefined;
+  #player: {name: string; gamemode: RuntimeEntity["gamemode"]} | null | undefined;
+
+  constructor(entity: Entity, dimension: string, location?: Vector3, id?: string) {
+    this.#entity = entity;
+    this.dimension = dimensionId(dimension);
+    this.#location = location;
+    this.#id = id;
+  }
+
+  get id() { return this.#id ??= this.#entity.id; }
+  get type() { return this.#type ??= javaEntityType(this.#typeId ??= this.#entity.typeId); }
+  get tags() { return this.#tags ??= this.#entity.getTags(); }
+  get position(): Position {
+    if (!this.#position) {
+      const {x, y, z} = this.#location ?? this.#entity.location;
+      this.#position = [x, y, z];
     }
-    return position;
-  };
-  const playerState = () => {
-    if (player === undefined) {
-      const target = (typeId ??= entity.typeId) === "minecraft:player" ? entity as Player : undefined;
-      player = target ? {name: target.name, gamemode: gameModes[target.getGameMode()]} : null;
+    return this.#position;
+  }
+  get rotation(): Rotation {
+    if (!this.#rotation) {
+      const {x: pitch, y: yaw} = entityRotation(this.#entity);
+      this.#rotation = [yaw, pitch];
     }
-    return player ?? undefined;
-  };
-  return {
-    get id() { return id ??= entity.id; },
-    get type() { return type ??= javaEntityType(typeId ??= entity.typeId); },
-    get tags() { return tags ??= entity.getTags(); },
-    get position() { return feet(); },
-    get rotation() {
-      if (!rotation) {
-        const {x: pitch, y: yaw} = entityRotation(entity);
-        rotation = [yaw, pitch];
-      }
-      return rotation;
-    },
-    dimension: dimensionId(dimension),
-    get eyeHeight() { return eyeHeight ??= entity.getHeadLocation().y - feet()[1]; },
-    get boundingBox() {
-      if (!boundingBox) {
-        const {center, extent} = entity.getAABB();
-        boundingBox = {
-          min: [center.x - extent.x, center.y - extent.y, center.z - extent.z],
-          max: [center.x + extent.x, center.y + extent.y, center.z + extent.z],
-        };
-      }
-      return boundingBox;
-    },
-    get name() { return playerState()?.name; },
-    get gamemode() { return playerState()?.gamemode; },
-  };
+    return this.#rotation;
+  }
+  get eyeHeight() { return this.#eyeHeight ??= this.#entity.getHeadLocation().y - this.position[1]; }
+  get boundingBox() {
+    if (!this.#boundingBox) {
+      const {center, extent} = this.#entity.getAABB();
+      this.#boundingBox = {
+        min: [center.x - extent.x, center.y - extent.y, center.z - extent.z],
+        max: [center.x + extent.x, center.y + extent.y, center.z + extent.z],
+      };
+    }
+    return this.#boundingBox;
+  }
+  get name() { return this.#playerState()?.name; }
+  get gamemode() { return this.#playerState()?.gamemode; }
+  #playerState() {
+    if (this.#player === undefined) {
+      const player = (this.#typeId ??= this.#entity.typeId) === "minecraft:player" ? this.#entity as Player : undefined;
+      this.#player = player ? {name: player.name, gamemode: gameModes[player.getGameMode()]} : null;
+    }
+    return this.#player ?? undefined;
+  }
+  /** Prototype getters are not own properties; serialize every attribute for diagnostics and comparisons. */
+  toJSON() {
+    const {id, type, tags, position, boundingBox, rotation, dimension, eyeHeight, name, gamemode} = this;
+    return {id, type, tags, position, boundingBox, rotation, dimension, eyeHeight, name, gamemode};
+  }
+}
+
+function runtimeEntity(entity: Entity, dimension: string, location?: Vector3, id?: string): RuntimeEntity {
+  return new LazyEntity(entity, dimension, location, id);
 }
 
 function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
