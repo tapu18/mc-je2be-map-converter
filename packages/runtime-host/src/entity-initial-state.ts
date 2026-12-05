@@ -1,9 +1,34 @@
-import type { Entity, SpawnEntityOptions } from "@minecraft/server";
-import type { EntityInitialState } from "../../core/src/features/entity/initial-state.ts";
+import { ItemStack, type Entity, type EquipmentSlot, type SpawnEntityOptions } from "@minecraft/server";
+import type { EntityInitialState, EquipmentItem } from "../../core/src/features/entity/initial-state.ts";
 import { applyArmorStandGravity, applyArmorStandInvisibility, setEntityName } from "./entity-nbt.ts";
 
 export function initialSpawnOptions(state: EntityInitialState): SpawnEntityOptions {
   return state.persistent === undefined ? {} : {initialPersistence: state.persistent};
+}
+
+const ARMOR_STAND_SLOTS = {
+  Head: "slot.armor.head", Chest: "slot.armor.chest", Legs: "slot.armor.legs", Feet: "slot.armor.feet",
+  Mainhand: "slot.weapon.mainhand", Offhand: "slot.weapon.offhand",
+};
+
+/** Equip Bedrock item IDs. Armor stands have no equippable component, so they use replaceitem. */
+export function applyEquipment(entity: Entity, items: readonly EquipmentItem[], attempt: (field: string, run: () => void) => void = (_field, run) => run()): void {
+  for (const item of items) attempt("equipment." + item.slot, () => {
+    if (entity.typeId === "minecraft:armor_stand") {
+      const slot = ARMOR_STAND_SLOTS[item.slot as keyof typeof ARMOR_STAND_SLOTS];
+      if (!slot) throw Error("armor stand has no " + item.slot + " slot");
+      const result = entity.runCommand("replaceitem entity @s " + slot + " 0 " + item.type + " " + item.count + " " + (item.damage ?? 0));
+      if (!result.successCount) throw Error("equipment was rejected");
+      return;
+    }
+    const stack = new ItemStack(item.type, item.count);
+    const durability = stack.getComponent("minecraft:durability");
+    if (item.damage !== undefined) {
+      if (!durability) throw Error("item has no durability");
+      durability.damage = item.damage;
+    }
+    if (!entity.getComponent("minecraft:equippable")?.setEquipment(item.slot as EquipmentSlot, stack)) throw Error("equipment was rejected");
+  });
 }
 
 /** Apply each independent field and let placement report individual failures. */

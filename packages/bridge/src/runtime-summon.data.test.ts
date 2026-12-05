@@ -35,3 +35,13 @@ it("shares static name, invisibility, persistence and health preparation with pl
     name: {display: "§6Named", stored: expect.any(String)}, invisible: true, persistent: true, health: 8,
   }}));
 });
+
+it("passes summon equipment to the host without an omitted-key warning (#671)", () => {
+  const source = 'summon armor_stand ~ ~ ~ {Tags:["g"],equipment:{head:{id:"minecraft:diamond_helmet",count:1}}}';
+  expect(runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)}))).toContainEqual(expect.objectContaining({status: "runtime", warnings: []}));
+  const summonEntity = vi.fn(() => ({success: true, result: 1} as const));
+  expect(executeCommand(new RuntimeState({entities: () => [], readBlock: () => undefined, summonEntity}), parse(source)).success).toBe(true);
+  expect(summonEntity).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({state: {
+    equipment: [{slot: "Head", type: "minecraft:diamond_helmet", count: 1}],
+  }}));
+});

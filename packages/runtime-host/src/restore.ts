@@ -1,20 +1,15 @@
-import { applyEntityInitialState, initialSpawnOptions } from "./entity-initial-state.ts";
+import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { deserializeStorage } from "../../core/src/command/ir-codec.ts";
 import { nbt } from "../../core/src/nbt/nbt.ts";
-import { world, system, ItemStack, type EquipmentSlot } from "@minecraft/server";
+import { world, system } from "@minecraft/server";
 import type { PlacedEntity } from "./types.ts";
 import { applyArmorStandInvisibility, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 
 const PROGRESS = "je2be:entity_progress";
 const AREA = "je2be_entity_init";
 const BATCH_SIZE = 32;
-const ARMOR_STAND_SLOTS = {
-  Head: "slot.armor.head", Chest: "slot.armor.chest", Legs: "slot.armor.legs", Feet: "slot.armor.feet",
-  Mainhand: "slot.weapon.mainhand", Offhand: "slot.weapon.offhand"
-};
-
 export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number> {
   let index = world.getDynamicProperty(PROGRESS) as number;
   if (index >= ENTITIES.length) return 0;
@@ -75,21 +70,7 @@ export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number>
           for (const tag of entry.tags) attempt("Tags", () => {
             if (!entity.addTag(tag) && !entity.hasTag(tag)) throw Error("tag was rejected: " + tag);
           });
-          for (const item of entry.equipment) attempt("equipment." + item.slot, () => {
-            if (entry.type === "minecraft:armor_stand") {
-              const slot = ARMOR_STAND_SLOTS[item.slot as keyof typeof ARMOR_STAND_SLOTS];
-              const result = entity.runCommand("replaceitem entity @s " + slot + " 0 " + item.type + " " + item.count + " " + (item.damage ?? 0));
-              if (!result.successCount) throw Error("equipment was rejected");
-              return;
-            }
-            const stack = new ItemStack(item.type, item.count);
-            const durability = stack.getComponent("minecraft:durability");
-            if (item.damage !== undefined) {
-              if (!durability) throw Error("item has no durability");
-              durability.damage = item.damage;
-            }
-            if (!entity.getComponent("minecraft:equippable")?.setEquipment(item.slot as EquipmentSlot, stack)) throw Error("equipment was rejected");
-          });
+          applyEquipment(entity, entry.equipment, attempt);
           for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
             world.scoreboard.getObjective(objective)!.setScore(entity, score);
           });
