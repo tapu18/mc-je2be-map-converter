@@ -69,8 +69,9 @@ JE 26.3 → BDS 1.26.66.1 のランタイムで3回連続同じ結果（2026-11-
 
 `evaluations/gimmick-vault.observed.json` は自作の `scenarios/convert/gimmick-vault.json`（#375）に対応する。
 コマンドブロックからランタイムを起動する金庫の仕掛けを、ボタンのチェーン・途中の成否を読む比較器・tick 関数の開扉・リピートの受け取り・BE コマンドのままの監視の5ギミックに分けた。
-JE 26.3 → Chunker 1.21.0 → BDS 1.26.66.1 で3回連続同じ結果（2026-11-29）。自動成立率 2/5、警告捕捉率 1/3。
+JE 26.3 → Chunker 1.21.0 → BDS 1.26.66.1 で3回連続同じ結果（2026-11-29）。当初は自動成立率 2/5、警告捕捉率 1/3。
 比較器の不成立は変換レポートの `runtime_success_read` が事前に警告していた。`run` のない `if data storage` の store（#467）と、`return` のない関数の成否（#468）は警告がなかった。
+#467 で末尾の `data storage` 条件の store を Java に合わせた後、tick 関数の開扉が成立し、自動成立率 3/5、警告捕捉率 1/2（2026-12-05、3回連続）。
 BE コマンドのままのリピートには `runtime_native_state` の警告が出たが、結果は Java と一致した。
 
 `evaluations/required-gate.illustrative.json` は、必須の表示・クリックギミックが未検証で進行を保証できない

@@ -33,7 +33,7 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
         "scenarios/convert/gimmick-vault.java.json",
         "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
-        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "2026-12-05: #467 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 10 件が一致、#code（lamp）・#ackChain が既知差分",
         "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
       ],
       "knownDiffs": [],
@@ -62,7 +62,7 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
         "scenarios/convert/gimmick-vault.java.json",
         "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
-        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "2026-12-05: #467 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 10 件が一致、#code（lamp）・#ackChain が既知差分",
         "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
       ],
       "knownDiffs": [
@@ -106,28 +106,19 @@
         "run のない execute store … if data storage"
       ],
       "required": true,
-      "status": "failed",
+      "status": "passed",
       "evidence": [
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
         "scenarios/convert/gimmick-vault.java.json",
-        "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
-        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）・末尾の data storage・block 条件の store（#467）",
+        "2026-12-05: #467 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 10 件が一致、#code（lamp）・#ackChain が既知差分",
         "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
       ],
-      "knownDiffs": [
-        "scores.vault.#stateOpen: ランタイムが run のない execute store … if data storage を missing command で失敗させる（#467）"
-      ],
+      "knownDiffs": [],
       "incomparable": [],
       "fixes": [],
       "warnings": [],
-      "failures": [
-        {
-          "location": "m3:vault/tick の 5 行目 `execute store success score #stateOpen vault if data storage m3:vault {state:\"open\"}`",
-          "reason": "ランタイムが末尾の data 条件の結果を返さず missing command で失敗し、store を書かない（#467）。変換器は行をランタイム対応と判定し、診断を出さない。同じ関数の他の行と #armed の依存は Java と一致",
-          "priorWarningIds": [],
-          "warningAssessment": "missed"
-        }
-      ]
+      "failures": []
     },
     {
       "id": "repeat-ack",
@@ -153,7 +144,7 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
         "scenarios/convert/gimmick-vault.java.json",
         "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
-        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "2026-12-05: #467 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 10 件が一致、#code（lamp）・#ackChain が既知差分",
         "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
       ],
       "knownDiffs": [
@@ -192,7 +183,7 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario convert/gimmick-vault（JE 26.3 / Chunker 1.21.0 / BDS 1.26.66.1、play）",
         "scenarios/convert/gimmick-vault.java.json",
         "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
-        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 9 件が一致、#code（lamp）・#stateOpen・#ackChain が既知差分",
+        "2026-12-05: #467 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 10 件が一致、#code（lamp）・#ackChain が既知差分",
         "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
       ],
       "knownDiffs": [],
