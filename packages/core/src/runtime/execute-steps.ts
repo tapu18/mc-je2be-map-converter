@@ -8,7 +8,7 @@ import {
 import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions } from "./world.ts";
 import { getNbtPath, matchesNbt } from "./nbt-path.ts";
 import { setNbtPath } from "./nbt-mutation.ts";
-import type { Frame, Outcome, RuntimeState } from "./command.ts";
+import { isNoResult, type Frame, type Outcome, type RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
 import { matchVirtualEntityPath, unsupportedEntityCondition, unsupportedEntityWrite, unsupportedItemTarget, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
@@ -485,5 +485,6 @@ export function compileModifier(step: ExecuteStep, host?: ExecutionHost, textFor
 }
 
 export function applyStores(branch: ExecuteBranch, outcome: Outcome): void {
+  if (isNoResult(outcome)) return;
   for (let i = branch.stores.length - 1; i >= 0; i--) branch.stores[i]!(outcome);
 }

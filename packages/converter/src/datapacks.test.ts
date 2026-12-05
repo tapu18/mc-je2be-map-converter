@@ -198,7 +198,7 @@ it("reads macro lines of a 1.21.4 pack with its JSON text grammar and runs the f
       type: "argument", parser: "minecraft:function", executable: true, children: { arguments: { type: "argument", parser: "minecraft:nbt_compound_tag", executable: true } },
     } } } } }, { textFormat: "snbt" }).parse(call);
     if (!parsed.ok) throw Error(parsed.error.message);
-    expect(executeCommand(state, toCommandIR(call, parsed.nodes))).toEqual({ success: true, result: 1 });
+    expect(executeCommand(state, toCommandIR(call, parsed.nodes))).toEqual({ success: false, error: "no result" });
     const message = executed[0]?.nodes[1]?.value;
     expect(message).toMatchObject({ kind: "text", format: "json" });
     expect(message?.kind === "text" && nbtToPlain(message.value)).toEqual({ text: "a/b" });

@@ -2,6 +2,7 @@ import { CommandPermissionLevel, system, world, type Player } from "@minecraft/s
 import { clickText, type ClickChoice } from "../../core/src/features/text/click.ts";
 import { deserializeCommandIR } from "../../core/src/command/ir-codec.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
+import { isNoResult } from "../../core/src/runtime/command.ts";
 import { entityTarget, selectEntities, dimensionId, type ExecutionContext } from "../../core/src/runtime/context.ts";
 import type { RuntimeSession } from "./host.ts";
 
@@ -56,7 +57,7 @@ export class ClickForms {
         const rotation = player.getRotation(), {x, y, z} = player.location;
         const context: ExecutionContext = {executor: player.id, position: [x, y, z], rotation: [rotation.y, rotation.x], dimension: dimensionId(player.dimension.id), anchor: "feet"};
         const result = this.runtime.execute(ir, context, choice.native ? new Map([[ir.source, choice.native]]) : undefined);
-        if (result.status !== "executed" || !result.core || ("success" in result.core && !result.core.success)) {
+        if (result.status !== "executed" || !result.core || ("success" in result.core && !result.core.success && !isNoResult(result.core))) {
           player.sendMessage("選択した操作を実行できませんでした。");
         }
         return;
