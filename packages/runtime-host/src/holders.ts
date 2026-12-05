@@ -72,14 +72,45 @@ export function readDisplaySlots(state: RuntimeState): void {
   }
 }
 
+/**
+ * Holder names that `holderTarget` can send to a fake player: names, and numbers in the 32-bit
+ * range. A non-player entity's `Entity.id` is outside it (BDS, #331 and #677), so only a player
+ * name, or a 32-bit number that is also a loaded entity's ID, can be shadowed by a fake player.
+ */
+const fakeable = (holder: string) => !/^-?\d+$/.test(holder) || int32(holder);
+
+/**
+ * The fake players of one objective by name, read at most once per projection. Writing a holder
+ * to its own identity drops a same-named fake player (projected while a player was offline);
+ * scanning the participants for each holder made a full projection quadratic in holders (#677).
+ * Use one instance per objective for one projection: changes by other code are not tracked.
+ */
+export class FakePlayers {
+  private readonly objective: ScoreboardObjective;
+  private byName: Map<string, ScoreboardIdentity[]> | undefined;
+  /** Fake names written since the participants were read: their identities may be missing. */
+  private readonly stale = new Set<string>();
+  constructor(objective: ScoreboardObjective) { this.objective = objective; }
+  remove(name: string): void {
+    if (!this.byName || this.stale.has(name)) {
+      this.byName = new Map();
+      this.stale.clear();
+      for (const participant of this.objective.getParticipants()) if (participant.type === ScoreboardIdentityType.FakePlayer) {
+        const same = this.byName.get(participant.displayName);
+        if (same) same.push(participant); else this.byName.set(participant.displayName, [participant]);
+      }
+    }
+    for (const participant of this.byName.get(name) ?? []) this.objective.removeParticipant(participant);
+    this.byName.delete(name);
+  }
+  written(name: string): void { if (this.byName) { this.byName.delete(name); this.stale.add(name); } }
+}
+
 /** Write one runtime value (or its absence) to the holder's BE target. */
-export function projectHolder(objective: ScoreboardObjective, holder: string, value: number | undefined, players: Map<string, Player>): boolean {
+export function projectHolder(objective: ScoreboardObjective, holder: string, value: number | undefined, players: Map<string, Player>, fakes = new FakePlayers(objective)): boolean {
   const target = holderTarget(holder, players);
   if (target.kind === "unavailable") return false;
-  // A player name may also exist as a fake player (projected while the player was offline).
-  if (target.kind === "entity") for (const participant of objective.getParticipants()) {
-    if (participant.type === ScoreboardIdentityType.FakePlayer && participant.displayName === holder) objective.removeParticipant(participant);
-  }
+  if (target.kind === "entity") { if (fakeable(holder)) fakes.remove(holder); } else fakes.written(holder);
   const participant = target.kind === "entity" ? target.entity : target.name;
   if (value === undefined) {
     if (objective.hasParticipant(participant) && !objective.removeParticipant(participant)) throw Error("score missing");
@@ -95,7 +126,8 @@ export function projectAllScores(state: RuntimeState): void {
   const players = onlinePlayers();
   for (const [id, scores] of state.scores.objectives) {
     const {objective} = labeledObjective(id, state.scores.displayNames.get(id) ?? id);
-    for (const [holder, score] of scores) projectHolder(objective, holder, score, players);
+    const fakes = new FakePlayers(objective);
+    for (const [holder, score] of scores) projectHolder(objective, holder, score, players, fakes);
   }
   projectDisplaySlots(state.scores.displaySlots);
 }

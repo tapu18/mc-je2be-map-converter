@@ -9,7 +9,7 @@ import type { EventCriterion } from "../../core/src/runtime/scores.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
 import { BlockPermutation, DyeColor, GameMode, SignSide, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
-import { holderTarget, onlinePlayers, projectHolder, readScores, labeledObjective, projectDisplaySlots, readDisplaySlots } from "./holders.ts";
+import { FakePlayers, holderTarget, onlinePlayers, projectHolder, readScores, labeledObjective, projectDisplaySlots, readDisplaySlots } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
 import { dimensionId, type Block, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type Position, type Rotation, type RuntimeEntity } from "../../core/src/runtime/context.ts";
@@ -526,12 +526,14 @@ function project(before: Scores, after: Scores, deferred: Set<string>): Projecti
     const previous = before.get(id) ?? new Map<string, number>();
     const changed = [...previous.keys()].filter(holder => !scores.has(holder));
     for (const holder of scores.keys()) if (recreate || previous.get(holder) !== scores.get(holder)) changed.push(holder);
+    let fakes: FakePlayers | undefined;
     for (const holder of ordered(changed)) {
       const result = perform(`${id}/${holder}`, () => {
         const objective = world.scoreboard.getObjective(id);
         if (!objective) throw Error("objective missing");
         players ??= onlinePlayers();
-        if (projectHolder(objective, holder, scores.get(holder), players)) deferred.delete(`${id}\0${holder}`);
+        fakes ??= new FakePlayers(objective);
+        if (projectHolder(objective, holder, scores.get(holder), players, fakes)) deferred.delete(`${id}\0${holder}`);
         else deferred.add(`${id}\0${holder}`);
       });
       if (!result.ok) return result;
@@ -624,7 +626,8 @@ export class RuntimeSession {
         for (const [id, scores] of this.state.scores.objectives) {
           const objective = world.scoreboard.getObjective(id);
           if (!objective) throw Error(`managed objective missing: ${id}`);
-          for (const name of unsettled) projectHolder(objective, name, scores.get(name), players);
+          const fakes = new FakePlayers(objective);
+          for (const name of unsettled) projectHolder(objective, name, scores.get(name), players, fakes);
           // BE may still hold an older value for an entity that was unloaded at startup.
           if (first) for (const holder of scores.keys()) if (holderTarget(holder, players).kind === "unavailable") this.deferred.add(`${id}\0${holder}`);
         }
