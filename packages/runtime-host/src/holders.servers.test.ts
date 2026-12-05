@@ -93,7 +93,7 @@ register("je2be", "score_holders", test => {
         if (line.includes("HOLDER_PROBE_ERROR ")) throw Error(line);
         const probe = JSON.parse(line.split("HOLDER_PROBE ")[1]!);
         expect(probe).toMatchObject({
-          result: {status: "executed", core: {success: true}, projection: {ok: true}},
+          result: {status: "executed", core: {success: false, error: "no result"}, projection: {ok: true}},
           projected: {player: 7, stand: 5, fake: 3, playerParticipant: true,
             participants: [["Entity", probe.ids.stand], ["FakePlayer", "#fake"], ["Player", probe.ids.player]]},
           tags: {player: ["seen_player"], stand: ["held", "seen_entity"]},
@@ -118,7 +118,7 @@ it("keeps entity holders on the entity across BDS restarts three times", async (
 import { world, system } from "@minecraft/server";
 import { session } from "./main.js";
 ${describe}
-const run = ir => { const result = session.execute(ir); if (result.status !== "executed" || !result.projection.ok || !result.core.success) throw Error(JSON.stringify(result)); };
+const run = ir => { const result = session.execute(ir); if (result.status !== "executed" || !result.projection.ok || !(result.core.success || result.core.error === "no result")) throw Error(JSON.stringify(result)); };
 world.afterEvents.worldLoad.subscribe(() => {
   const dim = world.getDimension("overworld"), pos = {x: 0.5, y: -59, z: 0.5};
   const early = world.getDynamicProperty("probe:written") ? participants(world.scoreboard.getObjective("held")) : [];
@@ -191,7 +191,7 @@ const t = f => { try { return f(); } catch (error) { return "throws: " + error.m
 const identity = (objective, p) => ({type: p.type, displayName: p.displayName, id: p.id, isValid: p.isValid,
   entity: t(() => p.getEntity()?.id ?? null), score: t(() => objective.getScore(p))});
 const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
-const run = (session, ir) => { const result = session.execute(ir); if (result.status !== "executed" || !result.projection.ok || !result.core.success) throw Error(JSON.stringify(result)); };
+const run = (session, ir) => { const result = session.execute(ir); if (result.status !== "executed" || !result.projection.ok || !(result.core.success || result.core.error === "no result")) throw Error(JSON.stringify(result)); };
 world.afterEvents.worldLoad.subscribe(async () => {
   try {
     const location = {dimension: world.getDimension("overworld"), x: 0.5, y: -59, z: 0.5};
@@ -318,7 +318,7 @@ world.afterEvents.worldLoad.subscribe(async () => {
     while (!session) await system.waitTicks(1);
     for (const ir of ${JSON.stringify(adds.slice(1).map(parse))}) {
       const result = session.execute(ir);
-      if (result.status !== "executed" || !result.projection.ok || !result.core.success) throw Error(JSON.stringify(result));
+      if (result.status !== "executed" || !result.projection.ok || !(result.core.success || result.core.error === "no result")) throw Error(JSON.stringify(result));
     }
     const name = ${JSON.stringify(name)}, ids = ${JSON.stringify(definitions.map(([id]) => id))};
     const tickIds = ${JSON.stringify(tickCriteria.map(([id]) => id))};

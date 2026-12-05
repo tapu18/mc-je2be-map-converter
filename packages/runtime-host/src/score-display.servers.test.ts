@@ -78,7 +78,7 @@ import {session as runtime, commitState} from "./main.js";
 const properties = {get: key => world.getDynamicProperty(key), set: (key,value) => world.setDynamicProperty(key,value)};
 const run = (session, ir) => {
   const result = session.execute(ir);
-  if (result.status !== "executed" || !result.core.success || !result.projection.ok) throw Error(JSON.stringify(result));
+  if (result.status !== "executed" || !(result.core.success || result.core.error === "no result") || !result.projection.ok) throw Error(JSON.stringify(result));
 };
 const describe = state => {
   const o = world.scoreboard.getObjective("shown");

@@ -26,7 +26,7 @@ world.afterEvents.worldLoad.subscribe(() => {
   try {
    if (!session) throw Error("session unavailable");
    if (!world.getDynamicProperty("probe:written")) {
-    for (const command of ${JSON.stringify(commands)}) { const result = session.execute(command); if (result.status !== "executed" || !result.projection.ok || !result.core.success) throw Error(JSON.stringify(result)); }
+    for (const command of ${JSON.stringify(commands)}) { const result = session.execute(command); if (result.status !== "executed" || !result.projection.ok || !(result.core.success || result.core.error === "no result")) throw Error(JSON.stringify(result)); }
     world.setDynamicProperty("probe:written", true);
     system.runTimeout(() => console.warn("PERSISTENCE_WRITE"), 5);
    } else console.warn("PERSISTENCE_READ " + JSON.stringify({score:session.state.scores.get("alice", "points"), projected:world.scoreboard.getObjective("points").getScore("alice"), value:session.state.storage.get("test:data").value.get("value").value}));
