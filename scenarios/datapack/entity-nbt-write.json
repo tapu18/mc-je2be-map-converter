@@ -243,7 +243,6 @@
   "bedrockRuntime": "actions",
   "knownDiffs": {
     "scores.nbt.#fall_write": "BE に物理的な落下距離の setter がないため、FallDistance の変更は診断する。",
-    "scores.nbt.#fall": "BE に物理的な落下距離の読み取り口がない。",
     "scores.nbt.#fall_current_write": "BE に物理的な落下距離の setter がないため、FallDistance の変更は診断する。",
     "scores.nbt.#fall_current": "BE に物理的な落下距離の読み取り口がない。"
   },

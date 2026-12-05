@@ -173,13 +173,15 @@ const probe = system.runInterval(() => {
         if (tick < due) return;
         due = undefined;
       } else {
+        const warned = session.unsupportedLines.size;
         const result = session.execute(call(current.run));
         if (result.status !== "executed" || !result.projection.ok || "status" in result.core
           || (!result.core.success && result.core.error.endsWith("budget exceeded"))) {
           throw Error(current.run + ": " + JSON.stringify(result));
         }
         // An unsupported command fails like any other; its effect must show up as a recorded difference.
-        if (!result.core.success && result.core.error.startsWith("unsupported")) unsupported.push(current.run);
+        // The product session fails such lines inside the action function and records them (#679).
+        if (session.unsupportedLines.size > warned || !result.core.success && result.core.error.startsWith("unsupported")) unsupported.push(current.run);
         console.warn("[je2be-scenario] " + current.run + " " + JSON.stringify(result.core));
       }
       step++;
