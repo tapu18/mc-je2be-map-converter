@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { executeCommand, nbt, RuntimeState, type RuntimeEntity } from "@je2be/core";
 import { expect, it } from "vitest";
-import { itemSpawns, probes, probeTag, selectorCommand, selectorGolden, selectorParser, unsupportedProbe } from "./scenario/entity-nbt-selector.ts";
+import { itemSpawns, killCommand, killProbes, probes, probeTag, selectorCommand, selectorGolden, selectorParser, unsupportedProbe } from "./scenario/entity-nbt-selector.ts";
 
 it("matches Java's selector counts using the virtual NBT host", () => {
   const entities: RuntimeEntity[] = itemSpawns.map(({x, y}, index) => ({
@@ -23,10 +23,15 @@ it("matches Java's selector counts using the virtual NBT host", () => {
       return {ok: true, values: [field?.kind === "key" && field.key === "id" ? nbt.string(stack.id) : nbt.int(stack.count)]};
     },
     runNative: () => { throw Error("unexpected native delegation"); },
+    killEntity: id => {
+      entities.splice(entities.findIndex(entity => entity.id === id), 1);
+      return {success: true, result: 1};
+    },
   });
   const parse = selectorParser();
   const run = (line: string) => executeCommand(state, parse(line));
-  const {counts} = JSON.parse(readFileSync(selectorGolden, "utf8")) as {counts: Record<keyof typeof probes, number>};
+  const {counts, kills} = JSON.parse(readFileSync(selectorGolden, "utf8")) as
+    {counts: Record<keyof typeof probes, number>; kills: Record<keyof typeof killProbes | "remaining", number>};
   for (const [name, args] of Object.entries(probes)) {
     const count = counts[name as keyof typeof probes];
     expect(run(selectorCommand(args)), name).toEqual(count ? {success: true, result: count} : {success: false, error: "condition failed"});
@@ -37,6 +42,11 @@ it("matches Java's selector counts using the virtual NBT host", () => {
   expect(run("execute unless entity @e[tag=missing,nbt={Inventory:[]}]")).toMatchObject({
     success: false, error: expect.stringContaining("nbt= cannot read Inventory"),
   });
+  for (const [name, args] of Object.entries(killProbes)) {
+    const count = kills[name as keyof typeof killProbes];
+    expect(run(killCommand(args)), name).toEqual(count ? {success: true, result: count} : {success: false, error: "no entity was found"});
+  }
+  expect(run(selectorCommand(""))).toEqual({success: true, result: kills.remaining});
   const unavailable = new RuntimeState({entities: () => entities, readBlock: () => undefined});
   expect(executeCommand(unavailable, parse(selectorCommand(probes.negated)))).toEqual({
     success: false, error: "unsupported entity NBT: host cannot read item fields",

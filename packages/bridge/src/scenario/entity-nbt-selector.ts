@@ -24,6 +24,13 @@ export const probes = {
   combined: ',nbt={Item:{id:"minecraft:apple"},OnGround:1b},nbt=!{Item:{count:3}}',
 };
 export const selectorCommand = (args: string) => `execute if entity @e[type=item,tag=${probeTag}${args}]`;
+/** Run in order after the selector probes. Each records the number of killed items, and 0 for a failure (#690). */
+export const killProbes = {
+  match: ',nbt={Item:{id:"minecraft:apple",count:3}}',
+  none: ',nbt={Item:{id:"minecraft:apple",count:64}}',
+  negated: ',nbt=!{Item:{id:"minecraft:apple"}}',
+};
+export const killCommand = (args: string) => `kill @e[type=item,tag=${probeTag}${args}]`;
 export const unsupportedProbe = selectorCommand(",nbt=!{Item:{components:{}}}");
 export const selectorGolden = new URL("./entity-nbt-selector.java.json", import.meta.url);
 
