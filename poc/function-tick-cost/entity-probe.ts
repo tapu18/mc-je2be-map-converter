@@ -152,6 +152,9 @@ function semantics(spawned: Entity[], config: Setup) {
   const result: Record<string, unknown> = {
     initialOrderEqual: sameOrder(filtered(), unfiltered()),
     spawnOrderEqual: sameOrder(ids(overworld.getEntities()), ids(spawned)),
+    // #677: a non-player entity ID in the 32-bit range could also be a fake player's name.
+    int32Ids: ids(spawned).filter(id => Number(id) >= -2147483648 && Number(id) <= 2147483647).length,
+    idRange: spawned.length ? [ids(spawned).reduce((a, b) => BigInt(a) < BigInt(b) ? a : b), ids(spawned).reduce((a, b) => BigInt(a) > BigInt(b) ? a : b)] : [],
   };
   if (config.entities < 3) return result;
   const added = overworld.spawnEntity("minecraft:armor_stand", {x: 31.5, y: -59, z: 31.5});
