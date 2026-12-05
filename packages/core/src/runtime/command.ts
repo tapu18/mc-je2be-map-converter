@@ -32,8 +32,9 @@ import { advancementRuntime, readAdvancementCommand } from "../features/advancem
 
 import { summonRuntime } from "../features/entity/summon.ts";
 import { markerRuntime } from "../features/entity/marker.ts";
+import { killRuntime } from "../features/entity/kill.ts";
 
-const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime] as const;
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, killRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, advancementRuntime, clickRuntime] as const;
 
 /**

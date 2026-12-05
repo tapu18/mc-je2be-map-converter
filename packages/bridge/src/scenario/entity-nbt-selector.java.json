@@ -11,5 +11,11 @@
     "onGround": 3,
     "airborne": 1,
     "combined": 1
+  },
+  "kills": {
+    "match": 1,
+    "none": 0,
+    "negated": 2,
+    "remaining": 1
   }
 }
