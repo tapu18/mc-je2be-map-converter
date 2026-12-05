@@ -1,0 +1,133 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, expect, it, vi } from "vitest";
+import { CommandParser, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import { paths } from "../../bridge/src/paths.ts";
+
+/** A BE scoreboard holding fake players only. Each native command records the BE scores it could have read. */
+class Objective {
+  readonly scores = new Map<string, number>();
+  constructor(readonly id: string) {}
+  getParticipants() { return [...this.scores.keys()].map(displayName => ({type: "FakePlayer", displayName})); }
+  getScore(participant: string | {displayName: string}) { return this.scores.get(typeof participant === "string" ? participant : participant.displayName); }
+  hasParticipant(name: string) { return this.scores.has(name); }
+  removeParticipant(name: string) { return this.scores.delete(name); }
+  setScore(name: string, value: number) {
+    fake.writes++;
+    this.scores.set(name, value);
+  }
+}
+const fake = vi.hoisted(() => ({
+  objectives: new Map<string, Objective>(),
+  commands: [] as {command: string; seen: number | undefined}[],
+  writes: 0,
+}));
+vi.mock("@minecraft/server", () => ({
+  DisplaySlotId: {Sidebar: "Sidebar", List: "List", BelowName: "BelowName"},
+  ScoreboardIdentityType: {FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player"},
+  GameMode: {Survival: "Survival", Creative: "Creative", Adventure: "Adventure", Spectator: "Spectator"},
+  world: {
+    scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined,
+      getObjective: (id: string) => fake.objectives.get(id),
+      addObjective: (id: string) => { const objective = new Objective(id); fake.objectives.set(id, objective); return objective; },
+      removeObjective: (id: string) => fake.objectives.delete(id),
+    },
+    getPlayers: () => [],
+    getEntity: () => undefined,
+    getDimension: () => ({runCommand: (command: string) => {
+      fake.commands.push({command, seen: fake.objectives.get("clock")?.scores.get("#a")});
+      return {successCount: 1};
+    }}),
+  },
+}));
+import { RuntimeState } from "../../core/src/runtime/command.ts";
+import { RuntimeSession } from "./host.ts";
+import { runFunctionTag } from "./loop.ts";
+
+const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
+const parse = (source: string) => {
+  const parsed = parser.parse(source);
+  if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+  return toCommandIR(source, parsed.nodes);
+};
+
+function session(lines: string[], natives: Record<string, string>) {
+  const state = new RuntimeState();
+  state.functions.set("test:tick", lines.map(parse));
+  state.functionTags.set("minecraft:tick", ["test:tick"]);
+  state.scores.addObjective("clock");
+  fake.objectives.set("clock", new Objective("clock"));
+  const runtime = new RuntimeSession(state, source => natives[source] === undefined ? undefined : {command: natives[source]!, completion: "synchronous"});
+  return {runtime, run: () => runFunctionTag(runtime, "minecraft:tick")};
+}
+
+beforeEach(() => {
+  fake.objectives.clear();
+  fake.commands.length = 0;
+  fake.writes = 0;
+});
+
+it("projects scores before a delegated command that can read them, and once after commands that cannot (#648)", () => {
+  const {run} = session([
+    "scoreboard players set #a clock 1",
+    "setblock 1 2 3 minecraft:stone",
+    "scoreboard players set #a clock 2",
+    "fill 1 2 3 4 5 6 minecraft:air",
+    "scoreboard players set #a clock 3",
+    "tag @e[scores={clock=3}] add seen",
+    "scoreboard players set #a clock 4",
+    "particle minecraft:flame 1 2 3",
+  ], {
+    "setblock 1 2 3 minecraft:stone": "setblock 1 2 3 stone",
+    "fill 1 2 3 4 5 6 minecraft:air": "fill 1 2 3 4 5 6 air",
+    "tag @e[scores={clock=3}] add seen": "tag @e[scores={clock=3}] add seen",
+    "particle minecraft:flame 1 2 3": "particle minecraft:basic_flame_particle 1 2 3",
+  });
+  run();
+  const prefix = "execute in overworld positioned 0.0 0.0 0.0 rotated 0.0 0.0 anchored feet run ";
+  expect(fake.commands.map(({command, seen}) => [command, seen])).toEqual([
+    // Absolute block writes need no execution context but the dimension.
+    ["setblock 1 2 3 stone", undefined],
+    ["fill 1 2 3 4 5 6 air", undefined],
+    // A selector can read scores: every earlier change is on BE first.
+    [prefix + "tag @e[scores={clock=3}] add seen", 3],
+    [prefix + "particle minecraft:basic_flame_particle 1 2 3", 3],
+  ]);
+  expect(fake.objectives.get("clock")!.scores.get("#a")).toBe(4);
+  // One projection before the tag command and one after the function.
+  expect(fake.writes).toBe(2);
+});
+
+it("projects before, and keeps the context of, a delegated command whose BE form can read scores", () => {
+  const {run} = session([
+    "scoreboard players set #a clock 5",
+    "setblock 1 2 3 minecraft:stone",
+    "scoreboard players set #a clock 6",
+    "fill 1 2 3 4 5 6 minecraft:air",
+  ], {
+    // Not a block write in BE, even though the Java line is.
+    "setblock 1 2 3 minecraft:stone": "execute if score #a clock matches 5 run setblock 1 2 3 stone",
+    "fill 1 2 3 4 5 6 minecraft:air": "execute as @s run fill 1 2 3 4 5 6 air",
+  });
+  run();
+  expect(fake.commands.map(entry => entry.seen)).toEqual([5, 6]);
+  expect(fake.commands.every(entry => entry.command.startsWith("execute in overworld positioned "))).toBe(true);
+});
+
+it("reuses prepared lines across ticks without changing their results", () => {
+  const {runtime, run} = session([
+    "scoreboard players add #a clock 1",
+    "execute if score #a clock matches 2.. run scoreboard players add #b clock 10",
+    "setblock 1 2 3 minecraft:stone",
+  ], {"setblock 1 2 3 minecraft:stone": "setblock 1 2 3 stone"});
+  for (let i = 0; i < 3; i++) run();
+  expect(runtime.state.scores.get("#a", "clock")).toBe(3);
+  expect(runtime.state.scores.get("#b", "clock")).toBe(20);
+  expect(fake.objectives.get("clock")!.scores.get("#b")).toBe(20);
+  expect(fake.commands).toHaveLength(3);
+});
+
+it("keeps the execution context for a block write with relative coordinates", () => {
+  const {run} = session(["execute positioned 10 20 30 run setblock ~ ~1 ~ minecraft:stone"], {"execute positioned 10 20 30 run setblock ~ ~1 ~ minecraft:stone": "setblock ~ ~1 ~ stone"});
+  run();
+  expect(fake.commands.map(entry => entry.command)).toEqual(["execute in overworld positioned 10.5 20.0 30.5 rotated 0.0 0.0 anchored feet run setblock ~ ~1 ~ stone"]);
+});

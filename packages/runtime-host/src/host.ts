@@ -115,17 +115,23 @@ function nativeNumber(value: number): string {
   return sign + digits.slice(0, point) + "." + digits.slice(point);
 }
 
+/**
+ * BE block writes with only absolute coordinates read nothing from the execution context but its dimension. They run
+ * on that dimension without the `execute` prefix, which costs about three times as much per call in BDS (#648).
+ */
+const contextFreeCommand = (command: string): boolean => /^(?:setblock|fill|clone) [^@~^]*$/.test(command);
+
 function executeNative(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
   const dimension = bedrockDimension(context.dimension);
+  const contextFree = contextFreeCommand(native.command);
   const source = () => {
     if (context.executor === undefined) return world.getDimension(dimension);
     const executor = world.getEntity(context.executor);
     if (!executor?.isValid) throw Error(`executor ${context.executor} is unavailable`);
-    return executor;
+    return contextFree ? world.getDimension(dimension) : executor;
   };
-  const position = context.position.map(nativeNumber).join(" ");
-  const rotation = context.rotation.map(nativeNumber).join(" ");
-  const command = `execute in ${dimension} positioned ${position} rotated ${rotation} anchored ${context.anchor} run ${native.command}`;
+  const command = contextFree ? native.command
+    : `execute in ${dimension} positioned ${context.position.map(nativeNumber).join(" ")} rotated ${context.rotation.map(nativeNumber).join(" ")} anchored ${context.anchor} run ${native.command}`;
   const result = runNative(source, command, native.completion);
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown") return result.value;
@@ -133,6 +139,13 @@ function executeNative(context: ExecutionContext, native: NonNullable<ReturnType
     ? {success: true, result: result.value.successCount}
     : {success: false, error: "native command failed"};
 }
+
+/**
+ * BE commands that can neither read nor change scoreboard values (#648): block writes and particles, without selectors.
+ * Delegating one needs no score projection first; the next projection writes the same final values, and BE shows no
+ * score between two projections in the same synchronous callback.
+ */
+const scoreBlindCommand = (command: string): boolean => /^(?:setblock|fill|clone|particle) [^@]*$/.test(command);
 
 function relatedEntities(entity: Entity, relation: EntityRelation): readonly (Entity | undefined)[] {
   switch (relation) {
@@ -463,6 +476,7 @@ export class RuntimeSession {
   private pendingScores: Scores | undefined;
   /** `objective\0holder` keys whose BE target (an unloaded entity) was unavailable. */
   private readonly deferred = new Set<string>();
+  private readonly resolveNative: NativeCommandResolver | undefined;
   /** Player names online at the last writable sync; undefined before the first one. */
   private online: Set<string> | undefined;
   private chainCommands: ReadonlyMap<string, string> | undefined;
@@ -473,6 +487,7 @@ export class RuntimeSession {
   readonly undelegatedLines = new Set<string>();
   constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
     this.state = state;
+    this.resolveNative = resolveNative;
     const warn = options.warn ?? (message => console.warn(message));
     state.host ??= executionHost((terminal, context, source, origin) => {
       if (this.chainCommands) {
@@ -661,6 +676,11 @@ export class RuntimeSession {
     try { return this.executeWritable(ir, context); }
     finally { this.chainCommands = undefined; }
   }
+  /** Whether the BE command this session delegates for `source` cannot observe scores. Unresolved or rewritten lines can. */
+  private scoreBlind(source: string): boolean {
+    const command = this.chainCommands?.get(source) ?? this.resolveNative?.(source)?.command;
+    return command !== undefined && scoreBlindCommand(command);
+  }
   private executeWritable(ir: CommandIR, context?: ExecutionContext) {
     let before = snapshot(this.state);
     let projection: Projection = {ok: true};
@@ -672,8 +692,9 @@ export class RuntimeSession {
       else this.consistent = false;
       return projection;
     };
-    const core = executeCommand(this.state, ir, undefined, context, () =>
-      flush().ok ? undefined : {success: false, error: "score projection failed before native command"});
+    const core = executeCommand(this.state, ir, undefined, context, request =>
+      request.kind === "native" && this.scoreBlind(request.source) || flush().ok ? undefined
+        : {success: false, error: "score projection failed before native command"});
     projection = flush();
     if ("status" in core) this.unknownNative = true;
     return { status: "executed" as const, core, projection };
