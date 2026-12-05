@@ -1,0 +1,33 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#single": -1,
+        "#mixed": 5,
+        "#mixed_fail": 0,
+        "#nested": -1,
+        "#outer": 0,
+        "#nested_s": -1,
+        "#sched": 1,
+        "#mixed_fail_s": 1,
+        "#single_s": -1,
+        "#runs": 8,
+        "#only_fail": 0,
+        "#mixed_s": 1,
+        "#tag_s": -1,
+        "#outer_s": 0,
+        "#if": -1,
+        "#runs2": 1,
+        "#wrap": 1,
+        "#tag": -1,
+        "#only_fail_s": 0
+      }
+    },
+    "storage": {
+      "t:noret": {
+        "stored": -1
+      }
+    }
+  }
+}
