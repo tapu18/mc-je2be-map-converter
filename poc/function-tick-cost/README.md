@@ -1,6 +1,6 @@
 # 関数の毎tick解釈費用（#583）
 
-配布マップ由来の文字列を使わない合成JE datapackを `collectDatapacks` で変換し、製品の `loadDatapacks` → `RuntimeSession` → `runTick` → `commitState` で実行する。`results.json` は #583 の基準値、`results-entity-663.json` は #663 のエンティティ費用の分解、`results-647.json` は @s の直接参照を導入した #647 の再計測、`results-648-before.json` / `results-648-after.json` は #648 の改善前後（同じ計時境界で記録）。
+配布マップ由来の文字列を使わない合成JE datapackを `collectDatapacks` で変換し、製品の `loadDatapacks` → `RuntimeSession` → `runTick` → `commitState` で実行する。`results.json` は #583 の基準値、`results-entity-663.json` は #663 のエンティティ費用の分解、`results-647.json` は @s の直接参照を導入した #647 の再計測、`results-648-before.json` / `results-648-after.json` は #648 の改善前後（同じ計時境界で記録）。`results(-entity)-675-before.json` / `-675-closure.json` / `-675-after.json` は #675（エンティティ属性を使うときだけ読む）の改善前・試作・改善後。
 
 ```sh
 node tools/agent-runner/prepare.ts
