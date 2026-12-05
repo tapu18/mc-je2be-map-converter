@@ -52,7 +52,12 @@ it("stores results and success for chained storage operations and failed conditi
   };
   expect(run("execute store result storage test:chain result int 1 store success storage test:chain success int 1 run data modify storage test:chain value set value 5")).toMatchObject({success: true});
   expect(run("execute store success storage test:chain failed int 1 if data storage test:chain absent run data remove storage test:chain value")).toMatchObject({success: false});
-  expect(nbtToPlain(state.storage.get("test:chain"))).toEqual({value: 5, result: 1, success: 1, failed: 0});
+  // Java 26.3 does not call the store when a condition before `run` fails (scenarios/datapack/execute-conditions.java.json: data_run_fail_success).
+  expect(nbtToPlain(state.storage.get("test:chain"))).toEqual({value: 5, result: 1, success: 1});
+  expect(run("execute store result storage test:count n int 1 store success storage test:count ok int 1 if data storage test:chain {value:5}")).toMatchObject({success: true, result: 1});
+  expect(run("execute store result storage test:count missing int 1 if data storage test:chain absent")).toMatchObject({success: false});
+  expect(run("execute store result storage test:count unless int 1 unless data storage test:chain absent")).toMatchObject({success: true, result: 1});
+  expect(nbtToPlain(state.storage.get("test:count"))).toEqual({n: 1, ok: 1, missing: 0, unless: 1});
 });
 
 it("stores score results and evaluates score ranges", () => {
