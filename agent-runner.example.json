@@ -2,6 +2,7 @@
   "repo": "tapu18/mc-je2be-map-converter",
   "agent": "codex",
   "base": "main",
+  "milestone": ["段階1 1〜3時間規模のマップ", "横断: テスト・構成・配布"],
   "pollSeconds": 60,
   "timeoutSeconds": 3600,
   "maxAttempts": 3,
