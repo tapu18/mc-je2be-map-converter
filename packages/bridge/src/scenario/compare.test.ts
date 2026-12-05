@@ -112,6 +112,14 @@ describe("scenario normalize/compare", () => {
       .toMatchObject({ passed: true, required: { "known-difference": 1 } });
   });
 
+  it("fails a required storage value that BDS did not report (#509)", () => {
+    const java = { storage: { "a:b": { accepted: 3 } } };
+    for (const bedrock of [{}, { storage: {} }, { storage: { "a:b": {} } }]) {
+      expect(assessComparison(java, bedrock, ["storage.a:b.accepted"])).toMatchObject({ passed: false, required: { missing: 1 } });
+    }
+    expect(assessComparison(java, { storage: { "a:b": { accepted: 3 } } }, ["storage.a:b.accepted"])).toMatchObject({ passed: true, required: { matched: 1 } });
+  });
+
   it("compares player fields separately and requires a missing player observation", () => {
     const p = {inventory: {"minecraft:diamond": 5}, level: 3, points: 2, spawn: null};
     const java = {players: {Probe: p}, worldSpawn: [1, 2, 3] as [number, number, number]};
