@@ -96,6 +96,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
       ["selectSelf", n, each((_, i) => selectEntities(host, {...origin, executor: ids[i]!}, selector("s")))],
       ["selectSelfCachedHost", n, each((_, i) => selectEntities(cachedSelfHost, {...origin, executor: ids[i]!}, selector("s")))],
       ["objective.getParticipants", 1, () => { sink += objective.getParticipants().length; }],
+      ["objective.getScores", 1, () => { sink += objective.getScores().length; }],
       ["objective.getScoreEntity", n, each(e => objective.getScore(e))],
       ["participant.getEntity", n, () => { for (const participant of objective.getParticipants()) if (participant.getEntity()) sink++; }],
       ["objective.setScoreEntity", n, each(e => objective.setScore(e, 1))],
