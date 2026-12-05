@@ -1,5 +1,5 @@
 {
-  "description": "execute if/unless のスコア比較（5 演算子 × 大小・等しい・未設定）、data storage、function、dimension、block・blocks・loaded・biome の条件を関数から評価し、成り立った条件だけスコアを立てる（#377、#470）",
+  "description": "execute if/unless のスコア比較（5 演算子 × 大小・等しい・未設定）、data storage、function、dimension、block・blocks・loaded・biome の条件を関数から評価し、成り立った条件だけスコアを立てる。run のない末尾の data storage・block 条件を store した値も比べる（#377、#470、#467）",
   "players": ["ChunkAnchor"],
   "setup": [
     "scoreboard objectives add v dummy",
@@ -7,7 +7,7 @@
     "scoreboard players set #a v 3",
     "scoreboard players set #b v 5",
     "scoreboard players set #c v 3",
-    "data modify storage probe:cond value set value {present:1b,list:[1,2]}",
+    "data modify storage probe:cond value set value {present:1b,list:[1,2],objs:[{k:1},{k:2},{k:1}]}",
     "setblock 20 -60 20 minecraft:stone",
     "setblock 22 -60 20 minecraft:oak_log[axis=x]",
     "setblock 23 -60 20 minecraft:oak_sign"
@@ -112,6 +112,46 @@
         "execute if biome 1000000 0 1000000 minecraft:plains run scoreboard players set if_biome_unloaded r 1",
         "execute unless biome 1000000 0 1000000 minecraft:plains run scoreboard players set unless_biome_unloaded r 1",
         "execute store result score biome_result r if biome 8 -60 8 minecraft:plains"
+      ],
+      "probe:cond/store": [
+        "scoreboard players set data_run_fail_success r -1",
+        "scoreboard players set score_run_fail_success r -1",
+        "scoreboard players set data_if_list_result r -1",
+        "scoreboard players set data_if_list_success r -1",
+        "scoreboard players set data_if_filter_result r -1",
+        "scoreboard players set data_if_present_result r -1",
+        "scoreboard players set data_if_root_result r -1",
+        "scoreboard players set data_if_missing_result r -1",
+        "scoreboard players set data_if_missing_success r -1",
+        "scoreboard players set data_if_absent_result r -1",
+        "scoreboard players set data_unless_list_result r -1",
+        "scoreboard players set data_unless_list_success r -1",
+        "scoreboard players set data_unless_missing_result r -1",
+        "scoreboard players set data_unless_missing_success r -1",
+        "scoreboard players set data_positioned_if_result r -1",
+        "scoreboard players set block_if_match_result r -1",
+        "scoreboard players set block_if_mismatch_success r -1",
+        "scoreboard players set block_unless_match_result r -1",
+        "scoreboard players set block_unless_mismatch_success r -1",
+        "execute store success score data_run_fail_success r if data storage probe:cond value.missing run scoreboard players set data_run_fail_ran r 1",
+        "execute store success score score_run_fail_success r if score #a v = #b v run scoreboard players set score_run_fail_ran r 1",
+        "execute store result score data_if_list_result r if data storage probe:cond value.list[]",
+        "execute store success score data_if_list_success r if data storage probe:cond value.list[]",
+        "execute store result score data_if_filter_result r if data storage probe:cond value.objs[{k:1}]",
+        "execute store result score data_if_present_result r if data storage probe:cond value.present",
+        "execute store result score data_if_root_result r if data storage probe:cond {value:{present:1b}}",
+        "execute store result score data_if_missing_result r if data storage probe:cond value.missing",
+        "execute store success score data_if_missing_success r if data storage probe:cond value.missing",
+        "execute store result score data_if_absent_result r if data storage probe:absent value",
+        "execute store result score data_unless_list_result r unless data storage probe:cond value.list[]",
+        "execute store success score data_unless_list_success r unless data storage probe:cond value.list[]",
+        "execute store result score data_unless_missing_result r unless data storage probe:cond value.missing",
+        "execute store success score data_unless_missing_success r unless data storage probe:cond value.missing",
+        "execute store result score data_positioned_if_result r positioned 1 2 3 if data storage probe:cond value.objs[]",
+        "execute store result score block_if_match_result r if block 20 -60 20 minecraft:stone",
+        "execute store success score block_if_mismatch_success r if block 20 -60 20 minecraft:dirt",
+        "execute store result score block_unless_match_result r unless block 20 -60 20 minecraft:stone",
+        "execute store success score block_unless_mismatch_success r unless block 20 -60 20 minecraft:dirt"
       ]
     }
   },
@@ -136,6 +176,9 @@
     },
     {
       "run": "function probe:cond/biome"
+    },
+    {
+      "run": "function probe:cond/store"
     }
   ],
   "observe": {
