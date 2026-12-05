@@ -19,6 +19,7 @@ import { defaultExecutionContext, dimensionId, type ExecutionContext, type Execu
 import { applyStores, compileModifier, entityConditionRejection, entityStorePathRejection, executeTargetRejection, type ExecuteBranch } from "./execute-steps.ts";
 import { executeWorldCommand, isRuntimeSetblock } from "./world.ts";
 import { irGrammarVersion, irTextFormat, setIrTextFormat } from "../command/ir-codec.ts";
+import type { TextFormat } from "../command/arguments.ts";
 import { expandMacro } from "../command/macro-arguments.ts";
 import { readFunctionArguments } from "./function-arguments.ts";
 
@@ -104,7 +105,8 @@ export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: bo
 type NativeRequest = {kind: "native"; command: NonNullable<CommandIR["command"]>; context: ExecutionContext; source: string};
 type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext};
 export type Frame<T = Outcome> = Generator<Request, T, Outcome>;
-type BeforeNative = () => Extract<ExecutionResult, {success: false}> | undefined;
+/** Called before each delegated command or click display, with the request, so a host can project state the command may read. */
+type BeforeNative = (request: NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext}) => Extract<ExecutionResult, {success: false}> | undefined;
 
 /** Execute supported commands using an explicit stack of suspended frames. */
 export function executeCommand(state: RuntimeState, ir: CommandIR, budget: ExecutionBudget = defaultExecutionBudget, context: ExecutionContext = defaultExecutionContext(), beforeNative?: BeforeNative, continueAfterUnknownNative = false): CommandResult {
@@ -120,10 +122,15 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
     if (request.kind === "command") {
       if (++instructions > budget.instructions) return {success: false, error: "instruction budget exceeded"};
       if (request.depth > budget.depth) return {success: false, error: "depth budget exceeded"};
-      origins.push(request.origin ?? origins[origins.length - 1]);
-      frames.push(execute(state, request.ir, request.depth, request.context));
+      const family = directFamily(state, request.ir);
+      // Same outcome as the frame below for a plain line whose terminal a synchronous family evaluates, without a generator.
+      if (family) value = family.execute(state, request.ir, request.context);
+      else {
+        origins.push(request.origin ?? origins[origins.length - 1]);
+        frames.push(execute(state, request.ir, request.depth, request.context));
+      }
     } else if (request.kind === "native" || request.kind === "click") {
-      const failure = beforeNative?.();
+      const failure = beforeNative?.(request);
       if (failure) return failure;
       const native = request.kind === "click" ? state.host?.showClickText?.(request.ir, request.context)
         : state.host?.runNative?.(request.command, request.context, request.source, origins[origins.length - 1]);
@@ -144,6 +151,15 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
     if (!frames.length) return unknown ? {status: "unknown"}
       : value.success ? {success: true, result: value.result} : {success: false, error: value.error};
   }
+}
+
+/** The family that `execute` would call for a line without macro, rejection or execute modifiers. */
+function directFamily(state: RuntimeState, ir: CommandIR): typeof synchronousFamilies[number] | undefined {
+  const name = ir.command?.name;
+  if (ir.macro || ir.context.length || !name || name === "return" || name === "function") return;
+  if (typeof prepareExecute(state.host, ir) === "string") return;
+  const route = terminalRoute(ir);
+  return route.kind === "family" ? route.family : undefined;
 }
 
 function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: ExecutionContext): Frame {
@@ -195,9 +211,27 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
 const fail = (error: string): ExecutionResult => ({success: false, error});
 
 type Modifier = NonNullable<ReturnType<typeof compileModifier>>;
+type Prepared = string | readonly Modifier[];
+
+/*
+ * Per-line analysis that depends only on the parsed line, the host and the text format is reused across executions
+ * (#648). Function lines keep their IR objects from load, and IR is not mutated after it is built. Compiled modifiers
+ * hold no per-execution state; a different host, its native block condition mode, or text format recompiles.
+ */
+const preparedLines = new WeakMap<CommandIR, {host: ExecutionHost | undefined; nativeBlocks: boolean | undefined; format: TextFormat; prepared: Prepared}>();
+const routes = new WeakMap<CommandIR, {format: TextFormat; route: TerminalRoute}>();
 
 /** The line's static rejection, or its compiled execute modifiers. Validates the whole chain before any condition runs. */
-export function prepareExecute(host: ExecutionHost | undefined, ir: CommandIR): string | readonly Modifier[] {
+export function prepareExecute(host: ExecutionHost | undefined, ir: CommandIR): Prepared {
+  const nativeBlocks = host?.nativeBlockConditions, format = irTextFormat(ir);
+  const cached = preparedLines.get(ir);
+  if (cached && cached.host === host && cached.nativeBlocks === nativeBlocks && cached.format === format) return cached.prepared;
+  const prepared = compileExecute(host, ir);
+  preparedLines.set(ir, {host, nativeBlocks, format, prepared});
+  return prepared;
+}
+
+function compileExecute(host: ExecutionHost | undefined, ir: CommandIR): Prepared {
   const rejection = executeTargetRejection(ir) ?? entitySelectorNbtRejection(ir);
   if (rejection) return rejection;
   for (const step of ir.context) {
@@ -213,8 +247,17 @@ export function prepareExecute(host: ExecutionHost | undefined, ir: CommandIR): 
 type TerminalRoute = {kind: "click"} | {kind: "advancement"; command: NonNullable<ReturnType<typeof readAdvancementCommand>>}
   | {kind: "family"; family: typeof synchronousFamilies[number]} | {kind: "rejected"; error: string} | {kind: "world"};
 
-/** How a terminal other than `return` and `function` runs. Depends only on the line. */
+/** How a terminal other than `return` and `function` runs. Depends only on the line and its text format. */
 export function terminalRoute(ir: CommandIR): TerminalRoute {
+  const format = irTextFormat(ir);
+  const cached = routes.get(ir);
+  if (cached?.format === format) return cached.route;
+  const route = routeTerminal(ir);
+  routes.set(ir, {format, route});
+  return route;
+}
+
+function routeTerminal(ir: CommandIR): TerminalRoute {
   if (clickText(ir)) return {kind: "click"};
   const advancement = readAdvancementCommand(ir);
   if (advancement) return {kind: "advancement", command: advancement};
