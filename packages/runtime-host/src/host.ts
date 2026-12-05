@@ -84,6 +84,12 @@ export type SessionOptions = {
    * `unsupported command`, which stops the function. Warns once per line. Command-block chains keep their own routing.
    */
   failUndelegated?: boolean;
+  /**
+   * Fail function lines that hit an unsupported core construct (unsupported execute step, entity NBT, item command…) like a
+   * Java command that fails at run time, instead of stopping the function, its callers and the tick loop (#679). Warns once
+   * per line. Score projection failures, unknown native results and exceeded budgets still stop the session.
+   */
+  continueOnUnsupported?: boolean;
   /** Rewrite concrete native terminals that need no external mapping table (#452). */
   rewriteNative?: boolean;
   clickForm?: FormPresenter;
@@ -559,6 +565,8 @@ export class RuntimeSession {
   private queuedChains: (() => void)[] = [];
   /** Lines already warned about as undelegated: `function:line`, or the source outside functions. */
   readonly undelegatedLines = new Set<string>();
+  /** Function lines (`function:line`) already warned about as unsupported (#679). */
+  readonly unsupportedLines = new Set<string>();
   constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
     this.state = state;
     const warn = options.warn ?? (message => console.warn(message));
@@ -582,6 +590,12 @@ export class RuntimeSession {
       }
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
     }, options, () => this.chainCommands);
+    if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
+      const key = `${origin.function}:${origin.line}`;
+      if (this.unsupportedLines.has(key)) return;
+      this.unsupportedLines.add(key);
+      warn(`[je2be] function ${origin.function} command ${origin.line} fails as unsupported: ${source} (${error})`);
+    };
     const forms = new ClickForms(this, options.clickForm);
     state.host.showClickText = (ir, context) => {
       if (this.restricted) {

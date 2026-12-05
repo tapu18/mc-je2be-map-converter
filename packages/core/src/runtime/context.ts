@@ -121,6 +121,12 @@ export interface ExecutionHost {
   runNative?(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, origin?: FunctionLine): CommandResult | undefined;
   /** Report a failure Java writes to the server log instead of the command result (e.g. macro instantiation). */
   diagnostic?(message: string): void;
+  /**
+   * When present, a function line that hits an unsupported construct fails like a Java command that fails at run time,
+   * and its function continues with the next line (#679). Called for each such line with the unsupported error.
+   * Without it, the unsupported error stops the function, its callers and the tag.
+   */
+  unsupportedLine?(error: string, source: string, origin: FunctionLine): void;
 }
 
 /** A line of a loaded function: its ID and 1-based position among the function's commands (blank and comment lines excluded). */

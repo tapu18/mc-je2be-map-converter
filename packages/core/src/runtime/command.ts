@@ -193,7 +193,11 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
   let last: Outcome = failure;
   for (const branch of branches) {
     let outcome: Outcome = branch.conditionOutcome ?? (yield* executeTerminal(state, ir, depth, branch.context));
-    if (!outcome.success && outcome.error.startsWith("unsupported")) return outcome;
+    if (!outcome.success && outcome.error.startsWith("unsupported")) {
+      if (!state.host?.unsupportedLine) return outcome;
+      // The line fails like a Java command, so its stores see the failure (#679).
+      outcome = {...outcome, error: SKIPPED + outcome.error};
+    }
     applyStores(branch, outcome);
     if (outcome.rewards) {
       const {rewards, ...result} = outcome;
@@ -211,6 +215,8 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
 }
 
 const fail = (error: string): ExecutionResult => ({success: false, error});
+/** Prefix of a line's failure when the host continues after unsupported lines (#679). Does not start with `unsupported`. */
+export const SKIPPED = "skipped: ";
 const NO_RESULT = "no result";
 /** A command that never reported a result, such as a function that ended without `return`. Stores are not written. */
 const noResult = (): ExecutionResult => fail(NO_RESULT);
@@ -314,7 +320,16 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
           for (const line of expanded) {
             const result = yield {kind: "command", ir: line, depth: depth + 1, context, origin: {function: name, line: count + 1}};
             count++;
-            if (!result.success && result.error.startsWith("unsupported")) { returned = result; break; }
+            const unsupported = !result.success && result.error.startsWith("unsupported");
+            const unsupportedLine = state.host?.unsupportedLine;
+            if (unsupported && !unsupportedLine) { returned = result; break; }
+            // A failure returned by a called function was already reported at its own line.
+            if (unsupportedLine && !result.success && (unsupported || result.error.startsWith(SKIPPED) && !result.explicitReturn)) {
+              const error = result.error.startsWith(SKIPPED) ? result.error.slice(SKIPPED.length) : result.error;
+              unsupportedLine(error, line.source, {function: name, line: count});
+              if (result.returned) { returned = {...result, error: SKIPPED + error}; break; }
+              continue;
+            }
             if (result.returned) { returned = result; break; }
           }
           if (returned && !returned.success && returned.error.startsWith("unsupported")) { single = returned; break; }
