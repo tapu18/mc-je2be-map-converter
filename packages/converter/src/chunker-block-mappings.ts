@@ -19,13 +19,13 @@ export function terrainCommandMappings(tables: MappingTables, chunkerJar: string
     || source.sha256["blocks.nbt"] !== measured.geyserBlocksSha256
     || source.sha256["java-blocks.json"] !== measured.javaBlocksSha256
     || createHash("sha256").update(readFileSync(chunkerJar)).digest("hex") !== measured.chunkerSha256) {
-    return new MappingLookup(tables);
+    return new MappingLookup(tables, { predicateBlocks: leverPredicateRows(tables.blocks) });
   }
   const blocks = tables.blocks.map(row => {
     const bedrock = primary.get(blockStateKey(row.java));
     return bedrock ? { java: row.java, bedrock } : row;
   });
-  return new MappingLookup({ ...tables, blocks }, { predicateBlocks: fluidPredicateRows(tables.blocks) });
+  return new MappingLookup({ ...tables, blocks }, { predicateBlocks: [...fluidPredicateRows(tables.blocks), ...leverPredicateRows(tables.blocks)] });
 }
 
 /**
@@ -38,5 +38,20 @@ export function fluidPredicateRows(blocks: readonly BlockMapping[]): BlockMappin
     const name = { "minecraft:water": "water", "minecraft:lava": "lava" }[row.java.id];
     if (!name || row.bedrock.id !== `minecraft:flowing_${name}`) return [];
     return [{ java: row.java, bedrock: { id: `minecraft:${name}`, states: row.bedrock.states } }];
+  });
+}
+
+/**
+ * レバーの条件と読み取りだけ、`open_bit` を Java の `powered` に合わせた行（#691）。
+ * Geyser の表は床・天井の東向き・南向きで `open_bit` を反転するが、BDS 1.26.66.1 ではどの
+ * `lever_direction` でも `open_bit=true` のときだけ隣のランプが点く。反転したままでは BE の状態から
+ * `powered` が決まらず、`execute if block … lever[powered=true]` が曖昧になって失敗する。配置は Geyser のまま。
+ */
+export function leverPredicateRows(blocks: readonly BlockMapping[]): BlockMapping[] {
+  return blocks.flatMap(row => {
+    if (row.java.id !== "minecraft:lever" || row.bedrock.id !== "minecraft:lever") return [];
+    const powered = row.java.states.powered === "true";
+    if (row.bedrock.states.open_bit === powered) return [];
+    return [{ java: row.java, bedrock: { id: row.bedrock.id, states: { ...row.bedrock.states, open_bit: powered } } }];
   });
 }

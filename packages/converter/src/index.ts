@@ -16,3 +16,4 @@ export { convertOutput } from "./convert-output.ts";
 export { classifyReason, collectWarnings, renderMarkdownReport, type ReportWarning } from "./convert-report.ts";
 
 export { collectDatapacks } from "./datapacks.ts";
+export { leverPredicateRows } from "./chunker-block-mappings.ts";
