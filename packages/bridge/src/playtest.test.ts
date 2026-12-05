@@ -60,7 +60,7 @@ it("writes pressed and released buttons for both editions", () => {
   expect(javaButton({ ...wall, facing: "up" }, false)).toBe("minecraft:stone_button[face=floor,facing=north,powered=false]");
 });
 
-it("maps Bedrock states back to Java only when the table is unambiguous", () => {
+it("maps Bedrock states back to Java, listing every candidate when the table is ambiguous", () => {
   const row = (java: [string, Record<string, string>], bedrock: [string, Record<string, string | number | boolean>]) =>
     ({ java: { id: java[0], states: java[1] }, bedrock: { id: bedrock[0], states: bedrock[1] } });
   const map = geyserBlockMapper({ blocks: [
@@ -69,7 +69,8 @@ it("maps Bedrock states back to Java only when the table is unambiguous", () => 
     row(["minecraft:stone_button", { face: "floor", facing: "east", powered: "false" }], ["minecraft:stone_button", { facing_direction: 1, button_pressed_bit: false }]),
   ] } as never);
   expect(map("minecraft:stone_button", { facing_direction: 2, button_pressed_bit: false })).toBe("minecraft:stone_button[face=wall,facing=north,powered=false]");
-  expect(map("minecraft:stone_button", { facing_direction: 1, button_pressed_bit: false })).toBeUndefined();
+  expect(map("minecraft:stone_button", { facing_direction: 1, button_pressed_bit: false }))
+    .toEqual(["minecraft:stone_button[face=floor,facing=east,powered=false]", "minecraft:stone_button[face=floor,facing=north,powered=false]"]);
   expect(map("minecraft:unknown", {})).toBeUndefined();
 });
 

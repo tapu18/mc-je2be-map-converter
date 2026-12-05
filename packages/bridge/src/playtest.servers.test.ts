@@ -119,7 +119,7 @@ describe("playtest maps", () => {
     const { mappingsJson } = await rewriteResources();
     const tables = JSON.parse(readFileSync(mappingsJson, "utf8")) as MappingTables;
     const geyser = geyserBlockMapper(tables);
-    mapBlock = (type, states) => geyser(type, states) ?? minimalBlockMapper(type, states);
+    mapBlock = (type, states) => minimalBlockMapper(type, states) ?? geyser(type, states);
     await setupJavaGrammar(javaGrammarSources().find((g) => g.version === "26.3")!);
   }, 600_000);
   it("execute-conditions comparison fixtures survive random ticks", async () => {

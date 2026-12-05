@@ -123,8 +123,11 @@ export interface NormalizedState {
   /** 目的変数 → 参加者 → 値 */
   scores?: Record<string, Record<string, number>>;
   storage?: Record<string, unknown>;
-  /** "x,y,z" → Java 形式のブロック（"minecraft:stone"、"minecraft:oak_stairs[facing=east,half=top]"）。対応がなければ undefined */
-  blocks?: Record<string, string | { unmapped: string }>;
+  /**
+   * "x,y,z" → Java 形式のブロック（"minecraft:stone"、"minecraft:oak_stairs[facing=east,half=top]"）。
+   * BE から一意に戻せなければ unmapped に BE の表記を入れ、同じ BE の状態に戻る Java の状態がわかれば candidates に入れる。
+   */
+  blocks?: Record<string, string | { unmapped: string; candidates?: string[] }>;
   /** "x,y,z" → 看板の行または書見台のページ。内容がなければ null */
   blockText?: Record<string, unknown[] | null>;
   /** "種類 タグ1,タグ2" → 数 */

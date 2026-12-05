@@ -87,10 +87,19 @@ it("records every block puzzle and compares the converted section on BDS", async
         else {
           // The general reverse mapper cannot distinguish dry and waterlogged standing signs.
           const rotation = expected.blocks?.[key]?.toString().match(/rotation=(\d+)/)?.[1];
-          expect(observed.blocks?.[key], id).toEqual({ unmapped: `minecraft:standing_sign{"ground_sign_direction":${rotation}}` });
+          expect(observed.blocks?.[key], id).toMatchObject({ unmapped: `minecraft:standing_sign{"ground_sign_direction":${rotation}}` });
         }
         expect(observed.blockText?.[key], id).toEqual(expected.blockText?.[key]);
       }
+    }
+    // The door halves and levers cannot be mapped back uniquely; only the required states are compared (#508).
+    const checksById = new Map(bedrock.checkpoints.map(({ id, comparison }) => [id, comparison.checks]));
+    for (const [index, room] of blockRooms.entries()) {
+      const statuses = (id: string, positions: Vec3[]) => checksById.get(`${index + 1}-${id}`)!
+        .filter((c) => positions.some((p) => c.path.startsWith(`blocks.${p.join(",")}.`))).map(({ path, status }) => ({ path, status }));
+      const door = room.doorPositions.flatMap((p) => ["half", "open"].map((s) => ({ path: `blocks.${p.join(",")}.${s}`, status: "matched" })));
+      expect(statuses("before-button", room.doorPositions)).toEqual(door);
+      expect(statuses("wrong-lever", room.levers)).toEqual(room.levers.map((p) => ({ path: `blocks.${p.join(",")}.powered`, status: "matched" })));
     }
     console.log(`representative-map blocks: ${bedrock.status}, ${result.elapsedMs} ms`);
   } finally {
