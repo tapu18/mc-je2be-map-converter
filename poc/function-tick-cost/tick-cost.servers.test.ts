@@ -64,7 +64,7 @@ it("measures converted synthetic tick functions and verifies effects and persist
         contents += '\nexport function selectEntities(...args: Parameters<typeof measuredSelectEntities>): ReturnType<typeof measuredSelectEntities> { const start = Date.now(); costProfile.selectorCalls++; try { return measuredSelectEntities(...args); } finally { costProfile.selectorMs += Date.now() - start; } }';
       } else if (args.path.endsWith("command.ts")) {
         replace("export function executeCommand(", "function measuredExecuteCommand(");
-        replace("const failure = beforeNative?.();", "const beforeStart = Date.now(); const failure = beforeNative?.(); costProfile.beforeNativeMs += Date.now() - beforeStart;");
+        replace("const failure = beforeNative?.(request);", "const beforeStart = Date.now(); const failure = beforeNative?.(request); costProfile.beforeNativeMs += Date.now() - beforeStart;");
         replace("export function prepareExecute(", "function measuredPrepareExecute(");
         replace("export function terminalRoute(", "function measuredTerminalRoute(");
         contents += '\nexport function prepareExecute(...args: Parameters<typeof measuredPrepareExecute>): ReturnType<typeof measuredPrepareExecute> { const start = Date.now(); try { return measuredPrepareExecute(...args); } finally { costProfile.prepareMs += Date.now() - start; } }';
