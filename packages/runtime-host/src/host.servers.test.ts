@@ -203,7 +203,9 @@ register("je2be", "native_delegate", test => {
         if (line.includes("NATIVE_PROBE_ERROR ")) throw Error(line);
         expect(JSON.parse(line.split("NATIVE_PROBE ")[1]!)).toEqual({
           result: {status: "executed", core: {success: true, result: 1}, projection: {ok: true}},
-          observed: [41, 42],
+          // The resolver reads BE when each line is delegated. A block write cannot read scores, so they are projected
+          // only before the tellraw (#648).
+          observed: [null, 42],
           block: "minecraft:stone",
           prepared: {status: "executed", core: {success: true, result: 1}, projection: {ok: true}},
           tagged: true,

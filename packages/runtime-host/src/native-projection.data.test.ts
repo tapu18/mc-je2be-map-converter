@@ -66,7 +66,7 @@ beforeEach(() => {
   fake.writes = 0;
 });
 
-it("projects scores before a delegated command that can read them, and once after commands that cannot (#648)", () => {
+it("projects scores before a delegated command that can read them, and not before block writes or particles (#648)", () => {
   const {run} = session([
     "scoreboard players set #a clock 1",
     "setblock 1 2 3 minecraft:stone",
@@ -97,16 +97,16 @@ it("projects scores before a delegated command that can read them, and once afte
   expect(fake.writes).toBe(2);
 });
 
-it("projects before, and keeps the context of, a delegated command whose BE form can read scores", () => {
+it("projects before a delegated particle with viewers or any other terminal, and keeps their context", () => {
+  const particle = "particle minecraft:flame 1 2 3 0 0 0 1 1 force @a[scores={clock=5}]";
   const {run} = session([
     "scoreboard players set #a clock 5",
-    "setblock 1 2 3 minecraft:stone",
+    particle,
     "scoreboard players set #a clock 6",
-    "fill 1 2 3 4 5 6 minecraft:air",
+    "say hi",
   ], {
-    // Not a block write in BE, even though the Java line is.
-    "setblock 1 2 3 minecraft:stone": "execute if score #a clock matches 5 run setblock 1 2 3 stone",
-    "fill 1 2 3 4 5 6 minecraft:air": "execute as @s run fill 1 2 3 4 5 6 air",
+    [particle]: "particle minecraft:basic_flame_particle 1 2 3",
+    "say hi": "say hi",
   });
   run();
   expect(fake.commands.map(entry => entry.seen)).toEqual([5, 6]);

@@ -38,7 +38,7 @@
 
 - 行の IR ごとに、拒否判定とコンパイル済み modifier、終端の振り分けを再利用する。modifier はホストとその native ブロック条件の切り替えが同じ間だけ使う。
 - execute 修飾句とマクロがなく、同期ファミリーが評価する行は、実行フレーム（generator）を作らずに評価する。
-- BE 命令がスコアを読めない native（セレクタを含まない `setblock`・`fill`・`clone`・`particle`）の前ではスコア投影を省く。
+- 委譲する Java の終端がスコアを読めない native（`setblock`・`fill`・`clone`、セレクタの表示先を持たない `particle`）の前ではスコア投影を省く。
 - 絶対座標だけの `setblock`・`fill`・`clone` は、`execute in … run` を前置きせず対象 dimension で実行する。
 
 ## 改善前後の全体時間

@@ -141,11 +141,13 @@ function executeNative(context: ExecutionContext, native: NonNullable<ReturnType
 }
 
 /**
- * BE commands that can neither read nor change scoreboard values (#648): block writes and particles, without selectors.
- * Delegating one needs no score projection first; the next projection writes the same final values, and BE shows no
- * score between two projections in the same synchronous callback.
+ * Java terminals that can neither read nor change scoreboard values (#648): block writes, and particles shown to the
+ * default or named viewers. Their BE delegate is a translation of the same line. Delegating one needs no score
+ * projection first; the next projection writes the same final values, and nothing reads BE scores between two
+ * projections in the same synchronous callback.
  */
-const scoreBlindCommand = (command: string): boolean => /^(?:setblock|fill|clone|particle) [^@]*$/.test(command);
+const scoreBlindTerminal = (command: NonNullable<CommandIR["command"]>): boolean => ["setblock", "fill", "clone"].includes(command.name)
+  || command.name === "particle" && !command.nodes.some(node => node.value?.kind === "selector");
 
 function relatedEntities(entity: Entity, relation: EntityRelation): readonly (Entity | undefined)[] {
   switch (relation) {
@@ -476,7 +478,6 @@ export class RuntimeSession {
   private pendingScores: Scores | undefined;
   /** `objective\0holder` keys whose BE target (an unloaded entity) was unavailable. */
   private readonly deferred = new Set<string>();
-  private readonly resolveNative: NativeCommandResolver | undefined;
   /** Player names online at the last writable sync; undefined before the first one. */
   private online: Set<string> | undefined;
   private chainCommands: ReadonlyMap<string, string> | undefined;
@@ -487,7 +488,6 @@ export class RuntimeSession {
   readonly undelegatedLines = new Set<string>();
   constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
     this.state = state;
-    this.resolveNative = resolveNative;
     const warn = options.warn ?? (message => console.warn(message));
     state.host ??= executionHost((terminal, context, source, origin) => {
       if (this.chainCommands) {
@@ -676,11 +676,6 @@ export class RuntimeSession {
     try { return this.executeWritable(ir, context); }
     finally { this.chainCommands = undefined; }
   }
-  /** Whether the BE command this session delegates for `source` cannot observe scores. Unresolved or rewritten lines can. */
-  private scoreBlind(source: string): boolean {
-    const command = this.chainCommands?.get(source) ?? this.resolveNative?.(source)?.command;
-    return command !== undefined && scoreBlindCommand(command);
-  }
   private executeWritable(ir: CommandIR, context?: ExecutionContext) {
     let before = snapshot(this.state);
     let projection: Projection = {ok: true};
@@ -693,7 +688,7 @@ export class RuntimeSession {
       return projection;
     };
     const core = executeCommand(this.state, ir, undefined, context, request =>
-      request.kind === "native" && this.scoreBlind(request.source) || flush().ok ? undefined
+      request.kind === "native" && scoreBlindTerminal(request.command) || flush().ok ? undefined
         : {success: false, error: "score projection failed before native command"});
     projection = flush();
     if ("status" in core) this.unknownNative = true;
