@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, type InitialStateIssue, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, isJapanese, renderMarkdownReport, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -164,4 +165,47 @@ it("keeps omitted summon keys visible as caution on a runtime chain (#459)", () 
   const warnings = collectWarnings(input);
   expect(warnings).toContainEqual(expect.objectContaining({code: "CMD_SUMMON_NBT", severity: "caution", detail: omitted}));
   expect(renderMarkdownReport(input, warnings, ctx)).toContain("Passengers");
+});
+
+describe("エンティティの初期状態の理由（#665）", () => {
+  // initialEntityKeys の全キーに、未対応・近似・不正値を作る値を入れ、prepareEntityInitialState が返し得る理由を集める。
+  const values: NbtTag[] = [nbt.byte(1), nbt.float(10), nbt.float(0), nbt.string("x"), nbt.string("{bad"), nbt.string('{"selector":"@p"}'),
+    nbt.compound({selector: nbt.string("@p")}), nbt.compound({text: nbt.string("a")})];
+  const issues = new Map<string, InitialStateIssue>();
+  for (const key of Object.keys(initialEntityKeys)) for (const value of values) for (const type of ["minecraft:zombie", "minecraft:armor_stand"])
+    for (const format of ["snbt", "json"] as const) {
+      for (const issue of prepareEntityInitialState(type, nbt.compound({[key]: value}), format).issues) issues.set(issue.reason, issue);
+    }
+  const all = [...issues.values()];
+
+  it("全キーの未対応・近似・不正値を集めている", () => {
+    expect(new Set(all.map(issue => issue.field))).toEqual(new Set(Object.keys(initialEntityKeys)));
+    expect(all.some(issue => issue.approximation)).toBe(true);
+    for (const pattern of [/^Health: expected/, /implemented for armor stands only$/, /expected an integer boolean$/, /^CustomName: invalid legacy JSON/, /^CustomName: legacy entity NBT requires/, /^unsupported entity NBT: CustomName/]) {
+      expect(all.map(issue => issue.reason)).toContainEqual(expect.stringMatching(pattern));
+    }
+  });
+
+  it("保存エンティティの理由は UNCLASSIFIED にならない", () => {
+    const fields = all.map(issue => ({ type: "minecraft:zombie", dimension: "minecraft:overworld", pos: { x: 0, y: 64, z: 0 }, field: issue.field, reason: issue.reason }));
+    const warnings = collectWarnings({ ...empty, entities: { scheduled: 1, skipped: [], fields } });
+    expect(warnings).toHaveLength(all.length);
+    for (const w of warnings) {
+      expect(w.code, w.detail).not.toBe("UNCLASSIFIED");
+      expect(w.code, w.detail).not.toBe("ENTITY_FIELD");
+      expect(isJapanese(w.message)).toBe(true);
+    }
+    expect(warnings.find(w => w.detail?.startsWith("Health: clamped"))).toMatchObject({ code: "ENTITY_HEALTH_APPROXIMATED", severity: "caution" });
+    expect(warnings.find(w => w.detail?.startsWith("NoAI:"))).toMatchObject({ code: "ENTITY_STATE_UNSUPPORTED", message: expect.stringContaining("AI の停止（NoAI）") });
+  });
+
+  it("召喚の NBT の未対応・近似キーは注意として分類する", () => {
+    const commandBlocks = all.map((issue, i) => ({ dimension: "minecraft:overworld", pos: [i, -60, 0] as [number, number, number], java: `summon zombie ~ ~ ~ {${issue.field}:1b}`,
+      status: "unsupported" as const, issues: [{ severity: "unsupported" as const, message: initialStateWarning(issue) }] }));
+    const warnings = collectWarnings({ ...empty, commands: { ...report.commands!, commandBlocks, chains: [], hazards: [] } });
+    expect(warnings).toHaveLength(all.length);
+    for (const [i, w] of warnings.entries()) {
+      expect(w).toMatchObject({ code: all[i]!.approximation ? "CMD_SUMMON_NBT_APPROXIMATED" : "CMD_SUMMON_NBT", severity: "caution" });
+    }
+  });
 });
