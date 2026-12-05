@@ -64,8 +64,8 @@ JE 26.3 → Chunker 1.21.0 → BDS 1.26.63.1で同シナリオのJava・BEテス
 
 `evaluations/gimmick-quest.observed.json` は自作の `scenarios/datapack/gimmick-quest.json`（#374）に対応する。
 マクロの上位の型で作った依頼板の仕掛けを、直接指定の引数・storage からの判定・穴を埋めた報酬・エンティティからの引数の4ギミックに分けた。
-JE 26.3 → BDS 1.26.66.1 のランタイムで3回連続同じ結果（2026-11-29）。`with entity` の追加報酬は、マーカーが変換で置かれず
-不成立（#465）。変換レポートは `entities.skipped` でマーカーを事前に警告していた。
+JE 26.3 → BDS 1.26.66.1 のランタイムで3回連続同じ結果（2026-11-29）。当初 `with entity` の追加報酬は、マーカーが変換で置かれず
+不成立だった。マーカーの代替（#500）と仮想 NBT からの引数の読み出し（#465）の後、4ギミックとも knownDiffs なしで成立した（2026-12-05、3回連続）。
 
 `evaluations/gimmick-vault.observed.json` は自作の `scenarios/convert/gimmick-vault.json`（#375）に対応する。
 コマンドブロックからランタイムを起動する金庫の仕掛けを、ボタンのチェーン・途中の成否を読む比較器・tick 関数の開扉・リピートの受け取り・BE コマンドのままの監視の5ギミックに分けた。

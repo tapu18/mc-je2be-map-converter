@@ -34,7 +34,7 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-quest.java.json",
         "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
-        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 9 件中 8 件と storage の bonus 以外のキーが一致、#bonus と bonus が既知差分"
+        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -66,7 +66,7 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-quest.java.json",
         "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
-        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 9 件中 8 件と storage の bonus 以外のキーが一致、#bonus と bonus が既知差分"
+        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -99,7 +99,7 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-quest.java.json",
         "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
-        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 9 件中 8 件と storage の bonus 以外のキーが一致、#bonus と bonus が既知差分"
+        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -119,39 +119,22 @@
         "最後の依頼の後、`with entity @e[type=minecraft:marker,tag=q_board,limit=1] data.quest` でマーカーの data を読み、#bonus=7・bonus=\"bonus\" を書く"
       ],
       "requiredFeatures": [
-        "function with entity",
+        "function with entity（仮想 NBT の data）",
         "Java 専用エンティティ（marker）の移植"
       ],
       "required": true,
-      "status": "failed",
+      "status": "passed",
       "evidence": [
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-quest.java.json",
-        "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
-        "2026-11-29: 同シナリオの Java・BE テストを3回連続成功。スコア 9 件中 8 件と storage の bonus 以外のキーが一致、#bonus と bonus が既知差分"
+        "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）・function with entity の仮想 NBT 読み出し（#465）",
+        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）"
       ],
-      "knownDiffs": [
-        "scores.quest.#bonus・storage.m2:quest.bonus: with entity の呼び出しが失敗する（#465）"
-      ],
+      "knownDiffs": [],
       "incomparable": [],
       "fixes": [],
-      "warnings": [
-        {
-          "id": "entities-skipped-marker",
-          "location": "変換レポート entities.skipped（minecraft:marker 8.5 -60 8.5）",
-          "message": "Java 専用。代替エンティティの移植対象"
-        }
-      ],
-      "failures": [
-        {
-          "location": "m2:quest/next/done の `function m2:quest/bonus with entity …`",
-          "reason": "マーカーが変換で置かれず（代替は #383）、BE のホストは readEntityNbt も実装していないため、引数を読めずに呼び出しが失敗した（#465）。後続の tick と他のスコアは Java と一致",
-          "priorWarningIds": [
-            "entities-skipped-marker"
-          ],
-          "warningAssessment": "warned"
-        }
-      ]
+      "warnings": [],
+      "failures": []
     }
   ]
 }

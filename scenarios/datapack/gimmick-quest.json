@@ -87,9 +87,5 @@
   "requiredObservations": [
     "scores.quest",
     "storage.m2:quest"
-  ],
-  "knownDiffs": {
-    "scores.quest.#bonus": "Java 専用のマーカーは変換で置かれず（変換レポートの entities.skipped、代替は #383）、BE のホストはエンティティの NBT も読めない（readEntityNbt が未実装）。`function … with entity` の呼び出しが失敗し、追加の報酬が書かれない（#465）",
-    "storage.m2:quest.bonus": "同上。`with entity` で呼ぶ関数が動かない（#465）"
-  }
+  ]
 }

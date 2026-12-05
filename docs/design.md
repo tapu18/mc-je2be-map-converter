@@ -274,7 +274,7 @@ NBT付き `summon` の Tags・Rotation はランタイムで処理する（#459�
 
 `marker` は [判断 #525](https://github.com/tapu18/mc-je2be-map-converter/issues/525) で専用カスタム個体＋型付き仮想 NBT を承認した。生成するビヘイビアーパックに `je2be:marker` を同梱し、保存済み個体を初期化時に復元する。`summon marker` は NBT の有無によらずランタイムで召喚し、ランタイムの型は `minecraft:marker`、BE に残すセレクタの型は `je2be:marker` とする。
 
-Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する。`data` は既存の型付き NBT codec（schemaVersion 1）で個体の動的プロパティへ分割保存し、`je2be:marker_nbt` の版・世代・分割数を最後に確定する。`data` の入れ子のキーは表示・当たり判定用のルートキーとは区別する。初期化の再試行は Java UUID と完了印で既存個体を照合し、二重生成を防ぐ。個体の削除とともに仮想 NBT も消える。クライアントでの描画は未確認（#484 の PoC と同じ制限）。`function … with entity` の読み取りは #465 で扱う。
+Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する。`data` は既存の型付き NBT codec（schemaVersion 1）で個体の動的プロパティへ分割保存し、`je2be:marker_nbt` の版・世代・分割数を最後に確定する。`data` の入れ子のキーは表示・当たり判定用のルートキーとは区別する。初期化の再試行は Java UUID と完了印で既存個体を照合し、二重生成を防ぐ。個体の削除とともに仮想 NBT も消える。クライアントでの描画は未確認（#484 の PoC と同じ制限）。`function … with entity` の引数は `data get entity` と同じ仮想 NBT 層から読み、パスのない読み出しと仮想 NBT 層にないパスは診断して失敗させる（#465）。
 
 表示3種は [判断 #503](https://github.com/tapu18/mc-je2be-map-converter/issues/503) の案1に従い、`je2be:text_display`・`je2be:item_display`・`je2be:block_display` と型付き仮想 NBT を生成パックに同梱する。`summon` は NBT の有無にかかわらずランタイムで初期化し、Java の種類を使うセレクタと `data get` に公開する（#461）。個体の `je2be:java_uuid` に論理 UUID、`je2be:display_nbt` に schemaVersion 1 の型付き codec で表示フィールドを保存する。文字列上限は 32,767 UTF-8 byte。初期化中に失敗した個体は削除し、容量超過を成功扱いしない。保存済み Java 個体の復元は #640、モデル用リソースパック生成は #658 が担当する。
 
