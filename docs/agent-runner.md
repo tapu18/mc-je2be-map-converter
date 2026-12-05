@@ -10,7 +10,7 @@ Linux / macOS / WSL、Node 24 以上、git、GitHub CLI (`gh`)、利用する AI
 
 ```sh
 cp agent-runner.example.json agent-runner.json
-# agent-runner.json を編集（対象マイルストーン等）
+# agent-runner.json を編集（対象マイルストーン等。例の `milestone` は段階1と横断の2つを拾う配列。1つなら文字列でもよい）
 npm run agents -- --dry-run
 npm run agents
 ```
@@ -33,7 +33,7 @@ Ctrl+C / SIGTERM で停止する。実行中の CLI とその子プロセスを�
 | `repo` | 必須。`owner/repository`。この checkout で `gh repo view` が選ぶリポジトリと一致する必要がある |
 | `agent` | `codex`・`claude`・`agy`。既定 `codex` |
 | `base` | `main`。worktree の起点と自動マージの対象 base |
-| `milestone` | 省略時は全マイルストーン。指定時はその名前の ready Issue のみ新規着手する |
+| `milestone` | 省略時は全マイルストーン。文字列（例 `"段階1 1〜3時間規模のマップ"`）か文字列の配列（例 `["段階1 1〜3時間規模のマップ", "横断: テスト・構成・配布"]`）で指定し、含まれるマイルストーンの ready Issue のみ新規着手する。候補の順はマイルストーンをまたいで `priority:high` 優先・Issue 番号昇順で、配列の順は使わない。base CI の復旧 Issue は先頭のマイルストーンに作る。空文字・空配列・重複・文字列以外は起動前にエラー。`--dry-run` は対象マイルストーン一覧を表示する |
 | `pollSeconds` | `60`。巡回終了から次の巡回までの秒数 |
 | `timeoutSeconds` | `3600`。1回の AI 実行の上限秒数 |
 | `maxAttempts` | `3`。Issue ごとの進捗のない AI 起動回数の上限。CI 修正も数える |

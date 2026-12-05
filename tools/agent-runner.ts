@@ -19,7 +19,8 @@ interface Config {
   repo: string;
   agent: Agent;
   base: string;
-  milestone?: string;
+  /** Normalized from a string or a non-empty string array. Recovery issues go to the first one. */
+  milestones?: string[];
   pollSeconds: number;
   timeoutSeconds: number;
   maxAttempts: number;
@@ -162,8 +163,12 @@ async function main() {
     if (!existing.length) await gh(['issue', 'create', '--title', `agent-runner base CI ${run.headSha}`, '--body', `${marker}\n${config.base} の push CI が ${run.conclusion} です。自動マージを停止しています。Actions の CI を調査してください。`]);
   };
   const ready = async () => {
-    const items = await json<Issue[]>(['issue', 'list', '--state', 'open', '--label', 'status:ready', '--limit', '100',
-      ...(config.milestone ? ['--milestone', config.milestone] : []), '--json', 'number,title,body,state,labels,comments']);
+    const list = (milestone?: string) => json<Issue[]>(['issue', 'list', '--state', 'open', '--label', 'status:ready', '--limit', '100',
+      ...(milestone ? ['--milestone', milestone] : []), '--json', 'number,title,body,state,labels,comments']);
+    // gh filters one milestone per call. Issues are unique per milestone, but dedupe defensively.
+    const lists = config.milestones ? await Promise.all(config.milestones.map(list)) : [await list()];
+    const items = [...new Map(lists.flat().map(item => [item.number, item])).values()];
+    // Across milestones, priority:high first, then issue number; the configured order is not a key.
     return items.sort((a, b) => Number(hasLabel(b, 'priority:high')) - Number(hasLabel(a, 'priority:high')) || a.number - b.number);
   };
   const eligible = async (item: Issue) => {
@@ -189,6 +194,7 @@ async function main() {
   // Dry-run neither takes the lock nor creates state, claims, worktrees or CLI sessions.
   if (values['dry-run']) {
     log(`dry-run: ${config.repo}, ${config.agent}, base=${config.base}, autoMerge=${config.autoMerge}`);
+    log(`milestones: ${config.milestones ? config.milestones.join(', ') : '(all)'}`);
     log(`PM: ${config.manager.enabled ? `${config.manager.agent}, interval=${config.manager.intervalSeconds}s, idle=${config.manager.runWhenIdle}, daily limit=${config.manager.maxRunsPerDay}` : 'disabled'}`);
     for (const item of await ready()) {
       log(`#${item.number} ${await eligible(item) ? 'eligible' : 'skip'} ${item.title}`);
@@ -248,7 +254,7 @@ async function main() {
             `- Run: https://github.com/${config.repo}/actions/runs/${id}\n- Commit: \`${run.headSha}\`\n- 試行: ${run.attempt}\n\n` +
             '## 完了条件\n\n- 修正 PR の CI が成功し、失敗したジョブの対象を検証できる。',
           '--label', 'status:ready', '--label', 'priority:high', '--label', 'type:bug',
-          ...(config.milestone ? ['--milestone', config.milestone] : [])])).trim();
+          ...(config.milestones ? ['--milestone', config.milestones[0]!] : [])])).trim();
         number = Number(/\/issues\/(\d+)$/.exec(url)?.[1]);
         if (!Number.isSafeInteger(number) || number < 1) throw new Error(`Cannot read the recovery issue number for run ${id}`);
       }
@@ -349,7 +355,7 @@ async function main() {
         await command(config.manager.agent, managerArgs, {
           onSpawn: pid => { manager.pid = pid; save().catch(error => log(`状態の保存に失敗: ${String(error)}`)); },
           cwd: root, timeoutMs: config.manager.timeoutSeconds * 1000, signal: abort.signal, log: logfile,
-          input: agentInput(config.manager.agent, managerPrompt(config.repo, config.base, config.milestone, config.manager.instructions, join(stateDir, 'manager-latest.md')) + (state.codeWarning ? `\n\n${state.codeWarning}` : '')),
+          input: agentInput(config.manager.agent, managerPrompt(config.repo, config.base, config.milestones?.join('、'), config.manager.instructions, join(stateDir, 'manager-latest.md')) + (state.codeWarning ? `\n\n${state.codeWarning}` : '')),
         });
         const report = await managerReport(logfile);
         const document = `# PM 巡回報告\n\n${new Date().toISOString()} / ${config.manager.agent}\n\n${report}\n`;
@@ -740,7 +746,14 @@ function validateConfig(input: unknown): Config {
   if (typeof config.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(config.repo)) throw new Error('repo must be owner/repository');
   if (!isAgent(config.agent)) throw new Error('agent must be codex, claude, or agy');
   if (typeof config.base !== 'string' || !/^[\w][\w./-]*$/.test(config.base)) throw new Error('Invalid base branch');
-  if (config.milestone !== undefined && (typeof config.milestone !== 'string' || !config.milestone)) throw new Error('Invalid milestone');
+  const milestone = raw.milestone;
+  if (milestone !== undefined) {
+    const list = typeof milestone === 'string' ? [milestone] : milestone;
+    if (!Array.isArray(list) || !list.length || !list.every(item => typeof item === 'string' && item) || new Set(list).size !== list.length)
+      throw new Error('milestone must be a non-empty string or a non-empty array of distinct non-empty strings');
+    config.milestones = list as string[];
+  }
+  delete (config as { milestone?: unknown }).milestone;
   for (const key of ['pollSeconds', 'timeoutSeconds', 'maxAttempts', 'maxTotalAttempts', 'maxRunsPerDay', 'limitWaitSeconds'] as const) {
     if (!Number.isSafeInteger(config[key]) || config[key] < 1) throw new Error(`${key} must be a positive integer`);
   }

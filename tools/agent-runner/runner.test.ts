@@ -25,7 +25,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: Issue[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -99,13 +99,13 @@ if (tool === 'git') {
     if (args[1] === 'list' && args.includes('--search')) {
       out(d.issues.filter(i => value('--search').startsWith('"' + i.title + '"') && i.state === 'OPEN'));
     }
-    else if (args[1] === 'list') out(d.issues.filter(i => has(i, 'status:ready') && i.state === 'OPEN'));
+    else if (args[1] === 'list') out(d.issues.filter(i => has(i, 'status:ready') && i.state === 'OPEN' && (!args.includes('--milestone') || i.milestone?.title === value('--milestone'))));
     else if (args[1] === 'view') out(item);
     else if (args[1] === 'comment') item.comments.push({body: value('--body'), author: { login: 'runner' }, viewerDidAuthor: true});
     else if (args[1] === 'create') {
       const number = Math.max(...d.issues.map(i => i.number), 0) + 1;
       const labels = args.flatMap((arg, i) => arg === '--label' ? [{name: args[i+1]}] : []);
-      d.issues.push({number, title: value('--title'), body: value('--body'), state: 'OPEN', labels, comments: []});
+      d.issues.push({number, title: value('--title'), body: value('--body'), state: 'OPEN', labels, comments: [], ...(args.includes('--milestone') ? {milestone: {title: value('--milestone')}} : {})});
       out('https://github.com/owner/repo/issues/' + number);
     }
     else if (args[1] === 'edit') {
@@ -310,6 +310,42 @@ it('dry-run only reads; excludes other claims and unclosed dependencies', async 
   expect((await f.load()).calls.every(call => !call.some(arg => ['edit', 'comment', 'exec', 'merge'].includes(arg)))).toBe(true);
 });
 
+it('reads ready issues from every configured milestone and keeps the single-string form', async () => {
+  const f = await fixture();
+  await f.update(d => {
+    d.issues[0]!.milestone = { title: 'Stage 1' };
+    d.issues.push({ ...d.issues[0]!, number: 3, title: 'Cross', milestone: { title: 'Cross' } });
+    d.issues.push({ ...d.issues[0]!, number: 5, title: 'Urgent cross', milestone: { title: 'Cross' }, labels: [{ name: 'status:ready' }, { name: 'priority:high' }] });
+    d.issues.push({ ...d.issues[0]!, number: 4, title: 'Other', milestone: { title: 'Other' } });
+  });
+  const listed = (stdout: string) => [...stdout.matchAll(/#(\d+) (?:eligible|skip)/g)].map(match => Number(match[1]));
+
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', milestone: ['Stage 1', 'Cross'] }));
+  const both = (await f.run('--dry-run')).stdout;
+  expect(both).toContain('milestones: Stage 1, Cross');
+  // priority:high first, then issue number; the configured milestone order is not a key.
+  expect(listed(both)).toEqual([5, 3, 7]);
+  expect((await f.load()).calls.filter(call => call[1] === 'issue' && call[2] === 'list').map(call => call[call.indexOf('--milestone') + 1]).sort())
+    .toEqual(['Cross', 'Stage 1']); // Fetched concurrently, so the call order varies.
+
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', milestone: 'Stage 1' }));
+  const single = (await f.run('--dry-run')).stdout;
+  expect(single).toContain('milestones: Stage 1');
+  expect(listed(single)).toEqual([7]);
+
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo' }));
+  const all = (await f.run('--dry-run')).stdout;
+  expect(all).toContain('milestones: (all)');
+  expect(listed(all)).toEqual([5, 3, 4, 7]);
+});
+
+it.each([[[]], [['']], [['A', 'A']], [['A', 1]], [''], [1], [{}]])('rejects milestone %j before starting', async (milestone) => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', milestone }));
+  await expect(f.run('--dry-run')).rejects.toThrow('milestone must be');
+  expect((await f.load()).calls).toEqual([]);
+});
+
 it('does not claim a ready owner task', async () => {
   const f = await fixture();
   await f.update(d => { d.issues[0]!.labels.push({ name: 'owner-task' }); });
@@ -500,6 +536,7 @@ it('requests one failed-job rerun across polls and resumes merges when it succee
 it('queues a persistent base failure and only merges its green repair PR', async () => {
   const f = await fixture();
   await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', milestone: 'Project' }));
+  await f.update(d => { d.issues[0]!.milestone = { title: 'Project' }; });
   await f.run();
   await f.run();
   await f.update(d => {
@@ -513,7 +550,7 @@ it('queues a persistent base failure and only merges its green repair PR', async
   expect(repair).toMatchObject({ state: 'OPEN', labels: [{ name: 'status:ready' }, { name: 'priority:high' }, { name: 'type:bug' }] });
   expect(repair.body).toContain('/actions/runs/42');
   expect(repair.comments[0]?.body).toMatch(/^claim:/); // Visible in the actual ready queue.
-  expect(queued.calls.find(call => call[1] === 'issue' && call[2] === 'create')).toContain('Project');
+  expect(repair.milestone).toEqual({ title: 'Project' });
   expect(queued.issues.find(item => item.number === 6)?.comments).toEqual([]);
   expect(merges(queued.calls)).toHaveLength(0);
 
