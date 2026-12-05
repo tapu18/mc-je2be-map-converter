@@ -148,15 +148,9 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
 
 function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: ExecutionContext): Frame {
   if (ir.macro) return fail("macro requires function arguments");
-  const rejection = executeTargetRejection(ir) ?? entitySelectorNbtRejection(ir);
-  if (rejection) return fail(rejection);
-  for (const step of ir.context) {
-    const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
-    if (rejection) return fail(rejection);
-  }
-  const modifiers = ir.context.map(step => compileModifier(step, state.host, irTextFormat(ir)));
-  // Validate the whole chain before any condition can run a function or write a result.
-  if (modifiers.some(modifier => !modifier)) return fail("unsupported execute step");
+  const prepared = prepareExecute(state.host, ir);
+  if (typeof prepared === "string") return fail(prepared);
+  const modifiers = prepared;
   let branches: ExecuteBranch[] = [{context, stores: []}];
   let failure: Outcome = fail("no execution targets");
   for (const [index, modifier] of modifiers.entries()) {
@@ -199,6 +193,37 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
 }
 
 const fail = (error: string): ExecutionResult => ({success: false, error});
+
+type Modifier = NonNullable<ReturnType<typeof compileModifier>>;
+
+/** The line's static rejection, or its compiled execute modifiers. Validates the whole chain before any condition runs. */
+export function prepareExecute(host: ExecutionHost | undefined, ir: CommandIR): string | readonly Modifier[] {
+  const rejection = executeTargetRejection(ir) ?? entitySelectorNbtRejection(ir);
+  if (rejection) return rejection;
+  for (const step of ir.context) {
+    const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
+    if (rejection) return rejection;
+  }
+  const modifiers = ir.context.map(step => compileModifier(step, host, irTextFormat(ir)));
+  // Validate the whole chain before any condition can run a function or write a result.
+  if (modifiers.some(modifier => !modifier)) return "unsupported execute step";
+  return modifiers as Modifier[];
+}
+
+type TerminalRoute = {kind: "click"} | {kind: "advancement"; command: NonNullable<ReturnType<typeof readAdvancementCommand>>}
+  | {kind: "family"; family: typeof synchronousFamilies[number]} | {kind: "rejected"; error: string} | {kind: "world"};
+
+/** How a terminal other than `return` and `function` runs. Depends only on the line. */
+export function terminalRoute(ir: CommandIR): TerminalRoute {
+  if (clickText(ir)) return {kind: "click"};
+  const advancement = readAdvancementCommand(ir);
+  if (advancement) return {kind: "advancement", command: advancement};
+  const family = synchronousFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
+  if (family) return {kind: "family", family};
+  // Entity NBT has no native BE counterpart: report why instead of delegating it.
+  const rejection = entityNbtRejection(ir) ?? itemCommandRejection(ir);
+  return rejection ? {kind: "rejected", error: rejection.startsWith("unsupported") ? rejection : "unsupported: " + rejection} : {kind: "world"};
+}
 
 function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, context: ExecutionContext): Frame {
   let outcome: Outcome;
@@ -246,14 +271,11 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
       }
     }
   } else {
-    if (clickText(ir)) return yield {kind: "click", ir, context};
-    const advancement = readAdvancementCommand(ir);
-    if (advancement) return yield* advancementRuntime.execute(state, advancement, context);
-    const family = synchronousFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
-    const rejection = family ? undefined : entityNbtRejection(ir) ?? itemCommandRejection(ir);
-    // Entity NBT has no native BE counterpart: report why instead of delegating it.
-    outcome = family ? family.execute(state, ir, context)
-      : rejection ? fail(rejection.startsWith("unsupported") ? rejection : "unsupported: " + rejection)
+    const route = terminalRoute(ir);
+    if (route.kind === "click") return yield {kind: "click", ir, context};
+    if (route.kind === "advancement") return yield* advancementRuntime.execute(state, route.command, context);
+    outcome = route.kind === "family" ? route.family.execute(state, ir, context)
+      : route.kind === "rejected" ? fail(route.error)
       : (yield* executeWorldCommand(state, command, context, ir.source, irGrammarVersion(ir))) ?? fail("unsupported command");
   }
   return outcome;

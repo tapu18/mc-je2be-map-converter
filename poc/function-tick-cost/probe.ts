@@ -78,3 +78,24 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     }, 1);
   } catch (error) { console.error(`TICK_ERROR ${String(error)}`); }
 });
+
+// #648: what one delegated setblock costs with and without the context prefix the host adds.
+system.afterEvents.scriptEventReceive.subscribe(event => {
+  if (event.id !== "je2be:native-cost") return;
+  const {calls} = JSON.parse(event.message) as {calls: number};
+  const dimension = world.getDimension("overworld");
+  const forms = {
+    prefixed: (block: string) => `execute in overworld positioned 0.0 0.0 0.0 rotated 0.0 0.0 anchored feet run setblock 20 -59 0 minecraft:${block}`,
+    plain: (block: string) => `setblock 20 -59 0 minecraft:${block}`,
+  };
+  const results: Record<string, {ms: number; successes: number}> = {};
+  // Two rounds in alternating order, so warm-up does not favour one form.
+  for (const order of [["prefixed", "plain"], ["plain", "prefixed"]] as const) for (const name of order) {
+    let successes = 0;
+    const start = Date.now();
+    for (let i = 0; i < calls; i++) successes += dimension.runCommand(forms[name](i % 2 ? "gold_block" : "iron_block")).successCount;
+    const entry = results[name] ??= {ms: 0, successes: 0};
+    entry.ms += Date.now() - start; entry.successes += successes;
+  }
+  console.warn(`NATIVE_COST ${JSON.stringify({calls: calls * 2, results, block: dimension.getBlock({x: 20, y: -59, z: 0})?.typeId})}`);
+});

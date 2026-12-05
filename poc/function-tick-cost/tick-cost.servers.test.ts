@@ -65,8 +65,14 @@ it("measures converted synthetic tick functions and verifies effects and persist
       } else if (args.path.endsWith("command.ts")) {
         replace("export function executeCommand(", "function measuredExecuteCommand(");
         replace("const failure = beforeNative?.();", "const beforeStart = Date.now(); const failure = beforeNative?.(); costProfile.beforeNativeMs += Date.now() - beforeStart;");
+        replace("export function prepareExecute(", "function measuredPrepareExecute(");
+        replace("export function terminalRoute(", "function measuredTerminalRoute(");
+        contents += '\nexport function prepareExecute(...args: Parameters<typeof measuredPrepareExecute>): ReturnType<typeof measuredPrepareExecute> { const start = Date.now(); try { return measuredPrepareExecute(...args); } finally { costProfile.prepareMs += Date.now() - start; } }';
+        contents += '\nexport function terminalRoute(...args: Parameters<typeof measuredTerminalRoute>): ReturnType<typeof measuredTerminalRoute> { const start = Date.now(); try { return measuredTerminalRoute(...args); } finally { costProfile.routeMs += Date.now() - start; } }';
         contents += '\nexport function executeCommand(...args: Parameters<typeof measuredExecuteCommand>): ReturnType<typeof measuredExecuteCommand> { if (costLimits.extended) args[2] = {...defaultExecutionBudget, branches: 200000}; const start = Date.now(); try { return measuredExecuteCommand(...args); } finally { costProfile.commandMs += Date.now() - start; } }';
       } else {
+        replace("function executeNative(", "function measuredExecuteNative(");
+        contents += '\nfunction executeNative(...args: Parameters<typeof measuredExecuteNative>): ReturnType<typeof measuredExecuteNative> { const start = Date.now(); try { return measuredExecuteNative(...args); } finally { costProfile.executeNativeMs += Date.now() - start; } }';
         replace("const result = source().runCommand(command);", "const commandSource = source(); const start = Date.now(); costProfile.nativeCalls++; let result; try { result = commandSource.runCommand(command); } finally { costProfile.nativeMs += Date.now() - start; }");
       }
       return {contents, loader: "ts"};
@@ -106,7 +112,7 @@ it("measures converted synthetic tick functions and verifies effects and persist
           expect(samples.every(s => s.nativeCalls === lines / 5 && s.selectorCalls === lines / 5 * (1 + 2 * entities))).toBe(true);
         } else expect(verified.coreError).toContain("branch budget exceeded");
         expect(samples.every(s => s.totalMs === s.selectorMs! + s.nativeMs! + s.coreMs! + s.hostMs! + s.commitMs! && s.coreMs! >= 0 && s.hostMs! >= 0)).toBe(true);
-        const metrics = Object.fromEntries(["totalMs", "selectorMs", "nativeMs", "coreMs", "hostMs", "commitMs", "intervalMs"].map(key => [key, stats(samples.map(s => s[key]!))]));
+        const metrics = Object.fromEntries(["totalMs", "selectorMs", "nativeMs", "coreMs", "hostMs", "commitMs", "intervalMs", "beforeNativeMs", "prepareMs", "routeMs", "executeNativeMs"].map(key => [key, stats(samples.map(s => s[key]!))]));
         const run = {id, lines, entities, sampling, startLoad, metrics, samples, verified};
         console.log(JSON.stringify({id, metrics, completed: verified.completed}));
         if (mode === "default") defaultBudget = run;
@@ -115,6 +121,16 @@ it("measures converted synthetic tick functions and verifies effects and persist
           if (recording) writeFileSync(process.env.JE2BE_TICK_COST_OUTPUT!, JSON.stringify(results, null, 2) + "\n");
         }
       }
+    }
+    if (recording) {
+      const offset = bds.log.length;
+      bds.console(`scriptevent je2be:native-cost ${JSON.stringify({calls: 2000})}`);
+      await bds.waitForLog(line => line.includes("NATIVE_COST "), 120000, "native cost");
+      const line = bds.log.slice(offset).find(entry => entry.includes("NATIVE_COST "))!;
+      const nativeCost = JSON.parse(line.slice(line.indexOf("NATIVE_COST ") + 12));
+      expect(nativeCost.results.prefixed.successes).toBe(4000);
+      expect(nativeCost.results.plain.successes).toBe(4000);
+      Object.assign(results, {nativeCost});
     }
     results.warnings = bds.log.filter(line => /\b(?:WARN|ERROR)\].*?(?:watchdog|slow|spike)|\bERROR\].*\[Scripting\]/i.test(line));
     if (process.env.JE2BE_TICK_COST_OUTPUT) writeFileSync(process.env.JE2BE_TICK_COST_OUTPUT, JSON.stringify(results, null, 2) + "\n");
