@@ -11,4 +11,4 @@
 | 同じ修正で区画3（circuits）の門が開き、`exit` が3回の実機テストで一致した | `packages/bridge/src/representative-map/circuits.servers.test.ts`（3回、`BDS baseline circuits: 新しく一致 ["exit"]` を含む） |
 
 配置（`setblock` の書き込み）は Geyser の行のままにしている。
-レバーの配置側（`setblock`・地形変換）で電源が反転する可能性は #710 に記録した（推定）。
+配置側の電源は #710 で調べる。
