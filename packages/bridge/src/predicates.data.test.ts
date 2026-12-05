@@ -17,6 +17,6 @@ it("matches the Java predicate scenario through the Node execution and selection
   for (const [id, lines] of Object.entries(scenario.datapack!.functions)) state.functions.set(id, lines.map(parse));
   executeCommand(state, parse("scoreboard objectives add r dummy"));
   const result = executeCommand(state, parse("function probe:run"));
-  expect(result.success).toBe(true);
+  expect(result).toEqual({success: false, error: "no result"});
   expect(Object.fromEntries(state.scores.objectives.get("r")!)).toEqual(readGolden(scenario)!.state.scores!.r);
 });

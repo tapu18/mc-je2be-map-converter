@@ -211,6 +211,10 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
 }
 
 const fail = (error: string): ExecutionResult => ({success: false, error});
+const NO_RESULT = "no result";
+/** A command that never reported a result, such as a function that ended without `return`. Stores are not written. */
+const noResult = (): ExecutionResult => fail(NO_RESULT);
+export const isNoResult = (outcome: CommandResult): boolean => outcome.success === false && outcome.error === NO_RESULT;
 
 type Modifier = NonNullable<ReturnType<typeof compileModifier>>;
 type Prepared = string | readonly Modifier[];
@@ -278,7 +282,11 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
   if (!command) outcome = fail("missing command");
   else if (command.name === "return") {
     const value = command.nodes[0]?.value;
-    if (command.run) outcome = {...(yield {kind: "command", ir: command.run, depth, context}), returned: true};
+    if (command.run) {
+      const ran = yield {kind: "command", ir: command.run, depth, context};
+      // Java returns failure when the run command produced no result (#468).
+      outcome = isNoResult(ran) ? {success: false, error: "return fail", returned: true} : {...ran, returned: true};
+    }
     else if (value?.kind === "number") outcome = {success: true, result: value.value, returned: true};
     else if (command.nodes[0]?.name === "fail") outcome = {success: false, error: "return fail", returned: true};
     else outcome = fail("unsupported return");
@@ -292,7 +300,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
         const input = readFunctionArguments(ir, state, context);
         if (!input.ok) return fail(input.reason);
         let total = 0;
-        let successes = 0;
+        let results = 0;
         let single: Outcome | undefined;
         for (const name of names) {
           yield {kind: "branch"};
@@ -310,11 +318,14 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
             if (result.returned) { returned = result; break; }
           }
           if (returned && !returned.success && returned.error.startsWith("unsupported")) { single = returned; break; }
-          const result: Outcome = returned ? (returned.success ? {success: true, result: returned.result, explicitReturn: true} : {success: false, error: returned.error, explicitReturn: true}) : {success: true, result: count};
+          // A function that ends without `return` reports no result to its caller (#468).
+          const result: Outcome = returned ? (returned.success ? {success: true, result: returned.result, explicitReturn: true} : {success: false, error: returned.error, explicitReturn: true}) : noResult();
           single = result;
-          if (result.success) { successes++; total += result.result; }
+          if (returned) { results++; if (result.success) total += result.result; }
         }
-        outcome = target.tag ? (single && !single.success && single.error.startsWith("unsupported") ? single : successes ? {success: true, result: total} : fail("function tag failed")) : single ?? fail("unknown function");
+        // A tag of several functions succeeds with the sum when any returned, even by `return fail`; one function reports its own result.
+        outcome = !target.tag || names.length === 1 || (single && !single.success && single.error.startsWith("unsupported")) ? single ?? noResult()
+          : results ? {success: true, result: total} : noResult();
       }
     }
   } else {

@@ -1,0 +1,180 @@
+{
+  "description": "コマンドブロックから return のない関数・関数タグを呼び、後ろの条件付きブロックが動くかを確かめる（#468）。比較として return 1 の関数、return のある関数を含むタグ、return fail の関数も並べる",
+  "setup": [
+    "scoreboard objectives add cb dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "t:none": [
+        "scoreboard players add #runs cb 1"
+      ],
+      "t:none2": [
+        "scoreboard players add #runs2 cb 1"
+      ],
+      "t:ret1": [
+        "return 1"
+      ],
+      "t:fail": [
+        "return fail"
+      ]
+    },
+    "functionTags": {
+      "t:nones": {
+        "values": [
+          "t:none",
+          "t:none2"
+        ]
+      },
+      "t:mixed": {
+        "values": [
+          "t:none",
+          "t:ret1"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:none"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set #after_none cb 1"
+        },
+        {
+          "pos": [
+            4,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function #t:nones"
+        },
+        {
+          "pos": [
+            4,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set #after_nones cb 1"
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function #t:mixed"
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set #after_mixed cb 1"
+        },
+        {
+          "pos": [
+            8,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:ret1"
+        },
+        {
+          "pos": [
+            8,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set #after_ret1 cb 1"
+        },
+        {
+          "pos": [
+            10,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:fail"
+        },
+        {
+          "pos": [
+            10,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set #after_fail cb 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 4 -58 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 8 -58 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 10 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "cb"
+    ]
+  },
+  "requiredObservations": [
+    "scores.cb"
+  ]
+}

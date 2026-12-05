@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
-  advanceScheduledTick, CommandParser, executeCommand, nbtToPlain, RuntimeState, toCommandIR,
+  advanceScheduledTick, CommandParser, executeCommand, isNoResult, nbtToPlain, RuntimeState, toCommandIR,
   type CommandTreeNode, type ExecutionHost,
 } from "@je2be/core";
 import { paths } from "../../bridge/src/paths.ts";
@@ -53,7 +53,8 @@ it.each(["schedule", "schedule-units", "schedule-day", "schedule-restart"])("%s 
     if ("run" in action) run(action.run);
     else if ("ticks" in action) {
       for (let tick = 0; tick < action.ticks; tick++) {
-        for (const {id, result} of advanceScheduledTick(state)) expect(result, id).toMatchObject({success: true});
+        // Scheduled functions that end without `return` complete with no result (#468).
+        for (const {id, result} of advanceScheduledTick(state)) expect(isNoResult(result) || result.success, id).toBe(true);
       }
     } else if ("restart" in action) {
       commitState(properties, state);

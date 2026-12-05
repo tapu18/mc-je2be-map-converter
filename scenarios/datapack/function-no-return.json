@@ -1,0 +1,122 @@
+{
+  "description": "return を通らずに終わった関数・関数タグを run function で呼んだときの結果（#468）。execute store は値を書くか、return run は呼び出し元を終えるか、return のある関数との混在や return fail との混在、入れ子、execute if function、schedule を確かめる。呼ぶ前の値は -1",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "scoreboard players set #single r -1",
+    "scoreboard players set #single_s r -1",
+    "scoreboard players set #tag r -1",
+    "scoreboard players set #tag_s r -1",
+    "scoreboard players set #mixed r -1",
+    "scoreboard players set #mixed_s r -1",
+    "scoreboard players set #mixed_fail r -1",
+    "scoreboard players set #mixed_fail_s r -1",
+    "scoreboard players set #nested r -1",
+    "scoreboard players set #nested_s r -1",
+    "scoreboard players set #outer r -1",
+    "scoreboard players set #outer_s r -1",
+    "scoreboard players set #if r -1",
+    "data modify storage t:noret stored set value -1",
+    "scoreboard players set #only_fail r -1",
+    "scoreboard players set #only_fail_s r -1"
+  ],
+  "datapack": {
+    "functions": {
+      "t:none": [
+        "scoreboard players add #runs r 1"
+      ],
+      "t:none2": [
+        "scoreboard players add #runs2 r 1"
+      ],
+      "t:ret5": [
+        "return 5"
+      ],
+      "t:fail": [
+        "return fail"
+      ],
+      "t:wrap": [
+        "function t:none",
+        "scoreboard players add #wrap r 1"
+      ],
+      "t:outer_run": [
+        "return run function t:none",
+        "scoreboard players set #after_return_run r 1"
+      ],
+      "t:sched": [
+        "scoreboard players add #sched r 1"
+      ]
+    },
+    "functionTags": {
+      "t:nones": {
+        "values": [
+          "t:none",
+          "t:none2"
+        ]
+      },
+      "t:mixed": {
+        "values": [
+          "t:none",
+          "t:ret5"
+        ]
+      },
+      "t:mixed_fail": {
+        "values": [
+          "t:none",
+          "t:fail"
+        ]
+      },
+      "t:only_fail": {
+        "values": [
+          "t:fail"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "execute store result score #single r store success score #single_s r run function t:none"
+    },
+    {
+      "run": "execute store result score #tag r store success score #tag_s r run function #t:nones"
+    },
+    {
+      "run": "execute store result score #mixed r store success score #mixed_s r run function #t:mixed"
+    },
+    {
+      "run": "execute store result score #mixed_fail r store success score #mixed_fail_s r run function #t:mixed_fail"
+    },
+    {
+      "run": "execute store result score #only_fail r store success score #only_fail_s r run function #t:only_fail"
+    },
+    {
+      "run": "execute store result score #nested r store success score #nested_s r run function t:wrap"
+    },
+    {
+      "run": "execute store result score #outer r store success score #outer_s r run function t:outer_run"
+    },
+    {
+      "run": "execute if function t:none run scoreboard players set #if r 1"
+    },
+    {
+      "run": "execute store result storage t:noret stored int 1 run function t:none"
+    },
+    {
+      "run": "schedule function t:sched 1t"
+    },
+    {
+      "ticks": 2
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "storage": [
+      "t:noret"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "storage.t:noret"
+  ]
+}

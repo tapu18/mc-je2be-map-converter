@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { deserialize, serialize } from "node:v8";
 import { expect, it } from "vitest";
 import {
-  advanceScheduledTick, CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand,
+  advanceScheduledTick, CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand, isNoResult,
   MappingLookup, nbt, nbtToPlain, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity,
 } from "@je2be/core";
@@ -249,7 +249,7 @@ it("propagates an unknown native result through function and store without writi
   expect(host.state.scores.get("outcome", "t")).toBeUndefined();
 });
 
-const scenarioIds = ["score-multiple-sources", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions"];
+const scenarioIds = ["score-multiple-sources", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions", "function-no-return"];
 const scenarios = loadScenarios();
 
 const knownDiffs = {
@@ -302,7 +302,17 @@ it.each(scenarioIds)("%s matches the recorded Java state through CommandIR", id 
     if (!("run" in action)) throw new Error("Expected command action");
     const expectedError = id === "calls" ? [undefined, "return fail", undefined, "condition failed"][index]
       : id === "execute-extra" && [11, 19, 20, 22].includes(index) ? "condition failed" : undefined;
-    expect(run(action.run), action.run).toMatchObject(expectedError ? {success: false, error: expectedError} : {success: true});
+    const result = run(action.run);
+    if (id === "function-no-return") {
+      // Java writes no store for a function that ends without `return`, and `return run` of one returns failure (#468).
+      const noResult = {success: false, error: "no result"}, returnFail = {success: false, error: "return fail"};
+      const expected = [noResult, noResult, {success: true, result: 5}, {success: true, result: 0}, returnFail, noResult, returnFail,
+        {success: false, error: "condition failed"}, noResult][index];
+      if (expected) expect(result, action.run).toEqual(expected);
+      continue;
+    }
+    // A function that ends without `return` completes with no result (#468).
+    expect(isNoResult(result) ? {success: true} : result, action.run).toMatchObject(expectedError ? {success: false, error: expectedError} : {success: true});
   }
 
   if (id === "execute-dimension") expect(host.forcedChunks.has(chunkKey(nether, 8, 8))).toBe(true);

@@ -147,7 +147,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
         command: {name: "function", nodes: [{kind: "argument", name: "name", start: 9, end: 9 + id.length,
           value: {kind: "resource", id, tag: false}}]},
       }, {executor: p.id, dimension: "minecraft:overworld", position: [8.5, 80, 8.5], rotation: [0, 0], anchor: "feet"});
-      test(result.status === "executed" && result.core.success, JSON.stringify(result));
+      test(result.status === "executed" && (result.core.success || result.core.error === "no result"), JSON.stringify(result));
     };
     const snap = () => ${JSON.stringify(scoreNames)}.map(name => session.state.scores.get(name, "probe"));
     run("prepare");

@@ -126,7 +126,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   state.scores.addObjective("choice","trigger"); state.scores.set(p.name,"choice",0); state.scores.triggers.get("choice").add(p.name);
   const snapshot = () => responses.push([state.scores.get(p.name,"choice"),state.scores.get(p.name,"clicked"),state.scores.get("#offers","clicked"),dim.getBlock({x:13,y:80,z:8}).typeId === "minecraft:gold_block",dim.getBlock({x:13,y:80,z:8}).typeId === "minecraft:diamond_block"]);
   const call = id => ({source:"function "+id,context:[],command:{name:"function",nodes:[{kind:"argument",name:"name",parser:"minecraft:function",start:9,end:9+id.length,value:{kind:"resource",id,tag:false}}]}});
-  const offer = id => { reply = undefined; const result = runtime.execute(call("probe:offer_"+id)); if (!reply || result.status !== "executed" || !result.core.success) throw Error("offer failed "+JSON.stringify(result)); };
+  const offer = id => { reply = undefined; const result = runtime.execute(call("probe:offer_"+id)); if (!reply || result.status !== "executed" || !(result.core.success || result.core.error === "no result")) throw Error("offer failed "+JSON.stringify(result)); };
   const choose = async (id, move=false) => {offer(id); if(move) p.teleport({x:12.5,y:80,z:8.5}); reply({canceled:false,selection:0}); await system.waitTicks(2); snapshot();};
   await choose("trigger"); await choose("trigger"); await choose("function");
   state.scores.triggers.get("choice").add(p.name);

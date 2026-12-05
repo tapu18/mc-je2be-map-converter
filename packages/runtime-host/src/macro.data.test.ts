@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
-  CommandParser, compileMacroTemplate, deserializeCommandIR, executeCommand, nbtToPlain, normalizeCommandIR, parseSnbt,
+  CommandParser, compileMacroTemplate, deserializeCommandIR, executeCommand, isNoResult, nbtToPlain, normalizeCommandIR, parseSnbt,
   RuntimeState, serializeCommandIR, toCommandIR, type CommandTreeNode, type ExecutionHost, type RuntimeEntity,
 } from "@je2be/core";
 import { paths } from "../../bridge/src/paths.ts";
@@ -57,7 +57,9 @@ it.each(["macro-arguments", "storage-macro"])("%s matches the Java golden states
   }
   for (const action of scenario.actions) {
     if (!("run" in action)) throw Error("unexpected action");
-    expect(run(action.run), action.run).toMatchObject({success: !action.run.includes("{other:1}")});
+    // A function that ends without `return` completes with no result (#468).
+    const result = run(action.run);
+    expect(isNoResult(result) || result.success, action.run).toBe(!action.run.includes("{other:1}"));
   }
   const actual = {
     ...(scenario.observe.scores && {scores: Object.fromEntries(scenario.observe.scores.map(key =>
@@ -100,7 +102,7 @@ it("rejects missing keys and invalid values before any function line runs", () =
   expect(run('function demo:macro {holder:"a b",score:3}')).toMatchObject({success: false});
   expect(run('function demo:macro {holder:"a",score:2147483648L}')).toMatchObject({success: false});
   expect(state.scores.objectives.has("demo")).toBe(false);
-  expect(run('function demo:macro {holder:"a",score:3}')).toMatchObject({success: true});
+  expect(run('function demo:macro {holder:"a",score:3}')).toEqual({success: false, error: "no result"});
   expect(state.scores.get("#a", "demo")).toBe(3);
   expect(diagnostics).toEqual([
     "function demo:macro: missing macro argument 'holder'",
@@ -221,7 +223,7 @@ it("reads function entity arguments through the virtual NBT layer and diagnoses 
     template("$scoreboard players set #$(name) quest $(reward)"),
   ]);
   const run = (command: string) => executeCommand(state, parse(command));
-  expect(run("function m2:bonus with entity @e[type=minecraft:marker,tag=q_board,limit=1] data.quest")).toMatchObject({success: true});
+  expect(run("function m2:bonus with entity @e[type=minecraft:marker,tag=q_board,limit=1] data.quest")).toEqual({success: false, error: "no result"});
   expect(state.scores.get("#bonus", "quest")).toBe(7);
   expect(reads).toEqual(["board.data"]);
   expect(run("function m2:bonus with entity @e[tag=q_board,limit=1]"))
