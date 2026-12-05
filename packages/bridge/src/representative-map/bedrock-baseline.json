@@ -108,7 +108,8 @@
       "bay-6-signal-wrong",
       "bay-6-empty",
       "bay-6-loaded",
-      "bay-6-cleared"
+      "bay-6-cleared",
+      "exit"
     ],
     "unmatched": {
       "bay-1-powered": [420],
@@ -134,8 +135,7 @@
       "bay-6-powered": [420],
       "bay-6-stopped": [420],
       "bay-6-signal-right": [693],
-      "bay-6-repeated": [693],
-      "exit": [693]
+      "bay-6-repeated": [693]
     }
   },
   "entities": {
