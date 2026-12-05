@@ -1,7 +1,7 @@
 // CI の使い捨て checkout でのみ実行する。公式配布情報を記録し、固定版の仮更新を行う。
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { selectBedrockBeta } from "./version-canary-select.ts";
 import { geyserSeriesMismatches } from "./version-series.ts";
 import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
@@ -51,8 +51,17 @@ config.chunker = { ...config.chunker, version: release.tag_name, url: asset.brow
 const pkgPath = "packages/bridge-pack/package.json";
 const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
 const npmVersions: Record<string, { previous: string; latestBeta: string; candidate: string }> = {};
+const runtime = JSON.parse(readFileSync("packages/runtime-host/package.json", "utf8"));
+const stableServer: { pinned: string; latest?: string } = { pinned: runtime.dependencies["@minecraft/server"] };
 for (const name of Object.keys(pkg.dependencies).filter((x) => x.startsWith("@minecraft/"))) {
   const registry = await json(`https://registry.npmjs.org/${encodeURIComponent(name)}`);
+  if (name === "@minecraft/server") {
+    if (!/^\d+\.\d+\.\d+$/.test(stableServer.pinned) || !Object.hasOwn(registry.versions, stableServer.pinned)) {
+      throw new Error(`invalid pinned stable @minecraft/server version: ${stableServer.pinned}`);
+    }
+    // 製品の最低 API 版を保持し、新しい BDS がその版で生成したワールドを起動できるかを試す。
+    stableServer.latest = registry["dist-tags"].latest;
+  }
   // beta の dist-tag は preview を指すこともある。BDS と同じ stable 系列だけを使う。
   const tagged = registry["dist-tags"].beta as string;
   const candidate = selectBedrockBeta(Object.keys(registry.versions as object), bdsVersion, tagged);
@@ -81,15 +90,22 @@ const geyser = {
   // 候補版に対する系列のずれ。空でなければ npm run check も落ちる（tools/version-series.test.ts）。
   seriesMismatches: geyserSeriesMismatches(GEYSER_SOURCE, config),
 };
-writeFileSync(`${out}/versions.json`, JSON.stringify({ previous, candidate: config, npm: npmVersions, geyser }, null, 2) + "\n");
+writeFileSync(`${out}/versions.json`, JSON.stringify({ previous, candidate: config, npm: npmVersions, stableServer, geyser }, null, 2) + "\n");
 writeFileSync("tools/servers.json", JSON.stringify(config, null, 2) + "\n");
 writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
 // manifest の API module version は npm の prerelease suffix を除いたもの。
 const moduleVersion = pkg.dependencies["@minecraft/server"].match(/^(\d+\.\d+\.\d+-beta)/)?.[1];
 if (!moduleVersion) throw new Error("unexpected @minecraft/server version");
-for (const path of ["packages/bridge-pack/pack/manifest.json", "poc/launcher/pack/manifest.json", "poc/tick-order/pack/manifest.json", "poc/dynamic-properties/pack/manifest.json", "poc/repeat-performance/pack/manifest.json", "poc/repeat-density/pack/manifest.json", "poc/runtime-queue/pack/manifest.json"]) {
+const pocManifests = readdirSync("poc", { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .map(entry => `poc/${entry.name}/pack/manifest.json`)
+  .filter(path => existsSync(path));
+for (const path of ["packages/bridge-pack/pack/manifest.json", ...pocManifests]) {
   const manifest = JSON.parse(readFileSync(path, "utf8"));
-  for (const dep of manifest.dependencies ?? []) if (dep.module_name === "@minecraft/server") dep.version = moduleVersion;
+  const dependency = manifest.dependencies?.find((dep: { module_name: string; version: unknown }) =>
+    dep.module_name === "@minecraft/server" && typeof dep.version === "string" && dep.version.endsWith("-beta"));
+  if (!dependency || dependency.version === moduleVersion) continue;
+  dependency.version = moduleVersion;
   writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
 }
-console.log(JSON.stringify({ previous, candidate: config, npm: npmVersions, geyser }, null, 2));
+console.log(JSON.stringify({ previous, candidate: config, npm: npmVersions, stableServer, geyser }, null, 2));

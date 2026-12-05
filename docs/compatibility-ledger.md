@@ -2,6 +2,8 @@
 
 [台帳（JSONL）](compatibility.jsonl) · [族別・方式別の集計と未調査の頻度上位](compatibility-summary.md) · [生成元の版・コーパス集計（JSON）](compatibility-sources.json)
 
+召喚・保存エンティティの状態キー別の判定は [初期状態の対応台帳](entity-initial-state.md) を参照。
+
 ## 対象と行の意味
 
 | 族 | Java 側の正本と項目 |
@@ -29,6 +31,7 @@
 確度は未確認。値の組み合わせ、連鎖、実行成功の検証は #112 で追跡する。
 対応表付きの音・粒子は近似扱い。BDS で成功件数 1 が返ったという実測には架空 ID も含まれるため、各 ID の再生・描画は引き続き未確認。
 エンティティの ID はセレクター書き換えに限る。配置・振る舞いは別途確認が要る。
+音・粒子・エンティティ・効果の実測根拠は、生成器に固定のサーバー版を書かず、`tools/servers.json` の Java・BDS 版を `evidence.scope` に記録する（#585）。これは CI と版上げ手順で `packages/bridge/src/sound-particles.servers.test.ts` と `packages/bridge/src/rewrite.servers.test.ts` が対象版に対して通ることを前提とする。生成器は両テストファイルが存在し対応する検証を含むこと、および `servers/mappings/mappings.json` の revision が `packages/converter/src/geyser-source.ts` の `GEYSER_SOURCE.revision` と一致することを確かめ、満たさない場合は失敗する。
 `runtime` は、Java で記録したシナリオをランタイムがフェイクホスト上で実行し、Java の結果と照合した形に限る（#343）。対象のシナリオと試験は `tools/compatibility-runtime.ts` に列挙する。試験ファイルが存在しないか、シナリオ名を含まなければ生成は失敗する。
 シナリオの各行の `execute` 修飾句と、ランタイム自身が評価する末尾（`function`、`return`、スコア・storage・schedule、ブロック API で書く単純な `setblock`、`run` のない条件）に付ける。フェイクホストのネイティブ実行に任せた末尾（`summon` など）には付けない。マクロの `$` 行は固定の形として数えない。
 確度は実測だが範囲は「フェイクホストでの照合」で、BDS での実行（#200・#102）、他の値と文脈は未確認。
@@ -81,6 +84,41 @@ ID 等の族の「書き換え器の出力行の割合」は、台帳に対応�
 
 1.21.11 で追加された延焼距離は BE の真偽値に対応づけられないため、旧版の `doFireTick` のみ延焼のオン・オフとして変換する。Java のコマンド実行系列の上限と BE の連鎖コマンド上限は、公式仕様に記載された計数対象が異なることから、別の制御と推定した。 [Java 1.21.11](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-11#game-rules) · [Java 1.20.3](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-20-3) · [BE GameRule](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/gamerule?view=minecraft-bedrock-stable)
 
+## scoreboard の評価基準（#385）
+
+JSONL の `command` 行は文法の形ごとに集計する。次の表は `scoreboard objectives add` の基準引数の値別の判定で、2つの文法形に共通する。対象は #385 のコーパス集計で観測した全30表記（465行、14本）。行数は表記別で、併記した表記もそれぞれ数えた。実装は保存済みの対応基準も読み直し、Java で作成したスコアがある場合はその値から加算する。
+
+| コーパスの基準 | 行数 | 方式 | 根拠・制約 |
+| --- | ---: | --- | --- |
+| `dummy` | 409 | native / rewrite / runtime | BE の基準をそのまま使える。表示名の変換・コマンド実行文脈は文法形の判定を参照。 |
+| `deathCount`、`custom:deaths` | 2、1 | runtime | プレイヤーの `entityDie`。 |
+| `minecraft.custom:minecraft.leave_game`、`custom:leave_game` | 4、2 | runtime | `playerLeave`。サーバー停止時の通知と保存の順序は未確認。 |
+| `minecraft.used:minecraft.carrot_on_a_stick`、`minecraft.used:minecraft.warped_fungus_on_a_stick` | 各3 | runtime | `itemUse`。非騎乗での空中使用を比較。騎乗時の消費・操作差は未確認。 |
+| `mined:oak_log`、`mined:iron_ore`、`mined:wheat`、`mined:red_mushroom`、`mined:brown_mushroom` | 各1 | runtime | `playerBreakBlock`。Java でカウントされるモードを選び、鉄鉱石は採取可能なピッケルを要求する。 |
+| `minecraft.used:minecraft.iron_pickaxe`、`used:stone_pickaxe` | 2、1 | approximation | `playerBreakBlock` の破壊直前の装備から採掘を数える。エンティティへの攻撃は対象外。 |
+| `minecraft.custom:play_time`、`minecraft.custom:minecraft.sneak_time` | 1、3 | approximation | オンラインのプレイヤーと `isSneaking` を tick ごとに観測する。両版の姿勢判定と tick 内の更新時点には差があり得る。 |
+| `trigger` | 14 | impossible | 固定版 BDS に Java と同じプレイヤー向け `/trigger` 入力はない。有効化の状態は #446、クリックの代替入力は #416 で追跡する。 |
+| `minecraft.custom:minecraft.bell_ring` | 1 | impossible | 固定版 API に発音したことと発音者を返す鐘イベントがない。ブロックへの操作だけでは、当たった面や別の要因による発音を区別できない。 |
+| `health` | 1 | impossible | `entityHealthChanged` は体力を返す。Java のスコアに含まれる現在の吸収量を返す API は固定版にない。 |
+| `custom:damage_taken` | 1 | impossible | `entityHurt` のダメージだけから Java の軽減・吸収後の値と 1/10 単位の丸めを復元できない。 |
+| `minecraft.used:zombie_spawn_egg` | 1 | impossible | ブロックへの使用とアイテム使用のイベントに分かれる。非消費の使用も含め、生成結果と操作したプレイヤーを対応づける API は固定版にない。 |
+| `minecraft.custom:minecraft.jump` | 1 | impossible | ボタンや `isJumping` は入力を示す。Java が統計に加える離地を表すイベントは固定版にない。 |
+| `minecraft.custom:minecraft.sprint_one_cm`、`minecraft.custom:minecraft.walk_one_cm` | 各2 | impossible | 位置差と姿勢は観測できるが、Java の移動区分、タイミング、丸めで集計した距離は得られない。 |
+| `minecraft.custom:minecraft.crouch_one_cm`、`minecraft.custom:minecraft.walk_on_water_one_cm`、`minecraft.custom:minecraft.walk_under_water_one_cm`、`minecraft.custom:minecraft.swim_one_cm` | 各1 | impossible | Java の接地・水面・水中の排他的な判定と、その移動区分ごとの距離をイベントから復元できない。 |
+| `minecraft.custom:minecraft.fly_one_cm`、`minecraft.custom:minecraft.fall_one_cm` | 各1 | impossible | 位置差から Java の空中移動の統計区分や着地時点の落下距離を復元できない。 |
+
+`impossible` は固定版 API で同じ基準を再現する方式の判定。未対応の基準を追加するコマンドは診断の対象になり、変換前から保存されている目的には既存値のみを移す。Java と BDS の操作の比較は [実機記録](findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md) を参照。
+
+## scoreboard の表示設定（#386）
+
+`objectives setdisplay` の2形は、通常の `sidebar` / `list` の設定・切替・解除をそのまま出力し、`below_name`（旧版の `belowName`）を `belowname` に書き換える。Java 26.3 と BDS 1.26.66.1 で通常3スロットの目的 ID と既存スコアの保持を比較した。画面描画、並び順、旧版での意味はこの比較の対象外。
+
+静的で書式なしの目的表示名、通常3表示スロット、`players display name` の別名は中核に保持し、値・trigger 状態と同じ確定世代へ保存する。目的の表示名は、identity を退避用の目的へ一時保持してから削除・再作成し、スコアとスロットを戻す。Java の保存データ・戻り値・成否との照合、BDS でのエンティティ／オフラインプレイヤーの identity・値の保持と再起動後の復元を実測した。
+
+保持者の別名は中核に保存できるが、BDS の `ScoreboardIdentity.displayName` への代入は拒否される。BE の表示には元の保持者名を使い、台帳では近似とする。動的・書式付きの表示名は未対応として理由を出す。`sidebar.team.*`、hearts、numberformat、displayautoupdate は専用の描画を実装せず省略し、通常の数値表示を残す近似とする。構文拒否だけで全方式が不可能だとは判定していない。PM #564 の範囲に従い、これらの表示書式の実装は完了条件に含めない。画面描画は比較していない。
+
+`players enable` は #446 の Java 正解との中核／BDS 照合を引き継ぐ。表示の再作成・再起動時にも trigger の値と有効化状態を保持する。[初回の直接書き換え実測](findings/05-コマンドの意味の違い/scoreboard-の表示設定-386.md)、[中核と投影の実測](findings/05-コマンドの意味の違い/386-score-display-runtime.md)を参照。
+
 ## 再生成と差分
 
 固定サーバー資材に加え、JDK の `javap` を PATH に用意する。`commands.json` とレジストリに載らないテキスト操作の列挙を、データ生成に使った同じサーバー JAR から取得する。
@@ -106,7 +144,7 @@ npm run ledger:compatibility -- --out "$scratch/generated" \
 ```
 
 Java・BE を更新したら、固定バージョンと対応表を更新して資材のセットアップと実サーバーテストを再実行する。
-出力の `compatibility-diff.json` は、キーの追加・削除と、方式・実装状況・欠落・担当・根拠の前後を一覧にする。
+出力の `compatibility-diff.json` は、キーの追加・削除と、方式・実装状況・欠落・担当・根拠の前後、および `measured` から別の確度へ下がった行（`confidenceDrops`）を一覧にする。`--previous` を指定した再生成で `confidenceDrops` が空でない場合は、`compatibility-diff.json` を書き出したうえでエラー終了する。意図的に確度を下げる場合のみ `--allow-confidence-drop` を指定する。
 頻度の変化は `compatibility-summary.md` と行の `frequency`、入力の差は `compatibility-sources.json` で確認する。
 確認後に `compatibility.jsonl`、`compatibility-summary.md`、`compatibility-sources.json` を `docs/` へ反映する。
 
@@ -121,3 +159,11 @@ Java・BE を更新したら、固定バージョンと対応表を更新して�
 生成器は既定でこのファイルを読み、`--verdicts FILE` で別の入力も指定できる。上書きは集計にも反映する。`compatibility-diff.json` は `--previous` がなくても出力し、`overrides.conflicts` に指定欄ごとの機械判定と上書き値、`overrides.missing` に生成元に存在しないキーの上書き行を残す。根拠の違いも出すため、差分は矛盾の自動判定ではなく確認対象である。消失キーは台帳に追加しない。
 
 `setblock` の文法形は配置時の NBT の種類を区別しない。通常の配置と、看板・書見台・容器などの内容の対応範囲は [ブロックエンティティの調査](research/block-entity-nbt.md#配置時の-nbt)をあわせて参照する。
+
+## clone・fill・setblock のモードの実測（#387）
+
+Java 26.3 / BDS 1.26.66.1 の全121文法形を検査し、通常24形のネイティブ構文と具体的な配置結果を確認した。フィルタ付き clone は BE の引数順に書き換える。`clone move` の重複領域は BDS で移動しないため、静的に分かる重複は拒否し、実行時の原点による場合は警告する。[実機記録](findings/05-コマンドの意味の違い/clone-fill-setblock-387.md) に照合範囲と未比較の性質を記す。通常24形は `native` または `rewrite` とし、基本 setblock も今回の BDS 配置比較を根拠に更新した（実行文脈によってはランタイムを使う）。
+
+残る97形には、strict、ディメンション指定 clone、fill のフィルタと追加モードの組合せがある。BDS に直接渡すと構文エラーになることは実測したが、それだけではランタイムを含めた再現不能の根拠にならない。PM の [#566 の判断](https://github.com/tapu18/mc-je2be-map-converter/issues/566#issuecomment-7362828238) に従い、ランタイムの実装と Java 正解との照合は段階2の [#574](https://github.com/tapu18/mc-je2be-map-converter/issues/574) で追跡する。これらの行は、実測した非対応理由と根拠を上書きに保存し、方式は `uninvestigated`、実装は `unknown` のままとする。実装済みの対応として数えない。
+
+変換レポートは未対応の行を元の関数パス・行番号と理由付きで示す。`packages/bridge/src/block-placement-report.servers.test.ts` は97形それぞれについて、通常行と `execute ... run` 内の行をパックの収集から Markdown 出力まで通して検証する。

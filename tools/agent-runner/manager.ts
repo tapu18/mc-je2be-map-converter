@@ -1,9 +1,11 @@
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { isAgent } from './agent.ts';
+import type { Agent } from './agent.ts';
 
 export interface ManagerConfig {
   enabled: boolean;
-  agent: 'codex' | 'claude';
+  agent: Agent;
   agentArgs: string[];
   intervalSeconds: number;
   runWhenIdle: boolean;
@@ -33,7 +35,7 @@ export function managerConfig(input: unknown): ManagerConfig {
   for (const key of Object.keys(input)) if (!Object.hasOwn(defaults, key)) throw new Error(`Unknown manager key: ${key}`);
   const config = { ...defaults, ...input } as ManagerConfig;
   if (typeof config.enabled !== 'boolean' || typeof config.runWhenIdle !== 'boolean') throw new Error('Invalid manager enabled/runWhenIdle');
-  if (!['codex', 'claude'].includes(config.agent) || !Array.isArray(config.agentArgs) || !config.agentArgs.every(arg => typeof arg === 'string')) throw new Error('Invalid manager agent/agentArgs');
+  if (!isAgent(config.agent) || !Array.isArray(config.agentArgs) || !config.agentArgs.every(arg => typeof arg === 'string')) throw new Error('Invalid manager agent/agentArgs');
   if (typeof config.instructions !== 'string') throw new Error('manager.instructions must be a string');
   for (const key of ['intervalSeconds', 'minIntervalSeconds', 'timeoutSeconds', 'maxRunsPerDay'] as const) {
     if (!Number.isSafeInteger(config[key]) || config[key] < 1) throw new Error(`manager.${key} must be a positive integer`);
@@ -67,8 +69,8 @@ export function managerPrompt(repo: string, base: string, milestone: string | un
 - 前回の報告があれば ${previousReport} を読む。前回に扱った観点と、出した指摘の行方（Issue になったか、どう扱われたか）を確かめる。初回なら直近7日を対象にする。
 
 ## 0. 判断の受付
-- ラベル \`owner-inbox\` の Issue（判断の受付）のコメントのうち、所有者のもので返信がないものを読む。判断の Issue に docs/roles.md の「受け渡し」の形で記録し、所有者の言葉にある判断だけを記録する。記録したら \`needs-approval\` を外し、元のコメントに「記録しました → #番号」と返信する。意味が曖昧なら記録せず、返信で問い直す。
-- 巡回の最後に \`npm run decisions -- --update\` で一覧を更新する。
+- ラベル \`owner-inbox\` の Issue（判断の受付）の本文の「所有者の回答」欄にある未転記の回答と、返信のない所有者のコメントの両方を読む。判断の Issue に docs/roles.md の「受け渡し」の形で記録し、所有者の言葉にある判断だけを記録する。記録したら \`needs-approval\` を外し、コメントで受けた回答には元のコメントに「記録しました → #番号」と返信する。意味が曖昧なら転記やラベル解除をせず、コメントで問い直し、回答欄は残す。
+- 巡回の最後に \`npm run decisions -- --update\` で一覧を再生成する。回答欄以外の本文は自動更新で上書きされる。
 
 ## 1. 基本の整備（短く済ませる）
 - 開いている Issue をページ末尾まで確認し、\`status:*\` が未設定の Issue と \`status:blocked\` の Issue を分類する。\`status:blocked\` の解除だけで済ませず、新しく作られた未分類の仕事も必ず対象にする。
@@ -138,6 +140,7 @@ export async function managerReport(logfile: string): Promise<string> {
     try { event = JSON.parse(line); } catch { continue; }
     if (event?.type === 'item.completed' && event.item?.type === 'agent_message' && typeof event.item.text === 'string') final = event.item.text;
     if (event?.type === 'result' && !event.is_error && typeof event.result === 'string') final = event.result;
+    if (event?.event === 'result' && event.result?.status === 'SUCCESS' && typeof event.result.response === 'string') final = event.result.response;
   }
   if (!final.trim()) throw new Error('PM returned no final report; inspect the log');
   return final;

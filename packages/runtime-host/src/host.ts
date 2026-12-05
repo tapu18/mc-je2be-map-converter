@@ -1,15 +1,25 @@
+import { spawnDisplay } from "./display.ts";
+import { applyEntityInitialState, initialSpawnOptions } from "./entity-initial-state.ts";
+import { spawnInteraction } from "./interaction.ts";
+import { spawnMarker } from "./marker.ts";
+import { rewriteRuntimeNative } from "../../core/src/command/runtime-native.ts";
+import { itemCommands } from "./item-command.ts";
+import { ClickForms, type FormPresenter } from "./click-forms.ts";
+import type { EventCriterion } from "../../core/src/runtime/scores.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
 import { BlockPermutation, DyeColor, GameMode, SignSide, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
-import { holderTarget, onlinePlayers, projectHolder, readScores } from "./holders.ts";
+import { holderTarget, onlinePlayers, projectHolder, readScores, labeledObjective, projectDisplaySlots, readDisplaySlots } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
-import { dimensionId, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type RuntimeEntity } from "../../core/src/runtime/context.ts";
+import { dimensionId, type Block, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type Position, type RuntimeEntity } from "../../core/src/runtime/context.ts";
+import type { BlockReadMappings } from "../../core/src/mappings/mappings.ts";
 import type { SignPlacement } from "../../core/src/features/text/sign.ts";
 import type { CommandResult, ExecutionResult } from "../../core/src/runtime/index.ts";
 import { applyEntityFields, applyTransform, entityMotion, entityRotation, javaUuid, readEntityField } from "./entity-nbt.ts";
-import { blockNbtStore, readBlockNbt } from "./block-nbt.ts";
+import { blockNbtStore, readBlockNbt, virtualBlockNbt } from "./block-nbt.ts";
 import { entityItems } from "./item-nbt.ts";
+import { javaBiomeId } from "./biome.ts";
 
 export type HostError = { kind: "unloaded" | "out-of-bounds" | "absent" | "invalid" | "exception" | "unsupported"; message: string };
 export type HostResult<T> = { ok: true; value: T } | { ok: false; error: HostError };
@@ -74,9 +84,13 @@ export type SessionOptions = {
    * `unsupported command`, which stops the function. Warns once per line. Command-block chains keep their own routing.
    */
   failUndelegated?: boolean;
+  /** Rewrite concrete native terminals that need no external mapping table (#452). */
+  rewriteNative?: boolean;
+  clickForm?: FormPresenter;
   warn?: (message: string) => void;
   itemIds?: readonly (readonly [string, string])[];
   lecternIds?: readonly (readonly [string, string])[];
+  blockStates?: BlockReadMappings;
 };
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
@@ -101,17 +115,23 @@ function nativeNumber(value: number): string {
   return sign + digits.slice(0, point) + "." + digits.slice(point);
 }
 
+/**
+ * BE block writes with only absolute coordinates read nothing from the execution context but its dimension. They run
+ * on that dimension without the `execute` prefix, which costs about three times as much per call in BDS (#648).
+ */
+const contextFreeCommand = (command: string): boolean => /^(?:setblock|fill|clone) [^@~^]*$/.test(command);
+
 function executeNative(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
   const dimension = bedrockDimension(context.dimension);
+  const contextFree = contextFreeCommand(native.command);
   const source = () => {
     if (context.executor === undefined) return world.getDimension(dimension);
     const executor = world.getEntity(context.executor);
     if (!executor?.isValid) throw Error(`executor ${context.executor} is unavailable`);
-    return executor;
+    return contextFree ? world.getDimension(dimension) : executor;
   };
-  const position = context.position.map(nativeNumber).join(" ");
-  const rotation = context.rotation.map(nativeNumber).join(" ");
-  const command = `execute in ${dimension} positioned ${position} rotated ${rotation} anchored ${context.anchor} run ${native.command}`;
+  const command = contextFree ? native.command
+    : `execute in ${dimension} positioned ${context.position.map(nativeNumber).join(" ")} rotated ${context.rotation.map(nativeNumber).join(" ")} anchored ${context.anchor} run ${native.command}`;
   const result = runNative(source, command, native.completion);
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown") return result.value;
@@ -119,6 +139,15 @@ function executeNative(context: ExecutionContext, native: NonNullable<ReturnType
     ? {success: true, result: result.value.successCount}
     : {success: false, error: "native command failed"};
 }
+
+/**
+ * Java terminals that can neither read nor change scoreboard values (#648): block writes, and particles shown to the
+ * default or named viewers. Their BE delegate is a translation of the same line. Delegating one needs no score
+ * projection first; the next projection writes the same final values, and nothing reads BE scores between two
+ * projections in the same synchronous callback.
+ */
+const scoreBlindTerminal = (command: NonNullable<CommandIR["command"]>): boolean => ["setblock", "fill", "clone"].includes(command.name)
+  || command.name === "particle" && !command.nodes.some(node => node.value?.kind === "selector");
 
 function relatedEntities(entity: Entity, relation: EntityRelation): readonly (Entity | undefined)[] {
   switch (relation) {
@@ -129,7 +158,6 @@ function relatedEntities(entity: Entity, relation: EntityRelation): readonly (En
     case "owner": return [entity.getComponent("minecraft:is_tamed")?.tamedToPlayer
       ?? entity.getComponent("minecraft:tameable")?.tamedToPlayer
       ?? entity.getComponent("minecraft:tamemount")?.tamedToPlayer];
-    case "target": return [entity.target];
     case "controller": {
       const rideable = entity.getComponent("minecraft:rideable");
       if (!rideable || rideable.controllingSeat !== 0) return [];
@@ -182,24 +210,118 @@ function placeSign(dimension: string, position: [number, number, number], sign: 
   return placed.value ? {success: true, result: 1} : {success: false, error: "sign placement failed"};
 }
 
-function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, nativeBlockConditions: () => boolean): ExecutionHost {
+function runtimeEntity(entity: Entity, dimension: string, {x, y, z} = entity.location): RuntimeEntity {
+  const {x: pitch, y: yaw} = entityRotation(entity);
+  const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
+  const {center, extent} = entity.getAABB();
+  const boundingBox = {
+    min: [center.x - extent.x, center.y - extent.y, center.z - extent.z] as Position,
+    max: [center.x + extent.x, center.y + extent.y, center.z + extent.z] as Position,
+  };
+  return {id: entity.id, type: javaEntityType(entity.typeId), tags: entity.getTags(),
+    position: [x, y, z], boundingBox, rotation: [yaw, pitch], dimension: dimensionId(dimension),
+    eyeHeight: entity.getHeadLocation().y - y, ...(player && {name: player.name, gamemode: gameModes[player.getGameMode()]})};
+}
+
+function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
   const items = entityItems(options.itemIds ?? []);
+  const executeItem = itemCommands(options.itemIds ?? [], id => world.getDimension(bedrockDimension(id)));
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
+  const readCandidates = (dimension: string, [x, y, z]: Position) => {
+    const result = attempt(() => {
+      const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+      if (!block) return {success: false, error: "block position not loaded"} as const;
+      const id = block.typeId;
+      const observed = block.permutation.getAllStates();
+      const waterlogged = String(block.isWaterlogged);
+      const rows = options.blockStates?.[id]?.filter(([states, , java]) =>
+        (java.waterlogged === undefined || java.waterlogged === waterlogged)
+        && Object.entries(states).every(([key, value]) => observed[key] === value));
+      if (!rows?.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`} as const;
+      const nbt = virtualBlockNbt(block);
+      return rows.map(([, id, states]): Block => ({kind: "block", id, states, tag: false, ...(nbt && {nbt})}));
+    });
+    return result.ok ? result.value : {success: false as const, error: result.error.message};
+  };
   return {
     placeSign,
+    itemCommand: operation => {
+      const result = attempt(() => executeItem(operation));
+      return result.ok ? result.value : {success: false, error: result.error.message};
+    },
+    random: Math.random,
+    entityPredicateFlag: (id, flag) => {
+      const result = attempt(() => {
+        const e = world.getEntity(id);
+        if (!e?.isValid) return undefined;
+        switch (flag) {
+          case "is_on_ground": return e.isOnGround;
+          case "is_on_fire": return !!e.getComponent("minecraft:onfire");
+          case "is_sneaking": return e.isSneaking;
+          case "is_sprinting": return e.isSprinting;
+          case "is_swimming": return e.isSwimming;
+          case "is_baby": return !!e.getComponent("minecraft:is_baby");
+        }
+      });
+      return result.ok ? result.value : undefined;
+    },
     matchBlock: (dimension, [x, y, z], predicate) => {
       const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})
         ?.matches(predicate.id, predicate.states));
       return result.ok ? result.value : undefined;
     },
-    entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities().map(entity => {
-      const {x, y, z} = entity.location;
-      const {x: pitch, y: yaw} = entityRotation(entity);
-      const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
-      return {id: entity.id, type: javaEntityType(entity.typeId), tags: entity.getTags(),
-        position: [x, y, z], rotation: [yaw, pitch], dimension: dimensionId(dimension),
-        eyeHeight: entity.getHeadLocation().y - y, ...(player && {name: player.name, gamemode: gameModes[player.getGameMode()]})};
-    })),
+    summonEntity: (dimension, position, initial) => {
+      const result = attempt(() => {
+        const target = world.getDimension(bedrockDimension(dimension));
+        const before = new Set(target.getEntities().map(entity => entity.id));
+        const [yaw, pitch] = initial.rotation;
+        let entity: Entity;
+        if (initial.state.persistent !== undefined) {
+          entity = target.spawnEntity(`minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(initial.state)});
+        } else {
+          if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}`).successCount) throw Error("summon failed");
+          const created = target.getEntities().filter(entity => !before.has(entity.id)
+            && javaEntityType(entity.typeId) === javaEntityType(`minecraft:${initial.type}`));
+          if (created.length !== 1) throw Error("summon did not create exactly one identifiable entity");
+          entity = created[0]!;
+        }
+        applyEntityInitialState(entity, initial.state);
+        for (const tag of initial.tags) entity.addTag(tag);
+        applyTransform(entity, {rotation: initial.rotation});
+      });
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    summonDisplay: (dimension, [x,y,z], type, initial, textFormat) => {
+      const result = attempt(() => spawnDisplay(bedrockDimension(dimension), {x,y,z}, type, initial, textFormat));
+      if (!result.ok) console.warn("[je2be] display summon failed: " + result.error.message);
+      return result.ok ? {success:true, result:1} : {success:false,error:result.error.message};
+    },
+    summonInteraction: (dimension, [x, y, z], initial) => {
+      const result = attempt(() => spawnInteraction(bedrockDimension(dimension), {x, y, z}, initial));
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    summonMarker: (dimension, [x, y, z], initial) => {
+      const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial));
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities()
+      .map(entity => runtimeEntity(entity, dimension))),
+    entityById: id => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) return undefined;
+        const dimension = entity.dimension;
+        const location = entity.location;
+        if (!dimensions.includes(bedrockDimension(dimension.id))) return undefined;
+        if (!dimension.isChunkLoaded(location)) {
+          // An entity can still be enumerated while its chunk is unloading.
+          const loaded = dimension.getEntities().find(candidate => candidate.id === id);
+          return loaded && runtimeEntity(loaded, dimension.id);
+        }
+        return runtimeEntity(entity, dimension.id, location);
+      });
+      return result.ok ? result.value : undefined;
+    },
     relatedEntities: (id, relation) => {
       const result = attempt(() => {
         const entity = world.getEntity(id);
@@ -268,9 +390,29 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
         return written.ok ? written.value : {success: false, error: written.error.message};
       };
     },
-    // Core block conditions need Java IDs and states, including block entity data.
-    get nativeBlockConditions() { return nativeBlockConditions(); },
-    readBlock: () => undefined,
+    isBlockLoaded: (dimension, [x, y, z]) => {
+      const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z}));
+      return result.ok && result.value !== undefined;
+    },
+    isLoaded: (dimension, [x, , z]) => {
+      const result = attempt(() => {
+        const target = world.getDimension(bedrockDimension(dimension));
+        // Java checks the chunk column even when the condition's Y is outside the build range.
+        return target.isChunkLoaded({x, y: target.heightRange.min, z});
+      });
+      return result.ok && result.value;
+    },
+    readBiome: (dimension, [x, y, z]) => {
+      const result = attempt(() => javaBiomeId(world.getDimension(bedrockDimension(dimension)).getBiome({x, y, z}).id));
+      return result.ok ? result.value : undefined;
+    },
+    get nativeBlockConditions() { return chainCommands() !== undefined; },
+    hasNativeBlockCondition: source => chainCommands()?.has(source) ?? false,
+    readBlockCandidates: readCandidates,
+    readBlock: (dimension, position) => {
+      const candidates = readCandidates(dimension, position);
+      return Array.isArray(candidates) && candidates.length === 1 ? candidates[0] : undefined;
+    },
     placeLectern: (dimension, position, book, keep) => placeLectern(bedrockDimension(dimension), position, book, keep),
     runNative,
     // Script console output reaches the content log, where Java's macro errors would appear in the server log.
@@ -280,8 +422,10 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
 export function readProperty(key: string): HostResult<Property | undefined> { return attempt(() => world.getDynamicProperty(key)); }
 export function writeProperty(key: string, value?: Property): HostResult<void> { return attempt(() => world.setDynamicProperty(key, value)); }
 
-type Scores = Map<string, Map<string, number>>;
-const snapshot = (state: RuntimeState): Scores => new Map([...state.scores.objectives].map(([id, scores]) => [id, new Map(scores)]));
+type Scores = Map<string, Map<string, number>> & {displayNames: Map<string, string>; displaySlots: Map<string, string>};
+const snapshot = (state: RuntimeState): Scores => Object.assign(new Map([...state.scores.objectives].map(([id, scores]) => [id, new Map(scores)])), {
+  displayNames: new Map(state.scores.displayNames), displaySlots: new Map(state.scores.displaySlots),
+});
 const ordered = (values: Iterable<string>): string[] => [...values].sort();
 type Projection = { ok: true } | { ok: false; target: string; error: HostError };
 
@@ -298,13 +442,19 @@ function project(before: Scores, after: Scores, deferred: Set<string>): Projecti
   }
   for (const id of ordered(after.keys())) {
     const scores = after.get(id)!;
-    if (!before.has(id)) {
-      const result = perform(id, () => { world.scoreboard.addObjective(id, id); });
+    const label = after.displayNames.get(id) ?? id;
+    const recreate = !before.has(id) || before.displayNames.get(id) !== label;
+    if (recreate) {
+      const result = perform(id, () => {
+        // A new core objective must not adopt an unmanaged native objective with the same ID.
+        if (!before.has(id) && world.scoreboard.getObjective(id)) throw Error("objective already exists");
+        labeledObjective(id, label);
+      });
       if (!result.ok) return result;
     }
     const previous = before.get(id) ?? new Map<string, number>();
     const changed = [...previous.keys()].filter(holder => !scores.has(holder));
-    for (const holder of scores.keys()) if (previous.get(holder) !== scores.get(holder)) changed.push(holder);
+    for (const holder of scores.keys()) if (recreate || previous.get(holder) !== scores.get(holder)) changed.push(holder);
     for (const holder of ordered(changed)) {
       const result = perform(`${id}/${holder}`, () => {
         const objective = world.scoreboard.getObjective(id);
@@ -316,7 +466,7 @@ function project(before: Scores, after: Scores, deferred: Set<string>): Projecti
       if (!result.ok) return result;
     }
   }
-  return { ok: true };
+  return perform("display slots", () => projectDisplaySlots(after.displaySlots, before.displaySlots));
 }
 
 /** One instance tracks whether a failed projection makes subsequent execution unsafe. */
@@ -339,7 +489,7 @@ export class RuntimeSession {
   constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
     this.state = state;
     const warn = options.warn ?? (message => console.warn(message));
-    state.host ??= executionHost((_command, context, source, origin) => {
+    state.host ??= executionHost((terminal, context, source, origin) => {
       if (this.chainCommands) {
         const command = this.chainCommands.get(source);
         if (command !== undefined) return this.restricted
@@ -349,8 +499,24 @@ export class RuntimeSession {
       }
       const native = resolveNative?.(source);
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
+      if (options.rewriteNative && !this.chainCommands) {
+        const rewritten = rewriteRuntimeNative(terminal, source);
+        if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
+          return this.restricted ? {status: "unknown"} : executeNative(context, {command: rewritten.command, completion: "synchronous"});
+        }
+        const reason = rewritten.status === "invalid" ? rewritten.message : rewritten.issues.map(issue => issue.message).join("; ");
+        return this.undelegated(source, origin, warn, reason);
+      }
       if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
-    }, options, () => this.chainCommands !== undefined);
+    }, options, () => this.chainCommands);
+    const forms = new ClickForms(this, options.clickForm);
+    state.host.showClickText = (ir, context) => {
+      if (this.restricted) {
+        this.queueChain(() => { this.execute(ir, context); });
+        return {success: true, result: 1};
+      }
+      return forms.display(ir, context);
+    };
   }
   get isConsistent(): boolean { return this.consistent; }
   /**
@@ -373,9 +539,10 @@ export class RuntimeSession {
           if (!("status" in result) && !result.success) console.warn(`[je2be] deferred ${pending.source}: ${result.error}`);
         }
         this.pendingNative = [];
-        flush(this.state.scores.objectives);
+        flush(snapshot(this.state));
         this.pendingScores = undefined;
       }
+      readDisplaySlots(this.state);
       const players = onlinePlayers();
       // A player who joined or left changes the holder's BE target: an offline player's own
       // identity cannot be found by name, and a rejoining player's identity holds a stale value.
@@ -408,13 +575,13 @@ export class RuntimeSession {
   }
   halt(): void { this.consistent = false; }
 
-  private undelegated(source: string, origin: FunctionLine | undefined, warn: (message: string) => void): CommandResult {
+  private undelegated(source: string, origin: FunctionLine | undefined, warn: (message: string) => void, reason?: string): CommandResult {
     const key = origin ? `${origin.function}:${origin.line}` : source;
     if (!this.undelegatedLines.has(key)) {
       this.undelegatedLines.add(key);
-      warn(`[je2be] ${origin ? `function ${origin.function} command ${origin.line}` : "command"} fails without a BE command: ${source}`);
+      warn(`[je2be] ${origin ? `function ${origin.function} command ${origin.line}` : "command"} fails without a BE command: ${source}${reason ? ` (${reason})` : ""}`);
     }
-    return {success: false, error: UNDELEGATED};
+    return {success: false, error: reason ? `${UNDELEGATED}: ${reason}` : UNDELEGATED};
   }
 
   deferChainCommand(source: string, command: string, context: ExecutionContext): CommandResult {
@@ -458,6 +625,31 @@ export class RuntimeSession {
     this.pendingScores = snapshot(this.state);
   }
 
+  /** Apply a game event through the same deferred projection used by restricted commands. */
+  recordScoreEvent(holder: string, criteria: readonly EventCriterion[]): void {
+    if (!this.consistent) return;
+    for (const [objective, criterion] of this.state.scores.eventCriteria) {
+      if (!criteria.includes(criterion)) continue;
+      this.beginRestricted();
+      this.state.scores.change(holder, objective, 1);
+    }
+  }
+
+  /** Count one tick of play and sneaking while the player is present. */
+  recordScoreTick(): void {
+    if (!this.consistent) return;
+    let players: Player[] | undefined;
+    for (const [objective, criterion] of this.state.scores.eventCriteria) {
+      if (criterion !== "minecraft.custom:minecraft.play_time" && criterion !== "minecraft.custom:minecraft.sneak_time") continue;
+      players ??= world.getPlayers();
+      for (const player of players) {
+        if (criterion === "minecraft.custom:minecraft.sneak_time" && !player.isSneaking) continue;
+        this.beginRestricted();
+        this.state.scores.change(player.name, objective, 1);
+      }
+    }
+  }
+
   /** Evaluate during a custom command, leaving score projection for the next writable tick. */
   executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>): CommandResult {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
@@ -495,8 +687,9 @@ export class RuntimeSession {
       else this.consistent = false;
       return projection;
     };
-    const core = executeCommand(this.state, ir, undefined, context, () =>
-      flush().ok ? undefined : {success: false, error: "score projection failed before native command"});
+    const core = executeCommand(this.state, ir, undefined, context, request =>
+      request.kind === "native" && scoreBlindTerminal(request.command) || flush().ok ? undefined
+        : {success: false, error: "score projection failed before native command"});
     projection = flush();
     if ("status" in core) this.unknownNative = true;
     return { status: "executed" as const, core, projection };

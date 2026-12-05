@@ -6,40 +6,39 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | advancement_trigger | 58 | uninvestigated 58 | — 行・714 定義 | 0.00% | — | 8 |
 | attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
-| click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 23.26% | 4 |
-| command | 1489 | native 63 / rewrite 169 / runtime 246 / approximation 96 / impossible 7 / uninvestigated 908 | 198030 行・— 定義 | 68.32% | — | 18 |
+| click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 0.00% | 4 |
+| command | 1489 | native 62 / rewrite 170 / runtime 249 / approximation 109 / impossible 7 / uninvestigated 892 | 198030 行・— 定義 | 69.99% | — | 18 |
 | component | 122 | uninvestigated 122 | 1702 行・— 定義 | 0.00% | 0.00% | 12 |
-| effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.54% | 16 |
-| entity | 161 | rewrite 126 / asset 5 / uninvestigated 30 | 8987 行・— 定義 | 31.59% | 7.37% | 17 |
+| effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.88% | 16 |
+| entity | 161 | rewrite 126 / asset 5 / uninvestigated 30 | 8987 行・— 定義 | 42.16% | 9.27% | 17 |
 | game_rule | 59 | native 1 / rewrite 27 / impossible 31 | 181 行・— 定義 | 63.54% | 65.19% | 9 |
-| hover | 3 | uninvestigated 3 | 238 行・— 定義 | 0.00% | 1.26% | 3 |
+| hover | 3 | uninvestigated 3 | 238 行・— 定義 | 0.00% | 0.00% | 3 |
 | loot_condition | 20 | uninvestigated 20 | — 行・271 定義 | 0.00% | — | 6 |
 | loot_entry | 9 | uninvestigated 9 | — 行・618 定義 | 0.00% | — | 7 |
 | loot_function | 42 | uninvestigated 42 | — 行・1170 定義 | 0.00% | — | 5 |
-| particle | 128 | approximation 92 / uninvestigated 36 | 1985 行・— 定義 | 77.93% | 3.63% | 14 |
-| sound | 1991 | approximation 1917 / uninvestigated 74 | 1924 行・— 定義 | 97.25% | 86.12% | 15 |
+| particle | 128 | approximation 92 / uninvestigated 36 | 1985 行・— 定義 | 77.93% | 3.83% | 14 |
+| sound | 1991 | approximation 1917 / uninvestigated 74 | 1924 行・— 定義 | 97.25% | 86.59% | 15 |
 
 | 方式 | 全項目数 |
 | --- | ---: |
-| native | 64 |
-| rewrite | 358 |
-| runtime | 246 |
+| native | 63 |
+| rewrite | 359 |
+| runtime | 249 |
 | asset | 5 |
-| approximation | 2105 |
+| approximation | 2118 |
 | impossible | 42 |
-| uninvestigated | 1350 |
+| uninvestigated | 1334 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
 全 115487 行のうち、版選択不能 5、範囲内で結果が異なる 90、マクロ 3630、構文不受理 2373、パース済みで形が対応づかない 1584。
-形が対応づいた 107805 行で書き換え器が出力したのは 21386 行（19.84%、全入力の 18.52%）。うち警告付き 3342 行。
+形が対応づいた 107805 行で書き換え器が出力したのは 21467 行（19.91%、全入力の 18.59%）。うち警告付き 3306 行。
 
 ## 未調査の頻度上位20件（行数）
 
 | 族 | 項目 | 行数 | 作品数 |
 | --- | --- | ---: | ---: |
 | command | `data modify entity target<minecraft:entity> targetPath<minecraft:nbt_path> merge value value<minecraft:nbt_tag>` | 55584 | 2 |
-| command | `summon entity<minecraft:resource> pos<minecraft:vec3> nbt<minecraft:nbt_compound_tag>` | 3296 | 16 |
 | command | `particle name<minecraft:particle> pos<minecraft:vec3> delta<minecraft:vec3> speed<brigadier:float> count<brigadier:integer> force viewers<minecraft:entity>` | 937 | 6 |
 | command | `particle name<minecraft:particle> pos<minecraft:vec3> delta<minecraft:vec3> speed<brigadier:float> count<brigadier:integer> force` | 501 | 5 |
 | component | `minecraft:custom_model_data` | 341 | 2 |
@@ -58,6 +57,7 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | component | `minecraft:attribute_modifiers` | 88 | 1 |
 | component | `minecraft:written_book_content` | 60 | 4 |
 | command | `execute summon entity<minecraft:resource>` | 56 | 3 |
+| command | `setblock pos<minecraft:block_pos> block<minecraft:block_state> strict` | 54 | 2 |
 
 ## 未調査の頻度上位20件（定義ファイル数）
 

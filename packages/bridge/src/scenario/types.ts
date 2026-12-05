@@ -54,6 +54,9 @@ export interface EditionSteps {
 }
 
 export interface ScenarioDatapack {
+  predicates?: Record<string, unknown>;
+  /** 名前空間:パス → 進捗 JSON。 */
+  advancements?: Record<string, unknown>;
   /** 名前空間:パス → .mcfunction の行（先頭の / なし） */
   functions: Record<string, string[]>;
   /** 名前空間:パス → 関数タグの内容。minecraft:load / minecraft:tick もここに書く */
@@ -82,6 +85,8 @@ export interface Scenario {
   chainRoute?: "native" | "runtime";
   /** BE で実行する内容を変える場合（変換器ができるまでの手書きの対応）。省略時は同じものを実行する */
   bedrock?: EditionSteps;
+  /** Extra observer chunk areas (0..63) in runtime-actions tests; never changes the product world. */
+  loadedDimensions?: ("nether" | "the_end")[];
   /** 変換済みランタイムを起動し、指定 tick の確定世代を観測する */
   bedrockRuntime?: "load-tick" | "actions" | "tick-end";
   /** BE の比較を実行できない理由。テストではスキップになる */
@@ -118,8 +123,11 @@ export interface NormalizedState {
   /** 目的変数 → 参加者 → 値 */
   scores?: Record<string, Record<string, number>>;
   storage?: Record<string, unknown>;
-  /** "x,y,z" → Java 形式のブロック（"minecraft:stone"、"minecraft:oak_stairs[facing=east,half=top]"）。対応がなければ undefined */
-  blocks?: Record<string, string | { unmapped: string }>;
+  /**
+   * "x,y,z" → Java 形式のブロック（"minecraft:stone"、"minecraft:oak_stairs[facing=east,half=top]"）。
+   * BE から一意に戻せなければ unmapped に BE の表記を入れ、同じ BE の状態に戻る Java の状態がわかれば candidates に入れる。
+   */
+  blocks?: Record<string, string | { unmapped: string; candidates?: string[] }>;
   /** "x,y,z" → 看板の行または書見台のページ。内容がなければ null */
   blockText?: Record<string, unknown[] | null>;
   /** "種類 タグ1,タグ2" → 数 */

@@ -1,7 +1,10 @@
+import { readDisplay } from "./display.ts";
+import { isDisplayField, isDisplayType } from "../../core/src/features/entity/display-schema.ts";
+import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { system, world, type Entity } from "@minecraft/server";
 import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
 import type { EntityField, EntityFieldUpdate } from "../../core/src/features/entity_nbt/fields.ts";
-import { nbt, type NbtTag } from "../../core/src/nbt/nbt.ts";
+import { nbt, type NbtTag, type NbtCompound } from "../../core/src/nbt/nbt.ts";
 import type { EntityTransform, Position } from "../../core/src/runtime/context.ts";
 
 export const javaUuidProperty = "je2be:java_uuid";
@@ -99,6 +102,19 @@ export function applyArmorStandInvisibility(entity: Entity, invisible: boolean):
   entity.setDynamicProperty(invisibleProperty, invisible || undefined);
 }
 
+// The generated pack overrides minecraft:armor_stand with these events (pack/entities/armor_stand.json, #513).
+const noGravityProperty = "je2be:armor_stand_no_gravity";
+const armorStandGravityReason = "unsupported entity NBT: NoGravity is implemented for armor stands only";
+
+export function applyArmorStandGravity(entity: Entity, noGravity: boolean): void {
+  if (entity.typeId !== "minecraft:armor_stand") throw Error(armorStandGravityReason);
+  if ((entity.getDynamicProperty(noGravityProperty) === true) === noGravity) return;
+  entity.triggerEvent(noGravity ? "je2be:no_gravity_add" : "je2be:no_gravity_remove");
+  // Java stops a falling stand when NoGravity is set; Bedrock otherwise keeps its velocity.
+  if (noGravity) entity.clearVelocity();
+  entity.setDynamicProperty(noGravityProperty, noGravity || undefined);
+}
+
 
 export function setEntityName(entity: Entity, display: string, stored?: string): void {
   entity.nameTag = display;
@@ -106,7 +122,18 @@ export function setEntityName(entity: Entity, display: string, stored?: string):
 }
 
 export function readEntityField(entity: Entity, key: EntityField): {value?: NbtTag} | {error: string} {
+  if (isDisplayType(entity.typeId) && (isDisplayField(key) || key === "width" || key === "height")) {
+    const value = readDisplay(entity).value.get(key);
+    return value ? {value} : {};
+  }
+  if (isDisplayField(key)) return {};
   switch (key) {
+    case "interaction": case "attack": case "width": case "height": case "response": {
+      const value = entity.typeId === "je2be:interaction" ? readInteraction(entity).value.get(key) : undefined;
+      return value ? {value} : {};
+    }
+    case "data": return entity.typeId === "je2be:marker"
+      ? {value: readMarkerData(entity)} : {error: "data is available for marker entities only"};
     case "CustomName": {
       const display = entity.nameTag;
       const stored = entity.getDynamicProperty(nameProperty);
@@ -125,6 +152,8 @@ export function readEntityField(entity: Entity, key: EntityField): {value?: NbtT
     case "Invisible": return entity.typeId === "minecraft:armor_stand"
       ? {value: nbt.byte(entity.getDynamicProperty(invisibleProperty) === true ? 1 : 0)}
       : {error: armorStandInvisibilityReason};
+    case "NoGravity": if (entity.typeId !== "minecraft:armor_stand") return {error: armorStandGravityReason};
+      return entity.getDynamicProperty(noGravityProperty) === true ? {value: nbt.byte(1)} : {};
     case "Fire": return {value: nbt.short(remainingFire(entity))};
     case "OnGround": return {value: nbt.byte(entity.isOnGround ? 1 : 0)};
   }
@@ -190,19 +219,30 @@ function setFire(entity: Entity, ticks: number): void {
   else fireAdjustments.delete(entity.id);
 }
 
-export function applyEntityFields(entity: Entity, {tags, name, fire, invisible}: EntityFieldUpdate): void {
+export function applyEntityFields(entity: Entity, {tags, name, fire, invisible, noGravity, data, interactionFields}: EntityFieldUpdate): void {
+  if (data && entity.typeId !== "je2be:marker") throw Error("data is available for marker entities only");
+  if (interactionFields && entity.typeId !== "je2be:interaction") throw Error("interaction fields are available for interaction entities only");
+  const beforeInteraction = interactionFields && readInteraction(entity);
+  const beforeData = data && readMarkerData(entity);
   const beforeInvisible = invisible === undefined ? undefined : entity.getDynamicProperty(invisibleProperty) === true;
+  const beforeNoGravity = noGravity === undefined ? undefined : entity.getDynamicProperty(noGravityProperty) === true;
   const beforeTags = tags && entity.getTags();
   const beforeName = name && entity.nameTag;
   const beforeProperty = name && entity.getDynamicProperty(nameProperty);
   const property = name?.component && serializeStorage(nbt.compound({name: name.component, display: nbt.string(name.display)}));
   try {
+    if (interactionFields) writeInteractionFields(entity, interactionFields);
+    if (data) writeMarkerData(entity, data);
     if (tags) setTags(entity, tags);
     if (name) setEntityName(entity, name.display, property);
     if (invisible !== undefined) applyArmorStandInvisibility(entity, invisible);
+    if (noGravity !== undefined) applyArmorStandGravity(entity, noGravity);
     if (fire !== undefined) setFire(entity, fire);
   } catch (error) {
+    if (beforeInteraction) writeInteractionFields(entity, {interaction: null, attack: null, ...Object.fromEntries(beforeInteraction.value)});
+    if (beforeData) writeMarkerData(entity, beforeData);
     if (beforeInvisible !== undefined) applyArmorStandInvisibility(entity, beforeInvisible);
+    if (beforeNoGravity !== undefined) applyArmorStandGravity(entity, beforeNoGravity);
     if (beforeTags) setTags(entity, beforeTags);
     if (beforeName !== undefined) {
       entity.nameTag = beforeName;
@@ -210,4 +250,35 @@ export function applyEntityFields(entity: Entity, {tags, name, fire, invisible}:
     }
     throw error;
   }
+}
+
+// A committed generation keeps large, typed marker compounds across chunk unloads and restarts.
+const markerCommit = "je2be:marker_nbt";
+export function readMarkerData(entity: Entity): NbtCompound {
+  const commit = entity.getDynamicProperty(markerCommit);
+  if (typeof commit !== "string") return nbt.compound({});
+  const {version, generation, chunks} = JSON.parse(commit);
+  if (version !== 1 || (generation !== 0 && generation !== 1) || !Number.isSafeInteger(chunks) || chunks < 1) throw Error("invalid marker NBT commit");
+  let encoded = "";
+  for (let i = 0; i < chunks; i++) {
+    const chunk = entity.getDynamicProperty(`je2be:marker:${generation}:${i}`);
+    if (typeof chunk !== "string") throw Error("missing marker NBT chunk");
+    encoded += chunk;
+  }
+  const data = deserializeStorage(encoded).value.get("data");
+  if (data?.type !== "compound") throw Error("invalid marker data");
+  return data;
+}
+export function writeMarkerData(entity: Entity, data: NbtCompound): void {
+  const previous = entity.getDynamicProperty(markerCommit);
+  const old = typeof previous === "string" ? JSON.parse(previous) : undefined;
+  const generation = old?.generation === 1 ? 0 : 1;
+  const encoded = serializeStorage(nbt.compound({data}));
+  // At most 4 UTF-8 bytes per code point; avoid splitting surrogate pairs.
+  const points = Array.from(encoded);
+  const chunks = [];
+  for (let i = 0; i < points.length; i += 7000) chunks.push(points.slice(i, i + 7000).join(""));
+  chunks.forEach((chunk, i) => entity.setDynamicProperty(`je2be:marker:${generation}:${i}`, chunk));
+  entity.setDynamicProperty(markerCommit, JSON.stringify({version: 1, generation, chunks: chunks.length}));
+  if (old) for (let i = 0; i < old.chunks; i++) entity.setDynamicProperty(`je2be:marker:${old.generation}:${i}`, undefined);
 }

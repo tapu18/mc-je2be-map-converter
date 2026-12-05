@@ -102,9 +102,9 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
     if (reason) return reason;
     if (isEntityField(first.key) && entityFieldPath(first.key, path!.slice(1), true)) return;
   }
-  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible, supported inventory entries and dropped Item";
+  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible and NoGravity, supported inventory entries and dropped Item";
   if (first?.kind !== "key" || !isTransformKey(first.key) || rest.length || (second && second.kind !== "index" && second.kind !== "all")) {
-    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, armor stand Invisible, and supported equipment and inventory paths";
+    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, armor stand Invisible and NoGravity, and supported equipment and inventory paths";
   }
 }
 

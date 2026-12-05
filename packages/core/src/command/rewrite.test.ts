@@ -7,6 +7,7 @@ import { prepareSignPlacement } from "../features/text/sign.ts";
 import { toRawText } from "../features/text/rawtext.ts";
 import { StringReader } from "./reader.ts";
 import { rewriteCommand, rewriteSelector, type RewriteContext } from "./rewrite.ts";
+import { rewriteRuntimeNative } from "./runtime-native.ts";
 import { readSnbtValue } from "./snbt.ts";
 
 const sel = (s: string) => rewriteSelector(readSelector(new StringReader(s)));
@@ -31,7 +32,8 @@ describe("selector rewrite", () => {
     expect(sel("@e[limit=1,sort=random]")).toMatchObject({ ok: false });
     expect(sel("@e[team=red]")).toMatchObject({ ok: false });
     expect(sel("@e[nbt={a:1b}]")).toMatchObject({ ok: false, message: expect.stringContaining("ランタイム") });
-    expect(sel("@e[type=minecraft:marker]")).toMatchObject({ ok: false });
+    expect(sel("@e[type=minecraft:marker]")).toMatchObject({ ok: true, value: "@e[type=je2be:marker]" });
+    expect(sel("@e[type=!marker,tag=probe]")).toMatchObject({ ok: true, value: "@e[type=!je2be:marker,tag=probe]" });
     expect(sel("@e[type=#minecraft:skeletons]")).toMatchObject({ ok: false });
   });
 });
@@ -69,6 +71,11 @@ const tail: Partial<CommandTreeNode> = { redirect: ["execute"] };
 const tree: CommandTreeNode = {
   type: "root",
   children: {
+    forceload: lit({ children: {
+      add: lit({ children: { from: arg("minecraft:column_pos", { executable: true, children: { to: arg("minecraft:column_pos", { executable: true }) } }) } }),
+      remove: lit({ children: { all: lit({ executable: true }), from: arg("minecraft:column_pos", { executable: true, children: { to: arg("minecraft:column_pos", { executable: true }) } }) } }),
+      query: lit({ executable: true, children: { pos: arg("minecraft:column_pos", { executable: true }) } }),
+    } }),
     say: lit({ children: { message: arg("minecraft:message", { executable: true }) } }),
     summon: lit({ children: { entity: arg("minecraft:resource", { executable: true, properties: { registry: "minecraft:entity_type" }, children: {
       pos: arg("minecraft:vec3", { executable: true, children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }),
@@ -189,6 +196,24 @@ describe("command rewrite", () => {
     blockDefaults: (id) => (id === "minecraft:oak_stairs" ? { facing: "east", waterlogged: "false" } : undefined),
   };
   const rw = (c: string) => rewriteCommand(c, ctx);
+
+  it("rewrites absolute forceload ranges and reports limitations", () => {
+    expect(rw("forceload add -1 0 16 31")).toMatchObject({ status: "rewritten", command: "tickingarea add -16 0 0 31 0 31 je2be_fl_n1_p0_p1_p1", issues: [{ severity: "warning" }] });
+    expect(rw("forceload remove 16 31 -1 0")).toMatchObject({ command: "tickingarea remove je2be_fl_n1_p0_p1_p1" });
+    expect(rw("forceload add 1 1")).toMatchObject({ command: "tickingarea add 0 0 0 15 0 15 je2be_fl_p0_p0_p0_p0" });
+    expect(rw("forceload remove 1 1")).toMatchObject({ command: "tickingarea remove je2be_fl_p0_p0_p0_p0" });
+    expect(rw("execute in minecraft:the_nether run forceload add 1 1")).toMatchObject({ command: "execute in nether run tickingarea add 0 0 0 15 0 15 je2be_fl_p0_p0_p0_p0" });
+    expect(rw("forceload remove all")).toMatchObject({ command: "tickingarea remove_all", issues: [{ severity: "warning" }] });
+    expect(rw("forceload add 0 0 159 159")).toMatchObject({ status: "unsupported" });
+    expect(rw("forceload add ~ ~")).toMatchObject({ status: "unsupported" });
+    expect(rw("forceload query")).toMatchObject({ status: "unsupported" });
+    const source = "execute in minecraft:the_nether run forceload add 1 1";
+    const parsed = ctx.parser.parse(source);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    const command = toCommandIR(source, parsed.nodes).command;
+    if (!command) throw new Error("missing command");
+    expect(rewriteRuntimeNative(command, source)).toMatchObject({ command: "tickingarea add 0 0 0 15 0 15 je2be_fl_p0_p0_p0_p0" });
+  });
 
   it("rewrites only the parts that differ and keeps the rest of the text", () => {
     expect(rw("/kill @e[type=minecraft:pig,distance=..5]")).toEqual({ status: "rewritten", command: "kill @e[type=pig,r=5]", issues: [] });

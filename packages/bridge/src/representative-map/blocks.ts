@@ -175,7 +175,13 @@ function room(index: number) {
   const checkpoint = (id: string, positions: Vec3[], text = false): Checkpoint => ({
     id: `${index + 1}-${id}`,
     observe: { scores: ["repr_stage"], blocks: positions.map((from) => ({ from })) },
-    required: ["scores.repr_stage.stage", ...positions.map((pos) => `blocks.${pos.join(",")}`),
+    required: ["scores.repr_stage.stage", ...positions.flatMap((pos) => {
+      const key = `blocks.${pos.join(",")}`;
+      // BE の扉とレバーは Java の全状態に戻せない（#508）。成功条件に要る状態だけを必須にする
+      if (doorPositions.some((d) => d.join() === pos.join())) return [`${key}.half`, `${key}.open`];
+      if (levers.some((l) => l.join() === pos.join())) return [`${key}.powered`];
+      return [key];
+    }),
       ...(text ? [`blockText.${sign.join(",")}`, `blockText.${lectern.join(",")}`] : [])],
     ...(text ? { extra: {
       java: async (server: JavaServer) => {
@@ -222,7 +228,7 @@ function room(index: number) {
     { ticks: 4 },
   ];
 
-  return { setup, functions, commandBlocks, button, start, steps, finish, sign, lectern, bridgePositions, bridge, gatePositions, passagePositions, pattern, doorPositions, pressure };
+  return { setup, functions, commandBlocks, button, start, steps, finish, sign, lectern, levers, bridgePositions, bridge, gatePositions, passagePositions, pattern, doorPositions, pressure };
 }
 
 export const blockRooms = materials.map((_, i) => room(i));

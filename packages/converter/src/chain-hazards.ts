@@ -2,7 +2,7 @@
 // 振り分け（command-chains.ts）の後に、チェーンどうし・比較器との関係から、BE で動きが変わり得る箇所を探す。
 // 直し方は Java 側の修正として書く（#117）。検出は保守的で、実行時に同じ tick に動くかまでは確かめない。
 import {
-  blockAt, blockEntities, child, commandBlockBehind, toCommandIR,
+  blockAt, blockEntities, child, predicateReferences, commandBlockBehind, readAdvancementCommand, toCommandIR,
   type BlockDefaults, type CommandBlockInfo, type CommandIR, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type RuntimeState,
 } from "@je2be/core";
 import type { ChainDecision } from "./command-chains.ts";
@@ -12,7 +12,7 @@ type Pos = [number, number, number];
 export type HazardKind =
   /** ランタイムに回したチェーンの成否を、比較器やチェーンの外の条件付きブロックが読む */
   | "runtime_success_read"
-  /** ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きする */
+  /** 実行フェーズ（BE ネイティブ・即時ランタイム・遅延ランタイム）が違うチェーンが同じ状態を読み書きする */
   | "runtime_native_state"
   /** チャンクをまたぐ独立したリピートチェーンどうしが同じ状態を読み書きする（#18） */
   | "repeat_chunk_state"
@@ -93,7 +93,7 @@ export function chainStateAccesses(
           visited.add(target);
           for (const next of functions.functions.get(target) ?? []) walk(next, target);
         }
-      });
+      }, functions.advancements, functions.predicates);
     walk(ir, undefined);
   }
   return accesses;
@@ -106,6 +106,13 @@ export const accessesConflict = (a: StateAccess, b: StateAccess): boolean =>
 function selectorReads(selector: EntitySelector, add: (state: string, write: boolean, holder?: string) => void) {
   for (const argument of selector.arguments) {
     if (argument.key === "tag" && argument.value.kind === "string" && argument.value.value) add(`tag ${argument.value.value}`, false);
+    if (argument.value.kind === "nbt" && argument.value.value.type === "compound") {
+      const fields = argument.value.value.value;
+      if (fields.has("Item") || fields.has("SelectedItem")) add("items", false);
+    }
+    if (argument.value.kind === "advancements") {
+      for (const id of Object.keys(argument.value.advancements)) add(`advancement ${id}`, false);
+    }
     if (argument.key === "scores" && argument.value.kind === "scores") for (const objective of Object.keys(argument.value.scores)) add(`score ${objective}`, false);
   }
 }
@@ -116,7 +123,8 @@ const wordOf = (node: Nodes[number] | undefined): string | undefined =>
 const named = (nodes: Nodes, name: string) => nodes.find(node => node.kind === "argument" && node.name === name);
 
 /** 1 行のコマンドが読み書きするスコア・タグ・storage。関数呼び出しは `calls` に返す。 */
-export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void): void {
+export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void, advancements?: RuntimeState["advancements"], predicates?: RuntimeState["predicates"]): void {
+  for (const id of predicateReferences(ir)) for (const tag of predicates?.tagReads(id) ?? []) add(`tag ${tag}`, false);
   const all: Nodes = [...ir.context.flatMap(step => step.nodes), ...(ir.command?.nodes ?? [])];
   for (const node of all) if (node.value?.kind === "selector") selectorReads(node.value.selector, add);
   const storage = (nodes: Nodes, write: (node: Nodes[number]) => boolean) => {
@@ -140,14 +148,28 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
         }
       }
       if (head === "data") storage(step.nodes, () => false);
+      if (head === "items") add("items", false);
       if (head === "function" && step.nodes[1]?.value?.kind === "resource") calls(step.nodes[1].value.id, step.nodes[1].value.tag);
     }
   }
   const command = ir.command;
   if (!command) return;
   const nodes = command.nodes;
-  if (command.name === "return" && command.run) return stateAccesses(command.run, add, calls);
+  if (command.name === "give" || command.name === "item" || command.name === "clear") {
+    const max = named(nodes, "maxCount")?.value;
+    add("items", command.name !== "clear" || max?.kind !== "number" || max.value !== 0);
+  }
+  if (command.name === "return" && command.run) return stateAccesses(command.run, add, calls, advancements, predicates);
   if (command.name === "function" && nodes[0]?.value?.kind === "resource") return calls(nodes[0].value.id, nodes[0].value.tag);
+  const advancement = readAdvancementCommand(ir);
+  if (advancement && advancements) {
+    const holder = advancement.target.kind === "name" ? advancement.target.value : undefined;
+    for (const id of advancements.select(advancement.mode, advancement.id)) {
+      add(`advancement ${id}`, true, holder);
+      const reward = advancement.grant && advancements.definitions.get(id)?.reward;
+      if (reward) calls(reward, false);
+    }
+  }
   if (command.name === "scoreboard" && nodes[0]?.name === "players") {
     const sub = nodes[1]?.name;
     const objective = wordOf(named(nodes, "objective"));
@@ -347,9 +369,10 @@ export function detectChainHazards(input: HazardInput): ChainHazard[] {
     }
   };
   const status = (chain: number) => input.chains[chain]!.decision.status;
+  const phase = (chain: number) => status(chain) === "runtime" && input.chains[chain]!.decision.deferred ? "deferred" : status(chain);
   const runtimeOrNative = input.chains.map((_, i) => i).filter(i => status(i) === "runtime" || status(i) === "native");
-  shared("runtime_native_state", runtimeOrNative, (a, b) => status(a) !== status(b),
-    () => "ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きする。同じ tick に動くと、ランタイムの書き込みは次の tick の先頭まで BE に反映されず、読む順序が Java と変わり得る");
+  shared("runtime_native_state", runtimeOrNative, (a, b) => phase(a) !== phase(b),
+    () => "実行フェーズ（BE コマンド・即時ランタイム・tick の最後のランタイム）が異なるチェーンが同じ状態を読み書きする。同じ tick に動くと、実行時期や BE への書き込みの反映時期の違いにより、読む順序が Java と変わり得る");
   const chunk = (chain: number) => { const head = input.chains[chain]!.blocks[0]!; return `${head.dimension} ${head.pos[0] >> 4},${head.pos[2] >> 4}`; };
   const repeats = input.chains.map((_, i) => i).filter(i => input.chains[i]!.blocks[0]!.kind === "repeat");
   shared("repeat_chunk_state", repeats, (a, b) => chunk(a) !== chunk(b),

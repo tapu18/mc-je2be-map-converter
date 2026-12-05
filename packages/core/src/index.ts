@@ -8,6 +8,7 @@ export * from "./mappings/mappings.ts";
 export * from "./command/index.ts";
 
 export * from "./runtime/index.ts";
+export { prepareClickText } from "./features/text/prepare-click.ts";
 export { prepareSignPlacement } from "./features/text/sign.ts";
 
 export * from "./runtime/scores.ts";
@@ -24,6 +25,22 @@ export { entityNbtNeedsWritablePhase } from "./features/entity_nbt/capability.ts
 export type { Block, EntityTransform, ExecutionHost, Heightmap, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { entityTarget, resolvePosition, selectEntities } from "./runtime/context.ts";
 export * from "./runtime/datapacks.ts";
-export { nativeBlockConditionSource, compileModifier, entityConditionRejection, entityStorePathRejection } from "./runtime/execute-steps.ts";
+export { nativeBlockConditionSource, compileModifier, entityConditionRejection, entityStorePathRejection, executeTargetRejection } from "./runtime/execute-steps.ts";
 export * from "./runtime/command-chain.ts";
 export * from "./features/lectern/placement.ts";
+export { readAdvancementDefinition, type AdvancementDefinition } from "./features/advancement/state.ts";
+export { readAdvancementCommand } from "./features/advancement/command.ts";
+
+export * from "./runtime/predicates.ts";
+
+export { setIrTextFormat } from "./command/ir-codec.ts";
+export { itemCommandRejection, itemConditionRejection, itemRuntime } from "./features/item/command.ts";
+
+export { rewriteRuntimeNative } from "./command/runtime-native.ts";
+
+export { interactionSizeEvent } from "./features/entity/interaction.ts";
+
+export * from "./features/entity/initial-state.ts";
+
+export { displayTypes, displayFields, isDisplayType, isDisplayField } from "./features/entity/display-schema.ts";
+export { prepareDisplay, displayWarnings } from "./features/entity/display.ts";

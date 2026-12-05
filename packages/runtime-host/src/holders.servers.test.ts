@@ -1,9 +1,9 @@
 import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { BedrockServer, paths } from "@je2be/bridge";
+import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
 import { buildMcstructure, rewriteNativeCommand, toCommandIR } from "@je2be/core";
-import { loadRewriteContext } from "@je2be/converter";
+import { SCRIPT_API_VERSION, loadRewriteContext } from "@je2be/converter";
 import { writeStructure } from "../../bridge/src/poc-kit.ts";
 import { rewriteResources } from "../../bridge/src/rewrite-resources.ts";
 
@@ -29,7 +29,7 @@ function writePack(pack: string, data: string, probe: string, gametest: boolean)
     format_version: 2,
     header: {name: "holder test", description: "holder probe", uuid: "0b6a3a51-87c4-4d71-9d1e-5d63c2b3f1a7", version: [0, 1, 0], min_engine_version: [1, 26, 60]},
     modules: [{type: "script", language: "javascript", uuid: "5e0d0a8e-3f6c-4c39-a2b4-7f3f3c8c51d2", version: [0, 1, 0], entry: "scripts/probe.js"}],
-    dependencies: [{module_name: "@minecraft/server", version: "2.12.0-beta"}, ...gametest ? [{module_name: "@minecraft/server-gametest", version: "1.0.0-beta"}] : []],
+    dependencies: [{module_name: "@minecraft/server-ui", version: "2.0.0"}, {module_name: "@minecraft/server", version: SCRIPT_API_VERSION}, ...gametest ? [{module_name: "@minecraft/server-gametest", version: "1.0.0-beta"}] : []],
   }));
 }
 /** Core resets entity holders by their runtime holder (the BE entity ID); the probe fills in the ID. */
@@ -244,3 +244,141 @@ world.afterEvents.worldLoad.subscribe(async () => {
     }
   } finally { rmSync(pack, {recursive: true, force: true}); }
 });
+
+it("matches Java player death, leave, stick use and mining criteria in the runtime and Bedrock scoreboard", async () => {
+  const name = "CriteriaBot";
+  const sticks = ["carrot_on_a_stick", "warped_fungus_on_a_stick"];
+  const blocks = ["oak_log", "iron_ore", "wheat", "red_mushroom", "brown_mushroom"];
+  const definitions = [["death", "deathCount"], ["deaths", "custom:deaths"], ["left", "custom:leave_game"],
+    ...sticks.map((item, index) => [`stick${index}`, `minecraft.used:minecraft.${item}`]),
+    ...blocks.map((block, index) => [`mined${index}`, `mined:${block}`]),
+    ["iron_uses", "minecraft.used:minecraft.iron_pickaxe"], ["stone_uses", "used:stone_pickaxe"]];
+  const tickCriteria = [["played", "minecraft.custom:play_time"], ["sneaked", "minecraft.custom:minecraft.sneak_time"]];
+  const adds = [...definitions, ...tickCriteria].map(([id, criterion]) => `scoreboard objectives add ${id} ${criterion}`);
+  const java = await JavaServer.startCarpet();
+  let reference: (number | undefined)[];
+  let initial: [string, [], string][];
+  try {
+    for (const line of adds) expect(await java.exec(line)).toContain("Created new objective");
+    const initialDeath = (await java.dump({scores: true})).scores!.find(objective => objective.objective === "death");
+    expect(initialDeath).toEqual({objective: "death", criterion: "deathCount", scores: []});
+    initial = [[initialDeath!.objective, [], initialDeath!.criterion!]];
+    await java.exec("fill 6 -60 6 11 -60 12 minecraft:stone");
+    await java.spawnFakePlayer(name, [8.5, -59, 8.5]);
+    await java.exec(`gamemode survival ${name}`);
+    for (const [index, item] of sticks.entries()) {
+      expect(await java.exec(`item replace entity ${name} weapon.mainhand with minecraft:${item}`)).toContain("Replaced");
+      await java.rightClickFakePlayer(name, [8.5, -57, 12.5]);
+      await expect.poll(() => java.exec(`scoreboard players list ${name}`)).toContain(`[stick${index}]: 1`);
+    }
+    await java.exec(`item replace entity ${name} weapon.mainhand with minecraft:iron_pickaxe`);
+    for (const [index, block] of blocks.entries()) {
+      if (block === "brown_mushroom") await java.exec(`item replace entity ${name} weapon.mainhand with minecraft:stone_pickaxe`);
+      const target = block === "wheat" ? "8 -59 11" : "8 -58 11";
+      if (block === "wheat") await java.exec("setblock 8 -60 11 minecraft:farmland");
+      if (block.endsWith("_mushroom")) await java.exec("setblock 8 -59 11 minecraft:mycelium");
+      expect(await java.exec(`setblock ${target} minecraft:${block}`)).toContain("Changed the block");
+      const [x, y, z] = target.split(" ").map(Number);
+      const hitHeight = block === "wheat" || block.endsWith("_mushroom") ? 0.08 : 0.5;
+      await java.exec(`player ${name} look at ${x! + 0.5} ${y! + hitHeight} ${z! + 0.5}`);
+      await java.exec(`player ${name} attack continuous`);
+      await expect.poll(() => java.exec(`scoreboard players list ${name}`), {timeout: 7000}).toContain(`[mined${index}]: 1`);
+      await java.exec(`player ${name} stop`);
+    }
+    const tickScores = async () => {
+      const result = await java.exec(`scoreboard players list ${name}`);
+      return tickCriteria.map(([id]) => Number(new RegExp(`\\[${id}\\]: (\\d+)`).exec(result)?.[1] ?? 0));
+    };
+    expect((await tickScores())[1]).toBe(0);
+    await java.exec(`player ${name} sneak`);
+    await expect.poll(async () => (await tickScores())[1]).toBeGreaterThan(0);
+    const [beforePlay, beforeSneak] = await tickScores();
+    await expect.poll(async () => (await tickScores())[1]! - beforeSneak!).toBeGreaterThanOrEqual(10);
+    const [afterPlay, afterSneak] = await tickScores();
+    const playDelta = afterPlay! - beforePlay!;
+    expect(afterSneak! - beforeSneak!).toBe(playDelta);
+    await expect.poll(() => java.exec(`damage ${name} 1000 minecraft:generic_kill`), {timeout: 7000}).toContain("Applied");
+    await expect.poll(() => java.exec(`scoreboard players list ${name}`), {timeout: 5000}).toContain("[deaths]: 1");
+    // Carpet may already have removed the dead player. Ensure one disconnect either way.
+    if ((await java.exec("list")).endsWith(name)) await java.exec(`player ${name} kill`);
+    await expect.poll(() => java.exec(`scoreboard players list ${name}`), {timeout: 5000}).toContain("[left]: 1");
+    const saved = (await java.dump({scores: true})).scores!;
+    reference = definitions.map(([id]) => saved.find(objective => objective.objective === id)?.scores.find(score => score.participant === name)?.score);
+    expect(reference).toEqual(definitions.map(([id]) => id === "iron_uses" ? 4 : 1));
+  } finally { await java.stop(); }
+
+  const pack = mkdtempSync(join(paths.servers, "holder-criteria-"));
+  try {
+    writePack(pack, `export const objectives = ${JSON.stringify(initial)}; export const entities = [];\n`, `
+import { world, system, GameMode, ItemStack } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+import { session, restoreState } from "./main.js";
+world.afterEvents.worldLoad.subscribe(async () => {
+  try {
+    while (!session) await system.waitTicks(1);
+    for (const ir of ${JSON.stringify(adds.slice(1).map(parse))}) {
+      const result = session.execute(ir);
+      if (result.status !== "executed" || !result.projection.ok || !result.core.success) throw Error(JSON.stringify(result));
+    }
+    const name = ${JSON.stringify(name)}, ids = ${JSON.stringify(definitions.map(([id]) => id))};
+    const tickIds = ${JSON.stringify(tickCriteria.map(([id]) => id))};
+    const initial = [...ids, ...tickIds].map(id => session.state.scores.get(name, id));
+    const tickScores = () => tickIds.map(id => session.state.scores.get(name, id) ?? 0);
+    const dimension = world.getDimension("overworld");
+    const player = spawnSimulatedPlayer({dimension, x: 8.5, y: -59, z: 8.5}, name, GameMode.Survival);
+    await system.waitTicks(5);
+    const inventory = player.getComponent("inventory").container;
+    for (const item of ${JSON.stringify(sticks)}) {
+      inventory.setItem(0, new ItemStack(item));
+      if (!player.useItemInSlot(0)) throw Error("could not use " + item);
+      await system.waitTicks(25);
+    }
+    inventory.setItem(0, new ItemStack("iron_pickaxe"));
+    for (const [index, block] of ${JSON.stringify(blocks)}.entries()) {
+      if (block === "brown_mushroom") inventory.setItem(0, new ItemStack("stone_pickaxe"));
+      const location = {x: 8, y: -59, z: 10};
+      const soil = block === "wheat" ? "farmland" : block.endsWith("_mushroom") ? "mycelium" : "stone";
+      dimension.getBlock({...location, y: -60}).setType(soil);
+      dimension.getBlock(location).setType(block);
+      if (!player.breakBlock(location)) throw Error("could not start breaking " + block);
+      for (let ticks = 0; ticks < 120 && session.state.scores.get(name, "mined" + index) === undefined; ticks++) {
+        await system.waitTicks(1);
+      }
+      if (session.state.scores.get(name, "mined" + index) !== 1) throw Error("mining did not count: " + block);
+      player.stopBreakingBlock();
+    }
+    const before = tickScores();
+    if (before[0] <= 0 || before[1] !== 0) throw Error("idle scores: " + JSON.stringify(before));
+    player.isSneaking = true;
+    await system.waitTicks(2);
+    const start = tickScores();
+    await system.waitTicks(10);
+    const active = tickScores().map((score, index) => score - start[index]);
+    player.kill();
+    await system.waitTicks(10);
+    player.disconnect();
+    await system.waitTicks(10);
+    const saved = restoreState({get: key => world.getDynamicProperty(key)});
+    console.warn("CRITERIA_PROBE " + JSON.stringify({
+      initial, active,
+      core: ids.map(id => session.state.scores.get(name, id)),
+      projected: ids.map(id => world.scoreboard.getObjective(id).getScore(name)),
+      persisted: ids.map(id => saved.scores.get(name, id)),
+      criteria: ids.map(id => saved.scores.eventCriteria.get(id)),
+    }));
+  } catch (error) { console.warn("CRITERIA_ERROR " + error + " " + error.stack); }
+});
+`, true);
+    const bds = await BedrockServer.start({behaviorPacks: [pack]});
+    try {
+      const line = await bds.waitForLog(message => /CRITERIA_(PROBE|ERROR) /.test(message), 30_000, "score criteria");
+      if (line.includes("CRITERIA_ERROR ")) throw Error(line);
+      expect(JSON.parse(line.split("CRITERIA_PROBE ")[1]!)).toEqual({
+        initial: [...definitions, ...tickCriteria].map(() => null), active: [10, 10], core: reference, projected: reference, persisted: reference,
+        criteria: ["deathCount", "minecraft.custom:minecraft.deaths", "minecraft.custom:minecraft.leave_game",
+          ...sticks.map(item => `minecraft.used:minecraft.${item}`), ...blocks.map(block => `minecraft.mined:minecraft.${block}`),
+          "minecraft.used:minecraft.iron_pickaxe", "minecraft.used:minecraft.stone_pickaxe"],
+      });
+    } finally { await bds.stop(); }
+  } finally { rmSync(pack, {recursive: true, force: true}); }
+}, 120_000);

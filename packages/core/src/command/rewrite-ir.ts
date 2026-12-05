@@ -1,0 +1,528 @@
+import { itemCommandRejection, itemConditionRejection } from "../features/item/command.ts";
+import { setIrTextFormat } from "./ir-codec.ts";
+// Java のコマンドを BE のコマンドに書き換える（design.md 5.3・5.4、#62）。
+// パースした節の位置を使って、元の文字列のうち変える必要のある部分だけを差し替える。
+// 書き換えられるコマンドの形は COMMANDS と EXECUTE_STEPS に列挙したものだけで、それ以外は unsupported として返す
+// （5.4 では、そのチェーンをランタイムで実行する。ランタイムは M2）。
+//
+// 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
+// 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
+import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, rewriteClone } from "../features/block/rewrite.ts";
+import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
+import { rewriteEffect } from "../features/effect/rewrite.ts";
+import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
+import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
+import { compileSignPlacement } from "../features/text/sign.ts";
+import { rewriteSound } from "../features/sound/rewrite.ts";
+import type { BlockDefaults } from "../java/world.ts";
+import type { MappingLookup } from "../mappings/mappings.ts";
+import type { EntitySelector, Range } from "./arguments.ts";
+import { readSelector } from "./arguments.ts";
+import { bedrockEntityType } from "./bedrock-command-ids.ts";
+import { isEarlierJavaRelease } from "./normalize-command.ts";
+import type { CommandIR, CommandParser, ParsedNode } from "./parser.ts";
+import { plainText, toRawText } from "../features/text/rawtext.ts";
+import { rewriteTextNode, rewriteTitleHead } from "../features/text/rewrite.ts";
+import { CommandSyntaxError, StringReader } from "./reader.ts";
+
+export interface RewriteIRContext {
+  /** Conversion and runtime share options; the IR engine never parses source text. */
+  parser: Pick<CommandParser, "options">;
+  /** 元の文法版。渡す IR は呼び出し側で正規化しておく。 */
+  sourceVersion?: string;
+  mappings: MappingLookup;
+  /** Java のブロックの既定の状態（データ生成の blocks.json）。`setblock ... oak_stairs[facing=east]` の省いた状態を補う */
+  blockDefaults: BlockDefaults;
+}
+
+export interface RewriteIssue {
+  /** unsupported：BE のコマンド1個にできない。warning：書き換えたが、意味や見た目が変わり得る */
+  severity: "unsupported" | "warning";
+  message: string;
+}
+
+export type RewriteResult =
+  /** BE のコマンド。unchanged は元の文字列のまま（先頭の / を除く） */
+  | { status: "rewritten" | "unchanged"; command: string; issues: RewriteIssue[] }
+  | { status: "unsupported"; issues: RewriteIssue[] }
+  /** Java の文法で読めない（Java でも動かない） */
+  | { status: "invalid"; message: string; position: number };
+
+const DIMENSIONS: Record<string, string> = {
+  "minecraft:overworld": "overworld",
+  "minecraft:the_nether": "nether",
+  "minecraft:the_end": "the_end",
+};
+
+/** Java 26.3 の表示場所の名前は below_name（belowName は拒否される。rewrite.servers.test.ts で実測） */
+const SCOREBOARD_SLOTS: Record<string, string> = { list: "list", sidebar: "sidebar", belowName: "belowname", below_name: "belowname" };
+const DAY_MARKERS = new Map([["day", 1000], ["noon", 6000], ["night", 13000], ["midnight", 18000]]);
+
+// ---- セレクタ ----
+
+const num = (n: number): string => String(n);
+
+function formatRange(r: Range): string {
+  if (r.min !== undefined && r.min === r.max) return num(r.min);
+  return `${r.min !== undefined ? num(r.min) : ""}..${r.max !== undefined ? num(r.max) : ""}`;
+}
+
+const quoteIfNeeded = (s: string): string => (/^[A-Za-z0-9_.+-]+$/.test(s) ? s : JSON.stringify(s));
+
+export type SelectorRewrite = { ok: true; value: string; warnings: string[] } | { ok: false; message: string };
+
+/** Java のセレクタを BE の書き方にする */
+export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
+  const out: string[] = [];
+  const warnings: string[] = [];
+  let variable = sel.variable;
+  let limit: number | undefined;
+  let sort: string | undefined;
+  if (variable === "n") {
+    // @n は @e[limit=1,sort=nearest]
+    variable = "e";
+    limit = 1;
+    sort = "nearest";
+  }
+  for (const a of sel.arguments) {
+    const v = a.value;
+    const not = a.negated ? "!" : "";
+    switch (a.key) {
+      case "distance":
+        if (v.kind !== "range") break;
+        if (v.range.min !== undefined) out.push(`rm=${num(v.range.min)}`);
+        if (v.range.max !== undefined) out.push(`r=${num(v.range.max)}`);
+        break;
+      case "x": case "y": case "z": case "dx": case "dy": case "dz":
+        if (v.kind === "number") out.push(`${a.key}=${num(v.value)}`);
+        break;
+      case "limit":
+        if (v.kind === "number") limit = v.value;
+        break;
+      case "sort":
+        if (v.kind === "string") sort = v.value;
+        break;
+      case "type": {
+        if (v.kind !== "resource") break;
+        if (v.tag) return { ok: false, message: `エンティティの種類のタグ（type=#${v.id}）は BE にない` };
+        const be = bedrockEntityType(v.id);
+        if (!be) return { ok: false, message: `BE に対応のないエンティティの種類 ${v.id}` };
+        out.push(`type=${not}${be}`);
+        break;
+      }
+      case "tag":
+        if (v.kind === "string") out.push(`tag=${not}${v.value}`);
+        break;
+      case "name":
+        if (v.kind === "string") out.push(`name=${not}${quoteIfNeeded(v.value)}`);
+        break;
+      case "scores":
+        if (v.kind === "scores") out.push(`scores={${Object.entries(v.scores).map(([k, r]) => `${k}=${formatRange(r)}`).join(",")}}`);
+        break;
+      case "level":
+        if (v.kind !== "range") break;
+        if (v.range.min !== undefined) out.push(`lm=${num(v.range.min)}`);
+        if (v.range.max !== undefined) out.push(`l=${num(v.range.max)}`);
+        break;
+      case "gamemode":
+        if (v.kind === "string") out.push(`m=${not}${v.value}`);
+        break;
+      case "x_rotation":
+      case "y_rotation": {
+        if (v.kind !== "range") break;
+        const k = a.key === "x_rotation" ? "rx" : "ry";
+        if (v.range.min !== undefined) out.push(`${k}m=${num(v.range.min)}`);
+        if (v.range.max !== undefined) out.push(`${k}=${num(v.range.max)}`);
+        break;
+      }
+      case "team":
+        return { ok: false, message: "BE にチームはない（team=）" };
+      case "nbt":
+      case "advancements":
+        return { ok: false, message: `${a.key}= はランタイムで評価する` };
+      case "predicate":
+        return { ok: false, message: `${a.key}= はランタイムで評価する（未実装）` };
+      default:
+        return { ok: false, message: `未対応のセレクタ引数 '${a.key}'` };
+    }
+  }
+  // 並べ方と数：BE の c は近い順（負なら遠い順）で選ぶ
+  if (limit !== undefined) {
+    if (sort === "furthest") out.push(`c=${-limit}`);
+    else if (sort === "random") {
+      if (variable !== "r") return { ok: false, message: "sort=random は @r でしか BE に書けない" };
+      out.push(`c=${limit}`);
+    } else {
+      if (sort === undefined || sort === "arbitrary") {
+        if (variable === "e" || variable === "a") warnings.push(`limit=${limit} の選び方が変わる（Java は読み込み順、BE は近い順）`);
+      }
+      out.push(`c=${limit}`);
+    }
+  } else if (sort !== undefined && sort !== "arbitrary") {
+    warnings.push(`limit のない sort=${sort} を落とした（実行順が変わり得る）`);
+  }
+  return { ok: true, value: out.length ? `@${variable}[${out.join(",")}]` : `@${variable}`, warnings };
+}
+/** 文字列のセレクタ（テキストの selector など）を読んで書き換える。集計（tools/text-components.ts）でも使う */
+export function rewriteSelectorString(s: string): SelectorRewrite {
+  try {
+    const r = new StringReader(s);
+    const sel = readSelector(r);
+    if (r.canRead()) return { ok: false, message: `セレクタの後ろに余分な文字 '${r.remaining()}'` };
+    return rewriteSelector(sel);
+  } catch (e) {
+    if (e instanceof CommandSyntaxError) return { ok: false, message: `セレクタとして読めない: ${e.message}` };
+    throw e;
+  }
+}
+
+// ---- 書き換えの組み立て ----
+
+class Editor {
+  readonly source: string;
+  private readonly edits: { start: number; end: number; text: string }[] = [];
+  readonly issues: RewriteIssue[] = [];
+
+  constructor(source: string) {
+    this.source = source;
+  }
+
+  replace(start: number, end: number, text: string): void {
+    if (this.source.slice(start, end) === text) return;
+    this.edits.push({ start, end, text });
+  }
+
+  /** その範囲がすでに書き換えられているか（コマンドごとの処理が共通の処理より先に書き換えたもの） */
+  touched(start: number, end: number): boolean {
+    return this.edits.some((e) => e.start < end && start < e.end);
+  }
+
+  unsupported(message: string): void {
+    this.issues.push({ severity: "unsupported", message });
+  }
+
+  warn(message: string): void {
+    if (!this.issues.some((i) => i.message === message)) this.issues.push({ severity: "warning", message });
+  }
+
+  get failed(): boolean {
+    return this.issues.some((i) => i.severity === "unsupported");
+  }
+
+  get changed(): boolean {
+    return this.edits.length > 0;
+  }
+
+  result(): string {
+    let out = "";
+    let at = 0;
+    for (const e of [...this.edits].sort((a, b) => a.start - b.start)) {
+      if (e.start < at) throw new Error(`書き換えの範囲が重なった: ${this.source}`);
+      out += this.source.slice(at, e.start) + e.text;
+      at = e.end;
+    }
+    return out + this.source.slice(at);
+  }
+}
+
+/** 文中のセレクタ（`say` の @e[...] など）を書き換える */
+function rewriteMessage(message: string, ed: Editor): string {
+  let out = "";
+  let i = 0;
+  while (i < message.length) {
+    const at = message.indexOf("@", i);
+    if (at < 0) break;
+    // @ の次がセレクタの文字で、その次が語の続きでないものだけをセレクタとみなす
+    if (!/[parsen]/.test(message[at + 1] ?? "") || /[A-Za-z0-9_]/.test(message[at + 2] ?? " ")) {
+      out += message.slice(i, at + 1);
+      i = at + 1;
+      continue;
+    }
+    out += message.slice(i, at);
+    const r = new StringReader(message, at);
+    let sel: EntitySelector;
+    try {
+      sel = readSelector(r);
+    } catch (e) {
+      if (!(e instanceof CommandSyntaxError)) throw e;
+      out += "@";
+      i = at + 1;
+      continue;
+    }
+    const w = rewriteSelector(sel);
+    if (!w.ok) {
+      ed.unsupported(`文中のセレクタ: ${w.message}`);
+      out += message.slice(at, r.cursor);
+    } else {
+      w.warnings.forEach((m) => ed.warn(m));
+      out += w.value;
+    }
+    i = r.cursor;
+  }
+  return out + message.slice(i);
+}
+
+/** 節ごとの共通の書き換え（セレクタ、ブロック、テキスト、ディメンション、時間） */
+function rewriteNode(n: ParsedNode, ctx: RewriteIRContext, ed: Editor): void {
+  const v = n.value;
+  if (!v || ed.touched(n.start, n.end)) return;
+  switch (v.kind) {
+    case "selector": {
+      const r = rewriteSelector(v.selector);
+      if (!r.ok) return ed.unsupported(r.message);
+      r.warnings.forEach((m) => ed.warn(m));
+      ed.replace(n.start, n.end, r.value);
+      return;
+    }
+    case "block": {
+      const text = n.parser === "minecraft:block_predicate" ? rewriteBlockPredicate(v, ctx, ed) : rewriteBlockState(v, ctx, ed);
+      if (text !== undefined) ed.replace(n.start, n.end, text);
+      return;
+    }
+    case "text":
+      return rewriteTextNode(n, v.value, { selector: rewriteSelectorString }, ed);
+    case "time":
+      ed.replace(n.start, n.end, String(v.ticks));
+      return;
+    case "name":
+      // BE は `#a`（execute if score の中）や `$b`（どこでも）を引用符なしでは読めない。引用符で囲めば読める（BDS 1.26.63.1 で実測）
+      if (n.parser === "minecraft:score_holder" && v.value !== "*") ed.replace(n.start, n.end, quoteIfNeeded(v.value));
+      return;
+    case "string":
+      if (n.parser === "minecraft:message") ed.replace(n.start, n.end, rewriteMessage(v.value, ed));
+      return;
+    case "resource":
+      if (n.parser === "minecraft:dimension") {
+        const d = DIMENSIONS[v.id];
+        if (!d) return ed.unsupported(`BE にないディメンション ${v.id}`);
+        ed.replace(n.start, n.end, d);
+      }
+      return;
+    case "item":
+      // give が自分で書き換える。ほかの場所のアイテムは各コマンドで未対応にしている
+      return;
+    default:
+      return;
+  }
+}
+
+const literals = (nodes: ParsedNode[]): string[] => nodes.filter((n) => n.kind === "literal").map((n) => n.name);
+const arg = (nodes: ParsedNode[], name: string): ParsedNode | undefined => nodes.find((n) => n.kind === "argument" && n.name === name);
+
+type CommandHandler = (nodes: ParsedNode[], head: ParsedNode, ctx: RewriteIRContext, ed: Editor, ir: import("./parser.ts").CommandIR) => void;
+
+const ok: CommandHandler = () => {};
+
+const COMMANDS: Record<string, CommandHandler> = {
+  say: ok,
+  forceload: (nodes, head, _ctx, ed) => {
+    const [operation, option] = literals(nodes);
+    if (operation === "query") return ed.unsupported("forceload query は tickingarea で照会できない");
+    if (operation === "remove" && option === "all") {
+      ed.replace(head.start, nodes.at(-1)!.end, "tickingarea remove_all");
+      return ed.warn("remove_all は変換器以外の tickingarea も削除する");
+    }
+    const from = arg(nodes, "from")?.value;
+    const to = arg(nodes, "to")?.value ?? from;
+    if (from?.kind !== "coordinates" || to?.kind !== "coordinates" ||
+        [...from.coordinates, ...to.coordinates].some(c => c.kind !== "absolute")) {
+      return ed.unsupported("相対座標の forceload は領域名を静的に決められない");
+    }
+    const [x1, z1] = from.coordinates.map(c => Math.floor(c.value / 16));
+    const [x2, z2] = to.coordinates.map(c => Math.floor(c.value / 16));
+    if (x1 === undefined || z1 === undefined || x2 === undefined || z2 === undefined) return ed.unsupported("forceload の座標が不正");
+    const [minX, maxX] = [Math.min(x1, x2), Math.max(x1, x2)];
+    const [minZ, maxZ] = [Math.min(z1, z2), Math.max(z1, z2)];
+    if ((maxX - minX + 1) * (maxZ - minZ + 1) >= 100) return ed.unsupported("forceload の範囲は tickingarea の上限（100 チャンク未満）を超える");
+    const name = `je2be_fl_${[minX, minZ, maxX, maxZ].map(n => n < 0 ? `n${-n}` : `p${n}`).join("_")}`;
+    const replacement = operation === "add"
+      ? `tickingarea add ${minX * 16} 0 ${minZ * 16} ${maxX * 16 + 15} 0 ${maxZ * 16 + 15} ${name}`
+      : `tickingarea remove ${name}`;
+    ed.replace(head.start, nodes.at(-1)!.end, replacement);
+    ed.warn("tickingarea は最大10領域。重複や部分解除は Java の forceload と異なる");
+  },
+  tellraw: ok,
+  summon: (nodes, _head, _ctx, ed) => rewriteSummon(nodes, ed),
+  kill: (nodes, _head, _ctx, ed) => rewriteKill(nodes, ed),
+  tag: (nodes, _head, _ctx, ed) => rewriteTag(nodes, ed),
+  title: (nodes, head, _ctx, ed) => rewriteTitleHead(literals(nodes)[0], head, ed),
+  teleport: (nodes, _head, _ctx, ed) => rewriteTeleport(nodes, ed),
+  setblock: (nodes, _head, ctx, ed, ir) => rewriteSetblock(nodes, ctx, ed, ir),
+  fill: (nodes, _head, _ctx, ed) => rewriteFill(nodes, ed),
+  clone: (nodes, _head, ctx, ed) => rewriteClone(nodes, ctx, ed),
+  playsound: (_nodes, _head, ctx, ed, ir) => {
+    rewriteSound(ir, (id) => ctx.mappings.sound(id), ed);
+  },
+  particle: (nodes, _head, ctx, ed) => {
+    const name = arg(nodes, "name");
+    if (name?.value?.kind !== "particle") return;
+    const id = ctx.mappings.particle(name.value.id);
+    if (!id) ed.unsupported(`BE に対応のないパーティクル ${name.value.id}`);
+    const pos = arg(nodes, "pos");
+    const delta = arg(nodes, "delta")?.value;
+    const speed = arg(nodes, "speed")?.value;
+    const count = arg(nodes, "count")?.value;
+    const unsupported = [
+      name.value.options && "粒子のオプション（色や種類など）",
+      delta?.kind === "coordinates" && delta.coordinates.some((c) => c.kind !== "absolute" || c.value !== 0) && "拡散・方向（delta）",
+      speed?.kind === "number" && speed.value !== 0 && "速度（speed）",
+      count?.kind === "number" && count.value > 1 && `個数（count=${count.value}）`,
+      literals(nodes).includes("force") && "表示範囲（force）",
+      arg(nodes, "viewers") && "表示対象（viewers）",
+    ].filter(Boolean);
+    if (unsupported.length) ed.unsupported(`BE の particle で指定できない引数：${unsupported.join("、")}`);
+    if (!id || unsupported.length) return;
+    const position = pos ? ed.source.slice(pos.start, pos.end) : "~ ~ ~";
+    ed.replace(name.start, nodes.at(-1)!.end, `${id} ${position}`);
+    ed.warn("BE のパーティクルはエミッターを使うため、粒子の数や見た目が変わり得る");
+  },
+  clear: (nodes, head, ctx, ed) => rewriteClear(nodes, head, ctx.mappings, ed),
+  experience: (nodes, head, _ctx, ed) => rewriteExperience(nodes, head, ed),
+  spawnpoint: (nodes, head, _ctx, ed) => rewriteSpawn(nodes, head, ed),
+  setworldspawn: (nodes, head, _ctx, ed) => rewriteSpawn(nodes, head, ed),
+  effect: (nodes, head, _ctx, ed) => rewriteEffect(nodes, head, ed),
+  gamemode: ok,
+  time: (nodes, _head, ctx, ed) => {
+    const [sub, option] = literals(nodes);
+    if (sub === "add" || (sub === "query" && ["time", "gametime", "day", "daytime"].includes(option ?? ""))) return;
+    if (sub === "set") {
+      if (arg(nodes, "time")) return;
+      const timemarker = arg(nodes, "timemarker");
+      const marker = timemarker?.value;
+      // 旧 Java の day などは絶対時刻。BE のマーカーは次に来る該当時刻へ進める。
+      if (timemarker && marker?.kind === "resource" && marker.id.startsWith("minecraft:")) {
+        const ticks = DAY_MARKERS.get(marker.id.slice("minecraft:".length));
+        if (ticks !== undefined) {
+          const version = ctx.sourceVersion ?? ctx.parser.options.version;
+          if (version && isEarlierJavaRelease(version, "26.1")) ed.replace(timemarker.start, timemarker.end, String(ticks));
+          return;
+        }
+      }
+      const legacyTicks = DAY_MARKERS.get(option ?? "");
+      if (legacyTicks !== undefined) {
+        const literal = nodes[1]!;
+        return ed.replace(literal.start, literal.end, String(legacyTicks));
+      }
+    }
+    ed.unsupported("BE に直接対応する時刻の操作がない");
+  },
+  weather: (nodes, _head, _ctx, ed) => {
+    const duration = arg(nodes, "duration");
+    if (duration?.value?.kind !== "time") {
+      return ed.warn("weather の継続時間の既定値は BE に従う");
+    }
+    ed.replace(duration.start, duration.end, String(duration.value.ticks));
+  },
+  difficulty: (nodes, _head, _ctx, ed) => {
+    if (!nodes.length) ed.unsupported("BE の difficulty は難易度を指定する必要がある");
+  },
+  gamerule: (nodes, _head, _ctx, ed) => rewriteGameRule(nodes, ed),
+  scoreboard: (nodes, _head, _ctx, ed) => {
+    const [group, sub] = literals(nodes);
+    if (group === "objectives") {
+      if (sub === "add") {
+        const criteria = arg(nodes, "criteria");
+        if (criteria?.value?.kind === "word" && criteria.value.value !== "dummy") {
+          ed.unsupported(`評価基準 ${criteria.value.value} は BE にない（dummy だけ）`);
+        }
+        const display = arg(nodes, "displayName");
+        if (display?.value?.kind === "text") {
+          const r = toRawText(display.value.value, { selector: rewriteSelectorString });
+          const plain = r.issues.some((i) => i.severity === "unsupported") ? undefined : plainText(r.rawtext);
+          // 表示名の書き換えは共通の処理（rawtext）を上書きする
+          if (plain !== undefined) ed.replace(display.start, display.end, JSON.stringify(plain));
+          else {
+            ed.warn("書式つきの表示名は BE に書けないため落とした");
+            const prev = criteria ?? display;
+            ed.replace(prev === display ? display.start : prev.end, display.end, "");
+          }
+        }
+      } else if (sub === "setdisplay") {
+        const slot = arg(nodes, "slot");
+        const name = slot?.value?.kind === "word" ? slot.value.value : "";
+        const be = SCOREBOARD_SLOTS[name];
+        if (!be) ed.unsupported(`表示場所 ${name} は BE にない`);
+        else if (slot) ed.replace(slot.start, slot.end, be);
+      } else if (sub === "modify") ed.unsupported("scoreboard objectives modify は BE にない。静的な表示名はランタイムで目的を再作成し、hearts・数値書式・自動表示名更新は省略する (#386)");
+      else if (sub !== "remove" && sub !== "list") ed.unsupported(`scoreboard objectives ${sub} は BE にない`);
+    } else if (group === "players") {
+      if (sub === "operation") {
+        const op = arg(nodes, "operation");
+        if (op?.value?.kind === "word" && (op.value.value === "/=" || op.value.value === "%=")) {
+          ed.warn(`${op.value.value} は負の数で Java と結果が違う（docs/findings.md）`);
+        }
+      } else if (sub === "display") {
+        ed.warn("保持者ごとの別名は中核に保持するが、BE の identity 表示名へは投影できない。表示には元の保持者名を使う。数値書式は省略する (#386)");
+        ed.unsupported("scoreboard players display は BE にない (#386)");
+      } else if (!["set", "add", "remove", "reset", "list"].includes(sub ?? "")) ed.unsupported(`scoreboard players ${sub} は BE にない`);
+    }
+  },
+  item: (_nodes, _head, _ctx, ed) => ed.unsupported("item replace のスロット操作にはランタイムが必要"),
+  give: (nodes, _head, ctx, ed) => {
+    const item = arg(nodes, "item");
+    const count = arg(nodes, "count");
+    if (item?.value?.kind !== "item") return;
+    if (item.value.components.length) return ed.unsupported("コンポーネント付きの give にはランタイムが必要");
+    const m = ctx.mappings.item(item.value.id);
+    if (m.status !== "mapped") return ed.unsupported(`BE に対応のないアイテム ${item.value.id}`);
+    const n = count?.value?.kind === "number" ? count.value.value : 1;
+    const data = m.target.data ?? 0;
+    // BE は give <対象> <アイテム> [数] [データ値]。ID が同じでデータ値がなければ元のまま
+    if (m.target.bedrockId === item.value.id && !data) return;
+    ed.replace(item.start, count?.end ?? item.end, `${m.target.bedrockId}${data || count ? ` ${n}` : ""}${data ? ` ${data}` : ""}`);
+  },
+};
+COMMANDS["xp"] = COMMANDS["experience"]!;
+COMMANDS["tp"] = COMMANDS["teleport"]!;
+
+/** execute のサブコマンドのうち、BE にもあるもの */
+function checkExecuteStep(kind: string, nodes: ParsedNode[], ed: Editor): void {
+  const first = nodes[0];
+  switch (kind) {
+    case "as": case "at": case "rotated": case "facing": case "anchored": case "align": case "in":
+      return;
+    case "positioned":
+      if (first?.kind === "literal" && first.name === "over") ed.unsupported("execute positioned over は BE にない");
+      return;
+    case "if":
+    case "unless": {
+      const what = first?.name ?? "";
+      if (what === "items") ed.unsupported(itemConditionRejection(nodes) ?? "execute items の照合にはランタイムが必要");
+      else if (!["score", "entity", "block", "blocks"].includes(what)) ed.unsupported(`execute ${kind} ${what} は BE にない（ランタイムで評価する。未実装）`);
+      return;
+    }
+    default:
+      ed.unsupported(`execute ${kind} は BE コマンドに変換できない`);
+  }
+}
+
+export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext, start: number): RewriteResult {
+  const ed = new Editor(ir.source);
+  setIrTextFormat(ir, ctx.parser.options.textFormat);
+  const item = itemCommandRejection(ir, ctx.mappings);
+  if (item) return {status: "unsupported", issues: [{severity: "unsupported", message: item}]};
+  const sign = compileSignPlacement(ir.command, ctx);
+  if (sign) {
+    if ("reason" in sign) ed.unsupported(sign.reason);
+    else {
+      ed.unsupported("看板の文の配置にはランタイムが必要");
+      sign.warnings.forEach(warning => ed.warn(warning));
+    }
+    return { status: "unsupported", issues: ed.issues };
+  }
+  for (const step of ir.context) checkExecuteStep(step.kind, step.nodes, ed);
+  if (ir.command) {
+    const handler = Object.hasOwn(COMMANDS, ir.command.name) ? COMMANDS[ir.command.name] : undefined;
+    if (!handler) ed.unsupported(`${ir.command.name} の書き換えは未対応`);
+    else {
+      if (!ed.failed) handler(ir.command.nodes, head, ctx, ed, ir);
+    }
+  }
+  if (ed.failed) return { status: "unsupported", issues: ed.issues };
+  for (const step of ir.context) for (const node of step.nodes) rewriteNode(node, ctx, ed);
+  for (const node of ir.command?.nodes ?? []) rewriteNode(node, ctx, ed);
+  if (ed.failed) return { status: "unsupported", issues: ed.issues };
+  let command = ed.result().slice(start);
+  if (command.startsWith("/")) command = command.slice(1);
+  return { status: ed.changed ? "rewritten" : "unchanged", command, issues: ed.issues };
+}

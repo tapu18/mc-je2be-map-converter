@@ -4,13 +4,14 @@ import type { NbtTag } from "@je2be/core";
 import { nbtToPlain } from "@je2be/core";
 import { javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
-import { buildConvertedWorld } from "./run.ts";
+import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "../simulated-player.ts";
+import { observeBedrock, buildConvertedWorld } from "./run.ts";
 import type { NormalizedState, Scenario } from "./types.ts";
 
 const SNAPSHOT = "JE2BE_LOAD_TICK ";
 type Snapshot = { scores: NonNullable<NormalizedState["scores"]>; storage: Record<string, NbtTag> };
 /** Diagnostics that leave a function out. Lines without a BE command stay bundled and fail at run time (#353, #354). */
-const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite differs across grammar versions", "entity NBT selector unsupported"]);
+const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite differs across grammar versions", "entity NBT selector unsupported", "summon NBT approximated"]);
 const bundlingErrors = (diagnostics: { reason: string }[]) => diagnostics.filter(d => !BUNDLED_LINE_REASONS.has(d.reason));
 
 /** BDS keeps ticking between bridge requests. Sample the committed state in the server at the requested tick. */
@@ -137,6 +138,7 @@ export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: 
     ...scenario, actions: [],
     datapack: {...scenario.datapack, functions: {...scenario.datapack?.functions, ...functions}},
   }, log);
+  const playerPack = scenario.players?.length ? createSimulatedPlayerPack(scenario.players, true) : undefined;
   try {
     if (bundlingErrors(converted.report.datapacks.diagnostics).length) throw Error(log.join("\n"));
     const scripts = join(converted.world, "behavior_packs", "je2be_init", "scripts");
@@ -153,9 +155,14 @@ const call = id => {
   ]}};
 };
 let step = 0, due;
+let playersReady = ${!scenario.players?.length && !scenario.loadedDimensions?.length};
+system.afterEvents.scriptEventReceive.subscribe(event => {
+  if (event.id === "je2be_scenario:players_ready") playersReady = true;
+});
 const unsupported = [];
 const probe = system.runInterval(() => {
   if (!session) return;
+  if (!playersReady) return;
   // schedule.tick advances only in the runtime's tick, so this is the gap after that tick in either callback order.
   const tick = session.state.schedule.tick;
   try {
@@ -192,23 +199,45 @@ const probe = system.runInterval(() => {
   }
 }, 1);
 `);
-    const bds = await BedrockServer.start({world: converted.world, worldSettings: "preserve"});
+    const bds = await BedrockServer.start({
+      world: converted.world,
+      worldSettings: "preserve",
+      ...(playerPack && {behaviorPacks: [playerPack], betaApis: true}),
+    });
     try {
+      // Observer loading only: simulated players do not make other dimensions tick.
+      for (const dimension of scenario.loadedDimensions ?? []) {
+        const loaded = await bds.exec(`execute in ${dimension} run tickingarea add 0 0 0 63 0 63 scenario_observe true`);
+        if (!loaded.ok) throw Error(`scenario dimension ${dimension}: ${loaded.error}`);
+        const deadline = Date.now() + 60_000;
+        while (!(await bds.request<boolean>("loaded", {dimension, pos: [0, 80, 0]})).result) {
+          if (Date.now() > deadline) throw Error(`scenario dimension ${dimension} did not load`);
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      }
+      if (scenario.players?.length) {
+        await spawnSimulatedPlayers(bds, scenario.players, true);
+      }
+      if (scenario.players?.length || scenario.loadedDimensions?.length) {
+        const ready = await bds.exec("scriptevent je2be_scenario:players_ready ready");
+        if (!ready.ok) throw Error(`bedrock runtime players ready: ${ready.error}`);
+      }
       const line = await bds.waitForLog(l => l.includes(ACTIONS_SNAPSHOT), 60_000, "actions snapshot");
       const snapshot = JSON.parse(line.slice(line.indexOf(ACTIONS_SNAPSHOT) + ACTIONS_SNAPSHOT.length),
         (_key, value) => value?.entries && Array.isArray(value.entries) ? new Map(value.entries) : value) as (Snapshot & {unsupported: string[]}) | {error: string};
       if ("error" in snapshot) throw Error(`bedrock runtime actions: ${snapshot.error}\n${log.join("\n")}`);
-      const state: NormalizedState = {};
+      const state: NormalizedState = await observeBedrock(bds, scenario.observe);
       if (scenario.observe.scores) state.scores = snapshot.scores;
       if (scenario.observe.storage) {
         state.storage = Object.fromEntries(Object.entries(snapshot.storage).map(([id, tag]) => [id, tag === undefined ? undefined : nbtToPlain(tag)]));
       }
       if (snapshot.unsupported.length) console.log(`${scenario.id}: BE ランタイムが未対応として失敗した操作\n  ${snapshot.unsupported.map(id => `${id}: ${functions[id]![0]}`).join("\n  ")}`);
-      return {state, log: [...log, line]};
+      return {state, log: [...log, ...bds.log, line]};
     } finally {
       await bds.stop();
     }
   } finally {
+    if (playerPack) rmSync(playerPack, {recursive: true, force: true});
     rmSync(converted.work, {recursive: true, force: true});
   }
 }

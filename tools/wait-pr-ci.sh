@@ -18,14 +18,19 @@ echo "PR #$pr head $sha"
 # 1. head コミットの実行が登録されるまで待つ
 run_ids=""
 while [ -z "$run_ids" ]; do
-  run_ids="$(gh run list -R "$repo" --commit "$sha" --json databaseId --jq '.[].databaseId' 2>/dev/null || true)"
+  run_ids="$(gh run list -R "$repo" --workflow ci.yml --event pull_request --commit "$sha" --limit 100 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)"
   if [ -z "$run_ids" ]; then
-    [ "$(date +%s)" -ge "$deadline" ] && { echo "timeout: CI run for $sha was not registered"; exit 1; }
+    # --commit の検索結果が空の場合も、head_sha を指定して直接確認する。
+    run_ids="$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$sha&event=pull_request&per_page=100" \
+      --jq "[.workflow_runs[] | select(.head_sha == \"$sha\" and .event == \"pull_request\")][0].id // empty" 2>/dev/null || true)"
+  fi
+  if [ -z "$run_ids" ]; then
+    [ "$(date +%s)" -ge "$deadline" ] && { echo "timeout: pull_request CI run for $sha was not registered"; exit 1; }
     sleep 5
   fi
 done
 
-# 2. すべての実行の完了を待つ
+# 2. 管理プログラムと同じく最新の CI 実行の完了を待つ
 status=0
 for id in $run_ids; do
   remaining=$(( deadline - $(date +%s) ))
@@ -41,6 +46,17 @@ done
 now_sha="$(gh pr view "$pr" -R "$repo" --json headRefOid --jq .headRefOid)"
 if [ "$now_sha" != "$sha" ]; then
   echo "PR head changed to $now_sha while waiting; run again"
+  exit 1
+fi
+# 4. PR に関連付いたチェックも全て完了・成功していること（管理プログラムと同じ条件）。
+checks_ok="$(gh pr view "$pr" -R "$repo" --json statusCheckRollup | node --input-type=module -e '
+  import { readFileSync } from "node:fs";
+  import { pathToFileURL } from "node:url";
+  const { checksSucceeded } = await import(pathToFileURL(process.argv[1]).href);
+  console.log(checksSucceeded(JSON.parse(readFileSync(0, "utf8")).statusCheckRollup));
+' "$(dirname "${BASH_SOURCE[0]}")/agent-runner/checks.ts")"
+if [ "$checks_ok" != "true" ]; then
+  echo "PR checks are absent, pending or unsuccessful"
   exit 1
 fi
 exit "$status"

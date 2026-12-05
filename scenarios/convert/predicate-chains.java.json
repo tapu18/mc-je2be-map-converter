@@ -1,0 +1,12 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "p": {
+        "chain": 1,
+        "removed": 1,
+        "function": 1
+      }
+    }
+  }
+}

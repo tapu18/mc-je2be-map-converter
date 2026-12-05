@@ -94,6 +94,14 @@ it("records the progression relays, including cancellation and persistence, and 
     expect(bedrockFirst("restored")).toMatchObject({ acquired: 1, retained: 3 });
     expect(bedrockFirst("before-expiry")).toMatchObject({ readback: 3, armed: 1, elapsed: 0 });
     expect(bedrockFirst("opened")).toMatchObject({ armed: 0, elapsed: 1 });
+    // #509: the runtime storage is observed on BDS and compared with the Java NBT, not only read back into scores.
+    const firstStorage = (id: string) => bedrock.checkpoints.find((point) => point.id === `relay-1-${id}`)!;
+    for (const [id, accepted] of [["initial", 0], ["before-expiry", 3], ["restored", 3], ["completed-save", 3]] as const) {
+      const point = firstStorage(id);
+      expect(point.state.storage?.["representative:relay_1"]).toMatchObject({ accepted });
+      const status = point.comparison.checks.find((o) => o.path === "storage.representative:relay_1.accepted")?.status;
+      expect(status, id).toBe("matched");
+    }
     assertBedrockBaseline(bedrock);
     console.log(`representative-map progress: ${bedrock.status}, ${result.elapsedMs} ms`);
   } finally {

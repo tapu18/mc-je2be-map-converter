@@ -1,7 +1,11 @@
+import { displayRuntime } from "../features/entity/display.ts";
+import { interactionRuntime } from "../features/entity/interaction-runtime.ts";
+import { itemCommandRejection, itemRuntime } from "../features/item/command.ts";
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import type { CommandIR } from "../command/parser.ts";
 import type { NbtCompound } from "../nbt/nbt.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
+import { clickRuntime, clickText } from "../features/text/click.ts";
 import { scoreRuntime } from "../features/score/registration.ts";
 import { Scoreboard } from "./scores.ts";
 import { StorageState } from "../features/storage/runtime.ts";
@@ -12,16 +16,25 @@ import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { entityNbtRejection, entityNbtRuntime } from "../features/entity_nbt/registration.ts";
 
 import { defaultExecutionContext, dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine } from "./context.ts";
-import { applyStores, compileModifier, entityConditionRejection, entityStorePathRejection, type ExecuteBranch } from "./execute-steps.ts";
+import { applyStores, compileModifier, entityConditionRejection, entityStorePathRejection, executeTargetRejection, type ExecuteBranch } from "./execute-steps.ts";
 import { executeWorldCommand, isRuntimeSetblock } from "./world.ts";
 import { irGrammarVersion, irTextFormat, setIrTextFormat } from "../command/ir-codec.ts";
+import type { TextFormat } from "../command/arguments.ts";
 import { expandMacro } from "../command/macro-arguments.ts";
 import { readFunctionArguments } from "./function-arguments.ts";
 
 export type { ExecutionContext, FunctionLine } from "./context.ts";
 export { defaultExecutionContext } from "./context.ts";
 
-export const runtimeFamilies = [scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime] as const;
+import { PredicateState } from "./predicates.ts";
+import { AdvancementState } from "../features/advancement/state.ts";
+import { advancementRuntime, readAdvancementCommand } from "../features/advancement/command.ts";
+
+import { summonRuntime } from "../features/entity/summon.ts";
+import { markerRuntime } from "../features/entity/marker.ts";
+
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime] as const;
+export const runtimeFamilies = [...synchronousFamilies, advancementRuntime, clickRuntime] as const;
 
 /**
  * Whether the runtime evaluates this line's terminal itself rather than delegating it to `ExecutionHost.runNative`.
@@ -34,6 +47,7 @@ export function evaluatesInRuntime(ir: CommandIR): boolean {
     if (command.run) return evaluatesInRuntime(command.run);
     return command.nodes[0]?.value?.kind === "number" || command.nodes[0]?.name === "fail";
   }
+  if (command.name === "trigger") return true;
   if (command.name === "function") return command.nodes[0]?.value?.kind === "resource";
   const lectern = lecternPlacement(command);
   if (lectern && !("reason" in lectern) && irGrammarVersion(ir) === lecternJavaVersion) return true;
@@ -47,8 +61,12 @@ export class RuntimeState {
   readonly scores = new Scoreboard();
   readonly storage = new StorageState();
   readonly schedule = new ScheduleState();
+  readonly advancements = new AdvancementState();
+  readonly predicates = new PredicateState();
   readonly functions = new Map<string, CommandIR[]>();
   readonly functionTags = new Map<string, string[]>();
+  /** Compiled execute modifiers of executed lines (#648). Not saved. */
+  readonly preparedLines: PreparedLines = new WeakMap();
   host: ExecutionHost | undefined;
 
   constructor(host?: ExecutionHost) {
@@ -62,12 +80,16 @@ export function* scheduledFunctionCalls(state: RuntimeState): IterableIterator<{
     const names = target.tag ? state.functionTags.get(target.id) ?? [] : [target.id];
     for (const id of names) {
       if (!state.functions.has(id)) continue;
-      const ir: CommandIR = {source: `function ${id}`, context: [], command: {name: "function", nodes: [
-        {kind: "argument", name: "name", start: 9, end: 9 + id.length, value: {kind: "resource", id, tag: false}},
-      ]}};
-      yield {id, ir};
+      yield {id, ir: functionCall(id)};
     }
   }
+}
+
+function functionCall(id: string): CommandIR {
+  const source = `function ${id}`;
+  return {source, context: [], command: {name: "function", nodes: [
+    {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id, tag: false}},
+  ]}};
 }
 
 /** Run one tick's callbacks using the game loop's execution source. */
@@ -80,11 +102,13 @@ export function advanceScheduledTick(state: RuntimeState, budget: ExecutionBudge
 /** Per-invocation safety limits, independent of Java's unmeasured limits. */
 export interface ExecutionBudget { instructions: number; depth: number; branches: number }
 export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, depth: 128, branches: 10000};
-export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: boolean};
+export type RewardCall = {id: string; context: ExecutionContext};
+export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: boolean; rewards?: RewardCall[]};
 type NativeRequest = {kind: "native"; command: NonNullable<CommandIR["command"]>; context: ExecutionContext; source: string};
-type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest;
+type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext};
 export type Frame<T = Outcome> = Generator<Request, T, Outcome>;
-type BeforeNative = () => Extract<ExecutionResult, {success: false}> | undefined;
+/** Called before each delegated command or click display, with the request, so a host can project state the command may read. */
+type BeforeNative = (request: NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext}) => Extract<ExecutionResult, {success: false}> | undefined;
 
 /** Execute supported commands using an explicit stack of suspended frames. */
 export function executeCommand(state: RuntimeState, ir: CommandIR, budget: ExecutionBudget = defaultExecutionBudget, context: ExecutionContext = defaultExecutionContext(), beforeNative?: BeforeNative, continueAfterUnknownNative = false): CommandResult {
@@ -100,12 +124,18 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
     if (request.kind === "command") {
       if (++instructions > budget.instructions) return {success: false, error: "instruction budget exceeded"};
       if (request.depth > budget.depth) return {success: false, error: "depth budget exceeded"};
-      origins.push(request.origin ?? origins[origins.length - 1]);
-      frames.push(execute(state, request.ir, request.depth, request.context));
-    } else if (request.kind === "native") {
-      const failure = beforeNative?.();
+      const family = directFamily(state, request.ir);
+      // Same outcome as the frame below for a plain line whose terminal a synchronous family evaluates, without a generator.
+      if (family) value = family.execute(state, request.ir, request.context);
+      else {
+        origins.push(request.origin ?? origins[origins.length - 1]);
+        frames.push(execute(state, request.ir, request.depth, request.context));
+      }
+    } else if (request.kind === "native" || request.kind === "click") {
+      const failure = beforeNative?.(request);
       if (failure) return failure;
-      const native = state.host?.runNative?.(request.command, request.context, request.source, origins[origins.length - 1]);
+      const native = request.kind === "click" ? state.host?.showClickText?.(request.ir, request.context)
+        : state.host?.runNative?.(request.command, request.context, request.source, origins[origins.length - 1]);
       if (native && "status" in native) {
         if (!continueAfterUnknownNative) return native;
         // The converter has ruled out consumers of this result. Keep evaluating independent branches and lines.
@@ -125,17 +155,20 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
   }
 }
 
+/** The family that `execute` would call for a line without macro, rejection or execute modifiers. */
+function directFamily(state: RuntimeState, ir: CommandIR): typeof synchronousFamilies[number] | undefined {
+  const name = ir.command?.name;
+  if (ir.macro || ir.context.length || !name || name === "return" || name === "function") return;
+  if (typeof prepareExecute(state, ir) === "string") return;
+  const route = terminalRoute(ir);
+  return route.kind === "family" ? route.family : undefined;
+}
+
 function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: ExecutionContext): Frame {
   if (ir.macro) return fail("macro requires function arguments");
-  const selectorRejection = entitySelectorNbtRejection(ir);
-  if (selectorRejection) return fail(selectorRejection);
-  for (const step of ir.context) {
-    const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
-    if (rejection) return fail(rejection);
-  }
-  const modifiers = ir.context.map(step => compileModifier(step, state.host, irTextFormat(ir)));
-  // Validate the whole chain before any condition can run a function or write a result.
-  if (modifiers.some(modifier => !modifier)) return fail("unsupported execute step");
+  const prepared = prepareExecute(state, ir);
+  if (typeof prepared === "string") return fail(prepared);
+  const modifiers = prepared;
   let branches: ExecuteBranch[] = [{context, stores: []}];
   let failure: Outcome = fail("no execution targets");
   for (const [index, modifier] of modifiers.entries()) {
@@ -159,9 +192,17 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
   let succeeded = false;
   let last: Outcome = failure;
   for (const branch of branches) {
-    const outcome: Outcome = branch.conditionOutcome ?? (yield* executeTerminal(state, ir, depth, branch.context));
+    let outcome: Outcome = branch.conditionOutcome ?? (yield* executeTerminal(state, ir, depth, branch.context));
     if (!outcome.success && outcome.error.startsWith("unsupported")) return outcome;
     applyStores(branch, outcome);
+    if (outcome.rewards) {
+      const {rewards, ...result} = outcome;
+      // Java applies the grant result and all criterion updates before running the reward functions.
+      for (const reward of rewards) {
+        yield {kind: "command", ir: functionCall(reward.id), depth: depth + 1, context: reward.context};
+      }
+      outcome = result;
+    }
     if (outcome.returned) return outcome;
     last = outcome;
     if (outcome.success) { total += outcome.result; succeeded = true; }
@@ -170,6 +211,66 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
 }
 
 const fail = (error: string): ExecutionResult => ({success: false, error});
+
+type Modifier = NonNullable<ReturnType<typeof compileModifier>>;
+type Prepared = string | readonly Modifier[];
+
+/*
+ * Per-line analysis that depends only on the parsed line, the host and the text format is reused across executions
+ * (#648). Function lines keep their IR objects from load, and IR is not mutated after it is built. Compiled modifiers
+ * hold no per-execution state; a different host, its native block condition mode, or text format recompiles.
+ * Modifiers capture the host, which can reach the state and its lines, so their cache belongs to the state rather than
+ * to a module-level WeakMap whose values would keep their own keys alive.
+ */
+export type PreparedLines = WeakMap<CommandIR, {host: ExecutionHost | undefined; nativeBlocks: boolean | undefined; format: TextFormat; prepared: Prepared}>;
+const routes = new WeakMap<CommandIR, {format: TextFormat; route: TerminalRoute}>();
+
+/** The line's static rejection, or its compiled execute modifiers. Validates the whole chain before any condition runs. */
+export function prepareExecute(state: RuntimeState, ir: CommandIR): Prepared {
+  const host = state.host, nativeBlocks = host?.nativeBlockConditions, format = irTextFormat(ir);
+  const cached = state.preparedLines.get(ir);
+  if (cached && cached.host === host && cached.nativeBlocks === nativeBlocks && cached.format === format) return cached.prepared;
+  const prepared = compileExecute(host, ir);
+  state.preparedLines.set(ir, {host, nativeBlocks, format, prepared});
+  return prepared;
+}
+
+function compileExecute(host: ExecutionHost | undefined, ir: CommandIR): Prepared {
+  const rejection = executeTargetRejection(ir) ?? entitySelectorNbtRejection(ir);
+  if (rejection) return rejection;
+  for (const step of ir.context) {
+    const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
+    if (rejection) return rejection;
+  }
+  const modifiers = ir.context.map(step => compileModifier(step, host, irTextFormat(ir)));
+  // Validate the whole chain before any condition can run a function or write a result.
+  if (modifiers.some(modifier => !modifier)) return "unsupported execute step";
+  return modifiers as Modifier[];
+}
+
+type TerminalRoute = {kind: "click"} | {kind: "advancement"; command: NonNullable<ReturnType<typeof readAdvancementCommand>>}
+  | {kind: "family"; family: typeof synchronousFamilies[number]} | {kind: "rejected"; error: string} | {kind: "world"};
+
+/** How a terminal other than `return` and `function` runs. Depends only on the line and its text format. */
+export function terminalRoute(ir: CommandIR): TerminalRoute {
+  const format = irTextFormat(ir);
+  const cached = routes.get(ir);
+  if (cached?.format === format) return cached.route;
+  const route = routeTerminal(ir);
+  routes.set(ir, {format, route});
+  return route;
+}
+
+function routeTerminal(ir: CommandIR): TerminalRoute {
+  if (clickText(ir)) return {kind: "click"};
+  const advancement = readAdvancementCommand(ir);
+  if (advancement) return {kind: "advancement", command: advancement};
+  const family = synchronousFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
+  if (family) return {kind: "family", family};
+  // Entity NBT has no native BE counterpart: report why instead of delegating it.
+  const rejection = entityNbtRejection(ir) ?? itemCommandRejection(ir);
+  return rejection ? {kind: "rejected", error: rejection.startsWith("unsupported") ? rejection : "unsupported: " + rejection} : {kind: "world"};
+}
 
 function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, context: ExecutionContext): Frame {
   let outcome: Outcome;
@@ -217,11 +318,11 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
       }
     }
   } else {
-    const family = runtimeFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
-    const rejection = family ? undefined : entityNbtRejection(ir);
-    // Entity NBT has no native BE counterpart: report why instead of delegating it.
-    outcome = family ? family.execute(state, ir, context)
-      : rejection ? fail(rejection)
+    const route = terminalRoute(ir);
+    if (route.kind === "click") return yield {kind: "click", ir, context};
+    if (route.kind === "advancement") return yield* advancementRuntime.execute(state, route.command, context);
+    outcome = route.kind === "family" ? route.family.execute(state, ir, context)
+      : route.kind === "rejected" ? fail(route.error)
       : (yield* executeWorldCommand(state, command, context, ir.source, irGrammarVersion(ir))) ?? fail("unsupported command");
   }
   return outcome;

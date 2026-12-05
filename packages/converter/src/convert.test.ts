@@ -39,13 +39,18 @@ describe("初期化パック", () => {
     expect(level.storageVersion).toBe(10);
     expect(level.root.tag.value.get("LevelName")).toEqual(nbt.string("fixture"));
     const exp = level.root.tag.value.get("experiments");
-    expect(exp?.type === "compound" && exp.value.get("other_experiment")).toEqual(nbt.byte(1));
+    expect(exp).toEqual(nbt.compound({other_experiment: nbt.byte(1)}));
     for (const key of ["cheatsEnabled", "commandsEnabled", "commandblocksenabled"]) expect(level.root.tag.value.get(key)).toEqual(nbt.byte(1));
   });
   it("スコアをデータとして出力する", () => {
     const w = tmp();
-    writeInitPack(w, [{ objective: "t", scores: [{ participant: "#a", score: -3 }] }]);
-    expect(readFileSync(join(w, "behavior_packs/je2be_init/scripts/data.js"), "utf8")).toContain('[\"t\",[[\"#a\",-3]]]');
+    const { objectives } = selectScores([
+      { objective: "t", scores: [{ participant: "#a", score: -3 }] },
+      { objective: "deaths", criterion: "deathCount", scores: [] },
+    ]);
+    writeInitPack(w, objectives);
+    expect(readFileSync(join(w, "behavior_packs/je2be_init/scripts/data.js"), "utf8"))
+      .toContain('export const objectives = [["t",[["#a",-3]]],["deaths",[],"deathCount"]];');
   });
 
   it("world_behavior_packs.json の既存の記載を残して足す。同じ内容なら同じ UUID になる", () => {
@@ -60,8 +65,16 @@ describe("初期化パック", () => {
     expect(refs[1]?.pack_id).toBe(manifest.header.uuid);
   });
 
-  it("@minecraft/server の版は検証パックと同じ", () => {
-    const m = JSON.parse(readFileSync(join(root, "packages/bridge-pack/pack/manifest.json"), "utf8")) as { dependencies: { module_name: string; version: string }[] };
-    expect(m.dependencies.find((d) => d.module_name === "@minecraft/server")?.version).toBe(SCRIPT_API_VERSION);
+  it("生成した manifest が runtime-host と同じ安定版を要求する", () => {
+    const world = tmp();
+    writeInitPack(world, []);
+    const manifest = JSON.parse(readFileSync(join(world, "behavior_packs/je2be_init/manifest.json"), "utf8"));
+    const server = manifest.dependencies.find((d: {module_name: string}) => d.module_name === "@minecraft/server");
+    const runtime = JSON.parse(readFileSync(join(root, "packages/runtime-host/package.json"), "utf8"));
+    const workspace = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    expect(server.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(server.version).toBe(SCRIPT_API_VERSION);
+    expect(runtime.dependencies["@minecraft/server"]).toBe(server.version);
+    expect(workspace.devDependencies["@minecraft/server"]).toBe(server.version);
   });
 });

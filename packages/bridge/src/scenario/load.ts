@@ -34,6 +34,11 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
       if (s.chainRoute !== undefined && (!s.play || !["native", "runtime"].includes(s.chainRoute))) {
         throw new Error(`${s.id}: chainRoute は play と一緒に native か runtime で書く`);
       }
+      if (s.loadedDimensions && (s.bedrockRuntime !== "actions" || !s.loadedDimensions.length
+        || new Set(s.loadedDimensions).size !== s.loadedDimensions.length
+        || s.loadedDimensions.some(d => !["nether", "the_end"].includes(d)))) {
+        throw new Error(`${s.id}: loadedDimensions は runtime actions の nether/the_end の観測範囲`);
+      }
       if (s.bedrockRuntime !== undefined) {
         if (!["load-tick", "actions", "tick-end"].includes(s.bedrockRuntime) || !s.datapack || (s.bedrockRuntime !== "actions" && !s.observe.storage?.length)
           || s.bedrockPending !== undefined || s.bedrock || s.play) {

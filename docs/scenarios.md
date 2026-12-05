@@ -61,6 +61,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 }
 ```
 
+- `datapack.predicates` は名前空間付き ID から predicate JSON への対応。指定した Java 版の predicate(s) ディレクトリへ配置する。例は `datapack/predicates`。
 - `datapack.functions` は、名前空間付きの関数 ID から .mcfunction の行の配列への対応。先頭の `/` を省き、マクロ行は `$` で始める。
 - `datapack.functionTags` は、名前空間付きのタグ ID から Java のタグ JSON への対応。入れ子のタグは `"#example:other"` で参照する。`minecraft:load` と `minecraft:tick` も同じ形式で書く。
 - Java は有効な空パックで起動する。tick を止めて `setup` を実行し、関数とタグを書き込んで `reload` を行う。関数が読み込まれてから `actions` へ進む。load・tick 関数を動かすには `ticks` で明示的に進める。
@@ -68,6 +69,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `bedrockPending` は BE を実行できない理由。Java の記録と照合は通常どおり行い、BE のテストは理由付きでスキップする。`bedrock`、`play`、`knownDiffs` とは併用できない。
 - `bedrockRuntime: "actions"` はデータパックの関数を変換済みランタイムで動かして比べる。Java は `setup` とパックの読み込みまでを保存して変換する。`actions` の各 `run` は BE 側だけ、シナリオ専用の名前空間 `je2be_scenario:action/<番号>` の1行の関数にして変換器に通す（BE には Java のコマンドを RCON のように直接ランタイムへ渡す口がないため）。BE ではランタイムの毎 tick の処理の合間（`schedule` の tick 番号が Java の `tick step` と同じになった時点）でその関数を順に呼び、`ticks` はランタイムの tick 番号で待つ。最後にスコアを投影してからスコアとランタイムの storage を観測する。中核が未対応として失敗した操作は止めずに続け、テストの出力に一覧を出す。その影響は差分として現れるので、理由を `knownDiffs` に書く。`run` と `ticks` だけを使える。
 - `observe.storage` の差分は、根が複合値なら最上位のキーごとに出す（`storage.m2:calls.executors`）。既知の差分が同じ storage の別のキーの差分を隠さないようにするため。
+- `loadedDimensions: ["nether"]` は `bedrockRuntime: "actions"` の追加観測範囲。BE は指定ディメンション（`nether` / `the_end`）の X/Z=0..63 を tickingarea で読み込んでから実行する。Java の追加範囲は setup の `forceload` で明示する。試験プレイヤーの移動だけでは BDS の別ディメンションを読み込めないために使い、製品の読み込み保証とはしない。
 - `bedrockRuntime: "load-tick"` は起動順序の検証に使う。Java の準備と最後の tick 操作の直前までを保存して変換し、BE の指定 tick でスコア投影と確定済み storage を観測する。実行モードのない `datapack` と `observe.storage` には `bedrockPending` が必要。
 - `bedrockRuntime: "tick-end"` はコマンドブロックと tick 関数の依存の検証に使う（#369）。準備は `load-tick` と同じ。BE は、変換したコマンドブロックがランタイムを起動した（キューに移したチェーンの起動を含む）tick を 1 から数え、指定 tick 数目の起動の直後のランタイムの tick で、保留スコアを投影し、キューに移したチェーン（#236・#370）を実行した後、`schedule`・tick 関数の前に、BE のスコアとランタイムの storage を観測する。これが Java の第 N tick の終わりに当たる。BE はコマンドブロックのチャンクの読み込みが遅れるため、tick 関数はコマンドブロックが一度動くまで何もしないように書く。起動した tick が途中で途切れると失敗する。
 
@@ -118,6 +120,8 @@ JE2BE_RECORD=1 npm run scenarios:record                                         
 ### 試験プレイヤーとワールドのスポーン（#358）
 
 `players: ["Probe"]` を指定すると Java は固定版 Carpet の偽プレイヤー、BE は GameTest の試験プレイヤーを生成する。位置は 8.5 -59 8.5。Java の setup 前、BE の setup/play 前に生成し、GameTest が自動設定する個人リスポーン地点は API で解除する。旧版 Java の実行や Vanilla/Carpet の同値性比較には使わない。
+
+`bedrockRuntime: "actions"` でも `players` を使える。BE は試験プレイヤーの生成・初期位置への移動完了後に操作を開始する。
 
 `observe.players` に名前を指定すると、アイテム ID ごとの合計所持数、レベル、そのレベル内の経験値ポイント、保存された個人リスポーン座標を比較する。`observe.worldSpawn: true` はワールドのスポーン座標を比較する。向き・ディメンション・死亡後の実際の復活位置はこの観測の対象外。
 

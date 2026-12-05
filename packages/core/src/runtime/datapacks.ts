@@ -1,14 +1,20 @@
+import type { Predicate } from "./predicates.ts";
+import type { AdvancementDefinition } from "../features/advancement/state.ts";
 import { deserializeCommandIR } from "../command/ir-codec.ts";
 import type { RuntimeState } from "./command.ts";
 
-type Pack = { functions: Record<string, string[]>; tags: Record<string, unknown> };
+type Pack = { functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate> };
 export type Datapacks = { schemaVersion: 1; packs: Pack[] };
 
 /** Load ordered pack overrides and resolve function tags before any function runs. */
 export function loadDatapacks(state: RuntimeState, data: Datapacks): void {
   if (data.schemaVersion !== 1) throw Error("unsupported datapack schema");
+  state.predicates.definitions.clear();
   const tags = new Map<string, { id: string; required: boolean }[]>();
+  const advancements = new Map<string, AdvancementDefinition>();
   for (const pack of data.packs) {
+    for (const [id, predicate] of Object.entries(pack.predicates ?? {})) state.predicates.definitions.set(id, predicate);
+    for (const [id, definition] of Object.entries(pack.advancements ?? {})) advancements.set(id, definition);
     for (const [id, lines] of Object.entries(pack.functions)) {
       state.functions.set(id, lines.map(line => {
         const decoded = deserializeCommandIR(line);
@@ -29,6 +35,7 @@ export function loadDatapacks(state: RuntimeState, data: Datapacks): void {
       tags.set(id, values);
     }
   }
+  state.advancements.setDefinitions(advancements);
   const resolve = (id: string, stack: string[]): string[] => {
     if (stack.includes(id)) throw Error(`cyclic function tag ${id}`);
     const entries = tags.get(id);

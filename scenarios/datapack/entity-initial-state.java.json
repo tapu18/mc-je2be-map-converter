@@ -1,0 +1,25 @@
+{
+  "java": "26.3",
+  "state": {
+    "storage": {
+      "probe:initial": {
+        "saved_y": -55,
+        "summoned_Invisible": 1,
+        "saved_CustomName": {
+          "color": "gold",
+          "text": "Initial"
+        },
+        "summoned_later": 1,
+        "saved_Invisible": 1,
+        "saved_later": 1,
+        "summoned_y": -55,
+        "summoned_CustomName": {
+          "color": "gold",
+          "text": "Initial"
+        },
+        "summoned_NoGravity": 1,
+        "saved_NoGravity": 1
+      }
+    }
+  }
+}

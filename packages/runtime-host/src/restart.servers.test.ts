@@ -55,9 +55,9 @@ async function clock(server: BedrockServer): Promise<Record<string, number>> {
 const tickAbove = (server: BedrockServer, value: number) =>
   expect.poll(async () => (await clock(server))["#tick"] ?? 0, {timeout: 30_000}).toBeGreaterThan(value);
 const runtimeLog = (server: BedrockServer) => server.log.filter(line => line.includes("[je2be]") && !line.includes("[je2be] initialized"));
-const commitMarker = async (server: BedrockServer) =>
-  JSON.parse((await probe<string[]>(server, "get", {keys: ["je2be:state:commit"]}))[0]!) as
-    {generation: number; entries: {kind: string; id: string; generation: number; slot: number; chunks: number}[]};
+const commitMarker = (server: BedrockServer) => probe<
+  {generation: number; entries: {kind: string; id: string; generation: number; slot: number; chunks: number}[]}
+>(server, "stateIndex");
 
 const RESTORE = {
   "test:load": [
@@ -164,10 +164,28 @@ it("stops with an explicit error when a committed chunk is missing, before and a
   expect(await clock(bds)).toMatchObject({"#loads": 1});
 });
 
-it("rejects a state index larger than one dynamic property instead of truncating it", async () => {
-  const objectives = Array.from({length: 600}, (_, i) => `o${i}`);
-  bds = await BedrockServer.start({tickingArea: false, behaviorPacks: [writePack({"test:tick": []}, objectives)]});
+it("commits and restores 600 objectives with a multi-property index", async () => {
+  const objectives = ["clock", ...Array.from({length: 599}, (_, i) => `o${i}`)];
+  bds = await BedrockServer.start({tickingArea: false, behaviorPacks: [writePack(RESTORE, objectives)]});
+  await tickAbove(bds, 0);
+  expect((await commitMarker(bds)).entries.filter(e => e.kind === "score")).toHaveLength(600);
+  const raw = (await probe<string[]>(bds, "get", {keys: ["je2be:state:commit"]}))[0]!;
+  expect(JSON.parse(raw).chunks).toBeGreaterThan(1);
+  bds = await bds.restart();
+  await tickAbove(bds, 0);
+  expect(await clock(bds)).toMatchObject({"#loads": 2, "#big": BIG});
+  const {result} = await bds.request<{objective: string; scores: {participant: string; score: number}[]}[]>("scores");
+  expect(result).toHaveLength(600);
+  expect(result?.filter(row => row.objective !== "clock").every(row => row.scores.some(s => s.participant === "#tick" && s.score === 0))).toBe(true);
+  expect(runtimeLog(bds)).toEqual([]);
+});
+
+it("diagnoses a missing committed index fragment on restart", async () => {
+  bds = await BedrockServer.start({tickingArea: false, behaviorPacks: [writePack({})]});
+  await bds.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "initialization");
+  const generation = (await commitMarker(bds)).generation;
+  await probe(bds, "set", {entries: [[`je2be:state:index:${generation}:0`, null]]});
+  bds = await bds.restart();
   const failed = await bds.waitForLog(line => line.includes("[je2be] initialization failed"), 30_000, "initialization failure");
-  expect(failed).toContain("state index exceeds dynamic property capacity");
-  expect(await probe<string[]>(bds, "get", {keys: ["je2be:state:commit"]})).toEqual([null]);
+  expect(failed).toContain(`missing state index chunk ${generation}/0`);
 });

@@ -1,0 +1,337 @@
+{
+  "description": "predicate の主要7条件と配列、execute if/unless・predicate= の候補原点と反転を Java 正解データと照合する (#414)",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "setblock 8 -60 8 stone",
+    "setblock 9 -60 8 oak_log[axis=x]",
+    "summon cow 8.5 -59 8.5 {Tags:[\"predicate_probe\"],NoAI:1b}",
+    "summon pig 9.5 -59 8.5 {Tags:[\"predicate_probe\"],NoAI:1b}"
+  ],
+  "datapack": {
+    "predicates": {
+      "probe:yes": {
+        "type": "minecraft:random_chance",
+        "chance": 1
+      },
+      "probe:no": {
+        "type": "minecraft:random_chance",
+        "chance": 0
+      },
+      "probe:cow": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:cow"
+        }
+      },
+      "probe:self": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:distance": {
+            "absolute": 0,
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "horizontal": 0
+          }
+        }
+      },
+      "probe:far": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:distance": {
+            "absolute": {
+              "min": 5
+            },
+            "horizontal": {
+              "min": 5
+            }
+          }
+        }
+      },
+      "probe:flags": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:flags": {
+            "is_baby": false,
+            "is_on_fire": false,
+            "is_sneaking": false,
+            "is_sprinting": false,
+            "is_swimming": false
+          }
+        }
+      },
+      "probe:pos": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "position": {
+            "x": {
+              "min": 8,
+              "max": 10
+            },
+            "y": -59,
+            "z": {
+              "min": 8,
+              "max": 10
+            }
+          },
+          "dimension": "minecraft:overworld"
+        }
+      },
+      "probe:entitypos": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:location": {
+            "position": {
+              "x": {
+                "min": 8,
+                "max": 10
+              }
+            },
+            "dimension": "minecraft:overworld"
+          }
+        }
+      },
+      "probe:nether": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "dimension": "minecraft:the_nether"
+        }
+      },
+      "probe:stone": {
+        "type": "minecraft:location_check",
+        "offsetY": -1,
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:stone"
+          }
+        }
+      },
+      "probe:state": {
+        "type": "minecraft:location_check",
+        "offsetX": 1,
+        "offsetY": -1,
+        "predicate": {
+          "block": {
+            "blocks": [
+              "minecraft:oak_log"
+            ],
+            "state": {
+              "axis": "x"
+            }
+          }
+        }
+      },
+      "probe:tag": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{Tags:[\"predicate_probe\"]}"
+        }
+      },
+      "probe:any": {
+        "type": "minecraft:any_of",
+        "terms": [
+          "probe:no",
+          "probe:cow"
+        ]
+      },
+      "probe:all": {
+        "type": "minecraft:all_of",
+        "terms": [
+          "probe:yes",
+          "probe:cow",
+          "probe:entitypos"
+        ]
+      },
+      "probe:not": {
+        "type": "minecraft:inverted",
+        "term": "probe:no"
+      },
+      "probe:nested": {
+        "type": "minecraft:all_of",
+        "terms": "probe:all"
+      },
+      "probe:array": {
+        "type": "minecraft:all_of",
+        "terms": [
+          "probe:yes",
+          "probe:cow"
+        ]
+      },
+      "probe:empty_all": {
+        "type": "minecraft:all_of",
+        "terms": []
+      },
+      "probe:empty_any": {
+        "type": "minecraft:any_of",
+        "terms": []
+      }
+    },
+    "functions": {
+      "probe:run": [
+        "scoreboard players set if_yes r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:yes run scoreboard players add if_yes r 1",
+        "scoreboard players set unless_yes r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:yes run scoreboard players add unless_yes r 1",
+        "scoreboard players set if_no r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:no run scoreboard players add if_no r 1",
+        "scoreboard players set unless_no r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:no run scoreboard players add unless_no r 1",
+        "scoreboard players set if_cow r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:cow run scoreboard players add if_cow r 1",
+        "scoreboard players set unless_cow r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:cow run scoreboard players add unless_cow r 1",
+        "scoreboard players set if_self r 0",
+        "execute as @e[tag=predicate_probe] at @s if predicate probe:self run scoreboard players add if_self r 1",
+        "scoreboard players set unless_self r 0",
+        "execute as @e[tag=predicate_probe] at @s unless predicate probe:self run scoreboard players add unless_self r 1",
+        "scoreboard players set if_far r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:far run scoreboard players add if_far r 1",
+        "scoreboard players set unless_far r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:far run scoreboard players add unless_far r 1",
+        "scoreboard players set if_flags r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:flags run scoreboard players add if_flags r 1",
+        "scoreboard players set unless_flags r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:flags run scoreboard players add unless_flags r 1",
+        "scoreboard players set if_pos r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:pos run scoreboard players add if_pos r 1",
+        "scoreboard players set unless_pos r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:pos run scoreboard players add unless_pos r 1",
+        "scoreboard players set if_entitypos r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:entitypos run scoreboard players add if_entitypos r 1",
+        "scoreboard players set unless_entitypos r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:entitypos run scoreboard players add unless_entitypos r 1",
+        "scoreboard players set if_nether r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:nether run scoreboard players add if_nether r 1",
+        "scoreboard players set unless_nether r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:nether run scoreboard players add unless_nether r 1",
+        "scoreboard players set if_stone r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:stone run scoreboard players add if_stone r 1",
+        "scoreboard players set unless_stone r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:stone run scoreboard players add unless_stone r 1",
+        "scoreboard players set if_state r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:state run scoreboard players add if_state r 1",
+        "scoreboard players set unless_state r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:state run scoreboard players add unless_state r 1",
+        "scoreboard players set if_tag r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:tag run scoreboard players add if_tag r 1",
+        "scoreboard players set unless_tag r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:tag run scoreboard players add unless_tag r 1",
+        "scoreboard players set if_any r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:any run scoreboard players add if_any r 1",
+        "scoreboard players set unless_any r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:any run scoreboard players add unless_any r 1",
+        "scoreboard players set if_all r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:all run scoreboard players add if_all r 1",
+        "scoreboard players set unless_all r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:all run scoreboard players add unless_all r 1",
+        "scoreboard players set if_not r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:not run scoreboard players add if_not r 1",
+        "scoreboard players set unless_not r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:not run scoreboard players add unless_not r 1",
+        "scoreboard players set if_nested r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:nested run scoreboard players add if_nested r 1",
+        "scoreboard players set unless_nested r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:nested run scoreboard players add unless_nested r 1",
+        "scoreboard players set if_array r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:array run scoreboard players add if_array r 1",
+        "scoreboard players set unless_array r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:array run scoreboard players add unless_array r 1",
+        "scoreboard players set if_empty_all r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:empty_all run scoreboard players add if_empty_all r 1",
+        "scoreboard players set unless_empty_all r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:empty_all run scoreboard players add unless_empty_all r 1",
+        "scoreboard players set if_empty_any r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 if predicate probe:empty_any run scoreboard players add if_empty_any r 1",
+        "scoreboard players set unless_empty_any r 0",
+        "execute as @e[tag=predicate_probe] positioned 8.5 -59 8.5 unless predicate probe:empty_any run scoreboard players add unless_empty_any r 1",
+        "scoreboard players set sel_cow r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:cow] run scoreboard players add sel_cow r 1",
+        "scoreboard players set neg_cow r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:cow] run scoreboard players add neg_cow r 1",
+        "scoreboard players set sel_self r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:self] run scoreboard players add sel_self r 1",
+        "scoreboard players set neg_self r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:self] run scoreboard players add neg_self r 1",
+        "scoreboard players set sel_far r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:far] run scoreboard players add sel_far r 1",
+        "scoreboard players set neg_far r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:far] run scoreboard players add neg_far r 1",
+        "scoreboard players set sel_flags r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:flags] run scoreboard players add sel_flags r 1",
+        "scoreboard players set neg_flags r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:flags] run scoreboard players add neg_flags r 1",
+        "scoreboard players set sel_pos r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:pos] run scoreboard players add sel_pos r 1",
+        "scoreboard players set neg_pos r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:pos] run scoreboard players add neg_pos r 1",
+        "scoreboard players set sel_stone r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:stone] run scoreboard players add sel_stone r 1",
+        "scoreboard players set neg_stone r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:stone] run scoreboard players add neg_stone r 1",
+        "scoreboard players set sel_state r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:state] run scoreboard players add sel_state r 1",
+        "scoreboard players set neg_state r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:state] run scoreboard players add neg_state r 1",
+        "scoreboard players set sel_tag r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:tag] run scoreboard players add sel_tag r 1",
+        "scoreboard players set neg_tag r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:tag] run scoreboard players add neg_tag r 1",
+        "scoreboard players set sel_any r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:any] run scoreboard players add sel_any r 1",
+        "scoreboard players set neg_any r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:any] run scoreboard players add neg_any r 1",
+        "scoreboard players set sel_all r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:all] run scoreboard players add sel_all r 1",
+        "scoreboard players set neg_all r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:all] run scoreboard players add neg_all r 1",
+        "scoreboard players set sel_not r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:not] run scoreboard players add sel_not r 1",
+        "scoreboard players set neg_not r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:not] run scoreboard players add neg_not r 1",
+        "scoreboard players set sel_nested r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:nested] run scoreboard players add sel_nested r 1",
+        "scoreboard players set neg_nested r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:nested] run scoreboard players add neg_nested r 1",
+        "scoreboard players set sel_array r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:array] run scoreboard players add sel_array r 1",
+        "scoreboard players set neg_array r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:array] run scoreboard players add neg_array r 1",
+        "scoreboard players set sel_no r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:no] run scoreboard players add sel_no r 1",
+        "scoreboard players set neg_no r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:no] run scoreboard players add neg_no r 1",
+        "scoreboard players set sel_yes r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=probe:yes] run scoreboard players add sel_yes r 1",
+        "scoreboard players set neg_yes r 0",
+        "execute positioned 30 -59 30 as @e[tag=predicate_probe,predicate=!probe:yes] run scoreboard players add neg_yes r 1",
+        "execute if predicate probe:cow run scoreboard players set missing_entity r 1",
+        "execute store result score terminal r run execute if predicate probe:yes",
+        "execute store result score terminal_false r run execute unless predicate probe:no",
+        "execute as @e[tag=predicate_probe] positioned 30 -59 30 if predicate probe:far run scoreboard players add far_positive r 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:run"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

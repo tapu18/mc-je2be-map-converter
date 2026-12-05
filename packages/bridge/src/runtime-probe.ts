@@ -2,17 +2,41 @@
 // 動的プロパティはパックごとに分かれるため、検証パックからは読めない。
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { nbtToPlain, type NbtTag } from "@je2be/core";
 import type { BedrockServer } from "./bedrock.ts";
 
-const PROBE = `import "./main.js";
+const PROBE = `import { session } from "./main.js";
 import { world, system } from "@minecraft/server";
+// NBT holds Maps, bigints and typed arrays. Keep them distinguishable for nbtToPlain on the Node side.
+const encode = (_key, value) => value instanceof Map ? {entries: [...value]}
+  : typeof value === "bigint" ? String(value)
+  : ArrayBuffer.isView(value) ? Array.from(value, v => typeof v === "bigint" ? String(v) : v) : value;
 system.afterEvents.scriptEventReceive.subscribe(event => {
   if (event.id !== "je2be:probe") return;
   const req = JSON.parse(event.message);
-  const reply = body => console.warn("JE2BE_PROBE " + JSON.stringify({id: req.id, ...body}));
+  const reply = body => console.warn("JE2BE_PROBE " + JSON.stringify({id: req.id, ...body}, encode));
   try {
     let result;
     if (req.op === "get") result = req.keys.map(key => world.getDynamicProperty(key) ?? null);
+    else if (req.op === "stateIndex") {
+      // Read marker and fragments in one synchronous callback: a tick can reclaim the old index.
+      const marker = JSON.parse(world.getDynamicProperty("je2be:state:commit"));
+      if (marker.version === 1) result = marker;
+      else {
+        let encoded = "";
+        for (let i = 0; i < marker.chunks; i++) {
+          const part = world.getDynamicProperty("je2be:state:index:" + marker.generation + ":" + i);
+          if (typeof part !== "string") throw Error("missing index fragment");
+          encoded += part;
+        }
+        result = JSON.parse(encoded);
+      }
+    }
+    else if (req.op === "storage") {
+      // The runtime's in-memory storage between ticks. A missing ID stays null instead of an empty compound.
+      if (!session) throw Error("runtime not initialized");
+      result = Object.fromEntries(req.ids.map(id => [id, session.state.storage.values.get(id) ?? null]));
+    }
     else if (req.op === "set") { for (const [key, value] of req.entries) world.setDynamicProperty(key, value ?? undefined); }
     else if (req.op === "put") world.setDynamicProperty(req.key, req.char.repeat(req.length));
     else if (req.op === "keys") result = world.getDynamicPropertyIds().filter(key => key.startsWith(req.prefix)).sort();
@@ -48,4 +72,28 @@ export async function probe<T>(bds: BedrockServer, op: string, args: Record<stri
   const res = JSON.parse(line.slice(line.indexOf("JE2BE_PROBE ") + 12)) as {ok: boolean; result?: T; error?: string};
   if (!res.ok) throw Error(`probe ${op}: ${res.error}`);
   return res.result as T;
+}
+
+const decode = (_key: string, value: unknown) =>
+  value && typeof value === "object" && Array.isArray((value as {entries?: unknown}).entries)
+    ? new Map((value as {entries: [string, unknown][]}).entries) : value;
+
+/**
+ * Read runtime storage of a converted world started with addRuntimeProbe, as plain values like the Java dump.
+ * IDs the runtime does not hold are left out, so a required path under them is reported missing.
+ */
+export async function probeStorage(bds: BedrockServer, ids: string[], timeoutMs = 30_000): Promise<Record<string, unknown>> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const id = next++;
+    bds.console(`scriptevent je2be:probe ${JSON.stringify({id, op: "storage", ids})}`);
+    const line = await bds.waitForLog(l => l.includes(`JE2BE_PROBE {"id":${id},`), Math.max(1, deadline - Date.now()), "probe storage");
+    const res = JSON.parse(line.slice(line.indexOf("JE2BE_PROBE ") + 12), decode) as {ok: boolean; result?: Record<string, NbtTag | null>; error?: string};
+    if (res.ok) {
+      return Object.fromEntries(Object.entries(res.result!).flatMap(([key, tag]) => tag ? [[key, nbtToPlain(tag)]] : []));
+    }
+    // After a restart the runtime assigns its session once initialization finishes.
+    if (res.error !== "Error: runtime not initialized" || Date.now() > deadline) throw Error(`probe storage: ${res.error}`);
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
 }

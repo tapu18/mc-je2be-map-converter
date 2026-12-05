@@ -1,6 +1,10 @@
+import type { SummonInitial } from "../features/entity/summon.ts";
+import type { ItemOperation } from "../features/item/command.ts";
+import type { PredicateState } from "./predicates.ts";
+import type { AdvancementState } from "../features/advancement/state.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
-import type { ArgumentValue, Coordinate, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
+import type { ArgumentValue, Coordinate, TextFormat, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
 import type { BedrockBlockState } from "../mappings/mappings.ts";
@@ -41,17 +45,29 @@ export interface RuntimeEntity {
   rotation: Rotation;
   dimension: string;
   eyeHeight: number;
+  /** Live collision bounds in world coordinates, used by dx/dy/dz selection. */
+  boundingBox?: {min: Position; max: Position};
 }
 
 export type Block = Extract<ArgumentValue, {kind: "block"}>;
 export type Heightmap = "world_surface" | "motion_blocking" | "motion_blocking_no_leaves" | "ocean_floor";
-export const entityRelations = ["controller", "leasher", "origin", "owner", "passengers", "target", "vehicle"] as const;
+export const entityRelations = ["controller", "leasher", "origin", "owner", "passengers", "vehicle"] as const;
 export type EntityRelation = typeof entityRelations[number];
 
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
 export interface ExecutionHost {
   /** Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). */
   entities(): readonly RuntimeEntity[];
+  /** Resolve a fresh snapshot by ID, restricted to the same loaded entities as entities(). */
+  entityById?(id: string): RuntimeEntity | undefined;
+  random?(): number;
+  summonEntity?(dimension: string, position: Position, initial: SummonInitial): ExecutionResult;
+  summonInteraction?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
+  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): ExecutionResult;
+  summonMarker?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
+  entityPredicateFlag?(id: string, flag: string): boolean | undefined;
+  /** An empty location block constraint still requires a readable block, including valid Y bounds. */
+  isBlockLoaded?(dimension: string, position: Position): boolean;
   /** Resolve a live relationship in host order. An absent relationship produces no executors. */
   relatedEntities?(id: string, relation: EntityRelation): readonly string[];
   /** Read the current Java-format NBT for a selected entity, when available. */
@@ -71,8 +87,13 @@ export interface ExecutionHost {
   writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): ExecutionResult;
   /** Block predicates are delegated as complete BE conditions in a writable phase. */
   nativeBlockConditions?: boolean;
+  /** Whether the chain provides a native delegate for this particular block condition. */
+  hasNativeBlockCondition?(source: string): boolean;
   /** Return the full block state, including air in loaded positions and block entity data without coordinates. */
   readBlock(dimension: string, position: Position): Block | undefined;
+  /** Possible Java states when the host can read a block but conversion may have merged states. */
+  readBlockCandidates?(dimension: string, position: Position): readonly Block[] | {success: false; error: string};
+  itemCommand?(operation: ItemOperation): ExecutionResult;
   placeLectern?(dimension: string, position: Position, book: LecternBook, keep: boolean): ExecutionResult;
   matchBlock?(dimension: string, position: Position, predicate: BedrockBlockState): boolean | undefined;
   placeSign?(dimension: string, position: Position, sign: SignPlacement): ExecutionResult;
@@ -84,6 +105,8 @@ export interface ExecutionHost {
     ((value: NbtTag) => ExecutionResult) | Extract<ExecutionResult, {success: false}>;
   /** Report whether the chunk has reached the loaded state required by Java's execute if loaded. */
   isLoaded?(dimension: string, position: Position): boolean;
+  /** Java biome ID, or undefined when the position or mapping is unavailable. */
+  readBiome?(dimension: string, position: Position): string | undefined;
   /** Return the first Y above the heightmap surface, or undefined for an unloaded column. */
   heightmapY?(dimension: string, x: number, z: number, heightmap: Heightmap): number | undefined;
   /** Order a mutable candidate list using the host's random source. */
@@ -92,6 +115,7 @@ export interface ExecutionHost {
    * Delegate a terminal command. `origin` is the innermost function line being executed, if any; undefined means the host has no
    * delegate for the command, which the core reports as `unsupported command`.
    */
+  showClickText?(ir: CommandIR, context: ExecutionContext): ExecutionResult;
   runNative?(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, origin?: FunctionLine): CommandResult | undefined;
   /** Report a failure Java writes to the server log instead of the command result (e.g. macro instantiation). */
   diagnostic?(message: string): void;
@@ -154,10 +178,11 @@ const positionKeys = ["x", "y", "z"] as const;
 
 function supportsSelector(selector: EntitySelector): boolean {
   return !unsupportedSelectorNbt(selector) && selector.arguments.every(({key, value}) => {
-    if (["x", "y", "z", "limit"].includes(key)) return value.kind === "number";
-    if (key === "type") return value.kind === "resource" && !value.tag;
+    if (["x", "y", "z", "dx", "dy", "dz", "limit"].includes(key)) return value.kind === "number";
+    if (key === "type" || key === "predicate") return value.kind === "resource" && !value.tag;
     if (key === "tag" || key === "name" || key === "team") return value.kind === "string";
     if (key === "gamemode") return value.kind === "string" && ["survival", "creative", "adventure", "spectator"].includes(value.value);
+    if (key === "advancements") return value.kind === "advancements";
     if (key === "scores") return value.kind === "scores";
     if (key === "nbt") return value.kind === "nbt" && value.value.type === "compound";
     if (key === "sort") return value.kind === "string" && ["arbitrary", "nearest", "furthest", "random"].includes(value.value);
@@ -173,31 +198,51 @@ type SelectionFailure = Extract<ExecutionResult, {success: false}>;
 const unsupportedSelection: SelectionFailure = {success: false, error: "unsupported entity selection"};
 
 /** A failure means the selection could not be evaluated. An empty array means no matches. */
-export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard): RuntimeEntity[] | SelectionFailure {
-  const entities = host?.entities() ?? [];
-  if (target.kind === "name") return entities.filter(entity => entity.id === target.value || (entity.type === "minecraft:player" && entity.name === target.value));
+export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard, advancements?: AdvancementState, playersOnly = false, predicates?: PredicateState): RuntimeEntity[] | SelectionFailure {
+  if (target.kind === "name") return (host?.entities() ?? []).filter(entity => entity.type === "minecraft:player"
+    ? entity.id === target.value || entity.name === target.value : !playersOnly && entity.id === target.value);
   const rejection = unsupportedSelectorNbt(target.selector);
   if (rejection) return {success: false, error: rejection};
   const {variable, arguments: args} = target.selector;
   const nbtFilters = args.filter(arg => arg.key === "nbt");
   if (!scores && args.some(({value}) => value.kind === "scores" && Object.keys(value.scores).length > 0)) return unsupportedSelection;
-  const playersOnly = ["a", "p", "r"].includes(variable);
+  if (!advancements && args.some(({value}) => value.kind === "advancements" && Object.keys(value.advancements).length > 0)) return unsupportedSelection;
+  let entities: readonly RuntimeEntity[];
+  if (variable === "s") {
+    const id = context.executor;
+    const executor = id === undefined ? undefined : host?.entityById
+      ? host.entityById(id) : host?.entities().find(entity => entity.id === id);
+    if (!executor || (playersOnly && executor.type !== "minecraft:player")) return [];
+    if (args.length === 0) return [executor];
+    entities = [executor];
+  } else {
+    entities = host?.entities() ?? [];
+  }
+  playersOnly ||= ["a", "p", "r"].includes(variable);
   const origin = [...context.position] as Position;
   let worldLimited = false;
+  const deltas: (number | undefined)[] = [undefined, undefined, undefined];
   let sort = variable === "p" || variable === "n" ? "nearest" : variable === "r" ? "random" : "arbitrary";
   let limit = ["p", "r", "s", "n"].includes(variable) ? 1 : Infinity;
   for (const {key, value} of args) {
     if (key === "sort" && value.kind === "string") sort = value.value;
     if (key === "limit" && value.kind === "number") limit = value.value;
     if (key === "distance") worldLimited = true;
+    for (const [axis, name] of ["dx", "dy", "dz"].entries()) {
+      if (key === name && value.kind === "number") { deltas[axis] = value.value; worldLimited = true; }
+    }
     for (const [axis, name] of positionKeys.entries()) {
       if (key === name && value.kind === "number") { origin[axis] = value.value; worldLimited = true; }
     }
   }
 
+  // Java includes one block beyond either signed extent; omitted axes have extent zero.
+  const volume = deltas.some(value => value !== undefined) ? {
+    min: origin.map((value, i) => value + Math.min(0, deltas[i] ?? 0)),
+    max: origin.map((value, i) => value + Math.max(0, deltas[i] ?? 0) + 1),
+  } : undefined;
   const distanceSquared = (entity: RuntimeEntity) => entity.position.reduce((sum, value, i) => sum + (value - origin[i]!) ** 2, 0);
   let found = entities.filter(entity => {
-    if (variable === "s" && entity.id !== context.executor) return false;
     if (playersOnly && entity.type !== "minecraft:player") return false;
     if (variable !== "s" && worldLimited && dimensionId(entity.dimension) !== context.dimension) return false;
     return args.every(({key, value, negated}) => {
@@ -215,10 +260,23 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
           return score !== undefined && inRange(score, range);
         });
       }
+      if (key === "advancements" && value.kind === "advancements") {
+        return !Object.keys(value.advancements).length || (entity.type === "minecraft:player"
+          && advancements?.matches(scoreHolder(entity), value.advancements) === true);
+      }
       if (key === "distance" && value.kind === "range") return inRange(Math.sqrt(distanceSquared(entity)), value.range);
       return true;
     });
   });
+  if (volume) {
+    let missingBounds = false;
+    found = found.filter(entity => {
+      const box = entity.boundingBox;
+      if (!box) { missingBounds = true; return false; }
+      return volume.min.every((min, i) => box.max[i]! > min && box.min[i]! < volume.max[i]!);
+    });
+    if (missingBounds) return {success: false, error: "entity collision bounds unavailable"};
+  }
   if (nbtFilters.length) {
     const matching: RuntimeEntity[] = [];
     for (const entity of found) {
@@ -231,6 +289,22 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
           return {success: false, error};
         }
         if (match === negated) { matches = false; break; }
+      }
+      if (matches) matching.push(entity);
+    }
+    found = matching;
+  }
+  const predicateFilters = args.filter(arg => arg.key === "predicate");
+  if (predicateFilters.length) {
+    const matching: RuntimeEntity[] = [];
+    for (const entity of found) {
+      let matches = true;
+      for (const {value, negated} of predicateFilters) {
+        if (value.kind !== "resource" || !predicates) return unsupportedSelection;
+        // Selector loot context has the candidate as both this_entity and origin.
+        const result = predicates.evaluate(value.id, {...context, executor: entity.id, position: entity.position, dimension: entity.dimension}, host, entity);
+        if (typeof result === "string") return {success: false, error: `unsupported predicate: ${result}`};
+        if (result === negated) { matches = false; break; }
       }
       if (matches) matching.push(entity);
     }

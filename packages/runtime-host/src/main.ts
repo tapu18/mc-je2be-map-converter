@@ -1,7 +1,11 @@
+import { trackDisplays } from "./display.ts";
+import { registerInteractions } from "./interaction.ts";
+import { ActionFormData } from "@minecraft/server-ui";
 import { world, system } from "@minecraft/server";
 import { datapacks } from "./datapacks.js";
 import { initialize } from "./initialize.ts";
 import { RuntimeSession } from "./host.ts";
+import { registerScoreCriteria } from "./score-criteria.ts";
 import { loadDatapacks } from "../../core/src/runtime/datapacks.ts";
 import { commitState, type Properties } from "./persistence.ts";
 import { storage } from "./storage.js";
@@ -10,11 +14,16 @@ import { registerLauncher } from "./launcher.ts";
 import { loadChains } from "./command-chains.ts";
 import { runFunctionTag, startTicking } from "./loop.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
+import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 
 export let session: RuntimeSession | undefined;
 let chains: ReturnType<typeof loadChains>;
 registerLauncher(() => session, () => chains);
 trackEntityNbt();
+trackDisplays();
+registerScoreCriteria(() => session);
+registerInteractions();
+registerAdvancementTriggers(() => session);
 world.afterEvents.worldLoad.subscribe(() => {
   initialize(data.objectives, data.entities, storage).then(state => {
     loadDatapacks(state, datapacks);
@@ -23,7 +32,12 @@ world.afterEvents.worldLoad.subscribe(() => {
     const runtime = new RuntimeSession(state, source => {
       const command = commands.get(source);
       if (command !== undefined) return {command, completion: "synchronous"};
-    }, {failUndelegated: true, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds})});
+    }, {failUndelegated: true, rewriteNative: true, clickForm: (player, choices) => {
+      const form = new ActionFormData().title("選択してください");
+      for (const choice of choices) form.button(choice.label);
+      return form.show(player);
+    }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
+    ...(data.blockStates && {blockStates: data.blockStates})});
     const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
     runFunctionTag(runtime, "minecraft:load");
     commitState(properties, state);
@@ -37,4 +51,6 @@ export { executeInstruction } from "@je2be/core/runtime";
 export { RuntimeSession, candidates, entity, readBlock, writeBlock, nativeCommand, readProperty, writeProperty } from "./host.ts";
 export { RuntimeState } from "../../core/src/runtime/command.ts";
 export { deserializeCommandIR } from "../../core/src/command/ir-codec.ts";
+export { recordInteraction } from "./interaction.ts";
+export { dispatchAdvancement, dispatchEntityInteraction } from "./advancement-triggers.ts";
 export { commitState, restoreState, restoreOrInitialize } from "./persistence.ts";

@@ -1,0 +1,51 @@
+import { isDisplayType } from "./display-schema.ts";
+import { irTextFormat } from "../../command/ir-codec.ts";
+import { initialEntityKeys, initialStateWarning, prepareEntityInitialState, type EntityInitialState } from "./initial-state.ts";
+import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
+import type { CommandIR } from "../../command/parser.ts";
+import type { CapabilityInput, CapabilityResult } from "../capability.ts";
+import type { RuntimeState } from "../../runtime/command.ts";
+import { resolvePosition, type ExecutionContext, type Rotation } from "../../runtime/context.ts";
+import type { ExecutionResult } from "../../runtime/index.ts";
+import { UNSUMMONABLE } from "./rewrite.ts";
+
+export interface SummonInitial { type: string; tags: string[]; rotation: Rotation; state: EntityInitialState }
+export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string[]}) | {error: string} | undefined {
+  if (ir.command?.name !== "summon") return;
+  const nodes = ir.command.nodes;
+  const entity = nodes[0]?.value;
+  const initial = nodes.find(node => node.value?.kind === "nbt")?.value;
+  if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id) || initial?.kind !== "nbt") return;
+  const type = bedrockEntityType(entity.id);
+  if (!type || UNSUMMONABLE.has(entity.id)) return {error: `BE に対応のない召喚エンティティ ${entity.id}`};
+  if (initial.value.type !== "compound") return {error: "summon NBT must be a compound"};
+  const tags = initial.value.value.get("Tags");
+  const rotation = initial.value.value.get("Rotation");
+  if (tags && (tags.type !== "list" || tags.value.some(tag => tag.type !== "string" || !tag.value.length || tag.value.length >= 256))) {
+    return {error: "summon Tags requires nonempty strings shorter than 256 characters"};
+  }
+  if (rotation && (rotation.type !== "list" || rotation.value.length !== 2
+    || rotation.value.some(tag => !["float", "double", "int", "short", "byte"].includes(tag.type) || !Number.isFinite(tag.value)))) {
+    return {error: "summon Rotation requires two finite numbers"};
+  }
+  const prepared = prepareEntityInitialState(entity.id, initial.value, irTextFormat(ir));
+  return {type, state: prepared.state, tags: tags?.type === "list" ? [...new Set(tags.value.map(tag => String(tag.value)))] : [],
+    rotation: rotation?.type === "list" ? rotation.value.map(tag => Number(tag.value)) as Rotation : [0, 0],
+    warnings: [...prepared.issues.map(initialStateWarning), ...[...initial.value.value.keys()].filter(key => key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key))
+      .map(key => `summon NBT 未対応キー: ${key} (no initial-state mapping)`)]};
+}
+
+export const summonRuntime = {
+  assess(input: CapabilityInput): CapabilityResult {
+    const initial = input.status === "parsed" ? summonInitial(input.ir) : undefined;
+    return {status: initial && !("error" in initial) ? "runtime" : "unsupported",
+      reason: initial && "error" in initial ? initial.error : "summon initial entity state", warnings: initial && !("error" in initial) ? initial.warnings : [], requiredContext: []};
+  },
+  execute(state: RuntimeState, ir: CommandIR, context: ExecutionContext): ExecutionResult {
+    const initial = summonInitial(ir);
+    if (!initial || "error" in initial) return {success: false, error: initial?.error ?? "unsupported summon"};
+    const position = ir.command!.nodes.find(node => node.value?.kind === "coordinates");
+    return state.host?.summonEntity?.(context.dimension, position ? resolvePosition(position, ir.source, context, state.host) : context.position, initial)
+      ?? {success: false, error: "summon host is unavailable"};
+  },
+};

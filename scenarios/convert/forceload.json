@@ -1,0 +1,20 @@
+{
+  "description": "#462: 遠方のチャンクを forceload してからブロックを置く",
+  "setup": [],
+  "actions": [
+    { "commandBlocks": [
+      { "pos": [2, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "forceload add 1024 1024" }
+    ] },
+    { "commandBlocks": [
+      { "pos": [4, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "setblock 1024 -58 1024 minecraft:gold_block" }
+    ] }
+  ],
+  "play": [
+    { "run": "setblock 2 -58 1 minecraft:redstone_block" },
+    { "ticks": 40 },
+    { "run": "setblock 4 -58 1 minecraft:redstone_block" },
+    { "ticks": 20 }
+  ],
+  "observe": { "blocks": [{ "from": [1024, -58, 1024], "to": [1024, -58, 1024] }] },
+  "requiredObservations": ["blocks"]
+}

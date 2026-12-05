@@ -16,12 +16,12 @@ function gh(args: string[]): string {
 }
 
 const open = JSON.parse(gh(['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,body,labels,comments'])) as BoardIssue[];
-const body = buildBoard(open, new Date().toISOString().replace(/\.\d+Z$/, 'Z'));
+const boards = open.filter(issue => issue.labels.some(label => label.name === boardLabel));
+const body = buildBoard(open, new Date().toISOString().replace(/\.\d+Z$/, 'Z'), boards[0]?.body);
 
 if (!values.update) {
   process.stdout.write(body);
 } else {
-  const boards = open.filter(issue => issue.labels.some(label => label.name === boardLabel));
   if (boards.length !== 1) {
     console.error(`ラベル ${boardLabel} の開いている Issue が ${boards.length} 件あります。1件にしてください（docs/roles.md）。`);
     process.exit(1);

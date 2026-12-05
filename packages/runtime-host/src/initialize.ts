@@ -13,8 +13,11 @@ const PROGRESS = "je2be:entity_progress";
 export async function initialize(objectives: ObjectiveData, entities: PlacedEntity[], storage: {id: string; chunks: string[]}[] = []): Promise<RuntimeState> {
   const state = restoreOrInitialize({get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)}, () => {
     const initial = new RuntimeState();
-    for (const [id, scores] of objectives) {
-      initial.scores.addObjective(id);
+    for (const [id, scores, criterion, enabled, display] of objectives) {
+      initial.scores.addObjective(id, criterion ?? undefined, display?.displayName);
+      for (const slot of display?.slots ?? []) initial.scores.displaySlots.set(slot, id);
+      for (const [holder, name] of display?.playerNames ?? []) initial.scores.playerNames.get(id)!.set(holder, name);
+      for (const holder of enabled ?? []) initial.scores.triggers.get(id)?.add(holder);
       for (const [holder, score] of scores) if (!initial.scores.set(holder, id, score)) throw Error(`invalid initial score ${id}/${holder}`);
     }
     for (const entry of storage) initial.storage.values.set(entry.id, deserializeStorage(entry.chunks.join("")));

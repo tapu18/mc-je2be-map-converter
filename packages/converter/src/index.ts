@@ -1,6 +1,7 @@
 export { extractWorld, type Extracted, type ExtractedEntity, type ExtractOptions } from "./extract.ts";
 export { decompress, JavaWorld, readGzipNbt } from "./java-world.ts";
 export { loadBlockDefaults } from "./block-defaults.ts";
+export { hasDefaultHealth, JAVA_DEFAULT_HEALTH } from "./java-default-health.ts";
 export { GEYSER_SOURCE } from "./geyser-source.ts";
 export { fetchGeyserSources, generateGeyserMappings } from "./geyser.ts";
 export * from "./command-validation.ts";
@@ -13,3 +14,5 @@ export * from "./evaluation.ts";
 export * from "./static-coverage.ts";
 export { convertOutput } from "./convert-output.ts";
 export { classifyReason, collectWarnings, renderMarkdownReport, type ReportWarning } from "./convert-report.ts";
+
+export { collectDatapacks } from "./datapacks.ts";

@@ -1,3 +1,7 @@
+import { isDisplayType } from "./display-schema.ts";
+import { displayWarnings } from "./display.ts";
+import { initialEntityKeys, initialStateWarning, prepareEntityInitialState } from "./initial-state.ts";
+import { interactionLimitations } from "./interaction.ts";
 // kill・tag・teleport（tp）・summon の書き換え（#346・#449）。意味の照合は scenarios/convert/。
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 import type { ParsedNode } from "../../command/parser.ts";
@@ -33,7 +37,7 @@ export function rewriteTeleport(nodes: ParsedNode[], ed: EntityEditor): void {
 }
 
 // BDS 1.26.66.1 ではセレクタに書けるが summon の引数には書けない種類（rewrite.servers.test.ts）。
-const UNSUMMONABLE = new Set(`
+export const UNSUMMONABLE = new Set(`
   area_effect_cloud breeze_wind_charge dragon_fireball ender_pearl eye_of_ender falling_block fireball
   fishing_bobber item lingering_potion llama_spit ominous_item_spawner painting player shulker_bullet
   small_fireball trident wither_skull
@@ -41,9 +45,29 @@ const UNSUMMONABLE = new Set(`
 
 /** NBT のない召喚。種類の別名はセレクタと同じ対応表を使う。 */
 export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
-  if (arg(nodes, "nbt")) return ed.unsupported("summon の NBT はランタイムで扱う（未実装）");
   const entity = arg(nodes, "entity");
+  const initial = arg(nodes, "nbt")?.value;
+  if (entity?.value?.kind === "resource" && isDisplayType(entity.value.id)) {
+    for (const warning of displayWarnings(entity.value.id, initial?.kind === "nbt" && initial.value.type === "compound" ? initial.value : undefined)) ed.unsupported(warning);
+    return ed.unsupported("display summon uses runtime initialization");
+  }
+  if (entity?.value?.kind === "resource" && entity.value.id === "minecraft:interaction") {
+    ed.unsupported(`summon NBT 未対応キー: ${interactionLimitations}`);
+    if (initial?.kind === "nbt" && initial.value.type === "compound") for (const key of initial.value.value.keys()) {
+      if (!["Tags", "Rotation", "UUID", "width", "height", "response", "interaction", "attack"].includes(key)) ed.unsupported(`summon NBT 未対応キー: ${key}`);
+    }
+    return ed.unsupported("interaction の召喚はランタイムで扱う");
+  }
+  if (initial?.kind === "nbt") {
+    if (initial.value.type === "compound") {
+      const type = entity?.value?.kind === "resource" ? entity.value.id : "";
+      for (const issue of prepareEntityInitialState(type, initial.value).issues) ed.unsupported(initialStateWarning(issue));
+      for (const key of initial.value.value.keys()) if (key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key)) ed.unsupported(`summon NBT 未対応キー: ${key} (no initial-state mapping)`);
+    }
+    return ed.unsupported("summon の NBT はランタイムで扱う（初期状態の共通表を適用）");
+  }
   if (entity?.value?.kind !== "resource") return;
+  if (entity.value.id === "minecraft:marker") return ed.unsupported("marker の召喚はランタイムで扱う");
   if (UNSUMMONABLE.has(entity.value.id)) return ed.unsupported(`BE で召喚できない種類 ${entity.value.id}`);
   const type = bedrockEntityType(entity.value.id);
   if (!type) return ed.unsupported(`BE に対応のない召喚エンティティ ${entity.value.id}`);

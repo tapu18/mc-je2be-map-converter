@@ -1,6 +1,7 @@
 // 代表マップを組み立て、初期状態を変換して同じ操作を両版で再現する。
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MappingTables } from "@je2be/core";
 import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
@@ -10,6 +11,7 @@ import { repoRoot } from "../paths.ts";
 import { bedrockButton, geyserBlockMapper, javaButton, type PlaytestButton, type PlaytestStep } from "../playtest.ts";
 import { waitBedrockTicks } from "../poc-kit.ts";
 import { rewriteResources } from "../rewrite-resources.ts";
+import { addRuntimeProbe, probeStorage } from "../runtime-probe.ts";
 import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "../simulated-player.ts";
 import { assessComparison } from "../scenario/compare.ts";
 import { loadScenarioDatapack, startScenarioJava } from "../scenario/datapack.ts";
@@ -99,9 +101,14 @@ function validate(map: RepresentativeMap): void {
 }
 
 function collectDatapack(sections: Section[]): ScenarioDatapack {
+  const advancements: NonNullable<ScenarioDatapack["advancements"]> = Object.create(null);
   const functions: ScenarioDatapack["functions"] = Object.create(null);
   const functionTags: NonNullable<ScenarioDatapack["functionTags"]> = Object.create(null);
   for (const { id, datapack } of sections) {
+    for (const [name, value] of Object.entries(datapack?.advancements ?? {})) {
+      if (Object.hasOwn(advancements, name)) throw new Error(`${id}: 進捗 ID が重複しています (${name})`);
+      advancements[name] = value;
+    }
     for (const [name, lines] of Object.entries(datapack?.functions ?? {})) {
       if (Object.hasOwn(functions, name)) throw new Error(`${id}: 関数 ID が重複しています (${name})`);
       functions[name] = lines;
@@ -112,7 +119,7 @@ function collectDatapack(sections: Section[]): ScenarioDatapack {
       functionTags[name] = previous ? { values: [...previous.values, ...tag.values] } : tag;
     }
   }
-  return { functions, functionTags };
+  return { functions, functionTags, advancements };
 }
 
 interface Driver {
@@ -214,9 +221,13 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
       join(repoRoot, "packages/converter/src/cli.ts"), "convert", source, "--out", world,
     ], { encoding: "utf8", timeout: 600_000 });
     const playerPack = map.players?.length ? createSimulatedPlayerPack(map.players, true) : undefined;
+    // Runtime storage lives in the init pack's session. Probe a copy so the converted output stays as produced.
+    const probed = mkdtempSync(join(tmpdir(), "je2be-representative-"));
     let bds!: BedrockServer;
     try {
-      bds = await BedrockServer.start({ world, worldSettings: "preserve", ...(playerPack ? { behaviorPacks: [playerPack] } : {}) });
+      cpSync(world, probed, { recursive: true });
+      addRuntimeProbe(join(probed, "behavior_packs", "je2be_init"));
+      bds = await BedrockServer.start({ world: probed, worldSettings: "preserve", ...(playerPack ? { behaviorPacks: [playerPack], betaApis: true } : {}) });
       await bds.waitForLog((line) => line.includes(INIT_LOG_MARK), 30_000, "init pack");
       if (map.players?.length) await spawnSimulatedPlayers(bds, map.players, true);
       const driver: Driver = {
@@ -232,7 +243,8 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
         },
         input: (input) => input.bedrock(bds),
         read: async (checkpoint) => ({
-          ...await observeBedrock(bds, checkpoint.observe, (id, states) => geyser(id, states) ?? minimalBlockMapper(id, states)),
+          ...await observeBedrock(bds, checkpoint.observe, (id, states) => minimalBlockMapper(id, states) ?? geyser(id, states)),
+          ...checkpoint.observe.storage ? { storage: await probeStorage(bds, checkpoint.observe.storage) } : {},
           ...await checkpoint.extra?.bedrock(bds),
         }),
       };
@@ -248,7 +260,10 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
       }
     } finally {
       try { await bds?.stop(); }
-      finally { if (playerPack) rmSync(playerPack, { recursive: true, force: true }); }
+      finally {
+        rmSync(probed, { recursive: true, force: true });
+        if (playerPack) rmSync(playerPack, { recursive: true, force: true });
+      }
     }
   }
   const result = { sections: [...compared, ...pending], elapsedMs: Math.round(performance.now() - started) };

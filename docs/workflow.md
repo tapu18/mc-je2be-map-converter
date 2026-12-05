@@ -2,7 +2,7 @@
 
 複数のAIエージェントが並行して開発し、人は判断と実機確認を担う。作業の正本は GitHub の Issue と PR で、リポジトリ内の文書は設計（`design.md`）と実測した事実（`findings.md`）を持つ。
 
-定期巡回で Codex / Claude Code を起動する管理プログラムは [agent-runner.md](agent-runner.md) を参照。`npm run agents -- --dry-run` で候補を確認できる。
+定期巡回で Codex / Claude Code / Antigravity CLI を起動する管理プログラムは [agent-runner.md](agent-runner.md) を参照。`npm run agents -- --dry-run` で候補を確認できる。
 
 ## 役割
 
@@ -54,6 +54,7 @@
 
 1. `gh pr create` で PR を出す。本文に `Closes #<番号>` を書く（テンプレートあり）。
 2. CI の `check` と、実機テストの選択・結果を集約する `servers / result` が通るのを待つ。待つときは `tools/wait-pr-ci.sh <PR番号>` を使う（push 直後に実行が未登録のことがあるため、#28）。失敗したら直す。
+   - head に対する `pull_request` の CI と、空でない成功済みチェックが必要。手動の `workflow_dispatch` の成功はマージの条件にならない。CI が登録されない場合は Actions を確認し、担当 worker または所有者が必要に応じて PR を閉じて開き直してから、再び待つ。管理プログラムは観測開始から15分以上未登録の ready PR を Issue と巡回ログに報告する（head 更新で計時をリセット）。
 3. マージの条件：
    - CI が通っている
    - Issue の完了条件を満たしている
@@ -151,11 +152,11 @@ gh run list --workflow version-canary.yml --limit 10
 
 判断の Issue は、テンプレート「判断」（`.github/ISSUE_TEMPLATE/decision.yml`）の節（問い・選択肢・推奨）で書き、所有者がその Issue だけで選べるようにする。書き方は [roles.md の判断の Issue の書き方](roles.md#判断の-issue-の書き方)。所有者には[判断の受付](roles.md#判断の受付)の一覧で届く。調査・比較・PoC がまだ必要なら、着手可能な子 Issue に分ける。子の本文先頭に `親（判断）: #番号`、親の本文に `Depends on: #子` を書く。子の提案は `docs/proposals/<名前>.md` に「未承認の提案」と明記して置く。承認後に親の作業で `docs/design.md` を更新する。
 
-判断が出たら、まず親の Issue にその内容を記録し（形は [roles.md の受け渡し](roles.md#受け渡し)）、`needs-approval` を外してから、必要な実装の Issue に進む。判断の受付で受けた答えなら、元のコメントに「記録しました → #番号」と返信し、`npm run decisions -- --update` で一覧を更新する。
+判断が出たら、まず親の Issue にその内容を記録し（形は [roles.md の受け渡し](roles.md#受け渡し)）、`needs-approval` を外してから、必要な実装の Issue に進む。判断の受付では、PM 巡回が本文の「所有者の回答」欄にある未転記の回答と返信のない所有者のコメントの両方を読む。所有者の言葉にある判断だけを判断の Issue に記録し、記録後に `needs-approval` を外す。コメントで受けた回答には元のコメントに「記録しました → #番号」と返信し、`npm run decisions -- --update` で一覧を再生成する。意味が曖昧なら転記やラベル解除をせず、コメントで問い直し、回答欄は残す。回答欄以外の本文は自動更新で上書きされる。
 
 ## サーバー・API の版上げ
 
-`Version canary` は毎週月曜に公式 BDS Linux 配布 API、Mojang の Java 安定版マニフェスト、npm の `@minecraft/*` beta、Chunker の最新リリース、GeyserMC/mappings の既定ブランチの最新 revision を照合する。Actions の `workflow_dispatch` でも起動できる。使い捨て checkout で候補版に差し替え、型・Node テスト、実サーバー、Java 正解データの再記録、互換性台帳の再生成を順に試す。main の固定版は更新しない。候補は BDS と同じ安定版系列の beta API を選び、npm の beta タグも記録する。配布元が期待した形式を返さない場合は失敗として扱う。
+`Version canary` は毎週月曜に公式 BDS Linux 配布 API、Mojang の Java 安定版マニフェスト、npm の `@minecraft/*` beta、Chunker の最新リリース、GeyserMC/mappings の既定ブランチの最新 revision を照合する。Actions の `workflow_dispatch` でも起動できる。使い捨て checkout で候補版に差し替え、型・Node テスト、実サーバー、Java 正解データの再記録、互換性台帳の再生成を順に試す。main の固定版は更新しない。検証パックには BDS と同じ安定版系列の beta API を選び、npm の beta タグも記録する。変換済みワールドは製品が固定している安定版 API で候補 BDS に読み込ませ、npm の最新安定版も記録する。配布元が期待した形式を返さない場合は失敗として扱う。
 
 Actions の `version-canary` artifact の `versions.json` に固定版・候補版・npm の beta タグと、`geyser`（固定 revision と最新 revision、使っている `blocks.nbt`・`items.json`・`sounds.json`・`particles.json`・`LICENSE` の SHA-256 の変化 `files.*.changed`・`usedFilesChanged`、候補版との系列のずれ `seriesMismatches`）、`outcomes.txt` に各段階の結果がある。`api-*.log` は API と型、`setup.log` と `mappings.log` は配布物と ID 対応、`servers.log` は文法・保存形式・実サーバーの失敗を調べる入口。`record.log` と `scenarios.diff` は Java の再記録結果、`ledger/compatibility-diff.json` は ID と文法の台帳差分を示す。失敗箇所はログから個別に判断し、差分を自動的に正解とはしない。配布マップは CI に持ち込まず、台帳の頻度は未計数となる。検出に失敗した場合は Actions の検出ステップのログを見る。
 

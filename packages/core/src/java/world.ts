@@ -1,3 +1,7 @@
+import { textFormatFor } from "../command/version.ts";
+import { staticScoreDisplayText } from "../features/score/display.ts";
+import { readJsonText } from "../command/arguments.ts";
+import { StringReader } from "../command/reader.ts";
 // Java版ワールドの保存データの読み込み（region、チャンク、スコアボード、storage、エンティティ）。
 // 圧縮の展開は呼び出し側から渡す（Node / ゲーム内のどちらでも使えるように）。
 import { readNbt, writeNbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
@@ -206,6 +210,10 @@ export function blockEntities(chunk: NbtCompound): NbtCompound[] {
 
 export interface ObjectiveScores {
   objective: string;
+  criterion?: string;
+  enabled?: string[];
+  display?: {displayName?: string; slots: string[]; playerNames: [string, string][]};
+  displayLoss?: string[];
   scores: { participant: string; score: number }[];
 }
 
@@ -218,7 +226,29 @@ export function readScoreboard(root: NbtCompound): ObjectiveScores[] {
   if (objectives?.type === "list") {
     for (const o of objectives.value) {
       const name = child(o, "Name");
-      if (name?.type === "string") out.set(name.value, { objective: name.value, scores: [] });
+      const criterion = child(o, "CriteriaName");
+      if (name?.type === "string") out.set(name.value, { objective: name.value, scores: [], ...(criterion?.type === "string" && criterion.value !== "dummy" && { criterion: criterion.value }) });
+    }
+  }
+  const version = child(root, "DataVersion");
+  const format = textFormatFor(version?.type === "int" ? version.value : undefined);
+  const displayText = (tag: NbtTag | undefined): string | undefined => {
+    if (!tag) return undefined;
+    if (format === "json" && tag.type === "string") {
+      try { return staticScoreDisplayText(readJsonText(new StringReader(tag.value))); } catch { return undefined; }
+    }
+    return staticScoreDisplayText(tag);
+  };
+  const slots = child(data, "DisplaySlots");
+  for (const [id, objective] of out) {
+    const definition = objectives?.type === "list" ? objectives.value.find(o => child(o, "Name")?.value === id) : undefined;
+    const label = child(definition, "DisplayName");
+    const displayName = displayText(label);
+    if (label && displayName !== id) objective.display = { ...(displayName !== undefined && {displayName}), slots: [], playerNames: [] };
+    if (label && displayName === undefined) (objective.displayLoss ??= []).push("動的・書式付きの目的表示名は目的IDに近似する (#386)");
+    if (slots?.type === "compound") for (const [slot, value] of slots.value) if (value.type === "string" && value.value === id) {
+      if (["sidebar", "list", "below_name"].includes(slot)) (objective.display ??= {slots: [], playerNames: []}).slots.push(slot);
+      else (objective.displayLoss ??= []).push(`保存された表示スロット ${slot} は通常表示に投影できない (#386)`);
     }
   }
   if (scores?.type === "list") {
@@ -228,7 +258,14 @@ export function readScoreboard(root: NbtCompound): ObjectiveScores[] {
       const score = child(s, "Score");
       if (obj?.type !== "string" || name?.type !== "string" || (score !== undefined && score.type !== "int")) continue;
       const entry = out.get(obj.value) ?? { objective: obj.value, scores: [] };
+      const nameTag = child(s, "display");
+      if (nameTag) {
+        const label = displayText(nameTag);
+        if (label !== undefined) (entry.display ??= {slots: [], playerNames: []}).playerNames.push([name.value, label]);
+        (entry.displayLoss ??= []).push("保持者ごとの表示名は中核に保持するがBEのidentity表示名へ投影できない (#386)");
+      }
       entry.scores.push({ participant: name.value, score: score?.value ?? 0 });
+      if (entry.criterion === "trigger" && (!child(s, "Locked") || child(s, "Locked")?.value === 0)) (entry.enabled ??= []).push(name.value);
       out.set(obj.value, entry);
     }
   }

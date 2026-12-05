@@ -7,6 +7,7 @@ const fake = vi.hoisted(() => ({
   players: [] as FakeEntity[],
 }));
 vi.mock("@minecraft/server", () => ({
+  DisplaySlotId: {Sidebar: "Sidebar", List: "List", BelowName: "BelowName"},
   ScoreboardIdentityType: { FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player" },
   world: {
     getPlayers: () => fake.players,

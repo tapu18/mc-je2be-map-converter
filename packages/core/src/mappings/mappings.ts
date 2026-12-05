@@ -15,10 +15,20 @@ export interface BlockMapping {
   bedrock: BedrockBlockState;
 }
 
+/** BE ID → rows using the states visible to a Bedrock block predicate. */
+export type BlockReadMappings = Record<string, [bedrockStates: BedrockBlockState["states"], javaId: string, javaStates: JavaBlockState["states"]][]>;
+
 export interface ItemMapping {
   javaId: string;
   bedrockId: string;
   data?: number;
+}
+
+/** ItemStack exposes the type ID but cannot distinguish Bedrock auxiliary variants. */
+export function scriptItemMappings(items: readonly ItemMapping[]): [string, string][] {
+  const targets = new Map<string, number>();
+  for (const {bedrockId} of items) targets.set(bedrockId, (targets.get(bedrockId) ?? 0) + 1);
+  return items.filter(item => !item.data && targets.get(item.bedrockId) === 1).map(item => [item.javaId, item.bedrockId]);
 }
 
 export interface MappingTables {
@@ -70,6 +80,7 @@ export class MappingLookup {
   private properties = new Map<string, string[]>();
   private blockTargets = new Map<string, number>();
   private items = new Map<string, ItemMapping>();
+  private scriptItems: ReadonlyMap<string, string>;
   private itemTargets = new Map<string, number>();
   private sounds: ReadonlyMap<string, string>;
   private particles: ReadonlyMap<string, string>;
@@ -97,12 +108,23 @@ export class MappingLookup {
       const target = blockStateKey(row.bedrock);
       this.blockTargets.set(target, (this.blockTargets.get(target) ?? 0) + 1);
     }
+    this.scriptItems = new Map(scriptItemMappings(tables.items));
     for (const row of tables.items) {
       if (this.items.has(row.javaId)) throw new Error(`duplicate Java item: ${row.javaId}`);
       this.items.set(row.javaId, row);
       const key = JSON.stringify([row.bedrockId, row.data ?? 0]);
       this.itemTargets.set(key, (this.itemTargets.get(key) ?? 0) + 1);
     }
+  }
+
+  scriptItem(id: string): string | undefined {
+    return this.scriptItems.get(id);
+  }
+
+  blockReadMappings(): BlockReadMappings {
+    return Object.fromEntries(Array.from(this.rowsByBedrock, ([id, rows]) => [
+      id, rows.map(({bedrock, java}) => [bedrock.states, java.id, java.states]),
+    ]));
   }
 
   block(id: string, states: Record<string, string> = {}): BlockMappingResult {

@@ -134,6 +134,11 @@ const chunkerJar = (): string => {
  * 呼び出し側で work を消すこと
  */
 export async function buildConvertedWorld(s: Scenario, log: string[]): Promise<{ work: string; world: string; report: ConvertReport }> {
+  if (s.datapack) {
+    const grammar = javaGrammarSources().find((source) => source.version === fixedJavaVersion());
+    if (!grammar) throw new ScenarioError("fixed Java grammar source missing");
+    await setupJavaGrammar(grammar);
+  }
   const java = await startScenarioJava(s.datapack);
   const work = mkdtempSync(join(tmpdir(), "je2be-scenario-convert-"));
   try {
@@ -189,12 +194,6 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
   const log: string[] = [];
   if (s.bedrockPending) throw new ScenarioError(`${s.id}: BE は未実行 — ${s.bedrockPending}`);
   if (s.play && s.bedrock) throw new ScenarioError(`${s.id}: play（変換を通す）と bedrock は併用できない`);
-  if (s.play && s.datapack) {
-    // データパックの関数の変換には固定版の文法が要る（load-tick と同じ）
-    const grammar = javaGrammarSources().find((source) => source.version === fixedJavaVersion());
-    if (!grammar) throw new ScenarioError("fixed Java grammar source missing");
-    await setupJavaGrammar(grammar);
-  }
   const converted = s.play ? await buildConvertedWorld(s, log) : undefined;
   if (converted && s.chainRoute) {
     const chains = converted.report.commands?.chains ?? [];
@@ -211,7 +210,7 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
   const playerPack = s.players?.length ? createSimulatedPlayerPack(s.players, true) : undefined;
   let bds: BedrockServer;
   try {
-    bds = await BedrockServer.start({ behaviorPacks: [pack.dir, ...(playerPack ? [playerPack] : [])], ...(converted ? { world: converted.world, worldSettings: "preserve" as const } : {}) });
+    bds = await BedrockServer.start({ behaviorPacks: [pack.dir, ...(playerPack ? [playerPack] : [])], ...(playerPack ? { betaApis: true } : {}), ...(converted ? { world: converted.world, worldSettings: "preserve" as const } : {}) });
   } catch (e) {
     rmSync(pack.dir, { recursive: true, force: true });
     if (playerPack) rmSync(playerPack, { recursive: true, force: true });

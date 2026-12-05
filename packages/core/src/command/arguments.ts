@@ -84,7 +84,7 @@ export type ArgumentValue =
   | { kind: "itemPredicate"; id: string; tag: boolean; alternatives: ItemPredicateTest[][]; legacyTag?: NbtCompound }
   | { kind: "nbt"; value: NbtTag }
   | { kind: "nbtPath"; path: NbtPathNode[] }
-  | { kind: "text"; format: TextFormat; value: NbtTag }
+  | { kind: "text"; format: TextFormat; value: NbtTag; clicks?: import("../features/text/click.ts").ClickText }
   | { kind: "resource"; id: string; tag: boolean }
   | { kind: "particle"; id: string; options?: NbtTag }
   | { kind: "range"; range: Range }
@@ -226,14 +226,14 @@ function readSelectorValue(r: StringReader, key: string): SelectorValue {
         r.skipWhitespace();
         if (r.peek() === "{") {
           r.skip();
-          const criteria: Record<string, boolean> = {};
+          const criteria: [string, boolean][] = [];
           r.skipWhitespace();
           while (r.canRead() && r.peek() !== "}") {
             const c = r.readUnquotedString();
             r.skipWhitespace();
             r.expect("=");
             r.skipWhitespace();
-            criteria[c] = r.readBoolean();
+            criteria.push([c, r.readBoolean()]);
             r.skipWhitespace();
             if (r.peek() === ",") {
               r.skip();
@@ -241,7 +241,7 @@ function readSelectorValue(r: StringReader, key: string): SelectorValue {
             }
           }
           r.expect("}");
-          advancements[id] = criteria;
+          advancements[id] = Object.fromEntries(criteria);
         } else advancements[id] = r.readBoolean();
         r.skipWhitespace();
         if (r.peek() === ",") {

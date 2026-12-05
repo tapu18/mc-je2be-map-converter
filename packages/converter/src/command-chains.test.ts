@@ -229,9 +229,78 @@ it("defers chains whose runtime reads entities after a delegation to the writabl
       [18, "runtime", deferredReads],
       [20, "runtime", deferredReads],
     ]);
-    // Only the chains that read after a delegation run whole in the writable phase.
+    // Read-after-delegation seeds also pull chains sharing their scores into the writable phase.
     expect(report.chains.map(chain => runtimeChains[chain.launcherId!]!.deferred ?? false))
-      .toEqual([true, false, false, false, true, false, true, true, false, true, true]);
+      .toEqual([true, true, false, true, true, true, true, true, false, true, true]);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+it.each(["block", "predicate", "entities"])("pulls shared-state chains into the deferred %s read phase (#625)", kind => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-625-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({name: "", tag: nbt.compound({
+      Data: nbt.compound({DataVersion: nbt.int(fixedJavaDataVersion)}),
+    })}, "java")));
+    const tree = structuredClone(readTree);
+    Object.assign(tree.children!.execute!.children!.if!.children!, {
+      block: {type: "literal", children: {pos: {type: "argument", parser: "minecraft:block_pos", children: {
+        block: {type: "argument", parser: "minecraft:block_predicate", executable: true, redirect: ["execute"]},
+      }}}},
+      predicate: {type: "literal", children: {predicate: {type: "argument", parser: "minecraft:resource_location", executable: true, redirect: ["execute"]}}},
+    });
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    const parser = new CommandParser(tree, {textFormat: "snbt"});
+    const lines = kind === "entities"
+      ? ["kill @e[tag=v]", "scoreboard players set @e[tag=v] shared 1"]
+      : [`execute if ${kind === "block" ? "block 0 1 0 minecraft:stone" : "predicate t:yes"} run scoreboard players set #v shared 1`];
+    const serialize = (source: string) => {
+      const parsed = parser.parse(source);
+      if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+      return serializeCommandIR({grammarVersion: fixedJavaVersion, textFormat: "snbt", ir: toCommandIR(source, parsed.nodes)});
+    };
+    writeRegion(region, 0, [
+      {x: 0, z: 0, facing: "south", command: "function t:seed"},
+      // Native before propagation; shares state directly with the seed.
+      {x: 2, z: 0, facing: "south", command: "scoreboard players set #v shared 2"},
+      // Immediate runtime before propagation; shares state transitively via x=2.
+      {x: 2, z: 1, facing: "south", chain: true, command: "scoreboard players set #t transit 1"},
+      {x: 4, z: 0, facing: "south", command: "function t:immediate"},
+      {x: 6, z: 0, facing: "south", command: "scoreboard players set #other unrelated 0"},
+    ]);
+    // A native command in a custom dimension cannot be pulled into the runtime.
+    const customRegion = join(dir, "dimensions", "t", "custom", "region");
+    mkdirSync(customRegion, {recursive: true});
+    writeRegion(customRegion, 0, [{x: 0, z: 0, facing: "south", command: "scoreboard players set #v shared 3"}]);
+    const mappings = new MappingLookup({schemaVersion: 1,
+      source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}},
+      blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}], items: []});
+    const {report, runtimeChains} = prepareWorldCommands(dir, {commandsJson, blocksJson, mappingsJson: ""}, mappings, {
+      datapacks: {schemaVersion: 1, packs: [{functions: {
+        "t:seed": lines.map(serialize), "t:immediate": [serialize("scoreboard players set #t transit 2")],
+      }, tags: {}, predicates: {"t:yes": {kind: "random", chance: 1}}}]},
+      nativeCommands: [["kill @e[tag=v]", "kill @e[tag=v]"]],
+    });
+    const overworld = report.chains.filter(c => c.head.dimension === "minecraft:overworld");
+    expect(overworld.map(c => [c.status, c.deferred ?? false, c.reason])).toEqual([
+      ["runtime", true, deferredReads],
+      ["runtime", true, expect.stringContaining(sharedStatePrefix)],
+      ["runtime", true, expect.stringContaining(sharedStatePrefix)],
+      ["native", false, expect.any(String)],
+    ]);
+    for (const c of overworld.filter(c => c.status === "runtime")) expect(runtimeChains[c.launcherId!]!.deferred).toBe(true);
+    expect(report.chains.find(c => c.head.dimension === "t:custom")).toMatchObject({status: "native"});
+    const hazards = report.hazards.filter(h => h.kind === "runtime_native_state");
+    expect(hazards).toHaveLength(1);
+    expect(hazards[0]).toMatchObject({state: "score shared"});
+    expect([hazards[0]!.at, ...hazards[0]!.related!].map(s => s.dimension).sort())
+      .toEqual(["minecraft:overworld", "minecraft:overworld", "t:custom"]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }
@@ -356,9 +425,9 @@ it("compiles block reads after delegated writes, including nested functions, wit
   ]);
   // A condition that cannot be represented on BE must reject the whole chain, never just the read.
   functions.functions.set("t:read", [parse("execute if block 1 2 3 minecraft:unmapped run scoreboard players set #yes flag 1")]);
-  expect(compile("function t:entry")).toMatchObject({reason: "ブロック条件を BE コマンドに変換できない"});
+  expect(compile("function t:entry")).toMatchObject({reason: "ブロック条件に対応する Java ブロックが対応表にない"});
   functions.functions.set("t:read", [parse("execute if blocks 1 2 3 2 2 3 4 2 3 all")]);
-  expect(compile("function t:entry")).toMatchObject({reason: "末尾のブロック条件の結果の値は BE から得られない"});
+  expect(compile("function t:entry")).toMatchObject({deferred: "reads", chain: {deferred: true}});
 });
 
 it("routes supported selector NBT to runtime and reports unsupported keys at the command block", () => {
@@ -376,6 +445,46 @@ it("routes supported selector NBT to runtime and reports unsupported keys at the
   });
   expect(compile("execute if entity @e[nbt={inGround:1b}]")).toEqual({
     at: {dimension: "minecraft:overworld", pos},
-    reason: "unsupported entity NBT: nbt= cannot read inGround. Supported fields are Item.id, Item.count and OnGround",
+    reason: "unsupported entity NBT: nbt= cannot read inGround. Supported fields are Item, SelectedItem, OnGround and armor stand NoGravity",
   });
+});
+
+it("compiles advancement state changes and defers native commands reached through rewards", () => {
+  const scope: CommandTreeNode = {type: "literal", children: {
+    advancement: {type: "argument", parser: "minecraft:resource_key", executable: true},
+  }};
+  const operation: CommandTreeNode = {type: "literal", children: {
+    targets: {...entities("multiple"), children: {only: scope}},
+  }};
+  const parser = new CommandParser({type: "root", children: {
+    ...readTree.children,
+    advancement: {type: "literal", children: {grant: operation, revoke: operation}},
+  }}, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}},
+    blocks: [], items: [],
+  });
+  const state = new RuntimeState();
+  state.advancements.setDefinitions(new Map([
+    ["test:flag", {criteria: ["flag"], requirements: [["flag"]], reward: "test:reward"}],
+  ]));
+  const native = "say reached";
+  for (const [id, command] of [["test:reward", "function test:nested"], ["test:nested", native]] as const) {
+    const parsed = parser.parse(command);
+    if (!parsed.ok) throw Error(parsed.error.message);
+    state.functions.set(id, [toCommandIR(command, parsed.nodes)]);
+  }
+  const compile = (command: string) => compileRuntimeChain([{
+    command, dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south",
+    conditional: false, auto: true, trackOutput: false,
+  }], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", state, new Map([[native, native]]));
+
+  expect(compile("advancement grant @a only test:flag")).toMatchObject({
+    deferred: "reward", chain: {deferred: true, nativeCommands: [[native, native]]},
+  });
+  expect(compile("advancement revoke @a only test:flag")).toMatchObject({
+    deferred: false, chain: {nativeCommands: []},
+  });
+  expect(compile("execute if entity @a[advancements={test:flag=true}] run scoreboard players set #seen gate 1"))
+    .toMatchObject({deferred: false, chain: {nativeCommands: []}});
 });

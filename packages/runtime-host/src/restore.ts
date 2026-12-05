@@ -1,4 +1,9 @@
-import { world, system, ItemStack, type EquipmentSlot, type VanillaEntityIdentifier } from "@minecraft/server";
+import { applyEntityInitialState, initialSpawnOptions } from "./entity-initial-state.ts";
+import { spawnInteraction } from "./interaction.ts";
+import { spawnMarker } from "./marker.ts";
+import { deserializeStorage } from "../../core/src/command/ir-codec.ts";
+import { nbt } from "../../core/src/nbt/nbt.ts";
+import { world, system, ItemStack, type EquipmentSlot } from "@minecraft/server";
 import type { PlacedEntity } from "./types.ts";
 import { applyArmorStandInvisibility, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 
@@ -41,12 +46,28 @@ export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number>
       while (index < end) {
         const entry = ENTITIES[index]!;
         const attempt = (field: string, run: () => void) => {
-          try { run(); } catch (error) { report(entry, field, error); }
+          try { run(); } catch (error) { report(entry, field, error); if (["je2be:marker", "je2be:interaction"].includes(entry.type)) throw error; }
         };
         attempt("spawn", () => {
-          const entity = dimension.spawnEntity(entry.type as VanillaEntityIdentifier, entry.pos, { initialRotation: entry.rot.y, ...(entry.persistent ? { initialPersistence: true } : {}) });
+          if (["je2be:marker", "je2be:interaction"].includes(entry.type)) {
+            let entity = entry.uuid ? dimension.getEntities({type: entry.type}).find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
+            if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
+            if (!entity) {
+              const encoded = entry.type === "je2be:interaction" ? entry.interactionNbt : entry.markerNbt;
+              const initial = encoded ? deserializeStorage(encoded) : nbt.compound({});
+              initial.value.set("Tags", nbt.list("string", entry.tags.map(nbt.string)));
+              initial.value.set("Rotation", nbt.list("float", [nbt.float(entry.rot.y), nbt.float(entry.rot.x)]));
+              entity = (entry.type === "je2be:interaction" ? spawnInteraction : spawnMarker)(entry.dimension, entry.pos, initial, entry.uuid);
+            }
+            if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
+            else if (entry.name !== undefined) setEntityName(entity, entry.name, entry.nameNbt);
+            for (const [objective, score] of entry.scores) world.scoreboard.getObjective(objective)!.setScore(entity, score);
+            return;
+          }
+          const entity = dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(entry.initialState ?? {persistent: entry.persistent}) });
           if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
           attempt("Rotation", () => entity.setRotation(entry.rot));
+          if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
           if (entry.invisible) attempt("Invisible", () => applyArmorStandInvisibility(entity, true));
           if (entry.professionEvent) attempt("VillagerData.profession", () => entity.triggerEvent(entry.professionEvent!));
           const display = entry.name;

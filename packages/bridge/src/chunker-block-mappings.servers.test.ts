@@ -45,6 +45,9 @@ it("uses Chunker's primary states for placement and exact block conditions", asy
     description: "Chunker block states and commands",
     setup: [
       "gamerule minecraft:random_tick_speed 0",
+      // The pulled runtime chains need this objective in the converted initial state.
+      "scoreboard objectives add checks dummy",
+      "scoreboard players set probe checks 0",
       "fill 2 -60 2 6 -60 2 minecraft:farmland[moisture=7]",
       `setblock 2 -59 2 ${beets}`,
       "setblock 6 -59 2 minecraft:beetroots[age=2]",
@@ -81,11 +84,22 @@ it("uses Chunker's primary states for placement and exact block conditions", asy
         expect(await bds.exec(command), command).toMatchObject({ ok: true, result: { successCount } });
       };
       await exec("gamerule randomtickspeed 0", 1);
-      await exec("scoreboard objectives add checks dummy", 1);
       await exec("scoreboard players set probe checks 0", 1);
       for (const java of placement) await exec(bedrock(java), 1);
       await exec(bedrock(wetPlacement), 1);
-      for (const [java, expected] of checks) await exec(bedrock(java), expected);
+      let total = 0;
+      for (const [java, expected] of checks) {
+        const entry = rewritten.get(java)!;
+        const chain = report.commands?.chains.find(c => c.head.dimension === entry.dimension && c.head.pos.every((v, i) => v === entry.pos[i]));
+        // Exact conditions that require runtime reads pull the other checks sharing this score into
+        // the writable phase (#625). Their launchers return 0 before the condition is evaluated.
+        await exec(bedrock(java), chain?.deferred ? 0 : expected);
+        total += expected;
+        await expect.poll(async () => {
+          const {result} = await bds.request<{objective: string; scores: {participant: string; score: number}[]}[]>("scores");
+          return result?.find(s => s.objective === "checks")?.scores.find(s => s.participant === "probe")?.score;
+        }, {timeout: 10_000}).toBe(total);
+      }
       await exec(`execute if score probe checks matches ${checks.reduce((sum, [, count]) => sum + count, 0)} run say count`, 1);
 
       // Distinguish the original mismatch and the two collapsed Java states in live BDS.

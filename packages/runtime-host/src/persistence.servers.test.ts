@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { CommandParser, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { BedrockServer, paths } from "@je2be/bridge";
+import { SCRIPT_API_VERSION } from "@je2be/converter";
 
 it("persists score and storage across BDS restarts three times", async () => {
   const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
@@ -33,7 +34,7 @@ world.afterEvents.worldLoad.subscribe(() => {
  }, 5);
 });
 `);
-  writeFileSync(join(pack, "manifest.json"), JSON.stringify({format_version: 2, header: {name:"persistence test", description:"restart probe", uuid:"e5693acb-1af8-49b3-8a8a-126525bca607", version:[0,1,0], min_engine_version:[1,26,60]}, modules:[{type:"script", language:"javascript", uuid:"6f6b1259-bf61-4f01-93b2-27ff5b28ad98", version:[0,1,0], entry:"scripts/probe.js"}], dependencies:[{module_name:"@minecraft/server", version:"2.12.0-beta"}]}));
+  writeFileSync(join(pack, "manifest.json"), JSON.stringify({format_version: 2, header: {name:"persistence test", description:"restart probe", uuid:"e5693acb-1af8-49b3-8a8a-126525bca607", version:[0,1,0], min_engine_version:[1,26,60]}, modules:[{type:"script", language:"javascript", uuid:"6f6b1259-bf61-4f01-93b2-27ff5b28ad98", version:[0,1,0], entry:"scripts/probe.js"}], dependencies:[{module_name: "@minecraft/server-ui", version: "2.0.0"}, {module_name:"@minecraft/server", version:SCRIPT_API_VERSION}]}));
   try {
     for (let i = 0; i < 3; i++) {
       const first = await BedrockServer.start({behaviorPacks:[pack], tickingArea:false});

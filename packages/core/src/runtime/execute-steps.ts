@@ -1,11 +1,12 @@
+import { countItems, itemConditionRejection } from "../features/item/command.ts";
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
-import type { ExecuteStep, ParsedNode } from "../command/parser.ts";
+import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
-  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, selectEntities,
+  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, scoreHolder, selectEntities,
   type ExecutionContext, type ExecutionHost, type Heightmap, type Position, type Rotation, type RuntimeEntity,
 } from "./context.ts";
-import { blockPosition, compareBlockRegions } from "./world.ts";
-import { getNbtPath } from "./nbt-path.ts";
+import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions } from "./world.ts";
+import { getNbtPath, matchesNbt } from "./nbt-path.ts";
 import { setNbtPath } from "./nbt-mutation.ts";
 import type { Frame, Outcome, RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
@@ -48,13 +49,21 @@ export function nativeBlockConditionSource(step: ExecuteStep, source: string): s
 }
 
 function nativeBlockCondition(step: ExecuteStep): Modifier {
-  return function* (_state, branch, _depth, source, terminal) {
+  return function* (_state, branch, _depth, source) {
     yield {kind: "branch"};
-    // A terminal `if blocks` has a Java result count, which BE's successCount cannot supply.
-    if (terminal) return {success: false, error: "unsupported terminal native block condition"};
     const result = yield {kind: "native", command: {name: "gamerule", nodes: []}, context: branch.context,
       source: nativeBlockConditionSource(step, source)};
     return result.success ? [branch] : {success: false, error: "condition failed", skipStores: true};
+  };
+}
+
+function withNativeBlockCondition(step: ExecuteStep, host: ExecutionHost, fallback: Modifier): Modifier {
+  if (!host.nativeBlockConditions) return fallback;
+  const native = nativeBlockCondition(step);
+  return function* (state, branch, depth, source, terminal) {
+    // Terminal block conditions can supply a Java result count through the runtime.
+    const useNative = !terminal && host.hasNativeBlockCondition?.(nativeBlockConditionSource(step, source)) !== false;
+    return yield* (useNative ? native : fallback)(state, branch, depth, source, terminal);
   };
 }
 
@@ -62,7 +71,7 @@ function select(node: ParsedNode | undefined, transform: (context: ExecutionCont
   const target = entityTarget(node?.value);
   if (!target) return;
   return function* (state, branch) {
-    const entities = selectEntities(state.host, branch.context, target, state.scores);
+    const entities = selectEntities(state.host, branch.context, target, state.scores, state.advancements, false, state.predicates);
     if (!Array.isArray(entities)) return entities;
     const branches: ExecuteBranch[] = [];
     for (const entity of entities) {
@@ -86,7 +95,45 @@ const comparisons = new Map<string, (left: number, right: number) => boolean>([
 ]);
 const unknownObjective = {success: false, error: "unknown objective"} as const;
 
+/** Resolve at the modifier, before a store's command can change its selection. */
+function scoreHolders(value: ArgumentValue, state: RuntimeState, context: ExecutionContext): string[] | Extract<ExecutionResult, {success: false}> {
+  if (value.kind === "name") return [value.value];
+  const target = entityTarget(value);
+  if (!target || !state.host) return {success: false, error: "unsupported entity selection"};
+  const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
+  return Array.isArray(entities) ? entities.map(scoreHolder) : entities;
+}
+function scoreHolderArgument(value: ArgumentValue | undefined, single = false): value is ArgumentValue {
+  if (value?.kind === "name") return true;
+  if (value?.kind !== "selector" || !entityTarget(value)) return false;
+  if (!single || value.selector.variable === "s") return true;
+  const limit = value.selector.arguments.find(arg => arg.key === "limit")?.value;
+  return limit?.kind === "number" ? limit.value === 1 : ["p", "r", "n"].includes(value.selector.variable);
+}
+function singleScoreHolder(value: ArgumentValue, state: RuntimeState, context: ExecutionContext): string | Extract<ExecutionResult, {success: false}> {
+  const holders = scoreHolders(value, state, context);
+  if (!Array.isArray(holders)) return holders;
+  if (holders.length !== 1) return {success: false, error: holders.length ? "expected one score holder" : "no execution targets"};
+  return holders[0]!;
+}
+
 const conditions = new Map<string, Compile>([
+  ["items", step => {
+    if (itemConditionRejection(step.nodes)) return;
+    return condition(step, function* (state, context, _depth, source) {
+      const result = countItems(state, context, source, step.nodes);
+      if (!result.success) return result;
+      return step.kind === "if" ? result.result || false : result.result > 0;
+    }, true);
+  }],
+  ["predicate", step => {
+    const value = step.nodes[1]?.value;
+    if (value?.kind !== "resource" || value.tag) return;
+    return condition(step, function* (state, context) {
+      const result = state.predicates.evaluate(value.id, context, state.host);
+      return typeof result === "string" ? {success: false, error: `unsupported predicate: ${result}`} : result;
+    }, true);
+  }],
   ["data", (step, host, textFormat) => {
     const [, kind, id, path] = step.nodes;
     if (kind?.name === "entity" && host && path?.value?.kind === "nbtPath") {
@@ -94,7 +141,7 @@ const conditions = new Map<string, Compile>([
       const entityPath = path.value.path;
       if (!target || entityConditionRejection(step)) return;
       return condition(step, function* (state, context) {
-        const entities = selectEntities(state.host, context, target, state.scores);
+        const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
         if (!Array.isArray(entities)) return entities;
         if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
         const matches = matchVirtualEntityPath(state.host, entities[0]!, entityPath, textFormat);
@@ -111,22 +158,27 @@ const conditions = new Map<string, Compile>([
   }],
   ["score", step => {
     const [, holder, objective, operator, arg, otherObjective] = step.nodes;
-    if (holder?.value?.kind !== "name" || objective?.value?.kind !== "word") return;
-    const left = holder.value.value, leftObjective = objective.value.value;
+    if (!scoreHolderArgument(holder?.value, true) || objective?.value?.kind !== "word") return;
+    const left = holder.value, leftObjective = objective.value.value;
     if (operator?.name === "matches" && arg?.value?.kind === "range") {
       const range = arg.value.range;
-      return condition(step, function* (state) {
+      return condition(step, function* (state, context) {
+        const name = singleScoreHolder(left, state, context);
+        if (typeof name !== "string") return name;
         if (!state.scores.objectives.has(leftObjective)) return unknownObjective;
-        const value = state.scores.get(left, leftObjective);
+        const value = state.scores.get(name, leftObjective);
         return value !== undefined && inRange(value, range);
       }, true);
     }
     const compare = comparisons.get(operator?.name ?? "");
-    if (!compare || arg?.value?.kind !== "name" || otherObjective?.value?.kind !== "word") return;
-    const right = arg.value.value, rightObjective = otherObjective.value.value;
-    return condition(step, function* (state) {
+    if (!compare || !scoreHolderArgument(arg?.value, true) || otherObjective?.value?.kind !== "word") return;
+    const right = arg.value, rightObjective = otherObjective.value.value;
+    return condition(step, function* (state, context) {
+      const leftName = singleScoreHolder(left, state, context), rightName = singleScoreHolder(right, state, context);
+      if (typeof leftName !== "string") return leftName;
+      if (typeof rightName !== "string") return rightName;
       if (!state.scores.objectives.has(leftObjective) || !state.scores.objectives.has(rightObjective)) return unknownObjective;
-      const lhs = state.scores.get(left, leftObjective), rhs = state.scores.get(right, rightObjective);
+      const lhs = state.scores.get(leftName, leftObjective), rhs = state.scores.get(rightName, rightObjective);
       return lhs !== undefined && rhs !== undefined && compare(lhs, rhs);
     }, true);
   }],
@@ -149,27 +201,31 @@ const conditions = new Map<string, Compile>([
     const target = entityTarget(step.nodes[1]?.value);
     if (!host || !target) return;
     return condition(step, function* (state, context) {
-      const entities = selectEntities(state.host, context, target, state.scores);
+      const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
       if (!Array.isArray(entities)) return entities;
       return entities.length || false;
     }, true);
   }],
   ["block", (step, host) => {
-    if (host?.nativeBlockConditions) return nativeBlockCondition(step);
     const [, position, predicate] = step.nodes;
     const block = predicate?.value;
-    if (!host || !coordinates(position, 3) || block?.kind !== "block" || block.tag || block.nbt) return;
-    return condition(step, function* (state, context, _depth, source) {
+    if (!host || !coordinates(position, 3) || block?.kind !== "block" || block.tag) return;
+    return withNativeBlockCondition(step, host, condition(step, function* (state, context, _depth, source) {
       const at = blockPosition(position, source, context, state.host);
-      if (block.bedrockPredicate && host.matchBlock) {
+      if (!block.nbt && block.bedrockPredicate && host.matchBlock) {
         return host.matchBlock(context.dimension, at, block.bedrockPredicate)
           ?? {success: false, error: "block position not loaded"};
       }
-      const actual = host.readBlock(context.dimension, at);
-      // Java fails both if and unless at an unloaded position, like execute if blocks.
-      if (!actual) return {success: false, error: "block position not loaded"};
-      return actual.id === block.id && Object.entries(block.states).every(([key, value]) => actual.states[key] === value);
-    });
+      const candidates = blockCandidates(host, context.dimension, at);
+      if ("error" in candidates) return candidates;
+      const matches = candidates.filter(actual => actual.id === block.id
+        && Object.entries(block.states).every(([key, value]) => actual.states[key] === value));
+      if (matches.length === 0) return false;
+      if (matches.length !== candidates.length) return ambiguousBlock;
+      if (!block.nbt) return true;
+      const data = host.readBlockNbt?.(context.dimension, at) ?? matches[0]?.nbt;
+      return !!data && matchesNbt(data, block.nbt);
+    }, true));
   }],
   ["dimension", step => {
     const dimension = step.nodes[1]?.value;
@@ -185,16 +241,24 @@ const conditions = new Map<string, Compile>([
       return host.isLoaded!(context.dimension, blockPosition(position, source, context, host));
     }, true);
   }],
+  ["biome", (step, host) => {
+    const [, position, biome] = step.nodes;
+    const target = biome?.value;
+    if (!host?.readBiome || !coordinates(position, 3) || target?.kind !== "resource" || target.tag) return;
+    return condition(step, function* (_state, context, _depth, source) {
+      const actual = host.readBiome!(context.dimension, blockPosition(position, source, context, host));
+      return actual === undefined ? {success: false, error: "biome position or Java biome mapping unavailable"} : actual === target.id;
+    }, true);
+  }],
   ["blocks", (step, host) => {
-    if (host?.nativeBlockConditions) return nativeBlockCondition(step);
     const [, start, end, destination, mode] = step.nodes;
     if (!host || !coordinates(start, 3) || !coordinates(end, 3) || !coordinates(destination, 3)
       || (mode?.name !== "all" && mode?.name !== "masked")) return;
-    return condition(step, function* (_state, context, _depth, source) {
+    return withNativeBlockCondition(step, host, condition(step, function* (_state, context, _depth, source) {
       return compareBlockRegions(host, context.dimension,
         blockPosition(start, source, context, host), blockPosition(end, source, context, host),
         blockPosition(destination, source, context, host), mode.name === "masked");
-    }, true);
+    }, true));
   }],
 ]);
 
@@ -212,6 +276,15 @@ function numericStore(step: ExecuteStep) {
 
 function reportStoreFailure(host: ExecutionHost, result: ExecutionResult) {
   if (!result.success && result.error !== "nothing changed") host.diagnostic?.(`execute store: ${result.error}`);
+}
+
+/** Stable Script API cannot read a mob's current attack target. */
+export function executeTargetRejection(ir: CommandIR): string | undefined {
+  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
+    if (line.context.some(step => step.kind === "on" && step.nodes[0]?.name === "target")) {
+      return "unsupported execute on target (stable Script API)";
+    }
+  }
 }
 
 export function entityConditionRejection(step: ExecuteStep): string | undefined {
@@ -236,10 +309,16 @@ export function entityStorePathRejection(step: ExecuteStep): string | undefined 
 const stores = new Map<string, Compile>([
   ["score", step => {
     const [mode, , holder, objective] = step.nodes;
-    if (holder?.value?.kind !== "name" || objective?.value?.kind !== "word") return;
-    const name = holder.value.value, key = objective.value.value;
+    if (!scoreHolderArgument(holder?.value) || objective?.value?.kind !== "word") return;
+    const target = holder.value, key = objective.value.value;
     return function* (state, branch) {
-      const store: Store = outcome => { state.scores.set(name, key, storeValue(mode?.name === "success", outcome)); };
+      if (!state.scores.objectives.has(key)) return unknownObjective;
+      const names = scoreHolders(target, state, branch.context);
+      if (!Array.isArray(names)) return names;
+      if (!names.length) return {success: false, error: "no execution targets"};
+      const store: Store = outcome => {
+        for (const name of names) state.scores.set(name, key, storeValue(mode?.name === "success", outcome));
+      };
       return [{...branch, stores: [...branch.stores, store]}];
     };
   }],
@@ -258,7 +337,7 @@ const stores = new Map<string, Compile>([
     const store = numericStore(step);
     if (!target || !store) return;
     return function* (state, branch) {
-      const entities = selectEntities(host, branch.context, target, state.scores);
+      const entities = selectEntities(host, branch.context, target, state.scores, state.advancements, false, state.predicates);
       if (!Array.isArray(entities)) return entities;
       if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
       const id = entities[0]!.id;

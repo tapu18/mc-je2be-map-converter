@@ -1,3 +1,4 @@
+import { isDisplayType } from "@je2be/core";
 // 両エディションの観測結果を、比較できる同じ形（NormalizedState）にそろえる。サーバーに依存しない純粋な関数。
 import type { EntityPose, NormalizedState, Observe } from "./types.ts";
 
@@ -24,9 +25,10 @@ export interface RawEntity {
 
 /**
  * BE のブロックを Java 形式の文字列に変える関数。対応がわからなければ undefined を返す。
+ * 同じ BE の状態に戻る Java の状態が複数あれば、その候補をすべて配列で返してよい。
  * ID 対応表（#14）ができるまでは、状態を持たない同名ブロックだけを対応させる既定の関数を使う。
  */
-export type BedrockBlockMapper = (type: string, states: Record<string, unknown>) => string | undefined;
+export type BedrockBlockMapper = (type: string, states: Record<string, unknown>) => string | string[] | undefined;
 
 /** 同名で、BE 側にも Java 側にも状態がない（と分かっている）ブロックだけを対応させる */
 export const minimalBlockMapper: BedrockBlockMapper = (type, states) => {
@@ -42,6 +44,17 @@ export const minimalBlockMapper: BedrockBlockMapper = (type, states) => {
 export function javaBlockString(type: string, states: Record<string, string>): string {
   const keys = Object.keys(states).sort();
   return keys.length === 0 ? type : `${type}[${keys.map((k) => `${k}=${states[k]}`).join(",")}]`;
+}
+
+/** "minecraft:lever[face=floor,powered=true]" を ID と状態に分ける */
+export function parseJavaBlock(block: string): { id: string; states: Record<string, string> } {
+  const m = /^([^[]+)(?:\[(.*)\])?$/.exec(block);
+  if (!m) throw new Error(`Java のブロック表記ではありません: ${block}`);
+  const states = Object.fromEntries((m[2] ? m[2].split(",") : []).map((kv) => {
+    const i = kv.indexOf("=");
+    return [kv.slice(0, i), kv.slice(i + 1)];
+  }));
+  return { id: m[1]!, states };
 }
 
 const posKey = (p: number[]): string => p.slice(0, 3).join(",");
@@ -116,7 +129,7 @@ export function normalizeJava(
 }
 
 function javaEntityType(e: RawEntity): RawEntity {
-  const type = e.type === "minecraft:villager_v2" ? "minecraft:villager"
+  const type = isDisplayType(e.type) ? e.type.replace("je2be:", "minecraft:") : e.type === "minecraft:villager_v2" ? "minecraft:villager"
     : e.type === "minecraft:zombie_villager_v2" ? "minecraft:zombie_villager"
       : e.type === "minecraft:ender_crystal" ? "minecraft:end_crystal" : e.type;
   return { ...e, type };
@@ -136,7 +149,7 @@ export function normalizeBedrock(
         const states = b.states ?? {};
         const mapped = mapBlock(type, states);
         const shown = Object.keys(states).length ? `${type}${JSON.stringify(states)}` : type;
-        return [posKey(b.pos), mapped ?? { unmapped: shown }];
+        return [posKey(b.pos), typeof mapped === "string" ? mapped : mapped ? { unmapped: shown, candidates: mapped } : { unmapped: shown }];
       }),
     );
   }

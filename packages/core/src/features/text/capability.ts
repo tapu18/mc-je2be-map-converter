@@ -48,6 +48,7 @@ export function assessText(input: CapabilityInput): CapabilityResult<TextCommand
   }
   if (kinds.has("keybind")) return { status: "unsupported", reason: "keybind は BE の rawtext にない", warnings: [], requiredContext: [] };
   if (kinds.has("object")) return { status: "unsupported", reason: "object のテキストは BE の rawtext にない", warnings: [], requiredContext: [] };
+  if (plan.command === "tellraw" && plan.profile.styles.has("click")) return {status: "runtime", reason: "クリック付き tellraw はフォームを使う", warnings: [], requiredContext: ["executor"]};
   const context = kinds.has("score") || kinds.has("selector") ? ["executor", "scores"] : [];
   return { status: "native", reason: "BE の rawtext にある成分だけからなる", warnings: [], requiredContext: context, value: plan };
 }

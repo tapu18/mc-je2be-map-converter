@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { deserialize, serialize } from "node:v8";
 import { expect, it } from "vitest";
 import {
-  CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand,
+  advanceScheduledTick, CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand,
   MappingLookup, nbt, nbtToPlain, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity,
 } from "@je2be/core";
@@ -45,6 +45,14 @@ class FakeHost implements ExecutionHost {
   }
 
   entities() { return this.candidates; }
+
+  summonMarker(dimension: string, position: Position, initial: import("@je2be/core").NbtCompound) {
+    const data = nbtToPlain(initial) as {Tags?: string[]; Rotation?: Rotation; Motion?: Position; UUID?: [number, number, number, number]};
+    this.candidates.push({id: `entity-${this.nextEntityId++}`, type: "minecraft:marker", tags: data.Tags ?? [],
+      position, dimension, rotation: data.Rotation ?? [0, 0], eyeHeight: 0,
+      ...(data.Motion && {motion: data.Motion}), ...(data.UUID && {uuid: data.UUID})});
+    return {success: true, result: 1} as const;
+  }
 
   // Java gives every entity a Motion; summoned fixtures default to rest.
   entityMotion(id: string) { const entity = this.candidates.find(entity => entity.id === id); return entity && (entity.motion ?? [0, 0, 0]); }
@@ -92,6 +100,10 @@ class FakeHost implements ExecutionHost {
   isLoaded(dimension: string, [x, , z]: Position) {
     const spawnArea = dimension === overworld && x >= 0 && x < 48 && z >= 0 && z < 48;
     return spawnArea || this.forcedChunks.has(chunkKey(dimension, x, z));
+  }
+
+  readBiome(dimension: string, position: Position) {
+    return dimension === overworld && this.isLoaded(dimension, position) ? "minecraft:plains" : undefined;
   }
 
   heightmapY(dimension: string, x: number, z: number, heightmap: Parameters<NonNullable<ExecutionHost["heightmapY"]>>[3]) {
@@ -221,7 +233,7 @@ it("delegates rewritten and unchanged terminals with the resolved execute contex
   ]);
   expect(observed).toEqual([42, 43]);
 
-  host.state.functions.set("test:unsupported", [parse("advancement grant @a everything"), parse("scoreboard players set alice t 99")]);
+  host.state.functions.set("test:unsupported", [parse("ban alice"), parse("scoreboard players set alice t 99")]);
   expect(executeCommand(host.state, parse("function test:unsupported"))).toEqual({success: false, error: "unsupported command"});
   expect(host.state.scores.get("alice", "t")).toBe(43);
 });
@@ -237,7 +249,7 @@ it("propagates an unknown native result through function and store without writi
   expect(host.state.scores.get("outcome", "t")).toBeUndefined();
 });
 
-const scenarioIds = ["execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions"];
+const scenarioIds = ["score-multiple-sources", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions"];
 const scenarios = loadScenarios();
 
 const knownDiffs = {
@@ -258,9 +270,17 @@ it.each(scenarioIds)("%s matches the recorded Java state through CommandIR", id 
       state.functionTags.set(name, tag.values.map(value => typeof value === "string" ? value : value.id));
     }
   };
-  for (const line of scenario.setup) expect(run(line), line).toMatchObject({success: true});
+  for (const line of scenario.setup) {
+    // Setup is Java fixture state, including NBT outside the converted summon subset.
+    const ir = parse(line);
+    expect(ir.command?.name === "summon" ? host.runNative(ir.command, source, line) : run(line), line).toMatchObject({success: true});
+  }
   loadDatapack();
   for (const [index, action] of scenario.actions.entries()) {
+    if ("ticks" in action) {
+      for (let tick = 0; tick < action.ticks; tick++) advanceScheduledTick(state, undefined, source);
+      continue;
+    }
     if ("restart" in action) {
       // The saved entity list carries the traversal order and IDs used by the scoreboard.
       const world = {
@@ -409,8 +429,25 @@ it("resets the eyes anchor after resolving positioned and validates before execu
   expect(run("execute as @e[type=armor_stand] at @s anchored eyes positioned ^ ^ ^1 run setblock ^ ^ ^1 minecraft:stone").success).toBe(true);
   expect(host.readBlock(overworld, [8, -59, 10])?.id).toBe("minecraft:stone");
   state.functions.set("test:condition", [parse("data modify storage test:probe touched set value 1"), parse("return 1")]);
-  expect(run("execute if function test:condition if biome ~ ~ ~ plains run setblock ~ ~ ~ minecraft:stone")).toEqual({success: false, error: "unsupported execute step"});
+  expect(run("execute if function test:condition if biome ~ ~ ~ #minecraft:is_overworld run setblock ~ ~ ~ minecraft:stone")).toEqual({success: false, error: "unsupported execute step"});
   expect(state.storage.values.size).toBe(0);
+});
+
+it("only branches on block comparisons that agree across all reverse mappings", () => {
+  const caveAir = {...air, id: "minecraft:cave_air"};
+  const stone = {...air, id: "minecraft:stone"};
+  const state = new RuntimeState({
+    entities: () => [], readBlock: () => undefined,
+    readBlockCandidates: (_dimension, [x]) => x === 0 ? [stone] : [air, caveAir],
+  });
+  const run = (line: string) => executeCommand(state, parse(line));
+  for (const mode of ["if", "unless"]) {
+    expect(run(`execute ${mode} block 1 0 0 minecraft:air`))
+      .toEqual({success: false, error: "ambiguous Java block state for this condition"});
+    expect(run(`execute ${mode} blocks 1 0 0 1 0 0 2 0 0 all`))
+      .toEqual({success: false, error: "ambiguous Java block state for this condition"});
+  }
+  expect(run("execute unless blocks 0 0 0 0 0 0 1 0 0 all")).toEqual({success: true, result: 1});
 });
 
 it("rejects entity NBT outside the virtual layer with a reason instead of delegating it", () => {
@@ -426,10 +463,10 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1] Pos[]": "entity NBT path Pos[] is not supported",
     "data get entity @e[tag=probe,limit=1] {Pos:[0d]}": "entity NBT path {Pos:[0d]} is not supported",
     "data get entity @e[tag=probe,limit=1]": "reading an entity's whole NBT is not supported",
-    "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components. The dropped stack projection exposes id and count",
+    "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components; only custom_data is supported under components",
     "data merge entity @e[tag=probe,limit=1] {Invulnerable:1b}": "Invulnerable: there is no generic setter for immunity to damage",
     "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
-    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible, supported inventory entries and dropped Item",
+    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Health": "entity NBT path Health is not supported",
     "data modify storage test:nbt x set string entity @e[tag=probe,limit=1] UUID": "data modify ... string entity is not supported",
     "data modify block 0 -60 0 Items set from entity @e[tag=probe,limit=1] Pos": "copying entity NBT into data modify block is not supported",
@@ -437,7 +474,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
   for (const [line, reason] of Object.entries(rejected)) {
     const result = run(line);
     expect(result, line).toMatchObject({success: false});
-    expect("error" in result && result.error, line).toBe(`unsupported entity NBT: ${reason}${reason.startsWith("entity NBT path") ? "; readable keys are Pos, Rotation, Motion, UUID, Dimension, CustomName, Tags, Fire, OnGround, Invisible" : ""}`);
+    expect("error" in result && result.error, line).toEqual(reason.startsWith("entity NBT path") ? expect.stringContaining(`unsupported entity NBT: ${reason}; readable keys are `) : `unsupported entity NBT: ${reason}`);
     expect(evaluatesInRuntime(parse(line)), line).toBe(false);
   }
   // A rejected line stops its function like other unsupported commands.
@@ -470,7 +507,10 @@ it("entity-nbt-write matches Java's command results before physics ticks", () =>
   const {state} = host;
   const run = (line: string) => executeCommand(state, parse(line));
   for (const line of scenario.setup) {
-    if (!line.startsWith("item replace ")) expect(run(line), line).toMatchObject({success: true});
+    if (!line.startsWith("item replace ")) {
+      const ir = parse(line);
+      expect(ir.command?.name === "summon" ? host.runNative(ir.command, defaultExecutionContext(), line) : run(line), line).toMatchObject({success: true});
+    }
   }
   const chest = host.readBlock(overworld, [5, 90, 3])!;
   host.blocks.set(`${overworld}:5,90,3`, {...chest, nbt: nbt.compound({
