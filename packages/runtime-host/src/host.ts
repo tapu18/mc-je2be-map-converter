@@ -12,7 +12,7 @@ import { BlockPermutation, DyeColor, GameMode, SignSide, world, type Entity, typ
 import { holderTarget, onlinePlayers, projectHolder, readScores, labeledObjective, projectDisplaySlots, readDisplaySlots } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
-import { dimensionId, type Block, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type Position, type RuntimeEntity } from "../../core/src/runtime/context.ts";
+import { dimensionId, type Block, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type Position, type Rotation, type RuntimeEntity } from "../../core/src/runtime/context.ts";
 import type { BlockReadMappings } from "../../core/src/mappings/mappings.ts";
 import type { SignPlacement } from "../../core/src/features/text/sign.ts";
 import type { CommandResult, ExecutionResult } from "../../core/src/runtime/index.ts";
@@ -210,17 +210,80 @@ function placeSign(dimension: string, position: [number, number, number], sign: 
   return placed.value ? {success: true, result: 1} : {success: false, error: "sign placement failed"};
 }
 
-function runtimeEntity(entity: Entity, dimension: string, {x, y, z} = entity.location): RuntimeEntity {
-  const {x: pitch, y: yaw} = entityRotation(entity);
-  const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
-  const {center, extent} = entity.getAABB();
-  const boundingBox = {
-    min: [center.x - extent.x, center.y - extent.y, center.z - extent.z] as Position,
-    max: [center.x + extent.x, center.y + extent.y, center.z + extent.z] as Position,
-  };
-  return {id: entity.id, type: javaEntityType(entity.typeId), tags: entity.getTags(),
-    position: [x, y, z], boundingBox, rotation: [yaw, pitch], dimension: dimensionId(dimension),
-    eyeHeight: entity.getHeadLocation().y - y, ...(player && {name: player.name, gamemode: gameModes[player.getGameMode()]})};
+/**
+ * Each attribute is read from BE when a selector or modifier first uses it, then kept for the object (#675). Reading every
+ * attribute up front cost about 13 µs per enumerated candidate and 20 µs per @s lookup (#663). The core uses an object only
+ * within the selection or modifier that produced it, before any command can change the entity, so a first-use read sees
+ * the same state as a read at selection. Getters live on the prototype: an object literal with a closure per attribute
+ * cost about 7 µs per candidate to build and made the next runCommand slower (#675).
+ */
+class LazyEntity implements RuntimeEntity {
+  readonly dimension: string;
+  #entity: Entity;
+  #location: Vector3 | undefined;
+  #id: string | undefined;
+  #typeId: string | undefined;
+  #type: string | undefined;
+  #tags: string[] | undefined;
+  #position: Position | undefined;
+  #rotation: Rotation | undefined;
+  #eyeHeight: number | undefined;
+  #boundingBox: {min: Position; max: Position} | undefined;
+  #player: {name: string; gamemode: RuntimeEntity["gamemode"]} | null | undefined;
+
+  constructor(entity: Entity, dimension: string, location?: Vector3, id?: string) {
+    this.#entity = entity;
+    this.dimension = dimensionId(dimension);
+    this.#location = location;
+    this.#id = id;
+  }
+
+  get id() { return this.#id ??= this.#entity.id; }
+  get type() { return this.#type ??= javaEntityType(this.#typeId ??= this.#entity.typeId); }
+  get tags() { return this.#tags ??= this.#entity.getTags(); }
+  get position(): Position {
+    if (!this.#position) {
+      const {x, y, z} = this.#location ?? this.#entity.location;
+      this.#position = [x, y, z];
+    }
+    return this.#position;
+  }
+  get rotation(): Rotation {
+    if (!this.#rotation) {
+      const {x: pitch, y: yaw} = entityRotation(this.#entity);
+      this.#rotation = [yaw, pitch];
+    }
+    return this.#rotation;
+  }
+  get eyeHeight() { return this.#eyeHeight ??= this.#entity.getHeadLocation().y - this.position[1]; }
+  get boundingBox() {
+    if (!this.#boundingBox) {
+      const {center, extent} = this.#entity.getAABB();
+      this.#boundingBox = {
+        min: [center.x - extent.x, center.y - extent.y, center.z - extent.z],
+        max: [center.x + extent.x, center.y + extent.y, center.z + extent.z],
+      };
+    }
+    return this.#boundingBox;
+  }
+  get name() { return this.#playerState()?.name; }
+  get gamemode() { return this.#playerState()?.gamemode; }
+  #playerState() {
+    if (this.#player === undefined) {
+      const player = (this.#typeId ??= this.#entity.typeId) === "minecraft:player" ? this.#entity as Player : undefined;
+      this.#player = player ? {name: player.name, gamemode: gameModes[player.getGameMode()]} : null;
+    }
+    return this.#player ?? undefined;
+  }
+  /** Prototype getters are not own properties; serialize every attribute for diagnostics and comparisons. */
+  toJSON() {
+    const {id, type, tags, position, boundingBox, rotation, dimension, eyeHeight, name, gamemode} = this;
+    return {id, type, tags, position, boundingBox, rotation, dimension, eyeHeight, name, gamemode};
+  }
+}
+
+function runtimeEntity(entity: Entity, dimension: string, location?: Vector3, id?: string): RuntimeEntity {
+  return new LazyEntity(entity, dimension, location, id);
 }
 
 function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
@@ -324,9 +387,9 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
         if (!dimension.isChunkLoaded(location)) {
           // An entity can still be enumerated while its chunk is unloading.
           const loaded = dimension.getEntities().find(candidate => candidate.id === id);
-          return loaded && runtimeEntity(loaded, dimension.id);
+          return loaded && runtimeEntity(loaded, dimension.id, undefined, id);
         }
-        return runtimeEntity(entity, dimension.id, location);
+        return runtimeEntity(entity, dimension.id, location, id);
       });
       return result.ok ? result.value : undefined;
     },

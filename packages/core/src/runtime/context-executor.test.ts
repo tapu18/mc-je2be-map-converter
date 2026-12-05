@@ -41,3 +41,27 @@ it("keeps the enumeration fallback for hosts without a direct lookup", () => {
   expect(selectEntities(host, {...defaultExecutionContext(), executor: executor.id},
     {kind: "selector", selector: {variable: "s", arguments: []}}, undefined, undefined, true)).toEqual([executor]);
 });
+
+it("reads only the candidate attributes that the selector arguments use", () => {
+  const reads: string[] = [];
+  const candidate = (id: string, tags: string[]): RuntimeEntity => {
+    const values: RuntimeEntity = {id, type: "minecraft:armor_stand", tags, position: [0, 0, 0], rotation: [0, 0],
+      dimension: "minecraft:overworld", eyeHeight: 1, boundingBox: {min: [0, 0, 0], max: [1, 1, 1]}};
+    return Object.defineProperties({}, Object.fromEntries(Object.keys(values).map(key => [key, {enumerable: true,
+      get: () => { reads.push(`${id}.${key}`); return values[key as keyof RuntimeEntity]; }}]))) as RuntimeEntity;
+  };
+  const entities = [candidate("a", ["m"]), candidate("b", []), candidate("c", ["m"])];
+  const byId = new Map(["a", "b", "c"].map((id, i) => [id, entities[i]!]));
+  const host: ExecutionHost = {entities: () => entities, entityById: id => byId.get(id), readBlock: () => undefined};
+  const tagged: Parameters<typeof selectEntities>[2] = {kind: "selector", selector: {variable: "e", arguments: [
+    {key: "tag", value: {kind: "string", value: "m"}, negated: false},
+  ]}};
+  const found = selectEntities(host, defaultExecutionContext(), tagged) as RuntimeEntity[];
+  expect(reads).toEqual(["a.tags", "b.tags", "c.tags"]);
+  expect(found.map(entity => entity.id)).toEqual(["a", "c"]);
+  reads.length = 0;
+  const self: Parameters<typeof selectEntities>[2] = {kind: "selector", selector: {variable: "s", arguments: []}};
+  const [selected] = selectEntities(host, {...defaultExecutionContext(), executor: "b"}, self) as RuntimeEntity[];
+  expect(selected).toBe(entities[1]);
+  expect(reads).toEqual([]);
+});

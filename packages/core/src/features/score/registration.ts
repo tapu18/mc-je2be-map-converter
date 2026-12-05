@@ -1,6 +1,6 @@
 import type { CommandIR } from "../../command/parser.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
-import { entityTarget, scoreHolder, selectEntities, type ExecutionContext } from "../../runtime/context.ts";
+import { entityTarget, findEntity, scoreHolder, selectEntities, type ExecutionContext } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { assessScore } from "./capability.ts";
 import { executeScoreCommand } from "./runtime.ts";
@@ -10,7 +10,8 @@ export const scoreRuntime = {
   execute(state: RuntimeState, ir: CommandIR, context: ExecutionContext): ExecutionResult {
     const command = ir.command!;
     if (command.name === "trigger") {
-      const player = state.host?.entities().find(e => e.id === context.executor && e.type === "minecraft:player");
+      const executor = context.executor === undefined ? undefined : findEntity(state.host, context.executor);
+      const player = executor?.type === "minecraft:player" ? executor : undefined;
       const objective = command.nodes[0]?.value;
       if (!player || !objective || !("value" in objective) || typeof objective.value !== "string") return {success: false, error: "trigger requires player and objective"};
       const holder = scoreHolder(player), id = objective.value;
