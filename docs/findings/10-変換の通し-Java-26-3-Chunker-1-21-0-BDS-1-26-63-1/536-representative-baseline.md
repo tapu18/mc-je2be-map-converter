@@ -54,3 +54,28 @@ if (["entrance", "1-bridge-retracted"].includes(checkpoint.id)) {
 | entities | entrance | BDS 基準 entities: 一致点が退行: entrance |
 
 一時変更は終了時に復元し、`git diff --exit-code -- packages/bridge/src/representative-map/run.ts` で差分がないことを確認した。退行検証用の変更はコミットしていない。実機の3回確認と失敗検証の結果は PR #562 にも記録した。
+
+## main 取り込み後の再採取（2026-12-05）
+
+main `630cec9`（#508・#509 などのマージ後）を取り込んだ `610e055` で、4区画の実機テストを新規ワールドから3回実行した（`npx vitest run --config vitest.servers.config.ts packages/bridge/src/representative-map/{blocks,progress,circuits,entities}.servers.test.ts`）。3回とも4テスト成功、旧基準42点はすべて一致を維持した。
+
+| 区画 | 1回目 | 2回目 | 3回目 | 3回とも新しく一致した ID |
+| --- | ---: | ---: | ---: | --- |
+| blocks | 18/37 | 18/37 | 18/37 | `N-before-button`・`N-wrong-lever`（N=1〜6、12点） |
+| progress | 4/28 | 4/28 | 4/28 | `relay-1-initial`・`relay-1-wrong-1`・`relay-1-wrong-2` |
+| circuits | 33/56 | 33/56 | 33/56 | なし（`bay-N-powered` の2点が実行ごとに入れ替わる。1・4、1・3、4・6） |
+| entities | 4/41 | 4/41 | 4/41 | なし |
+
+3回とも一致した15点を基準に加えた（blocks 18、progress 4、circuits 31、entities 4、計57点）。回路の `powered` は従来どおり基準に入れない。
+
+不一致の観測点の差分を `runRepresentativeMap` の `comparison` で確認したところ、旧受け持ちの #19・#452・#459・#460・#470・#500・#509・#513 はすべて閉じていたが、点は一致していなかった。主な差分（同じ採取の `comparison.diffs`）と付け替え先は次のとおり。
+
+| 区画・観測点 | 差分 | 付け替え先 |
+| --- | --- | --- |
+| blocks `1-clues` | 鉄扉 `3,-57,8`・`3,-56,8` が Java は `open=true`、BE は `open_bit:false`。看板（`waterlogged`）と書見台（`has_book`）が比較不能 | #695 |
+| blocks `1-bridge` | 橋 `5,-58,7`〜`6,-58,9` が Java は waxed cut copper、BE は `air` | #691 |
+| progress `relay-1-armed` | 目印 `61,-57,23` が Java は `gold_block`、BE は `air` | #692 |
+| circuits `bay-2-signal-right` | 門 `38,-57,60`・`38,-56,60` が Java は `air`、BE は `iron_block` | #693 |
+| entities `room-1-prepared` | Java は `minecraft:marker repr_marker_1`、BE は `je2be:marker repr_marker_1` | #694 |
+
+この採取では circuits が bay-1 の後に進まず7/56点だったが、同じコミットの実機テスト3回は33/56点だった。この揺れの原因は調べていない。

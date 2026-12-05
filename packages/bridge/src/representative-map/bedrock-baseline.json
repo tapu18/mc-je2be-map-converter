@@ -1,223 +1,79 @@
 {
   "blocks": {
     "matched": [
+      "1-before-button",
+      "1-wrong-lever",
       "1-bridge-retracted",
+      "2-before-button",
+      "2-wrong-lever",
       "2-bridge-retracted",
+      "3-before-button",
+      "3-wrong-lever",
       "3-bridge-retracted",
+      "4-before-button",
+      "4-wrong-lever",
       "4-bridge-retracted",
+      "5-before-button",
+      "5-wrong-lever",
       "5-bridge-retracted",
+      "6-before-button",
+      "6-wrong-lever",
       "6-bridge-retracted"
     ],
     "unmatched": {
-      "1-before-button": [
-        508
-      ],
-      "1-clues": null,
-      "1-wrong-lever": [
-        508
-      ],
-      "1-bridge": [
-        470
-      ],
-      "1-passage": [
-        470,
-        19
-      ],
-      "2-before-button": [
-        508
-      ],
-      "2-clues": null,
-      "2-wrong-lever": [
-        508
-      ],
-      "2-bridge": [
-        470
-      ],
-      "2-passage": [
-        470,
-        19
-      ],
-      "3-before-button": [
-        508
-      ],
-      "3-clues": null,
-      "3-wrong-lever": [
-        508
-      ],
-      "3-bridge": [
-        470
-      ],
-      "3-passage": [
-        470,
-        19
-      ],
-      "4-before-button": [
-        508
-      ],
-      "4-clues": null,
-      "4-wrong-lever": [
-        508
-      ],
-      "4-bridge": [
-        470
-      ],
-      "4-passage": [
-        470,
-        19
-      ],
-      "5-before-button": [
-        508
-      ],
-      "5-clues": null,
-      "5-wrong-lever": [
-        508
-      ],
-      "5-bridge": [
-        470
-      ],
-      "5-passage": [
-        470,
-        19
-      ],
-      "6-before-button": [
-        508
-      ],
-      "6-clues": null,
-      "6-wrong-lever": [
-        508
-      ],
-      "6-bridge": [
-        470
-      ],
-      "6-passage": [
-        470,
-        19
-      ],
-      "after-repeat-input": [
-        470
-      ]
+      "1-clues": [695],
+      "1-bridge": [691],
+      "1-passage": [691],
+      "2-clues": [695],
+      "2-bridge": [691],
+      "2-passage": [691],
+      "3-clues": [695],
+      "3-bridge": [691],
+      "3-passage": [691],
+      "4-clues": [695],
+      "4-bridge": [691],
+      "4-passage": [691],
+      "5-clues": [695],
+      "5-bridge": [691],
+      "5-passage": [691],
+      "6-clues": [695],
+      "6-bridge": [691],
+      "6-passage": [691],
+      "after-repeat-input": [691]
     }
   },
   "progress": {
     "matched": [
-      "entrance"
+      "entrance",
+      "relay-1-initial",
+      "relay-1-wrong-1",
+      "relay-1-wrong-2"
     ],
     "unmatched": {
-      "relay-1-initial": [
-        509
-      ],
-      "relay-1-wrong-1": [
-        509
-      ],
-      "relay-1-wrong-2": [
-        509
-      ],
-      "relay-1-armed": [
-        509,
-        452,
-        470
-      ],
-      "relay-1-cancelled": [
-        509,
-        452,
-        470
-      ],
-      "relay-1-restored": [
-        509,
-        452,
-        470
-      ],
-      "relay-1-before-expiry": [
-        509,
-        452,
-        470
-      ],
-      "relay-1-opened": [
-        509,
-        452,
-        470
-      ],
-      "relay-1-repeated": [
-        509,
-        452,
-        470
-      ],
-      "relay-2-initial": [
-        509
-      ],
-      "relay-2-wrong-4": [
-        509
-      ],
-      "relay-2-before-expiry": [
-        509,
-        452,
-        470
-      ],
-      "relay-2-opened": [
-        509,
-        452,
-        470
-      ],
-      "relay-2-repeated": [
-        509,
-        452,
-        470
-      ],
-      "relay-3-initial": [
-        509
-      ],
-      "relay-3-wrong-2": [
-        509
-      ],
-      "relay-3-before-expiry": [
-        509,
-        452,
-        470
-      ],
-      "relay-3-opened": [
-        509,
-        452,
-        470
-      ],
-      "relay-3-repeated": [
-        509,
-        452,
-        470
-      ],
-      "relay-4-initial": [
-        509
-      ],
-      "relay-4-wrong-2": [
-        509
-      ],
-      "relay-4-wrong-4": [
-        509
-      ],
-      "relay-4-before-expiry": [
-        509,
-        452,
-        470
-      ],
-      "relay-4-opened": [
-        509,
-        452,
-        470
-      ],
-      "relay-4-repeated": [
-        509,
-        452,
-        470
-      ],
-      "relay-1-completed-save": [
-        509,
-        452,
-        470
-      ],
-      "relay-4-exit": [
-        509,
-        452,
-        470
-      ]
+      "relay-1-armed": [692],
+      "relay-1-cancelled": [692],
+      "relay-1-restored": [692],
+      "relay-1-before-expiry": [692],
+      "relay-1-opened": [692],
+      "relay-1-repeated": [692],
+      "relay-2-initial": [692],
+      "relay-2-wrong-4": [692],
+      "relay-2-before-expiry": [692],
+      "relay-2-opened": [692],
+      "relay-2-repeated": [692],
+      "relay-3-initial": [692],
+      "relay-3-wrong-2": [692],
+      "relay-3-before-expiry": [692],
+      "relay-3-opened": [692],
+      "relay-3-repeated": [692],
+      "relay-4-initial": [692],
+      "relay-4-wrong-2": [692],
+      "relay-4-wrong-4": [692],
+      "relay-4-before-expiry": [692],
+      "relay-4-opened": [692],
+      "relay-4-repeated": [692],
+      "relay-1-completed-save": [692],
+      "relay-4-exit": [692]
     }
   },
   "circuits": {
@@ -255,93 +111,31 @@
       "bay-6-cleared"
     ],
     "unmatched": {
-      "bay-1-powered": [
-        420
-      ],
-      "bay-1-stopped": [
-        420
-      ],
-      "bay-1-signal-right": [
-        470,
-        420
-      ],
-      "bay-1-repeated": [
-        470,
-        420
-      ],
-      "bay-2-powered": [
-        420
-      ],
-      "bay-2-stopped": [
-        420
-      ],
-      "bay-2-signal-right": [
-        470,
-        420
-      ],
-      "bay-2-repeated": [
-        470,
-        420
-      ],
-      "bay-3-powered": [
-        420
-      ],
-      "bay-3-stopped": [
-        420
-      ],
-      "bay-3-signal-right": [
-        470,
-        420
-      ],
-      "bay-3-repeated": [
-        470,
-        420
-      ],
-      "bay-4-powered": [
-        420
-      ],
-      "bay-4-stopped": [
-        420
-      ],
-      "bay-4-signal-right": [
-        470,
-        420
-      ],
-      "bay-4-repeated": [
-        470,
-        420
-      ],
-      "bay-5-powered": [
-        420
-      ],
-      "bay-5-stopped": [
-        420
-      ],
-      "bay-5-signal-right": [
-        470,
-        420
-      ],
-      "bay-5-repeated": [
-        470,
-        420
-      ],
-      "bay-6-powered": [
-        420
-      ],
-      "bay-6-stopped": [
-        420
-      ],
-      "bay-6-signal-right": [
-        470,
-        420
-      ],
-      "bay-6-repeated": [
-        470,
-        420
-      ],
-      "exit": [
-        470
-      ]
+      "bay-1-powered": [420],
+      "bay-1-stopped": [420],
+      "bay-1-signal-right": [693],
+      "bay-1-repeated": [693],
+      "bay-2-powered": [420],
+      "bay-2-stopped": [420],
+      "bay-2-signal-right": [693],
+      "bay-2-repeated": [693],
+      "bay-3-powered": [420],
+      "bay-3-stopped": [420],
+      "bay-3-signal-right": [693],
+      "bay-3-repeated": [693],
+      "bay-4-powered": [420],
+      "bay-4-stopped": [420],
+      "bay-4-signal-right": [693],
+      "bay-4-repeated": [693],
+      "bay-5-powered": [420],
+      "bay-5-stopped": [420],
+      "bay-5-signal-right": [693],
+      "bay-5-repeated": [693],
+      "bay-6-powered": [420],
+      "bay-6-stopped": [420],
+      "bay-6-signal-right": [693],
+      "bay-6-repeated": [693],
+      "exit": [693]
     }
   },
   "entities": {
@@ -352,219 +146,43 @@
       "room-1-reset"
     ],
     "unmatched": {
-      "room-1-prepared": [
-        459,
-        460,
-        500
-      ],
-      "room-1-routed": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-1-inspected": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-1-ready": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-1-wrong-count": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-1-before-wrong-item": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-1-wrong-item": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-1-before-key": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-1-opened": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-1-repeated": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-2-initial": [
-        459,
-        460,
-        500
-      ],
-      "room-2-early": [
-        459,
-        460,
-        500
-      ],
-      "room-2-prepared": [
-        459,
-        460,
-        500
-      ],
-      "room-2-routed": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-2-reset": [
-        459,
-        460,
-        500
-      ],
-      "room-2-inspected": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-2-ready": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-2-wrong-count": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-2-before-wrong-item": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-2-wrong-item": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-2-before-key": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-2-opened": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-2-repeated": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-3-initial": [
-        459,
-        460,
-        500
-      ],
-      "room-3-early": [
-        459,
-        460,
-        500
-      ],
-      "room-3-prepared": [
-        459,
-        460,
-        500
-      ],
-      "room-3-routed": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-3-reset": [
-        459,
-        460,
-        500
-      ],
-      "room-3-inspected": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-3-ready": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-3-wrong-count": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-3-before-wrong-item": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-3-wrong-item": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-3-before-key": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-3-opened": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "room-3-repeated": [
-        459,
-        460,
-        500,
-        513
-      ],
-      "exit": [
-        459,
-        460,
-        500,
-        513
-      ]
+      "room-1-prepared": [694],
+      "room-1-routed": [694],
+      "room-1-inspected": [671],
+      "room-1-ready": [671],
+      "room-1-wrong-count": [671],
+      "room-1-before-wrong-item": [671],
+      "room-1-wrong-item": [671],
+      "room-1-before-key": [671],
+      "room-1-opened": [690],
+      "room-1-repeated": [690],
+      "room-2-initial": [690, 671, 694],
+      "room-2-early": [690, 671, 694],
+      "room-2-prepared": [690, 671, 694],
+      "room-2-routed": [690, 671, 694],
+      "room-2-reset": [690, 671, 694],
+      "room-2-inspected": [690, 671, 694],
+      "room-2-ready": [690, 671, 694],
+      "room-2-wrong-count": [690, 671, 694],
+      "room-2-before-wrong-item": [690, 671, 694],
+      "room-2-wrong-item": [690, 671, 694],
+      "room-2-before-key": [690, 671, 694],
+      "room-2-opened": [690, 671, 694],
+      "room-2-repeated": [690, 671, 694],
+      "room-3-initial": [690, 671, 694],
+      "room-3-early": [690, 671, 694],
+      "room-3-prepared": [690, 671, 694],
+      "room-3-routed": [690, 671, 694],
+      "room-3-reset": [690, 671, 694],
+      "room-3-inspected": [690, 671, 694],
+      "room-3-ready": [690, 671, 694],
+      "room-3-wrong-count": [690, 671, 694],
+      "room-3-before-wrong-item": [690, 671, 694],
+      "room-3-wrong-item": [690, 671, 694],
+      "room-3-before-key": [690, 671, 694],
+      "room-3-opened": [690, 671, 694],
+      "room-3-repeated": [690, 671, 694],
+      "exit": [690]
     }
   }
 }
