@@ -1,6 +1,6 @@
 # 関数の毎tick解釈費用（#583）
 
-配布マップ由来の文字列を使わない合成JE datapackを `collectDatapacks` で変換し、製品の `loadDatapacks` → `RuntimeSession` → `runTick` → `commitState` で実行する。`results.json` は #583 の基準値、`results-647.json` は @s の直接参照を導入した #647 の再計測、`results-648-before.json` / `results-648-after.json` は #648 の改善前後（同じ計時境界で記録）。
+配布マップ由来の文字列を使わない合成JE datapackを `collectDatapacks` で変換し、製品の `loadDatapacks` → `RuntimeSession` → `runTick` → `commitState` で実行する。`results.json` は #583 の基準値、`results-entity-663.json` は #663 のエンティティ費用の分解、`results-647.json` は @s の直接参照を導入した #647 の再計測、`results-648-before.json` / `results-648-after.json` は #648 の改善前後（同じ計時境界で記録）。
 
 ```sh
 node tools/agent-runner/prepare.ts
@@ -24,3 +24,19 @@ npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/tick-cos
 - 各tickのselector呼出し数は `行数/5 × (1 + 2×体数)`、runCommandは `行数/5` と検証。全行実行では最後にfake holderと全エンティティのscore、ブロック、storageと保存復元を検証する。既定上限での停止は確定を行わずセッションを停止する。性能の固定閾値は合否条件にしない。
 
 測定値の限界と50ms予算への評価はfindingsとIssue #583を参照。
+
+## #663 エンティティ多数の費用の分解
+
+```sh
+# API の単価と段ごとの差分 × 独立したBDSプロセス3回。results-entity-<ラベル>.json に保存する
+node poc/function-tick-cost/record-entity.ts 663 3
+# CIと同じ検証（50体・全一致と1/10一致、既存の結果ファイルを変更しない）
+npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/entity-cost.servers.test.ts
+```
+
+`entity-probe.ts` を同じ方式で変換した合成データパックと一緒にバンドルする。記録は50・200・800体 × 一致数（全数・1/10・1体）、CI は50体 × 全数・1/10。armor stand を生成順に30列で並べ、`m` タグを生成順に均等に散らして付ける。hang 停止閾値は変えない。
+
+- `je2be:entity-api`：BE API と製品のホスト・中核の1段を、1 tick に1種類ずつ繰り返して測る（1体ずつは約20,000回、1呼出しは最低20回）。`runCommand.setblockAfter*` は直前の処理を計時外にし、setblock だけを1回ずつ測って合計する。最後に `getEntities({tags})` と全列挙の並び、同じ tick 内の生成・タグ変更・削除・移動の見え方を記録する（観測値で、合否にしない）。
+- `je2be:entity-tick`：同じ行を10行並べた関数を `runTick` → `commitState` で実行する。変種は `enum`・`as`・`at`・`block`・`self`・`score` と、score の行と setblock を交互に並べた `native`（行は結果 JSON の `method.variants`）。分岐上限は計測内だけ200,000。50・200体はウォームアップ1＋5 tick、800体は1＋3 tick。
+- 計時：esbuild で `selectEntities`（`@s` とそれ以外に分ける）、`executeCommand`、ホストの `snapshot`・`project`・`executeNative`・`runCommand` を包む。ホストの `entities`・`entityById`・`matchBlock`・`readBlockCandidates` とセッションの `syncScores` はプローブで実体を包む。`coreRestMs = commandMs - selectorAllMs - selectorSelfMs - matchBlockMs - readBlockMs - executeNativeMs`、`hostRestMs = tickMs - commandMs - syncMs - snapshotMs - projectMs`。
+- 各 tick の `@e` 10回、`@s` の回数、`runCommand` の回数と、最後に `#c`・タグ付きエンティティのランタイムと BE のスコア・体数を検証する。性能の閾値は合否にしない。
