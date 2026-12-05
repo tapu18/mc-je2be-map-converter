@@ -1,6 +1,6 @@
 import type { TextFormat } from "../../command/arguments.ts";
 import { serializeStorage } from "../../command/ir-codec.ts";
-import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { entityFieldRejection, updateEntityField, type EntityFieldUpdate } from "../entity_nbt/fields.ts";
 
 /** Shared by summon and saved-entity placement. Unsupported flags are never simulated by an inert property. */
@@ -8,7 +8,7 @@ export const initialEntityKeys = {
   Invulnerable: "unsupported", PersistenceRequired: "spawn", DeathLootTable: "unsupported", Invisible: "armor_stand",
   NoGravity: "armor_stand", Marker: "unsupported", Health: "health", Silent: "unsupported", NoAI: "unsupported", CustomName: "name",
   active_effects: "unsupported", Small: "unsupported", ShowArms: "unsupported", NoBasePlate: "unsupported",
-  CustomNameVisible: "unsupported", Pose: "unsupported",
+  CustomNameVisible: "unsupported", Pose: "unsupported", equipment: "equipment",
 } as const;
 export interface EntityInitialState {
   persistent?: boolean;
@@ -16,7 +16,11 @@ export interface EntityInitialState {
   noGravity?: boolean;
   health?: number;
   name?: {display: string; stored?: string};
+  /** Java item IDs. The host maps them to Bedrock IDs when it applies them. */
+  equipment?: EquipmentItem[];
 }
+/** `slot` is the Script API equipment slot name. */
+export interface EquipmentItem { slot: string; type: string; count: number; damage?: number }
 export interface InitialStateIssue { field: string; reason: string; approximation?: true }
 
 export function prepareEntityInitialState(type: string, source: NbtCompound, textFormat: TextFormat = "snbt") {
@@ -35,6 +39,11 @@ export function prepareEntityInitialState(type: string, source: NbtCompound, tex
       else if (update.name) state.name = {display: update.name.display, ...(update.name.component && {
         stored: serializeStorage(nbt.compound({name: update.name.component, display: nbt.string(update.name.display)})),
       })};
+    } else if (mode === "equipment") {
+      if (value.type !== "compound") { reject(field, "equipment: expected a compound"); continue; }
+      const read = javaEquipment(value, undefined, undefined);
+      state.equipment = read.items;
+      issues.push(...read.issues);
     } else if (mode === "health") {
       if (typeof value.value !== "number" || !Number.isFinite(value.value) || value.value <= 0) reject(field, "Health: expected a finite positive health; dead entities cannot be initialized");
       else {
@@ -52,3 +61,43 @@ export function prepareEntityInitialState(type: string, source: NbtCompound, tex
   return {state, issues};
 }
 export const initialStateWarning = ({field, reason, approximation}: InitialStateIssue) => `summon NBT ${approximation ? "近似" : "未対応"}キー: ${field} (${reason})`;
+
+const at = (tag: NbtTag | undefined, key: string) => tag?.type === "compound" ? tag.value.get(key) : undefined;
+const listOf = (tag: NbtTag | undefined) => tag?.type === "list" ? tag.value : [];
+
+/**
+ * Equipment shared by summon and saved-entity placement. `equipment` is the 1.21.5+ compound; saved entities from
+ * older worlds pass the fixed-length ArmorItems / HandItems lists instead. Item IDs stay Java IDs.
+ */
+export function javaEquipment(modern: NbtTag | undefined, armor: NbtTag | undefined, hands: NbtTag | undefined): {items: EquipmentItem[]; issues: InitialStateIssue[]} {
+  const armorItems = listOf(armor), handItems = listOf(hands);
+  const slots: [string, NbtTag | undefined][] = [
+    ["Head", at(modern, "head") ?? armorItems[3]], ["Chest", at(modern, "chest") ?? armorItems[2]],
+    ["Legs", at(modern, "legs") ?? armorItems[1]], ["Feet", at(modern, "feet") ?? armorItems[0]],
+    ["Mainhand", at(modern, "mainhand") ?? handItems[0]], ["Offhand", at(modern, "offhand") ?? handItems[1]],
+    ["Body", at(modern, "body")], ["Saddle", at(modern, "saddle")],
+  ];
+  const items: EquipmentItem[] = [];
+  const issues: InitialStateIssue[] = [];
+  for (const [slot, stack] of slots) {
+    const idTag = at(stack, "id");
+    const raw = idTag?.type === "string" ? idTag.value : undefined;
+    const id = raw && !raw.includes(":") ? `minecraft:${raw}` : raw;
+    const countTag = at(stack, "count") ?? at(stack, "Count");
+    const count = countTag === undefined ? 1 : typeof countTag.value === "number" ? countTag.value : NaN;
+    if (!id || id === "minecraft:air" || count <= 0) continue;
+    const field = `equipment.${slot}`;
+    if (!/^minecraft:[a-z0-9_]+$/.test(id) || !Number.isSafeInteger(count) || slot === "Body" || slot === "Saddle") {
+      issues.push({field, reason: `${id} のスロットまたはデータ値は未対応`});
+      continue;
+    }
+    const components = at(stack, "components");
+    const damageTag = at(components, "minecraft:damage");
+    const damage = typeof damageTag?.value === "number" && Number.isFinite(damageTag.value) ? damageTag.value : undefined;
+    if ((components?.type === "compound" && [...components.value.keys()].some(key => key !== "minecraft:damage")) || at(stack, "tag")) {
+      issues.push({field, reason: `${id} の追加データを省略`});
+    }
+    items.push({slot, type: id, count, ...(damage === undefined ? {} : {damage})});
+  }
+  return {items, issues};
+}

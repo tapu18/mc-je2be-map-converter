@@ -1,5 +1,5 @@
 import { spawnDisplay } from "./display.ts";
-import { applyEntityInitialState, initialSpawnOptions } from "./entity-initial-state.ts";
+import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { rewriteRuntimeNative } from "../../core/src/command/runtime-native.ts";
@@ -226,6 +226,7 @@ function runtimeEntity(entity: Entity, dimension: string, {x, y, z} = entity.loc
 function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
   const items = entityItems(options.itemIds ?? []);
   const executeItem = itemCommands(options.itemIds ?? [], id => world.getDimension(bedrockDimension(id)));
+  const itemIds = new Map(options.itemIds ?? []);
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
   const readCandidates = (dimension: string, [x, y, z]: Position) => {
     const result = attempt(() => {
@@ -272,6 +273,12 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
     },
     summonEntity: (dimension, position, initial) => {
       const result = attempt(() => {
+        // An item without an unambiguous Bedrock ID is left out; before #671 the whole equipment was dropped.
+        const equipment = (initial.state.equipment ?? []).flatMap(item => {
+          const type = itemIds.get(item.type);
+          if (!type) console.warn("[je2be] summon equipment." + item.slot + ": no unambiguous Bedrock item mapping for " + item.type);
+          return type ? [{...item, type}] : [];
+        });
         const target = world.getDimension(bedrockDimension(dimension));
         const before = new Set(target.getEntities().map(entity => entity.id));
         const [yaw, pitch] = initial.rotation;
@@ -286,6 +293,7 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
           entity = created[0]!;
         }
         applyEntityInitialState(entity, initial.state);
+        applyEquipment(entity, equipment);
         for (const tag of initial.tags) entity.addTag(tag);
         applyTransform(entity, {rotation: initial.rotation});
       });

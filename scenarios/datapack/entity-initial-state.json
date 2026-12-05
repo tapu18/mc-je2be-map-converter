@@ -1,9 +1,10 @@
 {
-  "description": "召喚時と保存エンティティ復元時の共通状態: 静的な名前・防具立て透明化・防具立ての重力（#513）・永続化・体力（#460）。体力は専用実機テストでも Java 保存値と比較する。",
+  "description": "召喚時と保存エンティティ復元時の共通状態: 静的な名前・防具立て透明化・防具立ての重力（#513）・永続化・体力（#460）・装備（#671）。体力は専用実機テストでも Java 保存値と比較する。",
   "setup": [
     "gamerule spawn_mobs false",
     "summon armor_stand 8.5 -60 8.5 {CustomName:{text:\"Initial\",color:\"gold\"},Invisible:1b,PersistenceRequired:1b,Health:4f,Tags:[\"saved\"]}",
-    "summon armor_stand 20.5 -55 8.5 {NoGravity:1b,Tags:[\"saved_float\"]}"
+    "summon armor_stand 20.5 -55 8.5 {NoGravity:1b,Tags:[\"saved_float\"]}",
+    "summon armor_stand 16.5 -60 12.5 {Tags:[\"saved_gear\"],equipment:{head:{id:\"minecraft:diamond_helmet\",count:1},chest:{id:\"minecraft:iron_chestplate\",count:1},legs:{id:\"minecraft:leather_leggings\",count:1},feet:{id:\"minecraft:golden_boots\",count:1},mainhand:{id:\"minecraft:iron_sword\",count:1},offhand:{id:\"minecraft:shield\",count:1}}}"
   ],
   "actions": [
     {
@@ -11,6 +12,9 @@
     },
     {
       "run": "summon armor_stand 24.5 -55 8.5 {NoGravity:1b,Tags:[\"summoned_float\"]}"
+    },
+    {
+      "run": "summon armor_stand 20.5 -60 12.5 {Tags:[\"summoned_gear\"],equipment:{head:{id:\"minecraft:diamond_helmet\",count:1},chest:{id:\"minecraft:iron_chestplate\",count:1},legs:{id:\"minecraft:leather_leggings\",count:1},feet:{id:\"minecraft:golden_boots\",count:1},mainhand:{id:\"minecraft:iron_sword\",count:1},offhand:{id:\"minecraft:shield\",count:1}}}"
     },
     {
       "run": "data modify storage probe:initial saved_CustomName set from entity @e[tag=saved,limit=1] CustomName"
@@ -44,6 +48,42 @@
     },
     {
       "run": "data modify storage probe:initial summoned_NoGravity set from entity @e[tag=summoned_float,limit=1] NoGravity"
+    },
+    {
+      "run": "data modify storage probe:initial saved_head set from entity @e[tag=saved_gear,limit=1] equipment.head{id:\"minecraft:diamond_helmet\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial saved_chest set from entity @e[tag=saved_gear,limit=1] equipment.chest{id:\"minecraft:iron_chestplate\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial saved_legs set from entity @e[tag=saved_gear,limit=1] equipment.legs{id:\"minecraft:leather_leggings\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial saved_feet set from entity @e[tag=saved_gear,limit=1] equipment.feet{id:\"minecraft:golden_boots\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial saved_mainhand set from entity @e[tag=saved_gear,limit=1] equipment.mainhand{id:\"minecraft:iron_sword\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial saved_offhand set from entity @e[tag=saved_gear,limit=1] equipment.offhand{id:\"minecraft:shield\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial summoned_head set from entity @e[tag=summoned_gear,limit=1] equipment.head{id:\"minecraft:diamond_helmet\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial summoned_chest set from entity @e[tag=summoned_gear,limit=1] equipment.chest{id:\"minecraft:iron_chestplate\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial summoned_legs set from entity @e[tag=summoned_gear,limit=1] equipment.legs{id:\"minecraft:leather_leggings\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial summoned_feet set from entity @e[tag=summoned_gear,limit=1] equipment.feet{id:\"minecraft:golden_boots\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial summoned_mainhand set from entity @e[tag=summoned_gear,limit=1] equipment.mainhand{id:\"minecraft:iron_sword\"}.id"
+    },
+    {
+      "run": "data modify storage probe:initial summoned_offhand set from entity @e[tag=summoned_gear,limit=1] equipment.offhand{id:\"minecraft:shield\"}.id"
     }
   ],
   "datapack": {
@@ -65,6 +105,18 @@
     "storage.probe:initial.saved_y",
     "storage.probe:initial.saved_NoGravity",
     "storage.probe:initial.summoned_y",
-    "storage.probe:initial.summoned_NoGravity"
+    "storage.probe:initial.summoned_NoGravity",
+    "storage.probe:initial.saved_head",
+    "storage.probe:initial.saved_chest",
+    "storage.probe:initial.saved_legs",
+    "storage.probe:initial.saved_feet",
+    "storage.probe:initial.saved_mainhand",
+    "storage.probe:initial.saved_offhand",
+    "storage.probe:initial.summoned_head",
+    "storage.probe:initial.summoned_chest",
+    "storage.probe:initial.summoned_legs",
+    "storage.probe:initial.summoned_feet",
+    "storage.probe:initial.summoned_mainhand",
+    "storage.probe:initial.summoned_offhand"
   ]
 }

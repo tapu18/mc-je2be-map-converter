@@ -137,7 +137,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_TAG", pattern: /^空または長すぎるタグ/, message: "空または 256 文字以上のタグを省いた" },
     { code: "ENTITY_INVISIBLE", pattern: /^この種類の透明化は未対応$/, message: "この種類の透明化（Invisible）は再現しない" },
     { code: "ENTITY_VILLAGER", pattern: /^(職業に対応する|取引レベル|.+ の服装を)/, message: "村人の職業・レベル・服装の一部を再現しない" },
-    { code: "ENTITY_EQUIPMENT", pattern: /のスロットまたはデータ値は未対応$|の追加データを省略$/, message: "装備の一部（スロット、データ値、追加データ）を再現しない" },
+    { code: "ENTITY_EQUIPMENT", pattern: /のスロットまたはデータ値は未対応$|の追加データを省略$|^equipment: expected a compound$/, message: "装備の一部（スロット、データ値、追加データ）を再現しない" },
     ...initialStateRules,
     { code: "ENTITY_FIELD_NOT_RESTORED", pattern: /^保存値の復元は未対応$/, message: "この保存値は再現しない" },
     { code: "ENTITY_FIELD", pattern: JAPANESE, message: "エンティティの属性の一部を再現しない" },

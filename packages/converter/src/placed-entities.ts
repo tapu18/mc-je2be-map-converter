@@ -1,4 +1,4 @@
-import { child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, type EntityInitialState, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, type EntityInitialState, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 
@@ -57,18 +57,6 @@ function hasNonDefault(tag: NbtTag | undefined): boolean {
   return tag.value !== 0;
 }
 
-function equipmentSlots(entity: NbtCompound): [string, NbtTag | undefined][] {
-  const modern = child(entity, "equipment");
-  const armor = list(child(entity, "ArmorItems"));
-  const hands = list(child(entity, "HandItems"));
-  return [
-    ["Head", child(modern, "head") ?? armor[3]], ["Chest", child(modern, "chest") ?? armor[2]],
-    ["Legs", child(modern, "legs") ?? armor[1]], ["Feet", child(modern, "feet") ?? armor[0]],
-    ["Mainhand", child(modern, "mainhand") ?? hands[0]], ["Offhand", child(modern, "offhand") ?? hands[1]],
-    ["Body", child(modern, "body")], ["Saddle", child(modern, "saddle")],
-  ];
-}
-
 /** Java の保存エンティティを初期化パック用の値に変換する。 */
 export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVersion: number | undefined, items: readonly ItemMapping[]) {
   const mappings = new Map(items.map((item) => [item.javaId, item]));
@@ -115,9 +103,12 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     // 満タンの Health は Java が必ず保存する既定値で、BE の既定の体力に任せる（設定も近似の警告もしない）。
     const initial = hasDefaultHealth(type, entity) ? nbt.compound(new Map([...entity.value].filter(([key]) => key !== "Health"))) : entity;
     const prepared = prepareEntityInitialState(type, initial, textFormatFor(dataVersion));
-    next.initialState = prepared.state;
+    // 装備は対応表で BE の ID にした next.equipment で適用する。
+    const { equipment: _javaIds, ...state } = prepared.state;
+    next.initialState = state;
     next.persistent = prepared.state.persistent ?? next.persistent;
     for (const issue of prepared.issues) {
+      if (issue.field.startsWith("equipment.")) continue;
       if (hasNonDefault(child(entity, issue.field))) omit(issue.field, issue.reason);
     }
     for (const tag of list(child(entity, "Tags"))) {
@@ -137,22 +128,15 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     for (const field of OMITTED_FIELDS) {
       if (hasNonDefault(child(entity, field))) omit(field, "保存値の復元は未対応");
     }
-    for (const [slot, stack] of equipmentSlots(entity)) {
-      const id = string(child(stack, "id"));
-      const count = number(child(stack, "count") ?? child(stack, "Count")) ?? 1;
-      if (!id || id === "minecraft:air" || count <= 0) continue;
-      const field = `equipment.${slot}`;
-      const mapping = mappings.get(id);
-      if (!/^minecraft:[a-z0-9_]+$/.test(mapping?.bedrockId ?? id) || !Number.isSafeInteger(count) || (mapping?.data ?? 0) !== 0 || slot === "Body" || slot === "Saddle") {
-        omit(field, `${id} のスロットまたはデータ値は未対応`);
+    const equipment = javaEquipment(child(entity, "equipment"), child(entity, "ArmorItems"), child(entity, "HandItems"));
+    for (const issue of equipment.issues) omit(issue.field, issue.reason);
+    for (const item of equipment.items) {
+      const mapping = mappings.get(item.type);
+      if (!/^minecraft:[a-z0-9_]+$/.test(mapping?.bedrockId ?? item.type) || (mapping?.data ?? 0) !== 0) {
+        omit(`equipment.${item.slot}`, `${item.type} のスロットまたはデータ値は未対応`);
         continue;
       }
-      const components = child(stack, "components");
-      const damage = number(child(components, "minecraft:damage"));
-      if ((components?.type === "compound" && [...components.value.keys()].some((key) => key !== "minecraft:damage")) || child(stack, "tag")) {
-        omit(field, `${id} の追加データを省略`);
-      }
-      next.equipment.push({ slot, type: mapping?.bedrockId ?? id, count, ...(damage === undefined ? {} : { damage }) });
+      next.equipment.push({ ...item, type: mapping?.bedrockId ?? item.type });
     }
     entities.push(next);
   }

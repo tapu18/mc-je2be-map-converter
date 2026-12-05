@@ -26,3 +26,13 @@ it("diagnoses unsupported type, malformed fields and dynamic names independently
   expect(issues.map(i => i.field)).toEqual(["Invisible","PersistenceRequired","Health","CustomName"]);
   expect(prepare('{Invisible:0b,PersistenceRequired:0b}').state).toEqual({invisible:false,persistent:false});
 });
+it("records equipment by Script API slot with Java item IDs and diagnoses what it omits (#671)", () => {
+  const {state, issues} = prepare('{equipment:{head:{id:"minecraft:diamond_helmet",count:1},feet:{id:"golden_boots",components:{"minecraft:damage":3}},mainhand:{id:"minecraft:stick",count:2,components:{"minecraft:custom_name":"x"}},offhand:{id:"minecraft:air"},body:{id:"minecraft:diamond_horse_armor"}}}');
+  expect(state.equipment).toEqual([
+    {slot: "Head", type: "minecraft:diamond_helmet", count: 1},
+    {slot: "Feet", type: "minecraft:golden_boots", count: 1, damage: 3},
+    {slot: "Mainhand", type: "minecraft:stick", count: 2},
+  ]);
+  expect(issues.map(i => i.field)).toEqual(["equipment.Mainhand", "equipment.Body"]);
+  expect(prepare('{equipment:"x"}').issues).toEqual([{field: "equipment", reason: "equipment: expected a compound"}]);
+});

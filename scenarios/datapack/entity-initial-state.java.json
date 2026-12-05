@@ -3,14 +3,14 @@
   "state": {
     "storage": {
       "probe:initial": {
+        "saved_legs": "minecraft:leather_leggings",
         "saved_y": -55,
+        "saved_mainhand": "minecraft:iron_sword",
+        "summoned_legs": "minecraft:leather_leggings",
         "summoned_Invisible": 1,
-        "saved_CustomName": {
-          "color": "gold",
-          "text": "Initial"
-        },
+        "saved_head": "minecraft:diamond_helmet",
         "summoned_later": 1,
-        "saved_Invisible": 1,
+        "saved_chest": "minecraft:iron_chestplate",
         "saved_later": 1,
         "summoned_y": -55,
         "summoned_CustomName": {
@@ -18,7 +18,19 @@
           "text": "Initial"
         },
         "summoned_NoGravity": 1,
-        "saved_NoGravity": 1
+        "saved_NoGravity": 1,
+        "saved_offhand": "minecraft:shield",
+        "summoned_chest": "minecraft:iron_chestplate",
+        "summoned_feet": "minecraft:golden_boots",
+        "saved_CustomName": {
+          "color": "gold",
+          "text": "Initial"
+        },
+        "saved_Invisible": 1,
+        "summoned_mainhand": "minecraft:iron_sword",
+        "summoned_offhand": "minecraft:shield",
+        "summoned_head": "minecraft:diamond_helmet",
+        "saved_feet": "minecraft:golden_boots"
       }
     }
   }
