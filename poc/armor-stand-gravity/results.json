@@ -1,0 +1,794 @@
+{
+ "issue": 513,
+ "bedrock": {
+  "version": "1.26.66.1",
+  "rows": [
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 0,
+    "y": 99.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 0,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 0,
+    "y": 109.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_cleared",
+    "delay": 0,
+    "y": 109.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 0,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 1,
+    "y": 99.76636505126953
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 1,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 1,
+    "y": 109.76636505126953
+   },
+   {
+    "phase": "disabled",
+    "name": "g_cleared",
+    "delay": 1,
+    "y": 109.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 1,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 2,
+    "y": 99.53583526611328
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 2,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 2,
+    "y": 109.61112976074219
+   },
+   {
+    "phase": "disabled",
+    "name": "g_cleared",
+    "delay": 2,
+    "y": 109.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 2,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 3,
+    "y": 99.23152160644531
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 3,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 3,
+    "y": 109.45589447021484
+   },
+   {
+    "phase": "disabled",
+    "name": "g_cleared",
+    "delay": 3,
+    "y": 109.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 3,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 5,
+    "y": 98.40739440917969
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 5,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 5,
+    "y": 109.14542388916016
+   },
+   {
+    "phase": "disabled",
+    "name": "g_cleared",
+    "delay": 5,
+    "y": 109.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 5,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 10,
+    "y": 95.15552520751953
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 10,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 10,
+    "y": 108.36924743652344
+   },
+   {
+    "phase": "disabled",
+    "name": "g_cleared",
+    "delay": 10,
+    "y": 109.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 10,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 20,
+    "y": 90
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 20,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 20,
+    "y": 106.81689453125
+   },
+   {
+    "phase": "disabled",
+    "name": "g_cleared",
+    "delay": 20,
+    "y": 109.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 20,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 40,
+    "y": 90
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 40,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 40,
+    "y": 103.71218872070312
+   },
+   {
+    "phase": "disabled",
+    "name": "g_cleared",
+    "delay": 40,
+    "y": 109.92160034179688
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 40,
+    "y": 100
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 0,
+    "y": 100
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 1,
+    "y": 100
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 2,
+    "y": 99.92160034179688
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 3,
+    "y": 99.76636505126953
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 5,
+    "y": 99.23152160644531
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 10,
+    "y": 96.65373229980469
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 20,
+    "y": 90
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 40,
+    "y": 90
+   },
+   {
+    "phase": "restarted",
+    "name": "g_subject",
+    "delay": 0,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_summoned",
+    "delay": 0,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_subject",
+    "delay": 1,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_summoned",
+    "delay": 1,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_subject",
+    "delay": 2,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_summoned",
+    "delay": 2,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_subject",
+    "delay": 3,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_summoned",
+    "delay": 3,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_subject",
+    "delay": 5,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_summoned",
+    "delay": 5,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_subject",
+    "delay": 10,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_summoned",
+    "delay": 10,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_subject",
+    "delay": 20,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_summoned",
+    "delay": 20,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_subject",
+    "delay": 40,
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "name": "g_summoned",
+    "delay": 40,
+    "y": 100
+   },
+   {
+    "phase": "restarted_enabled",
+    "name": "g_subject",
+    "delay": 0,
+    "y": 100
+   },
+   {
+    "phase": "restarted_enabled",
+    "name": "g_subject",
+    "delay": 1,
+    "y": 100
+   },
+   {
+    "phase": "restarted_enabled",
+    "name": "g_subject",
+    "delay": 2,
+    "y": 99.92160034179688
+   },
+   {
+    "phase": "restarted_enabled",
+    "name": "g_subject",
+    "delay": 3,
+    "y": 99.76636505126953
+   },
+   {
+    "phase": "restarted_enabled",
+    "name": "g_subject",
+    "delay": 5,
+    "y": 99.23152160644531
+   },
+   {
+    "phase": "restarted_enabled",
+    "name": "g_subject",
+    "delay": 10,
+    "y": 96.65373229980469
+   },
+   {
+    "phase": "restarted_enabled",
+    "name": "g_subject",
+    "delay": 20,
+    "y": 90
+   },
+   {
+    "phase": "restarted_enabled",
+    "name": "g_subject",
+    "delay": 40,
+    "y": 90
+   }
+  ],
+  "states": [
+   {
+    "phase": "settled",
+    "subject": {
+     "family": 1,
+     "helmet": 1,
+     "health": 6,
+     "nameTag": "subject",
+     "components": [
+      "minecraft:health",
+      "minecraft:lava_movement",
+      "minecraft:movement",
+      "minecraft:type_family",
+      "minecraft:underwater_movement"
+     ]
+    },
+    "control": {
+     "family": 1,
+     "helmet": 0,
+     "health": 6,
+     "nameTag": "",
+     "components": [
+      "minecraft:health",
+      "minecraft:lava_movement",
+      "minecraft:movement",
+      "minecraft:type_family",
+      "minecraft:underwater_movement"
+     ]
+    }
+   },
+   {
+    "phase": "disabled",
+    "subject": {
+     "family": 1,
+     "helmet": 1,
+     "health": 6,
+     "nameTag": "subject",
+     "components": [
+      "minecraft:health",
+      "minecraft:lava_movement",
+      "minecraft:movement",
+      "minecraft:type_family",
+      "minecraft:underwater_movement"
+     ]
+    },
+    "control": {
+     "family": 1,
+     "helmet": 0,
+     "health": 6,
+     "nameTag": "",
+     "components": [
+      "minecraft:health",
+      "minecraft:lava_movement",
+      "minecraft:movement",
+      "minecraft:type_family",
+      "minecraft:underwater_movement"
+     ]
+    }
+   },
+   {
+    "phase": "enabled",
+    "subject": {
+     "family": 1,
+     "helmet": 1,
+     "health": 6,
+     "nameTag": "subject",
+     "components": [
+      "minecraft:health",
+      "minecraft:lava_movement",
+      "minecraft:movement",
+      "minecraft:type_family",
+      "minecraft:underwater_movement"
+     ]
+    }
+   },
+   {
+    "phase": "saved",
+    "subject": {
+     "family": 1,
+     "helmet": 1,
+     "health": 6,
+     "nameTag": "subject",
+     "components": [
+      "minecraft:health",
+      "minecraft:lava_movement",
+      "minecraft:movement",
+      "minecraft:type_family",
+      "minecraft:underwater_movement"
+     ]
+    },
+    "y": 100
+   },
+   {
+    "phase": "restarted",
+    "subject": {
+     "family": 1,
+     "helmet": 1,
+     "health": 6,
+     "nameTag": "subject",
+     "components": [
+      "minecraft:health",
+      "minecraft:lava_movement",
+      "minecraft:movement",
+      "minecraft:type_family",
+      "minecraft:underwater_movement"
+     ]
+    }
+   }
+  ]
+ },
+ "java": {
+  "version": "26.3",
+  "rows": [
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 0,
+    "y": 99.76636799395752
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 0,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 0,
+    "y": 109.76636799395752
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 0,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 1,
+    "y": 99.53584062504456
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 1,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 1,
+    "y": 109.76636799395752
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 1,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 2,
+    "y": 99.23152379758702
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 2,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 2,
+    "y": 109.76636799395752
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 2,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 3,
+    "y": 98.85489329934836
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 3,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 3,
+    "y": 109.76636799395752
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 3,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 5,
+    "y": 97.89044745325997
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 5,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 5,
+    "y": 109.76636799395752
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 5,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 10,
+    "y": 94.31161120717262
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 10,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 10,
+    "y": 109.76636799395752
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 10,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 20,
+    "y": 90
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 20,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 20,
+    "y": 109.76636799395752
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 20,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_control",
+    "delay": 40,
+    "y": 90
+   },
+   {
+    "phase": "disabled",
+    "name": "g_subject",
+    "delay": 40,
+    "y": 100
+   },
+   {
+    "phase": "disabled",
+    "name": "g_falling",
+    "delay": 40,
+    "y": 109.76636799395752
+   },
+   {
+    "phase": "disabled",
+    "name": "g_summoned",
+    "delay": 40,
+    "y": 100
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 0,
+    "y": 100
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 1,
+    "y": 100
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 2,
+    "y": 99.92159999847412
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 3,
+    "y": 99.76636799395752
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 5,
+    "y": 99.23152379758702
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 10,
+    "y": 96.6537296175886
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 20,
+    "y": 90
+   },
+   {
+    "phase": "enabled",
+    "name": "g_subject",
+    "delay": 40,
+    "y": 90
+   }
+  ]
+ }
+}
