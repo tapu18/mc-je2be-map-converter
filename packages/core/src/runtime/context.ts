@@ -31,16 +31,20 @@ export interface ExecutionContext {
   dimension: string;
 }
 
+/**
+ * A host may read attributes when they are first used (#675). Use an entity only within the selection or modifier that
+ * produced it, before any command can change the world; resolve it again for later commands.
+ */
 export interface RuntimeEntity {
   /** Stable ID used for @s and as the score holder for non-player entities. */
   id: string;
-  name?: string;
+  name?: string | undefined;
   type: string;
   tags: readonly string[];
   /** Absent for an entity without a team. */
   team?: string;
   /** Supplied for player candidates when the host knows their game mode. */
-  gamemode?: "survival" | "creative" | "adventure" | "spectator";
+  gamemode?: "survival" | "creative" | "adventure" | "spectator" | undefined;
   position: Position;
   rotation: Rotation;
   dimension: string;
@@ -194,6 +198,11 @@ export function entityTarget(value?: ArgumentValue): EntityTarget | undefined {
   return value?.kind === "name" || (value?.kind === "selector" && supportsSelector(value.selector)) ? value : undefined;
 }
 
+/** Resolve one entity by ID through the host's direct lookup, or by enumeration when the host has none (#647). */
+export function findEntity(host: ExecutionHost | undefined, id: string): RuntimeEntity | undefined {
+  return host?.entityById ? host.entityById(id) : host?.entities().find(entity => entity.id === id);
+}
+
 type SelectionFailure = Extract<ExecutionResult, {success: false}>;
 const unsupportedSelection: SelectionFailure = {success: false, error: "unsupported entity selection"};
 
@@ -210,8 +219,7 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
   let entities: readonly RuntimeEntity[];
   if (variable === "s") {
     const id = context.executor;
-    const executor = id === undefined ? undefined : host?.entityById
-      ? host.entityById(id) : host?.entities().find(entity => entity.id === id);
+    const executor = id === undefined ? undefined : findEntity(host, id);
     if (!executor || (playersOnly && executor.type !== "minecraft:player")) return [];
     if (args.length === 0) return [executor];
     entities = [executor];

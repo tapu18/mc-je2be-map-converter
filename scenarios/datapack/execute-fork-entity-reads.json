@@ -1,0 +1,46 @@
+{
+  "description": "execute の修飾句が実行者の位置・タグを読む時点（#675）。as・at・if entity は全実行者の分岐を作ってから run を実行するので、先の run が動かした・タグを付けたエンティティの変化は、後の分岐の位置と条件に現れない。ランタイムがエンティティの属性を使う時点で読む形にしても、読む時点が分岐の生成時のままであることを確かめる。",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "summon armor_stand 8.5 -60 8.5 {Tags:[\"fork\"],NoGravity:1b}",
+    "summon armor_stand 10.5 -60 8.5 {Tags:[\"fork\"],NoGravity:1b}",
+    "summon armor_stand 12.5 -60 8.5 {Tags:[\"cond\"],NoGravity:1b}",
+    "summon armor_stand 14.5 -60 8.5 {Tags:[\"cond\"],NoGravity:1b}"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:fork/move": [
+        "execute as @e[tag=fork] at @s run tp @e[tag=fork] ~ ~1 ~",
+        "execute store result score #at_y t run data get entity @e[tag=fork,limit=1] Pos[1]",
+        "execute as @e[tag=fork] positioned as @s run tp @e[tag=fork] ~ ~1 ~",
+        "execute store result score #positioned_y t run data get entity @e[tag=fork,limit=1] Pos[1]"
+      ],
+      "m2:fork/mark": [
+        "tag @e[tag=cond] add seen",
+        "scoreboard players add #cond_runs t 1"
+      ],
+      "m2:fork/condition": [
+        "execute as @e[tag=cond] if entity @e[tag=cond,tag=!seen] run function m2:fork/mark",
+        "execute as @e[tag=cond] if entity @s[tag=!marked] run function m2:fork/mark_self"
+      ],
+      "m2:fork/mark_self": [
+        "tag @e[tag=cond] add marked",
+        "scoreboard players add #self_runs t 1"
+      ]
+    }
+  },
+  "bedrockRuntime": "actions",
+  "actions": [
+    {
+      "run": "function m2:fork/move"
+    },
+    {
+      "run": "function m2:fork/condition"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  }
+}

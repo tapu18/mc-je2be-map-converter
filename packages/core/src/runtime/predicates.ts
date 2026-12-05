@@ -1,6 +1,6 @@
 import type { CommandIR } from "../command/parser.ts";
 import type { BedrockBlockState, MappingLookup } from "../mappings/mappings.ts";
-import type { ExecutionContext, ExecutionHost, Position, RuntimeEntity } from "./context.ts";
+import { findEntity, type ExecutionContext, type ExecutionHost, type Position, type RuntimeEntity } from "./context.ts";
 import { parseSnbt } from "../command/snbt.ts";
 import { unsupportedSelectorNbt, matchesEntityNbt } from "../features/entity_nbt/selector.ts";
 import { nbt, type NbtCompound } from "../nbt/nbt.ts";
@@ -192,7 +192,7 @@ export class PredicateState {
         case "random": return (host?.random?.() ?? Math.random()) < p.chance;
         case "location": return matchLocation(p.location, context.position.map((v, i) => v + p.offset[i]!) as Position, context.dimension, host);
         case "entity": {
-          const e = entity ?? host?.entities().find(e => e.id === context.executor);
+          const e = entity ?? (context.executor === undefined ? undefined : findEntity(host, context.executor));
           if (!e) return false;
           const props = p.properties;
           if (props.type && !props.type.includes(e.type)) return false;
