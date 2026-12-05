@@ -194,3 +194,107 @@ it("rewrites concrete native lines and diagnoses unsupported terminals without s
   expect(warnings[0]).toContain("team の実行時書き換えは未対応");
   expect(warnings[1]).toContain("particle の実行時書き換えには対応表が必要 (#240)");
 });
+
+const entityNbt = "data get entity @s foo";
+const executeStep = "execute on attacker run scoreboard players add #attacker clock 1";
+const item = "item modify entity @s weapon.mainhand test:modifier";
+const storedNbt = `execute store success score #nbt clock run ${entityNbt}`;
+const unsupportedLines = {"test:tick": [
+  "scoreboard players add #before clock 1",
+  entityNbt,
+  executeStep,
+  item,
+  "scoreboard players set #nbt clock 5",
+  storedNbt,
+  "scoreboard players add #after clock 1",
+]};
+
+it("fails unsupported lines in tick like a Java command and keeps the tick loop running, warning once per line (#679)", () => {
+  const {runtime, warnings, tick, score, running} = start(unsupportedLines, {failUndelegated: true, continueOnUnsupported: true});
+  tick(3);
+  expect(running()).toBe(true);
+  expect(runtime.isConsistent).toBe(true);
+  expect(score("#before")).toBe(3);
+  expect(score("#after")).toBe(3);
+  // `execute store success` sees the failure.
+  expect(score("#nbt")).toBe(0);
+  expect(warnings).toEqual([
+    expect.stringMatching(/^\[je2be\] function test:tick command 2 fails as unsupported: data get entity @s foo \(unsupported entity NBT: /),
+    `[je2be] function test:tick command 3 fails as unsupported: ${executeStep} (unsupported execute step)`,
+    expect.stringMatching(/^\[je2be\] function test:tick command 4 fails as unsupported: item modify .* \(unsupported: item modify/),
+    expect.stringMatching(/^\[je2be\] function test:tick command 6 fails as unsupported: execute store success .* \(unsupported entity NBT: /),
+  ]);
+});
+
+it("runs the rest of load and starts ticking when load and a called function have unsupported lines (#679)", () => {
+  const {warnings, tick, score, running} = start({
+    "test:load": ["function test:inner", entityNbt, "scoreboard players set #loaded clock 1"],
+    "test:inner": [executeStep, "scoreboard players set #inner clock 1"],
+    "test:tick": ["scoreboard players add #tick clock 1"],
+  }, {failUndelegated: true, continueOnUnsupported: true});
+  tick(2);
+  expect(running()).toBe(true);
+  expect(score("#inner")).toBe(1);
+  expect(score("#loaded")).toBe(1);
+  expect(score("#tick")).toBe(2);
+  expect(warnings).toEqual([
+    `[je2be] function test:inner command 1 fails as unsupported: ${executeStep} (unsupported execute step)`,
+    expect.stringMatching(/^\[je2be\] function test:load command 2 fails as unsupported: data get entity @s foo/),
+  ]);
+});
+
+it("keeps running scheduled functions with unsupported lines (#679)", () => {
+  const {warnings, tick, score, running} = start({
+    "test:load": ["schedule function test:later 1t"],
+    "test:later": [entityNbt, "scoreboard players add #later clock 1", "schedule function test:later 1t"],
+  }, {failUndelegated: true, continueOnUnsupported: true});
+  tick(3);
+  expect(running()).toBe(true);
+  expect(score("#later")).toBe(3);
+  expect(warnings).toEqual([expect.stringMatching(/^\[je2be\] function test:later command 1 fails as unsupported: data get entity @s foo/)]);
+});
+
+it("returns failure for `return run` of an unsupported line and reports it once (#679)", () => {
+  const {warnings, tick, score} = start({
+    "test:tick": ["execute store success score #returned clock run function test:inner", "scoreboard players add #after clock 1"],
+    "test:inner": [`return run ${entityNbt}`, "scoreboard players set #unreached clock 1"],
+  }, {failUndelegated: true, continueOnUnsupported: true});
+  fake.objectives.get("clock")!.scores.set("#returned", 5);
+  tick(1);
+  expect(score("#after")).toBe(1);
+  expect(score("#unreached")).toBeUndefined();
+  expect(score("#returned")).toBe(0);
+  expect(warnings).toEqual([expect.stringMatching(/^\[je2be\] function test:inner command 1 fails as unsupported: return run data get entity @s foo/)]);
+});
+
+it.each([
+  ["tick", {"test:tick": [entityNbt, "scoreboard players add #after clock 1"]}],
+  ["load", {"test:load": [entityNbt, "scoreboard players set #after clock 1"], "test:tick": ["scoreboard players add #tick clock 1"]}],
+])("still stops on an unsupported line in %s without continueOnUnsupported", (tag, functions) => {
+  const run = () => {
+    const {runtime, scheduler, warnings, tick, score, running} = start(functions);
+    tick(2);
+    expect(running()).toBe(false);
+    expect(runtime.isConsistent).toBe(false);
+    expect(scheduler.clearRun).toHaveBeenCalledWith(7);
+    expect(score("#after")).toBeUndefined();
+    expect(warnings).toEqual([expect.stringMatching(/^\[je2be\] tick stopped: .*unsupported entity NBT/)]);
+  };
+  if (tag === "tick") run();
+  else expect(run).toThrow(/unsupported entity NBT/);
+});
+
+it("still stops on a projection failure or an exceeded budget with continueOnUnsupported (#679)", () => {
+  const options = {failUndelegated: true, continueOnUnsupported: true};
+  const projection = start({"test:tick": [entityNbt, "scoreboard players add #after clock 1"]}, options);
+  fake.failWrites = true;
+  projection.tick(2);
+  expect(projection.running()).toBe(false);
+  expect(projection.warnings.at(-1)).toMatch(/^\[je2be\] tick stopped: .*setScore failed/);
+  fake.failWrites = false;
+  const budget = start({"test:tick": [entityNbt, "function test:loop"], "test:loop": ["function test:loop"]}, options);
+  budget.tick(2);
+  expect(budget.running()).toBe(false);
+  expect(budget.runtime.isConsistent).toBe(false);
+  expect(budget.warnings.at(-1)).toMatch(/^\[je2be\] tick stopped: .*depth budget exceeded/);
+});

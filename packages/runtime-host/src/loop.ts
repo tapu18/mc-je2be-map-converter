@@ -11,7 +11,8 @@ export interface Scheduler {
 /**
  * Run a command through the session and throw when the runtime must stop: an inconsistent projection, an unknown
  * native result here, an unsupported construct, or an exceeded budget. A line without a BE command is an ordinary
- * failure when the session fails undelegated lines (#353), so it does not reach here.
+ * failure when the session fails undelegated lines (#353), and so is a function line with an unsupported construct when
+ * the session continues on unsupported lines (#679); neither reaches here.
  */
 export function executeOrThrow(runtime: RuntimeSession, ir: CommandIR): void {
   const result = runtime.execute(ir);
