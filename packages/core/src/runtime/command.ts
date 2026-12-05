@@ -65,6 +65,8 @@ export class RuntimeState {
   readonly predicates = new PredicateState();
   readonly functions = new Map<string, CommandIR[]>();
   readonly functionTags = new Map<string, string[]>();
+  /** Compiled execute modifiers of executed lines (#648). Not saved. */
+  readonly preparedLines: PreparedLines = new WeakMap();
   host: ExecutionHost | undefined;
 
   constructor(host?: ExecutionHost) {
@@ -157,14 +159,14 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
 function directFamily(state: RuntimeState, ir: CommandIR): typeof synchronousFamilies[number] | undefined {
   const name = ir.command?.name;
   if (ir.macro || ir.context.length || !name || name === "return" || name === "function") return;
-  if (typeof prepareExecute(state.host, ir) === "string") return;
+  if (typeof prepareExecute(state, ir) === "string") return;
   const route = terminalRoute(ir);
   return route.kind === "family" ? route.family : undefined;
 }
 
 function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: ExecutionContext): Frame {
   if (ir.macro) return fail("macro requires function arguments");
-  const prepared = prepareExecute(state.host, ir);
+  const prepared = prepareExecute(state, ir);
   if (typeof prepared === "string") return fail(prepared);
   const modifiers = prepared;
   let branches: ExecuteBranch[] = [{context, stores: []}];
@@ -217,17 +219,19 @@ type Prepared = string | readonly Modifier[];
  * Per-line analysis that depends only on the parsed line, the host and the text format is reused across executions
  * (#648). Function lines keep their IR objects from load, and IR is not mutated after it is built. Compiled modifiers
  * hold no per-execution state; a different host, its native block condition mode, or text format recompiles.
+ * Modifiers capture the host, which can reach the state and its lines, so their cache belongs to the state rather than
+ * to a module-level WeakMap whose values would keep their own keys alive.
  */
-const preparedLines = new WeakMap<CommandIR, {host: ExecutionHost | undefined; nativeBlocks: boolean | undefined; format: TextFormat; prepared: Prepared}>();
+export type PreparedLines = WeakMap<CommandIR, {host: ExecutionHost | undefined; nativeBlocks: boolean | undefined; format: TextFormat; prepared: Prepared}>;
 const routes = new WeakMap<CommandIR, {format: TextFormat; route: TerminalRoute}>();
 
 /** The line's static rejection, or its compiled execute modifiers. Validates the whole chain before any condition runs. */
-export function prepareExecute(host: ExecutionHost | undefined, ir: CommandIR): Prepared {
-  const nativeBlocks = host?.nativeBlockConditions, format = irTextFormat(ir);
-  const cached = preparedLines.get(ir);
+export function prepareExecute(state: RuntimeState, ir: CommandIR): Prepared {
+  const host = state.host, nativeBlocks = host?.nativeBlockConditions, format = irTextFormat(ir);
+  const cached = state.preparedLines.get(ir);
   if (cached && cached.host === host && cached.nativeBlocks === nativeBlocks && cached.format === format) return cached.prepared;
   const prepared = compileExecute(host, ir);
-  preparedLines.set(ir, {host, nativeBlocks, format, prepared});
+  state.preparedLines.set(ir, {host, nativeBlocks, format, prepared});
   return prepared;
 }
 
