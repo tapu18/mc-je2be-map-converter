@@ -22,24 +22,24 @@
     ],
     "unmatched": {
       "1-clues": [695],
-      "1-bridge": [691],
-      "1-passage": [691],
+      "1-bridge": [695],
+      "1-passage": [695],
       "2-clues": [695],
-      "2-bridge": [691],
-      "2-passage": [691],
+      "2-bridge": [695],
+      "2-passage": [695],
       "3-clues": [695],
-      "3-bridge": [691],
-      "3-passage": [691],
+      "3-bridge": [695],
+      "3-passage": [695],
       "4-clues": [695],
-      "4-bridge": [691],
-      "4-passage": [691],
+      "4-bridge": [695],
+      "4-passage": [695],
       "5-clues": [695],
-      "5-bridge": [691],
-      "5-passage": [691],
+      "5-bridge": [695],
+      "5-passage": [695],
       "6-clues": [695],
-      "6-bridge": [691],
-      "6-passage": [691],
-      "after-repeat-input": [691]
+      "6-bridge": [695],
+      "6-passage": [695],
+      "after-repeat-input": [695]
     }
   },
   "progress": {
@@ -108,7 +108,8 @@
       "bay-6-signal-wrong",
       "bay-6-empty",
       "bay-6-loaded",
-      "bay-6-cleared"
+      "bay-6-cleared",
+      "exit"
     ],
     "unmatched": {
       "bay-1-powered": [420],
@@ -134,8 +135,7 @@
       "bay-6-powered": [420],
       "bay-6-stopped": [420],
       "bay-6-signal-right": [693],
-      "bay-6-repeated": [693],
-      "exit": [693]
+      "bay-6-repeated": [693]
     }
   },
   "entities": {
