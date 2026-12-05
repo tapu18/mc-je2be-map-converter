@@ -57,7 +57,6 @@
   "requiredObservations": ["scores.vault", "scores.lamp"],
   "knownDiffs": {
     "scores.lamp.#code": "ランタイムに回したチェーンの 4 個目を比較器が読む。BE ではチェーンの 2 個目以降を無効化するので比較器が点灯せず、(4,-58,5) が動かない。変換レポートの CHAIN_SUCCESS_READ（比較器 5,-58,5）で事前に警告済み（design.md 5.5）",
-    "scores.vault.#stateOpen": "ランタイムが run のない `execute store success … if data storage` を missing command で失敗させ、store を書かない。事前警告なし（#467）",
     "scores.vault.#ackChain": "ランタイムは return のない関数を `run function` で呼ぶと成功とみなし、後ろの条件付きブロックが動く。Java は成否を伝えず動かない。事前警告なし（#468）"
   }
 }

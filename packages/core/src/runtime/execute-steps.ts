@@ -153,8 +153,9 @@ const conditions = new Map<string, Compile>([
     if (kind?.name !== "storage" || id?.value?.kind !== "resource" || path?.value?.kind !== "nbtPath") return;
     const storageId = id.value.id, nbtPath = path.value.path;
     return condition(step, function* (state) {
-      return getNbtPath(state.storage.get(storageId), nbtPath).length > 0;
-    });
+      const count = getNbtPath(state.storage.get(storageId), nbtPath).length;
+      return step.kind === "if" ? count || false : count !== 0;
+    }, true);
   }],
   ["score", step => {
     const [, holder, objective, operator, arg, otherObjective] = step.nodes;
