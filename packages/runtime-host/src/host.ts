@@ -381,6 +381,15 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
       const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial));
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
+    killEntity: id => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error(`entity ${id} is unavailable`);
+        return entity.runCommand("kill @s").successCount;
+      });
+      if (!result.ok) return {success: false, error: result.error.message};
+      return result.value ? {success: true, result: 1} : {success: false, error: "Bedrock did not kill the entity"};
+    },
     entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities()
       .map(entity => runtimeEntity(entity, dimension))),
     entityById: id => {
