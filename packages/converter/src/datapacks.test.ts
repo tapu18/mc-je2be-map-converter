@@ -214,7 +214,7 @@ it("keeps functions with unsupported selector NBT and warns at the source line",
     expect(result.nativeCommands).toEqual([["say", "say"]]);
     expect(result.report.diagnostics).toEqual([{
       pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "entity NBT selector unsupported", command,
-      error: "unsupported entity NBT: nbt= cannot read Inventory. Supported fields are Item, SelectedItem and OnGround",
+      error: "unsupported entity NBT: nbt= cannot read Inventory. Supported fields are Item, SelectedItem, OnGround and armor stand NoGravity",
     }]);
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_ENTITY_NBT_SELECTOR"});
   } finally { rmSync(world, {recursive: true, force: true}); }
@@ -262,13 +262,13 @@ it("reports runtime scoreboard alias loss at its function line without omitting 
 });
 
 it("reports every unsupported summon NBT key while retaining the runtime function (#459)", () => {
-  const command = 'summon armor_stand ~ ~ ~ {Tags:["probe"],Rotation:[90f,0f],NoGravity:1b,Passengers:[]}';
+  const command = 'summon armor_stand ~ ~ ~ {Tags:["probe"],Rotation:[90f,0f],Silent:1b,Passengers:[]}';
   const world = packWorld([["one", 42, "function", {"a.mcfunction": command + "\n"}]]);
   try {
     const result = collectDatapacks(world, {mappings, blocksJson: ""});
     expect(result.packs[0]!.functions["demo:a"]).toHaveLength(1);
     expect(result.nativeCommands).toEqual([]);
-    expect(result.report.diagnostics).toEqual(["NoGravity", "Passengers"].map(key => ({
+    expect(result.report.diagnostics).toEqual(["Silent", "Passengers"].map(key => ({
       pack: "one", path: "data/demo/function/a.mcfunction:1", reason: "summon NBT approximated", command,
       error: expect.stringContaining(`summon NBT 未対応キー: ${key} (`),
     })));

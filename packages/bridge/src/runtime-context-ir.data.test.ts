@@ -466,7 +466,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components; only custom_data is supported under components",
     "data merge entity @e[tag=probe,limit=1] {Invulnerable:1b}": "Invulnerable: there is no generic setter for immunity to damage",
     "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
-    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible, supported inventory entries and dropped Item",
+    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Health": "entity NBT path Health is not supported",
     "data modify storage test:nbt x set string entity @e[tag=probe,limit=1] UUID": "data modify ... string entity is not supported",
     "data modify block 0 -60 0 Items set from entity @e[tag=probe,limit=1] Pos": "copying entity NBT into data modify block is not supported",

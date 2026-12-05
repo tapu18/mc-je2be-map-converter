@@ -27,7 +27,8 @@ it("applies real health on both initial-state routes and retains it after reopen
   const {work, world: converted, report} = await buildConvertedWorld({...scenario, actions:[]}, []);
   let server: BedrockServer | undefined;
   try {
-    expect(report.entities.fields).toEqual([expect.objectContaining({field:"Health", reason:expect.stringContaining("clamped")})]);
+    // Both saved armor stands (#460 and the #513 NoGravity stand) report only the Health clamp.
+    expect(report.entities.fields).toEqual([1, 2].map(() => expect.objectContaining({field:"Health", reason:expect.stringContaining("clamped")})));
     const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat:"snbt"});
     const parsed = parser.parse(spawn.run);
     if (!parsed.ok) throw Error(parsed.error.message);

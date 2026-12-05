@@ -1,12 +1,16 @@
 {
-  "description": "召喚時と保存エンティティ復元時の共通状態: 静的な名前・防具立て透明化・永続化・体力（#460）。体力は専用実機テストでも Java 保存値と比較する。",
+  "description": "召喚時と保存エンティティ復元時の共通状態: 静的な名前・防具立て透明化・防具立ての重力（#513）・永続化・体力（#460）。体力は専用実機テストでも Java 保存値と比較する。",
   "setup": [
     "gamerule spawn_mobs false",
-    "summon armor_stand 8.5 -60 8.5 {CustomName:{text:\"Initial\",color:\"gold\"},Invisible:1b,PersistenceRequired:1b,Health:4f,Tags:[\"saved\"]}"
+    "summon armor_stand 8.5 -60 8.5 {CustomName:{text:\"Initial\",color:\"gold\"},Invisible:1b,PersistenceRequired:1b,Health:4f,Tags:[\"saved\"]}",
+    "summon armor_stand 20.5 -55 8.5 {NoGravity:1b,Tags:[\"saved_float\"]}"
   ],
   "actions": [
     {
       "run": "summon armor_stand 12.5 -60 8.5 {CustomName:{text:\"Initial\",color:\"gold\"},Invisible:1b,PersistenceRequired:1b,Health:4f,Tags:[\"summoned\"]}"
+    },
+    {
+      "run": "summon armor_stand 24.5 -55 8.5 {NoGravity:1b,Tags:[\"summoned_float\"]}"
     },
     {
       "run": "data modify storage probe:initial saved_CustomName set from entity @e[tag=saved,limit=1] CustomName"
@@ -28,6 +32,18 @@
     },
     {
       "run": "data modify storage probe:initial summoned_later set from entity @e[tag=summoned,limit=1] Invisible"
+    },
+    {
+      "run": "data modify storage probe:initial saved_y set from entity @e[tag=saved_float,limit=1] Pos[1]"
+    },
+    {
+      "run": "data modify storage probe:initial summoned_y set from entity @e[tag=summoned_float,limit=1] Pos[1]"
+    },
+    {
+      "run": "data modify storage probe:initial saved_NoGravity set from entity @e[tag=saved_float,limit=1] NoGravity"
+    },
+    {
+      "run": "data modify storage probe:initial summoned_NoGravity set from entity @e[tag=summoned_float,limit=1] NoGravity"
     }
   ],
   "datapack": {
@@ -45,6 +61,10 @@
     "storage.probe:initial.saved_later",
     "storage.probe:initial.summoned_CustomName",
     "storage.probe:initial.summoned_Invisible",
-    "storage.probe:initial.summoned_later"
+    "storage.probe:initial.summoned_later",
+    "storage.probe:initial.saved_y",
+    "storage.probe:initial.saved_NoGravity",
+    "storage.probe:initial.summoned_y",
+    "storage.probe:initial.summoned_NoGravity"
   ]
 }

@@ -9,8 +9,8 @@ const prepare = (source: string, type = "minecraft:armor_stand", format: "json" 
 };
 it("records all ten frequent keys and rejects unavailable behavior with a reason", () => {
   const {state, issues} = prepare('{Invulnerable:1b,PersistenceRequired:1b,DeathLootTable:"minecraft:empty",Invisible:1b,NoGravity:1b,Marker:1b,Health:8f,Silent:1b,NoAI:1b,CustomName:"Hello"}');
-  expect(state).toMatchObject({persistent:true,invisible:true,health:8,name:{display:"Hello"}});
-  expect(issues.map(i => i.field)).toEqual(["Invulnerable","DeathLootTable","NoGravity","Marker","Health","Silent","NoAI"]);
+  expect(state).toMatchObject({persistent:true,invisible:true,noGravity:true,health:8,name:{display:"Hello"}});
+  expect(issues.map(i => i.field)).toEqual(["Invulnerable","DeathLootTable","Marker","Health","Silent","NoAI"]);
   expect(issues.every(i => i.reason.length > i.field.length)).toBe(true);
   expect(Object.keys(initialEntityKeys)).toContain("active_effects");
 });

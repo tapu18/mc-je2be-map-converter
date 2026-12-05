@@ -183,10 +183,16 @@
       "run": "execute store result score #invulnerable nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] {Invulnerable:1b}"
     },
     {
+      "run": "execute store result score #gravity_path nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] NoGravity"
+    },
+    {
       "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {NoGravity:1b}"
     },
     {
       "run": "execute store result score #nogravity nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] {NoGravity:1b}"
+    },
+    {
+      "run": "execute store result score #nogravity_selector nbt if entity @e[type=armor_stand,nbt={NoGravity:1b}]"
     },
     {
       "run": "data merge entity @e[type=armor_stand,limit=1,sort=nearest] {Silent:1b}"
@@ -253,6 +259,30 @@
     },
     {
       "run": "execute store result score #fixed nbt run execute if data entity @e[type=item_frame,limit=1] {Fixed:1b}"
+    },
+    {
+      "run": "tp @e[type=armor_stand,limit=1,sort=nearest] 0.5 95 0.5"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "data modify storage m2:fields floating_y set from entity @e[type=armor_stand,limit=1,sort=nearest] Pos[1]"
+    },
+    {
+      "run": "data remove entity @e[type=armor_stand,limit=1,sort=nearest] NoGravity"
+    },
+    {
+      "run": "execute store result score #gravity_selector nbt if entity @e[type=armor_stand,nbt={NoGravity:1b}]"
+    },
+    {
+      "run": "execute store result score #gravity_removed_path nbt run execute if data entity @e[type=armor_stand,limit=1,sort=nearest] NoGravity"
+    },
+    {
+      "ticks": 40
+    },
+    {
+      "run": "data modify storage m2:fields landed_y set from entity @e[type=armor_stand,limit=1,sort=nearest] Pos[1]"
     }
   ],
   "observe": {
@@ -294,12 +324,18 @@
     "scores.nbt.#delegated_condition",
     "scores.nbt.#scaled_fire",
     "storage.m2:fields.signed_fire",
-    "storage.m2:fields.after_signed_fire"
+    "storage.m2:fields.after_signed_fire",
+    "scores.nbt.#nogravity",
+    "scores.nbt.#gravity_path",
+    "scores.nbt.#nogravity_selector",
+    "scores.nbt.#gravity_selector",
+    "scores.nbt.#gravity_removed_path",
+    "storage.m2:fields.floating_y",
+    "storage.m2:fields.landed_y"
   ],
   "knownDiffs": {
     "scores.nbt.#glowing": "BDS に Java の輪郭表示フラグがない。",
     "scores.nbt.#invulnerable": "BDS の既存個体のダメージ耐性を直接設定する汎用 API がない。",
-    "scores.nbt.#nogravity": "BDS の既存個体の重力を直接設定する汎用 API がない。",
     "scores.nbt.#silent": "BDS の既存個体の音を無効化する汎用 API がない。",
     "storage.m2:fields.ground_after_write": "BDS は物理的な接地を読み取れる。直接の書き込み口がない。",
     "scores.nbt.#noai": "BDS の既存個体の AI を無効化する汎用 API がない。",

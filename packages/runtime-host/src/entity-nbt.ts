@@ -102,6 +102,19 @@ export function applyArmorStandInvisibility(entity: Entity, invisible: boolean):
   entity.setDynamicProperty(invisibleProperty, invisible || undefined);
 }
 
+// The generated pack overrides minecraft:armor_stand with these events (pack/entities/armor_stand.json, #513).
+const noGravityProperty = "je2be:armor_stand_no_gravity";
+const armorStandGravityReason = "unsupported entity NBT: NoGravity is implemented for armor stands only";
+
+export function applyArmorStandGravity(entity: Entity, noGravity: boolean): void {
+  if (entity.typeId !== "minecraft:armor_stand") throw Error(armorStandGravityReason);
+  if ((entity.getDynamicProperty(noGravityProperty) === true) === noGravity) return;
+  entity.triggerEvent(noGravity ? "je2be:no_gravity_add" : "je2be:no_gravity_remove");
+  // Java stops a falling stand when NoGravity is set; Bedrock otherwise keeps its velocity.
+  if (noGravity) entity.clearVelocity();
+  entity.setDynamicProperty(noGravityProperty, noGravity || undefined);
+}
+
 
 export function setEntityName(entity: Entity, display: string, stored?: string): void {
   entity.nameTag = display;
@@ -139,6 +152,8 @@ export function readEntityField(entity: Entity, key: EntityField): {value?: NbtT
     case "Invisible": return entity.typeId === "minecraft:armor_stand"
       ? {value: nbt.byte(entity.getDynamicProperty(invisibleProperty) === true ? 1 : 0)}
       : {error: armorStandInvisibilityReason};
+    case "NoGravity": if (entity.typeId !== "minecraft:armor_stand") return {error: armorStandGravityReason};
+      return entity.getDynamicProperty(noGravityProperty) === true ? {value: nbt.byte(1)} : {};
     case "Fire": return {value: nbt.short(remainingFire(entity))};
     case "OnGround": return {value: nbt.byte(entity.isOnGround ? 1 : 0)};
   }
@@ -204,12 +219,13 @@ function setFire(entity: Entity, ticks: number): void {
   else fireAdjustments.delete(entity.id);
 }
 
-export function applyEntityFields(entity: Entity, {tags, name, fire, invisible, data, interactionFields}: EntityFieldUpdate): void {
+export function applyEntityFields(entity: Entity, {tags, name, fire, invisible, noGravity, data, interactionFields}: EntityFieldUpdate): void {
   if (data && entity.typeId !== "je2be:marker") throw Error("data is available for marker entities only");
   if (interactionFields && entity.typeId !== "je2be:interaction") throw Error("interaction fields are available for interaction entities only");
   const beforeInteraction = interactionFields && readInteraction(entity);
   const beforeData = data && readMarkerData(entity);
   const beforeInvisible = invisible === undefined ? undefined : entity.getDynamicProperty(invisibleProperty) === true;
+  const beforeNoGravity = noGravity === undefined ? undefined : entity.getDynamicProperty(noGravityProperty) === true;
   const beforeTags = tags && entity.getTags();
   const beforeName = name && entity.nameTag;
   const beforeProperty = name && entity.getDynamicProperty(nameProperty);
@@ -220,11 +236,13 @@ export function applyEntityFields(entity: Entity, {tags, name, fire, invisible, 
     if (tags) setTags(entity, tags);
     if (name) setEntityName(entity, name.display, property);
     if (invisible !== undefined) applyArmorStandInvisibility(entity, invisible);
+    if (noGravity !== undefined) applyArmorStandGravity(entity, noGravity);
     if (fire !== undefined) setFire(entity, fire);
   } catch (error) {
     if (beforeInteraction) writeInteractionFields(entity, {interaction: null, attack: null, ...Object.fromEntries(beforeInteraction.value)});
     if (beforeData) writeMarkerData(entity, beforeData);
     if (beforeInvisible !== undefined) applyArmorStandInvisibility(entity, beforeInvisible);
+    if (beforeNoGravity !== undefined) applyArmorStandGravity(entity, beforeNoGravity);
     if (beforeTags) setTags(entity, beforeTags);
     if (beforeName !== undefined) {
       entity.nameTag = beforeName;
