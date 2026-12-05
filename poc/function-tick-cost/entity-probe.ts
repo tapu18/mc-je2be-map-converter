@@ -67,6 +67,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     const cachedById = new Map(cached.map(entity => [entity.id, entity]));
     const cachedSelfHost: ExecutionHost = {...host, entities: () => cached, entityById: id => cachedById.get(id)};
     const players = onlinePlayers();
+    const blocks = entities.map(e => overworld.getBlock({x: Math.floor(e.location.x), y: -60, z: Math.floor(e.location.z)})!);
     let sink = 0;
     const each = (fn: (entity: Entity, i: number) => unknown) => () => { for (let i = 0; i < entities.length; i++) if (fn(entities[i]!, i)) sink++; };
     const measurements: [string, number, () => void][] = [
@@ -98,6 +99,16 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
       ["projectHolder", n, each((_, i) => projectHolder(objective, ids[i]!, 2, players))],
       ["readScores", 1, () => { readScores(objective, state.scores.objectives.get("bench")!, players, new Set()); }],
       ["session.syncScores", 1, () => { session.syncScores(); }],
+      // `if block ~ ~-1 ~` below each entity: the product read and its BE calls.
+      ["host.readBlockCandidates", n, each(e => host.readBlockCandidates!("minecraft:overworld", [Math.floor(e.location.x), -60, Math.floor(e.location.z)]))],
+      ["dimension.getBlock", n, each(e => overworld.getBlock({x: Math.floor(e.location.x), y: -60, z: Math.floor(e.location.z)}))],
+      ["world.getDimension", n, each(() => world.getDimension("overworld"))],
+      ["block.typeId", n, () => { for (const block of blocks) if (block.typeId) sink++; }],
+      ["block.permutation.getAllStates", n, () => { for (const block of blocks) if (block.permutation.getAllStates()) sink++; }],
+      ["block.isWaterlogged", n, () => { for (const block of blocks) if (!block.isWaterlogged) sink++; }],
+      ["block.getComponent.sign", n, () => { for (const block of blocks) if (!block.getComponent("minecraft:sign")) sink++; }],
+      ["block.getComponent.inventory", n, () => { for (const block of blocks) if (!block.getComponent("minecraft:inventory")) sink++; }],
+      ["block.matches", n, () => { for (const block of blocks) if (block.matches("minecraft:stone")) sink++; }],
       ["runCommand.setblock", 1, () => { sink += overworld.runCommand(`setblock 31 -55 31 minecraft:${sink % 2 ? "gold_block" : "iron_block"}`).successCount; }],
     ];
     const results: Record<string, {ms: number; operations: number; usPerOperation: number}> = {};
@@ -147,14 +158,15 @@ function semantics(spawned: Entity[], config: Setup) {
   const tagged = spawned.find(entity => entity.hasTag("m"))!;
   tagged.removeTag("m");
   result.removeTagHidden = !filtered().includes(tagged.id);
-  const removed = spawned.find(entity => entity.isValid && entity.hasTag("m"))!;
-  const removedId = removed.id;
-  removed.remove();
-  result.removeHidden = !filtered().includes(removedId) && !ids(overworld.getEntities()).includes(removedId);
-  const moved = spawned.find(entity => entity.isValid && entity.hasTag("m"))!;
-  moved.teleport({x: 30.5, y: -59, z: 30.5});
-  const seen = overworld.getEntities({tags: ["m"]}).find(entity => entity.id === moved.id)?.location;
+  added.teleport({x: 30.5, y: -59, z: 30.5});
+  const seen = overworld.getEntities({tags: ["m"]}).find(entity => entity.id === added.id)?.location;
   result.teleportVisible = seen?.x === 30.5 && seen?.z === 30.5;
+  const removed = spawned.find(entity => entity.isValid && entity.hasTag("m"));
+  if (removed) {
+    const removedId = removed.id;
+    removed.remove();
+    result.removeHidden = !filtered().includes(removedId) && !ids(overworld.getEntities()).includes(removedId);
+  }
   result.afterChangesOrderEqual = sameOrder(filtered(), unfiltered());
   return result;
 }
@@ -166,7 +178,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     const {state, session} = setup(config);
     state.functionTags.set("minecraft:tick", [`bench:${config.variant}`]);
     const host = state.host as ExecutionHost;
-    const wrap = <K extends "entities" | "entityById" | "matchBlock">(key: K, ms: keyof typeof entityProfile, calls: keyof typeof entityProfile) => {
+    const wrap = <K extends "entities" | "entityById" | "matchBlock" | "readBlockCandidates">(key: K, ms: keyof typeof entityProfile, calls: keyof typeof entityProfile) => {
       const original = host[key] as (...args: unknown[]) => unknown;
       (host as unknown as Record<string, unknown>)[key] = (...args: unknown[]) => {
         const start = Date.now(); entityProfile[calls]++;
@@ -176,6 +188,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     wrap("entities", "hostEntitiesMs", "hostEntitiesCalls");
     wrap("entityById", "entityByIdMs", "entityByIdCalls");
     wrap("matchBlock", "matchBlockMs", "matchBlockCalls");
+    wrap("readBlockCandidates", "readBlockMs", "readBlockCalls");
     const sync = session.syncScores.bind(session);
     session.syncScores = (writable?: boolean) => {
       const start = Date.now(); entityProfile.syncCalls++;
@@ -197,13 +210,13 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         const tickMs = commitStart - start;
         if (iteration >= config.warmup) samples.push({totalMs: end - start, tickMs, commitMs: end - commitStart, ...p,
           // Within executeCommand: selector time includes the host enumeration and the direct @s lookup.
-          coreRestMs: p.commandMs - p.selectorAllMs - p.selectorSelfMs - p.matchBlockMs,
+          coreRestMs: p.commandMs - p.selectorAllMs - p.selectorSelfMs - p.matchBlockMs - p.readBlockMs - p.executeNativeMs,
           hostRestMs: tickMs - p.commandMs - p.syncMs - p.snapshotMs - p.projectMs});
         iteration++;
         if (iteration < config.warmup + config.samples) return;
         system.clearRun(handle);
         const expectedCounter = ["as", "at", "block"].includes(config.variant) ? iteration * 10 * config.matched : 0;
-        const expectedEntity = ["self", "score"].includes(config.variant) ? iteration * 10 : 0;
+        const expectedEntity = ["self", "score", "native"].includes(config.variant) ? iteration * 10 : 0;
         const tagged = dimension().getEntities({tags: ["m"]});
         const ok = state.scores.get("#c", "bench") === expectedCounter && tagged.length === config.matched
           && tagged.every(entity => state.scores.get(entity.id, "bench") === expectedEntity && world.scoreboard.getObjective("bench")!.getScore(entity) === expectedEntity)

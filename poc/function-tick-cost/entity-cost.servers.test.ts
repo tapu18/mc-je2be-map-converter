@@ -23,6 +23,8 @@ const variants: Record<string, string> = {
   self: "execute as @e[tag=m] run scoreboard players add @s bench 1",
   score: "execute as @e[tag=m] at @s if block ~ ~-1 ~ minecraft:stone run scoreboard players add @s bench 1",
 };
+/** `score` lines interleaved with the delegated setblock of #583, to see whether `runCommand` grows with the entity count (#648). */
+const nativeVariant = Array.from({length: 10}, (_, i) => `${variants.score}\nsetblock 31 -55 31 minecraft:${i % 2 ? "gold" : "iron"}_block`).join("\n") + "\n";
 const stats = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   return {mean: values.reduce((a, b) => a + b, 0) / values.length, min: sorted[0], max: sorted.at(-1)};
@@ -40,10 +42,12 @@ it("splits per-entity function tick costs in BDS", async () => {
   writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({pack: {min_format: [grammar.packFormat, grammar.packMinor ?? 0], max_format: [grammar.packFormat, grammar.packMinor ?? 0]}}));
   // Ten @e lines per tick, as in the 50-line #583 function.
   for (const [name, line] of Object.entries(variants)) writeFileSync(join(folder, `data/bench/function/${name}.mcfunction`), `${line}\n`.repeat(10));
+  writeFileSync(join(folder, "data/bench/function/native.mcfunction"), nativeVariant);
   const mappings = new MappingLookup(JSON.parse(readFileSync(paths.mappings, "utf8")));
   const converted = collectDatapacks(java, {mappings, blocksJson: paths.blocksReport});
   expect(converted.report.diagnostics).toEqual([]);
-  expect(converted.report.functions).toBe(Object.keys(variants).length);
+  expect(converted.report.functions).toBe(Object.keys(variants).length + 1);
+  expect(converted.nativeCommands).toHaveLength(2);
   const fixture = `export const datapacks = ${JSON.stringify({schemaVersion: 1, packs: converted.packs})}; export const nativeCommands = ${JSON.stringify(converted.nativeCommands)}; export const blockStates = ${JSON.stringify(mappings.blockReadMappings())};`;
   const manifest = JSON.parse(readFileSync(new URL("../repeat-performance/pack/manifest.json", here), "utf8"));
   manifest.header.uuid = "06a60663-6853-4eec-973d-0d36d3f21a21";
@@ -65,11 +69,14 @@ it("splits per-entity function tick costs in BDS", async () => {
         contents += wrapper(true, "selectEntities", 'const self = args[2].kind === "selector" && args[2].selector.variable === "s"; const start = Date.now(); if (self) entityProfile.selectorSelfCalls++; else entityProfile.selectorAllCalls++; try { return measured_selectEntities(...args); } finally { if (self) entityProfile.selectorSelfMs += Date.now() - start; else entityProfile.selectorAllMs += Date.now() - start; }');
       } else if (args.path.endsWith("command.ts")) {
         replace("export function executeCommand(", "function measured_executeCommand(");
-        contents += wrapper(true, "executeCommand", "const start = Date.now(); try { return measured_executeCommand(...args); } finally { entityProfile.commandMs += Date.now() - start; }");
+        contents += wrapper(true, "executeCommand", "args[2] = {...defaultExecutionBudget, branches: 200000}; const start = Date.now(); try { return measured_executeCommand(...args); } finally { entityProfile.commandMs += Date.now() - start; }");
       } else {
         replace("const snapshot = (state: RuntimeState): Scores =>", "const measured_snapshot = (state: RuntimeState): Scores =>");
         replace("function project(", "function measured_project(");
         contents += wrapper(false, "snapshot", "const start = Date.now(); entityProfile.snapshotCalls++; try { return measured_snapshot(...args); } finally { entityProfile.snapshotMs += Date.now() - start; }");
+        replace("function executeNative(", "function measured_executeNative(");
+        contents += wrapper(false, "executeNative", "const start = Date.now(); try { return measured_executeNative(...args); } finally { entityProfile.executeNativeMs += Date.now() - start; }");
+        replace("const result = source().runCommand(command);", "const commandSource = source(); const start = Date.now(); entityProfile.nativeCalls++; let result; try { result = commandSource.runCommand(command); } finally { entityProfile.nativeMs += Date.now() - start; }");
         contents += wrapper(false, "project", "const start = Date.now(); entityProfile.projectCalls++; try { return measured_project(...args); } finally { entityProfile.projectMs += Date.now() - start; }");
       }
       return {contents, loader: "ts"};
@@ -77,7 +84,7 @@ it("splits per-entity function tick costs in BDS", async () => {
   }}]});
   const output = process.env.JE2BE_ENTITY_COST_OUTPUT;
   const recording = !!output;
-  const results = {date: new Date().toISOString(), environment: {bedrock: servers.bedrock.version, javaGrammar: grammar.version, scriptApi: SCRIPT_API_VERSION, node: process.version, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), revision: execFileSync("git", ["rev-parse", "HEAD"], {encoding: "utf8"}).trim(), persistence573: "before"}, method: {timerResolutionMs: 1, variants, linesPerTick: 10, recording, bundleSha256: createHash("sha256").update(readFileSync(join(pack, "scripts/main.js"))).digest("hex")}, api: [] as unknown[], ticks: [] as unknown[], warnings: [] as string[]};
+  const results = {date: new Date().toISOString(), environment: {bedrock: servers.bedrock.version, javaGrammar: grammar.version, scriptApi: SCRIPT_API_VERSION, node: process.version, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), revision: execFileSync("git", ["rev-parse", "HEAD"], {encoding: "utf8"}).trim(), persistence573: "before"}, method: {timerResolutionMs: 1, variants: {...variants, native: nativeVariant}, linesPerTick: 10, branchBudget: 200000, recording, bundleSha256: createHash("sha256").update(readFileSync(join(pack, "scripts/main.js"))).digest("hex")}, api: [] as unknown[], ticks: [] as unknown[], warnings: [] as string[]};
   const save = () => { if (output) writeFileSync(output, JSON.stringify(results, null, 2) + "\n"); };
   let bds: BedrockServer | undefined;
   try {
@@ -101,16 +108,17 @@ it("splits per-entity function tick costs in BDS", async () => {
       console.log(JSON.stringify({id, semantics: api.semantics}));
       save();
     }
-    for (const entities of sizes) for (const matched of matches(entities)) for (const variant of Object.keys(variants)) {
+    for (const entities of sizes) for (const matched of matches(entities)) for (const variant of [...Object.keys(variants), "native"]) {
       const id = `tick-${entities}-${matched}-${variant}`, startLoad = loadavg();
       const sampling = recording ? {warmup: 1, samples: entities >= 800 ? 3 : 5} : {warmup: 1, samples: 2};
       const run = await send("je2be:entity-tick", {id, entities, matched, variant, ...sampling}, "ENTITY_TICK", 600000);
       expect(run).toMatchObject({id, ok: true});
       expect(run.samples).toHaveLength(sampling.samples);
-      const calls = 10 * matched * ({at: 1, block: 1, self: 1, score: 2}[variant] ?? 0);
+      const calls = 10 * matched * ({at: 1, block: 1, self: 1, score: 2, native: 2}[variant] ?? 0);
       for (const sample of run.samples) {
         expect(sample.selectorAllCalls).toBe(10);
         expect(sample.selectorSelfCalls).toBe(calls);
+        expect(sample.nativeCalls).toBe(variant === "native" ? 10 : 0);
         expect(sample.coreRestMs).toBeGreaterThanOrEqual(0);
         expect(sample.hostRestMs).toBeGreaterThanOrEqual(0);
       }
