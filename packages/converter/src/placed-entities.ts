@@ -1,5 +1,6 @@
 import { child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, type EntityInitialState, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
+import { hasDefaultHealth } from "./java-default-health.ts";
 
 export interface PlacedEntity {
   type: string;
@@ -111,7 +112,9 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
       next.interactionNbt = serializeStorage(nbt.compound(new Map([...entity.value].filter(([key]) => ["width", "height", "response", "interaction", "attack"].includes(key)))));
       omit("response", "音・振りと実クライアントの右クリック通知は未検証。寸法は変換時の定数のみ投影。GameTest の右クリックはプレイヤー付き通知を返さない（#490）");
     }
-    const prepared = prepareEntityInitialState(type, entity, textFormatFor(dataVersion));
+    // 満タンの Health は Java が必ず保存する既定値で、BE の既定の体力に任せる（設定も近似の警告もしない）。
+    const initial = hasDefaultHealth(type, entity) ? nbt.compound(new Map([...entity.value].filter(([key]) => key !== "Health"))) : entity;
+    const prepared = prepareEntityInitialState(type, initial, textFormatFor(dataVersion));
     next.initialState = prepared.state;
     next.persistent = prepared.state.persistent ?? next.persistent;
     for (const issue of prepared.issues) {
