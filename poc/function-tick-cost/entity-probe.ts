@@ -70,8 +70,11 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     const blocks = entities.map(e => overworld.getBlock({x: Math.floor(e.location.x), y: -60, z: Math.floor(e.location.z)})!);
     let sink = 0;
     const each = (fn: (entity: Entity, i: number) => unknown) => () => { for (let i = 0; i < entities.length; i++) if (fn(entities[i]!, i)) sink++; };
-    const measurements: [string, number, () => void][] = [
-      // [name, operations per repetition, one repetition]
+    const setblock = () => overworld.runCommand(`setblock 31 -55 31 minecraft:${sink % 2 ? "gold_block" : "iron_block"}`).successCount;
+    /** Time only the setblock, after an untimed step that runs before it in a function tick (#648 saw runCommand grow with entities). */
+    const setblockAfter = (before: () => unknown) => () => { if (before()) sink++; const start = Date.now(); sink += setblock(); return Date.now() - start; };
+    const measurements: [string, number, () => void | number][] = [
+      // [name, operations per repetition, one repetition]. A repetition that returns a number times itself.
       ["getEntities", 1, () => { sink += overworld.getEntities().length; }],
       ["getEntitiesTagged", 1, () => { sink += overworld.getEntities({tags: ["m"]}).length; }],
       ["entity.id", n, each(e => e.id)],
@@ -109,7 +112,10 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
       ["block.getComponent.sign", n, () => { for (const block of blocks) if (!block.getComponent("minecraft:sign")) sink++; }],
       ["block.getComponent.inventory", n, () => { for (const block of blocks) if (!block.getComponent("minecraft:inventory")) sink++; }],
       ["block.matches", n, () => { for (const block of blocks) if (block.matches("minecraft:stone")) sink++; }],
-      ["runCommand.setblock", 1, () => { sink += overworld.runCommand(`setblock 31 -55 31 minecraft:${sink % 2 ? "gold_block" : "iron_block"}`).successCount; }],
+      ["runCommand.setblock", 1, () => { sink += setblock(); }],
+      ["runCommand.setblockAfterGetEntities", 1, setblockAfter(() => overworld.getEntities().length)],
+      ["runCommand.setblockAfterHostEntities", 1, setblockAfter(() => host.entities().length)],
+      ["runCommand.setblockAfterSetScores", 1, setblockAfter(() => { for (const entity of entities) objective.setScore(entity, sink % 7); return true; })],
     ];
     const results: Record<string, {ms: number; operations: number; usPerOperation: number}> = {};
     let index = 0;
@@ -118,9 +124,10 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         if (index < measurements.length) {
           const [name, operations, run] = measurements[index++]!;
           const total = operations === 1 ? Math.max(20, Math.ceil(config.visits / n)) : reps;
+          let timed = 0, selfTimed = false;
           const start = Date.now();
-          for (let r = 0; r < total; r++) run();
-          const ms = Date.now() - start;
+          for (let r = 0; r < total; r++) { const ms = run(); if (typeof ms === "number") { timed += ms; selfTimed = true; } }
+          const ms = selfTimed ? timed : Date.now() - start;
           results[name] = {ms, operations: operations * total, usPerOperation: ms * 1000 / (operations * total)};
           return;
         }
