@@ -1,14 +1,27 @@
 // そろえた結果どうしを比べ、差分と比べられなかった値を返す。サーバーに依存しない純粋な関数。
 import { isDeepStrictEqual } from "node:util";
+import { parseJavaBlock } from "./normalize.ts";
 import type { CompareResult, Diff, NormalizedState } from "./types.ts";
+
+type Unmapped = { unmapped: string; candidates?: string[] };
+const isUnmapped = (v: unknown): v is Unmapped => v !== null && typeof v === "object" && "unmapped" in v;
+
+/** 候補で値が分かれる状態。BE の観測だけではこれらを比べられない */
+function ambiguousStates(candidates: string[]): string[] {
+  const parsed = candidates.map((c) => parseJavaBlock(c).states);
+  const keys = [...new Set(parsed.flatMap((states) => Object.keys(states)))].sort();
+  return keys.filter((k) => parsed.some((states) => states[k] !== parsed[0]![k]));
+}
 
 function compareMaps<T>(prefix: string, java: Record<string, T> | undefined, bedrock: Record<string, T> | undefined, diffs: Diff[], incomparable?: string[]): void {
   const keys = new Set([...Object.keys(java ?? {}), ...Object.keys(bedrock ?? {})]);
   for (const k of [...keys].sort()) {
     const j = java?.[k];
     const b = bedrock?.[k];
-    if (b !== null && typeof b === "object" && "unmapped" in (b as object)) {
-      incomparable?.push(`${prefix}.${k}: ${(b as unknown as { unmapped: string }).unmapped}`);
+    if (isUnmapped(b)) {
+      // 一意に戻せなくても、Java の状態が BE の状態に対応する候補に入らなければ差分にする
+      if (b.candidates && !(typeof j === "string" && b.candidates.includes(j))) diffs.push({ path: `${prefix}.${k}`, java: j, bedrock: b });
+      else incomparable?.push(`${prefix}.${k}: ${b.unmapped}${b.candidates ? ` (not comparable: ${ambiguousStates(b.candidates).join(",")})` : ""}`);
       continue;
     }
     if (JSON.stringify(j) !== JSON.stringify(b)) diffs.push({ path: `${prefix}.${k}`, java: j, bedrock: b });
@@ -112,7 +125,37 @@ export function assessComparison(java: NormalizedState, bedrock: NormalizedState
   };
   const j = values(java), b = values(bedrock);
   const within = (path: string, parent: string): boolean => path === parent || path.startsWith(parent + ".");
+  // "blocks.x,y,z.状態" は1つのブロック状態だけを必須にする。BE から一意に戻せないブロックでは、
+  // 同じ座標で必須にしていない状態を Java と同じと仮定して、必須の状態が決まるかを見る。仮定した状態は assumed に残す
+  const blockState = (path: string) => {
+    const m = /^blocks\.([^.]+)\.([^.]+)$/.exec(path);
+    if (!m) return undefined;
+    const [, pos, key] = m as unknown as [string, string, string];
+    const jb = java.blocks?.[pos], bb = bedrock.blocks?.[pos];
+    const status = (s: "missing" | "incomparable" | "different" | "matched", assumed: string[] = []) => ({
+      path, status: s === "different" && `blocks.${pos}` in known ? "known-difference" as const : s, ...(assumed.length ? { assumed } : {}),
+    });
+    if (typeof jb !== "string" || !(key in parseJavaBlock(jb).states) || bb === undefined) return status("missing");
+    const javaBlock = parseJavaBlock(jb);
+    if (typeof bb === "string") {
+      const b = parseJavaBlock(bb);
+      return status(!(key in b.states) ? "missing" : b.id !== javaBlock.id || b.states[key] !== javaBlock.states[key] ? "different" : "matched");
+    }
+    if (!bb.candidates) return status("incomparable");
+    if (!bb.candidates.includes(jb)) return status("different");
+    const requiredHere = new Set(required.flatMap((p) => p.startsWith(`blocks.${pos}.`) ? [p.slice(`blocks.${pos}.`.length)] : []));
+    // 必須の状態だけが違う候補が残れば、その状態は BE から決まらない
+    const rivals = bb.candidates.map(parseJavaBlock).filter((c) => c.states[key] !== javaBlock.states[key]);
+    const free = (c: { id: string; states: Record<string, string> }) => [
+      ...(c.id === javaBlock.id ? [] : ["id"]),
+      ...Object.keys({ ...c.states, ...javaBlock.states }).filter((k) => c.states[k] !== javaBlock.states[k] && !requiredHere.has(k)),
+    ];
+    if (rivals.some((c) => free(c).length === 0)) return status("incomparable");
+    return status("matched", [...new Set(rivals.flatMap(free))].sort());
+  };
   const checks = required.map(path => {
+    const block = blockState(path);
+    if (block) return block;
     const diffs = result.diffs.filter(d => within(d.path, path));
     const incomparable = result.incomparable.some(p => within(p.split(": ")[0]!, path));
     const status: "missing" | "incomparable" | "known-difference" | "different" | "matched" = !j.has(path) || !b.has(path) ? "missing" : incomparable ? "incomparable"

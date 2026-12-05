@@ -237,7 +237,7 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
         },
         input: (input) => input.bedrock(bds),
         read: async (checkpoint) => ({
-          ...await observeBedrock(bds, checkpoint.observe, (id, states) => geyser(id, states) ?? minimalBlockMapper(id, states)),
+          ...await observeBedrock(bds, checkpoint.observe, (id, states) => minimalBlockMapper(id, states) ?? geyser(id, states)),
           ...await checkpoint.extra?.bedrock(bds),
         }),
       };

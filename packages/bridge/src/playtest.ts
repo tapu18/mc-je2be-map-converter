@@ -130,7 +130,7 @@ export function toPlaytest(s: Scenario): Playtest {
 
 /**
  * BE のブロックの状態を、ID 対応表（Geyser）で Java の書き方に戻す。
- * BE の1つの状態に Java の状態が1つだけ対応するときだけ戻し、それ以外は undefined（比較不能）にする。
+ * BE の1つの状態に Java の状態が1つだけ対応すれば戻す。複数なら候補の配列、対応がなければ undefined（比較不能）を返す。
  * 変換器（Chunker）は別の対応表を使うため、この対応表での比較は変換の結果の確認になる
  */
 export function geyserBlockMapper(tables: Pick<MappingTables, "blocks">): BedrockBlockMapper {
@@ -139,6 +139,7 @@ export function geyserBlockMapper(tables: Pick<MappingTables, "blocks">): Bedroc
   return (type, states) => {
     const rows = (byBedrock.get(type) ?? []).filter((r) => Object.entries(r.bedrock.states).every(([k, v]) => states[k] === v));
     const javas = new Set(rows.map((r) => javaBlockString(r.java.id, r.java.states)));
-    return javas.size === 1 ? [...javas][0] : undefined;
+    // 候補が複数なら、どれが Java の状態に当たるかは比較側で決める
+    return javas.size === 1 ? [...javas][0] : javas.size ? [...javas].sort() : undefined;
   };
 }
