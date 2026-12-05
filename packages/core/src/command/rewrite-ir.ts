@@ -315,6 +315,32 @@ const ok: CommandHandler = () => {};
 
 const COMMANDS: Record<string, CommandHandler> = {
   say: ok,
+  forceload: (nodes, head, _ctx, ed) => {
+    const [operation, option] = literals(nodes);
+    if (operation === "query") return ed.unsupported("forceload query は tickingarea で照会できない");
+    if (operation === "remove" && option === "all") {
+      ed.replace(head.start, nodes.at(-1)!.end, "tickingarea remove_all");
+      return ed.warn("remove_all は変換器以外の tickingarea も削除する");
+    }
+    const from = arg(nodes, "from")?.value;
+    const to = arg(nodes, "to")?.value ?? from;
+    if (from?.kind !== "coordinates" || to?.kind !== "coordinates" ||
+        [...from.coordinates, ...to.coordinates].some(c => c.kind !== "absolute")) {
+      return ed.unsupported("相対座標の forceload は領域名を静的に決められない");
+    }
+    const [x1, z1] = from.coordinates.map(c => Math.floor(c.value / 16));
+    const [x2, z2] = to.coordinates.map(c => Math.floor(c.value / 16));
+    if (x1 === undefined || z1 === undefined || x2 === undefined || z2 === undefined) return ed.unsupported("forceload の座標が不正");
+    const [minX, maxX] = [Math.min(x1, x2), Math.max(x1, x2)];
+    const [minZ, maxZ] = [Math.min(z1, z2), Math.max(z1, z2)];
+    if ((maxX - minX + 1) * (maxZ - minZ + 1) >= 100) return ed.unsupported("forceload の範囲は tickingarea の上限（100 チャンク未満）を超える");
+    const name = `je2be_fl_${[minX, minZ, maxX, maxZ].map(n => n < 0 ? `n${-n}` : `p${n}`).join("_")}`;
+    const replacement = operation === "add"
+      ? `tickingarea add ${minX * 16} 0 ${minZ * 16} ${maxX * 16 + 15} 0 ${maxZ * 16 + 15} ${name}`
+      : `tickingarea remove ${name}`;
+    ed.replace(head.start, nodes.at(-1)!.end, replacement);
+    ed.warn("tickingarea は最大10領域。重複や部分解除は Java の forceload と異なる");
+  },
   tellraw: ok,
   summon: (nodes, _head, _ctx, ed) => rewriteSummon(nodes, ed),
   kill: (nodes, _head, _ctx, ed) => rewriteKill(nodes, ed),
