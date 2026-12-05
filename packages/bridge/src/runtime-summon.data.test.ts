@@ -23,7 +23,7 @@ it.each(['{Tags:[1]}', '{Tags:[""]}', `{Tags:["${"a".repeat(256)}"]}`, '{Rotatio
 });
 it("reports omitted keys and leaves unsummonable types outside this implementation", () => {
   const assess = (source: string) => runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)}));
-  expect(assess('summon armor_stand ~ ~ ~ {Tags:["a"],NoGravity:1b,Passengers:[]}')).toContainEqual(expect.objectContaining({status: "runtime", warnings: [expect.stringContaining('NoGravity: there is no generic setter for entity gravity'), expect.stringContaining('Passengers (no initial-state mapping)')]}));
+  expect(assess('summon armor_stand ~ ~ ~ {Tags:["a"],Silent:1b,Passengers:[]}')).toContainEqual(expect.objectContaining({status: "runtime", warnings: [expect.stringContaining('Silent: there is no generic setter for entity sounds'), expect.stringContaining('Passengers (no initial-state mapping)')]}));
   for (const type of ['item']) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
 });
 

@@ -12,7 +12,7 @@ Tags・Rotation は #459、Java 専用種類・Passengers は対象外。
 | `PersistenceRequired` | 反映 | `SpawnEntityOptions.initialPersistence` を生成時に渡す。true / false を区別する。生成後の変更口はない。長期間の自然消滅・全種類での挙動は未確認。 |
 | `DeathLootTable` | 未対応 | 戦利品は BE エンティティ定義に属し、個体別に差し替える API がない。既存個体の差は #381 のシナリオに記録。 |
 | `Invisible` | 近似 | 防具立てのみ既存の無期限透明化効果と仮想 NBT を使用。元から別の透明化効果がある場合は拒否する。他の種類は理由付きで省略。 |
-| `NoGravity` | 未対応 | 汎用の重力 setter がない。毎 tick のテレポートは衝突・運動を再現しない。既存個体の差は #381 のシナリオに記録。 |
+| `NoGravity` | 反映（防具立てのみ） | 生成する初期化パックが `minecraft:armor_stand` の定義を上書きし、重力の有無を切り替える成分グループとイベントを足す。ランタイムはイベントを送り、重力をなくすときは速度を消す（#513）。既存個体への `data` も同じ関数を使う。上書きは固定版 BDS のバニラ定義と成分を一致させており、BE の版上げで作り直しが要る。他の種類は理由付きで省略。 |
 | `Marker` | 未対応 | 防具立ての Java Marker フラグに相当する当たり判定変更口がない。Java の `marker` 種類とは別のキー。 |
 | `Health` | 近似 | 実際の `minecraft:health.setCurrentValue`。BE の effectiveMin / effectiveMax の範囲に収める。体力コンポーネントがない個体は実行時に失敗を報告。最大体力・ダメージ閾値の版間差があり得るため、変換時にも必ず近似理由を報告する。死亡個体（0以下）の初期化は未対応。 |
 | `Silent` | 未対応 | 汎用の個体別発音無効化 setter がない。既存個体の差は #381 のシナリオに記録。 |

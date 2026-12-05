@@ -6,13 +6,14 @@ import { entityFieldRejection, updateEntityField, type EntityFieldUpdate } from 
 /** Shared by summon and saved-entity placement. Unsupported flags are never simulated by an inert property. */
 export const initialEntityKeys = {
   Invulnerable: "unsupported", PersistenceRequired: "spawn", DeathLootTable: "unsupported", Invisible: "armor_stand",
-  NoGravity: "unsupported", Marker: "unsupported", Health: "health", Silent: "unsupported", NoAI: "unsupported", CustomName: "name",
+  NoGravity: "armor_stand", Marker: "unsupported", Health: "health", Silent: "unsupported", NoAI: "unsupported", CustomName: "name",
   active_effects: "unsupported", Small: "unsupported", ShowArms: "unsupported", NoBasePlate: "unsupported",
   CustomNameVisible: "unsupported", Pose: "unsupported",
 } as const;
 export interface EntityInitialState {
   persistent?: boolean;
   invisible?: boolean;
+  noGravity?: boolean;
   health?: number;
   name?: {display: string; stored?: string};
 }
@@ -43,7 +44,8 @@ export function prepareEntityInitialState(type: string, source: NbtCompound, tex
     } else {
       if (!["byte", "short", "int"].includes(value.type)) { reject(field, `${field}: expected an integer boolean`); continue; }
       if (mode === "spawn") state.persistent = Boolean(value.value);
-      else if (type !== "minecraft:armor_stand") reject(field, "Invisible: implemented for armor stands only");
+      else if (type !== "minecraft:armor_stand") reject(field, `${field}: implemented for armor stands only`);
+      else if (field === "NoGravity") state.noGravity = Boolean(value.value);
       else state.invisible = Boolean(value.value);
     }
   }

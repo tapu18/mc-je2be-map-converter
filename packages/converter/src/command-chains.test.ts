@@ -445,7 +445,7 @@ it("routes supported selector NBT to runtime and reports unsupported keys at the
   });
   expect(compile("execute if entity @e[nbt={inGround:1b}]")).toEqual({
     at: {dimension: "minecraft:overworld", pos},
-    reason: "unsupported entity NBT: nbt= cannot read inGround. Supported fields are Item, SelectedItem and OnGround",
+    reason: "unsupported entity NBT: nbt= cannot read inGround. Supported fields are Item, SelectedItem, OnGround and armor stand NoGravity",
   });
 });
 

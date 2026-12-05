@@ -94,6 +94,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "entities"), {recursive: true});
   cpSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), join(dir, "entities", "marker.json"));
+  cpSync(new URL("../../runtime-host/pack/entities/armor_stand.json", import.meta.url), join(dir, "entities", "armor_stand.json"));
   writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition([entities.map(e => e.interactionNbt), chains, datapackData])));
   for (const kind of displayTypes) {
     const definition = JSON.parse(readFileSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), "utf8"));
