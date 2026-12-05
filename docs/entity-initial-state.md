@@ -26,3 +26,4 @@ Tags・Rotation は #459、Java 専用種類・Passengers は対象外。
 API の根拠は固定版 `node_modules/@minecraft/server/index.d.ts`（2.11.0）。
 setter の不存在は型定義による調査であり、全実装方式の不可能性を実証するものではない。
 実測の根拠・照合範囲は [実測記録](findings/05-コマンドの意味の違い/460-entity-initial-state.md)。
+満タンの `Health` は設定・警告せず BE の既定に任せる（[実測記録](findings/05-コマンドの意味の違い/665-default-health.md)）。
