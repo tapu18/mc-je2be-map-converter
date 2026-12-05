@@ -22,6 +22,7 @@ export * from "./features/storage/runtime.ts";
 export { entitySelectorNbtRejection } from "./features/entity_nbt/selector.ts";
 export { entityNbtRejection } from "./features/entity_nbt/registration.ts";
 export { entityNbtNeedsWritablePhase } from "./features/entity_nbt/capability.ts";
+export { functionEntityArgumentRejection } from "./runtime/function-arguments.ts";
 export type { Block, EntityTransform, ExecutionHost, Heightmap, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { entityTarget, resolvePosition, selectEntities } from "./runtime/context.ts";
 export * from "./runtime/datapacks.ts";

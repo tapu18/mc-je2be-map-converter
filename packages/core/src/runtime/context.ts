@@ -74,8 +74,6 @@ export interface ExecutionHost {
   isBlockLoaded?(dimension: string, position: Position): boolean;
   /** Resolve a live relationship in host order. An absent relationship produces no executors. */
   relatedEntities?(id: string, relation: EntityRelation): readonly string[];
-  /** Read the current Java-format NBT for a selected entity, when available. */
-  readEntityNbt?(id: string): NbtCompound | undefined;
   /** Virtual NBT `Motion` in blocks per tick, or undefined when the host cannot read it (#345). */
   entityMotion?(id: string): Position | undefined;
   /** Virtual NBT `UUID` as Java's four signed ints, or undefined when the host holds no Java UUID for the entity (#345). */

@@ -1,7 +1,7 @@
 // Capability inspection only: never execute corpus commands or publish runtime diagnostics.
 import {
   compileModifier, entityConditionRejection, entityStorePathRejection, entitySelectorNbtRejection,
-  entityNbtRejection, entityTarget, evaluatesInRuntime, itemCommandRejection, itemConditionRejection,
+  entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, itemConditionRejection,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareSignPlacement, rewriteNativeCommand, setIrTextFormat, toCommandIR,
   readPredicate, predicateProblems, readAdvancementDefinition,
@@ -18,7 +18,6 @@ export const runtimeReasons = {
   selector: ["その他の中核セレクタ", 0, 0],
   entityNbt: ["エンティティ NBT の未対応の投影・操作", 2, 492],
   blockArguments: ["function with block のホスト読み出しなし", 0, 0],
-  entityArguments: ["function with entity のホスト読み出しなし", 1, 465],
   execute: ["execute の中核・ホストが未対応", 2, 179],
   blockRead: ["ワールドの読み取り条件が未対応", 1, 470],
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 0, 0],
@@ -102,7 +101,7 @@ function assess(ir: CommandIR, ctx: RewriteContext): RuntimeVerdict {
   if (entityNbtRejection(ir)) return fail("entityNbt");
   if (itemCommandRejection(ir, ctx.mappings)) return fail("item");
   if (ir.command?.name === "function" && ir.command.nodes[1]?.name === "with") {
-    if (ir.command.nodes[2]?.name === "entity") return fail("entityArguments");
+    if (functionEntityArgumentRejection(ir)) return fail("entityNbt");
     if (ir.command.nodes[2]?.name === "block") return fail("blockArguments");
   }
   if (core || !ir.command) return {handled: true, route: "core"};

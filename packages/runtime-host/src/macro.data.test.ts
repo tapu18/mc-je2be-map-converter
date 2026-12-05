@@ -19,10 +19,11 @@ it.each(["macro-arguments", "storage-macro"])("%s matches the Java golden states
   };
   const host: ExecutionHost = {
     entities: () => id === "macro-arguments" ? [marker] : [],
-    readEntityNbt: entity => {
+    readEntityField: (entity, key) => {
       if (entity !== marker.id) return;
-      const tag = parseSnbt("{data:{value:42}}");
-      if (tag.type === "compound") return tag;
+      if (key !== "data") return {};
+      const tag = parseSnbt("{value:42}");
+      if (tag.type === "compound") return {value: tag};
     },
     readBlock: (dimension, position) => {
       if (dimension === marker.dimension && position.join(" ") === "9 -60 8") {
@@ -187,4 +188,47 @@ it("runs the #373 hole shapes like the Java golden state, except for the diagnos
     "tag @e[tag=shape] add tagged", "team add shape_a", "random value 4..4", 'bossbar add m2:bar "bar"',
     "tp @e[tag=mover] 12 -60 12", "tp @e[tag=mover] 14 -60 14",
   ]);
+});
+
+it("reads function entity arguments through the virtual NBT layer and diagnoses unreadable paths (#465)", () => {
+  const parse = (source: string) => {
+    const result = parser.parse(source);
+    if (!result.ok) throw Error(result.error.message);
+    return toCommandIR(source, result.nodes);
+  };
+  const marker = (id: string, tag: string): RuntimeEntity => ({
+    id, type: "minecraft:marker", tags: [tag], position: [8, -60, 8], dimension: "minecraft:overworld", rotation: [0, 0], eyeHeight: 0,
+  });
+  const entities = [marker("board", "q_board"), marker("extra-1", "twin"), marker("extra-2", "twin")];
+  const data = parseSnbt('{quest:{name:"bonus",reward:7}}');
+  const reads: string[] = [];
+  const state = new RuntimeState({
+    entities: () => entities,
+    readBlock: () => undefined,
+    readEntityField: (id, key) => {
+      reads.push(`${id}.${key}`);
+      if (key === "data" && data.type === "compound") return {value: data};
+      return {};
+    },
+  });
+  const template = (line: string) => {
+    const result = compileMacroTemplate(parser, line, "26.3");
+    if (!result.ok) throw Error(result.reason);
+    return result.ir;
+  };
+  state.functions.set("m2:bonus", [
+    parse("scoreboard objectives add quest dummy"),
+    template("$scoreboard players set #$(name) quest $(reward)"),
+  ]);
+  const run = (command: string) => executeCommand(state, parse(command));
+  expect(run("function m2:bonus with entity @e[type=minecraft:marker,tag=q_board,limit=1] data.quest")).toMatchObject({success: true});
+  expect(state.scores.get("#bonus", "quest")).toBe(7);
+  expect(reads).toEqual(["board.data"]);
+  expect(run("function m2:bonus with entity @e[tag=q_board,limit=1]"))
+    .toEqual({success: false, error: "unsupported entity NBT: reading an entity's whole NBT is not supported"});
+  expect(run("function m2:bonus with entity @e[tag=q_board,limit=1] Brain.memories"))
+    .toMatchObject({success: false, error: expect.stringMatching(/^unsupported entity NBT: entity NBT path Brain\.memories is not supported/)});
+  expect(run("function m2:bonus with entity @e[tag=twin,limit=1] data.missing"))
+    .toEqual({success: false, error: "function argument path must select one compound"});
+  expect(run("function m2:bonus with entity @e[tag=nobody,limit=1] data.quest")).toEqual({success: false, error: "no entity was found"});
 });
