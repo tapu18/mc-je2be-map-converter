@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
-import { CommandParser, nbtToPlain, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import { CommandParser, compileMacroTemplate, nbtToPlain, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { paths } from "../../bridge/src/paths.ts";
 import { loadScenarios, readGolden } from "../../bridge/src/scenario/load.ts";
 
@@ -297,4 +297,33 @@ it("still stops on a projection failure or an exceeded budget with continueOnUns
   expect(budget.running()).toBe(false);
   expect(budget.runtime.isConsistent).toBe(false);
   expect(budget.warnings.at(-1)).toMatch(/^\[je2be\] tick stopped: .*depth budget exceeded/);
+});
+
+it.each(["restricted", "writable"] as const)("fails undelegated lines and delegates macro lines of functions a %s command-block chain calls (#747)", mode => {
+  const macro = compileMacroTemplate(parser, "$tag @e[tag=$(t),limit=1] add marked", "26.3");
+  if (!macro.ok) throw Error(macro.reason);
+  const {runtime, warnings, score} = start({
+    "test:fx": [undelegated, executeStep, "say delegated", "function test:macro {t:'shape'}", "scoreboard players set #after clock 1"],
+    "test:macro": ["scoreboard players set #macro clock 1"],
+  }, {failUndelegated: true, continueOnUnsupported: true, rewriteNative: true});
+  runtime.state.functions.get("test:macro")!.unshift(macro.ir);
+  // The converter puts the delegations it planned into the chain's table. Other lines are not delegated globally here.
+  const chain = new Map([["say delegated", "say chain"]]);
+  const context = {position: [0, 0, 0] as [number, number, number], rotation: [0, 0] as [number, number], anchor: "feet" as const, dimension: "minecraft:overworld"};
+  if (mode === "restricted") {
+    expect(runtime.executeRestricted(parse("function test:fx"), context, chain)).toEqual({status: "unknown"});
+    // Delegations wait for the next writable sync, in order with the runtime's score changes.
+    expect(fake.commands).toEqual([]);
+    runtime.syncScores();
+  } else {
+    expect(runtime.execute(parse("function test:fx"), context, chain)).toMatchObject({status: "executed", projection: {ok: true}});
+  }
+  expect(runtime.isConsistent).toBe(true);
+  expect(fake.commands).toEqual([expect.stringMatching(/ run say chain$/), expect.stringMatching(/ run tag @e\[tag=shape,c=1\] add marked$/)]);
+  expect(score("#macro")).toBe(1);
+  expect(score("#after")).toBe(1);
+  expect(warnings).toEqual([
+    expect.stringMatching(/^\[je2be\] function test:fx command 1 fails without a BE command: particle minecraft:flame/),
+    `[je2be] function test:fx command 2 fails as unsupported: ${executeStep} (unsupported execute step)`,
+  ]);
 });

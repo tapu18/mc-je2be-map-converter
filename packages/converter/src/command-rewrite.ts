@@ -41,7 +41,7 @@ import {
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
 import { decompress, JavaWorld } from "./java-world.ts";
-import { compileRuntimeChain, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { compileRuntimeChain, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { inputGroups } from "./input-order.ts";
 import { accessesConflict, chainStateAccesses, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
 
@@ -207,14 +207,15 @@ function pullSharedState(
       if (decision.status === "native") {
         if (!runtimeDimensions.includes(group.blocks[0].dimension)) continue;
         const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns);
-        if ("reason" in result) continue;
+        // A native chain runs every block on BE. Do not trade a block for the shift.
+        if ("reason" in result || result.skipped.length) continue;
         compiled.set(other, { chain: result.chain });
       }
       const entry = compiled.get(other)!;
       entry.chain = { ...entry.chain, deferred: true };
       const head = groups[seed]!.blocks[0];
       chains[other] = { head: decision.head, blocks: decision.blocks, status: "runtime", launcherId: `${chainLaunchPrefix}${other}`, deferred: true,
-        reason: sharedStateReason(head, shared.state), ...(entry.at ? { at: entry.at } : {}) };
+        reason: sharedStateReason(head, shared.state), ...(entry.at ? { at: entry.at } : {}), ...(decision.skipped ? { skipped: decision.skipped } : {}) };
       queue.push(other);
     }
   }
@@ -320,8 +321,8 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       compiled.set(index, { chain: result.chain, at });
       if (result.deferred) deferredSeeds.push(index);
       chains.push({ head, blocks: sites, status: "runtime", launcherId: `${chainLaunchPrefix}${index}`, ...(result.deferred ? { deferred: true as const } : {}),
-        reason: result.deferred === "success" ? deferredSuccess : result.deferred === "nbt" ? deferredNbt : result.deferred === "reward" ? deferredReward : result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
-        at });
+        reason: result.deferred === "success" ? deferredSuccess : result.deferred === "nbt" ? deferredNbt : result.deferred === "reward" ? deferredReward : result.deferred === "macro" ? deferredMacro : result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
+        at, ...(result.skipped.length ? { skipped: result.skipped } : {}) });
     }
   }
   if (grammar && runtime && deferredSeeds.length) {

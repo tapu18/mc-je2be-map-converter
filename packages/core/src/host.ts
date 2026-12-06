@@ -30,7 +30,7 @@ export { nbt } from "./nbt/nbt.ts";
 export type { NbtCompound, NbtTag } from "./nbt/nbt.ts";
 export { chainLaunchPrefix } from "./runtime/command-chain.ts";
 export type { ChainOrder, RuntimeChain, RuntimeChainBlock } from "./runtime/command-chain.ts";
-export { RuntimeState, executeCommand, isNoResult, scheduledFunctionCalls } from "./runtime/command.ts";
+export { RuntimeState, SKIPPED, executeCommand, isNoResult, scheduledFunctionCalls } from "./runtime/command.ts";
 export { dimensionId, entityTarget, facingRotation, selectEntities } from "./runtime/context.ts";
 export type { Block, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { loadDatapacks } from "./runtime/datapacks.ts";

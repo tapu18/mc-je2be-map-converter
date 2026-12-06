@@ -16,7 +16,10 @@ export type ChainDecision = {
   launcherId?: string;
   /** The runtime chain runs whole after the tick's command blocks (#236, #370). */
   deferred?: true;
+  /** Blocks of a runtime chain that neither the runtime nor BE can run. They fail, and the rest of the chain runs (#747). */
+  skipped?: SkippedBlock[];
 };
+export type SkippedBlock = { at: Site; reason: string };
 
 type ChainGroup = { blocks: NonemptyChain; reason?: string };
 
@@ -91,6 +94,7 @@ type Consumer = false | "success" | "result";
 export const readAfterDelegation = "委譲したブロックの書き込みの後に、未対応のブロック読み取りがある";
 export const deferredReads = "ワールドの読み取りに書き込み可能な段階が必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredReward = "進捗の報酬関数に BE へ委譲する命令があるため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const deferredMacro = "呼び出す関数のマクロ命令を実行時に BE へ委譲するため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredNbt = "看板の配置、NBT の更新またはアイテムの操作に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 
 type Nodes = CommandIR["context"][number]["nodes"];
@@ -133,7 +137,7 @@ export function compileRuntimeChain(
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
   lecterns?: LecternStructures,
-): { chain: RuntimeChain; deferred: false | "reads" | "success" | "nbt" | "reward" } | { at: Site; reason: string } {
+): { chain: RuntimeChain; deferred: false | "reads" | "success" | "nbt" | "reward" | "macro"; skipped: SkippedBlock[] } | { at: Site; reason: string } {
   const delegates = new Map<string, string>();
   // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
   const delegated: Writes = { entities: false, blocks: false };
@@ -144,6 +148,23 @@ export function compileRuntimeChain(
   let nbtDeferred = false;
   let rewardDeferred = false;
   let rewardDepth = 0;
+  let macroDeferred = false;
+  // Blocks that fail like a Java command failing at run time (#747). Only a chain with other blocks keeps them.
+  const skipped: SkippedBlock[] = [];
+  let blockSkip: string | undefined;
+  /**
+   * A line that neither the runtime nor BE can run fails like a Java command that fails at run time, as in data pack
+   * execution (#353, #679), unless a later step consumes its outcome. A function line is already in the data pack
+   * report; a command block is reported as skipped (#747).
+   */
+  const skip = (reason: string, consumes: Consumer, stack: Set<string>): string | undefined => {
+    if (consumes) return reason;
+    if (!stack.size) {
+      if (blocks.length < 2) return reason;
+      blockSkip ??= reason;
+    }
+    return undefined;
+  };
   /** Reads that still lack a writable-phase implementation must reject a preceding block write. */
   const read = (nodes: Nodes, blocks: boolean) => {
     const seen = readsWorld(nodes, blocks, delegated);
@@ -172,14 +193,23 @@ export function compileRuntimeChain(
     resolve: (source: string) => string | undefined,
     stack: Set<string>,
   ): string | undefined {
-    if (ir.macro) return "呼び出し先のマクロ命令は静的に判定できない";
+    // A store consumes the line's outcome even when the caller does not.
+    const own: Consumer = ir.context.some(step => step.kind === "store") ? "result" : consumes;
+    if (ir.macro) {
+      if (own) return "呼び出し先のマクロ命令の結果を後ろの命令が使い、静的に判定できない";
+      // The runtime instantiates the line and delegates its terminal at run time (#452). Its writes are unknown, and
+      // the writable phase runs the delegation synchronously.
+      deferred = macroDeferred = true;
+      delegated.entities = delegated.blocks = true;
+      return;
+    }
     const rejection = executeTargetRejection(ir) ?? entitySelectorNbtRejection(ir);
-    if (rejection) return rejection;
+    if (rejection) return skip(rejection, own, stack);
     for (const step of ir.context) {
       const items = (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "items";
       if (items) deferred = nbtDeferred = true;
       const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step) ?? (items ? itemConditionRejection(step.nodes, ctx.mappings) : undefined);
-      if (rejection) return rejection;
+      if (rejection) return skip(rejection, own, stack);
     }
     for (const step of ir.context.filter(readsBlockCondition)) {
       const predicate = step.nodes[2]?.value;
@@ -197,7 +227,7 @@ export function compileRuntimeChain(
       deferred = true;
     }
     const unsupported = unsupportedStep(ir);
-    if (unsupported) return `ランタイムで未対応の execute ${unsupported.kind} ${unsupported.nodes[0]?.name ?? ""}`.trimEnd();
+    if (unsupported) return skip(`ランタイムで未対応の execute ${unsupported.kind} ${unsupported.nodes[0]?.name ?? ""}`.trimEnd(), own, stack);
     // Predicate resources can hide block/entity reads behind references. Evaluate the whole chain in the writable
     // phase, so native writes earlier in the chain (or an earlier fork) are visible through those resources.
     if (predicateReferences(ir).length) deferred = true;
@@ -269,7 +299,7 @@ export function compileRuntimeChain(
     }
     if (command.name === "tellraw" && command.nodes.some(n => n.value?.kind === "text" && n.value.clicks)) deferred = nbtDeferred = true;
     const itemRejection = itemCommandRejection(ir, ctx.mappings);
-    if (itemRejection) return itemRejection;
+    if (itemRejection) return skip(itemRejection, consumes, stack);
     if (itemRuntime.assess({status: "parsed", ir}).status === "runtime") {
       deferred = nbtDeferred = true;
       if (command.name === "give") delegated.entities = true; // An overflow stack can become a dropped item.
@@ -286,13 +316,13 @@ export function compileRuntimeChain(
     }
 
     const rejection = entityNbtRejection(ir);
-    if (rejection) return rejection;
+    if (rejection) return skip(rejection, consumes, stack);
     const native = resolve(ir.source);
     if (native === undefined) {
       // nbt 成分のテキストは、ランタイムに回すべき理由（値の読み出し）をそのまま出す（#347）
       const text = command.name === "tellraw" || command.name === "title" ? assessText({ status: "parsed", ir }) : undefined;
-      if (text?.status === "unsupported" && text.requiredContext.length) return text.reason;
-      return `ランタイム実行・BE への委譲ともに未対応: ${command.name}`;
+      if (text?.status === "unsupported" && text.requiredContext.length) return skip(text.reason, consumes, stack);
+      return skip(`ランタイム実行・BE への委譲ともに未対応: ${command.name}`, consumes, stack);
     }
     if (consumes === "result") return delegatedResult;
     // A reward can delegate without making the grant's own result unknown.
@@ -355,8 +385,10 @@ export function compileRuntimeChain(
       }
     }
     if (native === undefined) {
+      blockSkip = undefined;
       const reason = assess(normalized.ir, consumes, fromBlock, new Set());
       if (reason) return { at, reason };
+      if (blockSkip !== undefined) skipped.push({ at, reason: blockSkip });
     }
     try {
       const command = serializeCommandIR({ grammarVersion, textFormat, ir: normalized.ir });
@@ -365,8 +397,11 @@ export function compileRuntimeChain(
       return { at, reason: `変換済み IR をパックに格納できない: ${String(error)}` };
     }
   }
+  // A chain whose every command fails would only hide that nothing runs.
+  if (skipped.length && skipped.length === blocks.filter(block => block.command.trim()).length) return skipped[0]!;
   return {
     chain: { dimension: blocks[0].dimension, blocks: steps, nativeCommands: [...delegates], ...(deferred ? { deferred: true as const } : {}) },
-    deferred: successDeferred ? "success" : nbtDeferred ? "nbt" : rewardDeferred ? "reward" : deferred ? "reads" : false,
+    deferred: successDeferred ? "success" : nbtDeferred ? "nbt" : rewardDeferred ? "reward" : macroDeferred ? "macro" : deferred ? "reads" : false,
+    skipped,
   };
 }

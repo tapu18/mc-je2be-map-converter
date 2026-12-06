@@ -1,5 +1,5 @@
 import { world } from "@minecraft/server";
-import { deserializeCommandIR, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
+import { deserializeCommandIR, SKIPPED, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
 import { bedrockDimension, type RuntimeSession } from "./host.ts";
 
 type LoadedBlock = Omit<RuntimeChainBlock, "command"> & { ir?: CommandIR };
@@ -54,7 +54,7 @@ export function executeChain(session: RuntimeSession, chain: LoadedChain, launch
     const context = {...launch, position, rotation: rotations[block.facing]};
     previous = ir ? run(ir, native, context) : skipped;
     if (index === 0) head = previous;
-    if (!("status" in previous) && !previous.success && previous.error.startsWith("unsupported")) {
+    if (!("status" in previous) && !previous.success && (previous.error.startsWith("unsupported") || previous.error.startsWith(SKIPPED))) {
       console.warn(`[je2be] chain block ${chain.dimension} ${block.pos.join(" ")}: ${previous.error}`);
     }
   }

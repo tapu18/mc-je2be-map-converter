@@ -73,7 +73,8 @@ it("reports native, runtime and unsupported chains at their Java coordinates", (
       { x: 2, z: 511, command: "say guarded", facing: "south" },
       { x: 4, z: 511, command: "say native", facing: "south" },
       { x: 6, z: 511, command: "return 1", facing: "south" },
-      { x: 8, z: 511, command: "return 1", facing: "south" },
+      // A chain whose every command is unsupported stays unsupported instead of skipping all of them (#747).
+      { x: 8, z: 511, command: "", facing: "south" },
     ]);
     writeRegion(region, 32, [
       { x: 0, z: 512, command: "say delegated", facing: "south", chain: true, conditional: true },
@@ -546,4 +547,58 @@ it("compiles advancement state changes and defers native commands reached throug
   });
   expect(compile("execute if entity @a[advancements={test:flag=true}] run scoreboard players set #seen gate 1"))
     .toMatchObject({deferred: false, chain: {nativeCommands: []}});
+});
+
+it("fails what neither the runtime nor BE can run instead of rejecting the chain, unless a later step uses it (#747)", () => {
+  const tree = structuredClone(readTree);
+  tree.children!.execute!.children!.store = {type: "literal", children: {success: {type: "literal", children: {score: {type: "literal", children: {
+    targets: {type: "argument", parser: "minecraft:score_holder", properties: {amount: "multiple"}, children: {
+      objective: {type: "argument", parser: "minecraft:objective", redirect: ["execute"]},
+    }},
+  }}}}}};
+  const parser = new CommandParser(tree, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const parse = (source: string) => {
+    const parsed = parser.parse(source);
+    if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+    return toCommandIR(source, parsed.nodes);
+  };
+  const functions = new RuntimeState();
+  const undelegated = "say undelegated";
+  const unsupported = "execute if entity @e[nbt={inGround:1b}] run scoreboard players set #in flag 1";
+  functions.functions.set("t:fx", [undelegated, unsupported, "say delegated", "scoreboard players set #after flag 1"].map(parse));
+  functions.functions.set("t:stored", [parse(`execute store success score #s flag run ${undelegated}`)]);
+  // A macro line keeps its parsed sample; the runtime instantiates and delegates it (#452).
+  functions.functions.set("t:macro", [{...parse("setblock 1 2 3 minecraft:stone"), macro: {version: fixedJavaVersion, textFormat: "snbt", arguments: []}}]);
+  const native = new Map([["say delegated", "say delegated"]]);
+  const at = (z: number) => ({dimension: "minecraft:overworld", pos: [0, 0, z] as [number, number, number]});
+  const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
+    ...at(z), kind: z ? "chain" as const : "impulse" as const, facing: "south" as const,
+    conditional: command.startsWith("?"), auto: true, trackOutput: false, command: command.replace(/^\?/, ""),
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", functions, native);
+
+  // Called function lines fail like data pack execution. The data pack report names them, not the chain.
+  expect(compile("function t:fx")).toMatchObject({deferred: false, skipped: [], chain: {nativeCommands: [["say delegated", "say delegated"]]}});
+  expect(compile("function t:macro")).toMatchObject({deferred: "macro", skipped: [], chain: {deferred: true}});
+  // A later block or store that uses the outcome still rejects the chain.
+  expect(compile("function t:fx", "?scoreboard players set #ok flag 1")).toMatchObject({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: say"});
+  expect(compile("function t:macro", "?scoreboard players set #ok flag 1")).toMatchObject({at: at(0), reason: expect.stringMatching(/^呼び出し先のマクロ命令の結果/)});
+  expect(compile("function t:stored")).toMatchObject({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: say"});
+
+  // A block of a longer chain fails and is reported; the other blocks run.
+  const write = "setblock 1 2 3 minecraft:stone";
+  expect(compile("scoreboard players set #a flag 1", write, "scoreboard players set #b flag 1", unsupported)).toMatchObject({
+    deferred: false,
+    skipped: [{at: at(1), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"}, {at: at(3), reason: expect.stringMatching(/^unsupported entity NBT/)}],
+    chain: {blocks: [{command: expect.any(String)}, {command: expect.any(String)}, {command: expect.any(String)}, {command: expect.any(String)}]},
+  });
+  expect(compile("scoreboard players set #a flag 1", write, "?scoreboard players set #b flag 1"))
+    .toEqual({at: at(1), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
+  expect(compile(`execute store success score #s flag run ${write}`, "scoreboard players set #b flag 1"))
+    .toEqual({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
+  // A lone block, or a chain of blocks that all fail, stays unsupported.
+  expect(compile(write)).toEqual({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
+  expect(compile(write, "")).toEqual({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
 });
