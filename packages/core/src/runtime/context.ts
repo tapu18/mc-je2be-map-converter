@@ -69,7 +69,7 @@ export interface ExecutionHost {
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): ExecutionResult;
   summonMarker?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
-  /** Kill one entity as BE's `kill @s` run by it would. */
+  /** Kill one entity as Java would: BE's `kill @s`, except types whose BE kill drops items Java's does not (#709). */
   killEntity?(id: string): ExecutionResult;
   entityPredicateFlag?(id: string, flag: string): boolean | undefined;
   /** An empty location block constraint still requires a readable block, including valid Y bounds. */
