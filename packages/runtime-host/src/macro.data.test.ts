@@ -10,7 +10,8 @@ import { loadScenarios, readGolden } from "../../bridge/src/scenario/load.ts";
 const scenarios = loadScenarios();
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 
-it.each(["macro-arguments", "storage-macro"])("%s matches the Java golden states", id => {
+// The BDS host exposes block entity data only through readBlockNbt (#555); the other fake host puts it on readBlock.
+it.each([["macro-arguments", "readBlock"], ["macro-arguments", "readBlockNbt"], ["storage-macro", "readBlock"]])("%s matches the Java golden states (block data from %s)", (id, blockData) => {
   const scenario = scenarios.find(s => s.id === `datapack/${id}`)!;
   const golden = readGolden(scenario)!;
   const marker: RuntimeEntity = {
@@ -27,8 +28,15 @@ it.each(["macro-arguments", "storage-macro"])("%s matches the Java golden states
     },
     readBlock: (dimension, position) => {
       if (dimension === marker.dimension && position.join(" ") === "9 -60 8") {
-        return {kind: "block", id: "minecraft:chest", tag: false, states: {}, nbt: parseSnbt(`{CustomName:'"chest"'}`)};
+        return {kind: "block", id: "minecraft:chest", tag: false, states: {}, ...blockData === "readBlock" && {nbt: parseSnbt(`{CustomName:'"chest"'}`)}};
       }
+    },
+    ...blockData === "readBlockNbt" && {
+      readBlockNbt: (dimension: string, position: readonly number[]) => {
+        if (dimension !== marker.dimension || position.join(" ") !== "9 -60 8") return;
+        const tag = parseSnbt("{x:9,y:-60,z:8,Items:[]}");
+        if (tag.type === "compound") return tag;
+      },
     },
   };
   const state = new RuntimeState(host);
