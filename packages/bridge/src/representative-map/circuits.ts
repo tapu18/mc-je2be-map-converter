@@ -95,9 +95,13 @@ function bay(index: number) {
     [`${path}/cleared`]: [`${score} set cleared ${objective} 1`],
     [`${path}/open`]: [`fill ${at(gate)} ${at(top)} minecraft:air`],
   };
+  // BDS は観測やコマンドの間も tick が進むため、動力のある間のカウンタは Java（tick を止めて記録）より多くなる (#693)。
+  // 停止後に増えないことは両版でテストが確かめる。
+  const counted = ["powered", "stopped", "signal-right", "repeated"];
   const checkpoint = (step: string): Checkpoint => {
     const blocks = [gate, top, ready, ...lamps];
     return {
+      ...counted.includes(step) ? { known: { [`scores.${objective}.pulses`]: "BDS は観測中も tick が進み、動力のある間の回数が増える (#693)" } } : {},
       id: `${id}-${step}`,
       observe: { scores: ["repr_stage", objective, signal], blocks: blocks.map((from) => ({ from })), entityTags: [tag] },
       required: [
