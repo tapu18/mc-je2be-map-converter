@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { paths } from "./paths.ts";
 import { CommandParser, compileMacroTemplate, macroStaticBlocks, toCommandIR, rewriteNativeCommand, rewriteRuntimeNative, runtimeBlockTable, MappingLookup, type CommandTreeNode, type MappingTables } from "@je2be/core";
-import { loadBlockDefaults } from "../../converter/src/block-defaults.ts";
+import { loadBlockDefaults } from "@je2be/converter";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const mappings = new MappingLookup({schemaVersion: 1, source: {
