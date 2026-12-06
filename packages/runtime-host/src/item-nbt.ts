@@ -1,11 +1,5 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import type { NbtPathNode } from "../../core/src/command/arguments.ts";
-import { legacyEquipmentSlots, legacyInventory } from "../../core/src/features/entity_nbt/equipment.ts";
-import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
-import { child } from "../../core/src/java/world.ts";
-import { nbt, type NbtCompound, type NbtTag } from "../../core/src/nbt/nbt.ts";
-import { equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../core/src/runtime/nbt-mutation.ts";
-import { getNbtPath, matchesNbt } from "../../core/src/runtime/nbt-path.ts";
+import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtPath, getNbtPath, matchesNbt, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
 
 const custom = "je2be:item_components";
 export function storedItemComponents(stack: ItemStack): NbtCompound {

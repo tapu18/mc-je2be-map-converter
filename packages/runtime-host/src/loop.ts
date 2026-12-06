@@ -1,5 +1,4 @@
-import type { CommandIR } from "../../core/src/command/parser.ts";
-import { scheduledFunctionCalls } from "../../core/src/runtime/command.ts";
+import { scheduledFunctionCalls, type CommandIR } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import { runAdvancementTick } from "./advancement-triggers.ts";
 

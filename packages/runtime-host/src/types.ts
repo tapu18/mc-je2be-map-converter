@@ -1,4 +1,4 @@
-import type { EntityInitialState } from "../../core/src/features/entity/initial-state.ts";
+import type { EntityInitialState } from "@je2be/core/host";
 export interface PlacedEntity {
   type: string;
   dimension: string;

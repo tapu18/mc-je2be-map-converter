@@ -1,5 +1,5 @@
 import { world, GameMode, type Player } from "@minecraft/server";
-import { eventCriterion, type EventCriterion } from "../../core/src/runtime/scores.ts";
+import { eventCriterion, type EventCriterion } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 
 const ironOreTools = new Set(["stone", "copper", "iron", "diamond", "netherite"].map(tier => `minecraft:${tier}_pickaxe`));

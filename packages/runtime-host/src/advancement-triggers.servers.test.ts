@@ -6,7 +6,7 @@ import { writeInitPack, fixedJavaVersion, javaGrammarSources, setupJavaGrammar }
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
 import { startScenarioJava, loadScenarioDatapack } from "../../bridge/src/scenario/datapack.ts";
 import { javaTicks } from "../../bridge/src/scenario/run.ts";
-import { triggerDatapack, triggerNames, knownDiffs } from "./advancement-triggers-scenario.ts";
+import { triggerDatapack, triggerNames, knownDiffs } from "../../bridge/src/scenario/runtime-host/advancement-triggers.ts";
 
 const bot = "TriggerAlice";
 const golden = new URL("./advancement-triggers.java.json", import.meta.url);

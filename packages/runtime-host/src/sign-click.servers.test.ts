@@ -7,7 +7,7 @@ import { signClickKey, type SignClickTable } from "@je2be/core";
 import { JavaWorld, collectDatapacks, javaGrammarSources, loadRewriteContext, setupJavaGrammar, fixedJavaVersion, signClicksInChunk, writeInitPack } from "@je2be/converter";
 import { loadScenarioDatapack, startScenarioJava } from "../../bridge/src/scenario/datapack.ts";
 import { ClickClient } from "../../../poc/tellraw-click/java-client.ts";
-import { diamondAt, goldAt, signs, signBot as bot, signClicks, signDatapack, signLines, signPlayer, worldSign, worldSignCommand } from "./sign-click-scenario.ts";
+import { diamondAt, goldAt, signs, signBot as bot, signClicks, signDatapack, signLines, signPlayer, worldSign, worldSignCommand } from "../../bridge/src/scenario/runtime-host/sign-click.ts";
 
 function offlineProfile(name: string) {
   const bytes = createHash("md5").update("OfflinePlayer:" + name).digest();

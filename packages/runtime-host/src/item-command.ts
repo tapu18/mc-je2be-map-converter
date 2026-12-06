@@ -1,9 +1,5 @@
 import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import type { ItemOperation, ItemPredicate, ItemTarget, StackSpec } from "../../core/src/features/item/command.ts";
-import { nbt } from "../../core/src/nbt/nbt.ts";
-import type { ExecutionResult } from "../../core/src/runtime/index.ts";
-import { equalNbt } from "../../core/src/runtime/nbt-mutation.ts";
-import { matchesNbt } from "../../core/src/runtime/nbt-path.ts";
+import { nbt, equalNbt, matchesNbt, type ItemOperation, type ItemPredicate, type ItemTarget, type StackSpec, type ExecutionResult } from "@je2be/core/host";
 import { storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {

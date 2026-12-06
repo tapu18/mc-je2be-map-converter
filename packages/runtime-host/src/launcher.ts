@@ -2,10 +2,7 @@ import {
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, system,
   type Entity, type Vector3,
 } from "@minecraft/server";
-import type { CommandIR } from "../../core/src/command/parser.ts";
-import { bedrockTriggerCommand, triggerInputIR, type TriggerOperation } from "../../core/src/features/score/trigger-input.ts";
-import { chainLaunchPrefix } from "../../core/src/runtime/command-chain.ts";
-import { dimensionId, facingRotation, type Position } from "../../core/src/runtime/context.ts";
+import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, facingRotation, type CommandIR, type TriggerOperation, type Position } from "@je2be/core/host";
 import { executeChain, loadChains } from "./command-chains.ts";
 import type { RuntimeSession } from "./host.ts";
 

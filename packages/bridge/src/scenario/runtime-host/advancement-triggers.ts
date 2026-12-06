@@ -1,4 +1,4 @@
-import type { ScenarioDatapack } from "../../bridge/src/scenario/types.ts";
+import type { ScenarioDatapack } from "../types.ts";
 
 export const triggerNames = ["tick", "inventory", "multi", "location", "using", "consume", "hurt", "interact"];
 export const knownDiffs = {

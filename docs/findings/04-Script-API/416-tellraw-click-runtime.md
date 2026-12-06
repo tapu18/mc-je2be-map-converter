@@ -1,6 +1,6 @@
 # tellraw のクリック変換と選択後の状態（#416）
 
-固定版 Java 26.3 と BDS 1.26.66.1 で比較した。根拠は `packages/runtime-host/src/click-forms.servers.test.ts`、共有入力 `click-scenario.ts`、Java の記録 `click-forms.java.json`。
+固定版 Java 26.3 と BDS 1.26.66.1 で比較した。根拠は `packages/runtime-host/src/click-forms.servers.test.ts`、共有入力 `packages/bridge/src/scenario/runtime-host/click.ts`、Java の記録 `click-forms.java.json`。
 
 ## Java と BDS の比較
 

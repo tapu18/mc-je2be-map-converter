@@ -8,7 +8,7 @@ import { writeInitPack, loadRewriteContext, setupJavaGrammar, javaGrammarSources
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
 import { startScenarioJava, loadScenarioDatapack } from "../../bridge/src/scenario/datapack.ts";
 import { ClickClient } from "../../../poc/tellraw-click/java-client.ts";
-import { clickBot as bot, clickDatapack, clickOffers } from "./click-scenario.ts";
+import { clickBot as bot, clickDatapack, clickOffers } from "../../bridge/src/scenario/runtime-host/click.ts";
 
 function offlineProfile(name: string) {
   const bytes = createHash("md5").update("OfflinePlayer:" + name).digest();

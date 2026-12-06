@@ -1,11 +1,5 @@
 import { TextPrimitive, system, world, type Entity } from "@minecraft/server";
-import type { TextFormat } from "../../core/src/command/arguments.ts";
-import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
-import { prepareDisplay } from "../../core/src/features/entity/display.ts";
-import { isDisplayType } from "../../core/src/features/entity/display-schema.ts";
-import { toRawText } from "../../core/src/features/text/rawtext.ts";
-import { entityUuid } from "../../core/src/java/world.ts";
-import { type NbtCompound, type NbtTag } from "../../core/src/nbt/nbt.ts";
+import { deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, toRawText, entityUuid, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
 import { javaUuidProperty } from "./entity-nbt.ts";
 
 const property = "je2be:display_nbt";

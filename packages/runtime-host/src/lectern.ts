@@ -1,5 +1,5 @@
 import { world } from "@minecraft/server";
-import type { ExecutionHost } from "../../core/src/runtime/context.ts";
+import type { ExecutionHost } from "@je2be/core/host";
 
 export function lecternPlacer(ids: ReadonlyMap<string, string>): NonNullable<ExecutionHost["placeLectern"]> {
   const fail = (error: string) => ({ success: false as const, error });

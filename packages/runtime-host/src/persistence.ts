@@ -1,7 +1,4 @@
-import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
-import { RuntimeState } from "../../core/src/runtime/command.ts";
-import { eventCriterion } from "../../core/src/runtime/scores.ts";
-import type { ExecutionHost } from "../../core/src/runtime/context.ts";
+import { deserializeStorage, serializeStorage, RuntimeState, eventCriterion, type ExecutionHost } from "@je2be/core/host";
 
 /** Minimal synchronous dynamic-property interface, also usable by a Node fake. */
 export interface Properties {

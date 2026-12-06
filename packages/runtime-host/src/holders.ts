@@ -1,5 +1,5 @@
 import { DisplaySlotId, ScoreboardIdentityType, world, type Entity, type Player, type ScoreboardIdentity, type ScoreboardObjective } from "@minecraft/server";
-import type { RuntimeState } from "../../core/src/runtime/command.ts";
+import type { RuntimeState } from "@je2be/core/host";
 
 /**
  * The BE score target for a runtime holder. Runtime holders are player names and

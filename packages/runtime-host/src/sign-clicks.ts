@@ -1,7 +1,5 @@
 import { system, world, type Player } from "@minecraft/server";
-import { deserializeCommandIR } from "../../core/src/command/ir-codec.ts";
-import { dimensionId, type ExecutionContext } from "../../core/src/runtime/context.ts";
-import { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "../../core/src/features/text/sign-click-table.ts";
+import { deserializeCommandIR, dimensionId, signClickKey, signSideFacing, type ExecutionContext, type SignClicks, type SignClickTable } from "@je2be/core/host";
 import type { Properties } from "./persistence.ts";
 import type { RuntimeSession } from "./host.ts";
 
