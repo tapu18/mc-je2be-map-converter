@@ -12,13 +12,20 @@ import { JavaWorld } from "./java-world.ts";
 type FixtureBlock = {
   x: number; z: number; command: string; facing: CommandBlockInfo["facing"];
   chain?: boolean; conditional?: boolean;
+  /** Needs redstone (NBT auto 0). */
+  redstone?: boolean;
+  /** A non-command block instead of a command block. */
+  block?: { name: string; properties: Record<string, string> };
 };
 
 function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
   const palette = [nbt.compound({ Name: nbt.string("minecraft:air") })];
   const states = new BigInt64Array(256);
   for (const [index, block] of blocks.entries()) {
-    palette.push(nbt.compound({
+    palette.push(block.block ? nbt.compound({
+      Name: nbt.string(block.block.name),
+      Properties: nbt.compound(Object.fromEntries(Object.entries(block.block.properties).map(([k, v]) => [k, nbt.string(v)]))),
+    }) : nbt.compound({
       Name: nbt.string(block.chain ? "minecraft:chain_command_block" : "minecraft:command_block"),
       Properties: nbt.compound({ facing: nbt.string(block.facing!), conditional: nbt.string(String(!!block.conditional)) }),
     }));
@@ -29,9 +36,9 @@ function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
     sections: nbt.list("compound", [nbt.compound({ Y: nbt.byte(0), block_states: nbt.compound({
       palette: nbt.list("compound", palette), data: { type: "longArray", value: states },
     }) })]),
-    block_entities: nbt.list("compound", blocks.map(block => nbt.compound({
+    block_entities: nbt.list("compound", blocks.filter(block => !block.block).map(block => nbt.compound({
       id: nbt.string("minecraft:command_block"), x: nbt.int(block.x), y: nbt.int(0), z: nbt.int(block.z),
-      Command: nbt.string(block.command), auto: nbt.byte(1), powered: nbt.byte(1), SuccessCount: nbt.int(2),
+      Command: nbt.string(block.command), auto: nbt.byte(block.redstone ? 0 : 1), powered: nbt.byte(1), SuccessCount: nbt.int(2),
     }))),
   }) }, "java");
   const sectors = Math.ceil((body.length + 5) / 4096);
@@ -111,6 +118,58 @@ it("reports native, runtime and unsupported chains at their Java coordinates", (
       expect.objectContaining({x: 0, Command: "", auto: 0, powered: 0, SuccessCount: 0}),
       expect.objectContaining({x: 2, Command: "", auto: 0}),
     ]));
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+it("ranks deferred chains of one button in Java's neighbor update order and reports what BE cannot keep (#722)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({
+      Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }),
+    }) }, "java")));
+    const tree: CommandTreeNode = { type: "root", children: {
+      say: { type: "literal", children: { message: { type: "argument", parser: "minecraft:message", executable: true } } },
+      return: { type: "literal", children: { value: { type: "argument", parser: "brigadier:integer", executable: true } } },
+    } };
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    // A wall button at (5,0,5) attached to the north head. Java runs west, east, then north (the attached block).
+    // West and north consume a delegated success and are deferred; east stays native and runs before them in BE.
+    writeRegion(region, 0, [
+      { x: 5, z: 5, command: "", facing: undefined, block: { name: "minecraft:stone_button", properties: { face: "wall", facing: "south", powered: "false" } } },
+      { x: 5, z: 4, command: "say north", facing: "north", redstone: true },
+      { x: 5, z: 3, command: "return 1", facing: "north", chain: true, conditional: true },
+      { x: 4, z: 5, command: "say west", facing: "west", redstone: true },
+      { x: 3, z: 5, command: "return 1", facing: "west", chain: true, conditional: true },
+      { x: 6, z: 5, command: "say east", facing: "east", redstone: true },
+      // Not next to the button: no rank.
+      { x: 9, z: 9, command: "say far", facing: "east", redstone: true },
+      { x: 10, z: 9, command: "return 1", facing: "east", chain: true, conditional: true },
+    ]);
+    const mappings = new MappingLookup({
+      schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [],
+    });
+    const {report, runtimeChains} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+      datapacks: { schemaVersion: 1, packs: [] }, nativeCommands: [],
+    });
+    const launcher = (x: number, z: number) => report.chains.find(c => c.head.pos[0] === x && c.head.pos[2] === z)!;
+    expect(launcher(6, 5)).toMatchObject({ status: "native" });
+    const input = "minecraft:overworld 5,0,5";
+    expect(runtimeChains[launcher(4, 5).launcherId!]).toMatchObject({ deferred: true, order: { input, rank: 0 } });
+    expect(runtimeChains[launcher(5, 4).launcherId!]).toMatchObject({ deferred: true, order: { input, rank: 2 } });
+    expect(runtimeChains[launcher(9, 9).launcherId!]).toMatchObject({ deferred: true });
+    expect(runtimeChains[launcher(9, 9).launcherId!]!.order).toBeUndefined();
+    const hazards = report.hazards.filter(h => h.kind === "input_order");
+    expect(hazards).toEqual([expect.objectContaining({
+      at: { dimension: "minecraft:overworld", pos: [5, 0, 5] },
+      related: [[4, 0, 5], [6, 0, 5], [5, 0, 4]].map(pos => expect.objectContaining({ pos })),
+    })]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

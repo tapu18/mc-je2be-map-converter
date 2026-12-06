@@ -1,13 +1,13 @@
 import { world } from "@minecraft/server";
 import { deserializeCommandIR } from "../../core/src/command/ir-codec.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
-import type { RuntimeChain, RuntimeChainBlock } from "../../core/src/runtime/command-chain.ts";
+import type { ChainOrder, RuntimeChain, RuntimeChainBlock } from "../../core/src/runtime/command-chain.ts";
 import type { ExecutionContext, Position, Rotation } from "../../core/src/runtime/context.ts";
 import type { CommandResult } from "../../core/src/runtime/index.ts";
 import { bedrockDimension, type RuntimeSession } from "./host.ts";
 
 type LoadedBlock = Omit<RuntimeChainBlock, "command"> & { ir?: CommandIR };
-type LoadedChain = { dimension: string; blocks: LoadedBlock[]; commands: ReadonlyMap<string, string>; deferred: boolean };
+type LoadedChain = { dimension: string; blocks: LoadedBlock[]; commands: ReadonlyMap<string, string>; deferred: boolean; order?: ChainOrder };
 
 const rotations: Record<RuntimeChainBlock["facing"], Rotation> = {
   south: [0, 0], west: [90, 0], north: [180, 0], east: [-90, 0], up: [0, -90], down: [0, 90],
@@ -21,7 +21,7 @@ export function loadChains(data: Record<string, RuntimeChain> | undefined): Map<
       if (!decoded.ok) throw Error(`chain ${id}: ${decoded.diagnostic}`);
       return {...block, ir: decoded.document.ir};
     });
-    return [id, {dimension: chain.dimension, blocks, commands: new Map(chain.nativeCommands), deferred: chain.deferred === true}];
+    return [id, {dimension: chain.dimension, blocks, commands: new Map(chain.nativeCommands), deferred: chain.deferred === true, ...(chain.order ? {order: chain.order} : {})}];
   }));
 }
 
