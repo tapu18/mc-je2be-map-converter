@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { paths } from "./paths.ts";
-import { CommandParser, toCommandIR, rewriteNativeCommand, rewriteRuntimeNative, MappingLookup, type CommandTreeNode } from "@je2be/core";
+import { CommandParser, compileMacroTemplate, macroStaticBlocks, toCommandIR, rewriteNativeCommand, rewriteRuntimeNative, runtimeBlockTable, MappingLookup, type CommandTreeNode, type MappingTables } from "@je2be/core";
+import { loadBlockDefaults } from "../../converter/src/block-defaults.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const mappings = new MappingLookup({schemaVersion: 1, source: {
@@ -47,4 +48,35 @@ it.each(["team add foo", "bossbar add test:bar \"bar\"", "particle minecraft:fla
   expect(rewriteRuntimeNative(parse(source), source)).toMatchObject({status: "unsupported", issues: [
     {severity: "unsupported", message: expect.stringMatching(/未対応|対応表が必要/)},
   ]});
+});
+
+// #692: a concrete macro setblock rewrites with only the rows of the blocks the template names outside its holes.
+it("rewrites macro block placements with the rows collected at conversion", () => {
+  const full = new MappingLookup(JSON.parse(readFileSync(paths.mappings, "utf8")) as MappingTables);
+  const blockDefaults = loadBlockDefaults(paths.blocksReport);
+  const template = (line: string) => {
+    const result = compileMacroTemplate(parser, line, "26.3");
+    if (!result.ok) throw Error(result.reason);
+    return result.ir;
+  };
+  const templates = [
+    "$setblock $(x) $(y) $(z) minecraft:gold_block",
+    "$fill $(from) $(to) minecraft:oak_stairs[facing=east]",
+    "$execute if block ~ ~ ~ minecraft:stone run setblock $(x) 0 0 minecraft:dirt",
+  ];
+  expect(templates.map(line => macroStaticBlocks(template(line)))).toEqual([
+    ["minecraft:gold_block"], ["minecraft:oak_stairs"], ["minecraft:dirt"],
+  ]);
+  const table = runtimeBlockTable(templates.flatMap(line => macroStaticBlocks(template(line))), full, blockDefaults);
+  expect(Object.keys(table.defaults)).toEqual(["minecraft:oak_stairs"]);
+  for (const source of ["setblock 61 -57 23 minecraft:gold_block", "fill 0 0 0 1 1 1 minecraft:oak_stairs[facing=east]"]) {
+    const rewritten = rewriteRuntimeNative(parse(source), source, table);
+    expect(rewritten).toEqual(rewriteNativeCommand(source, {parser, mappings: full, blockDefaults}));
+    expect(rewritten.status).not.toBe("unsupported");
+  }
+  // Only the execute condition names stone, so it was not collected and still fails with a reason.
+  expect(rewriteRuntimeNative(parse("setblock 0 0 0 minecraft:stone"), "setblock 0 0 0 minecraft:stone", table))
+    .toMatchObject({status: "unsupported"});
+  expect(rewriteRuntimeNative(parse("setblock 0 0 0 minecraft:gold_block"), "setblock 0 0 0 minecraft:gold_block"))
+    .toMatchObject({status: "unsupported", issues: [{message: expect.stringContaining("対応表が必要")}]});
 });

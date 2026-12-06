@@ -1,6 +1,7 @@
 import type { ObjectiveData, PlacedEntity } from "./types.ts";
 import type { RuntimeChain } from "../../core/src/runtime/command-chain.ts";
 import type { BlockReadMappings } from "../../core/src/mappings/mappings.ts";
+import type { RuntimeBlockTable } from "../../core/src/command/runtime-native.ts";
 export const objectives: ObjectiveData;
 export const entities: PlacedEntity[];
 export const nativeCommands: [string, string][] | undefined;
@@ -8,3 +9,4 @@ export const chains: Record<string, RuntimeChain> | undefined;
 export const itemIds: [string, string][] | undefined;
 export const lecternIds: [string, string][] | undefined;
 export const blockStates: BlockReadMappings | undefined;
+export const macroBlocks: RuntimeBlockTable | undefined;
