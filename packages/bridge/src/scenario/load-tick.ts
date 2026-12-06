@@ -115,7 +115,9 @@ function report(storage) {
 
 const ACTIONS_SNAPSHOT = "JE2BE_ACTIONS ";
 const ACTION_NAMESPACE = "je2be_scenario";
-type RuntimeStep = { run: string } | { ticks: number };
+const ACTIONS_RESTART = "JE2BE_ACTIONS_RESTART ";
+const STEP_PROPERTY = "je2be_scenario:step";
+type RuntimeStep = { run: string } | { ticks: number } | { restart: true };
 
 /**
  * BE has no RCON-equivalent way to run Java commands through the runtime. Each `run` action becomes a
@@ -126,9 +128,13 @@ export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: 
   const log: string[] = [];
   const steps: RuntimeStep[] = scenario.actions.map((action, index) => {
     if ("run" in action) return {run: `${ACTION_NAMESPACE}:action/${index}`};
-    if ("ticks" in action) return action;
-    throw Error(`${scenario.id}: bedrockRuntime "actions" supports only run and ticks`);
+    if ("ticks" in action || "restart" in action) return action;
+    throw Error(`${scenario.id}: bedrockRuntime "actions" supports only run, ticks and restart`);
   });
+  const restarts = steps.some(step => "restart" in step);
+  if (restarts && (scenario.players?.length || scenario.loadedDimensions?.length)) {
+    throw Error(`${scenario.id}: restart cannot be combined with players or loadedDimensions`);
+  }
   const functions = Object.fromEntries(scenario.actions.flatMap((action, index) =>
     "run" in action ? [[`${ACTION_NAMESPACE}:action/${index}`, [action.run]]] : []));
   const grammar = javaGrammarSources().find(source => source.version === javaVersion);
@@ -146,7 +152,7 @@ export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: 
     writeFileSync(join(scripts, "runtime.js"), readFileSync(main));
     writeFileSync(main, `
 import { system, world } from "@minecraft/server";
-import { session } from "./runtime.js";
+import { commitState, session } from "./runtime.js";
 const steps = ${JSON.stringify(steps)};
 const call = id => {
   const source = "function " + id;
@@ -154,8 +160,11 @@ const call = id => {
     {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id, tag: false}},
   ]}};
 };
-let step = 0, due;
+// A restart resumes after the restart step that was saved with the world (read once the world has loaded).
+let step, due;
 let playersReady = ${!scenario.players?.length && !scenario.loadedDimensions?.length};
+// After a restart, run nothing until the observed area is loaded again, so selectors see its entities.
+let areaReady;
 system.afterEvents.scriptEventReceive.subscribe(event => {
   if (event.id === "je2be_scenario:players_ready") playersReady = true;
 });
@@ -163,6 +172,19 @@ const unsupported = [];
 const probe = system.runInterval(() => {
   if (!session) return;
   if (!playersReady) return;
+  if (step === undefined) {
+    step = world.getDynamicProperty(${JSON.stringify(STEP_PROPERTY)}) ?? 0;
+    areaReady = false;
+  }
+  if (!areaReady) {
+    const overworld = world.getDimension("overworld");
+    try {
+      if ([[0, 0], [63, 0], [0, 63], [63, 63]].some(([x, z]) => !overworld.getBlock({x, y: -61, z}))) return;
+    } catch {
+      return;
+    }
+    areaReady = true;
+  }
   // schedule.tick advances only in the runtime's tick, so this is the gap after that tick in either callback order.
   const tick = session.state.schedule.tick;
   try {
@@ -172,6 +194,16 @@ const probe = system.runInterval(() => {
         due ??= tick + current.ticks;
         if (tick < due) return;
         due = undefined;
+      } else if ("restart" in current) {
+        // Commit what this gap changed, then stop the runtime so no tick runs between this point and the save:
+        // Java saves with its ticks frozen. The bridge stops and restarts BDS on the restart line.
+        system.clearRun(probe);
+        session.syncScores();
+        commitState({get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)}, session.state);
+        world.setDynamicProperty(${JSON.stringify(STEP_PROPERTY)}, step + 1);
+        session.recordScoreTick = () => { throw Error("scenario restart"); };
+        console.warn(${JSON.stringify(ACTIONS_RESTART)} + JSON.stringify({step, unsupported}));
+        return;
       } else {
         const warned = session.unsupportedLines.size;
         const result = session.execute(call(current.run));
@@ -201,7 +233,7 @@ const probe = system.runInterval(() => {
   }
 }, 1);
 `);
-    const bds = await BedrockServer.start({
+    let bds = await BedrockServer.start({
       world: converted.world,
       worldSettings: "preserve",
       ...(playerPack && {behaviorPacks: [playerPack], betaApis: true}),
@@ -224,7 +256,16 @@ const probe = system.runInterval(() => {
         const ready = await bds.exec("scriptevent je2be_scenario:players_ready ready");
         if (!ready.ok) throw Error(`bedrock runtime players ready: ${ready.error}`);
       }
-      const line = await bds.waitForLog(l => l.includes(ACTIONS_SNAPSHOT), 60_000, "actions snapshot");
+      const unsupportedBefore: string[] = [];
+      const earlierLogs: string[] = [];
+      let line = await bds.waitForLog(l => l.includes(ACTIONS_SNAPSHOT) || l.includes(ACTIONS_RESTART), 60_000, "actions snapshot");
+      while (line.includes(ACTIONS_RESTART)) {
+        const marker = JSON.parse(line.slice(line.indexOf(ACTIONS_RESTART) + ACTIONS_RESTART.length)) as {step: number; unsupported: string[]};
+        unsupportedBefore.push(...marker.unsupported);
+        earlierLogs.push(...bds.log);
+        bds = await bds.restart();
+        line = await bds.waitForLog(l => l.includes(ACTIONS_SNAPSHOT) || l.includes(ACTIONS_RESTART), 60_000, "actions snapshot after restart");
+      }
       const snapshot = JSON.parse(line.slice(line.indexOf(ACTIONS_SNAPSHOT) + ACTIONS_SNAPSHOT.length),
         (_key, value) => value?.entries && Array.isArray(value.entries) ? new Map(value.entries) : value) as (Snapshot & {unsupported: string[]}) | {error: string};
       if ("error" in snapshot) throw Error(`bedrock runtime actions: ${snapshot.error}\n${log.join("\n")}`);
@@ -233,8 +274,9 @@ const probe = system.runInterval(() => {
       if (scenario.observe.storage) {
         state.storage = Object.fromEntries(Object.entries(snapshot.storage).map(([id, tag]) => [id, tag === undefined ? undefined : nbtToPlain(tag)]));
       }
+      snapshot.unsupported.unshift(...unsupportedBefore);
       if (snapshot.unsupported.length) console.log(`${scenario.id}: BE ランタイムが未対応として失敗した操作\n  ${snapshot.unsupported.map(id => `${id}: ${functions[id]![0]}`).join("\n  ")}`);
-      return {state, log: [...log, ...bds.log, line]};
+      return {state, log: [...log, ...earlierLogs, ...bds.log, line]};
     } finally {
       await bds.stop();
     }

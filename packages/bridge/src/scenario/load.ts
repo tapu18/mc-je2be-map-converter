@@ -28,8 +28,8 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
         throw new Error(`${s.id}: players は重複しないプレイヤー名の配列で書く`);
       }
       if (s.play?.some((a) => "restart" in a) || s.bedrock?.actions?.some((a) => "restart" in a)
-        || (s.actions.some((a) => "restart" in a) && !s.bedrockPending)) {
-        throw new Error(`${s.id}: restart は bedrockPending の actions 専用`);
+        || (s.actions.some((a) => "restart" in a) && !s.bedrockPending && s.bedrockRuntime !== "actions")) {
+        throw new Error(`${s.id}: restart は bedrockPending か bedrockRuntime "actions" の actions 専用`);
       }
       if (s.chainRoute !== undefined && (!s.play || !["native", "runtime"].includes(s.chainRoute))) {
         throw new Error(`${s.id}: chainRoute は play と一緒に native か runtime で書く`);
