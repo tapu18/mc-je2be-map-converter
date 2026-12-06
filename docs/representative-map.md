@@ -316,8 +316,8 @@ BDS の trigger 入力は未実行で、代わりのスコア書き込みはし�
 | blocks: 橋・通路・段階更新 | #691 で、床レバーの条件が Geyser 表の `open_bit` の反転で曖昧になり、リピートが橋を出さなかった原因を直した。扉を手で開けると橋・引っ込み・通路が Java と同じに動く。残る原因は clues で扉が開かないこと（#695） |
 | progress: マクロで置く目印・開通 | #692 で、具体化した目印の `setblock` を変換時に集めた対応行で BE に委譲し、全28点が一致した（3回実測）。旧受け持ち #452・#470・#509 |
 | circuits: 正しい入力での開門・退出 | #691 のレバー条件の修正で門が開き、`exit` が一致した（3回実測）。#693 で `signal-right`・`repeated` の残る差分がカウンタの絶対値だけと確かめ、全56点を一致に移した。旧受け持ち #470 |
-| entities: marker の種類 | `je2be:marker` と `minecraft:marker` を照合が別の種類として数える（#694） |
-| entities: 装備・鍵と後続の進行 | #690 で、nbt= 付きセレクタの `kill` をランタイムで実行し、3部屋の `ready`〜`repeated` と `exit` が一致した。残る `prepared`・`routed`・`inspected` の差分は marker の種類だけ（#694）。実機テストは9回中1回基準の検査に失敗し、BE だけで落ちる兜のアイテムとの関係を #709 で調べる。旧受け持ち #459・#460・#500・#513・#671 |
+| entities: marker の種類 | #694 で、BDS の観測の型 ID を core の `javaEntityType` で Java の ID にそろえ（`je2be:marker`→`minecraft:marker` など）、3部屋の `prepared`・`routed`・`inspected` が一致した。全41点が一致（3回実測） |
+| entities: 装備・鍵と後続の進行 | #690 で、nbt= 付きセレクタの `kill` をランタイムで実行し、3部屋の `ready`〜`repeated` と `exit` が一致した。残っていた `prepared`・`routed`・`inspected` の差分は marker の種類だけで、#694 で一致した。実機テストは9回中1回基準の検査に失敗し、BE だけで落ちる兜のアイテムとの関係を #709 で調べる。旧受け持ち #459・#460・#500・#513・#671 |
 | circuits: 動作中のカウンタの絶対値 | BDS は観測中も tick が進むため Java より多く、実行ごとに変わる（#406、#693）。`powered` 以降の観測点で `Checkpoint.known` に入れ、差分として数えない。リピート中の増加と停止後に増えないことは両版の実機 assertion が検査する |
 
 機能の PR で一致点が増えたら、**同じ PR で基準を更新する**。

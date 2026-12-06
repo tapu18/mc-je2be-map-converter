@@ -1,4 +1,4 @@
-import { isDisplayType } from "@je2be/core";
+import { javaEntityType } from "@je2be/core";
 // 両エディションの観測結果を、比較できる同じ形（NormalizedState）にそろえる。サーバーに依存しない純粋な関数。
 import type { EntityPose, NormalizedState, Observe } from "./types.ts";
 
@@ -128,12 +128,8 @@ export function normalizeJava(
   return out;
 }
 
-function javaEntityType(e: RawEntity): RawEntity {
-  const type = isDisplayType(e.type) ? e.type.replace("je2be:", "minecraft:") : e.type === "minecraft:villager_v2" ? "minecraft:villager"
-    : e.type === "minecraft:zombie_villager_v2" ? "minecraft:zombie_villager"
-      : e.type === "minecraft:ender_crystal" ? "minecraft:end_crystal" : e.type;
-  return { ...e, type };
-}
+// BE の型 ID（代替の je2be:marker や別名の ender_crystal など）を Java の ID にそろえる（#694）。
+const javaTyped = (e: RawEntity): RawEntity => ({ ...e, type: javaEntityType(e.type) });
 
 export function normalizeBedrock(
   observe: Observe,
@@ -153,7 +149,7 @@ export function normalizeBedrock(
       }),
     );
   }
-  const entities = (raw.entities ?? []).map(javaEntityType);
+  const entities = (raw.entities ?? []).map(javaTyped);
   if (observe.entityTags) out.entities = normalizeEntities(entities, observe);
   if (observe.entityDetails) out.entityDetails = normalizeEntityDetails(entities, observe);
   if (observe.entityPoses) out.entityPoses = normalizePoses(entities, observe.entityPoses);
