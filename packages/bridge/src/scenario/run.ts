@@ -49,13 +49,15 @@ export async function javaAction(java: JavaServer, a: Action, log: string[], inp
   if ("input" in a) {
     if (!inputs) throw new ScenarioError("input is only supported in play");
     // RCON has no player source. Run as and at the player; store success sees the command's own failures too.
+    await java.exec(`data remove storage ${INPUT_STORAGE} ok`);
     const command = `execute store success storage ${INPUT_STORAGE} ok byte 1 as ${a.input.player} at @s run ${a.input.command}`;
     const res = await java.exec(command);
     const read = await java.exec(`data get storage ${INPUT_STORAGE} ok`);
     log.push(`> ${command}\n${res}\n${read}`);
     const ok = /: ([01])b$/.exec(read.trim());
-    if (!ok) throw new ScenarioError(`java: input ${a.input.command}: ${res} / ${read}`);
-    inputs.push(ok[1] === "1");
+    // A command Java cannot parse never runs, so nothing is stored. The player's input fails the same way.
+    if (!ok && !JAVA_ERROR.test(res)) throw new ScenarioError(`java: input ${a.input.command}: ${res} / ${read}`);
+    inputs.push(ok?.[1] === "1");
   } else if ("run" in a) {
     const res = await java.exec(a.run);
     log.push(`> ${a.run}\n${res}`);
