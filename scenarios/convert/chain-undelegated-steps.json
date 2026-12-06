@@ -1,0 +1,43 @@
+{
+  "description": "コマンドブロックのチェーンで、ランタイム・BE のどちらでも実行できない命令（数と速度を指定した particle、execute on attacker）や、呼び出す関数のマクロ命令があっても、チェーン全体を不変換にせず、その命令だけを失敗として扱い残りを実行する（#747）。x=2 は関数呼び出し（関数内に未委譲の particle、未対応の execute on、マクロの setblock）、x=6 は途中に未委譲の particle があるチェーン",
+  "setup": [
+    "scoreboard objectives add cb dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "t:effects": [
+        "particle minecraft:end_rod ~ ~ ~ 0 0 0 0.1 10",
+        "execute on attacker run scoreboard players add #attacker cb 1",
+        "scoreboard players set #fn cb 1",
+        "function t:macro {z:5}",
+        "scoreboard players set #fn_end cb 1"
+      ],
+      "t:macro": [
+        "$setblock 5 -60 $(z) minecraft:gold_block",
+        "scoreboard players set #macro cb 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [2, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function t:effects" },
+        { "pos": [2, -58, 3], "kind": "chain", "facing": "south", "command": "scoreboard players set #after_fn cb 1" },
+        { "pos": [6, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "scoreboard players set #b1 cb 1" },
+        { "pos": [6, -58, 3], "kind": "chain", "facing": "south", "command": "particle minecraft:end_rod ~ ~ ~ 0 0 0 0.1 10" },
+        { "pos": [6, -58, 4], "kind": "chain", "facing": "south", "command": "scoreboard players set #b2 cb 1" }
+      ]
+    }
+  ],
+  "play": [
+    { "run": "setblock 2 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 6 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": ["cb"],
+    "blocks": [{ "from": [5, -60, 5], "to": [5, -60, 5] }]
+  },
+  "requiredObservations": ["scores.cb"]
+}

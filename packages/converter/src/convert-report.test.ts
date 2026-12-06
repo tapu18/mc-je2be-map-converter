@@ -3,7 +3,7 @@ import { initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState,
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, isJapanese, renderMarkdownReport, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
-import { deferredSuccess, delegatedResult, sharedStateReason } from "./command-chains.ts";
+import { deferredMacro, deferredSuccess, delegatedResult, sharedStateReason } from "./command-chains.ts";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 /** 文字列リテラルの中身。テンプレートの ${…} は代表の値に置き換える。 */
@@ -83,6 +83,10 @@ const report: ConvertReport = {
       { head: { dimension: "minecraft:overworld", pos: [30, 64, 3] }, blocks: [[30, 64, 3]], status: "runtime", launcherId: "c2", deferred: true, reason: deferredSuccess },
       { head: { dimension: "minecraft:overworld", pos: [32, 64, 3] }, blocks: [[32, 64, 3]], status: "runtime", launcherId: "c3", deferred: true, reason: sharedStateReason({ dimension: "minecraft:overworld", pos: [30, 64, 3] }, "score s") },
       { head: { dimension: "minecraft:overworld", pos: [34, 64, 3] }, blocks: [[34, 64, 3]], status: "unsupported", reason: delegatedResult },
+      { head: { dimension: "minecraft:overworld", pos: [40, 64, 3] }, blocks: [[40, 64, 3], [40, 64, 4]], status: "runtime", launcherId: "c4",
+        reason: "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
+        skipped: [{ at: { dimension: "minecraft:overworld", pos: [40, 64, 4] }, reason: "ランタイム実行・BE への委譲ともに未対応: particle" }] },
+      { head: { dimension: "minecraft:overworld", pos: [42, 64, 3] }, blocks: [[42, 64, 3]], status: "runtime", launcherId: "c5", deferred: true, reason: deferredMacro },
     ],
     hazards: [
       { kind: "runtime_success_read", at: { dimension: "minecraft:overworld", pos: [21, 64, 3] }, related: [{ dimension: "minecraft:overworld", pos: [20, 64, 3], command: "say a" }], reason: "比較器が、tick の最後にランタイムで実行するチェーンの先頭を読む。BE では先頭が失敗を返すため、比較器は点灯しない" },
@@ -101,7 +105,7 @@ describe("Markdown のレポート", () => {
   it("全項目に警告コードが付き、分類できないものがない", () => {
     expect(warnings.map(w => w.code)).not.toContain("UNCLASSIFIED");
     expect(warnings.map(w => w.code).sort()).toEqual([
-      "CHAIN_DELEGATED_RESULT", "CHAIN_ENTITY_NBT", "CHAIN_REPEAT_CHUNK_ORDER", "CHAIN_RUNTIME", "CHAIN_RUNTIME_DEFERRED", "CHAIN_RUNTIME_DEFERRED_SHARED", "CHAIN_RUNTIME_DEFERRED_SUCCESS", "CHAIN_SHARED_STATE", "CHAIN_SUCCESS_READ", "CMD_INVALID", "CMD_NOT_NATIVE", "CMD_NOT_NATIVE", "CMD_WRITES_COMMAND_BLOCK", "DP_FUNCTION_DIRECTORY", "DP_MACRO_SHAPE", "DP_OMITTED", "DP_PARSE_FAILED", "DP_TAG_JSON",
+      "CHAIN_BLOCK_SKIPPED", "CHAIN_DELEGATED_RESULT", "CHAIN_ENTITY_NBT", "CHAIN_REPEAT_CHUNK_ORDER", "CHAIN_RUNTIME", "CHAIN_RUNTIME", "CHAIN_RUNTIME_DEFERRED", "CHAIN_RUNTIME_DEFERRED_MACRO", "CHAIN_RUNTIME_DEFERRED_SHARED", "CHAIN_RUNTIME_DEFERRED_SUCCESS", "CHAIN_SHARED_STATE", "CHAIN_SUCCESS_READ", "CMD_INVALID", "CMD_NOT_NATIVE", "CMD_NOT_NATIVE", "CMD_WRITES_COMMAND_BLOCK", "DP_FUNCTION_DIRECTORY", "DP_MACRO_SHAPE", "DP_OMITTED", "DP_PARSE_FAILED", "DP_TAG_JSON",
       "ENTITY_FIELD_NOT_RESTORED", "ENTITY_JAVA_ONLY", "SCORE_ENTITY_MISSING", "STORAGE_UNREADABLE",
     ]);
     // ランタイムで動くチェーンのブロックの書き換えの結果は要対応にしない。
@@ -130,6 +134,14 @@ describe("Markdown のレポート", () => {
     expect(md).toContain("CHAIN_REPEAT_CHUNK_ORDER");
   });
 
+  it("ランタイムのチェーンで実行できないブロックを要対応として示す（#747）", () => {
+    expect(warnings.find(w => w.code === "CHAIN_BLOCK_SKIPPED")).toMatchObject({
+      severity: "action", where: "minecraft:overworld (40, 64, 3) から 2 個のチェーン（該当: minecraft:overworld (40, 64, 4)）",
+      detail: "ランタイム実行・BE への委譲ともに未対応: particle",
+    });
+    expect(warnings.find(w => w.code === "CHAIN_RUNTIME_DEFERRED_MACRO")).toMatchObject({ severity: "info" });
+  });
+
   it("英語の内部の理由をそのまま出さない", () => {
     for (const english of ["command parse failed", "macro hole", "invalid tag JSON", "unsupported entity NBT", "writing entity NBT", "storage value is not a compound"]) {
       expect(md).not.toContain(english);
@@ -140,7 +152,7 @@ describe("Markdown のレポート", () => {
   it("概要に版・範囲・件数を書き、警告がないことを保証と書かない", () => {
     expect(md).toContain("入力の版: DataVersion 4790");
     expect(md).toContain("変換器の版: git test（地形変換器 Chunker 1.21.0、ID の対応表 Java 26.3）");
-    expect(md).toMatch(/要対応: 10 件、注意: 7 件、情報: 5 件/);
+    expect(md).toMatch(/要対応: 11 件、注意: 7 件、情報: 7 件/);
     expect(md).toContain("### 検査していない範囲");
     expect(md).toContain("ランタイムで実行するチェーンの BE 上の動作");
     expect(md).toContain("保証するものではありません");

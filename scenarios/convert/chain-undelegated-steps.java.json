@@ -1,0 +1,18 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "cb": {
+        "#after_fn": 1,
+        "#b1": 1,
+        "#fn_end": 1,
+        "#b2": 1,
+        "#macro": 1,
+        "#fn": 1
+      }
+    },
+    "blocks": {
+      "5,-60,5": "minecraft:gold_block"
+    }
+  }
+}
