@@ -6,6 +6,7 @@
   "datapack": {
     "functions": {}
   },
+  "bedrockRuntime": "actions",
   "actions": [
     {
       "run": "execute as @e[type=armor_stand,tag=anchor,limit=1] at @s anchored feet positioned ^ ^ ^1 run setblock ~ ~ ~ minecraft:gold_block"
@@ -30,5 +31,7 @@
       }
     ]
   },
-  "bedrockPending": "M2 のデータパック実行が未実装"
+  "requiredObservations": [
+    "blocks"
+  ]
 }

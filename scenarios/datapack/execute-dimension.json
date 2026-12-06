@@ -6,6 +6,10 @@
   "datapack": {
     "functions": {}
   },
+  "bedrockRuntime": "actions",
+  "loadedDimensions": [
+    "nether"
+  ],
   "actions": [
     {
       "run": "execute in minecraft:the_nether run forceload add 8 8"
@@ -28,5 +32,7 @@
       "m2:probe"
     ]
   },
-  "bedrockPending": "M2 のデータパック実行が未実装"
+  "requiredObservations": [
+    "storage.m2:probe"
+  ]
 }
