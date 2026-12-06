@@ -51,6 +51,7 @@
       ]
     }
   },
+  "bedrockRuntime": "actions",
   "actions": [
     {
       "run": "function m2:selector/probe"
@@ -61,5 +62,11 @@
       "result"
     ]
   },
-  "bedrockPending": "M2 のデータパック実行とセレクタ評価が未実装"
+  "requiredObservations": [
+    "scores.result"
+  ],
+  "knownDiffs": {
+    "scores.result.#team": "保存済みチームの所属が BE に移らず、BDS ホストがエンティティの team を返さないため team=red が一致しない。#758",
+    "scores.result.#no_team": "#team と同じ原因で team=!red が全員に一致する。#758"
+  }
 }

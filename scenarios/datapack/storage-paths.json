@@ -10,6 +10,7 @@
       ]
     }
   },
+  "bedrockRuntime": "actions",
   "actions": [
     {
       "run": "data modify storage m2:probe list prepend value {id:0,v:5}"
@@ -38,5 +39,7 @@
       "m2:probe"
     ]
   },
-  "bedrockPending": "M2 のデータパック実行が未実装"
+  "requiredObservations": [
+    "storage.m2:probe"
+  ]
 }
