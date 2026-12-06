@@ -61,5 +61,8 @@
       "timing"
     ]
   },
-  "bedrockPending": "M2 のデータパック実行が未実装"
+  "bedrockRuntime": "actions",
+  "knownDiffs": {
+    "scores.timing.#elapsed": "BE のランタイムで time query gametime を store すると値でなく 1 が入り、#start と #fire がどちらも 1 になる（#737）。直っても、保存・再起動の間に世界だけが tick を進めるため揺れる見込み"
+  }
 }
