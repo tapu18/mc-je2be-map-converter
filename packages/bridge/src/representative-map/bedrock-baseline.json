@@ -179,7 +179,10 @@
       "entrance",
       "room-1-initial",
       "room-1-early",
+      "room-1-prepared",
+      "room-1-routed",
       "room-1-reset",
+      "room-1-inspected",
       "room-1-ready",
       "room-1-wrong-count",
       "room-1-before-wrong-item",
@@ -189,7 +192,10 @@
       "room-1-repeated",
       "room-2-initial",
       "room-2-early",
+      "room-2-prepared",
+      "room-2-routed",
       "room-2-reset",
+      "room-2-inspected",
       "room-2-ready",
       "room-2-wrong-count",
       "room-2-before-wrong-item",
@@ -199,7 +205,10 @@
       "room-2-repeated",
       "room-3-initial",
       "room-3-early",
+      "room-3-prepared",
+      "room-3-routed",
       "room-3-reset",
+      "room-3-inspected",
       "room-3-ready",
       "room-3-wrong-count",
       "room-3-before-wrong-item",
@@ -209,34 +218,6 @@
       "room-3-repeated",
       "exit"
     ],
-    "unmatched": {
-      "room-1-prepared": [
-        694
-      ],
-      "room-1-routed": [
-        694
-      ],
-      "room-1-inspected": [
-        694
-      ],
-      "room-2-prepared": [
-        694
-      ],
-      "room-2-routed": [
-        694
-      ],
-      "room-2-inspected": [
-        694
-      ],
-      "room-3-prepared": [
-        694
-      ],
-      "room-3-routed": [
-        694
-      ],
-      "room-3-inspected": [
-        694
-      ]
-    }
+    "unmatched": {}
   }
 }
