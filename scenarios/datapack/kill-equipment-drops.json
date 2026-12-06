@@ -1,0 +1,41 @@
+{
+  "description": "装備付きの防具立てを kill したときに落ちるもの（#709）。保存済みと召喚した防具立てを、BE へ委譲する kill・ランタイムで選ぶ kill（nbt=）・execute as … run kill @s で消し、落ちたアイテムと残る防具立てを数える。BDS 1.26.66.1 の kill は装備だけを落とす（防具立て自体は落とさない）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add kill_drops dummy",
+    "summon armor_stand 8.5 -60 8.5 {Tags:[\"saved_gear\"],equipment:{head:{id:\"minecraft:iron_helmet\",count:1},mainhand:{id:\"minecraft:stick\",count:1}}}",
+    "summon armor_stand 12.5 -60 8.5 {Tags:[\"saved_bare\"]}",
+    "summon armor_stand 40.5 -60 40.5 {Tags:[\"keep\"],NoGravity:1b,equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}"
+  ],
+  "actions": [
+    { "run": "summon armor_stand 16.5 -60 8.5 {Tags:[\"delegated\"],equipment:{head:{id:\"minecraft:golden_helmet\",count:1},chest:{id:\"minecraft:iron_chestplate\",count:1}}}" },
+    { "run": "summon armor_stand 20.5 -60 8.5 {Tags:[\"runtime\"],NoGravity:1b,equipment:{head:{id:\"minecraft:diamond_helmet\",count:1},offhand:{id:\"minecraft:shield\",count:1}}}" },
+    { "run": "summon armor_stand 24.5 -60 8.5 {Tags:[\"self\"],equipment:{feet:{id:\"minecraft:golden_boots\",count:1}}}" },
+    { "ticks": 2 },
+    { "run": "execute store result score #saved_gear kill_drops run kill @e[type=armor_stand,tag=saved_gear]" },
+    { "run": "execute store result score #saved_bare kill_drops run kill @e[type=armor_stand,tag=saved_bare]" },
+    { "run": "execute store result score #delegated kill_drops run kill @e[type=armor_stand,tag=delegated]" },
+    { "run": "execute store result score #runtime kill_drops run kill @e[type=armor_stand,tag=runtime,nbt={NoGravity:1b}]" },
+    { "run": "execute as @e[type=armor_stand,tag=self] run kill @s" },
+    { "ticks": 10 },
+    { "run": "execute store result score #items kill_drops if entity @e[type=item]" },
+    { "run": "execute store result score #stands kill_drops if entity @e[type=armor_stand]" },
+    { "run": "execute store result score #keep kill_drops if entity @e[type=armor_stand,tag=keep]" }
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": ["kill_drops"]
+  },
+  "requiredObservations": [
+    "scores.kill_drops.#saved_gear",
+    "scores.kill_drops.#saved_bare",
+    "scores.kill_drops.#delegated",
+    "scores.kill_drops.#runtime",
+    "scores.kill_drops.#items",
+    "scores.kill_drops.#stands",
+    "scores.kill_drops.#keep"
+  ]
+}
