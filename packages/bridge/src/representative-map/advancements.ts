@@ -1,6 +1,7 @@
 import type { BedrockServer } from "../bedrock.ts";
 import { waitBedrockTicks } from "../poc-kit.ts";
 import { simulatedInput } from "../simulated-player.ts";
+import { probe } from "../runtime-probe.ts";
 import { observeJavaPlayers } from "../scenario/players.ts";
 import { javaAction, javaTicks } from "../scenario/run.ts";
 import type { Vec3, ScenarioDatapack } from "../scenario/types.ts";
@@ -58,8 +59,11 @@ const functions: ScenarioDatapack["functions"] = {
     "scoreboard players set stage repr_stage 5",
   ],
 };
+// After the target click, BE grants the click advancement as a client would; Carpet's fake player does not on Java.
+const clicked = new Set(["interaction", "interaction-cleared", "attack", "attack-cleared", "completed-repeat", "exit"]);
 const checkpoint = (id: string): Checkpoint => ({
   id, observe: {scores: ["repr_stage", objective], blocks: [advancementGate, top, gold].map(from => ({from}))},
+  ...clicked.has(id) ? {known: {[`scores.${objective}.click`]: "Carpet の偽プレイヤーは player_interacted_with_entity を発火しない。BE は帰属付き入力で発火する (#409/#732)"}} : {},
   // player_interacted_with_entity is optional: Carpet bypasses its trigger (#409 PM decision).
   required: ["scores.repr_stage.stage", ...holders.filter(h => h !== "click").map(h => `scores.${objective}.${h}`), ...[advancementGate, top, gold].map(p => `blocks.${p.join(",")}`)],
 });
@@ -96,11 +100,15 @@ const click = (attack = false, other = false): Section["steps"][number] => ({inp
     await java.exec(`player ${bot} look at ${other ? 19.5 : 14.5} -56 36.5`);
     await java.exec(`player ${bot} ${attack ? "attack" : "use"} once`); await javaTicks(java, 4);
   },
-  // The converted interaction (#491) receives the GameTest player's entity use / attack.
+  // The converted interaction (#491) receives the GameTest player's entity use / attack. GameTest's right-click
+  // does not fire playerInteractWithEntity (#490), so the attributed click is injected into the runtime's
+  // event boundary as decided in #409; the normal client's delivery is checked in #421.
   bedrock: async bds => {
-    const x = other ? 19.5 : 14.5;
+    const x = other ? 19.5 : 14.5, tag = other ? "repr_adv_control" : "repr_adv_target";
     await bedrockRun(bds, `tp ${bot} ${x} -57 34.5 facing ${x} -56 36.5`);
-    await simulatedInput(bds, {op: attack ? "attack" : "interact", name: bot, tag: other ? "repr_adv_control" : "repr_adv_target"});
+    const accepted = await simulatedInput(bds, {op: attack ? "attack" : "interact", name: bot, tag});
+    if (accepted !== true) throw new Error(`GameTest ${attack ? "attack" : "interact"} on ${tag} was not accepted`);
+    if (!attack) await probe(bds, "interact", {name: bot, tag});
     await waitBedrockTicks(bds, 4);
   },
 }});

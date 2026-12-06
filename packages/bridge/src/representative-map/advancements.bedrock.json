@@ -1,6 +1,6 @@
 {
-  "status": "不一致",
-  "inputPending": "アイテム使用・消費と interaction への攻撃は GameTest のプレイヤーで入力する。GameTest の右クリックは playerInteractWithEntity を発火しない（#490/#491）ため、interaction 以降は #421 の通常クライアント確認へ。",
+  "status": "一致",
+  "inputPending": "アイテム使用・消費と interaction への攻撃は GameTest のプレイヤーで入力する。GameTest の右クリックは playerInteractWithEntity を発火しない（#490/#491）ため、#409 の決定どおり帰属付き入力をランタイムのクリック処理へ注入して検証する（#732）。通常クライアントでの playerInteractWithEntity 到達確認のみ #421 へ引継ぎ。",
   "checkpoints": [
     {
       "id": "initial",
@@ -419,8 +419,8 @@
             "attack": 0,
             "using": 1,
             "inventory": 1,
-            "interaction": 0,
-            "click": 0,
+            "interaction": 1,
+            "click": 1,
             "rewards": 2,
             "flag": 1,
             "consume": 1,
@@ -433,9 +433,9 @@
           "17,-58,31": "minecraft:light_gray_wool"
         }
       },
-      "passed": false,
+      "passed": true,
       "differences": [
-        "scores.repr_adv.interaction"
+        "scores.repr_adv.click"
       ],
       "incomplete": []
     },
@@ -450,8 +450,8 @@
             "attack": 0,
             "using": 1,
             "inventory": 1,
-            "interaction": 0,
-            "click": 0,
+            "interaction": 1,
+            "click": 1,
             "rewards": 2,
             "flag": 1,
             "consume": 1,
@@ -464,9 +464,9 @@
           "17,-58,31": "minecraft:light_gray_wool"
         }
       },
-      "passed": false,
+      "passed": true,
       "differences": [
-        "scores.repr_adv.interaction"
+        "scores.repr_adv.click"
       ],
       "incomplete": []
     },
@@ -475,14 +475,14 @@
       "state": {
         "scores": {
           "repr_stage": {
-            "stage": 5
+            "stage": 6
           },
           "repr_adv": {
             "attack": 1,
             "using": 1,
             "inventory": 1,
-            "interaction": 0,
-            "click": 0,
+            "interaction": 1,
+            "click": 1,
             "rewards": 2,
             "flag": 1,
             "consume": 1,
@@ -490,18 +490,14 @@
           }
         },
         "blocks": {
-          "17,-57,30": "minecraft:iron_block",
-          "17,-56,30": "minecraft:polished_andesite",
-          "17,-58,31": "minecraft:light_gray_wool"
+          "17,-57,30": "minecraft:air",
+          "17,-56,30": "minecraft:air",
+          "17,-58,31": "minecraft:gold_block"
         }
       },
-      "passed": false,
+      "passed": true,
       "differences": [
-        "scores.repr_stage.stage",
-        "scores.repr_adv.interaction",
-        "blocks.17,-56,30",
-        "blocks.17,-57,30",
-        "blocks.17,-58,31"
+        "scores.repr_adv.click"
       ],
       "incomplete": []
     },
@@ -510,14 +506,14 @@
       "state": {
         "scores": {
           "repr_stage": {
-            "stage": 5
+            "stage": 6
           },
           "repr_adv": {
             "attack": 1,
             "using": 1,
             "inventory": 1,
-            "interaction": 0,
-            "click": 0,
+            "interaction": 1,
+            "click": 1,
             "rewards": 2,
             "flag": 1,
             "consume": 1,
@@ -525,18 +521,14 @@
           }
         },
         "blocks": {
-          "17,-57,30": "minecraft:iron_block",
-          "17,-56,30": "minecraft:polished_andesite",
-          "17,-58,31": "minecraft:light_gray_wool"
+          "17,-57,30": "minecraft:air",
+          "17,-56,30": "minecraft:air",
+          "17,-58,31": "minecraft:gold_block"
         }
       },
-      "passed": false,
+      "passed": true,
       "differences": [
-        "scores.repr_stage.stage",
-        "scores.repr_adv.interaction",
-        "blocks.17,-56,30",
-        "blocks.17,-57,30",
-        "blocks.17,-58,31"
+        "scores.repr_adv.click"
       ],
       "incomplete": []
     },
@@ -545,14 +537,14 @@
       "state": {
         "scores": {
           "repr_stage": {
-            "stage": 5
+            "stage": 6
           },
           "repr_adv": {
             "attack": 1,
             "using": 1,
             "inventory": 1,
-            "interaction": 0,
-            "click": 0,
+            "interaction": 1,
+            "click": 1,
             "rewards": 2,
             "flag": 1,
             "consume": 1,
@@ -560,18 +552,14 @@
           }
         },
         "blocks": {
-          "17,-57,30": "minecraft:iron_block",
-          "17,-56,30": "minecraft:polished_andesite",
-          "17,-58,31": "minecraft:light_gray_wool"
+          "17,-57,30": "minecraft:air",
+          "17,-56,30": "minecraft:air",
+          "17,-58,31": "minecraft:gold_block"
         }
       },
-      "passed": false,
+      "passed": true,
       "differences": [
-        "scores.repr_stage.stage",
-        "scores.repr_adv.interaction",
-        "blocks.17,-56,30",
-        "blocks.17,-57,30",
-        "blocks.17,-58,31"
+        "scores.repr_adv.click"
       ],
       "incomplete": []
     },
@@ -580,14 +568,14 @@
       "state": {
         "scores": {
           "repr_stage": {
-            "stage": 5
+            "stage": 6
           },
           "repr_adv": {
             "attack": 1,
             "using": 1,
             "inventory": 1,
-            "interaction": 0,
-            "click": 0,
+            "interaction": 1,
+            "click": 1,
             "rewards": 2,
             "flag": 1,
             "consume": 1,
@@ -595,18 +583,14 @@
           }
         },
         "blocks": {
-          "17,-57,30": "minecraft:iron_block",
-          "17,-56,30": "minecraft:polished_andesite",
-          "17,-58,31": "minecraft:light_gray_wool"
+          "17,-57,30": "minecraft:air",
+          "17,-56,30": "minecraft:air",
+          "17,-58,31": "minecraft:gold_block"
         }
       },
-      "passed": false,
+      "passed": true,
       "differences": [
-        "scores.repr_stage.stage",
-        "scores.repr_adv.interaction",
-        "blocks.17,-56,30",
-        "blocks.17,-57,30",
-        "blocks.17,-58,31"
+        "scores.repr_adv.click"
       ],
       "incomplete": []
     }

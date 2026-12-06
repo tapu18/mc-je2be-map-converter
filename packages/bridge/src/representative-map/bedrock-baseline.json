@@ -233,28 +233,15 @@
       "inventory",
       "using",
       "location",
-      "consume"
+      "consume",
+      "interaction",
+      "interaction-cleared",
+      "attack",
+      "attack-cleared",
+      "completed-repeat",
+      "exit"
     ],
-    "unmatched": {
-      "interaction": [
-        421
-      ],
-      "interaction-cleared": [
-        421
-      ],
-      "attack": [
-        421
-      ],
-      "attack-cleared": [
-        421
-      ],
-      "completed-repeat": [
-        421
-      ],
-      "exit": [
-        421
-      ]
-    }
+    "unmatched": {}
   },
   "click-ui": {
     "matched": [
