@@ -46,21 +46,21 @@ test("representative click UI records trigger locks, player function and actual 
     const bedrock = result.sections[0]!;
     if (!("checkpoints" in bedrock)) throw Error(JSON.stringify(bedrock));
     expect(bedrock.checkpoints.map(c => c.id)).toEqual(checkpoints.map(c => c.id));
-    // The direct function choice runs through the runtime as the GameTest player.
-    // Typed trigger (#724), the form click (#590) and the sign (#589) stay unexecuted.
+    // The direct function choice runs through the runtime as the GameTest player, and the typed
+    // trigger through /je2be:trigger (#724). The form click (#590) and the sign (#589) stay unexecuted.
     const direct = bedrock.checkpoints.find(c => c.id === "direct")!.state.scores!.repr_click!;
     expect({ actor: direct.actor, direct: direct.direct, rewards: direct.rewards }).toEqual({ actor: 1, direct: 3, rewards: 1 });
     assertBedrockBaseline(bedrock);
     if (process.env.JE2BE_RECORD === "1") {
       writeFileSync(new URL("./click-ui.bedrock.json", import.meta.url), JSON.stringify({
-        inputStatus: "一部実行", reason: "関数の選択はランタイムの je2be:run で GameTest のプレイヤーを実行者として再生する。プレイヤー入力の trigger は BE の入口がなく未実行 (#724)、フォームの実選択は #590、看板クリックは #589。",
+        inputStatus: "一部実行", reason: "関数の選択はランタイムの je2be:run で GameTest のプレイヤーを実行者として再生する。チャット経路の trigger は変換後の入口 /je2be:trigger を GameTest のプレイヤー本人の runCommand で実行する (#724)。フォームの実選択は #590、看板クリックは #589。",
         status: bedrock.status,
         initial: bedrock.checkpoints[0]!.state,
         final: bedrock.checkpoints.at(-1)!.state,
         checkpoints: bedrock.checkpoints.map(({ id, comparison }) => ({ id, passed: comparison.passed })),
       }, null, 2) + "\n");
     }
-    console.log(`click-ui: BDS ${bedrock.status}; trigger/sign inputs unexecuted (#724/#589); ${result.elapsedMs} ms`);
+    console.log(`click-ui: BDS ${bedrock.status}; sign input unexecuted (#589); ${result.elapsedMs} ms`);
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }

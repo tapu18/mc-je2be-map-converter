@@ -191,79 +191,32 @@
       "room1-reequipped",
       "room1-used",
       "room1-use-repeat",
-      "room1-restored"
+      "room1-restored",
+      "room1-complete",
+      "room1-repeat",
+      "room2-early",
+      "room2-equipped",
+      "room2-equip-repeat",
+      "room2-reset",
+      "room2-reequipped",
+      "room2-used",
+      "room2-use-repeat",
+      "room2-restored",
+      "room2-complete",
+      "room2-repeat",
+      "room3-early",
+      "room3-equipped",
+      "room3-equip-repeat",
+      "room3-reset",
+      "room3-reequipped",
+      "room3-used",
+      "room3-use-repeat",
+      "room3-restored",
+      "room3-complete",
+      "room3-repeat",
+      "exit"
     ],
-    "unmatched": {
-      "room1-complete": [
-        724
-      ],
-      "room1-repeat": [
-        724
-      ],
-      "room2-early": [
-        724
-      ],
-      "room2-equipped": [
-        724
-      ],
-      "room2-equip-repeat": [
-        724
-      ],
-      "room2-reset": [
-        724
-      ],
-      "room2-reequipped": [
-        724
-      ],
-      "room2-used": [
-        724
-      ],
-      "room2-use-repeat": [
-        724
-      ],
-      "room2-restored": [
-        724
-      ],
-      "room2-complete": [
-        724
-      ],
-      "room2-repeat": [
-        724
-      ],
-      "room3-early": [
-        724
-      ],
-      "room3-equipped": [
-        724
-      ],
-      "room3-equip-repeat": [
-        724
-      ],
-      "room3-reset": [
-        724
-      ],
-      "room3-reequipped": [
-        724
-      ],
-      "room3-used": [
-        724
-      ],
-      "room3-use-repeat": [
-        724
-      ],
-      "room3-restored": [
-        724
-      ],
-      "room3-complete": [
-        724
-      ],
-      "room3-repeat": [
-        724
-      ],
-      "exit": [
-        724
-      ]
-    }
+    "unmatched": {}
   },
   "advancements": {
     "matched": [
@@ -307,31 +260,20 @@
     "matched": [
       "initial",
       "invalid",
-      "locked-after-invalid"
+      "locked-after-invalid",
+      "chat",
+      "chat-repeat",
+      "direct",
+      "direct-repeat"
     ],
     "unmatched": {
-      "chat": [
-        724
-      ],
-      "chat-repeat": [
-        724
-      ],
-      "direct": [
-        724
-      ],
-      "direct-repeat": [
-        724
-      ],
       "sign": [
-        724,
         589
       ],
       "completed-repeat": [
-        724,
         589
       ],
       "exit": [
-        724,
         589
       ]
     }
