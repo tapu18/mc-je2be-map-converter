@@ -206,7 +206,7 @@ M0 の結論（#11、2026-11-15 確定）。根拠は 7章のチェックリス�
   - 同tick内で、ランタイムに回したチェーンとBEコマンドのまま残したチェーンが同じ状態を読み書きする箇所。
   - 同tick内で、チャンクをまたぐ独立したリピートブロック同士が同じ状態を読み書きする箇所。チャンク間の実行順は両エディションとも定まらないため（#18）
   - コマンドブロック自身を書き換えるコマンド（`data modify block` など）。
-  - 実装（#371、`packages/converter/src/chain-hazards.ts`）：`ConvertReport.commands.hazards` に、Java の座標（チェーンから呼んだ関数の中ならその関数の ID も）と理由を出す。レポートの警告コードは `CHAIN_SUCCESS_READ`・`CHAIN_SHARED_STATE`・`CHAIN_REPEAT_CHUNK_ORDER`・`CMD_WRITES_COMMAND_BLOCK`。範囲は次のとおりで、実行時に同じ tick に動くかは確かめない。
+  - 実装（#371、`packages/converter/src/chain-hazards.ts`）：`ConvertReport.commands.hazards` に、Java の座標（チェーンから呼んだ関数の中ならその関数の ID も）と理由を出す。レポートの警告コードは `CHAIN_SUCCESS_READ`・`CHAIN_SHARED_STATE`・`CHAIN_REPEAT_CHUNK_ORDER`・`CMD_WRITES_COMMAND_BLOCK`・`CHAIN_INPUT_ORDER`（#722）。範囲は次のとおりで、実行時に同じ tick に動くかは確かめない。
     - 成否：入力側（JE の `facing` の先）がランタイムのチェーンの2個目以降か、後に回したチェーン（`deferred`）の先頭である比較器と、チェーンの外の条件付きブロック。固体ブロック越しに読む比較器は数えない。
     - 共有状態：スコア（目的、保持者が名前ならその名前）、タグ、storage の読み書き。チェーンから呼ぶ関数もたどる。ブロック・エンティティそのものを介した依存と、データパックの `tick` 関数とチェーンの依存は数えない。
     - 書き換え：`data merge|modify|remove block`・`execute store … block` が、位置が静的に決まりコマンドブロックを指すもの、または `Command`・`auto` などの項目に触れるもの。コマンドブロックを置く `setblock`・`fill`、コマンドブロックの位置を埋める・複製する・上書きする `setblock`・`fill`・`clone`。実行位置を変える `execute` を挟む座標は解決しない。データパックの関数は位置を解決せず、項目と置くブロックだけで判定する。
