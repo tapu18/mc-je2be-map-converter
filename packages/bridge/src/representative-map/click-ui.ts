@@ -1,6 +1,8 @@
+import { waitBedrockTicks } from "../poc-kit.ts";
 import { javaTicks } from "../scenario/run.ts";
 import type { Vec3 } from "../scenario/types.ts";
 import type { Checkpoint, RepresentativeMap, Section } from "./run.ts";
+import { representativeMap as previousMap } from "./advancements.ts";
 
 const bot = "ReprClick";
 const fn = "representative:click_ui";
@@ -25,11 +27,23 @@ const checkpoint = (id: string): Checkpoint => ({
 // Carpet has block use, but no chat GUI. For chat only, replay the selected
 // command as/at the player. This does not test packet delivery or permissions.
 // #415 measures OP permissions; #421 must check the actual chat UI.
+// BDS has the same replay for functions: the converted function runs through the
+// runtime launcher as/at the GameTest player. A typed `trigger` has no BE entry
+// point (#724), and the converted form choice cannot be answered by a
+// GameTest player (#590), so trigger inputs stay unexecuted on BDS. Never
+// manufacture the expected scores with privileged BDS commands.
 const command = (run: string): Section["steps"][number] => ({ input: {
   java: async java => { await java.exec(`execute as ${bot} at @s run ${run}`); await javaTicks(java, 3); },
-  // #416 has not implemented selection dispatch. Leave converted state intact;
-  // do not manufacture the expected scores using privileged BDS commands.
-  bedrock: async () => {},
+  bedrock: async bds => {
+    const call = /^function (\S+)$/.exec(run);
+    if (call) {
+      const launch = `execute as ${bot} at @s run je2be:run ${JSON.stringify(call[1])} ~ ~ ~ ^ ^ ^1 overworld @s`;
+      const result = await bds.exec(launch);
+      // A function ending in a native command reports an unknown outcome (successCount 0); the checkpoints judge it.
+      if (!result.ok) throw new Error(`${launch}: ${JSON.stringify(result)}`);
+    }
+    await waitBedrockTicks(bds, 3);
+  },
 } });
 const useSign: Section["steps"][number] = { input: {
   java: async java => {
@@ -37,7 +51,8 @@ const useSign: Section["steps"][number] = { input: {
     await java.rightClickFakePlayer(bot, [14.5, -56.2, 24.5]);
     await javaTicks(java, 5);
   },
-  bedrock: async () => {}, // No converted sign action / BDS player driver (#416, #421).
+  // Converted sign clicks are not implemented yet (#589); the sign stays a static display.
+  bedrock: async bds => { await waitBedrockTicks(bds, 5); },
 } };
 const selected = (index: number) => command(clickUiChoices[index]!.click_event.command.slice(1));
 const read = (id: string) => ({ checkpoint: checkpoint(id) });
@@ -88,10 +103,13 @@ export const clickUiSection: Section = {
   start: checkpoint("initial"),
   steps: [
     { input: { java: async java => {
-      await java.spawnFakePlayer(bot, [18.5, -57, 26.5]);
+      await java.moveFakePlayer(bot, [18.5, -57, 26.5]);
       await java.exec(`op ${bot}`);
       await java.exec(set("chat", 0));
-    }, bedrock: async () => {} } },
+    }, bedrock: async bds => {
+      const moved = await bds.exec(`tp ${bot} 18.5 -57 26.5`);
+      if (!moved.ok || moved.result?.successCount !== 1) throw new Error(JSON.stringify(moved));
+    } } },
     { button: { pos: [20, -57, 26], facing: "up", label: "Show choices" }, ticks: 3 },
     command("trigger repr_choice set 9"), read("invalid"),
     selected(0), read("locked-after-invalid"),
@@ -106,14 +124,19 @@ export const clickUiSection: Section = {
   finish: checkpoint("exit"),
 };
 
+const setup = [
+  `scoreboard objectives add ${objective} dummy`,
+  "scoreboard objectives add repr_choice trigger",
+  ...holders.map(h => set(h, 0)),
+];
 export const clickUiMap: RepresentativeMap = {
-  carpet: true,
+  carpet: true, players: [bot],
   spawn: [18, -57, 26],
-  setup: [
-    "scoreboard objectives add repr_stage dummy", "scoreboard players set stage repr_stage 6",
-    `scoreboard objectives add ${objective} dummy`,
-    "scoreboard objectives add repr_choice trigger",
-    ...holders.map(h => set(h, 0)),
-  ],
+  setup: ["scoreboard objectives add repr_stage dummy", "scoreboard players set stage repr_stage 6", ...setup],
   sections: [clickUiSection],
+};
+/** All seven sections (#402, #420). */
+export const representativeMap: RepresentativeMap = {
+  ...previousMap, players: [...previousMap.players ?? [], bot], setup: [...previousMap.setup, ...setup],
+  sections: [...previousMap.sections, clickUiSection],
 };

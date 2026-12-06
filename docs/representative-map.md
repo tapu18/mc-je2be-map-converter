@@ -96,7 +96,7 @@ node packages/bridge/src/representative-map/main.ts /tmp/representative-advancem
 npm run test:servers -- packages/bridge/src/representative-map/advancements.servers.test.ts
 ```
 
-`advancements.java.json` が Java 正解、`advancements.bedrock.json` が変換済み BDS の現状。BDS の使用・消費と interaction 操作は現時点の入力ドライバーでは未実行で、報酬スコアを注入して代用しない。クリック進捗は任意とし、#421 では通常クライアントの右クリックで `repr_adv` の `click=1` を確認する。弓・食事、樽からの受け取り、透明な対象の操作性も #421 の確認項目。`function representative:advancements/reset` は本人を実行者として区画を初期化し、再プレイ用の道具を渡す。
+`advancements.java.json` が Java 正解、`advancements.bedrock.json` が変換済み BDS の現状。BDS では GameTest のプレイヤーが手に持ったアイテムを使い（`useItemInSlot`・`stopUsingItem`）、interaction の代替を攻撃する（`attackEntity`）。入力は `simulated-player.ts` の `simulatedInput` で送る。GameTest の右クリック（`interactWithEntity`）は `playerInteractWithEntity` を発火しない（#490・#491 の実測）ため、`interaction` 以降は BDS で進まず #421 の通常クライアント確認に渡す。報酬スコアを注入して代用しない。クリック進捗は任意とし、#421 では通常クライアントの右クリックで `repr_adv` の `click=1` を確認する。弓・食事、樽からの受け取り、透明な対象の操作性も #421 の確認項目。`function representative:advancements/reset` は本人を実行者として区画を初期化し、再プレイ用の道具を渡す。
 
 - 区画ごとに `Section` を定義し、マップの `sections` に進行順で追加する。`bounds` は両端を含み、ほかの区画と重ならないようにする。現在の読み込み範囲は X・Z が 0〜63。`setup` に床・壁・入口・出口の初期配置、`datapack` に関数とタグ、`commandBlocks` と `buttons` に操作盤を置く。関数名は区画ごとに分け、共有のスコアなどはマップの `setup` に置く。区画を順番に開く条件と次の入口を開ける処理は、各区画のコマンドと配置に記述する。
 - `start` と `finish` に開始時・終了時の `observe` と `required` を定義する。例えば `scores.repr_stage.stage` と `blocks.8,-60,4` を必須にできる。`steps` にボタン押下、tick 待ち、途中の `checkpoint` を順に記述する。保存を確かめる区画は、観測の間に `{ restart: true }` を置く。プレイヤー入力は `input.java` / `input.bedrock`、共通ブリッジにない観測はチェックポイントの `extra` で両版の処理を渡す。
@@ -113,9 +113,9 @@ npm run test:servers -- packages/bridge/src/representative-map/advancements.serv
 | 2 進行管理 | #452（具体化したマクロ行の委譲）、#470（予約関数から目印のブロックを読む）、#509（BDS での storage の直接観測）。objective は全区画を合わせて最大32個、storage は最大8 ID を目安にし、#391 の約500単位の推定上限から十分離す。#391 は区画の依存外 |
 | 3 回路 | #19・#400 と #418（#93 の案1と同一 tick の実行順を仕様として参照する）。区画の比較器は独立したネイティブ回路に置く。`deferred` の先頭やランタイムに移したチェーンの2個目以降を読む比較器は、[#488](https://github.com/tapu18/mc-je2be-map-converter/issues/488) の決定に従い、消灯のままとして変換レポートで警告する（[設計 5.5](design.md#55-起動口)） |
 | 4 エンティティ | #346（移動・タグ・削除）、#380（位置の書き込み）、#381・#513（フラグの読み書きと重力の制約）、#382（装備の読み取り）、#449・#459・#460（NBT 付き召喚）、#482（鍵の `nbt=` 判定）、#500（`marker` の代替）。`text_display` と `interaction` は #503・#491 を参照。防具立ては座標とヨーを使い、tick をまたぐピッチ保持（#427）は区画の依存外 |
-| 5 プレイヤー | #458（操作・観測）、#417（装備の名前・説明付きの受け渡し）。鍵の成功条件は種類・個数・スロットで定義 |
+| 5 プレイヤー | #458（操作・観測）、#417（装備の名前・説明付きの受け渡し）、#724（プレイヤーが入力する `trigger`）。鍵の成功条件は種類・個数・スロットで定義 |
 | 6 進捗 | #412・#413（進捗状態と条件）、#458（プレイヤー操作）、#491（interaction の NBT・操作）。クリック進捗の通常クライアント確認は #421 |
-| 7 クリックUI | #416（選択実行）、#446（`players enable`）、#458（プレイヤー操作）。#416 で看板のクリックが別 Issue になれば、その実装も要る |
+| 7 クリックUI | #416（選択実行）、#446（`players enable`）、#458（プレイヤー操作）、#724（チャット経路の `trigger`）、#589（看板のクリック）。フォームの実選択は #590 |
 
 #483 のうち書見台（6本）と看板（5本）は、頻度と進行の役割から採用する。看板のクリックは区画7の設置済み看板で独立して確かめる。容器・構造ブロックの NBT と汎用の `data … block` は今回の区画の依存外。predicate とルートテーブルも今回は区画の必須経路に入れず、個別の照合は既存の追跡 Issue に委ねる。データパックの対象版は Java 26.3 とし、受理済みの形式を使う。#432 の特殊な `max_format` は代表マップの依存外で、実マップ #422 では候補の形式を確認する。
 
@@ -283,13 +283,13 @@ node packages/bridge/src/representative-map/main.ts servers/representative-click
 npm run test:servers -- packages/bridge/src/representative-map/click-ui.servers.test.ts
 ```
 
-`click-ui.ts` の `clickUiSection` が区画の定義。座標 (12,-59,18)〜(22,-55,28) に床・入口用メニューボタン・クリック看板・出口を生成し、単独実行では段階6から始める。区画5・6との接続は全体の組み上げで行う。既定の区画1〜4の通し実行にはまだ加えていない。文面と関数はこの区画専用に作ったもので、配布マップの文面は使わない。
+`click-ui.ts` の `clickUiSection` が区画の定義。座標 (12,-59,18)〜(22,-55,28) に床・入口用メニューボタン・クリック看板・出口を生成し、単独実行では段階6から始める。`click-ui.ts` の `representativeMap` が全7区画の通しで、`main.ts` の既定はこれを実行する（#699）。範囲・ボタン・関数 ID・進捗 ID の重複は `representative-map.test.ts` で検査する。文面と関数はこの区画専用に作ったもので、配布マップの文面は使わない。
 
 正解は `click-ui.java.json`、BEの初期値と入力未実行の記録は `click-ui.bedrock.json`。Carpet の偽プレイヤー `ReprClick` を OP にし、ボタンでメニューを出す。チャットUIは Carpet でクリックできないため、定義した選択肢の命令を `execute as … at @s` で再生して選択後を観測する。この再生は RCON の権限を使うため、OP/非OPの差そのものの試験ではない。直接 `function` をクリックする場合の OP 前提の実測は #415（`poc/tellraw-click/java.servers.test.ts`）。看板には構造化テキストと `allow_op_features:1b` を保存する。偽プレイヤーを移動し、向きを合わせて実際に右クリックする。
 
 開始、誤選択、ロック中の入力、再有効化後の選択、連打、直接関数、関数の連打、看板、完了後の再操作、出口を記録する。`required` は段階・結果スコア・実行者のプレイヤー判定・報酬数・クリア印・出口と金ブロック。チャットの結果1、看板2、直接関数3がそろって初めて出口が開く。チャットの表示と実クリックは #421 で確認する。
 
-BE は変換した初期ワールドを BDS で起動して各観測点を読む。#416 の選択実行と看板アクションが未実装のため、この試験の BE 操作は未実行（入力ハンドラーは何もしない）。初期状態の一致と、入力なしでは進まない状態を記録し、UIを通した一致とは扱わない。BE 操作の配線は #416、実クライアントの確認は #421、全体の再比較は #420 に引き継ぐ。既知の不一致でも CLI は生成物を保存し終了コード1を返す。
+BE は変換した初期ワールドを BDS で起動して各観測点を読む。Java と同じく選択肢の命令を本人として再生し、`function` はランタイムの `je2be:run` を GameTest のプレイヤーを実行者として呼ぶ（#699）。プレイヤーが入力する `trigger` には BE の入口がなく未実行（#724）。変換したフォームは GameTest のプレイヤーでは応答できない（#590）。看板のクリックは #589 で実装する。`invalid`・`locked-after-invalid` は BDS では trigger を実行せずに一致しているため、ロックの意味の検証とは扱わない。既知の不一致でも CLI は生成物を保存し終了コード1を返す。
 
 ### 区画5「プレイヤーへの作用」（#408）
 
@@ -302,11 +302,11 @@ npm run test:servers -- packages/bridge/src/representative-map/players.servers.t
 
 試験は Carpet の偽プレイヤーと BDS の GameTest プレイヤーを使う。入力前・誤った順序・装備後・再入力・リセット・鍵使用後・効果解除後・開通後を観測する。必須の観測は hotbar 0 の鉄の剣1個と名前/説明、hotbar 1 の鍵2個→1個、対照の石3個、speed の無期限/強度0〜2と解除、Adventure→Survival、各室の保存リスポーン位置、段階スコア、扉と床の目印。復帰位置は保存値の観測であり、死亡からの復帰操作は #421 で確認する。`players.java.json` は32チェックポイントの正解、`players.bedrock.json` は変換した初期ワールドでの現状を記録する。Java 正解の再記録は `JE2BE_RECORD=1` を付ける。
 
-BDS の trigger 入力は未実行で、代わりのスコア書き込みはしない。装備の受け渡しは #417、`players enable` は #446、選択後の trigger 実行は #416 と締めの #420 へ渡す。title・tellraw・サイドバーは進行に必須とせず、表示の見え方と実際のボタン操作は #421 で確認する。
+BDS の trigger 入力は未実行で、代わりのスコア書き込みはしない。プレイヤーが入力する `trigger` の BE の入口は #724 で作る。title・tellraw・サイドバーは進行に必須とせず、表示の見え方と実際のボタン操作は #421 で確認する。
 
-### BDS の一致点の基準（区画1〜4、#536）
+### BDS の一致点の基準（全7区画、#536・#699）
 
-`packages/bridge/src/representative-map/bedrock-baseline.json` を区画単独の実機テストで検査する。`matched` は `comparison.passed` が安定して true になる観測点の ID、`unmatched` はそれ以外の ID と受け持ち Issue 番号の配列。`null` は **受け持ちなし** を明示する。番号は調査・修正の引き継ぎ先であり、その Issue だけで必ず全差分が解消するという意味ではない。Java の正解にある全 ID を、この2つに重複なく登録する。観測点の追加・削除・改名も更新漏れでテストが失敗する。
+`packages/bridge/src/representative-map/bedrock-baseline.json` を区画単独の実機テストで検査する。全7区画の224観測点を登録する。`matched` は `comparison.passed` が安定して true になる観測点の ID、`unmatched` はそれ以外の ID と受け持ち Issue 番号の配列。`null` は **受け持ちなし** を明示する。番号は調査・修正の引き継ぎ先であり、その Issue だけで必ず全差分が解消するという意味ではない。Java の正解にある全 ID を、この2つに重複なく登録する。観測点の追加・削除・改名も更新漏れでテストが失敗する。
 
 基準の一致点が1点でも不一致・比較不能・欠落になれば実機テストを失敗にする。新しく一致した ID は `BDS baseline …: 新しく一致` に出す。区画全体の不一致を許容していても、既存の一致点の退行は許容しない。これは全区画の一致を求める #420 の途中の基準である。
 
@@ -318,13 +318,16 @@ BDS の trigger 入力は未実行で、代わりのスコア書き込みはし�
 | circuits: 正しい入力での開門・退出 | #691 のレバー条件の修正で門が開き、`exit` が一致した（3回実測）。#693 で `signal-right`・`repeated` の残る差分がカウンタの絶対値だけと確かめ、全56点を一致に移した。旧受け持ち #470 |
 | entities: marker の種類 | #694 で、BDS の観測の型 ID を core の `javaEntityType` で Java の ID にそろえ（`je2be:marker`→`minecraft:marker` など）、3部屋の `prepared`・`routed`・`inspected` が一致した。全41点が一致（3回実測） |
 | entities: 装備・鍵と後続の進行 | #690 で、nbt= 付きセレクタの `kill` をランタイムで実行し、3部屋の `ready`〜`repeated` と `exit` が一致した。残っていた `prepared`・`routed`・`inspected` の差分は marker の種類だけで、#694 で一致した。実機テストは9回中1回基準の検査に失敗し、BE だけで落ちる兜のアイテムとの関係を #709 で調べる。旧受け持ち #459・#460・#500・#513・#671 |
+| players: 室の完了（trigger）以降 | 各室の装備・鍵・復帰までの9点が一致（#699、3回実測）。`trigger repr_ready set 1` を入力する BE の入口がなく、`room1-complete` 以降の23点が進まない（#724） |
+| advancements: 右クリック以降 | アイテム使用・消費・位置・攻撃を GameTest のプレイヤーで入力し、`consume` までの14点が一致（#699、3回実測）。GameTest の右クリックは `playerInteractWithEntity` を発火しないため `interaction` が0のまま、出口も開かない。通常クライアントの右クリックで確かめる（#421） |
+| click-ui: trigger・看板 | `function` の選択は BDS で実行され、`direct` の実行者・結果・報酬は一致する。チャット経路の trigger（#724）と看板（#589）が未実行のため `chat` 以降の7点が不一致 |
 | circuits: 動作中のカウンタの絶対値 | BDS は観測中も tick が進むため Java より多く、実行ごとに変わる（#406、#693）。`powered` 以降の観測点で `Checkpoint.known` に入れ、差分として数えない。リピート中の増加と停止後に増えないことは両版の実機 assertion が検査する |
 
 機能の PR で一致点が増えたら、**同じ PR で基準を更新する**。
 
-1. 準備済みの worktree で `npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.test.ts packages/bridge/src/representative-map/progress.servers.test.ts packages/bridge/src/representative-map/circuits.servers.test.ts packages/bridge/src/representative-map/entities.servers.test.ts` を実行する。`BDS baseline` に現在の一致 ID と新しい一致 ID が出る。
-2. 新しい一致を機能の変更・比較差分と突き合わせる。詳細が必要なら `node packages/bridge/src/representative-map/main.ts <新規出力先> --blocks`（または `--progress` / `--circuits` / `--entities`）で `bedrock.json` の各 `comparison` を確認する。不一致が残れば CLI の終了コード1は正常な記録結果である。
+1. 準備済みの worktree で `npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.test.ts packages/bridge/src/representative-map/progress.servers.test.ts packages/bridge/src/representative-map/circuits.servers.test.ts packages/bridge/src/representative-map/entities.servers.test.ts packages/bridge/src/representative-map/players.servers.test.ts packages/bridge/src/representative-map/advancements.servers.test.ts packages/bridge/src/representative-map/click-ui.servers.test.ts` を実行する。`BDS baseline` に現在の一致 ID と新しい一致 ID が出る。
+2. 新しい一致を機能の変更・比較差分と突き合わせる。詳細が必要なら `node packages/bridge/src/representative-map/main.ts <新規出力先> --blocks`（または `--progress` / `--circuits` / `--entities` / `--players` / `--advancements` / `--click-ui`）で `bedrock.json` の各 `comparison` を確認する。不一致が残れば CLI の終了コード1は正常な記録結果である。
 3. 安定した ID を `unmatched` から除いて `matched` に移す。該当する区画の実機テストを新規ワールドから3回流し、毎回その ID が一致することを確認する。時間依存の値で偶然一致する ID は移さない。測り方で決まる値（BE で tick を止められないなど）は、観測点の `known` に理由付きで入れてから移す。`known` は必須観測には指定できない。受け持ち番号は残る実際の差分に応じて見直す。受け持ち不明なら null にし、該当 Issue に一覧をコメントする。
 4. `npm run check` を実行し、3回の一致と変更した ID を PR に記録する。退行時に基準を減らして通す更新はせず、原因を調査する。仕様として観測点を変える場合は理由と影響を同じ PR に記録する。
 
-区画5〜7はこの基準の対象外。各区画の整備時に同じ方式で追加する。
+区画5〜7の BDS 入力は、GameTest のプレイヤーで送れるものだけを使う（`simulated-player.ts` の `simulatedInput`、関数の選択は `je2be:run`）。通常クライアントでしか届かない入力や未実装の入口を、期待スコアの書き込みで代用しない。

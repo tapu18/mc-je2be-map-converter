@@ -1,6 +1,6 @@
 {
   "status": "不一致",
-  "inputPending": "trigger 入力は BDS で未実行 (#416/#421)。title/tellraw/sidebar の表示確認は #421。",
+  "inputPending": "プレイヤーが入力する trigger の BE の入口がなく BDS で未実行 (#724)。title/tellraw/sidebar の表示確認は #421。",
   "checkpoints": [
     {
       "id": "initial",
@@ -67,7 +67,7 @@
           },
           "repr_player": {
             "room3": 0,
-            "room1": 0,
+            "room1": 1,
             "room2": 0
           }
         },
@@ -78,29 +78,57 @@
         },
         "entityEffects": {
           "repr_player_actor": {
-            "minecraft:speed": null
+            "minecraft:speed": {
+              "amplifier": 0,
+              "duration": -1
+            }
           }
         },
         "players": {
           "ReprPlayer": {
-            "inventory": {},
+            "inventory": {
+              "minecraft:emerald": 2,
+              "minecraft:iron_sword": 1,
+              "minecraft:stone": 3
+            },
             "level": 0,
             "points": 0,
-            "spawn": null,
-            "slots": [],
-            "gameMode": "Survival"
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
+            "slots": [
+              {
+                "slot": 0,
+                "id": "minecraft:iron_sword",
+                "count": 1,
+                "name": "Relay tool 1",
+                "lore": [
+                  "Carry to station 1"
+                ]
+              },
+              {
+                "slot": 1,
+                "id": "minecraft:emerald",
+                "count": 2,
+                "name": "",
+                "lore": []
+              },
+              {
+                "slot": 2,
+                "id": "minecraft:stone",
+                "count": 3,
+                "name": "",
+                "lore": []
+              }
+            ],
+            "gameMode": "Adventure"
           }
         }
       },
-      "passed": false,
-      "differences": [
-        "scores.repr_player.room1",
-        "players.ReprPlayer.gameMode",
-        "players.ReprPlayer.inventory",
-        "players.ReprPlayer.slots",
-        "players.ReprPlayer.spawn",
-        "entityEffects.repr_player_actor.minecraft:speed"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -112,7 +140,7 @@
           },
           "repr_player": {
             "room3": 0,
-            "room1": 0,
+            "room1": 1,
             "room2": 0
           }
         },
@@ -123,29 +151,57 @@
         },
         "entityEffects": {
           "repr_player_actor": {
-            "minecraft:speed": null
+            "minecraft:speed": {
+              "amplifier": 0,
+              "duration": -1
+            }
           }
         },
         "players": {
           "ReprPlayer": {
-            "inventory": {},
+            "inventory": {
+              "minecraft:emerald": 2,
+              "minecraft:iron_sword": 1,
+              "minecraft:stone": 3
+            },
             "level": 0,
             "points": 0,
-            "spawn": null,
-            "slots": [],
-            "gameMode": "Survival"
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
+            "slots": [
+              {
+                "slot": 0,
+                "id": "minecraft:iron_sword",
+                "count": 1,
+                "name": "Relay tool 1",
+                "lore": [
+                  "Carry to station 1"
+                ]
+              },
+              {
+                "slot": 1,
+                "id": "minecraft:emerald",
+                "count": 2,
+                "name": "",
+                "lore": []
+              },
+              {
+                "slot": 2,
+                "id": "minecraft:stone",
+                "count": 3,
+                "name": "",
+                "lore": []
+              }
+            ],
+            "gameMode": "Adventure"
           }
         }
       },
-      "passed": false,
-      "differences": [
-        "scores.repr_player.room1",
-        "players.ReprPlayer.gameMode",
-        "players.ReprPlayer.inventory",
-        "players.ReprPlayer.slots",
-        "players.ReprPlayer.spawn",
-        "entityEffects.repr_player_actor.minecraft:speed"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -176,16 +232,18 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
         }
       },
-      "passed": false,
-      "differences": [
-        "players.ReprPlayer.spawn"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -197,7 +255,7 @@
           },
           "repr_player": {
             "room3": 0,
-            "room1": 0,
+            "room1": 1,
             "room2": 0
           }
         },
@@ -208,29 +266,57 @@
         },
         "entityEffects": {
           "repr_player_actor": {
-            "minecraft:speed": null
+            "minecraft:speed": {
+              "amplifier": 0,
+              "duration": -1
+            }
           }
         },
         "players": {
           "ReprPlayer": {
-            "inventory": {},
+            "inventory": {
+              "minecraft:emerald": 2,
+              "minecraft:iron_sword": 1,
+              "minecraft:stone": 3
+            },
             "level": 0,
             "points": 0,
-            "spawn": null,
-            "slots": [],
-            "gameMode": "Survival"
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
+            "slots": [
+              {
+                "slot": 0,
+                "id": "minecraft:iron_sword",
+                "count": 1,
+                "name": "Relay tool 1",
+                "lore": [
+                  "Carry to station 1"
+                ]
+              },
+              {
+                "slot": 1,
+                "id": "minecraft:emerald",
+                "count": 2,
+                "name": "",
+                "lore": []
+              },
+              {
+                "slot": 2,
+                "id": "minecraft:stone",
+                "count": 3,
+                "name": "",
+                "lore": []
+              }
+            ],
+            "gameMode": "Adventure"
           }
         }
       },
-      "passed": false,
-      "differences": [
-        "scores.repr_player.room1",
-        "players.ReprPlayer.gameMode",
-        "players.ReprPlayer.inventory",
-        "players.ReprPlayer.slots",
-        "players.ReprPlayer.spawn",
-        "entityEffects.repr_player_actor.minecraft:speed"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -242,41 +328,68 @@
           },
           "repr_player": {
             "room3": 0,
-            "room1": 0,
+            "room1": 2,
             "room2": 0
           }
         },
         "blocks": {
           "38,-57,27": "minecraft:iron_block",
           "38,-56,27": "minecraft:polished_andesite",
-          "38,-58,26": "minecraft:light_gray_wool"
+          "38,-58,26": "minecraft:yellow_wool"
         },
         "entityEffects": {
           "repr_player_actor": {
-            "minecraft:speed": null
+            "minecraft:speed": {
+              "amplifier": 0,
+              "duration": -1
+            }
           }
         },
         "players": {
           "ReprPlayer": {
-            "inventory": {},
+            "inventory": {
+              "minecraft:emerald": 1,
+              "minecraft:iron_sword": 1,
+              "minecraft:stone": 3
+            },
             "level": 0,
             "points": 0,
-            "spawn": null,
-            "slots": [],
-            "gameMode": "Survival"
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
+            "slots": [
+              {
+                "slot": 0,
+                "id": "minecraft:iron_sword",
+                "count": 1,
+                "name": "Relay tool 1",
+                "lore": [
+                  "Carry to station 1"
+                ]
+              },
+              {
+                "slot": 1,
+                "id": "minecraft:emerald",
+                "count": 1,
+                "name": "",
+                "lore": []
+              },
+              {
+                "slot": 2,
+                "id": "minecraft:stone",
+                "count": 3,
+                "name": "",
+                "lore": []
+              }
+            ],
+            "gameMode": "Adventure"
           }
         }
       },
-      "passed": false,
-      "differences": [
-        "scores.repr_player.room1",
-        "players.ReprPlayer.gameMode",
-        "players.ReprPlayer.inventory",
-        "players.ReprPlayer.slots",
-        "players.ReprPlayer.spawn",
-        "blocks.38,-58,26",
-        "entityEffects.repr_player_actor.minecraft:speed"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -288,41 +401,68 @@
           },
           "repr_player": {
             "room3": 0,
-            "room1": 0,
+            "room1": 2,
             "room2": 0
           }
         },
         "blocks": {
           "38,-57,27": "minecraft:iron_block",
           "38,-56,27": "minecraft:polished_andesite",
-          "38,-58,26": "minecraft:light_gray_wool"
+          "38,-58,26": "minecraft:yellow_wool"
         },
         "entityEffects": {
           "repr_player_actor": {
-            "minecraft:speed": null
+            "minecraft:speed": {
+              "amplifier": 0,
+              "duration": -1
+            }
           }
         },
         "players": {
           "ReprPlayer": {
-            "inventory": {},
+            "inventory": {
+              "minecraft:emerald": 1,
+              "minecraft:iron_sword": 1,
+              "minecraft:stone": 3
+            },
             "level": 0,
             "points": 0,
-            "spawn": null,
-            "slots": [],
-            "gameMode": "Survival"
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
+            "slots": [
+              {
+                "slot": 0,
+                "id": "minecraft:iron_sword",
+                "count": 1,
+                "name": "Relay tool 1",
+                "lore": [
+                  "Carry to station 1"
+                ]
+              },
+              {
+                "slot": 1,
+                "id": "minecraft:emerald",
+                "count": 1,
+                "name": "",
+                "lore": []
+              },
+              {
+                "slot": 2,
+                "id": "minecraft:stone",
+                "count": 3,
+                "name": "",
+                "lore": []
+              }
+            ],
+            "gameMode": "Adventure"
           }
         }
       },
-      "passed": false,
-      "differences": [
-        "scores.repr_player.room1",
-        "players.ReprPlayer.gameMode",
-        "players.ReprPlayer.inventory",
-        "players.ReprPlayer.slots",
-        "players.ReprPlayer.spawn",
-        "blocks.38,-58,26",
-        "entityEffects.repr_player_actor.minecraft:speed"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -334,14 +474,14 @@
           },
           "repr_player": {
             "room3": 0,
-            "room1": 0,
+            "room1": 3,
             "room2": 0
           }
         },
         "blocks": {
           "38,-57,27": "minecraft:iron_block",
           "38,-56,27": "minecraft:polished_andesite",
-          "38,-58,26": "minecraft:light_gray_wool"
+          "38,-58,26": "minecraft:lime_wool"
         },
         "entityEffects": {
           "repr_player_actor": {
@@ -350,23 +490,49 @@
         },
         "players": {
           "ReprPlayer": {
-            "inventory": {},
+            "inventory": {
+              "minecraft:emerald": 1,
+              "minecraft:iron_sword": 1,
+              "minecraft:stone": 3
+            },
             "level": 0,
             "points": 0,
-            "spawn": null,
-            "slots": [],
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
+            "slots": [
+              {
+                "slot": 0,
+                "id": "minecraft:iron_sword",
+                "count": 1,
+                "name": "Relay tool 1",
+                "lore": [
+                  "Carry to station 1"
+                ]
+              },
+              {
+                "slot": 1,
+                "id": "minecraft:emerald",
+                "count": 1,
+                "name": "",
+                "lore": []
+              },
+              {
+                "slot": 2,
+                "id": "minecraft:stone",
+                "count": 3,
+                "name": "",
+                "lore": []
+              }
+            ],
             "gameMode": "Survival"
           }
         }
       },
-      "passed": false,
-      "differences": [
-        "scores.repr_player.room1",
-        "players.ReprPlayer.inventory",
-        "players.ReprPlayer.slots",
-        "players.ReprPlayer.spawn",
-        "blocks.38,-58,26"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -378,14 +544,14 @@
           },
           "repr_player": {
             "room3": 0,
-            "room1": 0,
+            "room1": 3,
             "room2": 0
           }
         },
         "blocks": {
           "38,-57,27": "minecraft:iron_block",
           "38,-56,27": "minecraft:polished_andesite",
-          "38,-58,26": "minecraft:light_gray_wool"
+          "38,-58,26": "minecraft:lime_wool"
         },
         "entityEffects": {
           "repr_player_actor": {
@@ -394,11 +560,43 @@
         },
         "players": {
           "ReprPlayer": {
-            "inventory": {},
+            "inventory": {
+              "minecraft:emerald": 1,
+              "minecraft:iron_sword": 1,
+              "minecraft:stone": 3
+            },
             "level": 0,
             "points": 0,
-            "spawn": null,
-            "slots": [],
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
+            "slots": [
+              {
+                "slot": 0,
+                "id": "minecraft:iron_sword",
+                "count": 1,
+                "name": "Relay tool 1",
+                "lore": [
+                  "Carry to station 1"
+                ]
+              },
+              {
+                "slot": 1,
+                "id": "minecraft:emerald",
+                "count": 1,
+                "name": "",
+                "lore": []
+              },
+              {
+                "slot": 2,
+                "id": "minecraft:stone",
+                "count": 3,
+                "name": "",
+                "lore": []
+              }
+            ],
             "gameMode": "Survival"
           }
         }
@@ -406,12 +604,8 @@
       "passed": false,
       "differences": [
         "scores.repr_player.room1",
-        "players.ReprPlayer.inventory",
-        "players.ReprPlayer.slots",
-        "players.ReprPlayer.spawn",
         "blocks.38,-56,27",
-        "blocks.38,-57,27",
-        "blocks.38,-58,26"
+        "blocks.38,-57,27"
       ],
       "incomplete": []
     },
@@ -443,7 +637,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -454,7 +652,6 @@
         "scores.repr_player.room1",
         "players.ReprPlayer.inventory",
         "players.ReprPlayer.slots",
-        "players.ReprPlayer.spawn",
         "blocks.38,-56,27",
         "blocks.38,-57,27",
         "blocks.38,-58,26"
@@ -489,7 +686,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -499,8 +700,7 @@
       "differences": [
         "scores.repr_player.room1",
         "players.ReprPlayer.inventory",
-        "players.ReprPlayer.slots",
-        "players.ReprPlayer.spawn"
+        "players.ReprPlayer.slots"
       ],
       "incomplete": []
     },
@@ -532,7 +732,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -578,7 +782,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -624,7 +832,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -665,7 +877,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -711,7 +927,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -758,7 +978,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -805,7 +1029,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -850,7 +1078,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -897,7 +1129,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -944,7 +1180,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -988,7 +1228,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -1035,7 +1279,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -1082,7 +1330,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -1124,7 +1376,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -1171,7 +1427,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -1219,7 +1479,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -1267,7 +1531,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -1313,7 +1581,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -1362,7 +1634,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }
@@ -1411,7 +1687,11 @@
             "inventory": {},
             "level": 0,
             "points": 0,
-            "spawn": null,
+            "spawn": [
+              38,
+              -57,
+              21
+            ],
             "slots": [],
             "gameMode": "Survival"
           }

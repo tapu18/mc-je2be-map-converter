@@ -63,7 +63,8 @@ export const playerRooms = [0, 1, 2].map(index => {
   const read = (id: string): Section["steps"][number] => ({checkpoint: checkpoint(id)});
   const trigger: Section["steps"][number] = {input: {
     java: async java => { await java.exec(`execute as ${playerName} run trigger repr_ready set 1`); await javaTicks(java, 4); },
-    // No BDS chat/trigger input driver. Do not replace player input with a privileged score write (#416, #421).
+    // BE has no entry point for a player-typed trigger (#724). Do not replace the
+    // player input with a privileged score write; the room stays incomplete on BDS.
     bedrock: async () => {},
   }};
   const functions = {

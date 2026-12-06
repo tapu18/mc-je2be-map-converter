@@ -1,4 +1,6 @@
+import type { BedrockServer } from "../bedrock.ts";
 import { waitBedrockTicks } from "../poc-kit.ts";
+import { simulatedInput } from "../simulated-player.ts";
 import { observeJavaPlayers } from "../scenario/players.ts";
 import { javaAction, javaTicks } from "../scenario/run.ts";
 import type { Vec3, ScenarioDatapack } from "../scenario/types.ts";
@@ -61,6 +63,10 @@ const checkpoint = (id: string): Checkpoint => ({
   // player_interacted_with_entity is optional: Carpet bypasses its trigger (#409 PM decision).
   required: ["scores.repr_stage.stage", ...holders.filter(h => h !== "click").map(h => `scores.${objective}.${h}`), ...[advancementGate, top, gold].map(p => `blocks.${p.join(",")}`)],
 });
+const bedrockRun = async (bds: BedrockServer, command: string) => {
+  const result = await bds.exec(command);
+  if (!result.ok) throw new Error(`${command}: ${JSON.stringify(result)}`);
+};
 const command = (commands: string[], ticks = 4): Section["steps"][number] => ({input: {
   java: async java => { for (const c of commands) await javaAction(java, {run: c}, []); await javaTicks(java, ticks); },
   bedrock: async bds => { for (const c of commands) {const result = await bds.exec(c.replace(/^effect give (\S+) minecraft:/, "effect $1 ")); if (!result.ok) throw new Error(JSON.stringify(result));} await waitBedrockTicks(bds, ticks); },
@@ -77,7 +83,12 @@ const use = (item: string, ticks: number): Section["steps"][number] => ({input: 
       if (state.inventory[item]) throw new Error(`${item} was not consumed`);
     }
   },
-  bedrock: async () => {}, // No simulated-player item-use driver. #413/#421, never inject reward scores.
+  // The GameTest player uses the held item like a client; the runtime sees itemStartUse / itemCompleteUse (#413).
+  bedrock: async bds => {
+    await bedrockRun(bds, `replaceitem entity ${bot} slot.weapon.mainhand 0 ${item}`);
+    await simulatedInput(bds, {op: "use", name: bot}); await waitBedrockTicks(bds, ticks);
+    await simulatedInput(bds, {op: "stop", name: bot}); await waitBedrockTicks(bds, 4);
+  },
 }});
 const click = (attack = false, other = false): Section["steps"][number] => ({input: {
   java: async java => {
@@ -85,7 +96,13 @@ const click = (attack = false, other = false): Section["steps"][number] => ({inp
     await java.exec(`player ${bot} look at ${other ? 19.5 : 14.5} -56 36.5`);
     await java.exec(`player ${bot} ${attack ? "attack" : "use"} once`); await javaTicks(java, 4);
   },
-  bedrock: async () => {}, // Interaction replacement and player input pending #491.
+  // The converted interaction (#491) receives the GameTest player's entity use / attack.
+  bedrock: async bds => {
+    const x = other ? 19.5 : 14.5;
+    await bedrockRun(bds, `tp ${bot} ${x} -57 34.5 facing ${x} -56 36.5`);
+    await simulatedInput(bds, {op: attack ? "attack" : "interact", name: bot, tag: other ? "repr_adv_control" : "repr_adv_target"});
+    await waitBedrockTicks(bds, 4);
+  },
 }});
 const buttons = [0, 1].map(i => ({pos: [13 + i * 3, -57, 31] as Vec3, facing: "up" as const, label: i ? "Revoke flag" : "Grant flag"}));
 const press = (i: number) => ({button: buttons[i]!, ticks: 4});

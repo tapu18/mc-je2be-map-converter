@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import type { NormalizedState } from "../scenario/types.ts";
 import { advancementMap, advancementSection, representativeMap } from "./advancements.ts";
 import { runRepresentativeMap } from "./run.ts";
+import { assertBedrockBaseline } from "./bedrock-baseline.ts";
 
 test("advancement station records real triggers, repeat grants, and consumed interaction NBT", async () => {
   expect(advancementSection.commandBlocks).toHaveLength(2);
@@ -51,10 +52,11 @@ test("advancement station records real triggers, repeat grants, and consumed int
     }
     if (process.env.JE2BE_RECORD === "1") writeFileSync(new URL("./advancements.bedrock.json", import.meta.url), JSON.stringify({
       status: bedrock.status,
-      inputPending: "BDS のアイテム使用・消費は #413/#421、interaction 操作は #491。クリック進捗は任意で #413 の入力注入試験と #421 の通常クライアント確認へ。",
+      inputPending: "アイテム使用・消費と interaction への攻撃は GameTest のプレイヤーで入力する。GameTest の右クリックは playerInteractWithEntity を発火しない（#490/#491）ため、interaction 以降は #421 の通常クライアント確認へ。",
       checkpoints: bedrock.checkpoints.map(({id, state, comparison}) => ({id, state, passed: comparison.passed,
         differences: comparison.diffs.map(d => d.path), incomplete: comparison.checks.filter(c => c.status === "missing" || c.status === "incomparable")})),
     }, null, 2) + "\n");
+    assertBedrockBaseline(bedrock);
     console.log(`advancements BDS: ${bedrock.status}`);
   } finally { rmSync(temp, {recursive: true, force: true}); }
 });

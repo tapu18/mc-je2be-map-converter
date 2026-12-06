@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
-import { clickUiMap } from "./click-ui.ts";
+import { clickUiMap, representativeMap } from "./click-ui.ts";
 import { blockMap } from "./blocks.ts";
 import { circuitMap } from "./circuits.ts";
 import { entityMap } from "./entities.ts";
-import { advancementMap, representativeMap } from "./advancements.ts";
+import { advancementMap } from "./advancements.ts";
 import { playerMap } from "./players.ts";
 import { progressMap } from "./progress.ts";
 import { runRepresentativeMap } from "./run.ts";
