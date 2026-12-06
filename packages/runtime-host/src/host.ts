@@ -306,8 +306,11 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
       const id = block.typeId;
       const observed = block.permutation.getAllStates();
       const waterlogged = String(block.isWaterlogged);
+      // BE keeps the lectern book in the block's inventory, not in a block state (#695).
+      const hasBook = id === "minecraft:lectern" ? String(!!block.getComponent("minecraft:inventory")?.container?.getItem(0)) : undefined;
       const rows = options.blockStates?.[id]?.filter(([states, , java]) =>
         (java.waterlogged === undefined || java.waterlogged === waterlogged)
+        && (hasBook === undefined || java.has_book === undefined || java.has_book === hasBook)
         && Object.entries(states).every(([key, value]) => observed[key] === value));
       if (!rows?.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`} as const;
       const nbt = virtualBlockNbt(block);

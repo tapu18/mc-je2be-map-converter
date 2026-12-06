@@ -14,6 +14,21 @@ describe("scenario normalize/compare", () => {
     const absent = normalizeJava({ scores: ["t"] }, { scores: [] });
     expect(assessComparison(absent, absent, ["scores.t"]).passed).toBe(false);
   });
+  it("narrows Bedrock candidates with waterlogging and lectern books observed outside the permutation (#695)", () => {
+    const sign = ["minecraft:oak_sign[rotation=4,waterlogged=false]", "minecraft:oak_sign[rotation=4,waterlogged=true]"];
+    const lectern = ["minecraft:lectern[facing=west,has_book=false,powered=false]", "minecraft:lectern[facing=west,has_book=true,powered=false]"];
+    const mapper = (type: string) => type === "minecraft:standing_sign" ? sign : type === "minecraft:lectern" ? lectern : undefined;
+    const observed = normalizeBedrock({ blocks: [] }, { blocks: [
+      { pos: [0, 0, 0], type: "minecraft:standing_sign", states: {}, waterlogged: false },
+      { pos: [1, 0, 0], type: "minecraft:lectern", states: {}, waterlogged: false, hasBook: true },
+      { pos: [2, 0, 0], type: "minecraft:lectern", states: {} },
+    ] }, mapper);
+    expect(observed.blocks).toEqual({
+      "0,0,0": sign[0],
+      "1,0,0": lectern[1],
+      "2,0,0": { unmapped: "minecraft:lectern", candidates: lectern },
+    });
+  });
   it("reports known differences separately from complete required matches", () => {
     const j = { scores: { t: { a: 1 } } }, b = { scores: { t: { a: 2 } } };
     expect(assessComparison(j, b, ["scores.t"], { "scores.t.a": "known difference" })).toMatchObject({ passed: true, completeMatch: false, required: { "known-difference": 1, matched: 0 } });
@@ -168,6 +183,11 @@ describe("scenario normalize/compare", () => {
       { path: `blocks.${pos}.half`, status: "matched" }, { path: `blocks.${pos}.open`, status: "matched" },
     ]);
     expect(assessComparison(javaDoor, bedrockDoor, [`blocks.${pos}.powered`])).toMatchObject({ passed: false, required: { incomparable: 1 } });
+    // Java の状態が候補になくても、候補がそろって一致する状態は一致とし、違う状態だけを different にする（#695）
+    const openDoor = { blocks: { [pos]: door(false).replace("open=false", "open=true") } };
+    const opened = assessComparison(openDoor, bedrockDoor, [`blocks.${pos}.half`, `blocks.${pos}.open`]);
+    expect(opened).toMatchObject({ passed: false, required: { matched: 1, different: 1 } });
+    expect(opened.checks.map(({ status }) => status)).toEqual(["matched", "different"]);
     expect(assessComparison(javaLever(true), { blocks: { [pos]: lever("south", true) } }, required)).toMatchObject({ required: { matched: 1 } });
     expect(assessComparison(javaLever(true), { blocks: { [pos]: "minecraft:stone" } }, required)).toMatchObject({ required: { missing: 1 } });
     expect(assessComparison(javaLever(true), { blocks: { [pos]: { unmapped: "x" } } }, required)).toMatchObject({ required: { incomparable: 1 } });

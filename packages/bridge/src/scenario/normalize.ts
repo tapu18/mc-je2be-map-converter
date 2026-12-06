@@ -11,6 +11,23 @@ export interface RawBlock {
   pos: number[];
   type: string | null;
   states?: Record<string, unknown>;
+  /** BE で状態の外にある、Java のブロック状態の手がかり（#695） */
+  waterlogged?: boolean;
+  /** 書見台の在庫の本の有無 */
+  hasBook?: boolean;
+}
+
+/** 状態の外の手がかりと矛盾する候補を除く。除いた結果1つに決まれば、その Java の状態を返す（すべて消えるなら元のまま） */
+function narrowCandidates(candidates: string[], block: RawBlock): string | string[] {
+  const facts: Record<string, string> = {};
+  if (block.waterlogged !== undefined) facts.waterlogged = String(block.waterlogged);
+  if (block.hasBook !== undefined) facts.has_book = String(block.hasBook);
+  const kept = candidates.filter((c) => {
+    const { states } = parseJavaBlock(c);
+    return Object.entries(facts).every(([k, v]) => states[k] === undefined || states[k] === v);
+  });
+  if (kept.length === 0 || kept.length === candidates.length) return candidates;
+  return kept.length === 1 ? kept[0]! : kept;
 }
 
 export interface RawEntity {
@@ -143,7 +160,8 @@ export function normalizeBedrock(
       (raw.blocks ?? []).map((b) => {
         const type = b.type ?? "<unloaded>";
         const states = b.states ?? {};
-        const mapped = mapBlock(type, states);
+        const raw = mapBlock(type, states);
+        const mapped = Array.isArray(raw) ? narrowCandidates(raw, b) : raw;
         const shown = Object.keys(states).length ? `${type}${JSON.stringify(states)}` : type;
         return [posKey(b.pos), typeof mapped === "string" ? mapped : mapped ? { unmapped: shown, candidates: mapped } : { unmapped: shown }];
       }),

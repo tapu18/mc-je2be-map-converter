@@ -99,12 +99,18 @@ const handlers: Record<string, Handler> = {
     const from = vec(req.from);
     const to = vec(req.to ?? req.from);
     const d = dim(req);
-    const out: { pos: number[]; type: string | null; states?: Record<string, unknown> }[] = [];
+    const out: { pos: number[]; type: string | null; states?: Record<string, unknown>; waterlogged?: boolean; hasBook?: boolean }[] = [];
     for (let x = Math.min(from.x, to.x); x <= Math.max(from.x, to.x); x++)
       for (let y = Math.min(from.y, to.y); y <= Math.max(from.y, to.y); y++)
         for (let z = Math.min(from.z, to.z); z <= Math.max(from.z, to.z); z++) {
           const b = d.getBlock({ x, y, z });
-          out.push(b ? { pos: [x, y, z], type: b.typeId, states: b.permutation.getAllStates() } : { pos: [x, y, z], type: null });
+          if (!b) { out.push({ pos: [x, y, z], type: null }); continue; }
+          // Java block states that BE keeps outside the permutation (#695).
+          const inventory = b.typeId === "minecraft:lectern" ? b.getComponent("minecraft:inventory") as BlockInventoryComponent | undefined : undefined;
+          out.push({
+            pos: [x, y, z], type: b.typeId, states: b.permutation.getAllStates(), waterlogged: b.isWaterlogged,
+            ...(inventory ? { hasBook: !!inventory.container?.getItem(0) } : {}),
+          });
         }
     return out;
   },

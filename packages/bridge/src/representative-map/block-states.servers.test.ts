@@ -65,7 +65,9 @@ it("compares the iron door half and open state of room 1 and reports a different
   await bds.exec(`setblock ${upper.join(" ")} ${door(true, true)}`);
   const opened = assessComparison(java, await observe(room.doorPositions), required);
   console.log(`BE door opened: ${JSON.stringify(opened.diffs)}`);
-  expect(opened).toMatchObject({ passed: false, required: { different: required.length } });
+  // 候補がそろって Java と同じ half は一致とし、open だけを different にする（#695）
+  expect(opened).toMatchObject({ passed: false, required: { matched: 2, different: 2 } });
+  expect(opened.checks.map((c) => c.status)).toEqual(required.map((path) => path.endsWith(".half") ? "matched" : "different"));
   expect(opened.diffs.map((d) => d.path).sort()).toEqual(room.doorPositions.map((p) => `blocks.${p.join(",")}`).sort());
 });
 
