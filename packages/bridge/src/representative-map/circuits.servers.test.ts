@@ -61,10 +61,16 @@ test("representative circuits record Java and exercise the converted BDS world",
         expect(stopped).toBeGreaterThanOrEqual(scores(read("powered"))!.pulses!);
         expect(scores(read("signal-right"))?.pulses).toBe(stopped);
         expect(scores(read("repeated"))?.pulses).toBe(stopped);
-        expect(blocks(read("signal-wrong"), bay.lamps), where("signal-wrong")).toEqual([dark, dark]);
-        expect(blocks(read("signal-right"), bay.lamps), where("signal-right")).toEqual(successLamps);
-        expect(read("signal-wrong").scores?.repr_signal?.[bay.handles[1 - bay.correct]!]).toBe(0);
-        expect(read("signal-right").scores?.repr_signal?.[bay.handles[bay.correct]!]).toBe(1);
+        // ランプとコマンドの成否を一緒に比べ、失敗時にどちらが欠けたかを残す (#522)
+        const signal = (step: string) => ({
+          lamps: blocks(read(step), bay.lamps),
+          signal: bay.handles.map((holder) => read(step).scores?.repr_signal?.[holder]),
+        });
+        expect(signal("signal-wrong"), where("signal-wrong")).toEqual({ lamps: [dark, dark], signal: [0, 0] });
+        expect(signal("signal-right"), where("signal-right")).toEqual({
+          lamps: successLamps,
+          signal: bay.handles.map((_, index) => index === bay.correct ? 1 : 0),
+        });
       }
       expect(j("repeated")).toEqual(j("signal-right"));
       for (const step of ["initial", "signal-wrong", "empty", "loaded", "cleared", "powered", "stopped"]) {
