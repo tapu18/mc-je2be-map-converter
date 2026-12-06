@@ -41,12 +41,14 @@ export function createSimulatedPlayerPack(names: string[], withoutStructure = fa
   mkdirSync(join(pack, "scripts"));
   // GameTest の構造物を置くと、変換済みの近くの回路を消す場合がある。
   const script = withoutStructure ? `
-import { world, GameMode } from "@minecraft/server";
+import { system, world, GameMode } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+const players = new Map();
 world.afterEvents.worldLoad.subscribe(() => {
-  for (const name of ${JSON.stringify(names)}) spawnSimulatedPlayer({x: 8.5, y: -59, z: 8.5, dimension: world.getDimension("overworld")}, name, GameMode.Survival);
+  for (const name of ${JSON.stringify(names)}) players.set(name, spawnSimulatedPlayer({x: 8.5, y: -59, z: 8.5, dimension: world.getDimension("overworld")}, name, GameMode.Survival));
   console.log("JE2BE_SIMULATED_PLAYER_READY");
 });
+${inputHandler}
 ` : `
 import { register } from "@minecraft/server-gametest";
 register("je2be", "simulated_player", (test) => {
@@ -56,6 +58,49 @@ register("je2be", "simulated_player", (test) => {
 `;
   writeFileSync(join(pack, manifest.modules[0].entry), script);
   return pack;
+}
+
+// Player input that the client sends; the converted runtime observes it via normal world events.
+// Only the structure-free pack (representative map) accepts these requests.
+const inputHandler = `
+system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
+  if (id !== "je2be:sim") return;
+  let request;
+  try {
+    request = JSON.parse(message);
+    const player = players.get(request.name);
+    if (!player?.isValid) throw Error("unknown simulated player " + request.name);
+    const target = () => {
+      const found = player.dimension.getEntities({tags: [request.tag]});
+      if (found.length !== 1) throw Error("expected one entity tagged " + request.tag + ", found " + found.length);
+      return found[0];
+    };
+    let result;
+    if (request.op === "use") result = player.useItemInSlot(player.selectedSlotIndex);
+    else if (request.op === "stop") result = player.stopUsingItem()?.typeId ?? null;
+    else if (request.op === "interact") result = player.interactWithEntity(target());
+    else if (request.op === "attack") result = player.attackEntity(target());
+    else throw Error("unknown op " + request.op);
+    console.log("JE2BE_SIM_RES " + JSON.stringify({key: request.key, ok: true, result}));
+  } catch (error) {
+    console.log("JE2BE_SIM_RES " + JSON.stringify({key: request?.key, ok: false, error: String(error)}));
+  }
+});
+`;
+
+export type SimulatedInput =
+  | { op: "use" | "stop"; name: string }
+  | { op: "interact" | "attack"; name: string; tag: string };
+
+let inputKey = 0;
+/** GameTest の SimulatedPlayer にクライアント入力をさせる（createSimulatedPlayerPack(names, true) のパックが必要）。結果の値を返す。 */
+export async function simulatedInput(bds: BedrockServer, input: SimulatedInput): Promise<unknown> {
+  const key = `${process.pid}-${++inputKey}`;
+  bds.console(`scriptevent je2be:sim ${JSON.stringify({ ...input, key })}`);
+  const line = await bds.waitForLog((l) => l.includes("JE2BE_SIM_RES") && l.includes(`"key":"${key}"`), 10_000, `simulated input ${input.op}`);
+  const response = JSON.parse(line.slice(line.indexOf("JE2BE_SIM_RES ") + 14)) as { ok: boolean; result?: unknown; error?: string };
+  if (!response.ok) throw new Error(`simulated input ${input.op}: ${response.error}`);
+  return response.result;
 }
 
 export async function spawnSimulatedPlayers(bds: BedrockServer, names: string[], withoutStructure = false): Promise<void> {

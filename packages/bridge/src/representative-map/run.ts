@@ -203,10 +203,16 @@ async function recordJava(map: RepresentativeMap, source: string, datapack: Scen
   }
 }
 
+/** 範囲・配置・観測 ID と、区画をまたぐ関数・進捗 ID の重複を検査する。 */
+export function validateRepresentativeMap(map: RepresentativeMap): ScenarioDatapack {
+  validate(map);
+  if (new Set(map.players ?? []).size !== (map.players ?? []).length) throw new Error("試験プレイヤーの名前が重複しています");
+  return collectDatapack(map.sections);
+}
+
 /** 新しい出力ディレクトリに初期ワールド・Java 正解・BDS 照合結果を残す。 */
 export async function runRepresentativeMap(map: RepresentativeMap, output: string) {
-  validate(map);
-  const datapack = collectDatapack(map.sections);
+  const datapack = validateRepresentativeMap(map);
   mkdirSync(output);
   const started = performance.now();
   const source = join(output, "java-world");
