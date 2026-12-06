@@ -132,6 +132,9 @@ export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: 
     throw Error(`${scenario.id}: bedrockRuntime "actions" supports only run, ticks and restart`);
   });
   const restarts = steps.some(step => "restart" in step);
+  // Waiting for the area lets the runtime tick; that is unobservable only without load and tick functions.
+  const tags = scenario.datapack?.functionTags ?? {};
+  const waitFirstStart = !("minecraft:load" in tags) && !("minecraft:tick" in tags);
   if (restarts && (scenario.players?.length || scenario.loadedDimensions?.length)) {
     throw Error(`${scenario.id}: restart cannot be combined with players or loadedDimensions`);
   }
@@ -163,7 +166,7 @@ const call = id => {
 // A restart resumes after the restart step that was saved with the world (read once the world has loaded).
 let step, due;
 let playersReady = ${!scenario.players?.length && !scenario.loadedDimensions?.length};
-// After a restart, run nothing until the observed area is loaded again, so selectors see its entities.
+// Run nothing until the observed area is loaded (a summon into an unloaded chunk fails), always after a restart.
 let areaReady;
 system.afterEvents.scriptEventReceive.subscribe(event => {
   if (event.id === "je2be_scenario:players_ready") playersReady = true;
@@ -174,7 +177,7 @@ const probe = system.runInterval(() => {
   if (!playersReady) return;
   if (step === undefined) {
     step = world.getDynamicProperty(${JSON.stringify(STEP_PROPERTY)}) ?? 0;
-    areaReady = false;
+    areaReady = step === 0 && ${!waitFirstStart};
   }
   if (!areaReady) {
     const overworld = world.getDimension("overworld");
