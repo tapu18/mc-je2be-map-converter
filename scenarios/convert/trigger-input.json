@@ -1,0 +1,42 @@
+{
+  "description": "trigger-input：プレイヤーが入力する /trigger（BE は /je2be:trigger）の成功・未有効化・消費済み・非 trigger・存在しない目的変数と、変換したコマンドブロックでの再有効化を照合する（#724）",
+  "players": ["Probe"],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add a trigger",
+    "scoreboard objectives add b trigger",
+    "scoreboard objectives add c trigger",
+    "scoreboard objectives add d dummy",
+    "scoreboard players enable Probe a",
+    "scoreboard players enable Probe c",
+    "scoreboard players set Probe b 0",
+    "scoreboard players set Probe d 0"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [2, -60, 2], "kind": "impulse", "facing": "south", "command": "scoreboard players enable @a a", "alwaysActive": false }
+      ]
+    }
+  ],
+  "play": [
+    { "input": { "player": "Probe", "command": "trigger a set 5" } },
+    { "input": { "player": "Probe", "command": "trigger a add 2" } },
+    { "input": { "player": "Probe", "command": "trigger b set 7" } },
+    { "input": { "player": "Probe", "command": "trigger c" } },
+    { "input": { "player": "Probe", "command": "trigger c" } },
+    { "input": { "player": "Probe", "command": "trigger d set 4" } },
+    { "input": { "player": "Probe", "command": "trigger missing" } },
+    { "ticks": 2 },
+    { "run": "setblock 2 -60 1 minecraft:redstone_block" },
+    { "ticks": 5 },
+    { "input": { "player": "Probe", "command": "trigger a add -3" } },
+    { "input": { "player": "Probe", "command": "trigger a set 9" } },
+    { "ticks": 2 }
+  ],
+  "observe": {
+    "scores": ["a", "b", "c", "d"],
+    "inputs": true
+  },
+  "requiredObservations": ["scores.a", "scores.b", "scores.c", "scores.d", "inputs"]
+}

@@ -3,9 +3,9 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "../simulated-player.ts";
+import { createSimulatedPlayerPack, simulatedInput, spawnSimulatedPlayers } from "../simulated-player.ts";
 import { observeJavaPlayers, observeJavaWorldSpawn } from "./players.ts";
-import { buildMcstructure, commandBlock, type Facing as BeFacing } from "@je2be/core";
+import { bedrockTriggerInput, buildMcstructure, commandBlock, type Facing as BeFacing } from "@je2be/core";
 import { convertWorld, INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar, type ConvertReport } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
 import { dumpJavaWorld } from "../java-dump.ts";
@@ -42,8 +42,21 @@ export async function javaTicks(java: JavaServer, n: number): Promise<void> {
   }
 }
 
-export async function javaAction(java: JavaServer, a: Action, log: string[]): Promise<void> {
-  if ("run" in a) {
+/** Java 側の input の成否を一時的に置く storage。play の後に観測するだけで、変換には入らない */
+const INPUT_STORAGE = "je2be_scenario:input";
+
+export async function javaAction(java: JavaServer, a: Action, log: string[], inputs?: boolean[]): Promise<void> {
+  if ("input" in a) {
+    if (!inputs) throw new ScenarioError("input is only supported in play");
+    // RCON has no player source. Run as and at the player; store success sees the command's own failures too.
+    const command = `execute store success storage ${INPUT_STORAGE} ok byte 1 as ${a.input.player} at @s run ${a.input.command}`;
+    const res = await java.exec(command);
+    const read = await java.exec(`data get storage ${INPUT_STORAGE} ok`);
+    log.push(`> ${command}\n${res}\n${read}`);
+    const ok = /: ([01])b$/.exec(read.trim());
+    if (!ok) throw new ScenarioError(`java: input ${a.input.command}: ${res} / ${read}`);
+    inputs.push(ok[1] === "1");
+  } else if ("run" in a) {
     const res = await java.exec(a.run);
     log.push(`> ${a.run}\n${res}`);
     if (JAVA_ERROR.test(res)) throw new ScenarioError(`java: ${a.run}: ${res}`);
@@ -80,8 +93,11 @@ export async function runJava(s: Scenario, version?: ScenarioJavaVersion, start 
         log.push("> save and restart");
       } else await javaAction(java, a, log);
     }
-    for (const a of s.play ?? []) await javaAction(java, a, log);
-    return { state: await observeJava(java, s.observe, log), log };
+    const inputs: boolean[] = [];
+    for (const a of s.play ?? []) await javaAction(java, a, log, inputs);
+    const state = await observeJava(java, s.observe, log);
+    if (s.observe.inputs) state.inputs = inputs;
+    return { state, log };
   } finally {
     await java.stop();
   }
@@ -235,8 +251,16 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
       if (!res.ok) throw new ScenarioError(`bedrock: ${c}: ${res.error}`);
     };
     for (const c of setup) await run(c);
+    const inputs: boolean[] = [];
     for (const a of actions) {
-      if ("run" in a) await run(a.run);
+      if ("input" in a) {
+        // The player is the command's source, as when typed in chat. GameTest chat does not run commands (#724).
+        const command = bedrockTriggerInput(a.input.command);
+        if (!converted || !command) throw new ScenarioError(`bedrock: no player input entry for ${a.input.command}`);
+        const count = await simulatedInput(bds, { op: "command", name: a.input.player, command });
+        log.push(`> ${a.input.player}: /${command}\n${JSON.stringify(count)}`);
+        inputs.push(typeof count === "number" && count > 0);
+      } else if ("run" in a) await run(a.run);
       else if ("ticks" in a) await waitBedrockTicks(bds, a.ticks);
       else if ("restart" in a) throw new ScenarioError("bedrock: restart is not supported");
       else if ("commandBlocks" in a) {
@@ -246,7 +270,9 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
         if (res.result?.successCount !== 1) throw new ScenarioError(`bedrock: structure load ${load.id}: ${JSON.stringify(res)}`);
       }
     }
-    return { state: await observeBedrock(bds, s.observe, mapBlock), log };
+    const state = await observeBedrock(bds, s.observe, mapBlock);
+    if (s.observe.inputs) state.inputs = inputs;
+    return { state, log };
   } finally {
     await bds.stop();
     rmSync(pack.dir, { recursive: true, force: true });

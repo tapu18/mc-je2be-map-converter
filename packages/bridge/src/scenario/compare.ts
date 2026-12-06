@@ -97,6 +97,9 @@ export function compareStates(java: NormalizedState, bedrock: NormalizedState): 
   compareMaps("entityDetails", java.entityDetails, bedrock.entityDetails, diffs);
   compareEffects(java.entityEffects, bedrock.entityEffects, diffs);
   comparePoses(java.entityPoses, bedrock.entityPoses, diffs);
+  for (let i = 0; i < Math.max(java.inputs?.length ?? 0, bedrock.inputs?.length ?? 0); i++) {
+    if (java.inputs?.[i] !== bedrock.inputs?.[i]) diffs.push({ path: `inputs.${i}`, java: java.inputs?.[i], bedrock: bedrock.inputs?.[i] });
+  }
   return { diffs, incomparable };
 }
 
