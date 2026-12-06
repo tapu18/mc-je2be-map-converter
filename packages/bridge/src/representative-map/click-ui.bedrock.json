@@ -1,6 +1,6 @@
 {
   "inputStatus": "一部実行",
-  "reason": "関数の選択はランタイムの je2be:run で GameTest のプレイヤーを実行者として再生する。プレイヤー入力の trigger は BE の入口がなく未実行 (#724)、フォームの実選択は #590、看板クリックは #589。",
+  "reason": "関数の選択はランタイムの je2be:run で GameTest のプレイヤーを実行者として再生する。チャット経路の trigger は変換後の入口 /je2be:trigger を GameTest のプレイヤー本人の runCommand で実行する (#724)。フォームの実選択は #590、看板クリックは #589。",
   "status": "不一致",
   "initial": {
     "scores": {
@@ -30,7 +30,7 @@
         "cleared": 0,
         "direct": 3,
         "rewards": 1,
-        "chat": 0,
+        "chat": 1,
         "sign": 0,
         "actor": 1
       }
@@ -55,19 +55,19 @@
     },
     {
       "id": "chat",
-      "passed": false
+      "passed": true
     },
     {
       "id": "chat-repeat",
-      "passed": false
+      "passed": true
     },
     {
       "id": "direct",
-      "passed": false
+      "passed": true
     },
     {
       "id": "direct-repeat",
-      "passed": false
+      "passed": true
     },
     {
       "id": "sign",

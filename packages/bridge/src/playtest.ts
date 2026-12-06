@@ -86,6 +86,8 @@ export function toPlaytest(s: Scenario): Playtest {
   for (const a of s.play) {
     if (!("run" in a)) {
       if ("commandBlocks" in a) throw new Error(`${s.id}: play でコマンドブロックを置く操作は作り替えられない`);
+      // プレイヤーが入力するコマンドはボタンにならない（#724）。
+      if ("input" in a) throw new Error(`${s.id}: play のプレイヤーの入力は作り替えられない`);
       if ("ticks" in a && waits.length) waits[waits.length - 1]! += a.ticks;
       continue;
     }

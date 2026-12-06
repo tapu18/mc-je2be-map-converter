@@ -31,6 +31,10 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
         || (s.actions.some((a) => "restart" in a) && !s.bedrockPending && s.bedrockRuntime !== "actions")) {
         throw new Error(`${s.id}: restart は bedrockPending か bedrockRuntime "actions" の actions 専用`);
       }
+      const inputs = [...s.actions, ...(s.bedrock?.actions ?? [])].some((a) => "input" in a);
+      if (inputs || s.play?.some((a) => "input" in a && !s.players?.includes(a.input.player)) || (s.observe.inputs && !s.play?.some((a) => "input" in a))) {
+        throw new Error(`${s.id}: input は play 専用で、players に書いたプレイヤーの入力。observe.inputs には input が必要`);
+      }
       if (s.chainRoute !== undefined && (!s.play || !["native", "runtime"].includes(s.chainRoute))) {
         throw new Error(`${s.id}: chainRoute は play と一緒に native か runtime で書く`);
       }

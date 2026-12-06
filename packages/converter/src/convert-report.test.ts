@@ -211,3 +211,19 @@ describe("エンティティの初期状態の理由（#665）", () => {
     }
   });
 });
+
+describe("trigger の入力の案内（#724）", () => {
+  it("trigger の目的変数があれば /je2be:trigger の入力を案内する", async () => {
+    const { triggerObjectives } = await import("./convert.ts");
+    expect(triggerObjectives([{ objective: "saved", criterion: "trigger", scores: [] }, { objective: "d", criterion: "dummy", scores: [] }],
+      ["{\"source\":\"execute as @a run scoreboard objectives add menu trigger\"}", "scoreboard objectives add plain dummy"])).toEqual(["menu", "saved"]);
+    const withTriggers: ConvertReport = { ...empty, scores: { ...empty.scores, triggers: ["menu"] } };
+    const warnings = collectWarnings(withTriggers);
+    expect(warnings).toMatchObject([{ code: "SCORE_TRIGGER_INPUT", severity: "caution", area: "score", where: "スコア menu", what: "/trigger menu" }]);
+    const md = renderMarkdownReport(withTriggers, warnings, ctx);
+    expect(md).toContain("## プレイヤー向けの案内");
+    expect(md).toContain("`/je2be:trigger <名前> [add|set <値>]`");
+    expect(describeScope(withTriggers, ctx).processed.join("\n")).toContain("/je2be:trigger");
+    expect(renderMarkdownReport(empty, [], ctx)).not.toContain("je2be:trigger");
+  });
+});

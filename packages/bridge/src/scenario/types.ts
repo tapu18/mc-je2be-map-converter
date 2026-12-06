@@ -25,7 +25,12 @@ export type Action =
   /** Java の保存済みワールドを再起動する。BE 未実行シナリオ専用 */
   | { restart: true }
   /** コマンドブロックを置く。Java は setblock、BE は .mcstructure で置く */
-  | { commandBlocks: ScenarioCommandBlock[] };
+  | { commandBlocks: ScenarioCommandBlock[] }
+  /**
+   * 試験プレイヤーが入力するコマンド（先頭の / は不要。play 専用、#724）。Java は `execute as <player> at @s run`、
+   * BE は変換後の入口（trigger は `/je2be:trigger`）をプレイヤー本人を実行者として実行する。成否は observe.inputs で比べる
+   */
+  | { input: { player: string; command: string } };
 
 export interface Observe {
   /** 見るスコアの目的変数 */
@@ -46,6 +51,8 @@ export interface Observe {
   entityEffects?: Record<string, string[]>;
   /** 一意に付けたエンティティタグ。小数の座標と向き（ピッチ・ヨー）を比べる。見つからなければ null */
   entityPoses?: string[];
+  /** play の input 操作の成否を順に比べる */
+  inputs?: boolean;
 }
 
 export interface EditionSteps {
@@ -136,6 +143,8 @@ export interface NormalizedState {
   entityDetails?: Record<string, { name: string; block: Vec3; scores: Record<string, number> }[]>;
   /** タグ → 座標と向き。向きは [ピッチ, ヨー]、ヨーは -180〜180 にそろえる */
   entityPoses?: Record<string, EntityPose | null>;
+  /** play の input 操作の成否（実行順） */
+  inputs?: boolean[];
 }
 
 export interface EntityPose {

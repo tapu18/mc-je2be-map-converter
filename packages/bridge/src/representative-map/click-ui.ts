@@ -1,4 +1,6 @@
+import { bedrockTriggerInput } from "@je2be/core";
 import { waitBedrockTicks } from "../poc-kit.ts";
+import { simulatedInput } from "../simulated-player.ts";
 import { javaTicks } from "../scenario/run.ts";
 import type { Vec3 } from "../scenario/types.ts";
 import type { Checkpoint, RepresentativeMap, Section } from "./run.ts";
@@ -28,15 +30,17 @@ const checkpoint = (id: string): Checkpoint => ({
 // command as/at the player. This does not test packet delivery or permissions.
 // #415 measures OP permissions; #421 must check the actual chat UI.
 // BDS has the same replay for functions: the converted function runs through the
-// runtime launcher as/at the GameTest player. A typed `trigger` has no BE entry
-// point (#724), and the converted form choice cannot be answered by a
-// GameTest player (#590), so trigger inputs stay unexecuted on BDS. Never
-// manufacture the expected scores with privileged BDS commands.
+// runtime launcher as/at the GameTest player. A `trigger` runs the converted
+// player entry point /je2be:trigger with the GameTest player as its source (#724);
+// the converted form choice itself cannot be answered by a GameTest player (#590).
+// Never manufacture the expected scores with privileged BDS commands.
 const command = (run: string): Section["steps"][number] => ({ input: {
   java: async java => { await java.exec(`execute as ${bot} at @s run ${run}`); await javaTicks(java, 3); },
   bedrock: async bds => {
     const call = /^function (\S+)$/.exec(run);
-    if (call) {
+    const trigger = bedrockTriggerInput(run);
+    if (trigger) await simulatedInput(bds, { op: "command", name: bot, command: trigger });
+    else if (call) {
       const launch = `execute as ${bot} at @s run je2be:run ${JSON.stringify(call[1])} ~ ~ ~ ^ ^ ^1 overworld @s`;
       const result = await bds.exec(launch);
       // A function ending in a native command reports an unknown outcome (successCount 0); the checkpoints judge it.

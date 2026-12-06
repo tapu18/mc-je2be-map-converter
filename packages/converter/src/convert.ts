@@ -46,7 +46,9 @@ export interface SkippedScore {
 
 export interface ConvertReport {
   /** 初期化パックに入れた目的変数と参加者の数 */
-  scores: { objectives: number; participants: number; skipped: SkippedScore[] };
+  scores: { objectives: number; participants: number; skipped: SkippedScore[];
+    /** プレイヤーが /trigger で変える目的変数（保存済みと、関数・コマンドブロックで追加するもの）。BE では /je2be:trigger で入力する（#724） */
+    triggers?: string[] };
   storage: { entries: number; errors: { source: string; reason: string }[] };
   entities: PlacedEntityReport;
   datapacks: ReturnType<typeof collectDatapacks>["report"];
@@ -71,6 +73,13 @@ export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[]
     }),
   }));
   return { objectives, skipped };
+}
+
+/** 保存済みの trigger の目的変数と、命令の文字列の中で trigger として追加される目的変数 */
+export function triggerObjectives(objectives: readonly ObjectiveScores[], sources: readonly string[]): string[] {
+  const names = new Set(objectives.filter(o => o.criterion === "trigger").map(o => o.objective));
+  for (const source of sources) for (const match of source.matchAll(/scoreboard objectives add ([0-9A-Za-z_.+-]+) trigger\b/g)) names.add(match[1]!);
+  return [...names].sort();
 }
 
 /** 内容から決まる UUID（同じ入力なら同じパックになるように） */
@@ -209,10 +218,11 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
     writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks);
     configureOutputWorld(outDir);
+    const triggers = triggerObjectives(objectives, [JSON.stringify(datapackData), ...(commands?.commandBlocks.map(block => block.java) ?? [])]);
     return {
       storage: { entries: storageEntries.length, errors: storageErrors },
       scores: { objectives: objectives.length, participants: objectives.reduce((n, o) => n + o.scores.length, 0)
-        + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped },
+        + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(triggers.length ? { triggers } : {}) },
       entities: placed.report,
       datapacks: datapacks.report,
       ...(commands ? { commands } : {}),

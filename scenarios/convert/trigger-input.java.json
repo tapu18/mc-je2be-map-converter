@@ -1,0 +1,30 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "a": {
+        "Probe": 2
+      },
+      "b": {
+        "Probe": 0
+      },
+      "c": {
+        "Probe": 1
+      },
+      "d": {
+        "Probe": 0
+      }
+    },
+    "inputs": [
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  }
+}

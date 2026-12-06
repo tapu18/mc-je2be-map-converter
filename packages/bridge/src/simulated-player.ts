@@ -80,6 +80,9 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
     else if (request.op === "stop") result = player.stopUsingItem()?.typeId ?? null;
     else if (request.op === "interact") result = player.interactWithEntity(target());
     else if (request.op === "attack") result = player.attackEntity(target());
+    else if (request.op === "chat") result = player.chat(request.message) ?? null;
+    else if (request.op === "command") result = player.runCommand(request.command).successCount;
+    else if (request.op === "permission") result = (player.commandPermissionLevel = request.level);
     else throw Error("unknown op " + request.op);
     console.log("JE2BE_SIM_RES " + JSON.stringify({key: request.key, ok: true, result}));
   } catch (error) {
@@ -90,7 +93,13 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
 
 export type SimulatedInput =
   | { op: "use" | "stop"; name: string }
-  | { op: "interact" | "attack"; name: string; tag: string };
+  | { op: "interact" | "attack"; name: string; tag: string }
+  /** Chat text the client sends, including a typed `/command` (#724). */
+  | { op: "chat"; name: string; message: string }
+  /** `Entity.runCommand` with the player as the source (compared with chat in #724). */
+  | { op: "command"; name: string; command: string }
+  /** CommandPermissionLevel (0 = Any, 1 = GameDirectors) of the player. */
+  | { op: "permission"; name: string; level: number };
 
 let inputKey = 0;
 /** GameTest の SimulatedPlayer にクライアント入力をさせる（createSimulatedPlayerPack(names, true) のパックが必要）。結果の値を返す。 */

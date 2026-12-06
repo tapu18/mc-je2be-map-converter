@@ -1,4 +1,6 @@
-import { nbtToPlain, parseSnbt } from "@je2be/core";
+import { bedrockTriggerInput, nbtToPlain, parseSnbt } from "@je2be/core";
+import { waitBedrockTicks } from "../poc-kit.ts";
+import { simulatedInput } from "../simulated-player.ts";
 import { javaTicks } from "../scenario/run.ts";
 import { observeJavaPlayers } from "../scenario/players.ts";
 import type { PlayerState, Vec3 } from "../scenario/types.ts";
@@ -63,9 +65,12 @@ export const playerRooms = [0, 1, 2].map(index => {
   const read = (id: string): Section["steps"][number] => ({checkpoint: checkpoint(id)});
   const trigger: Section["steps"][number] = {input: {
     java: async java => { await java.exec(`execute as ${playerName} run trigger repr_ready set 1`); await javaTicks(java, 4); },
-    // BE has no entry point for a player-typed trigger (#724). Do not replace the
-    // player input with a privileged score write; the room stays incomplete on BDS.
-    bedrock: async () => {},
+    // The player runs the converted entry point /je2be:trigger as its source, as when typed in chat (#724).
+    // Never replace the player input with a privileged score write.
+    bedrock: async bds => {
+      await simulatedInput(bds, {op: "command", name: playerName, command: bedrockTriggerInput("trigger repr_ready set 1")!});
+      await waitBedrockTicks(bds, 4);
+    },
   }};
   const functions = {
     [`${prefix}/equip`]: [

@@ -59,7 +59,7 @@ test("representative player stations record equipment, key use, effects, modes, 
     // Keep every measured difference visible; bedrock-baseline.json guards the matched checkpoints (#699).
     if (process.env.JE2BE_RECORD === "1") writeFileSync(new URL("./players.bedrock.json", import.meta.url), JSON.stringify({
       status: bedrock.status,
-      inputPending: "プレイヤーが入力する trigger の BE の入口がなく BDS で未実行 (#724)。title/tellraw/sidebar の表示確認は #421。",
+      inputStatus: "プレイヤーが入力する trigger は、変換後の入口 /je2be:trigger を GameTest のプレイヤー本人の runCommand で実行する (#724)。実クライアントのチャット入力と title/tellraw/sidebar の表示確認は #421。",
       checkpoints: bedrock.checkpoints.map(({id, state, comparison}) => ({id, state, passed: comparison.passed,
         differences: comparison.diffs.map(d => d.path),
         incomplete: comparison.checks.filter(c => c.status === "missing" || c.status === "incomparable"),
