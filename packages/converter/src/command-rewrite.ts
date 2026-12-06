@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { deflateSync } from "node:zlib";
 import {
+  blockAt,
   blockEntities,
   child,
   chainLaunchPrefix,
@@ -26,6 +27,8 @@ import {
   type Datapacks,
   type CommandTreeNode,
   type MappingTables,
+  type BlockDefaults,
+  type NbtCompound,
   type ParseOptions,
   type RewriteContext,
   type RewriteIssue,
@@ -37,6 +40,7 @@ import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
 import { decompress, JavaWorld } from "./java-world.ts";
 import { compileRuntimeChain, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { inputGroups } from "./input-order.ts";
 import { accessesConflict, chainStateAccesses, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
 
 export interface RewriteResources {
@@ -103,6 +107,55 @@ const key = (dimension: string, pos: number[]) => `${dimension} ${pos.join(",")}
  * パックを作らない呼び出しではコマンド単位の書き換えだけを適用する。
  */
 const runtimeDimensions = ["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"];
+
+/**
+ * #722: BE runs command blocks launched in the same tick in a varying order, and Java runs the impulse blocks of
+ * one input component in neighbor update order. Deferred chains of one input get Java's rank for the runtime queue.
+ * A chain that runs before the queue (BE native or immediate runtime) but after a deferred chain in Java, and a
+ * deferred chain launched by two inputs, cannot keep Java's order and are reported.
+ */
+function inputOrders(
+  world: JavaWorld,
+  groups: ReturnType<typeof groupCommandChains>,
+  chains: readonly ChainDecision[],
+  defaults: BlockDefaults | undefined,
+): { orders: Map<number, { input: string; rank: number }>; hazards: ChainHazard[] } {
+  const chunks = new Map<string, NbtCompound | undefined>();
+  const at = (dimension: string, [x, y, z]: [number, number, number]) => {
+    const cx = Math.floor(x / 16), cz = Math.floor(z / 16);
+    const id = `${dimension} ${cx},${cz}`;
+    if (!chunks.has(id)) chunks.set(id, world.chunk(dimension, cx, cz));
+    const chunk = chunks.get(id);
+    return chunk && blockAt(chunk, x, y, z, defaults);
+  };
+  const heads = groups.flatMap((group, index) => {
+    const [first] = group.blocks;
+    return first.kind === "impulse" && !first.auto && !group.reason ? [{ dimension: first.dimension, pos: first.pos, index, command: first.command }] : [];
+  });
+  const orders = new Map<number, { input: string; rank: number }>();
+  const hazards: ChainHazard[] = [];
+  const deferred = (index: number) => chains[index]?.status === "runtime" && chains[index]!.deferred === true;
+  for (const group of inputGroups(heads, at)) {
+    const first = group.heads.findIndex(head => deferred(head.index));
+    if (first < 0) continue;
+    const input = key(group.dimension, group.input);
+    const late = group.heads.slice(first).filter(head => !deferred(head.index));
+    const shared = group.heads.filter(head => deferred(head.index) && orders.has(head.index));
+    for (const [rank, head] of group.heads.entries()) {
+      if (deferred(head.index) && !orders.has(head.index)) orders.set(head.index, { input, rank });
+    }
+    if (!late.length && !shared.length) continue;
+    hazards.push({
+      kind: "input_order",
+      at: { dimension: group.dimension, pos: group.input },
+      related: group.heads.map(head => ({ dimension: head.dimension, pos: head.pos, ...(head.command.trim() ? { command: head.command } : {}) })),
+      reason: late.length
+        ? "tick の最後に回したチェーンより Java で後に動くチェーンが、BE ではコマンドブロックの実行中に先に動く"
+        : "複数の入力部品で起動するチェーンがあり、入力ごとの Java の順を付けられない",
+    });
+  }
+  return { orders, hazards };
+}
 
 /**
  * #93 decision 2: a partial tick shift is fatal. Every deferred chain takes along every
@@ -265,12 +318,14 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   if (grammar && runtime && deferredSeeds.length) {
     pullSharedState(groups, chains, compiled, deferredSeeds, grammar, textFormat, functions, datapackNative, lecterns);
   }
+  const inputOrder = inputOrders(world, groups, chains, ctx?.blockDefaults);
   for (const [index, group] of groups.entries()) {
     const entry = compiled.get(index);
     const decision = chains[index]!;
     if (!entry || decision.status !== "runtime") continue;
     const launcherId = decision.launcherId!;
-    runtimeChains[launcherId] = entry.chain;
+    const order = inputOrder.orders.get(index);
+    runtimeChains[launcherId] = order ? { ...entry.chain, order } : entry.chain;
     for (const [position, block] of group.blocks.entries()) {
       const location = key(block.dimension, block.pos);
       const replacement = position === 0 ? `je2be:run "${launcherId}" ~ ~ ~ ^ ^ ^1 ${block.dimension}` : "";
@@ -314,5 +369,6 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     blocks, comparators, parser: ctx?.parser, functions,
     chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
   });
+  hazards.push(...inputOrder.hazards);
   return { report: { textFormat, counts, commandBlocks, chains, hazards }, runtimeChains };
 }

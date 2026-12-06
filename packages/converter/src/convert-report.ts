@@ -187,6 +187,11 @@ export const HAZARD_RULES: Record<HazardKind, { code: string; severity: WarningS
     message: "コマンドブロックを書き換える・置く・複製するコマンドで、変換後のコマンドブロックと食い違い得る",
     remedy: "Java 側で、コマンドブロックを書き換えずに、スコアやタグで動作を切り替える",
   },
+  input_order: {
+    code: "CHAIN_INPUT_ORDER", severity: "caution",
+    message: "同じボタン・レバー・感圧板で同じ tick に起動するチェーンの、Java の実行順（隣接更新の順）を BE で再現できない。BE のコマンドブロックの実行順は揺れる",
+    remedy: "Java 側で、同じ入力で動くインパルスを 1 つにまとめ、チェーンで順に実行する",
+  },
 };
 
 const hazardSite = (s: HazardSite): string => [

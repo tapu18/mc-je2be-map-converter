@@ -21,6 +21,18 @@ export interface RuntimeChain {
    * `successCount` to later conditional blocks (#93 decision 2). The launching block cannot observe the result.
    */
   deferred?: true;
+  /**
+   * Java's order among deferred chains launched by the same input component in one tick (#722).
+   * BE launches command blocks in a varying order; the queue runs chains of one input by `rank`.
+   */
+  order?: ChainOrder;
+}
+
+/** Java's rank among the chains one input component launches in a tick (#722). */
+export interface ChainOrder {
+  /** `dimension x,y,z` of the input component */
+  input: string;
+  rank: number;
 }
 
 export const chainLaunchPrefix = "chain@";

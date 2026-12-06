@@ -2,83 +2,44 @@
   "blocks": {
     "matched": [
       "1-before-button",
+      "1-clues",
       "1-wrong-lever",
+      "1-bridge",
       "1-bridge-retracted",
+      "1-passage",
       "2-before-button",
+      "2-clues",
       "2-wrong-lever",
+      "2-bridge",
       "2-bridge-retracted",
+      "2-passage",
       "3-before-button",
+      "3-clues",
       "3-wrong-lever",
+      "3-bridge",
       "3-bridge-retracted",
+      "3-passage",
       "4-before-button",
+      "4-clues",
       "4-wrong-lever",
+      "4-bridge",
       "4-bridge-retracted",
+      "4-passage",
       "5-before-button",
+      "5-clues",
       "5-wrong-lever",
+      "5-bridge",
       "5-bridge-retracted",
+      "5-passage",
       "6-before-button",
+      "6-clues",
       "6-wrong-lever",
-      "6-bridge-retracted"
+      "6-bridge",
+      "6-bridge-retracted",
+      "6-passage",
+      "after-repeat-input"
     ],
-    "unmatched": {
-      "1-clues": [
-        722
-      ],
-      "1-bridge": [
-        722
-      ],
-      "1-passage": [
-        722
-      ],
-      "2-clues": [
-        722
-      ],
-      "2-bridge": [
-        722
-      ],
-      "2-passage": [
-        722
-      ],
-      "3-clues": [
-        722
-      ],
-      "3-bridge": [
-        722
-      ],
-      "3-passage": [
-        722
-      ],
-      "4-clues": [
-        722
-      ],
-      "4-bridge": [
-        722
-      ],
-      "4-passage": [
-        722
-      ],
-      "5-clues": [
-        722
-      ],
-      "5-bridge": [
-        722
-      ],
-      "5-passage": [
-        722
-      ],
-      "6-clues": [
-        722
-      ],
-      "6-bridge": [
-        722
-      ],
-      "6-passage": [
-        722
-      ],
-      "after-repeat-input": [
-        722
-      ]
-    }
+    "unmatched": {}
   },
   "progress": {
     "matched": [

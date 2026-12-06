@@ -53,7 +53,7 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
           const queued = session.queueChain(() => {
             const result = executeChain(session, chain, context, "writable");
             if ("status" in result) console.warn(`[je2be] ${id}: unknown head outcome`);
-          });
+          }, chain.order);
           if (queued) return "status" in queued ? failure("runtime has an unknown native outcome") : failure(queued.error);
           // The head's outcome is unknown here. Do not report success to its comparator (#236).
           return failure(`${id} runs after this tick's command blocks`);

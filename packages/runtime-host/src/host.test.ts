@@ -33,7 +33,7 @@ vi.mock("@minecraft/server", () => ({
     scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined,getObjective: (id: string) => fake.objectives.get(id)},
   },
 }));
-import { RuntimeSession } from "./host.ts";
+import { orderQueuedChains, RuntimeSession } from "./host.ts";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
 
 beforeEach(() => { fake.entities.clear(); fake.players.length = 0; fake.objectives.clear(); });
@@ -81,4 +81,15 @@ it("退出・再参加したプレイヤーの値はランタイムを正本と�
   expect(state.scores.get("Steve", "held")).toBe(10);
   expect(objective.scores.get(again)).toBe(10);
   expect(objective.hasParticipant("Steve")).toBe(false);
+});
+
+it("runs queued chains of one input together at the first launch, in Java's rank (#722)", () => {
+  const ran: string[] = [];
+  const entry = (name: string, order?: { input: string; rank: number }) => ({ run: () => { ran.push(name); }, ...(order ? { order } : {}) });
+  const a = "minecraft:overworld 1,2,3", b = "minecraft:overworld 9,2,3";
+  for (const run of orderQueuedChains([
+    entry("free"), entry("a-clues", { input: a, rank: 4 }), entry("b-2", { input: b, rank: 2 }), entry("a-book", { input: a, rank: 2 }),
+    entry("tail"), entry("b-0", { input: b, rank: 0 }), entry("a-sign", { input: a, rank: 3 }),
+  ])) run();
+  expect(ran).toEqual(["free", "a-book", "a-sign", "a-clues", "b-0", "b-2", "tail"]);
 });

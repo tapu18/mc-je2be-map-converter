@@ -12,6 +12,7 @@ import { BlockPermutation, DyeColor, GameMode, SignSide, world, type Entity, typ
 import { FakePlayers, holderTarget, onlinePlayers, projectHolder, readScores, labeledObjective, projectDisplaySlots, readDisplaySlots } from "./holders.ts";
 import { executeCommand, RuntimeState } from "../../core/src/runtime/command.ts";
 import type { CommandIR } from "../../core/src/command/parser.ts";
+import type { ChainOrder } from "../../core/src/runtime/command-chain.ts";
 import { dimensionId, type Block, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type Position, type Rotation, type RuntimeEntity } from "../../core/src/runtime/context.ts";
 import type { BlockReadMappings } from "../../core/src/mappings/mappings.ts";
 import type { SignPlacement } from "../../core/src/features/text/sign.ts";
@@ -520,6 +521,27 @@ const snapshot = (state: RuntimeState): Scores => Object.assign(new Map([...stat
 const ordered = (values: Iterable<string>): string[] => [...values].sort();
 type Projection = { ok: true } | { ok: false; target: string; error: HostError };
 
+/** Gather each input's chains at its first launch and sort them by rank; keep the launch order otherwise (#722). */
+export function orderQueuedChains(queue: readonly { run: () => void; order?: ChainOrder }[]): (() => void)[] {
+  const byInput = new Map<string, { run: () => void; rank: number }[]>();
+  for (const {run, order} of queue) if (order) {
+    const members = byInput.get(order.input);
+    if (members) members.push({run, rank: order.rank});
+    else byInput.set(order.input, [{run, rank: order.rank}]);
+  }
+  const out: (() => void)[] = [];
+  for (const {run, order} of queue) {
+    if (!order) out.push(run);
+    else {
+      const members = byInput.get(order.input);
+      if (!members) continue;
+      byInput.delete(order.input);
+      out.push(...members.sort((a, b) => a.rank - b.rank).map(member => member.run));
+    }
+  }
+  return out;
+}
+
 function project(before: Scores, after: Scores, deferred: Set<string>): Projection {
   const perform = (target: string, action: () => void): Projection => {
     const result = attempt(action);
@@ -576,7 +598,7 @@ export class RuntimeSession {
   private chainCommands: ReadonlyMap<string, string> | undefined;
   private pendingNative: { before: Scores; run: () => CommandResult; source: string }[] = [];
   /** Chains moved to the writable phase (#93 decision 2), in launch order. */
-  private queuedChains: (() => void)[] = [];
+  private queuedChains: { run: () => void; order?: ChainOrder }[] = [];
   /** Lines already warned about as undelegated: `function:line`, or the source outside functions. */
   readonly undelegatedLines = new Set<string>();
   /** Function lines (`function:line`) already warned about as unsupported (#679). */
@@ -698,14 +720,17 @@ export class RuntimeSession {
    * Queue a whole chain for the writable phase after this tick's command blocks (#93 decision 2).
    * Its delegated commands then report BE's `successCount` to later conditional blocks.
    */
-  queueChain(run: () => void): {success: false; error: string} | {status: "unknown"} | undefined {
+  queueChain(run: () => void, order?: ChainOrder): {success: false; error: string} | {status: "unknown"} | undefined {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
-    this.queuedChains.push(run);
+    this.queuedChains.push({run, ...(order ? {order} : {})});
   }
-  /** Run queued chains in launch order. Call after `syncScores` in a writable tick. */
+  /**
+   * Run queued chains in launch order. Call after `syncScores` in a writable tick.
+   * Chains of one input component run together at the first one's place, in Java's rank (#722).
+   */
   runQueuedChains(): void {
-    const chains = this.queuedChains;
+    const chains = orderQueuedChains(this.queuedChains);
     this.queuedChains = [];
     for (const run of chains) {
       if (!this.consistent) throw Error("inconsistent session");

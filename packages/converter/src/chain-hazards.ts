@@ -17,7 +17,9 @@ export type HazardKind =
   /** チャンクをまたぐ独立したリピートチェーンどうしが同じ状態を読み書きする（#18） */
   | "repeat_chunk_state"
   /** コマンドブロックを書き換える・置く・複製するコマンド */
-  | "command_block_write";
+  | "command_block_write"
+  /** 同じ入力部品で同じ tick に起動するチェーンの Java の順（隣接更新の順）を BE で再現できない（#722） */
+  | "input_order";
 
 export interface HazardSite {
   dimension?: string;
