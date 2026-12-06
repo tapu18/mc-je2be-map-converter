@@ -29,14 +29,15 @@ it("samples native and host pitch and its local-coordinate consumers at exact sc
       for (const kind of ["armor_stand", "pig", "probe:marker", "host_stand"]) {
         const selected = rows.filter(row => row.kind === kind);
         expect(selected.map(row => row.delay)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 40]);
-        expect(selected[0]!.pitch).toBeCloseTo(-60);
+        expect(selected[0]!.pitch, `${kind} initial pitch`).toBeCloseTo(-60);
         for (const row of selected) {
           const radians = row.pitch * Math.PI / 180;
           const yaw = row.yaw * Math.PI / 180;
           const expected = [-4 * Math.sin(yaw) * Math.cos(radians), -4 * Math.sin(radians), 4 * Math.cos(yaw) * Math.cos(radians)];
           for (const move of row.moves.slice(0, 2)) move.forEach((v, i) => expect(v).toBeCloseTo(expected[i]!, 3));
           row.moves[2]!.forEach((v, i) => expect(v).toBeCloseTo([-1, Math.sqrt(12), Math.sqrt(3)][i]!, 3));
-          if (kind !== "host_stand") expect(row.pitch).toBeCloseTo(Math.min(0, -60 + 10 * row.delay));
+          // The BDS pig keeps its AI, which may turn its head at any tick (#715); only its local-coordinate consumers are checked.
+          if (kind === "armor_stand" || kind === "probe:marker") expect(row.pitch, `${kind} pitch at delay ${row.delay}`).toBeCloseTo(Math.min(0, -60 + 10 * row.delay));
           if (kind === "host_stand") expect(row.logicalPitch).toBeCloseTo(-60);
         }
         if (kind === "armor_stand") expect(selected.at(-1)!.pitch).toBeCloseTo(0);
