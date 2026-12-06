@@ -3,7 +3,7 @@
   "setup": [
     "scoreboard objectives add nbt dummy",
     "scoreboard players set #n nbt 2",
-    "data modify storage m2:write z set value -2.5d",
+    "data modify storage m2:write z set value 12.5d",
     "setblock 3 89 3 stone",
     "setblock 3 90 3 oak_sign",
     "setblock 5 90 3 chest",

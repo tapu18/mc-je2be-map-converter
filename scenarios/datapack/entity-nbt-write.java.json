@@ -26,7 +26,6 @@
         ],
         "clamped_motion": 0,
         "uuid2": 3,
-        "chest_after_zero": 1,
         "uuid1": 2,
         "uuid0": 1,
         "cast_wax": 1,
@@ -38,10 +37,11 @@
         "pos": [
           0,
           95,
-          -2.5
+          12.5
         ],
-        "z": -2.5,
+        "z": 12.5,
         "cast_motion": 1,
+        "chest_after_zero": 1,
         "uuid3": 4
       }
     }
