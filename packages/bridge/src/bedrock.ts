@@ -85,16 +85,18 @@ export class BedrockServer {
   }
 
   /** 平坦ワールドの雛形を一度だけ作る（BDSは起動時にしかワールドを生成しないため）。 */
-  private static async ensureTemplate(): Promise<string> {
+  private static async ensureTemplate(lock: DirLock): Promise<string> {
     const dir = paths.bedrockServer;
     const template = join(dir, "worlds", TEMPLATE);
     if (existsSync(join(template, "level.dat"))) return template;
+    lock.assertHeld();
     await writeProperties(dir, TEMPLATE);
     const proc = new ServerProcess("./bedrock_server", [], {
       cwd: dir,
       env: { LD_LIBRARY_PATH: "." },
       logFile: join(paths.servers, "bedrock-template.log"),
     });
+    lock.track(proc);
     await proc.waitFor((l) => l.includes("Server started"), 120_000, "bedrock template start");
     proc.write("stop");
     await proc.exited;
@@ -112,7 +114,7 @@ export class BedrockServer {
     const lock = new DirLock(paths.bedrockServer);
     lock.acquire();
     try {
-      BedrockServer.prepareWorld(await BedrockServer.baseWorld(opts), opts);
+      BedrockServer.prepareWorld(await BedrockServer.baseWorld(opts, lock), opts);
       return await BedrockServer.spawn(opts, lock);
     } catch (e) {
       lock.release();
@@ -120,8 +122,8 @@ export class BedrockServer {
     }
   }
 
-  private static async baseWorld(opts: BedrockStartOptions): Promise<string> {
-    return opts.world ?? (await BedrockServer.ensureTemplate());
+  private static async baseWorld(opts: BedrockStartOptions, lock: DirLock): Promise<string> {
+    return opts.world ?? (await BedrockServer.ensureTemplate(lock));
   }
 
   /** ワールドを雛形から作り直し、パックを入れ、ベータAPIを有効にする。 */
@@ -176,6 +178,7 @@ export class BedrockServer {
 
   /** 準備済みのワールドでサーバーを起動し、検証パックと読み込み範囲が使えるまで待つ。 */
   private static async spawn(opts: BedrockStartOptions, lock: DirLock): Promise<BedrockServer> {
+    lock.assertHeld();
     const dir = paths.bedrockServer;
     const allowCheats = opts.worldSettings === "preserve"
       ? readBedrockLevelDat(new Uint8Array(readFileSync(join(dir, "worlds", LEVEL, "level.dat")))).root.tag.value.get("cheatsEnabled")?.value === 1
@@ -186,6 +189,7 @@ export class BedrockServer {
       env: { LD_LIBRARY_PATH: "." },
       logFile: join(paths.servers, "bedrock-last.log"),
     });
+    lock.track(proc);
     const server = new BedrockServer(proc, lock, opts);
     try {
       await proc.waitFor((l) => l.includes("Server started"), 120_000, "bedrock server start");
