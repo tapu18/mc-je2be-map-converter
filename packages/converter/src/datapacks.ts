@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import AdmZip from "adm-zip";
-import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
+import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
@@ -20,6 +20,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   /** Every function line offered for delegation, in reading order. `reason` is set when this site's own rewrite failed. */
   const nativeSites: { line: string; pack: string; path: string; start: number; end: number; reason?: string; error?: string }[] = [];
   const candidates = new Map<string, Map<string, string | null>>();
+  /** Block IDs named outside macro holes; their rows ship with the runtime (#692). */
+  const macroBlocks = new Set<string>();
   for (const entry of context.packOrder) if ("builtin" in entry && entry.builtin !== "vanilla") diagnostics.push({ pack: entry.builtin, path: "", reason: "builtin pack not bundled" });
   for (const path of context.datapacks) {
     const name = basename(path);
@@ -125,6 +127,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                 if (targetRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "execute on target unsupported", command: line, error: targetRejection});
                 const selectorRejection = entitySelectorNbtRejection(template.ir);
                 if (selectorRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});
+                for (const id of macroStaticBlocks(template.ir)) macroBlocks.add(id);
                 lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: template.ir }));
               } else {
                 const indent = raw.length - raw.trimStart().length;
@@ -255,6 +258,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   return {
     packs,
     nativeCommands: [...nativeCommands].filter((entry): entry is [string, string] => entry[1] !== null),
+    ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks, rewrite.mappings, loadBlockDefaults(rewrite.blocksJson)) } : {}),
     report: { functions: packs.reduce((n, p) => n + Object.keys(p.functions).length, 0), omitted: [...omitted].sort(), nativeLines, diagnostics },
   };
 }

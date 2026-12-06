@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type ItemMapping, type MappingTables, type ObjectiveScores, type RuntimeChain } from "@je2be/core";
+import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type ObjectiveScores, type RuntimeChain } from "@je2be/core";
 import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
@@ -80,14 +80,15 @@ function stableUuid(seed: string): string {
 }
 
 /** 初期化パックを BE ワールドの behavior_packs/ に置き、world_behavior_packs.json に足す */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings): void {
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable): void {
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const itemIds = scriptItemMappings(items);
   const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.display ? [o.criterion ?? null, o.enabled ?? null, o.display] : o.criterion ? [o.criterion, ...(o.criterion === "trigger" ? [o.enabled ?? []] : [])] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
   const scriptsDir = fileURLToPath(new URL("../../runtime-host/pack/scripts/", import.meta.url));
   const files = ["main.js"];
-  const scriptData = blockStates ? data + `export const blockStates = ${JSON.stringify(blockStates)};\n` : data;
+  const scriptData = data + (blockStates ? `export const blockStates = ${JSON.stringify(blockStates)};\n` : "")
+    + (macroBlocks ? `export const macroBlocks = ${JSON.stringify(macroBlocks)};\n` : "");
   const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + scriptData;
   const uuid = stableUuid(`pack:${script}:${datapackData}:${storageData}`);
   const dir = join(worldDir, "behavior_packs", "je2be_init");
@@ -124,7 +125,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     for (const [name, bytes] of lecterns.assets) writeFileSync(join(structures, `${name}.mcstructure`), bytes);
   }
   for (const file of files) cpSync(join(scriptsDir, file), join(dir, "scripts", file));
-  if (itemIds.length || blockStates) cpSync(new URL("../../../THIRD_PARTY_NOTICES.md", import.meta.url), join(dir, "THIRD_PARTY_NOTICES.md"));
+  if (itemIds.length || blockStates || macroBlocks) cpSync(new URL("../../../THIRD_PARTY_NOTICES.md", import.meta.url), join(dir, "THIRD_PARTY_NOTICES.md"));
   writeFileSync(join(dir, "scripts", "data.js"), scriptData);
   writeFileSync(join(dir, "scripts", "datapacks.js"), `export const datapacks = ${datapackData || '{"schemaVersion":1,"packs":[]}'};\n`);
   writeFileSync(join(dir, "scripts", "storage.js"), `export const storage = ${storageData};\n`);
@@ -204,7 +205,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
     const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0;
     const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates);
+    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks);
     configureOutputWorld(outDir);
     return {
       storage: { entries: storageEntries.length, errors: storageErrors },

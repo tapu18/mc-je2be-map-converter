@@ -37,7 +37,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       for (const choice of choices) form.button(choice.label);
       return form.show(player);
     }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
-    ...(data.blockStates && {blockStates: data.blockStates})});
+    ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks})});
     const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
     runFunctionTag(runtime, "minecraft:load");
     commitState(properties, state);

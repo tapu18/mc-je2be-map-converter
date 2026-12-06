@@ -2,7 +2,7 @@ import { spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
-import { rewriteRuntimeNative } from "../../core/src/command/runtime-native.ts";
+import { rewriteRuntimeNative, type RuntimeBlockTable } from "../../core/src/command/runtime-native.ts";
 import { itemCommands } from "./item-command.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import type { EventCriterion } from "../../core/src/runtime/scores.ts";
@@ -90,8 +90,10 @@ export type SessionOptions = {
    * per line. Score projection failures, unknown native results and exceeded budgets still stop the session.
    */
   continueOnUnsupported?: boolean;
-  /** Rewrite concrete native terminals that need no external mapping table (#452). */
+  /** Rewrite concrete native terminals that need no external mapping table (#452), or only `macroBlocks` (#692). */
   rewriteNative?: boolean;
+  /** Block rows for the block states macro templates name outside their holes (#692). */
+  macroBlocks?: RuntimeBlockTable;
   clickForm?: FormPresenter;
   warn?: (message: string) => void;
   itemIds?: readonly (readonly [string, string])[];
@@ -590,7 +592,7 @@ export class RuntimeSession {
       const native = resolveNative?.(source);
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
       if (options.rewriteNative && !this.chainCommands) {
-        const rewritten = rewriteRuntimeNative(terminal, source);
+        const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks);
         if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
           return this.restricted ? {status: "unknown"} : executeNative(context, {command: rewritten.command, completion: "synchronous"});
         }

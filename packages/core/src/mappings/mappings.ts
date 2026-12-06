@@ -141,6 +141,11 @@ export class MappingLookup {
     };
   }
 
+  /** 配置に使う行（条件用の差し替え前）。表にないブロックは空 */
+  placementRows(id: string): BlockMapping[] {
+    return [...this.blocks.values()].filter((row) => row.java.id === id);
+  }
+
   /** Java の状態の名前（表にある順ではなく名前順）。表にないブロックは undefined */
   blockProperties(id: string): string[] | undefined {
     return this.properties.get(id);
