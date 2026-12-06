@@ -52,7 +52,12 @@ it.each(["team add foo", "bossbar add test:bar \"bar\"", "particle minecraft:fla
 
 // #692: a concrete macro setblock rewrites with only the rows of the blocks the template names outside its holes.
 it("rewrites macro block placements with the rows collected at conversion", () => {
-  const full = new MappingLookup(JSON.parse(readFileSync(paths.mappings, "utf8")) as MappingTables);
+  // The check job has no Geyser table; a small table in its shape keeps the comparison with the conversion rewriter.
+  const log = (axis: string) => ({java: {id: "minecraft:oak_log", states: {axis}}, bedrock: {id: "minecraft:oak_log", states: {pillar_axis: axis}}});
+  const full = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [], blocks: [
+    ...["x", "y", "z"].map(log),
+    ...["gold_block", "dirt", "stone"].map(name => ({java: {id: `minecraft:${name}`, states: {}}, bedrock: {id: `minecraft:${name}`, states: {}}})),
+  ]} satisfies MappingTables);
   const blockDefaults = loadBlockDefaults(paths.blocksReport);
   const template = (line: string) => {
     const result = compileMacroTemplate(parser, line, "26.3");
@@ -61,19 +66,23 @@ it("rewrites macro block placements with the rows collected at conversion", () =
   };
   const templates = [
     "$setblock $(x) $(y) $(z) minecraft:gold_block",
-    "$fill $(from) $(to) minecraft:oak_stairs[facing=east]",
+    "$fill $(from) $(to) minecraft:oak_log[axis=x]",
     "$execute if block ~ ~ ~ minecraft:stone run setblock $(x) 0 0 minecraft:dirt",
   ];
   expect(templates.map(line => macroStaticBlocks(template(line)))).toEqual([
-    ["minecraft:gold_block"], ["minecraft:oak_stairs"], ["minecraft:dirt"],
+    ["minecraft:gold_block"], ["minecraft:oak_log"], ["minecraft:dirt"],
   ]);
   const table = runtimeBlockTable(templates.flatMap(line => macroStaticBlocks(template(line))), full, blockDefaults);
-  expect(Object.keys(table.defaults)).toEqual(["minecraft:oak_stairs"]);
-  for (const source of ["setblock 61 -57 23 minecraft:gold_block", "fill 0 0 0 1 1 1 minecraft:oak_stairs[facing=east]"]) {
+  expect(Object.keys(table.defaults)).toEqual(["minecraft:oak_log"]);
+  expect(table.blocks).toHaveLength(5);
+  for (const source of ["setblock 61 -57 23 minecraft:gold_block", "fill 0 0 0 1 1 1 minecraft:oak_log[axis=x]", "setblock 0 0 0 minecraft:oak_log"]) {
     const rewritten = rewriteRuntimeNative(parse(source), source, table);
     expect(rewritten).toEqual(rewriteNativeCommand(source, {parser, mappings: full, blockDefaults}));
     expect(rewritten.status).not.toBe("unsupported");
   }
+  const placed = "setblock 0 0 0 minecraft:oak_log";
+  // The Java default axis=y comes from the collected defaults.
+  expect(rewriteRuntimeNative(parse(placed), placed, table)).toMatchObject({command: expect.stringContaining('"pillar_axis"="y"')});
   // Only the execute condition names stone, so it was not collected and still fails with a reason.
   expect(rewriteRuntimeNative(parse("setblock 0 0 0 minecraft:stone"), "setblock 0 0 0 minecraft:stone", table))
     .toMatchObject({status: "unsupported"});
