@@ -3,6 +3,7 @@ import {
   type Entity, type Vector3,
 } from "@minecraft/server";
 import type { CommandIR } from "../../core/src/command/parser.ts";
+import { bedrockTriggerCommand, triggerInputIR, type TriggerOperation } from "../../core/src/features/score/trigger-input.ts";
 import { chainLaunchPrefix } from "../../core/src/runtime/command-chain.ts";
 import { dimensionId, facingRotation, type Position } from "../../core/src/runtime/context.ts";
 import { executeChain, loadChains } from "./command-chains.ts";
@@ -18,8 +19,41 @@ function functionCall(id: string): CommandIR {
   ]}};
 }
 
+const triggerOperations = `${bedrockTriggerCommand}_operation`;
+
+/**
+ * Player-typed `/trigger` (#724): `/je2be:trigger <objective> [add|set <value>]` runs Java's `trigger` in the runtime,
+ * sharing its enable flags and consumption. Like Java, it needs no operator level and always targets the source player.
+ */
+export function runTriggerInput(session: RuntimeSession | undefined, source: Entity | undefined, objective: string, operation?: string, value?: number) {
+  if (!session) return failure("runtime session is not ready");
+  if (source?.typeId !== "minecraft:player") return failure("only a player can trigger an objective");
+  if (operation !== undefined && operation !== "add" && operation !== "set") return failure(`unknown operation: ${operation}`);
+  if (operation !== undefined && value === undefined) return failure(`${operation} needs a value`);
+  if (operation === undefined && value !== undefined) return failure("add or set must precede the value");
+  const ir = triggerInputIR(objective, operation as TriggerOperation | undefined, value);
+  if ("error" in ir) return failure(ir.error);
+  const {x, y, z} = source.location, rotation = source.getRotation();
+  const result = session.executeRestricted(ir, {
+    executor: source.id, position: [x, y, z], rotation: [rotation.y, rotation.x], anchor: "feet", dimension: dimensionId(source.dimension.id),
+  });
+  if ("status" in result) return failure("runtime has an unknown native outcome");
+  return result.success ? {status: CustomCommandStatus.Success, message: `Triggered [${objective}] (${operation === "set" ? `set value to ${value}` : `added ${value ?? 1} to value`})`} : failure(result.error);
+}
+
 export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>): void {
   system.beforeEvents.startup.subscribe(({customCommandRegistry}) => {
+    customCommandRegistry.registerEnum(triggerOperations, ["add", "set"]);
+    customCommandRegistry.registerCommand({
+      name: bedrockTriggerCommand,
+      description: "Java /trigger: change your own enabled trigger score once",
+      permissionLevel: CommandPermissionLevel.Any,
+      mandatoryParameters: [{name: "objective", type: CustomCommandParamType.String}],
+      optionalParameters: [{name: triggerOperations, type: CustomCommandParamType.Enum}, {name: "value", type: CustomCommandParamType.Integer}],
+    }, (origin, objective: string, operation?: string, value?: number) => {
+      try { return runTriggerInput(getSession(), origin.sourceEntity, objective, operation, value); }
+      catch (error) { return failure(String(error)); }
+    });
     customCommandRegistry.registerCommand({
       name: "je2be:run",
       description: "Run a converted Java function or command-block chain",

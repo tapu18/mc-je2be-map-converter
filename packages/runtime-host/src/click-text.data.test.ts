@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { CommandParser, defaultExecutionContext, deserializeCommandIR, executeCommand, normalizeCommandIR, prepareClickText, MappingLookup, RuntimeState, serializeCommandIR, toCommandIR } from "@je2be/core";
+import { bedrockTriggerInput, triggerInputIR, CommandParser, defaultExecutionContext, deserializeCommandIR, executeCommand, normalizeCommandIR, prepareClickText, MappingLookup, RuntimeState, serializeCommandIR, toCommandIR } from "@je2be/core";
 import { loadRewriteContext } from "@je2be/converter";
 import { paths } from "../../bridge/src/paths.ts";
 import { commitState, restoreState } from "./persistence.ts";
@@ -53,6 +53,17 @@ it("persists trigger enable flags and consumes only successful player triggers",
   expect(run("scoreboard players enable @s t")).toMatchObject({success:true});
   expect(run("scoreboard players reset @s t")).toMatchObject({success:true});
   expect(run("trigger t")).toMatchObject({success:false});
+});
+
+it("builds the player /je2be:trigger input as the IR Java parses for trigger (#724)", () => {
+  for (const [source, args] of [["trigger t", ["t"]], ["trigger t add -2", ["t", "add", -2]], ["trigger repr.ready_1 set 2147483647", ["repr.ready_1", "set", 2147483647]]] as const) {
+    expect(triggerInputIR(...(args as unknown as [string]))).toEqual(parse(source));
+    expect(bedrockTriggerInput(source)).toBe(`je2be:${source}`);
+  }
+  expect(triggerInputIR("a b")).toMatchObject({error: expect.any(String)});
+  expect(triggerInputIR("t", "set")).toMatchObject({error: expect.any(String)});
+  expect(triggerInputIR("t", "add", 2147483648)).toMatchObject({error: expect.any(String)});
+  expect(bedrockTriggerInput("function a:b")).toBeUndefined();
 });
 
 it("requires OP for an execute wrapper even when its terminal is trigger", () => {
