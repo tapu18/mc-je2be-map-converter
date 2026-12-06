@@ -7,6 +7,8 @@ import { JavaServer } from "./java.ts";
 import { paths } from "./paths.ts";
 import { checkJavaSyntax } from "./java-syntax.ts";
 
+// テストごとの時間制限は設定の既定（300 秒）に任せる。120 秒では Java の起動待ち（180 秒）より先に打ち切られ、
+// 起動失敗の理由が出ないまま「Test timed out」になる（#716）。
 const profiles = ["ban @s", "ban @s probe", "deop @s", "op @s", "pardon @s", "whitelist add @s", "whitelist remove @s"];
 describe("管理コマンドの構文監査 #205", () => {
   it("偽条件で実行を避けつつ、プレイヤー限定セレクターを Java と比較する", async () => {
@@ -27,11 +29,11 @@ describe("管理コマンドの構文監査 #205", () => {
       }
       expect(await java.exec("list")).toContain("players online");
     } finally { await java.stop(); }
-  }, 120_000);
+  });
   it("7候補は関数文脈の checkJavaSyntax でも拒否される", async () => {
     const parser = new CommandParser(JSON.parse(readFileSync(join(paths.blocksReport, "..", "commands.json"), "utf8")) as CommandTreeNode, { textFormat: "snbt" });
     const results = await checkJavaSyntax(profiles);
     for (const result of results) expect(parser.parse(result.command).ok, result.command).toBe(result.ok);
     expect(results.every((result) => !result.ok)).toBe(true);
-  }, 120_000);
+  });
 });

@@ -62,7 +62,7 @@ export class JavaServer {
     lock.acquire();
     try {
       JavaServer.prepareWorld(opts);
-      const { proc, rcon } = await JavaServer.launch(opts);
+      const { proc, rcon } = await JavaServer.launch(opts, lock);
       return new JavaServer(proc, rcon, lock, opts);
     } catch (e) {
       lock.release();
@@ -87,7 +87,8 @@ export class JavaServer {
     }
   }
 
-  private static async launch(opts: LaunchOptions): Promise<{ proc: ServerProcess; rcon: Rcon }> {
+  private static async launch(opts: LaunchOptions, lock: DirLock): Promise<{ proc: ServerProcess; rcon: Rcon }> {
+    lock.assertHeld();
     const dir = JavaServer.directory(opts);
     const rconPort = opts.rconPort ?? (await freeTcpPort());
     const serverPort = await freeTcpPort();
@@ -119,6 +120,7 @@ export class JavaServer {
       cwd: dir,
       logFile,
     });
+    lock.track(proc);
     try {
       await proc.waitFor((l) => l.includes("RCON running on"), 180_000, "java server start");
       const rcon = new Rcon();
@@ -214,7 +216,7 @@ export class JavaServer {
   async restart(): Promise<JavaServer> {
     await this.shutdown();
     try {
-      const { proc, rcon } = await JavaServer.launch(this.opts);
+      const { proc, rcon } = await JavaServer.launch(this.opts, this.lock);
       return new JavaServer(proc, rcon, this.lock, this.opts);
     } catch (e) {
       this.lock.release();

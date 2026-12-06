@@ -8,6 +8,8 @@ export default defineConfig({
   test: {
     include: ["packages/*/src/**/*.servers.test.ts", "poc/**/*.servers.test.ts"],
     fileParallelism: false,
+    // テストの打ち切り後に残ったサーバーとロックを回収する（#716）
+    setupFiles: ["packages/bridge/src/vitest-server-cleanup.ts"],
     testTimeout: 300_000,
     hookTimeout: 300_000,
     retry: retryReport ? 1 : 0,
