@@ -12,6 +12,8 @@ const fixed = JSON.parse(readFileSync(join(repoRoot, "tools", "servers.json"), "
 const registries = JSON.parse(readFileSync(join(repoRoot, "servers", `reports-${fixed.java.version}`, "reports", "registries.json"), "utf8")) as
   Record<string, { entries: Record<string, unknown> }>;
 const DATA = /has the following entity data: (.*)$/s;
+// 召喚ごとに大きさが決まり、Health も変わる種類（#696）。3回の召喚が同じ大きさになることがあるため、値の揃い方ではなく名前で除く。
+const SIZED = new Set(["minecraft:slime", "minecraft:magma_cube"]);
 
 describe("Java の既定の Health", () => {
   let java: JavaServer;
@@ -21,13 +23,15 @@ describe("Java の既定の Health", () => {
   it("召喚直後の Health の表が実測と一致する", async () => {
     const measured: Record<string, number> = {};
     for (const id of Object.keys(registries["minecraft:entity_type"]!.entries).sort()) {
+      if (SIZED.has(id)) continue;
       // execute summon の run は召喚と同じ tick で読むため、日光やAIで体力が変わる前の値になる。
       const values = new Set<string>();
       for (let i = 0; i < 3; i++) values.add(await java.exec(`execute positioned 8.5 -60 8.5 summon ${id} run data get entity @s Health`));
       await java.exec("kill @e[type=!player]");
       const health = [...values].map(v => /entity data: ([\d.]+)f$/.exec(v)?.[1]);
-      // 召喚ごとに変わる種類（大きさで変わる slime など）と、Health のない・float でない種類は表に載せない。
-      if (health.length === 1 && health[0] !== undefined) measured[id.replace(/^minecraft:/, "")] = Number(health[0]);
+      // Health のない・float でない種類は表に載せない。それ以外で召喚ごとに値が変わる種類は、表に載せられないので失敗させる。
+      if (health.some(h => h === undefined)) continue;
+      measured[id.replace(/^minecraft:/, "")] = health.length === 1 ? Number(health[0]) : NaN;
     }
     expect(measured).toEqual(JAVA_DEFAULT_HEALTH);
   }, 300_000);
@@ -42,10 +46,14 @@ describe("Java の既定の Health", () => {
       }
       return nbt.compound(fields);
     };
+    // 前のテストの召喚と kill は、雪（snow_golem）や落とし物を (8, -60, 8) の周りに残す（#696 で実測）。
+    // 残り物で体力が変わらないよう、エンティティを消し、離れた場所を空気にしてから召喚する。
+    await java.exec("kill @e[type=!player]");
+    await java.exec("fill 36 -60 36 44 -56 44 air");
     await java.exec("difficulty normal");
     await java.exec("time set midnight");
     for (const [type, tag] of [["zombie", "hp_zombie"], ["zombie", "hp_hurt"], ["horse", "hp_horse"], ["slime", "hp_slime"], ["villager", "hp_villager"]]) {
-      await java.exec(`summon minecraft:${type} 8.5 -60 8.5 {Tags:["${tag}"],NoAI:1b,PersistenceRequired:1b}`);
+      await java.exec(`summon minecraft:${type} 40.5 -60 40.5 {Tags:["${tag}"],NoAI:1b,PersistenceRequired:1b}`);
     }
     await java.exec("damage @e[tag=hp_hurt,limit=1] 3 minecraft:generic");
     // 召喚の後の tick を進め、保存して読み直した状態でも同じになることを見る。
@@ -53,7 +61,7 @@ describe("Java の既定の Health", () => {
     await java.exec("save-all flush");
     for (const tag of ["hp_zombie", "hp_horse", "hp_slime", "hp_villager"]) {
       const saved = await read(tag);
-      expect(hasDefaultHealth(tag === "hp_zombie" ? "minecraft:zombie" : `minecraft:${tag.slice(3)}`, saved as never), `${tag}: ${JSON.stringify([...(saved.value as Map<string, NbtTag>).keys()])}`).toBe(true);
+      expect(hasDefaultHealth(tag === "hp_zombie" ? "minecraft:zombie" : `minecraft:${tag.slice(3)}`, saved as never), `${tag}: ${JSON.stringify(Object.fromEntries([...(saved.value as Map<string, NbtTag>)].map(([k, v]) => [k, k === "Health" ? v.value : "…"])))}`).toBe(true);
     }
     expect(hasDefaultHealth("minecraft:zombie", await read("hp_hurt") as never)).toBe(false);
   }, 120_000);
