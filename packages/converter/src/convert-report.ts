@@ -45,6 +45,8 @@ function runtimeRule(chain: ChainDecision): { code: string; message: string } {
   return { code: "CHAIN_RUNTIME_DEFERRED", message: `委譲後のワールド読み取り、またはブロック条件の同期判定に書き込み可能な段階が必要なため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
 }
 
+/** BE で /trigger の代わりに入力するコマンドの案内（#724） */
+export const TRIGGER_GUIDE = "BE には Java の /trigger がないため、プレイヤーはチャットで /je2be:trigger <目的変数> [add|set <値>] と入力する。有効化と 1 回の消費は Java と同じ";
 export const UNDECIDED = "対処は未定（変換器の対応を待つ）";
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 export const isJapanese = (text: string): boolean => JAPANESE.test(text);
@@ -287,6 +289,10 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const e of report.entities.skipped) add("entity", "action", entity(e), e.reason, label(e));
   for (const e of report.entities.fields) add("entity", "caution", entity(e), e.reason, label(e, e.field));
   for (const s of report.scores.skipped) add("score", "caution", `スコア ${s.objective}`, s.reason, `参加者 ${s.participant}`);
+  for (const objective of report.scores.triggers ?? []) add("score", "caution", `スコア ${objective}`, "", `/trigger ${objective}`, {
+    code: "SCORE_TRIGGER_INPUT", message: TRIGGER_GUIDE,
+    remedy: "マップ内の案内（看板・本・tellraw など）が /trigger を示す場合は、配布ページなどで BE では /je2be:trigger と入力するよう案内する",
+  });
   for (const s of report.storage.errors) add("storage", "action", `storage ${s.source}`, s.reason);
   return warnings;
 }
@@ -327,6 +333,8 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
   if (report.entities.scheduled) notChecked.push("エンティティの再配置の成否（失敗はワールドのコンテンツログに出る）");
   processed.push(`スコアの目的 ${report.scores.objectives} 個・値 ${report.scores.participants} 件と storage ${report.storage.entries} 件を初期化パックに入れた`);
   processed.push("出力ワールドで Beta APIs とコマンド・コマンドブロックを有効にした");
+  const triggers = report.scores.triggers ?? [];
+  if (triggers.length) processed.push(`trigger の目的変数 ${triggers.length} 個（${triggers.join("、")}）を、BE ではプレイヤーが /je2be:trigger で入力できるようにした`);
   notChecked.push(c
     ? "関数どうしの状態の依存と、ブロック・エンティティを介したチェーンどうしの依存（チェーンどうしはスコア・タグ・storage だけを調べた）"
     : "チェーンどうし・関数どうしの状態の依存（実行順の前後関係）");
@@ -368,6 +376,11 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
   if (codes.size) {
     lines.push("", "### 警告コード別の件数", "", "| コード | 件数 |", "| --- | --- |");
     for (const [c, n] of [...codes].sort(([a], [b]) => a.localeCompare(b))) lines.push(`| ${c} | ${n} |`);
+  }
+  const triggers = report.scores.triggers ?? [];
+  if (triggers.length) {
+    lines.push("", "## プレイヤー向けの案内", "", "配布ページなどに次の案内を載せてください。", "");
+    lines.push(`> BE 版では、Java 版の \`/trigger <名前> [add|set <値>]\` の代わりに、チャットで \`/je2be:trigger <名前> [add|set <値>]\` と入力します（対象: ${triggers.map(code).join("、")}）。`);
   }
   lines.push("", "## 詳細", "");
   if (!warnings.length) lines.push("警告はありません。");
