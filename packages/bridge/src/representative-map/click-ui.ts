@@ -55,8 +55,16 @@ const useSign: Section["steps"][number] = { input: {
     await java.rightClickFakePlayer(bot, [14.5, -56.2, 24.5]);
     await javaTicks(java, 5);
   },
-  // Converted sign clicks are not implemented yet (#589); the sign stays a static display.
-  bedrock: async bds => { await waitBedrockTicks(bds, 5); },
+  // The GameTest player stands where the Java player does and right-clicks the converted sign's
+  // south face (#589, #746); the converted click runs from playerInteractWithBlock.
+  bedrock: async bds => {
+    const moved = await bds.exec(`tp ${bot} 14.5 -57 26.5 180 0`);
+    if (!moved.ok || moved.result?.successCount !== 1) throw new Error(JSON.stringify(moved));
+    await waitBedrockTicks(bds, 2);
+    const [x, y, z] = clickUiSign;
+    await simulatedInput(bds, { op: "useOnBlock", name: bot, item: "minecraft:stick", block: { x, y, z }, face: "South", faceLocation: { x: 0.5, y: 0.5, z: 0.5 } });
+    await waitBedrockTicks(bds, 5);
+  },
 } };
 const selected = (index: number) => command(clickUiChoices[index]!.click_event.command.slice(1));
 const read = (id: string) => ({ checkpoint: checkpoint(id) });
