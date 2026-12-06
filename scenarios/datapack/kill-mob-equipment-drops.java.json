@@ -1,0 +1,20 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "kill_mob_drops": {
+        "#items": 4,
+        "#zombie_kept_killed": 1,
+        "#zombie_kept": 0,
+        "#horse_saddle": 0,
+        "#horse_saddle_killed": 1,
+        "#zombie_dropped": 2,
+        "#allay_hand_killed": 1,
+        "#zombie_dropped_killed": 1,
+        "#fox_mouth": 1,
+        "#allay_hand": 1,
+        "#fox_mouth_killed": 1
+      }
+    }
+  }
+}

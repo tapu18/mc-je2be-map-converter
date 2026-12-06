@@ -1,0 +1,59 @@
+{
+  "description": "装備を持つ防具立て以外の種類を kill したときに落ちるもの（#709）。装備の落下確率（drop_chances）0 と 2 のゾンビ、鞍を付けた馬、口にくわえた狐、手に持つアレイ。ランダムな落下を避けるため死亡時のルートテーブルを空にする。BE は drop_chances・DeathLootTable を扱えないため Java だけ記録する",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add kill_mob_drops dummy",
+    "summon zombie 8.5 -60 8.5 {Tags:[\"zombie_kept\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,DeathLootTable:\"minecraft:empty\",equipment:{head:{id:\"minecraft:iron_helmet\",count:1},mainhand:{id:\"minecraft:iron_sword\",count:1}},drop_chances:{head:0.0f,mainhand:0.0f}}",
+    "summon zombie 24.5 -60 8.5 {Tags:[\"zombie_dropped\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,DeathLootTable:\"minecraft:empty\",equipment:{head:{id:\"minecraft:iron_helmet\",count:1},mainhand:{id:\"minecraft:iron_sword\",count:1}},drop_chances:{head:2.0f,mainhand:2.0f}}",
+    "summon horse 40.5 -60 8.5 {Tags:[\"horse_saddle\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,DeathLootTable:\"minecraft:empty\",Tame:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}",
+    "summon fox 8.5 -60 24.5 {Tags:[\"fox_mouth\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,DeathLootTable:\"minecraft:empty\",equipment:{mainhand:{id:\"minecraft:emerald\",count:1}}}",
+    "summon allay 24.5 -60 24.5 {Tags:[\"allay_hand\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,DeathLootTable:\"minecraft:empty\",NoGravity:1b,equipment:{mainhand:{id:\"minecraft:diamond\",count:1}}}"
+  ],
+  "actions": [
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #zombie_kept_killed kill_mob_drops run kill @e[type=zombie,tag=zombie_kept]"
+    },
+    {
+      "run": "execute store result score #zombie_dropped_killed kill_mob_drops run kill @e[type=zombie,tag=zombie_dropped]"
+    },
+    {
+      "run": "execute store result score #horse_saddle_killed kill_mob_drops run kill @e[type=horse,tag=horse_saddle]"
+    },
+    {
+      "run": "execute store result score #fox_mouth_killed kill_mob_drops run kill @e[type=fox,tag=fox_mouth]"
+    },
+    {
+      "run": "execute store result score #allay_hand_killed kill_mob_drops run kill @e[type=allay,tag=allay_hand]"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "execute store result score #zombie_kept kill_mob_drops if entity @e[type=item,x=8.5,y=-60,z=8.5,distance=..6]"
+    },
+    {
+      "run": "execute store result score #zombie_dropped kill_mob_drops if entity @e[type=item,x=24.5,y=-60,z=8.5,distance=..6]"
+    },
+    {
+      "run": "execute store result score #horse_saddle kill_mob_drops if entity @e[type=item,x=40.5,y=-60,z=8.5,distance=..6]"
+    },
+    {
+      "run": "execute store result score #fox_mouth kill_mob_drops if entity @e[type=item,x=8.5,y=-60,z=24.5,distance=..6]"
+    },
+    {
+      "run": "execute store result score #allay_hand kill_mob_drops if entity @e[type=item,x=24.5,y=-60,z=24.5,distance=..6]"
+    },
+    {
+      "run": "execute store result score #items kill_mob_drops if entity @e[type=item]"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "kill_mob_drops"
+    ]
+  },
+  "bedrockPending": "BE には個体ごとの装備の落下確率（drop_chances）と死亡時のルートテーブル（DeathLootTable）を指定する手段がない（core の entity_nbt で未対応）。比較は #742 で扱う"
+}
