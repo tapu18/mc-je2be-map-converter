@@ -1,6 +1,6 @@
 {
   "status": "不一致",
-  "inputPending": "BDS のアイテム使用・消費は #413/#421、interaction 操作は #491。クリック進捗は任意で #413 の入力注入試験と #421 の通常クライアント確認へ。",
+  "inputPending": "アイテム使用・消費と interaction への攻撃は GameTest のプレイヤーで入力する。GameTest の右クリックは playerInteractWithEntity を発火しない（#490/#491）ため、interaction 以降は #421 の通常クライアント確認へ。",
   "checkpoints": [
     {
       "id": "initial",
@@ -330,7 +330,7 @@
           },
           "repr_adv": {
             "attack": 0,
-            "using": 0,
+            "using": 1,
             "inventory": 1,
             "interaction": 0,
             "click": 0,
@@ -346,10 +346,8 @@
           "17,-58,31": "minecraft:light_gray_wool"
         }
       },
-      "passed": false,
-      "differences": [
-        "scores.repr_adv.using"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -361,7 +359,7 @@
           },
           "repr_adv": {
             "attack": 0,
-            "using": 0,
+            "using": 1,
             "inventory": 1,
             "interaction": 0,
             "click": 0,
@@ -377,10 +375,8 @@
           "17,-58,31": "minecraft:light_gray_wool"
         }
       },
-      "passed": false,
-      "differences": [
-        "scores.repr_adv.using"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -392,13 +388,13 @@
           },
           "repr_adv": {
             "attack": 0,
-            "using": 0,
+            "using": 1,
             "inventory": 1,
             "interaction": 0,
             "click": 0,
             "rewards": 2,
             "flag": 1,
-            "consume": 0,
+            "consume": 1,
             "location": 1
           }
         },
@@ -408,11 +404,8 @@
           "17,-58,31": "minecraft:light_gray_wool"
         }
       },
-      "passed": false,
-      "differences": [
-        "scores.repr_adv.consume",
-        "scores.repr_adv.using"
-      ],
+      "passed": true,
+      "differences": [],
       "incomplete": []
     },
     {
@@ -424,13 +417,13 @@
           },
           "repr_adv": {
             "attack": 0,
-            "using": 0,
+            "using": 1,
             "inventory": 1,
             "interaction": 0,
             "click": 0,
             "rewards": 2,
             "flag": 1,
-            "consume": 0,
+            "consume": 1,
             "location": 1
           }
         },
@@ -442,9 +435,7 @@
       },
       "passed": false,
       "differences": [
-        "scores.repr_adv.consume",
-        "scores.repr_adv.interaction",
-        "scores.repr_adv.using"
+        "scores.repr_adv.interaction"
       ],
       "incomplete": []
     },
@@ -457,13 +448,13 @@
           },
           "repr_adv": {
             "attack": 0,
-            "using": 0,
+            "using": 1,
             "inventory": 1,
             "interaction": 0,
             "click": 0,
             "rewards": 2,
             "flag": 1,
-            "consume": 0,
+            "consume": 1,
             "location": 1
           }
         },
@@ -475,9 +466,7 @@
       },
       "passed": false,
       "differences": [
-        "scores.repr_adv.consume",
-        "scores.repr_adv.interaction",
-        "scores.repr_adv.using"
+        "scores.repr_adv.interaction"
       ],
       "incomplete": []
     },
@@ -489,14 +478,14 @@
             "stage": 5
           },
           "repr_adv": {
-            "attack": 0,
-            "using": 0,
+            "attack": 1,
+            "using": 1,
             "inventory": 1,
             "interaction": 0,
             "click": 0,
             "rewards": 2,
             "flag": 1,
-            "consume": 0,
+            "consume": 1,
             "location": 1
           }
         },
@@ -509,10 +498,7 @@
       "passed": false,
       "differences": [
         "scores.repr_stage.stage",
-        "scores.repr_adv.attack",
-        "scores.repr_adv.consume",
         "scores.repr_adv.interaction",
-        "scores.repr_adv.using",
         "blocks.17,-56,30",
         "blocks.17,-57,30",
         "blocks.17,-58,31"
@@ -527,14 +513,14 @@
             "stage": 5
           },
           "repr_adv": {
-            "attack": 0,
-            "using": 0,
+            "attack": 1,
+            "using": 1,
             "inventory": 1,
             "interaction": 0,
             "click": 0,
             "rewards": 2,
             "flag": 1,
-            "consume": 0,
+            "consume": 1,
             "location": 1
           }
         },
@@ -547,10 +533,7 @@
       "passed": false,
       "differences": [
         "scores.repr_stage.stage",
-        "scores.repr_adv.attack",
-        "scores.repr_adv.consume",
         "scores.repr_adv.interaction",
-        "scores.repr_adv.using",
         "blocks.17,-56,30",
         "blocks.17,-57,30",
         "blocks.17,-58,31"
@@ -565,14 +548,14 @@
             "stage": 5
           },
           "repr_adv": {
-            "attack": 0,
-            "using": 0,
+            "attack": 1,
+            "using": 1,
             "inventory": 1,
             "interaction": 0,
             "click": 0,
             "rewards": 2,
             "flag": 1,
-            "consume": 0,
+            "consume": 1,
             "location": 1
           }
         },
@@ -585,10 +568,7 @@
       "passed": false,
       "differences": [
         "scores.repr_stage.stage",
-        "scores.repr_adv.attack",
-        "scores.repr_adv.consume",
         "scores.repr_adv.interaction",
-        "scores.repr_adv.using",
         "blocks.17,-56,30",
         "blocks.17,-57,30",
         "blocks.17,-58,31"
@@ -603,14 +583,14 @@
             "stage": 5
           },
           "repr_adv": {
-            "attack": 0,
-            "using": 0,
+            "attack": 1,
+            "using": 1,
             "inventory": 1,
             "interaction": 0,
             "click": 0,
             "rewards": 2,
             "flag": 1,
-            "consume": 0,
+            "consume": 1,
             "location": 1
           }
         },
@@ -623,10 +603,7 @@
       "passed": false,
       "differences": [
         "scores.repr_stage.stage",
-        "scores.repr_adv.attack",
-        "scores.repr_adv.consume",
         "scores.repr_adv.interaction",
-        "scores.repr_adv.using",
         "blocks.17,-56,30",
         "blocks.17,-57,30",
         "blocks.17,-58,31"

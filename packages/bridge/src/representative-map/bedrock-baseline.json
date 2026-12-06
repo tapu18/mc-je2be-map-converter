@@ -219,5 +219,160 @@
       "exit"
     ],
     "unmatched": {}
+  },
+  "players": {
+    "matched": [
+      "initial",
+      "room1-early",
+      "room1-equipped",
+      "room1-equip-repeat",
+      "room1-reset",
+      "room1-reequipped",
+      "room1-used",
+      "room1-use-repeat",
+      "room1-restored"
+    ],
+    "unmatched": {
+      "room1-complete": [
+        724
+      ],
+      "room1-repeat": [
+        724
+      ],
+      "room2-early": [
+        724
+      ],
+      "room2-equipped": [
+        724
+      ],
+      "room2-equip-repeat": [
+        724
+      ],
+      "room2-reset": [
+        724
+      ],
+      "room2-reequipped": [
+        724
+      ],
+      "room2-used": [
+        724
+      ],
+      "room2-use-repeat": [
+        724
+      ],
+      "room2-restored": [
+        724
+      ],
+      "room2-complete": [
+        724
+      ],
+      "room2-repeat": [
+        724
+      ],
+      "room3-early": [
+        724
+      ],
+      "room3-equipped": [
+        724
+      ],
+      "room3-equip-repeat": [
+        724
+      ],
+      "room3-reset": [
+        724
+      ],
+      "room3-reequipped": [
+        724
+      ],
+      "room3-used": [
+        724
+      ],
+      "room3-use-repeat": [
+        724
+      ],
+      "room3-restored": [
+        724
+      ],
+      "room3-complete": [
+        724
+      ],
+      "room3-repeat": [
+        724
+      ],
+      "exit": [
+        724
+      ]
+    }
+  },
+  "advancements": {
+    "matched": [
+      "initial",
+      "granted",
+      "grant-repeat",
+      "revoked",
+      "regranted",
+      "wrong-inventory",
+      "wrong-use",
+      "wrong-consume",
+      "outside-location",
+      "wrong-target",
+      "inventory",
+      "using",
+      "location",
+      "consume"
+    ],
+    "unmatched": {
+      "interaction": [
+        421
+      ],
+      "interaction-cleared": [
+        421
+      ],
+      "attack": [
+        421
+      ],
+      "attack-cleared": [
+        421
+      ],
+      "completed-repeat": [
+        421
+      ],
+      "exit": [
+        421
+      ]
+    }
+  },
+  "click-ui": {
+    "matched": [
+      "initial",
+      "invalid",
+      "locked-after-invalid"
+    ],
+    "unmatched": {
+      "chat": [
+        724
+      ],
+      "chat-repeat": [
+        724
+      ],
+      "direct": [
+        724
+      ],
+      "direct-repeat": [
+        724
+      ],
+      "sign": [
+        724,
+        589
+      ],
+      "completed-repeat": [
+        724,
+        589
+      ],
+      "exit": [
+        724,
+        589
+      ]
+    }
   }
 }

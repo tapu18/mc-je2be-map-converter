@@ -1,6 +1,6 @@
 {
-  "inputStatus": "未実行",
-  "reason": "選択実行・看板アクション未実装 (#416)。UI操作の実確認は #421、全体照合は #420。",
+  "inputStatus": "一部実行",
+  "reason": "関数の選択はランタイムの je2be:run で GameTest のプレイヤーを実行者として再生する。プレイヤー入力の trigger は BE の入口がなく未実行 (#724)、フォームの実選択は #590、看板クリックは #589。",
   "status": "不一致",
   "initial": {
     "scores": {
@@ -28,11 +28,11 @@
       },
       "repr_click": {
         "cleared": 0,
-        "direct": 0,
-        "rewards": 0,
+        "direct": 3,
+        "rewards": 1,
         "chat": 0,
         "sign": 0,
-        "actor": 0
+        "actor": 1
       }
     },
     "blocks": {

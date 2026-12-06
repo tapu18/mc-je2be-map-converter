@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import type { NormalizedState } from "../scenario/types.ts";
 import { playerMap, playerName, playerRooms, representativeMap } from "./players.ts";
 import { runRepresentativeMap } from "./run.ts";
+import { assertBedrockBaseline } from "./bedrock-baseline.ts";
 
 test("representative player stations record equipment, key use, effects, modes, spawn and trigger", async () => {
   const bounds = playerMap.sections[0]!.bounds;
@@ -55,15 +56,16 @@ test("representative player stations record equipment, key use, effects, modes, 
     const bedrock = result.sections[0]!;
     if (!("checkpoints" in bedrock)) throw new Error(JSON.stringify(bedrock));
     expect(bedrock.checkpoints[0]!.comparison.passed).toBe(true);
-    // Keep every measured difference visible; BE equality is the #420 gate.
+    // Keep every measured difference visible; bedrock-baseline.json guards the matched checkpoints (#699).
     if (process.env.JE2BE_RECORD === "1") writeFileSync(new URL("./players.bedrock.json", import.meta.url), JSON.stringify({
       status: bedrock.status,
-      inputPending: "trigger 入力は BDS で未実行 (#416/#421)。title/tellraw/sidebar の表示確認は #421。",
+      inputPending: "プレイヤーが入力する trigger の BE の入口がなく BDS で未実行 (#724)。title/tellraw/sidebar の表示確認は #421。",
       checkpoints: bedrock.checkpoints.map(({id, state, comparison}) => ({id, state, passed: comparison.passed,
         differences: comparison.diffs.map(d => d.path),
         incomplete: comparison.checks.filter(c => c.status === "missing" || c.status === "incomparable"),
       })),
     }, null, 2) + "\n");
+    assertBedrockBaseline(bedrock);
     console.log(`players BDS: ${bedrock.status}; ${result.elapsedMs} ms`);
   } finally { rmSync(temporary, {recursive: true, force: true}); }
 });
