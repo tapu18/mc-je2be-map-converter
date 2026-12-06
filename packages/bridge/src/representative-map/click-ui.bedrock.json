@@ -1,7 +1,7 @@
 {
   "inputStatus": "一部実行",
-  "reason": "関数の選択はランタイムの je2be:run で GameTest のプレイヤーを実行者として再生する。チャット経路の trigger は変換後の入口 /je2be:trigger を GameTest のプレイヤー本人の runCommand で実行する (#724)。フォームの実選択は #590、看板クリックは #589。",
-  "status": "不一致",
+  "reason": "関数の選択はランタイムの je2be:run で GameTest のプレイヤーを実行者として再生する。チャット経路の trigger は変換後の入口 /je2be:trigger を GameTest のプレイヤー本人の runCommand で実行する (#724)。看板は GameTest のプレイヤーが棒を持って右クリック (useItemOnBlock) し、変換済みのクリック命令を実行する (#746)。フォームの実選択は #590。",
+  "status": "一致",
   "initial": {
     "scores": {
       "repr_stage": {
@@ -24,20 +24,20 @@
   "final": {
     "scores": {
       "repr_stage": {
-        "stage": 6
+        "stage": 7
       },
       "repr_click": {
-        "cleared": 0,
+        "cleared": 1,
         "direct": 3,
         "rewards": 1,
         "chat": 1,
-        "sign": 0,
+        "sign": 2,
         "actor": 1
       }
     },
     "blocks": {
-      "15,-57,20": "minecraft:iron_block",
-      "15,-58,19": "minecraft:light_gray_wool"
+      "15,-57,20": "minecraft:air",
+      "15,-58,19": "minecraft:gold_block"
     }
   },
   "checkpoints": [
@@ -71,15 +71,15 @@
     },
     {
       "id": "sign",
-      "passed": false
+      "passed": true
     },
     {
       "id": "completed-repeat",
-      "passed": false
+      "passed": true
     },
     {
       "id": "exit",
-      "passed": false
+      "passed": true
     }
   ]
 }

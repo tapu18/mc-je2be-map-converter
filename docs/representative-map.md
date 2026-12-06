@@ -285,11 +285,11 @@ npm run test:servers -- packages/bridge/src/representative-map/click-ui.servers.
 
 `click-ui.ts` の `clickUiSection` が区画の定義。座標 (12,-59,18)〜(22,-55,28) に床・入口用メニューボタン・クリック看板・出口を生成し、単独実行では段階6から始める。`click-ui.ts` の `representativeMap` が全7区画の通しで、`main.ts` の既定はこれを実行する（#699）。範囲・ボタン・関数 ID・進捗 ID の重複は `representative-map.test.ts` で検査する。文面と関数はこの区画専用に作ったもので、配布マップの文面は使わない。
 
-正解は `click-ui.java.json`、BEの初期値と入力未実行の記録は `click-ui.bedrock.json`。Carpet の偽プレイヤー `ReprClick` を OP にし、ボタンでメニューを出す。チャットUIは Carpet でクリックできないため、定義した選択肢の命令を `execute as … at @s` で再生して選択後を観測する。この再生は RCON の権限を使うため、OP/非OPの差そのものの試験ではない。直接 `function` をクリックする場合の OP 前提の実測は #415（`poc/tellraw-click/java.servers.test.ts`）。看板には構造化テキストと `allow_op_features:1b` を保存する。偽プレイヤーを移動し、向きを合わせて実際に右クリックする。
+正解は `click-ui.java.json`、BEの初期値・最終値と入力の実行状況の記録は `click-ui.bedrock.json`。Carpet の偽プレイヤー `ReprClick` を OP にし、ボタンでメニューを出す。チャットUIは Carpet でクリックできないため、定義した選択肢の命令を `execute as … at @s` で再生して選択後を観測する。この再生は RCON の権限を使うため、OP/非OPの差そのものの試験ではない。直接 `function` をクリックする場合の OP 前提の実測は #415（`poc/tellraw-click/java.servers.test.ts`）。看板には構造化テキストと `allow_op_features:1b` を保存する。偽プレイヤーを移動し、向きを合わせて実際に右クリックする。
 
 開始、誤選択、ロック中の入力、再有効化後の選択、連打、直接関数、関数の連打、看板、完了後の再操作、出口を記録する。`required` は段階・結果スコア・実行者のプレイヤー判定・報酬数・クリア印・出口と金ブロック。チャットの結果1、看板2、直接関数3がそろって初めて出口が開く。チャットの表示と実クリックは #421 で確認する。
 
-BE は変換した初期ワールドを BDS で起動して各観測点を読む。Java と同じく選択肢の命令を本人として再生し、`function` はランタイムの `je2be:run` を GameTest のプレイヤーを実行者として呼ぶ（#699）。プレイヤーが入力する `trigger` は、変換後の入口 `/je2be:trigger` を GameTest のプレイヤー本人の `runCommand` で実行する（#724）。変換したフォームは GameTest のプレイヤーでは応答できない（#590）。看板のクリックは #589 で実装する。既知の不一致でも CLI は生成物を保存し終了コード1を返す。
+BE は変換した初期ワールドを BDS で起動して各観測点を読む。Java と同じく選択肢の命令を本人として再生し、`function` はランタイムの `je2be:run` を GameTest のプレイヤーを実行者として呼ぶ（#699）。プレイヤーが入力する `trigger` は、変換後の入口 `/je2be:trigger` を GameTest のプレイヤー本人の `runCommand` で実行する（#724）。変換したフォームは GameTest のプレイヤーでは応答できない（#590）。看板は、GameTest のプレイヤーを Java と同じ位置・向きに移し、棒を持って看板の南面を右クリック（`useItemOnBlock`）して、変換済みのクリック命令を `playerInteractWithBlock` から実行する（#589 の実装、#746 で接続）。既知の不一致でも CLI は生成物を保存し終了コード1を返す。
 
 ### 区画5「プレイヤーへの作用」（#408）
 
@@ -320,7 +320,7 @@ BDS の trigger 入力は未実行で、代わりのスコア書き込みはし�
 | entities: 装備・鍵と後続の進行 | #690 で、nbt= 付きセレクタの `kill` をランタイムで実行し、3部屋の `ready`〜`repeated` と `exit` が一致した。残っていた `prepared`・`routed`・`inspected` の差分は marker の種類だけで、#694 で一致した。実機テストは9回中1回基準の検査に失敗し、BE だけで落ちる兜のアイテムとの関係を #709 で調べる。旧受け持ち #459・#460・#500・#513・#671 |
 | players: 室の完了（trigger）以降 | 各室の装備・鍵・復帰までの9点が一致（#699、3回実測）。`trigger repr_ready set 1` を入力する BE の入口がなく、`room1-complete` 以降の23点が進まない（#724） |
 | advancements: 右クリック以降 | アイテム使用・消費・位置・攻撃を GameTest のプレイヤーで入力し、`consume` までの14点が一致（#699、3回実測）。GameTest の右クリックは `playerInteractWithEntity` を発火しないため `interaction` が0のまま、出口も開かない。通常クライアントの右クリックで確かめる（#421） |
-| click-ui: trigger・看板 | `function` の選択は BDS で実行され、`direct` の実行者・結果・報酬は一致する。チャット経路の trigger（#724）と看板（#589）が未実行のため `chat` 以降の7点が不一致 |
+| click-ui: trigger・看板 | `function` の選択は BDS で実行され、`direct` の実行者・結果・報酬は一致する。チャット経路の trigger は #724 で一致した。#746 で GameTest のプレイヤーの右クリックを看板（#589）に接続し、`sign`・`completed-repeat`・`exit` も一致して全10点が一致（3回実測）。旧受け持ち #589 |
 | circuits: 動作中のカウンタの絶対値 | BDS は観測中も tick が進むため Java より多く、実行ごとに変わる（#406、#693）。`powered` 以降の観測点で `Checkpoint.known` に入れ、差分として数えない。リピート中の増加と停止後に増えないことは両版の実機 assertion が検査する |
 
 機能の PR で一致点が増えたら、**同じ PR で基準を更新する**。

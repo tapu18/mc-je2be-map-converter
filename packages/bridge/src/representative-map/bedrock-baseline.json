@@ -251,18 +251,11 @@
       "chat",
       "chat-repeat",
       "direct",
-      "direct-repeat"
+      "direct-repeat",
+      "sign",
+      "completed-repeat",
+      "exit"
     ],
-    "unmatched": {
-      "sign": [
-        589
-      ],
-      "completed-repeat": [
-        589
-      ],
-      "exit": [
-        589
-      ]
-    }
+    "unmatched": {}
   }
 }

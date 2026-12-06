@@ -41,7 +41,7 @@ export function createSimulatedPlayerPack(names: string[], withoutStructure = fa
   mkdirSync(join(pack, "scripts"));
   // GameTest の構造物を置くと、変換済みの近くの回路を消す場合がある。
   const script = withoutStructure ? `
-import { system, world, GameMode } from "@minecraft/server";
+import { system, world, GameMode, ItemStack } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 const players = new Map();
 world.afterEvents.worldLoad.subscribe(() => {
@@ -80,6 +80,8 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
     else if (request.op === "stop") result = player.stopUsingItem()?.typeId ?? null;
     else if (request.op === "interact") result = player.interactWithEntity(target());
     else if (request.op === "attack") result = player.attackEntity(target());
+    // GameTest's interactWithBlock does not raise playerInteractWithBlock for a sign; using an item does (#589).
+    else if (request.op === "useOnBlock") result = player.useItemOnBlock(new ItemStack(request.item), request.block, request.face, request.faceLocation);
     else if (request.op === "chat") result = player.chat(request.message) ?? null;
     else if (request.op === "command") result = player.runCommand(request.command).successCount;
     else if (request.op === "permission") result = (player.commandPermissionLevel = request.level);
@@ -94,6 +96,10 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
 export type SimulatedInput =
   | { op: "use" | "stop"; name: string }
   | { op: "interact" | "attack"; name: string; tag: string }
+  /**
+   * Right-click a block with an item (`SimulatedPlayer.useItemOnBlock`). `faceLocation` is relative to the block's north-west bottom corner.
+   */
+  | { op: "useOnBlock"; name: string; item: string; block: { x: number; y: number; z: number }; face: "Down" | "Up" | "North" | "South" | "West" | "East"; faceLocation: { x: number; y: number; z: number } }
   /** Chat text the client sends, including a typed `/command` (#724). */
   | { op: "chat"; name: string; message: string }
   /** `Entity.runCommand` with the player as the source (compared with chat in #724). */
