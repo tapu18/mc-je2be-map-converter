@@ -38,6 +38,18 @@ describe("scenario normalize/compare", () => {
     expect(compareStates(j, b)).toEqual({ diffs: [], incomparable: [] });
   });
 
+  it("counts Bedrock substitute and alias entity types as their Java types (#694)", () => {
+    const tags = { entityTags: ["p"] };
+    const j = normalizeJava(tags, { entities: [
+      { type: "minecraft:marker", tags: ["p"] }, { type: "minecraft:end_crystal", tags: ["p"] }, { type: "minecraft:block_display", tags: ["p"] },
+    ] });
+    const b = normalizeBedrock(tags, { entities: [
+      { type: "je2be:marker", tags: ["p"] }, { type: "minecraft:ender_crystal", tags: ["p"] }, { type: "je2be:block_display", tags: ["p"] },
+    ] });
+    expect(b.entities).toEqual({ "minecraft:marker p": 1, "minecraft:end_crystal p": 1, "minecraft:block_display p": 1 });
+    expect(compareStates(j, b)).toEqual({ diffs: [], incomparable: [] });
+  });
+
   it("reports differences, missing values, and unmapped blocks", () => {
     const j = normalizeJava(observe, {
       scores: [{ objective: "t", scores: [{ participant: "#a", score: 3 }, { participant: "#b", score: 1 }] }],
