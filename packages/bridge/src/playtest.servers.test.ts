@@ -139,7 +139,8 @@ describe("playtest maps", () => {
       await java.stop();
     }
   });
-  for (const s of loadScenarios().filter((x) => x.play?.length)) {
+  // プレイヤーが入力するコマンド（input）はボタンにできないので、そのシナリオ自体の照合だけで確かめる（#724）。
+  for (const s of loadScenarios().filter((x) => x.play?.length && !x.play.some((a) => "input" in a))) {
     it(`${s.id}: buttons survive conversion and pressing them matches Java`, async () => {
       const p = toPlaytest(s);
       const golden = readGolden(s);
