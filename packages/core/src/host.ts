@@ -1,0 +1,42 @@
+// ゲーム内ランタイム（packages/runtime-host）向けの公開入口。
+// ここに載せるのは Node / DOM の API を使わず、パーサや文法表を引き込まないモジュールだけにする
+// （tools/build-runtime-host.ts がバンドルの入力を検査する）。runtime-host は core の内部パスを直接参照しない。
+export type { NbtPathNode, TextFormat } from "./command/arguments.ts";
+export { javaEntityType } from "./command/bedrock-command-ids.ts";
+export { deserializeCommandIR, deserializeStorage, serializeStorage } from "./command/ir-codec.ts";
+export type { CommandIR } from "./command/parser.ts";
+export { rewriteRuntimeNative } from "./command/runtime-native.ts";
+export type { RuntimeBlockTable } from "./command/runtime-native.ts";
+export { advancementGrants } from "./features/advancement/triggers.ts";
+export type { AdvancementEvent, TriggerItem } from "./features/advancement/triggers.ts";
+export { isDisplayField, isDisplayType } from "./features/entity/display-schema.ts";
+export { prepareDisplay } from "./features/entity/display.ts";
+export type { EntityInitialState, EquipmentItem } from "./features/entity/initial-state.ts";
+export { interactionSizeEvent } from "./features/entity/interaction.ts";
+export { legacyEquipmentSlots, legacyInventory } from "./features/entity_nbt/equipment.ts";
+export type { EntityField, EntityFieldUpdate } from "./features/entity_nbt/fields.ts";
+export type { ItemOperation, ItemPredicate, ItemTarget, StackSpec } from "./features/item/command.ts";
+export { bedrockTriggerCommand, triggerInputIR } from "./features/score/trigger-input.ts";
+export type { TriggerOperation } from "./features/score/trigger-input.ts";
+export { clickText } from "./features/text/click.ts";
+export type { ClickChoice } from "./features/text/click.ts";
+export { toRawText } from "./features/text/rawtext.ts";
+export { signClickKey, signSideFacing } from "./features/text/sign-click-table.ts";
+export type { SignClickTable, SignClicks } from "./features/text/sign-click-table.ts";
+export type { SignPlacement } from "./features/text/sign.ts";
+export { child, entityUuid } from "./java/world.ts";
+export type { BlockReadMappings } from "./mappings/mappings.ts";
+export { nbt } from "./nbt/nbt.ts";
+export type { NbtCompound, NbtTag } from "./nbt/nbt.ts";
+export { chainLaunchPrefix } from "./runtime/command-chain.ts";
+export type { ChainOrder, RuntimeChain, RuntimeChainBlock } from "./runtime/command-chain.ts";
+export { RuntimeState, executeCommand, isNoResult, scheduledFunctionCalls } from "./runtime/command.ts";
+export { dimensionId, entityTarget, facingRotation, selectEntities } from "./runtime/context.ts";
+export type { Block, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
+export { loadDatapacks } from "./runtime/datapacks.ts";
+export type { Datapacks } from "./runtime/datapacks.ts";
+export type { CommandResult, ExecutionResult } from "./runtime/index.ts";
+export { equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "./runtime/nbt-mutation.ts";
+export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";
+export { eventCriterion } from "./runtime/scores.ts";
+export type { EventCriterion } from "./runtime/scores.ts";

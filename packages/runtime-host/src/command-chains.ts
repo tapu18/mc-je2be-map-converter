@@ -1,9 +1,5 @@
 import { world } from "@minecraft/server";
-import { deserializeCommandIR } from "../../core/src/command/ir-codec.ts";
-import type { CommandIR } from "../../core/src/command/parser.ts";
-import type { ChainOrder, RuntimeChain, RuntimeChainBlock } from "../../core/src/runtime/command-chain.ts";
-import type { ExecutionContext, Position, Rotation } from "../../core/src/runtime/context.ts";
-import type { CommandResult } from "../../core/src/runtime/index.ts";
+import { deserializeCommandIR, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
 import { bedrockDimension, type RuntimeSession } from "./host.ts";
 
 type LoadedBlock = Omit<RuntimeChainBlock, "command"> & { ir?: CommandIR };

@@ -1,8 +1,7 @@
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
-import { deserializeStorage } from "../../core/src/command/ir-codec.ts";
-import { nbt } from "../../core/src/nbt/nbt.ts";
+import { deserializeStorage, nbt } from "@je2be/core/host";
 import { world, system } from "@minecraft/server";
 import type { PlacedEntity } from "./types.ts";
 import { applyArmorStandInvisibility, javaUuidProperty, setEntityName } from "./entity-nbt.ts";

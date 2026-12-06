@@ -1,6 +1,5 @@
 import { world, type Entity } from "@minecraft/server";
-import { nbt, type NbtCompound } from "../../core/src/nbt/nbt.ts";
-import { entityUuid } from "../../core/src/java/world.ts";
+import { nbt, entityUuid, type NbtCompound } from "@je2be/core/host";
 import { javaUuidProperty, writeMarkerData } from "./entity-nbt.ts";
 
 /** Publish only a fully initialized entity; a failed spawn leaves no selectable partial record. */

@@ -1,9 +1,5 @@
 import { CommandPermissionLevel, system, world, type Player } from "@minecraft/server";
-import { clickText, type ClickChoice } from "../../core/src/features/text/click.ts";
-import { deserializeCommandIR } from "../../core/src/command/ir-codec.ts";
-import type { CommandIR } from "../../core/src/command/parser.ts";
-import { isNoResult } from "../../core/src/runtime/command.ts";
-import { entityTarget, selectEntities, dimensionId, type ExecutionContext } from "../../core/src/runtime/context.ts";
+import { clickText, deserializeCommandIR, isNoResult, entityTarget, selectEntities, dimensionId, type ClickChoice, type CommandIR, type ExecutionContext } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 
 export type FormPresenter = (player: Player, choices: readonly ClickChoice[]) => Promise<{canceled: boolean; selection?: number; cancelationReason?: string}>;

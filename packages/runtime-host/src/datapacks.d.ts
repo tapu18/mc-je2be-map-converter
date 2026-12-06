@@ -1,2 +1,2 @@
-import type { Datapacks } from "../../core/src/runtime/datapacks.ts";
+import type { Datapacks } from "@je2be/core/host";
 export const datapacks: Datapacks;

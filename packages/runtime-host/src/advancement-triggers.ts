@@ -1,8 +1,6 @@
 import { recordInteraction } from "./interaction.ts";
 import { system, world, EquipmentSlot, type Entity, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
-import { advancementGrants, type AdvancementEvent, type TriggerItem } from "../../core/src/features/advancement/triggers.ts";
-import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
-import { dimensionId, type RuntimeEntity } from "../../core/src/runtime/context.ts";
+import { advancementGrants, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 
 function entity(e: Entity): RuntimeEntity {

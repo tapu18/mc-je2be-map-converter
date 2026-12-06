@@ -6,7 +6,7 @@ import { datapacks } from "./datapacks.js";
 import { initialize } from "./initialize.ts";
 import { RuntimeSession } from "./host.ts";
 import { registerScoreCriteria } from "./score-criteria.ts";
-import { loadDatapacks } from "../../core/src/runtime/datapacks.ts";
+import { loadDatapacks } from "@je2be/core/host";
 import { commitState, type Properties } from "./persistence.ts";
 import { storage } from "./storage.js";
 import * as data from "./data.js";
@@ -52,8 +52,7 @@ world.afterEvents.worldLoad.subscribe(() => {
 // 公開された中核の入口。呼び出しとホスト実装は後続の作業で接続する。
 export { executeInstruction } from "@je2be/core/runtime";
 export { RuntimeSession, candidates, entity, readBlock, writeBlock, nativeCommand, readProperty, writeProperty } from "./host.ts";
-export { RuntimeState } from "../../core/src/runtime/command.ts";
-export { deserializeCommandIR } from "../../core/src/command/ir-codec.ts";
+export { RuntimeState, deserializeCommandIR } from "@je2be/core/host";
 export { recordInteraction } from "./interaction.ts";
 export { SignClickRegistry, setSignClickRegistry, runSignClick } from "./sign-clicks.ts";
 export { dispatchAdvancement, dispatchEntityInteraction } from "./advancement-triggers.ts";

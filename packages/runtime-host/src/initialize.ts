@@ -1,6 +1,5 @@
 import { world } from "@minecraft/server";
-import { deserializeStorage } from "../../core/src/command/ir-codec.ts";
-import { RuntimeState } from "../../core/src/runtime/command.ts";
+import { deserializeStorage, RuntimeState } from "@je2be/core/host";
 import { restoreOrInitialize } from "./persistence.ts";
 import { restoreEntities } from "./restore.ts";
 import { projectAllScores } from "./holders.ts";

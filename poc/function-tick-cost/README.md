@@ -10,7 +10,7 @@ node poc/function-tick-cost/record.ts 648-after 3
 npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/tick-cost.servers.test.ts
 ```
 
-`results-<ラベル>.json` に各回の環境・全raw sample・集計・警告・実行結果を保存する。途中の結果とサンプル以外のBDSログは `servers/function-tick-cost-<ラベル>-{1,2,3}.json[.log]` に残す。成功した回だけを集約する。新しい平坦ワールド・BDSプロセスを各回で作り、条件間でエンティティ、objective、動的プロパティを消す。固定のJE文法はテストで準備する。
+`results-<ラベル>.json` に各回の環境・全raw sample・集計・警告・実行結果を保存する。途中の結果とサンプル以外のBDSログは `servers/function-tick-cost-<ラベル>-{1,2,3}.json[.log]` に残す。成功した回だけを集約する。記録は `compact.ts` の形式で、各回を1行の JSON にし、`samples` の配列を `{fields, rows}` の列形式にする（#685。情報は落とさず、`expandRecord` で元の形に戻る。整形済みで全展開していたころは1ファイル最大1.4MB・数万行だった）。既存の記録も同じ形式に変換済み。新しい平坦ワールド・BDSプロセスを各回で作り、条件間でエンティティ、objective、動的プロパティを消す。固定のJE文法はテストで準備する。
 
 - 50/200/800行、エンティティ0/50/200体の直積。プレイヤーは0人。石の床にarmor standを1ブロック間隔で置き、すべてに `bench` タグを付ける。ロード済み範囲内のみ。5行ごとに operation、score条件、`as @e[tag=bench] at @s if block … run scoreboard players add @s`、storage変更、ネイティブsetblockを1行ずつ繰り返す。`method.mix` は基底5行を記録している。setblockは生成時にiron/goldを交互にして毎回変更する。各条件で `@e[tag=bench]` が全fixtureエンティティに一致する。
 - #573より前の確定処理。objectiveは1つ、fake holderは3つ、エンティティごとのscore、storageはint 1値、schedule時計は通常どおり毎tick進む。storageの代入値は同じだがscoreとscheduleは変わる。#401の大きな保存状態の再現ではない。

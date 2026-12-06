@@ -1,6 +1,5 @@
 import { world, type Block, type Container } from "@minecraft/server";
-import { nbt } from "../../core/src/nbt/nbt.ts";
-import type { ExecutionHost, Position } from "../../core/src/runtime/context.ts";
+import { nbt, type ExecutionHost, type Position } from "@je2be/core/host";
 
 const at = (dimension: string, [x, y, z]: Position) => world.getDimension(dimension).getBlock({x, y, z});
 

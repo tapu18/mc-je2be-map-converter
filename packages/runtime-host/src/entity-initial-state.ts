@@ -1,5 +1,5 @@
 import { ItemStack, type Entity, type EquipmentSlot, type SpawnEntityOptions } from "@minecraft/server";
-import type { EntityInitialState, EquipmentItem } from "../../core/src/features/entity/initial-state.ts";
+import type { EntityInitialState, EquipmentItem } from "@je2be/core/host";
 import { applyArmorStandGravity, applyArmorStandInvisibility, setEntityName } from "./entity-nbt.ts";
 
 export function initialSpawnOptions(state: EntityInitialState): SpawnEntityOptions {

@@ -1,11 +1,7 @@
 import { readDisplay } from "./display.ts";
-import { isDisplayField, isDisplayType } from "../../core/src/features/entity/display-schema.ts";
+import { isDisplayField, isDisplayType, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { system, world, type Entity } from "@minecraft/server";
-import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
-import type { EntityField, EntityFieldUpdate } from "../../core/src/features/entity_nbt/fields.ts";
-import { nbt, type NbtTag, type NbtCompound } from "../../core/src/nbt/nbt.ts";
-import type { EntityTransform, Position } from "../../core/src/runtime/context.ts";
 
 export const javaUuidProperty = "je2be:java_uuid";
 const standPitchProperty = "je2be:armor_stand_pitch";

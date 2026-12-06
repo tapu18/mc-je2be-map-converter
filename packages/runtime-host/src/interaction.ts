@@ -1,9 +1,5 @@
 import { world, type Entity } from "@minecraft/server";
-import { deserializeStorage, serializeStorage } from "../../core/src/command/ir-codec.ts";
-import { entityUuid } from "../../core/src/java/world.ts";
-import { nbt, type NbtCompound } from "../../core/src/nbt/nbt.ts";
-import type { EntityFieldUpdate } from "../../core/src/features/entity_nbt/fields.ts";
-import { interactionSizeEvent } from "../../core/src/features/entity/interaction.ts";
+import { deserializeStorage, serializeStorage, entityUuid, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
 import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
 
 const property = "je2be:interaction_nbt";

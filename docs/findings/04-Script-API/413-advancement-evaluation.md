@@ -1,6 +1,6 @@
 # 進捗の自然達成条件と報酬（#413）
 
-Java 26.3（Fabric Carpet）、BDS 1.26.66.1、`@minecraft/server@2.12.0-beta.1.26.66-stable` で測定した。根拠は [比較テスト](../../../packages/runtime-host/src/advancement-triggers.servers.test.ts)、[シナリオ定義](../../../packages/runtime-host/src/advancement-triggers-scenario.ts)、[Java の正解データ](../../../packages/runtime-host/src/advancement-triggers.java.json)。
+Java 26.3（Fabric Carpet）、BDS 1.26.66.1、`@minecraft/server@2.12.0-beta.1.26.66-stable` で測定した。根拠は [比較テスト](../../../packages/runtime-host/src/advancement-triggers.servers.test.ts)、[シナリオ定義](../../../packages/bridge/src/scenario/runtime-host/advancement-triggers.ts)、[Java の正解データ](../../../packages/runtime-host/src/advancement-triggers.java.json)。
 
 11 時点の報酬スコアを Java と BDS で比較し、次を確認した。
 

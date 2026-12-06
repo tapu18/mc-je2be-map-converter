@@ -1,8 +1,5 @@
 import type { ObjectiveData, PlacedEntity } from "./types.ts";
-import type { RuntimeChain } from "../../core/src/runtime/command-chain.ts";
-import type { BlockReadMappings } from "../../core/src/mappings/mappings.ts";
-import type { SignClickTable } from "../../core/src/features/text/sign-click-table.ts";
-import type { RuntimeBlockTable } from "../../core/src/command/runtime-native.ts";
+import type { RuntimeChain, BlockReadMappings, SignClickTable, RuntimeBlockTable } from "@je2be/core/host";
 export const objectives: ObjectiveData;
 export const entities: PlacedEntity[];
 export const nativeCommands: [string, string][] | undefined;
