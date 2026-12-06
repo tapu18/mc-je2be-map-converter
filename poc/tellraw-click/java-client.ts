@@ -42,6 +42,9 @@ export class ClickClient {
   private incoming: Buffer = Buffer.alloc(0);
   private ticking?: ReturnType<typeof setInterval>;
   readonly messages: Buffer[] = [];
+  private protocol = protocolVersion;
+  /** Block interaction sequences acknowledged by the server. */
+  acknowledged = 0;
   error?: Error;
 
   private constructor(socket: Socket, ids: PacketIds) {
@@ -60,16 +63,18 @@ export class ClickClient {
     });
   }
 
-  static connect(name: string) {
-    const props = readFileSync(join(paths.javaServer, "server.properties"), "utf8");
+  /** Defaults to the fixed server. Another release passes its server directory, packets report and protocol. */
+  static connect(name: string, server: {directory: string; packets: string; protocol: number} = {directory: paths.javaServer, packets: join(dirname(paths.commandsReport), "packets.json"), protocol: protocolVersion}) {
+    const props = readFileSync(join(server.directory, "server.properties"), "utf8");
     const port = Number(/^server-port=(\d+)$/m.exec(props)?.[1]);
     if (!port) throw new Error("Missing Java server port");
-    const ids = JSON.parse(readFileSync(join(dirname(paths.commandsReport), "packets.json"), "utf8")) as PacketIds;
+    const ids = JSON.parse(readFileSync(server.packets, "utf8")) as PacketIds;
     const socket = createConnection(port, "127.0.0.1");
     const client = new ClickClient(socket, ids);
+    client.protocol = server.protocol;
     const portBytes = Buffer.alloc(2);
     portBytes.writeUInt16BE(port);
-    client.send("intention", varInt(protocolVersion), utf8("localhost"), portBytes, varInt(2));
+    client.send("intention", varInt(server.protocol), utf8("localhost"), portBytes, varInt(2));
     client.phase = "login";
     client.send("hello", utf8(name), Buffer.alloc(16));
     return client;
@@ -84,6 +89,18 @@ export class ClickClient {
     if (this.error) throw this.error;
     this.send("chat_command", utf8(command));
   }
+
+  /** Right-click a block with the main hand. Cursor is relative to the block origin. */
+  useItemOn(pos: readonly [number, number, number], face: number, cursor: readonly [number, number, number] = [0.5, 0.5, 0.5]) {
+    if (this.error) throw this.error;
+    const block = Buffer.alloc(8);
+    block.writeBigInt64BE(BigInt.asIntN(64, (BigInt.asIntN(26, BigInt(pos[0])) & 0x3ffffffn) << 38n | (BigInt.asIntN(26, BigInt(pos[2])) & 0x3ffffffn) << 12n | (BigInt(pos[1]) & 0xfffn)));
+    const floats = Buffer.alloc(12);
+    cursor.forEach((v, i) => floats.writeFloatBE(v, i * 4));
+    this.send("use_item_on", varInt(0), block, varInt(face), floats, Buffer.from([0, 0]), varInt(++this.sequence));
+  }
+
+  private sequence = 0;
 
   private id(direction: Direction, name: string) {
     return this.ids[this.phase][direction]?.[`minecraft:${name}`]?.protocol_id;
@@ -120,6 +137,7 @@ export class ClickClient {
 
   private handle(id: number, data: Buffer) {
     const is = (name: string) => id === this.id("clientbound", name);
+    if (this.phase === "play" && is("block_changed_ack")) this.acknowledged++;
     if (is("disconnect") || is("login_disconnect")) throw new Error(`Java disconnected: ${data}`);
     if (this.phase === "login") {
       if (is("login_compression")) this.compression = readVarInt(data)!.value;
@@ -132,6 +150,7 @@ export class ClickClient {
       if (is("finish_configuration")) {
         this.send("finish_configuration");
         this.phase = "play";
+        this.send("player_loaded");
         this.ticking = setInterval(() => this.send("client_tick_end"), 50);
       }
       if (is("keep_alive")) this.send("keep_alive", data);
@@ -139,7 +158,9 @@ export class ClickClient {
       if (is("player_position")) {
         // The fixture teleports to absolute coordinates. The acknowledgement echoes position and rotation.
         const { size } = readVarInt(data)!;
-        this.send("accept_teleportation", data.subarray(0, size + 24), data.subarray(size + 48, size + 56));
+        // Java 26.2 (protocol 776) acknowledges with the teleport ID only.
+        if (this.protocol < 777) this.send("accept_teleportation", data.subarray(0, size));
+        else this.send("accept_teleportation", data.subarray(0, size + 24), data.subarray(size + 48, size + 56));
       }
       if (is("keep_alive")) this.send("keep_alive", data);
       if (is("system_chat")) this.messages.push(data);

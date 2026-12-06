@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type ObjectiveScores, type RuntimeChain } from "@je2be/core";
+import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type ObjectiveScores, type RuntimeChain, type SignClickTable } from "@je2be/core";
 import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
@@ -80,11 +80,11 @@ function stableUuid(seed: string): string {
 }
 
 /** 初期化パックを BE ワールドの behavior_packs/ に置き、world_behavior_packs.json に足す */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable): void {
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = []): void {
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const itemIds = scriptItemMappings(items);
-  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.display ? [o.criterion ?? null, o.enabled ?? null, o.display] : o.criterion ? [o.criterion, ...(o.criterion === "trigger" ? [o.enabled ?? []] : [])] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\n`;
+  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.display ? [o.criterion ?? null, o.enabled ?? null, o.display] : o.criterion ? [o.criterion, ...(o.criterion === "trigger" ? [o.enabled ?? []] : [])] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\nexport const signClicks = ${JSON.stringify(signClicks)};\n`;
   const scriptsDir = fileURLToPath(new URL("../../runtime-host/pack/scripts/", import.meta.url));
   const files = ["main.js"];
   const scriptData = data + (blockStates ? `export const blockStates = ${JSON.stringify(blockStates)};\n` : "")
@@ -188,6 +188,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     let input = javaDir;
     let commands: CommandRewriteReport | undefined;
     let runtimeChains: Record<string, RuntimeChain> | undefined;
+    let signClicks: SignClickTable = [];
     if (work) {
       input = join(work, "java");
       cpSync(javaDir, input, { recursive: true, dereference: true });
@@ -196,6 +197,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
         const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns });
         commands = prepared.report;
         runtimeChains = prepared.runtimeChains;
+        signClicks = prepared.signClicks;
       }
     }
     execFileSync(opts.java, ["-jar", opts.chunkerJar, "-i", input, "-f", format, "-o", outDir], {
@@ -203,9 +205,9 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       timeout: 600_000,
     });
     if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
-    const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0;
+    const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
     const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks);
+    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks);
     configureOutputWorld(outDir);
     return {
       storage: { entries: storageEntries.length, errors: storageErrors },

@@ -17,3 +17,4 @@ export { classifyReason, collectWarnings, renderMarkdownReport, type ReportWarni
 
 export { collectDatapacks } from "./datapacks.ts";
 export { leverPredicateRows } from "./chunker-block-mappings.ts";
+export { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";

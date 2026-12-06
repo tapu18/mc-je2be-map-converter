@@ -9,7 +9,9 @@ export * from "./command/index.ts";
 
 export * from "./runtime/index.ts";
 export { prepareClickText } from "./features/text/prepare-click.ts";
-export { prepareSignPlacement } from "./features/text/sign.ts";
+export { prepareSignPlacement } from "./features/text/prepare-sign.ts";
+export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./features/text/sign-click.ts";
+export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "./features/text/sign-click-table.ts";
 
 export * from "./runtime/scores.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";

@@ -3,8 +3,10 @@ import type { NbtTag } from "../nbt/nbt.ts";
 import { MappingLookup, type MappingTables } from "../mappings/mappings.ts";
 import { readSelector } from "./arguments.ts";
 import { CommandParser, toCommandIR, type CommandTreeNode } from "./parser.ts";
-import { prepareSignPlacement } from "../features/text/sign.ts";
+import { prepareSignPlacement } from "../features/text/prepare-sign.ts";
 import { toRawText } from "../features/text/rawtext.ts";
+import { signFacing } from "../features/text/sign-click.ts";
+import { signSideFacing } from "../features/text/sign-click-table.ts";
 import { StringReader } from "./reader.ts";
 import { rewriteCommand, rewriteSelector, type RewriteContext } from "./rewrite.ts";
 import { rewriteRuntimeNative } from "./runtime-native.ts";
@@ -178,6 +180,37 @@ describe("command sign text", () => {
     expect(prepare(`{back_text:{messages:${messages}}}`, signContext("json", "1.20.4"))).toMatchObject({
       placement: { front: "\n\n\n", back: "First line\n\nThird\n" },
     });
+  });
+
+  it("compiles root run_command clicks of each face in line order (#589)", () => {
+    const run = (command: string) => `{text:"x",click_event:{action:"run_command",command:${JSON.stringify(command)}}}`;
+    const front = `[${run("/say one")},{text:"",extra:[${run("/say child")}]},{text:"u",click_event:{action:"open_url",url:"https://example.com"}},${run("kill @s")}]`;
+    const nbt = (flag: string) => `{${flag}front_text:{messages:${front}},back_text:{messages:[${run("/say back")},"","",""]}}`;
+    const flagged = prepare(nbt("allow_op_features:1b,"), signContext("snbt", "26.3"));
+    expect(flagged).toMatchObject({ placement: { clicks: { id: "minecraft:standing_sign", yaw: 90, center: [0.5, 0.5],
+      front: [{ command: expect.stringContaining("say one"), native: "say one" }, { command: expect.stringContaining("kill @s") }],
+      back: [{ command: expect.stringContaining("say back") }] } } });
+    expect(flagged && "warnings" in flagged && flagged.warnings).toEqual([expect.stringMatching(/front_text の 3 行目: クリック open_url/)]);
+    // Java 26.3 refuses the clicks of a sign without the flag; earlier releases have no flag.
+    const unflagged = prepare(nbt(""), signContext("snbt", "26.3"));
+    expect(unflagged).not.toHaveProperty("placement.clicks");
+    expect(unflagged && "warnings" in unflagged && unflagged.warnings).toContainEqual(expect.stringContaining("allow_op_features"));
+    const legacy = JSON.stringify({ text: "a", clickEvent: { action: "run_command", value: "/say old" } });
+    expect(prepare(`{front_text:{messages:${JSON.stringify([legacy, '""', '""', '""'])}}}`, signContext("json", "1.20.4")))
+      .toMatchObject({ placement: { clicks: { front: [{ native: "say old" }], back: [] } } });
+  });
+
+  it("picks the facing side like Java's getSlotPlayerIsFacing", () => {
+    const standing = { yaw: 0, center: [0.5, 0.5] as [number, number] };
+    expect(signSideFacing(standing, [0, 64, 0], [0.5, 3])).toBe("front");
+    expect(signSideFacing(standing, [0, 64, 0], [0.5, -3])).toBe("back");
+    expect(signSideFacing({ yaw: 180, center: [0.5, 0.5] }, [0, 64, 0], [0.5, -3])).toBe("front");
+    // A sign rotated by 90 degrees faces west; the boundary at 90 degrees is the front.
+    expect(signSideFacing({ yaw: 90, center: [0.5, 0.5] }, [0, 64, 0], [-3, 0.5])).toBe("front");
+    expect(signSideFacing(standing, [0, 64, 0], [3.5, 0.5])).toBe("front");
+    expect(signFacing("minecraft:oak_wall_sign", { facing: "north" })).toEqual({ yaw: 180, center: [0.5, 0.9375] });
+    expect(signFacing("minecraft:oak_sign", { rotation: "12" })).toEqual({ yaw: 270, center: [0.5, 0.5] });
+    expect(signFacing("minecraft:stone", {})).toBeUndefined();
   });
 
   it("identifies the face, line and unsupported component in the conversion diagnostic", () => {

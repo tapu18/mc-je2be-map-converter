@@ -15,6 +15,7 @@ import { loadChains } from "./command-chains.ts";
 import { runFunctionTag, startTicking } from "./loop.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
+import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
 
 export let session: RuntimeSession | undefined;
 let chains: ReturnType<typeof loadChains>;
@@ -24,6 +25,7 @@ trackDisplays();
 registerScoreCriteria(() => session);
 registerInteractions();
 registerAdvancementTriggers(() => session);
+registerSignClicks(() => session);
 world.afterEvents.worldLoad.subscribe(() => {
   initialize(data.objectives, data.entities, storage).then(state => {
     loadDatapacks(state, datapacks);
@@ -39,6 +41,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
     ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks})});
     const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
+    setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
     runFunctionTag(runtime, "minecraft:load");
     commitState(properties, state);
     session = runtime;
@@ -52,5 +55,6 @@ export { RuntimeSession, candidates, entity, readBlock, writeBlock, nativeComman
 export { RuntimeState } from "../../core/src/runtime/command.ts";
 export { deserializeCommandIR } from "../../core/src/command/ir-codec.ts";
 export { recordInteraction } from "./interaction.ts";
+export { SignClickRegistry, setSignClickRegistry, runSignClick } from "./sign-clicks.ts";
 export { dispatchAdvancement, dispatchEntityInteraction } from "./advancement-triggers.ts";
 export { commitState, restoreState, restoreOrInitialize } from "./persistence.ts";

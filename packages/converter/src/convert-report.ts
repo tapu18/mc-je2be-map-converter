@@ -8,7 +8,7 @@ import type { initialEntityKeys } from "@je2be/core";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
 export type WarningSeverity = "action" | "caution" | "info";
-export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage";
+export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign";
 
 export interface ReportWarning {
   /** 安定した警告コード。分類できない理由は UNCLASSIFIED（試験で落とす） */
@@ -149,6 +149,14 @@ const RULES: Record<WarningArea, Rule[]> = {
   storage: [
     { code: "STORAGE_UNREADABLE", pattern: /./, message: "storage を読み取れない、または初期化パックに入れられない" },
   ],
+  sign: [
+    { code: "SIGN_CLICK_DISABLED", pattern: /^allow_op_features のない看板/, message: "Java でも実行されない看板のクリック命令は登録していない", remedy: "不要" },
+    { code: "SIGN_CLICK_PERMISSION", pattern: /権限レベル2を超える命令/, message: "Java でも権限不足で失敗する看板のクリック命令は登録していない", remedy: "不要" },
+    { code: "SIGN_CLICK_ACTION", pattern: /クリック \S+ は再現できない$/, message: "コマンド実行以外の看板のクリック操作は BE で再現しない" },
+    { code: "SIGN_CLICK_GRAMMAR", pattern: /文法がない/, message: "ワールドの版のコマンド文法がなく、看板のクリック命令を変換していない" },
+    { code: "SIGN_CLICK_FACING", pattern: /向き/, message: "看板の向きまたは BE のブロックを特定できず、クリック命令を登録していない" },
+    { code: "SIGN_CLICK_COMMAND", pattern: /クリック命令/, message: "看板のクリック命令の一部を BE で実行できない" },
+  ],
 };
 
 /** 理由に警告コードと日本語の文を付ける。どの規則にも当たらなければ undefined。 */
@@ -258,6 +266,12 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       add(hazard.kind === "command_block_write" ? "command_block" : "chain", rule.severity, hazardWhere(hazard), hazard.reason, hazard.at.command, rule);
     }
   }
+  for (const sign of commands?.signs ?? []) {
+    for (const issue of sign.issues) {
+      const severity = /^allow_op_features|権限レベル2を超える/.test(issue) ? "info" : sign.status === "skipped" ? "action" : "caution";
+      add("sign", severity, site(sign.dimension, sign.pos), issue);
+    }
+  }
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
     add("datapack", ["sign text approximated", "advancement trigger approximated", "score display approximated", "summon NBT approximated"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
@@ -316,7 +330,8 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
   notChecked.push(c
     ? "関数どうしの状態の依存と、ブロック・エンティティを介したチェーンどうしの依存（チェーンどうしはスコア・タグ・storage だけを調べた）"
     : "チェーンどうし・関数どうしの状態の依存（実行順の前後関係）");
-  notChecked.push("看板・本・ストラクチャーなど、コマンドブロック以外に書かれたコマンドやテキスト");
+  if (c?.signs?.length) processed.push(`クリック命令のある看板 ${c.signs.length} 個を確認した（BE で登録 ${c.signs.filter(s => s.status === "registered").length}）`);
+  notChecked.push("本・ストラクチャーなど、コマンドブロックと看板以外に書かれたコマンドやテキスト");
   notChecked.push("リソースパック（移植していない）");
   notChecked.push("ブロック・アイテムなど地形の変換結果（地形変換器 Chunker に任せている）");
   if (ctx.dataVersion !== ctx.mappingDataVersion) notChecked.push(`Java ${ctx.mappingJavaVersion} と異なる版のブロック・アイテムの差（ID の対応表は Java ${ctx.mappingJavaVersion} のもの）`);
@@ -325,7 +340,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
 
 const SEVERITY: Record<WarningSeverity, string> = { action: "要対応", caution: "注意", info: "情報" };
 const AREA: Record<WarningArea, string> = {
-  command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage",
+  command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板",
 };
 
 /** Markdown の表のセルに入れる。入力由来の文字列はコードとして出し、表を壊す文字を逃がす。 */

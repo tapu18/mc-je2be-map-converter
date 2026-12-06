@@ -25,6 +25,8 @@ const sources: [WarningArea, string[]][] = [
   ["command_block", ["DataVersion 不明 の文法がない。npm run setup:grammars で対象版を生成する", "BE にチームはない（team=）", "26.2 → 26.3: x"]],
   ["score", literals(source("./convert.ts"), /reason: "([^"]+)"/g)],
   ["storage", ["Error: storage value is not a compound"]],
+  ["sign", [...literals(source("../../core/src/features/text/sign-click.ts"), /issues\.push\(`([^`]+)`/g), ...literals(source("../../core/src/features/text/sign-click.ts"), /issues\.push\("([^"]+)"/g),
+    ...literals(source("./sign-clicks.ts"), /issues(?:\.push\(|: \[)"([^"]+)"/g), "看板の front_text の 1 行目: クリック命令の構文・権限を再現できない: /op x"]],
 ];
 
 describe("警告コード", () => {
