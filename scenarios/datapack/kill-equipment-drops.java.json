@@ -1,0 +1,16 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "kill_drops": {
+        "#delegated": 1,
+        "#keep": 1,
+        "#items": 0,
+        "#saved_gear": 1,
+        "#runtime": 1,
+        "#stands": 1,
+        "#saved_bare": 1
+      }
+    }
+  }
+}

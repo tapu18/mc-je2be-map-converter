@@ -7,6 +7,7 @@ import { itemCommands } from "./item-command.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import type { EventCriterion } from "../../core/src/runtime/scores.ts";
 import { lecternPlacer } from "./lectern.ts";
+import { droplessKillTarget, killEntity, killTargets } from "./kill.ts";
 import { javaEntityType } from "../../core/src/command/bedrock-command-ids.ts";
 import { BlockPermutation, DyeColor, GameMode, SignSide, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { FakePlayers, holderTarget, onlinePlayers, projectHolder, readScores, labeledObjective, projectDisplaySlots, readDisplaySlots } from "./holders.ts";
@@ -140,8 +141,15 @@ function executeNative(context: ExecutionContext, native: NonNullable<ReturnType
     if (!executor?.isValid) throw Error(`executor ${context.executor} is unavailable`);
     return contextFree ? world.getDimension(dimension) : executor;
   };
-  const command = contextFree ? native.command
-    : `execute in ${dimension} positioned ${context.position.map(nativeNumber).join(" ")} rotated ${context.rotation.map(nativeNumber).join(" ")} anchored ${context.anchor} run ${native.command}`;
+  const prefix = `execute in ${dimension} positioned ${context.position.map(nativeNumber).join(" ")} rotated ${context.rotation.map(nativeNumber).join(" ")} anchored ${context.anchor}`;
+  const killTarget = droplessKillTarget(native.command);
+  if (killTarget !== undefined) {
+    const killed = attempt(() => killTargets(source(), prefix, killTarget));
+    if (!killed.ok) return {success: false, error: killed.error.message};
+    if (native.completion === "deferred") return {status: "unknown"};
+    return killed.value > 0 ? {success: true, result: killed.value} : {success: false, error: "native command failed"};
+  }
+  const command = contextFree ? native.command : `${prefix} run ${native.command}`;
   const result = runNative(source, command, native.completion);
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown") return result.value;
@@ -393,7 +401,7 @@ function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, optio
       const result = attempt(() => {
         const entity = world.getEntity(id);
         if (!entity?.isValid) throw Error(`entity ${id} is unavailable`);
-        return entity.runCommand("kill @s").successCount;
+        return killEntity(entity);
       });
       if (!result.ok) return {success: false, error: result.error.message};
       return result.value ? {success: true, result: 1} : {success: false, error: "Bedrock did not kill the entity"};

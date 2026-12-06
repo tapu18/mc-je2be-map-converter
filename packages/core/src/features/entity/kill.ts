@@ -17,7 +17,7 @@ function runtimeKillTarget(ir: CommandIR) {
 }
 
 /**
- * The runtime selects the entities and kills each with BE's `kill @s`, as a delegated `kill` would.
+ * The runtime selects the entities and kills each with the host's `killEntity`, as a delegated `kill` would.
  * Java fails with no target and otherwise returns the number of entities killed.
  */
 export const killRuntime = {
