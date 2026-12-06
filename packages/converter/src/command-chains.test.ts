@@ -73,7 +73,8 @@ it("reports native, runtime and unsupported chains at their Java coordinates", (
       { x: 2, z: 511, command: "say guarded", facing: "south" },
       { x: 4, z: 511, command: "say native", facing: "south" },
       { x: 6, z: 511, command: "return 1", facing: "south" },
-      { x: 8, z: 511, command: "return 1", facing: "south" },
+      // A chain whose every command is unsupported stays unsupported instead of skipping all of them (#747).
+      { x: 8, z: 511, command: "", facing: "south" },
     ]);
     writeRegion(region, 32, [
       { x: 0, z: 512, command: "say delegated", facing: "south", chain: true, conditional: true },

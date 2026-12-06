@@ -2,7 +2,7 @@
 // 変換の JSON（ConvertReport）の reason・issues を安定した警告コードと日本語の文に対応づけ、Markdown にする。
 // 作者は Java 側だけを直せる前提で書く（#117）。英語の内部の理由は Markdown にそのまま出さない。
 import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
-import { deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
+import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
 import type { ConvertReport } from "./convert.ts";
 import type { initialEntityKeys } from "@je2be/core";
 
@@ -40,6 +40,7 @@ function runtimeRule(chain: ChainDecision): { code: string; message: string } {
   if (!chain.deferred) return { code: "CHAIN_RUNTIME", message: "BE のコマンド 1 個にできない命令があり、チェーン全体をランタイムで実行する（BE での動作は確認していない）" };
   if (chain.reason === deferredSuccess) return { code: "CHAIN_RUNTIME_DEFERRED_SUCCESS", message: `BE に任せた命令の成否を後ろの命令が使うため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。成否は BE の successCount で得る。${DEFERRED_EFFECT}` };
   if (chain.reason === deferredNbt) return { code: "CHAIN_RUNTIME_DEFERRED_NBT", message: `${deferredNbt}。${DEFERRED_EFFECT}` };
+  if (chain.reason === deferredMacro) return { code: "CHAIN_RUNTIME_DEFERRED_MACRO", message: `${deferredMacro}。${DEFERRED_EFFECT}` };
   if (chain.reason === deferredReward) return { code: "CHAIN_RUNTIME_DEFERRED_REWARD", message: `${deferredReward}。${DEFERRED_EFFECT}` };
   if (chain.reason.startsWith(sharedStatePrefix)) return { code: "CHAIN_RUNTIME_DEFERRED_SHARED", message: `後に回したチェーンと同じ状態（スコア・タグ・storage・進捗・アイテム）を読み書きするため、前後関係を保つようにまとめて、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
   return { code: "CHAIN_RUNTIME_DEFERRED", message: `委譲後のワールド読み取り、またはブロック条件の同期判定に書き込み可能な段階が必要なため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
@@ -262,6 +263,14 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       const where = (chain.blocks.length > 1 ? `${head} から ${chain.blocks.length} 個のチェーン` : head) + (at === head ? "" : `（該当: ${at}）`);
       if (chain.status === "runtime") add("chain", "info", where, chain.deferred ? chain.reason : "", javaAt.get(at), runtimeRule(chain));
       else add("chain", "action", where, chain.reason, javaAt.get(at));
+      // 実行できないブロックだけを失敗させ、残りのブロックは動かす（#747）
+      for (const skip of chain.skipped ?? []) {
+        const block = site(skip.at.dimension, skip.at.pos);
+        add("chain", "action", `${head} から ${chain.blocks.length} 個のチェーン（該当: ${block}）`, skip.reason, javaAt.get(block), {
+          code: "CHAIN_BLOCK_SKIPPED",
+          message: "チェーンのこのコマンドブロックはランタイム・BE のどちらでも実行できず、BE では失敗したものとして扱う。チェーンの残りのブロックは実行する",
+        });
+      }
     }
     for (const hazard of commands.hazards ?? []) {
       const rule = HAZARD_RULES[hazard.kind];

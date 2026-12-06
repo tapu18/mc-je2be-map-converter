@@ -75,7 +75,8 @@ export const UNDELEGATED = "no BE command for this line";
 export type SessionOptions = {
   /**
    * Fail function lines without a native delegate like a Java command that fails at run time, instead of reporting
-   * `unsupported command`, which stops the function. Warns once per line. Command-block chains keep their own routing.
+   * `unsupported command`, which stops the function. Warns once per line. Command-block chains delegate their planned
+   * commands first, and their other lines fail the same way (#747).
    */
   failUndelegated?: boolean;
   /**
@@ -608,24 +609,29 @@ export class RuntimeSession {
     this.state = state;
     const warn = options.warn ?? (message => console.warn(message));
     state.host ??= executionHost((terminal, context, source, origin) => {
+      // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
+      // would leave an unknown result the converter has not accounted for, so only a runtime rewrite runs, in order
+      // with the chain's own deferred commands (#747).
+      const chainRestricted = this.chainCommands !== undefined && this.restricted;
       if (this.chainCommands) {
         const command = this.chainCommands.get(source);
         if (command !== undefined) return this.restricted
           ? this.deferChainCommand(source, command, context)
           : executeNative(context, {command, completion: "synchronous"});
-        if (this.restricted) return undefined;
       }
-      const native = resolveNative?.(source);
+      const native = chainRestricted ? undefined : resolveNative?.(source);
       if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
-      if (options.rewriteNative && !this.chainCommands) {
+      // Data pack lines reached from a chain fail or delegate like those of data pack execution (#353, #452, #747).
+      if (options.rewriteNative) {
         const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks);
         if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
+          if (chainRestricted) return this.deferChainCommand(source, rewritten.command, context);
           return this.restricted ? {status: "unknown"} : executeNative(context, {command: rewritten.command, completion: "synchronous"});
         }
         const reason = rewritten.status === "invalid" ? rewritten.message : rewritten.issues.map(issue => issue.message).join("; ");
         return this.undelegated(source, origin, warn, reason);
       }
-      if (options.failUndelegated && !this.chainCommands) return this.undelegated(source, origin, warn);
+      if (options.failUndelegated) return this.undelegated(source, origin, warn);
     }, options, () => this.chainCommands);
     if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
       const key = `${origin.function}:${origin.line}`;
