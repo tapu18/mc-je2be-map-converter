@@ -315,16 +315,16 @@ BDS の trigger 入力は未実行で、代わりのスコア書き込みはし�
 | blocks: 扉・レバーの状態の逆引き | #508 で `before-button`・`wrong-lever` が一致した（main `630cec9` 取り込み後、3回実測）。clues の扉が開かない差分と、看板・書見台の比較不能は #695 |
 | blocks: 橋・通路・段階更新 | #691 で、床レバーの条件が Geyser 表の `open_bit` の反転で曖昧になり、リピートが橋を出さなかった原因を直した。扉を手で開けると橋・引っ込み・通路が Java と同じに動く。残る原因は clues で扉が開かないこと（#695） |
 | progress: マクロで置く目印・開通 | #692 で、具体化した目印の `setblock` を変換時に集めた対応行で BE に委譲し、全28点が一致した（3回実測）。旧受け持ち #452・#470・#509 |
-| circuits: 正しい入力での開門・退出 | #691 のレバー条件の修正で門が開き、`exit` が一致した（3回実測）。`signal-right`・`repeated` の残る差分はカウンタの絶対値（#693、#420）。旧受け持ち #470 |
+| circuits: 正しい入力での開門・退出 | #691 のレバー条件の修正で門が開き、`exit` が一致した（3回実測）。#693 で `signal-right`・`repeated` の残る差分がカウンタの絶対値だけと確かめ、全56点を一致に移した。旧受け持ち #470 |
 | entities: marker の種類 | `je2be:marker` と `minecraft:marker` を照合が別の種類として数える（#694） |
 | entities: 装備・鍵と後続の進行 | #690 で、nbt= 付きセレクタの `kill` をランタイムで実行し、3部屋の `ready`〜`repeated` と `exit` が一致した。残る `prepared`・`routed`・`inspected` の差分は marker の種類だけ（#694）。実機テストは9回中1回基準の検査に失敗し、BE だけで落ちる兜のアイテムとの関係を #709 で調べる。旧受け持ち #459・#460・#500・#513・#671 |
-| circuits: 動作中のカウンタの絶対値 | #406 の3回実測でも変動。#420 で動作の比較へ整理するまで、偶然一致しても基準へ入れない。リピート中の増加と停止後に増えないことは既存の実機 assertion が検査する |
+| circuits: 動作中のカウンタの絶対値 | BDS は観測中も tick が進むため Java より多く、実行ごとに変わる（#406、#693）。`powered` 以降の観測点で `Checkpoint.known` に入れ、差分として数えない。リピート中の増加と停止後に増えないことは両版の実機 assertion が検査する |
 
 機能の PR で一致点が増えたら、**同じ PR で基準を更新する**。
 
 1. 準備済みの worktree で `npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.test.ts packages/bridge/src/representative-map/progress.servers.test.ts packages/bridge/src/representative-map/circuits.servers.test.ts packages/bridge/src/representative-map/entities.servers.test.ts` を実行する。`BDS baseline` に現在の一致 ID と新しい一致 ID が出る。
 2. 新しい一致を機能の変更・比較差分と突き合わせる。詳細が必要なら `node packages/bridge/src/representative-map/main.ts <新規出力先> --blocks`（または `--progress` / `--circuits` / `--entities`）で `bedrock.json` の各 `comparison` を確認する。不一致が残れば CLI の終了コード1は正常な記録結果である。
-3. 安定した ID を `unmatched` から除いて `matched` に移す。該当する区画の実機テストを新規ワールドから3回流し、毎回その ID が一致することを確認する。回路の時間依存カウンタなど、偶然一致する ID は移さない。受け持ち番号は残る実際の差分に応じて見直す。受け持ち不明なら null にし、該当 Issue に一覧をコメントする。
+3. 安定した ID を `unmatched` から除いて `matched` に移す。該当する区画の実機テストを新規ワールドから3回流し、毎回その ID が一致することを確認する。時間依存の値で偶然一致する ID は移さない。測り方で決まる値（BE で tick を止められないなど）は、観測点の `known` に理由付きで入れてから移す。`known` は必須観測には指定できない。受け持ち番号は残る実際の差分に応じて見直す。受け持ち不明なら null にし、該当 Issue に一覧をコメントする。
 4. `npm run check` を実行し、3回の一致と変更した ID を PR に記録する。退行時に基準を減らして通す更新はせず、原因を調査する。仕様として観測点を変える場合は理由と影響を同じ PR に記録する。
 
 区画5〜7はこの基準の対象外。各区画の整備時に同じ方式で追加する。

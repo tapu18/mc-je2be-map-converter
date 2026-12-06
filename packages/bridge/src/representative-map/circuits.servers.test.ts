@@ -45,7 +45,8 @@ test("representative circuits record Java and exercise the converted BDS world",
       const successLamps = bay.lamps.map((_, index) => index === bay.correct ? lit : dark);
 
       // #420 owns full-world agreement. Compare the chains and circuits that can run on both editions.
-      for (const read of [j, b]) {
+      for (const [edition, read] of [["java", j], ["bedrock", b]] as const) {
+        const where = (step: string) => `${edition} ${bay.id}-${step}`;
         expect(scores(read("initial"))).toEqual({ attempted: 0, cleared: 0, pulses: 0 });
         expect(blocks(read("initial"), [bay.ready])).toEqual(["minecraft:light_gray_wool"]);
         expect(scores(read("empty"))).toEqual({ attempted: 1, cleared: 0, pulses: 0 });
@@ -60,8 +61,8 @@ test("representative circuits record Java and exercise the converted BDS world",
         expect(stopped).toBeGreaterThanOrEqual(scores(read("powered"))!.pulses!);
         expect(scores(read("signal-right"))?.pulses).toBe(stopped);
         expect(scores(read("repeated"))?.pulses).toBe(stopped);
-        expect(blocks(read("signal-wrong"), bay.lamps)).toEqual([dark, dark]);
-        expect(blocks(read("signal-right"), bay.lamps)).toEqual(successLamps);
+        expect(blocks(read("signal-wrong"), bay.lamps), where("signal-wrong")).toEqual([dark, dark]);
+        expect(blocks(read("signal-right"), bay.lamps), where("signal-right")).toEqual(successLamps);
         expect(read("signal-wrong").scores?.repr_signal?.[bay.handles[1 - bay.correct]!]).toBe(0);
         expect(read("signal-right").scores?.repr_signal?.[bay.handles[bay.correct]!]).toBe(1);
       }

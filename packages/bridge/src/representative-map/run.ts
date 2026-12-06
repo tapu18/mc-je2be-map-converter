@@ -23,6 +23,11 @@ export interface Checkpoint {
   id: string;
   observe: Observe;
   required: string[];
+  /**
+   * 比較で差分として扱わない観測パスと理由。必須観測には指定できない。
+   * BE で tick を止められないなど、測り方で決まる値に限る。
+   */
+  known?: Record<string, string>;
   /** 検証パックの共通観測にない値を区画で追加する。 */
   extra?: {
     java: (server: JavaServer) => Promise<Partial<NormalizedState>>;
@@ -85,6 +90,13 @@ function validate(map: RepresentativeMap): void {
     if (new Set(checkpoints.map((c) => c.id)).size !== checkpoints.length ||
         checkpoints.some((c) => !c.id.trim() || !c.required.length || c.required.some((p) => !p.trim()) || new Set(c.required).size !== c.required.length)) {
       throw new Error(`${section.id}: 観測 ID と必須観測パスを重複なく指定してください`);
+    }
+    for (const c of checkpoints) {
+      for (const [path, reason] of Object.entries(c.known ?? {})) {
+        if (!path.trim() || !reason.trim() || c.required.some((r) => path === r || path.startsWith(r + ".") || r.startsWith(path + "."))) {
+          throw new Error(`${section.id}: ${c.id} の既知の差分は必須観測以外のパスと理由で指定してください (${path})`);
+        }
+      }
     }
     for (const step of section.steps) {
       if ("ticks" in step && (!Number.isSafeInteger(step.ticks) || step.ticks < 1)) {
@@ -253,7 +265,7 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
         const checkpoints = [section.start, ...section.steps.flatMap((s) => "checkpoint" in s ? [s.checkpoint] : []), section.finish];
         const comparisons = readings.map(({ id, state }, i) => ({
           id, state,
-          comparison: assessComparison(java[index]!.checkpoints[i]!.state, state, checkpoints[i]!.required),
+          comparison: assessComparison(java[index]!.checkpoints[i]!.state, state, checkpoints[i]!.required, checkpoints[i]!.known),
         }));
         const status = comparisons.every((c) => c.comparison.passed) ? "一致" : "不一致";
         compared.push({ id: section.id, status, checkpoints: comparisons });

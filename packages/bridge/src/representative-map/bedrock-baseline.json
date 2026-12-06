@@ -21,25 +21,63 @@
       "6-bridge-retracted"
     ],
     "unmatched": {
-      "1-clues": [695],
-      "1-bridge": [695],
-      "1-passage": [695],
-      "2-clues": [695],
-      "2-bridge": [695],
-      "2-passage": [695],
-      "3-clues": [695],
-      "3-bridge": [695],
-      "3-passage": [695],
-      "4-clues": [695],
-      "4-bridge": [695],
-      "4-passage": [695],
-      "5-clues": [695],
-      "5-bridge": [695],
-      "5-passage": [695],
-      "6-clues": [695],
-      "6-bridge": [695],
-      "6-passage": [695],
-      "after-repeat-input": [695]
+      "1-clues": [
+        695
+      ],
+      "1-bridge": [
+        695
+      ],
+      "1-passage": [
+        695
+      ],
+      "2-clues": [
+        695
+      ],
+      "2-bridge": [
+        695
+      ],
+      "2-passage": [
+        695
+      ],
+      "3-clues": [
+        695
+      ],
+      "3-bridge": [
+        695
+      ],
+      "3-passage": [
+        695
+      ],
+      "4-clues": [
+        695
+      ],
+      "4-bridge": [
+        695
+      ],
+      "4-passage": [
+        695
+      ],
+      "5-clues": [
+        695
+      ],
+      "5-bridge": [
+        695
+      ],
+      "5-passage": [
+        695
+      ],
+      "6-clues": [
+        695
+      ],
+      "6-bridge": [
+        695
+      ],
+      "6-passage": [
+        695
+      ],
+      "after-repeat-input": [
+        695
+      ]
     }
   },
   "progress": {
@@ -83,59 +121,58 @@
       "bay-1-empty",
       "bay-1-loaded",
       "bay-1-cleared",
+      "bay-1-powered",
+      "bay-1-stopped",
+      "bay-1-signal-right",
+      "bay-1-repeated",
       "bay-2-initial",
       "bay-2-signal-wrong",
       "bay-2-empty",
       "bay-2-loaded",
       "bay-2-cleared",
+      "bay-2-powered",
+      "bay-2-stopped",
+      "bay-2-signal-right",
+      "bay-2-repeated",
       "bay-3-initial",
       "bay-3-signal-wrong",
       "bay-3-empty",
       "bay-3-loaded",
       "bay-3-cleared",
+      "bay-3-powered",
+      "bay-3-stopped",
+      "bay-3-signal-right",
+      "bay-3-repeated",
       "bay-4-initial",
       "bay-4-signal-wrong",
       "bay-4-empty",
       "bay-4-loaded",
       "bay-4-cleared",
+      "bay-4-powered",
+      "bay-4-stopped",
+      "bay-4-signal-right",
+      "bay-4-repeated",
       "bay-5-initial",
       "bay-5-signal-wrong",
       "bay-5-empty",
       "bay-5-loaded",
       "bay-5-cleared",
+      "bay-5-powered",
+      "bay-5-stopped",
+      "bay-5-signal-right",
+      "bay-5-repeated",
       "bay-6-initial",
       "bay-6-signal-wrong",
       "bay-6-empty",
       "bay-6-loaded",
       "bay-6-cleared",
+      "bay-6-powered",
+      "bay-6-stopped",
+      "bay-6-signal-right",
+      "bay-6-repeated",
       "exit"
     ],
-    "unmatched": {
-      "bay-1-powered": [420],
-      "bay-1-stopped": [420],
-      "bay-1-signal-right": [693],
-      "bay-1-repeated": [693],
-      "bay-2-powered": [420],
-      "bay-2-stopped": [420],
-      "bay-2-signal-right": [693],
-      "bay-2-repeated": [693],
-      "bay-3-powered": [420],
-      "bay-3-stopped": [420],
-      "bay-3-signal-right": [693],
-      "bay-3-repeated": [693],
-      "bay-4-powered": [420],
-      "bay-4-stopped": [420],
-      "bay-4-signal-right": [693],
-      "bay-4-repeated": [693],
-      "bay-5-powered": [420],
-      "bay-5-stopped": [420],
-      "bay-5-signal-right": [693],
-      "bay-5-repeated": [693],
-      "bay-6-powered": [420],
-      "bay-6-stopped": [420],
-      "bay-6-signal-right": [693],
-      "bay-6-repeated": [693]
-    }
+    "unmatched": {}
   },
   "entities": {
     "matched": [
@@ -173,15 +210,33 @@
       "exit"
     ],
     "unmatched": {
-      "room-1-prepared": [694],
-      "room-1-routed": [694],
-      "room-1-inspected": [694],
-      "room-2-prepared": [694],
-      "room-2-routed": [694],
-      "room-2-inspected": [694],
-      "room-3-prepared": [694],
-      "room-3-routed": [694],
-      "room-3-inspected": [694]
+      "room-1-prepared": [
+        694
+      ],
+      "room-1-routed": [
+        694
+      ],
+      "room-1-inspected": [
+        694
+      ],
+      "room-2-prepared": [
+        694
+      ],
+      "room-2-routed": [
+        694
+      ],
+      "room-2-inspected": [
+        694
+      ],
+      "room-3-prepared": [
+        694
+      ],
+      "room-3-routed": [
+        694
+      ],
+      "room-3-inspected": [
+        694
+      ]
     }
   }
 }
