@@ -6,6 +6,7 @@ import type { RewriteIRContext as RewriteContext } from "../../command/rewrite-i
 import type { NbtTag } from "../../nbt/nbt.ts";
 import { profileText } from "./components.ts";
 import { toRawText } from "./rawtext.ts";
+import type { SignClicks } from "./sign-click-table.ts";
 
 export interface SignPlacement {
   id: string;
@@ -14,6 +15,8 @@ export interface SignPlacement {
   front: string;
   back: string;
   waxed: boolean;
+  /** Fixed click commands registered at the placed position (#589). */
+  clicks?: SignClicks;
 }
 
 type SignCompilation = { placement: SignPlacement; warnings: string[] } | { reason: string };
@@ -34,6 +37,8 @@ function signLine(input: NbtTag | undefined, format: TextFormat, warnings: Set<s
   const { rawtext, issues } = toRawText(text, { selector: () => ({ ok: false, message: "看板ではセレクタを変換できない" }) });
   for (const issue of issues) {
     if (issue.severity === "unsupported") throw Error(issue.message);
+    // Click events are compiled separately by compileSignClicks.
+    if (/'click_?[eE]vent'/.test(issue.message)) continue;
     warnings.add(issue.message);
   }
   const line = rawtext.rawtext.map(part => part.text).join("");
@@ -63,7 +68,7 @@ export function compileSignPlacement(command: CommandIR["command"], ctx: Rewrite
     }
     const warnings = new Set<string>();
     for (const key of fields.keys()) {
-      if (key !== "front_text" && key !== "back_text" && key !== "is_waxed" && !legacy.includes(key)) {
+      if (key !== "front_text" && key !== "back_text" && key !== "is_waxed" && key !== "allow_op_features" && !legacy.includes(key)) {
         warnings.add(`看板 NBT の ${key} を省略した`);
       }
     }
@@ -95,20 +100,4 @@ export function compileSignPlacement(command: CommandIR["command"], ctx: Rewrite
   } catch (error) {
     return { reason: `看板の配置を変換できない: ${error instanceof Error ? error.message : String(error)}` };
   }
-}
-
-export function prepareSignPlacement(ir: CommandIR, ctx: RewriteContext): SignCompilation | undefined {
-  const result = ir.command?.run ? prepareSignPlacement(ir.command.run, ctx) : compileSignPlacement(ir.command, ctx);
-  const block = ir.command?.nodes[1]?.value;
-  if (result && "placement" in result) {
-    if (ir.command?.name === "setblock" && block?.kind === "block") block.sign = result.placement;
-    for (const step of ir.context) {
-      if ((step.kind !== "if" && step.kind !== "unless") || step.nodes[0]?.name !== "block") continue;
-      const predicate = step.nodes[2]?.value;
-      if (predicate?.kind !== "block" || predicate.nbt || predicate.tag) continue;
-      const mapped = ctx.mappings.blockPredicate(predicate.id, predicate.states);
-      if (mapped.status === "mapped") predicate.bedrockPredicate = mapped.target;
-    }
-  }
-  return result;
 }

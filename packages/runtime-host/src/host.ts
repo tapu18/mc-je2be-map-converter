@@ -16,6 +16,7 @@ import type { ChainOrder } from "../../core/src/runtime/command-chain.ts";
 import { dimensionId, type Block, type EntityRelation, type ExecutionContext, type ExecutionHost, type FunctionLine, type Position, type Rotation, type RuntimeEntity } from "../../core/src/runtime/context.ts";
 import type { BlockReadMappings } from "../../core/src/mappings/mappings.ts";
 import type { SignPlacement } from "../../core/src/features/text/sign.ts";
+import { placedSignClicks } from "./sign-clicks.ts";
 import type { CommandResult, ExecutionResult } from "../../core/src/runtime/index.ts";
 import { applyEntityFields, applyTransform, entityMotion, entityRotation, javaUuid, readEntityField } from "./entity-nbt.ts";
 import { blockNbtStore, readBlockNbt, virtualBlockNbt } from "./block-nbt.ts";
@@ -213,6 +214,7 @@ function placeSign(dimension: string, position: [number, number, number], sign: 
       if (component.getTextDyeColor(side) !== undefined) component.setTextDyeColor(undefined, side);
     }
     component.setWaxed(sign.waxed);
+    placedSignClicks(dimension, position, sign.clicks);
     return true;
   });
   if (!placed.ok) return {success: false, error: placed.error.message};

@@ -32,6 +32,28 @@ function contextProblem(ir: CommandIR, ctx: RewriteContext): string | undefined 
 }
 
 
+export type CompiledClickCommand =
+  | {name: string; ir: CommandIR; command: string; native?: string; nested: string[]}
+  | {issues: string[]};
+
+/** Compile one fixed click command. Only converter-validated IR and its terminal native delegate reach the host. */
+export function compileClickCommand(source: string, ctx: RewriteContext, depth: number, allowed: (name: string) => boolean): CompiledClickCommand {
+  const version = ctx.sourceVersion ?? ctx.parser.options.version!;
+  const command = source.replace(/^\//, "");
+  const parsed = ctx.parser.parse(command);
+  const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(command, parsed.nodes), version) : undefined;
+  const name = command.split(/\s/)[0]!;
+  if (!normalized?.ok || !allowed(name)) return {issues: [`クリック命令の構文・権限を再現できない: ${source}`]};
+  const problem = contextProblem(normalized.ir, ctx);
+  if (problem) return {issues: [`クリック命令の文脈を再現できない: ${source} (${problem})`]};
+  const nested = prepareClickText(normalized.ir, ctx, depth + 1);
+  const rewritten = rewriteNativeCommand(command, ctx);
+  // Runtime commands (including function/trigger) need no native delegate.
+  const native = rewritten.status === "rewritten" || rewritten.status === "unchanged" ? rewritten.command : undefined;
+  if (!evaluatesInRuntime(normalized.ir) && native === undefined) return {issues: [...nested, `クリック命令を変換できない: ${source}`]};
+  return {name, ir: normalized.ir, nested, command: serializeCommandIR({grammarVersion: version, textFormat: ctx.parser.options.textFormat, ir: normalized.ir}), ...(native !== undefined ? {native} : {})};
+}
+
 export function prepareClickText(ir: CommandIR, ctx: RewriteContext, depth = 0): string[] {
   if (ir.command?.run) return prepareClickText(ir.command.run, ctx, depth);
   if (ir.command?.name !== "tellraw") return [];
@@ -59,22 +81,11 @@ export function prepareClickText(ir: CommandIR, ctx: RewriteContext, depth = 0):
         issues.push(`クリック ${action ?? "不明"} は再現できない${hint ? `: ${hint}` : ""}`);
       } else if (!source || depth >= 4) issues.push("クリック命令が空、または入れ子が深すぎる");
       else {
-        const command = source.replace(/^\//, "");
-        const parsed = ctx.parser.parse(command);
-        const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(command, parsed.nodes), version) : undefined;
-        const name = command.split(/\s/)[0]!;
-        const problem = normalized?.ok ? contextProblem(normalized.ir, ctx) : undefined;
-        if (!normalized?.ok || (name !== "trigger" && !operatorClickCommands.has(name))) issues.push(`クリック命令の構文・権限を再現できない: ${source}`);
-        else if (problem) issues.push(`クリック命令の文脈を再現できない: ${source} (${problem})`);
-        else {
-          const nestedIssues = prepareClickText(normalized.ir, ctx, depth + 1);
-          issues.push(...nestedIssues);
-          const rewritten = rewriteNativeCommand(command, ctx);
-          // Runtime commands (including function/trigger) need no native delegate.
-          const runtime = evaluatesInRuntime(normalized.ir);
-          if (!runtime && rewritten.status !== "rewritten" && rewritten.status !== "unchanged") issues.push(`クリック命令を変換できない: ${source}`);
-          else choices.push({label, permission: name === "trigger" ? "trigger" : "operator", command: serializeCommandIR({grammarVersion: version, textFormat: ctx.parser.options.textFormat, ir: normalized.ir}),
-            ...((rewritten.status === "rewritten" || rewritten.status === "unchanged") ? {native: rewritten.command} : {})});
+        const compiled = compileClickCommand(source, ctx, depth, name => name === "trigger" || operatorClickCommands.has(name));
+        if ("issues" in compiled) issues.push(...compiled.issues);
+        if ("command" in compiled) {
+          issues.push(...compiled.nested);
+          choices.push({label, permission: compiled.name === "trigger" ? "trigger" : "operator", command: compiled.command, ...(compiled.native !== undefined ? {native: compiled.native} : {})});
         }
       }
     } else if (event && event.type !== "compound") issues.push("クリックイベントは compound が必要");

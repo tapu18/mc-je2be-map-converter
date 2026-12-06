@@ -1,4 +1,5 @@
 import type { LecternStructures } from "./lectern-structures.ts";
+import { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
 // Java ワールドのコマンドブロックのコマンドを BE の書き方に書き換える（#62、design.md 5.3・5.10）。
 // Chunker はコマンド文字列を変えずに運ぶ（docs/findings.md）ため、Chunker に渡す前の Java ワールド（のコピー）を書き換える。
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,6 +29,7 @@ import {
   type CommandTreeNode,
   type MappingTables,
   type BlockDefaults,
+  type SignClickTable,
   type NbtCompound,
   type ParseOptions,
   type RewriteContext,
@@ -97,6 +99,8 @@ export interface CommandRewriteReport {
   chains: ChainDecision[];
   /** design.md 5.5 の静的な警告（#371） */
   hazards: ChainHazard[];
+  /** 置かれた看板のクリック命令（#589）。クリックイベントがある看板だけ */
+  signs?: SignClickReport[];
 }
 
 const num = (t: ReturnType<typeof child>): number => (t && typeof t.value === "number" ? t.value : NaN);
@@ -224,7 +228,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   datapacks: Datapacks;
   nativeCommands: [string, string][];
   lecterns?: LecternStructures;
-}): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain> } {
+}): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
   const textFormat = textFormatFor(dataVersion);
@@ -252,10 +256,15 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const lecterns = runtime?.lecterns;
   const blocks: CommandBlockInfo[] = [];
   const comparators: Comparator[] = [];
+  const signClicks: SignClickTable = [];
+  const signReports: SignClickReport[] = [];
   const dimensions = world.dimensions();
   for (const dimension of dimensions) for (const chunk of world.chunks(dimension)) {
     blocks.push(...commandBlocksInChunk(chunk, dimension, ctx?.blockDefaults));
     comparators.push(...comparatorsInChunk(chunk, dimension, ctx?.blockDefaults));
+    const signs = signClicksInChunk(chunk, dimension, ctx, dataVersion, ctx?.blockDefaults);
+    signClicks.push(...signs.table);
+    signReports.push(...signs.report);
   }
   const results = new Map<string, { entry: CommandBlockRewrite; replacement?: string; disable?: boolean }>();
   const rewritten = new Map<string, RewriteResult>();
@@ -370,5 +379,5 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
   });
   hazards.push(...inputOrder.hazards);
-  return { report: { textFormat, counts, commandBlocks, chains, hazards }, runtimeChains };
+  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}) }, runtimeChains, signClicks };
 }
