@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { nbtToPlain, type NbtTag } from "@je2be/core";
 import type { BedrockServer } from "./bedrock.ts";
 
-const PROBE = `import { session } from "./main.js";
+const PROBE = `import { session, dispatchEntityInteraction } from "./main.js";
 import { world, system } from "@minecraft/server";
 // NBT holds Maps, bigints and typed arrays. Keep them distinguishable for nbtToPlain on the Node side.
 const encode = (_key, value) => value instanceof Map ? {entries: [...value]}
@@ -36,6 +36,16 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
       // The runtime's in-memory storage between ticks. A missing ID stays null instead of an empty compound.
       if (!session) throw Error("runtime not initialized");
       result = Object.fromEntries(req.ids.map(id => [id, session.state.storage.values.get(id) ?? null]));
+    }
+    else if (req.op === "interact") {
+      // #409/#732: GameTest's right-click omits playerInteractWithEntity (#490). Inject the attributed click
+      // into the same production boundary the event uses; normal-client delivery stays with #421.
+      if (!session) throw Error("runtime not initialized");
+      const player = world.getPlayers({name: req.name})[0];
+      if (!player) throw Error("unknown player " + req.name);
+      const found = player.dimension.getEntities({tags: [req.tag]});
+      if (found.length !== 1) throw Error("expected one entity tagged " + req.tag + ", found " + found.length);
+      dispatchEntityInteraction(session, player, found[0]);
     }
     else if (req.op === "set") { for (const [key, value] of req.entries) world.setDynamicProperty(key, value ?? undefined); }
     else if (req.op === "put") world.setDynamicProperty(req.key, req.char.repeat(req.length));
