@@ -11,7 +11,8 @@ const at = (pos: Vec3) => pos.join(" ");
 const leverState = (on: boolean) => `minecraft:lever[face=floor,facing=north,powered=${on}]`;
 
 const bays = [
-  { name: "Copper", probe: "copper_block", correct: 0 },
+  // 錆びない銅を使う。素の銅はランダム tick で錆び、BDS で判定が外れた (#522)。
+  { name: "Copper", probe: "waxed_copper_block", correct: 0 },
   { name: "Quartz", probe: "quartz_block", correct: 1 },
   { name: "Slate", probe: "deepslate", correct: 1 },
   { name: "Brass", probe: "gold_block", correct: 0 },
@@ -125,7 +126,7 @@ function bay(index: number) {
       },
     },
   });
-  // BDS では押下から比較器の先のランプが点くまで 2〜8 tick かかった。5 tick では観測が点灯より先になることがある (#522)。
+  // BDS では押下から比較器の先のランプが点くまで 2〜10 tick かかった。5 tick では観測が点灯より先になることがある (#522)。
   const signalTicks = 20;
   const steps: Section["steps"] = [
     { checkpoint: checkpoint("initial") },
