@@ -125,9 +125,11 @@ function bay(index: number) {
       },
     },
   });
+  // BDS では押下から比較器の先のランプが点くまで 2〜8 tick かかった。5 tick では観測が点灯より先になることがある (#522)。
+  const signalTicks = 20;
   const steps: Section["steps"] = [
     { checkpoint: checkpoint("initial") },
-    { button: buttons[3 - correct]!, ticks: 5 },
+    { button: buttons[3 - correct]!, ticks: signalTicks },
     { checkpoint: checkpoint("signal-wrong") },
     { button: buttons[1]!, ticks: 5 },
     { checkpoint: checkpoint("empty") },
@@ -141,7 +143,7 @@ function bay(index: number) {
     toggle(false),
     { ticks: 8 },
     { checkpoint: checkpoint("stopped") },
-    { button: buttons[2 + correct]!, ticks: 5 },
+    { button: buttons[2 + correct]!, ticks: signalTicks },
     { checkpoint: checkpoint("signal-right") },
     { button: buttons[1]!, ticks: 8 },
     { checkpoint: checkpoint("repeated") },
