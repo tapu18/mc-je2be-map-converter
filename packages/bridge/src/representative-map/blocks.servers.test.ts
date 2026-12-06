@@ -77,6 +77,8 @@ it("records every block puzzle and compares the converted section on BDS", async
       expect(before.blocks?.[key]).toBe(air);
       expect(before.blockText?.[key]).toBeNull();
       expect(clues.blockText?.[key]).toEqual(blockClues[index]!.book);
+      // The lectern inventory selects has_book among the reverse-mapped candidates (#695).
+      expect(clues.blocks?.[key]).toEqual(byId.get(`${index + 1}-clues`)!.blocks?.[key]);
     }
     for (const [index, { sign }] of blockRooms.entries()) {
       const key = sign.join(",");
@@ -84,12 +86,8 @@ it("records every block puzzle and compares the converted section on BDS", async
         const id = `${index + 1}-${event}`;
         const expected = byId.get(id)!;
         const observed = bedrockById.get(id)!;
-        if (event === "before-button") expect(observed.blocks?.[key], id).toEqual(expected.blocks?.[key]);
-        else {
-          // The general reverse mapper cannot distinguish dry and waterlogged standing signs.
-          const rotation = expected.blocks?.[key]?.toString().match(/rotation=(\d+)/)?.[1];
-          expect(observed.blocks?.[key], id).toMatchObject({ unmapped: `minecraft:standing_sign{"ground_sign_direction":${rotation}}` });
-        }
+        // The observed waterlogging selects the dry sign among the reverse-mapped candidates (#695).
+        expect(observed.blocks?.[key], id).toEqual(expected.blocks?.[key]);
         expect(observed.blockText?.[key], id).toEqual(expected.blockText?.[key]);
       }
     }

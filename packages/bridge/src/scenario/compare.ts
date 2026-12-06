@@ -142,7 +142,12 @@ export function assessComparison(java: NormalizedState, bedrock: NormalizedState
       return status(!(key in b.states) ? "missing" : b.id !== javaBlock.id || b.states[key] !== javaBlock.states[key] ? "different" : "matched");
     }
     if (!bb.candidates) return status("incomparable");
-    if (!bb.candidates.includes(jb)) return status("different");
+    if (!bb.candidates.includes(jb)) {
+      // Java の状態が候補になくても、候補すべてがその状態で Java と同じなら一致とする。扉の open だけが違えば half は一致（#695）。
+      // 差分は blocks の diffs に残る
+      const same = bb.candidates.map(parseJavaBlock).every((c) => c.id === javaBlock.id && c.states[key] === javaBlock.states[key]);
+      return status(same ? "matched" : "different");
+    }
     const requiredHere = new Set(required.flatMap((p) => p.startsWith(`blocks.${pos}.`) ? [p.slice(`blocks.${pos}.`.length)] : []));
     // 必須の状態だけが違う候補が残れば、その状態は BE から決まらない
     const rivals = bb.candidates.map(parseJavaBlock).filter((c) => c.states[key] !== javaBlock.states[key]);
