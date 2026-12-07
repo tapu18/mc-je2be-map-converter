@@ -1,11 +1,11 @@
 // Capability inspection only: never execute corpus commands or publish runtime diagnostics.
 import {
-  compileModifier, entityConditionRejection, entityStorePathRejection, entitySelectorNbtRejection,
-  entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, itemConditionRejection,
+  chainHostProfile, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
+  entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareSignPlacement, rewriteNativeCommand, setIrTextFormat, toCommandIR,
   readPredicate, predicateProblems, readAdvancementDefinition,
-  type CommandIR, type ExecutionHost, type RewriteContext,
+  type CommandIR, type ExecutionHost, type HostProfile, type LineRejection, type RewriteContext,
 } from "@je2be/core";
 
 // Checked against OPEN issues and their milestones on 2026-12-03. Do not use compatibility.jsonl's
@@ -43,13 +43,8 @@ export const runtimeReasons = {
 export type RuntimeReason = keyof typeof runtimeReasons;
 export type RuntimeVerdict = {handled: true; route: "core" | "host"} | {handled: false; reason: RuntimeReason};
 const fail = (reason: RuntimeReason): RuntimeVerdict => ({handled: false, reason});
-// Only presence is inspected by compileModifier. These functions must never be called.
-const unused = (): never => { throw Error("coverage must not execute commands"); };
-const host: ExecutionHost = {
-  entities: unused, readBlock: unused, relatedEntities: unused, writeEntityTransform: unused,
-  blockNbtStore: unused, nativeBlockConditions: true, matchBlock: unused,
-  isLoaded: unused, readBiome: unused,
-};
+/** The bundled host's profile for a corpus row: function lines and command-block lines run with different capabilities (#624). */
+export const coverageProfile = (source: "fn" | "cb"): HostProfile => source === "cb" ? chainHostProfile : functionHostProfile;
 function selectorReason(ir: CommandIR, terminal: boolean): RuntimeReason | undefined {
   const nodes = [...ir.context.flatMap(step => step.nodes), ...(terminal ? ir.command?.nodes ?? [] : [])];
   for (const {value} of nodes) {
@@ -58,7 +53,7 @@ function selectorReason(ir: CommandIR, terminal: boolean): RuntimeReason | undef
     return "selector";
   }
 }
-export function runtimeCommandCoverage(source: string, ctx?: RewriteContext): RuntimeVerdict {
+export function runtimeCommandCoverage(source: string, ctx?: RewriteContext, profile: HostProfile = functionHostProfile): RuntimeVerdict {
   if (source.trim().startsWith("$")) return fail("macro");
   if (!ctx) return fail("grammar");
   const parsed = ctx.parser.parse(source.trim());
@@ -67,24 +62,25 @@ export function runtimeCommandCoverage(source: string, ctx?: RewriteContext): Ru
   const normalized = normalizeCommandIR(toCommandIR(source.trim(), parsed.nodes), ctx.sourceVersion ?? ctx.parser.options.version ?? "26.3");
   if (!normalized.ok) return fail("normalization");
   setIrTextFormat(normalized.ir, ctx.parser.options.textFormat);
-  return assess(normalized.ir, ctx);
+  return assess(normalized.ir, ctx, profileHost(profile));
 }
-function assess(ir: CommandIR, ctx: RewriteContext): RuntimeVerdict {
-  if (entitySelectorNbtRejection(ir)) return fail("entityNbt");
+const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep">, RuntimeReason> = {
+  executeTarget: "execute", selectorNbt: "entityNbt", entityCondition: "entityNbt", entityStore: "entityNbt", entityNbt: "entityNbt", itemCondition: "item",
+};
+function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): RuntimeVerdict {
+  // The runtime's own judgement for this execute level, shared with the converter's diagnostics.
+  const rejection = executeLevelRejection(ir, host, {mappings: ctx.mappings, textFormat: ctx.parser.options.textFormat});
+  if (rejection && rejection.kind !== "executeStep") return fail(levelReasons[rejection.kind]);
   const selection = selectorReason(ir, false);
   if (selection) return fail(selection);
   for (const step of ir.context) {
-    if (entityConditionRejection(step) || entityStorePathRejection(step)) return fail("entityNbt");
-    if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "items" && itemConditionRejection(step.nodes, ctx.mappings)) return fail("item");
     if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "block") {
       const predicate = step.nodes[2]?.value;
       if (predicate?.kind === "block" && (predicate.tag || !ctx.mappings.blockProperties(predicate.id))) return fail("blockRead");
     }
-    if (!compileModifier(step, host, ctx.parser.options.textFormat)) {
-      return fail(step.nodes[0]?.name === "loaded" || step.nodes[0]?.name === "biome" || step.kind === "positioned" && step.nodes[0]?.name === "over" ? "blockRead" : "execute");
-    }
   }
-  if (ir.command?.run) return assess(ir.command.run, ctx);
+  if (rejection) return fail(rejection.step && readsWorldStep(rejection.step) ? "blockRead" : "execute");
+  if (ir.command?.run) return assess(ir.command.run, ctx, host);
   if (prepareClickText(ir, ctx).length) return fail("click");
   const sign = prepareSignPlacement(ir, ctx);
   if (sign && "reason" in sign) return fail("blockNbt");
