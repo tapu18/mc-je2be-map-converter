@@ -12,6 +12,7 @@
       ]
     }
   },
+  "bedrockRuntime": "actions",
   "actions": [
     {
       "run": "summon marker 13 -60 8 {Tags:[\"worker\",\"first\"]}"
@@ -40,5 +41,11 @@
       "m2:probe"
     ]
   },
-  "bedrockPending": "M2 のデータパック実行が未実装"
+  "requiredObservations": [
+    "storage.m2:probe"
+  ],
+  "knownDiffs": {
+    "storage.m2:probe.trace": "BDS の @e の既定の列挙順が召喚順でない（[2,3,1]）。#736",
+    "storage.m2:probe.current": "trace と同じ原因で最後の実行者が違う。#736"
+  }
 }

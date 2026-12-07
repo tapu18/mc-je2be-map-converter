@@ -16,6 +16,7 @@
       ]
     }
   },
+  "bedrockRuntime": "actions",
   "actions": [
     {
       "run": "function m2:probe/macro {value:12.5d}"
@@ -38,5 +39,7 @@
       "m2:probe"
     ]
   },
-  "bedrockPending": "M2 のデータパック実行が未実装"
+  "requiredObservations": [
+    "storage.m2:probe"
+  ]
 }

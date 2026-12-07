@@ -38,7 +38,8 @@ function sourceNbt(state: RuntimeState, type: string, node: ParsedNode, source: 
   if (type === "storage" && value?.kind === "resource") return state.storage.get(value.id);
   if (type === "block" && value?.kind === "coordinates" && value.coordinates.length === 3) {
     const position = blockPosition(node, source, context, state.host);
-    const nbt = state.host?.readBlock(context.dimension, position)?.nbt;
+    // The BDS host exposes block entity data only through readBlockNbt, like `execute if block` (#555).
+    const nbt = state.host?.readBlockNbt?.(context.dimension, position) ?? state.host?.readBlock(context.dimension, position)?.nbt;
     if (nbt?.type !== "compound") return;
     const data = new Map(nbt.value);
     for (const [index, key] of ["x", "y", "z"].entries()) data.set(key, {type: "int", value: position[index]!});
