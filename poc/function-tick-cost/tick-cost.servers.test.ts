@@ -54,7 +54,7 @@ it("measures converted synthetic tick functions and verifies effects and persist
   await build({entryPoints: [new URL("probe.ts", here).pathname], outfile: join(pack, "scripts/main.js"), bundle: true, format: "esm", platform: "neutral", target: "es2022", external: ["@minecraft/server", "@minecraft/server-ui"], plugins: [{name: "poc-profiling", setup(builder) {
     builder.onResolve({filter: /fixture\.js$/}, () => ({path: "fixture", namespace: "fixture"}));
     builder.onLoad({filter: /.*/, namespace: "fixture"}, () => ({contents: fixture, loader: "js"}));
-    builder.onLoad({filter: /packages\/(core\/src\/runtime\/(context|command)|runtime-host\/src\/host)\.ts$/}, args => {
+    builder.onLoad({filter: /packages\/(core\/src\/runtime\/(context|command)|runtime-host\/src\/(native|host-api))\.ts$/}, args => {
       let contents = readFileSync(args.path, "utf8");
       const profile = JSON.stringify(resolve(new URL("profile.ts", here).pathname));
       contents = `import { profile as costProfile, costLimits } from ${profile};\n` + contents;
@@ -70,9 +70,10 @@ it("measures converted synthetic tick functions and verifies effects and persist
         contents += '\nexport function prepareExecute(...args: Parameters<typeof measuredPrepareExecute>): ReturnType<typeof measuredPrepareExecute> { const start = Date.now(); try { return measuredPrepareExecute(...args); } finally { costProfile.prepareMs += Date.now() - start; } }';
         contents += '\nexport function terminalRoute(...args: Parameters<typeof measuredTerminalRoute>): ReturnType<typeof measuredTerminalRoute> { const start = Date.now(); try { return measuredTerminalRoute(...args); } finally { costProfile.routeMs += Date.now() - start; } }';
         contents += '\nexport function executeCommand(...args: Parameters<typeof measuredExecuteCommand>): ReturnType<typeof measuredExecuteCommand> { if (costLimits.extended) args[2] = {...defaultExecutionBudget, branches: 200000}; const start = Date.now(); try { return measuredExecuteCommand(...args); } finally { costProfile.commandMs += Date.now() - start; } }';
+      } else if (args.path.endsWith("native.ts")) {
+        replace("export function executeNative(", "function measuredExecuteNative(");
+        contents += '\nexport function executeNative(...args: Parameters<typeof measuredExecuteNative>): ReturnType<typeof measuredExecuteNative> { const start = Date.now(); try { return measuredExecuteNative(...args); } finally { costProfile.executeNativeMs += Date.now() - start; } }';
       } else {
-        replace("function executeNative(", "function measuredExecuteNative(");
-        contents += '\nfunction executeNative(...args: Parameters<typeof measuredExecuteNative>): ReturnType<typeof measuredExecuteNative> { const start = Date.now(); try { return measuredExecuteNative(...args); } finally { costProfile.executeNativeMs += Date.now() - start; } }';
         replace("const result = source().runCommand(command);", "const commandSource = source(); const start = Date.now(); costProfile.nativeCalls++; let result; try { result = commandSource.runCommand(command); } finally { costProfile.nativeMs += Date.now() - start; }");
       }
       return {contents, loader: "ts"};

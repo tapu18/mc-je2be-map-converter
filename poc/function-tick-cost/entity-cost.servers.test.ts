@@ -59,7 +59,7 @@ it("splits per-entity function tick costs in BDS", async () => {
   await build({entryPoints: [new URL("entity-probe.ts", here).pathname], outfile: join(pack, "scripts/main.js"), bundle: true, format: "esm", platform: "neutral", target: "es2022", external: ["@minecraft/server", "@minecraft/server-ui"], plugins: [{name: "poc-profiling", setup(builder) {
     builder.onResolve({filter: /fixture\.js$/}, () => ({path: "fixture", namespace: "fixture"}));
     builder.onLoad({filter: /.*/, namespace: "fixture"}, () => ({contents: fixture, loader: "js"}));
-    builder.onLoad({filter: /packages\/(core\/src\/runtime\/(context|command)|runtime-host\/src\/host)\.ts$/}, args => {
+    builder.onLoad({filter: /packages\/(core\/src\/runtime\/(context|command)|runtime-host\/src\/(native|host-api|score-projection))\.ts$/}, args => {
       let contents = readFileSync(args.path, "utf8");
       contents = `import { entityProfile } from ${JSON.stringify(resolve(new URL("entity-profile.ts", here).pathname))};\n` + contents;
       const replace = (from: string, to: string) => { if (!contents.includes(from)) throw Error(`profiling boundary missing: ${from}`); contents = contents.replace(from, to); };
@@ -70,14 +70,16 @@ it("splits per-entity function tick costs in BDS", async () => {
       } else if (args.path.endsWith("command.ts")) {
         replace("export function executeCommand(", "function measured_executeCommand(");
         contents += wrapper(true, "executeCommand", "args[2] = {...defaultExecutionBudget, branches: 200000}; const start = Date.now(); try { return measured_executeCommand(...args); } finally { entityProfile.commandMs += Date.now() - start; }");
+      } else if (args.path.endsWith("score-projection.ts")) {
+        replace("export const snapshot = (state: RuntimeState): Scores =>", "const measured_snapshot = (state: RuntimeState): Scores =>");
+        replace("export function project(", "function measured_project(");
+        contents += wrapper(true, "snapshot", "const start = Date.now(); entityProfile.snapshotCalls++; try { return measured_snapshot(...args); } finally { entityProfile.snapshotMs += Date.now() - start; }");
+        contents += wrapper(true, "project", "const start = Date.now(); entityProfile.projectCalls++; try { return measured_project(...args); } finally { entityProfile.projectMs += Date.now() - start; }");
+      } else if (args.path.endsWith("native.ts")) {
+        replace("export function executeNative(", "function measured_executeNative(");
+        contents += wrapper(true, "executeNative", "const start = Date.now(); try { return measured_executeNative(...args); } finally { entityProfile.executeNativeMs += Date.now() - start; }");
       } else {
-        replace("const snapshot = (state: RuntimeState): Scores =>", "const measured_snapshot = (state: RuntimeState): Scores =>");
-        replace("function project(", "function measured_project(");
-        contents += wrapper(false, "snapshot", "const start = Date.now(); entityProfile.snapshotCalls++; try { return measured_snapshot(...args); } finally { entityProfile.snapshotMs += Date.now() - start; }");
-        replace("function executeNative(", "function measured_executeNative(");
-        contents += wrapper(false, "executeNative", "const start = Date.now(); try { return measured_executeNative(...args); } finally { entityProfile.executeNativeMs += Date.now() - start; }");
         replace("const result = source().runCommand(command);", "const commandSource = source(); const start = Date.now(); entityProfile.nativeCalls++; let result; try { result = commandSource.runCommand(command); } finally { entityProfile.nativeMs += Date.now() - start; }");
-        contents += wrapper(false, "project", "const start = Date.now(); entityProfile.projectCalls++; try { return measured_project(...args); } finally { entityProfile.projectMs += Date.now() - start; }");
       }
       return {contents, loader: "ts"};
     });
