@@ -324,13 +324,13 @@ it("reads every enabled pack with the world's DataVersion, whatever its pack.mcm
 });
 
 it("falls back to the pack's own range only when the world has no DataVersion", () => {
-  const world = packWorld([["ranged", 61, "function", { "a.mcfunction": "say\n" }], ["unknown", 999, "function", { "a.mcfunction": "say\n" }]], null);
+  const world = packWorld([["ranged", 61, "function", { "a.mcfunction": "say\n" }], ["unknown", 999, "function", { "b.mcfunction": "say\n" }]], null);
   try {
     const result = collectDatapacks(world);
     expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual([["ranged", "1.21.4", ["demo:a"]], ["unknown", undefined, []]]);
     expect(result.report.diagnostics).toEqual([
       expect.objectContaining({ pack: "unknown", path: "pack.mcmeta", reason: "unavailable" }),
-      expect.objectContaining({ pack: "unknown", path: "data/demo/function/a.mcfunction", reason: "grammar unavailable" }),
+      expect.objectContaining({ pack: "unknown", path: "data/demo/function/b.mcfunction", reason: "grammar unavailable" }),
     ]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
@@ -345,4 +345,51 @@ it("reports a world DataVersion without a grammar for each pack instead of using
       expect.objectContaining({ pack: "own", path: "data/demo/function/a.mcfunction", reason: "grammar unavailable" }),
     ]);
   } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("reports function tags that name omitted or missing functions and keeps the runtime loadable (#630)", () => {
+  const world = mkdtempSync(join(tmpdir(), "je2be-packs-"));
+  try {
+    const strings = (values: string[]): NbtTag => ({ type: "list", elementType: "string", value: values.map(value => ({ type: "string", value })) });
+    const compound = (entries: [string, NbtTag][]): NbtTag & { type: "compound" } => ({ type: "compound", value: new Map(entries) });
+    writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: compound([["Data", compound([["DataVersion", { type: "int", value: 1 }], ["DataPacks", compound([["Enabled", strings(["vanilla", "file/one", "file/two"])], ["Disabled", strings([])]])]])]]) }, "java")));
+    const write = (pack: string, path: string, body: string) => {
+      mkdirSync(join(world, "datapacks", pack, path, ".."), { recursive: true });
+      writeFileSync(join(world, "datapacks", pack, path), body);
+    };
+    for (const pack of ["one", "two"]) write(pack, "pack.mcmeta", JSON.stringify({ pack: { min_format: 42, max_format: 42 } }));
+    write("one", "data/demo/function/a.mcfunction", "say\n");
+    write("one", "data/demo/function/bad.mcfunction", "say\ninvalid\n");
+    write("one", "data/demo/function/over.mcfunction", "say\n");
+    write("two", "data/demo/function/over.mcfunction", "invalid\n");
+    write("one", "data/minecraft/tags/function/load.json", JSON.stringify({ values: ["demo:a", "demo:bad", { id: "demo:bad", required: false }] }));
+    write("one", "data/demo/tags/function/undefined.json", JSON.stringify({ values: ["demo:a", "demo:none"] }));
+    write("one", "data/demo/tags/function/nested.json", JSON.stringify({ values: ["#demo:undefined", "demo:a"] }));
+    write("one", "data/demo/tags/function/clean.json", JSON.stringify({ values: ["demo:a"] }));
+    write("two", "data/demo/tags/function/over.json", JSON.stringify({ values: ["demo:over"] }));
+    write("two", "data/demo/tags/function/shape.json", JSON.stringify({ values: 3 }));
+    const result = collectDatapacks(world);
+    expect(result.report.diagnostics.map(({ pack, path, reason }) => [pack, path, reason])).toEqual([
+      ["one", "data/demo/function/bad.mcfunction:2", "command parse failed"],
+      ["two", "data/demo/function/over.mcfunction:1", "command parse failed"],
+      ["two", "data/demo/tags/function/shape.json", "invalid tag JSON"],
+      ["one", "data/minecraft/tags/function/load.json", "function tag entry omitted"],
+      ["two", "data/demo/tags/function/over.json", "function tag entry omitted"],
+      ["one", "data/demo/tags/function/nested.json", "function tag not loaded"],
+      ["one", "data/demo/tags/function/undefined.json", "function tag not loaded"],
+    ]);
+    expect(result.report.diagnostics.find(d => d.reason === "function tag entry omitted")?.error).toContain("demo:bad");
+    expect(result.report.diagnostics.find(d => d.path.endsWith("undefined.json"))?.error).toContain("demo:none");
+    // The failed top-most definition hides the earlier pack's copy, as in Java.
+    expect(result.packs.map(p => Object.keys(p.functions).sort())).toEqual([["demo:a"], []]);
+    expect(result.packs[0]!.tags["minecraft:load"]).toEqual({ values: ["demo:a", { id: "demo:bad", required: false }, { id: "demo:bad", required: false }] });
+    const state = new RuntimeState();
+    const loaded = loadDatapacks(state, JSON.parse(JSON.stringify({ schemaVersion: 1, packs: result.packs })));
+    expect(loaded.skippedTags.map(tag => tag.id)).toEqual(["demo:nested", "demo:undefined"]);
+    expect(Object.fromEntries(state.functionTags)).toEqual({ "minecraft:load": ["demo:a"], "demo:clean": ["demo:a"], "demo:over": [] });
+    expect(classifyReason("datapack", "function tag entry omitted")).toMatchObject({ code: "DP_TAG_ENTRY_OMITTED" });
+    expect(classifyReason("datapack", "function tag not loaded")).toMatchObject({ code: "DP_TAG_NOT_LOADED" });
+  } finally {
+    rmSync(world, { recursive: true, force: true });
+  }
 });

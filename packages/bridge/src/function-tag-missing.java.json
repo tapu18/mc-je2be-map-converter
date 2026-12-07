@@ -1,0 +1,256 @@
+{
+  "26.3": {
+    "afterReload": {
+      "bad": null,
+      "load_good": null,
+      "a": null,
+      "b": null,
+      "tag_caller_before": null,
+      "tag_caller_after": null,
+      "direct_caller_before": null,
+      "direct_caller_after": null
+    },
+    "ticking": false,
+    "commands": {
+      "function #t:mixed": {
+        "output": "Can't find any functions for name t:mixed",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function #t:clean": {
+        "output": "Running function t:b",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": 1,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function #t:nested": {
+        "output": "Can't find any functions for name t:nested",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function #t:optional": {
+        "output": "Running function t:a",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": 1,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function #t:undefined": {
+        "output": "Can't find any functions for name t:undefined",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function t:tag_caller": {
+        "output": "Running function t:tag_caller",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": 1,
+          "tag_caller_after": 1,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function t:direct_caller": {
+        "output": "Running function t:direct_caller",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": 1,
+          "direct_caller_after": 1
+        }
+      },
+      "function t:bad": {
+        "output": "Unknown function t:bad",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      }
+    },
+    "errors": [
+      "function t:bad",
+      "tag minecraft:load missing t:bad (from file/je2be-scenario)",
+      "tag minecraft:tick missing t:bad (from file/je2be-scenario)",
+      "tag t:mixed missing t:bad (from file/je2be-scenario)",
+      "tag t:nested missing #t:mixed (from file/je2be-scenario)",
+      "tag t:undefined missing t:nonexistent (from file/je2be-scenario)"
+    ]
+  },
+  "1.20.4": {
+    "afterReload": {
+      "bad": null,
+      "load_good": null,
+      "a": null,
+      "b": null,
+      "tag_caller_before": null,
+      "tag_caller_after": null,
+      "direct_caller_before": null,
+      "direct_caller_after": null
+    },
+    "ticking": false,
+    "commands": {
+      "function #t:mixed": {
+        "output": "Can't find any functions for name t:mixed",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function #t:clean": {
+        "output": "Running function t:b",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": 1,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function #t:nested": {
+        "output": "Can't find any functions for name t:nested",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function #t:optional": {
+        "output": "Running function t:a",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": 1,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function #t:undefined": {
+        "output": "Can't find any functions for name t:undefined",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function t:tag_caller": {
+        "output": "Running function t:tag_caller",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": 1,
+          "tag_caller_after": 1,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      },
+      "function t:direct_caller": {
+        "output": "Running function t:direct_caller",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": 1,
+          "direct_caller_after": 1
+        }
+      },
+      "function t:bad": {
+        "output": "Unknown function t:bad",
+        "scores": {
+          "bad": null,
+          "load_good": null,
+          "a": null,
+          "b": null,
+          "tag_caller_before": null,
+          "tag_caller_after": null,
+          "direct_caller_before": null,
+          "direct_caller_after": null
+        }
+      }
+    },
+    "errors": [
+      "function t:bad",
+      "tag minecraft:load missing t:bad (from file/je2be-scenario)",
+      "tag minecraft:tick missing t:bad (from file/je2be-scenario)",
+      "tag t:mixed missing t:bad (from file/je2be-scenario)",
+      "tag t:nested missing #t:mixed (from file/je2be-scenario)",
+      "tag t:undefined missing t:nonexistent (from file/je2be-scenario)"
+    ]
+  }
+}

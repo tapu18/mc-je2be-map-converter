@@ -602,3 +602,32 @@ it("fails what neither the runtime nor BE can run instead of rejecting the chain
   expect(compile(write)).toEqual({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
   expect(compile(write, "")).toEqual({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
 });
+
+it("keeps runtime chains when a function tag names a function the conversion omitted (#630)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({
+      Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }),
+    }) }, "java")));
+    const tree: CommandTreeNode = { type: "root", children: {
+      return: { type: "literal", children: { value: { type: "argument", parser: "brigadier:integer", executable: true } } },
+    } };
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    writeRegion(region, 0, [{ x: 0, z: 0, command: "return 1", facing: "south" }]);
+    const mappings = new MappingLookup({
+      schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [],
+    });
+    const {report, runtimeChains} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+      datapacks: { schemaVersion: 1, packs: [{ functions: {}, tags: { "minecraft:load": { values: ["demo:omitted"] } } }] }, nativeCommands: [],
+    });
+    expect(report.chains).toEqual([expect.objectContaining({ status: "runtime", launcherId: "chain@0" })]);
+    expect(Object.keys(runtimeChains)).toEqual(["chain@0"]);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
