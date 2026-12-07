@@ -1,0 +1,634 @@
+{
+  "date": "2026-12-07T08:08:47.016Z",
+  "environment": {
+    "bedrock": "1.26.66.1",
+    "scriptApi": "2.11.0",
+    "node": "v24.13.1",
+    "os": "linux 5.15.167.4-microsoft-standard-WSL2",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400 @ 2.60GHz",
+    "logicalCpus": 12,
+    "memoryBytes": 8243036160,
+    "revision": "e80d6b777fe55d7c1a1836a46fca350026eb3eb4"
+  },
+  "method": {
+    "linesPerFunction": "max(12, ceil(lines / 9000))",
+    "mix": [
+      "scoreboard players operation #value bench += #one bench",
+      "execute as @a[scores={bench=1..}] at @s if block ~ ~-1 ~ minecraft:stone run scoreboard players add @s bench 1",
+      "data modify storage bench:state value set value {a:1,b:[1,2,3],c:\"text\"}",
+      "tellraw @a [{\"text\":\"Hello \",\"color\":\"gold\"},{\"score\":{\"name\":\"@s\",\"objective\":\"bench\"}},{\"text\":\" points\",\"bold\":true}]",
+      "execute if score #gate bench matches 1 run function bench:f0",
+      "setblock 20 -59 0 minecraft:gold_block"
+    ],
+    "timerResolutionMs": 1,
+    "watchdog": "BDS defaults (hang 10000 ms, memory warning 100 MB, memory limit 250 MB)"
+  },
+  "sizes": [
+    {
+      "lines": 0,
+      "functions": 2,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 2287,
+        "data.js": 217,
+        "main.js": 482066
+      },
+      "convertedLines": 2,
+      "nodeLoadMs": 0.6400289999999131,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 478,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 15,
+          "mainToWorldLoadMs": 615,
+          "loadDatapacksMs": 1,
+          "loadedFunctions": 2,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 1158,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 412270592,
+            "peakRssBytes": 412270592
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 390,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 562,
+          "loadDatapacksMs": 1,
+          "loadedFunctions": 2,
+          "worldLoadToFirstTickMs": 54,
+          "launchToFirstTickMs": 1015,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 412098560,
+            "peakRssBytes": 412098560
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 426,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 647,
+          "loadDatapacksMs": 0,
+          "loadedFunctions": 2,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1132,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 412782592,
+            "peakRssBytes": 412782592
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 1000,
+      "functions": 86,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 1625618,
+        "data.js": 589,
+        "main.js": 482066
+      },
+      "convertedLines": 1002,
+      "nodeLoadMs": 47.5895129999999,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 404,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 678,
+          "loadDatapacksMs": 379,
+          "loadedFunctions": 86,
+          "worldLoadToFirstTickMs": 382,
+          "launchToFirstTickMs": 1474,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 415571968,
+            "peakRssBytes": 415571968
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 397,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 616,
+          "loadDatapacksMs": 428,
+          "loadedFunctions": 86,
+          "worldLoadToFirstTickMs": 431,
+          "launchToFirstTickMs": 1454,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 417828864,
+            "peakRssBytes": 417828864
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 399,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 566,
+          "loadDatapacksMs": 347,
+          "loadedFunctions": 86,
+          "worldLoadToFirstTickMs": 348,
+          "launchToFirstTickMs": 1323,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 418680832,
+            "peakRssBytes": 418680832
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 3000,
+      "functions": 252,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 4869427,
+        "data.js": 589,
+        "main.js": 482066
+      },
+      "convertedLines": 3002,
+      "nodeLoadMs": 131.95671799999946,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 453,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 617,
+          "loadDatapacksMs": 1175,
+          "loadedFunctions": 252,
+          "worldLoadToFirstTickMs": 1178,
+          "launchToFirstTickMs": 2258,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 429858816,
+            "peakRssBytes": 429858816
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 451,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 574,
+          "loadDatapacksMs": 1145,
+          "loadedFunctions": 252,
+          "worldLoadToFirstTickMs": 1147,
+          "launchToFirstTickMs": 2182,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 427565056,
+            "peakRssBytes": 427565056
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 438,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 588,
+          "loadDatapacksMs": 1141,
+          "loadedFunctions": 252,
+          "worldLoadToFirstTickMs": 1143,
+          "launchToFirstTickMs": 2179,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 429436928,
+            "peakRssBytes": 429436928
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 10000,
+      "functions": 836,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 16227352,
+        "data.js": 589,
+        "main.js": 482066
+      },
+      "convertedLines": 10002,
+      "nodeLoadMs": 455.8000460000003,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 624,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 619,
+          "loadDatapacksMs": 3670,
+          "loadedFunctions": 836,
+          "worldLoadToFirstTickMs": 3673,
+          "launchToFirstTickMs": 4928,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 472498176,
+            "peakRssBytes": 472498176
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 609,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 609,
+          "loadDatapacksMs": 3703,
+          "loadedFunctions": 836,
+          "worldLoadToFirstTickMs": 3706,
+          "launchToFirstTickMs": 4934,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 471130112,
+            "peakRssBytes": 471130112
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 626,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 14,
+          "mainToWorldLoadMs": 649,
+          "loadDatapacksMs": 3595,
+          "loadedFunctions": 836,
+          "worldLoadToFirstTickMs": 3598,
+          "launchToFirstTickMs": 4888,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 469692416,
+            "peakRssBytes": 469692416
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 13000,
+      "functions": 1086,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 21094686,
+        "data.js": 589,
+        "main.js": 482066
+      },
+      "convertedLines": 13002,
+      "nodeLoadMs": 570.0217029999985,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 685,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 12,
+          "mainToWorldLoadMs": 645,
+          "loadDatapacksMs": 4863,
+          "loadedFunctions": 1086,
+          "worldLoadToFirstTickMs": 4865,
+          "launchToFirstTickMs": 6208,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 489947136,
+            "peakRssBytes": 489947136
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 708,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 567,
+          "loadDatapacksMs": 4806,
+          "loadedFunctions": 1086,
+          "worldLoadToFirstTickMs": 4808,
+          "launchToFirstTickMs": 6095,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 487297024,
+            "peakRssBytes": 487297024
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 679,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 655,
+          "loadDatapacksMs": 4828,
+          "loadedFunctions": 1086,
+          "worldLoadToFirstTickMs": 4830,
+          "launchToFirstTickMs": 6175,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 489721856,
+            "peakRssBytes": 489721856
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 20000,
+      "functions": 1669,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 32452078,
+        "data.js": 589,
+        "main.js": 482066
+      },
+      "convertedLines": 20002,
+      "nodeLoadMs": 850.9107860000004,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 907,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 724,
+          "loadDatapacksMs": 7400,
+          "loadedFunctions": 1669,
+          "worldLoadToFirstTickMs": 7402,
+          "launchToFirstTickMs": 9045,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 534134784,
+            "peakRssBytes": 534134784
+          },
+          "warnings": [
+            "[2026-12-07 17:09:58:738 WARN] [Scripting] [Watchdog] High memory usage detected"
+          ]
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 877,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 588,
+          "loadDatapacksMs": 7422,
+          "loadedFunctions": 1669,
+          "worldLoadToFirstTickMs": 7425,
+          "launchToFirstTickMs": 8902,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 530022400,
+            "peakRssBytes": 530022400
+          },
+          "warnings": [
+            "[2026-12-07 17:10:08:161 WARN] [Scripting] [Watchdog] High memory usage detected"
+          ]
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 891,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 614,
+          "loadDatapacksMs": 7262,
+          "loadedFunctions": 1669,
+          "worldLoadToFirstTickMs": 7264,
+          "launchToFirstTickMs": 8779,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 533876736,
+            "peakRssBytes": 533876736
+          },
+          "warnings": [
+            "[2026-12-07 17:10:17:537 WARN] [Scripting] [Watchdog] High memory usage detected"
+          ]
+        }
+      ]
+    },
+    {
+      "lines": 25000,
+      "functions": 2086,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 40564686,
+        "data.js": 589,
+        "main.js": 482066
+      },
+      "convertedLines": 25002,
+      "nodeLoadMs": 1118.9278259999992,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 1038,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 12,
+          "mainToWorldLoadMs": 615,
+          "loadDatapacksMs": 9300,
+          "loadedFunctions": 2086,
+          "worldLoadToFirstTickMs": 9302,
+          "launchToFirstTickMs": 10968,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 563679232,
+            "peakRssBytes": 563679232
+          },
+          "warnings": [
+            "[2026-12-07 17:10:33:649 WARN] [Scripting] [Watchdog] High memory usage detected"
+          ]
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 995,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 585,
+          "loadDatapacksMs": 9303,
+          "loadedFunctions": 2086,
+          "worldLoadToFirstTickMs": 9306,
+          "launchToFirstTickMs": 10898,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 562130944,
+            "peakRssBytes": 562130944
+          },
+          "warnings": [
+            "[2026-12-07 17:10:45:107 WARN] [Scripting] [Watchdog] High memory usage detected"
+          ]
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 950,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 12,
+          "mainToWorldLoadMs": 647,
+          "loadDatapacksMs": 9061,
+          "loadedFunctions": 2086,
+          "worldLoadToFirstTickMs": 9063,
+          "launchToFirstTickMs": 10673,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 562978816,
+            "peakRssBytes": 562978816
+          },
+          "warnings": [
+            "[2026-12-07 17:10:56:394 WARN] [Scripting] [Watchdog] High memory usage detected"
+          ]
+        }
+      ]
+    },
+    {
+      "lines": 30000,
+      "functions": 2502,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 48676177,
+        "data.js": 589,
+        "main.js": 482066
+      },
+      "convertedLines": 30002,
+      "nodeLoadMs": 1313.2793609999935,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 1151,
+          "datapacksEvaluateMs": 2,
+          "mainEvaluateMs": 13,
+          "mainToWorldLoadMs": 608,
+          "memory": {
+            "rssBytes": 571105280,
+            "peakRssBytes": 571105280
+          },
+          "warnings": [
+            "[2026-12-07 17:11:14:324 WARN] [Scripting] [je2be] initialization failed: InternalError: interrupted",
+            "[2026-12-07 17:11:14:324 ERROR] [Scripting] [Watchdog] 10809 ms hang detected in 'je2be init'",
+            "[2026-12-07 17:11:14:411 ERROR] [Scripting] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'je2be init'",
+            "[2026-12-07 17:11:14:411 INFO] [Scripting] Watchdog shutting down server",
+            "[2026-12-07 17:11:14:411 ERROR] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'je2be init'"
+          ]
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 1098,
+          "datapacksEvaluateMs": 2,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 570,
+          "memory": {
+            "rssBytes": 579383296,
+            "peakRssBytes": 579383296
+          },
+          "warnings": [
+            "[2026-12-07 17:11:26:391 WARN] [Scripting] [je2be] initialization failed: InternalError: interrupted",
+            "[2026-12-07 17:11:26:391 ERROR] [Scripting] [Watchdog] 10792 ms hang detected in 'je2be init'",
+            "[2026-12-07 17:11:26:479 ERROR] [Scripting] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'je2be init'",
+            "[2026-12-07 17:11:26:479 INFO] [Scripting] Watchdog shutting down server",
+            "[2026-12-07 17:11:26:479 ERROR] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'je2be init'"
+          ]
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 1089,
+          "datapacksEvaluateMs": 2,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 627,
+          "memory": {
+            "rssBytes": 575848448,
+            "peakRssBytes": 575848448
+          },
+          "warnings": [
+            "[2026-12-07 17:11:38:500 WARN] [Scripting] [je2be] initialization failed: InternalError: interrupted",
+            "[2026-12-07 17:11:38:500 ERROR] [Scripting] [Watchdog] 10786 ms hang detected in 'je2be init'",
+            "[2026-12-07 17:11:38:591 ERROR] [Scripting] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'je2be init'",
+            "[2026-12-07 17:11:38:591 INFO] [Scripting] Watchdog shutting down server",
+            "[2026-12-07 17:11:38:591 ERROR] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'je2be init'"
+          ]
+        }
+      ]
+    }
+  ]
+}
