@@ -1,0 +1,35 @@
+{
+  "description": "コマンドブロックのチェーンの先頭や途中に Java で解析できないコマンド（BE 記法の playsound、二重空白）や、変換できない看板・書見台の設置があっても、チェーン全体を不変換にせず、そのブロックだけを失敗として扱い残りを実行する（#760）。x=2 は途中の解析不能ブロックの直後の条件付きブロック（実行されない）と、その後の無条件ブロック。x=6 は先頭が解析不能で、後続の無条件ブロックとその直後の条件付きブロック。x=10 は水没した看板、x=14 は通電した書見台の設置（Java では成功するが BE では失敗させる。ブロックは観測しない）",
+  "setup": [
+    "scoreboard objectives add cb dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [2, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "scoreboard players set #a1 cb 1" },
+        { "pos": [2, -58, 3], "kind": "chain", "facing": "south", "command": "playsound random.orb @p ~~~ 5 1" },
+        { "pos": [2, -58, 4], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players set #a_cond cb 1" },
+        { "pos": [2, -58, 5], "kind": "chain", "facing": "south", "command": "scoreboard players set #a_after cb 1" },
+        { "pos": [6, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "scoreboard players  set #b0 cb 1" },
+        { "pos": [6, -58, 3], "kind": "chain", "facing": "south", "command": "scoreboard players set #b1 cb 1" },
+        { "pos": [6, -58, 4], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players set #b2 cb 1" },
+        { "pos": [10, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "setblock 10 -60 10 minecraft:oak_sign[waterlogged=true]{front_text:{messages:['\"a\"','\"\"','\"\"','\"\"']}}" },
+        { "pos": [10, -58, 3], "kind": "chain", "facing": "south", "command": "scoreboard players set #c1 cb 1" },
+        { "pos": [14, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "setblock 14 -60 14 minecraft:lectern[has_book=true,powered=true]{Book:{id:\"minecraft:written_book\",count:1}}" },
+        { "pos": [14, -58, 3], "kind": "chain", "facing": "south", "command": "scoreboard players set #d1 cb 1" }
+      ]
+    }
+  ],
+  "play": [
+    { "run": "setblock 2 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 6 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 10 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 14 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": ["cb"]
+  },
+  "requiredObservations": ["scores.cb"]
+}

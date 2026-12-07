@@ -20,7 +20,7 @@ const sources: [WarningArea, string[]][] = [
   ["entity", literals(source("./placed-entities.ts"), /skip\("([^"]+)"\)/g)],
   ["entity", literals(source("./placed-entities.ts"), /omit\([^,]+, [`"]([^`"]+)[`"]\)/g)],
   ["entity", ["テキストのセレクタ: x", "score の対象のセレクタ: x"]],
-  ["chain", literals(source("./command-chains.ts"), /(?:return |reason: )[`"]([^`"]+)[`"]/g)],
+  ["chain", literals(source("./command-chains.ts"), /(?:return |reason: |skip\()[`"]([^`"]+)[`"]/g)],
   ["chain", literals(source("./command-rewrite.ts"), /reason: "([^"]+)"/g)],
   ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。npm run setup:grammars で対象版を生成する",
     "unsupported entity NBT: writing entity NBT (data merge entity) is not supported", "unsupported runtime command: scoreboard: unsupported score form"]],
@@ -157,6 +157,22 @@ describe("Markdown のレポート", () => {
       detail: "ランタイム実行・BE への委譲ともに未対応: particle",
     });
     expect(warnings.find(w => w.code === "CHAIN_RUNTIME_DEFERRED_MACRO")).toMatchObject({ severity: "info" });
+  });
+
+  it("チェーンで失敗させた解析不能・看板・書見台のブロックを UNCLASSIFIED にしない（#760）", () => {
+    const at = (z: number) => ({ dimension: "minecraft:overworld", pos: [50, 64, z] as [number, number, number] });
+    const reasons = [
+      "Java コマンドを解析できない: 不明なコマンドかサブコマンド 'playsound'",
+      "看板の配置を変換できない: BE に対応するブロック状態がない（unknown）",
+      "書見台の本の設置には has_book=true と非通電の状態が必要",
+      "本入り書見台の変換は Java 26.3 のコマンドに対応",
+    ];
+    const chain = { head: at(0), blocks: reasons.map((_, z) => at(z + 1).pos), status: "runtime" as const, launcherId: "c9", reason: "x",
+      skipped: reasons.map((reason, z) => ({ at: at(z + 1), reason })) };
+    const input = { ...report, commands: { ...report.commands!, chains: [chain] } };
+    const skipped = collectWarnings(input).filter(w => w.area === "chain" && w.where.includes("該当"));
+    expect(skipped.map(w => [w.code, w.detail])).toEqual(reasons.map(reason => ["CHAIN_BLOCK_SKIPPED", reason]));
+    expect(collectWarnings(input).filter(w => w.code === "UNCLASSIFIED")).toEqual([]);
   });
 
   it("英語の内部の理由をそのまま出さない", () => {
