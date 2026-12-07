@@ -39,4 +39,5 @@ npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/entity-c
 - `je2be:entity-api`：BE API と製品のホスト・中核の1段を、1 tick に1種類ずつ繰り返して測る（1体ずつは約20,000回、1呼出しは最低20回）。`runCommand.setblockAfter*` は直前の処理を計時外にし、setblock だけを1回ずつ測って合計する。最後に `getEntities({tags})` と全列挙の並び、同じ tick 内の生成・タグ変更・削除・移動の見え方を記録する（観測値で、合否にしない）。
 - `je2be:entity-tick`：同じ行を10行並べた関数を `runTick` → `commitState` で実行する。変種は `enum`・`as`・`at`・`block`・`self`・`score` と、score の行と setblock を交互に並べた `native`（行は結果 JSON の `method.variants`）。分岐上限は計測内だけ200,000。50・200体はウォームアップ1＋5 tick、800体は1＋3 tick。
 - 計時：esbuild で `selectEntities`（`@s` とそれ以外に分ける）、`executeCommand`、ホストの `snapshot`・`project`・`executeNative`・`runCommand` を包む。ホストの `entities`・`entityById`・`matchBlock`・`readBlockCandidates` とセッションの `syncScores` はプローブで実体を包む。`coreRestMs = commandMs - selectorAllMs - selectorSelfMs - matchBlockMs - readBlockMs - executeNativeMs`、`hostRestMs = tickMs - commandMs - syncMs - snapshotMs - projectMs`。
+- #676 で `je2be:entity-api` に `readBlock.*`（新しく取得したブロックに読み取りの BE API を1段ずつ足す計測と、JS だけの段）と製品の `host.matchBlock` を加えた。
 - 各 tick の `@e` 10回、`@s` の回数、`runCommand` の回数と、最後に `#c`・タグ付きエンティティのランタイムと BE のスコア・体数を検証する。性能の閾値は合否にしない。
