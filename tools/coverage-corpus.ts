@@ -1,4 +1,4 @@
-import { runtimeCommandCoverage, runtimeDefinitionCoverage, runtimeReasons, type RuntimeReason } from "./runtime-coverage.ts";
+import { coverageProfile, runtimeCommandCoverage, runtimeDefinitionCoverage, runtimeReasons, type RuntimeReason } from "./runtime-coverage.ts";
 import { corpusContext, type CorpusVersion } from "./corpus-grammar.ts";
 // dump_commands.py のJSONLを読む。出力は集計値と文法上の型だけ。
 import { readFileSync } from "node:fs";
@@ -25,7 +25,7 @@ export function reportCorpus(input: string, definitionsInput: string | undefined
     const chosen = corpusContext(row, row.cmd, grammars, base, contexts);
     const context = chosen.context;
     const verdict = staticCommandCoverage(row.cmd, row.source, context);
-    const runtime = runtimeCommandCoverage(row.cmd, context);
+    const runtime = runtimeCommandCoverage(row.cmd, context, coverageProfile(row.source));
     if (chosen.different && verdict.status !== "macro") {
       for (const key of ["全体", row.source, `map-${row.map}`]) differences.set(key, (differences.get(key) ?? 0) + 1);
     }

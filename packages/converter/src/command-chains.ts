@@ -1,7 +1,7 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
-  type CommandBlockInfo, type CommandIR, type ExecutionHost, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
+  chainHostProfile, profileHost, executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
 type Site = Pick<CommandBlockInfo, "dimension" | "pos">;
@@ -120,14 +120,8 @@ function readsWorld(nodes: Nodes, blocks: boolean, written: Writes): Writes {
 const forks = (step: CommandIR["context"][number]) => (step.kind === "on" && step.nodes[0]?.name === "passengers")
   || (["as", "at", "positioned", "rotated", "facing"].includes(step.kind)
     && step.nodes.some(node => node.value?.kind === "selector" && node.value.selector.variable !== "s"));
-// Mirror the production host's capabilities for static planning.
-const unavailable = () => ({success: false, error: "conversion host"} as const);
-const host: ExecutionHost = {
-  nativeBlockConditions: true,
-  entities: () => [], relatedEntities: () => [], readBlock: () => undefined,
-  writeEntityTransform: unavailable, blockNbtStore: unavailable, matchBlock: () => undefined,
-  isLoaded: () => false, readBiome: () => undefined,
-};
+// The bundled host's capabilities while a chain runs, shared with data pack diagnostics and coverage (#624).
+const host = profileHost(chainHostProfile);
 
 export function compileRuntimeChain(
   blocks: NonemptyChain,

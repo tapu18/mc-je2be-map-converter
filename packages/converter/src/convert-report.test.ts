@@ -3,6 +3,7 @@ import { initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState,
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, isJapanese, renderMarkdownReport, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
+import { lineRejectionReasons } from "./datapacks.ts";
 import { deferredMacro, deferredSuccess, delegatedResult, sharedStateReason } from "./command-chains.ts";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -13,6 +14,7 @@ const literals = (text: string, pattern: RegExp): string[] =>
 /** 理由を出す箇所を読み、規則のない理由が足されたら落とす。 */
 const sources: [WarningArea, string[]][] = [
   ["datapack", literals(source("./datapacks.ts"), /reason: "([^"]+)"/g)],
+  ["datapack", Object.values(lineRejectionReasons)],
   ["datapack", literals(source("../../core/src/command/macro-template.ts"), /issue\(["`]([^"`]+)["`]/g)],
   ["datapack", ["unavailable", "ambiguous", "1.20.4 → 1.20.5: 旧アイテム tag を変換できない"]],
   ["entity", literals(source("./placed-entities.ts"), /skip\("([^"]+)"\)/g)],
@@ -37,6 +39,20 @@ describe("警告コード", () => {
   it("理由を出す箇所を読み取れている", () => {
     for (const [area, reasons] of sources) expect(reasons.length, area).toBeGreaterThan(0);
     expect(sources.find(([area]) => area === "entity")![1]).toContain("Java 専用。代替エンティティの移植対象");
+  });
+
+  it("ランタイムが実行できない関数の行は、行ごとの警告として Markdown と JSON に出る (#624)", () => {
+    const diagnostics = [
+      { pack: "p", path: "data/p/function/a.mcfunction:2", reason: lineRejectionReasons.executeStep, command: "execute positioned over world_surface run say", error: "unsupported execute step: execute positioned over" },
+      { pack: "p", path: "data/p/function/a.mcfunction:3", reason: lineRejectionReasons.entityCondition, command: "execute if data entity @s Brain run say", error: "unsupported entity NBT: x" },
+    ];
+    const warnings = collectWarnings({ ...empty, datapacks: { functions: 1, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics } });
+    expect(warnings.map(w => w.code)).toEqual(["DP_EXECUTE_STEP", "DP_ENTITY_NBT"]);
+    expect(warnings.every(w => w.area === "datapack" && w.severity === "action")).toBe(true);
+    const md = renderMarkdownReport(empty, warnings, ctx);
+    expect(md).toContain("DP_EXECUTE_STEP");
+    expect(md).toContain("この行は実行時に失敗する");
+    expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([{ code: "DP_EXECUTE_STEP", where: "p data/p/function/a.mcfunction:2" }, { code: "DP_ENTITY_NBT" }]);
   });
 
   it("分類できない英語の理由は UNCLASSIFIED にして詳細を出さない", () => {

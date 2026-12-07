@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
+import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
@@ -8,6 +8,17 @@ import { readJavaValidationContext } from "./validation-context.ts";
 import { readDatapackDirectory, readDatapackZip } from "./zip.ts";
 
 import type { LecternStructures } from "./lectern-structures.ts";
+
+/** Diagnostic reasons of lines the runtime rejects; the report maps each to a stable code (#624). */
+export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
+  executeTarget: "execute on target unsupported",
+  selectorNbt: "entity NBT selector unsupported",
+  entityCondition: "entity NBT unsupported",
+  entityStore: "entity NBT unsupported",
+  entityNbt: "entity NBT unsupported",
+  itemCondition: "item condition unsupported",
+  executeStep: "execute step unsupported",
+};
 
 /** Preserve pack order and tag definitions, including replace and optional references. */
 export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; lecterns?: LecternStructures}) {
@@ -160,28 +171,15 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             }
             lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: normalized.ir }));
             for (const id of predicateReferences(normalized.ir)) predicateSites.push({pack: name, path: `${key}:${index + 1}`, id});
-            const targetRejection = executeTargetRejection(normalized.ir);
-            if (targetRejection) {
-              diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "execute on target unsupported", command: line, error: targetRejection});
-              continue;
-            }
-            const selectorRejection = entitySelectorNbtRejection(normalized.ir);
-            if (selectorRejection) {
-              diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});
+            // The same judgement as the runtime's, with the bundled function host's capabilities (#624).
+            const rejection = runtimeLineRejection(normalized.ir, functionHostProfile, {...(rewrite ? {mappings: rewrite.mappings} : {}), textFormat: grammar.textFormat});
+            if (rejection) {
+              diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: lineRejectionReasons[rejection.kind], command: line, error: rejection.error});
               continue;
             }
             if (sign && "placement" in sign) continue;
             let terminal = normalized.ir;
-            for (;;) {
-              for (const step of terminal.context) {
-                if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "items") {
-                  const error = itemConditionRejection(step.nodes, rewrite?.mappings);
-                  if (error) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "item condition unsupported", command: line, error});
-                }
-              }
-              if (terminal.command?.name !== "return" || !terminal.command.run) break;
-              terminal = terminal.command.run;
-            }
+            while (terminal.command?.name === "return" && terminal.command.run) terminal = terminal.command.run;
             const itemRejection = itemCommandRejection(terminal, rewrite?.mappings);
             if (itemRejection) {
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "item command unsupported", command: line, error: itemRejection});

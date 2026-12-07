@@ -35,6 +35,7 @@ vi.mock("@minecraft/server", () => ({
 }));
 import { orderQueuedChains, RuntimeSession } from "./host.ts";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
+import { bundledHostMembers } from "@je2be/core/host";
 
 beforeEach(() => { fake.entities.clear(); fake.players.length = 0; fake.objectives.clear(); });
 const setup = () => {
@@ -44,6 +45,13 @@ const setup = () => {
   state.scores.addObjective("held");
   return {objective, state, session: new RuntimeSession(state)};
 };
+
+it("静的判定のホスト能力（bundledHostMembers）が実際のホストのメンバーと一致する (#624)", () => {
+  const {session} = setup();
+  // unsupportedLine is the session's per-line failure report, not a capability.
+  const members = Object.keys(session.state.host!).filter(key => key !== "unsupportedLine").sort();
+  expect(members).toEqual([...bundledHostMembers].sort());
+});
 
 it("起動時に未読み込みだったエンティティは、読み込まれたときにランタイムの値を BE へ書く", () => {
   const {objective, state, session} = setup();

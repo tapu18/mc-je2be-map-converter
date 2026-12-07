@@ -32,6 +32,8 @@ export * from "./runtime/datapacks.ts";
 export * from "./runtime/init-pack.ts";
 export { nativeBlockConditionSource, compileModifier, entityConditionRejection, entityStorePathRejection, executeTargetRejection } from "./runtime/execute-steps.ts";
 export * from "./runtime/command-chain.ts";
+export * from "./runtime/host-profile.ts";
+export * from "./runtime/line-capability.ts";
 export * from "./features/lectern/placement.ts";
 export { readAdvancementDefinition, type AdvancementDefinition } from "./features/advancement/state.ts";
 export { readAdvancementCommand } from "./features/advancement/command.ts";
