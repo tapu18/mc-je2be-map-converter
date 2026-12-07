@@ -1,0 +1,19 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "lc": {
+        "#after_comment": 2,
+        "#plain": 3,
+        "#macro": 7
+      }
+    },
+    "storage": {
+      "lc:out": {
+        "macro": "V x",
+        "plain": "a  b",
+        "dollar": "a$(v)"
+      }
+    }
+  }
+}
