@@ -28,7 +28,8 @@ registerAdvancementTriggers(() => session);
 registerSignClicks(() => session);
 world.afterEvents.worldLoad.subscribe(() => {
   initialize(data.objectives, data.entities, storage).then(state => {
-    loadDatapacks(state, datapacks);
+    // Like Java, a tag naming an unloaded function is skipped; the rest of the world still starts (#630).
+    for (const {id, missing} of loadDatapacks(state, datapacks).skippedTags) console.warn(`[je2be] function tag #${id} skipped: missing ${missing.join(", ")}`);
     chains = loadChains(data.chains);
     const commands = new Map(data.nativeCommands);
     const runtime = new RuntimeSession(state, source => {

@@ -11,7 +11,26 @@ it("resolves ordered overrides, nested tags and optional references", () => {
   expect(state.functionTags.get("minecraft:tick")).toEqual(["demo:a", "demo:b"]);
 });
 
-it("rejects missing required references and cycles", () => {
-  expect(() => loadDatapacks(new RuntimeState(), {schemaVersion: 1, packs: [{functions: {}, tags: {"x:t": {values: ["x:missing"]}}}]})).toThrow("missing function");
+// Java 26.3 and 1.20.4 drop only the tags that name an unloaded function, and the tags that name those tags
+// (packages/bridge/src/function-tag-missing.java.json, #630).
+it("skips tags with missing required references and keeps the others", () => {
+  const state = new RuntimeState();
+  const result = loadDatapacks(state, {schemaVersion: 1, packs: [{functions: {"x:a": [], "x:b": []}, tags: {
+    "minecraft:load": {values: ["x:a", "x:missing"]},
+    "x:clean": {values: ["x:b"]},
+    "x:nested": {values: ["#minecraft:load", "x:b"]},
+    "x:optional": {values: ["x:a", {id: "x:missing", required: false}, {id: "#x:none", required: false}]},
+    "x:tag": {values: ["#x:none"]},
+  }}]});
+  expect(result.skippedTags).toEqual([
+    {id: "minecraft:load", missing: ["x:missing"]},
+    {id: "x:nested", missing: ["#minecraft:load"]},
+    {id: "x:tag", missing: ["#x:none"]},
+  ]);
+  expect([...state.functionTags]).toEqual([["x:clean", ["x:b"]], ["x:optional", ["x:a"]]]);
+  expect([...state.functions.keys()]).toEqual(["x:a", "x:b"]);
+});
+
+it("rejects cycles", () => {
   expect(() => loadDatapacks(new RuntimeState(), {schemaVersion: 1, packs: [{functions: {}, tags: {"x:t": {values: ["#x:t"]}}}]})).toThrow("cyclic");
 });

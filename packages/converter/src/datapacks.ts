@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import AdmZip from "adm-zip";
-import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
+import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
@@ -23,6 +23,10 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   const candidates = new Map<string, Map<string, string | null>>();
   /** Block IDs named outside macro holes; their rows ship with the runtime (#692). */
   const macroBlocks = new Set<string>();
+  /** Whether the top-most definition of each function converted. Java uses only that definition (#630). */
+  const functionStatus = new Map<string, boolean>();
+  /** Tag file of each pack, for diagnostics. */
+  const tagPaths = new Map<string, Map<string, string>>();
   for (const entry of context.packOrder) if ("builtin" in entry && entry.builtin !== "vanilla") diagnostics.push({ pack: entry.builtin, path: "", reason: "builtin pack not bundled" });
   for (const path of context.datapacks) {
     const name = basename(path);
@@ -113,7 +117,13 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
         if (grammar && match[2]!.replace("tags/", "") !== grammar.source.functionDirectory) { omitted.add(match[2]!); continue; }
         const id = `${match[1]}:${match[3]}`;
         if (match[2]!.startsWith("tags/")) {
-          try { pack.tags[id] = JSON.parse(bytes.toString("utf8")); } catch { diagnostics.push({ pack: name, path: key, reason: "invalid tag JSON" }); }
+          let tag: unknown;
+          try { tag = JSON.parse(bytes.toString("utf8")); } catch { diagnostics.push({ pack: name, path: key, reason: "invalid tag JSON" }); continue; }
+          // The runtime rejects malformed tags; ship only tags it can read.
+          try { mergeFunctionTags(new Map(), {[id]: tag}); } catch (error) { diagnostics.push({ pack: name, path: key, reason: "invalid tag JSON", error: String(error) }); continue; }
+          pack.tags[id] = tag;
+          if (!tagPaths.has(name)) tagPaths.set(name, new Map());
+          tagPaths.get(name)!.set(id, key);
         } else if (parser && grammar) {
           const lines: string[] = [];
           const lecterns: Parameters<LecternStructures["add"]>[0][] = [];
@@ -208,6 +218,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               nativeLines.push({ line, path: `${key}:${index + 1}`, start: indent + (nodes[0]?.start ?? 0), end: indent + (nodes.at(-1)?.end ?? line.length) });
             }
           }
+          functionStatus.set(id, valid);
           if (valid) {
             pack.functions[id] = lines;
             for (const book of lecterns) rewrite?.lecterns?.add(book);
@@ -225,7 +236,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               nativeCommands.set(line, nativeCommands.has(line) && nativeCommands.get(line) !== candidate ? null : candidate);
             }
           }
-        } else diagnostics.push({ pack: name, path: key, reason: "grammar unavailable" });
+        } else { diagnostics.push({ pack: name, path: key, reason: "grammar unavailable" }); functionStatus.set(id, false); }
       } else if (key.startsWith("data/")) {
         const parts = key.split("/");
         if (parts.length >= 4) omitted.add(parts[2]!);
@@ -233,6 +244,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     }
     packs.push(pack);
   }
+  diagnostics.push(...settleFunctionTags(packs, functionStatus, tagPaths));
   const definitions = new Map(packs.flatMap(pack => Object.entries(pack.predicates ?? {})));
   for (const [id, definition] of definitions) {
     const own = new Set(predicateProblems(definition));
@@ -270,4 +282,48 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks, rewrite.mappings, loadBlockDefaults(rewrite.blocksJson)) } : {}),
     report: { functions: packs.reduce((n, p) => n + Object.keys(p.functions).length, 0), omitted: [...omitted].sort(), nativeLines, diagnostics },
   };
+}
+
+type Diagnostic = { pack: string; path: string; reason: string; error?: string };
+
+/**
+ * Keep function tags from stopping the whole runtime (#630). Java loads a tag only when every required entry
+ * is loaded, and other tags still load (`packages/bridge/src/function-tag-missing.java.json`).
+ * - A function Java loads but the converter omitted: its tag entries become optional, so the tag runs the rest.
+ * - A function or tag Java does not load either: the runtime skips the tag as Java does. Both are reported.
+ */
+function settleFunctionTags(packs: { name: string; functions: Record<string, string[]>; tags: Record<string, unknown> }[], status: ReadonlyMap<string, boolean>, paths: ReadonlyMap<string, ReadonlyMap<string, string>>): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  const omitted = new Set([...status].filter(([, ok]) => !ok).map(([id]) => id));
+  // An earlier pack's copy must not stand in for the top-most definition that failed.
+  for (const pack of packs) for (const id of omitted) delete pack.functions[id];
+  const merged = new Map<string, FunctionTagEntry[]>();
+  for (const pack of packs) {
+    for (const [id, raw] of Object.entries(pack.tags)) {
+      const tag = raw as { replace?: boolean; values: unknown[] };
+      const dropped: string[] = [];
+      const values = tag.values.map(value => {
+        const entry = readFunctionTagEntry(value)!;
+        if (!entry.required || entry.id.startsWith("#") || !omitted.has(entry.id)) return value;
+        dropped.push(entry.id);
+        return { id: entry.id, required: false };
+      });
+      if (dropped.length) {
+        pack.tags[id] = { ...tag, values };
+        diagnostics.push({ pack: pack.name, path: paths.get(pack.name)?.get(id) ?? id, reason: "function tag entry omitted",
+          error: `変換から除外した関数をタグ #${id} から外した。Java では呼ばれるが、変換後はタグの残りだけを呼ぶ: ${dropped.join(", ")}` });
+      }
+    }
+    mergeFunctionTags(merged, pack.tags);
+  }
+  const functions = new Set(packs.flatMap(pack => Object.keys(pack.functions)));
+  let skipped: ReturnType<typeof resolveFunctionTags>["skipped"];
+  try { skipped = resolveFunctionTags(merged, id => functions.has(id)).skipped; }
+  catch (error) { return [...diagnostics, { pack: "", path: "", reason: "function tag cycle", error: String(error) }]; }
+  for (const { id, missing } of skipped) {
+    const pack = packs.findLast(p => id in p.tags)!;
+    diagnostics.push({ pack: pack.name, path: paths.get(pack.name)?.get(id) ?? id, reason: "function tag not loaded",
+      error: `Java と同じく、読み込まれない関数・タグを必須で参照するタグ #${id} を読み込まない: ${missing.join(", ")}` });
+  }
+  return diagnostics;
 }
