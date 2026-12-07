@@ -112,7 +112,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   mkdirSync(join(dir, "entities"), {recursive: true});
   cpSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), join(dir, "entities", "marker.json"));
   cpSync(new URL("../../runtime-host/pack/entities/armor_stand.json", import.meta.url), join(dir, "entities", "armor_stand.json"));
-  writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition([entities.map(e => e.interactionNbt), chains, datapackData])));
+  writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition({placed: entities.map(e => e.interactionNbt), commands: [chains, datapackData]})));
   for (const kind of displayTypes) {
     const definition = JSON.parse(readFileSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), "utf8"));
     definition["minecraft:entity"].description.identifier = `je2be:${kind}`;
