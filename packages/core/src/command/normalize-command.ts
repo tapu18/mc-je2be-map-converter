@@ -8,6 +8,7 @@ import { normalize1_21_11Worldborder } from "./normalize-1-21-11.ts";
 import { normalize26_1Time } from "./normalize-26-1.ts";
 import { normalize26_2TeamColor } from "./normalize-26-2.ts";
 import { normalize26_3DataArgumentNames } from "./normalize-26-3.ts";
+import { normalize26_3DisplayBlockState } from "./normalize-26-3-display.ts";
 import { normalize26_3Schedule } from "./normalize-schedule-26-3.ts";
 import type { CommandIR } from "./parser.ts";
 
@@ -28,7 +29,10 @@ const boundaries: readonly {
   { from: "1.21.10", to: "1.21.11", apply: normalize1_21_11Worldborder },
   { from: "1.21.11", to: "26.1", apply: normalize26_1Time },
   { from: "26.1", to: "26.2", apply: normalize26_2TeamColor },
-  { from: "26.2", to: "26.3", apply: ir => normalize26_3Schedule(normalize26_3DataArgumentNames(ir)) },
+  { from: "26.2", to: "26.3", apply: ir => {
+    const display = normalize26_3DisplayBlockState(ir);
+    return display.ok ? normalize26_3Schedule(normalize26_3DataArgumentNames(display.ir)) : display;
+  } },
 ];
 
 export function isEarlierJavaRelease(version: string, boundary: string): boolean {

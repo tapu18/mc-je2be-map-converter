@@ -1,0 +1,73 @@
+{
+  "java": "26.2",
+  "state": {
+    "scores": {
+      "ok": {
+        "mixed_matrix": 1,
+        "mixed_lists": 1
+      }
+    },
+    "storage": {
+      "probe:display": {
+        "mixed_matrix": {
+          "block_state": {
+            "Name": "minecraft:air"
+          },
+          "transformation": {
+            "left_rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "translation": [
+              1,
+              2,
+              3
+            ],
+            "right_rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              2,
+              2,
+              2
+            ]
+          }
+        },
+        "mixed_lists": {
+          "block_state": {
+            "Name": "minecraft:stone"
+          },
+          "transformation": {
+            "left_rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "translation": [
+              0,
+              0.5,
+              1
+            ],
+            "right_rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              2,
+              1
+            ]
+          }
+        }
+      }
+    }
+  }
+}

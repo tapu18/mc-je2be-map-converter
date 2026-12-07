@@ -1,0 +1,35 @@
+{
+  "description": "#782: Java 1.21.5+ の型が混ざった数値リスト（要素が {\"\": 数値} で包まれる）の変形を版ごとに Java で記録し、prepareDisplay の正規化と照合する。1.21.4 以前は SNBT として受け付けない",
+  "setup": [
+    "scoreboard objectives add ok dummy"
+  ],
+  "actions": [
+    {
+      "run": "execute store result score mixed_lists ok run summon block_display 16 -50 8 {Tags:[\"mixed_lists\"],block_state:{Name:\"minecraft:stone\"},transformation:{translation:[0,0.5f,1d],left_rotation:[0,0f,0f,1f],scale:[1f,2d,1f],right_rotation:[0f,0f,0f,1]}}"
+    },
+    {
+      "run": "data modify storage probe:display mixed_lists.block_state set from entity @e[tag=mixed_lists,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:display mixed_lists.transformation set from entity @e[tag=mixed_lists,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score mixed_matrix ok run summon block_display 16 -50 8 {Tags:[\"mixed_matrix\"],transformation:[2,0f,0f,1d,0f,2f,0f,2f,0f,0f,2f,3f,0f,0f,0f,1]}"
+    },
+    {
+      "run": "data modify storage probe:display mixed_matrix.block_state set from entity @e[tag=mixed_matrix,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:display mixed_matrix.transformation set from entity @e[tag=mixed_matrix,limit=1] transformation"
+    }
+  ],
+  "bedrockPending": "prepareDisplay の正規化をデータテスト（runtime-display.data.test.ts）で版別の Java 記録と照合する。BE での召喚は convert/display-summon で確かめる",
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "storage": [
+      "probe:display"
+    ]
+  }
+}
