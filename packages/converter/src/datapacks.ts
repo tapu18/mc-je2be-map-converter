@@ -1,11 +1,11 @@
-import { lstatSync, readFileSync, readdirSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import AdmZip from "adm-zip";
 import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
+import { readDatapackDirectory, readDatapackZip } from "./zip.ts";
 
 import type { LecternStructures } from "./lectern-structures.ts";
 
@@ -30,23 +30,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   for (const entry of context.packOrder) if ("builtin" in entry && entry.builtin !== "vanilla") diagnostics.push({ pack: entry.builtin, path: "", reason: "builtin pack not bundled" });
   for (const path of context.datapacks) {
     const name = basename(path);
-    const entries = new Map<string, Buffer>();
-    if (lstatSync(path).isDirectory()) {
-      const walk = (dir: string, prefix = "") => {
-        for (const entry of readdirSync(dir, { withFileTypes: true })) {
-          const key = prefix + entry.name;
-          if (entry.isSymbolicLink()) throw new Error(`datapack symlink: ${key}`);
-          if (entry.isDirectory()) walk(join(dir, entry.name), key + "/");
-          else if (entry.isFile()) entries.set(key, readFileSync(join(dir, entry.name)));
-        }
-      };
-      walk(path);
-    } else {
-      for (const entry of new AdmZip(path).getEntries()) if (!entry.isDirectory) {
-        if (entries.has(entry.entryName)) throw new Error(`duplicate datapack entry: ${entry.entryName}`);
-        entries.set(entry.entryName, entry.getData());
-      }
-    }
+    const entries = lstatSync(path).isDirectory() ? readDatapackDirectory(path) : readDatapackZip(path);
     let metadata: unknown;
     try { metadata = JSON.parse(entries.get("pack.mcmeta")?.toString("utf8") ?? ""); } catch { metadata = undefined; }
     if (metadata && typeof metadata === "object" && "overlays" in metadata) {

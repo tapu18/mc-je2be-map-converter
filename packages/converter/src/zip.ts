@@ -8,10 +8,16 @@ import { crc32, inflateRawSync } from "node:zlib";
 export const ZIP_MAX_FILES = 10_000;
 export const ZIP_MAX_BYTES = 256 * 1024 * 1024;
 
-export function extractDatapackZip(source: string, destination: string): void {
+type ZipEntry = { name: string; directory: boolean; data: Buffer };
+
+/**
+ * Read every entry of a ZIP data pack into memory after checking the archive as a whole:
+ * archive and declared expanded size, entry count, paths, file types, encryption, compression method,
+ * and for each file the real inflated size (bounded by the declared one) and CRC32.
+ */
+function readZipEntries(source: string): ZipEntry[] {
   if (statSync(source).size > ZIP_MAX_BYTES) throw new Error("ZIP compressed size limit exceeded");
-  const archive = new AdmZip(source);
-  const entries = archive.getEntries();
+  const entries = new AdmZip(source).getEntries();
   if (entries.length > ZIP_MAX_FILES) throw new Error("ZIP file count limit exceeded");
   let total = 0;
   const seen = new Set<string>();
@@ -28,16 +34,52 @@ export function extractDatapackZip(source: string, destination: string): void {
     if (total > ZIP_MAX_BYTES) throw new Error("ZIP expanded size limit exceeded");
     if ((entry.header.flags & 1) || ![0, 8].includes(entry.header.method)) throw new Error("unsupported ZIP entry");
   }
+  return entries.map(entry => {
+    const name = entry.entryName.replace(/\/$/, "");
+    if (entry.isDirectory) return { name, directory: true, data: Buffer.alloc(0) };
+    const compressed = entry.getCompressedData();
+    // A forged small size cannot make inflation exceed it: the output stops one byte past and fails the size check.
+    const data = entry.header.method === 0 ? compressed : inflateRawSync(compressed, { maxOutputLength: Math.max(1, entry.header.size + 1) });
+    if (data.length !== entry.header.size || crc32(data) !== entry.header.crc) throw new Error("invalid ZIP entry size or checksum");
+    return { name, directory: false, data };
+  });
+}
+
+/** Files of a ZIP data pack by path, with the checks of `readZipEntries`. */
+export function readDatapackZip(source: string): Map<string, Buffer> {
+  return new Map(readZipEntries(source).filter(entry => !entry.directory).map(entry => [entry.name, entry.data]));
+}
+
+/** Files of a folder data pack by path, under the same file count and total size limits as ZIPs. Links are rejected. */
+export function readDatapackDirectory(source: string): Map<string, Buffer> {
+  const files = new Map<string, Buffer>();
+  let count = 0, total = 0;
+  const walk = (dir: string, prefix: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const key = prefix + entry.name, path = join(dir, entry.name);
+      if (++count > ZIP_MAX_FILES) throw new Error("datapack file count limit exceeded");
+      if (entry.isSymbolicLink()) throw new Error(`datapack symlink: ${key}`);
+      if (entry.isDirectory()) walk(path, key + "/");
+      else if (entry.isFile()) {
+        total += lstatSync(path).size;
+        if (total > ZIP_MAX_BYTES) throw new Error("datapack size limit exceeded");
+        files.set(key, readFileSync(path));
+      }
+    }
+  };
+  walk(source, "");
+  return files;
+}
+
+export function extractDatapackZip(source: string, destination: string): void {
+  const entries = readZipEntries(source);
   mkdirSync(destination); // exclusive: never alter an existing destination
   try {
     for (const entry of entries) {
-      const target = join(destination, ...entry.entryName.replace(/\/$/, "").split("/"));
-      if (entry.isDirectory) { mkdirSync(target, { recursive: true }); continue; }
-      const compressed = entry.getCompressedData();
-      const data = entry.header.method === 0 ? compressed : inflateRawSync(compressed, { maxOutputLength: Math.max(1, entry.header.size + 1) });
-      if (data.length !== entry.header.size || crc32(data) !== entry.header.crc) throw new Error("invalid ZIP entry size or checksum");
+      const target = join(destination, ...entry.name.split("/"));
+      if (entry.directory) { mkdirSync(target, { recursive: true }); continue; }
       mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, entry.entryName.endsWith(".mcfunction") ? "# je2be: validation-only function placeholder\n" : data, { flag: "wx" });
+      writeFileSync(target, entry.name.endsWith(".mcfunction") ? "# je2be: validation-only function placeholder\n" : entry.data, { flag: "wx" });
     }
   } catch (error) { rmSync(destination, { recursive: true, force: true }); throw error; }
 }

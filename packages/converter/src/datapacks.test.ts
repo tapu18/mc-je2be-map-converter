@@ -1,12 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
+import { zipSync } from "fflate";
 import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
 import { classifyReason } from "./convert-report.ts";
+import { ZIP_MAX_BYTES, ZIP_MAX_FILES } from "./zip.ts";
 
 vi.mock("@je2be/core", async (importOriginal) => {
   const core = await importOriginal<typeof import("@je2be/core")>();
@@ -392,4 +394,81 @@ it("reports function tags that name omitted or missing functions and keeps the r
   } finally {
     rmSync(world, { recursive: true, force: true });
   }
+});
+
+describe("unsafe data packs are rejected before they reach the conversion (#633)", () => {
+  const mcmeta = Buffer.from(JSON.stringify({ pack: { pack_format: 42 } }));
+  /** A world whose only enabled pack is `pack.zip` with these bytes, or a folder `pack` filled by `fill`. */
+  function zipWorld(bytes: Uint8Array | ((path: string) => void)): string {
+    const world = mkdtempSync(join(tmpdir(), "je2be-unsafe-"));
+    const name = typeof bytes === "function" ? "pack" : "pack.zip";
+    writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: compound([["Data", compound([["DataVersion", { type: "int", value: 1 }], ["DataPacks", compound([["Enabled", strings([`file/${name}`])], ["Disabled", strings([])]])]])]]) }, "java")));
+    mkdirSync(join(world, "datapacks"));
+    const path = join(world, "datapacks", name);
+    if (typeof bytes === "function") { mkdirSync(path); bytes(path); } else writeFileSync(path, bytes);
+    return world;
+  }
+  /** Offset of the first central directory header. */
+  const central = (bytes: Uint8Array) => Buffer.from(bytes).indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  function expectRejected(bytes: Uint8Array | ((path: string) => void), message: RegExp): void {
+    const world = zipWorld(bytes);
+    try { expect(() => collectDatapacks(world)).toThrow(message); } finally { rmSync(world, { recursive: true, force: true }); }
+  }
+
+  it("still reads a valid ZIP pack", () => {
+    const world = zipWorld(zipSync({ "pack.mcmeta": mcmeta, "data/demo/function/a.mcfunction": Buffer.from("say\n") }));
+    try { expect(collectDatapacks(world).packs[0]!.functions).toEqual({ "demo:a": [expect.any(String)] }); }
+    finally { rmSync(world, { recursive: true, force: true }); }
+  });
+
+  it("rejects an archive larger than the limit without reading it", () => {
+    expectRejected(path => { rmSync(path, { recursive: true }); writeFileSync(path, ""); truncateSync(path, ZIP_MAX_BYTES + 1); }, /compressed size limit/);
+  });
+
+  it("rejects a declared expanded size over the limit", () => {
+    const bytes = zipSync({ "pack.mcmeta": mcmeta, "data/a": Buffer.from("a".repeat(1000)) });
+    new DataView(bytes.buffer).setUint32(central(bytes) + 24, ZIP_MAX_BYTES + 1, true);
+    expectRejected(bytes, /expanded size limit/);
+  });
+
+  it("stops inflating a bomb whose header claims a small size", () => {
+    const bytes = zipSync({ "data/a": Buffer.alloc(1024 * 1024) }, { level: 9 });
+    new DataView(bytes.buffer).setUint32(central(bytes) + 24, 16, true);
+    // Inflation stops at the declared size + 1 instead of expanding the whole entry.
+    expectRejected(bytes, /Cannot create a Buffer larger than 17 bytes/);
+  });
+
+  it("rejects more entries than the limit", () => {
+    const files: Record<string, Uint8Array> = {};
+    for (let i = 0; i <= ZIP_MAX_FILES; i++) files[`data/${i}`] = new Uint8Array();
+    expectRejected(zipSync(files), /count limit/);
+  });
+
+  it.each(["../outside", "/absolute", "data/../../outside", "data\\evil", "C:/evil", "link"])("rejects the unsafe entry %s", name => {
+    const bytes = zipSync({ [name]: Buffer.from("target") });
+    if (name === "link") new DataView(bytes.buffer).setUint32(central(bytes) + 38, 0o120777 << 16, true);
+    expectRejected(bytes, /unsafe ZIP entry/);
+  });
+
+  it("rejects encrypted and unsupported compression entries", () => {
+    const encrypted = zipSync({ "data/a": Buffer.from("x") });
+    const view = new DataView(encrypted.buffer);
+    view.setUint16(central(encrypted) + 8, view.getUint16(central(encrypted) + 8, true) | 1, true);
+    expectRejected(encrypted, /unsupported ZIP entry/);
+    const method = zipSync({ "data/a": Buffer.from("x") });
+    new DataView(method.buffer).setUint16(central(method) + 10, 12, true);
+    expectRejected(method, /unsupported ZIP entry/);
+  });
+
+  it("rejects an entry whose CRC32 does not match", () => {
+    const bytes = zipSync({ "pack.mcmeta": mcmeta });
+    const view = new DataView(bytes.buffer);
+    view.setUint32(central(bytes) + 16, view.getUint32(central(bytes) + 16, true) ^ 1, true);
+    expectRejected(bytes, /size or checksum/);
+  });
+
+  it("applies the same file count and size limits to folder packs", () => {
+    expectRejected(path => { for (let i = 0; i <= ZIP_MAX_FILES; i++) writeFileSync(join(path, String(i)), ""); }, /file count limit/);
+    expectRejected(path => { writeFileSync(join(path, "big"), ""); truncateSync(join(path, "big"), ZIP_MAX_BYTES + 1); }, /size limit/);
+  });
 });
