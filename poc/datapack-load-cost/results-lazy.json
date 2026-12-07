@@ -1,0 +1,636 @@
+{
+  "date": "2026-12-07T16:24:17.115Z",
+  "environment": {
+    "bedrock": "1.26.66.1",
+    "scriptApi": "2.11.0",
+    "node": "v24.13.1",
+    "os": "linux 5.15.167.4-microsoft-standard-WSL2",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400 @ 2.60GHz",
+    "logicalCpus": 12,
+    "memoryBytes": 8243036160,
+    "revision": "ba53435f8d70e17b9078c3837ad35cf01736193f"
+  },
+  "method": {
+    "linesPerFunction": "max(12, ceil(lines / 9000))",
+    "mix": [
+      "scoreboard players operation #value bench += #one bench",
+      "execute as @a[scores={bench=1..}] at @s if block ~ ~-1 ~ minecraft:stone run scoreboard players add @s bench 1",
+      "data modify storage bench:state value set value {a:1,b:[1,2,3],c:\"text\"}",
+      "tellraw @a [{\"text\":\"Hello \",\"color\":\"gold\"},{\"score\":{\"name\":\"@s\",\"objective\":\"bench\"}},{\"text\":\" points\",\"bold\":true}]",
+      "execute if score #gate bench matches 1 run function bench:f0",
+      "setblock 20 -59 0 minecraft:gold_block"
+    ],
+    "timerResolutionMs": 1,
+    "watchdog": "BDS defaults (hang 10000 ms, memory warning 100 MB, memory limit 250 MB)"
+  },
+  "sizes": [
+    {
+      "lines": 0,
+      "functions": 2,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 2287,
+        "data.js": 217,
+        "main.js": 485933
+      },
+      "convertedLines": 2,
+      "nodeLoadMs": 0.415407999999843,
+      "nodeDecodeAllMs": 0.5651459999999133,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 1641,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 590,
+          "loadDatapacksMs": 0,
+          "loadedFunctions": 2,
+          "worldLoadToFirstTickMs": 48,
+          "launchToFirstTickMs": 2288,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 410984448,
+            "peakRssBytes": 410984448
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 400,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 692,
+          "loadDatapacksMs": 0,
+          "loadedFunctions": 2,
+          "worldLoadToFirstTickMs": 48,
+          "launchToFirstTickMs": 1151,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 411930624,
+            "peakRssBytes": 411930624
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 385,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 684,
+          "loadDatapacksMs": 0,
+          "loadedFunctions": 2,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1127,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 411561984,
+            "peakRssBytes": 411561984
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 1000,
+      "functions": 86,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 1640815,
+        "data.js": 589,
+        "main.js": 485933
+      },
+      "convertedLines": 1002,
+      "nodeLoadMs": 2.3469920000006823,
+      "nodeDecodeAllMs": 55.01797400000032,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 434,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 648,
+          "loadDatapacksMs": 1,
+          "loadedFunctions": 86,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1140,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 411881472,
+            "peakRssBytes": 411881472
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 423,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 647,
+          "loadDatapacksMs": 0,
+          "loadedFunctions": 86,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1130,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 412020736,
+            "peakRssBytes": 412020736
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 405,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 705,
+          "loadDatapacksMs": 0,
+          "loadedFunctions": 86,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 1169,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 414367744,
+            "peakRssBytes": 414367744
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 3000,
+      "functions": 252,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 4914927,
+        "data.js": 589,
+        "main.js": 485933
+      },
+      "convertedLines": 3002,
+      "nodeLoadMs": 6.4331659999988915,
+      "nodeDecodeAllMs": 150.9753700000001,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 468,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 695,
+          "loadDatapacksMs": 0,
+          "loadedFunctions": 252,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1222,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 410812416,
+            "peakRssBytes": 410812416
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 450,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 589,
+          "loadDatapacksMs": 1,
+          "loadedFunctions": 252,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 1098,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 410517504,
+            "peakRssBytes": 410517504
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 464,
+          "datapacksEvaluateMs": 0,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 674,
+          "loadDatapacksMs": 0,
+          "loadedFunctions": 252,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1197,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 408662016,
+            "peakRssBytes": 408662016
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 10000,
+      "functions": 836,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 16379049,
+        "data.js": 589,
+        "main.js": 485933
+      },
+      "convertedLines": 10002,
+      "nodeLoadMs": 16.073950999998488,
+      "nodeDecodeAllMs": 467.0232079999987,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 644,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 612,
+          "loadDatapacksMs": 1,
+          "loadedFunctions": 836,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 1317,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 412225536,
+            "peakRssBytes": 412225536
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 612,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 691,
+          "loadDatapacksMs": 0,
+          "loadedFunctions": 836,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1362,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 415309824,
+            "peakRssBytes": 415309824
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 658,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 12,
+          "mainToWorldLoadMs": 684,
+          "loadDatapacksMs": 1,
+          "loadedFunctions": 836,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1404,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 411410432,
+            "peakRssBytes": 411410432
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 13000,
+      "functions": 1086,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 21291883,
+        "data.js": 589,
+        "main.js": 485933
+      },
+      "convertedLines": 13002,
+      "nodeLoadMs": 32.503633000000264,
+      "nodeDecodeAllMs": 541.7961859999996,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 754,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 669,
+          "loadDatapacksMs": 1,
+          "loadedFunctions": 1086,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1484,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 411402240,
+            "peakRssBytes": 411402240
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 686,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 12,
+          "mainToWorldLoadMs": 798,
+          "loadDatapacksMs": 2,
+          "loadedFunctions": 1086,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1546,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 413331456,
+            "peakRssBytes": 413331456
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 758,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 624,
+          "loadDatapacksMs": 1,
+          "loadedFunctions": 1086,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1442,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 411758592,
+            "peakRssBytes": 411758592
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 20000,
+      "functions": 1669,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 32755472,
+        "data.js": 589,
+        "main.js": 485933
+      },
+      "convertedLines": 20002,
+      "nodeLoadMs": 37.914191000003484,
+      "nodeDecodeAllMs": 828.8635109999959,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 885,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 654,
+          "loadDatapacksMs": 2,
+          "loadedFunctions": 1669,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 1601,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 414584832,
+            "peakRssBytes": 414584832
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 885,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 660,
+          "loadDatapacksMs": 1,
+          "loadedFunctions": 1669,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 1606,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 409735168,
+            "peakRssBytes": 409735168
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 849,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 597,
+          "loadDatapacksMs": 2,
+          "loadedFunctions": 1669,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1505,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 411865088,
+            "peakRssBytes": 411865088
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 25000,
+      "functions": 2086,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 40943883,
+        "data.js": 589,
+        "main.js": 485933
+      },
+      "convertedLines": 25002,
+      "nodeLoadMs": 44.85975699999835,
+      "nodeDecodeAllMs": 1062.1083939999953,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 1032,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 622,
+          "loadDatapacksMs": 3,
+          "loadedFunctions": 2086,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 1715,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 413290496,
+            "peakRssBytes": 413290496
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 941,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 12,
+          "mainToWorldLoadMs": 641,
+          "loadDatapacksMs": 2,
+          "loadedFunctions": 2086,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 1645,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 414752768,
+            "peakRssBytes": 414752768
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 1029,
+          "datapacksEvaluateMs": 2,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 646,
+          "loadDatapacksMs": 2,
+          "loadedFunctions": 2086,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1737,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 413855744,
+            "peakRssBytes": 413855744
+          },
+          "warnings": []
+        }
+      ]
+    },
+    {
+      "lines": 30000,
+      "functions": 2502,
+      "linesPerFunction": 12,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 49131177,
+        "data.js": 589,
+        "main.js": 485933
+      },
+      "convertedLines": 30002,
+      "nodeLoadMs": 51.164011000000755,
+      "nodeDecodeAllMs": 1274.0265849999996,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 1125,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 576,
+          "loadDatapacksMs": 3,
+          "loadedFunctions": 2502,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 1761,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 413319168,
+            "peakRssBytes": 413319168
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 1138,
+          "datapacksEvaluateMs": 1,
+          "mainEvaluateMs": 9,
+          "mainToWorldLoadMs": 624,
+          "loadDatapacksMs": 2,
+          "loadedFunctions": 2502,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1821,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 413544448,
+            "peakRssBytes": 413544448
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 1135,
+          "datapacksEvaluateMs": 2,
+          "mainEvaluateMs": 12,
+          "mainToWorldLoadMs": 626,
+          "loadDatapacksMs": 2,
+          "loadedFunctions": 2502,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 1824,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 413208576,
+            "peakRssBytes": 413208576
+          },
+          "warnings": []
+        }
+      ]
+    }
+  ]
+}
