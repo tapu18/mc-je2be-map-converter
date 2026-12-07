@@ -68,7 +68,8 @@ const scoreBlindHost: ReadonlySet<string> = new Set([
 
 /**
  * BE commands that cannot change a scoreboard value or remove a score holder synchronously (#770): block writes, sounds,
- * particles, messages and tags, optionally behind `execute` without `store`, and `execute` conditions without `run`.
+ * particles, messages, tags and gamerule queries, optionally behind `execute` without `store`, and `execute` conditions
+ * without `run`. The converter's native block conditions run `gamerule commandblockoutput` as a query.
  * A BE function or any other command may.
  */
 export function scoreBlindNative(command: string): boolean {
@@ -78,7 +79,7 @@ export function scoreBlindNative(command: string): boolean {
   return at < 0 || scoreBlindRun(command.slice(at + 5));
 }
 function scoreBlindRun(run: string): boolean {
-  return /^(?:setblock|fill|clone|particle|playsound|stopsound|say|tellraw|titleraw|title|tag)\s/.test(run);
+  return /^(?:setblock|fill|clone|particle|playsound|stopsound|say|tellraw|titleraw|title|tag)\s|^gamerule \S+$/.test(run);
 }
 
 /**

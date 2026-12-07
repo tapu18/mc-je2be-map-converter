@@ -130,10 +130,11 @@ it("tick の中では、BE を読んだ後はスコアを変えうる操作が�
 
 it("スコアを変えない BE コマンドだけを score-blind とみなす (#770)", () => {
   for (const command of ["setblock 1 2 3 stone", "execute as @a at @s run particle minecraft:heart ~ ~ ~", "tag @e[scores={x=1}] add y", "tellraw @a {\"rawtext\":[]}",
-    "execute if block 1 2 3 stone", "execute as @a"]) {
+    "execute if block 1 2 3 stone", "execute as @a",
+    "execute if block 1 2 3 stone run gamerule commandblockoutput"]) {
     expect(scoreBlindNative(command), command).toBe(true);
   }
-  for (const command of ["scoreboard players set a x 1", "execute store result score a x run setblock 1 2 3 stone", "execute as @a run execute as @s run kill @s", "function foo", "kill @e", "summon pig"]) {
+  for (const command of ["scoreboard players set a x 1", "execute store result score a x run setblock 1 2 3 stone", "execute as @a run execute as @s run kill @s", "function foo", "kill @e", "summon pig", "gamerule commandblockoutput false"]) {
     expect(scoreBlindNative(command), command).toBe(false);
   }
 });
