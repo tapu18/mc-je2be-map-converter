@@ -21,7 +21,7 @@ function javaTrim(text: string): string {
 
 /**
  * Split .mcfunction text into logical lines the way Java 1.20.2+ does (#623,
- * docs/findings/05-コマンドの意味の違い/623-mcfunction-line-continuation.md):
+ * docs/findings/09-コマンドの文法-Java-26-3/623-mcfunction-line-continuation.md):
  * each physical line is trimmed; while the joined text ends with `\`, that backslash is removed and the next
  * trimmed physical line is appended. Comment and empty lines inside a continuation are appended as text, and
  * an empty line ends the continuation. A continuation on the last line fails the whole function.
