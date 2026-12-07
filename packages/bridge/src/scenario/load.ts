@@ -52,6 +52,10 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
         if (typeof s.bedrockPending !== "string" || !s.bedrockPending.trim() || s.bedrock || s.play || s.knownDiffs) {
           throw new Error(`${s.id}: bedrockPending には理由が必要。bedrock、play、knownDiffs との併用はできない`);
         }
+        // A reason without an owner outlives the work it names and hides the missing BE comparison (#584).
+        if (!/#\d+/.test(s.bedrockPending)) {
+          throw new Error(`${s.id}: bedrockPending の理由には受け持ちの Issue 番号（#数字）を書く`);
+        }
       } else if (s.observe.storage || (s.datapack && !s.play)) {
         // play は変換後の BE をそのまま動かすので、データパックはランタイムで動く。BE の観測はスコアとブロックだけ（#375）
         throw new Error(`${s.id}: observe.storage には bedrockPending か bedrockRuntime、play のない datapack には bedrockPending が必要`);
