@@ -86,10 +86,11 @@ it("collects enabled folder and zip functions and tags in saved order and report
     writeFileSync(blocksJson, "{}");
     const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: []});
     expect(collectDatapacks(world, {mappings, blocksJson}).nativeCommands).toEqual([["say", "say"]]);
+    // Java reads the pack with the world's version whatever pack.mcmeta declares (#629).
     writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { pack_format: 999 } }));
     const unknown = collectDatapacks(world);
-    expect(unknown.packs[0]!.functions).toEqual({});
-    expect(unknown.report.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ pack: "one", path: "pack.mcmeta", reason: "unavailable" }), expect.objectContaining({ pack: "one", path: "data/demo/function/a.mcfunction", reason: "grammar unavailable" })]));
+    expect(unknown.packs[0]).toMatchObject({ grammar: "test", functions: { "demo:a": [expect.any(String)] } });
+    expect(unknown.report.diagnostics.filter(d => d.path === "pack.mcmeta")).toEqual([]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
@@ -129,10 +130,13 @@ it("selects 1.20.4 for a saved world and its legacy data pack", () => {
 const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: []});
 const strings = (values: string[]): NbtTag => ({ type: "list", elementType: "string", value: values.map(value => ({ type: "string", value })) });
 const compound = (entries: [string, NbtTag][]): NbtTag & { type: "compound" } => ({ type: "compound", value: new Map(entries) });
-/** A world with enabled folder packs: name → [pack_format, function directory, files]. */
-function packWorld(packs: [string, number, string, Record<string, string>][]): string {
+/**
+ * A world with enabled folder packs: name → [pack_format, function directory, files]. Without a DataVersion
+ * each pack's grammar falls back to its own pack_format (#629).
+ */
+function packWorld(packs: [string, number, string, Record<string, string>][], dataVersion: number | null = 1): string {
   const world = mkdtempSync(join(tmpdir(), "je2be-native-"));
-  writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: compound([["Data", compound([["DataVersion", { type: "int", value: 1 }], ["DataPacks", compound([["Enabled", strings(packs.map(([name]) => `file/${name}`))], ["Disabled", strings([])]])]])]]) }, "java")));
+  writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: compound([["Data", compound([...(dataVersion === null ? [] : [["DataVersion", { type: "int", value: dataVersion }] as [string, NbtTag]]), ["DataPacks", compound([["Enabled", strings(packs.map(([name]) => `file/${name}`))], ["Disabled", strings([])]])]])]]) }, "java")));
   for (const [name, format, directory, files] of packs) {
     const dir = join(world, "datapacks", name, "data", "demo", directory);
     mkdirSync(dir, { recursive: true });
@@ -157,7 +161,8 @@ it("reports function lines whose terminal command has no BE rewrite, per site, a
 
 it("reports lines whose BE rewrite differs across pack grammar versions", () => {
   vi.mocked(rewriteNativeCommand).mockImplementation((line, ctx) => ({ status: "rewritten", command: `${line} ${ctx.parser.options.version}`, issues: [] }));
-  const world = packWorld([["new", 42, "function", { "a.mcfunction": "say\n" }], ["old", 26, "functions", { "a.mcfunction": "say\n" }]]);
+  // Grammars differ per pack only when the world has no DataVersion.
+  const world = packWorld([["new", 42, "function", { "a.mcfunction": "say\n" }], ["old", 26, "functions", { "a.mcfunction": "say\n" }]], null);
   try {
     const result = collectDatapacks(world, { mappings, blocksJson: "" });
     expect(result.packs.map(pack => Object.keys(pack.functions))).toEqual([["demo:a"], ["demo:a"]]);
@@ -173,7 +178,7 @@ it("reports lines whose BE rewrite differs across pack grammar versions", () => 
 
 it("reads macro lines of a 1.21.4 pack with its JSON text grammar and runs the filled text as JSON", () => {
   const files = { "m.mcfunction": '$tellraw @a {"text":"$(message)"}\n', "snbt.mcfunction": '$tellraw @a {text:"$(message)"}\n' };
-  const world = packWorld([["old", 61, "function", files], ["new", 71, "function", files]]);
+  const world = packWorld([["old", 61, "function", files], ["new", 71, "function", files]], null);
   try {
     const result = collectDatapacks(world);
     expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual([
@@ -295,4 +300,49 @@ it("joins backslash continuations and reports diagnostics at the logical line's 
     ]);
     expect(classifyReason("datapack", "line continuation at end of file")).toMatchObject({code: "DP_LINE_CONTINUATION_EOF"});
   } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reads every enabled pack with the world's DataVersion, whatever its pack.mcmeta declares (#629)", () => {
+  // A wide range that covers several catalogued versions (#432, ambiguous by itself), formats older than
+  // every grammar, and the world's own.
+  const packs: Record<string, object> = { wide: { pack_format: 121, min_format: [61], max_format: [999] }, old1: { pack_format: 1 }, old10: { pack_format: 10 }, own: { pack_format: 71 } };
+  const world = packWorld(Object.keys(packs).map(name => [name, 0, "functions", { "functions.mcfunction": "say\n" }]), 4325);
+  try {
+    for (const [name, pack] of Object.entries(packs)) {
+      writeFileSync(join(world, "datapacks", name, "pack.mcmeta"), JSON.stringify({ pack }));
+      mkdirSync(join(world, "datapacks", name, "data", "demo", "function"));
+      writeFileSync(join(world, "datapacks", name, "data", "demo", "function", "function.mcfunction"), "say\n");
+    }
+    const result = collectDatapacks(world);
+    // Java 26.3, 1.21 and 1.20.6 load only the world's directory name, parsed with the world's grammar
+    // (packages/bridge/src/pack-format-world-version.servers.test.ts).
+    expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual(
+      Object.keys(packs).map(name => [name, "1.21.5", ["demo:function"]]));
+    expect(result.report.omitted).toEqual(["functions"]);
+    expect(result.report.diagnostics).toEqual([]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("falls back to the pack's own range only when the world has no DataVersion", () => {
+  const world = packWorld([["ranged", 61, "function", { "a.mcfunction": "say\n" }], ["unknown", 999, "function", { "a.mcfunction": "say\n" }]], null);
+  try {
+    const result = collectDatapacks(world);
+    expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual([["ranged", "1.21.4", ["demo:a"]], ["unknown", undefined, []]]);
+    expect(result.report.diagnostics).toEqual([
+      expect.objectContaining({ pack: "unknown", path: "pack.mcmeta", reason: "unavailable" }),
+      expect.objectContaining({ pack: "unknown", path: "data/demo/function/a.mcfunction", reason: "grammar unavailable" }),
+    ]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("reports a world DataVersion without a grammar for each pack instead of using the pack's range", () => {
+  const world = packWorld([["own", 61, "function", { "a.mcfunction": "say\n" }]], 9999);
+  try {
+    const result = collectDatapacks(world);
+    expect(result.packs[0]!.functions).toEqual({});
+    expect(result.report.diagnostics).toEqual([
+      expect.objectContaining({ pack: "own", path: "pack.mcmeta", reason: "unavailable" }),
+      expect.objectContaining({ pack: "own", path: "data/demo/function/a.mcfunction", reason: "grammar unavailable" }),
+    ]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
 });

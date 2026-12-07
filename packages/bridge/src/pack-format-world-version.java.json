@@ -1,0 +1,101 @@
+{
+  "26.3": {
+    "enabled": [
+      "old1",
+      "old10",
+      "own",
+      "wide"
+    ],
+    "loaded": {
+      "wide": [
+        "function/plain",
+        "function/components"
+      ],
+      "old1": [
+        "function/plain",
+        "function/components"
+      ],
+      "old10": [
+        "function/plain",
+        "function/components"
+      ],
+      "own": [
+        "function/plain",
+        "function/components"
+      ]
+    },
+    "failed": [
+      "old10:function/nbt",
+      "old1:function/nbt",
+      "own:function/nbt",
+      "wide:function/nbt"
+    ],
+    "metadataErrors": 0
+  },
+  "1.21": {
+    "enabled": [
+      "old1",
+      "old10",
+      "own",
+      "wide"
+    ],
+    "loaded": {
+      "wide": [
+        "function/plain",
+        "function/components"
+      ],
+      "old1": [
+        "function/plain",
+        "function/components"
+      ],
+      "old10": [
+        "function/plain",
+        "function/components"
+      ],
+      "own": [
+        "function/plain",
+        "function/components"
+      ]
+    },
+    "failed": [
+      "old10:function/nbt",
+      "old1:function/nbt",
+      "own:function/nbt",
+      "wide:function/nbt"
+    ],
+    "metadataErrors": 0
+  },
+  "1.20.6": {
+    "enabled": [
+      "old1",
+      "old10",
+      "own",
+      "wide"
+    ],
+    "loaded": {
+      "wide": [
+        "functions/plain",
+        "functions/components"
+      ],
+      "old1": [
+        "functions/plain",
+        "functions/components"
+      ],
+      "old10": [
+        "functions/plain",
+        "functions/components"
+      ],
+      "own": [
+        "functions/plain",
+        "functions/components"
+      ]
+    },
+    "failed": [
+      "old10:functions/nbt",
+      "old1:functions/nbt",
+      "own:functions/nbt",
+      "wide:functions/nbt"
+    ],
+    "metadataErrors": 0
+  }
+}
