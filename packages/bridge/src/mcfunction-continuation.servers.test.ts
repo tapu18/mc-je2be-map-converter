@@ -20,6 +20,10 @@ const FILES: Record<string, string> = {
   comment_head: "# head \\\nscoreboard players set comment_head lc 1\nscoreboard players set comment_head_after lc 1\n",
   // An empty line ends the continuation (it contributes nothing and does not end with a backslash).
   empty_mid: "scoreboard players set empty_a lc 1\\\n\nscoreboard players set empty_b lc 2\n",
+  // The space kept before the backslash stays at the end when an empty line follows.
+  trailing_space: "scoreboard players set trailing_space lc 1 \\\n\n",
+  // A greedy message argument takes the trailing space.
+  trailing_message: "say trailing \\\n\n",
   multi: "scoreboard players \\\n  set \\\n  multi lc 3\n",
   crlf: "scoreboard players \\\r\n  set crlf lc 4\r\n",
   cr: "scoreboard players \\\r  set cr lc 5\r",
@@ -36,7 +40,7 @@ const FILES: Record<string, string> = {
   invalid_after: "scoreboard players set invalid_after lc 1\nscoreboard players \\\n  sett x lc 1\n",
 };
 const CALLS: Record<string, string> = { macro: ' {v:"V"}', macro_split: ' {v:"V"}' };
-const SCORES = ["comment_head", "comment_head_after", "empty_a", "empty_b", "multi", "crlf", "cr", "eof_newline", "eof_bare", "eof_blank", "invalid_after"];
+const SCORES = ["comment_head", "comment_head_after", "empty_a", "empty_b", "trailing_space", "multi", "crlf", "cr", "eof_newline", "eof_bare", "eof_blank", "invalid_after"];
 const STORAGE = ["ws", "after", "comment_mid", "macro", "macro_split", "dollar_cont"];
 
 async function measure(java: JavaServer, functionDirectory: string) {
@@ -115,6 +119,7 @@ describe("mcfunction line continuation (#623)", () => {
         ["eof_bare.mcfunction:1", "line continuation at end of file"],
         ["eof_newline.mcfunction:1", "line continuation at end of file"],
         ["invalid_after.mcfunction:2", "command parse failed"],
+        ["trailing_space.mcfunction:1", "command parse failed"],
       ]);
     });
   }

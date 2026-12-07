@@ -290,6 +290,7 @@ it("joins backslash continuations and reports diagnostics at the logical line's 
     expect(result.report.diagnostics).toEqual([
       expect.objectContaining({pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT selector unsupported", command: 'tellraw @a[nbt=!{Inventory:[]}] {"text":"b"}'}),
       {pack: "one", path: "data/demo/function/b.mcfunction:2", reason: "line continuation at end of file"},
+      {pack: "one", path: "data/demo/function/c.mcfunction:1", reason: "command parse failed", command: "say ", error: "行末の空白はコマンドとして読めない（4文字目）"},
       expect.objectContaining({pack: "one", path: "data/demo/function/c.mcfunction:3", reason: "command parse failed", command: "spectate x"}),
     ]);
     expect(classifyReason("datapack", "line continuation at end of file")).toMatchObject({code: "DP_LINE_CONTINUATION_EOF"});

@@ -139,6 +139,13 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               continue;
             }
             const parsed = parser.parse(line);
+            // The shared parser skips trailing blanks; in functions they only come from a continuation
+            // (`a \` then an empty line) and Java rejects them unless an argument consumed them (#623).
+            if (parsed.ok && (parsed.nodes.at(-1)?.end ?? line.length) < line.length) {
+              diagnostics.push({ pack: name, path: `${key}:${index + 1}`, reason: "command parse failed", command: line, error: `行末の空白はコマンドとして読めない（${(parsed.nodes.at(-1)?.end ?? 0) + 1}文字目）` });
+              valid = false;
+              continue;
+            }
             if (!parsed.ok) { diagnostics.push({ pack: name, path: `${key}:${index + 1}`, reason: "command parse failed", command: line, error: `${parsed.error.message}（${parsed.error.position + 1}文字目）` }); valid = false; continue; }
             const normalized = normalizeCommandIR(toCommandIR(line, parsed.nodes), grammar.version);
             if (!normalized.ok) {
