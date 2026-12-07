@@ -52,5 +52,8 @@
       "m2:probe"
     ]
   },
-  "bedrockPending": "M2 のデータパック実行が未実装"
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "storage.m2:probe"
+  ]
 }
