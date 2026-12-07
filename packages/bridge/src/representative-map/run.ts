@@ -181,6 +181,8 @@ async function recordJava(map: RepresentativeMap, source: string, datapack: Scen
     }
     await java.dump({});
     cpSync(java.worldDirectory, source, { recursive: true });
+    // After the copy, so the converted world keeps the map's own game rules.
+    await calmJava(java, log);
 
     const driver: Driver = {
       setButton: (button, pressed) => javaAction(java, { run: `setblock ${button.pos.join(" ")} ${javaButton(button, pressed)}` }, log),
@@ -274,8 +276,17 @@ export function summarizeTickCost(parts: TickCostSamples[]): TickCost {
 }
 
 /**
+ * Java も通しでは数千 tick 進み、敵対モブが湧く。#420 の通しの1回で、区画6の途中にスケルトンが ReprPlayer を射殺した（Java のサーバーログ）。
+ * 同じ回に ReprAdvance のリンゴの consume_item が付かず、区画6・7の Java 正解が崩れた（モブの干渉が原因と推定）。
+ * gamerule は保存されるので、変換の入力（初期ワールドの写し）を作った後で止める。再起動後も残る。
+ */
+async function calmJava(java: JavaServer, log: string[]): Promise<void> {
+  await javaAction(java, { run: "gamerule spawn_mobs false" }, log);
+}
+
+/**
  * BDS は実時間で tick が進むため、通しで数分動かすと試験用プレイヤーの近くに敵対モブが湧く（#733 の実測）。サバイバルのプレイヤーを倒しうる。
- * Java は tick を止めて進めるのでこの差は出ない。マップの区画は敵対モブを使わないため、試験の環境として湧きを止めて片付ける。
+ * マップの区画は敵対モブを使わないため、試験の環境として湧きを止めて片付ける。Java は calmJava。
  */
 async function calmBedrock(bds: BedrockServer): Promise<void> {
   const result = await bds.exec("gamerule domobspawning false");
