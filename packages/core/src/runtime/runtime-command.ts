@@ -1,0 +1,38 @@
+import type { CommandIR } from "../command/parser.ts";
+import type { CapabilityResult } from "../features/capability.ts";
+import { advancementRuntime } from "../features/advancement/command.ts";
+import { displayRuntime } from "../features/entity/display.ts";
+import { isDisplayType } from "../features/entity/display-schema.ts";
+import { scheduleRuntime } from "../features/schedule/registration.ts";
+import { scoreRuntime } from "../features/score/registration.ts";
+import { storageRuntime } from "../features/storage/registration.ts";
+
+/**
+ * The family that owns a terminal command whose state lives only in the runtime (scores, storage, schedule,
+ * advancements, display entities). Delegating such a command to BE would change BE alone and desync the runtime state
+ * (#771). Commands that the runtime delegates on purpose (`tellraw`, `kill`, `summon` of other types) have no owner.
+ */
+function owner(ir: CommandIR): {assess: (input: {status: "parsed"; ir: CommandIR}) => CapabilityResult} | undefined {
+  const command = ir.command;
+  switch (command?.name) {
+    case "scoreboard": case "trigger": return scoreRuntime;
+    case "schedule": return scheduleRuntime;
+    case "advancement": return advancementRuntime;
+    case "data": return command.nodes[1]?.name === "storage" ? storageRuntime : undefined;
+    case "summon": {
+      const type = command.nodes[0]?.value;
+      return type?.kind === "resource" && isDisplayType(type.id) ? displayRuntime : undefined;
+    }
+  }
+}
+
+/**
+ * Why the runtime cannot run a terminal command that only it may run, or undefined when the command is supported or
+ * may be delegated to BE. The runtime fails such a line instead of running it natively, and the converter reports it.
+ */
+export function runtimeCommandRejection(ir: CommandIR): string | undefined {
+  const family = owner(ir);
+  if (!family) return;
+  const result = family.assess({status: "parsed", ir});
+  return result.status === "runtime" ? undefined : `unsupported runtime command: ${ir.command!.name}: ${result.reason}`;
+}

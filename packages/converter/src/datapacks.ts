@@ -18,6 +18,7 @@ export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
   entityNbt: "entity NBT unsupported",
   itemCondition: "item condition unsupported",
   executeStep: "execute step unsupported",
+  runtimeCommand: "runtime command unsupported",
 };
 
 /** Preserve pack order and tag definitions, including replace and optional references. */

@@ -17,6 +17,7 @@ import { entityNbtRejection, entityNbtRuntime } from "../features/entity_nbt/reg
 import { defaultExecutionContext, dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine } from "./context.ts";
 import { applyStores, compileModifier, type ExecuteBranch } from "./execute-steps.ts";
 import { staticExecuteRejection } from "./line-capability.ts";
+import { runtimeCommandRejection } from "./runtime-command.ts";
 import { executeWorldCommand, isRuntimeSetblock } from "./world.ts";
 import { irGrammarVersion, irTextFormat, setIrTextFormat } from "../command/ir-codec.ts";
 import type { TextFormat } from "../command/arguments.ts";
@@ -275,8 +276,8 @@ function routeTerminal(ir: CommandIR): TerminalRoute {
   if (advancement) return {kind: "advancement", command: advancement};
   const family = synchronousFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
   if (family) return {kind: "family", family};
-  // Entity NBT has no native BE counterpart: report why instead of delegating it.
-  const rejection = entityNbtRejection(ir) ?? itemCommandRejection(ir);
+  // Entity NBT and runtime-owned state have no native BE counterpart: report why instead of delegating it (#771).
+  const rejection = entityNbtRejection(ir) ?? runtimeCommandRejection(ir) ?? itemCommandRejection(ir);
   return rejection ? {kind: "rejected", error: rejection.startsWith("unsupported") ? rejection : "unsupported: " + rejection} : {kind: "world"};
 }
 
