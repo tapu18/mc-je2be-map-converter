@@ -32,6 +32,15 @@ vi.mock("./java-grammars.ts", () => ({
     summon: {type: "literal", children: {entity: {type: "argument", parser: "minecraft:resource_location", children: {
       pos: {type: "argument", parser: "minecraft:vec3", children: {nbt: {type: "argument", parser: "minecraft:nbt_compound_tag", executable: true}}},
     }}}},
+    execute: { type: "literal", children: {
+      run: { type: "literal" },
+      positioned: { type: "literal", children: { over: { type: "literal", children: { heightmap: { type: "argument", parser: "minecraft:heightmap", redirect: ["execute"] } } } } },
+      summon: { type: "literal", children: { entity: { type: "argument", parser: "minecraft:resource", properties: { registry: "minecraft:entity_type" }, redirect: ["execute"] } } },
+      if: { type: "literal", children: { data: { type: "literal", children: { entity: { type: "literal", children: { source: {
+        type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "single" },
+        children: { path: { type: "argument", executable: true, parser: "minecraft:nbt_path", redirect: ["execute"] } },
+      } } } } } } },
+    } },
     say: { type: "literal", executable: true },
     spectate: { type: "literal", executable: true },
     tellraw: { type: "literal", children: { targets: {
@@ -224,6 +233,22 @@ it("keeps functions with unsupported selector NBT and warns at the source line",
       error: "unsupported entity NBT: nbt= cannot read Inventory. Supported fields are Item, SelectedItem, OnGround and armor stand NoGravity",
     }]);
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_ENTITY_NBT_SELECTOR"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("keeps functions with execute steps the function host cannot run and warns at each line (#624)", () => {
+  const lines = ["execute positioned over world_surface run say", "execute summon minecraft:pig run say", "execute if data entity @s Brain run say"];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `say\n${lines.join("\n")}\n` }]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(4);
+    expect(result.nativeCommands).toEqual([["say", "say"]]);
+    expect(result.report.diagnostics).toEqual([
+      {pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "execute step unsupported", command: lines[0], error: "unsupported execute step: execute positioned over"},
+      {pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "execute step unsupported", command: lines[1], error: "unsupported execute step: execute summon"},
+      {pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT unsupported", command: lines[2], error: expect.stringMatching(/^unsupported entity NBT: /)},
+    ]);
+    expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(["DP_EXECUTE_STEP", "DP_EXECUTE_STEP", "DP_ENTITY_NBT"]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
