@@ -24,8 +24,7 @@ export function splitUtf8(text: string): string[] {
   }
   chunks.push(part); return chunks;
 }
-function readIndex(properties: Properties): {index: Index; chunks: number} | undefined {
-  const raw = properties.get(marker);
+function readIndex(properties: Properties, raw = properties.get(marker)): {index: Index; chunks: number} | undefined {
   if (raw === undefined) return undefined;
   if (typeof raw !== "string") throw Error("invalid state commit marker");
   const committed = JSON.parse(raw) as Index | Marker;
@@ -60,20 +59,25 @@ function payload(properties: Properties, e: Entry): string {
   }
   return result;
 }
-function units(state: RuntimeState): Map<string, {kind: Entry["kind"]; id: string; data: string}> {
-  const result = new Map<string, {kind: Entry["kind"]; id: string; data: string}>();
-  for (const [id, scores] of state.scores.objectives) result.set(`score:${id}`, {kind: "score", id, data: JSON.stringify({scores: [...scores].sort(([a], [b]) => a.localeCompare(b)), displayName: state.scores.displayNames.get(id) ?? id,
-    slots: [...state.scores.displaySlots].filter(([, objective]) => objective === id).map(([slot]) => slot).sort(),
-    playerNames: [...state.scores.playerNames.get(id) ?? []].sort(([a], [b]) => a.localeCompare(b))})});
-  for (const [id, value] of state.storage.values) result.set(`storage:${id}`, {kind: "storage", id, data: serializeStorage(value)});
-  for (const [id, progress] of state.advancements.progress) {
-    result.set(`advancement:${id}`, {kind: "advancement", id,
-      data: JSON.stringify([...progress].sort(([a], [b]) => a.localeCompare(b)).map(([advancement, criteria]) =>
-        [advancement, [...criteria].sort()]))});
-  }
+type Unit = {name: string; kind: Entry["kind"]; id: string};
+/** Every unit of the state in commit order, without serializing any of them. */
+function unitNames(state: RuntimeState): Unit[] {
+  const result: Unit[] = [];
+  for (const id of state.scores.objectives.keys()) result.push({name: `score:${id}`, kind: "score", id});
+  for (const id of state.storage.values.keys()) result.push({name: `storage:${id}`, kind: "storage", id});
+  for (const id of state.advancements.progress.keys()) result.push({name: `advancement:${id}`, kind: "advancement", id});
   const schedule = state.schedule.snapshot();
-  if (schedule.tick || schedule.entries.length) result.set(`schedule:${scheduleId}`, {kind: "schedule", id: scheduleId, data: JSON.stringify(schedule)});
-  return result;
+  if (schedule.tick || schedule.entries.length) result.push({name: `schedule:${scheduleId}`, kind: "schedule", id: scheduleId});
+  return result.sort((a, b) => a.name.localeCompare(b.name));
+}
+function serializeUnit(state: RuntimeState, {kind, id}: Unit): string {
+  if (kind === "score") return JSON.stringify({scores: [...state.scores.objectives.get(id)!].sort(([a], [b]) => a.localeCompare(b)), displayName: state.scores.displayNames.get(id) ?? id,
+    slots: [...state.scores.displaySlots].filter(([, objective]) => objective === id).map(([slot]) => slot).sort(),
+    playerNames: [...state.scores.playerNames.get(id) ?? []].sort(([a], [b]) => a.localeCompare(b))});
+  if (kind === "storage") return serializeStorage(state.storage.values.get(id)!);
+  if (kind === "advancement") return JSON.stringify([...state.advancements.progress.get(id)!].sort(([a], [b]) => a.localeCompare(b)).map(([advancement, criteria]) =>
+    [advancement, [...criteria].sort()]));
+  return JSON.stringify(state.schedule.snapshot());
 }
 /** Restore only the committed index. Missing or malformed committed data is an error. */
 export function restoreState(properties: Properties, host?: ExecutionHost): RuntimeState | undefined {
@@ -93,17 +97,17 @@ export function restoreState(properties: Properties, host?: ExecutionHost): Runt
       state.scores.addObjective(e.id, e.criterion);
       if (!Array.isArray(decoded)) {
         if (typeof decoded.displayName !== "string" || !Array.isArray(decoded.slots) || !decoded.slots.every((slot: unknown) => ["sidebar", "list", "below_name"].includes(String(slot))) || !Array.isArray(decoded.playerNames)) throw Error(`invalid display metadata ${e.id}`);
-        state.scores.displayNames.set(e.id, decoded.displayName);
+        state.scores.setDisplayName(e.id, decoded.displayName);
         for (const slot of decoded.slots) {
           if (state.scores.displaySlots.has(slot)) throw Error(`duplicate display slot ${slot}`);
-          state.scores.displaySlots.set(slot, e.id);
+          state.scores.setDisplaySlot(slot, e.id);
         }
         for (const pair of decoded.playerNames) {
           if (!Array.isArray(pair) || pair.length !== 2 || pair.some((value: unknown) => typeof value !== "string") || state.scores.playerNames.get(e.id)!.has(pair[0])) throw Error(`invalid player display name ${e.id}`);
-          state.scores.playerNames.get(e.id)!.set(pair[0], pair[1]);
+          state.scores.setPlayerName(pair[0], e.id, pair[1]);
         }
       }
-      for (const holder of e.enabled ?? []) state.scores.triggers.get(e.id)!.add(holder);
+      for (const holder of e.enabled ?? []) if (!state.scores.setTriggerEnabled(holder, e.id, true)) throw Error(`invalid trigger flag ${e.id}`);
       const seen = new Set<string>();
       for (const pair of scores) {
         if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== "string" || seen.has(pair[0]) || !state.scores.set(pair[0], e.id, pair[1])) throw Error(`invalid scores ${e.id}`);
@@ -113,37 +117,77 @@ export function restoreState(properties: Properties, host?: ExecutionHost): Runt
   }
   return state;
 }
-/** Commit changed units together; a failed write leaves the previous marker untouched. */
-export function commitState(properties: Properties, state: RuntimeState): void {
+/** Optional time breakdown of one commit in ms (Date.now, 1 ms resolution), for measurement only (#573). */
+export type CommitProfile = {readMs: number; serializeMs: number; splitMs: number; writeMs: number; deleteMs: number; serialized: number};
+type Committed = {entry: Entry; data: string; storage?: unknown};
+/**
+ * What the last successful commit of a state wrote, kept in memory (#573). It is trusted only for the same Properties
+ * object and while the stored commit marker still equals `marker`; any other value (another state's commit, a cleared world) falls back to reading back
+ * every unit. A failed commit drops it.
+ */
+type CommitCache = {properties: Properties; marker: string; index: Index; indexChunks: number; units: Map<string, Committed>};
+const caches = new WeakMap<RuntimeState, CommitCache>();
+const timed = <T>(profile: CommitProfile | undefined, field: "readMs" | "serializeMs" | "splitMs" | "writeMs" | "deleteMs", run: () => T): T => {
+  if (!profile) return run();
+  const start = Date.now();
+  try { return run(); } finally { profile[field] += Date.now() - start; }
+};
+/**
+ * Commit changed units together; a failed write leaves the previous marker untouched.
+ * Objectives without a change mark (Scoreboard.takeChanged) and storage IDs neither touched (StorageState.takeTouched)
+ * nor replaced are reused from the last commit without serializing them or reading the stored chunks back.
+ */
+export function commitState(properties: Properties, state: RuntimeState, profile?: CommitProfile): void {
+  const cache = caches.get(state);
+  caches.delete(state);
+  const changedScores = state.scores.takeChanged(), touchedStorage = state.storage.takeTouched();
   try {
-    const committed = readIndex(properties);
+    const raw = timed(profile, "readMs", () => properties.get(marker));
+    const trusted = cache !== undefined && cache.properties === properties && raw === cache.marker ? cache : undefined;
+    const committed = trusted ? {index: trusted.index, chunks: trusted.indexChunks} : timed(profile, "readMs", () => readIndex(properties, raw));
     const previous = committed?.index;
     const generation = (previous?.generation ?? 0) + 1;
     if (!Number.isSafeInteger(generation)) throw Error("generation exhausted");
     const old = new Map((previous?.entries ?? []).map(e => [`${e.kind}:${e.id}`, e]));
-    const entries: Entry[] = []; let slot = 0;
-    for (const [name, unit] of [...units(state)].sort(([a], [b]) => a.localeCompare(b))) {
-      const prior = old.get(name);
+    const entries: Entry[] = []; const units = new Map<string, Committed>(); let slot = 0;
+    for (const unit of unitNames(state)) {
+      const prior = old.get(unit.name);
+      const kept = trusted?.units.get(unit.name);
+      const storage = unit.kind === "storage" ? state.storage.values.get(unit.id) : undefined;
+      if (prior && kept && (unit.kind === "score" ? !changedScores.has(unit.id) : unit.kind === "storage" && !touchedStorage.has(unit.id) && kept.storage === storage)) {
+        entries.push(prior); units.set(unit.name, kept); continue;
+      }
+      const data = timed(profile, "serializeMs", () => serializeUnit(state, unit));
+      if (profile) profile.serialized++;
       const criterion = unit.kind === "score" ? state.scores.triggers.has(unit.id) ? "trigger" : state.scores.eventCriteria.get(unit.id) : undefined;
       const enabled = criterion === "trigger" ? [...state.scores.triggers.get(unit.id)!].sort() : undefined;
-      if (prior && JSON.stringify(prior.enabled) === JSON.stringify(enabled) && prior.criterion === criterion && payload(properties, prior) === unit.data) { entries.push(prior); continue; }
-      const chunks = splitUtf8(unit.data);
+      if (prior && JSON.stringify(prior.enabled) === JSON.stringify(enabled) && prior.criterion === criterion &&
+        (trusted ? kept?.data : timed(profile, "readMs", () => payload(properties, prior))) === data) {
+        entries.push(prior); units.set(unit.name, {entry: prior, data, storage}); continue;
+      }
+      const chunks = timed(profile, "splitMs", () => splitUtf8(data));
       const entry: Entry = {kind: unit.kind, id: unit.id, generation, slot: slot++, chunks: chunks.length, ...(criterion && {criterion}), ...(enabled && {enabled})};
-      chunks.forEach((chunk, i) => properties.set(key(generation, entry.slot, i), chunk));
-      entries.push(entry);
+      timed(profile, "writeMs", () => chunks.forEach((chunk, i) => properties.set(key(generation, entry.slot, i), chunk)));
+      entries.push(entry); units.set(unit.name, {entry, data, storage});
     }
-    if (previous && entries.length === previous.entries.length && entries.every((entry, i) => entry === previous.entries[i])) return;
+    if (previous && raw !== undefined && entries.length === previous.entries.length && entries.every((entry, i) => entry === previous.entries[i])) {
+      caches.set(state, {properties, marker: raw as string, index: previous, indexChunks: committed!.chunks, units});
+      return;
+    }
     const index: Index = {version: 1, generation, entries};
-    const chunks = splitUtf8(JSON.stringify(index));
-    chunks.forEach((chunk, i) => properties.set(indexKey(generation, i), chunk));
+    const chunks = timed(profile, "splitMs", () => splitUtf8(JSON.stringify(index)));
+    timed(profile, "writeMs", () => chunks.forEach((chunk, i) => properties.set(indexKey(generation, i), chunk)));
     const encoded = JSON.stringify({version: 2, generation, chunks: chunks.length} satisfies Marker);
     if (splitUtf8(encoded).length !== 1) throw Error("state commit marker exceeds dynamic property capacity");
-    properties.set(marker, encoded);
-    for (let i = 0; i < (committed?.chunks ?? 0); i++) properties.set(indexKey(previous!.generation, i), undefined);
-    const retained = new Set(entries.map(e => `${e.generation}:${e.slot}`));
-    for (const e of previous?.entries ?? []) if (!retained.has(`${e.generation}:${e.slot}`)) {
-      for (let i = 0; i < e.chunks; i++) properties.set(key(e.generation, e.slot, i), undefined);
-    }
+    timed(profile, "writeMs", () => properties.set(marker, encoded));
+    timed(profile, "deleteMs", () => {
+      for (let i = 0; i < (committed?.chunks ?? 0); i++) properties.set(indexKey(previous!.generation, i), undefined);
+      const retained = new Set(entries.map(e => `${e.generation}:${e.slot}`));
+      for (const e of previous?.entries ?? []) if (!retained.has(`${e.generation}:${e.slot}`)) {
+        for (let i = 0; i < e.chunks; i++) properties.set(key(e.generation, e.slot, i), undefined);
+      }
+    });
+    caches.set(state, {properties, marker: encoded, index, indexChunks: chunks.length, units});
   } catch (error) { throw Error(`state persistence failed: ${String(error)}`); }
 }
 export function restoreOrInitialize(properties: Properties, initial: () => RuntimeState): RuntimeState {
