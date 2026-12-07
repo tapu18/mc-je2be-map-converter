@@ -1,0 +1,71 @@
+{
+  "description": "#782: Java 1.20〜26.2 の block_state {Name, Properties} と、添字キー compound の変形を版ごとに Java で記録し、prepareDisplay の正規化と照合する",
+  "setup": [
+    "scoreboard objectives add ok dummy"
+  ],
+  "actions": [
+    {
+      "run": "execute store result score block_name ok run summon block_display 16 -50 8 {Tags:[\"block_name\"],block_state:{Name:\"minecraft:stone\"}}"
+    },
+    {
+      "run": "data modify storage probe:display block_name.block_state set from entity @e[tag=block_name,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:display block_name.transformation set from entity @e[tag=block_name,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score block_name_properties ok run summon block_display 16 -50 8 {Tags:[\"block_name_properties\"],block_state:{Name:\"minecraft:oak_log\",Properties:{axis:\"x\"}}}"
+    },
+    {
+      "run": "data modify storage probe:display block_name_properties.block_state set from entity @e[tag=block_name_properties,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:display block_name_properties.transformation set from entity @e[tag=block_name_properties,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score block_name_and_id ok run summon block_display 16 -50 8 {Tags:[\"block_name_and_id\"],block_state:{Name:\"minecraft:stone\",id:\"minecraft:oak_log\"}}"
+    },
+    {
+      "run": "data modify storage probe:display block_name_and_id.block_state set from entity @e[tag=block_name_and_id,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:display block_name_and_id.transformation set from entity @e[tag=block_name_and_id,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score indexed_vectors ok run summon block_display 16 -50 8 {Tags:[\"indexed_vectors\"],block_state:{Name:\"minecraft:stone\"},transformation:{left_rotation:{0:0f,1:0f,2:0f,3:1f},right_rotation:{0:0f,1:0f,2:0f,3:1f},scale:[2f,2f,2f],translation:{0:1f,1:2f,2:3f}}}"
+    },
+    {
+      "run": "data modify storage probe:display indexed_vectors.block_state set from entity @e[tag=indexed_vectors,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:display indexed_vectors.transformation set from entity @e[tag=indexed_vectors,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score short_vector ok run summon block_display 16 -50 8 {Tags:[\"short_vector\"],transformation:{translation:[1f,2f],scale:[2f,2f,2f]}}"
+    },
+    {
+      "run": "data modify storage probe:display short_vector.block_state set from entity @e[tag=short_vector,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:display short_vector.transformation set from entity @e[tag=short_vector,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score missing_name ok run summon block_display 16 -50 8 {Tags:[\"missing_name\"],block_state:{Properties:{axis:\"x\"}}}"
+    },
+    {
+      "run": "data modify storage probe:display missing_name.block_state set from entity @e[tag=missing_name,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:display missing_name.transformation set from entity @e[tag=missing_name,limit=1] transformation"
+    }
+  ],
+  "bedrockPending": "prepareDisplay の正規化をデータテスト（runtime-display.data.test.ts）で版別の Java 記録と照合する。BE での召喚は convert/display-summon で確かめる",
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "storage": [
+      "probe:display"
+    ]
+  }
+}

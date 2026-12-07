@@ -12,23 +12,37 @@ import { displayFields, isDisplayType } from "./display-schema.ts";
 const vector = (values: number[]) => nbt.list("float", values.map(n => nbt.float(Math.fround(n))));
 const number = (tag: NbtTag | undefined, fallback: number) => tag && typeof tag.value === "number" && Number.isFinite(tag.value) ? tag.value : fallback;
 
-/** Java's serialized transformation. General matrix SVD is deliberately rejected, never exposed as a Java compound. */
+/** 1.21.5+ wraps each element of a mixed-type list as `{"": value}` (same as `unwrapListElement` in java/world.ts). */
+const unwrapListElement = (tag: NbtTag) => tag.type === "compound" && tag.value.size === 1 && tag.value.has("") ? tag.value.get("")! : tag;
+const identity = {translation: [0,0,0], scale: [1,1,1], left_rotation: [0,0,0,1], right_rotation: [0,0,0,1]};
+/** Numbers of a list, unwrapping the `{"": n}` elements of 1.21.5+ mixed-type lists; undefined unless all are finite. */
+function numbers(tag: NbtTag, length: number): number[] | undefined {
+  if (tag.type !== "list" || tag.value.length !== length) return;
+  const values = tag.value.map(v => number(unwrapListElement(v), NaN));
+  return values.every(Number.isFinite) ? values : undefined;
+}
+
+/**
+ * Java's serialized transformation. General matrix SVD is deliberately rejected, never exposed as a Java compound.
+ * A part Java's codec cannot decode (wrong length, `{0:..}` compounds) drops the whole transformation to identity
+ * while the entity is still summoned (1.20.6–26.3, scenarios/convert/display-summon-legacy).
+ */
 function transformation(tag?: NbtTag): NbtCompound {
   let input = tag;
   if (tag?.type === "list") {
-    const m = tag.value.map(t => number(t, NaN));
-    if (m.length !== 16 || m.some(n => !Number.isFinite(n)) || [1,2,4,6,8,9,12,13,14].some(i => m[i] !== 0) || m[15] !== 1
+    const m = numbers(tag, 16);
+    if (!m || [1,2,4,6,8,9,12,13,14].some(i => m[i] !== 0) || m[15] !== 1
       || m[0]! <= 0 || m[0] !== m[5] || m[0] !== m[10]) throw Error("transformation: matrix decomposition supports positive uniform scale and translation only");
     input = nbt.compound({translation: vector([m[3]!, m[7]!, m[11]!]), scale: vector([m[0]!, m[5]!, m[10]!])});
   }
   if (input && input.type !== "compound") throw Error("transformation: expected a compound or matrix");
   const source = input?.value ?? new Map<string, NbtTag>();
-  return nbt.compound(Object.fromEntries(Object.entries({translation: [0,0,0], scale: [1,1,1], left_rotation: [0,0,0,1], right_rotation: [0,0,0,1]}).map(([key, fallback]) => {
+  const parts = Object.entries(identity).map(([key, fallback]) => {
     const part = source.get(key);
-    if (!part) return [key, vector(fallback)];
-    if (part.type !== "list" || part.value.length !== fallback.length || part.value.some(v => !Number.isFinite(number(v, NaN)))) throw Error(`transformation.${key}: expected ${fallback.length} finite numbers`);
-    return [key, vector(part.value.map(v => Number(v.value)))];
-  })));
+    return [key, part ? numbers(part, fallback.length) : fallback] as const;
+  });
+  const valid = parts.every(([, values]) => values);
+  return nbt.compound(Object.fromEntries(parts.map(([key, values]) => [key, vector(valid ? values! : identity[key as keyof typeof identity])])));
 }
 
 /** Normalize supported summon input, including absent fields, before any entity becomes selectable. */
@@ -68,10 +82,11 @@ export function prepareDisplay(type: string, input: NbtCompound, textFormat: Tex
     const block = source.get("block_state");
     if (block?.type === "string") out.set("block_state", block);
     else if (block?.type === "compound") {
+      // Java 26.3 summons air for a compound without an `id` (even one with the older `Name`).
       const id = block.value.get("id");
-      if (id?.type !== "string") throw Error("block_state: expected a block id");
       const properties = block.value.get("properties");
-      out.set("block_state", properties?.type === "compound" && properties.value.size ? nbt.compound({id, properties}) : id);
+      out.set("block_state", id?.type !== "string" ? nbt.string("minecraft:air")
+        : properties?.type === "compound" && properties.value.size ? nbt.compound({id, properties}) : id);
     } else out.set("block_state", nbt.string("minecraft:air"));
   }
   return result;
