@@ -87,6 +87,10 @@
     "packages/bridge/src/representative-map/entities.servers.test.ts": {
       "seconds": 54
     },
+    "packages/bridge/src/representative-map/full.servers.test.ts": {
+      "seconds": 573,
+      "solo": true
+    },
     "packages/bridge/src/representative-map/lecterns.servers.test.ts": {
       "seconds": 18
     },

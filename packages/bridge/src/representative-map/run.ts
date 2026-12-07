@@ -4,14 +4,14 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MappingTables } from "@je2be/core";
-import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
+import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar, type ChainHazard, type ReportWarning } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
 import { JavaServer } from "../java.ts";
 import { repoRoot } from "../paths.ts";
 import { bedrockButton, geyserBlockMapper, javaButton, type PlaytestButton, type PlaytestStep } from "../playtest.ts";
 import { waitBedrockTicks } from "../poc-kit.ts";
 import { rewriteResources } from "../rewrite-resources.ts";
-import { addRuntimeProbe, probeStorage } from "../runtime-probe.ts";
+import { addRuntimeProbe, probeStorage, probeTickCost, type TickCostSamples } from "../runtime-probe.ts";
 import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "../simulated-player.ts";
 import { assessComparison } from "../scenario/compare.ts";
 import { loadScenarioDatapack, startScenarioJava } from "../scenario/datapack.ts";
@@ -203,6 +203,74 @@ async function recordJava(map: RepresentativeMap, source: string, datapack: Scen
   }
 }
 
+/** 変換レポート（`<出力>.report.json`）の要約。#420 の照合で、残った差分を事前の警告と突き合わせる。 */
+export interface ConversionReportSummary {
+  path: string;
+  status: string;
+  warnings: number;
+  /** 警告コードごとの件数（コード順） */
+  codes: Record<string, number>;
+  /** 分類できなかった警告。0 件でなければ変換レポートの規則を足す */
+  unclassified: ReportWarning[];
+  hazards: ChainHazard[];
+}
+
+export function summarizeConversionReport(path: string): ConversionReportSummary {
+  const report = JSON.parse(readFileSync(path, "utf8")) as { status: string; warnings: ReportWarning[]; commands?: { hazards?: ChainHazard[] } };
+  const codes: Record<string, number> = {};
+  for (const { code } of [...report.warnings].sort((a, b) => a.code < b.code ? -1 : a.code > b.code ? 1 : 0)) codes[code] = (codes[code] ?? 0) + 1;
+  return {
+    path, status: report.status, warnings: report.warnings.length, codes,
+    unclassified: report.warnings.filter((w) => w.code === "UNCLASSIFIED"),
+    hazards: report.commands?.hazards ?? [],
+  };
+}
+
+/** 区画を操作した間のランタイムの tick ごとの費用（ms、Date.now() の 1 ms 分解能）。 */
+export interface TickCost {
+  ticks: number;
+  /** runTick（ランタイムのコマンド実行） */
+  runMs: Stats;
+  /** commitState（状態の保存） */
+  commitMs: Stats;
+  /** tick の開始間隔。0.05 s を超えた分は実時間の進行の遅れ */
+  intervalMs: Stats;
+  /** 区画の終わりの動的プロパティの合計バイト数とキー数 */
+  propertyBytes: number;
+  propertyKeys: number;
+}
+type Stats = { mean: number; p50: number; p95: number; max: number; total: number };
+
+function stats(values: number[]): Stats {
+  const sorted = [...values].sort((a, b) => a - b);
+  const total = values.reduce((a, b) => a + b, 0);
+  const rank = (q: number) => sorted[Math.max(0, Math.ceil(sorted.length * q) - 1)] ?? 0;
+  return { mean: values.length ? Math.round(total / values.length * 100) / 100 : 0, p50: rank(0.5), p95: rank(0.95), max: sorted.at(-1) ?? 0, total };
+}
+
+/** 再起動で途切れた区間は、開始間隔を区間の中だけで数える。 */
+export function summarizeTickCost(parts: TickCostSamples[]): TickCost {
+  const samples = parts.flatMap((p) => p.samples);
+  const intervals = parts.flatMap(({ samples }) => samples.slice(1).map(([start], i) => start - samples[i]![0]));
+  const last = parts.at(-1);
+  return {
+    ticks: samples.length,
+    runMs: stats(samples.map((s) => s[1])), commitMs: stats(samples.map((s) => s[2])), intervalMs: stats(intervals),
+    propertyBytes: last?.propertyBytes ?? 0, propertyKeys: last?.propertyKeys ?? 0,
+  };
+}
+
+/**
+ * BDS は実時間で tick が進むため、通しで数分動かすと試験用プレイヤーの近くに敵対モブが湧く（#733 の実測）。サバイバルのプレイヤーを倒しうる。
+ * Java は tick を止めて進めるのでこの差は出ない。マップの区画は敵対モブを使わないため、試験の環境として湧きを止めて片付ける。
+ */
+async function calmBedrock(bds: BedrockServer): Promise<void> {
+  const result = await bds.exec("gamerule domobspawning false");
+  if (!result.ok) throw new Error(`bedrock: gamerule domobspawning: ${result.error}`);
+  // No monster to kill is not an error.
+  await bds.exec("kill @e[family=monster]");
+}
+
 /** 範囲・配置・観測 ID と、区画をまたぐ関数・進捗 ID の重複を検査する。 */
 export function validateRepresentativeMap(map: RepresentativeMap): ScenarioDatapack {
   validate(map);
@@ -227,6 +295,7 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
     reason: section.bedrockPending ?? `先行区画 ${map.sections[pendingIndex]!.id} が BE 未実行`,
   }));
   const compared = [];
+  let report: ConversionReportSummary | undefined;
   if (playableCount > 0) {
     const { mappingsJson } = await rewriteResources();
     const geyser = geyserBlockMapper(JSON.parse(readFileSync(mappingsJson, "utf8")) as MappingTables);
@@ -238,16 +307,28 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
     execFileSync(process.execPath, [
       join(repoRoot, "packages/converter/src/cli.ts"), "convert", source, "--out", world,
     ], { encoding: "utf8", timeout: 600_000 });
+    report = summarizeConversionReport(`${world}.report.json`);
     const playerPack = map.players?.length ? createSimulatedPlayerPack(map.players, true) : undefined;
     // Runtime storage lives in the init pack's session. Probe a copy so the converted output stays as produced.
     const probed = mkdtempSync(join(tmpdir(), "je2be-representative-"));
     let bds!: BedrockServer;
+    let tickParts: TickCostSamples[] = [];
+    // Like the Java fake players, start at the map spawn: the bridge's default spot can lie inside a section (#733).
+    const spawnPlayers = async (bds: BedrockServer) => {
+      if (!map.players?.length) return;
+      await spawnSimulatedPlayers(bds, map.players, true);
+      for (const name of map.players) {
+        const moved = await bds.exec(`tp ${name} ${map.spawn.join(" ")}`);
+        if (!moved.ok || moved.result?.successCount !== 1) throw new Error(`bedrock: tp ${name}: ${JSON.stringify(moved)}`);
+      }
+    };
     try {
       cpSync(world, probed, { recursive: true });
       addRuntimeProbe(join(probed, "behavior_packs", "je2be_init"));
       bds = await BedrockServer.start({ world: probed, worldSettings: "preserve", ...(playerPack ? { behaviorPacks: [playerPack], betaApis: true } : {}) });
       await bds.waitForLog((line) => line.includes(INIT_LOG_MARK), 30_000, "init pack");
-      if (map.players?.length) await spawnSimulatedPlayers(bds, map.players, true);
+      await calmBedrock(bds);
+      await spawnPlayers(bds);
       const driver: Driver = {
         setButton: async (button, pressed) => {
           const command = `setblock ${button.pos.join(" ")} ${bedrockButton(button, pressed)}`;
@@ -256,8 +337,10 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
         },
         wait: (ticks) => waitBedrockTicks(bds, ticks),
         restart: async () => {
+          tickParts.push(await probeTickCost(bds));
           bds = await bds.restart();
-          if (map.players?.length) await spawnSimulatedPlayers(bds, map.players, true);
+          await calmBedrock(bds);
+          await spawnPlayers(bds);
         },
         input: (input) => input.bedrock(bds),
         read: async (checkpoint) => ({
@@ -266,16 +349,24 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
           ...await checkpoint.extra?.bedrock(bds),
         }),
       };
+      // Ticks from initialization up to the first section are not attributed to any section.
+      await probeTickCost(bds);
       for (const [index, section] of map.sections.slice(0, playableCount).entries()) {
+        tickParts = [];
         const readings = await play(section, driver);
+        tickParts.push(await probeTickCost(bds));
         const checkpoints = [section.start, ...section.steps.flatMap((s) => "checkpoint" in s ? [s.checkpoint] : []), section.finish];
         const comparisons = readings.map(({ id, state }, i) => ({
           id, state,
           comparison: assessComparison(java[index]!.checkpoints[i]!.state, state, checkpoints[i]!.required, checkpoints[i]!.known),
         }));
         const status = comparisons.every((c) => c.comparison.passed) ? "一致" : "不一致";
-        compared.push({ id: section.id, status, checkpoints: comparisons });
+        compared.push({ id: section.id, status, checkpoints: comparisons, tickCost: summarizeTickCost(tickParts) });
       }
+    } catch (error) {
+      // Keep the server log beside the outputs to locate a failed step.
+      if (bds) writeFileSync(join(output, "bedrock.log"), bds.log.join("\n") + "\n");
+      throw error;
     } finally {
       try { await bds?.stop(); }
       finally {
@@ -284,7 +375,7 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
       }
     }
   }
-  const result = { sections: [...compared, ...pending], elapsedMs: Math.round(performance.now() - started) };
+  const result = { sections: [...compared, ...pending], ...report ? { report } : {}, elapsedMs: Math.round(performance.now() - started) };
   writeFileSync(join(output, "bedrock.json"), JSON.stringify(result, null, 2) + "\n");
   return result;
 }
