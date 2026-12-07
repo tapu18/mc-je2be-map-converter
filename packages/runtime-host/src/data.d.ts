@@ -1,11 +1,11 @@
-import type { ObjectiveData, PlacedEntity } from "./types.ts";
-import type { RuntimeChain, BlockReadMappings, SignClickTable, RuntimeBlockTable } from "@je2be/core/host";
-export const objectives: ObjectiveData;
-export const entities: PlacedEntity[];
-export const nativeCommands: [string, string][] | undefined;
-export const chains: Record<string, RuntimeChain> | undefined;
-export const itemIds: [string, string][] | undefined;
-export const lecternIds: [string, string][] | undefined;
-export const blockStates: BlockReadMappings | undefined;
-export const macroBlocks: RuntimeBlockTable | undefined;
-export const signClicks: SignClickTable | undefined;
+// 変換時に converter が書く scripts/data.js（#634）。形は core の InitPackData で converter と共有する。
+import type { InitPackData } from "@je2be/core/host";
+export const objectives: InitPackData["objectives"];
+export const entities: InitPackData["entities"];
+export const nativeCommands: InitPackData["nativeCommands"];
+export const chains: InitPackData["chains"];
+export const itemIds: InitPackData["itemIds"];
+export const lecternIds: InitPackData["lecternIds"];
+export const blockStates: InitPackData["blockStates"];
+export const macroBlocks: InitPackData["macroBlocks"];
+export const signClicks: InitPackData["signClicks"];

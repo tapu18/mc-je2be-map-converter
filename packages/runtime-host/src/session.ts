@@ -1,0 +1,301 @@
+import { executeCommand, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionContext, type FunctionLine, type RuntimeBlockTable } from "@je2be/core/host";
+import { world, type Player } from "@minecraft/server";
+import { ClickForms, type FormPresenter } from "./click-forms.ts";
+import { executionHost } from "./execution-host.ts";
+import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
+import { nativeCommand } from "./host-api.ts";
+import { executeNative, scoreBlindTerminal, type NativeCommandResolver } from "./native.ts";
+import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
+
+// ランタイムのセッション：スコアの同期、制限付き実行、チェーンの待ち行列（#634 で host.ts から分割）。
+
+/** The failure of a function line that has neither a runtime family nor a BE rewrite (#353). */
+export const UNDELEGATED = "no BE command for this line";
+export type SessionOptions = {
+  /**
+   * Fail function lines without a native delegate like a Java command that fails at run time, instead of reporting
+   * `unsupported command`, which stops the function. Warns once per line. Command-block chains delegate their planned
+   * commands first, and their other lines fail the same way (#747).
+   */
+  failUndelegated?: boolean;
+  /**
+   * Fail function lines that hit an unsupported core construct (unsupported execute step, entity NBT, item command…) like a
+   * Java command that fails at run time, instead of stopping the function, its callers and the tick loop (#679). Warns once
+   * per line. Score projection failures, unknown native results and exceeded budgets still stop the session.
+   */
+  continueOnUnsupported?: boolean;
+  /** Rewrite concrete native terminals that need no external mapping table (#452), or only `macroBlocks` (#692). */
+  rewriteNative?: boolean;
+  /** Block rows for the block states macro templates name outside their holes (#692). */
+  macroBlocks?: RuntimeBlockTable;
+  clickForm?: FormPresenter;
+  warn?: (message: string) => void;
+  itemIds?: readonly (readonly [string, string])[];
+  lecternIds?: readonly (readonly [string, string])[];
+  blockStates?: BlockReadMappings;
+};
+
+/** Gather each input's chains at its first launch and sort them by rank; keep the launch order otherwise (#722). */
+export function orderQueuedChains(queue: readonly { run: () => void; order?: ChainOrder }[]): (() => void)[] {
+  const byInput = new Map<string, { run: () => void; rank: number }[]>();
+  for (const {run, order} of queue) if (order) {
+    const members = byInput.get(order.input);
+    if (members) members.push({run, rank: order.rank});
+    else byInput.set(order.input, [{run, rank: order.rank}]);
+  }
+  const out: (() => void)[] = [];
+  for (const {run, order} of queue) {
+    if (!order) out.push(run);
+    else {
+      const members = byInput.get(order.input);
+      if (!members) continue;
+      byInput.delete(order.input);
+      out.push(...members.sort((a, b) => a.rank - b.rank).map(member => member.run));
+    }
+  }
+  return out;
+}
+
+/** One instance tracks whether a failed projection makes subsequent execution unsafe. */
+export class RuntimeSession {
+  readonly state: RuntimeState;
+  private consistent = true;
+  private unknownNative = false;
+  private restricted = false;
+  private pendingScores: Scores | undefined;
+  /** `objective\0holder` keys whose BE target (an unloaded entity) was unavailable. */
+  private readonly deferred = new Set<string>();
+  /** Player names online at the last writable sync; undefined before the first one. */
+  private online: Set<string> | undefined;
+  private chainCommands: ReadonlyMap<string, string> | undefined;
+  private pendingNative: { before: Scores; run: () => CommandResult; source: string }[] = [];
+  /** Chains moved to the writable phase (#93 decision 2), in launch order. */
+  private queuedChains: { run: () => void; order?: ChainOrder }[] = [];
+  /** Lines already warned about as undelegated: `function:line`, or the source outside functions. */
+  readonly undelegatedLines = new Set<string>();
+  /** Function lines (`function:line`) already warned about as unsupported (#679). */
+  readonly unsupportedLines = new Set<string>();
+  constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
+    this.state = state;
+    const warn = options.warn ?? (message => console.warn(message));
+    state.host ??= executionHost((terminal, context, source, origin) => {
+      // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
+      // would leave an unknown result the converter has not accounted for, so only a runtime rewrite runs, in order
+      // with the chain's own deferred commands (#747).
+      const chainRestricted = this.chainCommands !== undefined && this.restricted;
+      if (this.chainCommands) {
+        const command = this.chainCommands.get(source);
+        if (command !== undefined) return this.restricted
+          ? this.deferChainCommand(source, command, context)
+          : executeNative(context, {command, completion: "synchronous"});
+      }
+      const native = chainRestricted ? undefined : resolveNative?.(source);
+      if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
+      // Data pack lines reached from a chain fail or delegate like those of data pack execution (#353, #452, #747).
+      if (options.rewriteNative) {
+        const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks);
+        if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
+          if (chainRestricted) return this.deferChainCommand(source, rewritten.command, context);
+          return this.restricted ? {status: "unknown"} : executeNative(context, {command: rewritten.command, completion: "synchronous"});
+        }
+        const reason = rewritten.status === "invalid" ? rewritten.message : rewritten.issues.map(issue => issue.message).join("; ");
+        return this.undelegated(source, origin, warn, reason);
+      }
+      if (options.failUndelegated) return this.undelegated(source, origin, warn);
+    }, options, () => this.chainCommands);
+    if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
+      const key = `${origin.function}:${origin.line}`;
+      if (this.unsupportedLines.has(key)) return;
+      this.unsupportedLines.add(key);
+      warn(`[je2be] function ${origin.function} command ${origin.line} fails as unsupported: ${source} (${error})`);
+    };
+    const forms = new ClickForms(this, options.clickForm);
+    state.host.showClickText = (ir, context) => {
+      if (this.restricted) {
+        this.queueChain(() => { this.execute(ir, context); });
+        return {success: true, result: 1};
+      }
+      return forms.display(ir, context);
+    };
+  }
+  get isConsistent(): boolean { return this.consistent; }
+  /**
+   * Project pending changes, then capture changes made by native commands to managed scores.
+   * `writable` is false inside a custom command, where deferred entity projections cannot be retried.
+   */
+  syncScores(writable = true): void {
+    if (!this.consistent) throw Error("inconsistent session");
+    try {
+      if (this.pendingScores) {
+        let before = this.pendingScores;
+        const flush = (after: Scores) => {
+          const projection = project(before, after, this.deferred);
+          if (!projection.ok) throw Error(`score projection failed for ${projection.target}: ${projection.error.message}`);
+          before = after;
+        };
+        for (const pending of this.pendingNative) {
+          flush(pending.before);
+          const result = pending.run();
+          if (!("status" in result) && !result.success) console.warn(`[je2be] deferred ${pending.source}: ${result.error}`);
+        }
+        this.pendingNative = [];
+        flush(snapshot(this.state));
+        this.pendingScores = undefined;
+      }
+      readDisplaySlots(this.state);
+      const players = onlinePlayers();
+      // A player who joined or left changes the holder's BE target: an offline player's own
+      // identity cannot be found by name, and a rejoining player's identity holds a stale value.
+      const first = this.online === undefined;
+      const unsettled = new Set([...players.keys()].filter(name => first || !this.online!.has(name)));
+      for (const name of this.online ?? []) if (!players.has(name)) unsettled.add(name);
+      if (writable) {
+        for (const [id, scores] of this.state.scores.objectives) {
+          const objective = world.scoreboard.getObjective(id);
+          if (!objective) throw Error(`managed objective missing: ${id}`);
+          const fakes = new FakePlayers(objective);
+          for (const name of unsettled) projectHolder(objective, name, scores.get(name), players, fakes);
+          // BE may still hold an older value for an entity that was unloaded at startup.
+          if (first) for (const holder of scores.keys()) if (holderTarget(holder, players).kind === "unavailable") this.deferred.add(`${id}\0${holder}`);
+        }
+        unsettled.clear();
+        this.online = new Set(players.keys());
+      }
+      if (writable) for (const key of [...this.deferred]) {
+        const [id, holder] = key.split("\0") as [string, string];
+        const objective = world.scoreboard.getObjective(id);
+        if (!objective) throw Error(`managed objective missing: ${id}`);
+        if (projectHolder(objective, holder, this.state.scores.get(holder, id), players)) this.deferred.delete(key);
+      }
+      for (const [id, scores] of this.state.scores.objectives) {
+        const objective = world.scoreboard.getObjective(id);
+        if (!objective) throw Error(`managed objective missing: ${id}`);
+        readScores(objective, scores, players, this.deferred, unsettled);
+      }
+    } catch (error) { this.consistent = false; throw error; }
+  }
+  halt(): void { this.consistent = false; }
+
+  private undelegated(source: string, origin: FunctionLine | undefined, warn: (message: string) => void, reason?: string): CommandResult {
+    const key = origin ? `${origin.function}:${origin.line}` : source;
+    if (!this.undelegatedLines.has(key)) {
+      this.undelegatedLines.add(key);
+      warn(`[je2be] ${origin ? `function ${origin.function} command ${origin.line}` : "command"} fails without a BE command: ${source}${reason ? ` (${reason})` : ""}`);
+    }
+    return {success: false, error: reason ? `${UNDELEGATED}: ${reason}` : UNDELEGATED};
+  }
+
+  deferChainCommand(source: string, command: string, context: ExecutionContext): CommandResult {
+    if (!this.consistent) return {success: false, error: "inconsistent session"};
+    if (this.unknownNative) return {status: "unknown"};
+    this.beginRestricted();
+    this.pendingNative.push({before: snapshot(this.state), source, run: () => executeNative(context, {command, completion: "synchronous"})});
+    return {status: "unknown"};
+  }
+
+  /**
+   * Queue a whole chain for the writable phase after this tick's command blocks (#93 decision 2).
+   * Its delegated commands then report BE's `successCount` to later conditional blocks.
+   */
+  queueChain(run: () => void, order?: ChainOrder): {success: false; error: string} | {status: "unknown"} | undefined {
+    if (!this.consistent) return {success: false, error: "inconsistent session"};
+    if (this.unknownNative) return {status: "unknown"};
+    this.queuedChains.push({run, ...(order ? {order} : {})});
+  }
+  /**
+   * Run queued chains in launch order. Call after `syncScores` in a writable tick.
+   * Chains of one input component run together at the first one's place, in Java's rank (#722).
+   */
+  runQueuedChains(): void {
+    const chains = orderQueuedChains(this.queuedChains);
+    this.queuedChains = [];
+    for (const run of chains) {
+      if (!this.consistent) throw Error("inconsistent session");
+      run();
+    }
+  }
+  /** Run a delegated chain block synchronously after projecting pending scores. Writable phase only. */
+  executeNativeNow(command: string, context: ExecutionContext): CommandResult {
+    if (!this.consistent) return {success: false, error: "inconsistent session"};
+    if (this.unknownNative) return {status: "unknown"};
+    try { this.syncScores(); } catch (error) { return {success: false, error: String(error)}; }
+    return executeNative(context, {command, completion: "synchronous"});
+  }
+
+  private beginRestricted(): void {
+    // Between callbacks in one tick, core commands read the unprojected scores.
+    if (this.pendingScores) return;
+    this.syncScores(false);
+    this.pendingScores = snapshot(this.state);
+  }
+
+  /** Apply a game event through the same deferred projection used by restricted commands. */
+  recordScoreEvent(holder: string, criteria: readonly EventCriterion[]): void {
+    if (!this.consistent) return;
+    for (const [objective, criterion] of this.state.scores.eventCriteria) {
+      if (!criteria.includes(criterion)) continue;
+      this.beginRestricted();
+      this.state.scores.change(holder, objective, 1);
+    }
+  }
+
+  /** Count one tick of play and sneaking while the player is present. */
+  recordScoreTick(): void {
+    if (!this.consistent) return;
+    let players: Player[] | undefined;
+    for (const [objective, criterion] of this.state.scores.eventCriteria) {
+      if (criterion !== "minecraft.custom:minecraft.play_time" && criterion !== "minecraft.custom:minecraft.sneak_time") continue;
+      players ??= world.getPlayers();
+      for (const player of players) {
+        if (criterion === "minecraft.custom:minecraft.sneak_time" && !player.isSneaking) continue;
+        this.beginRestricted();
+        this.state.scores.change(player.name, objective, 1);
+      }
+    }
+  }
+
+  /** Evaluate during a custom command, leaving score projection for the next writable tick. */
+  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>): CommandResult {
+    if (!this.consistent) return {success: false, error: "inconsistent session"};
+    if (this.unknownNative) return {status: "unknown"};
+    this.beginRestricted();
+    this.restricted = true;
+    this.chainCommands = chainCommands;
+    try { return executeCommand(this.state, ir, undefined, context, undefined, chainCommands !== undefined); }
+    finally { this.restricted = false; this.chainCommands = undefined; }
+  }
+  runNative(dimension: string, command: string, completion: "synchronous" | "deferred") {
+    if (!this.consistent) return { status: "inconsistent" as const };
+    if (this.unknownNative) return { status: "unknown-native" as const };
+    const result = nativeCommand(dimension, command, completion);
+    if (result.ok && result.value.status === "unknown") this.unknownNative = true;
+    return { status: "executed" as const, result };
+  }
+  /** `chainCommands` delegates command-block terminals synchronously, as in a queued chain. */
+  execute(ir: CommandIR, context?: ExecutionContext, chainCommands?: ReadonlyMap<string, string>) {
+    if (!this.consistent) return { status: "inconsistent" as const };
+    if (this.unknownNative) return { status: "unknown-native" as const };
+    try { this.syncScores(); } catch (error) { return { status: "inconsistent" as const, error: String(error) }; }
+    this.chainCommands = chainCommands;
+    try { return this.executeWritable(ir, context); }
+    finally { this.chainCommands = undefined; }
+  }
+  private executeWritable(ir: CommandIR, context?: ExecutionContext) {
+    let before = snapshot(this.state);
+    let projection: Projection = {ok: true};
+    const flush = () => {
+      if (!projection.ok) return projection;
+      const after = snapshot(this.state);
+      projection = project(before, after, this.deferred);
+      if (projection.ok) before = after;
+      else this.consistent = false;
+      return projection;
+    };
+    const core = executeCommand(this.state, ir, undefined, context, request =>
+      request.kind === "native" && scoreBlindTerminal(request.command) || flush().ok ? undefined
+        : {success: false, error: "score projection failed before native command"});
+    projection = flush();
+    if ("status" in core) this.unknownNative = true;
+    return { status: "executed" as const, core, projection };
+  }
+}

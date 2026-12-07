@@ -3,7 +3,7 @@ import { deserializeStorage, RuntimeState } from "@je2be/core/host";
 import { restoreOrInitialize } from "./persistence.ts";
 import { restoreEntities } from "./restore.ts";
 import { projectAllScores } from "./holders.ts";
-import type { ObjectiveData, PlacedEntity } from "./types.ts";
+import type { ObjectiveData, PlacedEntity } from "@je2be/core/host";
 
 export const INIT_PROPERTY = "je2be:initialized";
 export const INIT_LOG_MARK = "[je2be] initialized";

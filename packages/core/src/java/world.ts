@@ -5,6 +5,7 @@ import { StringReader } from "../command/reader.ts";
 // Java版ワールドの保存データの読み込み（region、チャンク、スコアボード、storage、エンティティ）。
 // 圧縮の展開は呼び出し側から渡す（Node / ゲーム内のどちらでも使えるように）。
 import { readNbt, writeNbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
+import type { ScoreDisplayData } from "../runtime/init-pack.ts";
 
 /** region のチャンクの圧縮形式。1=gzip、2=zlib、3=なし、4=LZ4 */
 export type Decompress = (kind: "gzip" | "zlib", data: Uint8Array) => Uint8Array;
@@ -212,7 +213,7 @@ export interface ObjectiveScores {
   objective: string;
   criterion?: string;
   enabled?: string[];
-  display?: {displayName?: string; slots: string[]; playerNames: [string, string][]};
+  display?: ScoreDisplayData;
   displayLoss?: string[];
   scores: { participant: string; score: number }[];
 }

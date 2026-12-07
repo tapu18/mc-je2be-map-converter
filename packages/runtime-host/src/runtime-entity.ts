@@ -1,0 +1,111 @@
+import { dimensionId, javaEntityType, type EntityRelation, type Position, type Rotation, type RuntimeEntity } from "@je2be/core/host";
+import { GameMode, type Entity, type Player, type Vector3 } from "@minecraft/server";
+import { entityRotation } from "./entity-nbt.ts";
+
+// コアに渡すエンティティの見え方と、エンティティ間の関係の解決（#634 で host.ts から分割）。
+
+export const dimensions = ["overworld", "nether", "the_end"];
+const gameModes: Record<GameMode, NonNullable<RuntimeEntity["gamemode"]>> = {
+  [GameMode.Survival]: "survival",
+  [GameMode.Creative]: "creative",
+  [GameMode.Adventure]: "adventure",
+  [GameMode.Spectator]: "spectator",
+};
+
+export function relatedEntities(entity: Entity, relation: EntityRelation): readonly (Entity | undefined)[] {
+  switch (relation) {
+    case "passengers": return entity.getComponent("minecraft:rideable")?.getRiders() ?? [];
+    case "vehicle": return [entity.getComponent("minecraft:riding")?.entityRidingOn];
+    case "leasher": return [entity.getComponent("minecraft:leashable")?.leashHolder];
+    case "origin": return [entity.getComponent("minecraft:projectile")?.owner];
+    case "owner": return [entity.getComponent("minecraft:is_tamed")?.tamedToPlayer
+      ?? entity.getComponent("minecraft:tameable")?.tamedToPlayer
+      ?? entity.getComponent("minecraft:tamemount")?.tamedToPlayer];
+    case "controller": {
+      const rideable = entity.getComponent("minecraft:rideable");
+      if (!rideable || rideable.controllingSeat !== 0) return [];
+      const first = rideable.getRiders()[0];
+      // Bedrock does not expose Java's mob-specific passenger control rules.
+      if (entity.typeId === "minecraft:boat" || entity.typeId === "minecraft:chest_boat") {
+        return first?.typeId === "minecraft:player" ? [first] : [];
+      }
+      return [];
+    }
+  }
+}
+
+/**
+ * Each attribute is read from BE when a selector or modifier first uses it, then kept for the object (#675). Reading every
+ * attribute up front cost about 13 µs per enumerated candidate and 20 µs per @s lookup (#663). The core uses an object only
+ * within the selection or modifier that produced it, before any command can change the entity, so a first-use read sees
+ * the same state as a read at selection. Getters live on the prototype: an object literal with a closure per attribute
+ * cost about 7 µs per candidate to build and made the next runCommand slower (#675).
+ */
+class LazyEntity implements RuntimeEntity {
+  readonly dimension: string;
+  #entity: Entity;
+  #location: Vector3 | undefined;
+  #id: string | undefined;
+  #typeId: string | undefined;
+  #type: string | undefined;
+  #tags: string[] | undefined;
+  #position: Position | undefined;
+  #rotation: Rotation | undefined;
+  #eyeHeight: number | undefined;
+  #boundingBox: {min: Position; max: Position} | undefined;
+  #player: {name: string; gamemode: RuntimeEntity["gamemode"]} | null | undefined;
+
+  constructor(entity: Entity, dimension: string, location?: Vector3, id?: string) {
+    this.#entity = entity;
+    this.dimension = dimensionId(dimension);
+    this.#location = location;
+    this.#id = id;
+  }
+
+  get id() { return this.#id ??= this.#entity.id; }
+  get type() { return this.#type ??= javaEntityType(this.#typeId ??= this.#entity.typeId); }
+  get tags() { return this.#tags ??= this.#entity.getTags(); }
+  get position(): Position {
+    if (!this.#position) {
+      const {x, y, z} = this.#location ?? this.#entity.location;
+      this.#position = [x, y, z];
+    }
+    return this.#position;
+  }
+  get rotation(): Rotation {
+    if (!this.#rotation) {
+      const {x: pitch, y: yaw} = entityRotation(this.#entity);
+      this.#rotation = [yaw, pitch];
+    }
+    return this.#rotation;
+  }
+  get eyeHeight() { return this.#eyeHeight ??= this.#entity.getHeadLocation().y - this.position[1]; }
+  get boundingBox() {
+    if (!this.#boundingBox) {
+      const {center, extent} = this.#entity.getAABB();
+      this.#boundingBox = {
+        min: [center.x - extent.x, center.y - extent.y, center.z - extent.z],
+        max: [center.x + extent.x, center.y + extent.y, center.z + extent.z],
+      };
+    }
+    return this.#boundingBox;
+  }
+  get name() { return this.#playerState()?.name; }
+  get gamemode() { return this.#playerState()?.gamemode; }
+  #playerState() {
+    if (this.#player === undefined) {
+      const player = (this.#typeId ??= this.#entity.typeId) === "minecraft:player" ? this.#entity as Player : undefined;
+      this.#player = player ? {name: player.name, gamemode: gameModes[player.getGameMode()]} : null;
+    }
+    return this.#player ?? undefined;
+  }
+  /** Prototype getters are not own properties; serialize every attribute for diagnostics and comparisons. */
+  toJSON() {
+    const {id, type, tags, position, boundingBox, rotation, dimension, eyeHeight, name, gamemode} = this;
+    return {id, type, tags, position, boundingBox, rotation, dimension, eyeHeight, name, gamemode};
+  }
+}
+
+export function runtimeEntity(entity: Entity, dimension: string, location?: Vector3, id?: string): RuntimeEntity {
+  return new LazyEntity(entity, dimension, location, id);
+}
