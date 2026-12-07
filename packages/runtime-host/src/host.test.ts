@@ -34,6 +34,7 @@ vi.mock("@minecraft/server", () => ({
   },
 }));
 import { orderQueuedChains, RuntimeSession } from "./host.ts";
+import { scoreBlindNative } from "./session.ts";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
 import { bundledHostMembers } from "@je2be/core/host";
 
@@ -100,4 +101,40 @@ it("runs queued chains of one input together at the first launch, in Java's rank
     entry("tail"), entry("b-0", { input: b, rank: 0 }), entry("a-sign", { input: a, rank: 3 }),
   ])) run();
   expect(ran).toEqual(["free", "a-book", "a-sign", "a-clues", "b-0", "b-2", "tail"]);
+});
+
+it("tick の中では、BE を読んだ後はスコアを変えうる操作があるまで同期で BE を読み直さない (#770)", () => {
+  const {objective, state, session} = setup();
+  session.beginTick();
+  session.syncScores();
+  // Inside a tick nothing but the session changes BE. This write stands for a change the session did not account for.
+  objective.setScore("a", 5);
+  session.syncScores();
+  expect(state.scores.get("a", "held")).toBeUndefined();
+  // Score-blind host operations keep the observation; a kill can remove score holders.
+  state.host!.readBlock("minecraft:overworld", [0, 0, 0]);
+  session.syncScores();
+  expect(state.scores.get("a", "held")).toBeUndefined();
+  state.host!.killEntity!("-8589934591");
+  session.syncScores();
+  expect(state.scores.get("a", "held")).toBe(5);
+  objective.setScore("a", 6);
+  session.endTick();
+  // Outside a tick every sync reads BE.
+  session.syncScores();
+  expect(state.scores.get("a", "held")).toBe(6);
+  objective.setScore("a", 7);
+  session.syncScores();
+  expect(state.scores.get("a", "held")).toBe(7);
+});
+
+it("スコアを変えない BE コマンドだけを score-blind とみなす (#770)", () => {
+  for (const command of ["setblock 1 2 3 stone", "execute as @a at @s run particle minecraft:heart ~ ~ ~", "tag @e[scores={x=1}] add y", "tellraw @a {\"rawtext\":[]}",
+    "execute if block 1 2 3 stone", "execute as @a",
+    "execute if block 1 2 3 stone run gamerule commandblockoutput"]) {
+    expect(scoreBlindNative(command), command).toBe(true);
+  }
+  for (const command of ["scoreboard players set a x 1", "execute store result score a x run setblock 1 2 3 stone", "execute as @a run execute as @s run kill @s", "function foo", "kill @e", "summon pig", "gamerule commandblockoutput false"]) {
+    expect(scoreBlindNative(command), command).toBe(false);
+  }
 });

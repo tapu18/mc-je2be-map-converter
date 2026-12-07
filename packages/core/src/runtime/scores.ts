@@ -35,9 +35,16 @@ export class Scoreboard {
   readonly displayNames = new Map<string, string>();
   readonly displaySlots = new Map<string, string>();
   readonly playerNames = new Map<string, Map<string, string>>();
+  /**
+   * Counts changes through the methods below to objectives, values, display names and display slots, so a host can skip
+   * comparing copies when nothing changed (#770). Writing the maps directly does not count. Not part of the state's value.
+   */
+  #revision = 0;
+  get revision(): number { return this.#revision; }
 
   addObjective(name: string, criterion?: string, displayName = name): boolean {
     if (this.objectives.has(name)) return false;
+    this.#revision++;
     this.objectives.set(name, new Map());
     this.displayNames.set(name, displayName);
     this.playerNames.set(name, new Map());
@@ -48,6 +55,7 @@ export class Scoreboard {
   }
 
   removeObjective(name: string): boolean {
+    this.#revision++;
     this.displayNames.delete(name);
     this.playerNames.delete(name);
     for (const [slot, id] of this.displaySlots) if (id === name) this.displaySlots.delete(slot);
@@ -61,11 +69,23 @@ export class Scoreboard {
     const scores = this.objectives.get(objective);
     if (!scores || !Number.isInteger(value) || value < -2147483648 || value > 2147483647) return false;
     scores.set(holder, value);
+    this.#revision++;
     return true;
+  }
+
+  setDisplaySlot(slot: string, objective: string | undefined): void {
+    this.#revision++;
+    if (objective === undefined) this.displaySlots.delete(slot); else this.displaySlots.set(slot, objective);
+  }
+
+  setDisplayName(objective: string, label: string): void {
+    this.#revision++;
+    this.displayNames.set(objective, label);
   }
 
   /** Remove the holder's scores and return how many were removed. Java reports success either way. */
   reset(holder: string, objective?: string): number {
+    this.#revision++;
     if (objective !== undefined) { this.playerNames.get(objective)?.delete(holder); this.triggers.get(objective)?.delete(holder); return this.objectives.get(objective)?.delete(holder) ? 1 : 0; }
     for (const names of this.playerNames.values()) names.delete(holder);
     for (const enabled of this.triggers.values()) enabled.delete(holder);
