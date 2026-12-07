@@ -186,5 +186,22 @@
     "storage.probe:result",
     "scores.probe"
   ],
-  "bedrockPending": "M2 の execute とデータパック実行は未実装（#98・#102）"
+  "bedrockRuntime": "actions",
+  "knownDiffs": {
+    "storage.probe:result.values.align_xyz": "Java は forceload で読み込んだ X<0 のチャンクに marker を召喚するが、BE の読み込み範囲（X/Z=0..63）の外で召喚が失敗し、値を書かない（#728）。",
+    "storage.probe:result.values.align_xyz_rotation": "Java は forceload で読み込んだ X<0 のチャンクに marker を召喚するが、BE の読み込み範囲（X/Z=0..63）の外で召喚が失敗し、値を書かない（#728）。",
+    "storage.probe:result.values.align_xz": "Java は forceload で読み込んだ X<0 のチャンクに marker を召喚するが、BE の読み込み範囲（X/Z=0..63）の外で召喚が失敗し、値を書かない（#728）。",
+    "storage.probe:result.values.align_xz_rotation": "Java は forceload で読み込んだ X<0 のチャンクに marker を召喚するが、BE の読み込み範囲（X/Z=0..63）の外で召喚が失敗し、値を書かない（#728）。",
+    "storage.probe:result.values.facing_feet_rotation": "Java の向きは近似の角度計算を float に丸めた値で、-45 から 1 ulp ずれる。ランタイムは倍精度で -45 になる（#801）。",
+    "storage.probe:result.values.facing_eyes_rotation": "向きの丸め（facing_feet_rotation と同じ）に加え、防具立ての目の高さが違う。ランタイムは BDS の頭の位置を使う。角度から逆算すると BE は約 1.679、Java は約 1.7775（推定、#801）。",
+    "storage.probe:result.values.world_surface": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
+    "storage.probe:result.values.world_surface_rotation": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
+    "storage.probe:result.values.motion_blocking": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
+    "storage.probe:result.values.motion_blocking_rotation": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
+    "storage.probe:result.values.motion_blocking_no_leaves": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
+    "storage.probe:result.values.motion_blocking_no_leaves_rotation": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
+    "storage.probe:result.values.ocean_floor": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
+    "storage.probe:result.values.ocean_floor_rotation": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
+    "storage.probe:result.values.rotated_as": "ランタイムの既定の実行元は [0, 0, 0] で、Java の RCON の実行元（ワールドの初期地点 0, -60, 0）と違う（#800）。"
+  }
 }
