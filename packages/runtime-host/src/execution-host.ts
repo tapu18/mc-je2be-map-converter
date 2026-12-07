@@ -1,0 +1,237 @@
+import { javaEntityType, type Block, type ExecutionHost, type Position } from "@je2be/core/host";
+import { world, type Entity } from "@minecraft/server";
+import { blockNbtStore, readBlockNbt, virtualBlockNbt } from "./block-nbt.ts";
+import { javaBiomeId } from "./biome.ts";
+import { spawnDisplay } from "./display.ts";
+import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
+import { applyEntityFields, applyTransform, entityMotion, javaUuid, readEntityField } from "./entity-nbt.ts";
+import { attempt } from "./host-result.ts";
+import { spawnInteraction } from "./interaction.ts";
+import { itemCommands } from "./item-command.ts";
+import { entityItems } from "./item-nbt.ts";
+import { killEntity } from "./kill.ts";
+import { lecternPlacer } from "./lectern.ts";
+import { spawnMarker } from "./marker.ts";
+import { bedrockDimension } from "./native.ts";
+import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts";
+import type { SessionOptions } from "./session.ts";
+import { placeSign } from "./sign-placement.ts";
+
+// コアの ExecutionHost を Script API で組み立てる（#634 で host.ts から分割）。
+
+export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
+  const items = entityItems(options.itemIds ?? []);
+  const executeItem = itemCommands(options.itemIds ?? [], id => world.getDimension(bedrockDimension(id)));
+  const itemIds = new Map(options.itemIds ?? []);
+  const placeLectern = lecternPlacer(new Map(options.lecternIds));
+  const readCandidates = (dimension: string, [x, y, z]: Position) => {
+    const result = attempt(() => {
+      const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+      if (!block) return {success: false, error: "block position not loaded"} as const;
+      const id = block.typeId;
+      const observed = block.permutation.getAllStates();
+      const waterlogged = String(block.isWaterlogged);
+      // BE keeps the lectern book in the block's inventory, not in a block state (#695).
+      const hasBook = id === "minecraft:lectern" ? String(!!block.getComponent("minecraft:inventory")?.container?.getItem(0)) : undefined;
+      const rows = options.blockStates?.[id]?.filter(([states, , java]) =>
+        (java.waterlogged === undefined || java.waterlogged === waterlogged)
+        && (hasBook === undefined || java.has_book === undefined || java.has_book === hasBook)
+        && Object.entries(states).every(([key, value]) => observed[key] === value));
+      if (!rows?.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`} as const;
+      const nbt = virtualBlockNbt(block);
+      return rows.map(([, id, states]): Block => ({kind: "block", id, states, tag: false, ...(nbt && {nbt})}));
+    });
+    return result.ok ? result.value : {success: false as const, error: result.error.message};
+  };
+  return {
+    placeSign,
+    itemCommand: operation => {
+      const result = attempt(() => executeItem(operation));
+      return result.ok ? result.value : {success: false, error: result.error.message};
+    },
+    random: Math.random,
+    entityPredicateFlag: (id, flag) => {
+      const result = attempt(() => {
+        const e = world.getEntity(id);
+        if (!e?.isValid) return undefined;
+        switch (flag) {
+          case "is_on_ground": return e.isOnGround;
+          case "is_on_fire": return !!e.getComponent("minecraft:onfire");
+          case "is_sneaking": return e.isSneaking;
+          case "is_sprinting": return e.isSprinting;
+          case "is_swimming": return e.isSwimming;
+          case "is_baby": return !!e.getComponent("minecraft:is_baby");
+        }
+      });
+      return result.ok ? result.value : undefined;
+    },
+    matchBlock: (dimension, [x, y, z], predicate) => {
+      const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})
+        ?.matches(predicate.id, predicate.states));
+      return result.ok ? result.value : undefined;
+    },
+    summonEntity: (dimension, position, initial) => {
+      const result = attempt(() => {
+        // An item without an unambiguous Bedrock ID is left out; before #671 the whole equipment was dropped.
+        const equipment = (initial.state.equipment ?? []).flatMap(item => {
+          const type = itemIds.get(item.type);
+          if (!type) console.warn("[je2be] summon equipment." + item.slot + ": no unambiguous Bedrock item mapping for " + item.type);
+          return type ? [{...item, type}] : [];
+        });
+        const target = world.getDimension(bedrockDimension(dimension));
+        const before = new Set(target.getEntities().map(entity => entity.id));
+        const [yaw, pitch] = initial.rotation;
+        let entity: Entity;
+        if (initial.state.persistent !== undefined) {
+          entity = target.spawnEntity(`minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(initial.state)});
+        } else {
+          if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}`).successCount) throw Error("summon failed");
+          const created = target.getEntities().filter(entity => !before.has(entity.id)
+            && javaEntityType(entity.typeId) === javaEntityType(`minecraft:${initial.type}`));
+          if (created.length !== 1) throw Error("summon did not create exactly one identifiable entity");
+          entity = created[0]!;
+        }
+        applyEntityInitialState(entity, initial.state);
+        applyEquipment(entity, equipment);
+        for (const tag of initial.tags) entity.addTag(tag);
+        applyTransform(entity, {rotation: initial.rotation});
+      });
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    summonDisplay: (dimension, [x,y,z], type, initial, textFormat) => {
+      const result = attempt(() => spawnDisplay(bedrockDimension(dimension), {x,y,z}, type, initial, textFormat));
+      if (!result.ok) console.warn("[je2be] display summon failed: " + result.error.message);
+      return result.ok ? {success:true, result:1} : {success:false,error:result.error.message};
+    },
+    summonInteraction: (dimension, [x, y, z], initial) => {
+      const result = attempt(() => spawnInteraction(bedrockDimension(dimension), {x, y, z}, initial));
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    summonMarker: (dimension, [x, y, z], initial) => {
+      const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial));
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    killEntity: id => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error(`entity ${id} is unavailable`);
+        return killEntity(entity);
+      });
+      if (!result.ok) return {success: false, error: result.error.message};
+      return result.value ? {success: true, result: 1} : {success: false, error: "Bedrock did not kill the entity"};
+    },
+    entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities()
+      .map(entity => runtimeEntity(entity, dimension))),
+    entityById: id => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) return undefined;
+        const dimension = entity.dimension;
+        const location = entity.location;
+        if (!dimensions.includes(bedrockDimension(dimension.id))) return undefined;
+        if (!dimension.isChunkLoaded(location)) {
+          // An entity can still be enumerated while its chunk is unloading.
+          const loaded = dimension.getEntities().find(candidate => candidate.id === id);
+          return loaded && runtimeEntity(loaded, dimension.id, undefined, id);
+        }
+        return runtimeEntity(entity, dimension.id, location, id);
+      });
+      return result.ok ? result.value : undefined;
+    },
+    relatedEntities: (id, relation) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        return entity?.isValid ? relatedEntities(entity, relation).flatMap(target => target?.isValid ? [target.id] : []) : [];
+      });
+      return result.ok ? result.value : [];
+    },
+    entityMotion: id => {
+      const result = attempt(() => { const entity = world.getEntity(id); return entity && entityMotion(entity); });
+      return result.ok ? result.value : undefined;
+    },
+    entityUuid: id => {
+      const result = attempt(() => { const entity = world.getEntity(id); return entity && javaUuid(entity); });
+      return result.ok ? result.value : undefined;
+    },
+    readEntityField: (id, key) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        return entity?.isValid ? readEntityField(entity, key) : undefined;
+      });
+      return result.ok ? result.value : undefined;
+    },
+    writeEntityFields: (id, fields) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        applyEntityFields(entity, fields);
+      });
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    writeEntityTransform: (id, transform) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        applyTransform(entity, transform);
+      });
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    readEntityItemNbt: (id, path) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        return items.read(entity, path);
+      });
+      return result.ok ? {ok: true, values: result.value} : {ok: false, error: result.error.message};
+    },
+    writeEntityItemNbt: (id, path, value, merge) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        return items.write(entity, path, value, merge);
+      });
+      return result.ok ? result.value : {success: false, error: result.error.message};
+    },
+    readBlockNbt: (dimension, position) => {
+      const result = attempt(() => readBlockNbt(bedrockDimension(dimension), position));
+      return result.ok ? result.value : undefined;
+    },
+    blockNbtStore: (dimension, position, path) => {
+      const result = attempt(() => blockNbtStore(bedrockDimension(dimension), position, path));
+      if (!result.ok) return {success: false, error: result.error.message};
+      const store = result.value;
+      if (typeof store !== "function") return store;
+      return value => {
+        const written = attempt(() => store(value));
+        return written.ok ? written.value : {success: false, error: written.error.message};
+      };
+    },
+    isBlockLoaded: (dimension, [x, y, z]) => {
+      const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z}));
+      return result.ok && result.value !== undefined;
+    },
+    isLoaded: (dimension, [x, , z]) => {
+      const result = attempt(() => {
+        const target = world.getDimension(bedrockDimension(dimension));
+        // Java checks the chunk column even when the condition's Y is outside the build range.
+        return target.isChunkLoaded({x, y: target.heightRange.min, z});
+      });
+      return result.ok && result.value;
+    },
+    readBiome: (dimension, [x, y, z]) => {
+      const result = attempt(() => javaBiomeId(world.getDimension(bedrockDimension(dimension)).getBiome({x, y, z}).id));
+      return result.ok ? result.value : undefined;
+    },
+    get nativeBlockConditions() { return chainCommands() !== undefined; },
+    hasNativeBlockCondition: source => chainCommands()?.has(source) ?? false,
+    readBlockCandidates: readCandidates,
+    readBlock: (dimension, position) => {
+      const candidates = readCandidates(dimension, position);
+      return Array.isArray(candidates) && candidates.length === 1 ? candidates[0] : undefined;
+    },
+    placeLectern: (dimension, position, book, keep) => placeLectern(bedrockDimension(dimension), position, book, keep),
+    runNative,
+    // Script console output reaches the content log, where Java's macro errors would appear in the server log.
+    diagnostic: message => console.warn(`[je2be] ${message}`),
+  };
+}

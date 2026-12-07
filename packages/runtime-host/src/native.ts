@@ -1,0 +1,66 @@
+import { dimensionId, type CommandIR, type CommandResult, type ExecutionContext } from "@je2be/core/host";
+import { world } from "@minecraft/server";
+import { attempt } from "./host-result.ts";
+import { runNative } from "./host-api.ts";
+import { droplessKillTarget, killTargets } from "./kill.ts";
+
+// BE のコマンドへの委譲（#634 で host.ts から分割）。
+
+export type NativeCommandResolver = (source: string) =>
+  {command: string; completion: "synchronous" | "deferred"} | undefined;
+
+export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
+
+/** BE command coordinates use decimal tokens. Integer X/Z tokens can snap to block centers. */
+function nativeNumber(value: number): string {
+  const [coefficient, exponent] = String(value).split("e") as [string, string?];
+  if (exponent === undefined) return Number.isInteger(value) ? coefficient + ".0" : coefficient;
+  const [integer, fraction = ""] = coefficient.replace(/^-/, "").split(".") as [string, string?];
+  const digits = integer + fraction;
+  const point = integer.length + Number(exponent);
+  const sign = value < 0 ? "-" : "";
+  if (point <= 0) return sign + "0." + "0".repeat(-point) + digits;
+  if (point >= digits.length) return sign + digits + "0".repeat(point - digits.length) + ".0";
+  return sign + digits.slice(0, point) + "." + digits.slice(point);
+}
+
+/**
+ * BE block writes with only absolute coordinates read nothing from the execution context but its dimension. They run
+ * on that dimension without the `execute` prefix, which costs about three times as much per call in BDS (#648).
+ */
+const contextFreeCommand = (command: string): boolean => /^(?:setblock|fill|clone) [^@~^]*$/.test(command);
+
+export function executeNative(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
+  const dimension = bedrockDimension(context.dimension);
+  const contextFree = contextFreeCommand(native.command);
+  const source = () => {
+    if (context.executor === undefined) return world.getDimension(dimension);
+    const executor = world.getEntity(context.executor);
+    if (!executor?.isValid) throw Error(`executor ${context.executor} is unavailable`);
+    return contextFree ? world.getDimension(dimension) : executor;
+  };
+  const prefix = `execute in ${dimension} positioned ${context.position.map(nativeNumber).join(" ")} rotated ${context.rotation.map(nativeNumber).join(" ")} anchored ${context.anchor}`;
+  const killTarget = droplessKillTarget(native.command);
+  if (killTarget !== undefined) {
+    const killed = attempt(() => killTargets(source(), prefix, killTarget));
+    if (!killed.ok) return {success: false, error: killed.error.message};
+    if (native.completion === "deferred") return {status: "unknown"};
+    return killed.value > 0 ? {success: true, result: killed.value} : {success: false, error: "native command failed"};
+  }
+  const command = contextFree ? native.command : `${prefix} run ${native.command}`;
+  const result = runNative(source, command, native.completion);
+  if (!result.ok) return {success: false, error: result.error.message};
+  if (result.value.status === "unknown") return result.value;
+  return result.value.successCount > 0
+    ? {success: true, result: result.value.successCount}
+    : {success: false, error: "native command failed"};
+}
+
+/**
+ * Java terminals that can neither read nor change scoreboard values (#648): block writes, and particles shown to the
+ * default or named viewers. Their BE delegate is a translation of the same line. Delegating one needs no score
+ * projection first; the next projection writes the same final values, and nothing reads BE scores between two
+ * projections in the same synchronous callback.
+ */
+export const scoreBlindTerminal = (command: NonNullable<CommandIR["command"]>): boolean => ["setblock", "fill", "clone"].includes(command.name)
+  || command.name === "particle" && !command.nodes.some(node => node.value?.kind === "selector");
