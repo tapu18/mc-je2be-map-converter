@@ -114,6 +114,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_ADVANCEMENT_TRIGGER_APPROXIMATED", pattern: /^advancement trigger approximated$/, message: "在庫の進捗は装備だけの変更を検知せず、装備とプレイヤー条件は後の在庫イベント処理時に取得する", remedy: "装備だけの変更や同 tick 中の位置変更に依存する場合は動作を確認する" },
     { code: "DP_TAG_JSON", pattern: /^invalid tag JSON$/, message: "関数タグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
     { code: "DP_PARSE_FAILED", pattern: /^command parse failed$/, message: "パックの版のコマンドとして読めない行があり、この関数を同梱していない", remedy: "Java 側でこの行が対象の版で動くか確かめる" },
+    { code: "DP_LINE_CONTINUATION_EOF", pattern: /^line continuation at end of file$/, message: "最終行が行末の \\ で終わり、Java でもこの関数は読み込まれない", remedy: "Java 側で最終行の行末の \\ を消す" },
     { code: "DP_MACRO_PLACEHOLDER", pattern: /^invalid macro placeholder$/, message: "マクロ行の $(…) の書き方が正しくない", remedy: "Java 側で $(名前) の書き方を直す" },
     { code: "DP_MACRO_SHAPE", pattern: /^(macro hole can change command shape|macro values produce different command shapes|cannot determine fixed command shape)/, message: "マクロの値によってコマンドの形が変わり得るため、事前に変換できない", remedy: "Java 側でマクロの値がコマンド名やサブコマンドを変えないようにする" },
     { code: "DP_MACRO_BOUNDARY", pattern: /^(macro hole crosses an argument boundary|macro values produce different argument boundaries|macro value changes argument boundaries)/, message: "マクロの値が引数の区切りをまたぐため、事前に変換できない", remedy: "Java 側でマクロの値を引数 1 個の中に収める" },

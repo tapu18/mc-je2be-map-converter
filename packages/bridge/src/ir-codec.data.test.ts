@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { CommandParser, deserializeCommandIR, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import { readFunctionLines } from "@je2be/converter";
 import { paths } from "./paths.ts";
 import { loadScenarios } from "./scenario/load.ts";
 import type { Action } from "./scenario/types.ts";
@@ -16,7 +17,11 @@ it("round trips all Java scenario commands with the generated grammar", () => {
   for (const s of loadScenarios()) {
     commands.push(...s.setup);
     actions(s.actions); actions(s.play);
-    for (const lines of Object.values(s.datapack?.functions ?? {})) commands.push(...lines.filter(line => line.trim() && !line.trimStart().startsWith("#") && !line.startsWith("$")));
+    for (const lines of Object.values(s.datapack?.functions ?? {})) {
+      const logical = readFunctionLines(lines.join("\n"));
+      if (!logical.ok) throw new Error(`${s.id}: ${logical.reason}`);
+      commands.push(...logical.lines.map(line => line.text).filter(line => line && !line.startsWith("#") && !line.startsWith("$")));
+    }
   }
   let bytes = 0;
   for (const source of commands) {

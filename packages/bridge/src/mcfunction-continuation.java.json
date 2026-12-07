@@ -1,0 +1,100 @@
+{
+  "26.3": {
+    "loaded": {
+      "ws": true,
+      "after": true,
+      "comment_mid": true,
+      "comment_head": true,
+      "empty_mid": true,
+      "trailing_space": false,
+      "trailing_message": true,
+      "multi": true,
+      "crlf": true,
+      "cr": true,
+      "macro": true,
+      "macro_split": true,
+      "dollar_cont": true,
+      "eof_newline": false,
+      "eof_bare": false,
+      "eof_blank": true,
+      "invalid_after": false
+    },
+    "scores": {
+      "comment_head": null,
+      "comment_head_after": 1,
+      "empty_a": 1,
+      "empty_b": 2,
+      "trailing_space": null,
+      "multi": 3,
+      "crlf": 4,
+      "cr": 5,
+      "eof_newline": null,
+      "eof_bare": null,
+      "eof_blank": 1,
+      "invalid_after": null
+    },
+    "storage": {
+      "ws": "a  b",
+      "after": "ab",
+      "comment_mid": "a# cb",
+      "macro": "V x",
+      "macro_split": "V",
+      "dollar_cont": "a$(v)"
+    },
+    "errors": [
+      "Failed to load function lc:eof_bare: Line continuation at end of file",
+      "Failed to load function lc:eof_newline: Line continuation at end of file",
+      "Failed to load function lc:invalid_after: Whilst parsing command on line 2: Incorrect argument for command at position 19: ...d players <--[HERE]",
+      "Failed to load function lc:trailing_space: Whilst parsing command on line 1: Incorrect argument for command at position 42: ...space lc 1<--[HERE]"
+    ]
+  },
+  "1.20.4": {
+    "loaded": {
+      "ws": true,
+      "after": true,
+      "comment_mid": true,
+      "comment_head": true,
+      "empty_mid": true,
+      "trailing_space": false,
+      "trailing_message": true,
+      "multi": true,
+      "crlf": true,
+      "cr": true,
+      "macro": true,
+      "macro_split": true,
+      "dollar_cont": true,
+      "eof_newline": false,
+      "eof_bare": false,
+      "eof_blank": true,
+      "invalid_after": false
+    },
+    "scores": {
+      "comment_head": null,
+      "comment_head_after": 1,
+      "empty_a": 1,
+      "empty_b": 2,
+      "trailing_space": null,
+      "multi": 3,
+      "crlf": 4,
+      "cr": 5,
+      "eof_newline": null,
+      "eof_bare": null,
+      "eof_blank": 1,
+      "invalid_after": null
+    },
+    "storage": {
+      "ws": "a  b",
+      "after": "ab",
+      "comment_mid": "a# cb",
+      "macro": "V x",
+      "macro_split": "V",
+      "dollar_cont": "a$(v)"
+    },
+    "errors": [
+      "Failed to load function lc:eof_bare: Line continuation at end of file",
+      "Failed to load function lc:eof_newline: Line continuation at end of file",
+      "Failed to load function lc:invalid_after: Whilst parsing command on line 2: Incorrect argument for command at position 19: ...d players <--[HERE]",
+      "Failed to load function lc:trailing_space: Whilst parsing command on line 1: Incorrect argument for command at position 42: ...space lc 1<--[HERE]"
+    ]
+  }
+}

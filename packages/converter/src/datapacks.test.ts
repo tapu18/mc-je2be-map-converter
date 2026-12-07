@@ -275,3 +275,24 @@ it("reports every unsupported summon NBT key while retaining the runtime functio
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_SUMMON_NBT"});
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
+
+it("joins backslash continuations and reports diagnostics at the logical line's first physical line (#623)", () => {
+  const world = packWorld([["one", 42, "function", {
+    "a.mcfunction": 'tellraw @a \\\n  {"text":"a"}\n# c\ntellraw @a[nbt=!{Inventory:[]}] \\\r\n\t{"text":"b"}\n',
+    "b.mcfunction": "say\n  say\\\n",
+    "c.mcfunction": "say \\\n\nspec\\\n  tate x\n",
+  }]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(2);
+    expect(result.packs[0]!.functions).not.toHaveProperty("demo:b");
+    expect(result.packs[0]!.functions).not.toHaveProperty("demo:c");
+    expect(result.report.diagnostics).toEqual([
+      expect.objectContaining({pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT selector unsupported", command: 'tellraw @a[nbt=!{Inventory:[]}] {"text":"b"}'}),
+      {pack: "one", path: "data/demo/function/b.mcfunction:2", reason: "line continuation at end of file"},
+      {pack: "one", path: "data/demo/function/c.mcfunction:1", reason: "command parse failed", command: "say ", error: "行末の空白はコマンドとして読めない（4文字目）"},
+      expect.objectContaining({pack: "one", path: "data/demo/function/c.mcfunction:3", reason: "command parse failed", command: "spectate x"}),
+    ]);
+    expect(classifyReason("datapack", "line continuation at end of file")).toMatchObject({code: "DP_LINE_CONTINUATION_EOF"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});

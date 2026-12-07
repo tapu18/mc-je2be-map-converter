@@ -1,0 +1,43 @@
+{
+  "description": "行末の \\ で続けた関数の行（通常のコマンド・コメント・マクロ）を変換後のランタイムで動かす（#623）",
+  "setup": [
+    "scoreboard objectives add lc dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "lc:plain": [
+        "scoreboard players \\",
+        "  set \\",
+        "\t#plain lc 3",
+        "data modify storage lc:out plain set value \"a  \\",
+        "\t  b\"",
+        "# comment \\",
+        "scoreboard players set #swallowed lc 1",
+        "scoreboard players set #after_comment lc 2\\",
+        "",
+        "data modify storage lc:out dollar set value \"a\\",
+        "$(v)\""
+      ],
+      "lc:macro": [
+        "$data modify storage lc:out macro set value \"$(v) \\",
+        "  x\"",
+        "$scoreboard players \\",
+        "  set #macro lc $(\\",
+        "n)"
+      ]
+    }
+  },
+  "bedrockRuntime": "actions",
+  "actions": [
+    { "run": "function lc:plain" },
+    { "run": "function lc:macro {v:\"V\",n:7}" }
+  ],
+  "observe": {
+    "scores": ["lc"],
+    "storage": ["lc:out"]
+  },
+  "requiredObservations": [
+    "scores.lc",
+    "storage.lc:out"
+  ]
+}
