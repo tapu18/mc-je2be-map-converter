@@ -246,7 +246,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const functions = new RuntimeState();
   let packUnavailable = "ランタイムパックを生成しない呼び出し";
   if (runtime) {
-    try { loadDatapacks(functions, runtime.datapacks); }
+    try { loadDatapacks(functions, runtime.datapacks); functions.functions.decodeAll(); }
     catch (error) {
       // Invalid pack data already prevents host initialization. Do not emit launchers for it.
       packUnavailable = `ランタイムパックを初期化できない: ${String(error)}`;

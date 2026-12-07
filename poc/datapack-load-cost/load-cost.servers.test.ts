@@ -59,6 +59,10 @@ async function measure(lines: number) {
     loadDatapacks(state, JSON.parse(datapackData) as Datapacks);
     const nodeLoadMs = performance.now() - nodeStart;
     expect(state.functions.size).toBe(functions);
+    // Lines decode on first use since #774; this is what loading cost before, and validates every line.
+    const decodeStart = performance.now();
+    state.functions.decodeAll();
+    const nodeDecodeAllMs = performance.now() - decodeStart;
     const world = join(root, "world");
     writeInitPack(world, [{objective: "bench", scores: []}], [], datapackData, "[]", converted.nativeCommands);
     const pack = join(world, "behavior_packs", "je2be_init");
@@ -106,7 +110,7 @@ async function measure(lines: number) {
       });
       console.log(JSON.stringify({lines, bytes: bytes["datapacks.js"], ...results.at(-1)}));
     }
-    return {lines, functions, linesPerFunction: perFunction, grammar, bytes, convertedLines: Object.values(converted.packs[0]!.functions).flat().length, nodeLoadMs, runs: results};
+    return {lines, functions, linesPerFunction: perFunction, grammar, bytes, convertedLines: Object.values(converted.packs[0]!.functions).flat().length, nodeLoadMs, nodeDecodeAllMs, runs: results};
   } finally { rmSync(root, {recursive: true, force: true}); }
 }
 
