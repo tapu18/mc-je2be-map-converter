@@ -65,10 +65,12 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
         for (const [key, value] of [...entries]) if (key.startsWith(`${directory}/data/`)) entries.set(key.slice(directory.length + 1), value);
       }
     }
-    const range = readPackFormatRange(metadata);
-    const selection = selectCommandGrammar(grammars, range ? { packFormatRange: range } : {});
+    // Java reads every enabled pack with the world's version, whatever its pack.mcmeta declares (#629).
+    // The pack's own range is only a fallback for worlds without a DataVersion.
+    const range = context.dataVersion === undefined ? readPackFormatRange(metadata) : undefined;
+    const selection = selectCommandGrammar(grammars, context.dataVersion !== undefined ? { dataVersion: context.dataVersion } : range ? { packFormatRange: range } : {});
     const grammar = selection.ok ? selection.grammar : undefined;
-    if (!grammar) diagnostics.push({ pack: name, path: "pack.mcmeta", reason: range ? selection.ok ? "" : selection.reason : "invalid pack format" });
+    if (!grammar) diagnostics.push({ pack: name, path: "pack.mcmeta", reason: context.dataVersion !== undefined || range ? selection.ok ? "" : selection.reason : "invalid pack format" });
     const parser = grammar ? new CommandParser(loadGrammarTree(grammar), grammar) : undefined;
     const nativeContext = rewrite && grammar && parser ? {
       parser, sourceVersion: grammar.version, mappings: rewrite.mappings,

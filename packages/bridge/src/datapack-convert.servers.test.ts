@@ -39,13 +39,13 @@ it("bundles functions and load/tick tags from a saved Java world", async () => {
 });
 
 it.each([
-  { version: "1.20.5", command: "time set noon", grammarVersion: "1.20.6" },
+  { version: "1.20.5", command: "time set noon", grammarVersion: "1.20.5" },
   { version: "1.21.1", command: "execute if items block 1 2 3 container.0 minecraft:stone run time set noon", grammarVersion: "1.21.1" },
   { version: "26.2", command: "data modify block 1 2 3 foo set from block 4 5 6", grammarVersion: "26.2" },
 ])("bundles normalized functions and reports unconvertible functions from Java $version", async ({ version, command, grammarVersion }) => {
   const sources = javaGrammarSources();
   const grammar = await setupJavaGrammar(sources.find(s => s.version === version)!);
-  // 1.20.5 と 1.20.6 は同一の pack_format と文法を持つ。両方があると後者が選ばれる。
+  // 1.20.5 と 1.20.6 は同一の pack_format と文法を持つ。両方があってもワールドの DataVersion の版を選ぶ（#629）。
   if (version === "1.20.5") await setupJavaGrammar(sources.find(s => s.version === "1.20.6")!);
   const current = await setupJavaGrammar(sources.find(s => s.version === config.java.version)!);
   const pack = { functions: { "demo:valid": [command], "demo:invalid": [command, "  return run schedule clear foo"] } };
