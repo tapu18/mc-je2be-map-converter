@@ -15,6 +15,7 @@ import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
 import { JavaWorld } from "./java-world.ts";
+import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 import { collectPlacedEntities, type PlacedEntity, type PlacedEntityReport } from "./placed-entities.ts";
 import { fileURLToPath } from "node:url";
 
@@ -36,6 +37,11 @@ export interface ConvertOptions {
   format?: string;
   /** コマンドの書き換えに使う文法・対応表。省略するとコマンドを書き換えない */
   rewrite?: RewriteResources;
+  /**
+   * javaDir が呼び出し側の作った安全な作業コピーで、変換中に書き換えてよいとき true（#626）。
+   * ワールド全体の2回目のコピーを省く。省略時は原本を汚さないよう作業コピーを作る。
+   */
+  ownedInput?: boolean;
 }
 
 export interface SkippedScore {
@@ -177,6 +183,8 @@ export function collectInitialStorage(source: JavaWorld) {
 
 /** Java ワールド（ディレクトリ）を BE ワールド（ディレクトリ）に変換する */
 export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptions): ConvertReport {
+  // 読み込みより前に、入力ワールド内のシンボリックリンク・特殊ファイルを辿らずに拒否する（#626）。
+  assertPlainWorldTree(javaDir);
   const format = opts.format ?? DEFAULT_CHUNKER_FORMAT;
   const tables = opts.rewrite && JSON.parse(readFileSync(opts.rewrite.mappingsJson, "utf8")) as MappingTables;
   const mappings = tables && terrainCommandMappings(tables, opts.chunkerJar, format);
@@ -192,15 +200,17 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const placed = collectPlacedEntities(source, legacy, version, items);
   const hasEntities = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
   const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities);
-  const work = opts.rewrite || hasEntities ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
+  const work = !opts.ownedInput && (opts.rewrite || hasEntities) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
   try {
     let input = javaDir;
     let commands: CommandRewriteReport | undefined;
     let runtimeChains: Record<string, RuntimeChain> | undefined;
     let signClicks: SignClickTable = [];
-    if (work) {
-      input = join(work, "java");
-      cpSync(javaDir, input, { recursive: true, dereference: true });
+    if (work || opts.ownedInput) {
+      if (work) {
+        input = join(work, "java");
+        copyWorldTree(javaDir, input);
+      }
       if (hasEntities) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
       if (opts.rewrite) {
         const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns });

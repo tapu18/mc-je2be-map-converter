@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { nbt, readBedrockLevelDat, writeBedrockLevelDat } from "@je2be/core";
-import { configureOutputWorld, SCRIPT_API_VERSION, selectScores, writeInitPack } from "./convert.ts";
+import { nbt, readBedrockLevelDat, writeBedrockLevelDat, writeNbt, type NbtTag } from "@je2be/core";
+import { configureOutputWorld, convertWorld, SCRIPT_API_VERSION, selectScores, writeInitPack } from "./convert.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const dirs: string[] = [];
@@ -76,5 +77,70 @@ describe("初期化パック", () => {
     expect(server.version).toBe(SCRIPT_API_VERSION);
     expect(runtime.dependencies["@minecraft/server"]).toBe(server.version);
     expect(workspace.devDependencies["@minecraft/server"]).toBe(server.version);
+  });
+});
+
+describe("入力ワールドのシンボリックリンク（#626）", () => {
+  /** DataVersion なし・パックなしの最小の Java ワールド。 */
+  const javaWorld = (dir: string): string => {
+    const world = join(dir, "java");
+    mkdirSync(join(world, "datapacks", "pack"), { recursive: true });
+    const list: NbtTag = { type: "list", elementType: "string", value: [] };
+    const packs: NbtTag = { type: "compound", value: new Map([["Enabled", list], ["Disabled", list]]) };
+    const data: NbtTag = { type: "compound", value: new Map([["DataPacks", packs]]) };
+    writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: { type: "compound", value: new Map([["Data", data]]) } }, "java")));
+    writeFileSync(join(dir, "outside.txt"), "outside");
+    mkdirSync(join(dir, "outside-dir"));
+    return world;
+  };
+  /** 引数を記録して失敗する、Chunker を起動する java の代わり。 */
+  const fakeJava = (dir: string): { java: string; args: string } => {
+    const java = join(dir, "fake-java.sh");
+    const args = join(dir, "args.txt");
+    writeFileSync(java, `#!/bin/sh\nprintf '%s\\n' "$@" > '${args}'\nexit 3\n`);
+    chmodSync(java, 0o755);
+    return { java, args };
+  };
+  const convertTemps = (): string[] => readdirSync(tmpdir()).filter(name => name.startsWith("je2be-convert-") && !name.startsWith("je2be-convert-test-"));
+  const links: [string, (dir: string, world: string) => void][] = [
+    ["直下のファイル", (dir, world) => symlinkSync(join(dir, "outside.txt"), join(world, "linked.txt"))],
+    ["直下のディレクトリ", (dir, world) => symlinkSync(join(dir, "outside-dir"), join(world, "linked"))],
+    ["datapacks/ 内のファイル", (dir, world) => symlinkSync(join(dir, "outside.txt"), join(world, "datapacks", "linked.zip"))],
+    ["datapacks/ 内のディレクトリ", (dir, world) => symlinkSync(join(dir, "outside-dir"), join(world, "datapacks", "linked"))],
+    ["パック内のファイル", (dir, world) => symlinkSync(join(dir, "outside.txt"), join(world, "datapacks", "pack", "pack.mcmeta"))],
+  ];
+  it.skipIf(process.platform === "win32").each(links)("%s のリンクを辿らずに拒否し、出力も一時ディレクトリも残さない", (_, link) => {
+    const dir = tmp();
+    const world = javaWorld(dir);
+    link(dir, world);
+    const { java, args } = fakeJava(dir);
+    const out = join(dir, "bedrock");
+    const before = convertTemps();
+    for (const rewrite of [undefined, { commandsJson: join(dir, "none"), blocksJson: join(dir, "none"), mappingsJson: join(dir, "none") }]) {
+      expect(() => convertWorld(world, out, { java, chunkerJar: join(dir, "none.jar"), ...(rewrite ? { rewrite } : {}) })).toThrow(/シンボリックリンク/);
+    }
+    expect(existsSync(out)).toBe(false);
+    expect(existsSync(args)).toBe(false);
+    expect(convertTemps()).toEqual(before);
+    expect(readFileSync(join(dir, "outside.txt"), "utf8")).toBe("outside");
+  });
+
+  it.skipIf(process.platform === "win32")("ownedInput では作業コピーを作らず、渡したワールドをそのまま Chunker に渡す", () => {
+    const dir = tmp();
+    const world = javaWorld(dir);
+    const { java, args } = fakeJava(dir);
+    const mappingsJson = join(dir, "mappings.json");
+    writeFileSync(mappingsJson, JSON.stringify({ schemaVersion: 1, source: { sha256: {} }, blocks: [], items: [] }));
+    const rewrite = { commandsJson: join(dir, "none"), blocksJson: join(dir, "none"), mappingsJson };
+    const chunkerJar = join(dir, "chunker.jar");
+    writeFileSync(chunkerJar, "");
+    const input = () => { const lines = readFileSync(args, "utf8").split("\n"); return lines[lines.indexOf("-i") + 1]; };
+    // 直接呼び出しでは原本を汚さないよう作業コピーを Chunker に渡す。
+    expect(() => convertWorld(world, join(dir, "copied"), { java, chunkerJar, rewrite })).toThrow();
+    expect(input()).not.toBe(world);
+    expect(input()).toMatch(/je2be-convert-/);
+    rmSync(args);
+    expect(() => convertWorld(world, join(dir, "owned"), { java, chunkerJar, rewrite, ownedInput: true })).toThrow();
+    expect(input()).toBe(world);
   });
 });
