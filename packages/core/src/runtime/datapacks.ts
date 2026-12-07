@@ -1,12 +1,14 @@
 import type { Predicate } from "./predicates.ts";
 import type { AdvancementDefinition } from "../features/advancement/state.ts";
-import { deserializeCommandIR } from "../command/ir-codec.ts";
 import type { RuntimeState } from "./command.ts";
 
 type Pack = { functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate> };
 export type Datapacks = { schemaVersion: 1; packs: Pack[] };
 
-/** Load ordered pack overrides and resolve function tags before any function runs. Tags Java would not load are skipped and returned. */
+/**
+ * Load ordered pack overrides and resolve function tags before any function runs. Tags Java would not load are skipped and returned.
+ * Function lines are not decoded here; call `state.functions.decodeAll()` to validate them.
+ */
 export function loadDatapacks(state: RuntimeState, data: Datapacks): { skippedTags: SkippedFunctionTag[] } {
   if (data.schemaVersion !== 1) throw Error("unsupported datapack schema");
   state.predicates.definitions.clear();
@@ -15,13 +17,8 @@ export function loadDatapacks(state: RuntimeState, data: Datapacks): { skippedTa
   for (const pack of data.packs) {
     for (const [id, predicate] of Object.entries(pack.predicates ?? {})) state.predicates.definitions.set(id, predicate);
     for (const [id, definition] of Object.entries(pack.advancements ?? {})) advancements.set(id, definition);
-    for (const [id, lines] of Object.entries(pack.functions)) {
-      state.functions.set(id, lines.map(line => {
-        const decoded = deserializeCommandIR(line);
-        if (!decoded.ok) throw Error(`function ${id}: ${decoded.diagnostic}`);
-        return decoded.document.ir;
-      }));
-    }
+    // Decoding every line here stopped BDS by the watchdog on large packs (#631). Lines decode on first use (#774).
+    for (const [id, lines] of Object.entries(pack.functions)) state.functions.setEncoded(id, lines);
     mergeFunctionTags(tags, pack.tags);
   }
   state.advancements.setDefinitions(advancements);

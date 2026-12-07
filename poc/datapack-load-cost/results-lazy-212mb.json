@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-07T16:25:34.164Z",
+  "environment": {
+    "bedrock": "1.26.66.1",
+    "scriptApi": "2.11.0",
+    "node": "v24.13.1",
+    "os": "linux 5.15.167.4-microsoft-standard-WSL2",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400 @ 2.60GHz",
+    "logicalCpus": 12,
+    "memoryBytes": 8243036160,
+    "revision": "ba53435f8d70e17b9078c3837ad35cf01736193f"
+  },
+  "method": {
+    "linesPerFunction": "max(12, ceil(lines / 9000))",
+    "mix": [
+      "scoreboard players operation #value bench += #one bench",
+      "execute as @a[scores={bench=1..}] at @s if block ~ ~-1 ~ minecraft:stone run scoreboard players add @s bench 1",
+      "data modify storage bench:state value set value {a:1,b:[1,2,3],c:\"text\"}",
+      "tellraw @a [{\"text\":\"Hello \",\"color\":\"gold\"},{\"score\":{\"name\":\"@s\",\"objective\":\"bench\"}},{\"text\":\" points\",\"bold\":true}]",
+      "execute if score #gate bench matches 1 run function bench:f0",
+      "setblock 20 -59 0 minecraft:gold_block"
+    ],
+    "timerResolutionMs": 1,
+    "watchdog": "BDS defaults (hang 10000 ms, memory warning 100 MB, memory limit 250 MB)"
+  },
+  "sizes": [
+    {
+      "lines": 130000,
+      "functions": 8669,
+      "linesPerFunction": 15,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 212864211,
+        "data.js": 589,
+        "main.js": 485933
+      },
+      "convertedLines": 130002,
+      "nodeLoadMs": 278.45270600000003,
+      "nodeDecodeAllMs": 5949.422304,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 3615,
+          "datapacksEvaluateMs": 7,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 609,
+          "loadDatapacksMs": 7,
+          "loadedFunctions": 8669,
+          "worldLoadToFirstTickMs": 49,
+          "launchToFirstTickMs": 4291,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 419008512,
+            "peakRssBytes": 496373760
+          },
+          "warnings": []
+        },
+        {
+          "run": 2,
+          "launchToStartMs": 3479,
+          "datapacksEvaluateMs": 6,
+          "mainEvaluateMs": 12,
+          "mainToWorldLoadMs": 593,
+          "loadDatapacksMs": 8,
+          "loadedFunctions": 8669,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 4140,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 420941824,
+            "peakRssBytes": 496619520
+          },
+          "warnings": []
+        },
+        {
+          "run": 3,
+          "launchToStartMs": 3382,
+          "datapacksEvaluateMs": 14,
+          "mainEvaluateMs": 11,
+          "mainToWorldLoadMs": 687,
+          "loadDatapacksMs": 9,
+          "loadedFunctions": 8669,
+          "worldLoadToFirstTickMs": 50,
+          "launchToFirstTickMs": 4144,
+          "firstTick": {
+            "ticks": 1,
+            "loaded": 1
+          },
+          "memory": {
+            "rssBytes": 419069952,
+            "peakRssBytes": 496148480
+          },
+          "warnings": []
+        }
+      ]
+    }
+  ]
+}
