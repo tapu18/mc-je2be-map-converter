@@ -23,7 +23,7 @@ const sources: [WarningArea, string[]][] = [
   ["chain", literals(source("./command-chains.ts"), /(?:return |reason: )[`"]([^`"]+)[`"]/g)],
   ["chain", literals(source("./command-rewrite.ts"), /reason: "([^"]+)"/g)],
   ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。npm run setup:grammars で対象版を生成する",
-    "unsupported entity NBT: writing entity NBT (data merge entity) is not supported"]],
+    "unsupported entity NBT: writing entity NBT (data merge entity) is not supported", "unsupported runtime command: scoreboard: unsupported score form"]],
   ["command_block", ["DataVersion 不明 の文法がない。npm run setup:grammars で対象版を生成する", "BE にチームはない（team=）", "26.2 → 26.3: x"]],
   ["score", literals(source("./convert.ts"), /reason: "([^"]+)"/g)],
   ["storage", ["Error: storage value is not a compound"]],
@@ -45,14 +45,15 @@ describe("警告コード", () => {
     const diagnostics = [
       { pack: "p", path: "data/p/function/a.mcfunction:2", reason: lineRejectionReasons.executeStep, command: "execute positioned over world_surface run say", error: "unsupported execute step: execute positioned over" },
       { pack: "p", path: "data/p/function/a.mcfunction:3", reason: lineRejectionReasons.entityCondition, command: "execute if data entity @s Brain run say", error: "unsupported entity NBT: x" },
+      { pack: "p", path: "data/p/function/a.mcfunction:4", reason: lineRejectionReasons.runtimeCommand, command: "scoreboard players reset * obj", error: "unsupported runtime command: scoreboard: unsupported score form" },
     ];
     const warnings = collectWarnings({ ...empty, datapacks: { functions: 1, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics } });
-    expect(warnings.map(w => w.code)).toEqual(["DP_EXECUTE_STEP", "DP_ENTITY_NBT"]);
+    expect(warnings.map(w => w.code)).toEqual(["DP_EXECUTE_STEP", "DP_ENTITY_NBT", "DP_RUNTIME_COMMAND"]);
     expect(warnings.every(w => w.area === "datapack" && w.severity === "action")).toBe(true);
     const md = renderMarkdownReport(empty, warnings, ctx);
     expect(md).toContain("DP_EXECUTE_STEP");
     expect(md).toContain("この行は実行時に失敗する");
-    expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([{ code: "DP_EXECUTE_STEP", where: "p data/p/function/a.mcfunction:2" }, { code: "DP_ENTITY_NBT" }]);
+    expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([{ code: "DP_EXECUTE_STEP", where: "p data/p/function/a.mcfunction:2" }, { code: "DP_ENTITY_NBT" }, { code: "DP_RUNTIME_COMMAND", detail: "unsupported runtime command: scoreboard: unsupported score form" }]);
   });
 
   it("分類できない英語の理由は UNCLASSIFIED にして詳細を出さない", () => {

@@ -1,6 +1,6 @@
 // Capability inspection only: never execute corpus commands or publish runtime diagnostics.
 import {
-  chainHostProfile, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
+  chainHostProfile, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
   entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareSignPlacement, rewriteNativeCommand, setIrTextFormat, toCommandIR,
@@ -66,6 +66,7 @@ export function runtimeCommandCoverage(source: string, ctx?: RewriteContext, pro
 }
 const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep">, RuntimeReason> = {
   executeTarget: "execute", selectorNbt: "entityNbt", entityCondition: "entityNbt", entityStore: "entityNbt", entityNbt: "entityNbt", itemCondition: "item",
+  runtimeCommand: "native", // Terminal only; executeLevelRejection never returns it.
 };
 function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): RuntimeVerdict {
   // The runtime's own judgement for this execute level, shared with the converter's diagnostics.
@@ -101,8 +102,9 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Runtim
     if (ir.command.nodes[2]?.name === "block") return fail("blockArguments");
   }
   if (core || !ir.command) return {handled: true, route: "core"};
-  const native = rewriteNativeCommand(ir.source, ctx);
-  if (native.status === "unchanged" || native.status === "rewritten") return {handled: true, route: "host"};
+  // The runtime fails its own commands' unsupported forms instead of delegating them (#771).
+  const native = runtimeCommandRejection(ir) ? undefined : rewriteNativeCommand(ir.source, ctx);
+  if (native?.status === "unchanged" || native?.status === "rewritten") return {handled: true, route: "host"};
   switch (ir.command.name) {
     case "playsound": case "stopsound": return fail("sound");
     case "particle": return fail("particle");

@@ -28,8 +28,25 @@ vi.mock("./java-grammars.ts", () => ({
       targets: {type: "argument", parser: "minecraft:score_holder", children: {objective: {type: "argument", parser: "minecraft:objective", children: {
         name: {type: "argument", parser: "minecraft:component", executable: true},
       }}}},
+    }}}},
+    reset: {type: "literal", children: {targets: {type: "argument", parser: "minecraft:score_holder", executable: true, children: {
+      objective: {type: "argument", parser: "minecraft:objective", executable: true},
+    }}}},
+    operation: {type: "literal", children: {targets: {type: "argument", parser: "minecraft:score_holder", children: {targetObjective: {type: "argument", parser: "minecraft:objective", children: {
+      operation: {type: "argument", parser: "minecraft:operation", children: {source: {type: "argument", parser: "minecraft:score_holder", children: {
+        sourceObjective: {type: "argument", parser: "minecraft:objective", executable: true},
+      }}}},
+    }}}}}},
+    }}, objectives: {type: "literal", children: {add: {type: "literal", children: {objective: {type: "argument", parser: "brigadier:string", properties: {type: "word"}, children: {
+      criteria: {type: "argument", parser: "minecraft:objective_criteria", executable: true, children: {displayName: {type: "argument", parser: "minecraft:component", executable: true}}},
     }}}}}}}},
-    summon: {type: "literal", children: {entity: {type: "argument", parser: "minecraft:resource_location", children: {
+    data: {type: "literal", children: {modify: {type: "literal", children: {entity: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
+      targetPath: {type: "argument", parser: "minecraft:nbt_path", children: {set: {type: "literal", children: {value: {type: "literal", children: {
+        value: {type: "argument", parser: "minecraft:nbt_tag", executable: true},
+      }}}}}},
+    }}}}}}}},
+    kill: {type: "literal", executable: true, children: {targets: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "multiple"}, executable: true}}},
+    summon: {type: "literal", children: {entity: {type: "argument", parser: "minecraft:resource_location", executable: true, children: {
       pos: {type: "argument", parser: "minecraft:vec3", children: {nbt: {type: "argument", parser: "minecraft:nbt_compound_tag", executable: true}}},
     }}}},
     execute: { type: "literal", children: {
@@ -249,6 +266,31 @@ it("keeps functions with execute steps the function host cannot run and warns at
       {pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT unsupported", command: lines[2], error: expect.stringMatching(/^unsupported entity NBT: /)},
     ]);
     expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(["DP_EXECUTE_STEP", "DP_EXECUTE_STEP", "DP_ENTITY_NBT"]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("keeps unsupported runtime-owned lines out of native delegation and reports their reasons (#771)", () => {
+  const rejected = [
+    "scoreboard players reset * obj",
+    "scoreboard players operation * obj = @s obj",
+    "scoreboard objectives add obj health",
+    "summon minecraft:block_display ~ ~ ~ {block_state:{Name:\"minecraft:stone\"}}",
+  ];
+  const nbtLine = "data modify entity @s Glowing set value 1b";
+  const delegated = ["tellraw @a {\"text\":\"hi\"}", "kill @e", "summon minecraft:pig"];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": [...rejected, nbtLine, ...delegated].join("\n") + "\n" }]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(rejected.length + 1 + delegated.length);
+    expect(result.nativeCommands.map(([line]) => line)).toEqual(delegated);
+    expect(result.report.nativeLines).toEqual({delegated: delegated.length, undelegated: 0});
+    const errors = ["unsupported runtime command: scoreboard: unsupported score form", "unsupported runtime command: scoreboard: unsupported score form",
+      "unsupported runtime command: scoreboard: unsupported score form", "unsupported runtime command: summon: Error: block_state: expected a block id"];
+    expect(result.report.diagnostics).toEqual([
+      ...rejected.map((command, i) => ({pack: "one", path: `data/demo/function/a.mcfunction:${i + 1}`, reason: "runtime command unsupported", command, error: errors[i]})),
+      {pack: "one", path: `data/demo/function/a.mcfunction:${rejected.length + 1}`, reason: "entity NBT unsupported", command: nbtLine, error: expect.stringMatching(/^unsupported entity NBT: /)},
+    ]);
+    expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual([...rejected.map(() => "DP_RUNTIME_COMMAND"), "DP_ENTITY_NBT"]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
