@@ -17,6 +17,7 @@ import { trackEntityNbt } from "./entity-nbt.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
 
+export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
 export let session: RuntimeSession | undefined;
 let chains: ReturnType<typeof loadChains>;
 registerLauncher(() => session, () => chains);
@@ -29,7 +30,11 @@ registerSignClicks(() => session);
 world.afterEvents.worldLoad.subscribe(() => {
   initialize(data.objectives, data.entities, storage).then(state => {
     // Like Java, a tag naming an unloaded function is skipped; the rest of the world still starts (#630).
-    for (const {id, missing} of loadDatapacks(state, datapacks).skippedTags) console.warn(`[je2be] function tag #${id} skipped: missing ${missing.join(", ")}`);
+    const loadStart = Date.now();
+    const {skippedTags} = loadDatapacks(state, datapacks);
+    // Startup cost of decoding every function line, for large converted maps (#631).
+    console.warn(`${DATAPACKS_LOG_MARK} ${state.functions.size} functions in ${Date.now() - loadStart} ms`);
+    for (const {id, missing} of skippedTags) console.warn(`[je2be] function tag #${id} skipped: missing ${missing.join(", ")}`);
     chains = loadChains(data.chains);
     const commands = new Map(data.nativeCommands);
     const runtime = new RuntimeSession(state, source => {
