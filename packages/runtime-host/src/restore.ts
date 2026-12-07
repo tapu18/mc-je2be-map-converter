@@ -4,7 +4,7 @@ import { spawnMarker } from "./marker.ts";
 import { deserializeStorage, nbt } from "@je2be/core/host";
 import { world, system } from "@minecraft/server";
 import type { PlacedEntity } from "@je2be/core/host";
-import { applyArmorStandInvisibility, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
+import { applyArmorStandInvisibility, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 
 const PROGRESS = "je2be:entity_progress";
 const AREA = "je2be_entity_init";
@@ -60,7 +60,7 @@ export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number>
           }
           const entity = dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(entry.initialState ?? {persistent: entry.persistent}) });
           if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
-          attempt("Rotation", () => entity.setRotation(entry.rot));
+          attempt("Rotation", () => { entity.setRotation(entry.rot); holdStandPitch(entity, entry.rot.x); });
           if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
           if (entry.invisible) attempt("Invisible", () => applyArmorStandInvisibility(entity, true));
           if (entry.professionEvent) attempt("VillagerData.profession", () => entity.triggerEvent(entry.professionEvent!));
