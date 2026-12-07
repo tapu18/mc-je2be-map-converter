@@ -5,8 +5,31 @@ import { join } from "node:path";
 import { nbtToPlain, type NbtTag } from "@je2be/core";
 import type { BedrockServer } from "./bedrock.ts";
 
-const PROBE = `import { session, dispatchEntityInteraction } from "./main.js";
+/** Session methods timed per stage inside runTick (#770). */
+const STAGE_METHODS = ["recordScoreTick", "syncScores", "runQueuedChains", "execute", "executeNativeNow", "executeWritable"];
+
+const PROBE = `import { session, dispatchEntityInteraction, RuntimeSession } from "./main.js";
 import { world, system } from "@minecraft/server";
+// Stage timing of runTick (#770): inclusive Date.now() time and calls of session methods inside the timed tick, keyed by
+// the call path of the timed methods ("runQueuedChains>execute>syncScores"). Calls outside runTick are not counted.
+const stages = globalThis.__je2beTickStages ??= {};
+const path = [];
+for (const name of ${JSON.stringify(STAGE_METHODS)}) {
+  const original = RuntimeSession.prototype[name];
+  if (typeof original !== "function") throw Error("stage method missing: " + name);
+  RuntimeSession.prototype[name] = function (...args) {
+    if (!globalThis.__je2beInTick) return original.apply(this, args);
+    path.push(name);
+    const key = path.join(">");
+    const start = Date.now();
+    try { return original.apply(this, args); }
+    finally {
+      const entry = stages[key] ??= [0, 0];
+      entry[0] += Date.now() - start; entry[1]++;
+      path.pop();
+    }
+  };
+}
 // NBT holds Maps, bigints and typed arrays. Keep them distinguishable for nbtToPlain on the Node side.
 const encode = (_key, value) => value instanceof Map ? {entries: [...value]}
   : typeof value === "bigint" ? String(value)
@@ -50,7 +73,8 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     else if (req.op === "tickCost") {
       // Samples from the timed tick loop (addRuntimeProbe): [start ms, runTick ms, commitState ms].
       const samples = globalThis.__je2beTickCost ?? [];
-      result = {samples: samples.splice(0, req.take), remaining: samples.length,
+      const taken = samples.splice(0, req.take);
+      result = {samples: taken, remaining: samples.length, stages: samples.length ? {} : Object.fromEntries(Object.entries(stages)),
         propertyBytes: world.getDynamicPropertyTotalByteCount(), propertyKeys: world.getDynamicPropertyIds().length};
     }
     else if (req.op === "set") { for (const [key, value] of req.entries) world.setDynamicProperty(key, value ?? undefined); }
@@ -66,6 +90,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
       for (let i = req.from; i < req.to; i++) if (world.getDynamicProperty("probe:fill:" + i)?.length !== req.length) bad++;
       result = bad;
     } else throw Error("unknown op " + req.op);
+    if (req.op === "tickCost" && !result.remaining) for (const key of Object.keys(stages)) delete stages[key];
     reply({ok: true, result});
   } catch (error) { reply({ok: false, error: String(error)}); }
 });
@@ -85,7 +110,9 @@ export function addRuntimeProbe(packDir: string): void {
   const source = readFileSync(bundle, "utf8");
   const matches = source.match(TICK_BODY)?.length ?? 0;
   if (matches !== 1) throw Error(`runtime tick loop not found once in the bundle (${matches})`);
-  writeFileSync(bundle, source.replace(TICK_BODY, `const tickStart = Date.now(); runTick(runtime); const tickRun = Date.now(); commit();
+  writeFileSync(bundle, source.replace(TICK_BODY, `const tickStart = Date.now(); globalThis.__je2beInTick = true;
+      try { runTick(runtime); } finally { globalThis.__je2beInTick = false; }
+      const tickRun = Date.now(); commit();
       const tickCost = globalThis.__je2beTickCost ??= []; tickCost.push([tickStart, tickRun - tickStart, Date.now() - tickRun]);
       if (tickCost.length > ${TICK_SAMPLE_LIMIT}) tickCost.shift();`));
   writeFileSync(join(packDir, "scripts", "probe.js"), PROBE);
@@ -110,6 +137,8 @@ export interface TickCostSamples {
   samples: [number, number, number][];
   propertyBytes: number;
   propertyKeys: number;
+  /** Inclusive ms and calls of timed session methods inside runTick, by call path (#770). */
+  stages?: Record<string, [number, number]>;
 }
 
 /** Take every tick sample recorded since the last call, with the current dynamic property totals. */
@@ -118,7 +147,7 @@ export async function probeTickCost(bds: BedrockServer): Promise<TickCostSamples
   for (;;) {
     const part = await probe<TickCostSamples & {remaining: number}>(bds, "tickCost", {take: 2000});
     samples.push(...part.samples);
-    if (!part.remaining) return {samples, propertyBytes: part.propertyBytes, propertyKeys: part.propertyKeys};
+    if (!part.remaining) return {samples, propertyBytes: part.propertyBytes, propertyKeys: part.propertyKeys, ...(part.stages && {stages: part.stages})};
   }
 }
 

@@ -25,14 +25,14 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
       const slot = text(nodes, "slot");
       if (!slot || (objective !== undefined && !scores.objectives.has(objective))) return fail("unknown objective or display slot");
       if (scores.displaySlots.get(slot) === objective) return fail("display slot unchanged");
-      if (objective === undefined) scores.displaySlots.delete(slot); else scores.displaySlots.set(slot, objective);
+      scores.setDisplaySlot(slot, objective);
       return ok(0);
     }
     if (!objective) return fail("unsupported objective");
     if (op === "modify" && nodes.some(node => node.name === "displayname")) {
       const label = scoreDisplayText(nodes, "displayName");
       if (label === undefined || !scores.objectives.has(objective)) return fail("unsupported display name or unknown objective");
-      scores.displayNames.set(objective, label);
+      scores.setDisplayName(objective, label);
       return ok(0);
     }
     const criterion = text(nodes, "criteria");
