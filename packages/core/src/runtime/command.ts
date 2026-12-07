@@ -12,11 +12,11 @@ import { StorageState } from "../features/storage/runtime.ts";
 import { storageRuntime } from "../features/storage/registration.ts";
 import { scheduleRuntime } from "../features/schedule/registration.ts";
 import { ScheduleState } from "../features/schedule/runtime.ts";
-import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { entityNbtRejection, entityNbtRuntime } from "../features/entity_nbt/registration.ts";
 
 import { defaultExecutionContext, dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine } from "./context.ts";
-import { applyStores, compileModifier, entityConditionRejection, entityStorePathRejection, executeTargetRejection, type ExecuteBranch } from "./execute-steps.ts";
+import { applyStores, compileModifier, type ExecuteBranch } from "./execute-steps.ts";
+import { staticExecuteRejection } from "./line-capability.ts";
 import { executeWorldCommand, isRuntimeSetblock } from "./world.ts";
 import { irGrammarVersion, irTextFormat, setIrTextFormat } from "../command/ir-codec.ts";
 import type { TextFormat } from "../command/arguments.ts";
@@ -247,12 +247,8 @@ export function prepareExecute(state: RuntimeState, ir: CommandIR): Prepared {
 }
 
 function compileExecute(host: ExecutionHost | undefined, ir: CommandIR): Prepared {
-  const rejection = executeTargetRejection(ir) ?? entitySelectorNbtRejection(ir);
-  if (rejection) return rejection;
-  for (const step of ir.context) {
-    const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step);
-    if (rejection) return rejection;
-  }
+  const rejection = staticExecuteRejection(ir);
+  if (rejection) return rejection.error;
   const modifiers = ir.context.map(step => compileModifier(step, host, irTextFormat(ir)));
   // Validate the whole chain before any condition can run a function or write a result.
   if (modifiers.some(modifier => !modifier)) return "unsupported execute step";

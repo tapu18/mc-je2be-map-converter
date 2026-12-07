@@ -57,6 +57,10 @@ function nativeBlockCondition(step: ExecuteStep): Modifier {
   };
 }
 
+/** Block conditions fall back to reading blocks: a terminal one, or one without a native delegate. */
+const readsBlocks = (host: ExecutionHost | undefined): host is ExecutionHost =>
+  !!host && (!!host.readBlockCandidates || typeof host.readBlock === "function");
+
 function withNativeBlockCondition(step: ExecuteStep, host: ExecutionHost, fallback: Modifier): Modifier {
   if (!host.nativeBlockConditions) return fallback;
   const native = nativeBlockCondition(step);
@@ -210,7 +214,7 @@ const conditions = new Map<string, Compile>([
   ["block", (step, host) => {
     const [, position, predicate] = step.nodes;
     const block = predicate?.value;
-    if (!host || !coordinates(position, 3) || block?.kind !== "block" || block.tag) return;
+    if (!readsBlocks(host) || !coordinates(position, 3) || block?.kind !== "block" || block.tag) return;
     return withNativeBlockCondition(step, host, condition(step, function* (state, context, _depth, source) {
       const at = blockPosition(position, source, context, state.host);
       if (!block.nbt && block.bedrockPredicate && host.matchBlock) {
@@ -253,7 +257,7 @@ const conditions = new Map<string, Compile>([
   }],
   ["blocks", (step, host) => {
     const [, start, end, destination, mode] = step.nodes;
-    if (!host || !coordinates(start, 3) || !coordinates(end, 3) || !coordinates(destination, 3)
+    if (!readsBlocks(host) || !coordinates(start, 3) || !coordinates(end, 3) || !coordinates(destination, 3)
       || (mode?.name !== "all" && mode?.name !== "masked")) return;
     return withNativeBlockCondition(step, host, condition(step, function* (_state, context, _depth, source) {
       return compareBlockRegions(host, context.dimension,

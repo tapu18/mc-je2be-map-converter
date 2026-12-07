@@ -27,6 +27,7 @@ export type { SignPlacement } from "./features/text/sign.ts";
 export { child, entityUuid } from "./java/world.ts";
 export type { BlockReadMappings } from "./mappings/mappings.ts";
 export { nbt } from "./nbt/nbt.ts";
+export { bundledHostMembers } from "./runtime/host-profile.ts";
 export type { NbtCompound, NbtTag } from "./nbt/nbt.ts";
 export { chainLaunchPrefix } from "./runtime/command-chain.ts";
 export type { ChainOrder, RuntimeChain, RuntimeChainBlock } from "./runtime/command-chain.ts";
