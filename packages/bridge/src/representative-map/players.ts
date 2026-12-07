@@ -145,7 +145,11 @@ export const playerSection: Section = {
   start: {id: "initial", observe: {scores: ["repr_stage", objective]}, required: ["scores.repr_stage.stage", `scores.${objective}`]},
   steps: [{input: {
     java: async java => {await java.exec(`tag ${playerName} add ${tag}`); await java.exec(`gamemode survival ${playerName}`);},
-    bedrock: async bds => {await bds.exec(`tag ${playerName} add ${tag}`); await bds.request("playerResetSpawn", {names: [playerName]});},
+    bedrock: async bds => {
+      const tagged = await bds.exec(`tag ${playerName} add ${tag}`);
+      if (!tagged.ok || tagged.result?.successCount !== 1) throw new Error(`bedrock: tag ${playerName}: ${JSON.stringify(tagged)}`);
+      await bds.request("playerResetSpawn", {names: [playerName]});
+    },
   }}, ...playerRooms.flatMap(r => r.steps)],
   finish: check("exit", playerRooms[2]!.gate, [38, -58, 49]),
 };

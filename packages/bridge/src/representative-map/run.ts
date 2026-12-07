@@ -260,6 +260,17 @@ export function summarizeTickCost(parts: TickCostSamples[]): TickCost {
   };
 }
 
+/**
+ * BDS は実時間で tick が進むため、通しで数分動かすと試験用プレイヤーの近くに敵対モブが湧く（#733 の実測）。サバイバルのプレイヤーを倒しうる。
+ * Java は tick を止めて進めるのでこの差は出ない。マップの区画は敵対モブを使わないため、試験の環境として湧きを止めて片付ける。
+ */
+async function calmBedrock(bds: BedrockServer): Promise<void> {
+  const result = await bds.exec("gamerule domobspawning false");
+  if (!result.ok) throw new Error(`bedrock: gamerule domobspawning: ${result.error}`);
+  // No monster to kill is not an error.
+  await bds.exec("kill @e[family=monster]");
+}
+
 /** 範囲・配置・観測 ID と、区画をまたぐ関数・進捗 ID の重複を検査する。 */
 export function validateRepresentativeMap(map: RepresentativeMap): ScenarioDatapack {
   validate(map);
@@ -302,12 +313,22 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
     const probed = mkdtempSync(join(tmpdir(), "je2be-representative-"));
     let bds!: BedrockServer;
     let tickParts: TickCostSamples[] = [];
+    // Like the Java fake players, start at the map spawn: the bridge's default spot can lie inside a section (#733).
+    const spawnPlayers = async (bds: BedrockServer) => {
+      if (!map.players?.length) return;
+      await spawnSimulatedPlayers(bds, map.players, true);
+      for (const name of map.players) {
+        const moved = await bds.exec(`tp ${name} ${map.spawn.join(" ")}`);
+        if (!moved.ok || moved.result?.successCount !== 1) throw new Error(`bedrock: tp ${name}: ${JSON.stringify(moved)}`);
+      }
+    };
     try {
       cpSync(world, probed, { recursive: true });
       addRuntimeProbe(join(probed, "behavior_packs", "je2be_init"));
       bds = await BedrockServer.start({ world: probed, worldSettings: "preserve", ...(playerPack ? { behaviorPacks: [playerPack], betaApis: true } : {}) });
       await bds.waitForLog((line) => line.includes(INIT_LOG_MARK), 30_000, "init pack");
-      if (map.players?.length) await spawnSimulatedPlayers(bds, map.players, true);
+      await calmBedrock(bds);
+      await spawnPlayers(bds);
       const driver: Driver = {
         setButton: async (button, pressed) => {
           const command = `setblock ${button.pos.join(" ")} ${bedrockButton(button, pressed)}`;
@@ -318,7 +339,8 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
         restart: async () => {
           tickParts.push(await probeTickCost(bds));
           bds = await bds.restart();
-          if (map.players?.length) await spawnSimulatedPlayers(bds, map.players, true);
+          await calmBedrock(bds);
+          await spawnPlayers(bds);
         },
         input: (input) => input.bedrock(bds),
         read: async (checkpoint) => ({
@@ -341,6 +363,10 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
         const status = comparisons.every((c) => c.comparison.passed) ? "一致" : "不一致";
         compared.push({ id: section.id, status, checkpoints: comparisons, tickCost: summarizeTickCost(tickParts) });
       }
+    } catch (error) {
+      // Keep the server log beside the outputs to locate a failed step.
+      if (bds) writeFileSync(join(output, "bedrock.log"), bds.log.join("\n") + "\n");
+      throw error;
     } finally {
       try { await bds?.stop(); }
       finally {
