@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { scoreboardView, serializeStorage } from "@je2be/core/host";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
 import { nbt } from "../../core/src/nbt/nbt.ts";
-import { commitState, restoreState, type Properties } from "./persistence.ts";
+import { commitState, restoreState, splitUtf8, type Properties } from "./persistence.ts";
 
 /** Counts dynamic-property calls and can fail one chosen write (#573). */
 class Counting implements Properties {
@@ -229,4 +229,28 @@ it("random changes and injected failures always restore to the last successful c
     fake.failOn = undefined;
     expect(view(restoreState(fake)!), `step ${step}`).toEqual(committed);
   }
+});
+
+it("splitUtf8 cuts exactly where the per-code-point version did (#573)", () => {
+  const reference = (text: string) => {
+    const chunks: string[] = []; let part = "", size = 0;
+    for (const c of text) {
+      const n = c.codePointAt(0)!;
+      const bytes = n < 0x80 ? 1 : n < 0x800 ? 2 : n < 0x10000 ? 3 : 4;
+      if (size + bytes > 32767) { chunks.push(part); part = ""; size = 0; }
+      part += c; size += bytes;
+    }
+    chunks.push(part); return chunks;
+  };
+  let seed = 401;
+  const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const alphabet = ["a", "é", "あ", "🌍", "\ud800", "\udc00", "\ud83c", "x"];
+  const texts = ["", "a", "🌍".repeat(8192), "a".repeat(32767), "a".repeat(32766) + "🌍", "a".repeat(32766) + "\ud800", "é".repeat(20000) + "\udc00"];
+  for (let n = 0; n < 40; n++) {
+    let text = "";
+    const length = Math.floor(random() * 90000);
+    while (text.length < length) text += alphabet[Math.floor(random() * alphabet.length)]!.repeat(1 + Math.floor(random() * 50));
+    texts.push(text);
+  }
+  for (const text of texts) expect(splitUtf8(text)).toEqual(reference(text));
 });

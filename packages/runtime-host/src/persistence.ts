@@ -15,14 +15,17 @@ const key = (generation: number, slot: number, chunk: number) => `je2be:state:${
 
 /** Splits without separating surrogate pairs and without relying on Node or DOM APIs. */
 export function splitUtf8(text: string): string[] {
-  const chunks: string[] = []; let part = "", size = 0;
-  for (const c of text) {
-    const n = c.codePointAt(0)!;
-    const bytes = n < 0x80 ? 1 : n < 0x800 ? 2 : n < 0x10000 ? 3 : 4;
-    if (size + bytes > 32767) { chunks.push(part); part = ""; size = 0; }
-    part += c; size += bytes;
+  // Scans UTF-16 code units and slices, instead of concatenating per character (#573: 160 ms for 700 KB in BDS).
+  // A lone surrogate counts as 3 bytes, as for...of over code points did.
+  const chunks: string[] = []; let start = 0, size = 0;
+  for (let i = 0; i < text.length;) {
+    const unit = text.charCodeAt(i);
+    const pair = unit >= 0xd800 && unit <= 0xdbff && i + 1 < text.length && (text.charCodeAt(i + 1) & 0xfc00) === 0xdc00;
+    const bytes = unit < 0x80 ? 1 : unit < 0x800 ? 2 : pair ? 4 : 3;
+    if (size + bytes > 32767) { chunks.push(text.slice(start, i)); start = i; size = 0; }
+    size += bytes; i += pair ? 2 : 1;
   }
-  chunks.push(part); return chunks;
+  chunks.push(text.slice(start)); return chunks;
 }
 function readIndex(properties: Properties, raw = properties.get(marker)): {index: Index; chunks: number} | undefined {
   if (raw === undefined) return undefined;
