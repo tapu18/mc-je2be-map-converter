@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { selectCommandGrammar, type MappingTables } from "@je2be/core";
@@ -9,6 +9,7 @@ import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
 import { JavaWorld } from "./java-world.ts";
+import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const inside = (parent: string, child: string): boolean => { const r = relative(parent, child); return r === "" || (!r.startsWith(".." + sep) && r !== ".." && !isAbsolute(r)); };
@@ -45,6 +46,8 @@ export function packageMcworld(world: string, output: string): void {
 /** CLI用。原本をコピーして変換し、レポートと新規の出力だけを作る。 */
 export function convertOutput(input: string, output: string, flags: Record<string, string> = {}) {
   const { source, target, reportPath, markdownPath } = checkedOutputPaths(input, output, flags.report);
+  // level.dat を読む前に、入力ワールド内のシンボリックリンク・特殊ファイルを辿らずに拒否する（#626）。
+  assertPlainWorldTree(source);
   const config = JSON.parse(readFileSync(join(root, "tools", "servers.json"), "utf8")) as { java: { version: string }; chunker: { version: string } };
   const dataVersion = new JavaWorld(source).dataVersion();
   let commands = flags.commands;
@@ -67,9 +70,10 @@ export function convertOutput(input: string, output: string, flags: Record<strin
   let ownsMarkdown = false;
   try {
     const stagedInput = join(work, "java");
-    cpSync(source, stagedInput, { recursive: true, dereference: true });
+    copyWorldTree(source, stagedInput);
     const world = join(work, "bedrock");
-    const report = convertWorld(stagedInput, world, { java, chunkerJar, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings } });
+    // 作業コピーは使い捨てなので、convertWorld に2回目の全体コピーをさせない。
+    const report = convertWorld(stagedInput, world, { java, chunkerJar, ownedInput: true, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings } });
     // ID対応の出典とMIT表示を、ワールドと生成パックの両方に置く。
     for (const dir of [world, join(world, "behavior_packs", "je2be_init")]) {
       copyFileSync(licenses[0]!, join(dir, "LICENSE.geyser.txt"));
