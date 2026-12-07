@@ -54,7 +54,7 @@ async function clock(server: BedrockServer): Promise<Record<string, number>> {
 }
 const tickAbove = (server: BedrockServer, value: number) =>
   expect.poll(async () => (await clock(server))["#tick"] ?? 0, {timeout: 30_000}).toBeGreaterThan(value);
-const runtimeLog = (server: BedrockServer) => server.log.filter(line => line.includes("[je2be]") && !line.includes("[je2be] initialized"));
+const runtimeLog = (server: BedrockServer) => server.log.filter(line => line.includes("[je2be]") && !line.includes("[je2be] initialized") && !line.includes("[je2be] datapacks loaded:"));
 const commitMarker = (server: BedrockServer) => probe<
   {generation: number; entries: {kind: string; id: string; generation: number; slot: number; chunks: number}[]}
 >(server, "stateIndex");
