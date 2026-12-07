@@ -178,6 +178,24 @@ export class MappingLookup {
     return { status: "mapped", target: { id: first.id, states: common }, verification: "unverified" };
   }
 
+  /**
+   * ランタイムが BE のブロック照合（`Block.matches`）だけで判定できる条件（#676）。
+   * `blockPredicate` の検査に加え、別の Java のブロックが同じ BE の状態になるもの（cave_air → air など）も除く。
+   * 逆引き（`blockReadMappings`）で読むと一致・不一致・曖昧が同じになる条件だけを返す。
+   */
+  runtimeBlockPredicate(id: string, states: Record<string, string> = {}): BedrockBlockState | undefined {
+    const mapped = this.blockPredicate(id, states);
+    if (mapped.status !== "mapped") return undefined;
+    const { target } = mapped;
+    const wanted = (r: BlockMapping) => r.java.id === id && Object.entries(states).every(([k, v]) => r.java.states[k] === v);
+    // 逆引きは表に書かれた BE の状態だけを比べる。条件の BE の状態と食い違わない行は、同じブロックで候補に並び得る
+    const unique = (this.rowsByBedrock.get(target.id) ?? []).every((r) => {
+      const conflicts = Object.entries(target.states).some(([k, v]) => Object.hasOwn(r.bedrock.states, k) && r.bedrock.states[k] !== v);
+      return conflicts || (wanted(r) && Object.entries(target.states).every(([k, v]) => r.bedrock.states[k] === v));
+    });
+    return unique ? target : undefined;
+  }
+
   sound(id: string): string | undefined {
     return this.sounds.get(id);
   }

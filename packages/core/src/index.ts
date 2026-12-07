@@ -10,6 +10,7 @@ export * from "./command/index.ts";
 export * from "./runtime/index.ts";
 export { prepareClickText } from "./features/text/prepare-click.ts";
 export { prepareSignPlacement } from "./features/text/prepare-sign.ts";
+export { prepareBlockPredicates } from "./features/block/predicate.ts";
 export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./features/text/sign-click.ts";
 export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "./features/text/sign-click-table.ts";
 
