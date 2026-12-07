@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { representativeMap } from "./click-ui.ts";
-import { validateRepresentativeMap } from "./run.ts";
+import { summarizeConversionReport, summarizeTickCost, validateRepresentativeMap } from "./run.ts";
 
 const sectionIds = ["blocks", "progress", "circuits", "entities", "players", "advancements", "click-ui"];
 
@@ -22,4 +25,37 @@ it("rejects overlapping sections and duplicated function IDs", () => {
   const copy = { ...second!, id: "copy", bounds: { from: [0, 300, 0] as [number, number, number], to: [1, 301, 1] as [number, number, number] },
     commandBlocks: [], buttons: [], steps: [] };
   expect(() => validateRepresentativeMap({ ...representativeMap, sections: [second!, copy] })).toThrow("関数 ID が重複しています");
+});
+
+it("summarizes the conversion report by code with unclassified warnings and hazards", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-report-summary-"));
+  try {
+    const path = join(dir, "world.report.json");
+    const warning = (code: string) => ({ code, severity: "info", area: "chain", where: "w", message: "m", remedy: "r" });
+    const hazard = { kind: "input_order", at: { pos: [1, 2, 3] }, reason: "r" };
+    writeFileSync(path, JSON.stringify({ status: "converted", warnings: [warning("B"), warning("UNCLASSIFIED"), warning("A"), warning("B")], commands: { hazards: [hazard] } }));
+    const summary = summarizeConversionReport(path);
+    expect(summary).toMatchObject({ path, status: "converted", warnings: 4, hazards: [hazard] });
+    expect(Object.entries(summary.codes)).toEqual([["A", 1], ["B", 2], ["UNCLASSIFIED", 1]]);
+    expect(summary.unclassified).toEqual([warning("UNCLASSIFIED")]);
+    writeFileSync(path, JSON.stringify({ status: "converted", warnings: [] }));
+    expect(summarizeConversionReport(path).hazards).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("summarizes tick costs without counting the gap across a restart", () => {
+  const cost = summarizeTickCost([
+    { samples: [[1000, 2, 1], [1050, 4, 3]], propertyBytes: 10, propertyKeys: 1 },
+    { samples: [[90000, 6, 5], [90060, 8, 7]], propertyBytes: 20, propertyKeys: 2 },
+  ]);
+  expect(cost).toEqual({
+    ticks: 4,
+    runMs: { mean: 5, p50: 4, p95: 8, max: 8, total: 20 },
+    commitMs: { mean: 4, p50: 3, p95: 7, max: 7, total: 16 },
+    intervalMs: { mean: 55, p50: 50, p95: 60, max: 60, total: 110 },
+    propertyBytes: 20, propertyKeys: 2,
+  });
+  expect(summarizeTickCost([]).ticks).toBe(0);
 });

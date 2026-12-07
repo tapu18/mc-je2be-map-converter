@@ -47,6 +47,12 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
       if (found.length !== 1) throw Error("expected one entity tagged " + req.tag + ", found " + found.length);
       dispatchEntityInteraction(session, player, found[0]);
     }
+    else if (req.op === "tickCost") {
+      // Samples from the timed tick loop (addRuntimeProbe): [start ms, runTick ms, commitState ms].
+      const samples = globalThis.__je2beTickCost ?? [];
+      result = {samples: samples.splice(0, req.take), remaining: samples.length,
+        propertyBytes: world.getDynamicPropertyTotalByteCount(), propertyKeys: world.getDynamicPropertyIds().length};
+    }
     else if (req.op === "set") { for (const [key, value] of req.entries) world.setDynamicProperty(key, value ?? undefined); }
     else if (req.op === "put") world.setDynamicProperty(req.key, req.char.repeat(req.length));
     else if (req.op === "keys") result = world.getDynamicPropertyIds().filter(key => key.startsWith(req.prefix)).sort();
@@ -65,8 +71,23 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
 });
 `;
 
-/** Switch the pack entry to a probe that imports the runtime unchanged. */
+const TICK_BODY = /runTick\(runtime\);\s*commit\(\);/g;
+/** Keep the newest samples only, so an uncollected run cannot grow without bound. */
+const TICK_SAMPLE_LIMIT = 100_000;
+
+/**
+ * Switch the pack entry to a probe that imports the runtime, and time each tick's runTick and commitState.
+ * The timing wraps the two calls of startTicking in this copy of the bundle without changing what they do;
+ * a changed loop body fails here instead of silently losing the measurement (#733).
+ */
 export function addRuntimeProbe(packDir: string): void {
+  const bundle = join(packDir, "scripts", "main.js");
+  const source = readFileSync(bundle, "utf8");
+  const matches = source.match(TICK_BODY)?.length ?? 0;
+  if (matches !== 1) throw Error(`runtime tick loop not found once in the bundle (${matches})`);
+  writeFileSync(bundle, source.replace(TICK_BODY, `const tickStart = Date.now(); runTick(runtime); const tickRun = Date.now(); commit();
+      const tickCost = globalThis.__je2beTickCost ??= []; tickCost.push([tickStart, tickRun - tickStart, Date.now() - tickRun]);
+      if (tickCost.length > ${TICK_SAMPLE_LIMIT}) tickCost.shift();`));
   writeFileSync(join(packDir, "scripts", "probe.js"), PROBE);
   const file = join(packDir, "manifest.json");
   const manifest = JSON.parse(readFileSync(file, "utf8")) as {modules: {entry: string}[]};
@@ -82,6 +103,23 @@ export async function probe<T>(bds: BedrockServer, op: string, args: Record<stri
   const res = JSON.parse(line.slice(line.indexOf("JE2BE_PROBE ") + 12)) as {ok: boolean; result?: T; error?: string};
   if (!res.ok) throw Error(`probe ${op}: ${res.error}`);
   return res.result as T;
+}
+
+export interface TickCostSamples {
+  /** Date.now() at each tick callback, runTick ms, commitState ms (1 ms resolution). */
+  samples: [number, number, number][];
+  propertyBytes: number;
+  propertyKeys: number;
+}
+
+/** Take every tick sample recorded since the last call, with the current dynamic property totals. */
+export async function probeTickCost(bds: BedrockServer): Promise<TickCostSamples> {
+  const samples: [number, number, number][] = [];
+  for (;;) {
+    const part = await probe<TickCostSamples & {remaining: number}>(bds, "tickCost", {take: 2000});
+    samples.push(...part.samples);
+    if (!part.remaining) return {samples, propertyBytes: part.propertyBytes, propertyKeys: part.propertyKeys};
+  }
 }
 
 const decode = (_key: string, value: unknown) =>
