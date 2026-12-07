@@ -196,7 +196,7 @@ describe("compatibility ledger registry evidence (#585)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 120_000); // Regenerates the whole ledger in a child process: 2.5–7.8 s on CI, above the default 5 s (#781).
 
   it("detects confidence drops from measured and formats a readable error", () => {
     const row = (id: string, confidence: Row["evidence"]["confidence"], scope = "test"): Row => ({
