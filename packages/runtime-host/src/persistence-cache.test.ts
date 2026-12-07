@@ -245,7 +245,7 @@ it("splitUtf8 cuts exactly where the per-code-point version did (#573)", () => {
   let seed = 401;
   const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const alphabet = ["a", "é", "あ", "🌍", "\ud800", "\udc00", "\ud83c", "x"];
-  const texts = ["", "a", "🌍".repeat(8192), "a".repeat(32767), "a".repeat(32766) + "🌍", "a".repeat(32766) + "\ud800", "é".repeat(20000) + "\udc00"];
+  const texts = ["", "a", "🌍".repeat(8192), "a".repeat(32767), "a".repeat(32766) + "🌍", "a".repeat(32766) + "\ud800", "é".repeat(20000) + "\udc00", "a".repeat(100000), "a".repeat(65534), "a".repeat(40000) + "é".repeat(30000) + "a".repeat(70000)];
   for (let n = 0; n < 40; n++) {
     let text = "";
     const length = Math.floor(random() * 90000);

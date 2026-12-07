@@ -13,19 +13,31 @@ const marker = "je2be:state:commit";
 const scheduleId = "queue";
 const key = (generation: number, slot: number, chunk: number) => `je2be:state:${generation}:${slot}:${chunk}`;
 
+const chunkBytes = 32767;
+const nonAscii = /[^\x00-\x7f]/;
 /** Splits without separating surrogate pairs and without relying on Node or DOM APIs. */
 export function splitUtf8(text: string): string[] {
-  // Scans UTF-16 code units and slices, instead of concatenating per character (#573: 160 ms for 700 KB in BDS).
-  // A lone surrogate counts as 3 bytes, as for...of over code points did.
-  const chunks: string[] = []; let start = 0, size = 0;
-  for (let i = 0; i < text.length;) {
-    const unit = text.charCodeAt(i);
-    const pair = unit >= 0xd800 && unit <= 0xdbff && i + 1 < text.length && (text.charCodeAt(i + 1) & 0xfc00) === 0xdc00;
-    const bytes = unit < 0x80 ? 1 : unit < 0x800 ? 2 : pair ? 4 : 3;
-    if (size + bytes > 32767) { chunks.push(text.slice(start, i)); start = i; size = 0; }
-    size += bytes; i += pair ? 2 : 1;
+  // Greedy: a chunk ends before the character that would exceed chunkBytes. An ASCII window is taken whole, otherwise
+  // UTF-16 code units are scanned; a lone surrogate counts as 3 bytes. Per-character concatenation took 160 ms for
+  // 700 KB in BDS (#573).
+  const chunks: string[] = [];
+  for (let start = 0; ;) {
+    const window = text.slice(start, start + chunkBytes);
+    let end = start + window.length;
+    if (nonAscii.test(window)) {
+      let size = 0;
+      for (end = start; end < text.length;) {
+        const unit = text.charCodeAt(end);
+        const pair = unit >= 0xd800 && unit <= 0xdbff && end + 1 < text.length && (text.charCodeAt(end + 1) & 0xfc00) === 0xdc00;
+        const bytes = unit < 0x80 ? 1 : unit < 0x800 ? 2 : pair ? 4 : 3;
+        if (size + bytes > chunkBytes) break;
+        size += bytes; end += pair ? 2 : 1;
+      }
+    }
+    chunks.push(end === start + window.length ? window : text.slice(start, end));
+    if (end === text.length) return chunks;
+    start = end;
   }
-  chunks.push(text.slice(start)); return chunks;
 }
 function readIndex(properties: Properties, raw = properties.get(marker)): {index: Index; chunks: number} | undefined {
   if (raw === undefined) return undefined;
