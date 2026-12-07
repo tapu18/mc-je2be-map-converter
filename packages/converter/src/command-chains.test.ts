@@ -8,6 +8,7 @@ import { compileRuntimeChain, deferredReads, deferredSuccess, delegatedResult, s
 import { prepareWorldCommands } from "./command-rewrite.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
 import { JavaWorld } from "./java-world.ts";
+import { LecternStructures } from "./lectern-structures.ts";
 
 type FixtureBlock = {
   x: number; z: number; command: string; facing: CommandBlockInfo["facing"];
@@ -601,6 +602,49 @@ it("fails what neither the runtime nor BE can run instead of rejecting the chain
   // A lone block, or a chain of blocks that all fail, stays unsupported.
   expect(compile(write)).toEqual({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
   expect(compile(write, "")).toEqual({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
+});
+
+it("fails an unparsable, sign or lectern block of a longer chain instead of rejecting the chain (#760)", () => {
+  const parser = new CommandParser(readTree, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const at = (z: number) => ({dimension: "minecraft:overworld", pos: [0, 0, z] as [number, number, number]});
+  const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
+    ...at(z), kind: z ? "chain" as const : "impulse" as const, facing: "south" as const,
+    conditional: command.startsWith("?"), auto: true, trackOutput: false, command: command.replace(/^\?/, ""),
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt",
+  new RuntimeState(), new Map(), new LecternStructures());
+  const score = (name: string) => `scoreboard players set #${name} flag 1`;
+  // BE notation left by the author, a sign without a BE block state, and a lectern without has_book=true.
+  const invalid = "playsound random.orb @p ~~~ 5 1";
+  const sign = `setblock 1 2 3 minecraft:oak_sign{front_text:{messages:['"a"','""','""','""']}}`;
+  const lectern = "setblock 1 2 3 minecraft:lectern{Book:{id:\"minecraft:written_book\"}}";
+  const parseReason = expect.stringMatching(/^Java コマンドを解析できない: /);
+  const signReason = expect.stringMatching(/^看板の配置を変換できない: /);
+  const lecternReason = "書見台の本の設置には has_book=true と非通電の状態が必要";
+
+  const result = compile(invalid, score("a"), sign, score("b"), lectern, score("c"));
+  expect(result).toMatchObject({
+    deferred: false,
+    skipped: [{at: at(0), reason: parseReason}, {at: at(2), reason: signReason}, {at: at(4), reason: lecternReason}],
+  });
+  if (!("chain" in result)) throw Error("rejected");
+  // Unparsable and sign steps carry no command, so they fail at run time like an empty block. A lectern keeps its
+  // command, whose BE rewrite is unsupported, so it fails as an undelegated line (#747).
+  expect(result.chain.blocks.map(block => block.command !== undefined)).toEqual([false, true, false, true, true, true]);
+  expect(result.chain.nativeCommands).toEqual([]);
+
+  // Java fails an unparsable block deterministically, so a following conditional block may consume it.
+  expect(compile(score("a"), invalid, `?${score("b")}`)).toMatchObject({skipped: [{at: at(1), reason: parseReason}]});
+  // A sign or lectern would succeed in Java, so a conditional block after it still rejects the chain.
+  expect(compile(score("a"), sign, `?${score("b")}`)).toEqual({at: at(1), reason: signReason});
+  expect(compile(score("a"), lectern, `?${score("b")}`)).toEqual({at: at(1), reason: lecternReason});
+  // A lone block, or a chain of blocks that all fail, stays unsupported.
+  expect(compile(invalid)).toEqual({at: at(0), reason: parseReason});
+  expect(compile(sign)).toEqual({at: at(0), reason: signReason});
+  expect(compile(lectern)).toEqual({at: at(0), reason: lecternReason});
+  expect(compile(invalid, "", sign, lectern)).toEqual({at: at(0), reason: parseReason});
 });
 
 it("keeps runtime chains when a function tag names a function the conversion omitted (#630)", () => {

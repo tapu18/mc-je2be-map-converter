@@ -7,14 +7,22 @@ import { paths } from "./paths.ts";
 import { loadScenarios } from "./scenario/load.ts";
 import type { Action } from "./scenario/types.ts";
 
+/** Commands a scenario places to check that Java fails only their command block (#760). */
+const invalid = new Map([
+  ["convert/chain-skipped-blocks", ["playsound random.orb @p ~~~ 5 1", "scoreboard players  set #b0 cb 1"]],
+]);
+
 it("round trips all Java scenario commands with the generated grammar", () => {
   const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
   const commands: string[] = [];
+  let skip: string[] = [];
   const actions = (items: Action[] = []) => items.forEach(a => {
     if ("run" in a) commands.push(a.run);
-    if ("commandBlocks" in a) commands.push(...a.commandBlocks.map(b => b.command));
+    if ("commandBlocks" in a) commands.push(...a.commandBlocks.map(b => b.command).filter(command => !skip.includes(command)));
   });
   for (const s of loadScenarios()) {
+    skip = invalid.get(s.id) ?? [];
+    for (const command of skip) expect(parser.parse(command).ok, `${s.id}: ${command}`).toBe(false);
     commands.push(...s.setup);
     actions(s.actions); actions(s.play);
     for (const lines of Object.values(s.datapack?.functions ?? {})) {
