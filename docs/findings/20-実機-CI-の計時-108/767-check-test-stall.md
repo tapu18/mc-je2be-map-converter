@@ -33,3 +33,15 @@ PR #766 で、上限 `ZIP_MAX_FILES = 10,000` を超える 10,001 件の ZIP と
 | `packages/bridge/src/syntax-datapacks.test.ts` | 1,774 ms | 66 ms |
 
 ランナー全体の停止そのものは、テスト側からは防げない。時間切れを延ばして隠すことはしない。
+
+## 変更後の CI（PR #780、run 47817271105）
+
+check ジョブを 3 回流した（試行 1〜3、job 146622517216・146628803996・146630481704）。3 回とも 897 件すべて通った。
+
+| 試行 | `command-chains.test.ts` | `converter/src/datapacks.test.ts` | `syntax-datapacks.test.ts` |
+| --- | ---: | ---: | ---: |
+| 1 | 140 ms | 160 ms | 30 ms |
+| 2 | 99 ms | 198 ms | 65 ms |
+| 3 | 102 ms | 150 ms | 23 ms |
+
+`datapacks.test.ts` は #766 より前の水準（50〜209 ms）に戻った。ランナー全体の停止は 45 件中 1 件の頻度で起きる。このため、3 回の成功だけで停止が再び起きないとは言えない。
