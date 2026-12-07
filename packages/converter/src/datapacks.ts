@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import AdmZip from "adm-zip";
 import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, itemConditionRejection, setIrTextFormat, normalizeCommandIR, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
+import { readFunctionLines } from "./mcfunction-lines.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
 
@@ -115,9 +116,11 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
           const lines: string[] = [];
           const lecterns: Parameters<LecternStructures["add"]>[0][] = [];
           const nativeLines: { line: string; path: string; start: number; end: number }[] = [];
-          let valid = true;
-          for (const [index, raw] of bytes.toString("utf8").split(/\r?\n/).entries()) {
-            const line = raw.trim();
+          const source = readFunctionLines(bytes.toString("utf8"));
+          let valid = source.ok;
+          if (!source.ok) diagnostics.push({ pack: name, path: `${key}:${source.line}`, reason: source.reason });
+          for (const { text: line, line: number, indent } of source.ok ? source.lines : []) {
+            const index = number - 1;
             if (!line || line.startsWith("#")) continue;
             if (line.startsWith("$")) {
               const template = compileMacroTemplate(parser, line, grammar.version);
@@ -130,7 +133,6 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                 for (const id of macroStaticBlocks(template.ir)) macroBlocks.add(id);
                 lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: template.ir }));
               } else {
-                const indent = raw.length - raw.trimStart().length;
                 diagnostics.push({ pack: name, path: `${key}:${index + 1}`, reason: template.reason, start: indent + template.start, end: indent + template.end, command: line });
                 valid = false;
               }
@@ -141,7 +143,6 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             const normalized = normalizeCommandIR(toCommandIR(line, parsed.nodes), grammar.version);
             if (!normalized.ok) {
               const { reason, start, end } = normalized;
-              const indent = raw.length - raw.trimStart().length;
               diagnostics.push({ pack: name, path: `${key}:${index + 1}`, reason, start: indent + start, end: indent + end, command: line });
               valid = false;
               continue;
@@ -195,7 +196,6 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             if (nativeContext && terminal.command && !["function", "return"].includes(terminal.command.name)
               && !runtimeFamilies.some(family => family.assess({status: "parsed", ir: terminal}).status === "runtime")) {
               const nodes = terminal.command.nodes;
-              const indent = raw.length - raw.trimStart().length;
               nativeLines.push({ line, path: `${key}:${index + 1}`, start: indent + (nodes[0]?.start ?? 0), end: indent + (nodes.at(-1)?.end ?? line.length) });
             }
           }
