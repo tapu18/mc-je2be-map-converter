@@ -10,13 +10,13 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type ObjectiveScores, type RuntimeChain, type SignClickTable } from "@je2be/core";
+import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SignClickTable } from "@je2be/core";
 import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
 import { JavaWorld } from "./java-world.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
-import { collectPlacedEntities, type PlacedEntity, type PlacedEntityReport } from "./placed-entities.ts";
+import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
 import { fileURLToPath } from "node:url";
 
 /** 初期化パックが使う @minecraft/server の安定版。runtime-host の依存と揃える。 */
@@ -99,11 +99,12 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const itemIds = scriptItemMappings(items);
-  const data = `export const objectives = ${JSON.stringify(objectives.map((o) => [o.objective, o.scores.map((s) => [s.participant, s.score]), ...(o.display ? [o.criterion ?? null, o.enabled ?? null, o.display] : o.criterion ? [o.criterion, ...(o.criterion === "trigger" ? [o.enabled ?? []] : [])] : [])]))};\nexport const entities = ${JSON.stringify(sorted)};\nexport const nativeCommands = ${JSON.stringify(nativeCommands)};\nexport const chains = ${JSON.stringify(chains)};\nexport const itemIds = ${JSON.stringify(itemIds)};\nexport const lecternIds = ${JSON.stringify([...(lecterns?.ids ?? [])])};\nexport const signClicks = ${JSON.stringify(signClicks)};\n`;
   const scriptsDir = fileURLToPath(new URL("../../runtime-host/pack/scripts/", import.meta.url));
   const files = ["main.js"];
-  const scriptData = data + (blockStates ? `export const blockStates = ${JSON.stringify(blockStates)};\n` : "")
-    + (macroBlocks ? `export const macroBlocks = ${JSON.stringify(macroBlocks)};\n` : "");
+  const scriptData = initPackDataModule({
+    objectives: objectives.map(objectiveEntry), entities: sorted, nativeCommands, chains, itemIds,
+    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}),
+  });
   const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + scriptData;
   const uuid = stableUuid(`pack:${script}:${datapackData}:${storageData}`);
   const dir = join(worldDir, "behavior_packs", "je2be_init");

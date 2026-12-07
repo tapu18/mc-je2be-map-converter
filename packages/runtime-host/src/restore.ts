@@ -3,7 +3,7 @@ import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { deserializeStorage, nbt } from "@je2be/core/host";
 import { world, system } from "@minecraft/server";
-import type { PlacedEntity } from "./types.ts";
+import type { PlacedEntity } from "@je2be/core/host";
 import { applyArmorStandInvisibility, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 
 const PROGRESS = "je2be:entity_progress";

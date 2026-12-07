@@ -1,25 +1,8 @@
-import { child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, type EntityInitialState, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 
-export interface PlacedEntity {
-  type: string;
-  dimension: string;
-  pos: { x: number; y: number; z: number };
-  rot: { x: number; y: number };
-  uuid?: string;
-  markerNbt?: string;
-  interactionNbt?: string;
-  initialState?: EntityInitialState;
-  name?: string;
-  nameNbt?: string;
-  tags: string[];
-  persistent: boolean;
-  invisible?: boolean;
-  professionEvent?: string;
-  equipment: { slot: string; type: string; count: number; damage?: number }[];
-  scores: [string, number][];
-}
+export type { PlacedEntity } from "@je2be/core";
 
 export interface EntityIssue {
   type: string;
