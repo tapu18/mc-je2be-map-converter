@@ -64,4 +64,4 @@ CI では `runTick` だけで 50 ms の tick 予算を超え、tick の開始間
 
 - `packages/bridge/src/representative-map/full.servers.test.ts` の出力（`full: <区画> 一致 tickCost …`）。手元 3 回と CI の run 47756561431。
 - 計測コードは `packages/bridge/src/runtime-probe.ts` の `addRuntimeProbe`・`probeTickCost` と、`packages/bridge/src/representative-map/run.ts` の `summarizeTickCost`。
-- 未確認：`runTick` のどの段階（スコアの射影、遅延チェーン、tick 関数、schedule、進捗の判定）が費用を占めるか、区画の合計より大きくなる理由は測っていない（#770 で調べる）。
+- 測定の範囲外：`runTick` のどの段階（スコアの射影、遅延チェーン、tick 関数、schedule、進捗の判定）が費用を占めるか、区画の合計より大きくなる理由は測っていない（#770 で調べる）。
