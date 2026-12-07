@@ -56,6 +56,37 @@ export function orderQueuedChains(queue: readonly { run: () => void; order?: Cha
   return out;
 }
 
+/**
+ * Host operations that cannot change BE scoreboards: reads, block writes and diagnostics. Any other host operation (an
+ * entity summoned or killed, an item command, a native delegate…) makes the next writable sync read BE again (#770).
+ */
+const scoreBlindHost: ReadonlySet<string> = new Set([
+  "entities", "entityById", "random", "entityPredicateFlag", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
+  "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock",
+  "writeBlock", "readBlockNbt", "isLoaded", "readBiome", "heightmapY", "shuffle", "diagnostic", "unsupportedLine",
+]);
+
+/**
+ * BE commands that cannot change a scoreboard value or remove a score holder synchronously (#770): block writes, sounds,
+ * particles, messages and tags, optionally behind `execute` without `store`, and `execute` conditions without `run`.
+ * A BE function or any other command may.
+ */
+export function scoreBlindNative(command: string): boolean {
+  if (/(?:^|\s)store\s/.test(command)) return false;
+  if (!command.startsWith("execute ")) return scoreBlindRun(command);
+  const at = command.lastIndexOf(" run ");
+  return at < 0 || scoreBlindRun(command.slice(at + 5));
+}
+function scoreBlindRun(run: string): boolean {
+  return /^(?:setblock|fill|clone|particle|playsound|stopsound|say|tellraw|titleraw|title|tag)\s/.test(run);
+}
+
+/**
+ * A native block condition of a chain (`execute if block …`, core's `nativeBlockConditionSource`) reads only blocks.
+ * Like a score-blind terminal (#648), it needs no score projection first (#770).
+ */
+const blockConditionSource = (source: string): boolean => /^execute (?:if|unless) blocks? /.test(source);
+
 /** One instance tracks whether a failed projection makes subsequent execution unsafe. */
 export class RuntimeSession {
   readonly state: RuntimeState;
@@ -65,6 +96,13 @@ export class RuntimeSession {
   private pendingScores: Scores | undefined;
   /** `objective\0holder` keys whose BE target (an unloaded entity) was unavailable. */
   private readonly deferred = new Set<string>();
+  /** Inside runTick: BE changes only through this session until the tick ends (#770). */
+  private ticking = false;
+  /**
+   * Inside a tick, BE's managed scores and display slots equal the runtime's: a writable sync has read them, and since
+   * then only projections of runtime changes and score-blind operations have touched BE. A writable sync skips the read.
+   */
+  private observed = false;
   /** Player names online at the last writable sync; undefined before the first one. */
   private online: Set<string> | undefined;
   private chainCommands: ReadonlyMap<string, string> | undefined;
@@ -87,22 +125,27 @@ export class RuntimeSession {
         const command = this.chainCommands.get(source);
         if (command !== undefined) return this.restricted
           ? this.deferChainCommand(source, command, context)
-          : executeNative(context, {command, completion: "synchronous"});
+          : this.native(context, {command, completion: "synchronous"});
       }
       const native = chainRestricted ? undefined : resolveNative?.(source);
-      if (native) return this.restricted ? {status: "unknown"} : executeNative(context, native);
+      if (native) return this.restricted ? {status: "unknown"} : this.native(context, native);
       // Data pack lines reached from a chain fail or delegate like those of data pack execution (#353, #452, #747).
       if (options.rewriteNative) {
         const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks);
         if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
           if (chainRestricted) return this.deferChainCommand(source, rewritten.command, context);
-          return this.restricted ? {status: "unknown"} : executeNative(context, {command: rewritten.command, completion: "synchronous"});
+          return this.restricted ? {status: "unknown"} : this.native(context, {command: rewritten.command, completion: "synchronous"});
         }
         const reason = rewritten.status === "invalid" ? rewritten.message : rewritten.issues.map(issue => issue.message).join("; ");
         return this.undelegated(source, origin, warn, reason);
       }
       if (options.failUndelegated) return this.undelegated(source, origin, warn);
     }, options, () => this.chainCommands);
+    const host = state.host as unknown as Record<string, unknown>;
+    for (const [name, operation] of Object.entries(host)) {
+      if (typeof operation !== "function" || name === "runNative" || scoreBlindHost.has(name)) continue;
+      host[name] = (...args: unknown[]) => { this.observed = false; return (operation as (...args: unknown[]) => unknown).apply(host, args); };
+    }
     if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
       const key = `${origin.function}:${origin.line}`;
       if (this.unsupportedLines.has(key)) return;
@@ -119,6 +162,13 @@ export class RuntimeSession {
     };
   }
   get isConsistent(): boolean { return this.consistent; }
+  /** Run one tick's work: between `beginTick` and `endTick`, BE changes only through this session (#770). */
+  beginTick(): void { this.ticking = true; this.observed = false; }
+  endTick(): void { this.ticking = false; this.observed = false; }
+  private native(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
+    if (!scoreBlindNative(native.command)) this.observed = false;
+    return executeNative(context, native);
+  }
   /**
    * Project pending changes, then capture changes made by native commands to managed scores.
    * `writable` is false inside a custom command, where deferred entity projections cannot be retried.
@@ -134,6 +184,7 @@ export class RuntimeSession {
           before = after;
         };
         for (const pending of this.pendingNative) {
+          this.observed = false;
           flush(pending.before);
           const result = pending.run();
           if (!("status" in result) && !result.success) console.warn(`[je2be] deferred ${pending.source}: ${result.error}`);
@@ -142,6 +193,7 @@ export class RuntimeSession {
         flush(snapshot(this.state));
         this.pendingScores = undefined;
       }
+      if (writable && this.observed) return;
       readDisplaySlots(this.state);
       const players = onlinePlayers();
       // A player who joined or left changes the holder's BE target: an offline player's own
@@ -172,6 +224,7 @@ export class RuntimeSession {
         if (!objective) throw Error(`managed objective missing: ${id}`);
         readScores(objective, scores, players, this.deferred, unsettled);
       }
+      if (writable && this.ticking) this.observed = true;
     } catch (error) { this.consistent = false; throw error; }
   }
   halt(): void { this.consistent = false; }
@@ -219,7 +272,7 @@ export class RuntimeSession {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     try { this.syncScores(); } catch (error) { return {success: false, error: String(error)}; }
-    return executeNative(context, {command, completion: "synchronous"});
+    return this.native(context, {command, completion: "synchronous"});
   }
 
   private beginRestricted(): void {
@@ -267,6 +320,7 @@ export class RuntimeSession {
   runNative(dimension: string, command: string, completion: "synchronous" | "deferred") {
     if (!this.consistent) return { status: "inconsistent" as const };
     if (this.unknownNative) return { status: "unknown-native" as const };
+    if (!scoreBlindNative(command)) this.observed = false;
     const result = nativeCommand(dimension, command, completion);
     if (result.ok && result.value.status === "unknown") this.unknownNative = true;
     return { status: "executed" as const, result };
@@ -281,10 +335,15 @@ export class RuntimeSession {
     finally { this.chainCommands = undefined; }
   }
   private executeWritable(ir: CommandIR, context?: ExecutionContext) {
+    const scores = this.state.scores;
     let before = snapshot(this.state);
+    let revision = scores.revision;
     let projection: Projection = {ok: true};
     const flush = () => {
       if (!projection.ok) return projection;
+      // Unchanged through the scoreboard's methods since `before`: nothing to project (#770).
+      if (scores.revision === revision) return projection;
+      revision = scores.revision;
       const after = snapshot(this.state);
       projection = project(before, after, this.deferred);
       if (projection.ok) before = after;
@@ -292,7 +351,7 @@ export class RuntimeSession {
       return projection;
     };
     const core = executeCommand(this.state, ir, undefined, context, request =>
-      request.kind === "native" && scoreBlindTerminal(request.command) || flush().ok ? undefined
+      request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
         : {success: false, error: "score projection failed before native command"});
     projection = flush();
     if ("status" in core) this.unknownNative = true;
