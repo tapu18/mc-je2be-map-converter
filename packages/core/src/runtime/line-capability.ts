@@ -8,13 +8,14 @@ import type { ExecutionHost } from "./context.ts";
 import { compileModifier, entityConditionRejection, entityStorePathRejection, executeTargetRejection } from "./execute-steps.ts";
 import { profileHost, type HostProfile } from "./host-profile.ts";
 import { terminalRoute } from "./command.ts";
+import { runtimeCommandRejection } from "./runtime-command.ts";
 
 /**
  * Why the runtime cannot run a line, by kind. The runtime rejects such a line when it runs (`compileExecute`), so a
  * data pack function line fails like a Java command failing at run time (#353, #679) and a chain needs another route.
  */
 export type LineRejection = {
-  kind: "executeTarget" | "selectorNbt" | "entityCondition" | "entityStore" | "itemCondition" | "executeStep" | "entityNbt";
+  kind: "executeTarget" | "selectorNbt" | "entityCondition" | "entityStore" | "itemCondition" | "executeStep" | "entityNbt" | "runtimeCommand";
   error: string;
   /** The execute step at fault, for kinds that belong to one step. */
   step?: ExecuteStep;
@@ -69,7 +70,7 @@ export function executeLevelRejection(ir: CommandIR, host: ExecutionHost, option
 }
 
 /**
- * Whether a host with this profile can run the line's execute steps and entity NBT terminal, through `return run`
+ * Whether a host with this profile can run the line's execute steps and its entity NBT or runtime-owned terminal (#771), through `return run`
  * nesting. Terminal commands that the runtime delegates to BE are judged separately (native rewriting).
  */
 export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, options: {mappings?: MappingLookup; textFormat?: TextFormat} = {}): LineRejection | undefined {
@@ -81,7 +82,9 @@ export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, option
       // As the runtime routes the terminal: a runtime family may claim it before entity NBT is rejected.
       if (!line.command || ["return", "function"].includes(line.command.name) || terminalRoute(line).kind !== "rejected") return;
       const error = entityNbtRejection(line);
-      return error ? {kind: "entityNbt", error} : undefined;
+      if (error) return {kind: "entityNbt", error};
+      const owned = runtimeCommandRejection(line);
+      return owned ? {kind: "runtimeCommand", error: owned} : undefined;
     }
   }
 }

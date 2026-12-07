@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
-import { CommandParser, executeCommand, RuntimeState, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import { expect, it, vi } from "vitest";
+import { CommandParser, executeCommand, RuntimeState, runtimeCommandRejection, terminalRoute, toCommandIR, type CommandTreeNode, type ExecutionHost } from "@je2be/core";
 import { paths } from "./paths.ts";
 
 it("executes the score-operations scenario through CommandIR against Java's recorded state", () => {
@@ -26,9 +26,40 @@ it("rejects unsupported score and storage forms before runtime dispatch", () => 
     const parsed = parser.parse(line);
     if (!parsed.ok) throw new Error(`${line}: ${parsed.error.message}`);
     // Entity NBT outside the virtual layer is rejected with its reason (#345).
-    const error = line.includes("entity") ? expect.stringMatching(/^unsupported entity NBT: entity NBT path foo is not supported/) : "unsupported command";
+    // An unsupported score form is not delegated to BE either (#771).
+    const error = line.includes("entity") ? expect.stringMatching(/^unsupported entity NBT: entity NBT path foo is not supported/)
+      : line.includes("health") ? "unsupported runtime command: scoreboard: unsupported score form" : "unsupported command";
     expect(executeCommand(state, toCommandIR(line, parsed.nodes)), line).toMatchObject({success: false, error});
   }
   expect(state.scores.objectives.size).toBe(0);
   expect(state.storage.values.size).toBe(0);
+});
+
+it("fails unsupported runtime-owned forms instead of running them natively, and still delegates other commands (#771)", () => {
+  const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
+  const ir = (line: string) => {
+    const parsed = parser.parse(line);
+    if (!parsed.ok) throw new Error(`${line}: ${parsed.error.message}`);
+    return toCommandIR(line, parsed.nodes);
+  };
+  const runNative = vi.fn(() => ({success: true as const, result: 1}));
+  const state = new RuntimeState();
+  state.host = {runNative} as unknown as ExecutionHost;
+  const rejected: [string, string][] = [
+    ["scoreboard players reset * obj", "scoreboard: unsupported score form"],
+    ["scoreboard players operation * obj = @s obj", "scoreboard: unsupported score form"],
+    ["scoreboard players operation @s obj = * obj", "scoreboard: unsupported score form"],
+    ["scoreboard objectives add obj dummy {selector:\"@p\"}", "scoreboard: unsupported score form"],
+    ["summon minecraft:block_display ~ ~ ~ {block_state:{Name:\"minecraft:stone\"}}", "summon: Error: block_state: expected a block id"],
+  ];
+  for (const [line, reason] of rejected) {
+    expect(executeCommand(state, ir(line)), line).toEqual({success: false, error: `unsupported runtime command: ${reason}`});
+    expect(runtimeCommandRejection(ir(line)), line).toBe(`unsupported runtime command: ${reason}`);
+  }
+  expect(runNative).not.toHaveBeenCalled();
+  expect(state.scores.objectives.size).toBe(0);
+  for (const line of ["tellraw @a \"hi\"", "kill @e", "summon minecraft:pig", "say hi"]) {
+    expect(runtimeCommandRejection(ir(line)), line).toBeUndefined();
+    expect(terminalRoute(ir(line)), line).toEqual({kind: "world"});
+  }
 });

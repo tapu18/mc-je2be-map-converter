@@ -3,6 +3,7 @@ import { compileModifier, entityConditionRejection, entityStorePathRejection } f
 import { entitySelectorNbtRejection } from "../entity_nbt/selector.ts";
 import type { ExecutionHost } from "../../runtime/context.ts";
 import { evaluatesInRuntime } from "../../runtime/command.ts";
+import { runtimeCommandRejection } from "../../runtime/runtime-command.ts";
 import { normalizeCommandIR } from "../../command/normalize-command.ts";
 import { toCommandIR, type CommandIR } from "../../command/parser.ts";
 import { rewriteNativeCommand, type RewriteContext } from "../../command/rewrite.ts";
@@ -50,6 +51,11 @@ export function compileClickCommand(source: string, ctx: RewriteContext, depth: 
   const rewritten = rewriteNativeCommand(command, ctx);
   // Runtime commands (including function/trigger) need no native delegate.
   const native = rewritten.status === "rewritten" || rewritten.status === "unchanged" ? rewritten.command : undefined;
+  let terminal = normalized.ir;
+  while (terminal.command?.name === "return" && terminal.command.run) terminal = terminal.command.run;
+  // The runtime fails these instead of delegating them (#771).
+  const owned = runtimeCommandRejection(terminal);
+  if (owned) return {issues: [...nested, `クリック命令を変換できない: ${source} (${owned})`]};
   if (!evaluatesInRuntime(normalized.ir) && native === undefined) return {issues: [...nested, `クリック命令を変換できない: ${source}`]};
   return {name, ir: normalized.ir, nested, command: serializeCommandIR({grammarVersion: version, textFormat: ctx.parser.options.textFormat, ir: normalized.ir}), ...(native !== undefined ? {native} : {})};
 }

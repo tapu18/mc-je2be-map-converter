@@ -13,7 +13,7 @@ type Snapshot = { scores: NonNullable<NormalizedState["scores"]>; storage: Recor
 /** Diagnostics that leave a function out. Lines without a BE command stay bundled and fail at run time (#353, #354). */
 const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite differs across grammar versions", "entity NBT selector unsupported", "summon NBT approximated",
   // Lines the runtime rejects stay bundled and fail at run time (#624).
-  "entity NBT unsupported", "execute step unsupported"]);
+  "entity NBT unsupported", "execute step unsupported", "runtime command unsupported"]);
 const bundlingErrors = (diagnostics: { reason: string }[]) => diagnostics.filter(d => !BUNDLED_LINE_REASONS.has(d.reason));
 
 /** BDS keeps ticking between bridge requests. Sample the committed state in the server at the requested tick. */

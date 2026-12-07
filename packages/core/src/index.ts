@@ -35,6 +35,7 @@ export { nativeBlockConditionSource, compileModifier, entityConditionRejection, 
 export * from "./runtime/command-chain.ts";
 export * from "./runtime/host-profile.ts";
 export * from "./runtime/line-capability.ts";
+export { runtimeCommandRejection } from "./runtime/runtime-command.ts";
 export * from "./features/lectern/placement.ts";
 export { readAdvancementDefinition, type AdvancementDefinition } from "./features/advancement/state.ts";
 export { readAdvancementCommand } from "./features/advancement/command.ts";
