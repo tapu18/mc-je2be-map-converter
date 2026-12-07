@@ -18,6 +18,14 @@ describe("gimmick evaluation", () => {
       expect(summarizeEvaluation(value).clearConfirmed).toBe(false);
     }
   });
+  it("records every required gimmick of the representative map as passed without client completion (#420)", () => {
+    const value: unknown = JSON.parse(readFileSync(new URL("../../../evaluations/representative-map.observed.json", import.meta.url), "utf8"));
+    validateEvaluation(value);
+    const result = summarizeEvaluation(value);
+    expect(value.gimmicks.filter(g => g.required).length).toBeGreaterThan(0);
+    expect(result.blockers).toEqual([]);
+    expect(result.clearConfirmed).toBe(false);
+  });
   it("keeps an unverified mandatory gimmick out of success and clear confirmation", () => {
     const result = summarizeEvaluation(record([gimmick(), gimmick({ id: "blocking", status: "unverified", evidence: [], requiredFeatures: ["display entity"] })]));
     expect(result.counts).toEqual({ passed: 1, "passed-after-manual-fix": 0, unverified: 1, failed: 0 });

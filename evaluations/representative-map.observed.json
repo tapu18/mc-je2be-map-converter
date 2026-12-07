@@ -1,0 +1,503 @@
+{
+  "schemaVersion": 1,
+  "mapId": "self-authored/representative-map",
+  "kind": "observed",
+  "scope": "server-scenario",
+  "staticReport": "docs/representative-map.md（区画ごとのコマンドブロック・関数の行数）",
+  "completion": {
+    "status": "unverified",
+    "evidence": [
+      "サーバー内の通し照合（全7区画・224観測点の一致）までで、実クライアントでの通しプレイは #421"
+    ]
+  },
+  "gimmicks": [
+    {
+      "id": "blocks-doors-bridges",
+      "scenario": "representative-map/blocks",
+      "start": "representativeMap（全7区画）の Java 初期ワールドを cli.ts convert で変換した BE ワールド、区画1の入口（repr_stage=0）",
+      "steps": [
+        "6部屋それぞれでボタンを押し、誤ったレバーを上げて観測し、正しいレバーだけを上げる",
+        "橋を渡って感圧板を踏み、通路と床の複製を観測する",
+        "最後の通路の後でリピートへの再入力を観測する"
+      ],
+      "successCriteria": [
+        "誤ったレバー状態で出口の障害物が残る",
+        "正しい入力で扉のブロックが開き、橋の全ブロックと通路に複製したパターンが Java と同じ位置・状態になる",
+        "最後の通路で repr_stage=1"
+      ],
+      "requiredFeatures": [
+        "状態付き setblock・置換条件付き fill・clone（絶対・相対座標）",
+        "execute if block・if blocks",
+        "委譲したブロック書き込みを後ろの条件に見せる（#19・#400）",
+        "ボタン・レバー・感圧板からのチェーン"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454（main 2726671 と Java の湧き止め）、手元で3回連続成功（docs/findings/41-代表マップの最小区画-403/04-全7区画の通し照合と変換レポートの警告-420.md）",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：blocks の37観測点すべて matched（N-before-button・N-wrong-lever・N-bridge・N-bridge-retracted・N-passage・after-repeat-input）",
+        "packages/bridge/src/representative-map/blocks.servers.test.ts・blocks.java.json"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "blocks-signs-lecterns",
+      "scenario": "representative-map/blocks",
+      "start": "区画1の各部屋でボタンを押す前（看板・書見台の位置は空）",
+      "steps": [
+        "ボタンを押し、コマンドで置かれた看板と書見台を観測する",
+        "看板の行と本のページに従ってレバーを上げる"
+      ],
+      "successCriteria": [
+        "起動前は両方の位置が空で、起動後に所定の看板の行と書見台の本のページが読める",
+        "その手順でのみ隠し通路が開く"
+      ],
+      "requiredFeatures": [
+        "setblock … oak_sign{front_text} の文（#494）",
+        "setblock … lectern{Book} の本（#495）"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：blocks の N-clues（6点）が matched",
+        "packages/bridge/src/representative-map/signs.servers.test.ts・lecterns.servers.test.ts"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "progress-storage-macro",
+      "scenario": "representative-map/progress",
+      "start": "区画2の入口（repr_stage=1）",
+      "steps": [
+        "4つの継電室で誤った値を入力し、次に値3を入力する",
+        "マクロで指定された位置の目印と扉を観測する"
+      ],
+      "successCriteria": [
+        "初期化後のカウンタが0",
+        "正解の入力値3が storage 経由でスコアに戻り、マクロで指定された位置に目印が1個置かれる",
+        "誤入力の戻り値0では進まない"
+      ],
+      "requiredFeatures": [
+        "load・tick タグ",
+        "execute store result の score/storage 双方向",
+        "function … with storage と return",
+        "具体化したマクロ行のネイティブ委譲（#452・#692）"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：progress の relay-N-initial・relay-N-wrong-*・relay-N-armed が matched",
+        "packages/bridge/src/representative-map/progress.servers.test.ts・progress.java.json"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "progress-schedule-reload",
+      "scenario": "representative-map/progress",
+      "start": "区画2の各継電室で値3を入力した後",
+      "steps": [
+        "予約期限の直前と期限後を観測する",
+        "最初の室で予約を取り消し、期限後を観測する",
+        "サーバーを再起動し、獲得済みのフラグと storage を観測する"
+      ],
+      "successCriteria": [
+        "予約期限の直前は扉が閉じ、期限後の観測窓で1回だけ開く",
+        "取消後は期限を過ぎても閉じたまま",
+        "保存・再読込後に獲得済みのフラグと storage の値3が残る",
+        "最後の扉で repr_stage=2"
+      ],
+      "requiredFeatures": [
+        "schedule function と schedule clear",
+        "ランタイム状態の保存と再起動後の load"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功（区画2の再起動をまたぐ）",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：progress の relay-1-cancelled・relay-1-restored・relay-N-before-expiry・relay-N-opened・relay-N-repeated・relay-1-completed-save・relay-4-exit が matched"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "circuits-chains-repeats",
+      "scenario": "representative-map/circuits",
+      "start": "区画3の入口（repr_stage=2）",
+      "steps": [
+        "6つの試験室で、標的なしと標的ありでチェーンを起動する",
+        "レバーで要動力のリピートを動かしてから止める",
+        "比較器の入力2つのうち誤った方と正しい方を試し、出口を観測する"
+      ],
+      "successCriteria": [
+        "対象ありでは kill の後の条件付きスコアが1、対象なしでは0、無条件の記録は両方で1",
+        "リピートの停止後はカウンタが増えない",
+        "正しい入力でだけランプが点灯し、常時実行のリピートが出口を開く。最後の出口で金ブロックと repr_stage=3"
+      ],
+      "requiredFeatures": [
+        "インパルス・条件付き・無条件のチェーン",
+        "常時実行・要動力のリピート",
+        "BE に任せた命令の成否を後ろが使うチェーンの遅延実行（CHAIN_RUNTIME_DEFERRED_SUCCESS）",
+        "独立したネイティブ回路の比較器"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：circuits の56観測点すべて matched",
+        "packages/bridge/src/representative-map/circuits.servers.test.ts（リピート中の増加と停止後に増えないことを両版で検査）"
+      ],
+      "knownDiffs": [
+        "scores.repr_circuit_N.pulses（bay-N-powered 以降）：BDS は観測中も tick が進むため、動力のある間の回数が Java より多く実行ごとに変わる（#693、測り方の差）。停止後に増えないことは両版で検査する"
+      ],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [
+        {
+          "id": "CHAIN_RUNTIME_DEFERRED_SUCCESS-circuits",
+          "location": "変換レポート：(8..50, -57, 58) から 4 個のチェーン（12件、各室の標的と除去）",
+          "message": "BE に任せた命令の成否を後ろの命令が使うため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。先頭の比較器は点灯せず、同じ tick の後のコマンドブロックからはこのチェーンの変化が見えない"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "entities-summon-route-inspect",
+      "scenario": "representative-map/entities",
+      "start": "区画4の入口（repr_stage=3）",
+      "steps": [
+        "3室それぞれで早すぎる操作をした後、Prepare・Route・Inspect・Clear の順に押す",
+        "リセットを挟み、もう一度 Route・Inspect を通す"
+      ],
+      "successCriteria": [
+        "指定した対象だけが移動し、座標とタグ、NoGravity、装備スロットのアイテムIDが Java と一致する",
+        "片付け後は対象0体、対照1体。床の目印が青になる"
+      ],
+      "requiredFeatures": [
+        "NBT 付き summon（Tags・equipment・NoGravity）",
+        "tag・tp・kill",
+        "data modify entity の Pos・NoGravity と data get entity の装備（#380〜#382・#513）",
+        "marker の代替（#500）"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：entities の room-N-initial〜room-N-ready が matched",
+        "packages/bridge/src/representative-map/entities.servers.test.ts・entities.java.json"
+      ],
+      "knownDiffs": [
+        "防具立ての Invulnerable:1b を BE で再現しない（変換レポート DP_SUMMON_NBT）。区画の操作では防具立てに攻撃しないため、観測点には現れない"
+      ],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [
+        {
+          "id": "DP_SUMMON_NBT-entities",
+          "location": "変換レポート：representative:entities/room_{1,2,3}/prepare.mcfunction:1–2（6件）",
+          "message": "召喚の NBT の一部のキーを再現しない（Invulnerable）"
+        },
+        {
+          "id": "CHAIN_REPEAT_CHUNK_ORDER-entities",
+          "location": "変換レポート：(4, -58, 31)（score repr_entity）と (4, -58, 18)（score repr_stage）",
+          "message": "別々のチャンクにあるリピートチェーンが同じ状態を読み書きし、同じ tick の中の実行順が定まらない"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "entities-dropped-key",
+      "scenario": "representative-map/entities",
+      "start": "区画4の各室で Clear まで済んだ後",
+      "steps": [
+        "鍵台に個数違いの同種の鍵を落とし、観測して試験側で除去する",
+        "別の種類のアイテムを落とし、観測して試験側で除去する",
+        "正しい個数の鍵を1スタックで落とし、出口を観測する。成功後にボタンを再入力する"
+      ],
+      "successCriteria": [
+        "同種・正しい個数の1スタックでのみ出口が開き、鍵エンティティが消える",
+        "個数違いと別アイテムでは、アイテムが残り出口も閉じる",
+        "最後の出口で金ブロックと repr_stage=4"
+      ],
+      "requiredFeatures": [
+        "nbt={Item:{id,count}} と nbt=! の否定セレクタ（#482）",
+        "nbt= 付きセレクタの kill（#690）"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：entities の room-N-wrong-count・room-N-wrong-item・room-N-before-key・room-N-opened・room-N-repeated・exit が matched"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "entities-text-display",
+      "scenario": "representative-map/entities",
+      "start": "区画4の鍵台の横（初期配置の text_display）",
+      "steps": [
+        "鍵台の横の表示を見る"
+      ],
+      "successCriteria": [
+        "表示を見たときに事前に決めた目印を識別できる（進む先は通路のブロックでも分かる）"
+      ],
+      "requiredFeatures": [
+        "初期配置の text_display の代替（#640）"
+      ],
+      "required": false,
+      "status": "failed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts の変換レポート（2026-12-08、main 2726671）：ENTITY_JAVA_ONLY 3件、entities.skipped に minecraft:text_display 3体（6.5, -56, 21.5 / 33.5 / 45.5）",
+        "docs/representative-map.md：進行は通路のブロックでも分かるため required=false"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [
+        {
+          "id": "ENTITY_JAVA_ONLY-text-display",
+          "location": "変換レポート：minecraft:text_display（6.50, -56, 21.50 / 33.50 / 45.50）",
+          "message": "Java 専用のエンティティで、BE に同じものがない（代替エンティティの移植対象）"
+        }
+      ],
+      "failures": [
+        {
+          "location": "区画4の鍵台の横（6.5, -56, 21.5 / 33.5 / 45.5）",
+          "reason": "ワールドに初期配置された text_display を変換が置かず、BE では表示がない。コマンドで召喚する表示（#461）は対応済みで、初期配置の再配置は #640",
+          "priorWarningIds": [
+            "ENTITY_JAVA_ONLY-text-display"
+          ],
+          "warningAssessment": "warned"
+        }
+      ]
+    },
+    {
+      "id": "players-equipment-effects",
+      "scenario": "representative-map/players",
+      "start": "区画5の入口（repr_stage=4）、試験用プレイヤー1人",
+      "steps": [
+        "3室それぞれで早すぎる操作の後、Receive equipment → Use key → Restore mode の順に押す（再入力とリセットを挟む）",
+        "プレイヤーが /trigger repr_ready set 1 を入力する（BE では /je2be:trigger repr_ready set 1）"
+      ],
+      "successCriteria": [
+        "hotbar 0 に名前・説明付きの鉄の剣1個、hotbar 1 の鍵が2個→1個、対照の石3個",
+        "speed の無期限・強度と解除、Adventure→Survival、各室の保存リスポーン位置",
+        "最後の開通で repr_stage=5、出口の床が金ブロック"
+      ],
+      "requiredFeatures": [
+        "give・item replace・clear（名前・説明付き、#417）",
+        "effect give/clear・gamemode・spawnpoint",
+        "プレイヤーが入力する trigger（#724）"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：players の32観測点すべて matched",
+        "packages/bridge/src/representative-map/players.servers.test.ts・players.java.json"
+      ],
+      "knownDiffs": [
+        "入力の方法：BE には /trigger がなく、プレイヤーはチャットで /je2be:trigger repr_ready set 1 と入力する（変換レポート SCORE_TRIGGER_INPUT）。有効化と1回の消費は Java と同じ"
+      ],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [
+        {
+          "id": "SCORE_TRIGGER_INPUT-repr_ready",
+          "location": "変換レポート：スコア repr_ready",
+          "message": "BE には Java の /trigger がないため、プレイヤーはチャットで /je2be:trigger <目的変数> [add|set <値>] と入力する"
+        },
+        {
+          "id": "CHAIN_REPEAT_CHUNK_ORDER-players",
+          "location": "変換レポート：(50, -58, 23) の representative:players/room1/complete（score repr_player）",
+          "message": "別々のチャンクにあるリピートチェーンが同じ状態を読み書きし、同じ tick の中の実行順が定まらない"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "players-display",
+      "scenario": "representative-map/players",
+      "start": "区画5の各室",
+      "steps": [
+        "Instructions を押し、title・tellraw・サイドバーを見る"
+      ],
+      "successCriteria": [
+        "適切なタイミングでプレイヤーに見出しと現在のスコアが見える"
+      ],
+      "requiredFeatures": [
+        "title・tellraw・サイドバー"
+      ],
+      "required": false,
+      "status": "unverified",
+      "evidence": [],
+      "knownDiffs": [],
+      "incomparable": [
+        "表示の見え方は実クライアントでしか比べられない（#421）"
+      ],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "advancements-grant-revoke",
+      "scenario": "representative-map/advancements",
+      "start": "区画6の入口（repr_stage=5）",
+      "steps": [
+        "Grant・Grant の再入力・Revoke・Grant の順に押す"
+      ],
+      "successCriteria": [
+        "未達成→達成→未達成を順に記録し、達成時だけ報酬カウンタが1増える。解除後の再付与で再度1増える"
+      ],
+      "requiredFeatures": [
+        "impossible の advancement grant・revoke",
+        "報酬関数"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：advancements の initial・granted・grant-repeat・revoked・regranted が matched"
+      ],
+      "knownDiffs": [],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "advancements-triggers-nbt-watch",
+      "scenario": "representative-map/advancements",
+      "start": "区画6で報酬2がそろった後",
+      "steps": [
+        "誤ったアイテム・範囲外・別対象で試す",
+        "樽のエメラルドを受け取り、弓を使い、緑の床に立ち、空腹時にリンゴを食べる",
+        "左の緑の台の interaction を右クリック・左クリックし、NBT の削除後の待機を観測する"
+      ],
+      "successCriteria": [
+        "各操作で対応する報酬フラグとクリックカウンタが0から1になり、誤アイテム・範囲外・別対象では0のまま",
+        "NBT 削除後の待機ではカウンタが増えない",
+        "全必須フラグ・カウンタと報酬2がそろうと北の扉が開き repr_stage=6"
+      ],
+      "requiredFeatures": [
+        "inventory_changed・using_item・location・consume_item（#413）",
+        "interaction・attack の NBT 監視と data remove（#491）",
+        "帰属付きのクリック入力（#732）"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：advancements の wrong-*・outside-location・inventory・using・location・consume・interaction・interaction-cleared・attack・attack-cleared・completed-repeat・exit が matched",
+        "packages/bridge/src/representative-map/advancements.servers.test.ts・advancements.java.json"
+      ],
+      "knownDiffs": [
+        "scores.repr_adv.click（interaction 以降）：BE では注入した右クリックで player_interacted_with_entity も付き click=1、Java の Carpet の偽プレイヤーはこのトリガーを通らず0（#409・#732、測り方の差）",
+        "inventory_changed は装備だけの変更を検知せず、装備とプレイヤー条件は後の在庫イベントで取得する（変換レポート DP_ADVANCEMENT_TRIGGER_APPROXIMATED）。区画の操作は主インベントリの変化なので観測点には現れない"
+      ],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [
+        {
+          "id": "DP_ADVANCEMENT_TRIGGER_APPROXIMATED-inventory",
+          "location": "変換レポート：data/representative/advancement/advancements/inventory.json",
+          "message": "在庫の進捗は装備だけの変更を検知せず、装備とプレイヤー条件は後の在庫イベント処理時に取得する"
+        },
+        {
+          "id": "ENTITY_FIELD-interaction",
+          "location": "変換レポート：minecraft:interaction の response（14.50, -57, 36.50 ほか）",
+          "message": "音・振りと実クライアントの右クリック通知は未検証。GameTest の右クリックはプレイヤー付き通知を返さない（#490）"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "advancements-interacted-with-entity",
+      "scenario": "representative-map/advancements",
+      "start": "区画6の左の緑の台の interaction",
+      "steps": [
+        "通常クライアントで interaction を右クリックする"
+      ],
+      "successCriteria": [
+        "報酬フラグ click が1になる"
+      ],
+      "requiredFeatures": [
+        "player_interacted_with_entity（interaction を対象）",
+        "通常クライアントでの playerInteractWithEntity"
+      ],
+      "required": false,
+      "status": "unverified",
+      "evidence": [],
+      "knownDiffs": [],
+      "incomparable": [
+        "通常クライアントの右クリックは BDS の GameTest で発火しない（#490）。サーバー内は帰属付き入力の注入で click=1 を観測したが、実操作は #421"
+      ],
+      "fixes": [],
+      "warnings": [],
+      "failures": []
+    },
+    {
+      "id": "click-ui-trigger-function-sign",
+      "scenario": "representative-map/click-ui",
+      "start": "区画7の入口（repr_stage=6）",
+      "steps": [
+        "ボタンでメニューを出し、無効な選択・ロック中の入力を試す",
+        "チャットの選択肢の trigger（BE では /je2be:trigger）を入力し、連打する",
+        "直接実行の function の選択肢を選び、連打する",
+        "看板を右クリックし、完了後に再操作する"
+      ],
+      "successCriteria": [
+        "チャットの選択肢・看板それぞれで対応する結果スコア（1・2）と出口のブロックが一致する",
+        "直接実行の関数は本人を実行者とし、結果3・報酬1",
+        "無効な選択はスコアを変えず、再有効化前の再入力で追加作用が発生しない",
+        "3経路の成功で repr_stage=7・クリア印1・出口の空気と金ブロック。再操作でも報酬は1のまま"
+      ],
+      "requiredFeatures": [
+        "tellraw の run_command からの trigger（#724）",
+        "scoreboard players enable（#446）",
+        "function の選択実行（#416）",
+        "看板のクリック命令（#589・#746）"
+      ],
+      "required": true,
+      "status": "passed",
+      "evidence": [
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
+        "packages/bridge/src/representative-map/bedrock-baseline.json：click-ui の10観測点すべて matched",
+        "packages/bridge/src/representative-map/click-ui.servers.test.ts・click-ui.java.json"
+      ],
+      "knownDiffs": [
+        "チャットの選択肢：両版とも試験は選択肢の命令を本人として再生する。BE のプレイヤーは /je2be:trigger repr_choice を入力する（変換レポート SCORE_TRIGGER_INPUT）。チャット表示・実クリックとフォーム（#590）は #421"
+      ],
+      "incomparable": [],
+      "fixes": [],
+      "warnings": [
+        {
+          "id": "SCORE_TRIGGER_INPUT-repr_choice",
+          "location": "変換レポート：スコア repr_choice",
+          "message": "BE には Java の /trigger がないため、プレイヤーはチャットで /je2be:trigger <目的変数> [add|set <値>] と入力する"
+        }
+      ],
+      "failures": []
+    }
+  ]
+}
