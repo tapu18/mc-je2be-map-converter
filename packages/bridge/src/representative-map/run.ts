@@ -238,6 +238,8 @@ export interface TickCost {
   /** 区画の終わりの動的プロパティの合計バイト数とキー数 */
   propertyBytes: number;
   propertyKeys: number;
+  /** runTick 内のセッションの各段階（呼び出し経路）の tick あたりの時間（ms、内側を含む）と呼び出し回数（#770） */
+  stages: Record<string, { ms: number; calls: number }>;
 }
 type Stats = { mean: number; p50: number; p95: number; max: number; total: number };
 
@@ -246,6 +248,16 @@ function stats(values: number[]): Stats {
   const total = values.reduce((a, b) => a + b, 0);
   const rank = (q: number) => sorted[Math.max(0, Math.ceil(sorted.length * q) - 1)] ?? 0;
   return { mean: values.length ? Math.round(total / values.length * 100) / 100 : 0, p50: rank(0.5), p95: rank(0.95), max: sorted.at(-1) ?? 0, total };
+}
+
+function perTickStages(parts: TickCostSamples[], ticks: number): TickCost["stages"] {
+  const totals = new Map<string, [number, number]>();
+  for (const { stages } of parts) for (const [key, [ms, calls]] of Object.entries(stages ?? {})) {
+    const total = totals.get(key) ?? [0, 0];
+    totals.set(key, [total[0] + ms, total[1] + calls]);
+  }
+  const round = (value: number) => Math.round(value / ticks * 100) / 100;
+  return Object.fromEntries([...totals].sort(([a], [b]) => a.localeCompare(b)).map(([key, [ms, calls]]) => [key, { ms: round(ms), calls: round(calls) }]));
 }
 
 /** 再起動で途切れた区間は、開始間隔を区間の中だけで数える。 */
@@ -257,6 +269,7 @@ export function summarizeTickCost(parts: TickCostSamples[]): TickCost {
     ticks: samples.length,
     runMs: stats(samples.map((s) => s[1])), commitMs: stats(samples.map((s) => s[2])), intervalMs: stats(intervals),
     propertyBytes: last?.propertyBytes ?? 0, propertyKeys: last?.propertyKeys ?? 0,
+    stages: perTickStages(parts, samples.length),
   };
 }
 

@@ -47,8 +47,8 @@ it("summarizes the conversion report by code with unclassified warnings and haza
 
 it("summarizes tick costs without counting the gap across a restart", () => {
   const cost = summarizeTickCost([
-    { samples: [[1000, 2, 1], [1050, 4, 3]], propertyBytes: 10, propertyKeys: 1 },
-    { samples: [[90000, 6, 5], [90060, 8, 7]], propertyBytes: 20, propertyKeys: 2 },
+    { samples: [[1000, 2, 1], [1050, 4, 3]], propertyBytes: 10, propertyKeys: 1, stages: { syncScores: [6, 2], "runQueuedChains>execute": [2, 4] } },
+    { samples: [[90000, 6, 5], [90060, 8, 7]], propertyBytes: 20, propertyKeys: 2, stages: { syncScores: [2, 2] } },
   ]);
   expect(cost).toEqual({
     ticks: 4,
@@ -56,6 +56,7 @@ it("summarizes tick costs without counting the gap across a restart", () => {
     commitMs: { mean: 4, p50: 3, p95: 7, max: 7, total: 16 },
     intervalMs: { mean: 55, p50: 50, p95: 60, max: 60, total: 110 },
     propertyBytes: 20, propertyKeys: 2,
+    stages: { "runQueuedChains>execute": { ms: 0.5, calls: 1 }, syncScores: { ms: 2, calls: 1 } },
   });
   expect(summarizeTickCost([]).ticks).toBe(0);
 });
