@@ -28,6 +28,7 @@ export type { ExecutionContext, FunctionLine } from "./context.ts";
 export { defaultExecutionContext } from "./context.ts";
 
 import { PredicateState } from "./predicates.ts";
+import { FunctionTable } from "./function-table.ts";
 import { AdvancementState } from "../features/advancement/state.ts";
 import { advancementRuntime, readAdvancementCommand } from "../features/advancement/command.ts";
 
@@ -65,7 +66,7 @@ export class RuntimeState {
   readonly schedule = new ScheduleState();
   readonly advancements = new AdvancementState();
   readonly predicates = new PredicateState();
-  readonly functions = new Map<string, CommandIR[]>();
+  readonly functions = new FunctionTable();
   readonly functionTags = new Map<string, string[]>();
   /** Compiled execute modifiers of executed lines (#648). Not saved. */
   readonly preparedLines: PreparedLines = new WeakMap();
@@ -308,7 +309,9 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
         let single: Outcome | undefined;
         for (const name of names) {
           yield {kind: "branch"};
-          const expanded = instantiateFunction(state.functions.get(name)!, input.value);
+          // Lines are decoded on the first call (#774); a pack the converter did not write could still fail here.
+          const stored = state.functions.read(name)!;
+          const expanded = stored.ok ? instantiateFunction(stored.lines, input.value) : {success: false as const, error: stored.error};
           if (!Array.isArray(expanded)) {
             state.host?.diagnostic?.(`function ${name}: ${expanded.error}`);
             single = expanded; continue;

@@ -32,7 +32,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     // Like Java, a tag naming an unloaded function is skipped; the rest of the world still starts (#630).
     const loadStart = Date.now();
     const {skippedTags} = loadDatapacks(state, datapacks);
-    // Startup cost of decoding every function line, for large converted maps (#631).
+    // Startup cost for large converted maps (#631). Lines are decoded on first call since #774, so this no longer includes them.
     console.warn(`${DATAPACKS_LOG_MARK} ${state.functions.size} functions in ${Date.now() - loadStart} ms`);
     for (const {id, missing} of skippedTags) console.warn(`[je2be] function tag #${id} skipped: missing ${missing.join(", ")}`);
     chains = loadChains(data.chains);
