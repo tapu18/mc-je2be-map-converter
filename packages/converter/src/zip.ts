@@ -7,6 +7,9 @@ import { crc32, inflateRawSync } from "node:zlib";
 // Limits apply to the entire archive, including function bodies that are replaced by stubs.
 export const ZIP_MAX_FILES = 10_000;
 export const ZIP_MAX_BYTES = 256 * 1024 * 1024;
+/** File count and total size limits. Tests pass small limits to check the boundary without creating 10,000 files (#767). */
+export type ZipLimits = { files: number; bytes: number };
+const DEFAULT_LIMITS: ZipLimits = { files: ZIP_MAX_FILES, bytes: ZIP_MAX_BYTES };
 
 type ZipEntry = { name: string; directory: boolean; data: Buffer };
 
@@ -15,10 +18,10 @@ type ZipEntry = { name: string; directory: boolean; data: Buffer };
  * archive and declared expanded size, entry count, paths, file types, encryption, compression method,
  * and for each file the real inflated size (bounded by the declared one) and CRC32.
  */
-function readZipEntries(source: string): ZipEntry[] {
-  if (statSync(source).size > ZIP_MAX_BYTES) throw new Error("ZIP compressed size limit exceeded");
+function readZipEntries(source: string, limits: ZipLimits): ZipEntry[] {
+  if (statSync(source).size > limits.bytes) throw new Error("ZIP compressed size limit exceeded");
   const entries = new AdmZip(source).getEntries();
-  if (entries.length > ZIP_MAX_FILES) throw new Error("ZIP file count limit exceeded");
+  if (entries.length > limits.files) throw new Error("ZIP file count limit exceeded");
   let total = 0;
   const seen = new Set<string>();
   for (const entry of entries) {
@@ -31,7 +34,7 @@ function readZipEntries(source: string): ZipEntry[] {
     if (seen.has(normalized)) throw new Error(`duplicate ZIP entry: ${name}`);
     seen.add(normalized);
     total += entry.header.size;
-    if (total > ZIP_MAX_BYTES) throw new Error("ZIP expanded size limit exceeded");
+    if (total > limits.bytes) throw new Error("ZIP expanded size limit exceeded");
     if ((entry.header.flags & 1) || ![0, 8].includes(entry.header.method)) throw new Error("unsupported ZIP entry");
   }
   return entries.map(entry => {
@@ -46,23 +49,23 @@ function readZipEntries(source: string): ZipEntry[] {
 }
 
 /** Files of a ZIP data pack by path, with the checks of `readZipEntries`. */
-export function readDatapackZip(source: string): Map<string, Buffer> {
-  return new Map(readZipEntries(source).filter(entry => !entry.directory).map(entry => [entry.name, entry.data]));
+export function readDatapackZip(source: string, limits: ZipLimits = DEFAULT_LIMITS): Map<string, Buffer> {
+  return new Map(readZipEntries(source, limits).filter(entry => !entry.directory).map(entry => [entry.name, entry.data]));
 }
 
 /** Files of a folder data pack by path, under the same file count and total size limits as ZIPs. Links are rejected. */
-export function readDatapackDirectory(source: string): Map<string, Buffer> {
+export function readDatapackDirectory(source: string, limits: ZipLimits = DEFAULT_LIMITS): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
   let count = 0, total = 0;
   const walk = (dir: string, prefix: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const key = prefix + entry.name, path = join(dir, entry.name);
-      if (++count > ZIP_MAX_FILES) throw new Error("datapack file count limit exceeded");
+      if (++count > limits.files) throw new Error("datapack file count limit exceeded");
       if (entry.isSymbolicLink()) throw new Error(`datapack symlink: ${key}`);
       if (entry.isDirectory()) walk(path, key + "/");
       else if (entry.isFile()) {
         total += lstatSync(path).size;
-        if (total > ZIP_MAX_BYTES) throw new Error("datapack size limit exceeded");
+        if (total > limits.bytes) throw new Error("datapack size limit exceeded");
         files.set(key, readFileSync(path));
       }
     }
@@ -71,8 +74,8 @@ export function readDatapackDirectory(source: string): Map<string, Buffer> {
   return files;
 }
 
-export function extractDatapackZip(source: string, destination: string): void {
-  const entries = readZipEntries(source);
+export function extractDatapackZip(source: string, destination: string, limits: ZipLimits = DEFAULT_LIMITS): void {
+  const entries = readZipEntries(source, limits);
   mkdirSync(destination); // exclusive: never alter an existing destination
   try {
     for (const entry of entries) {
