@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zipSync } from "fflate";
-import { ZIP_MAX_BYTES, ZIP_MAX_FILES } from "@je2be/converter/zip";
+import { ZIP_MAX_BYTES } from "@je2be/converter/zip";
 import { afterEach, describe, expect, it } from "vitest";
 import { copySyntaxDatapack } from "./syntax-datapacks.ts";
 import { checkJavaSyntax } from "./java-syntax.ts";
@@ -66,12 +66,12 @@ describe("syntax datapack copies", () => {
 
   it("rejects too many ZIP entries and leaves existing destinations unchanged", () => {
     const archive = join(temp(), "many.zip"), destination = join(temp(), "copy");
-    const files: Record<string, Uint8Array> = {};
-    for (let i = 0; i <= ZIP_MAX_FILES; i++) files[String(i)] = new Uint8Array();
-    writeFileSync(archive, zipSync(files));
-    expect(() => copySyntaxDatapack(archive, destination)).toThrow(/count limit/);
+    // A limit of 3 checks the boundary without a 10,001-entry archive (#767).
+    const limits = { files: 3, bytes: ZIP_MAX_BYTES };
+    writeFileSync(archive, zipSync({ "0": new Uint8Array(), "1": new Uint8Array(), "2": new Uint8Array(), "3": new Uint8Array() }));
+    expect(() => copySyntaxDatapack(archive, destination, limits)).toThrow(/count limit/);
     mkdirSync(destination); writeFileSync(join(destination, "keep"), "unchanged");
-    expect(() => copySyntaxDatapack(archive, destination)).toThrow();
+    expect(() => copySyntaxDatapack(archive, destination, limits)).toThrow();
     expect(readFileSync(join(destination, "keep"), "utf8")).toBe("unchanged");
   });
 
