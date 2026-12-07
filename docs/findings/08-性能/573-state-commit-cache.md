@@ -50,6 +50,7 @@
 
 - 不変・変更・schedule の I/O の回数と、書いた単位が1つであることは、実機テストの検証（全 sample）に入れた。ms の閾値は置いていない。
 - 削除・空の状態・`restoreState` 直後・書き込みの途中失敗（片・索引・marker・旧世代の削除）のあとの確定と `restoreState` の一致は Node のテスト（`packages/runtime-host/src/persistence-cache.test.ts`）で確かめた。ランダムな600手順の変更と失敗の注入でも、復元が最後に成功した確定と一致した。
+- 稼働中に確定済みの storage の片を1つ外部から消しても、その後20 tick の間 tick は止まらず `[je2be]` のログも出なかった。再起動では `missing state chunk` で初期化が止まった（`restart.servers.test.ts` の「stops with an explicit error on restart when a committed chunk is missing」）。#200 の記録（[15-確定世代の強制終了-部分書き込み-容量-200.md](../27-地形とコマンドのブロック状態の対応差-111/15-確定世代の強制終了-部分書き込み-容量-200.md)）では、次の tick の確定で止まっていた。
 - 端末（スマホ）、実マップの木構造、BDS 全体の CPU 時間、ディスクへの同期は測っていない。
 - [測定手順](../../../poc/state-commit-cost/README.md)、[実機テスト](../../../poc/state-commit-cost/commit-cost.servers.test.ts)、[BDS プローブ](../../../poc/state-commit-cost/probe.ts)。
 - raw sample・環境・開始日時・集計: [1回目](../../../poc/state-commit-cost/results-573-1.json)、[2回目](../../../poc/state-commit-cost/results-573-2.json)、[3回目](../../../poc/state-commit-cost/results-573-3.json)。改善前は `results-{1,2,3}.json`。
