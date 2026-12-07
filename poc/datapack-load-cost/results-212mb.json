@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-07T08:11:39.870Z",
+  "environment": {
+    "bedrock": "1.26.66.1",
+    "scriptApi": "2.11.0",
+    "node": "v24.13.1",
+    "os": "linux 5.15.167.4-microsoft-standard-WSL2",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400 @ 2.60GHz",
+    "logicalCpus": 12,
+    "memoryBytes": 8243036160,
+    "revision": "e80d6b777fe55d7c1a1836a46fca350026eb3eb4"
+  },
+  "method": {
+    "linesPerFunction": "max(12, ceil(lines / 9000))",
+    "mix": [
+      "scoreboard players operation #value bench += #one bench",
+      "execute as @a[scores={bench=1..}] at @s if block ~ ~-1 ~ minecraft:stone run scoreboard players add @s bench 1",
+      "data modify storage bench:state value set value {a:1,b:[1,2,3],c:\"text\"}",
+      "tellraw @a [{\"text\":\"Hello \",\"color\":\"gold\"},{\"score\":{\"name\":\"@s\",\"objective\":\"bench\"}},{\"text\":\" points\",\"bold\":true}]",
+      "execute if score #gate bench matches 1 run function bench:f0",
+      "setblock 20 -59 0 minecraft:gold_block"
+    ],
+    "timerResolutionMs": 1,
+    "watchdog": "BDS defaults (hang 10000 ms, memory warning 100 MB, memory limit 250 MB)"
+  },
+  "sizes": [
+    {
+      "lines": 130000,
+      "functions": 8669,
+      "linesPerFunction": 15,
+      "grammar": "26.3",
+      "bytes": {
+        "datapacks.js": 210892514,
+        "data.js": 589,
+        "main.js": 482066
+      },
+      "convertedLines": 130002,
+      "nodeLoadMs": 5919.06855,
+      "runs": [
+        {
+          "run": 1,
+          "launchToStartMs": 3503,
+          "datapacksEvaluateMs": 6,
+          "mainEvaluateMs": 10,
+          "mainToWorldLoadMs": 561,
+          "memory": {
+            "rssBytes": 583823360,
+            "peakRssBytes": 583823360
+          },
+          "warnings": [
+            "[2026-12-07 17:12:16:765 WARN] [Scripting] [je2be] initialization failed: InternalError: interrupted",
+            "[2026-12-07 17:12:16:765 ERROR] [Scripting] [Watchdog] 12984 ms hang detected in 'je2be init'",
+            "[2026-12-07 17:12:16:858 ERROR] [Scripting] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'je2be init'",
+            "[2026-12-07 17:12:16:858 INFO] [Scripting] Watchdog shutting down server",
+            "[2026-12-07 17:12:16:858 ERROR] [Watchdog] Unhandled critical exception of type 'Hang' in behavior pack 'je2be init'"
+          ]
+        }
+      ]
+    }
+  ]
+}

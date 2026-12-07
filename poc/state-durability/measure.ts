@@ -35,7 +35,7 @@ async function scores(bds: BedrockServer): Promise<Scores> {
   const {result} = await bds.request<{objective: string; scores: {participant: string; score: number}[]}[]>("scores");
   return Object.fromEntries(result!.find(row => row.objective === "clock")!.scores.map(s => [s.participant, s.score]));
 }
-const runtimeErrors = (bds: BedrockServer) => bds.log.filter(line => line.includes("[je2be]") && !line.includes("[je2be] initialized"));
+const runtimeErrors = (bds: BedrockServer) => bds.log.filter(line => line.includes("[je2be]") && !line.includes("[je2be] initialized") && !line.includes("[je2be] datapacks loaded:"));
 
 const results: Record<string, unknown> = {date: new Date().toISOString()};
 
