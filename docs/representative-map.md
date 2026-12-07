@@ -105,7 +105,7 @@ npm run test:servers -- packages/bridge/src/representative-map/advancements.serv
 
 出力の `java-world/` は入力前の初期ワールドで、そのコピーを変換した `bedrock-world/` も入力前の状態で残る。`java.json` に区画とチェックポイント順の Java 正解を、`bedrock.json` に BDS の観測・照合結果・実行時間を保存する。変換の詳細は `bedrock-world.report.json` と `bedrock-world.report.md` に残り、`bedrock.json` の `report` に警告コード別の件数・`UNCLASSIFIED` の警告・`commands.hazards` を要約する。各区画の `tickCost` は、その区画を操作した間のランタイムの tick ごとの `runTick`・`commitState` の時間と tick の開始間隔、区画の終わりの動的プロパティの量。BDS の照合が途中で失敗した場合は `bedrock.log` にサーバーのログを残す。
 
-BDS は実時間で進むため、試験の環境として BDS の起動・再起動ごとに `domobspawning` を切って敵対モブを片付け、試験用プレイヤーを Java の偽プレイヤーと同じマップのスポーン位置に置く。ブリッジの既定位置（8.5, -59, 8.5）は区画1の中にあり、通しの実行では区画5の開始時に試験用プレイヤーがエンティティの一覧から消え、観測が失敗した（#733）。原因は区画1の中での窒息か敵対モブと推定し、両方の対策で通った。
+BDS は実時間で進むため、試験の環境として BDS の起動・再起動ごとに `domobspawning` を切って敵対モブを片付け、試験用プレイヤーを Java の偽プレイヤーと同じマップのスポーン位置に置く。ブリッジの既定位置（8.5, -59, 8.5）は区画1の中にあり、通しの実行では区画5の開始時に試験用プレイヤーがエンティティの一覧から消え、観測が失敗した（#733）。原因は区画1の中での窒息か敵対モブと推定し、両方の対策で通った。Java も通しでは数千 tick 進むため敵対モブが湧き、区画6の途中にスケルトンが偽プレイヤーを射殺して Java の正解が崩れた（#420）。そのため Java でも、変換の入力の写しを作った後で `gamerule spawn_mobs false` にする。
 
 ### #420 に要る Issue
 

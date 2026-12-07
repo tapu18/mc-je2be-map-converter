@@ -75,6 +75,14 @@ JE 26.3 → Chunker 1.21.0 → BDS 1.26.66.1 で3回連続同じ結果（2026-11
 #468 で `return` のない関数の結果を Java に合わせた（store を書かず、条件付きブロックに失敗を伝える）後、リピートの受け取りも成立し、自動成立率 4/5、警告捕捉率 1/1（2026-12-05、3回連続）。
 BE コマンドのままのリピートには `runtime_native_state` の警告が出たが、結果は Java と一致した。
 
+`evaluations/representative-map.observed.json` は段階1の代表マップ（[representative-map.md](representative-map.md)、#402〜#410）に対応する（#420）。
+仕様のギミック表の14行を1ギミックずつ記録した。全7区画を1ワールドで変換し BDS で順に進める `full.servers.test.ts` が、JE 26.3 → BDS 1.26.66.1 で
+224観測点すべてを `bedrock-baseline.json` と一致させた。必須11ギミックはすべて人手なしで成立した。既知差分は6件で、内訳は次のとおり。
+回路のカウンタの絶対値と注入したクリックの `click` は測り方の差、`trigger` の入力方法（`/je2be:trigger`）は2件、防具立ての `Invulnerable`、在庫の進捗の装備変更。どれも観測点の必須項目には現れない。
+非必須の `text_display` の目印は、初期配置の表示エンティティを変換が置かず不成立で、変換レポートの `ENTITY_JAVA_ONLY` が事前に警告していた（#640）。
+表示（title・tellraw・サイドバー）と通常クライアントの右クリック進捗は、サーバー内で比べられず未検証とし、#421 で確かめる。
+サーバー内の照合なので clearConfirmed は false。
+
 `evaluations/required-gate.illustrative.json` は、必須の表示・クリックギミックが未検証で進行を保証できない
 状況を示す説明用の例。実マップの不具合を観測した記録ではない。ボタンへの置換は未実証の手修正候補として
 記録する。成立率はnull、必須ギミックはblockersに残り、clearConfirmedはfalseとなる。

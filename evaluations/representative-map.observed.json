@@ -34,7 +34,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功（docs/findings/08-性能/420-representative-map-full-run.md）",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454（main 2726671 と Java の湧き止め）、手元で3回連続成功（docs/findings/41-代表マップの最小区画-403/04-全7区画の通し照合と変換レポートの警告-420.md）",
         "packages/bridge/src/representative-map/bedrock-baseline.json：blocks の37観測点すべて matched（N-before-button・N-wrong-lever・N-bridge・N-bridge-retracted・N-passage・after-repeat-input）",
         "packages/bridge/src/representative-map/blocks.servers.test.ts・blocks.java.json"
       ],
@@ -63,7 +63,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
         "packages/bridge/src/representative-map/bedrock-baseline.json：blocks の N-clues（6点）が matched",
         "packages/bridge/src/representative-map/signs.servers.test.ts・lecterns.servers.test.ts"
       ],
@@ -95,7 +95,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
         "packages/bridge/src/representative-map/bedrock-baseline.json：progress の relay-N-initial・relay-N-wrong-*・relay-N-armed が matched",
         "packages/bridge/src/representative-map/progress.servers.test.ts・progress.java.json"
       ],
@@ -127,7 +127,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功（区画2の再起動をまたぐ）",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功（区画2の再起動をまたぐ）",
         "packages/bridge/src/representative-map/bedrock-baseline.json：progress の relay-1-cancelled・relay-1-restored・relay-N-before-expiry・relay-N-opened・relay-N-repeated・relay-1-completed-save・relay-4-exit が matched"
       ],
       "knownDiffs": [],
@@ -159,7 +159,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
         "packages/bridge/src/representative-map/bedrock-baseline.json：circuits の56観測点すべて matched",
         "packages/bridge/src/representative-map/circuits.servers.test.ts（リピート中の増加と停止後に増えないことを両版で検査）"
       ],
@@ -198,7 +198,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
         "packages/bridge/src/representative-map/bedrock-baseline.json：entities の room-N-initial〜room-N-ready が matched",
         "packages/bridge/src/representative-map/entities.servers.test.ts・entities.java.json"
       ],
@@ -242,7 +242,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
         "packages/bridge/src/representative-map/bedrock-baseline.json：entities の room-N-wrong-count・room-N-wrong-item・room-N-before-key・room-N-opened・room-N-repeated・exit が matched"
       ],
       "knownDiffs": [],
@@ -312,7 +312,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
         "packages/bridge/src/representative-map/bedrock-baseline.json：players の32観測点すべて matched",
         "packages/bridge/src/representative-map/players.servers.test.ts・players.java.json"
       ],
@@ -376,7 +376,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
         "packages/bridge/src/representative-map/bedrock-baseline.json：advancements の initial・granted・grant-repeat・revoked・regranted が matched"
       ],
       "knownDiffs": [],
@@ -407,7 +407,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
         "packages/bridge/src/representative-map/bedrock-baseline.json：advancements の wrong-*・outside-location・inventory・using・location・consume・interaction・interaction-cleared・attack・attack-cleared・completed-repeat・exit が matched",
         "packages/bridge/src/representative-map/advancements.servers.test.ts・advancements.java.json"
       ],
@@ -481,7 +481,7 @@
       "required": true,
       "status": "passed",
       "evidence": [
-        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、main 2726671、手元で3回連続成功",
+        "packages/bridge/src/representative-map/full.servers.test.ts：2026-12-08、7a1d454、手元で3回連続成功",
         "packages/bridge/src/representative-map/bedrock-baseline.json：click-ui の10観測点すべて matched",
         "packages/bridge/src/representative-map/click-ui.servers.test.ts・click-ui.java.json"
       ],
