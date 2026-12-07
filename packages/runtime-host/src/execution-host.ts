@@ -24,24 +24,52 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   const executeItem = itemCommands(options.itemIds ?? [], id => world.getDimension(bedrockDimension(id)));
   const itemIds = new Map(options.itemIds ?? []);
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
-  const readCandidates = (dimension: string, [x, y, z]: Position) => {
-    const result = attempt(() => {
-      const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
-      if (!block) return {success: false, error: "block position not loaded"} as const;
+  // Rows per Bedrock ID with their states as arrays. BDS runs scripts in an interpreter, where
+  // destructuring and Object.entries on every row cost about as much as the block read itself (#676).
+  type ReadRow = {keys: string[]; values: (string | number | boolean)[]; id: string; states: Record<string, string>; waterlogged: string | undefined; hasBook: string | undefined};
+  type ReadRows = {rows: ReadRow[]; waterlogged: boolean; book: boolean};
+  const readRows = new Map<string, ReadRows | null>();
+  const rowsFor = (id: string): ReadRows | null => {
+    let entry = readRows.get(id);
+    if (entry === undefined) {
+      const rows = options.blockStates?.[id];
+      entry = rows ? {
+        rows: rows.map(([bedrock, javaId, states]) => ({keys: Object.keys(bedrock), values: Object.values(bedrock), id: javaId, states, waterlogged: states.waterlogged, hasBook: states.has_book})),
+        waterlogged: rows.some(row => row[2].waterlogged !== undefined),
+        // BE keeps the lectern book in the block's inventory, not in a block state (#695).
+        book: id === "minecraft:lectern",
+      } : null;
+      readRows.set(id, entry);
+    }
+    return entry ?? null;
+  };
+  const readCandidates = (dimension: string, position: Position): readonly Block[] | {success: false; error: string} => {
+    try {
+      const block = world.getDimension(bedrockDimension(dimension)).getBlock({x: position[0], y: position[1], z: position[2]});
+      if (!block) return {success: false, error: "block position not loaded"};
       const id = block.typeId;
       const observed = block.permutation.getAllStates();
-      const waterlogged = String(block.isWaterlogged);
-      // BE keeps the lectern book in the block's inventory, not in a block state (#695).
-      const hasBook = id === "minecraft:lectern" ? String(!!block.getComponent("minecraft:inventory")?.container?.getItem(0)) : undefined;
-      const rows = options.blockStates?.[id]?.filter(([states, , java]) =>
-        (java.waterlogged === undefined || java.waterlogged === waterlogged)
-        && (hasBook === undefined || java.has_book === undefined || java.has_book === hasBook)
-        && Object.entries(states).every(([key, value]) => observed[key] === value));
-      if (!rows?.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`} as const;
-      const nbt = virtualBlockNbt(block);
-      return rows.map(([, id, states]): Block => ({kind: "block", id, states, tag: false, ...(nbt && {nbt})}));
-    });
-    return result.ok ? result.value : {success: false as const, error: result.error.message};
+      const entry = rowsFor(id);
+      const candidates: Block[] = [];
+      if (entry) {
+        const waterlogged = entry.waterlogged ? String(block.isWaterlogged) : undefined;
+        const hasBook = entry.book ? String(!!block.getComponent("minecraft:inventory")?.container?.getItem(0)) : undefined;
+        let nbt: ReturnType<typeof virtualBlockNbt> | null = null;
+        for (const row of entry.rows) {
+          if (waterlogged !== undefined && row.waterlogged !== undefined && row.waterlogged !== waterlogged) continue;
+          if (hasBook !== undefined && row.hasBook !== undefined && row.hasBook !== hasBook) continue;
+          let same = true;
+          for (let i = 0; i < row.keys.length; i++) if (observed[row.keys[i]!] !== row.values[i]) { same = false; break; }
+          if (!same) continue;
+          if (nbt === null) nbt = virtualBlockNbt(block);
+          candidates.push(nbt ? {kind: "block", id: row.id, states: row.states, tag: false, nbt} : {kind: "block", id: row.id, states: row.states, tag: false});
+        }
+      }
+      if (!candidates.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`};
+      return candidates;
+    } catch (error) {
+      return {success: false, error: String(error)};
+    }
   };
   return {
     placeSign,

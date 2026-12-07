@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  chainHostProfile, profileHost, executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
+  chainHostProfile, profileHost, executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -367,6 +367,7 @@ export function compileRuntimeChain(
     setIrTextFormat(normalized.ir, textFormat);
     prepareClickText(normalized.ir, ctx);
     const sign = prepareSignPlacement(normalized.ir, ctx);
+    prepareBlockPredicates(normalized.ir, ctx.mappings);
     if (sign && "reason" in sign) return { at, reason: sign.reason };
     const consumes: Consumer = blocks[index + 1]?.conditional ? "success" : false;
     let native: string | undefined;

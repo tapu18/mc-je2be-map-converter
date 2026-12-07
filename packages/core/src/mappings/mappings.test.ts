@@ -63,6 +63,35 @@ describe("mapping lookup", () => {
     expect(lookup.blockPredicate("custom:x")).toEqual({ status: "unknown-block" });
   });
 
+  it("gives the runtime a Bedrock block check only when reading the block back could not disagree (#676)", () => {
+    const t = tables();
+    t.blocks.push(
+      ...["false", "true"].map((waterlogged) => ({
+        java: { id: "minecraft:oak_stairs", states: { facing: "west", half: "top", waterlogged } },
+        bedrock: { id: "minecraft:oak_stairs", states: { weirdo_direction: 1, upside_down_bit: true } },
+      })),
+      { java: { id: "minecraft:air", states: {} }, bedrock: { id: "minecraft:air", states: {} } },
+      { java: { id: "minecraft:cave_air", states: {} }, bedrock: { id: "minecraft:air", states: {} } },
+      { java: { id: "minecraft:dirt", states: { kind: "a" } }, bedrock: { id: "minecraft:dirt", states: { dirt_type: "normal" } } },
+      { java: { id: "minecraft:dirt", states: { kind: "b" } }, bedrock: { id: "minecraft:dirt", states: {} } },
+      { java: { id: "minecraft:glass", states: {} }, bedrock: { id: "minecraft:glass", states: { tint: 0 } } },
+      { java: { id: "minecraft:tinted_glass", states: {} }, bedrock: { id: "minecraft:glass", states: { tint: 1 } } },
+    );
+    const lookup = new MappingLookup(t);
+    expect(lookup.runtimeBlockPredicate("minecraft:stone")).toEqual({ id: "minecraft:stone", states: {} });
+    expect(lookup.runtimeBlockPredicate("minecraft:oak_stairs", { facing: "west" })).toEqual({ id: "minecraft:oak_stairs", states: { weirdo_direction: 1, upside_down_bit: true } });
+    // Another Java block shares the state: reading it back gives several candidates.
+    expect(lookup.blockPredicate("minecraft:air")).toMatchObject({ status: "mapped" });
+    expect(lookup.runtimeBlockPredicate("minecraft:air")).toBeUndefined();
+    expect(lookup.runtimeBlockPredicate("minecraft:cave_air")).toBeUndefined();
+    // A row that omits the tested Bedrock state is also a candidate for the matched block.
+    expect(lookup.runtimeBlockPredicate("minecraft:dirt", { kind: "a" })).toBeUndefined();
+    // Rows of other Java blocks that differ in a tested state cannot be candidates.
+    expect(lookup.runtimeBlockPredicate("minecraft:glass")).toEqual({ id: "minecraft:glass", states: { tint: 0 } });
+    expect(lookup.runtimeBlockPredicate("minecraft:oak_stairs", { waterlogged: "true" })).toBeUndefined();
+    expect(lookup.runtimeBlockPredicate("custom:x")).toBeUndefined();
+  });
+
   it("keeps item data and distinguishes variants while reporting shared targets", () => {
     const lookup = new MappingLookup(tables());
     expect(lookup.item("minecraft:arrow")).toMatchObject({ sharedBy: 2, verification: "unverified" });

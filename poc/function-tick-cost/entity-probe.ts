@@ -7,6 +7,8 @@ import { selectEntities, type ExecutionContext, type ExecutionHost } from "../..
 import { loadDatapacks, type Datapacks } from "../../packages/core/src/runtime/datapacks.ts";
 import { RuntimeSession } from "../../packages/runtime-host/src/host.ts";
 import { runTick } from "../../packages/runtime-host/src/loop.ts";
+import { attempt } from "../../packages/runtime-host/src/host-result.ts";
+import { bedrockDimension } from "../../packages/runtime-host/src/native.ts";
 import { onlinePlayers, projectAllScores, projectHolder, readScores } from "../../packages/runtime-host/src/holders.ts";
 import { commitState } from "../../packages/runtime-host/src/persistence.ts";
 import { entityProfile, resetEntityProfile } from "./entity-profile.ts";
@@ -67,7 +69,8 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     const cachedById = new Map(cached.map(entity => [entity.id, entity]));
     const cachedSelfHost: ExecutionHost = {...host, entities: () => cached, entityById: id => cachedById.get(id)};
     const players = onlinePlayers();
-    const blocks = entities.map(e => overworld.getBlock({x: Math.floor(e.location.x), y: -60, z: Math.floor(e.location.z)})!);
+    const below = entities.map((e): [number, number, number] => [Math.floor(e.location.x), -60, Math.floor(e.location.z)]);
+    const blocks = below.map(([x, y, z]) => overworld.getBlock({x, y, z})!);
     let sink = 0;
     const each = (fn: (entity: Entity, i: number) => unknown) => () => { for (let i = 0; i < entities.length; i++) if (fn(entities[i]!, i)) sink++; };
     const setblock = () => overworld.runCommand(`setblock 31 -55 31 minecraft:${sink % 2 ? "gold_block" : "iron_block"}`).successCount;
@@ -106,6 +109,14 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
       // `if block ~ ~-1 ~` below each entity: the product read and its BE calls.
       ["host.readBlockCandidates", n, each(e => host.readBlockCandidates!("minecraft:overworld", [Math.floor(e.location.x), -60, Math.floor(e.location.z)]))],
       ["dimension.getBlock", n, each(e => overworld.getBlock({x: Math.floor(e.location.x), y: -60, z: Math.floor(e.location.z)}))],
+      // #676: the product read's BE calls on a freshly read block, one more call per row, and the JS around them.
+      ["readBlock.getDimensionGetBlock", n, () => { for (const [x, y, z] of below) if (world.getDimension(bedrockDimension("minecraft:overworld")).getBlock({x, y, z})) sink++; }],
+      ["readBlock.plusTypeIdStates", n, () => { for (const [x, y, z] of below) { const b = world.getDimension(bedrockDimension("minecraft:overworld")).getBlock({x, y, z})!; if (b.typeId && b.permutation.getAllStates()) sink++; } }],
+      ["readBlock.plusWaterlogged", n, () => { for (const [x, y, z] of below) { const b = world.getDimension(bedrockDimension("minecraft:overworld")).getBlock({x, y, z})!; if (b.typeId && b.permutation.getAllStates() && !b.isWaterlogged) sink++; } }],
+      ["readBlock.plusComponents", n, () => { for (const [x, y, z] of below) { const b = world.getDimension(bedrockDimension("minecraft:overworld")).getBlock({x, y, z})!; if (b.typeId && b.permutation.getAllStates() && !b.isWaterlogged && !b.getComponent("minecraft:sign") && !b.getComponent("minecraft:inventory")) sink++; } }],
+      ["readBlock.attemptPositionMap", n, () => { for (const position of below) { const r = attempt(() => position.map(Math.floor)); if (r.ok) sink++; } }],
+      ["readBlock.rowsFilter", n, () => { const observed = blocks[0]!.permutation.getAllStates(); for (let i = 0; i < n; i++) if (blockStates["minecraft:stone"]?.filter(([states]) => Object.entries(states).every(([k, v]) => observed[k] === v)).length) sink++; }],
+      ["host.matchBlock", n, () => { for (const position of below) if (host.matchBlock!("minecraft:overworld", position, {id: "minecraft:stone", states: {}})) sink++; }],
       ["world.getDimension", n, each(() => world.getDimension("overworld"))],
       ["block.typeId", n, () => { for (const block of blocks) if (block.typeId) sink++; }],
       ["block.permutation.getAllStates", n, () => { for (const block of blocks) if (block.permutation.getAllStates()) sink++; }],

@@ -36,6 +36,8 @@ jobs:
           key: servers-${{ hashFiles('tools/servers.json') }}
       # EULAへの同意はリポジトリの所有者が承認済み（CLAUDE.md 参照）
       - run: npm run setup:servers
+      # block-predicate.data.test.ts は固定の Geyser 対応表で条件の振り分けを確かめる（#676）
+      - run: npm run setup:mappings
       - run: npm run check
         env:
           JE2BE_REQUIRE_TEST_DATA: "1"
