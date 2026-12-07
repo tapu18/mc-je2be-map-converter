@@ -80,7 +80,7 @@ npm run test:servers -- packages/bridge/src/representative-map/circuits.servers.
 
 区画3の自動試験は空振りと標的ありの両方で非条件付きの記録が1、標的ありでのみ条件付きの記録が1となること、レバーを下げた後にカウンタが増えないこと、誤入力では消灯して扉が閉じたままであることを確かめる。変換レポートでは `kill` のチェーンが遅延実行に移され、比較器の入力用インパルスはネイティブのまま残ることを確認する。実機試験は両版の比較器出力を照合し、区画全体の結果も記録する。
 
-区画4「エンティティ」は区画3の出口から北へ進み、アメジスト・銅・クォーツの3室を通る。コマンドブロック19個と関数101行を使う。各室で Prepare、Route、Inspect、Clear の順に押す。Route は標識用の `marker` と対象の防具立てを移し、Inspect は `Pos` の変更後の位置、`NoGravity:1b` と所定の頭装備の ID を確かめる。Clear 後は対照の防具立てが1体残り、床の目印が青になる。樽から鍵を取り、白い台に正しい個数を1スタックで落とす。扉が開くと床の目印が水色になり、最後の出口で金ブロックと段階4を記録する。`text_display` と `interaction` は鍵台の横に置く。オプションを省略すると区画1〜6を接続する。
+区画4「エンティティ」は区画3の出口から北へ進み、アメジスト・銅・クォーツの3室を通る。コマンドブロック19個と関数101行を使う。各室で Prepare、Route、Inspect、Clear の順に押す。Route は標識用の `marker` と対象の防具立てを移し、Inspect は `Pos` の変更後の位置、`NoGravity:1b` と所定の頭装備の ID を確かめる。Clear 後は対照の防具立てが1体残り、床の目印が青になる。樽から鍵を取り、白い台に正しい個数を1スタックで落とす。扉が開くと床の目印が水色になり、最後の出口で金ブロックと段階4を記録する。`text_display` と `interaction` は鍵台の横に置く。オプションを省略すると全7区画を接続する。
 
 ```sh
 node packages/bridge/src/representative-map/main.ts /tmp/representative-entities --entities
@@ -101,9 +101,11 @@ npm run test:servers -- packages/bridge/src/representative-map/advancements.serv
 - 区画ごとに `Section` を定義し、マップの `sections` に進行順で追加する。`bounds` は両端を含み、ほかの区画と重ならないようにする。現在の読み込み範囲は X・Z が 0〜63。`setup` に床・壁・入口・出口の初期配置、`datapack` に関数とタグ、`commandBlocks` と `buttons` に操作盤を置く。関数名は区画ごとに分け、共有のスコアなどはマップの `setup` に置く。区画を順番に開く条件と次の入口を開ける処理は、各区画のコマンドと配置に記述する。
 - `start` と `finish` に開始時・終了時の `observe` と `required` を定義する。例えば `scores.repr_stage.stage` と `blocks.8,-60,4` を必須にできる。`steps` にボタン押下、tick 待ち、途中の `checkpoint` を順に記述する。保存を確かめる区画は、観測の間に `{ restart: true }` を置く。プレイヤー入力は `input.java` / `input.bedrock`、共通ブリッジにない観測はチェックポイントの `extra` で両版の処理を渡す。
 - BE で操作できない区画には理由を `bedrockPending` に書く。Java は全区画を記録する。BDS は指定区画の手前まで順に操作し、以降を理由付きの「BE 未実行」として記録する。BDS の実行エラーや照合の不一致はテストで失敗させる。
-- 実機テストは区画ごとに `*.servers.test.ts` を1ファイル置き、対象区画だけのマップを実行する。必要ならその区画に入る時点の段階をマップの `setup` で初期化する。#420 の通しテストは別ファイルに置く。照合に加え、Java で観測した値が区画の成功条件を満たすこともテストで確かめる。
+- 実機テストは区画ごとに `*.servers.test.ts` を1ファイル置き、対象区画だけのマップを実行する。必要ならその区画に入る時点の段階をマップの `setup` で初期化する。#420 の通しテストは `full.servers.test.ts`（#733）で、全7区画を1ワールドで変換して BDS で順に進め、全区画を `bedrock-baseline.json` と突き合わせる。あわせて変換レポートの `UNCLASSIFIED` が0件で、警告コード別の件数と hazard の種類別の件数が想定どおりであることを確かめる。想定が変わったら、新しい警告と BDS の照合結果を見比べてから同じ PR で更新する。約9分かかるため CI では単独ジョブにする（`tools/server-test-durations.json` の `solo`）。照合に加え、Java で観測した値が区画の成功条件を満たすこともテストで確かめる。
 
-出力の `java-world/` は入力前の初期ワールドで、そのコピーを変換した `bedrock-world/` も入力前の状態で残る。`java.json` に区画とチェックポイント順の Java 正解を、`bedrock.json` に BDS の観測・照合結果・実行時間を保存する。変換の詳細は `bedrock-world.report.json` と `bedrock-world.report.md` に残る。
+出力の `java-world/` は入力前の初期ワールドで、そのコピーを変換した `bedrock-world/` も入力前の状態で残る。`java.json` に区画とチェックポイント順の Java 正解を、`bedrock.json` に BDS の観測・照合結果・実行時間を保存する。変換の詳細は `bedrock-world.report.json` と `bedrock-world.report.md` に残り、`bedrock.json` の `report` に警告コード別の件数・`UNCLASSIFIED` の警告・`commands.hazards` を要約する。各区画の `tickCost` は、その区画を操作した間のランタイムの tick ごとの `runTick`・`commitState` の時間と tick の開始間隔、区画の終わりの動的プロパティの量。BDS の照合が途中で失敗した場合は `bedrock.log` にサーバーのログを残す。
+
+BDS は実時間で進むため、試験の環境として BDS の起動・再起動ごとに `domobspawning` を切って敵対モブを片付け、試験用プレイヤーを Java の偽プレイヤーと同じマップのスポーン位置に置く。ブリッジの既定位置（8.5, -59, 8.5）は区画1の中にあり、通しの実行では区画5の開始時に試験用プレイヤーがエンティティの一覧から消え、観測が失敗した（#733）。原因は区画1の中での窒息か敵対モブと推定し、両方の対策で通った。
 
 ### #420 に要る Issue
 
