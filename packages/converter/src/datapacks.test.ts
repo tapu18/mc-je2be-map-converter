@@ -8,7 +8,7 @@ import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeComma
 import { describe, expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
 import { classifyReason } from "./convert-report.ts";
-import { ZIP_MAX_BYTES, ZIP_MAX_FILES } from "./zip.ts";
+import { readDatapackDirectory, readDatapackZip, ZIP_MAX_BYTES } from "./zip.ts";
 
 vi.mock("@je2be/core", async (importOriginal) => {
   const core = await importOriginal<typeof import("@je2be/core")>();
@@ -463,11 +463,21 @@ describe("unsafe data packs are rejected before they reach the conversion (#633)
     expectRejected(bytes, /Cannot create a Buffer larger than 17 bytes/);
   });
 
-  it("rejects more entries than the limit", () => {
-    const files: Record<string, Uint8Array> = {};
-    for (let i = 0; i <= ZIP_MAX_FILES; i++) files[`data/${i}`] = new Uint8Array();
-    expectRejected(zipSync(files), /count limit/);
-  });
+  // The count limit is injected so the boundary needs 4 entries instead of 10,001 (#767).
+  const limits = { files: 3, bytes: ZIP_MAX_BYTES };
+  const entries = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`data/${i}`, new Uint8Array()]));
+  function withTemp(body: (dir: string) => void): void {
+    const dir = mkdtempSync(join(tmpdir(), "je2be-limit-"));
+    try { body(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+
+  it("rejects more entries than the limit", () => withTemp(dir => {
+    const path = join(dir, "pack.zip");
+    writeFileSync(path, zipSync(entries(limits.files)));
+    expect(readDatapackZip(path, limits).size).toBe(limits.files);
+    writeFileSync(path, zipSync(entries(limits.files + 1)));
+    expect(() => readDatapackZip(path, limits)).toThrow(/count limit/);
+  }));
 
   it.each(["../outside", "/absolute", "data/../../outside", "data\\evil", "C:/evil", "link"])("rejects the unsafe entry %s", name => {
     const bytes = zipSync({ [name]: Buffer.from("target") });
@@ -493,7 +503,12 @@ describe("unsafe data packs are rejected before they reach the conversion (#633)
   });
 
   it("applies the same file count and size limits to folder packs", () => {
-    expectRejected(path => { for (let i = 0; i <= ZIP_MAX_FILES; i++) writeFileSync(join(path, String(i)), ""); }, /file count limit/);
+    withTemp(dir => {
+      for (let i = 0; i < limits.files; i++) writeFileSync(join(dir, String(i)), "");
+      expect(readDatapackDirectory(dir, limits).size).toBe(limits.files);
+      writeFileSync(join(dir, String(limits.files)), "");
+      expect(() => readDatapackDirectory(dir, limits)).toThrow(/file count limit/);
+    });
     expectRejected(path => { writeFileSync(join(path, "big"), ""); truncateSync(join(path, "big"), ZIP_MAX_BYTES + 1); }, /size limit/);
   });
 });

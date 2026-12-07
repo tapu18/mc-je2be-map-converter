@@ -261,12 +261,13 @@ export function compileRuntimeChain(
     if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
     const lectern = lecternPlacement(command);
     if (lectern && lecterns) {
-      if ("reason" in lectern) return lectern.reason;
+      // The runtime has no other way to place the book, and BE rejects the lectern rewrite, so the line fails (#760).
+      if ("reason" in lectern) return skip(lectern.reason, consumes, stack);
       const version = resolve === fromBlock ? grammarVersion : irGrammarVersion(ir);
-      if (version !== lecternJavaVersion) return "本入り書見台の変換は Java 26.3 のコマンドに対応";
+      if (version !== lecternJavaVersion) return skip("本入り書見台の変換は Java 26.3 のコマンドに対応", consumes, stack);
       if (resolve === fromBlock) lecterns.add(lectern.book);
       else if (!lecterns.ids.has(JSON.stringify(lectern.book))) {
-        return "本入り書見台の構造が対象の Java 文法から生成されていない";
+        return skip("本入り書見台の構造が対象の Java 文法から生成されていない", consumes, stack);
       }
       deferred = nbtDeferred = true;
       return;
@@ -360,16 +361,30 @@ export function compileRuntimeChain(
     const step = { pos: block.pos, facing: block.facing!, conditional: block.conditional, auto: block.auto };
     const source = block.command.trim();
     if (!source) { steps.push(step); continue; }
+    const consumes: Consumer = blocks[index + 1]?.conditional ? "success" : false;
     const parsed = ctx.parser.parse(source);
-    if (!parsed.ok) return { at, reason: `Java コマンドを解析できない: ${parsed.error.message}` };
+    if (!parsed.ok) {
+      // Java fails only this block and runs the rest of the chain (scenario convert/chain-skipped-blocks). A step
+      // without a command fails the same way, so a following conditional block can consume it (#760).
+      const reason = `Java コマンドを解析できない: ${parsed.error.message}`;
+      if (blocks.length < 2) return { at, reason };
+      skipped.push({ at, reason });
+      steps.push(step);
+      continue;
+    }
     const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), grammarVersion);
     if (!normalized.ok) return { at, reason: normalized.reason };
     setIrTextFormat(normalized.ir, textFormat);
     prepareClickText(normalized.ir, ctx);
     const sign = prepareSignPlacement(normalized.ir, ctx);
     prepareBlockPredicates(normalized.ir, ctx.mappings);
-    if (sign && "reason" in sign) return { at, reason: sign.reason };
-    const consumes: Consumer = blocks[index + 1]?.conditional ? "success" : false;
+    if (sign && "reason" in sign) {
+      // Without the placement the runtime would delegate a plain sign, so the step carries no command and fails (#760).
+      if (consumes || blocks.length < 2) return { at, reason: sign.reason };
+      skipped.push({ at, reason: sign.reason });
+      steps.push(step);
+      continue;
+    }
     let native: string | undefined;
     if (unsupportedStep(normalized.ir)) {
       const translated = rewriteCommand(source, ctx);
