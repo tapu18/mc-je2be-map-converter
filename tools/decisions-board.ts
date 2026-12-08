@@ -2,6 +2,8 @@
 // 役割と運用は docs/roles.md の「判断の受付」。
 import { activeClaims, blockedReasons, dependencies, hasLabel, isBlockedWithoutApproval } from './agent-runner/policy.ts';
 import type { Issue } from './agent-runner/policy.ts';
+import { recoverySteps } from './agent-runner/self-update.ts';
+import { existsSync, readFileSync } from 'node:fs';
 
 export type BoardIssue = Pick<Issue, 'number' | 'title' | 'body' | 'labels' | 'comments'>;
 
@@ -72,7 +74,41 @@ function answerCell(answer: string): string {
   return answer.replace(/(?<!\\)\|/g, '\\|').replace(/\r?\n/g, '<br>');
 }
 
-export function buildBoard(open: BoardIssue[], generatedAt: string, previousBody = ''): string {
+/** The runner's unresolved self-update hold, as saved in `.git/agent-runner/state.json` (`selfUpdate`). */
+export interface RunnerHold { at: number; base?: string; blocked: string[] }
+
+/**
+ * Reads the self-update hold from the runner's state file. Returns undefined when the file does not
+ * exist (CI, other machines), cannot be parsed, or holds no blocked reasons (the hold was resolved).
+ */
+export function readRunnerHold(statePath: string): RunnerHold | undefined {
+  if (!existsSync(statePath)) return undefined;
+  try {
+    const hold = (JSON.parse(readFileSync(statePath, 'utf8')) as { selfUpdate?: Partial<RunnerHold> }).selfUpdate;
+    if (!hold || !Array.isArray(hold.blocked) || hold.blocked.length === 0 || typeof hold.at !== 'number') return undefined;
+    return { at: hold.at, ...(typeof hold.base === 'string' ? { base: hold.base } : {}), blocked: hold.blocked.map(String) };
+  } catch { return undefined; }
+}
+
+export const runnerHoldHeading = '**注意：管理プログラムの更新が保留されています**';
+
+/** Notice placed at the top of the board while an owner action is needed. Empty when nothing to do. */
+export function runnerHoldNotice(hold: RunnerHold | undefined): string[] {
+  if (!hold) return [];
+  const recovery = recoverySteps(hold.base ?? 'main', hold.blocked);
+  // Holds that clear by themselves (a running CLI) do not need the owner.
+  if (!recovery.ownerAction) return [];
+  return [
+    `> ${runnerHoldHeading}（${new Date(hold.at).toISOString().replace(/\.\d+Z$/, 'Z')} 時点、管理プログラムの状態ファイルより）`,
+    `> 理由：${cell(hold.blocked.join('、'))}`,
+    '> 復旧手順（管理プログラムは npm install / npm ci を自動では行いません）：',
+    ...recovery.steps.map((step, index) => `> ${index + 1}. ${cell(step)}`),
+    '> 解消すると、次の `npm run decisions -- --update` でこの欄は消えます。',
+    '',
+  ];
+}
+
+export function buildBoard(open: BoardIssue[], generatedAt: string, previousBody = '', hold?: RunnerHold): string {
   const answers = parseOwnerAnswers(previousBody);
   const openNumbers = new Set(open.map(issue => issue.number));
   const blockedBy = new Map<number, number[]>();
@@ -104,6 +140,7 @@ export function buildBoard(open: BoardIssue[], generatedAt: string, previousBody
   const out: string[] = [
     '所有者が判断すること・すべきことの一覧です。PM が `npm run decisions -- --update` で更新します。「所有者の回答」欄以外は自動更新で上書きされます。',
     '',
+    ...runnerHoldNotice(hold),
     '**答え方**：表の「所有者の回答」欄を直接編集して埋めるか、従来どおりこのIssueに `#番号: 答え` の形でコメントしてください（例：`#119: 案2。ただし…`）。自由な文章でも、チャットでも構いません。回答内の改行は `<br>`、パイプ文字は `\\|` と書けます。PM が判断のIssueに記録し、コメントで受けた回答には「記録しました」と返信します。',
     '',
     `## 1. 判断できるもの（${ready.length}件）`,

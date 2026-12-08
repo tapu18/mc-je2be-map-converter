@@ -13,7 +13,7 @@ import { managerConfig, managerDue, managerPrompt, managerReport, managerUrgency
 import type { ManagerConfig, ManagerState, UrgencyIssue } from './agent-runner/manager.ts';
 import { activeClaims, baseMergeDecision, canMerge, checksFailed, dependencies, hasLabel, isDependencyBlocked, isWorkerDependencyBlocked, latestBaseRun, ownerDependenciesMarker, recoveryIssueFor } from './agent-runner/policy.ts';
 import type { Issue, PullRequest, WorkflowRun } from './agent-runner/policy.ts';
-import { checkoutBlockers, codeWarning, RESTART_EXIT_CODE, runningClis, SUPERVISED_ENV } from './agent-runner/self-update.ts';
+import { checkoutBlockers, codeWarning, formatSteps, recoverySteps, RESTART_EXIT_CODE, runningClis, SUPERVISED_ENV } from './agent-runner/self-update.ts';
 
 interface Config {
   repo: string;
@@ -60,7 +60,7 @@ interface State {
   startupCode?: string[];
   baseRecovery?: Record<number, { rerunRequested?: true; issue?: number }>;
   /** Last self-update decision: why it was skipped, or the code it switched to. */
-  selfUpdate?: { at: number; blocked?: string[]; from?: string[]; to?: string[] };
+  selfUpdate?: { at: number; base?: string; blocked?: string[]; from?: string[]; to?: string[] };
 }
 
 const { values } = parseArgs({ options: {
@@ -608,9 +608,10 @@ async function main() {
           }
         } catch (error) { blocked.push(`fast-forward に失敗: ${String(error).split('\n')[0]}`); }
       }
-      state.selfUpdate = { at: Date.now(), blocked };
+      state.selfUpdate = { at: Date.now(), base: config.base, blocked };
       state.codeWarning = codeWarning(config.base, blocked);
-      log(`管理プログラムのコードが origin/${config.base} で更新されたが、入れ替えを見送ります: ${blocked.join('、')}`);
+      log(`管理プログラムのコードが origin/${config.base} で更新されたが、入れ替えを見送ります: ${blocked.join('、')}` +
+        `。復旧手順: ${formatSteps(recoverySteps(config.base, blocked).steps)}`);
       return false;
     };
     const tick = async () => {

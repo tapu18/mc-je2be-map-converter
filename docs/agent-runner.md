@@ -233,11 +233,27 @@ worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on
 - ロックの PID が自分
 - 実行中の worker・PM の CLI がない。状態ファイルで開始済み・未終了の起動を探し、記録したプロセスグループが残っていれば実行中とみなす。PID の記録がない古い起動は実行中とみなす
 - checkout が base のブランチにいて、追跡中のファイルに未コミットの変更がなく、`origin/<base>` へ fast-forward できる
-- `package-lock.json` が変わっていない（`npm install` が要る変更は入れ替わらない）
+- `package-lock.json` が変わっていない（`npm ci` が要る変更は入れ替わらない。管理プログラムは `npm install` / `npm ci` を自動では実行しない）
 
 入れ替わり方は、終了コードで外側に知らせる方式にした。checkout を `git merge --ff-only origin/<base>` で進め、状態ファイルに `selfUpdate`（入れ替え前後のコードのハッシュ）を保存し、ロックを外して終了コード 75 で終わる。監視プロセスは終了コード 75 なら同じ引数で起動し直し、それ以外の終了コードではそのコードで終わる。新しいプロセスは同じ状態ファイルを読むため、claim・起動回数・worktree はそのまま続く。`--once` で入れ替わった場合も、新しいプロセスが `--once` でもう1回巡回する。自分で新しいプロセスを起動して終わる方式は、端末の Ctrl+C や systemd の管理から外れるため採らなかった。
 
-条件を満たさないときは、満たさない理由を端末と状態ファイル（`selfUpdate.blocked`、`codeWarning`）に出し、巡回を続ける。PM 巡回の指示の末尾にも警告を付ける。警告は、巡回を中止せず最後まで続け、所有者への報告に「管理プログラムの再起動が必要（理由）」と含めるよう指示する。理由が解消すれば次の巡回で入れ替わる。
+条件を満たさないときは、満たさない理由と復旧手順を端末と状態ファイル（`selfUpdate.blocked`、`codeWarning`）に出し、巡回を続ける。PM 巡回の指示の末尾にも警告を付ける。警告は、巡回を中止せず最後まで続け、所有者への報告に「管理プログラムの再起動が必要（理由。復旧手順）」と含めるよう指示する。理由が解消すれば次の巡回で入れ替わる。
+
+復旧手順は理由に応じて次の順に並べる（`tools/agent-runner/self-update.ts` の `recoverySteps`）。いずれも root の checkout で所有者が行う。
+
+| 理由 | 手順 |
+| --- | --- |
+| base 以外のブランチにいる | `git switch <base>` |
+| 未コミットの変更がある | `git status` で確かめ、コミットするか `git stash push -m <名前>` で退避する |
+| fast-forward できない・失敗した | `git log --oneline origin/<base>..HEAD` で base にない commit を確かめ、別ブランチへ移してから `git reset --hard origin/<base>` |
+| ロックの持ち主が自分ではない | `.git/agent-runner/lock` の PID を確かめ、別の管理プログラムを止める |
+| `package-lock.json` が変わった | 管理プログラムを止め（Ctrl+C）、`git pull --ff-only && npm ci` の後、`npm run agents` で起動し直す |
+| `selfUpdate` が `false`・監視プロセスなしで起動 | 管理プログラムを止め、`git pull --ff-only` の後、`npm run agents` で起動し直す |
+| CLI が実行中 | 操作は不要。終了後の巡回で入れ替わる |
+
+再起動を伴わない理由だけなら、解消すれば次の巡回で自動で入れ替わる。
+
+**所有者への通知**：`npm run decisions -- --update`（PM 巡回が実行する）は、実行した checkout の共通 Git ディレクトリに `agent-runner/state.json` があり、`selfUpdate.blocked` が残っていれば、判断の受付（#175）の本文の冒頭に「管理プログラムの更新が保留されています」の注意欄（時点、理由、復旧手順）を表示する。受付の本文は毎回作り直すため重複せず、保留が解消して `selfUpdate.blocked` が消えれば次の更新で注意欄も消える。所有者の操作が要らない保留（CLI が実行中のみ）は表示しない。状態ファイルがない環境（CI、別のマシン）や読めない場合は何も表示しない。状態ファイルは管理プログラムが止まっていると更新されないため、注意欄の時点を確かめる。
 
 扱わないもの：設定ファイル（`agent-runner.json`）の変更は取り込まない（再起動が要る）。監視プロセス `supervisor.ts` 自体の変更は、入れ替わった後も古い監視プロセスが動き続けるため、所有者が `npm run agents` を起動し直すまで反映されない。
 

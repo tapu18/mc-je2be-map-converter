@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoard, parseOwnerAnswers, sectionFirstLine } from './decisions-board.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildBoard, parseOwnerAnswers, readRunnerHold, runnerHoldHeading, sectionFirstLine } from './decisions-board.ts';
 import type { BoardIssue } from './decisions-board.ts';
 
 const issue = (number: number, labels: string[], body = '', title = `Issue ${number}`): BoardIssue =>
@@ -125,5 +128,50 @@ describe('decisions board', () => {
     const [, tasks] = board.split(/^## \d\. /m).slice(1);
     expect(tasks).toContain('所有者の作業（1件）');
     expect(tasks).toContain('| #10 | Issue 10 | 実クライアントでの確認結果待ち |');
+  });
+
+  describe('runner self-update hold (#614)', () => {
+    const withState = (content: string | undefined, test: (path: string) => void) => {
+      const dir = mkdtempSync(join(tmpdir(), 'je2be-board-'));
+      try {
+        const path = join(dir, 'state.json');
+        if (content !== undefined) writeFileSync(path, content);
+        test(path);
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    };
+    const held = JSON.stringify({ selfUpdate: { at: Date.UTC(2026, 11, 3), base: 'main', blocked: ['package-lock.json が変わっている（npm ci が要る）'] } });
+
+    it('ignores a missing, broken or resolved state file', () => {
+      withState(undefined, path => { expect(readRunnerHold(path)).toBeUndefined(); });
+      withState('{', path => { expect(readRunnerHold(path)).toBeUndefined(); });
+      withState('{"tasks":[]}', path => { expect(readRunnerHold(path)).toBeUndefined(); });
+      // A successful swap records from/to without blocked.
+      withState(JSON.stringify({ selfUpdate: { at: 1, from: ['a'], to: ['b'] } }), path => { expect(readRunnerHold(path)).toBeUndefined(); });
+    });
+
+    it('shows the reason and recovery steps at the top while held, once, and drops them when resolved', () => {
+      withState(held, path => {
+        const hold = readRunnerHold(path);
+        const board = buildBoard([issue(10, ['needs-approval'])], 'now', '', hold);
+        expect(board.split(runnerHoldHeading)).toHaveLength(2);
+        expect(board.indexOf(runnerHoldHeading)).toBeLessThan(board.indexOf('## 1. '));
+        expect(board).toContain('2026-12-03T00:00:00Z 時点');
+        expect(board).toContain('> 理由：package-lock.json が変わっている（npm ci が要る）');
+        expect(board).toContain('> 1. 管理プログラムを止める（Ctrl+C）。root の checkout で `git pull --ff-only && npm ci` を実行する');
+        expect(board).toContain('> 2. `npm run agents` で管理プログラムを起動し直す');
+        // Regenerating from the previous body (with the notice) does not duplicate it.
+        const again = buildBoard([issue(10, ['needs-approval'])], 'later', board, hold);
+        expect(again.split(runnerHoldHeading)).toHaveLength(2);
+        // After the hold is resolved, the next update removes the notice.
+        const resolved = buildBoard([issue(10, ['needs-approval'])], 'later', again, undefined);
+        expect(resolved).not.toContain(runnerHoldHeading);
+        expect(resolved).toBe(buildBoard([issue(10, ['needs-approval'])], 'later'));
+      });
+    });
+
+    it('does not bother the owner with holds that clear by themselves', () => {
+      const board = buildBoard([], 'now', '', { at: 0, blocked: ['CLI が実行中: #7 の worker'] });
+      expect(board).not.toContain(runnerHoldHeading);
+    });
   });
 });
