@@ -110,11 +110,17 @@ it("bounds nested calls, instructions and branches without running later command
   };
   const state = new RuntimeState();
   state.functions.set("test:loop", [parse("function test:loop")]);
-  expect(executeCommand(state, parse("function test:loop"), {instructions: 1000, depth: 200, branches: 1000})).toEqual({success: false, error: "depth budget exceeded"});
+  // Plain calls continue the caller's branch (#681): only the depth stops the recursion, at the line that made the call.
+  expect(executeCommand(state, parse("function test:loop"), {instructions: 1000, depth: 200, branches: 1000})).toEqual({success: false, error: "depth budget exceeded",
+    budget: {limit: "depth", origin: {function: "test:loop", line: 1}, source: "function test:loop", instructions: 202, branches: 0, depth: 201}});
   state.functions.set("test:wide", [parse("data merge storage test:budget {first:1}"), parse("data merge storage test:budget {later:1}")]);
-  expect(executeCommand(state, parse("function test:wide"), {instructions: 2, depth: 10, branches: 10})).toEqual({success: false, error: "instruction budget exceeded"});
+  expect(executeCommand(state, parse("function test:wide"), {instructions: 2, depth: 10, branches: 10})).toEqual({success: false, error: "instruction budget exceeded",
+    budget: {limit: "instructions", origin: {function: "test:wide", line: 2}, source: "data merge storage test:budget {later:1}", instructions: 3, branches: 0, depth: 1}});
   expect(nbtToPlain(state.storage.get("test:budget"))).toEqual({first: 1});
   state.functionTags.set("test:many", ["test:wide", "test:wide"]);
-  expect(executeCommand(state, parse("function #test:many"), {instructions: 100, depth: 10, branches: 1})).toEqual({success: false, error: "branch budget exceeded"});
-  expect(executeCommand(state, parse("execute if function test:loop run return 1"), {instructions: 1000, depth: 10, branches: 1000})).toEqual({success: false, error: "depth budget exceeded"});
+  // A tag charges one branch per function; the second exceeds the budget in the line that expanded the tag.
+  expect(executeCommand(state, parse("function #test:many"), {instructions: 100, depth: 10, branches: 1})).toEqual({success: false, error: "branch budget exceeded",
+    budget: {limit: "branches", source: "function #test:many", instructions: 3, branches: 2, depth: 0}});
+  expect(executeCommand(state, parse("execute if function test:loop run return 1"), {instructions: 1000, depth: 10, branches: 1000})).toMatchObject({success: false, error: "depth budget exceeded",
+    budget: {limit: "depth", origin: {function: "test:loop", line: 1}, depth: 11}});
 });

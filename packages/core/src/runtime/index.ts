@@ -1,3 +1,4 @@
+import type { BudgetExceeded } from "./command.ts";
 /** Host operations are synchronous: queued writes must be visible to subsequent reads. */
 export interface RuntimeHost {
   hasObjective(objective: string): boolean;
@@ -14,7 +15,7 @@ export interface ScoreSetInstruction {
 
 export type RuntimeInstruction = ScoreSetInstruction;
 export type ExecutionResult = { success: true; result: number } | { success: false; error: string };
-export type CommandResult = ExecutionResult | { status: "unknown"; success?: never; error?: never };
+export type CommandResult = ExecutionResult | BudgetExceeded | { status: "unknown"; success?: never; error?: never };
 
 /** Execute one already validated instruction against the runtime's authoritative state. */
 export function executeInstruction(host: RuntimeHost, instruction: RuntimeInstruction): ExecutionResult {

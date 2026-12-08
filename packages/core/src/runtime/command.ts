@@ -102,8 +102,30 @@ export function advanceScheduledTick(state: RuntimeState, budget: ExecutionBudge
   return outcomes;
 }
 
-/** Per-invocation safety limits, independent of Java's unmeasured limits. */
+/** Per-invocation safety limits, independent of Java's unmeasured limits.
+ * A branch is charged once for each context a fan-out creates: each entity an `as`/`at`/`on` step selects (except `@s`,
+ * which keeps its branch) and each function a tag runs. Conditions and plain function calls continue their branch (#681).
+ */
 export interface ExecutionBudget { instructions: number; depth: number; branches: number }
+/** Where and how far execution got when a budget stopped it (#681). */
+export interface BudgetDiagnostic {
+  limit: keyof ExecutionBudget;
+  /** The innermost function line running at that point; absent for a line run outside a function. */
+  origin?: FunctionLine;
+  /** The command being run or, for branches, the line whose step fanned out. */
+  source: string;
+  instructions: number;
+  branches: number;
+  depth: number;
+}
+export type BudgetExceeded = {success: false; error: `${"instruction" | "depth" | "branch"} budget exceeded`; budget: BudgetDiagnostic};
+const budgetErrors = {instructions: "instruction budget exceeded", depth: "depth budget exceeded", branches: "branch budget exceeded"} as const;
+
+/** `test:loop line 1 (function test:loop): 12 branches, 130 instructions, depth 129` */
+export function describeBudget(budget: BudgetDiagnostic): string {
+  const where = budget.origin ? `${budget.origin.function} line ${budget.origin.line} (${budget.source})` : budget.source;
+  return `${where}: ${budget.branches} branches, ${budget.instructions} instructions, depth ${budget.depth}`;
+}
 export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, depth: 128, branches: 10000};
 export type RewardCall = {id: string; context: ExecutionContext};
 export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: boolean; rewards?: RewardCall[]};
@@ -119,19 +141,26 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
   const frames: Frame[] = [];
   // The function line each frame belongs to, so delegated commands can name where they came from.
   const origins: (FunctionLine | undefined)[] = [];
+  // The source and depth of each frame, for budget diagnostics.
+  const lines: {source: string; depth: number}[] = [];
   let instructions = 0, branches = 0;
   let request: Request = {kind: "command", ir, depth: 0, context: {...context, dimension: dimensionId(context.dimension)}};
   let value: Outcome = {success: true, result: 0};
   let unknown = false;
+  const exceeded = (limit: keyof ExecutionBudget, origin: FunctionLine | undefined, line: {source: string; depth: number}): BudgetExceeded =>
+    ({success: false, error: budgetErrors[limit], budget: {limit, ...origin && {origin: {...origin}}, source: line.source, instructions, branches, depth: line.depth}});
   while (true) {
     if (request.kind === "command") {
-      if (++instructions > budget.instructions) return {success: false, error: "instruction budget exceeded"};
-      if (request.depth > budget.depth) return {success: false, error: "depth budget exceeded"};
+      const origin = request.origin ?? origins[origins.length - 1];
+      const line = {source: request.ir.source, depth: request.depth};
+      if (++instructions > budget.instructions) return exceeded("instructions", origin, line);
+      if (request.depth > budget.depth) return exceeded("depth", origin, line);
       const family = directFamily(state, request.ir);
       // Same outcome as the frame below for a plain line whose terminal a synchronous family evaluates, without a generator.
       if (family) value = family.execute(state, request.ir, request.context);
       else {
-        origins.push(request.origin ?? origins[origins.length - 1]);
+        origins.push(origin);
+        lines.push(line);
         frames.push(execute(state, request.ir, request.depth, request.context));
       }
     } else if (request.kind === "native" || request.kind === "click") {
@@ -145,13 +174,14 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
         unknown = true;
         value = fail("native command queued");
       } else value = native ?? fail("unsupported command");
-    } else if (++branches > budget.branches) return {success: false, error: "branch budget exceeded"};
+    } else if (++branches > budget.branches) return exceeded("branches", origins[origins.length - 1], lines[lines.length - 1]!);
     while (frames.length) {
       const next = frames[frames.length - 1]!.next(value);
       if (!next.done) { request = next.value; break; }
       value = next.value;
       frames.pop();
       origins.pop();
+      lines.pop();
     }
     if (!frames.length) return unknown ? {status: "unknown"}
       : value.success ? {success: true, result: value.result} : {success: false, error: value.error};
@@ -308,7 +338,8 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
         let results = 0;
         let single: Outcome | undefined;
         for (const name of names) {
-          yield {kind: "branch"};
+          // A tag fans out to each of its functions; a plain call continues the caller's branch (#681).
+          if (target.tag) yield {kind: "branch"};
           // Lines are decoded on the first call (#774); a pack the converter did not write could still fail here.
           const stored = state.functions.read(name)!;
           const expanded = stored.ok ? instantiateFunction(stored.lines, input.value) : {success: false as const, error: stored.error};
