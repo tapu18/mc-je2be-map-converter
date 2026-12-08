@@ -9,8 +9,8 @@ import { command, CommandError } from './agent-runner/process.ts';
 import { agentArguments, agentInput, AgentLaunchError, failedBeforeWork, isAgent, limitResetAt, usageLimit, validateWorkerArgs, workerPrompt } from './agent-runner/agent.ts';
 import type { Agent } from './agent-runner/agent.ts';
 import { followProgress } from './agent-runner/progress.ts';
-import { managerConfig, managerDue, managerPrompt, managerReport } from './agent-runner/manager.ts';
-import type { ManagerConfig, ManagerState } from './agent-runner/manager.ts';
+import { managerConfig, managerDue, managerPrompt, managerReport, managerUrgency, urgencyCandidate } from './agent-runner/manager.ts';
+import type { ManagerConfig, ManagerState, UrgencyIssue } from './agent-runner/manager.ts';
 import { activeClaims, baseMergeDecision, canMerge, checksFailed, dependencies, hasLabel, isDependencyBlocked, latestBaseRun, recoveryIssueFor } from './agent-runner/policy.ts';
 import type { Issue, PullRequest, WorkflowRun } from './agent-runner/policy.ts';
 import { checkoutBlockers, codeWarning, RESTART_EXIT_CODE, runningClis, SUPERVISED_ENV } from './agent-runner/self-update.ts';
@@ -177,6 +177,30 @@ async function main() {
     return true;
   };
 
+  // Early PM triggers (#610): read-only; only issues updated since `since` are fetched in detail.
+  const urgencyReasons = async (since: number): Promise<string[]> => {
+    type Listed = Pick<Issue, 'number' | 'labels'> & { body: string | null; milestone: { title: string } | null; pull_request?: unknown };
+    type Detailed = Issue & { author: { login: string } | null; createdAt: string; comments: (Issue['comments'][number] & { createdAt: string })[] };
+    type Edit = { data: { repository: { issue: { lastEditedAt: string | null; editor: { login: string } | null } } } };
+    const [owner, name] = config.repo.split('/');
+    const pages = await api<Listed[][]>(`repos/${config.repo}/issues?state=open&since=${encodeURIComponent(new Date(since).toISOString())}&per_page=100`, '--paginate', '--slurp');
+    const items: UrgencyIssue[] = [];
+    for (const listed of pages.flat()) {
+      const milestone = listed.milestone?.title ?? null;
+      if (listed.pull_request || !urgencyCandidate({ ...listed, milestone }, config.milestones)) continue;
+      const detail = await json<Detailed>(['issue', 'view', String(listed.number), '--json', 'number,title,body,state,labels,comments,author,createdAt']);
+      const edit = (await api<Edit>('graphql', '-f', 'query=query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){lastEditedAt editor{login}}}}',
+        '-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `number=${listed.number}`)).data.repository.issue;
+      const times: number[] = [];
+      if (await isTrusted({ body: '', author: detail.author, viewerDidAuthor: false })) times.push(Date.parse(detail.createdAt));
+      if (edit.lastEditedAt && await isTrusted({ body: '', author: edit.editor, viewerDidAuthor: false })) times.push(Date.parse(edit.lastEditedAt));
+      for (const comment of detail.comments) if (Date.parse(comment.createdAt) > since && await isTrusted(comment)) times.push(Date.parse(comment.createdAt));
+      items.push({ number: detail.number, body: detail.body, labels: detail.labels, milestone,
+        trustedActivityAt: times.length ? Math.max(...times) : undefined, claimed: (await claimsOf(detail)).length > 0 });
+    }
+    return managerUrgency(items, since, config.milestones);
+  };
+
   if (values.report) {
     const state = JSON.parse(await readFile(join(stateDir, 'state.json'), 'utf8')) as State;
     if (state.version !== 1 || state.repo !== config.repo || !Array.isArray(state.tasks)) throw new Error('State version/repository mismatch');
@@ -195,9 +219,32 @@ async function main() {
   if (values['dry-run']) {
     log(`dry-run: ${config.repo}, ${config.agent}, base=${config.base}, autoMerge=${config.autoMerge}`);
     log(`milestones: ${config.milestones ? config.milestones.join(', ') : '(all)'}`);
-    log(`PM: ${config.manager.enabled ? `${config.manager.agent}, interval=${config.manager.intervalSeconds}s, idle=${config.manager.runWhenIdle}, daily limit=${config.manager.maxRunsPerDay}` : 'disabled'}`);
+    log(`PM: ${config.manager.enabled ? `${config.manager.agent}, interval=${config.manager.intervalSeconds}s, idle=${config.manager.runWhenIdle}, urgent=${config.manager.runWhenUrgent}, min interval=${config.manager.minIntervalSeconds}s, daily limit=${config.manager.maxRunsPerDay}` : 'disabled'}`);
+    let idle = true;
     for (const item of await ready()) {
-      log(`#${item.number} ${await eligible(item) ? 'eligible' : 'skip'} ${item.title}`);
+      const ok = await eligible(item);
+      if (ok) idle = false;
+      log(`#${item.number} ${ok ? 'eligible' : 'skip'} ${item.title}`);
+    }
+    if (config.manager.enabled) {
+      let saved: State | undefined;
+      try { saved = JSON.parse(await readFile(join(stateDir, 'state.json'), 'utf8')) as State; }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+      const manager = saved?.manager;
+      // A worker task that still needs a launch keeps the runner busy, as in the real tick.
+      if (saved?.tasks.some(task => task.phase === 'claiming' || task.phase === 'working')) idle = false;
+      const now = Date.now();
+      if (!manager) log('PM 判定: 起動記録なし。次の巡回で起動対象');
+      else {
+        const reasons = await urgencyReasons(manager.lastFinishedAt ?? manager.lastStartedAt);
+        for (const reason of reasons) log(`PM 前倒し理由: ${reason}`);
+        const elapsed = now - Math.max(manager.lastStartedAt, manager.lastFinishedAt ?? 0);
+        const verdict = !managerDue(config.manager, manager, now, idle, reasons.length > 0)
+          ? (reasons.length && config.manager.runWhenUrgent ? '前倒し理由あり。最短間隔または日次上限のため待機' : '待機')
+          : elapsed >= config.manager.intervalSeconds * 1000 ? '定期巡回で起動対象'
+          : idle && config.manager.runWhenIdle ? '着手可能な作業なしで起動対象' : '前倒しで起動対象';
+        log(`PM 判定: ${verdict}`);
+      }
     }
     return;
   }
@@ -349,7 +396,14 @@ async function main() {
     };
     const holdReason = (agent: Agent) => limited(agent)?.kind === 'failure' ? '起動失敗のため' : '使用量の上限で';
     const runManager = async (idle: boolean): Promise<boolean> => {
-      if (!managerDue(config.manager, state.manager, Date.now(), idle)) return false;
+      let reasons: string[] = [];
+      if (!managerDue(config.manager, state.manager, Date.now(), idle)) {
+        // Fetch only when urgency alone would decide: past minIntervalSeconds and under the daily cap.
+        if (!state.manager || !managerDue(config.manager, state.manager, Date.now(), idle, true)) return false;
+        try { reasons = await urgencyReasons(state.manager.lastFinishedAt ?? state.manager.lastStartedAt); }
+        catch (error) { log(`[PM] 前倒し条件を確認できません: ${String(error)}`); return false; }
+        if (!reasons.length) return false;
+      }
       if (limited(config.manager.agent)) { log(`[PM] ${config.manager.agent} は${holdReason(config.manager.agent)}見送り中`); return false; }
       const previous = state.manager;
       const day = new Date().toISOString().slice(0, 10);
@@ -359,13 +413,14 @@ async function main() {
       state.manager = manager;
       await save(); // Record before spawning: restarting must not repeatedly launch PM.
       const logfile = join(stateDir, `manager-${manager.lastStartedAt}.log`);
-      log(`[PM] ${idle ? '着手可能な作業なし' : '定期巡回'}: ${config.manager.agent} 起動（本日 ${manager.runs}/${config.manager.maxRunsPerDay}）、log=${logfile}`);
+      log(`[PM] ${reasons.length ? `前倒し（${reasons.join('、')}）` : idle ? '着手可能な作業なし' : '定期巡回'}: ${config.manager.agent} 起動（本日 ${manager.runs}/${config.manager.maxRunsPerDay}）、log=${logfile}`);
       const progress = await followProgress(logfile, message => log(`[PM] ${message}`));
       try {
         await command(config.manager.agent, managerArgs, {
           onSpawn: pid => { manager.pid = pid; save().catch(error => log(`状態の保存に失敗: ${String(error)}`)); },
           cwd: root, timeoutMs: config.manager.timeoutSeconds * 1000, signal: abort.signal, log: logfile,
-          input: agentInput(config.manager.agent, managerPrompt(config.repo, config.base, config.milestones?.join('、'), config.manager.instructions, join(stateDir, 'manager-latest.md')) + (state.codeWarning ? `\n\n${state.codeWarning}` : '')),
+          input: agentInput(config.manager.agent, managerPrompt(config.repo, config.base, config.milestones?.join('、'), config.manager.instructions, join(stateDir, 'manager-latest.md')) +
+            (reasons.length ? `\n\n## 今回の前倒しの理由\n${reasons.map(reason => `- ${reason}`).join('\n')}` : '') + (state.codeWarning ? `\n\n${state.codeWarning}` : '')),
         });
         const report = await managerReport(logfile);
         const document = `# PM 巡回報告\n\n${new Date().toISOString()} / ${config.manager.agent}\n\n${report}\n`;

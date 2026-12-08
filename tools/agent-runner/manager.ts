@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { isAgent } from './agent.ts';
 import type { Agent } from './agent.ts';
+import { blockedReasons, hasLabel } from './policy.ts';
 
 export interface ManagerConfig {
   enabled: boolean;
@@ -9,6 +10,8 @@ export interface ManagerConfig {
   agentArgs: string[];
   intervalSeconds: number;
   runWhenIdle: boolean;
+  /** Run after minIntervalSeconds when the owner answered or PM triage is waiting (see managerUrgency). */
+  runWhenUrgent: boolean;
   minIntervalSeconds: number;
   timeoutSeconds: number;
   maxRunsPerDay: number;
@@ -28,13 +31,13 @@ export interface ManagerState {
 export function managerConfig(input: unknown): ManagerConfig {
   const defaults: ManagerConfig = {
     enabled: false, agent: 'codex', agentArgs: [], intervalSeconds: 21600,
-    runWhenIdle: true, minIntervalSeconds: 3600, timeoutSeconds: 1800, maxRunsPerDay: 4, instructions: '',
+    runWhenIdle: true, runWhenUrgent: true, minIntervalSeconds: 3600, timeoutSeconds: 1800, maxRunsPerDay: 4, instructions: '',
   };
   if (input === undefined) return defaults;
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('manager must be an object');
   for (const key of Object.keys(input)) if (!Object.hasOwn(defaults, key)) throw new Error(`Unknown manager key: ${key}`);
   const config = { ...defaults, ...input } as ManagerConfig;
-  if (typeof config.enabled !== 'boolean' || typeof config.runWhenIdle !== 'boolean') throw new Error('Invalid manager enabled/runWhenIdle');
+  if (typeof config.enabled !== 'boolean' || typeof config.runWhenIdle !== 'boolean' || typeof config.runWhenUrgent !== 'boolean') throw new Error('Invalid manager enabled/runWhenIdle/runWhenUrgent');
   if (!isAgent(config.agent) || !Array.isArray(config.agentArgs) || !config.agentArgs.every(arg => typeof arg === 'string')) throw new Error('Invalid manager agent/agentArgs');
   if (typeof config.instructions !== 'string') throw new Error('manager.instructions must be a string');
   for (const key of ['intervalSeconds', 'minIntervalSeconds', 'timeoutSeconds', 'maxRunsPerDay'] as const) {
@@ -44,14 +47,51 @@ export function managerConfig(input: unknown): ManagerConfig {
   return config;
 }
 
-export function managerDue(config: ManagerConfig, state: ManagerState | undefined, now: number, idle: boolean): boolean {
+export function managerDue(config: ManagerConfig, state: ManagerState | undefined, now: number, idle: boolean, urgent = false): boolean {
   if (!config.enabled) return false;
   const day = new Date(now).toISOString().slice(0, 10);
   if (state?.day === day && state.runs >= config.maxRunsPerDay) return false;
   if (!state) return true;
   const elapsed = now - Math.max(state.lastStartedAt, state.lastFinishedAt ?? 0);
   return elapsed >= config.intervalSeconds * 1000 ||
-    (idle && config.runWhenIdle && elapsed >= config.minIntervalSeconds * 1000);
+    (((idle && config.runWhenIdle) || (urgent && config.runWhenUrgent)) && elapsed >= config.minIntervalSeconds * 1000);
+}
+
+/** An open issue updated since the last PM run, as seen by the urgency check. */
+export interface UrgencyIssue {
+  number: number;
+  body: string | null;
+  labels: { name: string }[];
+  milestone: string | null;
+  /** Latest time (ms) a collaborator created the issue, edited its body, or commented; undefined if none. */
+  trustedActivityAt: number | undefined;
+  /** Has an active claim from a collaborator. */
+  claimed: boolean;
+}
+
+export const inboxLabel = 'owner-inbox';
+
+/** Cheap filter before fetching comments: only these issues can make PM urgent. */
+export function urgencyCandidate(item: Pick<UrgencyIssue, 'body' | 'labels' | 'milestone'>, milestones: string[] | undefined): boolean {
+  if (hasLabel(item, inboxLabel)) return true;
+  if (milestones && item.milestone !== null && !milestones.includes(item.milestone)) return false;
+  if (!item.labels.some(label => label.name.startsWith('status:'))) return true;
+  return blockedReasons(item.body).length > 0 && !hasLabel(item, 'needs-approval') && !hasLabel(item, 'owner-task');
+}
+
+/**
+ * Reasons to run PM before its normal interval (#610). Only collaborator activity after `since`
+ * (the last PM completion) counts, so outside comments and issues PM already saw do not trigger it.
+ */
+export function managerUrgency(issues: UrgencyIssue[], since: number, milestones: string[] | undefined): string[] {
+  const reasons: string[] = [];
+  for (const item of issues) {
+    if (item.trustedActivityAt === undefined || item.trustedActivityAt <= since || !urgencyCandidate(item, milestones)) continue;
+    if (hasLabel(item, inboxLabel)) reasons.push(`#${item.number} 判断の受付に所有者の更新`);
+    else if (!item.labels.some(label => label.name.startsWith('status:'))) reasons.push(`#${item.number} status 未設定`);
+    else if (!item.claimed) reasons.push(`#${item.number} PM 判断待ち（Blocked: ${blockedReasons(item.body)[0]!.slice(0, 60)}）`);
+  }
+  return reasons;
 }
 
 export function managerPrompt(repo: string, base: string, milestone: string | undefined, instructions: string, previousReport: string): string {
