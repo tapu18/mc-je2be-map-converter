@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, type InitialStateIssue, type NbtTag } from "@je2be/core";
+import { displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, type InitialStateIssue, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, isJapanese, renderMarkdownReport, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -25,6 +25,8 @@ const sources: [WarningArea, string[]][] = [
   ["chain", literals(source("./command-rewrite.ts"), /reason: "([^"]+)"/g)],
   ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。npm run setup:grammars で対象版を生成する",
     "unsupported entity NBT: writing entity NBT (data merge entity) is not supported", "unsupported runtime command: scoreboard: unsupported score form"]],
+  ["command_block", literals(source("../../core/src/features/entity/rewrite.ts"), /unsupported\("([^"]+)"\)/g)],
+  ["command_block", ["text_display", "item_display", "block_display"].flatMap(type => displayWarnings(`minecraft:${type}`))],
   ["command_block", ["DataVersion 不明 の文法がない。npm run setup:grammars で対象版を生成する", "BE にチームはない（team=）", "26.2 → 26.3: x"]],
   ["score", literals(source("./convert.ts"), /reason: "([^"]+)"/g)],
   ["storage", ["Error: storage value is not a compound"]],
@@ -255,6 +257,38 @@ describe("エンティティの初期状態の理由（#665）", () => {
     expect(warnings).toHaveLength(all.length);
     for (const [i, w] of warnings.entries()) {
       expect(w).toMatchObject({ code: all[i]!.approximation ? "CMD_SUMMON_NBT_APPROXIMATED" : "CMD_SUMMON_NBT", severity: "caution" });
+    }
+  });
+});
+
+describe("表示エンティティの召喚の理由（#714）", () => {
+  const runtimeReason = "display summon uses runtime initialization";
+  const cases = ["text_display", "item_display", "block_display"].map(type => ({ type, issues: [...displayWarnings(`minecraft:${type}`, nbt.compound({ Tags: nbt.list("string", [nbt.string("a")]) })), runtimeReason] }));
+  const run = (status: "runtime" | "unsupported" | "none") => {
+    const commandBlocks = cases.map(({ type, issues }, i) => ({ dimension: "minecraft:overworld", pos: [i, -60, 0] as [number, number, number], java: `summon ${type} ~ ~ ~ {Tags:["a"]}`,
+      status: "unsupported" as const, issues: issues.map(message => ({ severity: "unsupported" as const, message })) }));
+    const chains = status === "none" ? [] : commandBlocks.map(b => ({ head: { dimension: b.dimension, pos: b.pos }, blocks: [b.pos], status, reason: "test" }));
+    return collectWarnings({ ...empty, commands: { ...report.commands!, commandBlocks, chains, hazards: [] } }).filter(w => w.area === "command_block");
+  };
+
+  it("4 種の英語の理由を日本語の警告コードに分類する", () => {
+    const warnings = run("runtime");
+    expect(warnings).toHaveLength(cases.flatMap(c => c.issues).length);
+    for (const w of warnings) {
+      expect(w.code, w.detail).not.toBe("UNCLASSIFIED");
+      expect(isJapanese(w.message)).toBe(true);
+    }
+    expect(new Set(warnings.map(w => w.code))).toEqual(new Set(["CMD_DISPLAY_RUNTIME", "CMD_DISPLAY_APPROXIMATED", "CMD_DISPLAY_TEXT_APPROXIMATED", "CMD_DISPLAY_MODEL"]));
+    expect(warnings.filter(w => w.code === "CMD_DISPLAY_TEXT_APPROXIMATED").map(w => w.what)).toEqual(['summon text_display ~ ~ ~ {Tags:["a"]}']);
+    expect(warnings.filter(w => w.code === "CMD_DISPLAY_MODEL").map(w => w.what)).toEqual(['summon item_display ~ ~ ~ {Tags:["a"]}', 'summon block_display ~ ~ ~ {Tags:["a"]}']);
+  });
+
+  it.each(["runtime", "unsupported", "none"] as const)("チェーンが %s でも見た目の近似は注意、ランタイム初期化はランタイムなら情報・それ以外は要対応", status => {
+    const warnings = run(status);
+    expect(warnings.every(w => w.code !== "UNCLASSIFIED")).toBe(true);
+    for (const w of warnings) {
+      if (w.code === "CMD_DISPLAY_RUNTIME") expect(w).toMatchObject({ severity: status === "runtime" ? "info" : "action", remedy: status === "runtime" ? "不要" : expect.stringContaining("ランタイム") });
+      else expect(w.severity, w.code).toBe("caution");
     }
   });
 });
