@@ -140,6 +140,10 @@ const RULES: Record<WarningArea, Rule[]> = {
   entity: [
     { code: "ENTITY_PASSENGER", pattern: /^乗客の再配置は未対応$/, message: "乗り物に乗ったエンティティは再配置しない" },
     { code: "ENTITY_DIMENSION", pattern: /^カスタムディメンション/, message: "カスタムディメンションのエンティティは再配置しない" },
+    { code: "ENTITY_DISPLAY_UNREADABLE", pattern: /^表示エンティティの NBT/, message: "表示エンティティの保存値を読み取れない、または大きすぎるため再配置しない" },
+    { code: "ENTITY_DISPLAY_APPEARANCE", pattern: /^表示エンティティの見た目/, message: "表示エンティティは位置・タグ・NBT を保持するが、見た目は近似（text_display）するか表示しない（item_display・block_display）" },
+    { code: "ENTITY_DISPLAY_FIELD", pattern: /^表示エンティティでは保存値の復元は未対応$/, message: "表示エンティティのこの保存値は再現しない" },
+    { code: "ENTITY_DISPLAY_ITEM", pattern: /^1\.20\.5 より前のアイテム NBT/, message: "表示エンティティの旧形式のアイテムを components に変換しない" },
     { code: "ENTITY_JAVA_ONLY", pattern: /^Java 専用/, message: "Java 専用のエンティティで、BE に同じものがない" },
     { code: "ENTITY_SPECIAL_TYPE", pattern: /^種類専用の再配置が必要$/, message: "この種類は専用の再配置が必要で、まだ再配置しない" },
     { code: "ENTITY_NO_POSITION", pattern: /^位置を読み取れない$/, message: "保存データから位置を読み取れない" },

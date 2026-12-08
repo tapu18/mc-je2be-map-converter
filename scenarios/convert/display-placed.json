@@ -1,0 +1,215 @@
+{
+  "description": "#640: Java ワールドに保存した表示3種を変換し、位置・回転・UUID・タグ・仮想 NBT・UUID スコアを再起動の前後で data get と Java 正解で照合する（26.2 までの保存形式 block_state {Name, Properties} は placed-entities.test.ts）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add ok dummy",
+    "scoreboard objectives add points dummy",
+    "summon text_display 8.5 -50 8.25 {Tags:[\"placed\",\"text_placed\"],UUID:[I;640,1,2,3],Rotation:[90f,10f],text:{text:\"Placed\",color:\"gold\"},billboard:\"center\",background:1073807104,see_through:1b,transformation:{translation:[0f,0.5f,0f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon item_display 12.5 -50 8.5 {Tags:[\"placed\",\"item_placed\"],UUID:[I;640,1,2,4],item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:custom_data\":{probe:7s}}},item_display:\"head\",view_range:2f}",
+    "summon block_display 16 -50 8 {Tags:[\"placed\",\"block_placed\"],UUID:[I;640,1,2,5],Rotation:[-45f,0f],block_state:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}},brightness:{block:15,sky:7}}",
+    "scoreboard players set @e[tag=text_placed,limit=1] points 7",
+    "scoreboard players set @e[tag=item_placed,limit=1] points -3",
+    "scoreboard players set @e[tag=block_placed,limit=1] points 12"
+  ],
+  "actions": [
+    {
+      "run": "data modify storage probe:placed before.text.Pos set from entity @e[type=text_display,tag=text_placed,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:placed before.text.Rotation set from entity @e[type=text_display,tag=text_placed,limit=1] Rotation"
+    },
+    {
+      "run": "data modify storage probe:placed before.text.UUID set from entity @e[type=text_display,tag=text_placed,limit=1] UUID"
+    },
+    {
+      "run": "data modify storage probe:placed before.text.Tags set from entity @e[type=text_display,tag=text_placed,limit=1] Tags"
+    },
+    {
+      "run": "data modify storage probe:placed before.text.text set from entity @e[type=text_display,tag=text_placed,limit=1] text"
+    },
+    {
+      "run": "data modify storage probe:placed before.text.billboard set from entity @e[type=text_display,tag=text_placed,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:placed before.text.background set from entity @e[type=text_display,tag=text_placed,limit=1] background"
+    },
+    {
+      "run": "data modify storage probe:placed before.text.see_through set from entity @e[type=text_display,tag=text_placed,limit=1] see_through"
+    },
+    {
+      "run": "data modify storage probe:placed before.text.transformation set from entity @e[type=text_display,tag=text_placed,limit=1] transformation"
+    },
+    {
+      "run": "execute store result storage probe:placed before.text.score int 1 run scoreboard players get @e[type=text_display,tag=text_placed,limit=1] points"
+    },
+    {
+      "run": "execute store result score before_text_count ok if entity @e[type=text_display,tag=placed]"
+    },
+    {
+      "run": "data modify storage probe:placed before.item.Pos set from entity @e[type=item_display,tag=item_placed,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:placed before.item.Rotation set from entity @e[type=item_display,tag=item_placed,limit=1] Rotation"
+    },
+    {
+      "run": "data modify storage probe:placed before.item.UUID set from entity @e[type=item_display,tag=item_placed,limit=1] UUID"
+    },
+    {
+      "run": "data modify storage probe:placed before.item.Tags set from entity @e[type=item_display,tag=item_placed,limit=1] Tags"
+    },
+    {
+      "run": "data modify storage probe:placed before.item.item set from entity @e[type=item_display,tag=item_placed,limit=1] item"
+    },
+    {
+      "run": "data modify storage probe:placed before.item.item_display set from entity @e[type=item_display,tag=item_placed,limit=1] item_display"
+    },
+    {
+      "run": "data modify storage probe:placed before.item.view_range set from entity @e[type=item_display,tag=item_placed,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:placed before.item.transformation set from entity @e[type=item_display,tag=item_placed,limit=1] transformation"
+    },
+    {
+      "run": "execute store result storage probe:placed before.item.score int 1 run scoreboard players get @e[type=item_display,tag=item_placed,limit=1] points"
+    },
+    {
+      "run": "execute store result score before_item_count ok if entity @e[type=item_display,tag=placed]"
+    },
+    {
+      "run": "data modify storage probe:placed before.block.Pos set from entity @e[type=block_display,tag=block_placed,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:placed before.block.Rotation set from entity @e[type=block_display,tag=block_placed,limit=1] Rotation"
+    },
+    {
+      "run": "data modify storage probe:placed before.block.UUID set from entity @e[type=block_display,tag=block_placed,limit=1] UUID"
+    },
+    {
+      "run": "data modify storage probe:placed before.block.Tags set from entity @e[type=block_display,tag=block_placed,limit=1] Tags"
+    },
+    {
+      "run": "data modify storage probe:placed before.block.block_state set from entity @e[type=block_display,tag=block_placed,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:placed before.block.brightness set from entity @e[type=block_display,tag=block_placed,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:placed before.block.transformation set from entity @e[type=block_display,tag=block_placed,limit=1] transformation"
+    },
+    {
+      "run": "execute store result storage probe:placed before.block.score int 1 run scoreboard players get @e[type=block_display,tag=block_placed,limit=1] points"
+    },
+    {
+      "run": "execute store result score before_block_count ok if entity @e[type=block_display,tag=placed]"
+    },
+    {
+      "restart": true
+    },
+    {
+      "run": "data modify storage probe:placed after.text.Pos set from entity @e[type=text_display,tag=text_placed,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:placed after.text.Rotation set from entity @e[type=text_display,tag=text_placed,limit=1] Rotation"
+    },
+    {
+      "run": "data modify storage probe:placed after.text.UUID set from entity @e[type=text_display,tag=text_placed,limit=1] UUID"
+    },
+    {
+      "run": "data modify storage probe:placed after.text.Tags set from entity @e[type=text_display,tag=text_placed,limit=1] Tags"
+    },
+    {
+      "run": "data modify storage probe:placed after.text.text set from entity @e[type=text_display,tag=text_placed,limit=1] text"
+    },
+    {
+      "run": "data modify storage probe:placed after.text.billboard set from entity @e[type=text_display,tag=text_placed,limit=1] billboard"
+    },
+    {
+      "run": "data modify storage probe:placed after.text.background set from entity @e[type=text_display,tag=text_placed,limit=1] background"
+    },
+    {
+      "run": "data modify storage probe:placed after.text.see_through set from entity @e[type=text_display,tag=text_placed,limit=1] see_through"
+    },
+    {
+      "run": "data modify storage probe:placed after.text.transformation set from entity @e[type=text_display,tag=text_placed,limit=1] transformation"
+    },
+    {
+      "run": "execute store result storage probe:placed after.text.score int 1 run scoreboard players get @e[type=text_display,tag=text_placed,limit=1] points"
+    },
+    {
+      "run": "execute store result score after_text_count ok if entity @e[type=text_display,tag=placed]"
+    },
+    {
+      "run": "data modify storage probe:placed after.item.Pos set from entity @e[type=item_display,tag=item_placed,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:placed after.item.Rotation set from entity @e[type=item_display,tag=item_placed,limit=1] Rotation"
+    },
+    {
+      "run": "data modify storage probe:placed after.item.UUID set from entity @e[type=item_display,tag=item_placed,limit=1] UUID"
+    },
+    {
+      "run": "data modify storage probe:placed after.item.Tags set from entity @e[type=item_display,tag=item_placed,limit=1] Tags"
+    },
+    {
+      "run": "data modify storage probe:placed after.item.item set from entity @e[type=item_display,tag=item_placed,limit=1] item"
+    },
+    {
+      "run": "data modify storage probe:placed after.item.item_display set from entity @e[type=item_display,tag=item_placed,limit=1] item_display"
+    },
+    {
+      "run": "data modify storage probe:placed after.item.view_range set from entity @e[type=item_display,tag=item_placed,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage probe:placed after.item.transformation set from entity @e[type=item_display,tag=item_placed,limit=1] transformation"
+    },
+    {
+      "run": "execute store result storage probe:placed after.item.score int 1 run scoreboard players get @e[type=item_display,tag=item_placed,limit=1] points"
+    },
+    {
+      "run": "execute store result score after_item_count ok if entity @e[type=item_display,tag=placed]"
+    },
+    {
+      "run": "data modify storage probe:placed after.block.Pos set from entity @e[type=block_display,tag=block_placed,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:placed after.block.Rotation set from entity @e[type=block_display,tag=block_placed,limit=1] Rotation"
+    },
+    {
+      "run": "data modify storage probe:placed after.block.UUID set from entity @e[type=block_display,tag=block_placed,limit=1] UUID"
+    },
+    {
+      "run": "data modify storage probe:placed after.block.Tags set from entity @e[type=block_display,tag=block_placed,limit=1] Tags"
+    },
+    {
+      "run": "data modify storage probe:placed after.block.block_state set from entity @e[type=block_display,tag=block_placed,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage probe:placed after.block.brightness set from entity @e[type=block_display,tag=block_placed,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage probe:placed after.block.transformation set from entity @e[type=block_display,tag=block_placed,limit=1] transformation"
+    },
+    {
+      "run": "execute store result storage probe:placed after.block.score int 1 run scoreboard players get @e[type=block_display,tag=block_placed,limit=1] points"
+    },
+    {
+      "run": "execute store result score after_block_count ok if entity @e[type=block_display,tag=placed]"
+    }
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "storage": [
+      "probe:placed"
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "storage.probe:placed"
+  ]
+}

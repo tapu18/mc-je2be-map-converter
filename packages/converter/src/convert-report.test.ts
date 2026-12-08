@@ -19,7 +19,8 @@ const sources: [WarningArea, string[]][] = [
   ["datapack", ["unavailable", "ambiguous", "1.20.4 → 1.20.5: 旧アイテム tag を変換できない"]],
   ["entity", literals(source("./placed-entities.ts"), /skip\("([^"]+)"\)/g)],
   ["entity", literals(source("./placed-entities.ts"), /omit\([^,]+, [`"]([^`"]+)[`"]\)/g)],
-  ["entity", ["テキストのセレクタ: x", "score の対象のセレクタ: x"]],
+  ["entity", ["テキストのセレクタ: x", "score の対象のセレクタ: x", "表示エンティティの NBT を読み取れない: x"]],
+  ["entity", literals(source("./placed-entities.ts"), /"((?:表示エンティティ|1\.20\.5 より前)[^"]*)"/g)],
   ["chain", literals(source("./command-chains.ts"), /(?:return |reason: |skip\()[`"]([^`"]+)[`"]/g)],
   ["chain", literals(source("./command-rewrite.ts"), /reason: "([^"]+)"/g)],
   ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。npm run setup:grammars で対象版を生成する",
@@ -38,7 +39,8 @@ describe("警告コード", () => {
 
   it("理由を出す箇所を読み取れている", () => {
     for (const [area, reasons] of sources) expect(reasons.length, area).toBeGreaterThan(0);
-    expect(sources.find(([area]) => area === "entity")![1]).toContain("Java 専用。代替エンティティの移植対象");
+    expect(sources.find(([area]) => area === "entity")![1]).toContain("乗客の再配置は未対応");
+    expect(sources.flat(2).filter(reason => reason.startsWith("表示エンティティ"))).toHaveLength(5);
   });
 
   it("ランタイムが実行できない関数の行は、行ごとの警告として Markdown と JSON に出る (#624)", () => {
