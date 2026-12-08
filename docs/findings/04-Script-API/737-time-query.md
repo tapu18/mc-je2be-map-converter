@@ -1,0 +1,6 @@
+## time query の store 結果（#737）
+
+- BDS 1.26.66.1 で、ランタイムが `time query gametime` を BE に委譲していたとき、`execute store result score|storage ... run time query gametime` の値は tick を進めても `1` だった（#557 の BDS 照合）。委譲の結果は Script API の `runCommand` が返す `successCount` だけである（`packages/runtime-host/src/native.ts` の `executeNative`）。
+- 修正後（#737）は、ランタイムが `time query gametime` を自身の論理 tick（`schedule` と同じ時計、`ScheduleState.tick`）で答える。論理 tick は schedule の状態と一緒に保存され、再起動後に続きから進む。[schedule-restart](../../../scenarios/datapack/schedule-restart.json) を BDS で実行し、保存・再起動をまたいでも `#elapsed`（`#fire - #start`）が Java の記録と同じ 100 になった（`JE2BE_SCENARIO_IDS='["datapack/schedule-restart"]'` での `scenarios.servers.test.ts`、knownDiffs なし）。値の起点は変換したワールドで 0 であり、Java のゲーム内時刻そのものではない。
+- Java 26.1 より前の文法の `time query daytime` と `time query day` は、ホストの `world.getTimeOfDay()` と `world.getDay()`（`@minecraft/server` 2.11.0）で答える。BDS で `world.setAbsoluteTime(5 * 24000 + 13000)` の後に 13000 と 5 を返した（[time-query.servers.test.ts](../../../packages/runtime-host/src/time-query.servers.test.ts)、3 回とも成功）。
+- Java 26.3 の文法では `time query daytime` は `minecraft:timeline` の引数として解釈され、リテラルの `daytime` ではない（`servers/reports-26.3/reports/commands.json`）。`time query time` と `time query <timeline>` はこの修正の対象外で、BE への委譲のまま（#829）。

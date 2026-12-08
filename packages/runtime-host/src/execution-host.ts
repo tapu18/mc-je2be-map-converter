@@ -149,6 +149,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       if (!result.ok) return {success: false, error: result.error.message};
       return result.value ? {success: true, result: 1} : {success: false, error: "Bedrock did not kill the entity"};
     },
+    worldTime: () => ({timeOfDay: world.getTimeOfDay(), day: world.getDay()}),
     // Java lists @e in the order entities joined the world; getEntities() does not (#736).
     entities: () => dimensions.flatMap(dimension => sortBySpawnOrder(world.getDimension(dimension).getEntities()
       .map(entity => runtimeEntity(entity, dimension)), entity => entity.id)),
