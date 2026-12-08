@@ -51,9 +51,10 @@ const undelegated = "particle minecraft:flame ~ ~ ~";
 const stored = `execute store success score #stored clock run ${undelegated}`;
 
 /** Run load, then start the tick loop on a scheduler the test advances by hand. */
-function start(functions: Record<string, string[]>, options: SessionOptions = {failUndelegated: true}) {
+function start(functions: Record<string, string[]>, options: SessionOptions = {failUndelegated: true}, tags: Record<string, string[]> = {}, now?: () => number) {
   const state = new RuntimeState();
   for (const [id, lines] of Object.entries(functions)) state.functions.set(id, lines.map(parse));
+  for (const [id, names] of Object.entries(tags)) state.functionTags.set(id, names);
   for (const tag of ["load", "tick"]) if (state.functions.has(`test:${tag}`)) state.functionTags.set(`minecraft:${tag}`, [`test:${tag}`]);
   state.scores.addObjective("clock");
   fake.objectives.set("clock", new Objective("clock"));
@@ -63,7 +64,7 @@ function start(functions: Record<string, string[]>, options: SessionOptions = {f
   let callback: (() => void) | undefined;
   const scheduler: Scheduler = {runInterval: run => { callback = run; return 7; }, clearRun: vi.fn(() => { callback = undefined; })};
   runFunctionTag(runtime, "minecraft:load");
-  startTicking(runtime, () => {}, scheduler, warn);
+  startTicking(runtime, () => {}, scheduler, warn, now);
   const tick = (count: number) => { for (let i = 0; i < count; i++) callback?.(); };
   const score = (holder: string) => fake.objectives.get("clock")!.scores.get(holder);
   return {runtime, scheduler, warnings, tick, score, running: () => callback !== undefined};
@@ -176,6 +177,23 @@ it("still stops the tick loop when a budget is exceeded", () => {
   expect(warnings.at(-1)).toMatch(/^\[je2be\] tick stopped: .*depth budget exceeded/);
 });
 
+
+it.each([
+  ["depth", {"test:tick": ["scoreboard players add #before clock 1", "function test:loop"], "test:loop": ["function test:loop"]}, {},
+    "depth budget exceeded at test:loop line 1 (function test:loop): 1 branches, 131 instructions, depth 129"],
+  ["branch", {"test:tick": ["function #test:many"], "test:noop": []}, {"test:many": Array<string>(10001).fill("test:noop")},
+    "branch budget exceeded at test:tick line 1 (function #test:many): 10001 branches, 2 instructions, depth 1"],
+  ["instruction", {"test:tick": ["function #test:many"], "test:wide": Array<string>(1000).fill("scoreboard players add #wide clock 1")},
+    {"test:many": Array<string>(101).fill("test:wide")},
+    "instruction budget exceeded at test:wide line 999 (scoreboard players add #wide clock 1): 101 branches, 100001 instructions, depth 2"],
+] as const)("names the function line, counts and tick time when the %s budget stops the loop (#681)", (_, functions, tags, detail) => {
+  let time = 1000;
+  const {runtime, warnings, tick, running} = start({...functions}, undefined, {...tags}, () => (time += 25));
+  tick(1);
+  expect(running()).toBe(false);
+  expect(runtime.isConsistent).toBe(false);
+  expect(warnings).toEqual([`[je2be] tick stopped: Error: function #minecraft:tick: ${detail} (tick ran 25 ms)`]);
+});
 
 it("rewrites concrete native lines and diagnoses unsupported terminals without stopping the function", () => {
   const {warnings, tick, score} = start({"test:tick": [

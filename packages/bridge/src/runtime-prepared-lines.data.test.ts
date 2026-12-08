@@ -65,7 +65,8 @@ it("keeps budgets, returns and per-line results for lines evaluated without a fr
   const call = parse("function test:f");
   expect(executeCommand(state, call)).toEqual({success: true, result: 2});
   expect(executeCommand(state, call)).toEqual({success: true, result: 4});
-  expect(executeCommand(state, call, {instructions: 3, depth: 128, branches: 10000})).toEqual({success: false, error: "instruction budget exceeded"});
+  expect(executeCommand(state, call, {instructions: 3, depth: 128, branches: 10000})).toEqual({success: false, error: "instruction budget exceeded",
+    budget: {limit: "instructions", origin: {function: "test:f", line: 3}, source: "return run scoreboard players get #a t", instructions: 4, branches: 0, depth: 1}});
   // The two lines run before the budget stopped the third keep their effects, as before.
   expect(state.scores.get("#a", "t")).toBe(6);
   expect(executeCommand(state, parse("scoreboard players add #a t 1"))).toEqual({success: true, result: 7});

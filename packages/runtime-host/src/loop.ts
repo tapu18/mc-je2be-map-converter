@@ -1,4 +1,4 @@
-import { scheduledFunctionCalls, type CommandIR } from "@je2be/core/host";
+import { describeBudget, scheduledFunctionCalls, type CommandIR } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import { runAdvancementTick } from "./advancement-triggers.ts";
 
@@ -18,9 +18,11 @@ export function executeOrThrow(runtime: RuntimeSession, ir: CommandIR): void {
   if (result.status !== "executed" || !result.projection.ok || "status" in result.core) {
     throw Error(`${ir.source}: ${JSON.stringify(result)}`);
   }
-  if (!result.core.success && (result.core.error.startsWith("unsupported") || result.core.error.endsWith("budget exceeded"))) {
-    throw Error(`${ir.source}: ${result.core.error}`);
+  if (!result.core.success && "budget" in result.core) {
+    // Name the function line, the counts and the line that stopped it (#681).
+    throw Error(`${ir.source}: ${result.core.error} at ${describeBudget(result.core.budget)}`);
   }
+  if (!result.core.success && result.core.error.startsWith("unsupported")) throw Error(`${ir.source}: ${result.core.error}`);
 }
 
 /** Run `function #<id>` when the tag exists. */
@@ -47,16 +49,20 @@ export function runTick(runtime: RuntimeSession): void {
   } finally { runtime.endTick(); }
 }
 
-/** Run every tick until a tick throws, then halt the session and stop the interval. */
-export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void): number {
+/** Run every tick until a tick throws, then halt the session and stop the interval.
+ * The warning gives the milliseconds the stopping tick had run, so a budget stop shows how long its work took (#681).
+ */
+export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void, now: () => number = Date.now): number {
   const interval = scheduler.runInterval(() => {
+    const start = now();
     try {
       runTick(runtime);
       commit();
     } catch (error) {
+      const elapsed = now() - start;
       runtime.halt();
       scheduler.clearRun(interval);
-      warn("[je2be] tick stopped: " + error);
+      warn(`[je2be] tick stopped: ${error} (tick ran ${elapsed} ms)`);
     }
   }, 1);
   return interval;
