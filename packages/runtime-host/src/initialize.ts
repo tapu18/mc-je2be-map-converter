@@ -14,9 +14,9 @@ export async function initialize(objectives: ObjectiveData, entities: PlacedEnti
     const initial = new RuntimeState();
     for (const [id, scores, criterion, enabled, display] of objectives) {
       initial.scores.addObjective(id, criterion ?? undefined, display?.displayName);
-      for (const slot of display?.slots ?? []) initial.scores.displaySlots.set(slot, id);
-      for (const [holder, name] of display?.playerNames ?? []) initial.scores.playerNames.get(id)!.set(holder, name);
-      for (const holder of enabled ?? []) initial.scores.triggers.get(id)?.add(holder);
+      for (const slot of display?.slots ?? []) initial.scores.setDisplaySlot(slot, id);
+      for (const [holder, name] of display?.playerNames ?? []) initial.scores.setPlayerName(holder, id, name);
+      for (const holder of enabled ?? []) initial.scores.setTriggerEnabled(holder, id, true);
       for (const [holder, score] of scores) if (!initial.scores.set(holder, id, score)) throw Error(`invalid initial score ${id}/${holder}`);
     }
     for (const entry of storage) initial.storage.values.set(entry.id, deserializeStorage(entry.chunks.join("")));

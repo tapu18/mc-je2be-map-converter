@@ -113,6 +113,8 @@ Node のフェイクホストでは Java の正解データ（#96）と意味論
 
 変換器の storage 初期データは初期化パックの `scripts/storage.js` に `storage` 配列として収める。各要素は `id`（名前空間付きキー）と順序付き `chunks` を持ち、連結すると `schemaVersion: 1` の JSON になる。値は IR と同じ型付き符号化であり、`deserializeStorage` で compound に復号する。各片は UTF-8 で 32,767 バイト以下。読み取り・符号化の失敗は変換レポートの `storage.errors` に記録する。起動時に確定済み状態がなければ取り込んで確定し、以後は確定状態を復元する。管理対象 objective の fake-player スコアは BE 側の変更も取り込み、storage と共に tick 境界で同じ世代として確定する（#303）。
 
+確定の省略（#573）：`Scoreboard` の各 Map は読み取り専用の view で、書き込みはメソッドに限る。メソッドは objective ごとに変更の印を付ける（`takeChanged`）。`StorageState` は `get`・`writable` で渡した ID に印を付ける（読み取りも含む）。値の置き換え・削除は compound の同一性で見るため、保存中の compound をその場で変えるコードは `get` か `writable` から取り出す。`commitState` は状態ごとに、最後に成功した確定の索引と各単位の直列化結果をメモリに持つ。同じ `Properties` オブジェクトで、保存された marker が保持と一致するときだけそれを信用する。そのとき印のない objective・storage は直列化も読み戻しもしない。印のある単位と、advancement・schedule は直列化し、メモリ上の結果と比べて変わったものだけ書く。marker の不一致（別の状態の確定、消去）、`restoreState` 直後、失敗した確定の次は、従来どおり全単位を読み戻して比べる。そのため、稼働中に外部から確定済みの片を消しても、その単位を次に読み戻すまで（多くは再起動時の復元まで）気付かない。#200 では次の tick の確定で止まっていた。再起動時は従来どおり `[je2be] initialization failed` で止まる（`restart.servers.test.ts`）。保存形式は変えていない。BDS の実測は `docs/findings/08-性能/573-state-commit-cache.md`。
+
 ## predicate（#414）
 
 `data/<namespace>/predicate(s)/` は有効パック順に読み、任意の `predicates` 辞書として既存の datapacks データに含める。同じ ID は後のパックで置き換える。定義は中核の判定木へ変換し、NBT の条件は SNBT 文字列のまま保存する。再読込時に定義を更新し、プレイヤー状態として永続化する対象には含めない。

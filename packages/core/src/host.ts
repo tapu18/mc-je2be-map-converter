@@ -41,4 +41,5 @@ export type { CommandResult, ExecutionResult } from "./runtime/index.ts";
 export { equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "./runtime/nbt-mutation.ts";
 export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";
 export { eventCriterion } from "./runtime/scores.ts";
+export { scoreboardView } from "./runtime/scoreboard-view.ts";
 export type { EventCriterion } from "./runtime/scores.ts";
