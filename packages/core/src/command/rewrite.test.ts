@@ -21,10 +21,22 @@ describe("selector rewrite", () => {
     expect(sel("@e[type=minecraft:armor_stand,distance=..3,limit=1,sort=nearest,tag=a]")).toEqual({ ok: true, value: "@e[type=armor_stand,r=3,tag=a,c=1]", warnings: [] });
     expect(sel("@e[distance=2..5.5,sort=furthest,limit=2]")).toMatchObject({ value: "@e[rm=2,r=5.5,c=-2]" });
     expect(sel("@a[level=3..,gamemode=!creative,x_rotation=-10..10,y_rotation=..90]")).toMatchObject({ value: "@a[lm=3,m=!creative,rxm=-10,rx=10,ry=90]" });
-    expect(sel("@a[x=1,y=2,z=3,dx=4,dy=0,dz=5,scores={t=1..,u=..-1,v=3}]")).toMatchObject({ value: "@a[x=1,y=2,z=3,dx=4,dy=0,dz=5,scores={t=1..,u=..-1,v=3}]" });
+    expect(sel("@a[x=1,y=2,z=3,dx=4,dy=0,dz=5,scores={t=1..,u=..-1,v=3}]")).toMatchObject({ value: "@a[scores={t=1..,u=..-1,v=3},x=1.01,dx=3.98,y=1.99,dy=0,z=3.01,dz=4.98]", warnings: [] });
     expect(sel('@e[name="a b",tag=!x,type=!minecraft:pig]')).toMatchObject({ value: '@e[name="a b",tag=!x,type=!pig]' });
     expect(sel("@n[tag=t]")).toMatchObject({ value: "@e[tag=t,c=1]", warnings: [] });
     expect(sel("@s")).toMatchObject({ value: "@s" });
+  });
+
+  it("shrinks dx/dy/dz boxes so BE does not select entities that only touch a face (#580)", () => {
+    // Java: [o+min(d,0), o+max(d,0)+1] per axis, strict overlap. BE: same box, but touching counts.
+    expect(sel("@e[x=10,y=-60,z=5,dx=2,dy=1,dz=-3]")).toEqual({ ok: true, value: "@e[x=10.01,dx=1.98,y=-59.99,dy=0.98,z=2.01,dz=2.98]", warnings: [] });
+    expect(sel("@e[x=10.5,y=64,z=5,dx=-1.5,dy=0,dz=1]")).toMatchObject({ value: "@e[x=9.01,dx=1.48,y=63.99,dy=0,z=5.01,dz=0.98]", warnings: [] });
+    // 省略した軸は幅 1。起点がなければ実行位置から相対でずらす。
+    expect(sel("@a[dy=2]")).toMatchObject({ value: "@a[dx=0,y=~0.01,dy=1.98,dz=0]", warnings: [expect.stringContaining("x・z 軸")] });
+    expect(sel("@a[x=3,dx=0]")).toMatchObject({ value: "@a[x=3,dx=0,y=~-0.01,dy=0,dz=0]", warnings: [expect.stringContaining("x・z 軸")] });
+    expect(sel("@a[x=3,y=4,z=5,dx=0,dy=0,dz=1]")).toMatchObject({ warnings: [expect.stringContaining("幅 1 の x 軸")] });
+    expect(sel("@a[x=3,y=4,z=5,dx=2,distance=..4]")).toMatchObject({ value: "@a[r=4,x=3,y=4,z=5,dx=2]", warnings: [expect.stringContaining("distance")] });
+    expect(sel("@a[x=3,y=4,z=5,distance=..4]")).toMatchObject({ value: "@a[r=4,x=3,y=4,z=5]", warnings: [] });
   });
 
   it("warns when the choice or order can change, and refuses what BE cannot select", () => {

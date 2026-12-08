@@ -71,6 +71,45 @@ const quoteIfNeeded = (s: string): string => (/^[A-Za-z0-9_.+-]+$/.test(s) ? s :
 
 export type SelectorRewrite = { ok: true; value: string; warnings: string[] } | { ok: false; message: string };
 
+type VolumeKey = "x" | "y" | "z" | "dx" | "dy" | "dz";
+/** BE が浮動小数で丸めても消えない程度に小さい、選択箱を縮める幅（#580） */
+export const VOLUME_EPSILON = 0.01;
+const fixed = (n: number): string => num(Number(n.toFixed(6)) || 0);
+
+/**
+ * dx・dy・dz の選択箱（#580）。両版とも当たり判定と軸ごとの [起点+min(d,0), 起点+max(d,0)+1] の重なりで選ぶが、
+ * Java は面に接するだけのエンティティを選ばず、BE は選ぶ（docs/findings/11-…/580-selector-volume-boundary.md）。
+ * 幅が 1 より大きい軸は両側を VOLUME_EPSILON ずつ縮める。BE の箱の幅は 1 未満にできないため、幅 1 の y 軸は
+ * 下へずらして床に立つエンティティ（上の面）だけを除き、幅 1 の x・z 軸は直せないので警告する。
+ * distance と併用すると起点をずらせないので変えずに警告する。
+ */
+function rewriteVolume(volume: Partial<Record<VolumeKey, number>>, distance: boolean): { args: string[]; warning?: string } {
+  const origin = (["x", "y", "z"] as const).filter(axis => volume[axis] !== undefined).map(axis => `${axis}=${num(volume[axis]!)}`);
+  if (volume.dx === undefined && volume.dy === undefined && volume.dz === undefined) return { args: origin };
+  const touch = "Java は選択箱（dx・dy・dz）の面に接するだけのエンティティを選ばないが、BE は選ぶ";
+  if (distance) {
+    return { args: [...origin, ...(["dx", "dy", "dz"] as const).filter(key => volume[key] !== undefined).map(key => `${key}=${num(volume[key]!)}`)], warning: `${touch}（distance と併用するため箱を縮めていない）` };
+  }
+  const args: string[] = [];
+  const unfixed: string[] = [];
+  for (const axis of ["x", "y", "z"] as const) {
+    const delta = volume[`d${axis}`] ?? 0;
+    const size = Math.abs(delta);
+    let shift = Math.min(delta, 0);
+    let bedrockSize = size;
+    if (size >= 2 * VOLUME_EPSILON) {
+      shift += VOLUME_EPSILON;
+      bedrockSize = size - 2 * VOLUME_EPSILON;
+    } else if (axis === "y") shift -= VOLUME_EPSILON;
+    else unfixed.push(axis);
+    const o = volume[axis];
+    if (o !== undefined) args.push(`${axis}=${fixed(o + shift)}`);
+    else if (shift !== 0) args.push(`${axis}=~${fixed(shift)}`);
+    args.push(`d${axis}=${fixed(bedrockSize)}`);
+  }
+  return { args, ...(unfixed.length ? { warning: `${touch}（幅 1 の ${unfixed.join("・")} 軸）` } : {}) };
+}
+
 /** Java のセレクタを BE の書き方にする */
 export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
   const out: string[] = [];
@@ -84,6 +123,7 @@ export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
     limit = 1;
     sort = "nearest";
   }
+  const volume: Partial<Record<VolumeKey, number>> = {};
   for (const a of sel.arguments) {
     const v = a.value;
     const not = a.negated ? "!" : "";
@@ -94,7 +134,7 @@ export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
         if (v.range.max !== undefined) out.push(`r=${num(v.range.max)}`);
         break;
       case "x": case "y": case "z": case "dx": case "dy": case "dz":
-        if (v.kind === "number") out.push(`${a.key}=${num(v.value)}`);
+        if (v.kind === "number") volume[a.key] = v.value;
         break;
       case "limit":
         if (v.kind === "number") limit = v.value;
@@ -146,6 +186,9 @@ export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
         return { ok: false, message: `未対応のセレクタ引数 '${a.key}'` };
     }
   }
+  const box = rewriteVolume(volume, sel.arguments.some(a => a.key === "distance"));
+  out.push(...box.args);
+  if (box.warning) warnings.push(box.warning);
   // 並べ方と数：BE の c は近い順（負なら遠い順）で選ぶ
   if (limit !== undefined) {
     if (sort === "furthest") out.push(`c=${-limit}`);

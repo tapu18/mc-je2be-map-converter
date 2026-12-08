@@ -237,6 +237,13 @@ function hazardWhere(h: ChainHazard): string {
 
 /** 召喚の NBT のキーの省略・近似。チェーンをランタイムで実行しても残る差なので注意として出す */
 const SUMMON_NBT_KEY = /^summon NBT (未対応|近似)キー:/;
+/** core の rewriteVolume の警告（#580） */
+const VOLUME_TOUCH = /^Java は選択箱（dx・dy・dz）の面に接するだけのエンティティを選ばないが、BE は選ぶ/;
+const VOLUME_TOUCH_RULE = {
+  code: "CMD_SELECTOR_VOLUME_TOUCH",
+  message: "範囲（dx・dy・dz）の選択箱の面にちょうど接するエンティティ（壁に押し付けたプレイヤーなど）を、BE では選ぶ。幅 1 の x・z 軸と distance との併用では、箱を縮めて Java に合わせられない",
+  remedy: "接するだけの位置で選ばれて困る場合は、Java 側で dx・dz を 1 以上にするか、境界を壁の面からずらす",
+};
 /** 表示エンティティの見た目の近似・未実装。召喚をランタイムで実行しても残る差なので注意として出す（#714） */
 const DISPLAY_APPEARANCE = /^display: /;
 
@@ -270,7 +277,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       const signRuntime = runtime && block.issues.some(entry => entry.message === "看板の文の配置にはランタイムが必要");
       for (const issue of block.issues) {
         const severity = SUMMON_NBT_KEY.test(issue.message) || DISPLAY_APPEARANCE.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
-        if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, { code: "CMD_REWRITE_CHANGED", message: "BE のコマンドに書き換えたが、意味や見た目が変わり得る" });
+        if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, VOLUME_TOUCH.test(issue.message) ? VOLUME_TOUCH_RULE : { code: "CMD_REWRITE_CHANGED", message: "BE のコマンドに書き換えたが、意味や見た目が変わり得る" });
         else add("command_block", severity, where, issue.message, block.java);
       }
     }
