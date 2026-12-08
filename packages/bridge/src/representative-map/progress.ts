@@ -118,8 +118,11 @@ function relay(index: number) {
         : `execute ${available} if score armed ${objective} matches 0 run function ${submit}`,
     };
   });
-  const sign = (pos: Vec3, lines: string[]) =>
-    `setblock ${at(pos)} minecraft:oak_sign[rotation=8]{front_text:{messages:${JSON.stringify(lines)}},is_waxed:1b}`;
+  const sign = (pos: Vec3, block: string, lines: string[]) =>
+    `setblock ${at(pos)} minecraft:${block}{front_text:{messages:${JSON.stringify(lines)}},is_waxed:1b}`;
+  // A standing sign on top of a button has no support and breaks into an item when the button is placed (#793).
+  // Hang each label on a block above the button's command block instead.
+  const labels = buttons.map(({ pos: [x, y, buttonZ], label }) => ({ pos: [x, y + 1, buttonZ] as Vec3, label }));
   const setup = [
     `fill 54 ${floor} ${z} 62 ${floor} ${z + 10} minecraft:smooth_stone`,
     `fill 54 ${walk} ${z} 54 ${walk + 1} ${z + 10} minecraft:polished_andesite`,
@@ -128,8 +131,11 @@ function relay(index: number) {
     `fill 59 ${walk} ${z + 10} 61 ${walk + 1} ${z + 10} minecraft:polished_andesite`,
     `fill ${at(gate)} ${at(top)} ${closed}`,
     lamp("light_gray_wool"),
-    sign([58, walk, z + 1], [name, "Send the number", "of side walls", "plus the gate."]),
-    ...buttons.map(({ pos: [x, y, buttonZ], label }) => sign([x, y + 1, buttonZ], [label, "", "", ""])),
+    sign([58, walk, z + 1], "oak_sign[rotation=8]", [name, "Send the number", "of side walls", "plus the gate."]),
+    ...labels.flatMap(({ pos: [x, y, labelZ], label }) => [
+      `setblock ${x} ${y} ${labelZ + 1} minecraft:smooth_stone`,
+      sign([x, y, labelZ], "oak_wall_sign[facing=north]", [label, "", "", ""]),
+    ]),
   ];
   const checkpoint = (id: string): Checkpoint => ({
     id: `relay-${index + 1}-${id}`,
@@ -170,7 +176,7 @@ function relay(index: number) {
     { button: correct, ticks: 25 },
     { checkpoint: checkpoint("repeated") },
   ];
-  return { path, objective, storage, marker, gate, top, rail, wrong, setup, functions, commandBlocks, buttons, checkpoint, steps };
+  return { path, objective, storage, marker, gate, top, rail, wrong, setup, functions, commandBlocks, buttons, labels, checkpoint, steps };
 }
 
 export const progressRelays = rooms.map((_, index) => relay(index));
