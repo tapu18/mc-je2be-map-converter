@@ -73,7 +73,7 @@ const bedrockRun = async (bds: BedrockServer, command: string) => {
 };
 const command = (commands: string[], ticks = 4): Section["steps"][number] => ({input: {
   java: async java => { for (const c of commands) await javaAction(java, {run: c}, []); await javaTicks(java, ticks); },
-  bedrock: async bds => { for (const c of commands) {const result = await bds.exec(c.replace(/^effect give (\S+) minecraft:/, "effect $1 ")); if (!result.ok) throw new Error(JSON.stringify(result));} await waitBedrockTicks(bds, ticks); },
+  bedrock: async bds => { for (const c of commands) {const result = await bds.exec(c); if (!result.ok) throw new Error(JSON.stringify(result));} await waitBedrockTicks(bds, ticks); },
 }});
 const read = (id: string) => ({checkpoint: checkpoint(id)});
 const use = (item: string, ticks: number): Section["steps"][number] => ({input: {
@@ -112,8 +112,16 @@ const click = (attack = false, other = false): Section["steps"][number] => ({inp
     await waitBedrockTicks(bds, 4);
   },
 }});
-const buttons = [0, 1].map(i => ({pos: [13 + i * 3, -57, 31] as Vec3, facing: "up" as const, label: i ? "Revoke flag" : "Grant flag"}));
+// The third button makes the station player hungry, so a client can eat the apple without an external command (#806).
+const buttons = ["Grant flag", "Revoke flag", "Hunger"].map((label, i) => ({pos: [13 + i * 3, -57, 31] as Vec3, facing: "up" as const, label}));
+const station = "@a[x=12,y=-57,z=30,dx=10,dy=3,dz=20]";
+const buttonCommands = [
+  `as ${station} at @s run function ${fn}/grant`, `as ${station} at @s run function ${fn}/revoke`,
+  `as ${station} run effect give @s minecraft:hunger 2 255 true`,
+];
 const press = (i: number) => ({button: buttons[i]!, ticks: 4});
+// Hunger 255 empties the food bar within 2 s; wait for it before eating.
+const starve = [press(2), {ticks: 41}];
 export const advancementSection: Section = {
   id: "advancements", bounds: {from: [12, -59, 30], to: [22, -55, 50]},
   setup: [
@@ -122,26 +130,26 @@ export const advancementSection: Section = {
     'summon interaction 14.5 -57 36.5 {Tags:["repr_adv_target"],width:2.5f,height:1.5f,response:1b}',
     'summon interaction 19.5 -57 36.5 {Tags:["repr_adv_control"],width:2.5f,height:1.5f,response:1b}',
     'setblock 20 -58 40 minecraft:emerald_block',
-    'setblock 17 -57 32 minecraft:oak_sign{front_text:{messages:[{text:"Grant / Revoke"},{text:"Emerald, bow, apple"},{text:"Stand on green"},{text:"Use and hit left pad"}]}}',
+    'setblock 14 -57 32 minecraft:oak_sign{front_text:{messages:[{text:"1. Grant"},{text:"2. Revoke"},{text:"3. Grant again"},{text:"Hunger: right"}]}}',
+    'setblock 17 -57 32 minecraft:oak_sign{front_text:{messages:[{text:"Emerald, bow,"},{text:"apple when hungry"},{text:"Stand on green"},{text:"Use and hit left pad"}]}}',
     'setblock 14 -58 36 minecraft:lime_wool', 'setblock 19 -58 36 minecraft:red_wool',
-    'setblock 17 -57 33 minecraft:barrel{Items:[{Slot:0b,id:"minecraft:emerald",count:1},{Slot:1b,id:"minecraft:bow",count:1},{Slot:2b,id:"minecraft:arrow",count:1},{Slot:3b,id:"minecraft:apple",count:1}]}',
+    'setblock 17 -57 33 minecraft:barrel{Items:[{Slot:0b,id:"minecraft:emerald",count:1},{Slot:1b,id:"minecraft:bow",count:1},{Slot:2b,id:"minecraft:arrow",count:4},{Slot:3b,id:"minecraft:apple",count:4}]}',
   ],
   datapack: {functions, advancements, functionTags: {"minecraft:tick": {values: [`${fn}/tick`]}}},
   commandBlocks: buttons.map((b, i) => ({pos: [b.pos[0], -58, b.pos[2]] as Vec3, kind: "impulse", facing: "up", alwaysActive: false,
-    command: `execute if score stage repr_stage matches 5 as @a[x=12,y=-57,z=30,dx=10,dy=3,dz=20] at @s run function ${fn}/${i ? "revoke" : "grant"}`})),
+    command: `execute if score stage repr_stage matches 5 ${buttonCommands[i]}`})),
   buttons, start: checkpoint("initial"),
   steps: [
     command([`tp ${bot} 17 -57 34`, `gamemode survival ${bot}`]),
     press(0), read("granted"), press(0), read("grant-repeat"), press(1), read("revoked"), press(0), read("regranted"),
     command([`give ${bot} minecraft:stone`]), read("wrong-inventory"),
-    use("minecraft:stick", 5), read("wrong-use"), command([`effect give ${bot} minecraft:hunger 2 255 true`], 45), use("minecraft:carrot", 40), read("wrong-consume"),
+    use("minecraft:stick", 5), read("wrong-use"), ...starve, use("minecraft:carrot", 40), read("wrong-consume"),
     command([`tp ${bot} 21.5 -57 40.5`], 24), read("outside-location"),
     click(false, true), click(true, true), read("wrong-target"),
     command([`give ${bot} minecraft:emerald`]), read("inventory"),
     command([`give ${bot} minecraft:arrow`]), use("minecraft:bow", 5), read("using"),
     command([`tp ${bot} 20 -57 40`], 24), read("location"),
-    command([`effect give ${bot} minecraft:hunger 2 255 true`], 45),
-    use("minecraft:apple", 40), read("consume"),
+    ...starve, use("minecraft:apple", 40), read("consume"),
     click(), read("interaction"), {ticks: 8}, read("interaction-cleared"), click(true), read("attack"),
     {ticks: 8}, read("attack-cleared"), press(0), read("completed-repeat"),
   ], finish: checkpoint("exit"),

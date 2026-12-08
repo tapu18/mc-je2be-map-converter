@@ -132,6 +132,10 @@ gh run list --workflow version-canary.yml --limit 10
 
 実行の完了と結果を Actions で確認する。CI の `servers / result` は隔離ジョブの失敗を含まないため、`quarantine-*` のログも個別に確認する。canary は下記の artifact を確認し、必要な版上げは別 Issue で追跡する。
 
+### base の CI 失敗を見つけたら
+
+main の push CI の失敗は、管理プログラムが失敗ジョブを1回再実行し、再実行後も失敗すれば題が `agent-runner base CI run <run ID>` の復旧 Issue を作る（[agent-runner.md](agent-runner.md)）。worker が失敗を見つけたら、まず `gh issue list --search "<run ID> in:title"` で開いた Issue を探し、あればそこへ実測を書き足す。なければ起票してよいが、**題に run ID を含める**。管理プログラムは題に run ID を含む開いた Issue を復旧 Issue として再利用するため、二重起票にならない（#797 と #799、#807）。本文だけに run ID を書いた Issue は再利用されない。
+
 ## 衝突を避けるために
 
 - 実測は `docs/findings/` に新しいファイルを作る。`docs/design.md` の同じ節を複数の PR が同時に編集しないようにする。衝突したら、main を取り込んで解消してから push する。

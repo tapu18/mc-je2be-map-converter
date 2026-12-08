@@ -16,6 +16,7 @@ import { bedrockDimension } from "./native.ts";
 import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts";
 import type { SessionOptions } from "./session.ts";
 import { placeSign } from "./sign-placement.ts";
+import { sortBySpawnOrder } from "./spawn-order.ts";
 
 // コアの ExecutionHost を Script API で組み立てる（#634 で host.ts から分割）。
 
@@ -148,8 +149,10 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       if (!result.ok) return {success: false, error: result.error.message};
       return result.value ? {success: true, result: 1} : {success: false, error: "Bedrock did not kill the entity"};
     },
-    entities: () => dimensions.flatMap(dimension => world.getDimension(dimension).getEntities()
-      .map(entity => runtimeEntity(entity, dimension))),
+    worldTime: () => ({timeOfDay: world.getTimeOfDay(), day: world.getDay()}),
+    // Java lists @e in the order entities joined the world; getEntities() does not (#736).
+    entities: () => dimensions.flatMap(dimension => sortBySpawnOrder(world.getDimension(dimension).getEntities()
+      .map(entity => runtimeEntity(entity, dimension)), entity => entity.id)),
     entityById: id => {
       const result = attempt(() => {
         const entity = world.getEntity(id);

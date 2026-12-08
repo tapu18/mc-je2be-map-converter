@@ -71,6 +71,8 @@ export interface ExecutionHost {
   summonMarker?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   /** Kill one entity as Java would: BE's `kill @s`, except types whose BE kill drops items Java's does not (#709). */
   killEntity?(id: string): ExecutionResult;
+  /** BE's world time: the time of day in [0, 24000) and the day count (#737). */
+  worldTime?(): {timeOfDay: number; day: number};
   entityPredicateFlag?(id: string, flag: string): boolean | undefined;
   /** An empty location block constraint still requires a readable block, including valid Y bounds. */
   isBlockLoaded?(dimension: string, position: Position): boolean;

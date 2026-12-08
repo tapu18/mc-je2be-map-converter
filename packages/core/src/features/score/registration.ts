@@ -22,7 +22,7 @@ export const scoreRuntime = {
       const value = amount?.kind === "number" ? amount.value : 1;
       const result = command.nodes[1]?.name === "set" ? value : (old + value) | 0;
       if (!state.scores.set(holder, id, result)) return {success: false, error: "invalid trigger value"};
-      enabled.delete(holder);
+      state.scores.setTriggerEnabled(holder, id, false);
       return {success: true, result};
     }
     // Resolve both selections once, then apply every source to each target in order.

@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { fixedJavaDataVersion, fixedJavaVersion, parseCommandTree, type JavaGrammarInstallation } from "@je2be/converter";
 import { CommandParser, MappingLookup, type RewriteContext } from "@je2be/core";
 import { createHash } from "node:crypto";
-import { reportCorpus } from "./coverage-corpus.ts";
+import { reportCorpus, type CorpusOptions } from "./coverage-corpus.ts";
 import { runtimeCommandCoverage } from "./runtime-coverage.ts";
 const commandsJson = `servers/reports-${fixedJavaVersion}/reports/commands.json`;
 // check CI prepares JE reports, but does not install versioned grammars or Geyser mappings.
@@ -26,11 +26,11 @@ function fixture() {
   };
   return {grammar, base};
 }
-function output(input: string, definitions?: string): string {
+function output(input: string, definitions?: string, options?: CorpusOptions): string {
   const {grammar, base} = fixture();
   const lines: string[] = [];
   const logger = vi.spyOn(console, "log").mockImplementation((line: string) => { lines.push(line); });
-  try { reportCorpus(input, definitions, [grammar], base, fixedJavaVersion); return lines.join("\n"); }
+  try { reportCorpus(input, definitions, [grammar], base, fixedJavaVersion, options); return lines.join("\n"); }
   finally { logger.mockRestore(); }
 }
 it.skipIf(!existsSync(commandsJson))("reports core, delegates, unsupported arguments and definitions without publishing input", () => {
@@ -51,6 +51,44 @@ it.skipIf(!existsSync(commandsJson))("reports core, delegates, unsupported argum
     expect(out).toContain("| map-4 | 1 | 1 |");
     const withoutDefinitions = output(input);
     expect(withoutDefinitions).toContain("定義は未集計");
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});
+it.skipIf(!existsSync(commandsJson))("breaks unsupported reasons down by grammar forms with line and map counts, without names or values (#611)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "coverage-611-"));
+  try {
+    const rows: [number, string][] = [
+      [1, "execute if score @s PrivateObjective matches 1 run particle confidential:dust ~ ~ ~ 0 0 0 0 1 force @a"],
+      [2, "execute as @e[tag=PrivateTag] at @s if score PrivateHolder PrivateObjective matches 1.. run particle minecraft:flame ~ ~ ~ 0 0 0 0 1"],
+      [2, "particle minecraft:flame ~ ~ ~ 0 0 0 0 1"],
+      [1, "data merge entity @s {ConfidentialNbt:1b}"],
+      [2, "data merge entity @e[limit=1,tag=PrivateTag] {ConfidentialNbt:\"ConfidentialText\"}"],
+      [3, "execute summon minecraft:pig run function confidential:secret"],
+      [3, "tellraw @s {\"text\":\"ConfidentialText\",\"click_event\":{\"action\":\"run_command\",\"command\":\"/say ConfidentialClick\"}}"],
+      [3, "$particle $(ConfidentialMacro) ~ ~ ~"],
+      [3, "ConfidentialCommand PrivateArgument"],
+    ];
+    const input = join(dir, "commands.jsonl");
+    writeFileSync(input, rows.map(([map, cmd]) => JSON.stringify({map, dataVersion: fixedJavaDataVersion, source: "fn", cmd})).join("\n"));
+    const plain = output(input);
+    expect(plain).not.toContain("--breakdown");
+    const out = output(input, undefined, {breakdown: 2});
+    expect(out.startsWith(plain)).toBe(true);
+    const breakdown = out.slice(plain.length);
+    expect(breakdown).not.toMatch(/confidential|Private|Confidential|flame|dust|pig|tag=|matches 1/);
+    expect(breakdown).toContain("| 粒子の委譲が未対応 | 段階2 / #188 | 3 | 2 |");
+    expect(breakdown).toContain("| 粒子の委譲が未対応 | 末尾命令 | `particle` | 3 | 2 |");
+    // Forms sort by lines; the remainder beyond the top 2 is folded. Each distinct modifier counts once per row.
+    expect(breakdown).toContain("| 粒子の委譲が未対応 | 拒否箇所 | `particle <minecraft:particle> <minecraft:vec3> <minecraft:vec3> <brigadier:float> <brigadier:integer>` | 2 | 1 |");
+    expect(breakdown).toMatch(/\| 粒子の委譲が未対応 \| 修飾子 \| `if score` \| 2 \| 2 \|/);
+    expect(breakdown).toContain("| 粒子の委譲が未対応 | 修飾子 | 他 2 形 | 2 | - |");
+    expect(breakdown).toContain("| 粒子の委譲が未対応 | 拒否箇所 | `particle <minecraft:particle> <minecraft:vec3> <minecraft:vec3> <brigadier:float> <brigadier:integer> force @a` | 1 | 1 |");
+    expect(breakdown).toContain("| execute の中核・ホストが未対応 | 修飾子 | `summon` | 1 | 1 |");
+    expect(breakdown).toContain("| エンティティ NBT の未対応の投影・操作 | 末尾命令 | `data merge entity` | 2 | 2 |");
+    expect(breakdown).toContain("`data merge entity @s <minecraft:nbt_compound_tag>`");
+    expect(breakdown).toContain("| execute の中核・ホストが未対応 | 拒否箇所 | `executeStep: summon <minecraft:resource>` | 1 | 1 |");
+    expect(breakdown).toContain("| クリックの変換が未対応 | 拒否箇所 | `tellraw @s <minecraft:component>` | 1 | 1 |");
+    expect(breakdown).toContain("| マクロの具体値がなく判定できない | 拒否箇所 | `（パース前に判定、形なし）` | 1 | 1 |");
+    expect(breakdown).toContain("| 構文不受理 | 拒否箇所 | `（パース前に判定、形なし）` | 1 | 1 |");
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
 it.skipIf(!existsSync(commandsJson))("uses runtime context selectors while allowing native terminal selectors and rejects missing host readers", () => {

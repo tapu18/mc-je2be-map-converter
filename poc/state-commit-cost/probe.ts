@@ -2,7 +2,7 @@ import { system, world } from "@minecraft/server";
 import { nbt, writeNbt, type NbtCompound } from "../../packages/core/src/nbt/nbt.ts";
 import { RuntimeState } from "../../packages/core/src/runtime/command.ts";
 import { serializeStorage } from "../../packages/core/src/command/ir-codec.ts";
-import { commitState, restoreState, splitUtf8, type Properties } from "../../packages/runtime-host/src/persistence.ts";
+import { commitState, restoreState, splitUtf8, type CommitProfile, type Properties } from "../../packages/runtime-host/src/persistence.ts";
 
 // ASCII synthetic entity records, never distribution-map content. Target is uncompressed JE NBT bytes.
 function storage(bytes: number): NbtCompound {
@@ -20,7 +20,7 @@ function storage(bytes: number): NbtCompound {
 
 system.afterEvents.scriptEventReceive.subscribe(event => {
   if (event.id !== "je2be:commit-cost") return;
-  const config = JSON.parse(event.message) as {id: string; objectives: number; holders: number; storageBytes: number; changing: boolean; warmup: number; samples: number};
+  const config = JSON.parse(event.message) as {id: string; objectives: number; holders: number; storageBytes: number; changing: boolean; schedule?: boolean; warmup: number; samples: number};
   try {
     world.clearDynamicProperties();
     const state = new RuntimeState();
@@ -31,10 +31,19 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     }
     const value = config.storageBytes ? storage(config.storageBytes) : undefined;
     if (value) state.storage.values.set("bench:entities", value);
+    // A callback far in the future keeps the schedule unit saved while its clock advances every tick (#573).
+    if (config.schedule) state.schedule.schedule({id: "bench:later", tag: false}, 1000000, false);
     let reads = 0, writes = 0, deletes = 0;
+    const slots = new Set<string>();
     const properties: Properties = {
       get(key) { reads++; return world.getDynamicProperty(key); },
-      set(key, text) { if (text === undefined) deletes++; else writes++; world.setDynamicProperty(key, text); },
+      set(key, text) {
+        if (text === undefined) deletes++; else writes++;
+        // Unit chunks are je2be:state:<generation>:<slot>:<chunk>; count the distinct units written.
+        const unit = /^je2be:state:(\d+:\d+):\d+$/.exec(key);
+        if (unit && text !== undefined) slots.add(unit[1]!);
+        world.setDynamicProperty(key, text);
+      },
     };
     commitState(properties, state);
     const storageEncodedBytes = value ? serializeStorage(value).length : 0;
@@ -45,14 +54,17 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     const handle = system.runInterval(() => {
       try {
         // Mutation and interval timing are outside the measured commitState call.
-        if (config.changing && value) value.value.set("counter", nbt.int(iteration % 2));
+        // Through writable, as the runtime's storage commands do, so the change is marked.
+        if (config.changing && value) state.storage.writable("bench:entities").value.set("counter", nbt.int(iteration % 2));
+        if (config.schedule) for (const _ of state.schedule.advanceTick()) { /* nothing is due */ }
         const now = Date.now(), tick = system.currentTick;
-        reads = 0; writes = 0; deletes = 0;
+        reads = 0; writes = 0; deletes = 0; slots.clear();
+        const profile: CommitProfile = {readMs: 0, serializeMs: 0, splitMs: 0, writeMs: 0, deleteMs: 0, serialized: 0};
         const start = Date.now();
-        commitState(properties, state);
+        commitState(properties, state, profile);
         const ms = Date.now() - start;
         if (iteration >= config.warmup) {
-          batch.push({tick, gap: tick - previousTick, intervalMs: now - previousTime, ms, reads, writes, deletes});
+          batch.push({tick, gap: tick - previousTick, intervalMs: now - previousTime, ms, reads, writes, deletes, units: slots.size, ...profile});
           if (batch.length === 20 || iteration + 1 === config.warmup + config.samples) {
             console.warn(`COMMIT_SAMPLES ${JSON.stringify({id: config.id, samples: batch})}`); batch = [];
           }
@@ -67,7 +79,8 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
           );
           const scoresEqual = scoreSnapshot(restored) === scoreSnapshot(state);
           const storageEqual = !value || serializeStorage(restored.storage.values.get("bench:entities")!) === serializeStorage(value);
-          console.warn(`COMMIT_DONE ${JSON.stringify({id: config.id, scoresEqual, storageEqual})}`);
+          const scheduleEqual = JSON.stringify(restored.schedule.snapshot()) === JSON.stringify(state.schedule.snapshot());
+          console.warn(`COMMIT_DONE ${JSON.stringify({id: config.id, scoresEqual, storageEqual, scheduleEqual})}`);
         }
       } catch (error) { system.clearRun(handle); console.error(`COMMIT_ERROR ${String(error)}`); }
     }, 1);

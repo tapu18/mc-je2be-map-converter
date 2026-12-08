@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { representativeMap } from "./click-ui.ts";
-import { summarizeConversionReport, summarizeTickCost, validateRepresentativeMap } from "./run.ts";
+import { advancementSection } from "./advancements.ts";
+import { mapRules, summarizeConversionReport, summarizeTickCost, validateRepresentativeMap } from "./run.ts";
 
 const sectionIds = ["blocks", "progress", "circuits", "entities", "players", "advancements", "click-ui"];
 
@@ -16,6 +17,21 @@ it("assembles all seven sections without overlapping bounds, buttons or IDs", ()
   const advancements = representativeMap.sections.flatMap((s) => Object.keys(s.datapack?.advancements ?? {}));
   expect(Object.keys(datapack.advancements ?? {}).sort()).toEqual(advancements.sort());
   expect(representativeMap.players).toEqual(["ReprPlayer", "ReprAdvance", "ReprClick"]);
+});
+
+it("keeps hostile mobs and the clock still in every built map (#806)", () => {
+  expect(mapRules).toEqual(expect.arrayContaining(["gamerule minecraft:spawn_mobs false", "gamerule minecraft:advance_time false"]));
+});
+
+it("lets a client finish the advancement station from the map alone (#806)", () => {
+  const hunger = advancementSection.buttons.find((b) => b.label === "Hunger")!;
+  const block = advancementSection.commandBlocks.find((b) => b.pos.join() === [hunger.pos[0], hunger.pos[1] - 1, hunger.pos[2]].join())!;
+  expect(block.command).toContain("effect give @s minecraft:hunger");
+  // The automated route uses the same button before each meal, instead of an injected effect.
+  expect(advancementSection.steps.filter((s) => "button" in s && s.button === hunger)).toHaveLength(2);
+  const setup = advancementSection.setup.join("\n");
+  expect(setup).toContain('id:"minecraft:apple",count:4');
+  expect(setup).toContain("3. Grant again");
 });
 
 it("rejects overlapping sections and duplicated function IDs", () => {

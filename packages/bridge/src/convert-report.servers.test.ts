@@ -33,10 +33,10 @@ it("shows a command block, a data pack function and an omitted entity with Java 
     const md = readFileSync(result.markdown, "utf8");
     const json = JSON.parse(readFileSync(result.report, "utf8")) as { warnings: { code: string }[]; limitations: string[] };
     expect(json.warnings.map(w => w.code)).not.toContain("UNCLASSIFIED");
-    expect(json.warnings.map(w => w.code)).toEqual(expect.arrayContaining(["CMD_NOT_NATIVE", "DP_MACRO_SHAPE", "ENTITY_JAVA_ONLY"]));
+    expect(json.warnings.map(w => w.code)).toEqual(expect.arrayContaining(["CMD_NOT_NATIVE", "DP_MACRO_SHAPE", "ENTITY_DISPLAY_APPEARANCE"]));
     expect(md).toMatch(/\| minecraft:overworld \(2, -60, 2\) \| `tellraw @a \{"keybind":"key\.jump"\}` \| [^|]*[ぁ-んァ-ヶ一-龠][^|]* \|/);
     expect(md).toMatch(/\| je2be-scenario data\/demo\/function\/macro\.mcfunction:1[^|]* \| `\$\$\(command\) hello` \| マクロの値によってコマンドの形が変わり得る/);
-    expect(md).toMatch(/\| minecraft:overworld \(5\.50, -60, 5\.50\) \| `minecraft:text_display[^`]*` \| Java 専用のエンティティ/);
+    expect(md).toMatch(/\| minecraft:overworld \(5\.50, -60, 5\.50\) \| `minecraft:text_display[^`]* の display` \| 表示エンティティは位置・タグ・NBT を保持するが/);
     expect(md).toContain("未検証");
     expect(md).toContain("minecraft:interaction");
     expect(md).toContain(`入力の版: DataVersion ${config.java.dataVersion}`);

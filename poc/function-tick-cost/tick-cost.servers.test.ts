@@ -102,7 +102,8 @@ it("measures converted synthetic tick functions and verifies effects and persist
         const verified = decode("TICK_DONE ")[0];
         expect(verified).toMatchObject({id, ok: true, entities});
         if (mode === "default" && recording) {
-          const exceedsBudget = (lines === 800 && entities === 50) || (lines >= 200 && entities === 200);
+          // One branch for the tick tag and one per entity of each `as @e` line; `at @s` and conditions are free (#681).
+          const exceedsBudget = 1 + lines / 5 * entities > 10000;
           expect(verified.completed).toBe(!exceedsBudget);
         }
         const samples: Sample[] = decode("TICK_SAMPLES ").flatMap(row => row.samples);

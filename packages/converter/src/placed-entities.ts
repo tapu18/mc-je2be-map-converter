@@ -1,4 +1,4 @@
-import { child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayFields, legacyDisplayBlockState, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 
@@ -22,7 +22,11 @@ const BEDROCK_IDS = new Map([
 ]);
 const VILLAGER_PROFESSIONS = new Set(["armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman",
   "fletcher", "leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith"]);
-const JAVA_ONLY = new Set(["minecraft:block_display", "minecraft:item_display", "minecraft:text_display"]);
+const DISPLAYS = new Set(["minecraft:block_display", "minecraft:item_display", "minecraft:text_display"]);
+/** 表示エンティティが保存するが、動かず燃えない表示では観測できない共通の値（sample-map 1,497 体で既定値のみ） */
+const DISPLAY_INERT = new Set(["id", "Pos", "Rotation", "UUID", "Tags", "Motion", "FallDistance", "fall_distance", "Fire", "Air", "OnGround", "PortalCooldown", "width", "height"]);
+/** 動的プロパティ1件の上限（`display.ts` の `spawnDisplay` と同じ） */
+const DISPLAY_NBT_BYTES = 32767;
 const SPECIAL = new Set(["minecraft:item", "minecraft:item_frame", "minecraft:glow_item_frame", "minecraft:painting", "minecraft:leash_knot",
   "minecraft:experience_orb", "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:player", "minecraft:fishing_bobber"]);
 const OMITTED_FIELDS = [
@@ -62,13 +66,28 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     const dimension = DIMENSIONS.get(sourceDimension);
     if (passenger) { skip("乗客の再配置は未対応"); return; }
     if (!dimension) { skip("カスタムディメンションは未対応"); return; }
-    if (JAVA_ONLY.has(type)) { skip("Java 専用。代替エンティティの移植対象"); return; }
-    if (!type.startsWith("minecraft:") || SPECIAL.has(type)) { skip("種類専用の再配置が必要"); return; }
+    if (!DISPLAYS.has(type) && (!type.startsWith("minecraft:") || SPECIAL.has(type))) { skip("種類専用の再配置が必要"); return; }
     if (!pos) { skip("位置を読み取れない"); return; }
     if (uuid && uuids.has(uuid)) { skip("同じ UUID の保存エンティティが複数ある"); return; }
-    if (uuid) uuids.add(uuid);
+    if (uuid && !DISPLAYS.has(type)) uuids.add(uuid);
 
     const [yaw, pitch] = list(child(entity, "Rotation")).map(number);
+    if (DISPLAYS.has(type)) {
+      const display = placeDisplay(entity, type, dataVersion);
+      if ("error" in display) { skip(display.error); return; }
+      if (uuid) uuids.add(uuid);
+      const next: PlacedEntity = {
+        type: type.replace("minecraft:", "je2be:"), dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
+        ...(uuid ? { uuid } : {}), tags: [], persistent: true, equipment: [], scores: [], displayNbt: display.encoded,
+      };
+      for (const tag of list(child(entity, "Tags"))) {
+        if (tag.type === "string" && tag.value.length > 0 && tag.value.length < 256) next.tags.push(tag.value);
+        else omit("Tags", "空または長すぎるタグを省略");
+      }
+      for (const [field, reason] of display.omitted) omit(field, reason);
+      entities.push(next);
+      return;
+    }
     const next: PlacedEntity = {
       type: type === "minecraft:interaction" ? "je2be:interaction" : type === "minecraft:marker" ? "je2be:marker" : BEDROCK_IDS.get(type) ?? type, dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
       ...(uuid ? { uuid } : {}), tags: [], persistent: false, equipment: [], scores: [],
@@ -125,6 +144,35 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
   }
   for (const dimension of world.dimensions()) for (const entity of world.entities(dimension, legacy)) collect(entity, dimension);
   return { entities, report: { scheduled: entities.length, skipped, fields } };
+}
+
+/**
+ * 保存された表示エンティティを #461 の仮想 NBT にする。保存形式の版差（1.20〜26.2 の `block_state {Name, Properties}`、
+ * 1.21.5 より前の JSON テキスト、1.21.5+ の異種数値リスト）は `prepareDisplay` と同じ規則でそろえる。
+ */
+function placeDisplay(entity: NbtCompound, type: string, dataVersion: number | undefined): { encoded: string; omitted: [string, string][] } | { error: string } {
+  let input = entity;
+  const block = child(entity, "block_state");
+  // 26.3 は {id, properties} で保存する。Name があるのはそれより前の保存形式（#782）。
+  if (block?.type === "compound" && block.value.has("Name")) input = nbt.compound(new Map([...entity.value, ["block_state", legacyDisplayBlockState(block)]]));
+  let encoded: string;
+  try {
+    encoded = serializeStorage(prepareDisplay(type, input, textFormatFor(dataVersion)));
+  } catch (error) {
+    return { error: `表示エンティティの NBT を読み取れない: ${String(error instanceof Error ? error.message : error)}` };
+  }
+  if (new TextEncoder().encode(encoded).length > DISPLAY_NBT_BYTES) return { error: "表示エンティティの NBT が動的プロパティの上限を超える" };
+  // display.ts の displayWarnings と同じ範囲（#461）。
+  const omitted: [string, string][] = [["display", type === "minecraft:text_display"
+    ? "表示エンティティの見た目: 文字は TextPrimitive で近似する（文字・背景・奥行き・回転・一様な拡大まで。不透明度・配置・折り返し・四元数の回転・一様でない拡大・billboard の向きは異なる）。補間・明るさ・影は再現しない"
+    : "表示エンティティの見た目: アイテム・ブロックの描画は生成したリソースパックが必要で未対応。補間・明るさ・影は再現しない"]];
+  const item = child(entity, "item");
+  if (item?.type === "compound" && (item.value.has("Count") || item.value.has("tag"))) omitted.push(["item", "1.20.5 より前のアイテム NBT（Count・tag）は components に変換せずそのまま保持"]);
+  for (const [key, tag] of entity.value) {
+    if (DISPLAY_INERT.has(key) || (displayFields as readonly string[]).includes(key) || !hasNonDefault(tag)) continue;
+    omitted.push([key, "表示エンティティでは保存値の復元は未対応"]);
+  }
+  return { encoded, omitted };
 }
 
 export type PlacedEntityReport = ReturnType<typeof collectPlacedEntities>["report"];

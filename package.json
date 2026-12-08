@@ -24,7 +24,9 @@
     "coverage:corpus": "node tools/coverage-corpus.ts",
     "scenarios:record": "npm run build:pack && JE2BE_RECORD=1 vitest run --config vitest.servers.config.ts packages/bridge/src/scenario -t java",
     "ledger:compatibility": "node tools/compatibility-ledger.ts",
-    "decisions": "node tools/decisions.ts"
+    "decisions": "node tools/decisions.ts",
+    "coverage:owners": "node tools/runtime-coverage-owners.ts",
+    "blockers": "node tools/milestone-blockers.ts"
   },
   "devDependencies": {
     "@minecraft/server": "2.11.0",

@@ -67,8 +67,8 @@ export function projectDisplaySlots(slots: ReadonlyMap<string, string>, previous
 export function readDisplaySlots(state: RuntimeState): void {
   for (const [name, slot] of Object.entries(displaySlots)) {
     const id = world.scoreboard.getObjectiveAtDisplaySlot(slot)?.objective.id;
-    if (id && state.scores.objectives.has(id)) state.scores.displaySlots.set(name, id);
-    else state.scores.displaySlots.delete(name);
+    const next = id && state.scores.objectives.has(id) ? id : undefined;
+    if (state.scores.displaySlots.get(name) !== next) state.scores.setDisplaySlot(name, next);
   }
 }
 
@@ -132,6 +132,9 @@ export function projectAllScores(state: RuntimeState): void {
   projectDisplaySlots(state.scores.displaySlots);
 }
 
+/** The scores of one objective, written through the scoreboard so changes are marked (#573). */
+export type ScoreWriter = {keys(): Iterable<string>; set(holder: string, value: number): unknown; delete(holder: string): unknown};
+
 /**
  * Read BE scores back into the runtime map. Fake players, loaded entities and online
  * players are observable; a holder whose target is unavailable (an unloaded entity), whose
@@ -139,7 +142,7 @@ export function projectAllScores(state: RuntimeState): void {
  * since the last projection) keeps its runtime value. An offline player's own identity is not
  * read: BE reports its name as `commands.scoreboard.players.offlinePlayerName` (BDS 1.26.66.1).
  */
-export function readScores(objective: ScoreboardObjective, scores: Map<string, number>, players: Map<string, Player>, deferred: Set<string>, unsettled: ReadonlySet<string> = new Set()): void {
+export function readScores(objective: ScoreboardObjective, scores: ScoreWriter, players: Map<string, Player>, deferred: Set<string>, unsettled: ReadonlySet<string> = new Set()): void {
   const observed = new Map<string, number>();
   const fakes: [string, ScoreboardIdentity][] = [];
   for (const participant of objective.getParticipants()) {

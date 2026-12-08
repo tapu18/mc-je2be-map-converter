@@ -4,7 +4,10 @@
 // - それ以外の play のコマンド（防具立ての召喚など）は、準備用のコマンドブロックのチェーンとボタンにまとめる。
 //   目的変数を作るシナリオでは、準備でサイドバーに表示する（観測には影響しない）
 // - 自動の検査では、押された状態のボタンを setblock で置いて押下を再現する（両版で隣のコマンドブロックが動くことを実測。docs/findings.md）
-import type { MappingTables } from "@je2be/core";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { readNbt, writeNbt, type MappingTables, type NbtTag } from "@je2be/core";
 import type { BedrockBlockMapper } from "./scenario/normalize.ts";
 import { javaBlockString } from "./scenario/normalize.ts";
 import type { Action, Facing, Scenario, ScenarioCommandBlock, Vec3 } from "./scenario/types.ts";
@@ -144,4 +147,14 @@ export function geyserBlockMapper(tables: Pick<MappingTables, "blocks">): Bedroc
     // 候補が複数なら、どれが Java の状態に当たるかは比較側で決める
     return javas.size === 1 ? [...javas][0] : javas.size ? [...javas].sort() : undefined;
   };
+}
+
+/** 統合版のワールド一覧で見分けられるよう、変換前の Java ワールドの名前を変える */
+export function renameJavaWorld(world: string, name: string): void {
+  const file = join(world, "level.dat");
+  const root = readNbt(gunzipSync(readFileSync(file)), "java");
+  const data = root.tag.type === "compound" ? root.tag.value.get("Data") : undefined;
+  if (data?.type !== "compound") throw new Error("level.dat に Data がない");
+  data.value.set("LevelName", { type: "string", value: name } as NbtTag);
+  writeFileSync(file, gzipSync(writeNbt({ name: root.name, tag: root.tag }, "java")));
 }

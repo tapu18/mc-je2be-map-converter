@@ -3,16 +3,15 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { gzipSync, gunzipSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vitest";
-import { readNbt, writeNbt, type MappingTables, type NbtTag } from "@je2be/core";
+import type { MappingTables } from "@je2be/core";
 import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "./simulated-player.ts";
 import { BedrockServer } from "./bedrock.ts";
 import { JavaServer } from "./java.ts";
 import type { JavaDumpRequest } from "./java-dump.ts";
 import { paths, repoRoot } from "./paths.ts";
-import { bedrockButton, geyserBlockMapper, javaButton, toPlaytest, type Playtest } from "./playtest.ts";
+import { bedrockButton, geyserBlockMapper, javaButton, renameJavaWorld, toPlaytest, type Playtest } from "./playtest.ts";
 import { waitBedrockTicks } from "./poc-kit.ts";
 import { rewriteResources } from "./rewrite-resources.ts";
 import { assessComparison, formatDiffs, unexpectedDiffs } from "./scenario/compare.ts";
@@ -25,16 +24,6 @@ import type { NormalizedState } from "./scenario/types.ts";
 /** 人が入ったときに検証用の配置が見える位置 */
 const SPAWN = "setworldspawn 0 -60 -3";
 const cli = join(repoRoot, "packages/converter/src/cli.ts");
-
-/** 統合版のワールド一覧で見分けられるよう、変換前の Java ワールドの名前を変える */
-function renameJavaWorld(world: string, name: string): void {
-  const file = join(world, "level.dat");
-  const root = readNbt(gunzipSync(readFileSync(file)), "java");
-  const data = root.tag.type === "compound" ? root.tag.value.get("Data") : undefined;
-  if (data?.type !== "compound") throw new Error("level.dat に Data がない");
-  data.value.set("LevelName", { type: "string", value: name } as NbtTag);
-  writeFileSync(file, gzipSync(writeNbt({ name: root.name, tag: root.tag }, "java")));
-}
 
 function check(label: string, java: NormalizedState, bedrock: NormalizedState, required: string[], known: Record<string, string> = {}): void {
   const result = assessComparison(java, bedrock, required, known);

@@ -1,4 +1,5 @@
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
+import { placeDisplay, randomUuid } from "./display.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { deserializeStorage, nbt } from "@je2be/core/host";
@@ -43,6 +44,17 @@ export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number>
           try { run(); } catch (error) { report(entry, field, error); if (["je2be:marker", "je2be:interaction"].includes(entry.type)) throw error; }
         };
         attempt("spawn", () => {
+          if (entry.displayNbt !== undefined) {
+            // Resume after an interrupted restore: only this chunk is searched, keeping the batch linear (#640).
+            let entity = entry.uuid ? dimension.getEntities({type: entry.type, location: entry.pos, maxDistance: 1})
+              .find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
+            if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
+            entity ??= placeDisplay(entry.dimension, entry.pos, entry.type, entry.displayNbt, entry.uuid ?? randomUuid(), entry.tags, entry.rot);
+            for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
+              world.scoreboard.getObjective(objective)!.setScore(entity, score);
+            });
+            return;
+          }
           if (["je2be:marker", "je2be:interaction"].includes(entry.type)) {
             let entity = entry.uuid ? dimension.getEntities({type: entry.type}).find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
             if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }

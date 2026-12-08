@@ -15,9 +15,9 @@
 | 3 | コマンドブロックの回路（#406） | 73 | 27 | 100 | `function` 31、`scoreboard` 25、`setblock` 19、`kill` 13、`run` のない `execute` 12 |
 | 4 | エンティティ（#407） | 19 | 115 | 134 | `summon` 43、`tp` 33、`tag` 26、`data` 17、`kill` 15 |
 | 5 | プレイヤーへの作用（#408） | 19 | 84 | 103 | `tellraw` 29、`title` 13、`give` 11、`item` 12、`clear` 8、`effect` 12、`spawnpoint` 7、`gamemode` 5、`scoreboard` 6 |
-| 6 | 進捗（#409） | 2 | 47 | 49 | `advancement` 10、`function` 12、`scoreboard` 12、`give` 5、`clear` 3、`run` のない `execute` 7 |
+| 6 | 進捗（#409・#806） | 3 | 47 | 50 | `advancement` 10、`function` 12、`scoreboard` 12、`give` 5、`clear` 3、`run` のない `execute` 7 |
 | 7 | クリックUI（#410） | 8 | 27 | 35 | `tellraw` 21、`scoreboard` 8、`function` 6 |
-| | 合計 | **196** | **804** | **1,000** | |
+| | 合計 | **197** | **804** | **1,001** | |
 
 中規模11本で音・粒子を除くと、コマンドブロックは1,905 / 10,042行（19.0%）。代表マップも19%とし、様々な起動方法を扱う回路区画に多めに配分する。集計では最もコマンドブロックの多い1本がその68.0%を占めるため、19%はこの標本の行数で重み付けした値。各作品で同じ比率を想定する値ではない。ブロック操作は3,784 / 10,042行（37.7%）で、代表マップでも区画1と3の主な型になる。進捗やクリックUIには、出現行数が少なくても進行を止めうる型を含める。音・粒子は段階2。
 
@@ -89,7 +89,7 @@ node packages/bridge/src/representative-map/main.ts /tmp/representative-map
 
 区画4の自動試験は、早すぎる操作、移動・装備確認・片付け、リセット、鍵の個数違い・種類違いと正解、成功後のボタン再入力を確かめる。誤った鍵は観測してから試験側で除去し、次の入力前に閉扉と観測状態の復元を確認する。鍵は両版の試験側から床に生成する。樽から取り出してプレイヤーが落とす操作と表示の見え方は #421 で確かめる。
 
-区画6「進捗」は区画5の出口から西へ進み、北の出口を開く。`--advancements` で単独生成する。コマンドブロック2個・関数47行（計49行）。PM 決定の NBT 監視を入れたため型の配分は表の目安と異なり、`data remove` と出口の `setblock` も含む。Grant、Revoke、Grant の順でフラグと報酬2をそろえ、樽のエメラルドを受け取り、矢を持って弓を使い、緑の床（20, -58, 40）に立ち、空腹時にリンゴを食べる。左の緑の台の透明な interaction を右クリック・左クリックする。右の赤の台は対照で進行しない。全必須条件で北の扉が開き `repr_stage=6` となる。自動試験のアイテム受け渡し・持ち替えは試験側のコマンドを使い、使用・消費・移動・クリックは Carpet の操作で記録する。
+区画6「進捗」は区画5の出口から西へ進み、北の出口を開く。`--advancements` で単独生成する。コマンドブロック3個・関数47行（計50行）。PM 決定の NBT 監視を入れたため型の配分は表の目安と異なり、`data remove` と出口の `setblock` も含む。Grant、Revoke、Grant の順でフラグと報酬2をそろえ、樽のエメラルドを受け取り、矢を持って弓を使い、緑の床（20, -58, 40）に立ち、Hunger のボタンで空腹になってからリンゴを食べる。手動プレイで詰まないよう、Hunger のボタン（区画内のプレイヤーに空腹 255 を2秒）、順番を書いた看板、樽の予備のリンゴ・矢（4個ずつ）を置く（#806）。左の緑の台の透明な interaction を右クリック・左クリックする。右の赤の台は対照で進行しない。全必須条件で北の扉が開き `repr_stage=6` となる。自動試験のアイテム受け渡し・持ち替えは試験側のコマンドを使い、使用・消費・移動・クリックは Carpet の操作で記録する。空腹は試験側の `effect` ではなく、両版とも Hunger のボタンで付ける。
 
 ```sh
 node packages/bridge/src/representative-map/main.ts /tmp/representative-advancements --advancements
@@ -105,7 +105,9 @@ npm run test:servers -- packages/bridge/src/representative-map/advancements.serv
 
 出力の `java-world/` は入力前の初期ワールドで、そのコピーを変換した `bedrock-world/` も入力前の状態で残る。`java.json` に区画とチェックポイント順の Java 正解を、`bedrock.json` に BDS の観測・照合結果・実行時間を保存する。変換の詳細は `bedrock-world.report.json` と `bedrock-world.report.md` に残り、`bedrock.json` の `report` に警告コード別の件数・`UNCLASSIFIED` の警告・`commands.hazards` を要約する。各区画の `tickCost` は、その区画を操作した間のランタイムの tick ごとの `runTick`・`commitState` の時間と tick の開始間隔、区画の終わりの動的プロパティの量。BDS の照合が途中で失敗した場合は `bedrock.log` にサーバーのログを残す。
 
-BDS は実時間で進むため、試験の環境として BDS の起動・再起動ごとに `domobspawning` を切って敵対モブを片付け、試験用プレイヤーを Java の偽プレイヤーと同じマップのスポーン位置に置く。ブリッジの既定位置（8.5, -59, 8.5）は区画1の中にあり、通しの実行では区画5の開始時に試験用プレイヤーがエンティティの一覧から消え、観測が失敗した（#733）。原因は区画1の中での窒息か敵対モブと推定し、両方の対策で通った。Java も通しでは数千 tick 進むため敵対モブが湧き、区画6の途中にスケルトンが偽プレイヤーを射殺して Java の正解が崩れた（#420）。そのため Java でも、変換の入力の写しを作った後で `gamerule spawn_mobs false` にする。
+BDS は実時間で進むため、試験の環境として BDS の起動・再起動ごとに `domobspawning` を切って敵対モブを片付け、試験用プレイヤーを Java の偽プレイヤーと同じマップのスポーン位置に置く。ブリッジの既定位置（8.5, -59, 8.5）は区画1の中にあり、通しの実行では区画5の開始時に試験用プレイヤーがエンティティの一覧から消え、観測が失敗した（#733）。原因は区画1の中での窒息か敵対モブと推定し、両方の対策で通った。Java も通しでは数千 tick 進むため敵対モブが湧き、区画6の途中にスケルトンが偽プレイヤーを射殺して Java の正解が崩れた（#420）。そのため全ての代表マップの初期設定に `gamerule spawn_mobs false`・`advance_time false`・`time set noon` を入れる（`run.ts` の `mapRules`、#806）。変換の入力にも入り、実クライアントの通しプレイ（#421）でも敵対モブが湧かない。BE では `domobspawning`・`dodaylightcycle` が false になる（`export.servers.test.ts`）。時刻は移らず日の出直後で止まる（#654）。
+
+実クライアント取込用の `.mcworld` は `node packages/bridge/src/representative-map/main.ts --export <新しい出力.mcworld>` で、照合と同じ初期ワールドから作る。手順と確認表は [output-validation.md](output-validation.md#代表マップの通しプレイ421)。
 
 ### #420 に要る Issue
 

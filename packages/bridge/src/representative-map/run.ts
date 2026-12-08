@@ -1,6 +1,6 @@
 // 代表マップを組み立て、初期状態を変換して同じ操作を両版で再現する。
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MappingTables } from "@je2be/core";
@@ -8,7 +8,7 @@ import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar, type ChainHazard, 
 import { BedrockServer } from "../bedrock.ts";
 import { JavaServer } from "../java.ts";
 import { repoRoot } from "../paths.ts";
-import { bedrockButton, geyserBlockMapper, javaButton, type PlaytestButton, type PlaytestStep } from "../playtest.ts";
+import { bedrockButton, geyserBlockMapper, javaButton, renameJavaWorld, type PlaytestButton, type PlaytestStep } from "../playtest.ts";
 import { waitBedrockTicks } from "../poc-kit.ts";
 import { rewriteResources } from "../rewrite-resources.ts";
 import { addRuntimeProbe, probeStorage, probeTickCost, type TickCostSamples } from "../runtime-probe.ts";
@@ -163,26 +163,39 @@ async function play(section: Section, driver: Driver): Promise<Reading[]> {
   return readings;
 }
 
+/**
+ * どの代表マップにも入れる初期設定。区画は敵対モブも時刻も使わない。
+ * 通しの Java では区画6の途中でスケルトンが偽プレイヤーを射殺した（#420）。実クライアントの通しプレイ（#421）でも、
+ * クリーパーによる装置の破壊や死亡を防ぐため、変換後のワールドに残す（#806）。昼に固定して暗さによる湧きと夜も避ける。
+ */
+export const mapRules = ["gamerule minecraft:spawn_mobs false", "gamerule minecraft:advance_time false", "time set noon"];
+
+/** マップの初期状態を組み、保存して、変換の入力として写す。録画（recordJava）と取込用の出力（exportRepresentativeMap）で同じ入力にする。 */
+async function buildJavaWorld(java: JavaServer, map: RepresentativeMap, datapack: ScenarioDatapack, source: string, log: string[]): Promise<void> {
+  await java.exec("tick freeze");
+  for (const name of map.players ?? []) await java.spawnFakePlayer(name, map.spawn);
+  await javaAction(java, { run: `setworldspawn ${map.spawn.join(" ")}` }, log);
+  for (const run of [...mapRules, ...map.setup, ...map.sections.flatMap((s) => s.setup)]) await javaAction(java, { run }, log);
+  await loadScenarioDatapack(java, datapack, log);
+  for (const section of map.sections) {
+    if (section.commandBlocks.length) await javaAction(java, { commandBlocks: section.commandBlocks }, log);
+    for (const button of section.buttons) {
+      await javaAction(java, { run: `setblock ${button.pos.join(" ")} ${javaButton(button, false)}` }, log);
+    }
+  }
+  await java.dump({});
+  cpSync(java.worldDirectory, source, { recursive: true });
+}
+
+const startMapJava = (map: RepresentativeMap, datapack: ScenarioDatapack) =>
+  startScenarioJava(datapack, undefined, map.carpet ? JavaServer.startCarpet : JavaServer.start);
+
 async function recordJava(map: RepresentativeMap, source: string, datapack: ScenarioDatapack) {
   const log: string[] = [];
   const sections: { id: string; checkpoints: Reading[] }[] = [];
-  let java = await startScenarioJava(datapack, undefined, map.carpet ? JavaServer.startCarpet : JavaServer.start);
+  let java = await startMapJava(map, datapack);
   try {
-    await java.exec("tick freeze");
-    for (const name of map.players ?? []) await java.spawnFakePlayer(name, map.spawn);
-    await javaAction(java, { run: `setworldspawn ${map.spawn.join(" ")}` }, log);
-    for (const run of [...map.setup, ...map.sections.flatMap((s) => s.setup)]) await javaAction(java, { run }, log);
-    await loadScenarioDatapack(java, datapack, log);
-    for (const section of map.sections) {
-      if (section.commandBlocks.length) await javaAction(java, { commandBlocks: section.commandBlocks }, log);
-      for (const button of section.buttons) {
-        await javaAction(java, { run: `setblock ${button.pos.join(" ")} ${javaButton(button, false)}` }, log);
-      }
-    }
-    await java.dump({});
-    cpSync(java.worldDirectory, source, { recursive: true });
-    // After the copy, so the converted world keeps the map's own game rules.
-    await calmJava(java, log);
+    await buildJavaWorld(java, map, datapack, source, log);
 
     const driver: Driver = {
       setButton: (button, pressed) => javaAction(java, { run: `setblock ${button.pos.join(" ")} ${javaButton(button, pressed)}` }, log),
@@ -276,17 +289,8 @@ export function summarizeTickCost(parts: TickCostSamples[]): TickCost {
 }
 
 /**
- * Java も通しでは数千 tick 進み、敵対モブが湧く。#420 の通しの1回で、区画6の途中にスケルトンが ReprPlayer を射殺した（Java のサーバーログ）。
- * 同じ回に ReprAdvance のリンゴの consume_item が付かず、区画6・7の Java 正解が崩れた（モブの干渉が原因と推定）。
- * gamerule は保存されるので、変換の入力（初期ワールドの写し）を作った後で止める。再起動後も残る。
- */
-async function calmJava(java: JavaServer, log: string[]): Promise<void> {
-  await javaAction(java, { run: "gamerule spawn_mobs false" }, log);
-}
-
-/**
  * BDS は実時間で tick が進むため、通しで数分動かすと試験用プレイヤーの近くに敵対モブが湧く（#733 の実測）。サバイバルのプレイヤーを倒しうる。
- * マップの区画は敵対モブを使わないため、試験の環境として湧きを止めて片付ける。Java は calmJava。
+ * マップ自体も初期設定で湧きを止める（mapRules）。変換結果の設定に頼らず、試験の環境として BDS でも止めて片付ける。
  */
 async function calmBedrock(bds: BedrockServer): Promise<void> {
   const result = await bds.exec("gamerule domobspawning false");
@@ -300,6 +304,35 @@ export function validateRepresentativeMap(map: RepresentativeMap): ScenarioDatap
   validate(map);
   if (new Set(map.players ?? []).size !== (map.players ?? []).length) throw new Error("試験プレイヤーの名前が重複しています");
   return collectDatapack(map.sections);
+}
+
+/** 変換器の CLI で変換する（出力が `.mcworld` なら取込用のアーカイブ）。レポートは `<出力>.report.json` と `.md`。 */
+async function convertMapWorld(source: string, out: string): Promise<ConversionReportSummary> {
+  const config = JSON.parse(readFileSync(join(repoRoot, "tools/servers.json"), "utf8")) as { java: { version: string } };
+  const grammar = javaGrammarSources().find((source) => source.version === config.java.version);
+  if (!grammar) throw new Error(`Java 文法がありません (${config.java.version})`);
+  await setupJavaGrammar(grammar);
+  execFileSync(process.execPath, [
+    join(repoRoot, "packages/converter/src/cli.ts"), "convert", source, "--out", out,
+  ], { encoding: "utf8", timeout: 600_000 });
+  return summarizeConversionReport(`${out}.report.json`);
+}
+
+/**
+ * 実クライアント取込用（#421）。照合と同じ初期 Java ワールドを組んで変換し、`.mcworld` と変換レポートだけを出す。
+ * Java の記録と BDS の照合は走らせない。初期 Java ワールドは `<出力>.java-world` に残す。
+ */
+export async function exportRepresentativeMap(map: RepresentativeMap, output: string): Promise<ConversionReportSummary> {
+  if (!output.toLowerCase().endsWith(".mcworld")) throw new Error("出力は .mcworld で指定してください");
+  const source = `${output}.java-world`;
+  for (const path of [output, source, `${output}.report.json`]) if (existsSync(path)) throw new Error(`出力が既にあります: ${path}`);
+  const datapack = validateRepresentativeMap(map);
+  const java = await startMapJava(map, datapack);
+  try { await buildJavaWorld(java, map, datapack, source, []); }
+  finally { await java.stop(); }
+  // Tell the map apart in the client's world list.
+  renameJavaWorld(source, "je2be representative map");
+  return convertMapWorld(source, output);
 }
 
 /** 新しい出力ディレクトリに初期ワールド・Java 正解・BDS 照合結果を残す。 */
@@ -323,15 +356,8 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
   if (playableCount > 0) {
     const { mappingsJson } = await rewriteResources();
     const geyser = geyserBlockMapper(JSON.parse(readFileSync(mappingsJson, "utf8")) as MappingTables);
-    const config = JSON.parse(readFileSync(join(repoRoot, "tools/servers.json"), "utf8")) as { java: { version: string } };
-    const grammar = javaGrammarSources().find((source) => source.version === config.java.version);
-    if (!grammar) throw new Error(`Java 文法がありません (${config.java.version})`);
-    await setupJavaGrammar(grammar);
     const world = join(output, "bedrock-world");
-    execFileSync(process.execPath, [
-      join(repoRoot, "packages/converter/src/cli.ts"), "convert", source, "--out", world,
-    ], { encoding: "utf8", timeout: 600_000 });
-    report = summarizeConversionReport(`${world}.report.json`);
+    report = await convertMapWorld(source, world);
     const playerPack = map.players?.length ? createSimulatedPlayerPack(map.players, true) : undefined;
     // Runtime storage lives in the init pack's session. Probe a copy so the converted output stays as produced.
     const probed = mkdtempSync(join(tmpdir(), "je2be-representative-"));

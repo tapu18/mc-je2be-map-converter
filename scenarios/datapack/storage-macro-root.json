@@ -1,0 +1,63 @@
+{
+  "description": "パスを省略した function … with storage <source>：ルート複合タグのキー展開（数値・文字列・入れ子・リスト）、キー欠落・未作成・空にした storage の失敗、マクロでない関数への引数（#606）",
+  "setup": [
+    "data merge storage m2:root_args {name:\"root\",amount:5b,ratio:1.5f,nested:{a:1,b:[1,2],s:\"x y\"},list:[3,4],extra:{unused:1}}",
+    "data merge storage m2:root_noname {amount:1}",
+    "data merge storage m2:root_emptied {value:1}",
+    "data remove storage m2:root_emptied value",
+    "data modify storage m2:root_trace names set value []",
+    "data modify storage m2:root_trace plain set value []"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:root/apply": [
+        "$data modify storage m2:root_trace names append value \"$(name)\"",
+        "$data modify storage m2:root_trace amount set value $(amount)",
+        "$data modify storage m2:root_trace ratio set value $(ratio)",
+        "$data modify storage m2:root_trace nested set value $(nested)",
+        "$data modify storage m2:root_trace nested_text set value '$(nested)'",
+        "$data modify storage m2:root_trace list set value $(list)"
+      ],
+      "m2:root/name": [
+        "$data modify storage m2:root_trace names append value \"$(name)\""
+      ],
+      "m2:root/plain": [
+        "data modify storage m2:root_trace plain append value 1"
+      ]
+    }
+  },
+  "bedrockRuntime": "actions",
+  "actions": [
+    {
+      "run": "function m2:root/apply with storage m2:root_args"
+    },
+    {
+      "run": "execute store success storage m2:root_trace root_ok int 1 run function m2:root/name with storage m2:root_args"
+    },
+    {
+      "run": "execute store success storage m2:root_trace missing_key int 1 run function m2:root/name with storage m2:root_noname"
+    },
+    {
+      "run": "execute store success storage m2:root_trace absent_storage int 1 run function m2:root/name with storage m2:root_absent"
+    },
+    {
+      "run": "execute store success storage m2:root_trace emptied_storage int 1 run function m2:root/name with storage m2:root_emptied"
+    },
+    {
+      "run": "execute store success storage m2:root_trace plain_present int 1 run function m2:root/plain with storage m2:root_args"
+    },
+    {
+      "run": "execute store success storage m2:root_trace plain_absent int 1 run function m2:root/plain with storage m2:root_absent"
+    }
+  ],
+  "observe": {
+    "storage": [
+      "m2:root_trace",
+      "m2:root_args"
+    ]
+  },
+  "requiredObservations": [
+    "storage.m2:root_trace",
+    "storage.m2:root_args"
+  ]
+}

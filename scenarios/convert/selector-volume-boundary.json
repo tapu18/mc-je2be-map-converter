@@ -1,0 +1,591 @@
+{
+  "description": "#580 変換を通した dx・dy・dz を BE ネイティブで評価し、Java の当たり判定の境界と比べる。防具立て（幅0.5）とプレイヤー（幅0.6）を、箱の中・中心は外で当たり判定は内・箱の下で頭だけ入る・地面で接する・省略軸・負の dx・小数の x・整数 x の手前半分に置く。1列に1体、列は z を3ずつ離す",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add t dummy",
+    "scoreboard players set #as_inside t 0",
+    "scoreboard players set #as_edge_in t 0",
+    "scoreboard players set #as_edge_out t 0",
+    "scoreboard players set #as_head t 0",
+    "scoreboard players set #as_ground t 0",
+    "scoreboard players set #as_omit t 0",
+    "scoreboard players set #as_neg_in t 0",
+    "scoreboard players set #as_neg_edge t 0",
+    "scoreboard players set #as_frac_low t 0",
+    "scoreboard players set #as_frac_high t 0",
+    "scoreboard players set #as_int_low t 0",
+    "scoreboard players set #as_side_touch t 0",
+    "scoreboard players set #as_pos_far t 0",
+    "scoreboard players set #as_neg_far t 0",
+    "scoreboard players set #as_dx_frac t 0",
+    "scoreboard players set #as_pos_touch t 0",
+    "scoreboard players set #as_roof t 0",
+    "scoreboard players set #as_rel_ground t 0",
+    "scoreboard players set #as_rel_edge_in t 0",
+    "scoreboard players set #pl_inside t 0",
+    "scoreboard players set #pl_edge_in t 0",
+    "scoreboard players set #pl_edge_out t 0",
+    "scoreboard players set #pl_head t 0",
+    "scoreboard players set #pl_ground t 0",
+    "scoreboard players set #pl_omit t 0",
+    "scoreboard players set #pl_neg_in t 0",
+    "scoreboard players set #pl_neg_edge t 0",
+    "scoreboard players set #pl_frac_low t 0",
+    "scoreboard players set #pl_frac_high t 0",
+    "scoreboard players set #pl_int_low t 0",
+    "scoreboard players set #pl_side_touch t 0",
+    "scoreboard players set #pl_pos_far t 0",
+    "scoreboard players set #pl_neg_far t 0",
+    "scoreboard players set #pl_dx_frac t 0",
+    "scoreboard players set #pl_pos_touch t 0",
+    "scoreboard players set #pl_roof t 0",
+    "scoreboard players set #pl_rel_ground t 0",
+    "scoreboard players set #pl_rel_edge_in t 0"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-60,z=3,dx=0,dy=0,dz=0] run scoreboard players add #as_inside t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-60,z=5,dx=0,dy=0,dz=0] run scoreboard players add #as_edge_in t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-60,z=7,dx=0,dy=0,dz=0] run scoreboard players add #as_edge_out t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-59,z=9,dx=0,dy=0,dz=0] run scoreboard players add #as_head t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-61,z=11,dx=0,dy=0,dz=0] run scoreboard players add #as_ground t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-58,z=13,dx=0] run scoreboard players add #as_omit t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=21,y=-60,z=15,dx=-1,dy=0,dz=0] run scoreboard players add #as_neg_in t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=21,y=-60,z=17,dx=-1,dy=0,dz=0] run scoreboard players add #as_neg_edge t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20.5,y=-60,z=19,dx=0,dy=0,dz=0] run scoreboard players add #as_frac_low t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20.5,y=-60,z=21,dx=0,dy=0,dz=0] run scoreboard players add #as_frac_high t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-60,z=23,dx=0,dy=0,dz=0] run scoreboard players add #as_int_low t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-60,z=25,dx=0,dy=0,dz=0] run scoreboard players add #as_side_touch t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-60,z=27,dx=2,dy=0,dz=0] run scoreboard players add #as_pos_far t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=21,y=-60,z=29,dx=-1,dy=0,dz=0] run scoreboard players add #as_neg_far t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            16
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-60,z=31,dx=0.5,dy=0,dz=0] run scoreboard players add #as_dx_frac t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            17
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-60,z=33,dx=2,dy=0,dz=0] run scoreboard players add #as_pos_touch t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            18
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=minecraft:armor_stand,x=20,y=-62,z=35,dx=0,dy=1,dz=0] run scoreboard players add #as_roof t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            19
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 20.0 -61.0 37.0 as @e[type=minecraft:armor_stand,dx=0,dy=0,dz=0] run scoreboard players add #as_rel_ground t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            20
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 20.0 -60.0 39.0 as @e[type=minecraft:armor_stand,dx=0,dy=0,dz=0] run scoreboard players add #as_rel_edge_in t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            21
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-60,z=3,dx=0,dy=0,dz=0] run scoreboard players add #pl_inside t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            22
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-60,z=5,dx=0,dy=0,dz=0] run scoreboard players add #pl_edge_in t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            23
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-60,z=7,dx=0,dy=0,dz=0] run scoreboard players add #pl_edge_out t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            24
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-59,z=9,dx=0,dy=0,dz=0] run scoreboard players add #pl_head t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            25
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-61,z=11,dx=0,dy=0,dz=0] run scoreboard players add #pl_ground t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            26
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-58,z=13,dx=0] run scoreboard players add #pl_omit t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            27
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=41,y=-60,z=15,dx=-1,dy=0,dz=0] run scoreboard players add #pl_neg_in t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            28
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=41,y=-60,z=17,dx=-1,dy=0,dz=0] run scoreboard players add #pl_neg_edge t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            29
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40.5,y=-60,z=19,dx=0,dy=0,dz=0] run scoreboard players add #pl_frac_low t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            30
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40.5,y=-60,z=21,dx=0,dy=0,dz=0] run scoreboard players add #pl_frac_high t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            31
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-60,z=23,dx=0,dy=0,dz=0] run scoreboard players add #pl_int_low t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            32
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-60,z=25,dx=0,dy=0,dz=0] run scoreboard players add #pl_side_touch t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            33
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-60,z=27,dx=2,dy=0,dz=0] run scoreboard players add #pl_pos_far t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            34
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=41,y=-60,z=29,dx=-1,dy=0,dz=0] run scoreboard players add #pl_neg_far t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            35
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-60,z=31,dx=0.5,dy=0,dz=0] run scoreboard players add #pl_dx_frac t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            36
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-60,z=33,dx=2,dy=0,dz=0] run scoreboard players add #pl_pos_touch t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            37
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @a[x=40,y=-62,z=35,dx=0,dy=1,dz=0] run scoreboard players add #pl_roof t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            38
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 40.0 -61.0 37.0 as @a[dx=0,dy=0,dz=0] run scoreboard players add #pl_rel_ground t 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            39
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 40.0 -60.0 39.0 as @a[dx=0,dy=0,dz=0] run scoreboard players add #pl_rel_edge_in t 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "summon minecraft:armor_stand 20.5 -60 3.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 19.8 -60 5.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 19.6 -60 7.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 20.5 -60 9.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 20.5 -60 11.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 20.5 -60 13.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 20.5 -60 15.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 19.8 -60 17.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 20.35 -60 19.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 21.3 -60 21.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 20.2 -60 23.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 19.75 -60 25.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 23.2 -60 27.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 22.2 -60 29.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 21.65 -60 31.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 23.25 -60 33.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 20.5 -60 35.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 20.5 -60 37.5"
+    },
+    {
+      "run": "summon minecraft:armor_stand 19.8 -60 39.5"
+    },
+    {
+      "run": "tp P_inside 40.5 -60 3.5"
+    },
+    {
+      "run": "tp P_edge_in 39.8 -60 5.5"
+    },
+    {
+      "run": "tp P_edge_out 39.6 -60 7.5"
+    },
+    {
+      "run": "tp P_head 40.5 -60 9.5"
+    },
+    {
+      "run": "tp P_ground 40.5 -60 11.5"
+    },
+    {
+      "run": "tp P_omit 40.5 -60 13.5"
+    },
+    {
+      "run": "tp P_neg_in 40.5 -60 15.5"
+    },
+    {
+      "run": "tp P_neg_edge 39.8 -60 17.5"
+    },
+    {
+      "run": "tp P_frac_low 40.35 -60 19.5"
+    },
+    {
+      "run": "tp P_frac_high 41.3 -60 21.5"
+    },
+    {
+      "run": "tp P_int_low 40.2 -60 23.5"
+    },
+    {
+      "run": "tp P_side_touch 39.7 -60 25.5"
+    },
+    {
+      "run": "tp P_pos_far 43.2 -60 27.5"
+    },
+    {
+      "run": "tp P_neg_far 42.2 -60 29.5"
+    },
+    {
+      "run": "tp P_dx_frac 41.65 -60 31.5"
+    },
+    {
+      "run": "tp P_pos_touch 43.3 -60 33.5"
+    },
+    {
+      "run": "tp P_roof 40.5 -60 35.5"
+    },
+    {
+      "run": "tp P_rel_ground 40.5 -60 37.5"
+    },
+    {
+      "run": "tp P_rel_edge_in 39.8 -60 39.5"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 5
+    }
+  ],
+  "players": [
+    "P_inside",
+    "P_edge_in",
+    "P_edge_out",
+    "P_head",
+    "P_ground",
+    "P_omit",
+    "P_neg_in",
+    "P_neg_edge",
+    "P_frac_low",
+    "P_frac_high",
+    "P_int_low",
+    "P_side_touch",
+    "P_pos_far",
+    "P_neg_far",
+    "P_dx_frac",
+    "P_pos_touch",
+    "P_roof",
+    "P_rel_ground",
+    "P_rel_edge_in"
+  ],
+  "chainRoute": "native",
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t"
+  ],
+  "knownDiffs": {
+    "scores.t.#as_side_touch": "幅 1 の x 軸の面に接するだけの防具立て。BE の選択箱は幅 1 未満にできず、書き換えでは直せないため CMD_SELECTOR_VOLUME_TOUCH の警告で扱う（#580）",
+    "scores.t.#pl_pos_touch": "プレイヤー（半幅 0.3）を X=43.3 に置くと、Java では当たり判定の下端が 42.99999999999999 になり 1e-14 だけ重なって選ばれる。書き換えは箱を 0.01 縮めるので、0.01 未満の重なりは BE で選ばない（#580）"
+  }
+}
