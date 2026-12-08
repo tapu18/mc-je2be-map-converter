@@ -7,6 +7,7 @@ import type { UrgencyIssue } from './manager.ts';
 
 it('keeps old configurations disabled and validates PM fields independently', () => {
   expect(managerConfig(undefined).enabled).toBe(false);
+  expect(managerConfig(undefined).timeoutSeconds).toBe(3600); // Same as agent-runner.example.json and docs/agent-runner.md.
   expect(managerConfig({ enabled: true, agent: 'claude' }).agentArgs).toEqual([]);
   expect(managerConfig({ enabled: true, agent: 'agy' }).agent).toBe('agy');
   for (const bad of [null, [], { enabled: 'true' }, { agent: 'other' }, { agentArgs: [1] },
@@ -83,6 +84,8 @@ it('builds the PM prompt with the target, previous report and optional extra ins
   expect(inbox).toContain('docs/roles.md の「受け渡し」の形で記録');
   expect(inbox).toContain('記録したら `needs-approval` を外し');
   expect(inbox).toContain('コメントで受けた回答には元のコメントに「記録しました → #番号」と返信');
+  expect(inbox).toContain('所有者の回答を1件以上記録した場合は、この節を終えた直後に `npm run decisions -- --update`');
+  expect(inbox).toContain('巡回の最後にも `npm run decisions -- --update`');
   expect(inbox).toContain('意味が曖昧なら転記やラベル解除をせず');
   expect(inbox).toContain('回答欄は残す');
   expect(inbox).toContain('一覧を再生成');
