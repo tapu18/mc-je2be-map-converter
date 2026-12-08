@@ -53,4 +53,5 @@ export * from "./features/entity/initial-state.ts";
 
 export { displayTypes, displayFields, isDisplayType, isDisplayField } from "./features/entity/display-schema.ts";
 export { bedrockEntityType, javaEntityType } from "./command/bedrock-command-ids.ts";
+export { UNSUMMONABLE } from "./features/entity/rewrite.ts";
 export { prepareDisplay, displayWarnings } from "./features/entity/display.ts";

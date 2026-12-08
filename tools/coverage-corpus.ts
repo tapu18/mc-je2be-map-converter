@@ -53,11 +53,12 @@ export function reportCorpus(input: string, definitionsInput: string | undefined
   for (const [pattern, count] of [...patterns].sort(([, a], [, b]) => b.cb + b.fn - a.cb - a.fn).slice(0, 25)) console.log(`| \`${pattern.replaceAll("|", "\\|")}\` | ${count.cb} | ${count.fn} | ${count.cb + count.fn} |`);
 
   const ownership = (reason: RuntimeReason) => {
-    const [, stage, issue] = runtimeReasons[reason];
-    return issue ? `段階${stage} / #${issue}` : "受け持ちなし（Issue 化対象）";
+    const [, stage, owner]: readonly [string, number, number | string] = runtimeReasons[reason];
+    if (typeof owner === "string") return owner;
+    return owner ? `段階${stage} / #${owner}` : "受け持ちなし（Issue 化対象）";
   };
   const maps = [...byMap].sort(([a], [b]) => a - b);
-  console.log("\nランタイムの受け手（全行を分母。実行成功・意味の一致を保証しない。関数の参照先や動的な値は未検証）。受け持ちは 2026-12-03 の open Issue 対応表。\n");
+  console.log("\nランタイムの受け手（全行を分母。実行成功・意味の一致を保証しない。関数の参照先や動的な値は未検証）。受け持ちは 2026-12-08 の open Issue 対応表。\n");
   console.log("| 作品 | 行数 | 中核 | ホスト委譲 | 扱える割合 | 扱えない行 |\n| --- | ---: | ---: | ---: | ---: | ---: |");
   for (const [n, t] of maps) console.log(`| map-${n} | ${t.total} | ${t.core} | ${t.host} | ${percent(t.core + t.host, t.total)} | ${t.total - t.core - t.host} |`);
   console.log("\n扱えない行の主理由（各行1件、判定順の先頭。受け持ちなしは Issue 化対象）\n\n| 作品 | 理由 | 受け持ち | 行数 |\n| --- | --- | --- | ---: |");
