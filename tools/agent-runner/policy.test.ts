@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeClaims, baseAllowsMerge, canMerge, checksFailed, dependencies, failedChecks } from './policy.ts';
+import { activeClaims, baseMergeDecision, inertBaseChange, recoveryIssueFor, canMerge, checksFailed, dependencies, failedChecks } from './policy.ts';
 import { latestChecks } from './checks.ts';
 import type { Issue, PullRequest } from './policy.ts';
 
@@ -143,27 +143,56 @@ describe('runner policy', () => {
   });
 });
 
+const merges = (...args: Parameters<typeof baseMergeDecision>) => baseMergeDecision(...args) === 'merge';
+
 describe('base merge safety', () => {
   const success = { headSha: 'base', event: 'push', status: 'completed', conclusion: 'success' };
   const cancelled = { ...success, headSha: 'cancelled', conclusion: 'cancelled' };
   const pending = { ...success, headSha: 'pending', status: 'in_progress', conclusion: null };
 
   it('blocks a failed latest completed push while a newer push is pending', () => {
-    expect(baseAllowsMerge([pending, { ...success, conclusion: 'failure' }, success], [], [])).toBe(false);
-    expect(baseAllowsMerge([], [], [])).toBe(false);
-    expect(baseAllowsMerge([success], [], [])).toBe(true);
+    expect(merges([pending, { ...success, conclusion: 'failure' }, success], [], [])).toBe(false);
+    expect(merges([], [], [])).toBe(false);
+    expect(merges([success], [], [])).toBe(true);
   });
   it('blocks when the latest push was cancelled even with an older success or newer nightly success', () => {
-    expect(baseAllowsMerge([cancelled, success], [], [])).toBe(false);
-    expect(baseAllowsMerge([{ ...success, event: 'schedule' }, cancelled, success], [], [])).toBe(false);
+    expect(merges([cancelled, success], [], [])).toBe(false);
+    expect(merges([{ ...success, event: 'schedule' }, cancelled, success], [], [])).toBe(false);
   });
   it('skips a cancelled push when a newer push is pending and uses the previous completed result', () => {
-    expect(baseAllowsMerge([pending, cancelled, success], [], [])).toBe(true);
-    expect(baseAllowsMerge([pending, cancelled], [], [])).toBe(false);
+    expect(merges([pending, cancelled, success], [], [])).toBe(true);
+    expect(merges([pending, cancelled], [], [])).toBe(false);
   });
   it('blocks overlapping changes until the branch includes the base', () => {
-    expect(baseAllowsMerge([success], ['shared'], ['shared'])).toBe(false);
-    expect(baseAllowsMerge([success], ['base'], ['pr'])).toBe(true);
-    expect(baseAllowsMerge([success], [], ['shared'])).toBe(true);
+    expect(merges([success], ['shared'], ['shared'])).toBe(false);
+    expect(merges([success], [], ['shared'])).toBe(true);
+    expect(baseMergeDecision([success], ['docs/a.md'], ['docs/a.md'])).toBe('update');
+  });
+  it('updates a PR when the base changed code, tests or settings in other files (#788 after #791)', () => {
+    const prChanges = ['packages/converter/src/datapacks.test.ts', 'packages/bridge/src/runtime-score-ir.data.test.ts'];
+    for (const path of ['packages/converter/src/display.ts', 'tools/agent-runner.ts', '.github/workflows/ci.yml',
+      'scenarios/scores/a.json', 'package.json', 'package-lock.json', 'docs/compatibility.jsonl', 'poc/launcher/pack/manifest.json']) {
+      expect(baseMergeDecision([success], ['docs/a.md', path], prChanges)).toBe('update');
+    }
+  });
+  it('merges without an update when the base changed only Markdown documents, so updates cannot loop', () => {
+    expect(baseMergeDecision([success], ['docs/a.md', 'docs/findings/b/c.md', 'README.md', 'CLAUDE.md'], ['packages/x.ts'])).toBe('merge');
+    expect(baseMergeDecision([success], [], ['packages/x.ts'])).toBe('merge');
+    expect(inertBaseChange('packages/core/README.md')).toBe(false);
+  });
+  it('waits instead of updating while the base CI does not allow merges', () => {
+    expect(baseMergeDecision([{ ...success, conclusion: 'failure' }], ['packages/x.ts'], [])).toBe('wait');
+    expect(baseMergeDecision([{ ...success, conclusion: 'failure', attempt: 2, databaseId: 9 }], ['packages/x.ts'], [], 9)).toBe('update');
+  });
+});
+
+describe('base recovery issue', () => {
+  it('reuses the oldest open issue naming the run ID in its title', () => {
+    expect(recoveryIssueFor([
+      { number: 799, title: 'agent-runner base CI run 47933014303' },
+      { number: 797, title: 'main の check が失敗する（run 47933014303）' },
+      { number: 800, title: 'run 479330143030 の別件' },
+    ], 47933014303)).toBe(797);
+    expect(recoveryIssueFor([{ number: 1, title: 'run 147933014303' }], 47933014303)).toBeUndefined();
   });
 });

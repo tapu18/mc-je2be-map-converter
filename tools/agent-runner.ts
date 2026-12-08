@@ -11,7 +11,7 @@ import type { Agent } from './agent-runner/agent.ts';
 import { followProgress } from './agent-runner/progress.ts';
 import { managerConfig, managerDue, managerPrompt, managerReport } from './agent-runner/manager.ts';
 import type { ManagerConfig, ManagerState } from './agent-runner/manager.ts';
-import { activeClaims, baseAllowsMerge, canMerge, checksFailed, dependencies, hasLabel, isDependencyBlocked, latestBaseRun } from './agent-runner/policy.ts';
+import { activeClaims, baseMergeDecision, canMerge, checksFailed, dependencies, hasLabel, isDependencyBlocked, latestBaseRun, recoveryIssueFor } from './agent-runner/policy.ts';
 import type { Issue, PullRequest, WorkflowRun } from './agent-runner/policy.ts';
 import { checkoutBlockers, codeWarning, RESTART_EXIT_CODE, runningClis, SUPERVISED_ENV } from './agent-runner/self-update.ts';
 
@@ -244,10 +244,18 @@ async function main() {
 
       if (recovery.issue !== undefined && (await issue(recovery.issue)).state === 'OPEN') return recovery.issue;
       const title = `agent-runner base CI run ${id}`;
-      // Recover an issue created before the GitHub response or state write was lost.
-      const existing = await json<Pick<Issue, 'number' | 'title'>[]>(['issue', 'list', '--state', 'open',
-        '--author', '@me', '--search', `"${title}" in:title`, '--json', 'number,title']);
-      let number = existing.find(item => item.title === title)?.number;
+      // Reuse an issue created before the GitHub response or state write was lost, or one a
+      // worker filed with the run ID in its title while the rerun was pending (#797/#799).
+      const existing = await json<(Pick<Issue, 'number' | 'title'> & { milestone?: { title: string } | null })[]>(['issue', 'list', '--state', 'open',
+        '--search', `${id} in:title`, '--limit', '100', '--json', 'number,title,milestone']);
+      let number = recoveryIssueFor(existing, id);
+      if (number !== undefined && existing.find(item => item.number === number)!.title !== title) {
+        // Queue a worker-filed issue like a runner-made one so the base gets repaired.
+        const milestone = existing.find(item => item.number === number)!.milestone?.title;
+        log(`${config.base} の push CI run ${id} の既存 Issue #${number} を復旧 Issue として使います`);
+        await gh(['issue', 'edit', String(number), '--add-label', 'priority:high',
+          ...(config.milestones && !config.milestones.includes(milestone ?? '') ? ['--milestone', config.milestones[0]!] : [])]);
+      }
       if (number === undefined) {
         const url = (await gh(['issue', 'create', '--title', title,
           '--body', `${config.base} の push CI が再実行後も失敗しています。Actions の失敗ジョブを調べ、base CI を復旧してください。\n\n` +
@@ -300,8 +308,10 @@ async function main() {
       const paths = async (from: string, to: string) => (await git(['diff', '--no-renames', '--name-only', '-z', from, to])).split('\0').filter(Boolean);
       const baseChanges = await paths(ancestor, baseSha);
       const prChanges = await paths(ancestor, headSha);
-      if (!baseAllowsMerge(runs, baseChanges, prChanges, repairRunId)) {
-        log(`PR #${pr.number}: base と同じファイルを変更。ブランチを更新して CI を待ちます`);
+      const decision = baseMergeDecision(runs, baseChanges, prChanges, repairRunId);
+      if (decision === 'wait') return false;
+      if (decision === 'update') {
+        log(`PR #${pr.number}: CI 後に ${config.base} が文書以外を変更（${baseChanges.length} ファイル）。ブランチを更新して CI を待ちます`);
         await gh(['pr', 'update-branch', String(pr.number)]);
         return false;
       }

@@ -25,7 +25,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseDiff?: string[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -63,7 +63,7 @@ if (tool === 'git') {
   else if (args[0] === 'merge' && args[1] === '--ff-only') d.headCode = d.baseCode;
   else if (args[0] === 'rev-parse' && args[1].startsWith('origin/')) out(args[1] === 'origin/main' ? 'base' : 'abc');
   else if (args[0] === 'merge-base') out('base');
-  else if (args[0] === 'diff') {}
+  else if (args[0] === 'diff') { if (args.at(-1) === 'base') process.stdout.write((d.baseDiff ?? []).map(path => path + '\0').join('')); }
   else if (args[0] === 'ls-remote') out(args[1] === '--heads' ? (d.remoteHead ? d.remoteHead + ' refs/heads/' + d.branch : '') : 'base refs/heads/main');
   else if (args[0] === 'worktree' && args[1] === 'list') out(d.tree ? 'worktree ' + d.tree + '\nbranch refs/heads/' + d.branch + '\n' : '');
   else if (args[0] === 'rev-parse' && (args[1] === '--verify' || args[1] === 'HEAD')) out('base');
@@ -76,6 +76,7 @@ if (tool === 'git') {
   else if (args[0] === 'run' && args[1] === 'list') out(args.includes('--event') ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
   else if (args[0] === 'run' && args[1] === 'rerun') { /* The API may still report the old attempt on the next poll. */ }
   else if (args[0] === 'pr' && args[1] === 'list') out(d.prs.filter(pr => pr.headRefName === value('--head')));
+  else if (args[0] === 'pr' && args[1] === 'update-branch') { /* A new head and its CI arrive later. */ }
   else if (args[0] === 'pr' && args[1] === 'merge') {
     const pr = d.prs.find(pr => pr.number === Number(args[2]));
     pr.state = 'MERGED';
@@ -97,7 +98,7 @@ if (tool === 'git') {
   else if (args[0] === 'issue') {
     const item = d.issues.find(i => i.number === Number(args[2]));
     if (args[1] === 'list' && args.includes('--search')) {
-      out(d.issues.filter(i => value('--search').startsWith('"' + i.title + '"') && i.state === 'OPEN'));
+      out(d.issues.filter(i => i.title.includes(value('--search').split(' ')[0]) && i.state === 'OPEN'));
     }
     else if (args[1] === 'list') out(d.issues.filter(i => has(i, 'status:ready') && i.state === 'OPEN' && (!args.includes('--milestone') || i.milestone?.title === value('--milestone'))));
     else if (args[1] === 'view') out(item);
@@ -112,6 +113,7 @@ if (tool === 'git') {
       for (let i=3; i<args.length; i++) {
         if (args[i] === '--add-label' && !has(item,args[i+1])) item.labels.push({name:args[i+1]});
         if (args[i] === '--remove-label') item.labels = item.labels.filter(l => l.name !== args[i+1]);
+        if (args[i] === '--milestone') item.milestone = {title: args[i+1]};
       }
     } else throw Error('Unexpected gh ' + args);
   } else throw Error('Unexpected gh ' + args);
@@ -568,6 +570,56 @@ it('queues a persistent base failure and only merges its green repair PR', async
   expect(repaired.calls.filter(call => call[1] === 'issue' && call[2] === 'create')).toHaveLength(1);
   expect(repaired.calls.some(call => call[1] === 'run' && call[2] === 'rerun')).toBe(false);
 }, 25_000);
+
+it('updates a green PR after the base changed code in other files and merges once it contains the base', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  // #788 after #791: the base changed packages/ while the PR only changed tests elsewhere.
+  await f.update(d => { d.prs[0]!.statusCheckRollup = greenChecks; d.baseDiff = ['packages/converter/src/display.ts']; });
+  await f.run();
+  await f.run();
+  const behind = await f.load();
+  expect(merges(behind.calls)).toHaveLength(0);
+  expect(behind.calls.filter(call => call[1] === 'pr' && call[2] === 'update-branch').length).toBeGreaterThan(0);
+  // After update-branch the head contains the base, so the merge needs no further update.
+  await f.update(d => { d.baseDiff = []; d.calls = []; });
+  await f.run();
+  const updated = await f.load();
+  expect(merges(updated.calls)).toHaveLength(1);
+  expect(updated.calls.some(call => call[2] === 'update-branch')).toBe(false);
+}, 25_000);
+
+it('merges without updating when the base only changed Markdown documents', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  await f.update(d => { d.prs[0]!.statusCheckRollup = greenChecks; d.baseDiff = ['docs/agent-runner.md', 'README.md']; });
+  await f.run();
+  const data = await f.load();
+  expect(merges(data.calls)).toHaveLength(1);
+  expect(data.calls.some(call => call[2] === 'update-branch')).toBe(false);
+}, 20_000);
+
+it('reuses a worker-filed issue naming the failed run instead of filing a duplicate', async () => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', milestone: 'Project' }));
+  await f.update(d => { d.issues[0]!.milestone = { title: 'Project' }; });
+  await f.run();
+  await f.run();
+  await f.update(d => {
+    d.issues.push({ number: 6, title: 'main の check が run 42 で2件失敗する', body: '', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] });
+    d.issues.push({ number: 5, title: 'run 420 の調査', body: '', state: 'OPEN', labels: [], comments: [] });
+    d.baseRuns = [{ ...failedBaseRun, attempt: 2 }];
+  });
+  await f.run();
+  const data = await f.load();
+  expect(data.calls.some(call => call[1] === 'issue' && call[2] === 'create')).toBe(false);
+  const reused = data.issues.find(item => item.number === 6)!;
+  expect(reused.labels).toContainEqual({ name: 'priority:high' });
+  expect(reused.milestone).toEqual({ title: 'Project' });
+  expect((await f.state()).baseRecovery).toEqual({ 42: { issue: 6 } });
+}, 20_000);
 
 it('reports a paused owned issue once across polls and restarts without launching the worker', async () => {
   const f = await fixture();
