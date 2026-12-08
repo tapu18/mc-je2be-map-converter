@@ -8,7 +8,7 @@ import { runRepresentativeMap } from "./run.ts";
 import { assertBedrockBaseline } from "./bedrock-baseline.ts";
 
 test("advancement station records real triggers, repeat grants, and consumed interaction NBT", async () => {
-  expect(advancementSection.commandBlocks).toHaveLength(2);
+  expect(advancementSection.commandBlocks).toHaveLength(3);
   expect(Object.values(advancementSection.datapack!.functions).reduce((n, lines) => n + lines.length, 0)).toBe(47);
   const bounds = advancementSection.bounds;
   for (const section of representativeMap.sections.slice(0, -1)) {
