@@ -5,7 +5,7 @@ import {
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareSignPlacement, rewriteNativeCommand, setIrTextFormat, toCommandIR,
   readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, eventCriterion,
-  type CommandIR, type ExecutionHost, type HostProfile, type LineRejection, type RewriteContext,
+  type CommandIR, type ExecuteStep, type ExecutionHost, type HostProfile, type LineRejection, type ParsedNode, type RewriteContext,
 } from "@je2be/core";
 
 // Checked against OPEN issues and their milestones on 2026-12-08 (#680). Do not use compatibility.jsonl's
@@ -45,94 +45,144 @@ export const runtimeReasons = {
 } as const satisfies Record<string, readonly [string, 0 | 1 | 2, number | string]>;
 export type RuntimeReason = keyof typeof runtimeReasons;
 export type RuntimeVerdict = {handled: true; route: "core" | "host"} | {handled: false; reason: RuntimeReason};
-const fail = (reason: RuntimeReason): RuntimeVerdict => ({handled: false, reason});
+/**
+ * Where a row failed, in public grammar vocabulary only (#611): literals, argument parser types and selector
+ * variables. Never argument values, names, NBT or diagnostics.
+ */
+export type RuntimeFailureShape = {
+  /** The runtime's rejection kind (fixed vocabulary), when the runtime's own line check rejected the row. */
+  rejection?: LineRejection["kind"];
+  /** The execute step or command at fault. */
+  at?: string;
+  /** Each execute modifier's head (`if score`, `store result score`), in written order. */
+  modifiers: string[];
+  /** The terminal command's head (`scoreboard players set`). */
+  command?: string;
+};
+type Assessed = RuntimeVerdict & {rejection?: LineRejection["kind"]; at?: string};
+const fail = (reason: RuntimeReason, at?: string, rejection?: LineRejection["kind"]): Assessed =>
+  ({handled: false, reason, ...(at === undefined ? {} : {at}), ...(rejection ? {rejection} : {})});
+const SELECTOR_VARIABLES = new Set(["p", "a", "r", "s", "e", "n"]);
+const nodeForm = (node: ParsedNode): string => node.kind === "literal" ? node.name
+  : node.value?.kind === "selector" ? (SELECTOR_VARIABLES.has(node.value.selector.variable) ? `@${node.value.selector.variable}` : "<selector>")
+  : `<${node.parser ?? "argument"}>`;
+const head = (first: string, nodes: ParsedNode[]): string => {
+  const words = [first];
+  for (const node of nodes) { if (node.kind !== "literal") break; words.push(node.name); }
+  return words.join(" ");
+};
+/** A step's full form, e.g. `if score @s <minecraft:objective> matches <minecraft:int_range>`. */
+export const stepForm = (step: ExecuteStep): string => [step.kind, ...step.nodes.map(nodeForm)].join(" ");
+const commandForm = (command: NonNullable<CommandIR["command"]>): string => [command.name, ...command.nodes.map(nodeForm)].join(" ");
+function irShape(ir: CommandIR, into: RuntimeFailureShape): RuntimeFailureShape {
+  for (const step of ir.context) into.modifiers.push(head(step.kind, step.nodes));
+  if (ir.command?.run) return irShape(ir.command.run, into);
+  if (ir.command) into.command = head(ir.command.name, ir.command.nodes);
+  return into;
+}
 /** The bundled host's profile for a corpus row: function lines and command-block lines run with different capabilities (#624). */
 export const coverageProfile = (source: "fn" | "cb"): HostProfile => source === "cb" ? chainHostProfile : functionHostProfile;
-function selectorReason(ir: CommandIR, terminal: boolean): RuntimeReason | undefined {
-  const nodes = [...ir.context.flatMap(step => step.nodes), ...(terminal ? ir.command?.nodes ?? [] : [])];
-  for (const {value} of nodes) {
+function selectorReason(ir: CommandIR, terminal: boolean): {reason: RuntimeReason; at: string} | undefined {
+  const sites = [...ir.context.map(step => ({nodes: step.nodes, at: () => stepForm(step)})),
+    ...(terminal && ir.command ? [{nodes: ir.command.nodes, at: () => commandForm(ir.command!)}] : [])];
+  for (const site of sites) for (const {value} of site.nodes) {
     if (value?.kind !== "selector" || entityTarget(value)) continue;
-    if (value.selector.arguments.some(a => ["x_rotation", "y_rotation", "level"].includes(a.key) || a.key === "type" && a.value.kind === "resource" && a.value.tag)) return "selectorOther";
-    return "selector";
+    const other = value.selector.arguments.some(a => ["x_rotation", "y_rotation", "level"].includes(a.key) || a.key === "type" && a.value.kind === "resource" && a.value.tag);
+    return {reason: other ? "selectorOther" : "selector", at: site.at()};
   }
 }
 export function runtimeCommandCoverage(source: string, ctx?: RewriteContext, profile: HostProfile = functionHostProfile): RuntimeVerdict {
-  if (source.trim().startsWith("$")) return fail("macro");
-  if (!ctx) return fail("grammar");
-  const parsed = ctx.parser.parse(source.trim());
-  if (!parsed.ok) return fail("syntax");
+  const {verdict} = runtimeCommandBreakdown(source, ctx, profile);
+  return verdict;
+}
+/** {@link runtimeCommandCoverage} with the failing shape for `coverage:corpus --breakdown` (#611). */
+export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, profile: HostProfile = functionHostProfile):
+    {verdict: RuntimeVerdict; shape?: RuntimeFailureShape} {
+  const text = source.trim();
+  if (text.startsWith("$")) return {verdict: fail("macro")};
+  if (!ctx) return {verdict: fail("grammar")};
+  const parsed = ctx.parser.parse(text);
+  if (!parsed.ok) return {verdict: fail("syntax")};
   // Use the same trimmed source as the parser for node offsets.
-  const normalized = normalizeCommandIR(toCommandIR(source.trim(), parsed.nodes), ctx.sourceVersion ?? ctx.parser.options.version ?? "26.3");
-  if (!normalized.ok) return fail("normalization");
+  const ir = toCommandIR(text, parsed.nodes);
+  const normalized = normalizeCommandIR(ir, ctx.sourceVersion ?? ctx.parser.options.version ?? "26.3");
+  if (!normalized.ok) return {verdict: fail("normalization"), shape: irShape(ir, {modifiers: []})};
   setIrTextFormat(normalized.ir, ctx.parser.options.textFormat);
-  return assess(normalized.ir, ctx, profileHost(profile));
+  const assessed = assess(normalized.ir, ctx, profileHost(profile));
+  if (assessed.handled) return {verdict: {handled: true, route: assessed.route}};
+  const shape = irShape(normalized.ir, {modifiers: []});
+  if (assessed.rejection) shape.rejection = assessed.rejection;
+  if (assessed.at !== undefined) shape.at = assessed.at;
+  return {verdict: {handled: false, reason: assessed.reason}, shape};
 }
 const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep">, RuntimeReason> = {
   executeTarget: "execute", selectorNbt: "entityNbt", entityCondition: "entityNbt", entityStore: "entityNbt", entityNbt: "entityNbt", itemCondition: "item",
   runtimeCommand: "native", // Terminal only; executeLevelRejection never returns it.
 };
-function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): RuntimeVerdict {
+function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assessed {
   // The runtime's own judgement for this execute level, shared with the converter's diagnostics.
   const rejection = executeLevelRejection(ir, host, {mappings: ctx.mappings, textFormat: ctx.parser.options.textFormat});
-  if (rejection && rejection.kind !== "executeStep") return fail(levelReasons[rejection.kind]);
+  const terminal = ir.command ? commandForm(ir.command) : undefined;
+  if (rejection && rejection.kind !== "executeStep") return fail(levelReasons[rejection.kind], rejection.step ? stepForm(rejection.step) : undefined, rejection.kind);
   const selection = selectorReason(ir, false);
-  if (selection) return fail(selection);
+  if (selection) return fail(selection.reason, selection.at);
   for (const step of ir.context) {
     if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "block") {
       const predicate = step.nodes[2]?.value;
-      if (predicate?.kind === "block" && (predicate.tag || !ctx.mappings.blockProperties(predicate.id))) return fail("blockRead");
+      if (predicate?.kind === "block" && (predicate.tag || !ctx.mappings.blockProperties(predicate.id))) return fail("blockRead", stepForm(step));
     }
   }
   if (rejection) {
+    const at = rejection.step ? stepForm(rejection.step) : undefined;
     // execute if/unless data block reads block NBT, which the block-NBT work owns (#607).
-    if (rejection.step?.nodes[0]?.name === "data") return fail("blockNbt");
-    return fail(rejection.step && readsWorldStep(rejection.step) ? "blockRead" : "execute");
+    if (rejection.step?.nodes[0]?.name === "data") return fail("blockNbt", at, rejection.kind);
+    return fail(rejection.step && readsWorldStep(rejection.step) ? "blockRead" : "execute", at, rejection.kind);
   }
   if (ir.command?.run) return assess(ir.command.run, ctx, host);
-  if (prepareClickText(ir, ctx).length) return fail("click");
+  if (prepareClickText(ir, ctx).length) return fail("click", terminal);
   const sign = prepareSignPlacement(ir, ctx);
-  if (sign && "reason" in sign) return fail("blockNbt");
+  if (sign && "reason" in sign) return fail("blockNbt", terminal);
   const lectern = lecternPlacement(ir.command);
-  if (lectern && ("reason" in lectern || (ctx.sourceVersion ?? ctx.parser.options.version) !== lecternJavaVersion)) return fail("blockNbt");
+  if (lectern && ("reason" in lectern || (ctx.sourceVersion ?? ctx.parser.options.version) !== lecternJavaVersion)) return fail("blockNbt", terminal);
   // The bundled host has placeSign/placeLectern but no writeBlock. Ordinary setblock must
   // pass the native rewriter even though evaluatesInRuntime also supports a writeBlock host.
   const core = !!sign && "placement" in sign || !!lectern && !("reason" in lectern)
     || ir.command?.name !== "setblock" && evaluatesInRuntime(ir);
   if (core || ["data", "scoreboard", "advancement", "function", "schedule", "trigger"].includes(ir.command?.name ?? "")) {
     const selection = selectorReason(ir, true);
-    if (selection) return fail(selection);
+    if (selection) return fail(selection.reason, selection.at);
   }
-  if (entityNbtRejection(ir)) return fail("entityNbt");
-  if (itemCommandRejection(ir, ctx.mappings)) return fail("item");
+  if (entityNbtRejection(ir)) return fail("entityNbt", terminal);
+  if (itemCommandRejection(ir, ctx.mappings)) return fail("item", terminal);
   if (ir.command?.name === "function" && ir.command.nodes[1]?.name === "with") {
-    if (functionEntityArgumentRejection(ir)) return fail("entityNbt");
-    if (ir.command.nodes[2]?.name === "block") return fail("blockArguments");
+    if (functionEntityArgumentRejection(ir)) return fail("entityNbt", terminal);
+    if (ir.command.nodes[2]?.name === "block") return fail("blockArguments", terminal);
   }
   if (core || !ir.command) return {handled: true, route: "core"};
   // The runtime fails its own commands' unsupported forms instead of delegating them (#771).
   const native = runtimeCommandRejection(ir) ? undefined : rewriteNativeCommand(ir.source, ctx);
   if (native?.status === "unchanged" || native?.status === "rewritten") return {handled: true, route: "host"};
   switch (ir.command.name) {
-    case "playsound": case "stopsound": return fail("sound");
-    case "particle": return fail("particle");
+    case "playsound": case "stopsound": return fail("sound", terminal);
+    case "particle": return fail("particle", terminal);
     case "summon": {
       const entity = ir.command.nodes[0]?.value;
       if (entity?.kind === "resource") {
-        if (entity.id === "minecraft:marker") return fail("summonMarker");
-        if (entity.id === "minecraft:interaction") return fail("summonInteraction");
-        if (["minecraft:text_display", "minecraft:item_display", "minecraft:block_display"].includes(entity.id)) return fail("summonDisplay");
+        if (entity.id === "minecraft:marker") return fail("summonMarker", terminal);
+        if (entity.id === "minecraft:interaction") return fail("summonInteraction", terminal);
+        if (["minecraft:text_display", "minecraft:item_display", "minecraft:block_display"].includes(entity.id)) return fail("summonDisplay", terminal);
         // A type BE cannot summon fails whatever its NBT is (#680).
-        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id)) return fail("summonType");
+        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id)) return fail("summonType", terminal);
       }
       const nbt = ir.command.nodes.find(n => n.value?.kind === "nbt")?.value;
       if (nbt?.kind === "nbt" && nbt.value.type === "compound" && nbt.value.value.size) {
-        return fail([...nbt.value.value.keys()].every(k => ["Tags", "Rotation"].includes(k)) ? "summonTags" : "summon");
+        return fail([...nbt.value.value.keys()].every(k => ["Tags", "Rotation"].includes(k)) ? "summonTags" : "summon", terminal);
       }
-      return fail("summonType");
+      return fail("summonType", terminal);
     }
-    case "scoreboard": return fail(scoreReason(ir.command.nodes));
-    case "setblock": case "fill": case "data": return fail("blockNbt");
-    default: return fail("native");
+    case "scoreboard": return fail(scoreReason(ir.command.nodes), terminal);
+    case "setblock": case "fill": case "data": return fail("blockNbt", terminal);
+    default: return fail("native", terminal);
   }
 }
 function scoreReason(nodes: NonNullable<CommandIR["command"]>["nodes"]): RuntimeReason {

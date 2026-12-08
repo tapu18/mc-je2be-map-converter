@@ -1,4 +1,4 @@
-import { coverageProfile, runtimeCommandCoverage, runtimeDefinitionCoverage, runtimeReasons, type RuntimeReason } from "./runtime-coverage.ts";
+import { coverageProfile, runtimeCommandBreakdown, runtimeDefinitionCoverage, runtimeReasons, type RuntimeFailureShape, type RuntimeReason } from "./runtime-coverage.ts";
 import { corpusContext, type CorpusVersion } from "./corpus-grammar.ts";
 // dump_commands.py のJSONLを読む。出力は集計値と文法上の型だけ。
 import { readFileSync } from "node:fs";
@@ -9,7 +9,38 @@ import { loadJavaGrammars, loadGrammarTree, loadRewriteContext, staticCommandCov
 const parseRow = (line: string): unknown => {
   try { return JSON.parse(line); } catch { throw Error("invalid corpus JSON (details withheld)"); }
 };
-export function reportCorpus(input: string, definitionsInput: string | undefined, grammars: JavaGrammarInstallation[], base: RewriteContext, fixedVersion: string): void {
+/** The breakdown axes: each row counts once per axis (modifiers: once per distinct head in the row). */
+const axes = {at: "拒否箇所", command: "末尾命令", modifier: "修飾子"} as const;
+type Axis = keyof typeof axes;
+type Shapes = Map<RuntimeReason, Map<Axis, Map<string, {lines: number; maps: Set<number>}>>>;
+const UNPARSED = "（パース前に判定、形なし）";
+function addShape(shapes: Shapes, reason: RuntimeReason, map: number, shape: RuntimeFailureShape | undefined): void {
+  const at = [shape?.rejection, shape?.at].filter(s => s !== undefined).join(": ") || "（箇所なし）";
+  // Rows rejected before parsing have no shape: one row under the first axis is enough.
+  const keys: [Axis, string][] = shape ? [
+    ["at", at],
+    ["command", shape.command ?? "（run なしの execute）"],
+    ...[...new Set(shape.modifiers.length ? shape.modifiers : ["（修飾子なし）"])].map((m): [Axis, string] => ["modifier", m]),
+  ] : [["at", UNPARSED]];
+  const byAxis = shapes.get(reason) ?? new Map();
+  shapes.set(reason, byAxis);
+  for (const [axis, key] of keys) {
+    const forms = byAxis.get(axis) ?? new Map();
+    byAxis.set(axis, forms);
+    const tally = forms.get(key) ?? {lines: 0, maps: new Set<number>()};
+    forms.set(key, tally); tally.lines++; tally.maps.add(map);
+  }
+}
+const ownership = (reason: RuntimeReason) => {
+  const [, stage, owner]: readonly [string, number, number | string] = runtimeReasons[reason];
+  if (typeof owner === "string") return owner;
+  return owner ? `段階${stage} / #${owner}` : "受け持ちなし（Issue 化対象）";
+};
+export type CorpusOptions = {
+  /** Print the top N shapes per unsupported reason and axis (#611). */
+  breakdown?: number;
+};
+export function reportCorpus(input: string, definitionsInput: string | undefined, grammars: JavaGrammarInstallation[], base: RewriteContext, fixedVersion: string, options: CorpusOptions = {}): void {
   const contexts = new Map<string, RewriteContext>();
   const statuses: StaticStatus[] = ["unchanged", "rewritten", "unsupported", "invalid", "macro", "unavailable"];
   const routes: PlannedRoute[] = ["native-candidate", "runtime-required", "unresolved"];
@@ -19,13 +50,19 @@ export function reportCorpus(input: string, definitionsInput: string | undefined
   const byMap = new Map<number, ReturnType<typeof empty>>();
   const bySource = new Map<string, ReturnType<typeof empty>>();
   const patterns = new Map<string, { cb: number; fn: number }>();
+  const shapes: Shapes = new Map();
+  const reasonMaps = new Map<RuntimeReason, Set<number>>();
   for (const line of readFileSync(input, "utf8").split("\n").filter(s => s.trim())) {
     const row = parseRow(line) as { map: number; source: "cb" | "fn"; cmd: string } & CorpusVersion;
     if (!Number.isSafeInteger(row.map) || !["cb", "fn"].includes(row.source) || typeof row.cmd !== "string") throw new Error("invalid corpus row");
     const chosen = corpusContext(row, row.cmd, grammars, base, contexts);
     const context = chosen.context;
     const verdict = staticCommandCoverage(row.cmd, row.source, context);
-    const runtime = runtimeCommandCoverage(row.cmd, context, coverageProfile(row.source));
+    const {verdict: runtime, shape} = runtimeCommandBreakdown(row.cmd, context, coverageProfile(row.source));
+    if (!runtime.handled) {
+      reasonMaps.set(runtime.reason, (reasonMaps.get(runtime.reason) ?? new Set()).add(row.map));
+      if (options.breakdown) addShape(shapes, runtime.reason, row.map, shape);
+    }
     if (chosen.different && verdict.status !== "macro") {
       for (const key of ["全体", row.source, `map-${row.map}`]) differences.set(key, (differences.get(key) ?? 0) + 1);
     }
@@ -52,11 +89,6 @@ export function reportCorpus(input: string, definitionsInput: string | undefined
   console.log("\n未対応の型（上位25、重複を除かず行数で集計。引数の値は掲載しない）\n\n| 型 | CB | 関数 | 合計 |\n| --- | ---: | ---: | ---: |");
   for (const [pattern, count] of [...patterns].sort(([, a], [, b]) => b.cb + b.fn - a.cb - a.fn).slice(0, 25)) console.log(`| \`${pattern.replaceAll("|", "\\|")}\` | ${count.cb} | ${count.fn} | ${count.cb + count.fn} |`);
 
-  const ownership = (reason: RuntimeReason) => {
-    const [, stage, owner]: readonly [string, number, number | string] = runtimeReasons[reason];
-    if (typeof owner === "string") return owner;
-    return owner ? `段階${stage} / #${owner}` : "受け持ちなし（Issue 化対象）";
-  };
   const maps = [...byMap].sort(([a], [b]) => a - b);
   console.log("\nランタイムの受け手（全行を分母。実行成功・意味の一致を保証しない。関数の参照先や動的な値は未検証）。受け持ちは 2026-12-08 の open Issue 対応表。\n");
   console.log("| 作品 | 行数 | 中核 | ホスト委譲 | 扱える割合 | 扱えない行 |\n| --- | ---: | ---: | ---: | ---: | ---: |");
@@ -94,12 +126,35 @@ export function reportCorpus(input: string, definitionsInput: string | undefined
     for (const [n, t] of [...definitions].sort(([a], [b]) => a - b)) for (const [reason, count] of [...t.reasons].sort(([a], [b]) => a.localeCompare(b))) console.log(`| map-${n} | ${runtimeReasons[reason][0]} | ${ownership(reason)} | ${count} |`);
   }
 
+  if (options.breakdown) {
+    const top = options.breakdown;
+    const reasons = [...all.reasons].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+    console.log(`\n扱えない行の理由ごとの内訳（--breakdown、各軸の上位${top}。公式文法のリテラル・引数型・セレクタ種別だけで、値・名前は出さない）\n`);
+    console.log("| 理由 | 受け持ち | 行数 | 作品数 |\n| --- | --- | ---: | ---: |");
+    for (const [reason, count] of reasons) console.log(`| ${runtimeReasons[reason][0]} | ${ownership(reason)} | ${count} | ${reasonMaps.get(reason)?.size ?? 0} |`);
+    console.log("\n拒否箇所は失敗した execute ステップか末尾命令（ランタイムの拒否種別があれば前置）。修飾子は1行に同じ形が複数あっても1回。\n");
+    console.log("| 理由 | 軸 | 形 | 行数 | 作品数 |\n| --- | --- | --- | ---: | ---: |");
+    const cell = (text: string) => `\`${text.replaceAll("|", "\\|")}\``;
+    for (const [reason] of reasons) for (const axis of Object.keys(axes) as Axis[]) {
+      const forms = [...shapes.get(reason)?.get(axis) ?? []].sort(([a, x], [b, y]) => y.lines - x.lines || y.maps.size - x.maps.size || a.localeCompare(b));
+      for (const [form, tally] of forms.slice(0, top)) console.log(`| ${runtimeReasons[reason][0]} | ${axes[axis]} | ${cell(form)} | ${tally.lines} | ${tally.maps.size} |`);
+      if (forms.length > top) console.log(`| ${runtimeReasons[reason][0]} | ${axes[axis]} | 他 ${forms.length - top} 形 | ${forms.slice(top).reduce((n, [, t]) => n + t.lines, 0)} | - |`);
+    }
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const input = process.argv[2];
-  const definitionsInput = process.argv[3];
-  if (!input) throw new Error("usage: node tools/coverage-corpus.ts <commands.jsonl> [definitions.jsonl]");
+  const usage = "usage: node tools/coverage-corpus.ts <commands.jsonl> [definitions.jsonl] [--breakdown[=N]]";
+  const flags = process.argv.slice(2).filter(a => a.startsWith("--"));
+  const [input, definitionsInput] = process.argv.slice(2).filter(a => !a.startsWith("--"));
+  const options: CorpusOptions = {};
+  for (const flag of flags) {
+    const match = /^--breakdown(?:=(\d+))?$/.exec(flag);
+    if (!match) throw new Error(usage);
+    options.breakdown = match[1] ? Number(match[1]) : 10;
+    if (!options.breakdown) throw new Error(usage);
+  }
+  if (!input) throw new Error(usage);
   const grammars = loadJavaGrammars();
   if (!grammars.length) throw new Error("npm run setup:grammars を実行する");
   // ID対応表はその元のJEレポートと一組。文法だけ各行の版に切り替える。
@@ -107,5 +162,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const root = fileURLToPath(new URL("../", import.meta.url));
   const base = loadRewriteContext({ commandsJson: `${root}servers/reports-${fixed.java.version}/reports/commands.json`,
     blocksJson: `${root}servers/reports-${fixed.java.version}/reports/blocks.json`, mappingsJson: `${root}servers/mappings/mappings.json` }, "snbt");
-  reportCorpus(input, definitionsInput, grammars, base, fixed.java.version);
+  reportCorpus(input, definitionsInput, grammars, base, fixed.java.version, options);
 }
