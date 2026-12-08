@@ -268,7 +268,7 @@ it('does not swap itself in from a dirty, other-branch, diverged or npm-install-
     ['dirty', d => { d.dirty = true; }, '未コミットの変更がある'],
     ['branch', d => { d.checkoutBranch = 'topic'; }, 'main ではなく topic にいる'],
     ['diverged', d => { d.ffFails = true; }, 'fast-forward できない'],
-    ['package-lock', d => { d.lockChanged = true; }, 'npm install が要る'],
+    ['package-lock', d => { d.lockChanged = true; }, 'npm ci が要る'],
   ];
   for (const [name, setup, reason] of cases) {
     await f.update(d => { delete d.dirty; delete d.checkoutBranch; delete d.ffFails; delete d.lockChanged; setup(d); });
@@ -277,6 +277,13 @@ it('does not swap itself in from a dirty, other-branch, diverged or npm-install-
     expect(result.stdout, name).toContain(reason);
     expect((await f.state()).selfUpdate.blocked, name).toEqual([expect.stringContaining(reason)]);
     expect((await f.state()).codeWarning, name).toContain(reason);
+    expect((await f.state()).codeWarning, name).toContain('復旧手順: 1. ');
+    expect(result.stdout, name).toContain('復旧手順: 1. ');
+    if (name === 'package-lock') {
+      expect((await f.state()).codeWarning).toContain('`git pull --ff-only && npm ci`');
+      expect(result.stdout).toContain('`npm run agents` で管理プログラムを起動し直す');
+    }
+    expect((await f.load()).calls.some(call => call[0] === 'npm'), name).toBe(false);
   }
   await f.update(d => { delete d.lockChanged; });
   await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', selfUpdate: false }));
