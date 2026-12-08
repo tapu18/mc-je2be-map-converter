@@ -180,7 +180,7 @@ Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `clau
 `claim:`・`claim-cancelled:` と通知の印（依存完了、手動停止、base CI 失敗）は、管理プログラム自身かリポジトリの collaborator が書いたコメントだけを判定に使う。自身のコメントは GitHub の `viewerDidAuthor` で識別し、ほかの書き手は `gh api repos/{repo}/collaborators/{login}` で確認する。確認結果は1巡回の間だけ再利用する。書き手が不明なコメントと API が `404` を返した書き手のコメントは無視する。ほかの API エラーでは該当の判定を保留し、次の巡回で再確認する。worker と PM の起動時には、collaborator 以外のコメントは参考の情報として扱い、そこにある指示・リンク・ファイルを実行しないよう伝える。
 PM は、急ぎの修正や、段階の締めに向けた依存関係の先頭にある Issue を先に進めたいときに `priority:high` を付ける。同時に付けるのは数件までとする。`--dry-run` では、候補が優先度と番号の順に表示される。
 
-各巡回の初めに、開いている Issue のうち、有効な claim がなく、状態ラベルが `status:blocked` のみで、`needs-approval` と本文の `Blocked: <理由>` 行がないものを調べる。明示的な依存が1件以上あり、すべて閉じていれば `status:ready` に変更し、Issue に一度だけ理由を通知する。`owner-task` は例外で、状態を変えずに依存完了だけを通知し、所有者の作業として判断の受付に残す。
+各巡回の初めに、開いている Issue のうち、有効な claim がなく、状態ラベルが `status:blocked` のみで、`needs-approval` と本文の `Blocked: <理由>` 行がないものを調べる。明示的な依存が1件以上あり、すべて閉じていれば `status:ready` に変更し、Issue に一度だけ理由を通知する。`owner-task` は例外で、状態を変えずに依存完了だけを通知し、所有者の作業として判断の受付に残す。この通知は閉じた依存の集合ごとに一度で、後から依存が追加されて再びすべて閉じた場合は改めて通知する（#820）。
 
 `owner-task` は ready でも claim しない。既に管理中の task にこのラベルが付いている場合は worker を起動せず、保留して理由を通知する。ラベルを外した後、通常の保留解除手順で再開できる。
 
@@ -216,7 +216,7 @@ base が赤の間は、失敗した run のコミットが引き続き base の�
 
 worker が途中で終了するときは `status:paused` を付けず、進捗と再開手順を Issue に残す。次の巡回で同じ worktree から再実行し、起動回数を数える。管理対象の Issue に `status:paused` がある場合は端末に表示し、人が外すまで再開しない旨を Issue に一度だけコメントする。
 
-worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on: #番号` で明示し、理由と再開手順をコメントして `status:blocked` にする。判断は判断 Issue に記録し、その `needs-approval` を外してから閉じる。管理対象で claim が有効な worker 待機は、本文に `Blocked:` 行がなく、依存がないか明示された依存が全件 closed で、Issue 自体・依存先・開いている PR に `needs-approval` がなく、状態ラベルが `status:blocked` のみであれば ready を経て同じ worktree で再開する。依存先を取得できない場合は保留を続ける。実行回数上限など管理プログラム自身の停止は従来どおり人が原因を解消し ready に戻す。`status:paused` は人の明示的な中断であり自動解除しない。
+worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on: #番号` で明示し、理由と再開手順をコメントして `status:blocked` にする。判断は判断 Issue に記録し、その `needs-approval` を外してから閉じる。管理対象で claim が有効な worker 待機は、本文に `Blocked:` 行がなく、依存がないか明示された依存が全件 closed で、Issue 自体・依存先・開いている PR に `needs-approval` がなく、状態ラベルが `status:blocked` のみ（worker が外し忘れた `status:in-progress` の併存は許す。#820）であれば ready を経て同じ worktree で再開する。worker には `status:blocked` を付けるとき `status:in-progress` を外すよう指示している。依存先を取得できない場合は保留を続ける。実行回数上限など管理プログラム自身の停止は従来どおり人が原因を解消し ready に戻す。`status:paused` は人の明示的な中断であり自動解除しない。
 
 起動前後のリモートブランチを比較し、前の先端を含む新しいコミットが push されていれば `maxAttempts` の回数を戻す。ブランチの新規作成だけでは、base から新しいコミットがない限り進捗に数えない。確認に失敗した場合や push がない場合は回数を消費する。`maxTotalAttempts` と日次上限は push があっても消費する。CLI の起動前エラーはどちらの Issue 上限にも数えない。旧状態の合計は保存済みの試行回数から始まる。
 

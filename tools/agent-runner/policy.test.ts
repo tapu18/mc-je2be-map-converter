@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeClaims, baseMergeDecision, inertBaseChange, recoveryIssueFor, canMerge, checksFailed, dependencies, failedChecks } from './policy.ts';
+import { activeClaims, baseMergeDecision, inertBaseChange, recoveryIssueFor, canMerge, checksFailed, dependencies, failedChecks, isDependencyBlocked, isWorkerDependencyBlocked, ownerDependenciesMarker } from './policy.ts';
 import { latestChecks } from './checks.ts';
 import type { Issue, PullRequest } from './policy.ts';
 
@@ -140,6 +140,27 @@ describe('runner policy', () => {
   it('distinguishes failed CI from absent or pending CI', () => {
     expect(checksFailed({ ...passing(), statusCheckRollup: [] })).toBe(false);
     expect(checksFailed({ ...passing(), statusCheckRollup: [{ conclusion: 'FAILURE' }] })).toBe(true);
+  });
+});
+
+describe('dependency waits (#820)', () => {
+  const item = (body: string, ...labels: string[]) => ({ body, labels: labels.map(name => ({ name })) });
+  it('lets a claimed worker resume with status:in-progress left beside status:blocked', () => {
+    expect(isWorkerDependencyBlocked(item('Depends on: #8', 'status:blocked'))).toBe(true);
+    expect(isWorkerDependencyBlocked(item('Depends on: #8', 'status:in-progress', 'status:blocked', 'type:infra'))).toBe(true);
+    // Unclaimed issues keep the strict rule.
+    expect(isDependencyBlocked(item('Depends on: #8', 'status:in-progress', 'status:blocked'))).toBe(false);
+  });
+  it('does not resume with a Blocked line, needs-approval, or another status label', () => {
+    expect(isWorkerDependencyBlocked(item('Depends on: #8\nBlocked: 待つ', 'status:in-progress', 'status:blocked'))).toBe(false);
+    expect(isWorkerDependencyBlocked(item('Depends on: #8', 'status:in-progress', 'status:blocked', 'needs-approval'))).toBe(false);
+    for (const status of ['status:paused', 'status:in-review', 'status:ready'])
+      expect(isWorkerDependencyBlocked(item('Depends on: #8', 'status:in-progress', 'status:blocked', status))).toBe(false);
+    expect(isWorkerDependencyBlocked(item('Depends on: #8', 'status:in-progress'))).toBe(false);
+  });
+  it('keys owner notices by the sorted dependency set', () => {
+    expect(ownerDependenciesMarker([806, 793, 806])).toBe('<!-- agent-runner-owner-dependencies-closed:793,806 -->');
+    expect(ownerDependenciesMarker([420, 601])).not.toBe(ownerDependenciesMarker([420, 601, 793, 806]));
   });
 });
 
