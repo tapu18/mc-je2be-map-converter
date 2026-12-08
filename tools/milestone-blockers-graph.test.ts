@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { analyzeBlockers, formatReport } from './milestone-blockers-graph.ts';
+import type { GraphIssue } from './milestone-blockers-graph.ts';
+
+const issue = (number: number, labels: string[], deps: number[] = [], milestone?: string): GraphIssue => ({
+  number,
+  title: `Issue ${number}`,
+  body: deps.length ? `本文\n\nDepends on: ${deps.map(d => `#${d}`).join(', ')}` : '本文',
+  labels: labels.map(name => ({ name })),
+  milestone: milestone ? { title: milestone } : null,
+});
+
+describe('milestone blockers', () => {
+  it('follows a deep chain and reports its depth and leaf', () => {
+    const report = analyzeBlockers([
+      issue(1, ['status:blocked'], [2]),
+      issue(2, ['status:blocked'], [3]),
+      issue(3, ['status:blocked'], [4]),
+      issue(4, ['status:ready', 'model:light'], [], '段階1'),
+    ], [], [1]);
+    expect(report.targets).toEqual([{ number: 1, title: 'Issue 1', missing: false, openDependencies: 3, maxDepth: 3 }]);
+    expect(report.leaves.map(r => [r.issue.number, r.downstream])).toEqual([[4, 3]]);
+    const text = formatReport(report);
+    expect(text).toContain('| #4 | 3 |  | model:light | 段階1 | #1 | Issue 4 |');
+  });
+
+  it('counts merged branches once and orders leaves by downstream, then priority:high', () => {
+    const report = analyzeBlockers([
+      issue(10, [], [11, 12]),
+      issue(11, ['status:blocked'], [13]),
+      issue(12, ['status:blocked'], [13, 14]),
+      issue(13, ['status:ready']),
+      issue(14, ['status:ready']),
+      issue(15, ['status:ready', 'priority:high']),
+      issue(20, [], [15, 16]),
+      issue(16, ['status:ready']),
+    ], [], [10, 20]);
+    expect(report.targets.map(t => [t.number, t.openDependencies, t.maxDepth])).toEqual([[10, 4, 2], [20, 2, 1]]);
+    // #13 は #11・#12 の合流点。下流は #11 #12 #10 の3件
+    expect(report.leaves.map(r => [r.issue.number, r.downstream])).toEqual([[13, 3], [14, 2], [15, 1], [16, 1]]);
+    expect(report.leaves.find(r => r.issue.number === 13)!.targets).toEqual([10]);
+    expect(formatReport(report)).toContain('| #15 | 1 | ✓ |');
+  });
+
+  it('excludes closed dependencies and warns about unknown ones', () => {
+    const report = analyzeBlockers([
+      issue(1, ['status:ready'], [2, 3]),
+      issue(4, ['status:ready'], [99]),
+    ], [2], [1]);
+    // #2 は閉じているので待たない。#3 は存在しない
+    expect(report.targets[0]!.openDependencies).toBe(0);
+    expect(report.leaves.map(r => r.issue.number)).toEqual([1]);
+    expect(report.unknownDependencies).toEqual([{ from: 1, to: 3 }]);
+    expect(formatReport(report)).toContain('存在しない依存先: #1 → #3');
+  });
+
+  it('detects cycles without looping and never treats cycle members as leaves', () => {
+    const report = analyzeBlockers([
+      issue(1, [], [2]),
+      issue(2, ['status:ready'], [3]),
+      issue(3, ['status:ready'], [2, 4]),
+      issue(4, ['status:ready']),
+    ], [], [1]);
+    expect(report.cycles).toEqual([[2, 3]]);
+    expect(report.leaves.map(r => r.issue.number)).toEqual([4]);
+    expect(formatReport(report)).toContain('循環依存: #2 → #3 → #2');
+  });
+
+  it('lists bottlenecks waiting on work in progress, review, approval or the owner', () => {
+    const report = analyzeBlockers([
+      issue(1, [], [2, 3, 4, 5]),
+      issue(2, ['status:in-progress']),
+      issue(3, ['status:in-review', 'priority:high']),
+      issue(4, ['needs-approval']),
+      issue(5, ['owner-task'], [4]),
+      issue(6, ['status:in-progress']),
+    ], [], [1, 7]);
+    expect(report.bottlenecks.map(r => [r.issue.number, r.downstream, r.waitingOn])).toEqual([
+      [4, 2, ['needs-approval']],
+      [3, 1, ['status:in-review']],
+      [2, 1, ['status:in-progress']],
+      [5, 1, ['owner-task']],
+    ]);
+    expect(report.targets[1]).toMatchObject({ number: 7, missing: true });
+    expect(formatReport(report)).toContain('目標 #7 は開いている Issue にない');
+  });
+});

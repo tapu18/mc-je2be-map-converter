@@ -148,13 +148,16 @@ it("restores a consistent committed generation after SIGKILL and ignores uncommi
   }
 });
 
-it("stops with an explicit error when a committed chunk is missing, before and after restart", async () => {
+it("stops with an explicit error on restart when a committed chunk is missing", async () => {
   bds = await BedrockServer.start({tickingArea: false, behaviorPacks: [writePack(RESTORE)]});
   await tickAbove(bds, 0);
   const big = (await commitMarker(bds)).entries.find(entry => entry.kind === "storage" && entry.id === "test:big")!;
   await probe(bds, "set", {entries: [[`je2be:state:${big.generation}:${big.slot}:1`, null]]});
-  const stopped = await bds.waitForLog(line => line.includes("[je2be] tick stopped"), 10_000, "tick stop");
-  expect(stopped).toContain(`state persistence failed: Error: missing state chunk ${big.generation}/${big.slot}/1`);
+  // Unchanged units are not read back while the commit marker is the runtime's own (#573), so the running session does not
+  // notice the deletion (#200 stopped the tick here). The committed data stays broken and is diagnosed on restart.
+  const ticked = (await clock(bds))["#tick"] ?? 0;
+  await tickAbove(bds, ticked + 20);
+  expect(runtimeLog(bds)).toEqual([]);
 
   bds = await bds.restart();
   const failed = await bds.waitForLog(line => line.includes("[je2be] initialization failed"), 30_000, "initialization failure");

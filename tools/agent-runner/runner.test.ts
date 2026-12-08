@@ -25,7 +25,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseDiff?: string[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -63,7 +63,7 @@ if (tool === 'git') {
   else if (args[0] === 'merge' && args[1] === '--ff-only') d.headCode = d.baseCode;
   else if (args[0] === 'rev-parse' && args[1].startsWith('origin/')) out(args[1] === 'origin/main' ? 'base' : 'abc');
   else if (args[0] === 'merge-base') out('base');
-  else if (args[0] === 'diff') {}
+  else if (args[0] === 'diff') { if (args.at(-1) === 'base') process.stdout.write((d.baseDiff ?? []).map(path => path + '\0').join('')); }
   else if (args[0] === 'ls-remote') out(args[1] === '--heads' ? (d.remoteHead ? d.remoteHead + ' refs/heads/' + d.branch : '') : 'base refs/heads/main');
   else if (args[0] === 'worktree' && args[1] === 'list') out(d.tree ? 'worktree ' + d.tree + '\nbranch refs/heads/' + d.branch + '\n' : '');
   else if (args[0] === 'rev-parse' && (args[1] === '--verify' || args[1] === 'HEAD')) out('base');
@@ -76,6 +76,7 @@ if (tool === 'git') {
   else if (args[0] === 'run' && args[1] === 'list') out(args.includes('--event') ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
   else if (args[0] === 'run' && args[1] === 'rerun') { /* The API may still report the old attempt on the next poll. */ }
   else if (args[0] === 'pr' && args[1] === 'list') out(d.prs.filter(pr => pr.headRefName === value('--head')));
+  else if (args[0] === 'pr' && args[1] === 'update-branch') { /* A new head and its CI arrive later. */ }
   else if (args[0] === 'pr' && args[1] === 'merge') {
     const pr = d.prs.find(pr => pr.number === Number(args[2]));
     pr.state = 'MERGED';
@@ -85,6 +86,14 @@ if (tool === 'git') {
   else if (args[0] === 'api' && args[1].includes('labels=status%3Ablocked')) {
     const blocked = d.issues.filter(i => has(i, 'status:blocked') && i.state === 'OPEN');
     out([blocked.slice(0, 1), blocked.slice(1)]);
+  }
+  else if (args[0] === 'api' && args[1].startsWith('repos/owner/repo/issues?state=open&since=')) {
+    const open = d.issues.filter(i => i.state === 'OPEN').map(i => ({ number: i.number, body: i.body, labels: i.labels, milestone: i.milestone ?? null }));
+    out([open]);
+  }
+  else if (args[0] === 'api' && args[1] === 'graphql') {
+    const item = d.issues.find(i => i.number === Number(args.find(arg => arg.startsWith('number=')).slice(7)));
+    out({ data: { repository: { issue: { lastEditedAt: item.lastEditedAt ?? null, editor: item.editor ?? null } } } });
   }
   else if (args[0] === 'api' && args[1].startsWith('repos/owner/repo/collaborators/')) {
     const login = args[1].split('/').at(-1);
@@ -97,7 +106,7 @@ if (tool === 'git') {
   else if (args[0] === 'issue') {
     const item = d.issues.find(i => i.number === Number(args[2]));
     if (args[1] === 'list' && args.includes('--search')) {
-      out(d.issues.filter(i => value('--search').startsWith('"' + i.title + '"') && i.state === 'OPEN'));
+      out(d.issues.filter(i => i.title.includes(value('--search').split(' ')[0]) && i.state === 'OPEN'));
     }
     else if (args[1] === 'list') out(d.issues.filter(i => has(i, 'status:ready') && i.state === 'OPEN' && (!args.includes('--milestone') || i.milestone?.title === value('--milestone'))));
     else if (args[1] === 'view') out(item);
@@ -112,6 +121,7 @@ if (tool === 'git') {
       for (let i=3; i<args.length; i++) {
         if (args[i] === '--add-label' && !has(item,args[i+1])) item.labels.push({name:args[i+1]});
         if (args[i] === '--remove-label') item.labels = item.labels.filter(l => l.name !== args[i+1]);
+        if (args[i] === '--milestone') item.milestone = {title: args[i+1]};
       }
     } else throw Error('Unexpected gh ' + args);
   } else throw Error('Unexpected gh ' + args);
@@ -370,6 +380,32 @@ it('notifies once when an owner task dependency closes without changing its stat
   expect((await f.state()).tasks).toHaveLength(0);
 });
 
+it('notifies an owner task again when added dependencies all close, once per dependency set (#820)', async () => {
+  const f = await fixture();
+  await f.update(d => {
+    d.issues[0]!.body = 'Depends on: #8';
+    d.issues[0]!.labels = [{ name: 'status:blocked' }, { name: 'owner-task' }];
+    // A notice in the pre-#820 marker format must not suppress the set-specific notice.
+    d.issues[0]!.comments = [issueComment('<!-- agent-runner-owner-dependencies-closed -->\n旧形式の通知', 'runner')];
+    d.issues.push({ ...d.issues[0]!, number: 8, body: '', state: 'CLOSED', labels: [], comments: [] });
+    d.issues.push({ ...d.issues[0]!, number: 9, body: '', state: 'OPEN', labels: [], comments: [] });
+  });
+  await f.run();
+  const notices = async () => (await f.load()).issues[0]!.comments.filter(c => c.viewerDidAuthor && c.body.includes('がすべて閉じました'));
+  expect(await notices()).toEqual([expect.objectContaining({ body: expect.stringContaining('依存先（#8）') })]);
+  await f.update(d => { d.issues[0]!.body = 'Depends on: #9, #8'; });
+  await f.run();
+  expect(await notices()).toHaveLength(1);
+  await f.update(d => { d.issues.find(item => item.number === 9)!.state = 'CLOSED'; });
+  await f.run();
+  await f.run();
+  expect(await notices()).toEqual([
+    expect.objectContaining({ body: expect.stringContaining('依存先（#8）') }),
+    expect.objectContaining({ body: expect.stringMatching(/agent-runner-owner-dependencies-closed:8,9 -->\n依存先（#9、#8）/) }),
+  ]);
+  expect((await f.load()).issues[0]!.labels).toEqual([{ name: 'status:blocked' }, { name: 'owner-task' }]);
+}, 15_000);
+
 it('holds an already claimed owner task without launching or resuming a worker', async () => {
   const f = await fixture();
   await f.run();
@@ -569,6 +605,56 @@ it('queues a persistent base failure and only merges its green repair PR', async
   expect(repaired.calls.some(call => call[1] === 'run' && call[2] === 'rerun')).toBe(false);
 }, 25_000);
 
+it('updates a green PR after the base changed code in other files and merges once it contains the base', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  // #788 after #791: the base changed packages/ while the PR only changed tests elsewhere.
+  await f.update(d => { d.prs[0]!.statusCheckRollup = greenChecks; d.baseDiff = ['packages/converter/src/display.ts']; });
+  await f.run();
+  await f.run();
+  const behind = await f.load();
+  expect(merges(behind.calls)).toHaveLength(0);
+  expect(behind.calls.filter(call => call[1] === 'pr' && call[2] === 'update-branch').length).toBeGreaterThan(0);
+  // After update-branch the head contains the base, so the merge needs no further update.
+  await f.update(d => { d.baseDiff = []; d.calls = []; });
+  await f.run();
+  const updated = await f.load();
+  expect(merges(updated.calls)).toHaveLength(1);
+  expect(updated.calls.some(call => call[2] === 'update-branch')).toBe(false);
+}, 25_000);
+
+it('merges without updating when the base only changed Markdown documents', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  await f.update(d => { d.prs[0]!.statusCheckRollup = greenChecks; d.baseDiff = ['docs/agent-runner.md', 'README.md']; });
+  await f.run();
+  const data = await f.load();
+  expect(merges(data.calls)).toHaveLength(1);
+  expect(data.calls.some(call => call[2] === 'update-branch')).toBe(false);
+}, 20_000);
+
+it('reuses a worker-filed issue naming the failed run instead of filing a duplicate', async () => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', milestone: 'Project' }));
+  await f.update(d => { d.issues[0]!.milestone = { title: 'Project' }; });
+  await f.run();
+  await f.run();
+  await f.update(d => {
+    d.issues.push({ number: 6, title: 'main の check が run 42 で2件失敗する', body: '', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] });
+    d.issues.push({ number: 5, title: 'run 420 の調査', body: '', state: 'OPEN', labels: [], comments: [] });
+    d.baseRuns = [{ ...failedBaseRun, attempt: 2 }];
+  });
+  await f.run();
+  const data = await f.load();
+  expect(data.calls.some(call => call[1] === 'issue' && call[2] === 'create')).toBe(false);
+  const reused = data.issues.find(item => item.number === 6)!;
+  expect(reused.labels).toContainEqual({ name: 'priority:high' });
+  expect(reused.milestone).toEqual({ title: 'Project' });
+  expect((await f.state()).baseRecovery).toEqual({ 42: { issue: 6 } });
+}, 20_000);
+
 it('reports a paused owned issue once across polls and restarts without launching the worker', async () => {
   const f = await fixture();
   await f.run();
@@ -637,6 +723,49 @@ it('resumes a worker dependency wait only after all dependencies and approvals a
   expect(data.calls.some(call => call.includes('status:ready'))).toBe(true);
   expect(data.tree).toBe((await f.state()).tasks[0].worktree);
 }, 20_000);
+
+it('resumes a worker that left status:in-progress beside status:blocked once dependencies close (#820)', async () => {
+  const f = await fixture();
+  await f.update(d => { d.workerFails = true; });
+  await f.run();
+  await f.run();
+  await f.update(d => {
+    d.workerFails = true;
+    d.issues[0]!.body = 'Depends on: #8';
+    d.issues[0]!.labels = [{ name: 'status:in-progress' }, { name: 'status:blocked' }];
+    d.issues.push({ ...d.issues[0]!, number: 8, state: 'OPEN', labels: [], comments: [] });
+  });
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(1);
+  await f.update(d => { d.issues[1]!.state = 'CLOSED'; });
+  await f.run();
+  const data = await f.load();
+  expect(data.workerPrompts).toHaveLength(2);
+  expect(data.issues[0]!.labels).toEqual([{ name: 'status:in-progress' }]);
+  expect(data.workerPrompts![0]).toContain('--add-label status:blocked --remove-label status:in-progress');
+}, 20_000);
+
+it('keeps an in-progress and blocked worker stopped with a Blocked line, paused, or another status (#820)', async () => {
+  for (const variant of [
+    { body: 'Depends on: #8\nBlocked: 所有者のプレイ確認を待つ', extra: [] },
+    { body: 'Depends on: #8', extra: [{ name: 'status:in-review' }] },
+    { body: 'Depends on: #8', extra: [{ name: 'needs-approval' }] },
+  ]) {
+    const f = await fixture();
+    await f.update(d => { d.workerFails = true; });
+    await f.run();
+    await f.run();
+    await f.update(d => {
+      d.issues[0]!.body = variant.body;
+      d.issues[0]!.labels = [{ name: 'status:in-progress' }, { name: 'status:blocked' }, ...variant.extra];
+      d.issues.push({ ...d.issues[0]!, number: 8, state: 'CLOSED', labels: [], comments: [] });
+    });
+    await f.run();
+    const data = await f.load();
+    expect(data.workerPrompts).toHaveLength(1);
+    expect(data.issues[0]!.labels).toContainEqual({ name: 'status:blocked' });
+  }
+}, 40_000);
 
 it('resumes in the same worktree when the last blocker is removed without a dependency', async () => {
   const f = await fixture();
@@ -933,6 +1062,41 @@ it('runs PM early when no work is available, with cooldown and an independent da
   expect((await f.state()).manager.runs).toBe(1);
   expect((await f.state()).runs).toBe(12);
   expect((await f.load()).managerPrompts).toHaveLength(3);
+});
+
+it('runs PM early for collaborator updates to owner-inbox within minIntervalSeconds and the daily cap', async () => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', manager: { enabled: true, intervalSeconds: 86400, maxRunsPerDay: 2 } }));
+  const old = '2000-01-01T00:00:00Z';
+  await f.update(d => { d.issues.push({ number: 175, title: '所有者の判断の受付', body: '| 回答 |', state: 'OPEN', labels: [{ name: 'owner-inbox' }], comments: [],
+    author: { login: 'collaborator' }, createdAt: old } as never); });
+  await f.run(); // First PM run.
+  const rewind = () => f.updateState(d => { d.manager.lastStartedAt -= 3_700_000; d.manager.lastFinishedAt -= 3_700_000; });
+  const commentOn175 = (login: string) => f.update(d => { d.issues.find(i => i.number === 175)!.comments.push({ ...issueComment('#600: 案1', login), createdAt: new Date().toISOString() } as never); });
+  const pmRuns = async () => (await f.load()).managerPrompts?.length ?? 0;
+  await rewind();
+  await commentOn175('outsider');
+  const outside = await f.run();
+  expect(outside.stdout).not.toContain('前倒し');
+  expect(await pmRuns()).toBe(1);
+  expect((await f.state()).tasks).toHaveLength(1); // #7 is claimed instead: not idle.
+  await commentOn175('collaborator');
+  const early = await f.run();
+  expect(early.stdout).toContain('[PM] 前倒し（#175 判断の受付に所有者の更新）');
+  expect(await pmRuns()).toBe(2);
+  expect((await f.load()).managerPrompts![1]).toContain('## 今回の前倒しの理由\n- #175 判断の受付に所有者の更新');
+  await commentOn175('collaborator');
+  await f.run(); // Within minIntervalSeconds.
+  expect(await pmRuns()).toBe(2);
+  await rewind();
+  await f.update(d => { const inbox = d.issues.find(i => i.number === 175) as never as Record<string, unknown>; inbox.lastEditedAt = new Date().toISOString(); inbox.editor = { login: 'collaborator' }; });
+  const dry = await f.run('--dry-run');
+  expect(dry.stdout).toContain('PM 前倒し理由: #175 判断の受付に所有者の更新');
+  expect(dry.stdout).toContain('PM 判定: 前倒し理由あり。最短間隔または日次上限のため待機'); // maxRunsPerDay=2 reached.
+  await f.run();
+  expect(await pmRuns()).toBe(2);
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', manager: { enabled: true, intervalSeconds: 86400, maxRunsPerDay: 3, runWhenIdle: false } }));
+  expect((await f.run('--dry-run')).stdout).toContain('PM 判定: 前倒しで起動対象');
 });
 
 it('keeps PM schedule after failure and stops/refunds startup failures without claiming work', async () => {

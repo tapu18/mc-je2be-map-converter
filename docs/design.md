@@ -277,7 +277,9 @@ NBT付き `summon` の Tags・Rotation はランタイムで処理する（#459�
 
 Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する。`data` は既存の型付き NBT codec（schemaVersion 1）で個体の動的プロパティへ分割保存し、`je2be:marker_nbt` の版・世代・分割数を最後に確定する。`data` の入れ子のキーは表示・当たり判定用のルートキーとは区別する。初期化の再試行は Java UUID と完了印で既存個体を照合し、二重生成を防ぐ。個体の削除とともに仮想 NBT も消える。クライアントでの描画は未確認（#484 の PoC と同じ制限）。`function … with entity` の引数は `data get entity` と同じ仮想 NBT 層から読み、パスのない読み出しと仮想 NBT 層にないパスは診断して失敗させる（#465）。
 
-表示3種は [判断 #503](https://github.com/tapu18/mc-je2be-map-converter/issues/503) の案1に従い、`je2be:text_display`・`je2be:item_display`・`je2be:block_display` と型付き仮想 NBT を生成パックに同梱する。`summon` は NBT の有無にかかわらずランタイムで初期化し、Java の種類を使うセレクタと `data get` に公開する（#461）。個体の `je2be:java_uuid` に論理 UUID、`je2be:display_nbt` に schemaVersion 1 の型付き codec で表示フィールドを保存する。文字列上限は 32,767 UTF-8 byte。初期化中に失敗した個体は削除し、容量超過を成功扱いしない。保存済み Java 個体の復元は #640、モデル用リソースパック生成は #658 が担当する。
+表示3種は [判断 #503](https://github.com/tapu18/mc-je2be-map-converter/issues/503) の案1に従い、`je2be:text_display`・`je2be:item_display`・`je2be:block_display` と型付き仮想 NBT を生成パックに同梱する。`summon` は NBT の有無にかかわらずランタイムで初期化し、Java の種類を使うセレクタと `data get` に公開する（#461）。個体の `je2be:java_uuid` に論理 UUID、`je2be:display_nbt` に schemaVersion 1 の型付き codec で表示フィールドを保存する。文字列上限は 32,767 UTF-8 byte。初期化中に失敗した個体は削除し、容量超過を成功扱いしない。モデル用リソースパック生成は #658 が担当する。
+
+保存済みの Java 個体（#640）は、変換時に同じ `prepareDisplay` で正規化した仮想 NBT を初期化パックに書き、初回読み込みで召喚と同じ配置処理（`placeDisplay`）に渡す。26.2 以前の保存形式（`block_state {Name, Properties}`、JSON テキスト、型の混ざった数値リスト）は #782 の規則でそろえる。UUID の重複は変換時に除くため、復元では他の個体を走査せず、再試行の照合は個体のチャンク内だけで行う。UUID スコアは他の保存個体と同じく `selectScores` で移す。BE の表示用の個体は向きの縦成分（pitch）を保持しないため、`Rotation[1]` は個体の動的プロパティ `je2be:display_pitch` に持ち、`data get`・テキストの投影はそこから読む。乗客の個体と、テキストを静的な文字にできない個体は再配置せず、レポートに出す。
 
 初期値は Java の読み戻し形式へ正規化する。変形は `translation`・`scale`・左右の quaternion の float リスト、表示寸法は float、duration は int、テキストのフラグと不透明度は byte とする。`start_interpolation` は保存パスに現れず、既定の空 `item` は存在しない。複合体変形と正の等方スケール＋平行移動の行列を受け、一般行列の分解は未対応として報告する。表示フィールドの更新・補間は本実装の対象外で、読み取りと初期化を先に接続する。
 

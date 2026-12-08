@@ -32,9 +32,16 @@ function stringSource(tag: NbtTag): string | undefined {
 
 /** Runtime-owned storage state; missing storage reads as an empty compound. */
 export class StorageState {
+  /**
+   * Replacing or removing an entry here is seen by the host through the value's identity. Mutating a stored compound in
+   * place must start from get or writable, which mark the ID as possibly changed (#573).
+   */
   readonly values = new Map<string, NbtCompound>();
-  get(id: string): NbtCompound { return this.values.get(id) ?? {type: "compound", value: new Map()}; }
-  writable(id: string): NbtCompound { let v = this.values.get(id); if (!v) { v = {type: "compound", value: new Map()}; this.values.set(id, v); } return v; }
+  #touched = new Set<string>();
+  get(id: string): NbtCompound { this.#touched.add(id); return this.values.get(id) ?? {type: "compound", value: new Map()}; }
+  writable(id: string): NbtCompound { this.#touched.add(id); let v = this.values.get(id); if (!v) { v = {type: "compound", value: new Map()}; this.values.set(id, v); } return v; }
+  /** Return the IDs handed out by get or writable since the previous call (a read also counts) and start a new set (#573). */
+  takeTouched(): ReadonlySet<string> { const touched = this.#touched; this.#touched = new Set(); return touched; }
 }
 
 /** The result of `data get` for one selected tag: a floored numeric value, or the size of a compound, list, array or string. */

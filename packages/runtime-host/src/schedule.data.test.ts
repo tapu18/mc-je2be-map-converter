@@ -32,11 +32,6 @@ it.each(["schedule", "schedule-units", "schedule-day", "schedule-restart"])("%s 
     entities: () => [],
     readBlock: () => undefined,
     writeBlock: () => { throw Error("unexpected block write"); },
-    runNative(command) {
-      if (command.name === "time" && command.nodes.map(node => node.name).join(" ") === "query gametime") {
-        return {success: true, result: state.schedule.tick % 2_147_483_647};
-      }
-    },
   };
   let state = new RuntimeState(host);
   const loadDatapack = () => {
@@ -92,4 +87,29 @@ it("de-duplicates append, replaces by default, and lets a callback clear a later
   expect(run("schedule clear test:b")).toMatchObject({success: false});
   expect(run("schedule function test:a 0.0249999999s")).toEqual({success: true, result: 3});
   expect(run("schedule function test:a 2147483648t")).toEqual({success: true, result: 2});
+});
+
+it("answers time query from the runtime tick and the host's world time (#737)", () => {
+  const state = new RuntimeState({entities: () => [], readBlock: () => undefined, worldTime: () => ({timeOfDay: 13000, day: 5})});
+  const run = (line: string) => executeCommand(state, parse(line));
+  expect(run("time query gametime")).toEqual({success: true, result: 0});
+  advanceScheduledTick(state);
+  advanceScheduledTick(state);
+  expect(run("time query gametime")).toEqual({success: true, result: 2});
+  // Java before 26.1 has the literals daytime and day; 26.3 parses `daytime` as a timeline, which stays delegated.
+  const legacy = (option: string) => {
+    const source = `time query ${option}`;
+    return toCommandIR(source, [
+      {kind: "literal", name: "time", start: 0, end: 4},
+      {kind: "literal", name: "query", start: 5, end: 10},
+      {kind: "literal", name: option, start: 11, end: source.length},
+    ]);
+  };
+  expect(executeCommand(state, legacy("daytime"))).toEqual({success: true, result: 13000});
+  expect(executeCommand(state, legacy("day"))).toEqual({success: true, result: 5});
+  expect(run("time query daytime")).toMatchObject({success: false});
+  run("scoreboard objectives add timing dummy");
+  expect(run("execute store result score #a timing run time query gametime")).toMatchObject({success: true});
+  expect(state.scores.objectives.get("timing")?.get("#a")).toBe(2);
+  expect(executeCommand(new RuntimeState({entities: () => [], readBlock: () => undefined}), legacy("day"))).toMatchObject({success: false});
 });

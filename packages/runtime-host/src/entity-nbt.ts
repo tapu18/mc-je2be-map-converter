@@ -5,6 +5,8 @@ import { system, world, type Entity } from "@minecraft/server";
 
 export const javaUuidProperty = "je2be:java_uuid";
 const standPitchProperty = "je2be:armor_stand_pitch";
+/** BE keeps no pitch on the display actors; Java Rotation[1] is held here (#640). */
+export const displayPitchProperty = "je2be:display_pitch";
 const trackedStands = new Map<string, number>();
 type FireAdjustment = {kind: "rounded"; excess: number; last: number} | {kind: "signed"; ticks: number; tick: number};
 const fireAdjustments = new Map<string, FireAdjustment>();
@@ -49,6 +51,10 @@ export function trackEntityNbt() {
 
 export function entityRotation(entity: Entity) {
   const {x, y} = entity.getRotation();
+  if (isDisplayType(entity.typeId)) {
+    const pitch = entity.getDynamicProperty(displayPitchProperty);
+    return {x: typeof pitch === "number" ? pitch : 0, y};
+  }
   return {x: trackedStands.get(entity.id) ?? x, y};
 }
 
@@ -67,6 +73,7 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
   }
   if (angles) {
     if (!position) entity.setRotation(angles);
+    if (isDisplayType(entity.typeId)) entity.setDynamicProperty(displayPitchProperty, angles.x || undefined);
     if (entity.typeId === "minecraft:armor_stand") {
       entity.setDynamicProperty(standPitchProperty, angles.x || undefined);
       if (angles.x) trackedStands.set(entity.id, angles.x);

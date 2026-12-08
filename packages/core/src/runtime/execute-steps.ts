@@ -26,8 +26,8 @@ type Compile = (step: ExecuteStep, host?: ExecutionHost, textFormat?: TextFormat
 type Test = (state: RuntimeState, context: ExecutionContext, depth: number, source: string) => Frame<boolean | number | Extract<Outcome, {success: false}>>;
 
 function condition(step: ExecuteStep, test: Test, terminalResult = false): Modifier {
+  // A condition filters the branch it is given; the branch was charged where it was created (#681).
   return function* (state, branch, depth, source, terminal) {
-    yield {kind: "branch"};
     const matched = yield* test(state, branch.context, depth, source);
     const passed = typeof matched !== "object" && (matched !== false) === (step.kind === "if");
     const failure = typeof matched === "object" ? matched : {success: false, error: "condition failed"} as const;
@@ -50,7 +50,6 @@ export function nativeBlockConditionSource(step: ExecuteStep, source: string): s
 
 function nativeBlockCondition(step: ExecuteStep): Modifier {
   return function* (_state, branch, _depth, source) {
-    yield {kind: "branch"};
     const result = yield {kind: "native", command: {name: "gamerule", nodes: []}, context: branch.context,
       source: nativeBlockConditionSource(step, source)};
     return result.success ? [branch] : {success: false, error: "condition failed", skipStores: true};
@@ -74,12 +73,14 @@ function withNativeBlockCondition(step: ExecuteStep, host: ExecutionHost, fallba
 function select(node: ParsedNode | undefined, transform: (context: ExecutionContext, entity: RuntimeEntity) => ExecutionContext): Modifier | undefined {
   const target = entityTarget(node?.value);
   if (!target) return;
+  // `@s` keeps the single branch it is given; every other selection charges one branch per selected entity (#681).
+  const fansOut = target.kind !== "selector" || target.selector.variable !== "s";
   return function* (state, branch) {
     const entities = selectEntities(state.host, branch.context, target, state.scores, state.advancements, false, state.predicates);
     if (!Array.isArray(entities)) return entities;
     const branches: ExecuteBranch[] = [];
     for (const entity of entities) {
-      yield {kind: "branch"};
+      if (fansOut) yield {kind: "branch"};
       branches.push({...branch, context: transform(branch.context, entity)});
     }
     return branches;

@@ -56,15 +56,14 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
     const label = scoreDisplayText(nodes, "name");
     if (nodes.some(node => node.kind === "argument" && node.name === "name") && label === undefined) return fail("unsupported display name");
     if (scores.get(holder, objective) === undefined) scores.set(holder, objective, 0);
-    const names = scores.playerNames.get(objective)!;
-    if (label === undefined) names.delete(holder); else names.set(holder, label);
+    scores.setPlayerName(holder, objective, label);
     return ok(1);
   }
   if (op === "enable") {
     const enabled = scores.triggers.get(objective);
     if (!enabled || enabled.has(holder)) return fail("trigger enable failed");
     if (scores.get(holder, objective) === undefined) scores.set(holder, objective, 0);
-    enabled.add(holder); return ok(1);
+    scores.setTriggerEnabled(holder, objective, true); return ok(1);
   }
   if (op === "get") { const value = scores.get(holder, objective); return value === undefined ? fail("score missing") : ok(value); }
   if (op === "operation") {

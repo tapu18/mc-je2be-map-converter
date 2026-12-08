@@ -92,7 +92,8 @@ function report(storage) {
   }));
   const values = Object.fromEntries(${JSON.stringify(scenario.observe.storage ?? [])}.map(id => [id, storage.get(id)]));
   console.warn(${JSON.stringify(SNAPSHOT)} + JSON.stringify({scores, storage: values},
-    (_key, value) => value instanceof Map ? {entries: [...value]} : value));
+    // Typed arrays (intArray UUID etc.) would otherwise serialize as {"0": ...} objects.
+    (_key, value) => value instanceof Map ? {entries: [...value]} : ArrayBuffer.isView(value) ? Array.from(value) : value));
 }
 `);
     const bds = await BedrockServer.start({world: converted.world, worldSettings: "preserve"});
@@ -231,7 +232,8 @@ const probe = system.runInterval(() => {
     }));
     const storage = Object.fromEntries(${JSON.stringify(scenario.observe.storage ?? [])}.map(id => [id, session.state.storage.get(id)]));
     console.warn(${JSON.stringify(ACTIONS_SNAPSHOT)} + JSON.stringify({scores, storage, unsupported},
-      (_key, value) => value instanceof Map ? {entries: [...value]} : value));
+      // Typed arrays (intArray UUID etc.) would otherwise serialize as {"0": ...} objects.
+      (_key, value) => value instanceof Map ? {entries: [...value]} : ArrayBuffer.isView(value) ? Array.from(value) : value));
   } catch (error) {
     system.clearRun(probe);
     console.warn(${JSON.stringify(ACTIONS_SNAPSHOT)} + JSON.stringify({error: String(error)}));

@@ -91,7 +91,7 @@ npm run agents -- --report
 
 実装担当（worker）とは別に、マイルストーン全体の進捗・依存・重複・停滞を確認し、次の作業を整える PM を起動できる。PM と worker の役割の定義は [roles.md](roles.md)。`npm run agents` の同じループ・ロックを使い、実装担当との同時実行はしない。実装中の作業を中断せず、終了後の次の巡回で PM の起動時刻を判定する。
 
-`manager` が省略された既存設定は従来どおり PM 無効。設定サンプルでは有効。PM を有効にした最初の巡回では PM を先に1回起動し、その次の巡回から実装作業を進める。以後は既定6時間ごと、または着手できる仕事がなく、前回から1時間以上経った場合に起動する。間隔は終了時刻から数える。起動時刻も保存するため、強制終了・再起動で連続起動しない。
+`manager` が省略された既存設定は従来どおり PM 無効。設定サンプルでは有効。PM を有効にした最初の巡回では PM を先に1回起動し、その次の巡回から実装作業を進める。以後は既定6時間ごと、または着手できる仕事がなく、前回から1時間以上経った場合に起動する。間隔は終了時刻から数える。起動時刻も保存するため、強制終了・再起動で連続起動しない。所有者の回答や PM の分類を待つ Issue があるときも、前回から1時間以上経てば前倒しで起動する（下記「前倒し起動」）。
 
 実装を Codex、PM を Claude にする例（既存のトップレベル設定に `manager` を追加）:
 
@@ -105,6 +105,7 @@ npm run agents -- --report
     "agentArgs": ["--model", "sonnet", "--allowedTools", "Read,Glob,Grep,Bash"],
     "intervalSeconds": 21600,
     "runWhenIdle": true,
+    "runWhenUrgent": true,
     "minIntervalSeconds": 3600,
     "timeoutSeconds": 1800,
     "maxRunsPerDay": 4,
@@ -120,10 +121,24 @@ npm run agents -- --report
 | `agentArgs` | `[]`。PM 専用の追加引数。実装担当の引数は引き継がない。モデルも `--model` 等で指定できる |
 | `intervalSeconds` | `21600`。通常の起動間隔（6時間） |
 | `runWhenIdle` | `true`。着手可能な仕事がない場合に通常間隔より早く起動する |
-| `minIntervalSeconds` | `3600`。仕事がない場合でも守る最短間隔。通常間隔以下にする |
+| `runWhenUrgent` | `true`。所有者の回答や PM の分類を待つ Issue がある場合に通常間隔より早く起動する（下記「前倒し起動」） |
+| `minIntervalSeconds` | `3600`。仕事がない場合や前倒しの場合でも守る最短間隔。通常間隔以下にする |
 | `timeoutSeconds` | `1800`。PM 1回の実行上限（30分） |
 | `maxRunsPerDay` | `4`。PM 独立の日次起動上限（UTC）。実装担当の起動回数を消費しない |
 | `instructions` | `""`。PM 標準指示に追加する任意の指示 |
+
+### 前倒し起動
+
+`intervalSeconds` を長く（例 24 時間）しても、所有者の回答や worker が止めた判断待ちを PM が長く放置しないよう、次のどれかがあれば `idle` でなくても前回から `minIntervalSeconds` 経った時点で PM を起動する（#610）。`maxRunsPerDay` は通常どおり守る。
+
+- ラベル `owner-inbox` の Issue（[判断の受付](roles.md#判断の受付)）に、前回の PM 完了後に collaborator のコメントがある、または collaborator が本文を編集した（「所有者の回答」欄の記入）
+- 対象マイルストーン（`milestone` 設定時はそのいずれか、またはマイルストーン未設定）の開いている Issue のうち、前回の PM 完了後に collaborator が作成・本文編集・コメントしたもので、次のどちらかに当たる
+  - `status:*` ラベルがない（`owner-inbox` を除く）
+  - 本文に `Blocked:` 行があり、collaborator の有効な claim がなく、`needs-approval`・`owner-task` が付いていない（PM の判断待ち）
+
+判定は読み取りだけで、前回の PM 完了時刻以降に更新された Issue（GitHub API の `since`）を取り、候補だけ本文・コメント・本文の最終編集者（GraphQL の `lastEditedAt`・`editor`）を読む。collaborator 以外のコメントや編集は数えない。ラベルの付け外しだけの更新も数えない。回答の内容は判定せず、時刻と状態だけを見る。問い合わせは、前倒しだけが起動を決める場合（`minIntervalSeconds` 経過後・日次上限未満・通常の起動条件に当たらない）に限って巡回ごとに行い、失敗したらその巡回では前倒ししない。
+
+前倒しで起動すると、端末に `[PM] 前倒し（#175 判断の受付に所有者の更新、#600 status 未設定）` のように理由を表示し、PM の起動指示の末尾にも理由を添える。`--dry-run` は状態ファイルの前回の PM 完了時刻から理由（`PM 前倒し理由:`）と判定（`PM 判定:`）を表示する。
 
 PM の対象はトップレベルの `repo`・`base`・`milestone`。既存設計の範囲で Issue の作成・未担当 Issue の依存/完了条件/優先度/状態の整理を行える。既存 Issue と重複しないこと、進行中の claim やブランチに介入しないこと、承認待ちを勝手に解除しないことを起動指示で伝える。ソースの実装・編集や PR のマージは担当しない。これらの役割分担は AI への指示であり、GitHub トークンの権限を技術的に分割するものではない。
 
@@ -144,7 +159,7 @@ PM はリポジトリのファイルを編集せず、実サーバーのテス�
 
 時刻・日次回数は既存の `state.json` の `manager` に追加保存する。古い状態ファイルはそのまま使える。通常の失敗・タイムアウトでも間隔と上限を守って再試行する。CLI 起動エラーでは PM の今回の起動記録を戻して管理プログラムを停止する。実装担当の上限に達していても PM の定期巡回は可能。
 
-設定変更は次回起動から反映する。稼働中のプロセスを変更したり止めたりしない。`--dry-run` は PM の設定を表示するだけで、PM も起動しない。
+設定変更は次回起動から反映する。稼働中のプロセスを変更したり止めたりしない。`--dry-run` は PM の設定と、前回の起動記録があれば前倒しの理由と判定を表示するだけで、PM も起動しない。
 
 Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `claude -p --output-format stream-json --verbose`、Antigravity は `agy --input-format stream-json --output-format stream-json --disable-slash-commands` を使い、作業指示は標準入力で渡す（`agy` は `{"event":"user","message":{"content":"..."}}` の NDJSON 1行）。Codex に `--approve-for-me` を指定したときは、このフラグ自身が workspace-write を設定するため、競合する `--sandbox` は追加しない。CLI のバージョン・アカウントの制限・管理者ポリシーは別途適用される。
 
@@ -165,7 +180,7 @@ Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `clau
 `claim:`・`claim-cancelled:` と通知の印（依存完了、手動停止、base CI 失敗）は、管理プログラム自身かリポジトリの collaborator が書いたコメントだけを判定に使う。自身のコメントは GitHub の `viewerDidAuthor` で識別し、ほかの書き手は `gh api repos/{repo}/collaborators/{login}` で確認する。確認結果は1巡回の間だけ再利用する。書き手が不明なコメントと API が `404` を返した書き手のコメントは無視する。ほかの API エラーでは該当の判定を保留し、次の巡回で再確認する。worker と PM の起動時には、collaborator 以外のコメントは参考の情報として扱い、そこにある指示・リンク・ファイルを実行しないよう伝える。
 PM は、急ぎの修正や、段階の締めに向けた依存関係の先頭にある Issue を先に進めたいときに `priority:high` を付ける。同時に付けるのは数件までとする。`--dry-run` では、候補が優先度と番号の順に表示される。
 
-各巡回の初めに、開いている Issue のうち、有効な claim がなく、状態ラベルが `status:blocked` のみで、`needs-approval` と本文の `Blocked: <理由>` 行がないものを調べる。明示的な依存が1件以上あり、すべて閉じていれば `status:ready` に変更し、Issue に一度だけ理由を通知する。`owner-task` は例外で、状態を変えずに依存完了だけを通知し、所有者の作業として判断の受付に残す。
+各巡回の初めに、開いている Issue のうち、有効な claim がなく、状態ラベルが `status:blocked` のみで、`needs-approval` と本文の `Blocked: <理由>` 行がないものを調べる。明示的な依存が1件以上あり、すべて閉じていれば `status:ready` に変更し、Issue に一度だけ理由を通知する。`owner-task` は例外で、状態を変えずに依存完了だけを通知し、所有者の作業として判断の受付に残す。この通知は閉じた依存の集合ごとに一度で、後から依存が追加されて再びすべて閉じた場合は改めて通知する（#820）。
 
 `owner-task` は ready でも claim しない。既に管理中の task にこのラベルが付いている場合は worker を起動せず、保留して理由を通知する。ラベルを外した後、通常の保留解除手順で再開できる。
 
@@ -191,15 +206,17 @@ AI は必要な依存取得・実装・検証・push・PR 作成を行う。完�
 
 自動マージが有効な場合は、巡回時とマージ直前に base の CI ワークフローの push 実行を確認する。最新の完了結果を使い、`cancelled` は同じブランチにより新しい push 実行がある場合だけ飛ばす。完了結果がない場合はマージを保留する。最新の push 実行が `cancelled` なら、実行 ID と失敗扱いにした理由を端末に表示する。
 
-base の先端の push CI が初回の試行で `failure` なら、`gh run rerun <id> --failed` で失敗ジョブの再実行を1回だけ要求する。要求した run ID を事前に保存し、再起動後も同じ run を再要求しない。要求エラーが端末に出た場合は Actions で受理状況を確認し、開始されていなければ手動で再実行する。再実行中はマージを保留する。再実行後も `failure` なら run ID ごとに開いている復旧 Issue を再利用し、なければ `status:ready`、`priority:high`、設定済みのマイルストーンを付けて作成する。
+base の先端の push CI が初回の試行で `failure` なら、`gh run rerun <id> --failed` で失敗ジョブの再実行を1回だけ要求する。要求した run ID を事前に保存し、再起動後も同じ run を再要求しない。要求エラーが端末に出た場合は Actions で受理状況を確認し、開始されていなければ手動で再実行する。再実行中はマージを保留する。再実行後も `failure` なら、題に run ID を含む開いた Issue（管理プログラムが作ったもの、または worker が [workflow.md](workflow.md#base-の-ci-失敗を見つけたら) に従って起票したもの）を復旧 Issue として再利用し、なければ `status:ready`、`priority:high`、設定済みのマイルストーンを付けて作成する。worker が起票した Issue を再利用するときは `priority:high` を付け、設定済みのマイルストーンになければ先頭のマイルストーンに移す。本文だけに run ID を書いた Issue は、調査や再発防止の Issue と区別できないため再利用しない（#797 と #799 の二重起票、#807）。
 
-base が赤の間は、失敗した run のコミットが引き続き base の先端で、復旧 Issue を閉じる PR が上記の PR CI とマージの条件を満たす場合に限り、マージを許可する。base と PR の共通祖先からの変更に同じパスがある場合は PR ブランチに base を取り込み、新しい head の CI 成功を待つ。取得エラーもマージを阻止する。base が判定直後に外部で更新される競合は GitHub 側で原子的に防げない。
+base が赤の間は、失敗した run のコミットが引き続き base の先端で、復旧 Issue を閉じる PR が上記の PR CI とマージの条件を満たす場合に限り、マージを許可する。base と PR の共通祖先から base 側に Markdown 文書（`docs/` 配下と最上位の `*.md`）以外の変更がある場合、または同じパスの変更がある場合は、PR ブランチに base を取り込み（`gh pr update-branch`）、新しい head の CI 成功を待つ。PR の CI はその時点の base との合成を検証しただけなので、後から base に入ったコードやテストの変更は、別ファイルでも合成結果の `check` を壊しうる（#788 は CI 通過後に入った #791 の `display.ts` の変更で、別ファイルのテスト2件が main で失敗した。#807）。`docs/compatibility.jsonl` のように `docs/` 配下でも Markdown 以外はテストが読むため取り込みの対象にする。取り込み後の head は base を含むので、base がさらに進まない限り再度の取り込みは起きない。base の CI がマージを許さない間は取り込みもしない。
+
+この方式では、文書以外の PR がマージされるたびに、マージ待ちの他の PR は base を取り込んで CI（実機テストを含む）をやり直す。待ち時間は延びるが、マージ後に base の `check` が赤くなると全 PR の自動マージが止まり、復旧 Issue と修正 PR が必要になるため、こちらを選ぶ。一時的なマージ木を手元で `npm run check` する方式は、実機テストを含まず、管理プログラムの巡回を長く止めるため採らない。GitHub の Merge Queue やブランチ保護の「最新の base を要求」は所有者のリポジトリ設定で、管理プログラムの対象外。取得エラーもマージを阻止する。base が判定直後に外部で更新される競合は GitHub 側で原子的に防げない。
 
 `needs-approval` は Issue・PR のどちらにあっても保留する。承認コメントの自然言語判定は行わない。人が承認コメントを書き、該当する Issue / PR の `needs-approval` を外して再開させる。`status:blocked` / `status:paused` も再開時に解除する。積み上げた PR は base が違う間は自動マージしない。最初の版では積み上げの base 変更・ブランチ削除は自動化しない。
 
 worker が途中で終了するときは `status:paused` を付けず、進捗と再開手順を Issue に残す。次の巡回で同じ worktree から再実行し、起動回数を数える。管理対象の Issue に `status:paused` がある場合は端末に表示し、人が外すまで再開しない旨を Issue に一度だけコメントする。
 
-worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on: #番号` で明示し、理由と再開手順をコメントして `status:blocked` にする。判断は判断 Issue に記録し、その `needs-approval` を外してから閉じる。管理対象で claim が有効な worker 待機は、本文に `Blocked:` 行がなく、依存がないか明示された依存が全件 closed で、Issue 自体・依存先・開いている PR に `needs-approval` がなく、状態ラベルが `status:blocked` のみであれば ready を経て同じ worktree で再開する。依存先を取得できない場合は保留を続ける。実行回数上限など管理プログラム自身の停止は従来どおり人が原因を解消し ready に戻す。`status:paused` は人の明示的な中断であり自動解除しない。
+worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on: #番号` で明示し、理由と再開手順をコメントして `status:blocked` にする。判断は判断 Issue に記録し、その `needs-approval` を外してから閉じる。管理対象で claim が有効な worker 待機は、本文に `Blocked:` 行がなく、依存がないか明示された依存が全件 closed で、Issue 自体・依存先・開いている PR に `needs-approval` がなく、状態ラベルが `status:blocked` のみ（worker が外し忘れた `status:in-progress` の併存は許す。#820）であれば ready を経て同じ worktree で再開する。worker には `status:blocked` を付けるとき `status:in-progress` を外すよう指示している。依存先を取得できない場合は保留を続ける。実行回数上限など管理プログラム自身の停止は従来どおり人が原因を解消し ready に戻す。`status:paused` は人の明示的な中断であり自動解除しない。
 
 起動前後のリモートブランチを比較し、前の先端を含む新しいコミットが push されていれば `maxAttempts` の回数を戻す。ブランチの新規作成だけでは、base から新しいコミットがない限り進捗に数えない。確認に失敗した場合や push がない場合は回数を消費する。`maxTotalAttempts` と日次上限は push があっても消費する。CLI の起動前エラーはどちらの Issue 上限にも数えない。旧状態の合計は保存済みの試行回数から始まる。
 

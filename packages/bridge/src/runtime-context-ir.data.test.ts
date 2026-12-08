@@ -294,7 +294,7 @@ it.each(scenarioIds)("%s matches the recorded Java state through CommandIR", id 
       const restored = deserialize(saved) as typeof world;
       host = new FakeHost(restored.entities, restored.blocks, restored.forcedChunks);
       state = host.state;
-      for (const [name, scores] of restored.scores) state.scores.objectives.set(name, scores);
+      for (const [name, scores] of restored.scores) { state.scores.addObjective(name); for (const [holder, value] of scores) state.scores.set(holder, name, value); }
       for (const [id, nbt] of restored.storage) state.storage.values.set(id, nbt);
       loadDatapack();
       continue;

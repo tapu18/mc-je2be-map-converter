@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chainHostProfile, CommandParser, functionHostProfile, MappingLookup, type CommandTreeNode, type HostProfile, type RewriteContext } from "@je2be/core";
-import { coverageProfile, runtimeCommandCoverage, runtimeDefinitionCoverage } from "./runtime-coverage.ts";
+import { coverageProfile, runtimeCommandBreakdown, runtimeCommandCoverage, runtimeDefinitionCoverage, runtimeReasons } from "./runtime-coverage.ts";
+import { ownerIssues, ownerProblems, type OwnerIssue } from "./runtime-coverage-owners.ts";
 const arg = (parser: string, children?: CommandTreeNode["children"]): CommandTreeNode => ({type: "argument", parser, ...(children ? {children} : {executable: true})});
 const lit = (children: NonNullable<CommandTreeNode["children"]>): CommandTreeNode => ({type: "literal", children});
 const context: RewriteContext = {
@@ -71,5 +72,45 @@ describe("runtime corpus coverage", () => {
     expect(runtimeDefinitionCoverage("predicate", {condition: "minecraft:random_chance", chance: 0.5}, context)).toEqual([]);
     expect(runtimeDefinitionCoverage("advancement", {criteria: {manual: {trigger: "minecraft:impossible"}}}, context)).toEqual([]);
     expect(runtimeDefinitionCoverage("advancement", null, context)).toEqual(["definitionInvalid"]);
+  });
+  it("describes a failing row's shape in grammar vocabulary only (#611)", () => {
+    const shapes = [
+      runtimeCommandBreakdown("data get entity @s PrivateSecret", context),
+      runtimeCommandBreakdown("execute on target run say private", steps),
+      runtimeCommandBreakdown("kill @e[nbt={PrivateSecret:1b}]", context),
+      runtimeCommandBreakdown("data get entity @a[x_rotation=0..90,name=private,limit=1] Pos", context),
+      runtimeCommandBreakdown("$say $(private)", context),
+      runtimeCommandBreakdown("private secret", context),
+    ];
+    expect(JSON.stringify(shapes)).not.toMatch(/private|secret|tag=|nbt=|x_rotation|0\.\.90/i);
+    expect(shapes[0]).toEqual({verdict: {handled: false, reason: "entityNbt"}, shape: {modifiers: [], command: "data get entity", at: "data get entity @s <minecraft:nbt_path>"}});
+    expect(shapes[1]).toEqual({verdict: {handled: false, reason: "execute"}, shape: {modifiers: ["on target"], command: "say", rejection: "executeTarget"}});
+    expect(shapes[2]?.verdict).toEqual({handled: false, reason: "entityNbt"});
+    expect(shapes[2]?.shape?.command).toBe("kill");
+    expect(shapes[3]).toEqual({verdict: {handled: false, reason: "selectorOther"}, shape: {modifiers: [], command: "data get entity", at: "data get entity @a <minecraft:nbt_path>"}});
+    expect(shapes[4]).toEqual({verdict: {handled: false, reason: "macro"}});
+    expect(shapes[5]).toEqual({verdict: {handled: false, reason: "syntax"}});
+    // Handled rows carry no shape, and the plain verdict never carries shape fields.
+    expect(runtimeCommandBreakdown("say private", context)).toEqual({verdict: {handled: true, route: "host"}});
+    expect(runtimeCommandCoverage("execute on target run say private", steps)).toEqual({handled: false, reason: "execute"});
+  });
+  it("flags owner issues that closed, moved stage or vanished, and malformed owner rows (#611)", () => {
+    const open = new Map<number, OwnerIssue>(ownerIssues().map(n => [n, {state: "OPEN", milestone: "段階2 静的処理の拡大"}]));
+    expect(ownerIssues().length).toBeGreaterThan(0);
+    expect(ownerProblems(open)).toEqual([]);
+    const [first, second, third] = ownerIssues();
+    const changed = new Map(open);
+    changed.set(first!, {state: "CLOSED", milestone: "段階2 静的処理の拡大"});
+    changed.set(second!, {state: "OPEN", milestone: "段階1 1〜3時間規模のマップ"});
+    changed.delete(third!);
+    const problems = ownerProblems(changed);
+    expect(problems.some(p => p.endsWith(`#${first} is closed`))).toBe(true);
+    expect(problems.some(p => p.includes(`#${second} is in 段階1`))).toBe(true);
+    expect(problems.some(p => p.endsWith(`#${third} not found`))).toBe(true);
+    expect(ownerProblems(new Map(), {a: ["x", 2, 0], b: ["x", 0, 5], c: ["", 0, 0], d: ["y", 1, "note"]})).toEqual([
+      "a: stage 2 without an owner issue", "b: label is empty or duplicated", "b: #5 without a stage", "b: #5 not found",
+      "c: label is empty or duplicated", "d: a non-work owner must have stage 0",
+    ]);
+    expect(Object.keys(runtimeReasons)).toContain("macro");
   });
 });

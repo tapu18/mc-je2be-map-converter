@@ -16,3 +16,24 @@ it("スコアボードの変更だけが revision を進める (#770)", () => {
   expect(step(() => scores.reset("x"))).toBeGreaterThan(0);
   expect(step(() => scores.removeObjective("a"))).toBe(1);
 });
+
+it("変更した objective だけに印を付ける (#573)", () => {
+  const scores = new Scoreboard();
+  const take = () => [...scores.takeChanged()].sort();
+  scores.addObjective("a"); scores.addObjective("b", "trigger");
+  expect(take()).toEqual(["a", "b"]);
+  scores.set("x", "a", 1);
+  expect(take()).toEqual(["a"]);
+  scores.set("x", "a", 1); scores.get("x", "b");
+  expect(take()).toEqual([]);
+  scores.setDisplaySlot("sidebar", "a"); expect(take()).toEqual(["a"]);
+  scores.setDisplaySlot("sidebar", "b"); expect(take()).toEqual(["a", "b"]);
+  expect(scores.setTriggerEnabled("x", "b", true)).toBe(true); expect(take()).toEqual(["b"]);
+  expect(scores.setTriggerEnabled("x", "b", true)).toBe(false); expect(take()).toEqual([]);
+  expect(scores.setTriggerEnabled("x", "a", true)).toBe(false);
+  scores.setPlayerName("x", "a", "X"); expect(take()).toEqual(["a"]);
+  scores.reset("x"); expect(take()).toEqual(["a", "b"]);
+  scores.set("y", "b", 2); take();
+  expect(scores.removeScore("y", "b")).toBe(true); expect(take()).toEqual(["b"]);
+  scores.removeObjective("a"); expect(take()).toEqual(["a"]);
+});

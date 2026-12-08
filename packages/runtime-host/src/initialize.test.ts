@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { scoreboardView } from "@je2be/core/host";
 
 const fake = vi.hoisted(() => ({
   properties: new Map<string, unknown>(),
@@ -68,5 +69,5 @@ it("initializes display metadata with score and trigger state, then restores com
   expect(state.scores.displayNames.get("shown")).toBe("Initial");
   expect(state.scores.displaySlots.get("sidebar")).toBe("shown");
   expect(state.scores.playerNames.get("shown")?.get("Alice")).toBe("Alias");
-  expect((await initialize([], [])).scores).toEqual(state.scores);
+  expect(scoreboardView((await initialize([], [])).scores)).toEqual(scoreboardView(state.scores));
 });

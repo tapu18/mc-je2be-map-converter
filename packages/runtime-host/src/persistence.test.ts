@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { scoreboardView } from "@je2be/core/host";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
 import { commitState, restoreOrInitialize, restoreState, splitUtf8, type Properties } from "./persistence.ts";
 
@@ -107,16 +108,16 @@ it("commits display metadata with scores and trigger flags and preserves the las
   const fake = new Fake(), state = new RuntimeState();
   state.scores.addObjective("shown", "trigger", "Initial");
   state.scores.set("Alice", "shown", 17);
-  state.scores.triggers.get("shown")!.add("Alice");
-  state.scores.playerNames.get("shown")!.set("Alice", "Alias");
-  state.scores.displaySlots.set("sidebar", "shown");
+  state.scores.setTriggerEnabled("Alice", "shown", true);
+  state.scores.setPlayerName("Alice", "shown", "Alias");
+  state.scores.setDisplaySlot("sidebar", "shown");
   commitState(fake, state);
-  expect(restoreState(fake)?.scores).toEqual(state.scores);
-  state.scores.displayNames.set("shown", "Changed"); fake.fail = true;
+  expect(scoreboardView(restoreState(fake)!.scores)).toEqual(scoreboardView(state.scores));
+  state.scores.setDisplayName("shown", "Changed"); fake.fail = true;
   expect(() => commitState(fake, state)).toThrow("capacity");
   expect(restoreState(fake)?.scores.displayNames.get("shown")).toBe("Initial");
   fake.fail = false; commitState(fake, state);
-  expect(restoreState(fake)?.scores).toEqual(state.scores);
+  expect(scoreboardView(restoreState(fake)!.scores)).toEqual(scoreboardView(state.scores));
   state.scores.removeObjective("shown"); commitState(fake, state);
   expect(restoreState(fake)?.scores.displaySlots.size).toBe(0);
 });

@@ -8,7 +8,7 @@ import type { ExecutionHost } from "./context.ts";
  */
 export const bundledHostMembers = [
   "placeSign", "itemCommand", "random", "entityPredicateFlag", "matchBlock",
-  "summonEntity", "summonDisplay", "summonInteraction", "summonMarker", "killEntity",
+  "summonEntity", "summonDisplay", "summonInteraction", "summonMarker", "killEntity", "worldTime",
   "entities", "entityById", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "writeEntityFields", "writeEntityTransform", "readEntityItemNbt", "writeEntityItemNbt",
   "readBlockNbt", "blockNbtStore", "isBlockLoaded", "isLoaded", "readBiome",

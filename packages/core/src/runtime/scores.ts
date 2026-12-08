@@ -26,76 +26,118 @@ export function eventCriterion(criterion: string | undefined): EventCriterion | 
 
 /** Runtime-owned Java scoreboard state. Values are signed 32-bit integers. */
 export class Scoreboard {
-  readonly objectives = new Map<string, Map<string, number>>();
-
-  readonly triggers = new Map<string, Set<string>>();
-
-  readonly eventCriteria = new Map<string, EventCriterion>();
-
-  readonly displayNames = new Map<string, string>();
-  readonly displaySlots = new Map<string, string>();
-  readonly playerNames = new Map<string, Map<string, string>>();
+  // Writes go through the methods below so that revision and the per-objective change marks stay complete (#573).
+  readonly #objectives = new Map<string, Map<string, number>>();
+  readonly #triggers = new Map<string, Set<string>>();
+  readonly #eventCriteria = new Map<string, EventCriterion>();
+  readonly #displayNames = new Map<string, string>();
+  readonly #displaySlots = new Map<string, string>();
+  readonly #playerNames = new Map<string, Map<string, string>>();
+  get objectives(): ReadonlyMap<string, ReadonlyMap<string, number>> { return this.#objectives; }
+  /** Trigger objectives and the holders currently enabled for each. */
+  get triggers(): ReadonlyMap<string, ReadonlySet<string>> { return this.#triggers; }
+  get eventCriteria(): ReadonlyMap<string, EventCriterion> { return this.#eventCriteria; }
+  get displayNames(): ReadonlyMap<string, string> { return this.#displayNames; }
+  get displaySlots(): ReadonlyMap<string, string> { return this.#displaySlots; }
+  get playerNames(): ReadonlyMap<string, ReadonlyMap<string, string>> { return this.#playerNames; }
   /**
-   * Counts changes through the methods below to objectives, values, display names and display slots, so a host can skip
-   * comparing copies when nothing changed (#770). Writing the maps directly does not count. Not part of the state's value.
+   * Counts every change through the methods below, so a host can skip comparing copies when nothing changed (#770).
+   * Not part of the state's value.
    */
   #revision = 0;
   get revision(): number { return this.#revision; }
+  /** Objectives changed since the last takeChanged (added, removed, or any of their data). Not part of the state's value. */
+  #changed = new Set<string>();
+  /** Return the objectives changed since the previous call and start a new set (#573). */
+  takeChanged(): ReadonlySet<string> { const changed = this.#changed; this.#changed = new Set(); return changed; }
+  #mark(objective: string): void { this.#revision++; this.#changed.add(objective); }
 
   addObjective(name: string, criterion?: string, displayName = name): boolean {
-    if (this.objectives.has(name)) return false;
-    this.#revision++;
-    this.objectives.set(name, new Map());
-    this.displayNames.set(name, displayName);
-    this.playerNames.set(name, new Map());
-    if (criterion === "trigger") this.triggers.set(name, new Set());
+    if (this.#objectives.has(name)) return false;
+    this.#mark(name);
+    this.#objectives.set(name, new Map());
+    this.#displayNames.set(name, displayName);
+    this.#playerNames.set(name, new Map());
+    if (criterion === "trigger") this.#triggers.set(name, new Set());
     const event = eventCriterion(criterion);
-    if (event) this.eventCriteria.set(name, event);
+    if (event) this.#eventCriteria.set(name, event);
     return true;
   }
 
   removeObjective(name: string): boolean {
-    this.#revision++;
-    this.displayNames.delete(name);
-    this.playerNames.delete(name);
-    for (const [slot, id] of this.displaySlots) if (id === name) this.displaySlots.delete(slot);
-    this.triggers.delete(name);
-    this.eventCriteria.delete(name);
-    return this.objectives.delete(name);
+    this.#mark(name);
+    this.#displayNames.delete(name);
+    this.#playerNames.delete(name);
+    for (const [slot, id] of this.#displaySlots) if (id === name) this.#displaySlots.delete(slot);
+    this.#triggers.delete(name);
+    this.#eventCriteria.delete(name);
+    return this.#objectives.delete(name);
   }
-  get(holder: string, objective: string): number | undefined { return this.objectives.get(objective)?.get(holder); }
+  get(holder: string, objective: string): number | undefined { return this.#objectives.get(objective)?.get(holder); }
 
   set(holder: string, objective: string, value: number): boolean {
-    const scores = this.objectives.get(objective);
+    const scores = this.#objectives.get(objective);
     if (!scores || !Number.isInteger(value) || value < -2147483648 || value > 2147483647) return false;
+    if (scores.get(holder) === value) return true;
     scores.set(holder, value);
-    this.#revision++;
+    this.#mark(objective);
+    return true;
+  }
+
+  /** Remove only the holder's value in the objective, keeping its display name and trigger flag. */
+  removeScore(holder: string, objective: string): boolean {
+    if (!this.#objectives.get(objective)?.delete(holder)) return false;
+    this.#mark(objective);
     return true;
   }
 
   setDisplaySlot(slot: string, objective: string | undefined): void {
+    const previous = this.#displaySlots.get(slot);
+    if (previous !== undefined) this.#changed.add(previous);
+    if (objective !== undefined) this.#changed.add(objective);
     this.#revision++;
-    if (objective === undefined) this.displaySlots.delete(slot); else this.displaySlots.set(slot, objective);
+    if (objective === undefined) this.#displaySlots.delete(slot); else this.#displaySlots.set(slot, objective);
   }
 
   setDisplayName(objective: string, label: string): void {
-    this.#revision++;
-    this.displayNames.set(objective, label);
+    this.#mark(objective);
+    this.#displayNames.set(objective, label);
+  }
+
+  /** Set or clear (undefined) the holder's display name in an existing objective. */
+  setPlayerName(holder: string, objective: string, label: string | undefined): boolean {
+    const names = this.#playerNames.get(objective);
+    if (!names) return false;
+    this.#mark(objective);
+    if (label === undefined) names.delete(holder); else names.set(holder, label);
+    return true;
+  }
+
+  /** Enable or disable `trigger` for the holder. Fails when the objective is not a trigger or nothing changes. */
+  setTriggerEnabled(holder: string, objective: string, enabled: boolean): boolean {
+    const holders = this.#triggers.get(objective);
+    if (!holders || holders.has(holder) === enabled) return false;
+    this.#mark(objective);
+    if (enabled) holders.add(holder); else holders.delete(holder);
+    return true;
   }
 
   /** Remove the holder's scores and return how many were removed. Java reports success either way. */
   reset(holder: string, objective?: string): number {
     this.#revision++;
-    if (objective !== undefined) { this.playerNames.get(objective)?.delete(holder); this.triggers.get(objective)?.delete(holder); return this.objectives.get(objective)?.delete(holder) ? 1 : 0; }
-    for (const names of this.playerNames.values()) names.delete(holder);
-    for (const enabled of this.triggers.values()) enabled.delete(holder);
+    if (objective !== undefined) {
+      if (this.#objectives.has(objective)) this.#mark(objective);
+      this.#playerNames.get(objective)?.delete(holder); this.#triggers.get(objective)?.delete(holder); return this.#objectives.get(objective)?.delete(holder) ? 1 : 0;
+    }
+    for (const [id, names] of this.#playerNames) if (names.delete(holder)) this.#mark(id);
+    for (const [id, enabled] of this.#triggers) if (enabled.delete(holder)) this.#mark(id);
     let count = 0;
-    for (const scores of this.objectives.values()) if (scores.delete(holder)) count++;
+    for (const [id, scores] of this.#objectives) if (scores.delete(holder)) { count++; this.#mark(id); }
     return count;
   }
 
   change(holder: string, objective: string, amount: number, subtract = false): number | undefined {
-    if (!Number.isInteger(amount) || amount < 0 || amount > 2147483647 || !this.objectives.has(objective)) return undefined;
+    if (!Number.isInteger(amount) || amount < 0 || amount > 2147483647 || !this.#objectives.has(objective)) return undefined;
     const value = ((this.get(holder, objective) ?? 0) + (subtract ? -amount : amount)) | 0;
     this.set(holder, objective, value);
     return value;
@@ -103,7 +145,7 @@ export class Scoreboard {
 
   /** Java treats an unset source as 0 and creates it (datapack/score-selector-holders). */
   operation(target: string, objective: string, op: ScoreOperation, source: string, sourceObjective: string): number | undefined {
-    if (!this.objectives.has(objective) || !this.objectives.has(sourceObjective)) return undefined;
+    if (!this.#objectives.has(objective) || !this.#objectives.has(sourceObjective)) return undefined;
     const rhs = this.get(source, sourceObjective) ?? 0;
     this.set(source, sourceObjective, rhs);
     const lhs = this.get(target, objective) ?? 0;

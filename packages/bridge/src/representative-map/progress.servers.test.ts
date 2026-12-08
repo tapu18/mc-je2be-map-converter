@@ -2,6 +2,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { blockAt, blockEntities, child, nbtToPlain } from "@je2be/core";
+import { extractWorld, JavaWorld } from "@je2be/converter";
 import type { NormalizedState } from "../scenario/types.ts";
 import { progressMap, progressRelays } from "./progress.ts";
 import { runRepresentativeMap } from "./run.ts";
@@ -81,6 +83,18 @@ it("records the progression relays, including cancellation and persistence, and 
     expect(exit.scores?.repr_relay_4).toEqual({ ...byId.get("relay-4-repeated")?.scores?.repr_relay_4, retained: 3 });
     expect(exit.scores?.repr_stage?.stage).toBe(2);
     expect(actual).toBe(readFileSync(new URL("./progress.java.json", import.meta.url), "utf8"));
+
+    // #793: the button labels stay as wall signs in the saved initial world, and nothing broke into dropped items.
+    const initial = join(output, "java-world");
+    const world = new JavaWorld(initial);
+    for (const { pos: [x, y, z], label } of progressRelays.flatMap((room) => room.labels)) {
+      const chunk = world.chunk("minecraft:overworld", Math.floor(x / 16), Math.floor(z / 16))!;
+      expect(blockAt(chunk, x, y, z)?.name, label).toBe("minecraft:oak_wall_sign");
+      const sign = blockEntities(chunk).find((be) => [child(be, "x"), child(be, "y"), child(be, "z")]
+        .every((tag, i) => tag?.type === "int" && tag.value === [x, y, z][i]));
+      expect(JSON.stringify(sign && nbtToPlain(sign)), label).toContain(JSON.stringify(label));
+    }
+    expect(extractWorld(initial).entities.filter(({ nbt }) => nbt.id === "minecraft:item")).toEqual([]);
 
     // Exercise every checkpoint and protect the stable matches with the baseline below.
     expect(result.sections).toHaveLength(1);

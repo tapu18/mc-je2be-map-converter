@@ -220,10 +220,11 @@ export class RuntimeSession {
         if (!objective) throw Error(`managed objective missing: ${id}`);
         if (projectHolder(objective, holder, this.state.scores.get(holder, id), players)) this.deferred.delete(key);
       }
-      for (const [id, scores] of this.state.scores.objectives) {
+      const board = this.state.scores;
+      for (const [id, scores] of board.objectives) {
         const objective = world.scoreboard.getObjective(id);
         if (!objective) throw Error(`managed objective missing: ${id}`);
-        readScores(objective, scores, players, this.deferred, unsettled);
+        readScores(objective, {keys: () => scores.keys(), set: (holder, value) => board.set(holder, id, value), delete: holder => board.removeScore(holder, id)}, players, this.deferred, unsettled);
       }
       if (writable && this.ticking) this.observed = true;
     } catch (error) { this.consistent = false; throw error; }

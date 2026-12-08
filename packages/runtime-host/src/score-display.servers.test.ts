@@ -5,6 +5,7 @@ import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
 import { CommandParser, RuntimeState, executeCommand, nbtToPlain, readScoreboard, toCommandIR } from "@je2be/core";
 import { SCRIPT_API_VERSION, readGzipNbt } from "@je2be/converter";
 import { commitState, restoreState, type Properties } from "./persistence.ts";
+import { scoreboardView } from "@je2be/core/host";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")), {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -51,7 +52,7 @@ it("compares display metadata, result and success with saved Java state and comm
       expect([...state.scores.playerNames.get("shown")!].sort(), JSON.stringify(nbtToPlain(nbt))).toEqual(shown.display?.playerNames ?? []);
       expect([...state.scores.displaySlots].sort(), line).toEqual(saved.flatMap(o => (o.display?.slots ?? []).map(slot => [slot, o.objective])).sort());
       commitState(properties, state);
-      expect(restoreState(properties)?.scores, line).toEqual(state.scores);
+      expect(scoreboardView(restoreState(properties)!.scores), line).toEqual(scoreboardView(state.scores));
     }
   } finally { await java.stop(); }
 });

@@ -50,7 +50,7 @@ it("fails unsupported runtime-owned forms instead of running them natively, and 
     ["scoreboard players operation * obj = @s obj", "scoreboard: unsupported score form"],
     ["scoreboard players operation @s obj = * obj", "scoreboard: unsupported score form"],
     ["scoreboard objectives add obj dummy {selector:\"@p\"}", "scoreboard: unsupported score form"],
-    ["summon minecraft:block_display ~ ~ ~ {block_state:{Name:\"minecraft:stone\"}}", "summon: Error: block_state: expected a block id"],
+    ["summon minecraft:block_display ~ ~ ~ {transformation:[1f,0f,0f,0f,0f,2f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f]}", "summon: Error: transformation: matrix decomposition supports positive uniform scale and translation only"],
   ];
   for (const [line, reason] of rejected) {
     expect(executeCommand(state, ir(line)), line).toEqual({success: false, error: `unsupported runtime command: ${reason}`});
