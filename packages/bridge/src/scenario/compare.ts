@@ -115,7 +115,15 @@ export function formatDiffs(diffs: Diff[]): string {
 /** 必須の観測が欠落・比較不能なら、差分が0件でも成功としない。 */
 export function assessComparison(java: NormalizedState, bedrock: NormalizedState, required: string[] = [], known: Record<string, string> = {}) {
   if (required.some(path => !path.trim()) || new Set(required).size !== required.length) throw new Error("required observations must be nonempty unique paths");
-  const result = compareStates(java, bedrock);
+  const compared = compareStates(java, bedrock);
+  // A known difference below a compound diff splits it per key, so one known entry cannot hide another (#584).
+  const compound = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v) && !isUnmapped(v);
+  const split = (d: Diff): Diff[] => !compound(d.java) || !compound(d.bedrock) || !Object.keys(known).some(k => k.startsWith(d.path + "."))
+    ? [d]
+    : [...new Set([...Object.keys(d.java), ...Object.keys(d.bedrock)])].sort()
+      .filter(key => !isDeepStrictEqual((d.java as Record<string, unknown>)[key], (d.bedrock as Record<string, unknown>)[key]))
+      .flatMap(key => split({ path: `${d.path}.${key}`, java: (d.java as Record<string, unknown>)[key], bedrock: (d.bedrock as Record<string, unknown>)[key] }));
+  const result = { ...compared, diffs: compared.diffs.flatMap(split) };
   const values = (state: NormalizedState): Map<string, unknown> => {
     const out = new Map<string, unknown>();
     const visit = (value: unknown, path: string): void => {

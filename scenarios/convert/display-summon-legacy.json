@@ -59,7 +59,7 @@
       "run": "data modify storage probe:display missing_name.transformation set from entity @e[tag=missing_name,limit=1] transformation"
     }
   ],
-  "bedrockPending": "prepareDisplay の正規化をデータテスト（runtime-display.data.test.ts）で版別の Java 記録と照合する。BE での召喚は convert/display-summon で確かめる",
+  "bedrockPending": "prepareDisplay の正規化をデータテスト（runtime-display.data.test.ts）で版別の Java 記録と照合する。BE での召喚は convert/display-summon で確かめる。既定の版の記録の BE 照合は #804",
   "observe": {
     "scores": [
       "ok"

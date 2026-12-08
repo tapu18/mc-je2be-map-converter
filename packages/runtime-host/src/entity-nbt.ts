@@ -49,6 +49,17 @@ export function trackEntityNbt() {
   }, 1);
 }
 
+/**
+ * BDS does not keep an armor stand's pitch as set (a restored stand with Rotation pitch -30.25 read back -20.25, #584).
+ * Hold the Java pitch in a dynamic property and restore it every tick.
+ */
+export function holdStandPitch(entity: Entity, pitch: number): void {
+  if (entity.typeId !== "minecraft:armor_stand") return;
+  entity.setDynamicProperty(standPitchProperty, pitch || undefined);
+  if (pitch) trackedStands.set(entity.id, pitch);
+  else trackedStands.delete(entity.id);
+}
+
 export function entityRotation(entity: Entity) {
   const {x, y} = entity.getRotation();
   if (isDisplayType(entity.typeId)) {
@@ -74,11 +85,7 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
   if (angles) {
     if (!position) entity.setRotation(angles);
     if (isDisplayType(entity.typeId)) entity.setDynamicProperty(displayPitchProperty, angles.x || undefined);
-    if (entity.typeId === "minecraft:armor_stand") {
-      entity.setDynamicProperty(standPitchProperty, angles.x || undefined);
-      if (angles.x) trackedStands.set(entity.id, angles.x);
-      else trackedStands.delete(entity.id);
-    }
+    holdStandPitch(entity, angles.x);
   }
   if (motion) {
     entity.clearVelocity();
