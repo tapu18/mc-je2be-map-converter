@@ -1,0 +1,47 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#as_rel_edge_in": 1,
+        "#as_side_touch": 0,
+        "#pl_inside": 1,
+        "#pl_frac_low": 1,
+        "#as_frac_high": 1,
+        "#pl_roof": 0,
+        "#as_rel_ground": 0,
+        "#as_omit": 0,
+        "#pl_pos_touch": 1,
+        "#as_edge_in": 1,
+        "#as_edge_out": 0,
+        "#pl_dx_frac": 1,
+        "#as_int_low": 1,
+        "#as_dx_frac": 1,
+        "#pl_int_low": 1,
+        "#as_neg_edge": 1,
+        "#as_neg_in": 1,
+        "#pl_neg_in": 1,
+        "#pl_frac_high": 1,
+        "#pl_side_touch": 1,
+        "#pl_edge_in": 1,
+        "#as_frac_low": 1,
+        "#as_pos_touch": 0,
+        "#as_neg_far": 1,
+        "#as_roof": 0,
+        "#pl_edge_out": 0,
+        "#pl_pos_far": 1,
+        "#pl_rel_edge_in": 1,
+        "#pl_neg_far": 1,
+        "#as_head": 1,
+        "#as_pos_far": 1,
+        "#pl_rel_ground": 0,
+        "#pl_neg_edge": 1,
+        "#as_inside": 1,
+        "#pl_ground": 0,
+        "#pl_head": 1,
+        "#as_ground": 0,
+        "#pl_omit": 0
+      }
+    }
+  }
+}

@@ -26,5 +26,5 @@
       "m2:entity"
     ]
   },
-  "bedrockPending": "Java の版ごとの NBT を調べる"
+  "bedrockPending": "Java の版ごとの NBT を調べる。実行中のエンティティ NBT へのソース版の表現の反映は #247"
 }

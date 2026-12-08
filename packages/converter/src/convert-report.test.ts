@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, type InitialStateIssue, type NbtTag } from "@je2be/core";
+import { displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, type InitialStateIssue, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, isJapanese, renderMarkdownReport, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -216,6 +216,18 @@ it("keeps omitted summon keys visible as caution on a runtime chain (#459)", () 
   const warnings = collectWarnings(input);
   expect(warnings).toContainEqual(expect.objectContaining({code: "CMD_SUMMON_NBT", severity: "caution", detail: omitted}));
   expect(renderMarkdownReport(input, warnings, ctx)).toContain("Passengers");
+});
+
+it("classifies the dx/dy/dz touch warning from the selector rewrite (#580)", () => {
+  const java = "execute as @a[x=1,y=2,z=3,dx=0,dy=0,dz=0] run say hi";
+  const rewritten = rewriteSelectorString("@a[x=1,y=2,z=3,dx=0,dy=0,dz=0]");
+  if (!rewritten.ok) throw new Error(rewritten.message);
+  const input: ConvertReport = {...empty, commands: {
+    ...report.commands!,
+    commandBlocks: [{dimension: "minecraft:overworld", pos: [2, -60, 2], java, status: "rewritten", issues: rewritten.warnings.map(message => ({severity: "warning" as const, message}))}],
+    chains: [{head: {dimension: "minecraft:overworld", pos: [2, -60, 2]}, blocks: [[2, -60, 2]], status: "native", reason: "test"}],
+  }};
+  expect(collectWarnings(input).filter(w => w.what === java)).toEqual([expect.objectContaining({code: "CMD_SELECTOR_VOLUME_TOUCH", severity: "caution", what: java})]);
 });
 
 describe("エンティティの初期状態の理由（#665）", () => {

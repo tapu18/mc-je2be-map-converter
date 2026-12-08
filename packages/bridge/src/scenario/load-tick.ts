@@ -9,6 +9,14 @@ import { observeBedrock, buildConvertedWorld } from "./run.ts";
 import type { NormalizedState, Scenario } from "./types.ts";
 
 const SNAPSHOT = "JE2BE_LOAD_TICK ";
+/**
+ * JSON replacer (as script source) for the storage snapshot. NBT compounds are Maps, numeric arrays are typed arrays
+ * (JSON would write an index object that nbtToPlain reads as []) and longs are bigints (JSON throws). Arrays become
+ * plain arrays and bigints decimal strings, which nbtToPlain writes unchanged (#584).
+ */
+const SNAPSHOT_REPLACER = `(_key, value) => value instanceof Map ? {entries: [...value]}
+  : ArrayBuffer.isView(value) ? Array.from(value, v => typeof v === "bigint" ? String(v) : v)
+  : typeof value === "bigint" ? String(value) : value`;
 type Snapshot = { scores: NonNullable<NormalizedState["scores"]>; storage: Record<string, NbtTag> };
 /** Diagnostics that leave a function out. Lines without a BE command stay bundled and fail at run time (#353, #354). */
 const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite differs across grammar versions", "entity NBT selector unsupported", "summon NBT approximated",
@@ -92,8 +100,7 @@ function report(storage) {
   }));
   const values = Object.fromEntries(${JSON.stringify(scenario.observe.storage ?? [])}.map(id => [id, storage.get(id)]));
   console.warn(${JSON.stringify(SNAPSHOT)} + JSON.stringify({scores, storage: values},
-    // Typed arrays (intArray UUID etc.) would otherwise serialize as {"0": ...} objects.
-    (_key, value) => value instanceof Map ? {entries: [...value]} : ArrayBuffer.isView(value) ? Array.from(value) : value));
+    ${SNAPSHOT_REPLACER}));
 }
 `);
     const bds = await BedrockServer.start({world: converted.world, worldSettings: "preserve"});
@@ -232,8 +239,7 @@ const probe = system.runInterval(() => {
     }));
     const storage = Object.fromEntries(${JSON.stringify(scenario.observe.storage ?? [])}.map(id => [id, session.state.storage.get(id)]));
     console.warn(${JSON.stringify(ACTIONS_SNAPSHOT)} + JSON.stringify({scores, storage, unsupported},
-      // Typed arrays (intArray UUID etc.) would otherwise serialize as {"0": ...} objects.
-      (_key, value) => value instanceof Map ? {entries: [...value]} : ArrayBuffer.isView(value) ? Array.from(value) : value));
+      ${SNAPSHOT_REPLACER}));
   } catch (error) {
     system.clearRun(probe);
     console.warn(${JSON.stringify(ACTIONS_SNAPSHOT)} + JSON.stringify({error: String(error)}));

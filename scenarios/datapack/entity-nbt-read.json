@@ -42,5 +42,16 @@
     "scores": ["nbt"],
     "storage": ["m2:nbt"]
   },
-  "bedrockPending": "BE のホスト層（#102）が未接続で、UUID のランタイム保持値（動的プロパティ）も未設計"
+  "bedrockRuntime": "actions",
+  "datapack": { "functions": {} },
+  "knownDiffs": {
+    "scores.nbt.#mx": "変換器が保存済みの防具立ての Motion を復元しないため、BE は 0 を読む（#802）。",
+    "scores.nbt.#my": "変換器が保存済みの防具立ての Motion を復元しないため、BE は 0 を読む（#802）。",
+    "scores.nbt.#mz": "変換器が保存済みの防具立ての Motion を復元しないため、BE は 0 を読む（#802）。",
+    "scores.nbt.#mz_floor": "変換器が保存済みの防具立ての Motion を復元しないため、BE は 0 を読む（#802）。",
+    "storage.m2:nbt.motion": "変換器が保存済みの防具立ての Motion を復元しないため、BE は 0 を読む（#802）。",
+    "scores.nbt.#marker_yaw": "BDS の je2be:marker の向きが float で 1 ulp ずれる（33.3f が 33.300003、12.7f が 12.699997）。倍率付きの読み取りで整数が 1 違う（#803）。",
+    "storage.m2:nbt.marker.rotation": "BDS の je2be:marker の向きが float で 1 ulp ずれる（33.3f が 33.300003、12.7f が 12.699997）。倍率付きの読み取りで整数が 1 違う（#803）。",
+    "storage.m2:nbt.list": "BDS の je2be:marker の向きが float で 1 ulp ずれる（33.3f が 33.300003、12.7f が 12.699997）。倍率付きの読み取りで整数が 1 違う（#803）。"
+  }
 }

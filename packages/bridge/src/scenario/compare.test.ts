@@ -139,6 +139,20 @@ describe("scenario normalize/compare", () => {
       .toMatchObject({ passed: true, required: { "known-difference": 1 } });
   });
 
+  it("splits a nested compound diff per key when a known difference names a key below it (#584)", () => {
+    const j = { storage: { "a:b": { values: { kept: [1], known: [1], other: [1] } } } };
+    const b = { storage: { "a:b": { values: { kept: [1], known: [2], other: [2] } } } };
+    const known = { "storage.a:b.values.known": "known" };
+    const result = assessComparison(j, b, ["storage.a:b"], known);
+    expect(result.diffs.map(d => d.path)).toEqual(["storage.a:b.values.known", "storage.a:b.values.other"]);
+    expect(unexpectedDiffs(result, known).map(d => d.path)).toEqual(["storage.a:b.values.other"]);
+    expect(result).toMatchObject({ passed: false, required: { different: 1 } });
+    const fixed = { storage: { "a:b": { values: { kept: [1], known: [2], other: [1] } } } };
+    expect(assessComparison(j, fixed, ["storage.a:b"], known)).toMatchObject({ passed: true, required: { "known-difference": 1 } });
+    // Without a nested known difference the compound stays one diff.
+    expect(assessComparison(j, b).diffs.map(d => d.path)).toEqual(["storage.a:b.values"]);
+  });
+
   it("fails a required storage value that BDS did not report (#509)", () => {
     const java = { storage: { "a:b": { accepted: 3 } } };
     for (const bedrock of [{}, { storage: {} }, { storage: { "a:b": {} } }]) {

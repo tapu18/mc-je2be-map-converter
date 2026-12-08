@@ -62,6 +62,9 @@ const REWRITTEN: [string, string][] = [
   ["title @a times 1s 2s 10", "title @a times 20 40 10"],
   ['scoreboard objectives add disp dummy {"text":"Shown"}', 'scoreboard objectives add disp dummy "Shown"'],
   ["scoreboard objectives setdisplay below_name t", "scoreboard objectives setdisplay belowname t"],
+  // dx・dy・dz の箱は面の接触を除くため 0.01 縮める（#580）
+  ["tag @a[dx=4,dy=2,dz=4,x=0,y=-60,z=0,scores={t=1..}] add box", "tag @a[scores={t=1..},x=0.01,dx=3.98,y=-59.99,dy=1.98,z=0.01,dz=3.98] add box"],
+  ["tag @a[dx=0,dy=0,dz=0] add cell", "tag @a[dx=0,y=~-0.01,dy=0,dz=0] add cell"],
   // 偽プレイヤーの名前（BE は引用符が要る）
   ["execute if score #a t matches 1.. run say yes", 'execute if score "#a" t matches 1.. run say yes'],
   ["execute if score #a t < $b t run scoreboard players set $c t 1", 'execute if score "#a" t < "$b" t run scoreboard players set "$c" t 1'],
@@ -79,7 +82,6 @@ const UNCHANGED = [
   "weather clear",
   "weather thunder 100",
   "difficulty normal",
-  "tag @a[dx=4,dy=2,dz=4,x=0,y=-60,z=0,scores={t=1..}] add box",
   "scoreboard players add fake.name t 1",
   "execute unless block 0 -61 0 minecraft:oak_stairs run say no",
   "fill 0 -60 0 3 -60 3 minecraft:white_wool replace minecraft:air",

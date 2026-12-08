@@ -38,7 +38,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `play`：変換を通すシナリオ（#61）。書くと、Java で `setup` と `actions` まで行ったワールドを保存して変換器（`convertWorld`：コマンドブロックのコマンドの書き換え＋Chunker＋エンティティとスコアの初期化パック）に通し、BE はその変換後のワールドから `play` を行う。Java は同じセッションのまま `play` を続ける。BE の操作を変えたいときは `bedrock` ではなく変換器を直す（`bedrock` とは併用できない）。例は `scenarios/convert/`
 - `play` は `datapack` と併用できる（#375）。データパックは変換後の BE のランタイムで動く。BE ではワールドを開いた時点から tick 関数が動き、実時間で待つので、tick 関数とコマンドブロックの状態が1回で落ち着くように書く。BE の観測はスコアとブロックだけで、`observe.storage` は使えない。例は `convert/gimmick-vault`
 - `chainRoute`（`native` か `runtime`）を `play` と一緒に書くと、変換器が全コマンドブロックのチェーンをその方式に振り分けたことを変換レポートで確かめ、違えば BE を起動せずに失敗する（#377）。静的な書き換え（BE コマンドのまま）の照合であることを固定するときに使う。例は `convert/execute-conditions`
-- `knownDiffs`：調査済みの差分と理由。ここにない差分はテストの失敗になる。差分がなくなったら消す（残っていると失敗になる）。
+- `knownDiffs`：調査済みの差分と理由。ここにない差分はテストの失敗になる。差分がなくなったら消す（残っていると失敗になる）。理由には受け持ちの Issue 番号を添える。storage の入れ子の compound は、その下のキー（`storage.probe:result.values.align_xyz`）を書くとキーごとに分けて比べ、書いていないキーの差分は失敗のまま残る（#584）。
 
 ### データパックと BE 未実行
 
@@ -58,7 +58,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
   },
   "actions": [{ "ticks": 1 }, { "run": "function #example:probe" }],
   "observe": { "storage": ["example:state"] },
-  "bedrockPending": "M2 のデータパック実行が未実装"
+  "bedrockPending": "M2 のデータパック実行が未実装（#102）"
 }
 ```
 
@@ -68,7 +68,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `datapack.functionTags` は、名前空間付きのタグ ID から Java のタグ JSON への対応。入れ子のタグは `"#example:other"` で参照する。`minecraft:load` と `minecraft:tick` も同じ形式で書く。
 - Java は有効な空パックで起動する。tick を止めて `setup` を実行し、関数とタグを書き込んで `reload` を行う。関数が読み込まれてから `actions` へ進む。load・tick 関数を動かすには `ticks` で明示的に進める。
 - `observe.storage` では ID ごとに Java の保存 NBT を JSON に変換した値を記録する。リストの並びは保存する。long は文字列になり、そのほかの数値型の区別は省く。
-- `bedrockPending` は BE を実行できない理由。Java の記録と照合は通常どおり行い、BE のテストは理由付きでスキップする。`bedrock`、`play`、`knownDiffs` とは併用できない。
+- `bedrockPending` は BE を実行できない理由。Java の記録と照合は通常どおり行い、BE のテストは理由付きでスキップする。`bedrock`、`play`、`knownDiffs` とは併用できない。理由には受け持ちの Issue 番号（`#数字`）を書く。ないとシナリオの読み込みが失敗する（#584。受け持ちのない理由が、閉じた Issue を指したまま照合の漏れを隠していた）。番号の Issue が開いているかは PM 巡回で確かめる。
 - `bedrockRuntime: "actions"` はデータパックの関数を変換済みランタイムで動かして比べる。Java は `setup` とパックの読み込みまでを保存して変換する。`actions` の各 `run` は BE 側だけ、シナリオ専用の名前空間 `je2be_scenario:action/<番号>` の1行の関数にして変換器に通す（BE には Java のコマンドを RCON のように直接ランタイムへ渡す口がないため）。BE ではランタイムの毎 tick の処理の合間（`schedule` の tick 番号が Java の `tick step` と同じになった時点）でその関数を順に呼び、`ticks` はランタイムの tick 番号で待つ。最後にスコアを投影してからスコアとランタイムの storage を観測する。中核が未対応として失敗した操作は止めずに続け、テストの出力に一覧を出す。その影響は差分として現れるので、理由を `knownDiffs` に書く。`run`・`ticks`・`restart` を使える。BE は読み込み範囲（overworld の X/Z=0..63）のブロックが読めるまで操作を始めない（読み込み前の `summon` は失敗する。#557）。待つ間もランタイムの tick は進むので、最初の起動では `minecraft:load`・`minecraft:tick` のないデータパックのときだけ待つ（あるときは従来どおり最初の合間から始め、tick 番号を起動から数える）。
 - `bedrockRuntime: "actions"` の `restart`（#557）：BE はその合間で保留スコアを投影し、ランタイムの状態を確定して保存し、次の手順の番号をワールドの動的プロパティに書いてから、ランタイムの tick を止める（Java が tick を止めたまま保存するのに合わせる）。ブリッジは BDS を `stop` で正常に保存・停止して同じワールドで起動し直し、ランタイムは確定済みの状態から復元して `minecraft:load` を動かす。続きの手順は、復元後の最初の合間（読み込み範囲が読めてから）に再開し、`ticks` は復元したランタイムの tick 番号で数える。再起動の間も世界の tick は進むので、BE の世界時刻（`time query` など）に依存する値は揺れる。期待値にせず、理由を `knownDiffs` に書く。`players`・`loadedDimensions` とは併用できない。強制終了は扱わない（#392・#393）
 - `observe.storage` の差分は、根が複合値なら最上位のキーごとに出す（`storage.m2:calls.executors`）。既知の差分が同じ storage の別のキーの差分を隠さないようにするため。
