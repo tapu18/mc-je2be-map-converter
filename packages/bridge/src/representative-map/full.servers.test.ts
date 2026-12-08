@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
+import { extractWorld } from "@je2be/converter";
 import { representativeMap } from "./click-ui.ts";
 import { assertBedrockBaseline } from "./bedrock-baseline.ts";
 import { runRepresentativeMap } from "./run.ts";
@@ -23,7 +24,6 @@ const expectedCodes: Record<string, number> = {
   DP_SUMMON_NBT: 6,
   ENTITY_FIELD: 5,
   ENTITY_JAVA_ONLY: 3,
-  ENTITY_SPECIAL_TYPE: 14,
   SCORE_TRIGGER_INPUT: 2,
 };
 /**
@@ -36,6 +36,8 @@ test("runs all seven sections in one converted world against the BDS baseline an
   const temporary = mkdtempSync(join(tmpdir(), "je2be-representative-full-"));
   try {
     const result = await runRepresentativeMap(representativeMap, join(temporary, "full"));
+    // #793: setup must not break blocks into dropped items in the initial world.
+    expect(extractWorld(join(temporary, "full", "java-world")).entities.filter(({ nbt }) => nbt.id === "minecraft:item")).toEqual([]);
     expect(result.sections.map(s => s.id)).toEqual(representativeMap.sections.map(s => s.id));
     const report = result.report!;
     console.log(`full: report ${JSON.stringify({ status: report.status, warnings: report.warnings, codes: report.codes, hazards: report.hazards })}`);
