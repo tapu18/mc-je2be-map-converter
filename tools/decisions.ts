@@ -4,9 +4,9 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { boardLabel, buildBoard } from './decisions-board.ts';
+import { boardLabel, buildBoard, readRunnerHold } from './decisions-board.ts';
 import type { BoardIssue } from './decisions-board.ts';
 
 const { values } = parseArgs({ options: { update: { type: 'boolean', default: false } } });
@@ -17,7 +17,15 @@ function gh(args: string[]): string {
 
 const open = JSON.parse(gh(['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,body,labels,comments'])) as BoardIssue[];
 const boards = open.filter(issue => issue.labels.some(label => label.name === boardLabel));
-const body = buildBoard(open, new Date().toISOString().replace(/\.\d+Z$/, 'Z'), boards[0]?.body);
+// 管理プログラムの更新保留（#614）。この checkout の共通 Git ディレクトリに状態ファイルがあるときだけ読む。
+let statePath: string | undefined;
+try {
+  const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  // --git-common-dir may be relative to the current directory; resolve it from there.
+  statePath = join(resolve(git(['rev-parse', '--git-common-dir'])), 'agent-runner', 'state.json');
+} catch { statePath = undefined; }
+const hold = statePath ? readRunnerHold(statePath) : undefined;
+const body = buildBoard(open, new Date().toISOString().replace(/\.\d+Z$/, 'Z'), boards[0]?.body, hold);
 
 if (!values.update) {
   process.stdout.write(body);
