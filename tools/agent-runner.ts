@@ -11,7 +11,7 @@ import type { Agent } from './agent-runner/agent.ts';
 import { followProgress } from './agent-runner/progress.ts';
 import { managerConfig, managerDue, managerPrompt, managerReport, managerUrgency, urgencyCandidate } from './agent-runner/manager.ts';
 import type { ManagerConfig, ManagerState, UrgencyIssue } from './agent-runner/manager.ts';
-import { activeClaims, baseMergeDecision, canMerge, checksFailed, dependencies, hasLabel, isDependencyBlocked, latestBaseRun, recoveryIssueFor } from './agent-runner/policy.ts';
+import { activeClaims, baseMergeDecision, canMerge, checksFailed, dependencies, hasLabel, isDependencyBlocked, isWorkerDependencyBlocked, latestBaseRun, ownerDependenciesMarker, recoveryIssueFor } from './agent-runner/policy.ts';
 import type { Issue, PullRequest, WorkflowRun } from './agent-runner/policy.ts';
 import { checkoutBlockers, codeWarning, RESTART_EXIT_CODE, runningClis, SUPERVISED_ENV } from './agent-runner/self-update.ts';
 
@@ -480,7 +480,7 @@ async function main() {
           if (fresh.state !== 'OPEN' || fresh.body !== candidate.body ||
               !isDependencyBlocked(fresh) || (await claimsOf(fresh)).length) continue;
           if (hasLabel(fresh, 'owner-task')) {
-            const ownerMarker = '<!-- agent-runner-owner-dependencies-closed -->';
+            const ownerMarker = ownerDependenciesMarker(deps);
             if (!await hasMarker(fresh, ownerMarker))
               await comment(fresh.number, `${ownerMarker}\n依存先（${deps.map(n => `#${n}`).join('、')}）がすべて閉じました。所有者の作業として確認してください。`);
             continue;
@@ -673,7 +673,7 @@ async function main() {
         }
         // Only worker-originated waits are automatic. Runner-originated stops (phase
         // blocked) require explicit intervention even if old dependencies are closed.
-        if (task.phase === 'working' && isDependencyBlocked(item)) {
+        if (task.phase === 'working' && isWorkerDependencyBlocked(item)) {
           const deps = dependencies(item.body);
           const resolved = (await Promise.all(deps.map(number => issue(number))))
             .every(dep => dep.state === 'CLOSED' && !hasLabel(dep, 'needs-approval'));

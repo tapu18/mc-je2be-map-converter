@@ -96,6 +96,22 @@ export function isDependencyBlocked(item: Pick<Issue, 'labels'> & { body: string
   return isBlockedWithoutApproval(item) && blockedReasons(item.body).length === 0;
 }
 
+/**
+ * A claimed worker's own dependency wait. Workers often add status:blocked without
+ * removing status:in-progress (#820), so tolerate that one extra status label here.
+ * Unclaimed issues keep the stricter isDependencyBlocked.
+ */
+export function isWorkerDependencyBlocked(item: Pick<Issue, 'labels'> & { body: string | null }): boolean {
+  return hasLabel(item, 'status:blocked') && !hasLabel(item, 'needs-approval') &&
+    item.labels.every(l => !l.name.startsWith('status:') || l.name === 'status:blocked' || l.name === 'status:in-progress') &&
+    blockedReasons(item.body).length === 0;
+}
+
+/** Marks an owner-task notice for one set of closed dependencies, so added dependencies notify again (#820). */
+export function ownerDependenciesMarker(deps: number[]): string {
+  return `<!-- agent-runner-owner-dependencies-closed:${[...new Set(deps)].sort((a, b) => a - b).join(',')} -->`;
+}
+
 export function failedChecks(pr: PullRequest): string[] {
   return latestChecks(pr.statusCheckRollup).filter(check =>
     ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes((check.conclusion ?? check.state ?? '').toUpperCase()))

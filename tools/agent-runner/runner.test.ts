@@ -380,6 +380,32 @@ it('notifies once when an owner task dependency closes without changing its stat
   expect((await f.state()).tasks).toHaveLength(0);
 });
 
+it('notifies an owner task again when added dependencies all close, once per dependency set (#820)', async () => {
+  const f = await fixture();
+  await f.update(d => {
+    d.issues[0]!.body = 'Depends on: #8';
+    d.issues[0]!.labels = [{ name: 'status:blocked' }, { name: 'owner-task' }];
+    // A notice in the pre-#820 marker format must not suppress the set-specific notice.
+    d.issues[0]!.comments = [issueComment('<!-- agent-runner-owner-dependencies-closed -->\n旧形式の通知', 'runner')];
+    d.issues.push({ ...d.issues[0]!, number: 8, body: '', state: 'CLOSED', labels: [], comments: [] });
+    d.issues.push({ ...d.issues[0]!, number: 9, body: '', state: 'OPEN', labels: [], comments: [] });
+  });
+  await f.run();
+  const notices = async () => (await f.load()).issues[0]!.comments.filter(c => c.viewerDidAuthor && c.body.includes('がすべて閉じました'));
+  expect(await notices()).toEqual([expect.objectContaining({ body: expect.stringContaining('依存先（#8）') })]);
+  await f.update(d => { d.issues[0]!.body = 'Depends on: #9, #8'; });
+  await f.run();
+  expect(await notices()).toHaveLength(1);
+  await f.update(d => { d.issues.find(item => item.number === 9)!.state = 'CLOSED'; });
+  await f.run();
+  await f.run();
+  expect(await notices()).toEqual([
+    expect.objectContaining({ body: expect.stringContaining('依存先（#8）') }),
+    expect.objectContaining({ body: expect.stringMatching(/agent-runner-owner-dependencies-closed:8,9 -->\n依存先（#9、#8）/) }),
+  ]);
+  expect((await f.load()).issues[0]!.labels).toEqual([{ name: 'status:blocked' }, { name: 'owner-task' }]);
+}, 15_000);
+
 it('holds an already claimed owner task without launching or resuming a worker', async () => {
   const f = await fixture();
   await f.run();
@@ -697,6 +723,49 @@ it('resumes a worker dependency wait only after all dependencies and approvals a
   expect(data.calls.some(call => call.includes('status:ready'))).toBe(true);
   expect(data.tree).toBe((await f.state()).tasks[0].worktree);
 }, 20_000);
+
+it('resumes a worker that left status:in-progress beside status:blocked once dependencies close (#820)', async () => {
+  const f = await fixture();
+  await f.update(d => { d.workerFails = true; });
+  await f.run();
+  await f.run();
+  await f.update(d => {
+    d.workerFails = true;
+    d.issues[0]!.body = 'Depends on: #8';
+    d.issues[0]!.labels = [{ name: 'status:in-progress' }, { name: 'status:blocked' }];
+    d.issues.push({ ...d.issues[0]!, number: 8, state: 'OPEN', labels: [], comments: [] });
+  });
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(1);
+  await f.update(d => { d.issues[1]!.state = 'CLOSED'; });
+  await f.run();
+  const data = await f.load();
+  expect(data.workerPrompts).toHaveLength(2);
+  expect(data.issues[0]!.labels).toEqual([{ name: 'status:in-progress' }]);
+  expect(data.workerPrompts![0]).toContain('--add-label status:blocked --remove-label status:in-progress');
+}, 20_000);
+
+it('keeps an in-progress and blocked worker stopped with a Blocked line, paused, or another status (#820)', async () => {
+  for (const variant of [
+    { body: 'Depends on: #8\nBlocked: 所有者のプレイ確認を待つ', extra: [] },
+    { body: 'Depends on: #8', extra: [{ name: 'status:in-review' }] },
+    { body: 'Depends on: #8', extra: [{ name: 'needs-approval' }] },
+  ]) {
+    const f = await fixture();
+    await f.update(d => { d.workerFails = true; });
+    await f.run();
+    await f.run();
+    await f.update(d => {
+      d.issues[0]!.body = variant.body;
+      d.issues[0]!.labels = [{ name: 'status:in-progress' }, { name: 'status:blocked' }, ...variant.extra];
+      d.issues.push({ ...d.issues[0]!, number: 8, state: 'CLOSED', labels: [], comments: [] });
+    });
+    await f.run();
+    const data = await f.load();
+    expect(data.workerPrompts).toHaveLength(1);
+    expect(data.issues[0]!.labels).toContainEqual({ name: 'status:blocked' });
+  }
+}, 40_000);
 
 it('resumes in the same worktree when the last blocker is removed without a dependency', async () => {
   const f = await fixture();
