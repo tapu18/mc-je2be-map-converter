@@ -1,6 +1,6 @@
 import { TextPrimitive, system, world, type Entity } from "@minecraft/server";
 import { deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, toRawText, entityUuid, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
-import { javaUuidProperty } from "./entity-nbt.ts";
+import { displayPitchProperty, entityRotation, javaUuidProperty } from "./entity-nbt.ts";
 
 const property = "je2be:display_nbt";
 const shapes = new Map<string, TextPrimitive>();
@@ -24,7 +24,7 @@ function projectText(entity: Entity) {
   shape.depthTest = !number(value.get("see_through"));
   shape.maximumRenderDistance = Math.max(0, number(value.get("view_range")) * 64);
   shape.useRotation = value.get("billboard")?.value !== "center";
-  const rotation = entity.getRotation();
+  const rotation = entityRotation(entity);
   shape.rotation = {x:rotation.x, y:rotation.y, z:0};
   const scale = transform.value.get("scale");
   // Nonuniform scales and quaternion rotations are held, with a conversion diagnostic.
@@ -33,26 +33,41 @@ function projectText(entity: Entity) {
   shapes.set(entity.id, shape);
 }
 
+export const randomUuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c => {const r = Math.floor(Math.random()*16); return (c === "x" ? r : (r & 3) | 8).toString(16);});
+
 export function spawnDisplay(dimension: string, position: {x:number; y:number; z:number}, type: string, initial: NbtCompound, textFormat?: TextFormat, uuid?: string): Entity {
   if (!isDisplayType(type)) throw Error("invalid display type");
   const normalized = prepareDisplay(type, initial, textFormat);
   const encoded = serializeStorage(normalized);
   const bytes = Array.from(encoded).reduce((n,c) => n + (c.codePointAt(0)! > 0xffff ? 4 : c.charCodeAt(0) > 0x7ff ? 3 : c.charCodeAt(0) > 0x7f ? 2 : 1), 0);
   if (bytes > 32767) throw Error("display NBT exceeds dynamic property capacity");
-  uuid ??= entityUuid(initial) ?? "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c => {const r = Math.floor(Math.random()*16); return (c === "x" ? r : (r & 3) | 8).toString(16);});
+  uuid ??= entityUuid(initial) ?? randomUuid();
   for (const dim of ["overworld","nether","the_end"]) if (world.getDimension(dim).getEntities().some(e => e.getDynamicProperty(javaUuidProperty) === uuid)) throw Error("an entity with this Java UUID already exists");
   const pos = initial.value.get("Pos");
   if (pos?.type === "list" && pos.value.length === 3 && pos.value.every(t => typeof t.value === "number" && Number.isFinite(t.value))) position = {x:Number(pos.value[0]!.value), y:Number(pos.value[1]!.value), z:Number(pos.value[2]!.value)};
-  const entity = world.getDimension(dimension).spawnEntity(type.replace("minecraft:","je2be:"), position);
+  const tags = initial.value.get("Tags");
+  const rotation = initial.value.get("Rotation");
+  return placeDisplay(dimension, position, type.replace("minecraft:","je2be:"), encoded, uuid,
+    tags?.type === "list" ? tags.value.map(tag => tag.type === "string" ? tag.value : "") : [],
+    rotation?.type === "list" && rotation.value.length === 2 ? {x:Number(rotation.value[1]!.value),y:Number(rotation.value[0]!.value)} : undefined);
+}
+
+/**
+ * Spawn an already normalized display. Shared by summon and the restore of saved displays (#640), which
+ * checks Java UUID uniqueness itself: the converter rejects duplicates, so it scans no other entities.
+ */
+export function placeDisplay(dimension: string, position: {x:number; y:number; z:number}, typeId: string, encoded: string, uuid: string, tags: readonly string[], rotation?: {x:number; y:number}): Entity {
+  const entity = world.getDimension(dimension).spawnEntity(typeId, position);
   try {
     entity.setDynamicProperty(javaUuidProperty, uuid);
     entity.setDynamicProperty(property, encoded);
-    const tags = initial.value.get("Tags");
-    if (tags?.type === "list") for (const tag of tags.value) {
-      if (tag.type !== "string" || !tag.value.length || tag.value.length >= 256 || (!entity.addTag(tag.value) && !entity.hasTag(tag.value))) throw Error("display tag was rejected");
+    for (const tag of tags) {
+      if (!tag.length || tag.length >= 256 || (!entity.addTag(tag) && !entity.hasTag(tag))) throw Error("display tag was rejected");
     }
-    const rotation = initial.value.get("Rotation");
-    if (rotation?.type === "list" && rotation.value.length === 2) entity.setRotation({x:Number(rotation.value[1]!.value),y:Number(rotation.value[0]!.value)});
+    if (rotation) {
+      entity.setRotation(rotation);
+      if (rotation.x) entity.setDynamicProperty(displayPitchProperty, rotation.x);
+    }
     entity.setDynamicProperty(entity.typeId + "_ready", true);
   } catch (error) {entity.remove(); throw error;}
   try {projectText(entity);} catch (error) {console.warn("[je2be] display projection failed: " + error);}
@@ -67,7 +82,7 @@ export function trackDisplays(): void {
     for (const [id, shape] of shapes) {
       const entity = world.getEntity(id);
       if (!entity?.isValid) {shape.remove(); shapes.delete(id); continue;}
-      if (shape.useRotation) {const r = entity.getRotation(); shape.rotation = {x:r.x,y:r.y,z:0};}
+      if (shape.useRotation) {const r = entityRotation(entity); shape.rotation = {x:r.x,y:r.y,z:0};}
     }
   }, 1);
 }

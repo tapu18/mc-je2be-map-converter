@@ -15,6 +15,8 @@ export interface PlacedEntity {
   uuid?: string;
   markerNbt?: string;
   interactionNbt?: string;
+  /** 表示エンティティの仮想 NBT（`prepareDisplay` で正規化し `serializeStorage` した値） */
+  displayNbt?: string;
   initialState?: EntityInitialState;
   name?: string;
   nameNbt?: string;
