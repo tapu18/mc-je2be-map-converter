@@ -43,9 +43,5 @@
   },
   "requiredObservations": [
     "storage.m2:probe"
-  ],
-  "knownDiffs": {
-    "storage.m2:probe.trace": "BDS の @e の既定の列挙順が召喚順でない（[2,3,1]）。#736",
-    "storage.m2:probe.current": "trace と同じ原因で最後の実行者が違う。#736"
-  }
+  ]
 }
