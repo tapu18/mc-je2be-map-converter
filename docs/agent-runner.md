@@ -91,7 +91,7 @@ npm run agents -- --report
 
 実装担当（worker）とは別に、マイルストーン全体の進捗・依存・重複・停滞を確認し、次の作業を整える PM を起動できる。PM と worker の役割の定義は [roles.md](roles.md)。`npm run agents` の同じループ・ロックを使い、実装担当との同時実行はしない。実装中の作業を中断せず、終了後の次の巡回で PM の起動時刻を判定する。
 
-`manager` が省略された既存設定は従来どおり PM 無効。設定サンプルでは有効。PM を有効にした最初の巡回では PM を先に1回起動し、その次の巡回から実装作業を進める。以後は既定6時間ごと、または着手できる仕事がなく、前回から1時間以上経った場合に起動する。間隔は終了時刻から数える。起動時刻も保存するため、強制終了・再起動で連続起動しない。
+`manager` が省略された既存設定は従来どおり PM 無効。設定サンプルでは有効。PM を有効にした最初の巡回では PM を先に1回起動し、その次の巡回から実装作業を進める。以後は既定6時間ごと、または着手できる仕事がなく、前回から1時間以上経った場合に起動する。間隔は終了時刻から数える。起動時刻も保存するため、強制終了・再起動で連続起動しない。所有者の回答や PM の分類を待つ Issue があるときも、前回から1時間以上経てば前倒しで起動する（下記「前倒し起動」）。
 
 実装を Codex、PM を Claude にする例（既存のトップレベル設定に `manager` を追加）:
 
@@ -105,6 +105,7 @@ npm run agents -- --report
     "agentArgs": ["--model", "sonnet", "--allowedTools", "Read,Glob,Grep,Bash"],
     "intervalSeconds": 21600,
     "runWhenIdle": true,
+    "runWhenUrgent": true,
     "minIntervalSeconds": 3600,
     "timeoutSeconds": 1800,
     "maxRunsPerDay": 4,
@@ -120,10 +121,24 @@ npm run agents -- --report
 | `agentArgs` | `[]`。PM 専用の追加引数。実装担当の引数は引き継がない。モデルも `--model` 等で指定できる |
 | `intervalSeconds` | `21600`。通常の起動間隔（6時間） |
 | `runWhenIdle` | `true`。着手可能な仕事がない場合に通常間隔より早く起動する |
-| `minIntervalSeconds` | `3600`。仕事がない場合でも守る最短間隔。通常間隔以下にする |
+| `runWhenUrgent` | `true`。所有者の回答や PM の分類を待つ Issue がある場合に通常間隔より早く起動する（下記「前倒し起動」） |
+| `minIntervalSeconds` | `3600`。仕事がない場合や前倒しの場合でも守る最短間隔。通常間隔以下にする |
 | `timeoutSeconds` | `1800`。PM 1回の実行上限（30分） |
 | `maxRunsPerDay` | `4`。PM 独立の日次起動上限（UTC）。実装担当の起動回数を消費しない |
 | `instructions` | `""`。PM 標準指示に追加する任意の指示 |
+
+### 前倒し起動
+
+`intervalSeconds` を長く（例 24 時間）しても、所有者の回答や worker が止めた判断待ちを PM が長く放置しないよう、次のどれかがあれば `idle` でなくても前回から `minIntervalSeconds` 経った時点で PM を起動する（#610）。`maxRunsPerDay` は通常どおり守る。
+
+- ラベル `owner-inbox` の Issue（[判断の受付](roles.md#判断の受付)）に、前回の PM 完了後に collaborator のコメントがある、または collaborator が本文を編集した（「所有者の回答」欄の記入）
+- 対象マイルストーン（`milestone` 設定時はそのいずれか、またはマイルストーン未設定）の開いている Issue のうち、前回の PM 完了後に collaborator が作成・本文編集・コメントしたもので、次のどちらかに当たる
+  - `status:*` ラベルがない（`owner-inbox` を除く）
+  - 本文に `Blocked:` 行があり、collaborator の有効な claim がなく、`needs-approval`・`owner-task` が付いていない（PM の判断待ち）
+
+判定は読み取りだけで、前回の PM 完了時刻以降に更新された Issue（GitHub API の `since`）を取り、候補だけ本文・コメント・本文の最終編集者（GraphQL の `lastEditedAt`・`editor`）を読む。collaborator 以外のコメントや編集は数えない。ラベルの付け外しだけの更新も数えない。回答の内容は判定せず、時刻と状態だけを見る。問い合わせは、前倒しだけが起動を決める場合（`minIntervalSeconds` 経過後・日次上限未満・通常の起動条件に当たらない）に限って巡回ごとに行い、失敗したらその巡回では前倒ししない。
+
+前倒しで起動すると、端末に `[PM] 前倒し（#175 判断の受付に所有者の更新、#600 status 未設定）` のように理由を表示し、PM の起動指示の末尾にも理由を添える。`--dry-run` は状態ファイルの前回の PM 完了時刻から理由（`PM 前倒し理由:`）と判定（`PM 判定:`）を表示する。
 
 PM の対象はトップレベルの `repo`・`base`・`milestone`。既存設計の範囲で Issue の作成・未担当 Issue の依存/完了条件/優先度/状態の整理を行える。既存 Issue と重複しないこと、進行中の claim やブランチに介入しないこと、承認待ちを勝手に解除しないことを起動指示で伝える。ソースの実装・編集や PR のマージは担当しない。これらの役割分担は AI への指示であり、GitHub トークンの権限を技術的に分割するものではない。
 
@@ -144,7 +159,7 @@ PM はリポジトリのファイルを編集せず、実サーバーのテス�
 
 時刻・日次回数は既存の `state.json` の `manager` に追加保存する。古い状態ファイルはそのまま使える。通常の失敗・タイムアウトでも間隔と上限を守って再試行する。CLI 起動エラーでは PM の今回の起動記録を戻して管理プログラムを停止する。実装担当の上限に達していても PM の定期巡回は可能。
 
-設定変更は次回起動から反映する。稼働中のプロセスを変更したり止めたりしない。`--dry-run` は PM の設定を表示するだけで、PM も起動しない。
+設定変更は次回起動から反映する。稼働中のプロセスを変更したり止めたりしない。`--dry-run` は PM の設定と、前回の起動記録があれば前倒しの理由と判定を表示するだけで、PM も起動しない。
 
 Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `claude -p --output-format stream-json --verbose`、Antigravity は `agy --input-format stream-json --output-format stream-json --disable-slash-commands` を使い、作業指示は標準入力で渡す（`agy` は `{"event":"user","message":{"content":"..."}}` の NDJSON 1行）。Codex に `--approve-for-me` を指定したときは、このフラグ自身が workspace-write を設定するため、競合する `--sandbox` は追加しない。CLI のバージョン・アカウントの制限・管理者ポリシーは別途適用される。
 

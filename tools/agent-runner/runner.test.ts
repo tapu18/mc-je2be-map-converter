@@ -87,6 +87,14 @@ if (tool === 'git') {
     const blocked = d.issues.filter(i => has(i, 'status:blocked') && i.state === 'OPEN');
     out([blocked.slice(0, 1), blocked.slice(1)]);
   }
+  else if (args[0] === 'api' && args[1].startsWith('repos/owner/repo/issues?state=open&since=')) {
+    const open = d.issues.filter(i => i.state === 'OPEN').map(i => ({ number: i.number, body: i.body, labels: i.labels, milestone: i.milestone ?? null }));
+    out([open]);
+  }
+  else if (args[0] === 'api' && args[1] === 'graphql') {
+    const item = d.issues.find(i => i.number === Number(args.find(arg => arg.startsWith('number=')).slice(7)));
+    out({ data: { repository: { issue: { lastEditedAt: item.lastEditedAt ?? null, editor: item.editor ?? null } } } });
+  }
   else if (args[0] === 'api' && args[1].startsWith('repos/owner/repo/collaborators/')) {
     const login = args[1].split('/').at(-1);
     if (login !== 'collaborator') {
@@ -985,6 +993,41 @@ it('runs PM early when no work is available, with cooldown and an independent da
   expect((await f.state()).manager.runs).toBe(1);
   expect((await f.state()).runs).toBe(12);
   expect((await f.load()).managerPrompts).toHaveLength(3);
+});
+
+it('runs PM early for collaborator updates to owner-inbox within minIntervalSeconds and the daily cap', async () => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', manager: { enabled: true, intervalSeconds: 86400, maxRunsPerDay: 2 } }));
+  const old = '2000-01-01T00:00:00Z';
+  await f.update(d => { d.issues.push({ number: 175, title: '所有者の判断の受付', body: '| 回答 |', state: 'OPEN', labels: [{ name: 'owner-inbox' }], comments: [],
+    author: { login: 'collaborator' }, createdAt: old } as never); });
+  await f.run(); // First PM run.
+  const rewind = () => f.updateState(d => { d.manager.lastStartedAt -= 3_700_000; d.manager.lastFinishedAt -= 3_700_000; });
+  const commentOn175 = (login: string) => f.update(d => { d.issues.find(i => i.number === 175)!.comments.push({ ...issueComment('#600: 案1', login), createdAt: new Date().toISOString() } as never); });
+  const pmRuns = async () => (await f.load()).managerPrompts?.length ?? 0;
+  await rewind();
+  await commentOn175('outsider');
+  const outside = await f.run();
+  expect(outside.stdout).not.toContain('前倒し');
+  expect(await pmRuns()).toBe(1);
+  expect((await f.state()).tasks).toHaveLength(1); // #7 is claimed instead: not idle.
+  await commentOn175('collaborator');
+  const early = await f.run();
+  expect(early.stdout).toContain('[PM] 前倒し（#175 判断の受付に所有者の更新）');
+  expect(await pmRuns()).toBe(2);
+  expect((await f.load()).managerPrompts![1]).toContain('## 今回の前倒しの理由\n- #175 判断の受付に所有者の更新');
+  await commentOn175('collaborator');
+  await f.run(); // Within minIntervalSeconds.
+  expect(await pmRuns()).toBe(2);
+  await rewind();
+  await f.update(d => { const inbox = d.issues.find(i => i.number === 175) as never as Record<string, unknown>; inbox.lastEditedAt = new Date().toISOString(); inbox.editor = { login: 'collaborator' }; });
+  const dry = await f.run('--dry-run');
+  expect(dry.stdout).toContain('PM 前倒し理由: #175 判断の受付に所有者の更新');
+  expect(dry.stdout).toContain('PM 判定: 前倒し理由あり。最短間隔または日次上限のため待機'); // maxRunsPerDay=2 reached.
+  await f.run();
+  expect(await pmRuns()).toBe(2);
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', manager: { enabled: true, intervalSeconds: 86400, maxRunsPerDay: 3, runWhenIdle: false } }));
+  expect((await f.run('--dry-run')).stdout).toContain('PM 判定: 前倒しで起動対象');
 });
 
 it('keeps PM schedule after failure and stops/refunds startup failures without claiming work', async () => {

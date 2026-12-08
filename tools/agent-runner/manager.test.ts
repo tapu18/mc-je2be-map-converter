@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { managerConfig, managerDue, managerPrompt, managerReport } from './manager.ts';
+import { managerConfig, managerDue, managerPrompt, managerReport, managerUrgency } from './manager.ts';
+import type { UrgencyIssue } from './manager.ts';
 
 it('keeps old configurations disabled and validates PM fields independently', () => {
   expect(managerConfig(undefined).enabled).toBe(false);
@@ -10,7 +11,7 @@ it('keeps old configurations disabled and validates PM fields independently', ()
   expect(managerConfig({ enabled: true, agent: 'agy' }).agent).toBe('agy');
   for (const bad of [null, [], { enabled: 'true' }, { agent: 'other' }, { agentArgs: [1] },
     { intervalSeconds: 0 }, { maxRunsPerDay: 1.5 }, { timeoutSeconds: -1 }, { instructions: 1 },
-    { minIntervalSeconds: 30000 }, { unexpected: true }]) {
+    { minIntervalSeconds: 30000 }, { runWhenUrgent: 'yes' }, { unexpected: true }]) {
     expect(() => managerConfig(bad)).toThrow();
   }
 });
@@ -27,6 +28,44 @@ it('schedules from completion, limits idle checks and preserves limits across re
   expect(managerDue(config, { ...state, runs: 4 }, now + 21601_000, true)).toBe(false);
   expect(managerDue(config, { ...state, day: '2026-11-20', runs: 4 }, now + 21601_000, false)).toBe(true);
   expect(managerDue({ ...config, runWhenIdle: false }, state, now + 3601_000, true)).toBe(false);
+});
+
+it('runs PM early when urgent, but only after minIntervalSeconds and under the daily cap', () => {
+  const config = managerConfig({ enabled: true, intervalSeconds: 86400 });
+  const now = Date.parse('2026-11-21T12:00:00Z');
+  const state = { day: '2026-11-21', runs: 1, lastStartedAt: now, lastFinishedAt: now + 1000 };
+  expect(managerDue(config, state, now + 7200_000, false)).toBe(false); // Normal wait.
+  expect(managerDue(config, state, now + 3600_000, false, true)).toBe(false); // Under minIntervalSeconds.
+  expect(managerDue(config, state, now + 3601_000, false, true)).toBe(true);
+  expect(managerDue(config, { ...state, runs: 4 }, now + 7200_000, false, true)).toBe(false); // maxRunsPerDay.
+  expect(managerDue({ ...config, runWhenUrgent: false }, state, now + 7200_000, false, true)).toBe(false);
+  expect(managerDue({ ...config, runWhenIdle: false }, state, now + 7200_000, false, true)).toBe(true);
+});
+
+it('finds owner-inbox updates and issues waiting for PM triage from collaborator activity only', () => {
+  const since = Date.parse('2026-12-01T00:00:00Z');
+  const after = since + 1000;
+  const base: UrgencyIssue = { number: 1, body: '', labels: [{ name: 'status:ready' }], milestone: null, trustedActivityAt: after, claimed: false };
+  const issue = (number: number, extra: Partial<UrgencyIssue>): UrgencyIssue => ({ ...base, number, ...extra });
+  const blocked = { labels: [{ name: 'status:blocked' }], body: 'x\nBlocked: PM が分割するまで待つ' };
+  expect(managerUrgency([
+    issue(175, { labels: [{ name: 'owner-inbox' }, { name: 'pinned' }] }),
+    issue(2, { labels: [{ name: 'type:infra' }] }),
+    issue(3, blocked),
+    issue(4, { ...blocked, milestone: '段階1' }),
+  ], since, ['段階1'])).toEqual(['#175 判断の受付に所有者の更新', '#2 status 未設定', '#3 PM 判断待ち（Blocked: PM が分割するまで待つ）', '#4 PM 判断待ち（Blocked: PM が分割するまで待つ）']);
+  // None of these is urgent.
+  expect(managerUrgency([
+    issue(175, { labels: [{ name: 'owner-inbox' }], trustedActivityAt: undefined }), // Only outside comments.
+    issue(176, { labels: [{ name: 'owner-inbox' }], trustedActivityAt: since }), // Seen by the last PM run.
+    issue(1, {}), // Classified and not blocked.
+    issue(2, { labels: [], milestone: '段階2' }), // Outside the target milestones.
+    issue(3, { ...blocked, claimed: true }),
+    issue(4, { ...blocked, labels: [{ name: 'status:blocked' }, { name: 'needs-approval' }] }),
+    issue(5, { ...blocked, labels: [{ name: 'status:blocked' }, { name: 'owner-task' }] }),
+    issue(6, { labels: [{ name: 'status:blocked' }], body: 'Depends on: #5' }),
+  ], since, ['段階1'])).toEqual([]);
+  expect(managerUrgency([issue(2, { labels: [], milestone: '段階2' })], since, undefined)).toEqual(['#2 status 未設定']);
 });
 
 it('builds the PM prompt with the target, previous report and optional extra instructions', () => {
