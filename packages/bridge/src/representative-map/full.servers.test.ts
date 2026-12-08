@@ -22,8 +22,8 @@ const expectedCodes: Record<string, number> = {
   CMD_NOT_NATIVE: 135,
   DP_ADVANCEMENT_TRIGGER_APPROXIMATED: 1,
   DP_SUMMON_NBT: 6,
+  ENTITY_DISPLAY_APPEARANCE: 3, // 区画の text_display（#640 で再配置するようになった）
   ENTITY_FIELD: 5,
-  ENTITY_JAVA_ONLY: 3,
   SCORE_TRIGGER_INPUT: 2,
 };
 /**
