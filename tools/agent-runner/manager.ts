@@ -31,7 +31,7 @@ export interface ManagerState {
 export function managerConfig(input: unknown): ManagerConfig {
   const defaults: ManagerConfig = {
     enabled: false, agent: 'codex', agentArgs: [], intervalSeconds: 21600,
-    runWhenIdle: true, runWhenUrgent: true, minIntervalSeconds: 3600, timeoutSeconds: 1800, maxRunsPerDay: 4, instructions: '',
+    runWhenIdle: true, runWhenUrgent: true, minIntervalSeconds: 3600, timeoutSeconds: 3600, maxRunsPerDay: 4, instructions: '',
   };
   if (input === undefined) return defaults;
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('manager must be an object');
@@ -110,7 +110,8 @@ export function managerPrompt(repo: string, base: string, milestone: string | un
 
 ## 0. 判断の受付
 - ラベル \`owner-inbox\` の Issue（判断の受付）の本文の「所有者の回答」欄にある未転記の回答と、返信のない所有者のコメントの両方を読む。判断の Issue に docs/roles.md の「受け渡し」の形で記録し、所有者の言葉にある判断だけを記録する。記録したら \`needs-approval\` を外し、コメントで受けた回答には元のコメントに「記録しました → #番号」と返信する。意味が曖昧なら転記やラベル解除をせず、コメントで問い直し、回答欄は残す。
-- 巡回の最後に \`npm run decisions -- --update\` で一覧を再生成する。回答欄以外の本文は自動更新で上書きされる。
+- 所有者の回答を1件以上記録した場合は、この節を終えた直後に \`npm run decisions -- --update\` で一覧を再生成する。後の節でタイムアウトしても、回答の反映が一覧まで完結するようにするため。
+- 巡回の最後にも \`npm run decisions -- --update\` で一覧を再生成する。回答欄以外の本文は自動更新で上書きされる。
 
 ## 1. 基本の整備（短く済ませる）
 - 開いている Issue をページ末尾まで確認し、\`status:*\` が未設定の Issue と \`status:blocked\` の Issue を分類する。\`status:blocked\` の解除だけで済ませず、新しく作られた未分類の仕事も必ず対象にする。
