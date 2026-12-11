@@ -99,6 +99,26 @@ export class JavaWorld {
     }
   }
 
+  /** Java 26.x の専用ファイルを優先し、旧版では level.dat 内の保存値を読む。 */
+  gameRules(): { source: string; entries: ReadonlyMap<string, NbtTag> } | undefined {
+    const file = "data/minecraft/game_rules.dat";
+    const modern = join(this.dir, file);
+    if (existsSync(modern)) {
+      const rules = child(readGzipNbt(modern), "data");
+      if (rules?.type !== "compound") throw new Error(`${file} にゲームルールの data がない`);
+      return { source: file, entries: rules.value };
+    }
+    const data = child(readGzipNbt(join(this.dir, "level.dat")), "Data");
+    for (const key of ["game_rules", "GameRules"]) {
+      const rules = child(data, key);
+      if (!rules) continue;
+      const source = `level.dat Data.${key}`;
+      if (rules.type !== "compound") throw new Error(`${source} が compound ではない`);
+      return { source, entries: rules.value };
+    }
+    return undefined;
+  }
+
   scoreboard(): ObjectiveScores[] {
     const modern = join(this.dir, "data", "minecraft", "scoreboard.dat");
     const legacy = join(this.dir, "data", "scoreboard.dat");

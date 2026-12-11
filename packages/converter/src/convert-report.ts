@@ -8,7 +8,7 @@ import type { initialEntityKeys } from "@je2be/core";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
 export type WarningSeverity = "action" | "caution" | "info";
-export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign";
+export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule";
 
 export interface ReportWarning {
   /** 安定した警告コード。分類できない理由は UNCLASSIFIED（試験で落とす） */
@@ -79,6 +79,7 @@ const initialStateRules: Rule[] = [
 
 /** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
 const RULES: Record<WarningArea, Rule[]> = {
+  game_rule: [], // ゲームルールの問題には変換時にコードを付ける。
   command_block: [
     { code: "CMD_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、コマンドを書き換えていない" },
     versionUpgrade,
@@ -331,6 +332,12 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
     code: "SCORE_TRIGGER_INPUT", message: TRIGGER_GUIDE,
     remedy: "マップ内の案内（看板・本・tellraw など）が /trigger を示す場合は、配布ページなどで BE では /je2be:trigger と入力するよう案内する",
   });
+  const gameRules = report.gameRules;
+  if (gameRules) for (const issue of gameRules.issues) {
+    add("game_rule", "action", gameRules.source, "", `${issue.name} = ${issue.value}`, {
+      code: issue.code, message: issue.reason,
+    });
+  }
   for (const s of report.storage.errors) add("storage", "action", `storage ${s.source}`, s.reason);
   return warnings;
 }
@@ -374,7 +381,8 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
     notChecked.push("Chunker に渡した額縁の中身・絵画の絵柄など、個々の変換結果");
   }
   processed.push(`スコアの目的 ${report.scores.objectives} 個・値 ${report.scores.participants} 件と storage ${report.storage.entries} 件を初期化パックに入れた`);
-  processed.push("出力ワールドで Beta APIs とコマンド・コマンドブロックを有効にした");
+  processed.push("出力ワールドでコマンドを有効にした");
+  if (report.gameRules) processed.push(`Java の保存済みゲームルールを読み、${report.gameRules.applied} 件を BE の level.dat に反映した`);
   const triggers = report.scores.triggers ?? [];
   if (triggers.length) processed.push(`trigger の目的変数 ${triggers.length} 個（${triggers.join("、")}）を、BE ではプレイヤーが /je2be:trigger で入力できるようにした`);
   notChecked.push(c
@@ -390,7 +398,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
 
 const SEVERITY: Record<WarningSeverity, string> = { action: "要対応", caution: "注意", info: "情報" };
 const AREA: Record<WarningArea, string> = {
-  command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板",
+  command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板", game_rule: "初期ゲームルール",
 };
 
 /** Markdown の表のセルに入れる。入力由来の文字列はコードとして出し、表を壊す文字を逃がす。 */
