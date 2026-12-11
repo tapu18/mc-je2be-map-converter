@@ -23,17 +23,22 @@ export async function initialize(objectives: ObjectiveData, entities: PlacedEnti
     return initial;
   });
   projectAllScores(state);
-  if (!world.getDynamicProperty(INIT_PROPERTY)) {
-    const count = objectives.reduce((total, [, scores]) => total + scores.length, 0);
-    const {failures, pending, loaded, elapsedMs} = await restoreEntities(entities);
-    console.warn(`${INIT_LOG_MARK} ${count} named scores, ${entities.length} entity placements, ${failures} entity errors, ` +
-      `${loaded} ticking areas in ${elapsedMs} ms, ${pending} batches deferred until next world load`);
-    if (pending > 0) return state;
-    world.setDynamicProperty(INIT_PROPERTY, true);
-    // Let BDS release the temporary entity area before allocating saved areas.
-    if (savedForceload.length) await system.waitTicks(1);
+  if (world.getDynamicProperty(INIT_PROPERTY)) {
+    if (savedForceload.length) await restoreSavedForceload(savedForceload);
+    return state;
   }
-  await restoreSavedForceload(savedForceload);
+  const count = objectives.reduce((total, [, scores]) => total + scores.length, 0);
+  const {failures, pending, loaded, elapsedMs} = await restoreEntities(entities);
+  if (pending === 0) {
+    world.setDynamicProperty(INIT_PROPERTY, true);
+    if (savedForceload.length) {
+      // Let BDS release the temporary entity area before allocating saved areas.
+      await system.waitTicks(1);
+      await restoreSavedForceload(savedForceload);
+    }
+  }
+  console.warn(`${INIT_LOG_MARK} ${count} named scores, ${entities.length} entity placements, ${failures} entity errors, ` +
+    `${loaded} ticking areas in ${elapsedMs} ms, ${pending} batches deferred until next world load`);
   return state;
 }
 
