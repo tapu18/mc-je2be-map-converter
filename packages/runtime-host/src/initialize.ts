@@ -7,7 +7,6 @@ import type { ObjectiveData, PlacedEntity } from "@je2be/core/host";
 
 export const INIT_PROPERTY = "je2be:initialized";
 export const INIT_LOG_MARK = "[je2be] initialized";
-const PROGRESS = "je2be:entity_progress";
 
 export async function initialize(objectives: ObjectiveData, entities: PlacedEntity[], storage: {id: string; chunks: string[]}[] = []): Promise<RuntimeState> {
   const state = restoreOrInitialize({get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)}, () => {
@@ -25,11 +24,9 @@ export async function initialize(objectives: ObjectiveData, entities: PlacedEnti
   projectAllScores(state);
   if (world.getDynamicProperty(INIT_PROPERTY)) return state;
   const count = objectives.reduce((total, [, scores]) => total + scores.length, 0);
-  if (world.getDynamicProperty(PROGRESS) === undefined) {
-    world.setDynamicProperty(PROGRESS, 0);
-  }
-  const failures = await restoreEntities(entities);
-  world.setDynamicProperty(INIT_PROPERTY, true);
-  console.warn(INIT_LOG_MARK + " " + count + " named scores, " + entities.length + " entity placements, " + failures + " entity errors");
+  const {failures, pending, loaded, elapsedMs} = await restoreEntities(entities);
+  if (pending === 0) world.setDynamicProperty(INIT_PROPERTY, true);
+  console.warn(`${INIT_LOG_MARK} ${count} named scores, ${entities.length} entity placements, ${failures} entity errors, ` +
+    `${loaded} ticking areas in ${elapsedMs} ms, ${pending} batches deferred until next world load`);
   return state;
 }

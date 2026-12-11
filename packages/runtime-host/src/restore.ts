@@ -3,100 +3,148 @@ import { placeDisplay, randomUuid } from "./display.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { deserializeStorage, nbt } from "@je2be/core/host";
-import { world, system } from "@minecraft/server";
+import { world, system, type Dimension, type TickingAreaOptions } from "@minecraft/server";
 import type { PlacedEntity } from "@je2be/core/host";
 import { applyArmorStandInvisibility, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
+import { restoreBatches } from "./restore-batches.ts";
 
 const PROGRESS = "je2be:entity_progress";
+const RETRY = "je2be:entity_retry:";
 const AREA = "je2be_entity_init";
-const BATCH_SIZE = 32;
-export async function restoreEntities(ENTITIES: PlacedEntity[]): Promise<number> {
-  let index = world.getDynamicProperty(PROGRESS) as number;
-  if (index >= ENTITIES.length) return 0;
-  const areas = world.tickingAreaManager;
+const ENTITIES_PER_TICK = 32;
+const AREA_TIMEOUT_TICKS = 200;
+
+async function loadArea(options: TickingAreaOptions): Promise<void> {
+  let timer: number | undefined;
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      timer = system.runTimeout(() => reject(Error(`ticking area did not load in ${AREA_TIMEOUT_TICKS} ticks`)), AREA_TIMEOUT_TICKS);
+    });
+    await Promise.race([timeout, world.tickingAreaManager.createTickingArea(AREA, options)]);
+  } finally {
+    if (timer !== undefined) system.clearRun(timer);
+  }
+}
+
+export async function restoreEntities(entities: PlacedEntity[]) {
+  let progress = Number(world.getDynamicProperty(PROGRESS) ?? 0);
+  let pending = 0;
   let failures = 0;
-  const report = (entry: PlacedEntity, field: string, error: unknown) => {
-    failures++;
-    console.warn("[je2be] entity " + JSON.stringify({
-      type: entry.type, uuid: entry.uuid, dimension: entry.dimension, pos: entry.pos, field, error: String(error)
-    }));
-  };
-  while (index < ENTITIES.length) {
-    const first = ENTITIES[index]!;
-    const dimension = world.getDimension(first.dimension);
-    const chunkX = Math.floor(first.pos.x / 16);
-    const chunkZ = Math.floor(first.pos.z / 16);
-    let end = index + 1;
-    while (end < ENTITIES.length) {
-      const next = ENTITIES[end]!;
-      if (next.dimension !== first.dimension || Math.floor(next.pos.x / 16) !== chunkX || Math.floor(next.pos.z / 16) !== chunkZ) break;
-      end++;
-    }
-    let area = false;
+  let loaded = 0;
+  const started = Date.now();
+  const areas = world.tickingAreaManager;
+  const releaseArea = () => {
     try {
-      // プレイヤーが近くにいないディメンションとチャンクも一時的に読み込む。
-      const corner = { x: chunkX * 16, y: 0, z: chunkZ * 16 };
-      await areas.createTickingArea(AREA, { dimension, from: corner, to: corner });
-      area = true;
-      while (index < end) {
-        const entry = ENTITIES[index]!;
-        const attempt = (field: string, run: () => void) => {
-          try { run(); } catch (error) { report(entry, field, error); if (["je2be:marker", "je2be:interaction"].includes(entry.type)) throw error; }
-        };
-        attempt("spawn", () => {
-          if (entry.displayNbt !== undefined) {
-            // Resume after an interrupted restore: only this chunk is searched, keeping the batch linear (#640).
-            let entity = entry.uuid ? dimension.getEntities({type: entry.type, location: entry.pos, maxDistance: 1})
-              .find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
-            if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
-            entity ??= placeDisplay(entry.dimension, entry.pos, entry.type, entry.displayNbt, entry.uuid ?? randomUuid(), entry.tags, entry.rot);
-            for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
-              world.scoreboard.getObjective(objective)!.setScore(entity, score);
-            });
-            return;
-          }
-          if (["je2be:marker", "je2be:interaction"].includes(entry.type)) {
-            let entity = entry.uuid ? dimension.getEntities({type: entry.type}).find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
-            if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
-            if (!entity) {
-              const encoded = entry.type === "je2be:interaction" ? entry.interactionNbt : entry.markerNbt;
-              const initial = encoded ? deserializeStorage(encoded) : nbt.compound({});
-              initial.value.set("Tags", nbt.list("string", entry.tags.map(nbt.string)));
-              initial.value.set("Rotation", nbt.list("float", [nbt.float(entry.rot.y), nbt.float(entry.rot.x)]));
-              entity = (entry.type === "je2be:interaction" ? spawnInteraction : spawnMarker)(entry.dimension, entry.pos, initial, entry.uuid);
-            }
-            if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
-            else if (entry.name !== undefined) setEntityName(entity, entry.name, entry.nameNbt);
-            for (const [objective, score] of entry.scores) world.scoreboard.getObjective(objective)!.setScore(entity, score);
-            return;
-          }
-          const entity = dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(entry.initialState ?? {persistent: entry.persistent}) });
-          if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
-          attempt("Rotation", () => { entity.setRotation(entry.rot); holdStandPitch(entity, entry.rot.x); });
-          if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
-          if (entry.invisible) attempt("Invisible", () => applyArmorStandInvisibility(entity, true));
-          if (entry.professionEvent) attempt("VillagerData.profession", () => entity.triggerEvent(entry.professionEvent!));
-          const display = entry.name;
-          if (display !== undefined) attempt("CustomName", () => setEntityName(entity, display, entry.nameNbt));
-          for (const tag of entry.tags) attempt("Tags", () => {
-            if (!entity.addTag(tag) && !entity.hasTag(tag)) throw Error("tag was rejected: " + tag);
-          });
-          applyEquipment(entity, entry.equipment, attempt);
-          for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
-            world.scoreboard.getObjective(objective)!.setScore(entity, score);
-          });
-        });
-        index++;
-        world.setDynamicProperty(PROGRESS, index);
-        if (index % BATCH_SIZE === 0) await system.waitTicks(1);
-      }
+      if (areas.hasTickingArea(AREA)) areas.removeTickingArea(AREA);
     } catch (error) {
-      // 残りのエンティティは次のワールド読み込みで再試行する。
-      report(ENTITIES[index] ?? first, "chunk", error);
-      throw error;
+      console.warn(`[je2be] could not remove entity restore ticking area ${AREA}: ${error}`);
+    }
+  };
+  releaseArea();
+  const advance = (index: number) => {
+    if (index <= progress) return;
+    world.setDynamicProperty(PROGRESS, index);
+    progress = index;
+  };
+  for (const batch of restoreBatches(entities)) {
+    const {start, end, min, max} = batch;
+    const key = RETRY + start;
+    const retry = world.getDynamicProperty(key) as number | undefined;
+    let index = retry ?? Math.max(progress, start);
+    if (index >= end) {
+      if (retry !== undefined) {
+        advance(end);
+        world.setDynamicProperty(key, undefined);
+      }
+      continue;
+    }
+    // Temporarily load the rectangle without relying on a player or the spawn chunks.
+    try {
+      const dimension = world.getDimension(batch.dimension);
+      const from = {x: min.x * 16, y: 0, z: min.z * 16};
+      const to = {x: max.x * 16, y: 0, z: max.z * 16};
+      await loadArea({dimension, from, to});
+      loaded++;
+      while (index < end) {
+        const entry = entities[index]!;
+        const attempt = (field: string, run: () => void) => {
+          try { run(); } catch (error) {
+            failures++;
+            console.warn("[je2be] entity " + JSON.stringify({
+              type: entry.type, uuid: entry.uuid, dimension: entry.dimension, pos: entry.pos, field, error: String(error)
+            }));
+          }
+        };
+        placeEntity(entry, dimension, attempt);
+        index++;
+        if (retry !== undefined) world.setDynamicProperty(key, index);
+        advance(index);
+        if (index % ENTITIES_PER_TICK === 0) await system.waitTicks(1);
+      }
+      world.setDynamicProperty(key, undefined);
+    } catch (error) {
+      // Store the unfinished suffix before advancing the main cursor past it.
+      // Earlier failed rectangles can be retried without replaying later placements.
+      world.setDynamicProperty(key, index);
+      advance(end);
+      pending++;
+      console.warn("[je2be] entity restore batch deferred " + JSON.stringify({
+        dimension: batch.dimension, min, max, start: index, end, error: String(error)
+      }));
     } finally {
-      if (area) areas.removeTickingArea(AREA);
+      releaseArea();
+      // BDS can leave the next create promise pending if the identifier is reused in the same tick.
+      await system.waitTicks(1);
     }
   }
-  return failures;
+  return {failures, pending, loaded, elapsedMs: Date.now() - started};
+}
+
+function placeEntity(entry: PlacedEntity, dimension: Dimension, attempt: (field: string, run: () => void) => void): void {
+  attempt("spawn", () => {
+    if (entry.displayNbt !== undefined) {
+      // Resume after an interrupted restore: only this chunk is searched, keeping the batch linear (#640).
+      let entity = entry.uuid ? dimension.getEntities({type: entry.type, location: entry.pos, maxDistance: 1})
+        .find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
+      if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
+      entity ??= placeDisplay(entry.dimension, entry.pos, entry.type, entry.displayNbt, entry.uuid ?? randomUuid(), entry.tags, entry.rot);
+      for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
+        world.scoreboard.getObjective(objective)!.setScore(entity, score);
+      });
+      return;
+    }
+    if (["je2be:marker", "je2be:interaction"].includes(entry.type)) {
+      let entity = entry.uuid ? dimension.getEntities({type: entry.type}).find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
+      if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
+      if (!entity) {
+        const encoded = entry.type === "je2be:interaction" ? entry.interactionNbt : entry.markerNbt;
+        const initial = encoded ? deserializeStorage(encoded) : nbt.compound({});
+        initial.value.set("Tags", nbt.list("string", entry.tags.map(nbt.string)));
+        initial.value.set("Rotation", nbt.list("float", [nbt.float(entry.rot.y), nbt.float(entry.rot.x)]));
+        entity = (entry.type === "je2be:interaction" ? spawnInteraction : spawnMarker)(entry.dimension, entry.pos, initial, entry.uuid);
+      }
+      if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
+      const name = entry.name;
+      if (!entry.initialState && name !== undefined) attempt("CustomName", () => setEntityName(entity, name, entry.nameNbt));
+      for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
+        world.scoreboard.getObjective(objective)!.setScore(entity, score);
+      });
+      return;
+    }
+    const entity = dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(entry.initialState ?? {persistent: entry.persistent}) });
+    if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
+    attempt("Rotation", () => { entity.setRotation(entry.rot); holdStandPitch(entity, entry.rot.x); });
+    if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
+    if (entry.invisible) attempt("Invisible", () => applyArmorStandInvisibility(entity, true));
+    if (entry.professionEvent) attempt("VillagerData.profession", () => entity.triggerEvent(entry.professionEvent!));
+    const display = entry.name;
+    if (display !== undefined) attempt("CustomName", () => setEntityName(entity, display, entry.nameNbt));
+    for (const tag of entry.tags) attempt("Tags", () => {
+      if (!entity.addTag(tag) && !entity.hasTag(tag)) throw Error("tag was rejected: " + tag);
+    });
+    applyEquipment(entity, entry.equipment, attempt);
+    for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
+      world.scoreboard.getObjective(objective)!.setScore(entity, score);
+    });
+  });
 }
