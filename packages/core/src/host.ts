@@ -37,7 +37,7 @@ export { dimensionId, entityTarget, facingRotation, selectEntities } from "./run
 export type { Block, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { loadDatapacks } from "./runtime/datapacks.ts";
 export type { Datapacks } from "./runtime/datapacks.ts";
-export type { InitPackData, ObjectiveData, ObjectiveEntry, PlacedEntity, ScoreDisplayData } from "./runtime/init-pack.ts";
+export type { InitPackData, ObjectiveData, ObjectiveEntry, PlacedEntity, SavedForceloadArea, ScoreDisplayData } from "./runtime/init-pack.ts";
 export type { CommandResult, ExecutionResult } from "./runtime/index.ts";
 export { equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "./runtime/nbt-mutation.ts";
 export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";

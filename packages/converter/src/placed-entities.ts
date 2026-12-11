@@ -1,7 +1,7 @@
 import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayFields, legacyDisplayBlockState, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
-import { chunkerHangingEntity } from "./java-world.ts";
+import { BEDROCK_DIMENSIONS, chunkerHangingEntity } from "./java-world.ts";
 
 export type { PlacedEntity } from "@je2be/core";
 
@@ -14,9 +14,6 @@ export interface EntityIssue {
   reason: string;
 }
 
-const DIMENSIONS = new Map([
-  ["minecraft:overworld", "overworld"], ["minecraft:the_nether", "nether"], ["minecraft:the_end", "the_end"],
-]);
 /** 再配置（spawnEntity）に固有の変換。コマンドの `villager` は BE で `villager_v2` を指すが、spawnEntity には v2 の ID を渡す。 */
 const SPAWN_IDS = new Map([
   ["minecraft:villager", "minecraft:villager_v2"], ["minecraft:zombie_villager", "minecraft:zombie_villager_v2"],
@@ -75,7 +72,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     const omit = (field: string, reason: string) => fields.push({ ...source, field, reason });
     // 同乗関係の意味を変えないよう、乗客は種類と UUID を個別にレポートする。
     for (const p of list(child(entity, "Passengers"))) if (p.type === "compound") collect(p, sourceDimension, true);
-    const dimension = DIMENSIONS.get(sourceDimension);
+    const dimension = BEDROCK_DIMENSIONS.get(sourceDimension);
     if (passenger) { skip("乗客の再配置は未対応"); return; }
     if (!dimension) { skip("カスタムディメンションは未対応"); return; }
     if (chunkerHangingEntity(entity, sourceDimension)) {

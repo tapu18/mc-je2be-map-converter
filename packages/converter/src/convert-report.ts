@@ -3,12 +3,13 @@
 // 作者は Java 側だけを直せる前提で書く（#117）。英語の内部の理由は Markdown にそのまま出さない。
 import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
 import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
+import { SAVED_FORCELOAD_LIMITS } from "./saved-forceload.ts";
 import type { ConvertReport } from "./convert.ts";
 import type { initialEntityKeys } from "@je2be/core";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
 export type WarningSeverity = "action" | "caution" | "info";
-export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule";
+export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule" | "forceload";
 
 export interface ReportWarning {
   /** 安定した警告コード。分類できない理由は UNCLASSIFIED（試験で落とす） */
@@ -169,6 +170,11 @@ const RULES: Record<WarningArea, Rule[]> = {
   score: [
     { code: "SCORE_DISPLAY", pattern: /表示名|表示スロット/, message: "保存されたスコア表示の一部を再現しない" },
     { code: "SCORE_ENTITY_MISSING", pattern: /^UUID に対応する再配置対象がない$/, message: "スコアを持つエンティティを再配置しないため、このスコアは移さない" },
+  ],
+  forceload: [
+    { code: "FORCELOAD_CUSTOM_DIMENSION", pattern: /^custom_dimension$/, message: "カスタムディメンションのため常時読み込みを復元できない" },
+    { code: "FORCELOAD_CAPACITY", pattern: /^capacity$/, message: `BE の領域上限（${SAVED_FORCELOAD_LIMITS.areas} 領域、1 領域 ${SAVED_FORCELOAD_LIMITS.areaChunks} チャンク、合計 ${SAVED_FORCELOAD_LIMITS.totalChunks} チャンク）の範囲内にまとめられず、常時読み込みを復元できない` },
+    { code: "FORCELOAD_UNREADABLE", pattern: /./, message: "保存済み forceload を読み取れない" },
   ],
   storage: [
     { code: "STORAGE_UNREADABLE", pattern: /./, message: "storage を読み取れない、または初期化パックに入れられない" },
@@ -339,6 +345,13 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
     });
   }
   for (const s of report.storage.errors) add("storage", "action", `storage ${s.source}`, s.reason);
+  for (const {dimension, count, min, max, reason} of report.savedForceload?.omitted ?? []) {
+    const where = `${dimension} のチャンク範囲 (${min.x}, ${min.z})〜(${max.x}, ${max.z})`;
+    add("forceload", "action", where, reason, `保存済み forceload ${count} チャンク`);
+  }
+  for (const {dimension, file, reason} of report.savedForceload?.errors ?? []) {
+    add("forceload", "action", dimension, reason, file);
+  }
   return warnings;
 }
 
@@ -380,6 +393,10 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
     processed.push(`額縁・光る額縁・絵画の計 ${report.entities.chunker} 体を地形変換器 Chunker に渡した`);
     notChecked.push("Chunker に渡した額縁の中身・絵画の絵柄など、個々の変換結果");
   }
+  if (report.savedForceload?.scheduled) {
+    processed.push(`保存済み forceload の ${report.savedForceload.scheduled} チャンクを ${report.savedForceload.areas} 領域として初期化パックに入れた`);
+    notChecked.push("保存済み forceload 領域の起動時の作成結果（失敗はワールドのコンテンツログに出る）");
+  }
   processed.push(`スコアの目的 ${report.scores.objectives} 個・値 ${report.scores.participants} 件と storage ${report.storage.entries} 件を初期化パックに入れた`);
   processed.push("出力ワールドでコマンドを有効にした");
   if (report.gameRules) processed.push(`Java の保存済みゲームルールを読み、${report.gameRules.applied} 件を BE の level.dat に反映した`);
@@ -399,6 +416,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
 const SEVERITY: Record<WarningSeverity, string> = { action: "要対応", caution: "注意", info: "情報" };
 const AREA: Record<WarningArea, string> = {
   command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板", game_rule: "初期ゲームルール",
+  forceload: "保存済み forceload",
 };
 
 /** Markdown の表のセルに入れる。入力由来の文字列はコードとして出し、表を壊す文字を逃がす。 */

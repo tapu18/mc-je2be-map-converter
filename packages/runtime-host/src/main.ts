@@ -28,7 +28,7 @@ registerInteractions();
 registerAdvancementTriggers(() => session);
 registerSignClicks(() => session);
 world.afterEvents.worldLoad.subscribe(() => {
-  initialize(data.objectives, data.entities, storage).then(state => {
+  initialize(data.objectives, data.entities, storage, data.savedForceload).then(state => {
     // Like Java, a tag naming an unloaded function is skipped; the rest of the world still starts (#630).
     const loadStart = Date.now();
     const {skippedTags} = loadDatapacks(state, datapacks);

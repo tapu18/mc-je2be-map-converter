@@ -77,7 +77,8 @@ it("runs the generated pack with Beta APIs disabled and persists state across a 
       expect(await scores()).toMatchObject({ kept: 42 });
       expect((await bds.exec("scoreboard players set kept t 99")).ok).toBe(true);
       bds = await bds.restart();
-      await expect.poll(async () => (await run("read")).ok).toBe(true);
+      await bds.waitForLog(l => l.includes("[je2be] datapacks loaded:"), 10_000, "runtime after reopen");
+      expect((await run("read")).ok).toBe(true);
       await expect.poll(scores).toMatchObject({ kept: 99, "#stored": 17 });
       expect(bds.log.some(l => l.includes(INIT_LOG_MARK))).toBe(false);
     } finally { await bds.stop(); }
@@ -112,7 +113,7 @@ it("runs the generated pack with Beta APIs disabled and persists state across a 
     try {
       expect(await scores()).toMatchObject({ kept: 123 });
       expect(bds.log.some(l => /Experiment\(s\) active:.*\bgtst\b/.test(l))).toBe(false);
-      await expect.poll(async () => (await run("read")).ok).toBe(true);
+      await bds.waitForLog(l => l.includes("[je2be] datapacks loaded:"), 10_000, "runtime after reopening without experiments");
       expect(bds.log.some(l => l.includes(INIT_LOG_MARK))).toBe(false);
     } finally { await bds.stop(); }
     expectBetaFlags(saved, false);

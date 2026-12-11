@@ -10,12 +10,13 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SignClickTable } from "@je2be/core";
+import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
 import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
 import { collectInitialGameRules, type InitialGameRulesReport } from "./initial-game-rules.ts";
 import { JavaWorld } from "./java-world.ts";
+import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
 import { fileURLToPath } from "node:url";
@@ -59,6 +60,7 @@ export interface ConvertReport {
   storage: { entries: number; errors: { source: string; reason: string }[] };
   gameRules?: InitialGameRulesReport;
   entities: PlacedEntityReport;
+  savedForceload?: SavedForceloadReport;
   datapacks: ReturnType<typeof collectDatapacks>["report"];
   /** コマンドブロックの書き換え（rewrite を渡したときだけ） */
   commands?: CommandRewriteReport;
@@ -97,7 +99,7 @@ function stableUuid(seed: string): string {
 }
 
 /** 初期化パックを BE ワールドの behavior_packs/ に置き、world_behavior_packs.json に足す */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = []): void {
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = []): void {
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const itemIds = scriptItemMappings(items);
@@ -106,6 +108,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   const scriptData = initPackDataModule({
     objectives: objectives.map(objectiveEntry), entities: sorted, nativeCommands, chains, itemIds,
     lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}),
+    ...(savedForceload.length && {savedForceload}),
   });
   const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + scriptData;
   const uuid = stableUuid(`pack:${script}:${datapackData}:${storageData}`);
@@ -202,6 +205,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   // エンティティが terrain region から専用 region に移ったのは Java 1.17。
   const legacy = version === undefined || version < 2724;
   const items = tables?.items ?? [];
+  const forceload = collectSavedForceload(source);
   const placed = collectPlacedEntities(source, legacy, version, items);
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
   const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities);
@@ -231,7 +235,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
     const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
     const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks);
+    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas);
     configureOutputWorld(outDir, settings);
     const triggers = triggerObjectives(objectives, [JSON.stringify(datapackData), ...(commands?.commandBlocks.map(block => block.java) ?? [])]);
     return {
@@ -240,6 +244,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       scores: { objectives: objectives.length, participants: objectives.reduce((n, o) => n + o.scores.length, 0)
         + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(triggers.length ? { triggers } : {}) },
       entities: placed.report,
+      ...(forceload.report.scheduled || forceload.report.omitted.length || forceload.report.errors.length ? {savedForceload: forceload.report} : {}),
       datapacks: datapacks.report,
       ...(commands ? { commands } : {}),
     };
