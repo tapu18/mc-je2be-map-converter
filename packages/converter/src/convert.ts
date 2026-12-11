@@ -10,10 +10,11 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
+import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
 import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
+import { collectInitialGameRules, type InitialGameRulesReport } from "./initial-game-rules.ts";
 import { JavaWorld } from "./java-world.ts";
 import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
@@ -57,6 +58,7 @@ export interface ConvertReport {
     /** プレイヤーが /trigger で変える目的変数（保存済みと、関数・コマンドブロックで追加するもの）。BE では /je2be:trigger で入力する（#724） */
     triggers?: string[] };
   storage: { entries: number; errors: { source: string; reason: string }[] };
+  gameRules?: InitialGameRulesReport;
   entities: PlacedEntityReport;
   savedForceload?: SavedForceloadReport;
   datapacks: ReturnType<typeof collectDatapacks>["report"];
@@ -153,12 +155,13 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   writeFileSync(refsPath, JSON.stringify([...refs.filter((r) => r.pack_id !== uuid), { pack_id: uuid, version }], null, 2));
 }
 
-/** 移植したコマンドブロックの実行を出力ワールド自身で許可する。 */
-export function configureOutputWorld(worldDir: string): void {
+/** 出力ワールドのコマンド設定と保存済みゲームルールを設定する。 */
+export function configureOutputWorld(worldDir: string, rules?: ReadonlyMap<string, NbtTag>): void {
   const file = join(worldDir, "level.dat");
   const level = readBedrockLevelDat(new Uint8Array(readFileSync(file)));
   const root = level.root.tag.value;
   for (const key of ["cheatsEnabled", "commandsEnabled", "commandblocksenabled"]) root.set(key, nbt.byte(1));
+  for (const [key, value] of rules ?? []) root.set(key, value);
   writeFileSync(file, writeBedrockLevelDat(level));
 }
 
@@ -196,6 +199,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, lecterns} : undefined);
   const datapackData: Datapacks = { schemaVersion: 1, packs: datapacks.packs };
   const source = new JavaWorld(javaDir);
+  const { settings, report: gameRules } = collectInitialGameRules(source);
   const { storageEntries, storageErrors } = collectInitialStorage(source);
   const version = source.dataVersion();
   // エンティティが terrain region から専用 region に移ったのは Java 1.17。
@@ -232,9 +236,10 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
     const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
     writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas);
-    configureOutputWorld(outDir);
+    configureOutputWorld(outDir, settings);
     const triggers = triggerObjectives(objectives, [JSON.stringify(datapackData), ...(commands?.commandBlocks.map(block => block.java) ?? [])]);
     return {
+      ...(gameRules && { gameRules }),
       storage: { entries: storageEntries.length, errors: storageErrors },
       scores: { objectives: objectives.length, participants: objectives.reduce((n, o) => n + o.scores.length, 0)
         + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(triggers.length ? { triggers } : {}) },
