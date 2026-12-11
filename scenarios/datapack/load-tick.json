@@ -1,8 +1,8 @@
 {
-  "description": "reload 後の load と tick、および同じ tick 内の tick 関数と反復コマンドブロックの順序",
+  "description": "reload 後の load と、tick 関数 → 反復コマンドブロックの順序を記録する。BE のチャンク読み込みを待てるよう、反復コマンドブロックの初回実行で計測を開始する",
   "setup": [
     "scoreboard objectives add clock dummy",
-    "scoreboard players set #tick clock 0",
+    "scoreboard players set #tick clock -1",
     "data modify storage m2:clock trace set value []"
   ],
   "datapack": {
@@ -11,11 +11,13 @@
         "data modify storage m2:clock trace append value {source:\"load\"}"
       ],
       "m2:clock/tick": [
+        "execute if score #tick clock matches -1 run return 0",
         "scoreboard players add #tick clock 1",
         "data modify storage m2:clock trace append value {source:\"tick\"}",
         "execute store result storage m2:clock trace[-1].tick int 1 run scoreboard players get #tick clock"
       ],
       "m2:clock/block": [
+        "execute if score #tick clock matches -1 run return run scoreboard players set #tick clock 0",
         "data modify storage m2:clock trace append value {source:\"block\"}",
         "execute store result storage m2:clock trace[-1].tick int 1 run scoreboard players get #tick clock"
       ]
@@ -52,7 +54,7 @@
       ]
     },
     {
-      "ticks": 4
+      "ticks": 5
     }
   ],
   "observe": {
@@ -63,12 +65,9 @@
       "m2:clock"
     ]
   },
-  "bedrockRuntime": "load-tick",
+  "bedrockRuntime": "tick-end",
   "requiredObservations": [
     "scores.clock.#tick",
     "storage.m2:clock"
-  ],
-  "knownDiffs": {
-    "storage.m2:clock.trace": "変換後の反復コマンドブロックから Java 関数を呼べないため、trace の block 行がない（#236）。コマンドブロック起点と tick 関数の相対順序は #19。"
-  }
+  ]
 }
