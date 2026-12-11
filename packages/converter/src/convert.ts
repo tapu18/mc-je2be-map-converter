@@ -2,7 +2,7 @@ import { displayTypes } from "@je2be/core";
 import { interactionDefinition } from "./interaction-pack.ts";
 import { LecternStructures } from "./lectern-structures.ts";
 // Java ワールドを BE ワールドに変換する（#61、design.md 4章・5.10）。
-// 地形・ブロック・コマンドブロックは Chunker に任せ、スコアとエンティティは、
+// 地形・ブロック・コマンドブロック・額縁・絵画は Chunker に任せ、スコアとほかの対応エンティティは、
 // BE の初回読み込み時に書き込むビヘイビアーパック（初期化パック）として出す。
 // コマンドブロックのコマンドは、Chunker に渡す前の Java ワールドのコピーで BE の書き方に書き換える（#62）。
 import { execFileSync } from "node:child_process";
@@ -199,9 +199,9 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const legacy = version === undefined || version < 2724;
   const items = tables?.items ?? [];
   const placed = collectPlacedEntities(source, legacy, version, items);
-  const hasEntities = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
+  const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
   const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities);
-  const work = !opts.ownedInput && (opts.rewrite || hasEntities) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
+  const work = !opts.ownedInput && (opts.rewrite || hasEntitiesToRemove) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
   try {
     let input = javaDir;
     let commands: CommandRewriteReport | undefined;
@@ -212,7 +212,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
         input = join(work, "java");
         copyWorldTree(javaDir, input);
       }
-      if (hasEntities) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
+      if (hasEntitiesToRemove) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
       if (opts.rewrite) {
         const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns });
         commands = prepared.report;
