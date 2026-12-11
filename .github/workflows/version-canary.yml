@@ -9,12 +9,17 @@ on:
       - "tools/version-canary*.ts"
       - "tools/version-series*.ts"
       - "packages/converter/src/geyser-source.ts"
+
+concurrency:
+  group: version-canary-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 jobs:
   canary:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 20 || 180 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,14 +54,24 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          npm run test:servers 2>&1 | tee servers/version-canary/servers.log
+          tests=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # Exercise both candidate servers and load the stable runtime bundle directly on BDS.
+            tests=(
+              packages/bridge/src/bridge.servers.test.ts
+              packages/runtime-host/src/bundle.servers.test.ts
+            )
+          fi
+          npm run test:servers -- "${tests[@]}" 2>&1 | tee servers/version-canary/servers.log
       - name: Re-record Java scenarios
+        if: github.event_name != 'pull_request'
         id: record
         continue-on-error: true
         run: |
           set -o pipefail
           npm run scenarios:record 2>&1 | tee servers/version-canary/record.log
       - name: Regenerate compatibility ledger
+        if: github.event_name != 'pull_request'
         id: ledger
         continue-on-error: true
         run: |
