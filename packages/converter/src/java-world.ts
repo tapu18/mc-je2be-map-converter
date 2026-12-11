@@ -1,6 +1,6 @@
 // Java版ワールドのディレクトリを読む（Node 専用）。region・スコア・storage・エンティティの場所の違い（26.x と以前）を吸収する。
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, globSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, sep } from "node:path";
 import { deflateSync, gunzipSync, inflateSync } from "node:zlib";
 import {
   child,
@@ -23,12 +23,18 @@ export const readGzipNbt = (file: string): NbtCompound => readNbt(new Uint8Array
 const REGION_NAME = /^r\.(-?\d+)\.(-?\d+)\.mca$/;
 
 const CHUNKER_HANGING_TYPES = new Set(["item_frame", "glow_item_frame", "painting"]);
-const VANILLA_DIMENSIONS = new Set(["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"]);
+export const BEDROCK_DIMENSIONS = new Map([
+  ["minecraft:overworld", "overworld"], ["minecraft:the_nether", "nether"], ["minecraft:the_end", "the_end"],
+]);
+export interface ChunkPosition { x: number; z: number }
+
+const CHUNK_TICKETS = ["data", "minecraft", "chunk_tickets.dat"];
+const LEGACY_CHUNKS = ["data", "chunks.dat"];
 
 /** Chunker に渡すトップレベルの壁掛けエンティティ（#637）。 */
 export function chunkerHangingEntity(entity: NbtCompound, dimension: string): boolean {
   const id = child(entity, "id");
-  return VANILLA_DIMENSIONS.has(dimension) && id?.type === "string" && CHUNKER_HANGING_TYPES.has(id.value.replace(/^minecraft:/, ""));
+  return BEDROCK_DIMENSIONS.has(dimension) && id?.type === "string" && CHUNKER_HANGING_TYPES.has(id.value.replace(/^minecraft:/, ""));
 }
 
 export class JavaWorld {
@@ -106,6 +112,34 @@ export class JavaWorld {
     return existsSync(path) ? readScoreboard(readGzipNbt(path)) : [];
   }
 
+  /** 保存済み forceload。領域ファイルのない次元と、パスにスラッシュを含む次元 ID も拾う。 */
+  forcedChunks(onError?: (dimension: string, file: string, error: unknown) => void): Map<string, ChunkPosition[]> {
+    const dimensions = new Set(BEDROCK_DIMENSIONS.keys());
+    const root = join(this.dir, "dimensions");
+    if (existsSync(root)) {
+      for (const suffix of [CHUNK_TICKETS, LEGACY_CHUNKS]) {
+        for (const file of globSync(`*/*/**/${suffix.join("/")}`, {cwd: root})) {
+          const [ns, ...name] = file.split(sep).slice(0, -suffix.length);
+          if (name.length) dimensions.add(`${ns}:${name.join("/")}`);
+        }
+      }
+    }
+    const result = new Map<string, ChunkPosition[]>();
+    for (const dimension of [...dimensions].sort()) {
+      const dir = this.dimensionDir(dimension);
+      const file = [CHUNK_TICKETS, LEGACY_CHUNKS].map(parts => join(dir, ...parts)).find(existsSync);
+      if (!file) continue;
+      try {
+        const chunks = readForcedChunks(readGzipNbt(file));
+        if (chunks.length) result.set(dimension, chunks);
+      } catch (error) {
+        if (!onError) throw error;
+        onError(dimension, file, error);
+      }
+    }
+    return result;
+  }
+
   /** command storage（`名前空間:パス` → 値）。26.x は data/<ns>/command_storage.dat、それより前は data/command_storage_<ns>.dat */
   storage(onError?: (file: string, error: unknown) => void): Map<string, NbtTag> {
     const out = new Map<string, NbtTag>();
@@ -157,6 +191,29 @@ export class JavaWorld {
       }
     }
   }
+}
+
+function readForcedChunks(root: NbtCompound): ChunkPosition[] {
+  const data = child(root, "data");
+  if (data?.type !== "compound") throw new Error("missing chunk ticket data");
+  const tickets = child(data, "tickets");
+  const forced = child(data, "Forced");
+  const chunks = new Map<string, ChunkPosition>();
+  const add = (x: number, z: number) => chunks.set(`${x},${z}`, {x, z});
+  if (tickets !== undefined) {
+    if (tickets.type !== "list") throw new Error("invalid chunk ticket list");
+    for (const ticket of tickets.value) {
+      const type = child(ticket, "type");
+      if (type?.type !== "string" || type.value !== "minecraft:forced") continue;
+      const pos = child(ticket, "chunk_pos");
+      if (pos?.type !== "intArray" || pos.value.length !== 2) throw new Error("invalid forced chunk position");
+      add(pos.value[0]!, pos.value[1]!);
+    }
+  } else if (forced !== undefined) {
+    if (forced.type !== "longArray") throw new Error("invalid Forced array");
+    for (const pos of forced.value) add(Number(BigInt.asIntN(32, pos)), Number(pos >> 32n));
+  }
+  return [...chunks.values()];
 }
 
 function filterChunkEntities(root: NbtTag | undefined, dimension: string): boolean {

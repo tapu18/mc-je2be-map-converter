@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { nbt, nbtToPlain, writeNbt, type NbtCompound } from "@je2be/core";
 import { expect, it } from "vitest";
 import { JavaWorld } from "./java-world.ts";
@@ -47,6 +48,40 @@ it.each([
       ],
     };
     expect(filtered && nbtToPlain(filtered)).toEqual(legacy ? { Level: expected } : expected);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const ticket = (type: string, x: number, z: number) => nbt.compound({
+  type: nbt.string(type), chunk_pos: {type: "intArray", value: Int32Array.of(x, z)}, level: nbt.int(31),
+});
+const tickets = nbt.compound({tickets: nbt.list("compound", [
+  ticket("minecraft:forced", -256, 42),
+  ticket("minecraft:forced", -256, 42),
+  ticket("minecraft:forced", 7, -13),
+  ticket("minecraft:portal", 1, 2),
+])});
+const packed = (x: number, z: number) => (BigInt(z) << 32n) | BigInt.asUintN(32, BigInt(x));
+const forced = nbt.compound({Forced: {type: "longArray", value: BigInt64Array.of(packed(-256, 42), packed(7, -13))}});
+
+it.each([
+  ["26.3", "dimensions/minecraft/overworld/data/minecraft/chunk_tickets.dat", tickets, "minecraft:overworld"],
+  ["26.3 nested custom dimension", "dimensions/fixture/path/nested/data/minecraft/chunk_tickets.dat", tickets, "fixture:path/nested"],
+  ["1.21.11", "data/chunks.dat", tickets, "minecraft:overworld"],
+  ["1.21.11 legacy Nether path", "DIM-1/data/chunks.dat", tickets, "minecraft:the_nether"],
+  ["1.21.11 custom dimension", "dimensions/fixture/path/data/chunks.dat", tickets, "fixture:path"],
+  ["1.20.4", "DIM1/data/chunks.dat", forced, "minecraft:the_end"],
+] as const)("reads saved forced chunks from %s", (_version, file, data, dimension) => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-forced-chunks-"));
+  try {
+    writeFileSync(join(dir, "level.dat"), "");
+    const path = join(dir, file);
+    mkdirSync(dirname(path), {recursive: true});
+    writeFileSync(path, gzipSync(writeNbt({name: "", tag: nbt.compound({data})}, "java")));
+    expect(new JavaWorld(dir).forcedChunks()).toEqual(new Map([
+      [dimension, [{x: -256, z: 42}, {x: 7, z: -13}]],
+    ]));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

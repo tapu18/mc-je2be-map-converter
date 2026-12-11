@@ -322,3 +322,20 @@ describe("trigger の入力の案内（#724）", () => {
     expect(renderMarkdownReport(empty, [], ctx)).not.toContain("je2be:trigger");
   });
 });
+
+it("reports saved forceload losses with chunk counts and bounds in JSON and Markdown", () => {
+  const report: ConvertReport = {...empty, savedForceload: {areas: 10, scheduled: 300, errors: [], omitted: [
+    {dimension: "minecraft:overworld", reason: "capacity", count: 24, min: {x: -50, z: 11}, max: {x: -3, z: 12}},
+    {dimension: "fixture:custom", reason: "custom_dimension", count: 2, min: {x: 0, z: -9}, max: {x: 0, z: -8}},
+  ]}};
+  const warnings = collectWarnings(report);
+  expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([
+    {code: "FORCELOAD_CAPACITY", area: "forceload", where: "minecraft:overworld のチャンク範囲 (-50, 11)〜(-3, 12)", what: "保存済み forceload 24 チャンク"},
+    {code: "FORCELOAD_CUSTOM_DIMENSION", area: "forceload", where: "fixture:custom のチャンク範囲 (0, -9)〜(0, -8)", what: "保存済み forceload 2 チャンク"},
+  ]);
+  const markdown = renderMarkdownReport(report, warnings, ctx);
+  expect(markdown).toContain("合計 300 チャンク");
+  expect(markdown).toContain("(-50, 11)〜(-3, 12)");
+  expect(markdown).toContain("カスタムディメンションのため");
+  expect(markdown).toContain("保存済み forceload 2 チャンク");
+});

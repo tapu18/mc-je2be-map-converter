@@ -7,21 +7,29 @@ const fake = vi.hoisted(() => ({
   addObjective: vi.fn(),
   getObjective: vi.fn(),
   restore: vi.fn(),
+  loadedAreas: new Set<string>(),
+  createArea: vi.fn(async (id: string) => { fake.loadedAreas.add(id); }),
+  waitTicks: vi.fn(),
 }));
 vi.mock("@minecraft/server", () => ({
+  system: {waitTicks: fake.waitTicks},
   DisplaySlotId: {Sidebar: "Sidebar", List: "List", BelowName: "BelowName"}, world: {
   getDynamicProperty: (key: string) => fake.properties.get(key),
   setDynamicProperty: (key: string, value: unknown) => fake.properties.set(key, value),
   scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined, getObjective: fake.getObjective, addObjective: fake.addObjective },
+  tickingAreaManager: {hasTickingArea: (id: string) => fake.loadedAreas.has(id)},
+  getDimension: (id: string) => id,
   getPlayers: () => [],
   getEntity: () => undefined,
 } }));
+vi.mock("./ticking-area.ts", () => ({ loadTickingArea: fake.createArea }));
 vi.mock("./restore.ts", () => ({ restoreEntities: fake.restore }));
 import { serializeStorage } from "../../core/src/command/ir-codec.ts";
 import { initialize, INIT_PROPERTY } from "./initialize.ts";
 
 beforeEach(() => {
   fake.properties.clear();
+  fake.loadedAreas.clear();
   vi.clearAllMocks();
   fake.getObjective.mockReturnValue(undefined);
   fake.addObjective.mockReturnValue({ setScore: fake.setScore });
@@ -71,4 +79,24 @@ it("initializes display metadata with score and trigger state, then restores com
   expect(state.scores.displaySlots.get("sidebar")).toBe("shown");
   expect(state.scores.playerNames.get("shown")?.get("Alice")).toBe("Alias");
   expect(scoreboardView((await initialize([], [])).scores)).toEqual(scoreboardView(state.scores));
+});
+
+it("waits for entity restoration and recreates only missing saved areas at world load", async () => {
+  const areas = [{dimension: "nether", min: {x: -2, z: 3}, max: {x: -1, z: 4}}];
+  fake.restore.mockResolvedValueOnce({failures: 0, pending: 1, loaded: 0, elapsedMs: 0});
+  await initialize([], [], [], areas);
+  expect(fake.createArea).not.toHaveBeenCalled();
+
+  await initialize([], [], [], areas);
+  expect(fake.waitTicks).toHaveBeenCalledWith(1);
+  expect(fake.createArea).toHaveBeenCalledExactlyOnceWith("je2be_saved_forceload_0", {
+    dimension: "nether", from: {x: -32, y: 0, z: 48}, to: {x: -16, y: 0, z: 64},
+  });
+  await initialize([], [], [], areas);
+  expect(fake.createArea).toHaveBeenCalledTimes(1);
+
+  fake.loadedAreas.clear(); // BDS drops transient Script API areas on restart.
+  await initialize([], [], [], areas);
+  expect(fake.createArea).toHaveBeenCalledTimes(2);
+  expect(fake.restore).toHaveBeenCalledTimes(2);
 });

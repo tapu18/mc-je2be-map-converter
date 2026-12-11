@@ -55,6 +55,13 @@ export function objectiveEntry(o: ObjectiveSource): ObjectiveEntry {
   return o.criterion === "trigger" ? [o.objective, scores, o.criterion, o.enabled ?? []] : [o.objective, scores, o.criterion];
 }
 
+/** 保存済み forceload の読み込み矩形（両端を含むチャンク座標、次元は BE の ID）。 */
+export interface SavedForceloadArea {
+  dimension: string;
+  min: {x: number; z: number};
+  max: {x: number; z: number};
+}
+
 /** scripts/data.js が書き出す値。省略できるものは古いパックや手書きのテスト用パックにない */
 export interface InitPackData {
   objectives: ObjectiveData;
@@ -66,9 +73,10 @@ export interface InitPackData {
   signClicks?: SignClickTable;
   blockStates?: BlockReadMappings;
   macroBlocks?: RuntimeBlockTable;
+  savedForceload?: SavedForceloadArea[];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "blockStates", "macroBlocks"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "blockStates", "macroBlocks", "savedForceload"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

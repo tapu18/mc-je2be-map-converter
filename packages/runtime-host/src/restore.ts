@@ -3,28 +3,16 @@ import { placeDisplay, randomUuid } from "./display.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { deserializeStorage, nbt } from "@je2be/core/host";
-import { world, system, type Dimension, type TickingAreaOptions } from "@minecraft/server";
+import { world, system, type Dimension } from "@minecraft/server";
 import type { PlacedEntity } from "@je2be/core/host";
 import { applyArmorStandInvisibility, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
+import { loadTickingArea } from "./ticking-area.ts";
 import { restoreBatches } from "./restore-batches.ts";
 
 const PROGRESS = "je2be:entity_progress";
 const RETRY = "je2be:entity_retry:";
 const AREA = "je2be_entity_init";
 const ENTITIES_PER_TICK = 32;
-const AREA_TIMEOUT_TICKS = 200;
-
-async function loadArea(options: TickingAreaOptions): Promise<void> {
-  let timer: number | undefined;
-  try {
-    const timeout = new Promise<never>((_, reject) => {
-      timer = system.runTimeout(() => reject(Error(`ticking area did not load in ${AREA_TIMEOUT_TICKS} ticks`)), AREA_TIMEOUT_TICKS);
-    });
-    await Promise.race([timeout, world.tickingAreaManager.createTickingArea(AREA, options)]);
-  } finally {
-    if (timer !== undefined) system.clearRun(timer);
-  }
-}
 
 export async function restoreEntities(entities: PlacedEntity[]) {
   let progress = Number(world.getDynamicProperty(PROGRESS) ?? 0);
@@ -68,7 +56,7 @@ export async function restoreEntities(entities: PlacedEntity[]) {
       const dimension = world.getDimension(batch.dimension);
       const from = {x: min.x * 16, y: 0, z: min.z * 16};
       const to = {x: max.x * 16, y: 0, z: max.z * 16};
-      await loadArea({dimension, from, to});
+      await loadTickingArea(AREA, {dimension, from, to});
       loaded++;
       while (index < end) {
         const entry = entities[index]!;

@@ -1,14 +1,15 @@
-import { world } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
 import { deserializeStorage, RuntimeState } from "@je2be/core/host";
 import { restoreOrInitialize } from "./persistence.ts";
 import { restoreEntities } from "./restore.ts";
 import { projectAllScores } from "./holders.ts";
-import type { ObjectiveData, PlacedEntity } from "@je2be/core/host";
+import { loadTickingArea } from "./ticking-area.ts";
+import type { ObjectiveData, PlacedEntity, SavedForceloadArea } from "@je2be/core/host";
 
 export const INIT_PROPERTY = "je2be:initialized";
 export const INIT_LOG_MARK = "[je2be] initialized";
 
-export async function initialize(objectives: ObjectiveData, entities: PlacedEntity[], storage: {id: string; chunks: string[]}[] = []): Promise<RuntimeState> {
+export async function initialize(objectives: ObjectiveData, entities: PlacedEntity[], storage: {id: string; chunks: string[]}[] = [], savedForceload: SavedForceloadArea[] = []): Promise<RuntimeState> {
   const state = restoreOrInitialize({get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)}, () => {
     const initial = new RuntimeState();
     for (const [id, scores, criterion, enabled, display] of objectives) {
@@ -22,11 +23,32 @@ export async function initialize(objectives: ObjectiveData, entities: PlacedEnti
     return initial;
   });
   projectAllScores(state);
-  if (world.getDynamicProperty(INIT_PROPERTY)) return state;
-  const count = objectives.reduce((total, [, scores]) => total + scores.length, 0);
-  const {failures, pending, loaded, elapsedMs} = await restoreEntities(entities);
-  if (pending === 0) world.setDynamicProperty(INIT_PROPERTY, true);
-  console.warn(`${INIT_LOG_MARK} ${count} named scores, ${entities.length} entity placements, ${failures} entity errors, ` +
-    `${loaded} ticking areas in ${elapsedMs} ms, ${pending} batches deferred until next world load`);
+  if (!world.getDynamicProperty(INIT_PROPERTY)) {
+    const count = objectives.reduce((total, [, scores]) => total + scores.length, 0);
+    const {failures, pending, loaded, elapsedMs} = await restoreEntities(entities);
+    console.warn(`${INIT_LOG_MARK} ${count} named scores, ${entities.length} entity placements, ${failures} entity errors, ` +
+      `${loaded} ticking areas in ${elapsedMs} ms, ${pending} batches deferred until next world load`);
+    if (pending > 0) return state;
+    world.setDynamicProperty(INIT_PROPERTY, true);
+    // Let BDS release the temporary entity area before allocating saved areas.
+    if (savedForceload.length) await system.waitTicks(1);
+  }
+  await restoreSavedForceload(savedForceload);
   return state;
+}
+
+async function restoreSavedForceload(areas: SavedForceloadArea[]): Promise<void> {
+  // Script API areas are scoped to this pack and disappear when the world closes.
+  for (const [index, area] of areas.entries()) {
+    const id = `je2be_saved_forceload_${index}`;
+    try {
+      if (world.tickingAreaManager.hasTickingArea(id)) continue;
+      const dimension = world.getDimension(area.dimension);
+      const from = {x: area.min.x * 16, y: 0, z: area.min.z * 16};
+      const to = {x: area.max.x * 16, y: 0, z: area.max.z * 16};
+      await loadTickingArea(id, {dimension, from, to});
+    } catch (error) {
+      console.warn(`[je2be] saved forceload area deferred until next world load ${JSON.stringify(area)}: ${error}`);
+    }
+  }
 }
