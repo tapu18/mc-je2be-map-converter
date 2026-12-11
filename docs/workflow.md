@@ -165,7 +165,7 @@ main の push CI の失敗は、管理プログラムが失敗ジョブを1回�
 
 Actions の `version-canary` artifact の `versions.json` に固定版・候補版・npm の beta タグと、`geyser`（固定 revision と最新 revision、使っている `blocks.nbt`・`items.json`・`sounds.json`・`particles.json`・`LICENSE` の SHA-256 の変化 `files.*.changed`・`usedFilesChanged`、候補版との系列のずれ `seriesMismatches`）、`outcomes.txt` に各段階の結果がある。`api-*.log` は API と型、`setup.log` と `mappings.log` は配布物と ID 対応、`servers.log` は文法・保存形式・実サーバーの失敗を調べる入口。`record.log` と `scenarios.diff` は Java の再記録結果、`ledger/compatibility-diff.json` は ID と文法の台帳差分を示す。失敗箇所はログから個別に判断し、差分を自動的に正解とはしない。配布マップは CI に持ち込まず、台帳の頻度は未計数となる。検出に失敗した場合は Actions の検出ステップのログを見る。
 
-canary 関連の変更を含む PR では、候補検出、API の導入と `npm run check`、サーバーと対応表の準備、代表実機テストを最大 20 分で行う。代表テストは `bridge.servers.test.ts`（Java と BDS、beta API）と `startup.servers.test.ts`（安定版 API の初期化パックの起動と再起動）を実行する。候補版に対する固定対応表の不一致は準備段階で記録され、代表テストは対応表なしで実行できる。`outcomes.txt` では再記録と台帳生成が `skipped` になる。同じ PR への追送は古い canary を取り消す。定期・手動実行はそれぞれ別のグループでフル検証を行う。
+canary 関連の変更を含む PR では、候補検出、API の導入と `npm run check`、サーバーと対応表の準備、代表実機テストを最大 20 分で行う。代表テストは `bridge.servers.test.ts`（Java と BDS、beta API）と `bundle.servers.test.ts`（安定版 API でのランタイムバンドルの読み込みとスコア命令）を実行する。候補版に対する固定対応表の不一致は準備段階で記録され、代表テストは対応表なしで実行できる。`outcomes.txt` では再記録と台帳生成が `skipped` になる。同じ PR への追送は古い canary を取り消す。定期・手動実行はそれぞれ別のグループでフル検証を行う。
 
 版を正式に上げる際は別の作業ブランチで次を行う。
 

@@ -56,10 +56,10 @@ jobs:
           set -o pipefail
           tests=()
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            # Exercise both candidate servers and the stable init pack independently of Geyser mappings.
+            # Exercise both candidate servers and load the stable runtime bundle directly on BDS.
             tests=(
               packages/bridge/src/bridge.servers.test.ts
-              packages/runtime-host/src/startup.servers.test.ts
+              packages/runtime-host/src/bundle.servers.test.ts
             )
           fi
           npm run test:servers -- "${tests[@]}" 2>&1 | tee servers/version-canary/servers.log
