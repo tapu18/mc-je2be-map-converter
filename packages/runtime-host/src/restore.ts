@@ -35,12 +35,15 @@ export async function restoreEntities(entities: PlacedEntity[]) {
   const areas = world.tickingAreaManager;
   const releaseArea = () => {
     try {
-      if (areas.hasTickingArea(AREA)) areas.removeTickingArea(AREA);
+      if (!areas.hasTickingArea(AREA)) return false;
+      areas.removeTickingArea(AREA);
+      return true;
     } catch (error) {
       console.warn(`[je2be] could not remove entity restore ticking area ${AREA}: ${error}`);
+      return false;
     }
   };
-  releaseArea();
+  let waitBeforeArea = releaseArea();
   const advance = (index: number) => {
     if (index <= progress) return;
     world.setDynamicProperty(PROGRESS, index);
@@ -58,6 +61,8 @@ export async function restoreEntities(entities: PlacedEntity[]) {
       }
       continue;
     }
+    // Let BDS release the previous area before reusing its identifier.
+    if (waitBeforeArea) await system.waitTicks(1);
     // Temporarily load the rectangle without relying on a player or the spawn chunks.
     try {
       const dimension = world.getDimension(batch.dimension);
@@ -92,9 +97,7 @@ export async function restoreEntities(entities: PlacedEntity[]) {
         dimension: batch.dimension, min, max, start: index, end, error: String(error)
       }));
     } finally {
-      releaseArea();
-      // BDS can leave the next create promise pending if the identifier is reused in the same tick.
-      await system.waitTicks(1);
+      waitBeforeArea = releaseArea();
     }
   }
   return {failures, pending, loaded, elapsedMs: Date.now() - started};
