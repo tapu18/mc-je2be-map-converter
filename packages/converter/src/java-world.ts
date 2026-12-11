@@ -1,5 +1,5 @@
 // Java版ワールドのディレクトリを読む（Node 専用）。region・スコア・storage・エンティティの場所の違い（26.x と以前）を吸収する。
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateSync, gunzipSync, inflateSync } from "node:zlib";
 import {
@@ -21,6 +21,15 @@ export const decompress = (kind: "gzip" | "zlib", data: Uint8Array): Uint8Array 
 export const readGzipNbt = (file: string): NbtCompound => readNbt(new Uint8Array(gunzipSync(readFileSync(file))), "java").tag;
 
 const REGION_NAME = /^r\.(-?\d+)\.(-?\d+)\.mca$/;
+
+const CHUNKER_HANGING_TYPES = new Set(["item_frame", "glow_item_frame", "painting"]);
+const VANILLA_DIMENSIONS = new Set(["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"]);
+
+/** Chunker に渡すトップレベルの壁掛けエンティティ（#637）。 */
+export function chunkerHangingEntity(entity: NbtCompound, dimension: string): boolean {
+  const id = child(entity, "id");
+  return VANILLA_DIMENSIONS.has(dimension) && id?.type === "string" && CHUNKER_HANGING_TYPES.has(id.value.replace(/^minecraft:/, ""));
+}
 
 export class JavaWorld {
   readonly dir: string;
@@ -126,24 +135,39 @@ export class JavaWorld {
     if (legacy && !hasEntityChunks) for (const c of this.chunks(dimension, "region")) yield* chunkEntities(c);
   }
 
-  /** Chunker 用に作ったコピーからエンティティを除く。旧版で Chunker 自身も運ぶ場合の二重配置を防ぐ。 */
+  /** Chunker 用コピーには委譲するエンティティだけを残し、初期化パックとの二重配置を防ぐ。 */
   removeEntitiesFromChunkerCopy(legacy: boolean): void {
     for (const dimension of this.dimensions()) {
       const dir = this.dimensionDir(dimension);
-      rmSync(join(dir, "entities"), { recursive: true, force: true });
-      if (!legacy) continue;
-      const regionDir = join(dir, "region");
-      if (!existsSync(regionDir)) continue;
-      for (const name of readdirSync(regionDir).filter((n) => REGION_NAME.test(n))) {
-        const file = join(regionDir, name);
-        const result = rewriteRegion(readFileSync(file), decompress, deflateSync, (chunk) => {
-          const level = child(chunk, "Level");
-          const removedRoot = chunk.value.delete("Entities");
-          const removedLevel = level?.type === "compound" && level.value.delete("Entities");
-          return removedRoot || removedLevel ? chunk : undefined;
-        });
-        if (result) writeFileSync(file, result);
+      for (const folder of legacy ? ["entities", "region"] : ["entities"]) {
+        const regionDir = join(dir, folder);
+        if (!existsSync(regionDir)) continue;
+        for (const name of readdirSync(regionDir).filter((n) => REGION_NAME.test(n))) {
+          const file = join(regionDir, name);
+          const result = rewriteRegion(readFileSync(file), decompress, deflateSync, (chunk) => {
+            const rootChanged = filterChunkEntities(chunk, dimension);
+            const levelChanged = filterChunkEntities(child(chunk, "Level"), dimension);
+            return rootChanged || levelChanged ? chunk : undefined;
+          });
+          if (result) {
+            writeFileSync(file, result);
+            this.regionCache.delete(file);
+          }
+        }
       }
     }
   }
+}
+
+function filterChunkEntities(root: NbtTag | undefined, dimension: string): boolean {
+  if (root?.type !== "compound") return false;
+  const entities = child(root, "Entities");
+  if (!entities) return false;
+  if (entities.type !== "list") return root.value.delete("Entities");
+  const kept = entities.value.filter(entity => entity.type === "compound").filter(entity => chunkerHangingEntity(entity, dimension));
+  let changed = kept.length !== entities.value.length;
+  // collectPlacedEntities は乗客を委譲せず、個別にスキップとして報告する。
+  for (const entity of kept) changed = entity.value.delete("Passengers") || changed;
+  if (changed) root.value.set("Entities", { ...entities, value: kept });
+  return changed;
 }

@@ -153,6 +153,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_UNSUMMONABLE", pattern: /^BE で召喚できない種類 /, message: "BE では召喚できない種類で、再配置しない" },
     { code: "ENTITY_NO_BEDROCK_TYPE", pattern: /^BE に対応する種類がない /, message: "BE に対応する種類がなく、再配置しない" },
     { code: "ENTITY_SPECIAL_TYPE", pattern: /^種類専用の再配置が必要$/, message: "この種類は専用の再配置が必要で、まだ再配置しない" },
+    { code: "ENTITY_CHUNKER_FRAME_FIELD", pattern: /^Chunker の額縁変換では/, message: "Chunker は額縁を BE のブロックへ変換し、この保存値は引き継がない" },
     { code: "ENTITY_NO_POSITION", pattern: /^位置を読み取れない$/, message: "保存データから位置を読み取れない" },
     { code: "ENTITY_DUPLICATE_UUID", pattern: /^同じ UUID/, message: "同じ UUID のエンティティが複数保存されている", remedy: "Java 側で重複したエンティティを 1 体にする" },
     { code: "ENTITY_NAME", pattern: /^(旧版の名前|名前の|翻訳・スコア等の動的テキスト|テキストの|score の対象)/, message: "名前（CustomName）の一部を再現できない" },
@@ -368,6 +369,10 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
   if (omitted.length) notChecked.push(`データパックの関数・関数タグ以外の内容（${omitted.join("、")}）`);
   processed.push(`エンティティ ${report.entities.scheduled} 体を BE の初回読み込み時に再配置する（省いたもの ${report.entities.skipped.length} 体）`);
   if (report.entities.scheduled) notChecked.push("エンティティの再配置の成否（失敗はワールドのコンテンツログに出る）");
+  if (report.entities.chunker) {
+    processed.push(`額縁・光る額縁・絵画の計 ${report.entities.chunker} 体を地形変換器 Chunker に渡した`);
+    notChecked.push("Chunker に渡した額縁の中身・絵画の絵柄など、個々の変換結果");
+  }
   processed.push(`スコアの目的 ${report.scores.objectives} 個・値 ${report.scores.participants} 件と storage ${report.storage.entries} 件を初期化パックに入れた`);
   processed.push("出力ワールドで Beta APIs とコマンド・コマンドブロックを有効にした");
   const triggers = report.scores.triggers ?? [];

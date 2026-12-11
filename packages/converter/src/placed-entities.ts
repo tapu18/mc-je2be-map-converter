@@ -1,6 +1,7 @@
 import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayFields, legacyDisplayBlockState, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
+import { chunkerHangingEntity } from "./java-world.ts";
 
 export type { PlacedEntity } from "@je2be/core";
 
@@ -37,7 +38,7 @@ const DISPLAYS = new Set(["minecraft:block_display", "minecraft:item_display", "
 const DISPLAY_INERT = new Set(["id", "Pos", "Rotation", "UUID", "Tags", "Motion", "FallDistance", "fall_distance", "Fire", "Air", "OnGround", "PortalCooldown", "width", "height"]);
 /** 動的プロパティ1件の上限（`display.ts` の `spawnDisplay` と同じ） */
 const DISPLAY_NBT_BYTES = 32767;
-const SPECIAL = new Set(["minecraft:item", "minecraft:item_frame", "minecraft:glow_item_frame", "minecraft:painting", "minecraft:leash_knot",
+const SPECIAL = new Set(["minecraft:item", "minecraft:leash_knot",
   "minecraft:experience_orb", "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:player", "minecraft:fishing_bobber"]);
 const OMITTED_FIELDS = [
   "DisabledSlots", "Offers", "Age", "Owner", "Leash", "Passengers", "Inventory", "Items",
@@ -61,6 +62,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
   const skipped: EntityIssue[] = [];
   const fields: EntityIssue[] = [];
   const uuids = new Set<string>();
+  let chunker = 0;
 
   function collect(entity: NbtCompound, sourceDimension: string, passenger = false): void {
     const rawType = string(child(entity, "id")) ?? "(id なし)";
@@ -76,6 +78,15 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     const dimension = DIMENSIONS.get(sourceDimension);
     if (passenger) { skip("乗客の再配置は未対応"); return; }
     if (!dimension) { skip("カスタムディメンションは未対応"); return; }
+    if (chunkerHangingEntity(entity, sourceDimension)) {
+      chunker++;
+      if (type !== "minecraft:painting") {
+        for (const field of ["Invisible", "Fixed", "CustomName"]) {
+          if (hasNonDefault(child(entity, field))) omit(field, "Chunker の額縁変換ではこの保存値を再現しない");
+        }
+      }
+      return;
+    }
     if (!DISPLAYS.has(type) && (!type.startsWith("minecraft:") || SPECIAL.has(type))) { skip("種類専用の再配置が必要"); return; }
     const placed = placedEntityType(type);
     if ("error" in placed) { skip(placed.error); return; }
@@ -155,7 +166,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     entities.push(next);
   }
   for (const dimension of world.dimensions()) for (const entity of world.entities(dimension, legacy)) collect(entity, dimension);
-  return { entities, report: { scheduled: entities.length, skipped, fields } };
+  return { entities, report: { scheduled: entities.length, skipped, fields, ...(chunker ? { chunker } : {}) } };
 }
 
 /**
