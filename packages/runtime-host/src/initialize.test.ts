@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   fake.getObjective.mockReturnValue(undefined);
   fake.addObjective.mockReturnValue({ setScore: fake.setScore });
-  fake.restore.mockResolvedValue(0);
+  fake.restore.mockResolvedValue({failures: 0, pending: 0, loaded: 0, elapsedMs: 0});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -48,8 +48,9 @@ describe("initialize", () => {
     expect(restored.storage.get("test:data")).toEqual(value);
   });
   it("途中で失敗した場合は既存のスコアを再設定せず再開する", async () => {
-    fake.restore.mockRejectedValueOnce(new Error("chunk"));
-    await expect(initialize([["points", [["#player", 1]]]], [])).rejects.toThrow("chunk");
+    fake.restore.mockResolvedValueOnce({failures: 0, pending: 1, loaded: 0, elapsedMs: 0});
+    const state = await initialize([["points", [["#player", 1]]]], []);
+    expect(state.scores.get("#player", "points")).toBe(1);
     expect(fake.properties.get(INIT_PROPERTY)).toBeUndefined();
     await initialize([["points", [["#player", 1]]]], []);
     expect(fake.setScore).toHaveBeenCalledTimes(2);
