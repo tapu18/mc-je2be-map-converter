@@ -111,7 +111,7 @@ export function reportCorpus(input: string, definitionsInput: string | undefined
       });
       let context = selected.ok ? contexts.get(selected.grammar.version) : undefined;
       if (selected.ok && !context) {
-        context = {...base, parser: new CommandParser(loadGrammarTree(selected.grammar), selected.grammar)};
+        context = {...base, parser: new CommandParser(loadGrammarTree(selected.grammar), selected.grammar), sourceVersion: selected.grammar.version};
         contexts.set(selected.grammar.version, context);
       }
       const reasons: RuntimeReason[] = context ? runtimeDefinitionCoverage(row.source, row.definition, context) : ["grammar"];
@@ -157,7 +157,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!input) throw new Error(usage);
   const grammars = loadJavaGrammars();
   if (!grammars.length) throw new Error("npm run setup:grammars を実行する");
-  // ID対応表はその元のJEレポートと一組。文法だけ各行の版に切り替える。
+  // ID対応表は固定JEのレポートと一組。文法と版別の変換判定には各入力の版を使う。
   const fixed = JSON.parse(readFileSync(new URL("./servers.json", import.meta.url), "utf8")) as { java: { version: string } };
   const root = fileURLToPath(new URL("../", import.meta.url));
   const base = loadRewriteContext({ commandsJson: `${root}servers/reports-${fixed.java.version}/reports/commands.json`,
