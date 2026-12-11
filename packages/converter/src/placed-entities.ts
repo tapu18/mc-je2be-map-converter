@@ -1,4 +1,4 @@
-import { child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayFields, legacyDisplayBlockState, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayFields, legacyDisplayBlockState, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 
@@ -16,10 +16,20 @@ export interface EntityIssue {
 const DIMENSIONS = new Map([
   ["minecraft:overworld", "overworld"], ["minecraft:the_nether", "nether"], ["minecraft:the_end", "the_end"],
 ]);
-const BEDROCK_IDS = new Map([
+/** 再配置（spawnEntity）に固有の変換。コマンドの `villager` は BE で `villager_v2` を指すが、spawnEntity には v2 の ID を渡す。 */
+const SPAWN_IDS = new Map([
   ["minecraft:villager", "minecraft:villager_v2"], ["minecraft:zombie_villager", "minecraft:zombie_villager_v2"],
-  ["minecraft:end_crystal", "minecraft:ender_crystal"],
 ]);
+
+/** Java の種類を spawnEntity に渡す BE の ID にする。召喚できない・対応がない種類は理由を返す。 */
+export function placedEntityType(type: string): { type: string } | { error: string } {
+  if (UNSUMMONABLE.has(type)) return { error: `BE で召喚できない種類 ${type}` };
+  const spawn = SPAWN_IDS.get(type);
+  if (spawn) return { type: spawn };
+  const bedrock = bedrockEntityType(type);
+  if (!bedrock) return { error: `BE に対応する種類がない ${type}` };
+  return { type: bedrock.includes(":") ? bedrock : `minecraft:${bedrock}` };
+}
 const VILLAGER_PROFESSIONS = new Set(["armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman",
   "fletcher", "leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith"]);
 const DISPLAYS = new Set(["minecraft:block_display", "minecraft:item_display", "minecraft:text_display"]);
@@ -67,6 +77,8 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     if (passenger) { skip("乗客の再配置は未対応"); return; }
     if (!dimension) { skip("カスタムディメンションは未対応"); return; }
     if (!DISPLAYS.has(type) && (!type.startsWith("minecraft:") || SPECIAL.has(type))) { skip("種類専用の再配置が必要"); return; }
+    const placed = placedEntityType(type);
+    if ("error" in placed) { skip(placed.error); return; }
     if (!pos) { skip("位置を読み取れない"); return; }
     if (uuid && uuids.has(uuid)) { skip("同じ UUID の保存エンティティが複数ある"); return; }
     if (uuid && !DISPLAYS.has(type)) uuids.add(uuid);
@@ -77,7 +89,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
       if ("error" in display) { skip(display.error); return; }
       if (uuid) uuids.add(uuid);
       const next: PlacedEntity = {
-        type: type.replace("minecraft:", "je2be:"), dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
+        type: placed.type, dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
         ...(uuid ? { uuid } : {}), tags: [], persistent: true, equipment: [], scores: [], displayNbt: display.encoded,
       };
       for (const tag of list(child(entity, "Tags"))) {
@@ -89,7 +101,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
       return;
     }
     const next: PlacedEntity = {
-      type: type === "minecraft:interaction" ? "je2be:interaction" : type === "minecraft:marker" ? "je2be:marker" : BEDROCK_IDS.get(type) ?? type, dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
+      type: placed.type, dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
       ...(uuid ? { uuid } : {}), tags: [], persistent: false, equipment: [], scores: [],
     };
     if (type === "minecraft:marker") {

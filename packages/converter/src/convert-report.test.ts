@@ -80,7 +80,9 @@ const report: ConvertReport = {
   storage: { entries: 1, errors: [{ source: "demo:data", reason: "Error: storage value is not a compound" }] },
   entities: {
     scheduled: 1,
-    skipped: [{ type: "minecraft:marker", dimension: "minecraft:overworld", pos: { x: 1.5, y: 64, z: -2.25 }, field: "type", reason: "Java 専用。代替エンティティの移植対象" }],
+    skipped: [{ type: "minecraft:marker", dimension: "minecraft:overworld", pos: { x: 1.5, y: 64, z: -2.25 }, field: "type", reason: "Java 専用。代替エンティティの移植対象" },
+      { type: "minecraft:falling_block", dimension: "minecraft:overworld", pos: { x: 3, y: 64, z: 0 }, field: "type", reason: "BE で召喚できない種類 minecraft:falling_block" },
+      { type: "minecraft:illusioner", dimension: "minecraft:overworld", pos: { x: 4, y: 64, z: 0 }, field: "type", reason: "BE に対応する種類がない minecraft:illusioner" }],
     fields: [{ type: "minecraft:armor_stand", dimension: "minecraft:overworld", uuid: "u", pos: { x: 0, y: 64, z: 0 }, field: "NoGravity", reason: "保存値の復元は未対応" }],
   },
   datapacks: { functions: 3, omitted: ["advancement", "functions"], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [
@@ -127,7 +129,7 @@ describe("Markdown のレポート", () => {
     expect(warnings.map(w => w.code)).not.toContain("UNCLASSIFIED");
     expect(warnings.map(w => w.code).sort()).toEqual([
       "CHAIN_BLOCK_SKIPPED", "CHAIN_DELEGATED_RESULT", "CHAIN_ENTITY_NBT", "CHAIN_REPEAT_CHUNK_ORDER", "CHAIN_RUNTIME", "CHAIN_RUNTIME", "CHAIN_RUNTIME_DEFERRED", "CHAIN_RUNTIME_DEFERRED_MACRO", "CHAIN_RUNTIME_DEFERRED_SHARED", "CHAIN_RUNTIME_DEFERRED_SUCCESS", "CHAIN_SHARED_STATE", "CHAIN_SUCCESS_READ", "CMD_INVALID", "CMD_NOT_NATIVE", "CMD_NOT_NATIVE", "CMD_WRITES_COMMAND_BLOCK", "DP_FUNCTION_DIRECTORY", "DP_MACRO_SHAPE", "DP_OMITTED", "DP_PARSE_FAILED", "DP_TAG_JSON",
-      "ENTITY_FIELD_NOT_RESTORED", "ENTITY_JAVA_ONLY", "SCORE_ENTITY_MISSING", "STORAGE_UNREADABLE",
+      "ENTITY_FIELD_NOT_RESTORED", "ENTITY_JAVA_ONLY", "ENTITY_NO_BEDROCK_TYPE", "ENTITY_UNSUMMONABLE", "SCORE_ENTITY_MISSING", "STORAGE_UNREADABLE",
     ]);
     // ランタイムで動くチェーンのブロックの書き換えの結果は要対応にしない。
     expect(warnings.find(w => w.where === "minecraft:the_nether (0, 70, 0)")).toMatchObject({ severity: "info" });
@@ -189,7 +191,7 @@ describe("Markdown のレポート", () => {
   it("概要に版・範囲・件数を書き、警告がないことを保証と書かない", () => {
     expect(md).toContain("入力の版: DataVersion 4790");
     expect(md).toContain("変換器の版: git test（地形変換器 Chunker 1.21.0、ID の対応表 Java 26.3）");
-    expect(md).toMatch(/要対応: 11 件、注意: 7 件、情報: 7 件/);
+    expect(md).toMatch(/要対応: 13 件、注意: 7 件、情報: 7 件/);
     expect(md).toContain("### 検査していない範囲");
     expect(md).toContain("ランタイムで実行するチェーンの BE 上の動作");
     expect(md).toContain("保証するものではありません");
