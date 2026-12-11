@@ -9,7 +9,7 @@ import type { initialEntityKeys } from "@je2be/core";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
 export type WarningSeverity = "action" | "caution" | "info";
-export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule" | "forceload";
+export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule" | "world_setting" | "forceload";
 
 export interface ReportWarning {
   /** 安定した警告コード。分類できない理由は UNCLASSIFIED（試験で落とす） */
@@ -81,6 +81,7 @@ const initialStateRules: Rule[] = [
 /** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
 const RULES: Record<WarningArea, Rule[]> = {
   game_rule: [], // ゲームルールの問題には変換時にコードを付ける。
+  world_setting: [],
   command_block: [
     { code: "CMD_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、コマンドを書き換えていない" },
     versionUpgrade,
@@ -344,6 +345,12 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       code: issue.code, message: issue.reason,
     });
   }
+  if (report.difficultyLock) {
+    add("world_setting", "caution", report.difficultyLock.source, "", "難易度ロック", {
+      code: "WORLD_DIFFICULTY_LOCK_UNSUPPORTED",
+      message: "Java の難易度ロックを BE で再現できないため、変換後は難易度を変更できる",
+    });
+  }
   for (const s of report.storage.errors) add("storage", "action", `storage ${s.source}`, s.reason);
   for (const {dimension, count, min, max, reason} of report.savedForceload?.omitted ?? []) {
     const where = `${dimension} のチャンク範囲 (${min.x}, ${min.z})〜(${max.x}, ${max.z})`;
@@ -416,7 +423,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
 const SEVERITY: Record<WarningSeverity, string> = { action: "要対応", caution: "注意", info: "情報" };
 const AREA: Record<WarningArea, string> = {
   command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板", game_rule: "初期ゲームルール",
-  forceload: "保存済み forceload",
+  world_setting: "初期ワールド設定", forceload: "保存済み forceload",
 };
 
 /** Markdown の表のセルに入れる。入力由来の文字列はコードとして出し、表を壊す文字を逃がす。 */
