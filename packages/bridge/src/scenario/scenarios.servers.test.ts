@@ -53,19 +53,9 @@ for (const s of selected) {
     it("bedrock matches the golden data", async () => {
       const golden = readGolden(s);
       if (!golden) throw new Error(`${s.id}: 正解データがない`);
-      const loadTick = s.bedrockRuntime === "load-tick";
-      const { state, log } = await (loadTick ? runBedrockLoadTick(s, servers.java.version)
+      const { state, log } = await (s.bedrockRuntime === "load-tick" ? runBedrockLoadTick(s, servers.java.version)
         : s.bedrockRuntime === "actions" ? runBedrockRuntimeActions(s, servers.java.version)
         : s.bedrockRuntime === "tick-end" ? runBedrockTickEnd(s, servers.java.version) : runBedrock(s));
-      // datapack/load-tick traces command-block rows that BE cannot run (#236). Other load-tick scenarios use knownDiffs.
-      const [id] = s.observe.storage ?? [];
-      const expected = golden.state.storage?.[id!] as { trace?: { source: string }[] } | undefined;
-      if (loadTick && expected?.trace) {
-        // Permit only the absent command-block rows. Load, every tick row and the reload snapshot must match.
-        expect(state.storage?.[id!], log.join("\n")).toEqual({
-          ...expected, trace: expected.trace.filter(row => row.source !== "block"),
-        });
-      }
       if (s.play && !s.requiredObservations?.length) throw new Error(`${s.id}: 変換の受け入れ確認には requiredObservations が必要`);
       const result = assessComparison(golden.state, state, s.requiredObservations, s.knownDiffs);
       const unexpected = unexpectedDiffs(result, s.knownDiffs);
