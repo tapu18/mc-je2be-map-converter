@@ -11,28 +11,55 @@ import { runtimeCommandCoverage } from "./runtime-coverage.ts";
 const commandsJson = `servers/reports-${fixedJavaVersion}/reports/commands.json`;
 // check CI prepares JE reports, but does not install versioned grammars or Geyser mappings.
 // Supply a fixed-report grammar and a minimal mapping fixture explicitly.
-function fixture() {
-  const bytes = readFileSync(commandsJson);
+function fixture(commandsPath = commandsJson) {
+  const bytes = readFileSync(commandsPath);
   const grammar: JavaGrammarInstallation = {
     version: fixedJavaVersion, dataVersion: fixedJavaDataVersion, packFormat: 121, packMinor: 0, textFormat: "snbt",
     source: {version: fixedJavaVersion, sha1: "fixture", url: "fixture", functionDirectory: "function"},
-    java: "unused", serverDirectory: "unused", commandsPath: commandsJson,
+    java: "unused", serverDirectory: "unused", commandsPath,
     commandsSha256: createHash("sha256").update(bytes).digest("hex"),
   };
   const base: RewriteContext = {
-    parser: new CommandParser(parseCommandTree(bytes.toString("utf8")), grammar), blockDefaults: () => ({}),
+    parser: new CommandParser(parseCommandTree(bytes.toString("utf8")), grammar), blockDefaults: () => ({}), sourceVersion: fixedJavaVersion,
     mappings: new MappingLookup({schemaVersion: 1, source: {repository: "fixture", revision: "fixture", javaVersion: fixedJavaVersion, bedrockVersion: "test", sha256: {}},
       blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}], items: []}),
   };
   return {grammar, base};
 }
-function output(input: string, definitions?: string, options?: CorpusOptions): string {
-  const {grammar, base} = fixture();
+function output(input: string, definitions?: string, options?: CorpusOptions, {grammar, base} = fixture()): string {
   const lines: string[] = [];
   const logger = vi.spyOn(console, "log").mockImplementation((line: string) => { lines.push(line); });
   try { reportCorpus(input, definitions, [grammar], base, fixedJavaVersion, options); return lines.join("\n"); }
   finally { logger.mockRestore(); }
 }
+it("uses the selected Java version for legacy commands and uncached definitions (#821)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "coverage-821-"));
+  try {
+    const commandsPath = join(dir, "grammar.json");
+    writeFileSync(commandsPath, JSON.stringify({
+      type: "root", children: {schedule: {type: "literal", children: {clear: {type: "literal", children: {
+        function: {type: "argument", parser: "brigadier:string", properties: {type: "greedy"}, executable: true},
+      }}}}},
+    }));
+    const {grammar, base} = fixture(commandsPath);
+    const legacy: JavaGrammarInstallation = {
+      ...grammar, version: "1.20.6", dataVersion: 3839, packFormat: 41, textFormat: "json",
+      source: {...grammar.source, version: "1.20.6", functionDirectory: "functions"},
+    };
+    const input = join(dir, "commands.jsonl"), definitions = join(dir, "defs.jsonl");
+    writeFileSync(input, JSON.stringify({map: 1, dataVersion: legacy.dataVersion, source: "fn", cmd: "schedule clear test:example"}));
+    expect(output(input, undefined, undefined, {grammar: legacy, base})).toContain("| map-1 | 1 | 1 | 0 | 100.00% | 0 |");
+
+    // No command rows, so the definitions path must construct its own context.
+    writeFileSync(input, "");
+    writeFileSync(definitions, JSON.stringify({
+      map: 2, dataVersion: legacy.dataVersion, source: "advancement",
+      definition: {criteria: {inventory: {trigger: "minecraft:inventory_changed", conditions: {slots: {empty: 34}}}}},
+    }));
+    expect(output(input, definitions, undefined, {grammar: legacy, base}))
+      .toContain("| map-2 | 進捗の自動達成条件が未対応 | 段階2 / #176 | 1 |");
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});
 it.skipIf(!existsSync(commandsJson))("reports core, delegates, unsupported arguments and definitions without publishing input", () => {
   const dir = mkdtempSync(join(tmpdir(), "coverage-419-"));
   try {
