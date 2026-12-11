@@ -119,7 +119,9 @@ async function probe() {
     });
     await trial("food", () => bot.useItemInSlot(0), 40);
 
-    const cow = dim.spawnEntity("minecraft:cow", { ...origin, z: 10.5 });
+    // Without a spawn event some cows spawn as babies, and the arrow at y + 0.8 flies over them (#622).
+    const cowSpot = { ...origin, z: 10.5 };
+    const cow = dim.spawnEntity("minecraft:cow", cowSpot, { spawnEvent: "minecraft:spawn_adult" });
     const custom = dim.spawnEntity<string>("probe:interaction", { ...origin, x: 10.5 });
     cow.addTag(targetTag);
     custom.addTag(targetTag);
@@ -137,7 +139,9 @@ async function probe() {
       await trial("scriptDamage", () => cow.applyDamage(1));
       await system.waitTicks(12);
       // A real projectile collision with an assigned owner, independent of simulated bow input.
+      // The cow still panics from the attacks and may have walked off the platform, so bring it back first (#622).
       await trial("projectile", () => {
+        cow.teleport(cowSpot);
         const { x, y, z } = cow.location;
         const arrow = dim.spawnEntity("minecraft:arrow", { x, y: y + 0.8, z: z - 2 });
         const projectile = arrow.getComponent("minecraft:projectile")!;
