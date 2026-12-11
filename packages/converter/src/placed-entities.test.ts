@@ -48,3 +48,22 @@ describe("collectPlacedEntities: 表示エンティティ (#640)", () => {
     expect(report.skipped.map((s) => s.reason)).toEqual([expect.stringMatching(/^表示エンティティの NBT を読み取れない: /)]);
   });
 });
+
+describe("collectPlacedEntities: 種類の変換 (#636)", () => {
+  it("コマンドと同じ対応表で BE の ID にし、召喚できない・対応のない種類は理由付きでスキップする", () => {
+    const ids = ["evoker", "zombified_piglin", "tropical_fish", "wind_charge", "end_crystal", "villager", "zombie_villager", "pig", "marker", "interaction",
+      "falling_block", "illusioner", "mannequin"];
+    const { entities, report } = collectPlacedEntities(world(ids.map((id, i) =>
+      base(`minecraft:${id}`, { UUID: { type: "intArray", value: Int32Array.from([0, 0, 0, i + 1]) } as NbtTag }))), false, 4903, []);
+    expect(entities.map((e) => e.type)).toEqual([
+      "minecraft:evocation_illager", "minecraft:zombie_pigman", "minecraft:tropicalfish", "minecraft:wind_charge_projectile", "minecraft:ender_crystal",
+      "minecraft:villager_v2", "minecraft:zombie_villager_v2", "minecraft:pig", "je2be:marker", "je2be:interaction",
+    ]);
+    expect(report.scheduled).toBe(10);
+    expect(report.skipped.map((s) => [s.type, s.reason])).toEqual([
+      ["minecraft:falling_block", "BE で召喚できない種類 minecraft:falling_block"],
+      ["minecraft:illusioner", "BE に対応する種類がない minecraft:illusioner"],
+      ["minecraft:mannequin", "BE に対応する種類がない minecraft:mannequin"],
+    ]);
+  });
+});
