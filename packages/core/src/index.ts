@@ -42,7 +42,7 @@ export { readAdvancementCommand } from "./features/advancement/command.ts";
 
 export * from "./runtime/predicates.ts";
 
-export { setIrTextFormat } from "./command/ir-codec.ts";
+export { irTextFormat, setIrTextFormat } from "./command/ir-codec.ts";
 export { itemCommandRejection, itemConditionRejection, itemRuntime } from "./features/item/command.ts";
 
 export { macroStaticBlocks, rewriteRuntimeNative, runtimeBlockTable, type RuntimeBlockTable } from "./command/runtime-native.ts";
@@ -54,4 +54,5 @@ export * from "./features/entity/initial-state.ts";
 export { displayTypes, displayFields, isDisplayType, isDisplayField, legacyDisplayBlockState } from "./features/entity/display-schema.ts";
 export { bedrockEntityType, javaEntityType } from "./command/bedrock-command-ids.ts";
 export { UNSUMMONABLE } from "./features/entity/rewrite.ts";
-export { prepareDisplay, displayWarnings } from "./features/entity/display.ts";
+export { displayModel, displayModelProperty, modelDisplayKinds, type DisplayModel } from "./features/entity/display-model.ts";
+export { prepareDisplay, displayWarnings, displaySummonInput } from "./features/entity/display.ts";

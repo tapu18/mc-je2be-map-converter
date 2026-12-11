@@ -1,4 +1,4 @@
-import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayFields, legacyDisplayBlockState, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 import { BEDROCK_DIMENSIONS, chunkerHangingEntity } from "./java-world.ts";
@@ -176,8 +176,10 @@ function placeDisplay(entity: NbtCompound, type: string, dataVersion: number | u
   // 26.3 は {id, properties} で保存する。Name があるのはそれより前の保存形式（#782）。
   if (block?.type === "compound" && block.value.has("Name")) input = nbt.compound(new Map([...entity.value, ["block_state", legacyDisplayBlockState(block)]]));
   let encoded: string;
+  let normalized: NbtCompound;
   try {
-    encoded = serializeStorage(prepareDisplay(type, input, textFormatFor(dataVersion)));
+    normalized = prepareDisplay(type, input, textFormatFor(dataVersion));
+    encoded = serializeStorage(normalized);
   } catch (error) {
     return { error: `表示エンティティの NBT を読み取れない: ${String(error instanceof Error ? error.message : error)}` };
   }
@@ -185,7 +187,13 @@ function placeDisplay(entity: NbtCompound, type: string, dataVersion: number | u
   // display.ts の displayWarnings と同じ範囲（#461）。
   const omitted: [string, string][] = [["display", type === "minecraft:text_display"
     ? "表示エンティティの見た目: 文字は TextPrimitive で近似する（文字・背景・奥行き・回転・一様な拡大まで。不透明度・配置・折り返し・四元数の回転・一様でない拡大・billboard の向きは異なる）。補間・明るさ・影は再現しない"
-    : "表示エンティティの見た目: アイテム・ブロックの描画は生成したリソースパックが必要で未対応。補間・明るさ・影は再現しない"]];
+    : "表示エンティティの見た目: 対応するアイテム・ブロックを生成リソースパックで近似する。補間・明るさ・影・カリングは再現しない"]];
+  if (type !== "minecraft:text_display") {
+    const projection = displayModel(type, normalized);
+    for (const reason of projection.warnings) omitted.push(["display", `表示エンティティの見た目: ${reason}`]);
+    const pitch = list(child(entity, "Rotation"))[1];
+    if (projection.model && pitch && number(pitch)) omitted.push(["Rotation", "表示エンティティの見た目: 個体の pitch は保持するが描画には反映しない"]);
+  }
   const item = child(entity, "item");
   if (item?.type === "compound" && (item.value.has("Count") || item.value.has("tag"))) omitted.push(["item", "1.20.5 より前のアイテム NBT（Count・tag）は components に変換せずそのまま保持"]);
   for (const [key, tag] of entity.value) {

@@ -94,12 +94,11 @@ export function prepareDisplay(type: string, input: NbtCompound, textFormat: Tex
 
 export function displayWarnings(type: string, initial: NbtCompound = nbt.compound({})): string[] {
   const warnings = ["display: typed NBT retained; interpolation, lighting, shadows, culling and Java text layout are not reproduced"];
-  if (!type.endsWith(":text_display")) warnings.push("display: item/block model projection requires a generated resource pack and is not implemented");
-  else warnings.push("display: TextPrimitive approximates static text, background, depth, rotation and uniform scale; opacity, alignment, line wrapping, quaternion rotations, nonuniform scale and directional billboards differ; shape capacity can prevent rendering");
+  if (type.endsWith(":text_display")) warnings.push("display: TextPrimitive approximates static text, background, depth, rotation and uniform scale; opacity, alignment, line wrapping, quaternion rotations, nonuniform scale and directional billboards differ; shape capacity can prevent rendering");
   for (const key of initial.value.keys()) if (!["Tags", "Rotation", "UUID", "Pos", "width", "height", ...displayFields].includes(key)) warnings.push(`summon NBT 未対応キー: ${key}`);
   return warnings;
 }
-function input(ir: CommandIR) {
+export function displaySummonInput(ir: CommandIR) {
   const kind = ir.command?.nodes[0]?.value;
   if (ir.command?.name !== "summon" || kind?.kind !== "resource" || !isDisplayType(kind.id)) return;
   const raw = ir.command.nodes.find(n => n.value?.kind === "nbt")?.value;
@@ -108,7 +107,7 @@ function input(ir: CommandIR) {
 }
 export const displayRuntime = {
   assess(value: CapabilityInput): CapabilityResult {
-    const entry = value.status === "parsed" ? input(value.ir) : undefined;
+    const entry = value.status === "parsed" ? displaySummonInput(value.ir) : undefined;
     if (!entry) return {status:"unsupported",reason:"not a display summon",warnings:[],requiredContext:[]};
     try {
       prepareDisplay(entry.type, entry.initial, value.status === "parsed" ? irTextFormat(value.ir) : undefined);
@@ -116,7 +115,7 @@ export const displayRuntime = {
     } catch (error) { return {status:"unsupported",reason:String(error),warnings:[String(error)],requiredContext:[]}; }
   },
   execute(state: RuntimeState, ir: CommandIR, context: ExecutionContext) {
-    const entry = input(ir)!;
+    const entry = displaySummonInput(ir)!;
     const pos = ir.command!.nodes.find(n => n.value?.kind === "coordinates");
     return state.host?.summonDisplay?.(context.dimension, pos ? resolvePosition(pos, ir.source, context, state.host) : context.position,
       entry.type, entry.initial, irTextFormat(ir)) ?? {success:false as const,error:"display summon host is unavailable"};

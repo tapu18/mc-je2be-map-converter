@@ -10,6 +10,7 @@ export type { RuntimeBlockTable } from "./command/runtime-native.ts";
 export { advancementGrants } from "./features/advancement/triggers.ts";
 export type { AdvancementEvent, TriggerItem } from "./features/advancement/triggers.ts";
 export { isDisplayField, isDisplayType } from "./features/entity/display-schema.ts";
+export { displayModel, displayModelProperty } from "./features/entity/display-model.ts";
 export { prepareDisplay } from "./features/entity/display.ts";
 export type { EntityInitialState, EquipmentItem } from "./features/entity/initial-state.ts";
 export { interactionSizeEvent } from "./features/entity/interaction.ts";

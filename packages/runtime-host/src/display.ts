@@ -1,7 +1,8 @@
 import { TextPrimitive, system, world, type Entity } from "@minecraft/server";
-import { deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, toRawText, entityUuid, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { displayModel, displayModelProperty, deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, toRawText, entityUuid, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
 import { displayPitchProperty, entityRotation, javaUuidProperty } from "./entity-nbt.ts";
 
+let modelIds = new Map<string, number>();
 const property = "je2be:display_nbt";
 const shapes = new Map<string, TextPrimitive>();
 export function readDisplay(entity: Entity): NbtCompound {
@@ -68,6 +69,11 @@ export function placeDisplay(dimension: string, position: {x:number; y:number; z
       entity.setRotation(rotation);
       if (rotation.x) entity.setDynamicProperty(displayPitchProperty, rotation.x);
     }
+    if (modelIds.size && typeId !== "je2be:text_display") {
+      const {model} = displayModel(typeId, deserializeStorage(encoded));
+      const id = model && modelIds.get(`${typeId.slice("je2be:".length)}:${JSON.stringify(model)}`);
+      if (id !== undefined) entity.setProperty(displayModelProperty, id);
+    }
     entity.setDynamicProperty(entity.typeId + "_ready", true);
   } catch (error) {entity.remove(); throw error;}
   try {projectText(entity);} catch (error) {console.warn("[je2be] display projection failed: " + error);}
@@ -75,7 +81,8 @@ export function placeDisplay(dimension: string, position: {x:number; y:number; z
 }
 
 /** Primitives do not survive a restart. Rebuild for loaded actors and release on unload/removal. */
-export function trackDisplays(): void {
+export function trackDisplays(models?: [string, number][]): void {
+  modelIds = new Map(models);
   world.afterEvents.entityLoad.subscribe(({entity}) => {if (entity.typeId === "je2be:text_display") system.run(() => {try {projectText(entity);} catch (error) {console.warn("[je2be] display projection failed: " + error);}});});
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => {shapes.get(removedEntityId)?.remove(); shapes.delete(removedEntityId);});
   system.runInterval(() => {
