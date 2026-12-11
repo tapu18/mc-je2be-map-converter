@@ -188,10 +188,7 @@
   ],
   "bedrockRuntime": "actions",
   "knownDiffs": {
-    "storage.probe:result.values.align_xyz": "Java は forceload で読み込んだ X<0 のチャンクに marker を召喚するが、BE の読み込み範囲（X/Z=0..63）の外で召喚が失敗し、値を書かない（#728）。",
-    "storage.probe:result.values.align_xyz_rotation": "Java は forceload で読み込んだ X<0 のチャンクに marker を召喚するが、BE の読み込み範囲（X/Z=0..63）の外で召喚が失敗し、値を書かない（#728）。",
-    "storage.probe:result.values.align_xz": "Java は forceload で読み込んだ X<0 のチャンクに marker を召喚するが、BE の読み込み範囲（X/Z=0..63）の外で召喚が失敗し、値を書かない（#728）。",
-    "storage.probe:result.values.align_xz_rotation": "Java は forceload で読み込んだ X<0 のチャンクに marker を召喚するが、BE の読み込み範囲（X/Z=0..63）の外で召喚が失敗し、値を書かない（#728）。",
+    "storage.probe:result.values.align_xz": "保存済み forceload の復元後、marker の X と Z は一致する。Y は Java の -59.3 に対し BE では単精度へ丸めた -59.29999923706055 になる（#652）。",
     "storage.probe:result.values.facing_feet_rotation": "Java の向きは近似の角度計算を float に丸めた値で、-45 から 1 ulp ずれる。ランタイムは倍精度で -45 になる（#801）。",
     "storage.probe:result.values.facing_eyes_rotation": "向きの丸め（facing_feet_rotation と同じ）に加え、防具立ての目の高さが違う。ランタイムは BDS の頭の位置を使う。角度から逆算すると BE は約 1.679、Java は約 1.7775（推定、#801）。",
     "storage.probe:result.values.world_surface": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",

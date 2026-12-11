@@ -9,3 +9,6 @@ Java 26.3、Chunker 1.21.0（出力形式 `BEDROCK_R26_60`）、BDS 1.26.66.1、
 | 生成した初期化パック付きで BDS を起動 | 変換レポートでは 1 領域・1 チャンクが復元対象になった。初回起動と同じワールドを再起動した後の両方で、スコアを 0 に戻してから再び増えることを確認した。 |
 
 BDS の各起動では検証ブリッジの既定 ticking area を無効にし、プレイヤーや偽プレイヤーを参加させていない。再現は `npm run test:servers -- packages/bridge/src/saved-forceload.servers.test.ts`。
+
+既存の `datapack/execute-extra` でも `forceload add -16 0` で保存したチャンクが BE で読み込まれた。X=-2 の marker の `align_xyz` の位置と、`align_xyz`・`align_xz` の回転が Java の正解データと一致した。
+`align_xz` の Y は Java の -59.3 に対し、BDS では -59.29999923706055（単精度に丸めた値）だった。
