@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { blockStateKey, MappingLookup, type BlockMapping, type MappingTables } from "@je2be/core";
 import overrides from "./chunker-block-overrides.json" with { type: "json" };
 
@@ -13,19 +14,47 @@ const measured = {
 };
 const primary = new Map(overrides.map(row => [blockStateKey(row.java), row.bedrock]));
 
+// Chunker の既定対応が電源を反転する8状態だけ、BE の取り付け面と軸を保って補正する（#710）。
+const leverTerrainMappings = ["floor", "ceiling"].flatMap(face => ["east", "south"].flatMap(facing => [true, false].map(powered => ({
+  old_identifier: "minecraft:lever",
+  old_state_values: { face, facing, powered: String(powered) },
+  new_state_values: {
+    lever_direction: `${face === "floor" ? "up" : "down"}_${facing === "east" ? "east_west" : "north_south"}`,
+    open_bit: powered,
+  },
+}))));
+
+/** 入力に同梱された Chunker の対応を保ち、レバーに独自指定がなければ電源の補正を足す。 */
+export function writeChunkerBlockMappings(input: string, output: string): void {
+  const file = join(input, "block_mappings.chunker.json");
+  const custom = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as {
+    identifiers?: { old_identifier?: string; new_identifier?: string }[];
+  } : {};
+  const rules = custom.identifiers ?? [];
+  if (rules.some(rule => [rule.old_identifier, rule.new_identifier].some(id => id === "minecraft:lever" || id === "lever"))) {
+    writeFileSync(output, readFileSync(file));
+    return;
+  }
+  writeFileSync(output, JSON.stringify({ ...custom, identifiers: [...rules, ...leverTerrainMappings] }));
+}
+
 export function terrainCommandMappings(tables: MappingTables, chunkerJar: string, format: string): MappingLookup {
   const { source } = tables;
   if (format !== measured.format || source.revision !== measured.geyserRevision
     || source.sha256["blocks.nbt"] !== measured.geyserBlocksSha256
     || source.sha256["java-blocks.json"] !== measured.javaBlocksSha256
     || createHash("sha256").update(readFileSync(chunkerJar)).digest("hex") !== measured.chunkerSha256) {
-    return new MappingLookup(tables, { predicateBlocks: leverPredicateRows(tables.blocks) });
+    return commandMappings(tables);
   }
+  return commandMappings(tables, true);
+}
+
+export function commandMappings(tables: MappingTables, alignTerrain = false): MappingLookup {
   const blocks = tables.blocks.map(row => {
-    const bedrock = primary.get(blockStateKey(row.java));
-    return bedrock ? { java: row.java, bedrock } : row;
+    const bedrock = alignTerrain ? primary.get(blockStateKey(row.java)) ?? row.bedrock : row.bedrock;
+    return leverPowerMapping(bedrock === row.bedrock ? row : { java: row.java, bedrock });
   });
-  return new MappingLookup({ ...tables, blocks }, { predicateBlocks: [...fluidPredicateRows(tables.blocks), ...leverPredicateRows(tables.blocks)] });
+  return new MappingLookup({ ...tables, blocks }, { predicateBlocks: alignTerrain ? fluidPredicateRows(tables.blocks) : [] });
 }
 
 /**
@@ -42,16 +71,16 @@ export function fluidPredicateRows(blocks: readonly BlockMapping[]): BlockMappin
 }
 
 /**
- * レバーの条件と読み取りだけ、`open_bit` を Java の `powered` に合わせた行（#691）。
+ * レバーの配置・条件・読み取りで `open_bit` を Java の `powered` に合わせる（#691、#710）。
  * Geyser の表は床・天井の東向き・南向きで `open_bit` を反転するが、BDS 1.26.66.1 ではどの
  * `lever_direction` でも `open_bit=true` のときだけ隣のランプが点く。反転したままでは BE の状態から
- * `powered` が決まらず、`execute if block … lever[powered=true]` が曖昧になって失敗する。配置は Geyser のまま。
+ * `powered` が決まらず、`execute if block … lever[powered=true]` が曖昧になり、配置時も電源が逆転する。
  */
-export function leverPredicateRows(blocks: readonly BlockMapping[]): BlockMapping[] {
-  return blocks.flatMap(row => {
-    if (row.java.id !== "minecraft:lever" || row.bedrock.id !== "minecraft:lever") return [];
-    const powered = row.java.states.powered === "true";
-    if (row.bedrock.states.open_bit === powered) return [];
-    return [{ java: row.java, bedrock: { id: row.bedrock.id, states: { ...row.bedrock.states, open_bit: powered } } }];
-  });
+function leverPowerMapping(row: BlockMapping): BlockMapping {
+  if (row.java.id !== "minecraft:lever" || row.bedrock.id !== "minecraft:lever") return row;
+  const { powered } = row.java.states;
+  if (powered !== "true" && powered !== "false") return row;
+  const open = powered === "true";
+  if (row.bedrock.states.open_bit === open) return row;
+  return { java: row.java, bedrock: { id: row.bedrock.id, states: { ...row.bedrock.states, open_bit: open } } };
 }
