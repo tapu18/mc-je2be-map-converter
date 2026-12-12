@@ -3,7 +3,7 @@
   "setup": [
     "scoreboard objectives add nbt dummy",
     "summon minecraft:armor_stand 1.25 -60 2.75 {Tags:[\"probe\"],NoGravity:1b,Rotation:[45.5f,-30.25f],Motion:[0.25d,0.5d,-0.125d],UUID:[I;1,2,3,4]}",
-    "summon minecraft:marker 3.5 -59.875 -0.5 {Tags:[\"probe2\"],Rotation:[33.3f,12.7f],UUID:[I;-1,0,5,-2147483648]}"
+    "summon minecraft:marker 3.5 -59.875 6.5 {Tags:[\"probe2\"],Rotation:[33.3f,12.7f],UUID:[I;-1,0,5,-2147483648]}"
   ],
   "actions": [
     { "run": "execute store result score #x nbt run data get entity @e[type=minecraft:armor_stand,tag=probe,limit=1] Pos[0] 1000" },
@@ -50,8 +50,9 @@
     "scores.nbt.#mz": "変換器が保存済みの防具立ての Motion を復元しないため、BE は 0 を読む（#802）。",
     "scores.nbt.#mz_floor": "変換器が保存済みの防具立ての Motion を復元しないため、BE は 0 を読む（#802）。",
     "storage.m2:nbt.motion": "変換器が保存済みの防具立ての Motion を復元しないため、BE は 0 を読む（#802）。",
-    "scores.nbt.#marker_yaw": "BDS の je2be:marker の向きが float で 1 ulp ずれる（33.3f が 33.300003、12.7f が 12.699997）。倍率付きの読み取りで整数が 1 違う（#803）。",
-    "storage.m2:nbt.marker.rotation": "BDS の je2be:marker の向きが float で 1 ulp ずれる（33.3f が 33.300003、12.7f が 12.699997）。倍率付きの読み取りで整数が 1 違う（#803）。",
-    "storage.m2:nbt.list": "BDS の je2be:marker の向きが float で 1 ulp ずれる（33.3f が 33.300003、12.7f が 12.699997）。倍率付きの読み取りで整数が 1 違う（#803）。"
+    "scores.nbt.#marker_yaw": "BDS の je2be:marker の yaw が float で 1 ulp ずれる（33.3f が 33.300003）。倍率付きの読み取りで整数が 1 違う（#803）。",
+    "scores.nbt.#marker_pitch": "BDS は読み込み中の je2be:marker の pitch を毎 tick 10 度ずつ 0 へ戻すため、BE は 0 を読む（#427、ランタイムの論理回転は #603）。",
+    "storage.m2:nbt.marker.rotation": "yaw は BDS の je2be:marker の向きが float で 1 ulp ずれる（33.3f が 33.300003、#803）。pitch は BDS が 0 へ戻す（#603）。",
+    "storage.m2:nbt.list": "BDS の je2be:marker の yaw が float で 1 ulp ずれる（33.3f が 33.300003、#803）。"
   }
 }
