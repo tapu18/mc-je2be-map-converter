@@ -88,7 +88,7 @@ WSL では Windows のエクスプローラーから `\\wsl$\<ディストリビ
 3. チャットで `/scoreboard objectives setdisplay sidebar t` を入力し、画面右に `kept 42` と出るかを見る
 4. `/scoreboard players set kept t 99` を入力する
 5. 一時停止メニューから「保存して終了」し、同じワールドを開き直して、右の表示が99のままかを見る（42に戻れば失敗）
-6. ワールドの設定の「ビヘイビアーパック」に `je2be init` だけがあるかを見る
+6. ワールドの設定の「ビヘイビアーパック」に `Silkport init` だけがあるかを見る
 
 結果と併せて、統合版のバージョン（タイトル画面の右下）と機器を聞く。
 Windows の統合版では、コンテンツログが `%APPDATA%\Minecraft Bedrock\logs\ContentLog*.txt`、ワールドが `%APPDATA%\Minecraft Bedrock\Users\<ID>\games\com.mojang\minecraftWorlds\` にあり、WSL から `/mnt/c/...` で読める（2026-11-21 に確認）。

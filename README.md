@@ -1,8 +1,10 @@
-# mc-je2be-map-converter
+# Silkport
 
-Minecraft Java 版の配布ワールドに含まれるコマンドブロック、データパック、Java 版専用エンティティを統合版（Bedrock Edition、BE）向けに変換する CLI です。地形の変換には Chunker を利用します。
+> Move the map. Keep the magic.
 
-`mc-je2be-map-converter` は仮称です。現在は開発中の試験段階であり、動作は保証しません。
+Minecraft Java 版の配布ワールドを統合版（Bedrock Edition、BE）向けに変換する CLI です。地形だけでなく、コマンドブロック、データパック、Java 版専用エンティティなどの仕組みごと移植します。地形の変換には Chunker を利用します。
+
+現在は開発中の試験段階であり、動作は保証しません。
 
 ## ライセンス
 
