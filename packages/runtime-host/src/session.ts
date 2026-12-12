@@ -99,6 +99,8 @@ export class RuntimeSession {
   private readonly deferred = new Set<string>();
   /** Inside runTick: BE changes only through this session until the tick ends (#770). */
   private ticking = false;
+  /** Shared deadline for the writable tick, supplied by the scheduler. */
+  private timeExpired: (() => boolean) | undefined;
   /**
    * Inside a tick, BE's managed scores and display slots equal the runtime's: a writable sync has read them, and since
    * then only projections of runtime changes and score-blind operations have touched BE. A writable sync skips the read.
@@ -164,8 +166,19 @@ export class RuntimeSession {
   }
   get isConsistent(): boolean { return this.consistent; }
   /** Run one tick's work: between `beginTick` and `endTick`, BE changes only through this session (#770). */
-  beginTick(): void { this.ticking = true; this.observed = false; }
-  endTick(): void { this.ticking = false; this.observed = false; }
+  beginTick(timeExpired?: () => boolean): void {
+    this.ticking = true;
+    this.observed = false;
+    this.timeExpired = timeExpired;
+  }
+  endTick(): void {
+    this.ticking = false;
+    this.observed = false;
+    this.timeExpired = undefined;
+  }
+  checkTickTime(phase: string): void {
+    if (this.timeExpired?.()) throw Error(`time budget exceeded at ${phase}`);
+  }
   private native(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
     if (!scoreBlindNative(native.command)) this.observed = false;
     return executeNative(context, native);
@@ -265,6 +278,7 @@ export class RuntimeSession {
     const chains = orderQueuedChains(this.queuedChains);
     this.queuedChains = [];
     for (const run of chains) {
+      this.checkTickTime("queued command-block chains");
       if (!this.consistent) throw Error("inconsistent session");
       run();
     }
@@ -354,7 +368,7 @@ export class RuntimeSession {
     };
     const core = executeCommand(this.state, ir, undefined, context, request =>
       request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
-        : {success: false, error: "score projection failed before native command"});
+        : {success: false, error: "score projection failed before native command"}, false, this.timeExpired);
     projection = flush();
     if ("status" in core) this.unknownNative = true;
     return { status: "executed" as const, core, projection };

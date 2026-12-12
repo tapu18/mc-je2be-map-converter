@@ -1,6 +1,7 @@
 import { describeBudget, scheduledFunctionCalls, type CommandIR } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import { runAdvancementTick } from "./advancement-triggers.ts";
+import { tickDeadline } from "./tick-budget.ts";
 
 export interface Scheduler {
   runInterval(callback: () => void, ticks: number): number;
@@ -35,17 +36,22 @@ export function runFunctionTag(runtime: RuntimeSession, id: string): void {
 }
 
 /** Run one game tick of the runtime: pending scores, queued chains, tick tag, then schedule. */
-export function runTick(runtime: RuntimeSession): void {
+export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean): void {
   // Project pending launcher scores, then run chains moved after this tick's command blocks
   // (#93 decision 2), before the tick tag and schedule.
-  runtime.beginTick();
+  runtime.beginTick(timeExpired);
   try {
     runtime.recordScoreTick();
     runtime.syncScores();
+    runtime.checkTickTime("score synchronization");
     runtime.runQueuedChains();
+    runtime.checkTickTime("queued command-block chains");
     runFunctionTag(runtime, "minecraft:tick");
+    runtime.checkTickTime("minecraft:tick");
     if (runtime.state.functions.size) for (const {ir} of scheduledFunctionCalls(runtime.state)) executeOrThrow(runtime, ir);
+    runtime.checkTickTime("scheduled functions");
     runAdvancementTick(runtime);
+    runtime.checkTickTime("advancement processing");
   } finally { runtime.endTick(); }
 }
 
@@ -55,9 +61,11 @@ export function runTick(runtime: RuntimeSession): void {
 export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void, now: () => number = Date.now): number {
   const interval = scheduler.runInterval(() => {
     const start = now();
+    const timeExpired = tickDeadline(start, now);
     try {
-      runTick(runtime);
+      runTick(runtime, timeExpired);
       commit();
+      if (timeExpired()) throw Error("time budget exceeded at state commit");
     } catch (error) {
       const elapsed = now() - start;
       runtime.halt();

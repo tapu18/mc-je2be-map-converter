@@ -1,5 +1,5 @@
 import { world } from "@minecraft/server";
-import { deserializeCommandIR, SKIPPED, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
+import { describeBudget, deserializeCommandIR, SKIPPED, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
 import { bedrockDimension, type RuntimeSession } from "./host.ts";
 
 type LoadedBlock = Omit<RuntimeChainBlock, "command"> & { ir?: CommandIR };
@@ -34,6 +34,9 @@ export function executeChain(session: RuntimeSession, chain: LoadedChain, launch
     const result = session.execute(ir, context, chain.commands);
     if (result.status !== "executed") throw Error(`${ir.source}: ${JSON.stringify(result)}`);
     if (!result.projection.ok) throw Error(`score projection failed for ${result.projection.target}: ${result.projection.error.message}`);
+    if (!result.core.success && "budget" in result.core && result.core.budget.limit === "time") {
+      throw Error(`${result.core.error} at ${describeBudget(result.core.budget)}`);
+    }
     return result.core;
   };
   const dimension = world.getDimension(bedrockDimension(chain.dimension));
@@ -42,6 +45,7 @@ export function executeChain(session: RuntimeSession, chain: LoadedChain, launch
   let head: CommandResult = skipped;
   for (const [index, block] of chain.blocks.entries()) {
     const {pos: [x, y, z], ir, native} = block;
+    if (mode === "writable") session.checkTickTime(`chain block ${chain.dimension} ${block.pos.join(" ")}`);
     if (index > 0) {
       if (!dimension.isChunkLoaded({x, y, z})) break;
       const current = dimension.getBlock({x, y, z});
