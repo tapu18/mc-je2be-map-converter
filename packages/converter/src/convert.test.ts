@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { nbt, readBedrockLevelDat, writeBedrockLevelDat, writeNbt, type NbtTag } from "@je2be/core";
+import { collectWarnings, renderMarkdownReport } from "./convert-report.ts";
 import { configureOutputWorld, convertWorld, SCRIPT_API_VERSION, selectScores, writeInitPack } from "./convert.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -80,15 +81,51 @@ describe("初期化パック", () => {
   });
 });
 
+/** DataVersion なし・パックなしの最小の Java ワールド。 */
+function minimalJavaWorld(dir: string): string {
+  const world = join(dir, "java");
+  mkdirSync(join(world, "datapacks", "pack"), { recursive: true });
+  const list: NbtTag = { type: "list", elementType: "string", value: [] };
+  const packs: NbtTag = { type: "compound", value: new Map([["Enabled", list], ["Disabled", list]]) };
+  const data: NbtTag = { type: "compound", value: new Map([["DataPacks", packs]]) };
+  writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: { type: "compound", value: new Map([["Data", data]]) } }, "java")));
+  return world;
+}
+
+describe("ワールド同梱のリソースパックと構造物（#669）", () => {
+  /** -o の場所に level.dat だけの BE ワールドを書く、Chunker を起動する java の代わり。 */
+  const convert = (dir: string, world: string) => {
+    const level = join(dir, "level.dat"), java = join(dir, "fake-java.sh");
+    writeFileSync(level, writeBedrockLevelDat({ storageVersion: 10, root: { name: "", tag: nbt.compound({}) } }));
+    writeFileSync(java, `#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\nmkdir -p "$2"\ncp '${level}' "$2/level.dat"\n`);
+    chmodSync(java, 0o755);
+    const report = convertWorld(world, join(dir, "bedrock"), { java, chunkerJar: join(dir, "none.jar") });
+    const warnings = collectWarnings(report);
+    return { report, codes: warnings.map(w => w.code), markdown: renderMarkdownReport(report, warnings, { converterVersion: "x", chunkerVersion: "x", mappingJavaVersion: "x" }) };
+  };
+  it.skipIf(process.platform === "win32")("あれば変換の結果と Markdown に警告が出る", () => {
+    const dir = tmp(), world = minimalJavaWorld(dir);
+    writeFileSync(join(world, "resources.zip"), "abc");
+    mkdirSync(join(world, "generated/demo/structures"), { recursive: true });
+    writeFileSync(join(world, "generated/demo/structures/room.nbt"), "");
+    const { report, codes, markdown } = convert(dir, world);
+    expect(report.resourcePacks).toEqual([{ file: "resources.zip", bytes: 3 }]);
+    expect(report.generatedStructures).toEqual([{ namespace: "demo", directory: "generated/demo/structures", files: ["room.nbt"] }]);
+    expect(codes).toEqual(["WORLD_RESOURCE_PACK", "WORLD_GENERATED_STRUCTURES"]);
+    for (const code of codes) expect(markdown).toContain(`| ${code} |`);
+  });
+  it.skipIf(process.platform === "win32")("なければ警告もレポートの項目も出ない", () => {
+    const dir = tmp();
+    const { report, codes } = convert(dir, minimalJavaWorld(dir));
+    expect(report).not.toHaveProperty("resourcePacks");
+    expect(report).not.toHaveProperty("generatedStructures");
+    expect(codes).toEqual([]);
+  });
+});
+
 describe("入力ワールドのシンボリックリンク（#626）", () => {
-  /** DataVersion なし・パックなしの最小の Java ワールド。 */
   const javaWorld = (dir: string): string => {
-    const world = join(dir, "java");
-    mkdirSync(join(world, "datapacks", "pack"), { recursive: true });
-    const list: NbtTag = { type: "list", elementType: "string", value: [] };
-    const packs: NbtTag = { type: "compound", value: new Map([["Enabled", list], ["Disabled", list]]) };
-    const data: NbtTag = { type: "compound", value: new Map([["DataPacks", packs]]) };
-    writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: { type: "compound", value: new Map([["Data", data]]) } }, "java")));
+    const world = minimalJavaWorld(dir);
     writeFileSync(join(dir, "outside.txt"), "outside");
     mkdirSync(join(dir, "outside-dir"));
     return world;

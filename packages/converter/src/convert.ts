@@ -16,7 +16,7 @@ import { collectDatapacks } from "./datapacks.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
 import { collectInitialGameRules, type InitialGameRulesReport } from "./initial-game-rules.ts";
 import { collectInitialWorldSettings, type DifficultyLockWarning } from "./initial-world-settings.ts";
-import { JavaWorld, type CustomDimension } from "./java-world.ts";
+import { JavaWorld, type CustomDimension, type GeneratedStructures, type WorldResourcePack } from "./java-world.ts";
 import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
@@ -68,6 +68,10 @@ export interface ConvertReport {
   savedForceload?: SavedForceloadReport;
   /** 入力ワールドにある、BE にないディメンション。地形もエンティティも移さない（#656） */
   customDimensions?: CustomDimension[];
+  /** 入力ワールドに同梱されたリソースパック。BE ワールドには入れない（#669） */
+  resourcePacks?: WorldResourcePack[];
+  /** 入力ワールドの generated/ に保存された構造物。BE ワールドには入れない（#669） */
+  generatedStructures?: GeneratedStructures[];
   datapacks: ReturnType<typeof collectDatapacks>["report"];
   displayCommands?: DisplayCommandWarning[];
   /** コマンドブロックの書き換え（rewrite を渡したときだけ） */
@@ -213,6 +217,8 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const legacy = version === undefined || version < 2724;
   const items = tables?.items ?? [];
   const customDimensions = source.customDimensions();
+  const resourcePacks = source.resourcePacks();
+  const generatedStructures = source.generatedStructures();
   const forceload = collectSavedForceload(source);
   const placed = collectPlacedEntities(source, legacy, version, items);
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
@@ -263,6 +269,8 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       entities: placed.report,
       ...(forceload.report.scheduled || forceload.report.omitted.length || forceload.report.errors.length ? {savedForceload: forceload.report} : {}),
       ...(customDimensions.length ? { customDimensions } : {}),
+      ...(resourcePacks.length ? { resourcePacks } : {}),
+      ...(generatedStructures.length ? { generatedStructures } : {}),
       datapacks: datapacks.report,
       ...(displayCommands.length ? {displayCommands} : {}),
       ...(commands ? { commands } : {}),
