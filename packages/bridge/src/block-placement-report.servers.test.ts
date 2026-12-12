@@ -6,7 +6,7 @@ import { gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { writeNbt, type NbtTag } from "@je2be/core";
 import { paths } from "./paths.ts";
-import { loadRewriteContext, javaGrammarSources, setupJavaGrammar, collectDatapacks, collectWarnings, renderMarkdownReport, type ConvertReport } from "@je2be/converter";
+import { loadRewriteContext, javaGrammarSources, setupJavaGrammar, collectDatapacks, collectWarnings, MARKDOWN_ROWS_PER_CODE, renderMarkdownReport, type ConvertReport } from "@je2be/converter";
 
 it("reports every deferred block placement shape with its function line and reason (#387, #574)", async () => {
   const ctx = loadRewriteContext({ commandsJson: paths.commandsReport, blocksJson: paths.blocksReport, mappingsJson: paths.mappings }, "snbt");
@@ -53,10 +53,13 @@ it("reports every deferred block placement shape with its function line and reas
     expect(result.report.diagnostics).toHaveLength(lines.length);
     const report: ConvertReport = { datapacks: result.report, scores: { objectives: 0, participants: 0, skipped: [] }, storage: { entries: 0, errors: [] }, entities: { scheduled: 0, skipped: [], fields: [] } };
     const warnings = collectWarnings(report);
-    const markdown = renderMarkdownReport(report, warnings, { converterVersion: "test", chunkerVersion: "test", mappingJavaVersion: config.java.version });
+    const render = (shown: typeof warnings) => renderMarkdownReport(report, shown, { converterVersion: "test", chunkerVersion: "test", mappingJavaVersion: config.java.version });
+    // 同じコードの警告は、まとめて出すと先頭だけになる（#643）。行ごとの理由は 1 件ずつ描画して確かめる。
+    expect(render(warnings)).toContain(`| ほか ${lines.length - MARKDOWN_ROWS_PER_CODE} 件（全件は JSON レポートを参照） |`);
     for (const [index, command] of lines.entries()) {
       expect(result.report.diagnostics[index]).toMatchObject({ command, path: `data/probe/function/deferred.mcfunction:${index + 1}`, reason: "native rewrite unsupported", error: expect.stringMatching(/strict|ディメンション指定|組み合わせ/) });
       expect(warnings[index]).toMatchObject({ severity: "action", code: "DP_NATIVE_UNSUPPORTED", what: command, detail: result.report.diagnostics[index]!.error });
+      const markdown = render([warnings[index]!]);
       expect(markdown).toContain(`data/probe/function/deferred.mcfunction:${index + 1}`);
       expect(markdown).toContain(result.report.diagnostics[index]!.error!);
     }

@@ -13,7 +13,7 @@ export { commandBlockWrite, comparatorsInChunk, detectChainHazards, stateAccesse
 export * from "./evaluation.ts";
 export * from "./static-coverage.ts";
 export { convertOutput } from "./convert-output.ts";
-export { classifyReason, collectWarnings, renderMarkdownReport, type ReportWarning } from "./convert-report.ts";
+export { classifyReason, collectWarnings, MARKDOWN_ROWS_PER_CODE, renderMarkdownReport, type ReportWarning } from "./convert-report.ts";
 
 export { collectDatapacks } from "./datapacks.ts";
 export { readFunctionLines, type FunctionLine } from "./mcfunction-lines.ts";
