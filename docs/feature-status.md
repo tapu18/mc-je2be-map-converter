@@ -28,9 +28,12 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
   - ワールドとエンティティ：`packages/converter/src/` の `convert.ts`・`placed-entities.ts`・`initial-game-rules.ts`・`initial-world-settings.ts`・`saved-forceload.ts`
   - 警告の有無：`packages/converter/src/convert-report.ts`
   - 実測と予定：[実測結果の分類](findings.md)と GitHub の Issue
-- 項目別の件数や方式はここに写さず、[互換性台帳の要約](compatibility-summary.md)を参照する。コマンドの形や NBT パスごとの細かい非対応は [#744] で整備する。
+- 項目別の件数や方式はここに写さず、[互換性台帳の要約](compatibility-summary.md)を参照する。
+- コマンドの形や NBT のキーごとの細かい非対応は[要素ごとの非対応と既知の誤差](compatibility/README.md)に置く。表は `npm run docs:compatibility` で作り直し、同じ PR に入れる（[手順](compatibility/README.md#再生成)）。
 
 ## 1. ワールド
+
+細かい非対応：[ゲームルール](compatibility/commands.md#ゲームルール)、[スコアの評価基準](compatibility/commands.md#スコアの評価基準)、[保存エンティティの初期状態](compatibility/entities.md#召喚と保存エンティティの初期状態)、[警告コード](compatibility/warnings.md)
 
 | 要素 | 現状 | 主な制限・誤差 | 予定 | 詳しく |
 | --- | --- | --- | --- | --- |
@@ -51,6 +54,8 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 
 ## 2. データパック
 
+細かい非対応：[移さない定義](compatibility/datapacks.md#変換する定義)、[マクロ](compatibility/datapacks.md#マクロ)、[進捗のトリガー](compatibility/datapacks.md#進捗)、[`predicate`](compatibility/datapacks.md#predicate)
+
 | 要素 | 現状 | 主な制限・誤差 | 予定 | 詳しく |
 | --- | --- | --- | --- | --- |
 | 関数・関数タグ（`load`・`tick`） | 対応済み | すべてランタイムで実行する。対応していない行だけが失敗し、後ろの行は続く。コマンドブロックとの tick 内の順序は Java と異なる。既定の実行位置が Java の初期地点と違う | 段階1 [#800] | [データパックの照合](findings/28-データパックだけで動く仕掛けのランタイム照合-361/01-データパックだけで動く仕掛けのランタイム照合-361.md)、[tick 内の順序](findings/28-データパックだけで動く仕掛けのランタイム照合-361/440-schedule-tick-order.md) |
@@ -66,6 +71,8 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 | `pack.mcmeta` | 一部対応 | 版とオーバーレイを読む。バニラの定義を無効にする `filter` は効かず、警告なし | 横断 [#858] | [#858] |
 
 ## 3. コマンドとランタイム
+
+細かい非対応：[コマンド一覧](compatibility/commands.md#コマンド一覧)と[形ごとの表](compatibility/commands.md#コマンドごとの形)、[`execute`](compatibility/commands.md#execute-の修飾句と条件)、[セレクタ](compatibility/commands.md#セレクタ)、[既知の誤差](compatibility/commands.md#既知の誤差)、[`data` と仮想 NBT](compatibility/entities.md#data-と-nbt-の条件)、[アイテムのコンポーネント](compatibility/items-and-text.md#アイテムのコンポーネント)
 
 BE のコマンド 1 個で表せるものは書き換え、それ以外は生成パックのランタイムで実行する。
 
@@ -94,6 +101,8 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 
 ## 4. エンティティ
 
+細かい非対応：[種類](compatibility/entities.md#種類)、[召喚時の NBT](compatibility/entities.md#召喚と保存エンティティの初期状態)、[`data` と仮想 NBT](compatibility/entities.md#data-と-nbt-の条件)、[代替エンティティの近似](compatibility/entities.md#代替エンティティの近似)
+
 | 要素 | 現状 | 主な制限・誤差 | 予定 | 詳しく |
 | --- | --- | --- | --- | --- |
 | 通常のエンティティの `summon` | 一部対応 | BE にある種類を、タグ・向き・名前・装備つきで召喚できる。落下ブロック・落下アイテム・発射物などと、木の種類別のボートは召喚できない。`Passengers` は省く | 段階1 [#909]、[#915]、段階2 [#668]、[#879] | [NBT なし](findings/57-NBT-のない-summon-449/01-NBT-のない-summon-449.md)、[タグと向き](findings/05-コマンドの意味の違い/459-summon-tags-rotation.md)、[装備](findings/60-summon-の装備-671/01-summon-の装備-671.md) |
@@ -105,6 +114,8 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | 機械生成のアニメーション（Animated Java など） | 未対応 | 表示エンティティの変形を大量に更新する形は動かない | 段階2 [#880] | [設計 5.8](design.md#58-代替エンティティ) |
 
 ## 5. UI・演出・出力
+
+細かい非対応：[テキスト](compatibility/items-and-text.md#テキスト)、[クリック](compatibility/items-and-text.md#クリック)、[効果・粒子・音の ID](compatibility/items-and-text.md#対応する-id-がないもの)、[警告コード](compatibility/warnings.md)
 
 | 要素 | 現状 | 主な制限・誤差 | 予定 | 詳しく |
 | --- | --- | --- | --- | --- |
@@ -152,7 +163,6 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#683]: https://github.com/tapu18/mc-je2be-map-converter/issues/683
 [#684]: https://github.com/tapu18/mc-je2be-map-converter/issues/684
 [#718]: https://github.com/tapu18/mc-je2be-map-converter/issues/718
-[#744]: https://github.com/tapu18/mc-je2be-map-converter/issues/744
 [#758]: https://github.com/tapu18/mc-je2be-map-converter/issues/758
 [#786]: https://github.com/tapu18/mc-je2be-map-converter/issues/786
 [#787]: https://github.com/tapu18/mc-je2be-map-converter/issues/787

@@ -1,0 +1,146 @@
+# データパックの非対応と既知の誤差
+
+[記号と確度の読み方](README.md#読み方)を先に見る。表の部分は [`npm run docs:compatibility`](README.md#再生成) が作る。
+
+## 変換する定義
+
+`data/<名前空間>/` の下のディレクトリのうち、次だけを読む。
+
+<!-- generated:pack-directories -->
+
+- 変換する：`advancement`、`function`、`predicate`、タグは `tags/function`・`tags/entity_type`
+- 変換しない（警告 `DP_OMITTED`）：`banner_pattern`、`block_transformer`、`cat_sound_variant`、`cat_variant`、`chat_type`、`chicken_sound_variant`、`chicken_variant`、`context_float_provider`、`context_int_provider`、`cow_sound_variant`、`cow_variant`、`damage_type`、`decorated_pot_pattern`、`dialog`、`dimension`、`dimension_type`、`enchantment`、`enchantment_provider`、`frog_variant`、`instrument`、`item_modifier`、`jukebox_song`、`loot_table`、`painting_variant`、`pig_sound_variant`、`pig_variant`、`recipe`、`slot_source`、`structure`、`sulfur_cube_archetype`、`test_environment`、`test_instance`、`timeline`、`trade_set`、`trial_spawner`、`trim_material`、`trim_pattern`、`villager_trade`、`wolf_sound_variant`、`wolf_variant`、`world_clock`、`worldgen/biome`、`worldgen/block_state_provider`、`worldgen/carver`、`worldgen/density_function`、`worldgen/feature`、`worldgen/flat_level_generator_preset`、`worldgen/material_condition`、`worldgen/material_rule`、`worldgen/multi_noise_biome_source_parameter_list`、`worldgen/noise`、`worldgen/noise_settings`、`worldgen/placed_feature`、`worldgen/processor_list`、`worldgen/structure`、`worldgen/structure_set`、`worldgen/template_pool`、`worldgen/world_preset`、`zombie_nautilus_variant`、上記以外のタグ
+
+<!-- /generated -->
+
+- `pack.mcmeta` のオーバーレイは読む。バニラの定義を無効にする `filter` は効かず、警告も出ない。
+- 関数の中で受け付けない行は、その行だけが失敗し、後ろの行は続く。行ごとの対応は[コマンド](commands.md)にある。
+
+## マクロ
+
+マクロ行（`$…`）は、値を入れる前にコマンドの形を決めておく必要がある。
+
+| 書き方 | 扱い | 警告コード |
+| --- | --- | --- |
+| 値が引数 1 個の中に収まる | 使える | — |
+| 値によってコマンド名やサブコマンドが変わる（例：`$execute $(mode) …`） | 動かない | `DP_MACRO_SHAPE` |
+| 値が引数の区切りをまたぐ（例：`$setblock $(pos) stone` に `1 2 3` を渡す） | 動かない | `DP_MACRO_BOUNDARY` |
+| 値がブロック・アイテム・エンティティの種類・効果など、BE の ID への対応付けが必要な引数に入る | 動かない | `DP_MACRO_ARGUMENT_TYPE` |
+| `function … with storage` | 使える | — |
+| `function … with entity` | [読み取れる NBT](entities.md#data-と-nbt-の条件)のパスだけ | `DP_ENTITY_NBT` |
+| `function … with block` | 動かない | — |
+
+マクロ行の中の受け付けないコマンドには、警告が出ないものがある（[#808](https://github.com/tapu18/mc-je2be-map-converter/issues/808)）。照合した範囲は[マクロの実測](../findings/33-マクロを使う仕掛けのランタイム照合-374/01-マクロを使う仕掛けのランタイム照合-374.md)、配布マップでの書き方の調査は[型紙化の調査](../research/macro-template-coverage.md)にある。
+
+## 進捗
+
+基準、達成の条件（`requirements`）、報酬の関数、`advancement` コマンド、セレクタの `advancements=` は使える（[実測](../findings/05-コマンドの意味の違い/412-manual-advancements.md)）。
+
+<!-- generated:advancement-triggers -->
+
+| 自動で達成するトリガー | 差・制限 |
+| --- | --- |
+| `tick` | — |
+| `using_item` | 使い始めた次の tick から評価する。弓の使用は実測できていない |
+| `inventory_changed` | 装備だけの変更では達成しない。位置などのプレイヤー条件は、変更の後で処理するときに調べる |
+| `location` | 20 tick ごとの検査。何 tick 目に検査するかは Java と比べていない |
+| `consume_item` | バニラで食べられる・飲めるアイテムだけ。`consumable` を付けたアイテムは達成しない |
+| `player_interacted_with_entity` | 実クライアントの右クリックでの確認は未実施（#421） |
+| `player_hurt_entity` | ダメージの条件（`damage`）は未対応 |
+| `player_killed_entity` | `killing_blow` は `source_entity`・`direct_entity` だけ。火の玉・ウィザーの頭蓋による撃破は比べていない |
+| `entity_hurt_player` | `damage` は攻撃者の条件だけ。ダメージの量・種類のタグは未対応 |
+
+自動では達成しないトリガー（`advancement grant` による付与は使える）：`allay_drop_item_on_block`、`any_block_use`、`avoid_vibration`、`bee_nest_destroyed`、`bred_animals`、`brewed_potion`、`changed_dimension`、`channeled_lightning`、`construct_beacon`、`crafter_recipe_crafted`、`cured_zombie_villager`、`default_block_use`、`effects_changed`、`enchanted_item`、`enter_block`、`entity_killed_player`、`fall_after_explosion`、`fall_from_height`、`filled_bucket`、`fishing_rod_hooked`、`hero_of_the_village`、`item_durability_changed`、`item_used_on_block`、`kill_mob_near_sculk_catalyst`、`killed_by_arrow`、`levitation`、`lightning_strike`、`nether_travel`、`placed_block`、`player_generates_container_loot`、`player_sheared_equipment`、`recipe_crafted`、`recipe_unlocked`、`ride_entity_in_lava`、`shot_crossbow`、`slept_in_bed`、`slide_down_block`、`spear_mobs`、`started_riding`、`summoned_entity`、`tame_animal`、`target_hit`、`thrown_item_picked_up_by_entity`、`thrown_item_picked_up_by_player`、`used_ender_eye`、`used_totem`、`villager_trade`、`voluntary_exile`
+
+<!-- /generated -->
+
+- 報酬のうち経験値・レシピ・ルートテーブルは移らない。画面の通知と進捗の一覧も出ない。
+- 受け付けない条件を持つ基準は自動で達成しない（警告 `DP_ADVANCEMENT_TRIGGER`）。同じ進捗のほかの基準は動く。
+- アイテムの条件は、ランタイムがデータを保存できたアイテムだけが満たす。積み重なるアイテムには独自データを保存できない（警告 `DP_ADVANCEMENT_ITEM_COMPONENTS`）。
+- 撃破の手柄が続く時間は 100 tick とみなす。Java の境は 95〜105 tick の間としか確かめていない（推定）。
+- 根拠：[自動達成](../findings/04-Script-API/413-advancement-evaluation.md)、[消費](../findings/04-Script-API/666-consume-item.md)、[撃破・被弾とアイテムの条件](../findings/04-Script-API/667-combat-triggers-and-item-components.md)
+
+## predicate
+
+`execute if predicate`・セレクタの `predicate=`・進捗の条件で使う。受け付けない条件を含む `predicate` は評価が失敗する。`inverted` や `unless` で囲んでも成立しない（警告 `DP_PREDICATE_UNSUPPORTED`）。
+
+### 条件の種類
+
+<!-- generated:predicate-conditions -->
+
+| 評価する条件 | 制限 |
+| --- | --- |
+| `all_of` | 入れ子の条件がすべて対応しているとき |
+| `any_of` | 同上 |
+| `inverted` | 同上 |
+| `reference` | 参照先が対応しているとき。26.3 では ID の文字列で書く |
+| `random_chance` | 確率は定数だけ。Java の乱数列は再現しない |
+| `location_check` | 対応する項目は下の表。ずらす量（offset）は整数だけ |
+| `entity_scores` | 対象は `this` だけ。上下限は整数か、`this`・固定名のスコア |
+| `entity_properties` | 対象は `this` だけ。対応する項目は下の表 |
+
+評価しない条件：`damage_source_properties`、`enchantment_active_check`、`environment_attribute_check`、`float_value_check`、`int_value_check`、`killed_by_player`、`match_block`、`match_tool`、`random_chance_with_enchanted_bonus`、`survives_explosion`、`table_bonus`、`time_check`、`weather_check`
+
+<!-- /generated -->
+
+### エンティティの条件
+
+<!-- generated:predicate-entity -->
+
+| `entity_properties` の項目 | 制限 |
+| --- | --- |
+| `distance` |  |
+| `effects` | 強さと残り時間だけ。`ambient`・`visible` と、BE にない効果は未対応 |
+| `entity_type` | 種類のタグ（`#…`）は未対応 |
+| `equipment` | `body`・`saddle` は未対応。防具立て・ゾンビ・スケルトン・ピグリン・村人以外の Mob の装備は読めないことがある |
+| `flags` | `is_on_ground`・`is_on_fire`・`is_sneaking`・`is_sprinting`・`is_swimming`・`is_baby`。`is_flying`・`is_fall_flying`・`is_in_water` は未対応 |
+| `location` | `location_check` と同じ項目だけ |
+| `nbt` | `Tags` と、セレクタの `nbt=` で使えるキーだけ |
+
+未対応の項目：`components`、`entity_tags`、`movement`、`movement_affected_by`、`passenger`、`periodic_tick`、`predicates`、`slots`、`stepping_on`、`targeted_entity`、`team`、`type_specific/cube_mob`、`type_specific/fishing_hook`、`type_specific/lightning`、`type_specific/player`、`type_specific/raider`、`type_specific/sheep`、`vehicle`
+
+<!-- /generated -->
+
+### 位置の条件
+
+<!-- generated:predicate-location -->
+
+| `location_check` の項目 | 判定 | 制限 |
+| --- | --- | --- |
+| `position` | ○ |  |
+| `dimension` | ○ |  |
+| `block` | ○ | ID と状態の完全一致だけ。タグ・NBT・状態の範囲は未対応 |
+| `biomes` | × |  |
+| `light` | × |  |
+| `fluid` | × |  |
+| `structures` | × |  |
+| `smokey` | × |  |
+| `can_see_sky` | × |  |
+
+<!-- /generated -->
+
+### アイテムの条件
+
+`equipment` と進捗のアイテムの条件で使う。
+
+<!-- generated:predicate-item -->
+
+| アイテムの条件 | 判定 | 制限 |
+| --- | --- | --- |
+| `items` | ○ | アイテムのタグは未対応 |
+| `count` | ○ |  |
+| `components`：`custom_data` | ○ | 完全一致。JSON の数値は型がわからないため未対応 |
+| `components`：`custom_model_data` | ○ |  |
+| `components`：`item_name` | ○ | 書式のない文字だけ |
+| `components`：`enchantment_glint_override` | ○ |  |
+| `components`：`custom_name` | × |  |
+| `components`：`enchantments` | × |  |
+| `predicates`：`custom_data` | ○ | 部分一致 |
+| `predicates`：`damage` | ○ | 受けた損傷（`damage`）だけ |
+| `predicates`：`custom_model_data` | ○ | あるかどうかだけ（Java と同じ） |
+| `predicates`：`enchantments` | × |  |
+
+<!-- /generated -->
+
+- Java と比べたのは、確率 0 と 1、フラグがすべて偽の場合など、シナリオに入れた値だけ。ほかの確率の分布やフラグが真の場合は未確認。
+- 根拠：[主要条件](../findings/59-predicate-414/README.md)、[装備・効果・スコア](../findings/59-predicate-414/582-equipment-effects-scores.md)

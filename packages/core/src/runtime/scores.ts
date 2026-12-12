@@ -1,4 +1,4 @@
-const eventCriteria = {
+export const eventCriteria = {
   "deathCount": "deathCount",
   "custom:deaths": "minecraft.custom:minecraft.deaths",
   "custom:leave_game": "minecraft.custom:minecraft.leave_game",

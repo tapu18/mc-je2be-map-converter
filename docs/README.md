@@ -2,6 +2,7 @@
 
 - [設計の正本](design.md)、[初期の検討履歴](design-notes.md)、[ランタイム構造](runtime-architecture.md)
 - 何が動くか: [対応状況の概要](feature-status.md)
+- 細かい非対応と既知の誤差: [コマンド・データパック・NBT などの要素ごと](compatibility/README.md)
 - 変換を使う: [変換だけに必要な準備](setup.md)
 - [実測結果の分類](findings.md)、[シナリオ](scenarios.md)、[PoC](poc.md)
 - [役割（所有者・PM・worker）](roles.md)、[開発の進め方](workflow.md)、[agent-runner](agent-runner.md)
