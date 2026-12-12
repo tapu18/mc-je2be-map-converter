@@ -16,7 +16,7 @@ import { waitBedrockTicks } from "./poc-kit.ts";
 import { rewriteResources } from "./rewrite-resources.ts";
 import { assessComparison, formatDiffs, unexpectedDiffs } from "./scenario/compare.ts";
 import { loadScenarioDatapack, startScenarioJava } from "./scenario/datapack.ts";
-import { loadScenarios, readGolden } from "./scenario/load.ts";
+import { loadPlaytestScenarios, readGolden } from "./scenario/load.ts";
 import { minimalBlockMapper, type BedrockBlockMapper } from "./scenario/normalize.ts";
 import { observeJava, observeBedrock, javaAction, javaTicks } from "./scenario/run.ts";
 import type { NormalizedState } from "./scenario/types.ts";
@@ -32,6 +32,14 @@ function check(label: string, java: NormalizedState, bedrock: NormalizedState, r
   expect(result.passed, `${label}: 必須観測の不足・比較不能・差分\n${JSON.stringify(result.checks)}`).toBe(true);
   expect(unexpected, `${label}: 説明のない差分\n${formatDiffs(unexpected)}`).toEqual([]);
 }
+
+// CI は JE2BE_PLAYTEST_IDS（シナリオ ID の JSON 配列）で分割する（#655）。未指定なら全件を実行する。
+const playtests = loadPlaytestScenarios();
+const selection = process.env.JE2BE_PLAYTEST_IDS;
+const ids: string[] = selection ? JSON.parse(selection) : [];
+const selected = selection ? playtests.filter(({ id }) => ids.includes(id)) : playtests;
+if (selection && (!ids.length || selected.length !== ids.length)) throw new Error("Invalid playtest selection");
+const fixtures = selected.find(({ id }) => id === "convert/execute-conditions");
 
 async function runPlaytest(p: Playtest, known: Record<string, string> | undefined, mapBlock: BedrockBlockMapper) {
   const work = mkdtempSync(join(paths.servers, "playtest-"));
@@ -111,12 +119,11 @@ describe("playtest maps", () => {
     mapBlock = (type, states) => minimalBlockMapper(type, states) ?? geyser(type, states);
     await setupJavaGrammar(javaGrammarSources().find((g) => g.version === "26.3")!);
   }, 600_000);
-  it("execute-conditions comparison fixtures survive random ticks", async () => {
-    const s = loadScenarios().find((s) => s.id === "convert/execute-conditions")!;
+  if (fixtures) it("execute-conditions comparison fixtures survive random ticks", async () => {
     const java = await JavaServer.start();
     try {
       await java.exec("tick freeze");
-      for (const run of s.setup) await javaAction(java, { run }, []);
+      for (const run of fixtures.setup) await javaAction(java, { run }, []);
       const request: JavaDumpRequest = { blocks: { from: [20, -60, 20], to: [22, -60, 32] } };
       const before = await java.dump(request);
       // 土を使っていた時は周りの草が伝播し、同じはずの領域が別々に変化した（#518）。
@@ -128,8 +135,7 @@ describe("playtest maps", () => {
       await java.stop();
     }
   });
-  // プレイヤーが入力するコマンド（input）はボタンにできないので、そのシナリオ自体の照合だけで確かめる（#724）。
-  for (const s of loadScenarios().filter((x) => x.play?.length && !x.play.some((a) => "input" in a))) {
+  for (const s of selected) {
     it(`${s.id}: buttons survive conversion and pressing them matches Java`, async () => {
       const p = toPlaytest(s);
       const golden = readGolden(s);

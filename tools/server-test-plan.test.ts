@@ -3,7 +3,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { balanceBridgeFiles, changedPaths, includesQuarantine, planServerTests } from "./server-test-plan.ts";
+import { loadPlaytestScenarios, loadScenarios } from "../packages/bridge/src/scenario/load.ts";
+import { assign } from "./server-test-groups.ts";
+import { balanceFiles, changedPaths, includesQuarantine, planServerTests } from "./server-test-plan.ts";
 
 const scenarioSuite = "packages/bridge/src/scenario/scenarios.servers.test.ts";
 const bridge = "packages/bridge/src/bridge.servers.test.ts";
@@ -75,8 +77,8 @@ describe("server-test matrix", () => {
   it("shards 150 scenarios without omitting or duplicating any IDs", () => {
     const ids = Array.from({ length: 150 }, (_, i) => `scores/${i}`);
     const jobs = planServerTests(groups, ids, undefined, false, empty).filter(({ group }) => group === "scenarios");
-    expect(jobs).toHaveLength(13);
-    expect(Math.max(...jobs.map(({ scenarios }) => scenarios.length))).toBe(12);
+    expect(jobs).toHaveLength(15);
+    expect(Math.max(...jobs.map(({ scenarios }) => scenarios.length))).toBe(10);
     expect(jobs.flatMap(({ scenarios }) => scenarios)).toEqual(ids);
   });
 
@@ -87,9 +89,9 @@ describe("server-test matrix", () => {
     const changed = ["packages/core/src/index.ts"];
     const jobs = planServerTests(testGroups, ["scores/a"], changed, false, empty);
     const shards = jobs.filter(({ group }) => group === "bridge");
-    expect(shards).toHaveLength(7);
+    expect(shards).toHaveLength(9);
     expect(shards.flatMap(({ files }) => files).sort()).toEqual(files);
-    expect(jobs.find(({ name }) => name === "grammar")?.files).toEqual([grammar]);
+    expect(jobs.find(({ name }) => name === "grammar-1")?.files).toEqual([grammar]);
   });
 
   it("balances quarantined jobs separately", () => {
@@ -105,17 +107,58 @@ describe("server-test matrix", () => {
     expect(jobs.filter(({ quarantine }) => quarantine).flatMap(({ files }) => files).sort()).toEqual(files.slice(0, 13));
   });
 
+  it("splits playtest by scenario ID without omissions and isolates its quarantined shards", () => {
+    const playtest = "packages/bridge/src/playtest.servers.test.ts";
+    const testGroups = { ...groups, playtest: [playtest] };
+    const ids = Array.from({ length: 31 }, (_, i) => `convert/${i}`);
+    const plan = (changed: string[] | undefined, nightly = false, quarantine = empty) =>
+      planServerTests(testGroups, ["scores/a"], changed, nightly, quarantine, ids).filter(({ group }) => group === "playtest");
+    const jobs = plan(undefined);
+    expect(jobs.map(({ name, files, scenarios }) => [name, files, scenarios.length])).toEqual([
+      ["playtest-1", [playtest], 12], ["playtest-2", [playtest], 12], ["playtest-3", [playtest], 7],
+    ]);
+    expect(jobs.flatMap(({ scenarios }) => scenarios)).toEqual(ids);
+    expect(plan(["docs/workflow.md"])).toEqual([]);
+    const isolated = { files: { [playtest]: 655 }, scenarios: {} };
+    expect(plan(undefined, false, isolated)).toEqual([]);
+    expect(plan(undefined, true, isolated).map(({ name, quarantine }) => [name, quarantine])).toEqual([
+      ["quarantine-playtest-1", true], ["quarantine-playtest-2", true], ["quarantine-playtest-3", true],
+    ]);
+    expect(() => planServerTests(testGroups, ["scores/a"], undefined, false, empty)).toThrow(/playtest scenario IDs/);
+  });
+
+  it("balances misc files by duration without omissions", () => {
+    const files = ["a", "b", "c", "d"].map((name) => `poc/${name}/${name}.servers.test.ts`);
+    const table = { defaultSeconds: 60, targetSeconds: 300, files: {
+      [files[0]!]: { seconds: 200 }, [files[1]!]: { seconds: 130 }, [files[2]!]: { seconds: 100 },
+    } };
+    const jobs = planServerTests({ ...groups, misc: files }, [], undefined, false, empty, [], table).filter(({ group }) => group === "misc");
+    expect(jobs.map(({ name, files }) => [name, files])).toEqual([["misc-1", [files[0], files[3]]], ["misc-2", [files[1], files[2]]]]);
+  });
+
+  it("splits the repository's playtest and misc suites into several jobs", () => {
+    const real = assign();
+    const ids = loadPlaytestScenarios().map(({ id }) => id);
+    const jobs = planServerTests(real, loadScenarios().map(({ id }) => id), undefined, false, empty, ids);
+    const playtest = jobs.filter(({ group }) => group === "playtest");
+    const misc = jobs.filter(({ group }) => group === "misc");
+    expect(playtest.length).toBeGreaterThan(1);
+    expect(playtest.flatMap(({ scenarios }) => scenarios)).toEqual(ids);
+    expect(misc.length).toBeGreaterThan(1);
+    expect(misc.flatMap(({ files }) => files).sort()).toEqual(real.misc);
+  });
+
   it("balances durations deterministically and isolates long or explicitly solo files", () => {
     const table = { defaultSeconds: 60, targetSeconds: 180, files: {
       long: { seconds: 200 }, solo: { seconds: 30, solo: true },
       a: { seconds: 120 }, b: { seconds: 100 }, c: { seconds: 80 },
     } };
     const files = ["a", "b", "c", "new", "long", "solo"];
-    expect(balanceBridgeFiles(files, table)).toEqual([["long"], ["solo"], ["a", "new"], ["b", "c"]]);
-    expect(balanceBridgeFiles([...files].reverse(), table)).toEqual(balanceBridgeFiles(files, table));
-    expect(balanceBridgeFiles([], table)).toEqual([]);
-    expect(() => balanceBridgeFiles(files, { ...table, defaultSeconds: 0 })).toThrow(/Invalid/);
-    expect(() => balanceBridgeFiles(files, { ...table, files: { a: { seconds: -1 } } })).toThrow(/Invalid/);
+    expect(balanceFiles(files, table)).toEqual([["long"], ["solo"], ["a", "new"], ["b", "c"]]);
+    expect(balanceFiles([...files].reverse(), table)).toEqual(balanceFiles(files, table));
+    expect(balanceFiles([], table)).toEqual([]);
+    expect(() => balanceFiles(files, { ...table, defaultSeconds: 0 })).toThrow(/Invalid/);
+    expect(() => balanceFiles(files, { ...table, files: { a: { seconds: -1 } } })).toThrow(/Invalid/);
   });
 
   it("runs quarantined files and scenarios only in isolated nightly jobs", () => {

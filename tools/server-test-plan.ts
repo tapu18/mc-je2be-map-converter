@@ -1,11 +1,15 @@
 // PR の変更とテスト一覧から、実機テストの CI matrix を作る。
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
-import { loadScenarios } from "../packages/bridge/src/scenario/load.ts";
+import { loadPlaytestScenarios, loadScenarios } from "../packages/bridge/src/scenario/load.ts";
 import { repoRoot } from "../packages/bridge/src/paths.ts";
 import { assign } from "./server-test-groups.ts";
 
-const scenariosPerJob = 12;
+/** シナリオ ID で分割するグループの 1 ジョブあたりの最大件数。準備込みで 7 分以内を目安にする（#655） */
+const scenariosPerJob = 10;
+const playtestsPerJob = 12;
+/** 所要時間の見積もりで分割するグループ */
+export const balancedGroups = ["bridge", "misc", "grammar"];
 export type DurationTable = {
   defaultSeconds: number;
   targetSeconds: number;
@@ -14,7 +18,7 @@ export type DurationTable = {
 const durations = JSON.parse(readFileSync(new URL("./server-test-durations.json", import.meta.url), "utf8")) as DurationTable;
 
 // 長い順に、合計見積もりが最小のジョブに入れる。長大なファイルは独立させる。
-export function balanceBridgeFiles(files: string[], table: DurationTable): string[][] {
+export function balanceFiles(files: string[], table: DurationTable): string[][] {
   const positive = (n: number) => Number.isFinite(n) && n > 0;
   if (!positive(table.defaultSeconds) || !positive(table.targetSeconds)
     || Object.values(table.files).some(({ seconds }) => !positive(seconds))) {
@@ -40,16 +44,24 @@ const scenarioId = (path: string) => /^scenarios\/(.+?)(?:\.java(?:\.\d+\.\d+(?:
 const pocFamily = (path: string) => /^poc\/([^/]+)\//.exec(path)?.[1];
 const inert = (path: string) => path.startsWith("docs/") || /^[^/]+\.md$/.test(path);
 
+// 1 ファイルのテストを、シナリオ ID の順に最大 perJob 件ずつのジョブへ分ける。
+function shardIds(prefix: string, group: string, files: string[], ids: string[], perJob: number, quarantine: boolean): ServerJob[] {
+  return Array.from({ length: Math.ceil(ids.length / perJob) }, (_, i) => (
+    { name: `${prefix}-${i + 1}`, group, files, scenarios: ids.slice(i * perJob, (i + 1) * perJob), quarantine }));
+}
+
 export function planServerTests(
   groups: Record<string, string[]>,
   scenarios: string[],
   changed: string[] | undefined,
   nightly: boolean,
   quarantine: Quarantine,
+  playtests: string[] = [],
   estimates: DurationTable = durations,
 ): ServerJob[] {
   const scenarioFiles = groups.scenarios;
   if (scenarioFiles?.length !== 1) throw new Error("Expected one scenario suite");
+  if (groups.playtest?.length && !playtests.length) throw new Error("Expected playtest scenario IDs");
   const files = Object.entries(groups).filter(([group]) => group !== "scenarios");
   for (const [entries, known] of [
     [quarantine.files, files.flatMap(([, paths]) => paths)],
@@ -74,19 +86,20 @@ export function planServerTests(
       const selected = paths.filter((path) => Object.hasOwn(quarantine.files, path) === isolated
         && (all || changed?.some((edit) => pocFamily(edit) !== undefined && pocFamily(edit) === pocFamily(path))));
       const prefix = isolated ? `quarantine-${group}` : group;
-      const shards = group === "bridge" ? balanceBridgeFiles(selected, estimates) : selected.length ? [selected] : [];
+      if (group === "playtest") {
+        if (selected.length) jobs.push(...shardIds(prefix, group, selected, playtests, playtestsPerJob, isolated));
+        continue;
+      }
+      const balanced = balancedGroups.includes(group);
+      const shards = balanced ? balanceFiles(selected, estimates) : selected.length ? [selected] : [];
       for (const [index, shard] of shards.entries()) {
-        const name = group === "bridge" ? `${prefix}-${index + 1}` : prefix;
+        const name = balanced ? `${prefix}-${index + 1}` : prefix;
         jobs.push({ name, group, files: shard, scenarios: [], quarantine: isolated });
       }
     }
     const selected = scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated
       && (all || changed?.some((path) => scenarioId(path) === id)));
-    for (let start = 0; start < selected.length; start += scenariosPerJob) {
-      const shard = start / scenariosPerJob + 1;
-      const name = `${isolated ? "quarantine-" : ""}scenarios-${shard}`;
-      jobs.push({ name, group: "scenarios", files: scenarioFiles, scenarios: selected.slice(start, start + scenariosPerJob), quarantine: isolated });
-    }
+    jobs.push(...shardIds(`${isolated ? "quarantine-" : ""}scenarios`, "scenarios", scenarioFiles, selected, scenariosPerJob, isolated));
   }
   return jobs;
 }
@@ -112,7 +125,8 @@ if (import.meta.main) {
   const changed = event === "pull_request" ? changedPaths(process.env.PR_BASE_SHA) : undefined;
   const quarantine = JSON.parse(readFileSync(new URL("./server-test-quarantine.json", import.meta.url), "utf8")) as Quarantine;
   const includeQuarantine = includesQuarantine(event, process.env.INCLUDE_QUARANTINE);
-  const jobs = planServerTests(assign(), loadScenarios().map(({ id }) => id), changed, includeQuarantine, quarantine);
+  const jobs = planServerTests(assign(), loadScenarios().map(({ id }) => id), changed, includeQuarantine, quarantine,
+    loadPlaytestScenarios().map(({ id }) => id));
   const matrix = JSON.stringify({ include: jobs });
   console.log(matrix);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${matrix}\nhas_jobs=${jobs.length > 0}\n`);

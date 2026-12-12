@@ -6,7 +6,7 @@
 
 | パス | 内容 |
 | --- | --- |
-| `poc/<名前>/<名前>.servers.test.ts` | 実験とその期待値。CI では自動で `misc` グループに入る（`tools/server-test-groups.ts`） |
+| `poc/<名前>/<名前>.servers.test.ts` | 実験とその期待値。CI では自動で `misc` グループに入り（`tools/server-test-groups.ts`）、所要時間で複数のジョブに分かれる |
 | `poc/<名前>/pack/` | BE のビヘイビアーパック（スクリプトを使うとき）。`manifest.json` の UUID は新しく作る |
 | `poc/<名前>/src/main.ts` | パックのスクリプト。`tsconfig.json` を置き、ルートの `package.json` の `build:pack` に足す |
 | `poc/<名前>/datapack/` | Java のデータパック（使うとき） |
