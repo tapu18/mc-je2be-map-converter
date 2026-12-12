@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nbt, writeNbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
-import { blockAt, nbtToPlain, paletteEntry, readCommandStorage, readScoreboard, RegionFile, rewriteRegion } from "./world.ts";
+import { blockAt, nbtToPlain, paletteEntry, readCommandStorage, readScoreboard, readTeams, RegionFile, rewriteRegion } from "./world.ts";
 
 /** パレットと、各位置のパレット番号からセクションを作る（Java の詰め方：long をまたがない） */
 function section(y: number, palette: NbtTag[], indexAt: (i: number) => number): NbtCompound {
@@ -147,4 +147,33 @@ it("distinguishes current literal labels from legacy JSON scoreboard components 
   })});
   expect(readScoreboard(saved(5023, "[Welcome]"))[0]?.display?.displayName).toBe("[Welcome]");
   expect(readScoreboard(saved(3839, '{"text":"Legacy"}'))[0]?.display?.displayName).toBe("Legacy");
+});
+
+describe("saved teams (#642)", () => {
+  const saved = (version: number, teams?: NbtTag) => nbt.compound({ DataVersion: nbt.int(version), data: nbt.compound(teams ? { Teams: teams } : {}) });
+
+  it("reads explicit settings and JSON text of older versions", () => {
+    expect(readTeams(saved(3700, nbt.list("compound", [nbt.compound({
+      Name: nbt.string("Enemy"), DisplayName: nbt.string('"Enemy"'), AllowFriendlyFire: nbt.byte(0), SeeFriendlyInvisibles: nbt.byte(1),
+      TeamColor: nbt.string("dark_red"), CollisionRule: nbt.string("always"), NameTagVisibility: nbt.string("never"), DeathMessageVisibility: nbt.string("always"),
+      MemberNamePrefix: nbt.string('{"text":"[E] "}'), MemberNameSuffix: nbt.string('""'), Players: nbt.list("string", [nbt.string("Alice"), nbt.string("Bob")]),
+    })])))).toEqual([{ name: "Enemy", members: 2, options: {
+      friendlyFire: "false", seeFriendlyInvisibles: "true", color: "dark_red", collisionRule: "always", nametagVisibility: "never", deathMessageVisibility: "always", prefix: "[E] ",
+    } }]);
+  });
+
+  it("keeps only the saved settings of newer versions and shows components that cannot be read statically", () => {
+    expect(readTeams(saved(5023, nbt.list("compound", [
+      nbt.compound({ Name: nbt.string("easy"), DisplayName: nbt.string("Easy mode"), MemberNamePrefix: nbt.compound({ text: nbt.string(""), extra: nbt.list("compound", [nbt.compound({ text: nbt.string("生存者"), color: nbt.string("aqua") })]) }) }),
+      nbt.compound({ Name: nbt.string("dynamic"), MemberNameSuffix: nbt.compound({ selector: nbt.string("@p") }) }),
+    ])))).toEqual([
+      { name: "easy", members: 0, options: { displayName: "Easy mode", prefix: "生存者" } },
+      { name: "dynamic", members: 0, options: { suffix: '{"selector":"@p"}' } },
+    ]);
+  });
+
+  it("returns nothing for missing or empty Teams", () => {
+    expect(readTeams(saved(5023))).toEqual([]);
+    expect(readTeams(saved(5023, nbt.list("compound", [])))).toEqual([]);
+  });
 });

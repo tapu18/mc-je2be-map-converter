@@ -344,6 +344,13 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
     code: "SCORE_TRIGGER_INPUT", message: TRIGGER_GUIDE,
     remedy: "マップ内の案内（看板・本・tellraw など）が /trigger を示す場合は、配布ページなどで BE では /je2be:trigger と入力するよう案内する",
   });
+  for (const team of report.scores.teams ?? []) {
+    const what = [`メンバー ${team.members}`, ...Object.entries(team.options).map(([key, value]) => `${key}=${value}`)].join("、");
+    add("score", "action", `チーム ${team.name}`, "", what, {
+      code: "SCORE_TEAM_UNSUPPORTED",
+      message: "scoreboard.dat に保存されたチームは BE ワールドに移していない。メンバーの所属と、味方への攻撃・色・名札・衝突・接頭辞などの設定は失われる",
+    });
+  }
   const gameRules = report.gameRules;
   if (gameRules) for (const issue of gameRules.issues) {
     add("game_rule", "action", gameRules.source, "", `${issue.name} = ${issue.value}`, {

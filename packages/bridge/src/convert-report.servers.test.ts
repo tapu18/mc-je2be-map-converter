@@ -25,6 +25,8 @@ it("reports command block, data pack function and display appearance limitations
     expect(await java.exec(`setblock 2 -60 2 minecraft:command_block{Command:'${command}'}`)).toMatch(/Changed the block/);
     expect(await java.exec("summon minecraft:text_display 5 -60 5")).toMatch(/Summoned/);
     expect(await java.exec("summon minecraft:interaction 6 -60 6")).toMatch(/Summoned/);
+    // 保存済みチームは移さず、名前と設定を警告する（#642）。
+    for (const line of ["team add foes", "team modify foes friendlyFire false", "team modify foes color dark_red", 'team modify foes prefix "[F] "', "team join foes #member"]) await java.exec(line);
     await java.dump({});
     await java.stop();
     cpSync(java.worldDirectory, join(work, "java"), { recursive: true });
@@ -37,6 +39,8 @@ it("reports command block, data pack function and display appearance limitations
     expect(md).toMatch(/\| minecraft:overworld \(2, -60, 2\) \| `tellraw @a \{"keybind":"key\.jump"\}` \| [^|]*[ぁ-んァ-ヶ一-龠][^|]* \|/);
     expect(md).toMatch(/\| je2be-scenario data\/demo\/function\/macro\.mcfunction:1[^|]* \| `\$\$\(command\) hello` \| マクロの値によってコマンドの形が変わり得る/);
     expect(md).toMatch(/\| minecraft:overworld \(5\.50, -60, 5\.50\) \| `minecraft:text_display[^`]* の display` \| 表示エンティティは位置・タグ・NBT を保持し、対応する見た目を近似する（詳細: 表示エンティティの見た目: 文字は TextPrimitive で近似する[^|]* \|[^|]* \| ENTITY_DISPLAY_APPEARANCE \|/);
+    expect(md).toMatch(/\| チーム foes \| `メンバー 1、friendlyFire=false、color=dark_red、prefix=\[F\] ` \| [^|]*BE ワールドに移していない[^|]* \|[^|]*\| SCORE_TEAM_UNSUPPORTED \|/);
+    expect(json.warnings.filter(w => w.code === "SCORE_TEAM_UNSUPPORTED")).toHaveLength(1);
     expect(md).toContain("未検証");
     expect(md).toContain("minecraft:interaction");
     expect(md).toContain(`入力の版: DataVersion ${config.java.dataVersion}`);

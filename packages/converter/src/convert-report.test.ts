@@ -60,6 +60,15 @@ describe("警告コード", () => {
     expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([{ code: "DP_EXECUTE_STEP", where: "p data/p/function/a.mcfunction:2" }, { code: "DP_ENTITY_NBT" }, { code: "DP_RUNTIME_COMMAND", detail: "unsupported runtime command: scoreboard: unsupported score form" }]);
   });
 
+  it("保存済みチームは名前と未移植であることを Markdown と JSON に出し、なければ警告しない (#642)", () => {
+    const scores = { ...empty.scores, teams: [{ name: "Enemy", members: 2, options: { friendlyFire: "false", color: "dark_red" } }] };
+    const warnings = collectWarnings({ ...empty, scores });
+    expect(JSON.parse(JSON.stringify(warnings))).toEqual([expect.objectContaining({ code: "SCORE_TEAM_UNSUPPORTED", severity: "action", area: "score", where: "チーム Enemy", what: "メンバー 2、friendlyFire=false、color=dark_red" })]);
+    expect(renderMarkdownReport({ ...empty, scores }, warnings, ctx)).toMatch(/\| チーム Enemy \| `メンバー 2、friendlyFire=false、color=dark_red` \| [^|]*BE ワールドに移していない[^|]* \|[^|]*\| SCORE_TEAM_UNSUPPORTED \|/);
+    expect(collectWarnings(empty)).toEqual([]);
+    expect(collectWarnings({ ...empty, scores: { ...empty.scores, teams: [] } })).toEqual([]);
+  });
+
   it("分類できない英語の理由は UNCLASSIFIED にして詳細を出さない", () => {
     const warnings = collectWarnings({ ...empty, datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [{ pack: "p", path: "x", reason: "brand new internal reason" }] } });
     expect(warnings).toMatchObject([{ code: "UNCLASSIFIED" }]);
