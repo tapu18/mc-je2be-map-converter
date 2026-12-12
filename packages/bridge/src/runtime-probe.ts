@@ -96,7 +96,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
 });
 `;
 
-const TICK_BODY = /runTick\(runtime\);\s*commit\(\);/g;
+const TICK_BODY = /(runTick\(runtime, timeExpired\);)\s*(commit\(\);)/g;
 /** Keep the newest samples only, so an uncollected run cannot grow without bound. */
 const TICK_SAMPLE_LIMIT = 100_000;
 
@@ -111,8 +111,8 @@ export function addRuntimeProbe(packDir: string): void {
   const matches = source.match(TICK_BODY)?.length ?? 0;
   if (matches !== 1) throw Error(`runtime tick loop not found once in the bundle (${matches})`);
   writeFileSync(bundle, source.replace(TICK_BODY, `const tickStart = Date.now(); globalThis.__je2beInTick = true;
-      try { runTick(runtime); } finally { globalThis.__je2beInTick = false; }
-      const tickRun = Date.now(); commit();
+      try { $1 } finally { globalThis.__je2beInTick = false; }
+      const tickRun = Date.now(); $2
       const tickCost = globalThis.__je2beTickCost ??= []; tickCost.push([tickStart, tickRun - tickStart, Date.now() - tickRun]);
       if (tickCost.length > ${TICK_SAMPLE_LIMIT}) tickCost.shift();`));
   writeFileSync(join(packDir, "scripts", "probe.js"), PROBE);
