@@ -1,6 +1,6 @@
 // 変換器の CLI。
 // 使い方: node packages/converter/src/cli.ts extract <Javaワールドのディレクトリ> [--summary] [--no-entities] [--blocks <blocks.json>]
-// --blocks を省くと、servers/reports-*/reports/blocks.json（npm run setup:servers で作る）を探す
+// --blocks を省くと、servers/reports-*/reports/blocks.json（npm run setup:converter で作る）を探す
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,7 +41,7 @@ function findBlocksJson(): string | undefined {
   return p && existsSync(p) ? p : undefined;
 }
 const blocks = findBlocksJson();
-if (!blocks) console.error("warning: blocks.json がない。既定値の状態が省かれたブロックの向きが取れない（npm run setup:servers で作る）");
+if (!blocks) console.error("warning: blocks.json がない。既定値の状態が省かれたブロックの向きが取れない（npm run setup:converter で作る）");
 const x = extractWorld(dir, { entities: !flags.includes("--no-entities"), ...(blocks ? { blockDefaults: loadBlockDefaults(blocks) } : {}) });
 if (flags.includes("--summary")) {
   const kinds: Record<string, number> = {};

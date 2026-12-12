@@ -311,7 +311,7 @@ async function convertMapWorld(source: string, out: string): Promise<ConversionR
   const config = JSON.parse(readFileSync(join(repoRoot, "tools/servers.json"), "utf8")) as { java: { version: string } };
   const grammar = javaGrammarSources().find((source) => source.version === config.java.version);
   if (!grammar) throw new Error(`Java 文法がありません (${config.java.version})`);
-  await setupJavaGrammar(grammar);
+  await setupJavaGrammar(grammar, { acceptMojangEula: true });
   execFileSync(process.execPath, [
     join(repoRoot, "packages/converter/src/cli.ts"), "convert", source, "--out", out,
   ], { encoding: "utf8", timeout: 600_000 });

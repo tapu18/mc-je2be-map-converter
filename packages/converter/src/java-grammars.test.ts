@@ -1,9 +1,11 @@
+import AdmZip from "adm-zip";
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { javaGrammarSources, loadGrammarTree, loadJavaGrammars, setupJavaGrammar, type JavaGrammarSource } from "./java-grammars.ts";
+import { javaGrammarSources, loadGrammarTree, loadJavaGrammars, mojangEulaAccepted, readServerVersionJson, setupJavaGrammar, type JavaGrammarSource } from "./java-grammars.ts";
+import { bundledJava } from "./java-runtime.ts";
 
 describe("grammar server source validation", () => {
   const valid: JavaGrammarSource = { version: "1.20.6", url: "https://example.invalid/server.jar", sha1: "0".repeat(40), functionDirectory: "functions" };
@@ -11,6 +13,13 @@ describe("grammar server source validation", () => {
     await expect(setupJavaGrammar({ ...valid, version: "../outside" })).rejects.toThrow(/invalid grammar release/);
     await expect(setupJavaGrammar({ ...valid, sha1: "../../cache" })).rejects.toThrow(/invalid grammar server SHA/);
     await expect(setupJavaGrammar({ ...valid, url: "http://example.invalid/server.jar" })).rejects.toThrow(/HTTPS/);
+  });
+  it("needs explicit consent to the Minecraft EULA before fetching the server", async () => {
+    const source = { ...valid, version: "0.0" };
+    await expect(setupJavaGrammar(source, { acceptMojangEula: false })).rejects.toThrow(/EULA.*--accept-mojang-eula/);
+    expect(mojangEulaAccepted({})).toBe(false);
+    expect(mojangEulaAccepted({ JE2BE_ACCEPT_MOJANG_EULA: "0" })).toBe(false);
+    expect(mojangEulaAccepted({ JE2BE_ACCEPT_MOJANG_EULA: "1" })).toBe(true);
   });
 });
 
@@ -34,11 +43,28 @@ it.each([false, true])("loads copied grammars with legacy paths: %s", (legacy) =
     const [grammar] = loadJavaGrammars(copied);
     expect(grammar!.commandsPath).toBe(join(copied, source.version, "generated", "reports", "commands.json"));
     expect(grammar!.serverDirectory).toBe(join(copied, source.version, "server"));
-    expect(grammar!.java).toBe(join(temp, "copied", "servers", "jre", "bin", "java"));
+    expect(grammar!.java).toBe(bundledJava(join(temp, "copied", "servers")));
     expect(loadGrammarTree(grammar!)).toEqual(JSON.parse(commands));
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });
 import { parseCommandTree } from "./java-grammars.ts";
+
+it("reads version.json from the server jar bundled in the distribution", () => {
+  const dir = mkdtempSync(join(tmpdir(), "server-jar-"));
+  try {
+    const inner = new AdmZip();
+    inner.addFile("version.json", Buffer.from('{"id":"26.3","world_version":5023}'));
+    const outer = new AdmZip();
+    outer.addFile("META-INF/versions/26.3/server-26.3.jar", inner.toBuffer());
+    outer.addFile("META-INF/libraries/other.jar", Buffer.from("x"));
+    const jar = join(dir, "server.jar");
+    outer.writeZip(jar);
+    expect(readServerVersionJson(jar)).toEqual({ id: "26.3", world_version: 5023 });
+    outer.deleteFile("META-INF/versions/26.3/server-26.3.jar");
+    outer.writeZip(jar);
+    expect(() => readServerVersionJson(jar)).toThrow(/one bundled server jar/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 it("preserves long bounds from commands JSON", () => {
   const tree = parseCommandTree('{"type":"root","children":{"value":{"type":"argument","parser":"brigadier:long","properties":{"min":9007199254740993,"max":9223372036854775807}}}}');

@@ -9,6 +9,7 @@ import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
 import { mappingNoticeFiles } from "./license-notices.ts";
+import { resolveJava } from "./java-runtime.ts";
 import { JavaWorld } from "./java-world.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 
@@ -57,15 +58,15 @@ export function convertOutput(input: string, output: string, flags: Record<strin
   let commands = flags.commands;
   if (!commands) {
     const selected = selectCommandGrammar(loadJavaGrammars(), { ...(dataVersion === undefined ? {} : { dataVersion }) });
-    if (!selected.ok) throw new Error(`対象ワールドの版別文法がありません（${selected.reason}）。npm run setup:grammars を実行してください`);
+    if (!selected.ok) throw new Error(`対象ワールドの版別文法がありません（${selected.reason}）。npm run setup:converter -- <ワールドの Java 版> を実行してください`);
     commands = selected.grammar.commandsPath;
   }
-  const java = flags.java ?? join(root, "servers", "jre", "bin", process.platform === "win32" ? "java.exe" : "java");
+  const java = resolveJava({ explicit: flags.java });
   const chunkerJar = flags.chunker ?? join(root, "servers", "tools", `chunker-cli-${config.chunker.version}.jar`);
   const blocks = flags.blocks ?? join(root, "servers", `reports-${config.java.version}`, "reports", "blocks.json");
   const mappings = flags.mappings ?? join(root, "servers", "mappings", "mappings.json");
   const licenses = mappingNoticeFiles(mappings).map(file => file.source);
-  for (const file of [java, chunkerJar, commands, blocks, mappings, ...licenses]) if (!existsSync(file)) throw new Error(`必要な資材がありません: ${file}。setup:servers / setup:mappings / setup:grammars を確認してください`);
+  for (const file of [chunkerJar, commands, blocks, mappings, ...licenses]) if (!existsSync(file)) throw new Error(`必要な資材がありません: ${file}。npm run setup:converter で用意してください`);
   const mappingData = JSON.parse(readFileSync(mappings, "utf8")) as MappingTables;
   if (mappingData.source.repository !== GEYSER_SOURCE.repository || mappingData.source.revision !== GEYSER_SOURCE.revision) throw new Error("CLIは承認済み固定Geyser対応表を使用してください");
   const work = mkdtempSync(join(dirname(target), ".je2be-output-"));

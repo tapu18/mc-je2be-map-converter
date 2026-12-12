@@ -59,7 +59,7 @@ npm run convert:world -- <Javaワールド> --out <出力.mcworld>   # ディレ
 ```
 
 - 入力ワールドは一時領域へコピーしてから変換し、原本は変更しない。既存の出力・レポートは上書きせずエラーにする
-- 必要な資材（JRE・Chunker・版別文法・blocks.json・固定Geyser対応表と表示）がなければエラーにする。`setup:servers`・`setup:mappings`・`setup:grammars` を実行する
+- 必要な資材（JRE・Chunker・版別文法・blocks.json・固定Geyser対応表と表示）がなければエラーにする。`setup:converter` で用意する（[setup.md](setup.md)）。検証環境では `setup:servers`・`setup:mappings`・`setup:grammars` でもよい
 - .mcworld はワールド直下（level.dat・db・behavior_packs・world_behavior_packs.json 等）をアーカイブの直下に置く
 - 許諾表示（`LICENSE.geyser.txt`・`NOTICE.geyser.txt`・`THIRD_PARTY_NOTICES.md`）をワールド直下と初期化パックに同梱する。`convertWorld()` が対応表を使うときに必ず置き（`packages/converter/src/license-notices.ts`）、CLI も直接呼び出しも同じになる
 - レポート（既定は `<出力>.report.json`）は常に `status: "partial"`、`clientVerification: "not-performed"`、`clearConfirmed: false` で、未対応・省略したコマンドの件数、行った処理（`processed`）と検査していない範囲（`limitations`）、警告コード付きの一覧（`warnings`）を載せる。`processed` と `limitations` は固定文ではなく、その変換で行った処理から作る

@@ -26,6 +26,7 @@ Java版（JE）の配布ワールドを統合版（BE）で遊べる形に変換
 ```sh
 npm install
 npm run setup:servers   # JRE 25、Java版サーバー、BDS、Chunker（地形変換器）を servers/ に取得し、データ生成のレポート（blocks.json など）を作る（EULA同意済みとして扱う。ユーザー承認済み）
+npm run setup:converter -- --accept-mojang-eula # 変換だけに必要な資材を用意する利用者向けの経路（BDS・Carpet なし。docs/setup.md）
 npm run setup:mappings  # 承認済み Geyser の固定ブロック・アイテム対応表を取得し、出典・MIT 表示と共に servers/mappings/ に生成する
 npm run setup:grammars  # 対象の安定版 JE の commands.json を別枠で生成する。特定の版だけなら -- 1.20.6 等を付ける
 npm run validate:commands -- <commands.jsonl> --datapack <ディレクトリまたはZIP> # --world <Javaワールド> で保存された有効パック構成も指定できる

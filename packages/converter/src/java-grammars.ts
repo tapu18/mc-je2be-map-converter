@@ -1,11 +1,13 @@
 // 旧 JE のコマンド文法を、固定サーバーから別枠で生成する（#58）。
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import AdmZip from "adm-zip";
 import { textFormatFor, type CommandGrammar, type CommandTreeNode } from "@je2be/core";
+import { bundledJava, resolveJava } from "./java-runtime.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 export const grammarRoot = join(root, "servers", "grammars");
@@ -40,6 +42,7 @@ export interface JavaGrammarSource {
 
 export interface JavaGrammarInstallation extends CommandGrammar {
   source: JavaGrammarSource;
+  /** 検証用サーバーを動かす JRE（setup:servers が置く）。変換とデータ生成の Java は resolveJava で決める */
   java: string;
   serverDirectory: string;
   commandsPath: string;
@@ -54,7 +57,7 @@ function installationFromDescriptor(descriptor: GrammarDescriptor, directory: st
   const { java: _java, serverDirectory: _serverDirectory, commandsPath: _commandsPath, ...metadata } = descriptor as JavaGrammarInstallation;
   return {
     ...metadata,
-    java: join(dirname(directory), "jre", "bin", "java"),
+    java: bundledJava(dirname(directory)),
     serverDirectory: join(directory, descriptor.version, "server"),
     commandsPath: join(directory, descriptor.version, "generated", "reports", "commands.json"),
   };
@@ -111,26 +114,38 @@ async function serverArchive(source: JavaGrammarSource): Promise<string> {
   return file;
 }
 
-/** サーバー配布物の version.json から値を取る。DataVersion を記憶や版の大小から補わない。 */
-function versionMetadata(jar: string, output: string): { id: string; dataVersion: number; packFormat: number; packMinor: number } {
-  const entries = execFileSync("unzip", ["-Z1", jar], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).split("\n");
-  const inner = entries.filter((name) => /^META-INF\/versions\/[^/]+\/[^/]+\.jar$/.test(name));
+/** サーバー配布物に内包された本体の version.json を読む。 */
+export function readServerVersionJson(jar: string): unknown {
+  const inner = new AdmZip(jar).getEntries().filter(entry => /^META-INF\/versions\/[^/]+\/[^/]+\.jar$/.test(entry.entryName));
   if (inner.length !== 1) throw new Error(`expected one bundled server jar: ${jar}`);
-  const temporary = join(output, "version-server.jar");
-  try {
-    writeFileSync(temporary, execFileSync("unzip", ["-p", jar, inner[0]!], { maxBuffer: 128 * 1024 * 1024 }));
-    const version = JSON.parse(execFileSync("unzip", ["-p", temporary, "version.json"], { encoding: "utf8" })) as {
-      id: string; world_version: number; pack_version: { data?: number; data_major?: number; data_minor?: number };
-    };
-    const format = version.pack_version.data ?? version.pack_version.data_major;
-    if (!Number.isSafeInteger(version.world_version) || !Number.isSafeInteger(format)) throw new Error("invalid server version metadata");
-    return { id: version.id, dataVersion: version.world_version, packFormat: format!, packMinor: version.pack_version.data_minor ?? 0 };
-  } finally { rmSync(temporary, { force: true }); }
+  const version = new AdmZip(inner[0]!.getData()).getEntry("version.json");
+  if (!version) throw new Error(`version.json missing in server jar: ${jar}`);
+  return JSON.parse(version.getData().toString("utf8"));
 }
 
-export async function setupJavaGrammar(source: JavaGrammarSource): Promise<JavaGrammarInstallation> {
+/** サーバー配布物の version.json から値を取る。DataVersion を記憶や版の大小から補わない。 */
+function versionMetadata(jar: string): { id: string; dataVersion: number; packFormat: number; packMinor: number } {
+  const version = readServerVersionJson(jar) as {
+    id: string; world_version: number; pack_version: { data?: number; data_major?: number; data_minor?: number };
+  };
+  const format = version.pack_version.data ?? version.pack_version.data_major;
+  if (!Number.isSafeInteger(version.world_version) || !Number.isSafeInteger(format)) throw new Error("invalid server version metadata");
+  return { id: version.id, dataVersion: version.world_version, packFormat: format!, packMinor: version.pack_version.data_minor ?? 0 };
+}
+
+/** Minecraft EULA への同意を表す環境変数。開発・検証用のスクリプトとテストは自分で設定する（所有者が承認済み）。 */
+export const MOJANG_EULA_VARIABLE = "JE2BE_ACCEPT_MOJANG_EULA";
+export const mojangEulaAccepted = (env: Record<string, string | undefined> = process.env): boolean => env[MOJANG_EULA_VARIABLE] === "1";
+
+export interface SetupJavaGrammarOptions {
+  /** 利用者が Minecraft EULA に同意した。省略時は環境変数 JE2BE_ACCEPT_MOJANG_EULA=1 を見る */
+  acceptMojangEula?: boolean;
+  /** データ生成に使う Java。省略時は resolveJava で探す */
+  java?: string;
+}
+
+export async function setupJavaGrammar(source: JavaGrammarSource, options: SetupJavaGrammarOptions = {}): Promise<JavaGrammarInstallation> {
   assertSource(source);
-  const archive = await serverArchive(source);
   const output = join(grammarRoot, source.version);
   const serverDirectory = join(output, "server");
   const descriptor = join(output, "grammar.json");
@@ -147,22 +162,26 @@ export async function setupJavaGrammar(source: JavaGrammarSource): Promise<JavaG
       return previous;
     }
   }
+  if (!(options.acceptMojangEula ?? mojangEulaAccepted())) {
+    throw new Error(`Java ${source.version}: server.jar の取得には Minecraft EULA（https://aka.ms/MinecraftEULA）への同意が必要です。同意する場合は --accept-mojang-eula か ${MOJANG_EULA_VARIABLE}=1 を指定してください`);
+  }
+  const java = options.java ?? resolveJava();
+  const archive = await serverArchive(source);
   mkdirSync(serverDirectory, { recursive: true });
   copyFileSync(archive, join(serverDirectory, "server.jar"));
   writeFileSync(join(serverDirectory, "eula.txt"), "eula=true\n");
-  const metadata = versionMetadata(archive, output);
+  const metadata = versionMetadata(archive);
   if (metadata.id !== source.version) throw new Error(`expected Java ${source.version}, got ${metadata.id}`);
   if (source.version === fixed.java.version && metadata.dataVersion !== fixedJavaDataVersion) {
     throw new Error(`expected DataVersion ${fixedJavaDataVersion}, got ${metadata.dataVersion}`);
   }
-  const java = join(root, "servers", "jre", "bin", "java");
   execFileSync(java, ["-Xmx1G", "-DbundlerMainClass=net.minecraft.data.Main", "-jar", "server.jar", "--reports", "--output", generated], {
     cwd: serverDirectory, stdio: "pipe", timeout: 180_000, maxBuffer: 16 * 1024 * 1024,
   });
   const installation: JavaGrammarInstallation = {
     version: source.version, dataVersion: metadata.dataVersion, packFormat: metadata.packFormat,
     textFormat: textFormatFor(metadata.dataVersion), packMinor: metadata.packMinor,
-    source, java, serverDirectory, commandsPath, commandsSha256: sha256(readFileSync(commandsPath)),
+    source, java: bundledJava(dirname(grammarRoot)), serverDirectory, commandsPath, commandsSha256: sha256(readFileSync(commandsPath)),
   };
   writeFileSync(descriptor, JSON.stringify(descriptorFromInstallation(installation), null, 2) + "\n");
   return installation;

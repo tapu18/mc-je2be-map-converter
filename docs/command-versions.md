@@ -14,7 +14,7 @@ npm run setup:grammars -- 1.20.6 1.21.4
 
 取得元と SHA-1 は `tools/java-grammars.json`、現行版は `tools/servers.json` に固定する。
 アーカイブは `JE2BE_GRAMMAR_CACHE` または `~/.cache/je2be-grammars` へ保存し、取得後も
-キャッシュ利用時も SHA-1 を照合する。実行には `setup:servers` が用意する JRE を使う。
+キャッシュ利用時も SHA-1 を照合する。実行する Java は [setup.md](setup.md#java-の選び方) の順に選ぶ（`setup:servers` が用意する JRE があればそれを使う）。
 出力は git 管理外の `servers/grammars/<版>/`：
 
 - `server/`: 当該版のサーバーと、実機検証専用のワールド・ログ
@@ -83,8 +83,8 @@ JSON テキストの `show_item` は、文字列と真偽値の型を保持で�
 ## ワールドのコマンド書き換え（#72）
 
 `convertWorld` の `rewrite` オプションはワールドの DataVersion を使って文法を選ぶ。
-固定版（現在は26.3）の文法は `setup:servers` が生成する。旧版を変換する場合は、あらかじめ
-`npm run setup:grammars -- <対象版>` でその版の文法とブロックの既定状態を生成する。
+変換だけなら [`setup:converter`](setup.md) が固定版（現在は26.3）と指定した旧版の文法・ブロックの既定状態を生成する。
+検証環境では `npm run setup:grammars -- <対象版>` で生成する。
 対象の文法がない場合は、各コマンドブロックを `unsupported` としてレポートに残す。
 ブロック・アイテム・サウンド・パーティクルの BE 対応には固定 Geyser 表を使う。
 

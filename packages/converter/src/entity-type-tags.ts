@@ -37,7 +37,9 @@ export function collectEntityTypeTags(
   const servers = dirname(grammarRoot);
   const version = fixed ? fixedJavaVersion : grammar?.version;
   if (!version) return undefined;
-  const jar = fixed ? join(servers, `java-${version}`, "server.jar") : join(grammar!.serverDirectory, "server.jar");
+  // setup:converter は検証用の servers/java-<版> を作らず、文法と一緒に置いた同じ版の server.jar だけを用意する（#731）。
+  const testServer = join(servers, `java-${version}`, "server.jar");
+  const jar = grammar?.version === version && !(fixed && existsSync(testServer)) ? join(grammar.serverDirectory, "server.jar") : testServer;
   const registry = fixed ? join(servers, `reports-${version}`, "reports", "registries.json") : join(dirname(grammar!.commandsPath), "registries.json");
   if (!existsSync(jar) || !existsSync(registry)) {
     diagnostics.push({pack: "vanilla", path: "", reason: "entity type tags unavailable", error: `Java ${version}: server.jar or registries.json missing`});

@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:servers": "npm run build:pack && vitest run --config vitest.servers.config.ts",
     "setup:servers": "node tools/setup-servers.ts",
+    "setup:converter": "node tools/setup-converter.ts",
     "setup:mappings": "node tools/setup-mappings.ts",
     "setup:grammars": "node tools/setup-grammars.ts",
     "validate:commands": "node tools/validate-commands.ts",

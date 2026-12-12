@@ -10,6 +10,8 @@ export default defineConfig({
     fileParallelism: false,
     // テストの打ち切り後に残ったサーバーとロックを回収する（#716）
     setupFiles: ["packages/bridge/src/vitest-server-cleanup.ts"],
+    // 開発・検証用の自動同意（所有者が承認済み、CLAUDE.md）。利用者向けの setup:converter は明示の同意を求める（#731）
+    env: { JE2BE_ACCEPT_MOJANG_EULA: "1" },
     testTimeout: 300_000,
     hookTimeout: 300_000,
     retry: retryReport ? 1 : 0,
