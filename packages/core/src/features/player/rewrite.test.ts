@@ -15,7 +15,11 @@ const ctx = {
   parser: new CommandParser(tree, {version: "26.3", textFormat: "snbt"}),
   mappings: new MappingLookup({schemaVersion: 1, source: {repository: "test", revision: "test", javaVersion: "26.3", bedrockVersion: "test", sha256: {}}, blocks: [], items: [
     {javaId: "minecraft:diamond_sword", bedrockId: "minecraft:diamond_sword"},
+    {javaId: "minecraft:white_wool", bedrockId: "minecraft:wool", data: 0},
     {javaId: "minecraft:red_wool", bedrockId: "minecraft:wool", data: 14},
+    {javaId: "minecraft:birch_planks", bedrockId: "minecraft:birch_planks", data: 2},
+    {javaId: "minecraft:arrow", bedrockId: "minecraft:arrow"},
+    {javaId: "minecraft:spectral_arrow", bedrockId: "minecraft:arrow"},
   ]}),
   blockDefaults: () => undefined,
 };
@@ -31,11 +35,13 @@ it("preserves rewritten selectors while moving the experience amount before its 
 it("clears all durability values unless the item mapping specifies a data variant", () => {
   expect(rw("clear @a[distance=..3] diamond_sword 2")).toMatchObject({command: "clear @a[r=3] minecraft:diamond_sword -1 2"});
   expect(rw("clear @s red_wool")).toMatchObject({command: "clear @s minecraft:wool 14 -1"});
+  expect(rw("clear @s birch_planks")).toMatchObject({command: "clear @s minecraft:birch_planks -1 -1"});
+  expect(rw("clear @s arrow")).toMatchObject({command: "clear @s minecraft:arrow 0 -1"});
   expect(rw("clear @s diamond_sword 0")).toMatchObject({command: "clear @s minecraft:diamond_sword -1 0"});
 });
 
 it("diagnoses component, wildcard, tag and missing-item predicates", () => {
-  for (const item of ["diamond_sword[damage=1]", "*", "#minecraft:logs", "unknown"]) {
+  for (const item of ["diamond_sword[damage=1]", "*", "#minecraft:logs", "unknown", "spectral_arrow"]) {
     expect(rw(`clear @s ${item}`)).toMatchObject({status: "unsupported"});
   }
 });

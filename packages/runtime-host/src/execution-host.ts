@@ -21,9 +21,9 @@ import { sortBySpawnOrder } from "./spawn-order.ts";
 // コアの ExecutionHost を Script API で組み立てる（#634 で host.ts から分割）。
 
 export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
-  const items = entityItems(options.itemIds ?? []);
-  const executeItem = itemCommands(options.itemIds ?? [], id => world.getDimension(bedrockDimension(id)));
   const itemIds = new Map(options.itemIds ?? []);
+  const items = entityItems(itemIds);
+  const executeItem = itemCommands(itemIds, id => world.getDimension(bedrockDimension(id)));
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
   // Rows per Bedrock ID with their states as arrays. BDS runs scripts in an interpreter, where
   // destructuring and Object.entries on every row cost about as much as the block read itself (#676).
@@ -101,7 +101,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     summonEntity: (dimension, position, initial) => {
       const result = attempt(() => {
-        // An item without an unambiguous Bedrock ID is left out; before #671 the whole equipment was dropped.
+        // Use the same reversible type IDs as item commands and entity NBT.
         const equipment = (initial.state.equipment ?? []).flatMap(item => {
           const type = itemIds.get(item.type);
           if (!type) console.warn("[je2be] summon equipment." + item.slot + ": no unambiguous Bedrock item mapping for " + item.type);

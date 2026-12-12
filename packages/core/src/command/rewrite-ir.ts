@@ -506,13 +506,13 @@ const COMMANDS: Record<string, CommandHandler> = {
     const count = arg(nodes, "count");
     if (item?.value?.kind !== "item") return;
     if (item.value.components.length) return ed.unsupported("コンポーネント付きの give にはランタイムが必要");
-    const m = ctx.mappings.item(item.value.id);
-    if (m.status !== "mapped") return ed.unsupported(`BE に対応のないアイテム ${item.value.id}`);
+    const target = ctx.mappings.commandItem(item.value.id);
+    if (!target) return ed.unsupported(`BE のコマンドで区別できる対応がないアイテム ${item.value.id}`);
     const n = count?.value?.kind === "number" ? count.value.value : 1;
-    const data = m.target.data ?? 0;
+    const data = target.data ?? 0;
     // BE は give <対象> <アイテム> [数] [データ値]。ID が同じでデータ値がなければ元のまま
-    if (m.target.bedrockId === item.value.id && !data) return;
-    ed.replace(item.start, count?.end ?? item.end, `${m.target.bedrockId}${data || count ? ` ${n}` : ""}${data ? ` ${data}` : ""}`);
+    if (target.bedrockId === item.value.id && !data) return;
+    ed.replace(item.start, count?.end ?? item.end, `${target.bedrockId}${data || count ? ` ${n}` : ""}${data ? ` ${data}` : ""}`);
   },
 };
 COMMANDS["xp"] = COMMANDS["experience"]!;

@@ -55,9 +55,9 @@ function item(raw: unknown, mappings?: MappingLookup): ItemTest {
       if (typeof value !== "string" || !/^(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+$/.test(value)) throw Error("unsupported item ID or tag");
       const id = value.includes(":") ? value : "minecraft:" + value;
       if (!mappings) return id;
-      const mapped = mappings.item(id);
-      if (mapped.status !== "mapped" || mapped.target.data || mapped.sharedBy !== 1) throw Error(`inexact item mapping ${id}`);
-      return mapped.target.bedrockId;
+      const target = mappings.scriptItem(id);
+      if (!target) throw Error(`inexact item mapping ${id}`);
+      return target;
     });
   }
   if (o.count !== undefined) result.count = bounds(o.count);

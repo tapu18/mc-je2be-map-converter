@@ -59,8 +59,7 @@ function clearSlots(player: Entity): Slot[] {
   return slots;
 }
 
-export function itemCommands(mappings: readonly (readonly [string, string])[], dimension: (id: string) => Dimension) {
-  const ids = new Map(mappings);
+export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: string) => Dimension) {
   const mapped = (id: string) => ids.get(id) ?? unsupported("no unambiguous Bedrock item mapping for " + id);
 
   function slots(target: ItemTarget): Slot[][] {

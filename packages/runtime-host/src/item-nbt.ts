@@ -87,9 +87,9 @@ function emptySlot(entity: Entity, slot: string): boolean {
   return !!entity.runCommand(`replaceitem entity @s ${slot} 0 keep air`).successCount;
 }
 
-export function entityItems(mappings: readonly (readonly [string, string])[]) {
-  const toBedrock = new Map(mappings);
-  const toJava = new Map(mappings.map(([java, bedrock]) => [bedrock, java]));
+export function entityItems(toBedrock: ReadonlyMap<string, string>) {
+  // The generated table has at most one Java row per Bedrock type.
+  const toJava = new Map(Array.from(toBedrock, ([java, bedrock]) => [bedrock, java]));
   const bedrockId = (id: string) => toBedrock.get(id.includes(":") ? id : "minecraft:" + id)
     ?? unsupported("no unambiguous Bedrock item mapping for " + id);
 

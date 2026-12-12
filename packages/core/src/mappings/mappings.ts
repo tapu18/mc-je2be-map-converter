@@ -24,11 +24,17 @@ export interface ItemMapping {
   data?: number;
 }
 
-/** ItemStack exposes the type ID but cannot distinguish Bedrock auxiliary variants. */
+/**
+ * Reversible Java ↔ Bedrock IDs for ItemStack. A unique target already includes
+ * the flattened variant in its ID (#701). For a shared target, only the
+ * canonical zero-data Java ID may round-trip through the exposed type ID.
+ */
 export function scriptItemMappings(items: readonly ItemMapping[]): [string, string][] {
   const targets = new Map<string, number>();
   for (const {bedrockId} of items) targets.set(bedrockId, (targets.get(bedrockId) ?? 0) + 1);
-  return items.filter(item => !item.data && targets.get(item.bedrockId) === 1).map(item => [item.javaId, item.bedrockId]);
+  return items.filter(({javaId, bedrockId, data}) =>
+    targets.get(bedrockId) === 1 || javaId === bedrockId && !data
+  ).map(({javaId, bedrockId}) => [javaId, bedrockId]);
 }
 
 export interface MappingTables {
@@ -81,7 +87,7 @@ export class MappingLookup {
   private blockTargets = new Map<string, number>();
   private items = new Map<string, ItemMapping>();
   private scriptItems: ReadonlyMap<string, string>;
-  private itemTargets = new Map<string, number>();
+  private itemTargets = new Map<string, Map<number, number>>();
   private sounds: ReadonlyMap<string, string>;
   private particles: ReadonlyMap<string, string>;
 
@@ -112,13 +118,29 @@ export class MappingLookup {
     for (const row of tables.items) {
       if (this.items.has(row.javaId)) throw new Error(`duplicate Java item: ${row.javaId}`);
       this.items.set(row.javaId, row);
-      const key = JSON.stringify([row.bedrockId, row.data ?? 0]);
-      this.itemTargets.set(key, (this.itemTargets.get(key) ?? 0) + 1);
+      const variants = this.itemTargets.get(row.bedrockId) ?? new Map<number, number>();
+      const data = row.data ?? 0;
+      variants.set(data, (variants.get(data) ?? 0) + 1);
+      this.itemTargets.set(row.bedrockId, variants);
     }
   }
 
   scriptItem(id: string): string | undefined {
     return this.scriptItems.get(id);
+  }
+
+  /** Native give/clear can also address a distinct auxiliary variant such as a colored bed. */
+  commandItem(id: string): ItemMapping | undefined {
+    const mapped = this.item(id);
+    if (mapped.status !== "mapped") return;
+    const {target, sharedBy} = mapped;
+    const bedrockId = this.scriptItem(id);
+    if (bedrockId) {
+      // Clear uses data=0 on a colliding canonical ID and a wildcard on other flattened IDs.
+      const sharedType = sharedBy > 1 || this.itemTargets.get(bedrockId)!.size > 1;
+      return {javaId: id, bedrockId, ...(sharedType && {data: 0})};
+    }
+    return sharedBy === 1 ? target : undefined;
   }
 
   blockReadMappings(): BlockReadMappings {
@@ -207,6 +229,6 @@ export class MappingLookup {
   item(id: string): ItemMappingResult {
     const row = this.items.get(id);
     if (!row) return { status: "unknown-item" };
-    return { status: "mapped", target: row, sharedBy: this.itemTargets.get(JSON.stringify([row.bedrockId, row.data ?? 0]))!, verification: "unverified" };
+    return { status: "mapped", target: row, sharedBy: this.itemTargets.get(row.bedrockId)!.get(row.data ?? 0)!, verification: "unverified" };
   }
 }

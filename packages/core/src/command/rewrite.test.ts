@@ -165,7 +165,14 @@ const tables: MappingTables = {
       })),
     ),
   ],
-  items: [{ javaId: "minecraft:stone", bedrockId: "minecraft:stone" }, { javaId: "minecraft:white_wool", bedrockId: "minecraft:wool", data: 0 }, { javaId: "minecraft:red_wool", bedrockId: "minecraft:wool", data: 14 }],
+  items: [
+    { javaId: "minecraft:stone", bedrockId: "minecraft:stone" },
+    { javaId: "minecraft:white_wool", bedrockId: "minecraft:wool", data: 0 },
+    { javaId: "minecraft:red_wool", bedrockId: "minecraft:wool", data: 14 },
+    { javaId: "minecraft:red_concrete", bedrockId: "minecraft:red_concrete", data: 14 },
+    { javaId: "minecraft:stick", bedrockId: "minecraft:stick" },
+    { javaId: "minecraft:debug_stick", bedrockId: "minecraft:stick" },
+  ],
 };
 
 describe("command sign text", () => {
@@ -291,6 +298,11 @@ describe("command rewrite", () => {
     expect(rw("execute in minecraft:the_nether run kill @s")).toMatchObject({ command: "execute in nether run kill @s" });
     expect(rw("give @a minecraft:red_wool 3")).toMatchObject({ command: "give @a minecraft:wool 3 14" });
     expect(rw("give @a minecraft:white_wool")).toMatchObject({ command: "give @a minecraft:wool" });
+    expect(rw("give @a minecraft:red_concrete 2")).toMatchObject({ command: "give @a minecraft:red_concrete 2" });
+    expect(rw("give @a minecraft:stick")).toMatchObject({ status: "unchanged" });
+    expect(rw("give @a minecraft:debug_stick")).toMatchObject({
+      status: "unsupported", issues: [{message: expect.stringContaining("minecraft:debug_stick")}],
+    });
     expect(rw("give @a stone 2")).toMatchObject({ status: "unchanged", command: "give @a stone 2" });
     expect(rw("scoreboard objectives add t dummy {\"text\":\"Time\"}")).toMatchObject({ command: 'scoreboard objectives add t dummy "Time"' });
     expect(rw('scoreboard objectives add t dummy {"text":"Time","color":"red"}')).toMatchObject({ command: "scoreboard objectives add t dummy", issues: [{ severity: "warning" }] });
