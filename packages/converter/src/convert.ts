@@ -21,7 +21,6 @@ import { collectSavedForceload, type SavedForceloadReport } from "./saved-forcel
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
-import { fileURLToPath } from "node:url";
 
 /** 初期化パックが使う @minecraft/server の安定版。runtime-host の依存と揃える。 */
 export const SCRIPT_API_VERSION = "2.11.0";
@@ -31,6 +30,7 @@ export const DEFAULT_CHUNKER_FORMAT = "BEDROCK_R26_60";
 export const INIT_PROPERTY = "je2be:initialized";
 /** 初期化を終えたときにコンテンツログへ出す印 */
 export const INIT_LOG_MARK = "[je2be] initialized";
+export const RUNTIME_HOST_BUNDLE = new URL("../../runtime-host/pack/scripts/main.js", import.meta.url);
 
 export interface ConvertOptions {
   /** java コマンドのパス（Chunker を動かす） */
@@ -103,15 +103,13 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const itemIds = scriptItemMappings(items);
-  const scriptsDir = fileURLToPath(new URL("../../runtime-host/pack/scripts/", import.meta.url));
-  const files = ["main.js"];
   const scriptData = initPackDataModule({
     objectives: objectives.map(objectiveEntry), entities: sorted, nativeCommands, chains, itemIds,
     lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}),
     ...(savedForceload.length && {savedForceload}),
     ...(modelIds.length && {displayModels: modelIds}),
   });
-  const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + scriptData;
+  const script = readFileSync(RUNTIME_HOST_BUNDLE, "utf8") + scriptData;
   const uuid = stableUuid(`pack:${script}:${datapackData}:${storageData}` + (dependency ? `:${dependency.uuid}` : ""));
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
@@ -150,7 +148,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     mkdirSync(structures, { recursive: true });
     for (const [name, bytes] of lecterns.assets) writeFileSync(join(structures, `${name}.mcstructure`), bytes);
   }
-  for (const file of files) cpSync(join(scriptsDir, file), join(dir, "scripts", file));
+  cpSync(RUNTIME_HOST_BUNDLE, join(dir, "scripts", "main.js"));
   if (itemIds.length || blockStates || macroBlocks) cpSync(new URL("../../../THIRD_PARTY_NOTICES.md", import.meta.url), join(dir, "THIRD_PARTY_NOTICES.md"));
   writeFileSync(join(dir, "scripts", "data.js"), scriptData);
   writeFileSync(join(dir, "scripts", "datapacks.js"), `export const datapacks = ${datapackData || '{"schemaVersion":1,"packs":[]}'};\n`);

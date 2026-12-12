@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { fileURLToPath } from "node:url";
 import { selectCommandGrammar, type MappingTables } from "@je2be/core";
 import { writeWorldZip } from "./zip.ts";
-import { convertWorld } from "./convert.ts";
+import { convertWorld, RUNTIME_HOST_BUNDLE } from "./convert.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
@@ -48,6 +48,9 @@ export function convertOutput(input: string, output: string, flags: Record<strin
   const { source, target, reportPath, markdownPath } = checkedOutputPaths(input, output, flags.report);
   // level.dat を読む前に、入力ワールド内のシンボリックリンク・特殊ファイルを辿らずに拒否する（#626）。
   assertPlainWorldTree(source);
+  if (!existsSync(RUNTIME_HOST_BUNDLE)) {
+    throw new Error("ランタイムが未ビルドです（packages/runtime-host/pack/scripts/main.js）。リポジトリのルートで npm run build:runtime-host を実行してください");
+  }
   const config = JSON.parse(readFileSync(join(root, "tools", "servers.json"), "utf8")) as { java: { version: string }; chunker: { version: string } };
   const dataVersion = new JavaWorld(source).dataVersion();
   let commands = flags.commands;
@@ -56,7 +59,7 @@ export function convertOutput(input: string, output: string, flags: Record<strin
     if (!selected.ok) throw new Error(`対象ワールドの版別文法がありません（${selected.reason}）。npm run setup:grammars を実行してください`);
     commands = selected.grammar.commandsPath;
   }
-  const java = flags.java ?? join(root, "servers", "jre", "bin", "java");
+  const java = flags.java ?? join(root, "servers", "jre", "bin", process.platform === "win32" ? "java.exe" : "java");
   const chunkerJar = flags.chunker ?? join(root, "servers", "tools", `chunker-cli-${config.chunker.version}.jar`);
   const blocks = flags.blocks ?? join(root, "servers", `reports-${config.java.version}`, "reports", "blocks.json");
   const mappings = flags.mappings ?? join(root, "servers", "mappings", "mappings.json");
