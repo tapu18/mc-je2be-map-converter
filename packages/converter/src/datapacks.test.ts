@@ -339,15 +339,19 @@ it("reports unsupported advancement conditions and unresolved predicate referenc
       tick: {trigger: "minecraft:tick", conditions: {player: [{condition: "minecraft:reference", name: "probe:missing"}]}},
       damage: {trigger: "minecraft:player_hurt_entity", conditions: {damage: {dealt: {min: 2}}}},
       component: {trigger: "minecraft:using_item", conditions: {item: {components: {"minecraft:damage": 1}}}},
+      custom: {trigger: "minecraft:using_item", conditions: {item: {predicates: {"minecraft:custom_data": {id: "key"}}}}},
       manual: {trigger: "minecraft:impossible"},
     }}));
     const result = collectDatapacks(world);
     const errors = result.report.diagnostics.filter(d => d.reason === "advancement trigger unsupported");
     expect(errors.map(d => d.error)).toEqual(expect.arrayContaining([
-      "tick: missing predicate probe:missing", "damage: unsupported field damage", "component: unsupported field components",
+      "tick: missing predicate probe:missing", "damage: unsupported field damage", "component: unsupported component minecraft:damage",
     ]));
     expect(errors).toHaveLength(3);
-    expect(result.packs[0]!.advancements!["probe:events"]!.criteria).toHaveLength(4);
+    expect(result.packs[0]!.advancements!["probe:events"]!.criteria).toHaveLength(5);
+    const components = result.report.diagnostics.filter(d => d.reason === "advancement item components approximated");
+    expect(components.map(d => d.error)).toEqual([expect.stringMatching(/^custom: /)]);
+    expect(classifyReason("datapack", components[0]!.reason)?.code).toBe("DP_ADVANCEMENT_ITEM_COMPONENTS");
     expect(classifyReason("datapack", errors[0]!.reason)?.code).toBe("DP_ADVANCEMENT_TRIGGER");
   } finally { rmSync(world, {recursive: true, force: true}); }
 });

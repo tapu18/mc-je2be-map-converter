@@ -3,22 +3,26 @@ import type { CommandIR } from "../../command/parser.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import { defaultExecutionContext, scoreHolder, type RuntimeEntity } from "../../runtime/context.ts";
 import { predicateProblems, readPredicate, type Predicate } from "../../runtime/predicates.ts";
+import { matchesItem, readItemTest, type EquippedItem, type ItemTest } from "../../runtime/item-predicate.ts";
+import { bounds, inBounds, keys, object, type Bounds } from "../../runtime/predicate-json.ts";
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 
 /** Triggers the runtime grants naturally. The compatibility ledger reads this list. */
-export const runtimeTriggers = ["tick", "using_item", "inventory_changed", "location", "consume_item", "player_interacted_with_entity", "player_hurt_entity"] as const;
+export const runtimeTriggers = ["tick", "using_item", "inventory_changed", "location", "consume_item", "player_interacted_with_entity", "player_hurt_entity", "player_killed_entity", "entity_hurt_player"] as const;
 export type Trigger = typeof runtimeTriggers[number];
-type Bounds = number | {min?: number; max?: number};
-type ItemTest = {items?: string[]; count?: Bounds};
-export type AdvancementTrigger = {trigger: Trigger; player?: Predicate; entity?: Predicate; item?: ItemTest;
+export type AdvancementTrigger = {trigger: Trigger; player?: Predicate; entity?: Predicate;
+  /** The entity that caused the damage, and the one that dealt it (a projectile). */
+  source?: Predicate; direct?: Predicate; item?: ItemTest;
   items?: ItemTest[]; slots?: Partial<Record<"occupied" | "empty" | "full", Bounds>>} | {reason: string};
-export type TriggerItem = {id: string; count: number; max: number};
+export type TriggerItem = {id: string; count: number; max: number; components?: NonNullable<EquippedItem["components"]>};
 export interface AdvancementEvent {
   trigger: Trigger;
   player: RuntimeEntity;
   item?: TriggerItem;
   inventory?: readonly (TriggerItem | undefined)[];
   entity?: RuntimeEntity;
+  source?: RuntimeEntity;
+  direct?: RuntimeEntity;
 }
 // Native consumables with a matching Bedrock completion event. Shared by conversion and the host.
 const consumableItems = new Set([
@@ -35,35 +39,10 @@ export function isConsumableItem(id: string): boolean {
   return consumableItems.has(id);
 }
 
-const object = (v: unknown): Record<string, unknown> => {
-  if (!v || typeof v !== "object" || Array.isArray(v)) throw Error("expected object");
-  return v as Record<string, unknown>;
-};
-const keys = (v: Record<string, unknown>, allowed: string[]) => {
-  for (const key of Object.keys(v)) if (!allowed.includes(key)) throw Error(`unsupported field ${key}`);
-};
-function bounds(v: unknown): Bounds {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  const o = object(v); keys(o, ["min", "max"]);
-  if (Object.values(o).some(v => typeof v !== "number" || !Number.isFinite(v))) throw Error("invalid bounds");
-  return o as Exclude<Bounds, number>;
-}
-const matches = (n: number, b: Bounds) => typeof b === "number" ? n === b : (b.min === undefined || n >= b.min) && (b.max === undefined || n <= b.max);
-function item(raw: unknown, mappings?: MappingLookup): ItemTest {
-  const o = object(raw); keys(o, ["items", "count"]);
-  const result: ItemTest = {};
-  if (o.items !== undefined) {
-    result.items = (Array.isArray(o.items) ? o.items : [o.items]).map(value => {
-      if (typeof value !== "string" || !/^(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+$/.test(value)) throw Error("unsupported item ID or tag");
-      const id = value.includes(":") ? value : "minecraft:" + value;
-      if (!mappings) return id;
-      const target = mappings.scriptItem(id);
-      if (!target) throw Error(`inexact item mapping ${id}`);
-      return target;
-    });
-  }
-  if (o.count !== undefined) result.count = bounds(o.count);
-  return result;
+/** Event stacks carry Bedrock item IDs. */
+function item(raw: unknown, mappings: MappingLookup | undefined, sourceVersion: string): ItemTest {
+  const test = readItemTest(raw, mappings, sourceVersion);
+  return test.items && mappings ? {...test, items: test.items.map(id => mappings.scriptItem(id)!)} : test;
 }
 /** Unsupported criteria stay available to manual grant, but never grant naturally. */
 export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, sourceVersion = "26.3"): AdvancementTrigger | undefined {
@@ -77,6 +56,7 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
     const fields: Record<Trigger, string[]> = {
       tick: [], location: ["location"], using_item: ["item"], consume_item: ["item"],
       inventory_changed: ["items", "slots"], player_interacted_with_entity: ["item", "entity"], player_hurt_entity: ["entity"],
+      player_killed_entity: ["entity", "killing_blow"], entity_hurt_player: ["damage"],
     };
     keys(c, ["player", ...fields[trigger]]);
     const result: Exclude<AdvancementTrigger, {reason: string}> = {trigger};
@@ -95,6 +75,14 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
       checkTypes(p);
       return p;
     };
+    const damageSource = (raw: unknown): void => {
+      const o = object(raw); keys(o, ["source_entity", "direct_entity"], "damage source field");
+      if (o.source_entity !== undefined) {
+        const source = entity(o.source_entity);
+        result.source = result.source ? {kind: "all", terms: [result.source, source]} : source;
+      }
+      if (o.direct_entity !== undefined) result.direct = entity(o.direct_entity);
+    };
     if (c.player !== undefined) result.player = entity(c.player);
     if (c.location !== undefined) {
       const p = readPredicate({condition: "minecraft:location_check", predicate: c.location}, mappings, sourceVersion);
@@ -103,10 +91,16 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
       result.player = {kind: "all", terms: [...(result.player ? [result.player] : []), p]};
     }
     if (c.entity !== undefined) result.entity = entity(c.entity);
-    if (c.item !== undefined) result.item = item(c.item, mappings);
+    if (c.damage !== undefined) {
+      const damage = object(c.damage); keys(damage, ["source_entity", "type"], "damage field");
+      if (damage.source_entity !== undefined) result.source = entity(damage.source_entity);
+      if (damage.type !== undefined) damageSource(damage.type);
+    }
+    if (c.killing_blow !== undefined) damageSource(c.killing_blow);
+    if (c.item !== undefined) result.item = item(c.item, mappings, sourceVersion);
     if (c.items !== undefined) {
       if (!Array.isArray(c.items)) throw Error("expected items array");
-      result.items = c.items.map(v => item(v, mappings));
+      result.items = c.items.map(v => item(v, mappings, sourceVersion));
     }
     if (c.slots !== undefined) {
       const slots = object(c.slots); keys(slots, ["occupied", "empty", "full"]);
@@ -120,23 +114,24 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
     return result;
   } catch (e) { return {reason: e instanceof Error ? e.message : String(e)}; }
 }
-const matchItem = (p: ItemTest, stack?: TriggerItem) => !!stack && (!p.items || p.items.includes(stack.id)) && (p.count === undefined || matches(stack.count, p.count));
+const matchItem = (p: ItemTest, stack?: TriggerItem) => !!stack && matchesItem(p, stack) === true;
 
 /** A generator lets rewards/revokes run between criteria, as with Java listeners. */
 export function* advancementGrants(state: RuntimeState, event: AdvancementEvent): Generator<{ir: CommandIR; context: ReturnType<typeof defaultExecutionContext>}> {
   const {player} = event;
   const context = {...defaultExecutionContext(), executor: player.id, position: player.position, rotation: player.rotation, dimension: player.dimension};
-  const test = (p: Predicate, entity = player) => state.predicates.evaluateValue(p, context, state.host, entity) === true;
+  const test = (p: Predicate | undefined, entity: RuntimeEntity | undefined) => !p || !!entity && state.predicates.evaluateValue(p, context, state.host, entity) === true;
   for (const [id, definition] of state.advancements.definitions) for (const [criterion, p] of Object.entries(definition.triggers ?? {})) {
     if ("reason" in p || p.trigger !== event.trigger || state.advancements.matches(scoreHolder(player), {[id]: true})
       || state.advancements.matches(scoreHolder(player), {[id]: {[criterion]: true}})) continue;
-    if (p.player && !test(p.player) || p.entity && (!event.entity || !test(p.entity, event.entity)) || p.item && !matchItem(p.item, event.item)) continue;
+    if (!test(p.player, player) || !test(p.entity, event.entity) || !test(p.source, event.source) || !test(p.direct, event.direct)
+      || p.item && !matchItem(p.item, event.item)) continue;
     if (p.items || p.slots) {
       const inventory = event.inventory;
       if (!inventory) continue;
       const occupied = inventory.filter((s): s is TriggerItem => !!s);
       const slots = {occupied: occupied.length, empty: inventory.length - occupied.length, full: occupied.filter(s => s.count >= s.max).length};
-      if (Object.entries(p.slots ?? {}).some(([k, b]) => !matches(slots[k as keyof typeof slots], b))) continue;
+      if (Object.entries(p.slots ?? {}).some(([k, b]) => !inBounds(slots[k as keyof typeof slots], b))) continue;
       if (p.items?.length === 1 ? !matchItem(p.items[0]!, event.item) : p.items?.some(p => !occupied.some(s => matchItem(p, s)))) continue;
     }
     const source = `advancement grant @s only ${id} ${criterion}`;

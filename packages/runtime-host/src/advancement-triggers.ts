@@ -1,14 +1,49 @@
 import { recordInteraction } from "./interaction.ts";
-import { system, world, EquipmentSlot, type Entity, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
+import { system, world, EquipmentSlot, type Entity, type EntityDamageSource, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
 import { advancementGrants, isConsumableItem, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
+import { predicateComponents } from "./item-nbt.ts";
 
 function entity(e: Entity): RuntimeEntity {
   const {x, y, z} = e.location, rotation = e.getRotation();
   return {id: e.id, ...(e.typeId === "minecraft:player" && {name: (e as Player).name}), type: javaEntityType(e.typeId),
     tags: e.getTags(), position: [x, y, z], rotation: [rotation.y, rotation.x], dimension: dimensionId(e.dimension.id), eyeHeight: 1.62};
 }
-const item = (s?: ItemStack): TriggerItem | undefined => s ? {id: s.typeId, count: s.amount, max: s.maxAmount} : undefined;
+/** Components are read only when a criterion tests them: an inventory change passes every slot. */
+const item = (s?: ItemStack): TriggerItem | undefined => s ? {id: s.typeId, count: s.amount, max: s.maxAmount, get components() { return predicateComponents(s); }} : undefined;
+
+/** A Java player keeps the credit for a kill for 100 ticks after the last hit, whatever deals the final damage. */
+const creditTicks = 100;
+const credits = new Map<string, {player: Player; tick: number}>();
+function creditHit(victim: Entity, player: Player): void {
+  credits.delete(victim.id);
+  credits.set(victim.id, {player, tick: system.currentTick});
+  // Insertion order is hit order.
+  for (const [id, {tick}] of credits) {
+    if (system.currentTick - tick <= creditTicks) break;
+    credits.delete(id);
+  }
+}
+function creditedPlayer(victim: Entity, attacker: Entity | undefined): Player | undefined {
+  const credit = credits.get(victim.id);
+  credits.delete(victim.id);
+  if (attacker?.typeId === "minecraft:player") return attacker as Player;
+  return credit && credit.player.isValid && system.currentTick - credit.tick <= creditTicks ? credit.player : undefined;
+}
+
+/** A projectile is gone when the after events of its hit arrive, so it is read in the before event (#667). */
+const hits = new Map<string, {projectile: RuntimeEntity; owner: Entity | undefined; tick: number}>();
+/** Who caused the damage. BDS names a snowball itself as the attacker; Java names its owner. */
+function attackerOf({damagingEntity, damagingProjectile}: EntityDamageSource): Entity | undefined {
+  const attacker = damagingProjectile && damagingEntity?.id === damagingProjectile.id
+    ? hits.get(damagingProjectile.id)?.owner : damagingEntity;
+  return attacker?.isValid ? attacker : undefined;
+}
+function damage(source: EntityDamageSource): Pick<AdvancementEvent, "source" | "direct"> {
+  const attacker = attackerOf(source), projectile = source.damagingProjectile;
+  const direct = !projectile ? attacker && entity(attacker) : hits.get(projectile.id)?.projectile;
+  return {...(attacker && {source: entity(attacker)}), ...(direct && {direct})};
+}
 
 /** Use the same command path as manual grants, including immediate reward context and score projection. */
 export function dispatchAdvancement(runtime: RuntimeSession, event: AdvancementEvent): void {
@@ -51,7 +86,12 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
   const stop = (e: {source: Player}) => { using.delete(e.source.id); };
   world.afterEvents.itemStopUse.subscribe(stop);
   world.afterEvents.itemReleaseUse.subscribe(stop);
-  world.afterEvents.entityDie.subscribe(e => { using.delete(e.deadEntity.id); });
+  world.afterEvents.entityDie.subscribe(e => {
+    using.delete(e.deadEntity.id);
+    const player = creditedPlayer(e.deadEntity, attackerOf(e.damageSource));
+    // Projectiles also die, and are gone by now.
+    if (player && e.deadEntity.isValid && player.id !== e.deadEntity.id) safe(r => dispatchAdvancement(r, {trigger: "player_killed_entity", player: entity(player), entity: entity(e.deadEntity), ...damage(e.damageSource)}));
+  });
   world.afterEvents.itemCompleteUse.subscribe(e => {
     using.delete(e.source.id);
     // itemCompleteUse also fires for charging items such as crossbows.
@@ -60,9 +100,19 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
     }
   });
   world.afterEvents.playerInteractWithEntity.subscribe(e => safe(r => dispatchEntityInteraction(r, e.player, e.target, e.beforeItemStack)));
+  world.beforeEvents.entityHurt.subscribe(({damageSource: {damagingProjectile: projectile}}) => {
+    if (!projectile?.isValid) return;
+    for (const [id, {tick}] of hits) if (tick < system.currentTick - 1) hits.delete(id);
+    hits.set(projectile.id, {projectile: entity(projectile), owner: projectile.getComponent("minecraft:projectile")?.owner, tick: system.currentTick});
+  });
   world.afterEvents.entityHurt.subscribe(e => {
-    const source = e.damageSource.damagingEntity;
-    if (source?.typeId === "minecraft:player") safe(r => dispatchAdvancement(r, {trigger: "player_hurt_entity", player: entity(source), entity: entity(e.hurtEntity)}));
+    if (!e.hurtEntity.isValid) return;
+    const source = attackerOf(e.damageSource);
+    if (source?.typeId === "minecraft:player") {
+      creditHit(e.hurtEntity, source as Player);
+      safe(r => dispatchAdvancement(r, {trigger: "player_hurt_entity", player: entity(source), entity: entity(e.hurtEntity)}));
+    }
+    if (e.hurtEntity.typeId === "minecraft:player") safe(r => dispatchAdvancement(r, {trigger: "entity_hurt_player", player: entity(e.hurtEntity), ...damage(e.damageSource)}));
   });
   world.afterEvents.playerLeave.subscribe(e => { using.delete(e.playerId); ages.delete(e.playerId); });
   // Rewind the batch from the live inventory, then replay all payloads. A live slot read alone loses

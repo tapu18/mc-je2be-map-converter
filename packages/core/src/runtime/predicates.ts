@@ -1,7 +1,6 @@
 import type { CommandIR } from "../command/parser.ts";
 import type { BedrockBlockState, MappingLookup } from "../mappings/mappings.ts";
 import { findEntity, scoreHolder, type ExecutionContext, type ExecutionHost, type Position, type RuntimeEntity } from "./context.ts";
-import { isEarlierJavaRelease } from "../command/java-release.ts";
 import { parseSnbt } from "../command/snbt.ts";
 import { unsupportedSelectorNbt, matchesEntityNbt } from "../features/entity_nbt/selector.ts";
 import { nbt, type NbtCompound } from "../nbt/nbt.ts";
@@ -132,7 +131,7 @@ export function readPredicate(raw: unknown, mappings?: MappingLookup, sourceVers
           if (Object.values(flags).some(v => typeof v !== "boolean")) throw Error("expected boolean flags");
           properties.flags = flags as Record<string, boolean>;
         }
-        if (e.equipment !== undefined) properties.equipment = within("equipment", () => readEquipmentTest(e.equipment, mappings, isEarlierJavaRelease(sourceVersion, "1.20.5")));
+        if (e.equipment !== undefined) properties.equipment = within("equipment", () => readEquipmentTest(e.equipment, mappings, sourceVersion));
         if (e.effects !== undefined) properties.effects = within("effects", () => effects(e.effects));
         if (e.nbt !== undefined) {
           if (typeof e.nbt !== "string") throw Error("expected SNBT");
