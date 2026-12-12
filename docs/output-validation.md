@@ -63,6 +63,7 @@ npm run convert:world -- <Javaワールド> --out <出力.mcworld>   # ディレ
 - .mcworld はワールド直下（level.dat・db・behavior_packs・world_behavior_packs.json 等）をアーカイブの直下に置く
 - 許諾表示（`LICENSE.geyser.txt`・`NOTICE.geyser.txt`・`THIRD_PARTY_NOTICES.md`）をワールド直下と初期化パックに同梱する。`convertWorld()` が対応表を使うときに必ず置き（`packages/converter/src/license-notices.ts`）、CLI も直接呼び出しも同じになる
 - レポート（既定は `<出力>.report.json`）は常に `status: "partial"`、`clientVerification: "not-performed"`、`clearConfirmed: false` で、未対応・省略したコマンドの件数、行った処理（`processed`）と検査していない範囲（`limitations`）、警告コード付きの一覧（`warnings`）を載せる。`processed` と `limitations` は固定文ではなく、その変換で行った処理から作る
+- 標準出力には結果の要約を JSON で出す。データパックの診断は件数と理由ごとの内訳（`datapacks.diagnostics` の `total` と `reasons`）だけで、全件はレポートにある（#784）
 - 作者が読む Markdown（`<出力>.report.md`。`--report x.json` を指定したときは `x.md`）を JSON と並べて出す。概要（入力の DataVersion、変換器のコミット、検査した範囲・していない範囲、要対応・注意・情報の件数）と、「どこが・何が・なぜ・対処・コード」の詳細を載せる。形式と警告コードは [design.md 5.11](design.md#511-変換レポート)
 
 自動検査は `packages/bridge/src/convert-cli.servers.test.ts`。自作の検証ワールドをCLIで変換し、原本が変わらないこと、上書きを拒否すること、アーカイブの構成、
