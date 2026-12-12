@@ -152,7 +152,7 @@ export function writeDisplayPack(worldDir: string, catalog: ReturnType<typeof co
   const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")).header.uuid as string : undefined;
   writeFileSync(manifestPath, JSON.stringify({
     format_version: 2,
-    header: {name: "je2be displays", description: "Generated item and block display models", uuid, version, min_engine_version: [1, 26, 60]},
+    header: {name: "Silkport displays", description: "Generated item and block display models", uuid, version, min_engine_version: [1, 26, 60]},
     modules: [{type: "resources", uuid: stableUuid(`resources:${uuid}`), version}],
   }));
   registerWorldPack(worldDir, "resource", {pack_id: uuid, version}, previous);

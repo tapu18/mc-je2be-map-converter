@@ -134,7 +134,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     JSON.stringify(
       {
         format_version: 2,
-        header: { name: "je2be init", description: "Java ワールドのエンティティとスコアを復元する（je2be が生成）", uuid, version, min_engine_version: [1, 26, 60] },
+        header: { name: "Silkport init", description: "Java ワールドのエンティティとスコアを復元する（Silkport が生成）", uuid, version, min_engine_version: [1, 26, 60] },
         modules: [
           { type: "script", language: "javascript", uuid: stableUuid(`module:${script}:${datapackData}:${storageData}`), version, entry: "scripts/main.js" },
           { type: "data", uuid: stableUuid(`entities:${uuid}`), version },
