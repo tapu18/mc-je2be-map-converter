@@ -249,7 +249,7 @@
     "functions": {
       "probe:prepare": [
         "item replace entity @e[type=armor_stand,tag=gear] weapon.mainhand with warped_fungus_on_a_stick[custom_model_data={strings:[\"4\"],floats:[2f]},damage=10]",
-        "item replace entity @e[type=armor_stand,tag=gear] weapon.offhand with stick 1",
+        "item replace entity @e[type=armor_stand,tag=gear] weapon.offhand with arrow 1",
         "item replace entity @e[type=armor_stand,tag=gear] armor.head with diamond_helmet"
       ],
       "probe:run": [

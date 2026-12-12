@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { readPredicate } from "@je2be/core";
+import { predicatesLegacyItems } from "./predicates-legacy-items.ts";
 import { loadScenarios, readGolden } from "./load.ts";
 import { runJava } from "./run.ts";
 
@@ -35,4 +36,15 @@ it("matches legacy predicate conditions, references and arrays on Java 1.21.4 ag
     packMinor: g.packMinor, functionDirectory: g.source.functionDirectory,
   });
   expect(java.state).toEqual(readGolden(scenario)!.state);
+});
+
+it("matches Java 1.20.4's equipment item nbt against the compiled predicates (#582)", async () => {
+  const source = javaGrammarSources().find(s => s.version === "1.20.4")!;
+  const g = await setupJavaGrammar(source);
+  const {scenario, expected} = predicatesLegacyItems();
+  const java = await runJava(scenario, {
+    runtime: {java: g.java, serverDirectory: g.serverDirectory}, packFormat: g.packFormat,
+    packMinor: g.packMinor, functionDirectory: g.source.functionDirectory,
+  });
+  expect(java.state.scores!.r).toEqual(expected);
 });

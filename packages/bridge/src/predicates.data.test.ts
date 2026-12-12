@@ -55,6 +55,6 @@ it("matches Java's equipment, effects and entity_scores predicates (#582)", () =
 it("matches Java's custom_model_data and damage equipment predicates (#582)", () => {
   runProbes("datapack/predicate-item-components", [probe("stand", "armor_stand", "gear")], {stand: {
     mainhand: item("warped_fungus_on_a_stick", 1, '{"minecraft:custom_model_data":{strings:["4"],floats:[2f]},"minecraft:damage":10}'),
-    offhand: item("stick"), head: {...item("diamond_helmet"), components: nbt.compound({"minecraft:damage": nbt.int(0)})},
+    offhand: item("arrow"), head: {...item("diamond_helmet"), components: nbt.compound({"minecraft:damage": nbt.int(0)})},
   }}, {});
 });
