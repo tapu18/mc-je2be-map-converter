@@ -76,6 +76,8 @@ export interface Scenario {
   description: string;
   /** 初期化。読み込み範囲（0..63）の中で行う */
   setup: string[];
+  /** Java の setup の直後に読み込み完了を待つチャンク。座標はブロック座標で指定する */
+  javaWaitForChunks?: { dimension: string; pos: Vec3 }[];
   /** Java は Carpet、BE は GameTest の試験プレイヤーを setup 前に生成する */
   players?: string[];
   /** Java の setup の後にワールドに追加して reload する */
