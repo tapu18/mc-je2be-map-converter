@@ -23,9 +23,9 @@ async function withServer<T>(run: (start: () => Promise<BedrockServer>) => Promi
     "test:load": ["scoreboard players add #loads clock 1", "scoreboard players operation #restored clock = #tick clock"].map(ir),
     "test:tick": ["scoreboard players add #tick clock 1"].map(ir),
   };
-  writeInitPack(dir, [{objective: "clock", scores: [{participant: "#tick", score: 0}]}], [], JSON.stringify({schemaVersion: 1, packs: [{
+  writeInitPack(dir, [{objective: "clock", scores: [{participant: "#tick", score: 0}]}], [], {schemaVersion: 1, packs: [{
     functions, tags: {"minecraft:load": {values: ["test:load"]}, "minecraft:tick": {values: ["test:tick"]}},
-  }]}));
+  }]});
   const pack = join(dir, "behavior_packs", "je2be_init");
   addRuntimeProbe(pack);
   try { return await run(() => BedrockServer.start({behaviorPacks: [pack], tickingArea: false})); }

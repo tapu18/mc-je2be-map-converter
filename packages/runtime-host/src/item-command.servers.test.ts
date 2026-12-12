@@ -101,7 +101,7 @@ it("matches Java give, item replace with/from, and custom_data selection and cle
   const folder = mkdtempSync(join(paths.servers, "item-command-"));
   try {
     writeInitPack(folder, [{objective: "probe", scores: scoreNames.map(participant => ({participant, score: 0}))}], [],
-      JSON.stringify({schemaVersion: 1, packs: converted.packs}), "[]", converted.nativeCommands, {}, mappings.items);
+      {schemaVersion: 1, packs: converted.packs}, "[]", converted.nativeCommands, {}, mappings.items);
     const pack = join(folder, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

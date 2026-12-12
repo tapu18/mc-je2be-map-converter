@@ -1,6 +1,12 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { CommandParser, nbt, serializeCommandIR, serializeStorage, interactionSizeEvent, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import * as core from "@je2be/core";
 import { interactionDefinition } from "./interaction-pack.ts";
+
+vi.mock("@je2be/core", async (original) => {
+  const actual = await original<typeof import("@je2be/core")>();
+  return { ...actual, deserializeCommandIR: vi.fn(actual.deserializeCommandIR) };
+});
 
 const arg = (parser: string, children?: Record<string, CommandTreeNode>): CommandTreeNode =>
   ({type: "argument", parser, ...(children ? {children} : {executable: true})});
@@ -67,4 +73,21 @@ it("combines a single changed axis with the known values of the other axis", () 
     [0.5, 0.5], [0.5, 4], [1, 1], [1, 4], [2, 3], [2, 4],
     [2.5, 0.5], [2.5, 1], [2.5, 3], [2.5, 4], [2.5, 6], [6, 4], [6, 6],
   ]);
+});
+
+it("decodes only the lines that can size an interaction, in data packs and in nested click commands", () => {
+  const lines = [
+    ...Array.from({length: 500}, (_, i) => ir(`data merge storage a:b {n:${i},width:3f}`)),
+    ...Array.from({length: 500}, (_, i) => ir(`summon block_display ~ ~ ~ {n:${i},width:3f}`)),
+  ];
+  const sizing = [ir("summon interaction ~ ~ ~ {width:2f,height:3f}"), ir("data merge entity @s {height:4f}")];
+  // A click choice keeps its own serialized IR inside the outer line, so its quotes are escaped.
+  const text = {kind: "text" as const, format: "snbt" as const, value: nbt.string("x"),
+    clicks: {chat: "tellraw @s {}", choices: [{label: "x", permission: "operator" as const, command: ir("summon interaction ~ ~ ~ {width:5f,height:6f}")}]}};
+  const click = serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: {source: "tellraw @s x", context: [],
+    command: {name: "tellraw", nodes: [{kind: "argument", name: "message", parser: "minecraft:component", start: 11, end: 12, value: text}]}}});
+  const decode = vi.mocked(core.deserializeCommandIR).mockClear();
+  const datapacks = {schemaVersion: 1, packs: [{name: "big", functions: {"a:many": lines, "a:few": [...sizing, click]}, tags: {}}]};
+  expect(sizes(interactionDefinition({placed: [], commands: [{}, datapacks]}))).toEqual([[1, 1], [1, 4], [2, 3], [2, 4], [5, 4], [5, 6]]);
+  expect(decode.mock.calls.map(([line]) => line)).toEqual([...sizing, click, text.clicks.choices[0]!.command]);
 });

@@ -89,7 +89,7 @@ it("matches Java client choices, trigger consumption, OP checks and current play
 
   const dir = mkdtempSync(join(paths.servers, "click-forms-"));
   try {
-    writeInitPack(dir, [], [], JSON.stringify({schemaVersion: 1, packs: converted!.packs}), "[]", converted!.nativeCommands);
+    writeInitPack(dir, [], [], {schemaVersion: 1, packs: converted!.packs}, "[]", converted!.nativeCommands);
     const pack = join(dir, "behavior_packs/je2be_init");
     const manifestPath = join(pack, "manifest.json"), manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     manifest.dependencies.push({module_name: "@minecraft/server-gametest", version: "1.0.0-beta"});

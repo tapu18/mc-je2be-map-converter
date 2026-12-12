@@ -51,7 +51,7 @@ it("passes a delegated command's BE success to later conditional blocks of a def
       // The converter empties and disables the physical chain blocks of a runtime chain.
       for (const z of [2, 3]) blocks.push(commandBlock({pos: [x, 0, z], kind: "chain", command: "", facing: 3, conditional: true}));
     }
-    writeInitPack(dir, [{objective: "points", scores: []}], [], "", "[]", [], chains);
+    writeInitPack(dir, [{objective: "points", scores: []}], [], undefined, "[]", [], chains);
     const pack = join(dir, "behavior_packs", "je2be_init");
     const structures = join(pack, "structures", "je2be");
     mkdirSync(structures, {recursive: true});

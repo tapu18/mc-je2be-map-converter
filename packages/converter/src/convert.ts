@@ -1,5 +1,6 @@
 import { displayModelProperty, displayTypes } from "@je2be/core";
 import { interactionDefinition } from "./interaction-pack.ts";
+import { visitSerializedCommands } from "./serialized-commands.ts";
 import { LecternStructures } from "./lectern-structures.ts";
 // Java ワールドを BE ワールドに変換する（#61、design.md 4章・5.10）。
 // 地形・ブロック・コマンドブロック・額縁・絵画は Chunker に任せ、スコアとほかの対応エンティティは、
@@ -98,16 +99,35 @@ export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[]
   return { objectives, skipped };
 }
 
-/** 保存済みの trigger の目的変数と、命令の文字列の中で trigger として追加される目的変数 */
-export function triggerObjectives(objectives: readonly ObjectiveScores[], sources: readonly string[]): string[] {
+/** 行頭か `execute ... run`・`return run` の後ろにある、trigger の目的変数の追加。文章の中の同じ文字列は拾わない */
+const rawTriggerObjective = /^\s*\/?(?:(?:execute .*?|return) run )*scoreboard objectives add (\S+) trigger(?:\s|$)/;
+
+/** 保存済みの trigger の目的変数と、解析済みの命令（runtime）・命令の原文（sources）が trigger として追加する目的変数 */
+export function triggerObjectives(objectives: readonly ObjectiveScores[], runtime: unknown, sources: readonly string[] = []): string[] {
   const names = new Set(objectives.filter(o => o.criterion === "trigger").map(o => o.objective));
-  for (const source of sources) for (const match of source.matchAll(/scoreboard objectives add ([0-9A-Za-z_.+-]+) trigger\b/g)) names.add(match[1]!);
+  visitSerializedCommands(runtime, serialized => serialized.includes("objectives") && serialized.includes("trigger"), ({ name, nodes }, macro) => {
+    if (name !== "scoreboard" || nodes[0]?.name !== "objectives" || nodes[1]?.name !== "add") return;
+    const text = (argument: string) => {
+      const node = nodes.find(node => node.kind === "argument" && node.name === argument);
+      // マクロの穴には仮の値が入っている。実際の名前は変換時に分からない。
+      if (!node || macro?.arguments.some(slot => slot.start === node.start)) return undefined;
+      const value = node.value;
+      return value && "value" in value && typeof value.value === "string" ? value.value : undefined;
+    };
+    const objective = text("objective");
+    if (objective && text("criteria") === "trigger") names.add(objective);
+  });
+  for (const source of sources) {
+    const match = rawTriggerObjective.exec(source);
+    if (match) names.add(match[1]!);
+  }
   return [...names].sort();
 }
 
 /** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = []): DisplayCommandWarning[] {
-  const {catalog, warnings} = collectDisplayModels(entities, chains, datapackData ? JSON.parse(datapackData) as Datapacks : undefined);
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapacks?: Datapacks, storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = []): DisplayCommandWarning[] {
+  const {catalog, warnings} = collectDisplayModels(entities, chains, datapacks);
+  const datapackData = datapacks ? JSON.stringify(datapacks) : "";
   const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog);
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
@@ -119,13 +139,13 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     ...(modelIds.length && {displayModels: modelIds}),
   });
   const script = readFileSync(RUNTIME_HOST_BUNDLE, "utf8") + scriptData;
-  const uuid = stableUuid(`pack:${script}:${datapackData}:${storageData}` + (dependency ? `:${dependency.uuid}` : ""));
+  const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, dependency ? `:${dependency.uuid}` : "");
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "entities"), {recursive: true});
   cpSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), join(dir, "entities", "marker.json"));
   cpSync(new URL("../../runtime-host/pack/entities/armor_stand.json", import.meta.url), join(dir, "entities", "armor_stand.json"));
-  writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition({placed: entities.map(e => e.interactionNbt), commands: [chains, datapackData]})));
+  writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition({placed: entities.map(e => e.interactionNbt), commands: [chains, datapacks]})));
   for (const kind of displayTypes) {
     const definition = JSON.parse(readFileSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), "utf8"));
     const description = definition["minecraft:entity"].description;
@@ -143,7 +163,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
         format_version: 2,
         header: { name: "Silkport init", description: "Java ワールドのエンティティとスコアを復元する（Silkport が生成）", uuid, version, min_engine_version: [1, 26, 60] },
         modules: [
-          { type: "script", language: "javascript", uuid: stableUuid(`module:${script}:${datapackData}:${storageData}`), version, entry: "scripts/main.js" },
+          { type: "script", language: "javascript", uuid: stableUuid("module:", script, ":", datapackData, ":", storageData), version, entry: "scripts/main.js" },
           { type: "data", uuid: stableUuid(`entities:${uuid}`), version },
         ],
         dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: "2.0.0" }, ...(dependency ? [dependency] : [])],
@@ -258,11 +278,11 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
     const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
     const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-    const displayCommands = writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas);
+    const displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas);
     // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
     if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);
     configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));
-    const triggers = triggerObjectives(objectives, [JSON.stringify(datapackData), ...(commands?.commandBlocks.map(block => block.java) ?? [])]);
+    const triggers = triggerObjectives(objectives, [runtimeChains, datapackData], commands?.commandBlocks.map(block => block.java));
     return {
       ...(gameRules && { gameRules }),
       ...(initial.difficultyLock && { difficultyLock: initial.difficultyLock }),

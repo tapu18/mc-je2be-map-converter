@@ -32,7 +32,7 @@ it("keeps running load and tick functions past lines without a BE command, warni
       "minecraft:load": {values: ["test:load"]},
       "minecraft:tick": {values: ["test:tick"]},
     }}]};
-    writeInitPack(dir, [{objective: "clock", scores: [{participant: "#after", score: 0}]}], [], JSON.stringify(datapacks));
+    writeInitPack(dir, [{objective: "clock", scores: [{participant: "#after", score: 0}]}], [], datapacks);
 
     const bds = await BedrockServer.start({behaviorPacks: [join(dir, "behavior_packs", "je2be_init")], tickingArea: false});
     try {

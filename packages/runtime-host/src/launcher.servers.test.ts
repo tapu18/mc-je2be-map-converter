@@ -35,9 +35,9 @@ it("passes command block context to the runtime and reports synchronous success 
       if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
       return serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: toCommandIR(source, parsed.nodes)});
     })]));
-    writeInitPack(dir, [{objective: "points", scores: []}], [], JSON.stringify({
+    writeInitPack(dir, [{objective: "points", scores: []}], [], {
       schemaVersion: 1, packs: [{name: "launcher", functions, tags: {}}],
-    }), "[]", [["say delegated", "scoreboard players set delegated points 1"]]);
+    }, "[]", [["say delegated", "scoreboard players set delegated points 1"]]);
     const pack = join(dir, "behavior_packs", "je2be_init");
     const structures = join(pack, "structures", "je2be");
     mkdirSync(structures, {recursive: true});

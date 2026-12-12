@@ -24,7 +24,7 @@ describe("initial storage", () => {
       expect(entry.chunks.length).toBeGreaterThan(1);
       expect(entry.chunks.every(chunk => Buffer.byteLength(chunk) <= 32767)).toBe(true);
       expect(deserializeStorage(entry.chunks.join(""))).toEqual(value);
-      writeInitPack(dir, [], [], "", JSON.stringify(result.storageEntries));
+      writeInitPack(dir, [], [], undefined, JSON.stringify(result.storageEntries));
       const script = readFileSync(join(dir, "behavior_packs/je2be_init/scripts/storage.js"), "utf8");
       expect(JSON.parse(script.slice("export const storage = ".length, -2))).toEqual(result.storageEntries);
     } finally { rmSync(dir, {recursive: true, force: true}); }

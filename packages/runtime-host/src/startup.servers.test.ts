@@ -39,7 +39,7 @@ it("restores committed scores and storage before load and runs tick before sched
       "minecraft:tick": {values: ["test:tick"]},
     }}]};
     writeInitPack(dir, [{objective: "clock", scores: ["#tick", "#loads", "#ordered"].map(participant => ({participant, score: 0}))}],
-      [], JSON.stringify(datapacks));
+      [], datapacks);
 
     let bds = await BedrockServer.start({behaviorPacks: [join(dir, "behavior_packs", "je2be_init")], tickingArea: false});
     try {

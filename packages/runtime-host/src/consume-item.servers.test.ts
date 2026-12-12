@@ -77,7 +77,7 @@ it("compares item-specific and wildcard consumption with Java and observes BDS c
 
   const dir = mkdtempSync(join(paths.servers, "consume-item-"));
   try {
-    writeInitPack(dir, objectives.map(objective => ({objective, scores: []})), [], JSON.stringify({schemaVersion: 1, packs: converted.packs}));
+    writeInitPack(dir, objectives.map(objective => ({objective, scores: []})), [], {schemaVersion: 1, packs: converted.packs});
     const init = join(dir, "behavior_packs", "je2be_init");
     const manifestPath = join(init, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

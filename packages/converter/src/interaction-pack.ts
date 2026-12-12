@@ -1,6 +1,11 @@
-import { deserializeCommandIR, deserializeStorage, interactionSizeEvent } from "@je2be/core";
+import { deserializeStorage, interactionSizeEvent } from "@je2be/core";
+import { visitSerializedCommands } from "./serialized-commands.ts";
 
 const interactionIds = new Set(["interaction", "minecraft:interaction", "je2be:interaction"]);
+/** Necessary words of the commands read below: `summon interaction`, and `data ... entity` writing a width or height. */
+const maySizeInteraction = (serialized: string): boolean =>
+  serialized.includes("summon") && serialized.includes("interaction")
+  || serialized.includes("data") && serialized.includes("entity") && (serialized.includes("width") || serialized.includes("height"));
 
 /**
  * Collect the (width, height) pairs interactions can take: placed interaction NBT and literal `summon interaction`
@@ -24,8 +29,7 @@ export function interactionDefinition(input: {placed: (string | undefined)[]; co
     else if (width !== undefined) dynamicWidths.add(width);
     else if (height !== undefined) dynamicHeights.add(height);
   }
-  function command(value: any) {
-    const name = value.command.name, nodes: any[] = value.command.nodes ?? [];
+  function command({name, nodes = []}: {name: string; nodes?: any[]}) {
     if (name === "summon") {
       const id = nodes.find(n => n.value?.kind === "resource")?.value.id;
       if (interactionIds.has(id)) addCompound(nodes.find(n => n.value?.kind === "nbt")?.value.value, true);
@@ -39,21 +43,9 @@ export function interactionDefinition(input: {placed: (string | undefined)[]; co
       } else if (!path?.length) addCompound(tag, false);
     }
   }
-  function visit(value: any): void {
-    if (typeof value === "string") {
-      if (!value.startsWith("{") && !value.startsWith("[")) return;
-      const decoded = deserializeCommandIR(value);
-      if (decoded.ok) { visit(decoded.document.ir); return; }
-      try { visit(JSON.parse(value)); } catch { /* Ordinary source text. */ }
-    } else if (Array.isArray(value)) value.forEach(visit);
-    else if (value && typeof value === "object" && !(value instanceof Map)) {
-      if (typeof value.command?.name === "string") command(value);
-      Object.values(value).forEach(visit);
-    }
-  }
   addPair(1, 1);
   for (const encoded of input.placed) if (encoded) addCompound(deserializeStorage(encoded), true);
-  visit(input.commands);
+  visitSerializedCommands(input.commands, maySizeInteraction, command);
   const widths = new Set([...pairs.values()].map(([w]) => w).concat([...dynamicWidths]));
   const heights = new Set([...pairs.values()].map(([, h]) => h).concat([...dynamicHeights]));
   for (const width of dynamicWidths) for (const height of heights) addPair(width, height);

@@ -1,12 +1,14 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { nbt, readBedrockLevelDat, writeBedrockLevelDat, writeNbt, type NbtTag } from "@je2be/core";
 import { collectWarnings, renderMarkdownReport } from "./convert-report.ts";
-import { configureOutputWorld, convertWorld, SCRIPT_API_VERSION, selectScores, writeInitPack } from "./convert.ts";
+import { configureOutputWorld, convertWorld, RUNTIME_HOST_BUNDLE, SCRIPT_API_VERSION, selectScores, writeInitPack } from "./convert.ts";
+import { stableUuid } from "./world-packs.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const dirs: string[] = [];
@@ -67,6 +69,23 @@ describe("初期化パック", () => {
     expect(refs[1]?.pack_id).toBe(manifest.header.uuid);
   });
 
+  it("UUID は材料を分けてハッシュしても、つないだ文字列のハッシュと同じになる（#784）", () => {
+    const joined = (seed: string) => {
+      const h = createHash("sha256").update(seed).digest("hex");
+      return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+    };
+    expect(stableUuid("pack:", "日本語😀", ":", "", ":[]")).toBe(joined("pack:日本語😀::[]"));
+    const w = tmp(), storage = '[{"id":"a:b","chunks":["値"]}]';
+    const datapacks = { schemaVersion: 1 as const, packs: [{ name: "パック", functions: {}, tags: { "a:t": { values: [] } } }] };
+    writeInitPack(w, [], [], datapacks, storage);
+    const pack = join(w, "behavior_packs/je2be_init");
+    const manifest = JSON.parse(readFileSync(join(pack, "manifest.json"), "utf8")) as { header: { uuid: string }; modules: { uuid: string }[] };
+    const seed = `${readFileSync(RUNTIME_HOST_BUNDLE, "utf8")}${readFileSync(join(pack, "scripts/data.js"), "utf8")}:${JSON.stringify(datapacks)}:${storage}`;
+    expect(manifest.header.uuid).toBe(joined(`pack:${seed}`));
+    expect(manifest.modules[0]!.uuid).toBe(joined(`module:${seed}`));
+    expect(readFileSync(join(pack, "scripts/datapacks.js"), "utf8")).toBe(`export const datapacks = ${JSON.stringify(datapacks)};\n`);
+  });
+
   it("生成した manifest が runtime-host と同じ安定版を要求する", () => {
     const world = tmp();
     writeInitPack(world, []);
@@ -113,6 +132,14 @@ describe("ワールド同梱のリソースパックと構造物（#669）", () 
     expect(report.generatedStructures).toEqual([{ namespace: "demo", directory: "generated/demo/structures", files: ["room.nbt"] }]);
     expect(codes).toEqual(["WORLD_RESOURCE_PACK", "WORLD_GENERATED_STRUCTURES"]);
     for (const code of codes) expect(markdown).toContain(`| ${code} |`);
+  });
+  it.skipIf(process.platform === "win32")("データパックの JSON 化は変換全体で1回だけ（#784）", () => {
+    const dir = tmp(), world = minimalJavaWorld(dir);
+    const stringify = vi.spyOn(JSON, "stringify");
+    try {
+      convert(dir, world);
+      expect(stringify.mock.calls.filter(([value]) => value && typeof value === "object" && "packs" in value && "schemaVersion" in value)).toHaveLength(1);
+    } finally { stringify.mockRestore(); }
   });
   it.skipIf(process.platform === "win32")("なければ警告もレポートの項目も出ない", () => {
     const dir = tmp();

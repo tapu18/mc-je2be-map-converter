@@ -45,7 +45,7 @@ it("matches Java's dropped item, negated and ground NBT selectors and kills in B
   const root = mkdtempSync(join(tmpdir(), "je2be-nbt-selector-"));
   try {
     const {items} = JSON.parse(readFileSync(paths.mappings, "utf8")) as MappingTables;
-    writeInitPack(root, [], [], "", "[]", [], {}, items);
+    writeInitPack(root, [], [], undefined, "[]", [], {}, items);
     const pack = join(root, "behavior_packs", "je2be_init");
     const main = join(pack, "scripts", "main.js");
     renameSync(main, join(pack, "scripts", "runtime.js"));

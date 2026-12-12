@@ -93,7 +93,7 @@ it("matches Java's combat triggers and item conditions in BDS (#667)", async () 
     ({trial, item, beside, ...(components && {components: serializeStorage(parseSnbt(components) as NbtCompound)})}));
   const dir = mkdtempSync(join(paths.servers, "advancement-conditions-"));
   try {
-    writeInitPack(dir, conditionNames.map(objective => ({objective, scores: []})), [], JSON.stringify({schemaVersion: 1, packs: converted.packs}), undefined, undefined, undefined, tables.items);
+    writeInitPack(dir, conditionNames.map(objective => ({objective, scores: []})), [], {schemaVersion: 1, packs: converted.packs}, undefined, undefined, undefined, tables.items);
     const pack = join(dir, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

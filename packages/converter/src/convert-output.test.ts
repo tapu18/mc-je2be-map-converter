@@ -209,3 +209,27 @@ it("入力ワールドは1回だけ作業コピーし、convertWorld には書�
   expect(readdirSync(dir).sort()).toEqual(before);
   expect(readFileSync(join(world, "datapacks", "pack", "pack.mcmeta"), "utf8")).toBe("{}");
 });
+
+it("標準出力用の結果は診断を理由ごとの件数にし、全件は JSON レポートに残す（#784）", () => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat());
+  const diagnostics = Array.from({ length: 5000 }, (_, i) => ({ pack: "big", path: `data/a/function/f${i}.mcfunction:1`,
+    reason: i % 5 ? "item command unsupported" : "runtime command unsupported", command: `unique command ${i}` }));
+  vi.mocked(convertWorld).mockImplementationOnce((_, out) => {
+    mkdirSync(out);
+    writeFileSync(join(out, "level.dat"), "bedrock");
+    return { scores: { objectives: 0, participants: 0, skipped: [] }, storage: { entries: 0, errors: [] }, entities: { scheduled: 0, skipped: [], fields: [] },
+      datapacks: { functions: 5000, omitted: ["recipe"], nativeLines: { delegated: 1, undelegated: 2 }, diagnostics } };
+  });
+  const result = convertOutput(world, join(dir, "converted"), assets(dir));
+  expect(result.datapacks).toEqual({ functions: 5000, omitted: ["recipe"], nativeLines: { delegated: 1, undelegated: 2 },
+    diagnostics: { total: 5000, reasons: { "runtime command unsupported": 1000, "item command unsupported": 4000 } } });
+  // cli.ts はこの値をそのまま標準出力に出す。
+  const stdout = JSON.stringify(result, null, 2);
+  expect(stdout).not.toContain("unique command");
+  expect(stdout.length).toBeLessThan(10_000);
+  const report = JSON.parse(readFileSync(result.report, "utf8")) as { schemaVersion: number; datapacks: unknown; warnings: unknown[] };
+  expect(report.schemaVersion).toBe(1);
+  expect(report.datapacks).toEqual({ functions: 5000, omitted: ["recipe"], nativeLines: { delegated: 1, undelegated: 2 }, diagnostics });
+  expect(report.warnings.length).toBeGreaterThanOrEqual(5000);
+});

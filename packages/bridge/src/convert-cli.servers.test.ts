@@ -35,13 +35,16 @@ it("converts through the CLI to a directory and importable archive without chang
   cpSync(join(paths.javaServer, "je2be-test"), source, { recursive: true });
   const before = digest(source);
   const cli = join(repoRoot, "packages/converter/src/cli.ts");
-  const invoke = (output: string) => JSON.parse(execFileSync(process.execPath, [cli, "convert", source, "--out", output], { encoding: "utf8", timeout: 600_000 })) as { status: string; report: string; markdown: string; clearConfirmed: boolean };
+  const invoke = (output: string) => JSON.parse(execFileSync(process.execPath, [cli, "convert", source, "--out", output], { encoding: "utf8", timeout: 600_000 })) as { status: string; report: string; markdown: string; clearConfirmed: boolean; datapacks: unknown };
   try {
     const directory = join(work, "directory");
     const dirResult = invoke(directory);
     expect(existsSync(join(directory, "level.dat"))).toBe(true);
     expect(existsSync(join(directory, "db"))).toBe(true);
     expect(dirResult).toMatchObject({ status: "partial", clearConfirmed: false });
+    // 標準出力の診断は件数だけ。全件は report のファイルにある（#784）。
+    expect(dirResult.datapacks).toMatchObject({ diagnostics: { total: 0, reasons: {} } });
+    expect(JSON.parse(readFileSync(dirResult.report, "utf8"))).toMatchObject({ datapacks: { diagnostics: [] } });
     const archive = join(work, "fixture.mcworld");
     const zipResult = invoke(archive);
     const names = execFileSync("unzip", ["-Z1", archive], { encoding: "utf8" }).split("\n");
