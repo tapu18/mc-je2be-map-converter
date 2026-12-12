@@ -1,9 +1,9 @@
 // BE のレバーは lever_direction によらず open_bit で電源を出す（#691）。
-// 固定版の Geyser 表は床・天井の東向き・南向きで open_bit を反転するため、条件と読み取りは open_bit を Java の powered に合わせる。
+// 固定版の Geyser 表は床・天井の東向き・南向きで open_bit を反転するため、open_bit を Java の powered に合わせる。
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { MappingLookup, type MappingTables } from "@je2be/core";
-import { leverPredicateRows } from "@je2be/converter";
+import type { MappingTables } from "@je2be/core";
+import { loadRewriteContext } from "@je2be/converter";
 import { BedrockServer } from "./bedrock.ts";
 import { waitBedrockTicks } from "./poc-kit.ts";
 import { rewriteResources } from "./rewrite-resources.ts";
@@ -16,8 +16,11 @@ const offsets: Record<string, [number, number, number]> = {
 
 let bds: BedrockServer;
 let tables: MappingTables;
+let mappings: ReturnType<typeof loadRewriteContext>["mappings"];
 beforeAll(async () => {
-  tables = JSON.parse(readFileSync((await rewriteResources()).mappingsJson, "utf8")) as MappingTables;
+  const resources = await rewriteResources();
+  tables = JSON.parse(readFileSync(resources.mappingsJson, "utf8")) as MappingTables;
+  mappings = loadRewriteContext(resources, "snbt").mappings;
   bds = await BedrockServer.start();
 }, 600_000);
 afterAll(async () => { await bds?.stop(); });
@@ -56,7 +59,6 @@ it("powers a lamp exactly when open_bit is set, and reads Java powered from open
   console.log(`BE lever lamps: ${JSON.stringify(lit)}`);
   expect(lit).toEqual(Object.fromEntries(Object.keys(lit).map(key => [key, key.endsWith("open_bit=true")])));
 
-  const mappings = new MappingLookup(tables, { predicateBlocks: leverPredicateRows(tables.blocks) });
   for (const [states, , java] of mappings.blockReadMappings()["minecraft:lever"]!) expect(java.powered).toBe(String(states.open_bit));
   for (const powered of ["true", "false"]) {
     expect(mappings.blockPredicate("minecraft:lever", { powered })).toMatchObject({ status: "mapped", target: { states: { open_bit: powered === "true" } } });

@@ -10,7 +10,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
-import { terrainCommandMappings } from "./chunker-block-mappings.ts";
+import { terrainCommandMappings, writeChunkerBlockMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
@@ -215,6 +215,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
   const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities);
   const work = !opts.ownedInput && (opts.rewrite || hasEntitiesToRemove) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
+  let mappingsWork: string | undefined;
   try {
     let input = javaDir;
     let commands: CommandRewriteReport | undefined;
@@ -233,7 +234,13 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
         signClicks = prepared.signClicks;
       }
     }
-    execFileSync(opts.java, ["-jar", opts.chunkerJar, "-i", input, "-f", format, "-o", outDir], {
+    const chunkerArgs = ["-jar", opts.chunkerJar, "-i", input, "-f", format, "-o", outDir];
+    if (format === DEFAULT_CHUNKER_FORMAT) {
+      const mappingFile = join(work ?? (mappingsWork = mkdtempSync(join(tmpdir(), "je2be-chunker-mappings-"))), "blocks.json");
+      writeChunkerBlockMappings(input, mappingFile);
+      chunkerArgs.push("-m", mappingFile);
+    }
+    execFileSync(opts.java, chunkerArgs, {
       stdio: "pipe",
       timeout: 600_000,
     });
@@ -257,5 +264,6 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     };
   } finally {
     if (work) rmSync(work, { recursive: true, force: true });
+    if (mappingsWork) rmSync(mappingsWork, { recursive: true, force: true });
   }
 }

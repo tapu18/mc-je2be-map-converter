@@ -43,6 +43,7 @@ import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGramma
 import { decompress, JavaWorld } from "./java-world.ts";
 import { compileRuntimeChain, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { inputGroups } from "./input-order.ts";
+import { commandMappings } from "./chunker-block-mappings.ts";
 import { accessesConflict, chainStateAccesses, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
 
 export interface RewriteResources {
@@ -61,7 +62,7 @@ export function loadRewriteContext(res: RewriteResources, textFormat: TextFormat
 }
 
 function loadRewriteMappings(res: RewriteResources): MappingLookup {
-  return new MappingLookup(JSON.parse(readFileSync(res.mappingsJson, "utf8")) as MappingTables);
+  return commandMappings(JSON.parse(readFileSync(res.mappingsJson, "utf8")) as MappingTables);
 }
 
 function rewriteContext(tree: CommandTreeNode, options: ParseOptions, mappings: MappingLookup, blocksJson: string): RewriteContext {
