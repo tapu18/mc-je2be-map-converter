@@ -416,7 +416,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
     : "チェーンどうし・関数どうしの状態の依存（実行順の前後関係）");
   if (c?.signs?.length) processed.push(`クリック命令のある看板 ${c.signs.length} 個を確認した（BE で登録 ${c.signs.filter(s => s.status === "registered").length}）`);
   notChecked.push("本・ストラクチャーなど、コマンドブロックと看板以外に書かれたコマンドやテキスト");
-  notChecked.push("リソースパック（移植していない）");
+  notChecked.push("入力の Java リソースパック（移植していない）");
   notChecked.push("ブロック・アイテムなど地形の変換結果（地形変換器 Chunker に任せている）");
   if (ctx.dataVersion !== ctx.mappingDataVersion) notChecked.push(`Java ${ctx.mappingJavaVersion} と異なる版のブロック・アイテムの差（ID の対応表は Java ${ctx.mappingJavaVersion} のもの）`);
   return { processed, notChecked };
