@@ -7,20 +7,23 @@ export class ServerProcess {
   readonly lines: string[] = [];
   private listeners = new Set<(line: string) => void>();
   private proc: ChildProcessWithoutNullStreams;
-  private log: WriteStream;
+  private log: WriteStream | undefined;
   readonly exited: Promise<number | null>;
 
-  constructor(cmd: string, args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv; logFile: string }) {
-    this.log = createWriteStream(opts.logFile);
+  constructor(cmd: string, args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv; logFile?: string; keepLine?: (line: string) => boolean }) {
+    if (opts.logFile) this.log = createWriteStream(opts.logFile);
     this.proc = spawn(cmd, args, { cwd: opts.cwd, env: { ...process.env, ...opts.env }, stdio: "pipe" });
     for (const stream of [this.proc.stdout, this.proc.stderr]) {
       createInterface({ input: stream }).on("line", (line) => {
-        this.log.write(line + "\n");
-        this.lines.push(line);
+        this.log?.write(line + "\n");
+        if (opts.keepLine?.(line) ?? true) this.lines.push(line);
         for (const l of this.listeners) l(line);
       });
     }
-    this.exited = new Promise((resolve) => this.proc.on("exit", (code) => { this.log.end(); resolve(code); }));
+    // close comes after the streams have drained, including markers emitted on the final tick.
+    this.proc.on("error", () => {});
+    this.proc.stdin.on("error", () => {});
+    this.exited = new Promise((resolve) => this.proc.on("close", (code) => { this.log?.end(); resolve(code); }));
   }
 
   onLine(fn: (line: string) => void): () => void {

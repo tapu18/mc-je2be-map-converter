@@ -135,6 +135,8 @@ export interface ExecutionHost {
    * Without it, the unsupported error stops the function, its callers and the tag.
    */
   unsupportedLine?(error: string, source: string, origin: FunctionLine): void;
+  /** Optional diagnostic observer for failed lines and failures decoding or expanding a function. */
+  functionFailure?(id: string, line: number, error: string): void;
 }
 
 /** A line of a loaded function: its ID and 1-based position among the function's commands (blank and comment lines excluded). */

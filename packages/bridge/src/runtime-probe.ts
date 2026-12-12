@@ -96,7 +96,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
 });
 `;
 
-const TICK_BODY = /(runTick\(runtime, timeExpired\);)\s*(commit\(\);)/g;
+const TICK_BODY = /(runTick\(runtime, timeExpired, tickTag\);)\s*(commit\(\);)/g;
 /** Keep the newest samples only, so an uncollected run cannot grow without bound. */
 const TICK_SAMPLE_LIMIT = 100_000;
 

@@ -36,7 +36,7 @@ export function runFunctionTag(runtime: RuntimeSession, id: string): void {
 }
 
 /** Run one game tick of the runtime: pending scores, queued chains, tick tag, then schedule. */
-export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean): void {
+export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean, tickTag?: () => void): void {
   // Project pending launcher scores, then run chains moved after this tick's command blocks
   // (#93 decision 2), before the tick tag and schedule.
   runtime.beginTick(timeExpired);
@@ -46,6 +46,7 @@ export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean): v
     runtime.checkTickTime("score synchronization");
     runtime.runQueuedChains();
     runtime.checkTickTime("queued command-block chains");
+    if (runtime.state.functionTags.get("minecraft:tick")?.length) tickTag?.();
     runFunctionTag(runtime, "minecraft:tick");
     runtime.checkTickTime("minecraft:tick");
     if (runtime.state.functions.size) for (const {ir} of scheduledFunctionCalls(runtime.state)) executeOrThrow(runtime, ir);
@@ -58,12 +59,12 @@ export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean): v
 /** Run every tick until a tick throws, then halt the session and stop the interval.
  * The warning gives the milliseconds the stopping tick had run, so a budget stop shows how long its work took (#681).
  */
-export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void, now: () => number = Date.now): number {
+export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void, now: () => number = Date.now, tickTag?: () => void): number {
   const interval = scheduler.runInterval(() => {
     const start = now();
     const timeExpired = tickDeadline(start, now);
     try {
-      runTick(runtime, timeExpired);
+      runTick(runtime, timeExpired, tickTag);
       commit();
       if (timeExpired()) throw Error("time budget exceeded at state commit");
     } catch (error) {

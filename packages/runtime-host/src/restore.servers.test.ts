@@ -155,10 +155,10 @@ it("retries only an unloaded rectangle and starts datapacks and chains despite a
     // Seed engine state at the entry to the actual generated startup code.
     const path = join(dir, "behavior_packs/je2be_init/scripts/main.js");
     const source = readFileSync(path, "utf8");
-    const entry = ".afterEvents.worldLoad.subscribe(() => {\n  initialize(";
-    expect(source).toContain(entry);
+    const entry = ".afterEvents.worldLoad.subscribe(() => {";
+    expect(source.split(entry)).toHaveLength(2);
     writeFileSync(path, 'import {seed} from "./probe.js";\n' +
-      source.replace(entry, ".afterEvents.worldLoad.subscribe(async () => {\n  await seed();\n  initialize("));
+      source.replace(entry, ".afterEvents.worldLoad.subscribe(async () => {\n  await seed();"));
   }, async bds => {
     const assertRunning = async (boots: number) => {
       expect((await bds.exec('je2be:run "chain@restore" 0 64 0 0 64 1 minecraft:overworld')).result?.successCount).toBe(1);

@@ -38,7 +38,7 @@ export function runTriggerInput(session: RuntimeSession | undefined, source: Ent
   return result.success ? {status: CustomCommandStatus.Success, message: `Triggered [${objective}] (${operation === "set" ? `set value to ${value}` : `added ${value ?? 1} to value`})`} : failure(result.error);
 }
 
-export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>): void {
+export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, repeat?: () => void): void {
   system.beforeEvents.startup.subscribe(({customCommandRegistry}) => {
     customCommandRegistry.registerEnum(triggerOperations, ["add", "set"]);
     customCommandRegistry.registerCommand({
@@ -62,7 +62,8 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
         {name: "dimension", type: CustomCommandParamType.String},
       ],
       optionalParameters: [{name: "executor", type: CustomCommandParamType.EntitySelector}],
-    }, (_origin, name: string, position: Vector3, forward: Vector3, dimension: string, executors?: Entity[]) => {
+    }, (origin, name: string, position: Vector3, forward: Vector3, dimension: string, executors?: Entity[]) => {
+      if (repeat && origin.sourceBlock?.typeId === "minecraft:repeating_command_block") repeat();
       const session = getSession();
       if (!session) return failure("runtime session is not ready");
       const isChain = name.startsWith(chainLaunchPrefix);
