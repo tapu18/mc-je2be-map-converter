@@ -492,7 +492,11 @@ it("compiles block reads after delegated writes, including nested functions, wit
 });
 
 it("routes supported selector NBT to runtime and reports unsupported keys at the command block", () => {
-  const parser = new CommandParser(readTree, {textFormat: "snbt"});
+  const parser = new CommandParser({type: "root", children: {...readTree.children,
+    tag: {type: "literal", children: {targets: {...entities("multiple"), children: {
+      add: {type: "literal", children: {name: {type: "argument", parser: "brigadier:string", executable: true}}}, list: {type: "literal", executable: true},
+    }}}},
+  }}, {textFormat: "snbt"});
   const mappings = new MappingLookup({
     schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
   });
@@ -504,6 +508,11 @@ it("routes supported selector NBT to runtime and reports unsupported keys at the
   expect(compile('execute if entity @e[type=item,nbt={Item:{id:"minecraft:apple",count:3}}]')).toMatchObject({
     chain: {blocks: [{command: expect.any(String)}]}, deferred: false,
   });
+  // Commands the runtime delegates per selected entity run in the writable phase, without a planned delegate (#608).
+  for (const command of ["kill @e[nbt={OnGround:1b}]", "tag @e[nbt={OnGround:1b}] add hit"]) {
+    expect(compile(command), command).toMatchObject({chain: {nativeCommands: [], deferred: true}, deferred: "nbt", skipped: []});
+  }
+  expect(compile("tag @e[nbt={OnGround:1b}] list")).toMatchObject({reason: "ランタイム実行・BE への委譲ともに未対応: tag"});
   expect(compile("execute if entity @e[nbt={inGround:1b}]")).toEqual({
     at: {dimension: "minecraft:overworld", pos},
     reason: "unsupported entity NBT: nbt= cannot read inGround. Supported fields are Item, SelectedItem, OnGround and armor stand NoGravity",

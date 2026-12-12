@@ -1,0 +1,321 @@
+{
+  "description": "BE に書けない nbt=・predicate= のセレクタを持つ tag・effect・tp・kill をランタイムで1体ずつ @s に展開し、結果値・成否・limit と sort・0体の失敗・移動先を Java と比べる（#608）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add ok dummy",
+    "summon armor_stand 8.5 -60 8.5 {NoGravity:1b,Tags:[\"s\",\"a\"]}",
+    "summon armor_stand 10.5 -60 8.5 {NoGravity:1b,Tags:[\"s\",\"b\"]}",
+    "summon armor_stand 12.5 -60 8.5 {NoGravity:1b,Tags:[\"s\",\"c\"]}",
+    "summon armor_stand 14.5 -60 8.5 {Tags:[\"s\",\"d\"]}",
+    "summon cow 20.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"m\",\"cow1\"]}",
+    "summon cow 23.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"m\",\"cow2\"]}",
+    "summon pig 26.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"m\",\"pig\"]}",
+    "summon armor_stand 40.5 -60 20.5 {NoGravity:1b,Rotation:[90f,0f],Tags:[\"goal\"]}"
+  ],
+  "datapack": {
+    "predicates": {
+      "probe:cow": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:cow"
+        }
+      },
+      "probe:speed": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {}
+          }
+        }
+      },
+      "probe:resistance": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:resistance": {}
+          }
+        }
+      },
+      "probe:strong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {
+              "amplifier": 1,
+              "duration": {
+                "min": 1000
+              }
+            }
+          }
+        }
+      }
+    },
+    "functions": {}
+  },
+  "actions": [
+    {
+      "run": "execute store success score #tag_partial_first ok store result score #tag_partial_first r run tag @e[tag=s,nbt={NoGravity:1b},tag=b] add hit"
+    },
+    {
+      "run": "execute store success score #tag_partial_all ok store result score #tag_partial_all r run tag @e[tag=s,nbt={NoGravity:1b}] add hit"
+    },
+    {
+      "run": "execute store success score #tag_again ok store result score #tag_again r run tag @e[tag=s,nbt={NoGravity:1b}] add hit"
+    },
+    {
+      "run": "execute store success score #tag_none ok store result score #tag_none r run tag @e[tag=s,tag=a,nbt=!{NoGravity:1b}] add hit"
+    },
+    {
+      "run": "execute store result score #hit r if entity @e[tag=hit]"
+    },
+    {
+      "run": "execute store success score #tag_negated ok store result score #tag_negated r run tag @e[tag=s,nbt=!{NoGravity:1b}] add grounded"
+    },
+    {
+      "run": "execute store result score #grounded_d r if entity @e[tag=grounded,tag=d]"
+    },
+    {
+      "run": "execute positioned 8.5 -60 8.5 store success score #tag_furthest ok store result score #tag_furthest r run tag @e[tag=s,nbt={NoGravity:1b},sort=furthest,limit=2] add far"
+    },
+    {
+      "run": "execute store result score #far_b r if entity @e[tag=far,tag=b]"
+    },
+    {
+      "run": "execute store result score #far_c r if entity @e[tag=far,tag=c]"
+    },
+    {
+      "run": "execute store result score #far r if entity @e[tag=far]"
+    },
+    {
+      "run": "execute store success score #tag_remove ok store result score #tag_remove r run tag @e[tag=s,nbt={NoGravity:1b}] remove far"
+    },
+    {
+      "run": "execute store success score #tag_remove_again ok store result score #tag_remove_again r run tag @e[tag=s,nbt={NoGravity:1b}] remove far"
+    },
+    {
+      "run": "execute store success score #tag_predicate ok store result score #tag_predicate r run tag @e[tag=m,predicate=probe:cow] add bovine"
+    },
+    {
+      "run": "execute store result score #bovine_cow r if entity @e[type=cow,tag=bovine]"
+    },
+    {
+      "run": "execute store result score #bovine r if entity @e[tag=bovine]"
+    },
+    {
+      "run": "execute as @e[tag=m] store success score #tag_self ok store result score #tag_self r run tag @s[predicate=probe:cow] add self"
+    },
+    {
+      "run": "execute store result score #self r if entity @e[tag=self]"
+    },
+    {
+      "run": "execute store success score #effect_give ok store result score #effect_give r run effect give @e[tag=m,predicate=probe:cow] minecraft:speed 600 1 true"
+    },
+    {
+      "run": "execute store success score #effect_give_weaker ok store result score #effect_give_weaker r run effect give @e[tag=m,predicate=probe:cow] minecraft:speed 30 0 true"
+    },
+    {
+      "run": "execute store success score #effect_native_weaker ok store result score #effect_native_weaker r run effect give @e[tag=m,type=cow] minecraft:speed 30 0 true"
+    },
+    {
+      "run": "execute store result score #speed_kept r if entity @e[predicate=probe:strong]"
+    },
+    {
+      "run": "execute store success score #effect_give_none ok store result score #effect_give_none r run effect give @e[tag=s,predicate=probe:cow] minecraft:speed 30"
+    },
+    {
+      "run": "execute store success score #effect_give_stands ok store result score #effect_give_stands r run effect give @e[tag=s,nbt={NoGravity:1b}] minecraft:resistance infinite 1 true"
+    },
+    {
+      "run": "execute store result score #speed r if entity @e[predicate=probe:speed]"
+    },
+    {
+      "run": "execute store result score #resistance r if entity @e[predicate=probe:resistance]"
+    },
+    {
+      "run": "execute store success score #effect_clear_one ok store result score #effect_clear_one r run effect clear @e[tag=cow1,predicate=probe:cow] minecraft:speed"
+    },
+    {
+      "run": "execute store success score #effect_clear_rest ok store result score #effect_clear_rest r run effect clear @e[tag=m,predicate=probe:cow] minecraft:speed"
+    },
+    {
+      "run": "execute store success score #effect_clear_all ok store result score #effect_clear_all r run effect clear @e[tag=s,nbt={NoGravity:1b}]"
+    },
+    {
+      "run": "execute store success score #effect_clear_again ok store result score #effect_clear_again r run effect clear @e[tag=s,nbt={NoGravity:1b}]"
+    },
+    {
+      "run": "execute store result score #speed_after r if entity @e[predicate=probe:speed]"
+    },
+    {
+      "run": "execute store result score #resistance_after r if entity @e[predicate=probe:resistance]"
+    },
+    {
+      "run": "execute store success score #tp_absolute ok store result score #tp_absolute r run tp @e[tag=s,nbt={NoGravity:1b},tag=a] 30 -60 30.25"
+    },
+    {
+      "run": "execute store result score #a_x_31 r run data get entity @e[tag=a,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #a_y_32 r run data get entity @e[tag=a,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #a_z_33 r run data get entity @e[tag=a,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store result score #a_yaw_34 r run data get entity @e[tag=a,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute positioned 31.5 -60 12.5 rotated 45 0 store success score #tp_relative ok store result score #tp_relative r run tp @e[tag=s,nbt={NoGravity:1b},tag=b] ~1 ~2 ~-1 ~30 ~"
+    },
+    {
+      "run": "execute store result score #b_x_36 r run data get entity @e[tag=b,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #b_y_37 r run data get entity @e[tag=b,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #b_z_38 r run data get entity @e[tag=b,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store result score #b_yaw_39 r run data get entity @e[tag=b,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute positioned 34.5 -60 12.5 rotated 90 0 store success score #tp_local ok store result score #tp_local r run tp @e[tag=s,nbt={NoGravity:1b},tag=c] ^ ^ ^3"
+    },
+    {
+      "run": "execute store result score #c_x_41 r run data get entity @e[tag=c,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #c_y_42 r run data get entity @e[tag=c,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #c_z_43 r run data get entity @e[tag=c,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store result score #c_yaw_44 r run data get entity @e[tag=c,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store success score #tp_facing ok store result score #tp_facing r run tp @e[tag=s,nbt={NoGravity:1b},tag=c] 36.5 -60 14.5 facing 46.5 -60 14.5"
+    },
+    {
+      "run": "execute store result score #c_x_46 r run data get entity @e[tag=c,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #c_y_47 r run data get entity @e[tag=c,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #c_z_48 r run data get entity @e[tag=c,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store result score #c_yaw_49 r run data get entity @e[tag=c,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store success score #tp_entity ok store result score #tp_entity r run tp @e[tag=s,nbt={NoGravity:1b},tag=!goal] @e[tag=goal,limit=1]"
+    },
+    {
+      "run": "execute store result score #a_x_51 r run data get entity @e[tag=a,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #a_y_52 r run data get entity @e[tag=a,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #a_z_53 r run data get entity @e[tag=a,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store result score #a_yaw_54 r run data get entity @e[tag=a,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #c_x_55 r run data get entity @e[tag=c,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #c_y_56 r run data get entity @e[tag=c,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #c_z_57 r run data get entity @e[tag=c,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store result score #c_yaw_58 r run data get entity @e[tag=c,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store success score #tp_nbt_goal ok store result score #tp_nbt_goal r run tp @e[tag=cow1] @e[tag=d,limit=1,nbt=!{NoGravity:1b}]"
+    },
+    {
+      "run": "execute store result score #cow1_x_60 r run data get entity @e[tag=cow1,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #cow1_y_61 r run data get entity @e[tag=cow1,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #cow1_z_62 r run data get entity @e[tag=cow1,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store result score #cow1_yaw_63 r run data get entity @e[tag=cow1,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute as @e[tag=cow2] store success score #tp_self_goal ok store result score #tp_self_goal r run tp @e[tag=goal,nbt={NoGravity:1b},limit=1]"
+    },
+    {
+      "run": "execute store result score #cow2_x_65 r run data get entity @e[tag=cow2,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #cow2_y_66 r run data get entity @e[tag=cow2,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #cow2_z_67 r run data get entity @e[tag=cow2,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store result score #cow2_yaw_68 r run data get entity @e[tag=cow2,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store success score #tp_multi ok store result score #tp_multi r run tp @e[tag=m,predicate=probe:cow] 50.5 -60 50.5"
+    },
+    {
+      "run": "execute store result score #tp_multi_at r if entity @e[x=50,y=-60,z=50,dx=0,dy=0,dz=0]"
+    },
+    {
+      "run": "execute store success score #tp_none ok store result score #tp_none r run tp @e[tag=pig,predicate=probe:cow] 5.5 -60 5.5"
+    },
+    {
+      "run": "execute store result score #pig_x_72 r run data get entity @e[tag=pig,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #pig_y_73 r run data get entity @e[tag=pig,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #pig_z_74 r run data get entity @e[tag=pig,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store result score #pig_yaw_75 r run data get entity @e[tag=pig,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store success score #kill_predicate ok store result score #kill_predicate r run kill @e[tag=m,predicate=probe:cow]"
+    },
+    {
+      "run": "execute positioned 40.5 -60 20.5 store success score #kill_nbt ok store result score #kill_nbt r run kill @e[tag=s,nbt={NoGravity:1b},limit=2,sort=nearest]"
+    },
+    {
+      "run": "execute store success score #kill_none ok store result score #kill_none r run kill @e[tag=m,predicate=probe:cow]"
+    },
+    {
+      "run": "execute store result score #left_stands r if entity @e[tag=s]"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r",
+      "ok"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "knownDiffs": {
+    "scores.r.#effect_give_weaker": "BE は既存より弱い effect give も成功と報告する。効果の状態は一致する（#917）",
+    "scores.ok.#effect_give_weaker": "BE は既存より弱い effect give も成功と報告する。効果の状態は一致する（#917）",
+    "scores.r.#effect_native_weaker": "BE は既存より弱い effect give も成功と報告する。効果の状態は一致する（#917）",
+    "scores.ok.#effect_native_weaker": "BE は既存より弱い effect give も成功と報告する。効果の状態は一致する（#917）"
+  }
+}

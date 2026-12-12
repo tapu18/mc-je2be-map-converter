@@ -36,10 +36,11 @@ import { advancementRuntime, readAdvancementCommand } from "../features/advancem
 import { summonRuntime } from "../features/entity/summon.ts";
 import { markerRuntime } from "../features/entity/marker.ts";
 import { killRuntime } from "../features/entity/kill.ts";
+import { nativeTargetsRuntime } from "../features/entity/native-targets.ts";
 import { timeQueryRuntime } from "../features/time/query.ts";
 
 const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, killRuntime, timeQueryRuntime] as const;
-export const runtimeFamilies = [...synchronousFamilies, advancementRuntime, clickRuntime] as const;
+export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime] as const;
 
 /**
  * Whether the runtime evaluates this line's terminal itself rather than delegating it to `ExecutionHost.runNative`.
@@ -300,7 +301,7 @@ function compileExecute(host: ExecutionHost | undefined, ir: CommandIR): Prepare
   return modifiers as Modifier[];
 }
 
-type TerminalRoute = {kind: "click"} | {kind: "advancement"; command: NonNullable<ReturnType<typeof readAdvancementCommand>>}
+type TerminalRoute = {kind: "click"} | {kind: "targets"} | {kind: "advancement"; command: NonNullable<ReturnType<typeof readAdvancementCommand>>}
   | {kind: "family"; family: typeof synchronousFamilies[number]} | {kind: "rejected"; error: string} | {kind: "world"};
 
 /** How a terminal other than `return` and `function` runs. Depends only on the line and its text format. */
@@ -319,6 +320,7 @@ function routeTerminal(ir: CommandIR): TerminalRoute {
   if (advancement) return {kind: "advancement", command: advancement};
   const family = synchronousFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
   if (family) return {kind: "family", family};
+  if (nativeTargetsRuntime.assess({status: "parsed", ir}).status === "runtime") return {kind: "targets"};
   // Entity NBT and runtime-owned state have no native BE counterpart: report why instead of delegating it (#771).
   const rejection = entityNbtRejection(ir) ?? runtimeCommandRejection(ir) ?? itemCommandRejection(ir);
   return rejection ? {kind: "rejected", error: rejection.startsWith("unsupported") ? rejection : "unsupported: " + rejection} : {kind: "world"};
@@ -396,6 +398,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
   } else {
     const route = terminalRoute(ir);
     if (route.kind === "click") return yield {kind: "click", ir, context};
+    if (route.kind === "targets") return yield* nativeTargetsRuntime.execute(state, ir, context);
     if (route.kind === "advancement") return yield* advancementRuntime.execute(state, route.command, context);
     outcome = route.kind === "family" ? route.family.execute(state, ir, context)
       : route.kind === "rejected" ? fail(route.error)
