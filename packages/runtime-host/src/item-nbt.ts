@@ -161,7 +161,9 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
       return {living: true, item: {id: toJava.get(stack.typeId) ?? null, count: stack.amount, components}};
     }
     if (!commandEquipment.has(entity.typeId)) {
-      return entity.getComponent("minecraft:health") ? unsupported("equipment of " + entity.typeId + " cannot be read") : {living: false};
+      // The pack's own types (marker…) stand for Java entities that are not living, but Bedrock still gives them health.
+      const living = !entity.typeId.startsWith("je2be:") && entity.getComponent("minecraft:health");
+      return living ? unsupported("equipment of " + entity.typeId + " cannot be read") : {living: false};
     }
     for (const id of candidates) {
       const item = bedrockId(id);

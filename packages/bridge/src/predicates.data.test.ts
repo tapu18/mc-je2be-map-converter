@@ -46,7 +46,7 @@ const probe = (id: string, type: string, tag: string, name?: string): RuntimeEnt
 it("matches Java's equipment, effects and entity_scores predicates (#582)", () => {
   runProbes("datapack/predicate-entity-state",
     [probe("player", "player", "", "Probe"), probe("villager", "villager", "gear"), probe("stand", "armor_stand", "gear"), probe("pig", "pig", "fx"), probe("marker", "marker", "inert")],
-    {player: {mainhand: item("carrot_on_a_stick", 1, '{"minecraft:custom_data":{Tags:["skill","0"],flag:1b,n:1,name:"x"}}'), offhand: item("stick", 3), head: item("carved_pumpkin")},
+    {player: {mainhand: item("carrot_on_a_stick", 1, '{"minecraft:custom_data":{Tags:["skill","0"],flag:1b,n:1,name:"x"}}'), offhand: item("arrow", 3), head: item("carved_pumpkin")},
       villager: {mainhand: {id: "minecraft:feather", count: 3}}, stand: {head: {id: "minecraft:diamond_helmet", count: 1}}},
     {"minecraft:speed": {amplifier: 1, duration: 5990}, "minecraft:resistance": {amplifier: 0, duration: -1}, "minecraft:hero_of_the_village": {amplifier: 0, duration: 5990}},
     [["pig", "s", 5], ["Probe", "s", 8], ["#low", "s", 5], ["#high", "s", 7], ["pig", "q", 5]]);

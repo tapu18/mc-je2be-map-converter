@@ -68,7 +68,7 @@
         "predicate": {
           "minecraft:equipment": {
             "offhand": {
-              "items": "minecraft:stick",
+              "items": "minecraft:arrow",
               "count": {
                 "min": 2,
                 "max": 4
@@ -83,7 +83,7 @@
         "predicate": {
           "minecraft:equipment": {
             "offhand": {
-              "items": "minecraft:stick",
+              "items": "minecraft:arrow",
               "count": {
                 "min": 4
               }
@@ -808,7 +808,7 @@
     "functions": {
       "probe:prepare": [
         "item replace entity @a[name=Probe] weapon.mainhand with carrot_on_a_stick[custom_data={Tags:[\"skill\",\"0\"],flag:1b,n:1,name:\"x\"}]",
-        "item replace entity @a[name=Probe] weapon.offhand with stick 3",
+        "item replace entity @a[name=Probe] weapon.offhand with arrow 3",
         "item replace entity @a[name=Probe] armor.head with carved_pumpkin",
         "data modify entity @e[type=villager,tag=gear,limit=1] equipment.mainhand set value {id:\"minecraft:feather\",count:3}",
         "data modify entity @e[type=armor_stand,tag=gear,limit=1] equipment.head set value {id:\"minecraft:diamond_helmet\",count:1}",
