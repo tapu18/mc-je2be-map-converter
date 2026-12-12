@@ -1,5 +1,5 @@
 {
-  "description": "追加 execute 修飾句の座標・向き・高さ・条件と成功数",
+  "description": "追加 execute 修飾句の座標・向き・高さ・条件と成功数。align の負座標の切り下げ（-1.2 → -2）を見るため marker を x=-2 に置く。範囲外のチャンク [-1, 0] は setup の forceload で読み込み、変換後も復元される（#652、#728）",
   "setup": [
     "scoreboard objectives add probe dummy",
     "data modify storage probe:result values set value {}",

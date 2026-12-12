@@ -63,6 +63,10 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 ```
 
 - 座標は x・z とも 0〜63 の範囲に置く。Java は `forceload`、BDS は ticking area でこの範囲だけを読み込む。範囲外への移動は、BDS の `Entity.tryTeleport` がチャンクの読み込み状態によって失敗し、実行ごとに結果が揺れる（#521、`docs/findings/04-Script-API/521-teleport-outside-loaded-area.md`）。
+  - 範囲外の座標そのものを確かめるシナリオは例外とし、理由を `description` に書く。エンティティを置く場合は `setup` の `forceload` でそのチャンクを読み込む。2026-12-13 の洗い出し（#728）で残した範囲外の座標は次の4件で、エンティティを置くのは `execute-extra` だけ。
+    - `datapack/execute-extra`：`align` の負座標の切り下げを見るため marker を x=-2 に置く。チャンク [-1, 0] は `setup` の `forceload` で読み込み、変換後も復元される（#652）。`if loaded` は未読み込みの座標を読む。
+    - `convert/forceload`：`forceload add` したチャンクへの `setblock` を確かめる（ブロックだけ）。
+    - `convert/deferred-block-reads`・`datapack/execute-conditions`：未読み込みの位置に対する条件の結果を確かめる（読み取りだけ）。
 - `datapack.predicates` は名前空間付き ID から predicate JSON への対応。指定した Java 版の predicate(s) ディレクトリへ配置する。例は `datapack/predicates`。
 - `datapack.functions` は、名前空間付きの関数 ID から .mcfunction の行の配列への対応。先頭の `/` を省き、マクロ行は `$` で始める。
 - `datapack.functionTags` は、名前空間付きのタグ ID から Java のタグ JSON への対応。入れ子のタグは `"#example:other"` で参照する。`minecraft:load` と `minecraft:tick` も同じ形式で書く。
