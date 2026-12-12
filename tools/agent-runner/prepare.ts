@@ -31,7 +31,7 @@ export function prepare(root: string, run: Run = args => execFileSync('npm', arg
   const sources = (): string[] => execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean).sort();
   const steps: { name: string; args: string[]; inputs: () => string[]; outputs: string[] }[] = [
     { name: 'npm', args: ['ci'], inputs: () => ['package-lock.json', 'package.json', ...sources().filter(p => /^packages\/[^/]+\/package\.json$/.test(p))], outputs: ['node_modules/.package-lock.json', 'node_modules'] },
-    { name: 'servers', args: ['run', 'setup:servers'], inputs: () => ['tools/servers.json', 'tools/setup-servers.ts'], outputs: [
+    { name: 'servers', args: ['run', 'setup:servers'], inputs: () => ['tools/servers.json', 'tools/setup-servers.ts', 'tools/setup-assets.ts'], outputs: [
       'servers/jre/.installed', 'servers/jre/bin/java',
       `servers/java-${config.java.version}/server.jar`, `servers/java-${config.java.version}/eula.txt`,
       `servers/reports-${config.java.version}/reports`, `servers/bedrock-${config.bedrock.version}/bedrock_server`,
