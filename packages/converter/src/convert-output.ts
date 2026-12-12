@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { selectCommandGrammar, type MappingTables } from "@je2be/core";
@@ -8,6 +8,7 @@ import { convertWorld, RUNTIME_HOST_BUNDLE } from "./convert.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
+import { mappingNoticeFiles } from "./license-notices.ts";
 import { JavaWorld } from "./java-world.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 
@@ -63,7 +64,7 @@ export function convertOutput(input: string, output: string, flags: Record<strin
   const chunkerJar = flags.chunker ?? join(root, "servers", "tools", `chunker-cli-${config.chunker.version}.jar`);
   const blocks = flags.blocks ?? join(root, "servers", `reports-${config.java.version}`, "reports", "blocks.json");
   const mappings = flags.mappings ?? join(root, "servers", "mappings", "mappings.json");
-  const licenses = ["LICENSE.geyser.txt", "NOTICE.txt"].map(name => join(dirname(mappings), name));
+  const licenses = mappingNoticeFiles(mappings).map(file => file.source);
   for (const file of [java, chunkerJar, commands, blocks, mappings, ...licenses]) if (!existsSync(file)) throw new Error(`必要な資材がありません: ${file}。setup:servers / setup:mappings / setup:grammars を確認してください`);
   const mappingData = JSON.parse(readFileSync(mappings, "utf8")) as MappingTables;
   if (mappingData.source.repository !== GEYSER_SOURCE.repository || mappingData.source.revision !== GEYSER_SOURCE.revision) throw new Error("CLIは承認済み固定Geyser対応表を使用してください");
@@ -77,11 +78,6 @@ export function convertOutput(input: string, output: string, flags: Record<strin
     const world = join(work, "bedrock");
     // 作業コピーは使い捨てなので、convertWorld に2回目の全体コピーをさせない。
     const report = convertWorld(stagedInput, world, { java, chunkerJar, ownedInput: true, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings } });
-    // ID対応の出典とMIT表示を、ワールドと生成パックの両方に置く。
-    for (const dir of [world, join(world, "behavior_packs", "je2be_init")]) {
-      copyFileSync(licenses[0]!, join(dir, "LICENSE.geyser.txt"));
-      copyFileSync(licenses[1]!, join(dir, "NOTICE.geyser.txt"));
-    }
     const context: ReportContext = { ...(dataVersion === undefined ? {} : { dataVersion }), converterVersion: converterVersion(),
       chunkerVersion: config.chunker.version, mappingJavaVersion: config.java.version, mappingDataVersion: fixedJavaDataVersion };
     const warnings = collectWarnings(report);
