@@ -40,3 +40,20 @@ node poc/function-tick-cost/record-entity.ts 682 3
 | 800行・0体、旧既定の初回 | 1 | 310 | 300 | 311 |
 
 800行・0体はウォームアップ後60サンプルの平均で35.7・35.1・35.3 ms/tick、最大で42・45・41 msだった。3回とも watchdog・slow/spike 警告と Scripting ERROR は0件だった。[results-682-before.json](../../../poc/function-tick-cost/results-682-before.json)
+
+## 既定250分岐・1,000 msガードでの計測
+
+実装コミット `95ef059` で `node poc/function-tick-cost/record.ts 682-after 3` を実行した。BDS の watchdog は既定の hang 閾値10,000 msで計測し、各回新規ワールドを使用した。計測はランタイムの tick 処理と状態確定を含む。各セルは ms/tick。
+
+| 条件 | 1回目 | 2回目 | 3回目 |
+| --- | ---: | ---: | ---: |
+| 50行・24体、241分岐で完走（初回） | 46 | 49 | 49 |
+| 同、続く3 tick | 24 / 33 / 25 | 28 / 29 / 25 | 25 / 31 / 27 |
+| 50行・25体、251分岐で停止 | 43 | 42 | 55 |
+| 800行・200体、既定分岐予算で停止 | 272 | 289 | 266 |
+| 800行・200体、分岐上限だけを広げて時間ガードで停止 | 1,017 | 1,003 | 1,017 |
+| 800行・200体、PoC の拡張予算で全行実行 | 3,468 | 3,450 | 3,438 |
+
+50行・25体は全回 `bench:tick50` の48行目で `branch budget exceeded`。時間停止の独立検証では PoC 内の分岐上限を200,000にして、`bench:tick800` の188〜189行目、7,401〜7,601分岐で `time budget exceeded` を記録した。停止した tick の確定値は全回、最初の0のままだった。3回とも watchdog・slow/spike 警告と Scripting ERROR は0件だった。[results-682-after.json](../../../poc/function-tick-cost/results-682-after.json)
+
+上限付近の241分岐は、ウォームアップ後の9サンプルすべてで24〜33 msだった。初回の800行・0体（1分岐）は300 ms前後かかり、分岐上限を超えない条件でも所要時間は変わる。この計測の時間はスクリプト側で `Date.now()` により収集しており、BDS 全体、クライアント、プレイヤーの処理時間は計測対象外。
