@@ -1,7 +1,7 @@
 import type { CommandIR } from "../../command/parser.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
-import { entityTarget, selectEntities, type ExecutionContext } from "../../runtime/context.ts";
+import { entityTarget, selectRuntimeEntities, type ExecutionContext } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 
 /** Selector arguments that BE cannot express, but the runtime evaluates (#690). */
@@ -12,7 +12,8 @@ function runtimeKillTarget(ir: CommandIR) {
   const command = ir.command;
   if (command?.name !== "kill" || command.nodes.length !== 1) return;
   const value = command.nodes[0]!.value;
-  if (value?.kind !== "selector" || !value.selector.arguments.some(({key}) => runtimeArguments.has(key))) return;
+  if (value?.kind !== "selector" || !value.selector.arguments.some(({key, value}) =>
+    runtimeArguments.has(key) || (key === "type" && value.kind === "resource" && value.tag))) return;
   return entityTarget(value);
 }
 
@@ -30,7 +31,7 @@ export const killRuntime = {
     if (!target) return {success: false, error: "not a runtime kill"};
     const kill = state.host?.killEntity;
     if (!kill) return {success: false, error: "kill host is unavailable"};
-    const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
+    const entities = selectRuntimeEntities(state, context, target);
     if (!Array.isArray(entities)) return entities;
     if (!entities.length) return {success: false, error: "no entity was found"};
     for (const entity of entities) {

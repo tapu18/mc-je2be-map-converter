@@ -15,6 +15,10 @@ vi.mock("@je2be/core", async (importOriginal) => {
   return { ...core, rewriteNativeCommand: vi.fn(core.rewriteNativeCommand) };
 });
 vi.mock("./block-defaults.ts", () => ({ loadBlockDefaults: () => () => undefined }));
+vi.mock("./entity-type-tags.ts", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./entity-type-tags.ts")>(),
+  collectEntityTypeTags: () => undefined,
+}));
 vi.mock("./java-grammars.ts", () => ({
   fixedJavaDataVersion: 1,
   loadJavaGrammars: () => [

@@ -16,6 +16,8 @@
 
 `RuntimeEntity.boundingBox` は現在のワールド座標での min/max を持つ。ホストは `getAABB()` から渡し、中核が dx/dy/dz の選択箱との重なりを評価する。範囲選択に必要な候補の衝突範囲がなければ失敗として返す。通常の距離・座標だけの選択には必要ない。境界とディメンションの実測は [#577 の記録](findings/05-コマンドの意味の違い/577-runtime-selector-volume.md) を参照。
 
+セレクタの `x_rotation` と `y_rotation` は `RuntimeEntity.rotation` のピッチとヨーを使う。`level` はプレイヤーに限って安定版 Script API の `Player.level` を読み、対象のレベルが読めなければ選択を失敗として返す。
+
 ### #234 の接続契約（#281）
 
 これは #93 の方式 A、#94 のランタイム正本、#95 のホスト境界を実装するための限定的な接続判断であり、保存形式や #93 の未決定事項を変更しない。#234 はキューや起動口を作らない。以下の直接反映は書き込み可能な BDS の実行コンテキストでの接続検証に限り、カスタムコマンドのハンドラでの反映手段や tick 順序の解決とはしない（#19）。
@@ -116,6 +118,8 @@ Node のフェイクホストでは Java の正解データ（#96）と意味論
 確定の省略（#573）：`Scoreboard` の各 Map は読み取り専用の view で、書き込みはメソッドに限る。メソッドは objective ごとに変更の印を付ける（`takeChanged`）。`StorageState` は `get`・`writable` で渡した ID に印を付ける（読み取りも含む）。値の置き換え・削除は compound の同一性で見るため、保存中の compound をその場で変えるコードは `get` か `writable` から取り出す。`commitState` は状態ごとに、最後に成功した確定の索引と各単位の直列化結果をメモリに持つ。同じ `Properties` オブジェクトで、保存された marker が保持と一致するときだけそれを信用する。そのとき印のない objective・storage は直列化も読み戻しもしない。印のある単位と、advancement・schedule は直列化し、メモリ上の結果と比べて変わったものだけ書く。marker の不一致（別の状態の確定、消去）、`restoreState` 直後、失敗した確定の次は、従来どおり全単位を読み戻して比べる。そのため、稼働中に外部から確定済みの片を消しても、その単位を次に読み戻すまで（多くは再起動時の復元まで）気付かない。#200 では次の tick の確定で止まっていた。再起動時は従来どおり `[je2be] initialization failed` で止まる（`restart.servers.test.ts`）。保存形式は変えていない。BDS の実測は `docs/findings/08-性能/573-state-commit-cache.md`。
 
 ## predicate（#414）
+
+`registryTags.entity_type` は、変換元の Java 版で解決したエンティティ種別タグを、タグ ID から種別 ID の配列への対応として持つ。変換器が有効順にバニラと `data/<namespace>/tags/entity_type(s)/` を読み、`replace`、任意参照、入れ子を解決する。種別タグの表を作れなかった出力や、このフィールドがない旧出力で `type=#タグ` を評価すると失敗する。表に存在しないタグは空集合として照合する。複数の Java 種別が同じ BE ID になる場合は、その候補間でセレクタの結果が一致する場合に選択を確定する。
 
 `data/<namespace>/predicate(s)/` は有効パック順に読み、任意の `predicates` 辞書として既存の datapacks データに含める。同じ ID は後のパックで置き換える。定義は中核の判定木へ変換し、NBT の条件は SNBT 文字列のまま保存する。再読込時に定義を更新し、プレイヤー状態として永続化する対象には含めない。
 

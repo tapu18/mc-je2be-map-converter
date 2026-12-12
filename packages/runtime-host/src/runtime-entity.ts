@@ -92,6 +92,11 @@ class LazyEntity implements RuntimeEntity {
   }
   get name() { return this.#playerState()?.name; }
   get gamemode() { return this.#playerState()?.gamemode; }
+  get level() {
+    if ((this.#typeId ??= this.#entity.typeId) !== "minecraft:player") return undefined;
+    try { return (this.#entity as Player).level; }
+    catch { return undefined; }
+  }
   #playerState() {
     if (this.#player === undefined) {
       const player = (this.#typeId ??= this.#entity.typeId) === "minecraft:player" ? this.#entity as Player : undefined;

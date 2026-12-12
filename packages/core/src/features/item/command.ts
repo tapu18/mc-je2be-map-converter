@@ -4,7 +4,7 @@ import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import { StringReader } from "../../command/reader.ts";
 import type { NbtTag } from "../../nbt/nbt.ts";
-import { entityTarget, selectEntities, type ExecutionContext, type Position } from "../../runtime/context.ts";
+import { entityTarget, selectRuntimeEntities, type ExecutionContext, type Position } from "../../runtime/context.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { blockPosition } from "../../runtime/world.ts";
@@ -221,7 +221,7 @@ export function itemCommandRejection(ir: CommandIR, mappings?: MappingLookup): s
 }
 
 function select(state: RuntimeState, context: ExecutionContext, node: ParsedNode, players: boolean) {
-  return selectEntities(state.host, context, entityTarget(node.value)!, state.scores, state.advancements, players, state.predicates);
+  return selectRuntimeEntities(state, context, entityTarget(node.value)!, players);
 }
 
 function resolve(state: RuntimeState, context: ExecutionContext, source: string, target: Target): ItemTarget | Extract<ExecutionResult, {success: false}> {

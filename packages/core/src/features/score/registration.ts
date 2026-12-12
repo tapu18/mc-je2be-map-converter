@@ -1,6 +1,6 @@
 import type { CommandIR } from "../../command/parser.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
-import { entityTarget, findEntity, scoreHolder, selectEntities, type ExecutionContext } from "../../runtime/context.ts";
+import { entityTarget, findEntity, scoreHolder, selectRuntimeEntities, type ExecutionContext } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { assessScore } from "./capability.ts";
 import { executeScoreCommand } from "./runtime.ts";
@@ -31,7 +31,7 @@ export const scoreRuntime = {
       if (node?.value?.kind !== "selector") return [];
       const target = entityTarget(node.value);
       if (!state.host || !target) return {success: false, error: "unsupported entity selection"};
-      const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
+      const entities = selectRuntimeEntities(state, context, target);
       if (!Array.isArray(entities)) return entities;
       if (!entities.length) return {success: false, error: "no execution targets"};
       return entities.map(scoreHolder);

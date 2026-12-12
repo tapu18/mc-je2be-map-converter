@@ -6,6 +6,7 @@ import { readFunctionLines } from "./mcfunction-lines.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
 import { readDatapackDirectory, readDatapackZip } from "./zip.ts";
+import { collectEntityTypeTags, entityTypeTagPath, readEntityTypeTag } from "./entity-type-tags.ts";
 
 import type { LecternStructures } from "./lectern-structures.ts";
 
@@ -25,7 +26,9 @@ export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
 export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; lecterns?: LecternStructures}) {
   const context = readJavaValidationContext(world);
   const grammars = loadJavaGrammars();
+  const worldGrammar = grammars.find(grammar => grammar.dataVersion === context.dataVersion);
   const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate> }[] = [];
+  const entityTypePacks: {name: string; entityTypeTags: Record<string, unknown>}[] = [];
   const diagnostics: { pack: string; path: string; reason: string; start?: number; end?: number; command?: string; error?: string }[] = [];
   const predicateSites: {pack: string; path: string; id: string}[] = [];
   const omitted = new Set<string>();
@@ -78,7 +81,19 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     } : undefined;
     const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();
     const pack: typeof packs[number] = { name, ...(grammar ? { grammar: grammar.version } : {}), functions: {}, tags: {} };
+    const entityTypeTags: Record<string, unknown> = {};
+    entityTypePacks.push({name, entityTypeTags});
     for (const [key, bytes] of [...entries].sort(([a], [b]) => a.localeCompare(b))) {
+      const entityTypeTag = entityTypeTagPath.exec(key);
+      if (entityTypeTag) {
+        const [, namespace, directory, path] = entityTypeTag;
+        const expected = grammar?.source.functionDirectory === "functions" ? "entity_types" : "entity_type";
+        if (grammar && directory !== expected) { omitted.add(`tags/${directory}`); continue; }
+        const id = `${namespace}:${path}`;
+        try { entityTypeTags[id] = readEntityTypeTag(bytes, id); }
+        catch (error) { diagnostics.push({pack: name, path: key, reason: "invalid entity type tag JSON", error: String(error)}); }
+        continue;
+      }
       const predicate = /^data\/([a-z0-9_.-]+)\/(predicates?)\/([a-z0-9_./-]+)\.json$/.exec(key);
       if (predicate) {
         const [, namespace, directory, path] = predicate;
@@ -231,6 +246,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     packs.push(pack);
   }
   diagnostics.push(...settleFunctionTags(packs, functionStatus, tagPaths));
+  const entityTypeTags = collectEntityTypeTags(context, worldGrammar, entityTypePacks, diagnostics);
   const definitions = new Map(packs.flatMap(pack => Object.entries(pack.predicates ?? {})));
   for (const [id, definition] of definitions) {
     const own = new Set(predicateProblems(definition));
@@ -264,6 +280,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   }
   return {
     packs,
+    ...(entityTypeTags && {registryTags: {entity_type: entityTypeTags}}),
     nativeCommands: [...nativeCommands].filter((entry): entry is [string, string] => entry[1] !== null),
     ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks, rewrite.mappings, loadBlockDefaults(rewrite.blocksJson)) } : {}),
     report: { functions: packs.reduce((n, p) => n + Object.keys(p.functions).length, 0), omitted: [...omitted].sort(), nativeLines, diagnostics },

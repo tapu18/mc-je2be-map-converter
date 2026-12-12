@@ -57,8 +57,8 @@ describe("runtime corpus coverage", () => {
     expect(runtimeCommandCoverage("kill @e[nbt={PrivateSecret:1b}]", context)).toEqual({handled: false, reason: "entityNbt"});
     expect(runtimeCommandCoverage("data get entity @s PrivateSecret", context)).toEqual({handled: false, reason: "entityNbt"});
     expect(runtimeCommandCoverage("data get entity @e[dx=1,limit=1] Pos", context)).toEqual({handled: true, route: "core"});
-    expect(runtimeCommandCoverage("data get entity @e[dx=1,x_rotation=0..90] Pos", context)).toEqual({handled: false, reason: "selectorOther"});
-    expect(runtimeCommandCoverage("data get entity @e[x_rotation=0..90] Pos", context)).toEqual({handled: false, reason: "selectorOther"});
+    expect(runtimeCommandCoverage("data get entity @e[dx=1,x_rotation=0..90,limit=1] Pos", context)).toEqual({handled: true, route: "core"});
+    expect(runtimeCommandCoverage("data get entity @e[x_rotation=0..90,limit=1] Pos", context)).toEqual({handled: true, route: "core"});
   });
   it("never emits parser errors, input names, definition fields or values", () => {
     const result = [runtimeCommandCoverage("private secret", context), runtimeCommandCoverage("$say $(private)", context),
@@ -78,7 +78,7 @@ describe("runtime corpus coverage", () => {
       runtimeCommandBreakdown("data get entity @s PrivateSecret", context),
       runtimeCommandBreakdown("execute on target run say private", steps),
       runtimeCommandBreakdown("kill @e[nbt={PrivateSecret:1b}]", context),
-      runtimeCommandBreakdown("data get entity @a[x_rotation=0..90,name=private,limit=1] Pos", context),
+      runtimeCommandBreakdown("data get entity @a[x_rotation=0..90,name=private,limit=1] PrivateSecret", context),
       runtimeCommandBreakdown("$say $(private)", context),
       runtimeCommandBreakdown("private secret", context),
     ];
@@ -87,7 +87,7 @@ describe("runtime corpus coverage", () => {
     expect(shapes[1]).toEqual({verdict: {handled: false, reason: "execute"}, shape: {modifiers: ["on target"], command: "say", rejection: "executeTarget"}});
     expect(shapes[2]?.verdict).toEqual({handled: false, reason: "entityNbt"});
     expect(shapes[2]?.shape?.command).toBe("kill");
-    expect(shapes[3]).toEqual({verdict: {handled: false, reason: "selectorOther"}, shape: {modifiers: [], command: "data get entity", at: "data get entity @a <minecraft:nbt_path>"}});
+    expect(shapes[3]).toEqual({verdict: {handled: false, reason: "entityNbt"}, shape: {modifiers: [], command: "data get entity", at: "data get entity @a <minecraft:nbt_path>"}});
     expect(shapes[4]).toEqual({verdict: {handled: false, reason: "macro"}});
     expect(shapes[5]).toEqual({verdict: {handled: false, reason: "syntax"}});
     // Handled rows carry no shape, and the plain verdict never carries shape fields.

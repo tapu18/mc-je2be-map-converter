@@ -1,5 +1,5 @@
 import { CommandPermissionLevel, system, world, type Player } from "@minecraft/server";
-import { clickText, deserializeCommandIR, isNoResult, entityTarget, selectEntities, dimensionId, type ClickChoice, type CommandIR, type ExecutionContext } from "@je2be/core/host";
+import { clickText, deserializeCommandIR, isNoResult, entityTarget, selectRuntimeEntities, dimensionId, type ClickChoice, type CommandIR, type ExecutionContext } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 
 export type FormPresenter = (player: Player, choices: readonly ClickChoice[]) => Promise<{canceled: boolean; selection?: number; cancelationReason?: string}>;
@@ -15,7 +15,7 @@ export class ClickForms {
     const plan = clickText(ir), state = this.runtime.state;
     const target = entityTarget(ir.command?.nodes[0]?.value);
     if (!plan || !target || !state.host) return {success: false as const, error: "invalid click text target"};
-    const recipients = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
+    const recipients = selectRuntimeEntities(state, context, target);
     if (!Array.isArray(recipients)) return recipients;
     const players = recipients.map(e => world.getEntity(e.id)).filter((e): e is Player => e?.typeId === "minecraft:player" && e.isValid);
     if (!players.length) return {success: false as const, error: "no text recipients"};

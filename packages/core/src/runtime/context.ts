@@ -10,6 +10,8 @@ import type { CommandResult, ExecutionResult } from "./index.ts";
 import type { BedrockBlockState } from "../mappings/mappings.ts";
 import type { SignPlacement } from "../features/text/sign.ts";
 import type { Scoreboard } from "./scores.ts";
+import type { RuntimeState } from "./command.ts";
+import type { EntityTypeTags } from "./datapacks.ts";
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 
 import type { EntityField, EntityFieldUpdate } from "../features/entity_nbt/fields.ts";
@@ -45,6 +47,8 @@ export interface RuntimeEntity {
   team?: string;
   /** Supplied for player candidates when the host knows their game mode. */
   gamemode?: "survival" | "creative" | "adventure" | "spectator" | undefined;
+  /** Current experience level of a player, when readable. */
+  level?: number | undefined;
   position: Position;
   rotation: Rotation;
   dimension: string;
@@ -191,14 +195,15 @@ const positionKeys = ["x", "y", "z"] as const;
 function supportsSelector(selector: EntitySelector): boolean {
   return !unsupportedSelectorNbt(selector) && selector.arguments.every(({key, value}) => {
     if (["x", "y", "z", "dx", "dy", "dz", "limit"].includes(key)) return value.kind === "number";
-    if (key === "type" || key === "predicate") return value.kind === "resource" && !value.tag;
+    if (key === "type") return value.kind === "resource";
+    if (key === "predicate") return value.kind === "resource" && !value.tag;
     if (key === "tag" || key === "name" || key === "team") return value.kind === "string";
     if (key === "gamemode") return value.kind === "string" && ["survival", "creative", "adventure", "spectator"].includes(value.value);
     if (key === "advancements") return value.kind === "advancements";
     if (key === "scores") return value.kind === "scores";
     if (key === "nbt") return value.kind === "nbt" && value.value.type === "compound";
     if (key === "sort") return value.kind === "string" && ["arbitrary", "nearest", "furthest", "random"].includes(value.value);
-    return key === "distance" && value.kind === "range";
+    return ["distance", "level", "x_rotation", "y_rotation"].includes(key) && value.kind === "range";
   });
 }
 
@@ -214,13 +219,39 @@ export function findEntity(host: ExecutionHost | undefined, id: string): Runtime
 type SelectionFailure = Extract<ExecutionResult, {success: false}>;
 const unsupportedSelection: SelectionFailure = {success: false, error: "unsupported entity selection"};
 
+function wrapDegrees(value: number): number {
+  const degrees = Math.fround(value) % 360;
+  if (degrees >= 180) return degrees - 360;
+  if (degrees < -180) return degrees + 360;
+  return degrees;
+}
+
+function inRotationRange(value: number, range: Range): boolean {
+  // Java defaults to 0 and 359 before wrapping both endpoints.
+  const min = wrapDegrees(range.min ?? 0);
+  const max = wrapDegrees(range.max ?? 359);
+  const angle = wrapDegrees(value);
+  return min > max ? angle >= min || angle <= max : angle >= min && angle <= max;
+}
+
+export function selectRuntimeEntities(state: RuntimeState, context: ExecutionContext, target: EntityTarget, playersOnly = false) {
+  return selectEntities(state.host, context, target, state.scores, state.advancements, playersOnly, state.predicates, state.entityTypeTags);
+}
+
 /** A failure means the selection could not be evaluated. An empty array means no matches. */
-export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard, advancements?: AdvancementState, playersOnly = false, predicates?: PredicateState): RuntimeEntity[] | SelectionFailure {
+export function selectEntities(host: ExecutionHost | undefined, context: ExecutionContext, target: EntityTarget, scores?: Scoreboard, advancements?: AdvancementState, playersOnly = false, predicates?: PredicateState, entityTypeTags?: EntityTypeTags): RuntimeEntity[] | SelectionFailure {
   if (target.kind === "name") return (host?.entities() ?? []).filter(entity => entity.type === "minecraft:player"
     ? entity.id === target.value || entity.name === target.value : !playersOnly && entity.id === target.value);
   const rejection = unsupportedSelectorNbt(target.selector);
   if (rejection) return {success: false, error: rejection};
   const {variable, arguments: args} = target.selector;
+  const level = args.find(arg => arg.key === "level")?.value;
+  if (level) playersOnly = true;
+  const typeTags = args.flatMap(({key, value, negated}) => key === "type" && value.kind === "resource" && value.tag
+    ? [{negated, members: entityTypeTags?.tags.get(value.id)}] : []);
+  if (!entityTypeTags && typeTags.length) {
+    return {success: false, error: "unsupported entity selection: entity type tags unavailable"};
+  }
   const nbtFilters = args.filter(arg => arg.key === "nbt");
   if (!scores && args.some(({value}) => value.kind === "scores" && Object.keys(value.scores).length > 0)) return unsupportedSelection;
   if (!advancements && args.some(({value}) => value.kind === "advancements" && Object.keys(value.advancements).length > 0)) return unsupportedSelection;
@@ -262,7 +293,9 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
     if (playersOnly && entity.type !== "minecraft:player") return false;
     if (variable !== "s" && worldLimited && dimensionId(entity.dimension) !== context.dimension) return false;
     return args.every(({key, value, negated}) => {
-      if (key === "type" && value.kind === "resource") return (entity.type === value.id) !== negated;
+      if (key === "type" && value.kind === "resource") {
+        return value.tag || (entity.type === value.id) !== negated;
+      }
       if (key === "tag" && value.kind === "string") return (value.value ? entity.tags.includes(value.value) : entity.tags.length === 0) !== negated;
       if (key === "name" && value.kind === "string") return (entity.name === value.value) !== negated;
       if (key === "team" && value.kind === "string") return ((entity.team ?? "") === value.value) !== negated;
@@ -284,6 +317,41 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
       return true;
     });
   });
+  if (typeTags.length) {
+    const matching: RuntimeEntity[] = [];
+    for (const entity of found) {
+      const types = entityTypeTags?.aliases.get(entity.type) ?? [entity.type];
+      const matches = (type: string) => typeTags.every(({members, negated}) => (members?.has(type) === true) !== negated);
+      const count = types.filter(matches).length;
+      if (count === types.length) matching.push(entity);
+      else if (count > 0) return {success: false, error: `unsupported entity selection: Java entity type unavailable for ${entity.type}`};
+    }
+    found = matching;
+  }
+  const rotations = args.flatMap(({key, value}) => value.kind === "range" && (key === "x_rotation" || key === "y_rotation")
+    ? [{axis: key === "x_rotation" ? 1 : 0, range: value.range}] : []);
+  if (rotations.length) {
+    const matching: RuntimeEntity[] = [];
+    const unavailable: SelectionFailure = {success: false, error: "unsupported entity selection: entity rotation unavailable"};
+    for (const entity of found) {
+      let rotation: Rotation;
+      try { rotation = entity.rotation; } catch { return unavailable; }
+      if (!rotation?.every(Number.isFinite)) return unavailable;
+      if (rotations.every(({axis, range}) => inRotationRange(rotation[axis]!, range))) matching.push(entity);
+    }
+    found = matching;
+  }
+  if (level?.kind === "range") {
+    const matching: RuntimeEntity[] = [];
+    for (const entity of found) {
+      const value = entity.level;
+      if (value === undefined || !Number.isInteger(value) || value < 0) {
+        return {success: false, error: "unsupported entity selection: player experience level unavailable"};
+      }
+      if (inRange(value, level.range)) matching.push(entity);
+    }
+    found = matching;
+  }
   if (volume) {
     let missingBounds = false;
     found = found.filter(entity => {

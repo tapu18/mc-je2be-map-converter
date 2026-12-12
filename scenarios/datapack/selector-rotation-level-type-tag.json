@@ -1,0 +1,110 @@
+{
+  "description": "Java と変換後のランタイムで、回転・経験値レベル・エンティティ種別タグの境界を照合する",
+  "setup": [
+    "scoreboard objectives add selection dummy",
+    "summon skeleton_horse 12.5 -60 12.5 {Tags:[\"typetest\"],NoAI:1b}",
+    "summon armor_stand 13.5 -60 12.5 {Tags:[\"typetest\"]}",
+    "summon marker 14.5 -60 12.5 {Tags:[\"typetest\"]}"
+  ],
+  "players": [
+    "Boundary",
+    "Below",
+    "Above"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:select": [
+        "scoreboard players set #pitch_zero_upper selection 0",
+        "execute as @a[name=Boundary,x_rotation=..0] run scoreboard players add #pitch_zero_upper selection 1",
+        "scoreboard players set #pitch_positive_excluded selection 0",
+        "execute as @a[name=Below,x_rotation=..0] run scoreboard players add #pitch_positive_excluded selection 1",
+        "scoreboard players set #pitch_negative_excluded selection 0",
+        "execute as @a[name=Above,x_rotation=..0] run scoreboard players add #pitch_negative_excluded selection 1",
+        "scoreboard players set #yaw_wrap_boundary selection 0",
+        "execute as @a[name=Boundary,y_rotation=170..-170] run scoreboard players add #yaw_wrap_boundary selection 1",
+        "scoreboard players set #yaw_wrap_inside selection 0",
+        "execute as @a[name=Below,y_rotation=170..-170] run scoreboard players add #yaw_wrap_inside selection 1",
+        "scoreboard players set #yaw_wrap_outside selection 0",
+        "execute as @a[name=Above,y_rotation=170..-170] run scoreboard players add #yaw_wrap_outside selection 1",
+        "scoreboard players set #yaw_exact selection 0",
+        "execute as @a[name=Boundary,y_rotation=170] run scoreboard players add #yaw_exact selection 1",
+        "scoreboard players set #level_boundary selection 0",
+        "execute as @e[name=Boundary,level=5..] run scoreboard players add #level_boundary selection 1",
+        "scoreboard players set #level_below selection 0",
+        "execute as @a[name=Below,level=5..] run scoreboard players add #level_below selection 1",
+        "scoreboard players set #level_above selection 0",
+        "execute as @a[name=Above,level=5..] run scoreboard players add #level_above selection 1",
+        "scoreboard players set #level_excludes_nonplayers selection 0",
+        "execute as @e[tag=typetest,level=0..] run scoreboard players add #level_excludes_nonplayers selection 1",
+        "scoreboard players set #vanilla selection 0",
+        "execute as @e[tag=typetest,type=#minecraft:skeletons] run scoreboard players add #vanilla selection 1",
+        "scoreboard players set #nested selection 0",
+        "execute as @e[tag=typetest,type=#probe:nested] run scoreboard players add #nested selection 1",
+        "scoreboard players set #negated selection 0",
+        "execute as @e[tag=typetest,type=!#probe:nested] run scoreboard players add #negated selection 1",
+        "scoreboard players set #empty selection 0",
+        "execute as @e[tag=typetest,type=#probe:empty] run scoreboard players add #empty selection 1",
+        "scoreboard players set #absent selection 0",
+        "execute as @e[tag=typetest,type=#probe:absent] run scoreboard players add #absent selection 1",
+        "scoreboard players set #absent_negated selection 0",
+        "execute as @e[tag=typetest,type=!#probe:absent] run scoreboard players add #absent_negated selection 1"
+      ]
+    },
+    "entityTypeTags": {
+      "probe:nested": {
+        "values": [
+          "#probe:child",
+          "#minecraft:skeletons",
+          {
+            "id": "#probe:absent",
+            "required": false
+          }
+        ]
+      },
+      "probe:child": {
+        "values": [
+          "armor_stand",
+          {
+            "id": "probe:absent",
+            "required": false
+          }
+        ]
+      },
+      "probe:empty": {
+        "values": []
+      }
+    }
+  },
+  "bedrockRuntime": "actions",
+  "actions": [
+    {
+      "run": "tp Boundary 8.5 -59 8.5 170 0"
+    },
+    {
+      "run": "tp Below 8.5 -59 8.5 -175 15"
+    },
+    {
+      "run": "tp Above 8.5 -59 8.5 0 -15"
+    },
+    {
+      "run": "experience add Boundary 5 levels"
+    },
+    {
+      "run": "experience add Below 4 levels"
+    },
+    {
+      "run": "experience add Above 6 levels"
+    },
+    {
+      "run": "function probe:select"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "selection"
+    ]
+  },
+  "requiredObservations": [
+    "scores.selection"
+  ]
+}

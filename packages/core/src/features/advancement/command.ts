@@ -1,6 +1,6 @@
 import type { CommandIR } from "../../command/parser.ts";
 import type { Frame, RewardCall, RuntimeState } from "../../runtime/command.ts";
-import { defaultExecutionContext, dimensionId, entityTarget, scoreHolder, selectEntities, type ExecutionContext } from "../../runtime/context.ts";
+import { defaultExecutionContext, dimensionId, entityTarget, scoreHolder, selectRuntimeEntities, type ExecutionContext } from "../../runtime/context.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
 
 import type { AdvancementMode } from "./state.ts";
@@ -35,7 +35,7 @@ function* executeAdvancement(state: RuntimeState, command: AdvancementCommand, c
     return {success: false, error: "unknown advancement criterion"};
   }
 
-  const players = selectEntities(state.host, context, target, state.scores, state.advancements, true, state.predicates);
+  const players = selectRuntimeEntities(state, context, target, true);
   if (!Array.isArray(players)) return players;
   let result = 0;
   const rewards: RewardCall[] = [];

@@ -3,7 +3,13 @@ import type { AdvancementDefinition } from "../features/advancement/state.ts";
 import type { RuntimeState } from "./command.ts";
 
 type Pack = { functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate> };
-export type Datapacks = { schemaVersion: 1; packs: Pack[] };
+export type RegistryTagData = { tags: Record<string, string[]>; aliases?: Record<string, string[]> };
+export type RegistryTags = { entity_type?: RegistryTagData };
+export type Datapacks = { schemaVersion: 1; packs: Pack[]; registryTags?: RegistryTags };
+export type EntityTypeTags = {
+  tags: ReadonlyMap<string, ReadonlySet<string>>;
+  aliases: ReadonlyMap<string, readonly string[]>;
+};
 
 /**
  * Load ordered pack overrides and resolve function tags before any function runs. Tags Java would not load are skipped and returned.
@@ -11,6 +17,11 @@ export type Datapacks = { schemaVersion: 1; packs: Pack[] };
  */
 export function loadDatapacks(state: RuntimeState, data: Datapacks): { skippedTags: SkippedFunctionTag[] } {
   if (data.schemaVersion !== 1) throw Error("unsupported datapack schema");
+  const entityTypes = data.registryTags?.entity_type;
+  state.entityTypeTags = entityTypes && {
+    tags: new Map(Object.entries(entityTypes.tags).map(([id, values]) => [id, new Set(values)])),
+    aliases: new Map(Object.entries(entityTypes.aliases ?? {})),
+  };
   state.predicates.definitions.clear();
   const tags = new Map<string, FunctionTagEntry[]>();
   const advancements = new Map<string, AdvancementDefinition>();
@@ -53,6 +64,7 @@ export function mergeFunctionTags(tags: Map<string, FunctionTagEntry[]>, packTag
     tags.set(id, values);
   }
 }
+export { mergeFunctionTags as mergeTagDefinitions };
 
 /** A tag Java does not load because a required entry names a function or tag that is not loaded. */
 export type SkippedFunctionTag = { id: string; missing: string[] };
@@ -63,11 +75,19 @@ export type SkippedFunctionTag = { id: string; missing: string[] };
  * Other tags still load. Cycles are rejected.
  */
 export function resolveFunctionTags(tags: ReadonlyMap<string, readonly FunctionTagEntry[]>, hasFunction: (id: string) => boolean) {
+  return resolveRegistryTags(tags, hasFunction);
+}
+
+export function resolveRegistryTags(tags: ReadonlyMap<string, readonly FunctionTagEntry[]>, hasEntry: (id: string) => boolean, cycle?: (id: string) => void) {
   const resolved = new Map<string, string[] | undefined>();
   const skipped: SkippedFunctionTag[] = [];
   const resolve = (id: string, stack: string[]): string[] | undefined => {
     if (resolved.has(id)) return resolved.get(id);
-    if (stack.includes(id)) throw Error(`cyclic function tag ${id}`);
+    if (stack.includes(id)) {
+      if (!cycle) throw Error(`cyclic function tag ${id}`);
+      cycle(id);
+      return undefined;
+    }
     const entries = tags.get(id);
     if (!entries) return undefined;
     const result: string[] = [];
@@ -77,7 +97,7 @@ export function resolveFunctionTags(tags: ReadonlyMap<string, readonly FunctionT
         const nested = resolve(entry.id.slice(1), [...stack, id]);
         if (nested) result.push(...nested);
         else if (entry.required) missing.push(entry.id);
-      } else if (hasFunction(entry.id)) result.push(entry.id);
+      } else if (hasEntry(entry.id)) result.push(entry.id);
       else if (entry.required) missing.push(entry.id);
     }
     const value = missing.length ? undefined : [...new Set(result)];
