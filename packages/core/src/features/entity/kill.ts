@@ -3,17 +3,14 @@ import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import { entityTarget, selectRuntimeEntities, type ExecutionContext } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
-
-/** Selector arguments that BE cannot express, but the runtime evaluates (#690). */
-const runtimeArguments = new Set(["nbt", "advancements", "predicate"]);
+import { needsRuntimeSelection } from "./runtime-selector.ts";
 
 /** `kill <selector>` whose selector needs the runtime. Other kills keep their native rewrite. */
 function runtimeKillTarget(ir: CommandIR) {
   const command = ir.command;
   if (command?.name !== "kill" || command.nodes.length !== 1) return;
   const value = command.nodes[0]!.value;
-  if (value?.kind !== "selector" || !value.selector.arguments.some(({key, value}) =>
-    runtimeArguments.has(key) || (key === "type" && value.kind === "resource" && value.tag))) return;
+  if (!needsRuntimeSelection(value)) return;
   return entityTarget(value);
 }
 

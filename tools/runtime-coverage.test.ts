@@ -9,6 +9,9 @@ const context: RewriteContext = {
     function: lit({name: arg("minecraft:function")}),
     say: lit({message: arg("minecraft:message")}),
     kill: lit({targets: arg("minecraft:entity")}),
+    tag: lit({targets: arg("minecraft:entity", {add: lit({name: arg("brigadier:string")}), list: {type: "literal", executable: true}})}),
+    effect: lit({give: lit({targets: arg("minecraft:entity", {effect: arg("minecraft:resource")})})}),
+    tp: lit({targets: arg("minecraft:entity", {location: arg("minecraft:vec3"), destination: arg("minecraft:entity")})}),
     data: lit({get: lit({entity: lit({target: arg("minecraft:entity", {path: arg("minecraft:nbt_path")})})})}),
     execute: lit({as: lit({targets: arg("minecraft:entity", {run: {type: "literal", redirect: ["function"]}})})}),
   }}, {textFormat: "snbt", version: "26.3"}),
@@ -52,6 +55,18 @@ describe("runtime corpus coverage", () => {
     expect(runtimeCommandCoverage("function private:secret", context)).toEqual({handled: true, route: "core"});
     expect(runtimeCommandCoverage("say private message", context)).toEqual({handled: true, route: "host"});
     expect(runtimeCommandCoverage("kill @e[dx=1]", context)).toEqual({handled: true, route: "host"});
+  });
+  it("counts BE commands whose selector the runtime resolves as handled (#608)", () => {
+    for (const line of ["kill @e[nbt={OnGround:1b}]", "kill @e[predicate=private:p]", "tag @e[nbt={OnGround:1b}] add private",
+      "tag @s[predicate=private:p] add private", "effect give @e[predicate=private:p] minecraft:speed",
+      "tp @e[nbt={OnGround:1b}] 0 0 0", "tp @s @e[nbt={OnGround:1b},limit=1]"]) {
+      expect(runtimeCommandCoverage(line, context), line).toEqual({handled: true, route: "core"});
+    }
+    expect(runtimeCommandCoverage("tag @e[tag=private] add private", context)).toEqual({handled: true, route: "host"});
+    // Still without a receiver: one result over all targets, an effect BE lacks, and unreadable NBT.
+    expect(runtimeCommandCoverage("tag @e[nbt={OnGround:1b}] list", context)).toEqual({handled: false, reason: "native"});
+    expect(runtimeCommandCoverage("effect give @e[predicate=private:p] minecraft:luck", context)).toEqual({handled: false, reason: "native"});
+    expect(runtimeCommandCoverage("tag @e[nbt={PrivateSecret:1b}] add private", context)).toEqual({handled: false, reason: "entityNbt"});
   });
   it("detects unsupported argument NBT even when the grammar accepts the command", () => {
     expect(runtimeCommandCoverage("kill @e[nbt={PrivateSecret:1b}]", context)).toEqual({handled: false, reason: "entityNbt"});

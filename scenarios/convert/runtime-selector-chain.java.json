@@ -1,0 +1,17 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#left": 1,
+        "#seen": 2,
+        "#tag_ok": 1,
+        "#effect_ok": 1,
+        "#x": 650,
+        "#speed": 1,
+        "#tp_ok": 1,
+        "#again": 0
+      }
+    }
+  }
+}

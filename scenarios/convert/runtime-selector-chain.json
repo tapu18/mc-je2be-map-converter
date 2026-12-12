@@ -1,0 +1,203 @@
+{
+  "description": "nbt=・predicate= のセレクタを持つ tag・effect・tp・kill をコマンドブロックのチェーンで動かし、条件付きブロックと後ろの読み取りが Java と一致することを確かめる（#608）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "summon armor_stand 8.5 -60 8.5 {NoGravity:1b,Tags:[\"s\",\"a\"]}",
+    "summon armor_stand 12.5 -60 8.5 {NoGravity:1b,Tags:[\"s\",\"b\"]}",
+    "summon armor_stand 16.5 -60 8.5 {Tags:[\"s\",\"c\"]}",
+    "summon cow 20.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"m\"]}",
+    "summon pig 24.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"m\"]}"
+  ],
+  "datapack": {
+    "predicates": {
+      "probe:cow": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:cow"
+        }
+      },
+      "probe:speed": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {
+              "amplifier": 1
+            }
+          }
+        }
+      }
+    },
+    "functions": {}
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "tag @e[tag=s,nbt={NoGravity:1b}] add hit",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #tag_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #seen r if entity @e[tag=hit]"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #again r run tag @e[tag=s,nbt={NoGravity:1b}] add hit"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=s,nbt={NoGravity:1b}] add hit"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #again_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "effect give @e[tag=m,predicate=probe:cow] minecraft:speed 600 1 true"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #effect_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #speed r if entity @e[predicate=probe:speed]"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tp @e[tag=s,nbt={NoGravity:1b},limit=1,sort=nearest] ~4 ~ ~"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #tp_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #x r run data get entity @e[tag=a,limit=1] Pos[0] 100"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "kill @e[tag=s,nbt={NoGravity:1b}]"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #left r if entity @e[tag=s]"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "requiredObservations": [
+    "scores.r"
+  ]
+}
