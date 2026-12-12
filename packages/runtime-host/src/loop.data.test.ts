@@ -21,12 +21,14 @@ const fake = vi.hoisted(() => ({
   objectives: new Map<string, Objective>(),
   commands: [] as string[],
   failWrites: false,
+  spawn: {x: 0, y: 0, z: 0},
 }));
 vi.mock("@minecraft/server", () => ({
   DisplaySlotId: {Sidebar: "Sidebar", List: "List", BelowName: "BelowName"},
   ScoreboardIdentityType: {FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player"},
   GameMode: {Survival: "Survival", Creative: "Creative", Adventure: "Adventure", Spectator: "Spectator"},
   world: {
+    getDefaultSpawnLocation: () => fake.spawn,
     scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined,
       getObjective: (id: string) => fake.objectives.get(id),
       addObjective: (id: string) => { const objective = new Objective(id); fake.objectives.set(id, objective); return objective; },
@@ -75,6 +77,7 @@ function start(functions: Record<string, string[]>, options: SessionOptions = {f
 beforeEach(() => {
   fake.objectives.clear();
   fake.commands.length = 0;
+  fake.spawn = {x: 0, y: 0, z: 0};
   fake.failWrites = false;
 });
 
@@ -123,6 +126,20 @@ it("fails an undelegated line like a Java command and keeps running later lines 
     `[je2be] function test:tick command 2 fails without a BE command: ${undelegated}`,
     `[je2be] function test:tick command 5 fails without a BE command: ${stored}`,
   ]);
+});
+
+it("runs load, tick and scheduled functions from the current world spawn (#800)", () => {
+  fake.spawn = {x: 20, y: -50, z: 30};
+  const {tick} = start({
+    "test:load": ["say delegated", "schedule function test:later 1t"],
+    "test:tick": ["say delegated"],
+    "test:later": ["say delegated"],
+  });
+  const at = (position: string) => expect.stringContaining(`positioned ${position} `);
+  expect(fake.commands).toEqual([at("20.0 -50.0 30.0")]);
+  fake.spawn = {x: 40, y: -45, z: 12};
+  tick(1);
+  expect(fake.commands.slice(1)).toEqual([at("40.0 -45.0 12.0"), at("40.0 -45.0 12.0")]);
 });
 
 it("names the innermost function line when the undelegated command is in a called function", () => {

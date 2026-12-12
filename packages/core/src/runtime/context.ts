@@ -121,6 +121,8 @@ export interface ExecutionHost {
   /** Bind the block entity before running the command that supplies the value. */
   blockNbtStore?(dimension: string, position: Position, path: readonly NbtPathNode[]):
     ((value: NbtTag) => ExecutionResult) | Extract<ExecutionResult, {success: false}>;
+  /** Current world spawn block, the position of the server's execution source (#800). */
+  worldSpawn?(): Position;
   /** Report whether the chunk has reached the loaded state required by Java's execute if loaded. */
   isLoaded?(dimension: string, position: Position): boolean;
   /** Java biome ID, or undefined when the position or mapping is unavailable. */
@@ -150,8 +152,12 @@ export interface ExecutionHost {
 /** A line of a loaded function: its ID and 1-based position among the function's commands (blank and comment lines excluded). */
 export type FunctionLine = { function: string; line: number };
 
-export function defaultExecutionContext(): ExecutionContext {
-  return {position: [0, 0, 0], rotation: [0, 0], anchor: "feet", dimension: "minecraft:overworld"};
+/**
+ * The server's execution source, used by `minecraft:load`, `minecraft:tick` and `schedule` functions. Java puts it at the
+ * current world spawn with rotation 0 0, whatever rotation the spawn has (#800).
+ */
+export function defaultExecutionContext(host?: ExecutionHost): ExecutionContext {
+  return {position: host?.worldSpawn?.() ?? [0, 0, 0], rotation: [0, 0], anchor: "feet", dimension: "minecraft:overworld"};
 }
 
 export function dimensionId(id: string): string {
