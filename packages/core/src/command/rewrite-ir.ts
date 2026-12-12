@@ -20,6 +20,7 @@ import type { EntitySelector, Range } from "./arguments.ts";
 import { readSelector } from "./arguments.ts";
 import { bedrockEntityType } from "./bedrock-command-ids.ts";
 import { isEarlierJavaRelease } from "./java-release.ts";
+import { hasBedrockDimension } from "../runtime/context.ts";
 import type { CommandIR, CommandParser, ParsedNode } from "./parser.ts";
 import { plainText, toRawText } from "../features/text/rawtext.ts";
 import { rewriteTextNode, rewriteTitleHead } from "../features/text/rewrite.ts";
@@ -522,7 +523,10 @@ COMMANDS["tp"] = COMMANDS["teleport"]!;
 function checkExecuteStep(kind: string, nodes: ParsedNode[], ed: Editor): void {
   const first = nodes[0];
   switch (kind) {
-    case "as": case "at": case "rotated": case "facing": case "anchored": case "align": case "in":
+    case "as": case "at": case "rotated": case "facing": case "anchored": case "align":
+      return;
+    case "in":
+      if (first?.value?.kind === "resource" && !hasBedrockDimension(first.value.id)) ed.unsupported(`カスタムディメンション ${first.value.id} は BE にない`);
       return;
     case "positioned":
       if (first?.kind === "literal" && first.name === "over") ed.unsupported("execute positioned over は BE にない");

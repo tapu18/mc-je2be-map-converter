@@ -86,3 +86,22 @@ it.each([
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("lists dimensions Bedrock does not have, with their region file counts (#656)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-custom-dimensions-"));
+  try {
+    writeFileSync(join(dir, "level.dat"), "");
+    for (const file of [
+      "region/r.0.0.mca", "DIM-1/region/r.0.0.mca", "dimensions/minecraft/overworld/region/r.0.0.mca",
+      "dimensions/fixture/room/region/r.0.0.mca", "dimensions/fixture/room/region/r.-1.0.mca", "dimensions/fixture/room/region/note.txt",
+      "dimensions/fixture/room/entities/r.0.0.mca", "dimensions/fixture/path/nested/region/r.0.0.mca", "dimensions/fixture/data_only/data/x.dat",
+    ]) {
+      mkdirSync(dirname(join(dir, file)), {recursive: true});
+      writeFileSync(join(dir, file), "");
+    }
+    expect(new JavaWorld(dir).customDimensions()).toEqual([
+      {dimension: "fixture:path/nested", regionFiles: 1, entityFiles: 0},
+      {dimension: "fixture:room", regionFiles: 2, entityFiles: 1},
+    ]);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});

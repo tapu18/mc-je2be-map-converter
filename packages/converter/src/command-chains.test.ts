@@ -619,6 +619,7 @@ it("skips unsupported runtime-owned commands instead of delegating them to BE (#
     type: "argument", parser: "minecraft:score_holder", properties: {amount: "multiple"}, executable: true,
     children: {objective: {type: "argument", parser: "minecraft:objective", executable: true}},
   }}};
+  tree.children!.execute!.children!.in = {type: "literal", children: {dimension: {type: "argument", parser: "minecraft:dimension", redirect: ["execute"]}}};
   const parser = new CommandParser(tree, {textFormat: "snbt"});
   const mappings = new MappingLookup({
     schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
@@ -635,6 +636,8 @@ it("skips unsupported runtime-owned commands instead of delegating them to BE (#
   const result = compile("scoreboard players set #a flag 1", reset, "say after");
   expect(result).toMatchObject({skipped: [{at: at(1), reason: "unsupported runtime command: scoreboard: unsupported score form"}], chain: {nativeCommands: [["say after", "say after"]]}});
   expect(compile(reset)).toEqual({at: at(0), reason: "unsupported runtime command: scoreboard: unsupported score form"});
+  // BE would reject the delegated line when it runs (#656).
+  expect(compile("execute in demo:room run say x", "say after")).toMatchObject({skipped: [{at: at(0), reason: "unsupported dimension: demo:room"}], chain: {nativeCommands: [["say after", "say after"]]}});
   // Commands the runtime delegates on purpose still reach BE.
   expect(compile("scoreboard players set #a flag 1", summon)).toMatchObject({skipped: [], chain: {nativeCommands: [[summon, "summon pig"]]}});
 });

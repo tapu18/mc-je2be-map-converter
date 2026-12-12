@@ -158,6 +158,10 @@ export function dimensionId(id: string): string {
   return id === "nether" || id === "minecraft:nether" ? "minecraft:the_nether" : id.includes(":") ? id : `minecraft:${id}`;
 }
 
+const bedrockDimensions: ReadonlySet<string> = new Set(["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"]);
+/** BE has only the three vanilla dimensions; a Java data pack can define more (#656). */
+export const hasBedrockDimension = (id: string): boolean => bedrockDimensions.has(dimensionId(id));
+
 export function dimensionScale(id: string): number {
   return dimensionId(id) === "minecraft:the_nether" ? 8 : 1;
 }
