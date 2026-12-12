@@ -435,7 +435,6 @@ it("falls back to the pack's own range only when the world has no DataVersion", 
     expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual([["ranged", "1.21.4", ["demo:a"]], ["unknown", undefined, []]]);
     expect(result.report.diagnostics).toEqual([
       expect.objectContaining({ pack: "unknown", path: "pack.mcmeta", reason: "unavailable" }),
-      expect.objectContaining({ pack: "unknown", path: "data/demo/function/b.mcfunction", reason: "grammar unavailable" }),
     ]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
@@ -447,8 +446,31 @@ it("reports a world DataVersion without a grammar for each pack instead of using
     expect(result.packs[0]!.functions).toEqual({});
     expect(result.report.diagnostics).toEqual([
       expect.objectContaining({ pack: "own", path: "pack.mcmeta", reason: "unavailable" }),
-      expect.objectContaining({ pack: "own", path: "data/demo/function/a.mcfunction", reason: "grammar unavailable" }),
     ]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("reports a pack without a grammar once and reads none of its contents (#772)", () => {
+  const world = packWorld([
+    ["one", 26, "functions", { "a.mcfunction": "say\n", "b.mcfunction": "say\n" }],
+    ["two", 26, "functions", { "c.mcfunction": "say\n" }],
+  ], 9999);
+  try {
+    const write = (path: string, body: object) => {
+      const file = join(world, "datapacks", "one", "data", path);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, JSON.stringify(body));
+    };
+    write("minecraft/tags/functions/load.json", { values: ["demo:a"] });
+    write("minecraft/tags/functions/tick.json", { values: ["demo:b", "demo:missing"] });
+    write("demo/tags/entity_types/mobs.json", { values: ["#demo:missing"] });
+    write("demo/advancements/flag.json", { criteria: { flag: { trigger: "minecraft:unsupported" } } });
+    write("demo/predicates/check.json", { condition: "minecraft:unsupported" });
+    write("demo/loot_tables/chest.json", {});
+    const result = collectDatapacks(world);
+    expect(result.report.diagnostics).toEqual(["one", "two"].map(pack => ({ pack, path: "pack.mcmeta", reason: "unavailable" })));
+    expect(result.packs).toEqual(["one", "two"].map(name => ({ name, functions: {}, tags: {} })));
+    expect(result.report).toMatchObject({ functions: 0, omitted: ["loot_tables"] });
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 

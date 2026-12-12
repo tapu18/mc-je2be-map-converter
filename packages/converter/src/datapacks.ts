@@ -77,22 +77,33 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     const range = context.dataVersion === undefined ? readPackFormatRange(metadata) : undefined;
     const selection = selectCommandGrammar(grammars, context.dataVersion !== undefined ? { dataVersion: context.dataVersion } : range ? { packFormatRange: range } : {});
     const grammar = selection.ok ? selection.grammar : undefined;
-    if (!grammar) diagnostics.push({ pack: name, path: "pack.mcmeta", reason: context.dataVersion !== undefined || range ? selection.ok ? "" : selection.reason : "invalid pack format" });
-    const parser = grammar ? new CommandParser(loadGrammarTree(grammar), grammar) : undefined;
-    const nativeContext = rewrite && grammar && parser ? {
+    if (!grammar) {
+      // Nothing in the pack can be read: one diagnostic stands for all of it (#772). The empty entries keep
+      // the pack order that `packOrder` indexes.
+      diagnostics.push({ pack: name, path: "pack.mcmeta", reason: context.dataVersion !== undefined || range ? selection.ok ? "" : selection.reason : "invalid pack format" });
+      packs.push({ name, functions: {}, tags: {} });
+      entityTypePacks.push({ name, entityTypeTags: {} });
+      for (const key of entries.keys()) {
+        const directory = /^data\/[^/]+\/(?!(?:functions?|predicates?|advancements?|tags\/(?:functions?|entity_types?))\/)([^/]+)\/./.exec(key)?.[1];
+        if (directory) omitted.add(directory);
+      }
+      continue;
+    }
+    const parser = new CommandParser(loadGrammarTree(grammar), grammar);
+    const nativeContext = rewrite ? {
       parser, sourceVersion: grammar.version, mappings: rewrite.mappings,
       blockDefaults: loadBlockDefaults(grammar.dataVersion === fixedJavaDataVersion ? rewrite.blocksJson : join(dirname(grammar.commandsPath), "blocks.json")),
     } : undefined;
     const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();
-    const pack: typeof packs[number] = { name, ...(grammar ? { grammar: grammar.version } : {}), functions: {}, tags: {} };
+    const pack: typeof packs[number] = { name, grammar: grammar.version, functions: {}, tags: {} };
     const entityTypeTags: Record<string, unknown> = {};
     entityTypePacks.push({name, entityTypeTags});
     for (const [key, bytes] of [...entries].sort(([a], [b]) => a.localeCompare(b))) {
       const entityTypeTag = entityTypeTagPath.exec(key);
       if (entityTypeTag) {
         const [, namespace, directory, path] = entityTypeTag;
-        const expected = grammar?.source.functionDirectory === "functions" ? "entity_types" : "entity_type";
-        if (grammar && directory !== expected) { omitted.add(`tags/${directory}`); continue; }
+        const expected = grammar.source.functionDirectory === "functions" ? "entity_types" : "entity_type";
+        if (directory !== expected) { omitted.add(`tags/${directory}`); continue; }
         const id = `${namespace}:${path}`;
         try { entityTypeTags[id] = readEntityTypeTag(bytes, id); }
         catch (error) { diagnostics.push({pack: name, path: key, reason: "invalid entity type tag JSON", error: String(error)}); }
@@ -101,11 +112,11 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       const predicate = /^data\/([a-z0-9_.-]+)\/(predicates?)\/([a-z0-9_./-]+)\.json$/.exec(key);
       if (predicate) {
         const [, namespace, directory, path] = predicate;
-        const expected = grammar?.source.functionDirectory === "functions" ? "predicates" : "predicate";
-        if (grammar && directory !== expected) { omitted.add(directory!); continue; }
+        const expected = grammar.source.functionDirectory === "functions" ? "predicates" : "predicate";
+        if (directory !== expected) { omitted.add(directory!); continue; }
         let raw: unknown;
         try { raw = JSON.parse(bytes.toString("utf8")); } catch { /* compiler diagnoses invalid JSON */ }
-        const definition = readPredicate(raw, rewrite?.mappings, grammar?.version);
+        const definition = readPredicate(raw, rewrite?.mappings, grammar.version);
         (pack.predicates ??= {})[`${namespace}:${path}`] = definition;
         for (const reason of predicateProblems(definition)) diagnostics.push({pack: name, path: key, reason: "predicate unsupported", error: reason});
         continue;
@@ -113,11 +124,11 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       const advancement = /^data\/([a-z0-9_.-]+)\/(advancements?)\/([a-z0-9_./-]+)\.json$/.exec(key);
       if (advancement) {
         const [, namespace, directory, path] = advancement;
-        const expected = grammar?.source.functionDirectory === "functions" ? "advancements" : "advancement";
-        if (grammar && directory !== expected) { omitted.add(directory!); continue; }
+        const expected = grammar.source.functionDirectory === "functions" ? "advancements" : "advancement";
+        if (directory !== expected) { omitted.add(directory!); continue; }
         let data: unknown;
         try { data = JSON.parse(bytes.toString("utf8")); } catch { /* diagnosed below */ }
-        const definition = readAdvancementDefinition(data, rewrite?.mappings, grammar?.version);
+        const definition = readAdvancementDefinition(data, rewrite?.mappings, grammar.version);
         for (const [criterion, trigger] of Object.entries(definition?.triggers ?? {})) if ("reason" in trigger) {
           diagnostics.push({pack: name, path: key, reason: "advancement trigger unsupported", error: `${criterion}: ${trigger.reason}`});
         } else if (trigger.trigger === "inventory_changed") {
@@ -135,7 +146,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       }
       const match = /^data\/([^/]+)\/(functions?|tags\/functions?)\/(.+)\.(mcfunction|json)$/.exec(key);
       if (match && ((match[2]!.startsWith("tags/") && match[4] === "json") || (!match[2]!.startsWith("tags/") && match[4] === "mcfunction"))) {
-        if (grammar && match[2]!.replace("tags/", "") !== grammar.source.functionDirectory) { omitted.add(match[2]!); continue; }
+        if (match[2]!.replace("tags/", "") !== grammar.source.functionDirectory) { omitted.add(match[2]!); continue; }
         const id = `${match[1]}:${match[3]}`;
         if (match[2]!.startsWith("tags/")) {
           let tag: unknown;
@@ -145,7 +156,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
           pack.tags[id] = tag;
           if (!tagPaths.has(name)) tagPaths.set(name, new Map());
           tagPaths.get(name)!.set(id, key);
-        } else if (parser && grammar) {
+        } else {
           const lines: string[] = [];
           const lecterns: Parameters<LecternStructures["add"]>[0][] = [];
           const nativeLines: { line: string; path: string; start: number; end: number }[] = [];
@@ -248,7 +259,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               nativeCommands.set(line, nativeCommands.has(line) && nativeCommands.get(line) !== candidate ? null : candidate);
             }
           }
-        } else { diagnostics.push({ pack: name, path: key, reason: "grammar unavailable" }); functionStatus.set(id, false); }
+        }
       } else if (key.startsWith("data/")) {
         const parts = key.split("/");
         if (parts.length >= 4) omitted.add(parts[2]!);
