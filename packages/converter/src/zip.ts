@@ -1,6 +1,6 @@
 import AdmZip from "adm-zip";
-import { zipSync } from "fflate";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { Zip, ZipDeflate } from "fflate";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 
@@ -88,16 +88,57 @@ export function extractDatapackZip(source: string, destination: string, limits: 
 }
 
 export function writeWorldZip(world: string, output: string): void {
-  const files: Record<string, Uint8Array> = Object.create(null) as Record<string, Uint8Array>;
+  // Snapshot the entry paths before creating the archive, which can itself be inside the world.
+  const files: { path: string; rel: string }[] = [];
   const walk = (dir: string, prefix: string): void => {
     for (const name of readdirSync(dir).sort()) {
       const path = join(dir, name), rel = prefix + name, stat = lstatSync(path);
       if (stat.isSymbolicLink()) throw new Error(`symlink in world: ${path}`);
       if (stat.isDirectory()) walk(path, rel + "/");
-      else if (stat.isFile()) files[rel] = readFileSync(path);
+      else if (stat.isFile()) files.push({ path, rel });
       else throw new Error(`unsupported world entry: ${path}`);
     }
   };
   walk(world, "");
-  writeFileSync(output, zipSync(files), { flag: "wx" });
+  // fflate writes classic ZIP headers, whose count, sizes and offsets have fixed widths.
+  if (files.length > 0xffff) throw new Error("world ZIP entry count exceeds classic ZIP limit");
+  const maxZipBytes = 0xffffffff;
+  const outputFd = openSync(output, "wx");
+  try {
+    try {
+      const buffer = Buffer.allocUnsafe(64 * 1024);
+      const mtime = new Date();
+      let written = 0;
+      const zip = new Zip((error, chunk) => {
+        if (error) throw error;
+        written += chunk.length;
+        if (written > maxZipBytes) throw new Error("world ZIP size exceeds classic ZIP limit");
+        writeFileSync(outputFd, chunk);
+      });
+      for (const { path, rel } of files) {
+        const inputFd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+        try {
+          const stat = fstatSync(inputFd);
+          if (!stat.isFile()) throw new Error(`unsupported world entry: ${path}`);
+          if (stat.size > maxZipBytes) throw new Error(`world entry size exceeds classic ZIP limit: ${path}`);
+          const entry = new ZipDeflate(rel);
+          entry.mtime = mtime;
+          zip.add(entry);
+          for (let bytes = readSync(inputFd, buffer); bytes > 0; bytes = readSync(inputFd, buffer)) {
+            if (entry.size + bytes > maxZipBytes) throw new Error(`world entry size exceeds classic ZIP limit: ${path}`);
+            entry.push(buffer.subarray(0, bytes));
+          }
+          entry.push(buffer.subarray(0, 0), true);
+        } finally {
+          closeSync(inputFd);
+        }
+      }
+      zip.end();
+    } finally {
+      closeSync(outputFd);
+    }
+  } catch (error) {
+    rmSync(output, { force: true });
+    throw error;
+  }
 }
