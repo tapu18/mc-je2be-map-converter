@@ -1,0 +1,113 @@
+{
+  "description": "load・tick・schedule の関数と、実行元を指定しない関数呼び出しの実行元（#800）。位置はその時点のワールドの初期地点、向きは初期地点の向きによらず 0 0。関数の途中で初期地点を変えても、その呼び出しの実行元は変わらない",
+  "setup": [
+    "setworldspawn 20 -50 30 90 20",
+    "data modify storage probe:source now set value {}"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:load": [
+        "summon marker ~ ~ ~ {Tags:[\"capture\"]}",
+        "tp @e[type=marker,tag=capture,limit=1] ~ ~ ~ ~ ~",
+        "data modify storage probe:source now.load.pos set from entity @e[type=marker,tag=capture,limit=1] Pos",
+        "data modify storage probe:source now.load.rotation set from entity @e[type=marker,tag=capture,limit=1] Rotation",
+        "execute if dimension minecraft:overworld run data modify storage probe:source now.load.dimension set value \"overworld\"",
+        "kill @e[type=marker,tag=capture]"
+      ],
+      "probe:tick": [
+        "summon marker ~ ~ ~ {Tags:[\"capture\"]}",
+        "tp @e[type=marker,tag=capture,limit=1] ~ ~ ~ ~ ~",
+        "data modify storage probe:source now.tick.pos set from entity @e[type=marker,tag=capture,limit=1] Pos",
+        "data modify storage probe:source now.tick.rotation set from entity @e[type=marker,tag=capture,limit=1] Rotation",
+        "execute if dimension minecraft:overworld run data modify storage probe:source now.tick.dimension set value \"overworld\"",
+        "kill @e[type=marker,tag=capture]"
+      ],
+      "probe:scheduled": [
+        "summon marker ~ ~ ~ {Tags:[\"capture\"]}",
+        "tp @e[type=marker,tag=capture,limit=1] ~ ~ ~ ~ ~",
+        "data modify storage probe:source now.scheduled.pos set from entity @e[type=marker,tag=capture,limit=1] Pos",
+        "data modify storage probe:source now.scheduled.rotation set from entity @e[type=marker,tag=capture,limit=1] Rotation",
+        "execute if dimension minecraft:overworld run data modify storage probe:source now.scheduled.dimension set value \"overworld\"",
+        "kill @e[type=marker,tag=capture]"
+      ],
+      "probe:direct": [
+        "summon marker ~ ~ ~ {Tags:[\"capture\"]}",
+        "tp @e[type=marker,tag=capture,limit=1] ~ ~ ~ ~ ~",
+        "data modify storage probe:source now.direct.pos set from entity @e[type=marker,tag=capture,limit=1] Pos",
+        "data modify storage probe:source now.direct.rotation set from entity @e[type=marker,tag=capture,limit=1] Rotation",
+        "execute if dimension minecraft:overworld run data modify storage probe:source now.direct.dimension set value \"overworld\"",
+        "kill @e[type=marker,tag=capture]"
+      ],
+      "probe:move": [
+        "setworldspawn 40 -45 12",
+        "summon marker ~ ~ ~ {Tags:[\"capture\"]}",
+        "tp @e[type=marker,tag=capture,limit=1] ~ ~ ~ ~ ~",
+        "data modify storage probe:source now.same_call.pos set from entity @e[type=marker,tag=capture,limit=1] Pos",
+        "data modify storage probe:source now.same_call.rotation set from entity @e[type=marker,tag=capture,limit=1] Rotation",
+        "execute if dimension minecraft:overworld run data modify storage probe:source now.same_call.dimension set value \"overworld\"",
+        "kill @e[type=marker,tag=capture]",
+        "function probe:nested"
+      ],
+      "probe:nested": [
+        "summon marker ~ ~ ~ {Tags:[\"capture\"]}",
+        "tp @e[type=marker,tag=capture,limit=1] ~ ~ ~ ~ ~",
+        "data modify storage probe:source now.nested_call.pos set from entity @e[type=marker,tag=capture,limit=1] Pos",
+        "data modify storage probe:source now.nested_call.rotation set from entity @e[type=marker,tag=capture,limit=1] Rotation",
+        "execute if dimension minecraft:overworld run data modify storage probe:source now.nested_call.dimension set value \"overworld\"",
+        "kill @e[type=marker,tag=capture]"
+      ]
+    },
+    "functionTags": {
+      "minecraft:load": {
+        "values": [
+          "probe:load"
+        ]
+      },
+      "minecraft:tick": {
+        "values": [
+          "probe:tick"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "ticks": 1
+    },
+    {
+      "run": "schedule function probe:scheduled 1t"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:direct"
+    },
+    {
+      "run": "data modify storage probe:source initial set from storage probe:source now"
+    },
+    {
+      "run": "function probe:move"
+    },
+    {
+      "run": "function probe:direct"
+    },
+    {
+      "run": "schedule function probe:scheduled 1t"
+    },
+    {
+      "ticks": 1
+    }
+  ],
+  "observe": {
+    "storage": [
+      "probe:source"
+    ],
+    "worldSpawn": true
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "storage.probe:source",
+    "worldSpawn"
+  ]
+}

@@ -198,7 +198,6 @@
     "storage.probe:result.values.motion_blocking_no_leaves": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
     "storage.probe:result.values.motion_blocking_no_leaves_rotation": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
     "storage.probe:result.values.ocean_floor": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
-    "storage.probe:result.values.ocean_floor_rotation": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。",
-    "storage.probe:result.values.rotated_as": "ランタイムの既定の実行元は [0, 0, 0] で、Java の RCON の実行元（ワールドの初期地点 0, -60, 0）と違う（#800）。"
+    "storage.probe:result.values.ocean_floor_rotation": "BE ランタイムは positioned over（ハイトマップ）に未対応で、関数が失敗して値を書かない（#683）。"
   }
 }

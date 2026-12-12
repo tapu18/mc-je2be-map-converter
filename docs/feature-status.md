@@ -58,7 +58,7 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 
 | 要素 | 現状 | 主な制限・誤差 | 予定 | 詳しく |
 | --- | --- | --- | --- | --- |
-| 関数・関数タグ（`load`・`tick`） | 対応済み | すべてランタイムで実行する。対応していない行だけが失敗し、後ろの行は続く。コマンドブロックとの tick 内の順序は Java と異なる。既定の実行位置が Java の初期地点と違う | 段階1 [#800] | [データパックの照合](findings/28-データパックだけで動く仕掛けのランタイム照合-361/01-データパックだけで動く仕掛けのランタイム照合-361.md)、[tick 内の順序](findings/28-データパックだけで動く仕掛けのランタイム照合-361/440-schedule-tick-order.md) |
+| 関数・関数タグ（`load`・`tick`） | 対応済み | すべてランタイムで実行する。対応していない行だけが失敗し、後ろの行は続く。コマンドブロックとの tick 内の順序は Java と異なる。実行位置は Java と同じくワールドの初期地点。初期地点が別ディメンションのワールドでは、ディメンションが Java と違う | 段階2 [#938] | [データパックの照合](findings/28-データパックだけで動く仕掛けのランタイム照合-361/01-データパックだけで動く仕掛けのランタイム照合-361.md)、[tick 内の順序](findings/28-データパックだけで動く仕掛けのランタイム照合-361/440-schedule-tick-order.md) |
 | マクロ | 一部対応 | 値によってコマンドの形や引数の区切りが変わる行は動かない。マクロ行の中の非対応コマンドには警告が出ないものがある | 段階2 [#615]、横断 [#808] | [マクロの照合](findings/33-マクロを使う仕掛けのランタイム照合-374/01-マクロを使う仕掛けのランタイム照合-374.md)、[型紙化の調査](research/macro-template-coverage.md) |
 | 対象の版（1.20.4〜26.3） | 一部対応 | 旧版の書き方は新しい形に直してから変換する。直せない書き方は警告する | 段階1 [#823] | [版別の文法](command-versions.md) |
 | 進捗 | 一部対応 | 基準・報酬関数・`advancement` コマンドは動く。自動達成は `tick`・`location`・`inventory_changed`・`using_item`・`consume_item`・エンティティとの操作や戦闘など 9 種類。報酬のうち関数以外と、プレイヤーの達成済みの記録は移らない | 段階1 [#897]、段階2 [#176] | [手動の付与](findings/05-コマンドの意味の違い/412-manual-advancements.md)、[自動達成](findings/04-Script-API/413-advancement-evaluation.md)、[戦闘](findings/04-Script-API/667-combat-triggers-and-item-components.md) |
@@ -166,7 +166,6 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#758]: https://github.com/tapu18/mc-je2be-map-converter/issues/758
 [#786]: https://github.com/tapu18/mc-je2be-map-converter/issues/786
 [#787]: https://github.com/tapu18/mc-je2be-map-converter/issues/787
-[#800]: https://github.com/tapu18/mc-je2be-map-converter/issues/800
 [#802]: https://github.com/tapu18/mc-je2be-map-converter/issues/802
 [#808]: https://github.com/tapu18/mc-je2be-map-converter/issues/808
 [#810]: https://github.com/tapu18/mc-je2be-map-converter/issues/810
@@ -210,3 +209,4 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#914]: https://github.com/tapu18/mc-je2be-map-converter/issues/914
 [#915]: https://github.com/tapu18/mc-je2be-map-converter/issues/915
 [#917]: https://github.com/tapu18/mc-je2be-map-converter/issues/917
+[#938]: https://github.com/tapu18/mc-je2be-map-converter/issues/938

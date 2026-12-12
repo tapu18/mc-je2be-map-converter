@@ -26,6 +26,7 @@ vi.mock("@minecraft/server", () => ({
   ScoreboardIdentityType: {FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player"},
   GameMode: {Survival: "Survival", Creative: "Creative", Adventure: "Adventure", Spectator: "Spectator"},
   world: {
+    getDefaultSpawnLocation: () => ({x: 0, y: 0, z: 0}),
     scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined,
       getObjective: (id: string) => fake.objectives.get(id),
       addObjective: (id: string) => { const objective = new Objective(id); fake.objectives.set(id, objective); return objective; },

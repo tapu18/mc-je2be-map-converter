@@ -28,6 +28,7 @@ vi.mock("@minecraft/server", () => ({
   ScoreboardIdentityType: {FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player"},
   BlockPermutation: {}, GameMode: {},
   world: {
+    getDefaultSpawnLocation: () => ({x: 0, y: 0, z: 0}),
     getDimension: fake.getDimension,
     getPlayers: () => fake.players,
     getEntity: (id: string) => fake.entities.get(id),

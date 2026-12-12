@@ -100,7 +100,7 @@ function functionCall(id: string): CommandIR {
 }
 
 /** Run one tick's callbacks using the game loop's execution source. */
-export function advanceScheduledTick(state: RuntimeState, budget: ExecutionBudget = defaultExecutionBudget, context: ExecutionContext = defaultExecutionContext()): {id: string; result: CommandResult}[] {
+export function advanceScheduledTick(state: RuntimeState, budget: ExecutionBudget = defaultExecutionBudget, context: ExecutionContext = defaultExecutionContext(state.host)): {id: string; result: CommandResult}[] {
   const outcomes: {id: string; result: CommandResult}[] = [];
   for (const {id, ir} of scheduledFunctionCalls(state)) outcomes.push({id, result: executeCommand(state, ir, budget, context)});
   return outcomes;
@@ -142,7 +142,7 @@ export type Frame<T = Outcome> = Generator<Request, T, Outcome>;
 type BeforeNative = (request: NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext}) => Extract<ExecutionResult, {success: false}> | undefined;
 
 /** Execute supported commands using an explicit stack of suspended frames. The host may supply a shared tick deadline. */
-export function executeCommand(state: RuntimeState, ir: CommandIR, budget: ExecutionBudget = defaultExecutionBudget, context: ExecutionContext = defaultExecutionContext(), beforeNative?: BeforeNative, continueAfterUnknownNative = false, timeExpired?: () => boolean): CommandResult {
+export function executeCommand(state: RuntimeState, ir: CommandIR, budget: ExecutionBudget = defaultExecutionBudget, context: ExecutionContext = defaultExecutionContext(state.host), beforeNative?: BeforeNative, continueAfterUnknownNative = false, timeExpired?: () => boolean): CommandResult {
   if (Object.values(budget).some(limit => !Number.isSafeInteger(limit) || limit < 0)) return {success: false, error: "invalid execution budget"};
   const frames: Frame[] = [];
   // The function line each frame belongs to, so delegated commands can name where they came from.

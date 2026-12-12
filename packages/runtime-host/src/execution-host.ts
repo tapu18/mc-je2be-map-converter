@@ -79,6 +79,10 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : {success: false, error: result.error.message};
     },
     random: Math.random,
+    worldSpawn: () => {
+      const {x, y, z} = world.getDefaultSpawnLocation();
+      return [x, y, z];
+    },
     entityPredicateFlag: (id, flag) => {
       const result = attempt(() => {
         const e = world.getEntity(id);

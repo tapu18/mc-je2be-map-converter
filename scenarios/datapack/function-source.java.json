@@ -1,0 +1,138 @@
+{
+  "java": "26.3",
+  "state": {
+    "storage": {
+      "probe:source": {
+        "initial": {
+          "load": {
+            "pos": [
+              20,
+              -50,
+              30
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          },
+          "scheduled": {
+            "pos": [
+              20,
+              -50,
+              30
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          },
+          "direct": {
+            "pos": [
+              20,
+              -50,
+              30
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          },
+          "tick": {
+            "pos": [
+              20,
+              -50,
+              30
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          }
+        },
+        "now": {
+          "nested_call": {
+            "pos": [
+              20,
+              -50,
+              30
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          },
+          "load": {
+            "pos": [
+              20,
+              -50,
+              30
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          },
+          "scheduled": {
+            "pos": [
+              40,
+              -45,
+              12
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          },
+          "direct": {
+            "pos": [
+              40,
+              -45,
+              12
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          },
+          "tick": {
+            "pos": [
+              40,
+              -45,
+              12
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          },
+          "same_call": {
+            "pos": [
+              20,
+              -50,
+              30
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "dimension": "overworld"
+          }
+        }
+      }
+    },
+    "worldSpawn": [
+      40,
+      -45,
+      12
+    ]
+  }
+}
