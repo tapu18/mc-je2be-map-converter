@@ -1,5 +1,5 @@
-import { unzipSync, strFromU8 } from "fflate";
-import { gzipSync } from "node:zlib";
+import AdmZip from "adm-zip";
+import { crc32, gzipSync } from "node:zlib";
 import { writeNbt } from "@je2be/core";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -10,6 +10,7 @@ import { checkedOutputPaths, convertOutput, packageMcworld } from "./convert-out
 import { convertWorld, RUNTIME_HOST_BUNDLE } from "./convert.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { copyWorldTree } from "./world-copy.ts";
+import { writeWorldZip } from "./zip.ts";
 
 // 変換の本体（Chunker）は動かさず、convertOutput が渡す作業コピーと回数だけを見る（#626）。
 vi.mock("./convert.ts", async (original) => ({
@@ -42,15 +43,25 @@ it("rejects existing outputs, input overlap, report collisions and aliases into 
 it("packages files at the world root with Unicode paths and never overwrites an archive", () => {
   const { dir, world } = fixture();
   mkdirSync(join(world, "db"));
-  writeFileSync(join(world, "level.dat"), "fixture level");
-  writeFileSync(join(world, "db", "日本語.ldb"), "fixture database");
+  const database = Buffer.concat([Buffer.alloc(64 * 1024, 1), Buffer.alloc(64 * 1024, 2), Buffer.from([0xff])]);
+  const level = Buffer.from("fixture level");
+  writeFileSync(join(world, "level.dat"), level);
+  writeFileSync(join(world, "db", "日本語.ldb"), database);
+  writeFileSync(join(world, "db", "empty"), "");
   const output = join(dir, "result.mcworld");
   packageMcworld(world, output);
-  const entries = unzipSync(readFileSync(output));
-  expect(Object.fromEntries(Object.entries(entries).map(([name, data]) => [name, strFromU8(data)]))).toEqual({ "level.dat": "fixture level", "db/日本語.ldb": "fixture database" });
-  expect(readFileSync(join(world, "level.dat"), "utf8")).toBe("fixture level");
+  const expected = new Map([["db/empty", Buffer.alloc(0)], ["db/日本語.ldb", database], ["level.dat", level]]);
+  const entries = new AdmZip(output).getEntries();
+  expect(entries.map(entry => entry.entryName)).toEqual([...expected.keys()]);
+  for (const entry of entries) {
+    const bytes = expected.get(entry.entryName)!;
+    expect(entry.getData()).toEqual(bytes);
+    expect(entry.header.crc).toBe(crc32(bytes));
+  }
+  expect(readFileSync(join(world, "level.dat"))).toEqual(level);
   const before = readFileSync(output);
   expect(() => packageMcworld(world, output)).toThrow(/exists/);
+  expect(() => writeWorldZip(world, output)).toThrow(expect.objectContaining({ code: "EEXIST" }));
   expect(readFileSync(output)).toEqual(before);
 });
 
@@ -59,8 +70,37 @@ it("rejects linked world entries without leaving an archive", () => {
   writeFileSync(join(dir, "outside"), "outside");
   symlinkSync(join(dir, "outside"), join(world, "linked"));
   const output = join(dir, "result.mcworld");
-  expect(() => packageMcworld(world, output)).toThrow();
+  expect(() => packageMcworld(world, output)).toThrow(/symlink in world/);
   expect(existsSync(output)).toBe(false);
+});
+
+it.skipIf(process.platform === "win32")("rejects a special file when packaging a world", () => {
+  const { dir, world } = fixture();
+  execFileSync("mkfifo", [join(world, "pipe")]);
+  const output = join(dir, "result.mcworld");
+  expect(() => packageMcworld(world, output)).toThrow(/unsupported world entry/);
+  expect(existsSync(output)).toBe(false);
+});
+
+it("removes a partially written archive and allows a retry after a write error", async () => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), "fixture level");
+  const output = join(dir, "result.mcworld");
+  const { statSync, writeFileSync: actualWriteFileSync } = await vi.importActual<typeof import("node:fs")>("node:fs");
+  const failure = Object.assign(new Error("simulated disk full"), { code: "ENOSPC" });
+  let bytesBeforeFailure = 0;
+  vi.mocked(writeFileSync)
+    .mockImplementationOnce(actualWriteFileSync)
+    .mockImplementationOnce(() => {
+      bytesBeforeFailure = statSync(output).size;
+      throw failure;
+    });
+
+  expect(() => writeWorldZip(world, output)).toThrow(failure);
+  expect(bytesBeforeFailure).toBeGreaterThan(0);
+  expect(existsSync(output)).toBe(false);
+  writeWorldZip(world, output);
+  expect(new AdmZip(output).readAsText("level.dat")).toBe("fixture level");
 });
 
 it("fails clearly on missing assets and leaves neither output nor report", () => {
