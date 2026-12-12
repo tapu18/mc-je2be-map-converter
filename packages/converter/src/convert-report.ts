@@ -28,16 +28,15 @@ export interface ReportWarning {
   detail?: string;
 }
 
-interface Rule {
-  code: string;
-  pattern: RegExp;
-  message: string | ((match: RegExpExecArray) => string);
-  remedy?: string;
-}
+/** 値で文が変わる規則は、一覧（reportCodes）に載せる文を summary に書く。 */
+type Rule = { code: string; pattern: RegExp; remedy?: string }
+  & ({ message: string } | { message: (match: RegExpExecArray) => string; summary: string });
+/** 理由の文字列に頼らず、警告を作る場所で決まるコード */
+interface FixedRule { code: string; message: string; remedy?: string }
 
 const DEFERRED_EFFECT = "先頭の比較器は点灯せず、同じ tick の後のコマンドブロックからはこのチェーンの変化が見えない（BE での動作は確認していない）";
 /** ランタイムに回したチェーンの理由ごとのコード。理由の文言は command-chains.ts・command-rewrite.ts */
-function runtimeRule(chain: ChainDecision): { code: string; message: string } {
+function runtimeRule(chain: Pick<ChainDecision, "deferred" | "reason">): FixedRule {
   if (!chain.deferred) return { code: "CHAIN_RUNTIME", message: "BE のコマンド 1 個にできない命令があり、チェーン全体をランタイムで実行する（BE での動作は確認していない）" };
   if (chain.reason === deferredSuccess) return { code: "CHAIN_RUNTIME_DEFERRED_SUCCESS", message: `BE に任せた命令の成否を後ろの命令が使うため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。成否は BE の successCount で得る。${DEFERRED_EFFECT}` };
   if (chain.reason === deferredNbt) return { code: "CHAIN_RUNTIME_DEFERRED_NBT", message: `${deferredNbt}。${DEFERRED_EFFECT}` };
@@ -70,11 +69,12 @@ const UNSUPPORTED_INITIAL_KEYS: Record<UnsupportedInitialKey, string> = {
 const initialStateRules: Rule[] = [
   { code: "ENTITY_HEALTH_APPROXIMATED", pattern: /^Health: clamped to the native Bedrock health range/, message: "満タンでない体力（Health）を BE の体力の範囲に収めて設定した。最大体力が Java と違う種類では割合が変わり、体力を持たない種類には設定しない" },
   { code: "ENTITY_HEALTH_INVALID", pattern: /^Health: expected a finite positive health/, message: "体力（Health）が 0 以下か数でなく、BE では初期化できない" },
-  { code: "ENTITY_ARMOR_STAND_ONLY", pattern: /^(Invisible|NoGravity): implemented for armor stands only$/, message: (m) => `${m[1] === "Invisible" ? "透明化" : "重力の無効化"}（${m[1]}）は防具立てでだけ再現し、この種類では再現しない` },
-  { code: "ENTITY_STATE_INVALID", pattern: /^(\w+): expected an integer boolean$/, message: (m) => `${m[1]} の値が整数の真偽値でなく、再現しない`, remedy: "Java 側で値を 0b または 1b にする" },
+  { code: "ENTITY_ARMOR_STAND_ONLY", pattern: /^(Invisible|NoGravity): implemented for armor stands only$/, summary: "透明化（Invisible）・重力の無効化（NoGravity）は防具立てでだけ再現し、ほかの種類では再現しない", message: (m) => `${m[1] === "Invisible" ? "透明化" : "重力の無効化"}（${m[1]}）は防具立てでだけ再現し、この種類では再現しない` },
+  { code: "ENTITY_STATE_INVALID", pattern: /^(\w+): expected an integer boolean$/, summary: "真偽値のキーの値が整数でなく、再現しない", message: (m) => `${m[1]} の値が整数の真偽値でなく、再現しない`, remedy: "Java 側で値を 0b または 1b にする" },
   { code: "ENTITY_NAME", pattern: /^(CustomName: |unsupported entity NBT: CustomName )/, message: "名前（CustomName）の一部を再現できない" },
   {
     code: "ENTITY_STATE_UNSUPPORTED", pattern: new RegExp(`^(${Object.keys(UNSUPPORTED_INITIAL_KEYS).join("|")}): `),
+    summary: `BE で設定する汎用の方法がない初期状態（${Object.keys(UNSUPPORTED_INITIAL_KEYS).join("・")}）は再現しない`,
     message: (m) => `${UNSUPPORTED_INITIAL_KEYS[m[1] as UnsupportedInitialKey]}（${m[1]}）は BE で設定する汎用の方法がなく、再現しない`,
   },
 ];
@@ -149,7 +149,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_ITEM_CONDITION", pattern: /^item condition unsupported$/, message: "関数のアイテム条件を再現できない", remedy: "JSON レポートで未対応のアイテム条件を確認する" },
     { code: "DP_NATIVE_UNSUPPORTED", pattern: /^native rewrite unsupported$/, message: "関数の行を BE のコマンドに書き換えられない。関数は同梱したが、この行は実行時に失敗する" },
     { code: "DP_NATIVE_VERSION_CONFLICT", pattern: /^native rewrite differs across grammar versions$/, message: "同じ関数の行が、パックの版ごとに違う BE のコマンドになるため委譲しない。関数は同梱したが、この行は実行時に失敗する" },
-    { code: "DP_MACRO_ARGUMENT_TYPE", pattern: /^macro argument type (\S+) is unsupported or requires an ID mapping/, message: (m) => `マクロの値が入る引数の型（${m[1]}）は、値を ID の対応表で変換する必要があるか未対応` },
+    { code: "DP_MACRO_ARGUMENT_TYPE", pattern: /^macro argument type (\S+) is unsupported or requires an ID mapping/, summary: "マクロの値が入る引数の型が、ID の対応表での変換を必要とするか未対応", message: (m) => `マクロの値が入る引数の型（${m[1]}）は、値を ID の対応表で変換する必要があるか未対応` },
     versionUpgrade,
     { code: "DP_UNSUPPORTED", pattern: JAPANESE, message: "関数の行を変換できず、この関数を同梱していない" },
   ],
@@ -266,10 +266,78 @@ const VOLUME_TOUCH_RULE = {
 /** 表示エンティティの見た目の近似・未実装。召喚をランタイムで実行しても残る差なので注意として出す（#714） */
 const DISPLAY_APPEARANCE = /^display: /;
 
+const CMD_INVALID: FixedRule = { code: "CMD_INVALID", message: "ワールドの版の Java コマンドとして読めない", remedy: "Java 側でこのコマンドが動くか確かめる" };
+const CMD_REWRITE_CHANGED: FixedRule = { code: "CMD_REWRITE_CHANGED", message: "BE のコマンドに書き換えたが、意味や見た目が変わり得る" };
+const CMD_DISPLAY_MODEL: FixedRule = { code: "CMD_DISPLAY_MODEL", message: "表示モデルの描画に近似または省略がある" };
+const CHAIN_BLOCK_SKIPPED: FixedRule = {
+  code: "CHAIN_BLOCK_SKIPPED",
+  message: "チェーンのこのコマンドブロックはランタイム・BE のどちらでも実行できず、BE では失敗したものとして扱う。チェーンの残りのブロックは実行する",
+};
+const functionDirectoryRule = (dir: string): FixedRule => ({ code: "DP_FUNCTION_DIRECTORY", message: `パックの版では読まれないディレクトリ名（${dir}）の関数・タグは同梱していない`, remedy: "Java 側で、パックの版に合うディレクトリ名（1.21 以降は function、それより前は functions）か確かめる" });
+const omittedRule = (dir: string): FixedRule => ({ code: "DP_OMITTED", message: `${dir} は移植の対象外で、BE ワールドに入れていない` });
+const SCORE_TRIGGER_INPUT: FixedRule = {
+  code: "SCORE_TRIGGER_INPUT", message: TRIGGER_GUIDE,
+  remedy: "マップ内の案内（看板・本・tellraw など）が /trigger を示す場合は、配布ページなどで BE では /je2be:trigger と入力するよう案内する",
+};
+const SCORE_TEAM_UNSUPPORTED: FixedRule = {
+  code: "SCORE_TEAM_UNSUPPORTED",
+  message: "scoreboard.dat に保存されたチームは BE ワールドに移していない。メンバーの所属と、味方への攻撃・色・名札・衝突・接頭辞などの設定は失われる",
+};
+const WORLD_DIFFICULTY_LOCK_UNSUPPORTED: FixedRule = {
+  code: "WORLD_DIFFICULTY_LOCK_UNSUPPORTED",
+  message: "Java の難易度ロックを BE で再現できないため、変換後は難易度を変更できる",
+};
+const WORLD_CUSTOM_DIMENSION: FixedRule = {
+  code: "WORLD_CUSTOM_DIMENSION",
+  message: "BE にないカスタムディメンションのため、地形・ブロック・エンティティを BE ワールドに移していない",
+  remedy: CUSTOM_DIMENSION_REMEDY,
+};
+const WORLD_RESOURCE_PACK: FixedRule = {
+  code: "WORLD_RESOURCE_PACK",
+  message: "ワールドに同梱された Java のリソースパックは BE ワールドに入れていない。独自のテクスチャ・モデル・フォント・音などは BE では表示・再生されない",
+};
+const WORLD_GENERATED_STRUCTURES: FixedRule = {
+  code: "WORLD_GENERATED_STRUCTURES",
+  message: "ワールドに保存された構造物ファイルは BE ワールドに入れていない。ストラクチャーブロックや place template で読み込む仕掛けは、BE では構造物を置けない",
+  remedy: "仕掛けで使う構造物は、Java 側であらかじめワールドに設置しておき、読み込みの代わりに clone で複製する。使っていないファイルなら対処は不要",
+};
+/** 初期ゲームルールの警告文はルールごとに initial-game-rules.ts が作る。ここは一覧に載せる要約。 */
+const GAME_RULE_SUMMARIES: Record<NonNullable<ConvertReport["gameRules"]>["issues"][number]["code"], string> = {
+  GAME_RULE_UNSUPPORTED: "BE に対応するゲームルールがなく、Java の既定値から変えた設定を移していない",
+  GAME_RULE_UNKNOWN: "知らないゲームルールで、BE での対応と Java の既定値を確認できていない",
+  GAME_RULE_INVALID_VALUE: "保存値をこのゲームルールの値として読み取れない",
+  GAME_RULE_OUT_OF_RANGE: "保存値が BE で設定できる範囲の外にある",
+};
+
+export interface ReportCode { area: WarningArea; code: string; message: string; remedy: string }
+/** 変換レポートに出し得る警告コードの一覧。docs/compatibility/warnings.md の元（#744）。同じコードで文が違えば別の行にする。 */
+export function reportCodes(): ReportCode[] {
+  const codes: ReportCode[] = [];
+  const add = (area: WarningArea, { code, message, remedy = UNDECIDED }: FixedRule) => {
+    if (!codes.some(c => c.area === area && c.code === code && c.message === message)) codes.push({ area, code, message, remedy });
+  };
+  for (const [area, rules] of Object.entries(RULES) as [WarningArea, Rule[]][]) for (const rule of rules) {
+    add(area, { code: rule.code, message: "summary" in rule ? rule.summary : rule.message, ...(rule.remedy === undefined ? {} : { remedy: rule.remedy }) });
+  }
+  for (const rule of [CMD_INVALID, CMD_REWRITE_CHANGED, VOLUME_TOUCH_RULE, CMD_DISPLAY_MODEL, HAZARD_RULES.command_block_write]) add("command_block", rule);
+  for (const reason of [undefined, deferredSuccess, deferredNbt, deferredMacro, deferredReward, sharedStatePrefix, ""]) {
+    add("chain", { ...runtimeRule({ ...(reason === undefined ? {} : { deferred: true }), reason: reason ?? "" }), remedy: "不要" });
+  }
+  for (const [kind, rule] of Object.entries(HAZARD_RULES)) if (kind !== "command_block_write") add("chain", rule);
+  add("chain", CHAIN_BLOCK_SKIPPED);
+  for (const rule of [functionDirectoryRule("<ディレクトリ>"), omittedRule("<ディレクトリ>"), CMD_DISPLAY_MODEL]) add("datapack", rule);
+  for (const rule of [SCORE_TRIGGER_INPUT, SCORE_TEAM_UNSUPPORTED]) add("score", rule);
+  for (const [code, message] of Object.entries(GAME_RULE_SUMMARIES)) add("game_rule", { code, message });
+  add("world_setting", WORLD_DIFFICULTY_LOCK_UNSUPPORTED);
+  add("dimension", WORLD_CUSTOM_DIMENSION);
+  for (const rule of [WORLD_RESOURCE_PACK, WORLD_GENERATED_STRUCTURES]) add("world_file", rule);
+  return codes;
+}
+
 /** ConvertReport の全項目を警告の一覧にする。 */
 export function collectWarnings(report: ConvertReport): ReportWarning[] {
   const warnings: ReportWarning[] = [];
-  const add = (area: WarningArea, severity: WarningSeverity, where: string, reason: string, what?: string, fixed?: { code: string; message: string; remedy?: string }) => {
+  const add = (area: WarningArea, severity: WarningSeverity, where: string, reason: string, what?: string, fixed?: FixedRule) => {
     const classified = fixed ? { remedy: UNDECIDED, ...fixed } : classifyReason(area, reason);
     // 情報は処理の記録で、作者が直すものではない。
     if (classified && severity === "info") classified.remedy = "不要";
@@ -290,13 +358,12 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       // チェーンごとランタイムで動くブロックでは、BE コマンドへの書き換えの結果を使わない。
       const runtime = runtimeBlocks.has(where);
       if (block.status === "invalid") {
-        add("command_block", runtime ? "info" : "action", where, block.error ?? "", block.java,
-          { code: "CMD_INVALID", message: "ワールドの版の Java コマンドとして読めない", remedy: "Java 側でこのコマンドが動くか確かめる" });
+        add("command_block", runtime ? "info" : "action", where, block.error ?? "", block.java, CMD_INVALID);
       }
       const signRuntime = runtime && block.issues.some(entry => entry.message === "看板の文の配置にはランタイムが必要");
       for (const issue of block.issues) {
         const severity = SUMMON_NBT_KEY.test(issue.message) || DISPLAY_APPEARANCE.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
-        if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, VOLUME_TOUCH.test(issue.message) ? VOLUME_TOUCH_RULE : { code: "CMD_REWRITE_CHANGED", message: "BE のコマンドに書き換えたが、意味や見た目が変わり得る" });
+        if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, VOLUME_TOUCH.test(issue.message) ? VOLUME_TOUCH_RULE : CMD_REWRITE_CHANGED);
         else add("command_block", severity, where, issue.message, block.java);
       }
     }
@@ -311,10 +378,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       // 実行できないブロックだけを失敗させ、残りのブロックは動かす（#747）
       for (const skip of chain.skipped ?? []) {
         const block = site(skip.at.dimension, skip.at.pos);
-        add("chain", "action", `${head} から ${chain.blocks.length} 個のチェーン（該当: ${block}）`, skip.reason, javaAt.get(block), {
-          code: "CHAIN_BLOCK_SKIPPED",
-          message: "チェーンのこのコマンドブロックはランタイム・BE のどちらでも実行できず、BE では失敗したものとして扱う。チェーンの残りのブロックは実行する",
-        });
+        add("chain", "action", `${head} から ${chain.blocks.length} 個のチェーン（該当: ${block}）`, skip.reason, javaAt.get(block), CHAIN_BLOCK_SKIPPED);
       }
     }
     for (const hazard of commands.hazards ?? []) {
@@ -328,9 +392,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       add("sign", severity, site(sign.dimension, sign.pos), issue);
     }
   }
-  for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, {
-    code: "CMD_DISPLAY_MODEL", message: "表示モデルの描画に近似または省略がある",
-  });
+  for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, CMD_DISPLAY_MODEL);
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
     add("datapack", ["sign text approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "custom dimension condition never matches"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
@@ -338,24 +400,18 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   for (const dir of report.datapacks.omitted) {
     add("datapack", "caution", "有効なデータパック全体", "", `data/<名前空間>/${dir}/`, FUNCTION_DIRECTORY.test(dir)
-      ? { code: "DP_FUNCTION_DIRECTORY", message: `パックの版では読まれないディレクトリ名（${dir}）の関数・タグは同梱していない`, remedy: "Java 側で、パックの版に合うディレクトリ名（1.21 以降は function、それより前は functions）か確かめる" }
-      : { code: "DP_OMITTED", message: `${dir} は移植の対象外で、BE ワールドに入れていない` });
+      ? functionDirectoryRule(dir)
+      : omittedRule(dir));
   }
   const entity = (e: ReportEntity): string => e.pos ? site(e.dimension, [e.pos.x, e.pos.y, e.pos.z]) : `${e.dimension}（位置不明）`;
   const label = (e: ReportEntity, field?: string): string => `${e.type}${e.uuid ? `（UUID ${e.uuid}）` : ""}${field ? ` の ${field}` : ""}`;
   for (const e of report.entities.skipped) add("entity", "action", entity(e), e.reason, label(e));
   for (const e of report.entities.fields) add("entity", "caution", entity(e), e.reason, label(e, e.field));
   for (const s of report.scores.skipped) add("score", "caution", `スコア ${s.objective}`, s.reason, `参加者 ${s.participant}`);
-  for (const objective of report.scores.triggers ?? []) add("score", "caution", `スコア ${objective}`, "", `/trigger ${objective}`, {
-    code: "SCORE_TRIGGER_INPUT", message: TRIGGER_GUIDE,
-    remedy: "マップ内の案内（看板・本・tellraw など）が /trigger を示す場合は、配布ページなどで BE では /je2be:trigger と入力するよう案内する",
-  });
+  for (const objective of report.scores.triggers ?? []) add("score", "caution", `スコア ${objective}`, "", `/trigger ${objective}`, SCORE_TRIGGER_INPUT);
   for (const team of report.scores.teams ?? []) {
     const what = [`メンバー ${team.members}`, ...Object.entries(team.options).map(([key, value]) => `${key}=${value}`)].join("、");
-    add("score", "action", `チーム ${team.name}`, "", what, {
-      code: "SCORE_TEAM_UNSUPPORTED",
-      message: "scoreboard.dat に保存されたチームは BE ワールドに移していない。メンバーの所属と、味方への攻撃・色・名札・衝突・接頭辞などの設定は失われる",
-    });
+    add("score", "action", `チーム ${team.name}`, "", what, SCORE_TEAM_UNSUPPORTED);
   }
   const gameRules = report.gameRules;
   if (gameRules) for (const issue of gameRules.issues) {
@@ -364,31 +420,17 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
     });
   }
   if (report.difficultyLock) {
-    add("world_setting", "caution", report.difficultyLock.source, "", "難易度ロック", {
-      code: "WORLD_DIFFICULTY_LOCK_UNSUPPORTED",
-      message: "Java の難易度ロックを BE で再現できないため、変換後は難易度を変更できる",
-    });
+    add("world_setting", "caution", report.difficultyLock.source, "", "難易度ロック", WORLD_DIFFICULTY_LOCK_UNSUPPORTED);
   }
   for (const s of report.storage.errors) add("storage", "action", `storage ${s.source}`, s.reason);
   for (const { dimension, regionFiles, entityFiles } of report.customDimensions ?? []) {
-    add("dimension", "action", dimension, "", `地形の領域ファイル ${regionFiles} 個、エンティティの領域ファイル ${entityFiles} 個`, {
-      code: "WORLD_CUSTOM_DIMENSION",
-      message: "BE にないカスタムディメンションのため、地形・ブロック・エンティティを BE ワールドに移していない",
-      remedy: CUSTOM_DIMENSION_REMEDY,
-    });
+    add("dimension", "action", dimension, "", `地形の領域ファイル ${regionFiles} 個、エンティティの領域ファイル ${entityFiles} 個`, WORLD_CUSTOM_DIMENSION);
   }
   for (const { file, bytes } of report.resourcePacks ?? []) {
-    add("world_file", "action", file, "", `同梱リソースパック（${bytes} バイト）`, {
-      code: "WORLD_RESOURCE_PACK",
-      message: "ワールドに同梱された Java のリソースパックは BE ワールドに入れていない。独自のテクスチャ・モデル・フォント・音などは BE では表示・再生されない",
-    });
+    add("world_file", "action", file, "", `同梱リソースパック（${bytes} バイト）`, WORLD_RESOURCE_PACK);
   }
   for (const { directory, files } of report.generatedStructures ?? []) {
-    add("world_file", "action", `${directory}/`, "", `構造物ファイル（.nbt）${files.length} 個`, {
-      code: "WORLD_GENERATED_STRUCTURES",
-      message: "ワールドに保存された構造物ファイルは BE ワールドに入れていない。ストラクチャーブロックや place template で読み込む仕掛けは、BE では構造物を置けない",
-      remedy: "仕掛けで使う構造物は、Java 側であらかじめワールドに設置しておき、読み込みの代わりに clone で複製する。使っていないファイルなら対処は不要",
-    });
+    add("world_file", "action", `${directory}/`, "", `構造物ファイル（.nbt）${files.length} 個`, WORLD_GENERATED_STRUCTURES);
   }
   for (const {dimension, count, min, max, reason} of report.savedForceload?.omitted ?? []) {
     const where = `${dimension} のチャンク範囲 (${min.x}, ${min.z})〜(${max.x}, ${max.z})`;
@@ -459,7 +501,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
 }
 
 const SEVERITY: Record<WarningSeverity, string> = { action: "要対応", caution: "注意", info: "情報" };
-const AREA: Record<WarningArea, string> = {
+export const WARNING_AREAS: Record<WarningArea, string> = {
   command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板", game_rule: "初期ゲームルール",
   world_setting: "初期ワールド設定", forceload: "保存済み forceload", dimension: "ディメンション", world_file: "ワールド同梱ファイル",
 };
@@ -542,10 +584,10 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
     const ofKind = kinds(kind);
     if (!ofKind.length) continue;
     lines.push(`### ${REMEDY_KIND[kind].heading}（${ofKind.length} 件）`, "", REMEDY_KIND[kind].note, "");
-    for (const severity of SEVERITIES) for (const area of Object.keys(AREA) as WarningArea[]) {
+    for (const severity of SEVERITIES) for (const area of Object.keys(WARNING_AREAS) as WarningArea[]) {
       const group = ofKind.filter(w => w.severity === severity && w.area === area);
       if (!group.length) continue;
-      lines.push(`#### ${SEVERITY[severity]}: ${AREA[area]}（${group.length} 件）`, "");
+      lines.push(`#### ${SEVERITY[severity]}: ${WARNING_AREAS[area]}（${group.length} 件）`, "");
       lines.push("| どこが | 何が | なぜ | 対処 | コード |", "| --- | --- | --- | --- | --- |");
       for (const [c, same] of groupBy(group, w => w.code)) {
         for (const w of same.slice(0, MARKDOWN_ROWS_PER_CODE)) {

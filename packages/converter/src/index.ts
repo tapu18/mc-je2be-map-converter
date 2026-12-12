@@ -14,7 +14,7 @@ export { commandBlockWrite, comparatorsInChunk, detectChainHazards, stateAccesse
 export * from "./evaluation.ts";
 export * from "./static-coverage.ts";
 export { convertOutput } from "./convert-output.ts";
-export { classifyReason, collectWarnings, MARKDOWN_ROWS_PER_CODE, renderMarkdownReport, type ReportWarning } from "./convert-report.ts";
+export { classifyReason, collectWarnings, MARKDOWN_ROWS_PER_CODE, renderMarkdownReport, reportCodes, WARNING_AREAS, type ReportCode, type ReportWarning, type WarningArea } from "./convert-report.ts";
 
 export { collectDatapacks } from "./datapacks.ts";
 export { readFunctionLines, type FunctionLine } from "./mcfunction-lines.ts";
