@@ -4,7 +4,7 @@ import { entityNbtRejection } from "../features/entity_nbt/registration.ts";
 import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { itemConditionRejection } from "../features/item/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
-import type { ExecutionHost } from "./context.ts";
+import { unsupportedSelectorArgument, type ExecutionHost } from "./context.ts";
 import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection, executeTargetRejection } from "./execute-steps.ts";
 import { profileHost, type HostProfile } from "./host-profile.ts";
 import { terminalRoute } from "./command.ts";
@@ -15,7 +15,7 @@ import { runtimeCommandRejection } from "./runtime-command.ts";
  * data pack function line fails like a Java command failing at run time (#353, #679) and a chain needs another route.
  */
 export type LineRejection = {
-  kind: "executeTarget" | "dimension" | "selectorNbt" | "entityCondition" | "entityStore" | "itemCondition" | "executeStep" | "entityNbt" | "runtimeCommand";
+  kind: "executeTarget" | "dimension" | "selectorNbt" | "entityCondition" | "entityStore" | "itemCondition" | "selectorArgument" | "blockTag" | "executeStep" | "entityNbt" | "runtimeCommand";
   error: string;
   /** The execute step at fault, for kinds that belong to one step. */
   step?: ExecuteStep;
@@ -56,6 +56,23 @@ export function readsWorldStep(step: ExecuteStep): boolean {
 }
 
 /**
+ * Why the host cannot compile a step: an argument the runtime does not evaluate when one is at fault (#783), otherwise
+ * the subcommand itself.
+ */
+function executeStepRejection(step: ExecuteStep): LineRejection {
+  const label = executeStepLabel(step);
+  for (const {value} of step.nodes) {
+    const argument = value?.kind === "selector" ? unsupportedSelectorArgument(value.selector) : undefined;
+    if (!argument) continue;
+    const tag = argument.value.kind === "resource" && argument.value.tag ? `=#${argument.value.id}` : "";
+    return {kind: "selectorArgument", error: `unsupported selector argument: ${argument.key}${tag} (${label})`, step};
+  }
+  const block = (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "block" ? step.nodes[2]?.value : undefined;
+  if (block?.kind === "block" && block.tag) return {kind: "blockTag", error: `unsupported block tag: #${block.id} (${label})`, step};
+  return {kind: "executeStep", error: `unsupported execute step: ${label}`, step};
+}
+
+/**
  * One execute level (no `return run`): the runtime's static rejections, unmapped item conditions when mappings are
  * given, then the first step the host cannot compile.
  */
@@ -67,7 +84,7 @@ export function executeLevelRejection(ir: CommandIR, host: ExecutionHost, option
       const error = itemConditionRejection(step.nodes, options.mappings);
       if (error) return {kind: "itemCondition", error, step};
     }
-    if (!compileModifier(step, host, options.textFormat)) return {kind: "executeStep", error: `unsupported execute step: ${executeStepLabel(step)}`, step};
+    if (!compileModifier(step, host, options.textFormat)) return executeStepRejection(step);
   }
 }
 

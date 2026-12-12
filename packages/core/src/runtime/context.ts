@@ -206,19 +206,26 @@ export function inRange(value: number, range: Range): boolean {
 type EntityTarget = Extract<ArgumentValue, {kind: "selector" | "name"}>;
 const positionKeys = ["x", "y", "z"] as const;
 
+/** The first selector argument that the runtime cannot evaluate. Unreadable `nbt=` fields are {@link unsupportedSelectorNbt}'s. */
+export function unsupportedSelectorArgument(selector: EntitySelector): EntitySelector["arguments"][number] | undefined {
+  return selector.arguments.find(({key, value}) => !supportsSelectorArgument(key, value));
+}
+
+function supportsSelectorArgument(key: string, value: EntitySelector["arguments"][number]["value"]): boolean {
+  if (["x", "y", "z", "dx", "dy", "dz", "limit"].includes(key)) return value.kind === "number";
+  if (key === "type") return value.kind === "resource";
+  if (key === "predicate") return value.kind === "resource" && !value.tag;
+  if (key === "tag" || key === "name" || key === "team") return value.kind === "string";
+  if (key === "gamemode") return value.kind === "string" && ["survival", "creative", "adventure", "spectator"].includes(value.value);
+  if (key === "advancements") return value.kind === "advancements";
+  if (key === "scores") return value.kind === "scores";
+  if (key === "nbt") return value.kind === "nbt" && value.value.type === "compound";
+  if (key === "sort") return value.kind === "string" && ["arbitrary", "nearest", "furthest", "random"].includes(value.value);
+  return ["distance", "level", "x_rotation", "y_rotation"].includes(key) && value.kind === "range";
+}
+
 function supportsSelector(selector: EntitySelector): boolean {
-  return !unsupportedSelectorNbt(selector) && selector.arguments.every(({key, value}) => {
-    if (["x", "y", "z", "dx", "dy", "dz", "limit"].includes(key)) return value.kind === "number";
-    if (key === "type") return value.kind === "resource";
-    if (key === "predicate") return value.kind === "resource" && !value.tag;
-    if (key === "tag" || key === "name" || key === "team") return value.kind === "string";
-    if (key === "gamemode") return value.kind === "string" && ["survival", "creative", "adventure", "spectator"].includes(value.value);
-    if (key === "advancements") return value.kind === "advancements";
-    if (key === "scores") return value.kind === "scores";
-    if (key === "nbt") return value.kind === "nbt" && value.value.type === "compound";
-    if (key === "sort") return value.kind === "string" && ["arbitrary", "nearest", "furthest", "random"].includes(value.value);
-    return ["distance", "level", "x_rotation", "y_rotation"].includes(key) && value.kind === "range";
-  });
+  return !unsupportedSelectorNbt(selector) && !unsupportedSelectorArgument(selector);
 }
 
 export function entityTarget(value?: ArgumentValue): EntityTarget | undefined {

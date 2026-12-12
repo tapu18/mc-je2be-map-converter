@@ -62,6 +62,21 @@ describe("警告コード", () => {
     expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([{ code: "DP_EXECUTE_STEP", where: "p data/p/function/a.mcfunction:2" }, { code: "DP_ENTITY_NBT" }, { code: "DP_RUNTIME_COMMAND", detail: "unsupported runtime command: scoreboard: unsupported score form" }]);
   });
 
+  it("未対応のセレクタ引数とブロックタグは、execute のサブコマンドの未対応と分けて出す (#783)", () => {
+    const diagnostics = [
+      { pack: "p", path: "data/p/function/a.mcfunction:1", reason: lineRejectionReasons.selectorArgument, command: "execute as @e[predicate=#p:a] run say", error: "unsupported selector argument: predicate=#p:a (execute as)" },
+      { pack: "p", path: "data/p/function/a.mcfunction:2", reason: lineRejectionReasons.blockTag, command: "execute unless block ~ ~ ~ #logs run say", error: "unsupported block tag: #minecraft:logs (execute unless block)" },
+    ];
+    const warnings = collectWarnings({ ...empty, datapacks: { functions: 1, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics } });
+    expect(warnings).toMatchObject([
+      { code: "DP_SELECTOR_ARGUMENT", severity: "action", detail: "unsupported selector argument: predicate=#p:a (execute as)", remedy: expect.stringContaining("引数名") },
+      { code: "DP_BLOCK_TAG", severity: "action", detail: "unsupported block tag: #minecraft:logs (execute unless block)", remedy: expect.stringContaining("個々のブロック") },
+    ]);
+    const md = renderMarkdownReport(empty, warnings, ctx);
+    for (const text of ["DP_SELECTOR_ARGUMENT", "DP_BLOCK_TAG"]) expect(md).toContain(text);
+    expect(md).not.toContain("DP_EXECUTE_STEP");
+  });
+
   it("保存済みチームは名前と未移植であることを Markdown と JSON に出し、なければ警告しない (#642)", () => {
     const scores = { ...empty.scores, teams: [{ name: "Enemy", members: 2, options: { friendlyFire: "false", color: "dark_red" } }] };
     const warnings = collectWarnings({ ...empty, scores });

@@ -123,6 +123,7 @@ it.skipIf(!existsSync(commandsJson))("uses runtime context selectors while allow
   const cases = [
     ["execute if block ~ ~ ~ #minecraft:logs", "blockRead"],
     ["execute positioned over world_surface run return 1", "blockRead"],
+    ["execute as @e[sort=sideways] run return 1", "selector"],
     ["function confidential:secret with entity @s", "entityNbt"],
     ["function confidential:secret with entity @s Brain", "entityNbt"],
     ["function confidential:secret with block ~ ~ ~", "blockArguments"],

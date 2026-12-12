@@ -17,7 +17,15 @@ const parser = new CommandParser({type: "root", children: {
     in: lit({dimension: step("minecraft:dimension")}),
     positioned: lit({over: lit({heightmap: step("minecraft:heightmap")})}),
     summon: lit({entity: step("minecraft:resource", {registry: "minecraft:entity_type"})}),
-    if: lit({loaded: lit({pos: {...step("minecraft:block_pos"), executable: true}})}),
+    if: lit({
+      loaded: lit({pos: {...step("minecraft:block_pos"), executable: true}}),
+      block: lit({pos: {type: "argument", parser: "minecraft:block_pos", children: {block: step("minecraft:block_predicate")}}}),
+      entity: lit({entities: step("minecraft:entity", {type: "entities", amount: "multiple"})}),
+    }),
+    unless: lit({
+      block: lit({pos: {type: "argument", parser: "minecraft:block_pos", children: {block: step("minecraft:block_predicate")}}}),
+      entity: lit({entities: step("minecraft:entity", {type: "entities", amount: "multiple"})}),
+    }),
   }),
 }}, {textFormat: "snbt", version: "26.3"});
 const ir = (source: string) => {
@@ -42,6 +50,26 @@ describe("runtimeLineRejection (#624)", () => {
     expect(runtimeLineRejection(ir("execute if loaded ~ ~ ~ run say"), without("isLoaded")))
       .toMatchObject({kind: "executeStep", error: "unsupported execute step: execute if loaded"});
   });
+  it("names the selector argument at fault instead of the subcommand (#783)", () => {
+    for (const [source, error] of [
+      ["execute as @e[tag=a,predicate=#demo:p] run say", "unsupported selector argument: predicate=#demo:p (execute as)"],
+      ["execute if entity @e[sort=sideways] run say", "unsupported selector argument: sort (execute if entity)"],
+      ["return run execute unless entity @a[gamemode=!hardcore] run say", "unsupported selector argument: gamemode (execute unless entity)"],
+    ] as const) expect(runtimeLineRejection(ir(source), functionHostProfile), source).toMatchObject({kind: "selectorArgument", error});
+  });
+  it("accepts the selector arguments the runtime has evaluated since #581 (#783)", () => {
+    for (const source of ["execute if entity @e[x_rotation=0..90] run say", "execute unless entity @s[y_rotation=-45..45] run say",
+      "execute as @a[level=1..] run say", "execute as @e[type=#minecraft:skeletons] run say"]) {
+      expect(runtimeLineRejection(ir(source), functionHostProfile), source).toBeUndefined();
+    }
+  });
+  it("names the block tag of a block condition instead of the subcommand (#783)", () => {
+    for (const kind of ["if", "unless"]) for (const profile of [functionHostProfile, chainHostProfile]) {
+      expect(runtimeLineRejection(ir(`execute ${kind} block ~ ~ ~ #minecraft:logs run say`), profile))
+        .toMatchObject({kind: "blockTag", error: `unsupported block tag: #minecraft:logs (execute ${kind} block)`, step: {kind}});
+    }
+    for (const block of ["stone", "chest{Items:[]}"]) expect(runtimeLineRejection(ir(`execute if block ~ ~ ~ ${block} run say`), functionHostProfile), block).toBeUndefined();
+  });
   it("reports entity NBT selectors, and entity NBT the runtime cannot read in a nested terminal", () => {
     expect(runtimeLineRejection(ir("execute as @e[nbt={Inventory:[]}] run say"), functionHostProfile)).toMatchObject({kind: "selectorNbt"});
     expect(runtimeLineRejection(ir("return run data get entity @s Brain"), functionHostProfile)).toMatchObject({kind: "entityNbt"});
@@ -52,7 +80,8 @@ describe("runtimeLineRejection (#624)", () => {
       .toMatchObject({kind: "dimension", error: "unsupported dimension: demo:room", step: {kind: "in"}});
   });
   it("agrees with the runtime's own preparation of the line", () => {
-    for (const source of ["execute in demo:room run say", "execute positioned over world_surface run say", "execute as @e[nbt={Inventory:[]}] run say", "execute as @e run say"]) {
+    for (const source of ["execute in demo:room run say", "execute positioned over world_surface run say", "execute as @e[nbt={Inventory:[]}] run say", "execute as @e run say",
+      "execute as @e[predicate=#demo:p] run say", "execute as @e[x_rotation=0..90] run say", "execute if block ~ ~ ~ #minecraft:logs run say", "execute if block ~ ~ ~ stone run say"]) {
       const state = new RuntimeState();
       state.host = profileHost(functionHostProfile);
       const prepared = prepareExecute(state, ir(source));
