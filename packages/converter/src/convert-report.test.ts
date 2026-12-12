@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, type InitialStateIssue, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
-import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
+import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
 import { lineRejectionReasons } from "./datapacks.ts";
 import { deferredMacro, deferredSuccess, delegatedResult, sharedStateReason } from "./command-chains.ts";
@@ -459,4 +459,12 @@ it("reports bundled resource packs and generated structures in JSON and Markdown
   expect(markdown).toContain("構造物ファイル（.nbt）2 個");
   expect(markdown).toContain("ワールド同梱ファイル");
   expect(markdown).not.toContain("UNCLASSIFIED");
+});
+
+it("lists every warning code of the report for the documentation (#744)", () => {
+  const listed = new Set(reportCodes().map(one => one.code));
+  const written = ["./convert-report.ts", "./initial-game-rules.ts"].flatMap(path => [...source(path).matchAll(/\bcode: "([A-Z_]+)"/g)].map(match => match[1]!));
+  expect(written.length).toBeGreaterThan(100);
+  expect([...new Set(written)].filter(code => !listed.has(code))).toEqual([]);
+  expect(reportCodes().filter(one => !isJapanese(one.message))).toEqual([]);
 });

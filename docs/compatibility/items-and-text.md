@@ -1,0 +1,111 @@
+# アイテム・テキスト・ID の非対応と既知の誤差
+
+[記号と確度の読み方](README.md#読み方)を先に見る。表の部分は [`npm run docs:compatibility`](README.md#再生成) が作る。
+
+## アイテムのコンポーネント
+
+<!-- generated:item-components -->
+
+| コンポーネント | `give`・`item replace` | 条件（`clear`・`if items`） | 制限 |
+| --- | --- | --- | --- |
+| `custom_data` | ○ | ○ | 型を保つ。積み重なるアイテムには保存できず、実行時に失敗する |
+| `custom_name` | ○ | × | 書式つきの固定の文字。255 文字まで |
+| `enchantments` | ○ | × | BE にないエンチャントや、BE がそのアイテムに認めない組み合わせは実行時に失敗する |
+| `lore` | ○ | × | 20 行まで、1 行 50 文字まで。固定の文字だけ |
+| `written_book_content` | ○ | × | 署名済みの本だけ。50 ページ・1 ページ 256 文字まで、初版だけ |
+| `count` | × | ○ | 個数の完全一致と範囲（`count~{min:1}`） |
+
+<!-- /generated -->
+
+コマンドでどちらにも使えないコンポーネント（指定した行は失敗する）：
+
+<!-- generated:item-components-unsupported -->
+
+`additional_trade_cost`、`attack_animation`、`attack_range`、`attribute_modifiers`、`axolotl/variant`、`banner_patterns`、`base_color`、`bees`、`block_entity_data`、`block_state`、`block_transformer`、`blocks_attacks`、`break_sound`、`brewing_fuel`、`bucket_entity_data`、`bundle_contents`、`can_break`、`can_place_on`、`cat/collar`、`cat/sound_variant`、`cat/variant`、`charged_projectiles`、`chicken/sound_variant`、`chicken/variant`、`compostable`、`consumable`、`container`、`container_loot`、`cooking_fuel`、`cow/sound_variant`、`cow/variant`、`creative_slot_lock`、`cushion/color`、`custom_model_data`、`damage`、`damage_resistant`、`damage_type`、`death_protection`、`debug_stick_state`、`dye`、`dyed_color`、`enchantable`、`enchantment_glint_override`、`entity_data`、`equippable`、`firework_explosion`、`fireworks`、`food`、`fox/variant`、`frog/variant`、`glider`、`horse/variant`、`instrument`、`intangible_projectile`、`interact_animation`、`item_model`、`item_name`、`jukebox_playable`、`kinetic_weapon`、`llama/variant`、`lock`、`lodestone_tracker`、`map_decorations`、`map_id`、`map_post_processing`、`max_damage`、`max_stack_size`、`minimum_attack_charge`、`mob_visibility`、`mooshroom/variant`、`note_block_sound`、`ominous_bottle_amplifier`、`painting/variant`、`parrot/variant`、`piercing_weapon`、`pig/sound_variant`、`pig/variant`、`pot_decorations`、`potion_contents`、`potion_duration_scale`、`profile`、`provides_banner_patterns`、`provides_pottery_pattern`、`provides_trim_material`、`rabbit/variant`、`rarity`、`recipes`、`repair_cost`、`repairable`、`salmon/size`、`sheep/color`、`shulker/color`、`sign_text_back`、`sign_text_front`、`stored_enchantments`、`sulfur_cube_content`、`suspicious_stew_effects`、`tool`、`tooltip_display`、`tooltip_style`、`trim`、`tropical_fish/base_color`、`tropical_fish/pattern`、`tropical_fish/pattern_color`、`unbreakable`、`use_cooldown`、`use_effects`、`use_remainder`、`villager/variant`、`villager_food`、`waxed`、`weapon`、`wolf/collar`、`wolf/sound_variant`、`wolf/variant`、`writable_book_content`、`zombie_nautilus/variant`
+
+<!-- /generated -->
+
+- アイテムのタグ（`#…`）、コンポーネントを除く指定（`!…`）、`item modify`、旧形式の述語は使えない。
+- `execute if items`・`item replace` のスロットは、`container`・`hotbar`・`inventory`・`weapon`・`armor` だけ。ブロックは `container` だけ。
+- BE で 1 対 1 に決まらない ID は失敗する。
+- Java と比べたのは、名前・説明・エンチャント・署名済みの本・`custom_data` の代表的な値（[実測](../findings/04-Script-API/417-item-commands.md)）。`predicate` と進捗で使える条件は[別の表](datapacks.md#アイテムの条件)。
+- 保存済みの容器の中身は地形変換器に任せる。コンポーネントがどこまで残るかは未確認。
+
+## テキスト
+
+<!-- generated:text-parts -->
+
+| 成分・書式 | `tellraw`・`title` | `setblock` で置く看板 | 差・制限 |
+| --- | --- | --- | --- |
+| `text` | ○ | ○ |  |
+| `translate`・`with` | △ | × | 翻訳キーが BE で同じ文になるとは限らない。`fallback` は警告なしで落とす |
+| `score` | ○ | × |  |
+| `selector` | ○ | × | `separator` は落とす |
+| `nbt`（storage・entity・block） | × | × | 行ごと失敗する |
+| `keybind` | × | × | 行ごと失敗する |
+| `object` | × | × | 行ごと失敗する |
+| 色の名前・太字などの書式 | ○ | ○ | 見た目の一致は未確認 |
+| 16 進の色 | △ | △ | 16 色のうち近い色にする |
+| `hover_event` | △ | △ | 文字は出るが、説明は落とす |
+| `font`・`insertion`・`shadow_color` | △ | △ | 落とす |
+
+<!-- /generated -->
+
+成分ごとの理由と配布マップでの頻度は[テキスト成分](../text-components.md)にある。看板のうち、`setblock` 以外で中身つきの看板を置く形（`fill` など）は使えない。
+
+## クリック
+
+<!-- generated:click-actions -->
+
+| クリックの操作 | `tellraw`（フォーム） | 看板 |
+| --- | --- | --- |
+| `run_command`：`trigger` | ○ | ○ |
+| `run_command`：`function` | ○ | ○ |
+| `run_command`：`setblock` | ○ | ○ |
+| `run_command`：`execute` | ○ | ○ |
+| `run_command`：`tp` などほかの命令 | × | ○ |
+| `suggest_command` | × | × |
+| `open_url` | × | × |
+| `copy_to_clipboard` | × | × |
+| `change_page` | × | × |
+| `show_dialog` | × | × |
+| `custom` | × | × |
+
+<!-- /generated -->
+
+- BE のチャットの文字は押せないため、`tellraw` は文を出したうえで、選択肢のフォームを開く。実クライアントでの見た目と操作は未確認（[実測](../findings/04-Script-API/416-tellraw-click-runtime.md)）。
+- 使える命令でも、中の命令を[受け付けない](commands.md)場合は動かない。翻訳・スコアなど、固定でない文字に付けたクリックも動かない。
+- `title` の文字に付いたクリックは落とす。
+- 看板は、押した人の権限に関係なく Java と同じ権限（レベル 2）で実行する。それを超える命令は Java でも失敗するため登録しない（[実測](../findings/58-tellraw-のクリック命令と-BE-の代替入力-415/03-看板のクリック命令の実行文脈とBEの対応-589.md)）。
+
+## 対応する ID がないもの
+
+### 効果
+
+<!-- generated:missing-effects -->
+
+`dolphins_grace`、`glowing`、`luck`、`unluck`
+
+<!-- /generated -->
+
+`effect` に指定すると失敗する（[実測](../findings/27-地形とコマンドのブロック状態の対応差-111/07-ステータス効果の付与-解除-319.md)）。
+
+### 粒子
+
+<!-- generated:missing-particles -->
+
+`ash`、`block`、`block_marker`、`crimson_spore`、`damage_indicator`、`dust`、`dust_color_transition`、`effect`、`elder_guardian`、`enchanted_hit`、`entity_effect`、`falling_dust`、`flash`、`geyser`、`geyser_base`、`geyser_plume`、`geyser_poof`、`instant_effect`、`item`、`item_cobweb`、`item_slime`、`item_snowball`、`landing_honey`、`landing_lava`、`landing_obsidian_tear`、`nautilus`、`noxious_gas_cloud`、`sculk_charge`、`sculk_charge_pop`、`sweep_attack`、`tinted_leaves`、`trail`、`underwater`、`vibration`、`warped_spore`、`white_ash`
+
+<!-- /generated -->
+
+ほかの粒子も、近い見た目への置き換えになる。受け付けるのは 1 個をその場に出す形だけで、拡散・速度・個数・表示対象を指定した行は失敗する（[形の一覧](commands.md#particle)）。
+
+### 音
+
+<!-- generated:missing-sounds -->
+
+`ambient.underwater.loop.additions`、`ambient.underwater.loop.additions.rare`、`ambient.underwater.loop.additions.ultra_rare`、`block.anvil.fall`、`block.cobweb.place`、`block.lily_pad.place`、`block.polished_tuff.place`、`block.shelf.place`、`block.spawner.place`、`block.trial_spawner.place`、`block.vault.place`、`entity.baby_wolf.ambient`、`entity.boat.paddle_land`、`entity.chicken.death`、`entity.cod.ambient`、`entity.ender_eye.death`、`entity.fishing_bobber.retrieve`、`entity.glow_item_frame.add_item`、`entity.glow_item_frame.break`、`entity.glow_item_frame.place`、`entity.glow_item_frame.remove_item`、`entity.glow_item_frame.rotate_item`、`entity.illusioner.cast_spell`、`entity.illusioner.mirror_move`、`entity.illusioner.prepare_blindness`、`entity.illusioner.prepare_mirror`、`entity.item_frame.add_item`、`entity.item_frame.break`、`entity.item_frame.place`、`entity.item_frame.remove_item`、`entity.item_frame.rotate_item`、`entity.painting.break`、`entity.painting.place`、`entity.parrot.imitate.blaze`、`entity.parrot.imitate.bogged`、`entity.parrot.imitate.breeze`、`entity.parrot.imitate.creaking`、`entity.parrot.imitate.creeper`、`entity.parrot.imitate.elder_guardian`、`entity.parrot.imitate.ender_dragon`、`entity.parrot.imitate.evoker`、`entity.parrot.imitate.ghast`、`entity.parrot.imitate.husk`、`entity.parrot.imitate.illusioner`、`entity.parrot.imitate.magma_cube`、`entity.parrot.imitate.shulker`、`entity.parrot.imitate.silverfish`、`entity.parrot.imitate.skeleton`、`entity.parrot.imitate.slime`、`entity.parrot.imitate.spider`、`entity.parrot.imitate.stray`、`entity.parrot.imitate.vex`、`entity.parrot.imitate.vindicator`、`entity.parrot.imitate.witch`、`entity.parrot.imitate.wither`、`entity.parrot.imitate.wither_skeleton`、`entity.parrot.imitate.zombie`、`entity.parrot.imitate.zombie_villager`、`entity.player.attack.knockback`、`entity.player.attack.sweep`、`entity.player.attack.weak`、`entity.player.breath`、`entity.puffer_fish.blow_out`、`entity.puffer_fish.blow_up`、`entity.puffer_fish.sting`、`entity.snow_golem.ambient`、`entity.strider.happy`、`entity.zombie.infect`、`intentionally_empty`、`item.chorus_fruit.teleport`、`item.hoe.till`、`item.nether_wart.plant`、`item.shovel.flatten`、`music.nether.soul_sand_valley`
+
+<!-- /generated -->
+
+ほかの音も対応表による置き換えで、聞こえ方は未確認。音のカテゴリは落とす。データパックやリソースパックの独自の音は使えない。出典は [ID 対応表の出典](../id-mapping-sources.md)。

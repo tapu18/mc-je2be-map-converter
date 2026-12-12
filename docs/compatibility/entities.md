@@ -1,0 +1,121 @@
+# エンティティと NBT の非対応と既知の誤差
+
+[記号と確度の読み方](README.md#読み方)を先に見る。表の部分は [`npm run docs:compatibility`](README.md#再生成) が作る。
+
+## 種類
+
+<!-- generated:entity-types -->
+
+| 扱い | 種類 |
+| --- | --- |
+| 専用の代替エンティティで召喚・再配置する | `block_display`、`interaction`、`item_display`、`marker`、`text_display` |
+| BE に種類はあるが、`summon` で召喚できない | `area_effect_cloud`、`breeze_wind_charge`、`dragon_fireball`、`ender_pearl`、`eye_of_ender`、`falling_block`、`fireball`、`fishing_bobber`、`item`、`lingering_potion`、`llama_spit`、`ominous_item_spawner`、`painting`、`player`、`shulker_bullet`、`small_fireball`、`trident`、`wither_skull` |
+| BE に対応する種類がない（セレクタの `type=` にも使えない） | `acacia_boat`、`acacia_chest_boat`、`bamboo_chest_raft`、`bamboo_raft`、`birch_boat`、`birch_chest_boat`、`cherry_boat`、`cherry_chest_boat`、`dark_oak_boat`、`dark_oak_chest_boat`、`furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`jungle_boat`、`jungle_chest_boat`、`mangrove_boat`、`mangrove_chest_boat`、`mannequin`、`oak_boat`、`oak_chest_boat`、`pale_oak_boat`、`pale_oak_chest_boat`、`poplar_boat`、`poplar_chest_boat`、`spawner_minecart`、`spectral_arrow`、`spruce_boat`、`spruce_chest_boat` |
+| 召喚できる | 上記以外 |
+
+<!-- /generated -->
+
+額縁と絵画は、`summon` では出せないが、保存済みのものは地形変換器がブロックなどに変える（[額縁と絵画](../findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/637-額縁と絵画.md)）。
+
+## 召喚と保存エンティティの初期状態
+
+`summon` の NBT と、保存済みエンティティの再配置で反映する値。代替エンティティ（`marker` など）は[下の節](#代替エンティティの近似)を見る。
+
+<!-- generated:entity-initial -->
+
+| NBT のキー | 判定 | 扱い |
+| --- | --- | --- |
+| `Tags`、`Rotation` | ○ | そのまま反映する |
+| `PersistenceRequired` | ○ | 生成時に渡す。後から `data` で変える操作は未対応 |
+| `Invisible`、`NoGravity` | △ | 防具立てだけ反映する |
+| `Health` | △ | BE の体力の範囲に収める。最大体力が Java と違う種類では割合が変わる |
+| `CustomName` | △ | 固定の文字だけ。翻訳・スコア・セレクタを含む名前は省く |
+| `equipment` | △ | 手・頭・胴・脚・足の ID・個数・耐久値だけ。`body`・`saddle` と、耐久値以外のコンポーネントは省く |
+| `Invulnerable`、`DeathLootTable`、`Marker`、`Silent`、`NoAI`、`active_effects`、`Small`、`ShowArms`、`NoBasePlate`、`CustomNameVisible`、`Pose` | × | 省いて召喚・再配置する（警告あり） |
+| 上記以外（`Passengers` など） | × | 省いて召喚・再配置する（警告あり） |
+
+<!-- /generated -->
+
+キーごとの理由は[初期状態の対応台帳](../entity-initial-state.md)にある。乗り物に乗ったエンティティは、保存済みのものも再配置しない（警告 `ENTITY_PASSENGER`）。
+
+## `data` と NBT の条件
+
+BE のエンティティには Java の NBT がないため、ランタイムが決まったキーだけを組み立てる（仮想 NBT）。「条件」に種類がある行は、ほかの種類では実行時に失敗する。プレイヤーの NBT は Java と同じく書き込めない。
+
+<!-- generated:entity-nbt -->
+
+| キー | 読み取り | 書き込み | 削除 | セレクタの `nbt=` | 条件 |
+| --- | --- | --- | --- | --- | --- |
+| `Pos` | ○ | ○ | × | × |  |
+| `Rotation` | ○ | ○ | × | × |  |
+| `Motion` | ○ | ○ | × | × | 絶対値が 10 を超える成分は 0 にする |
+| `UUID` | ○ | × | × | × | ランタイムが Java の UUID を持つ個体だけ |
+| `Dimension` | ○ | × | × | × | プレイヤーだけ（Java と同じ） |
+| `CustomName` | ○ | ○ | ○ | × | 書けるのは固定の文字だけ。翻訳・スコア・セレクタを含む名前は書けない |
+| `Tags` | ○ | ○ | ○ | × | 読み返す順序は Java でも一定しない |
+| `Fire` | ○ | ○ | ○ | × |  |
+| `OnGround` | ○ | × | × | ○ | 物理的に接地しているかを返す |
+| `Invisible` | ○ | ○ | ○ | × | 防具立てだけ |
+| `NoGravity` | ○ | ○ | ○ | ○ | 防具立てだけ |
+| `data` | ○ | ○ | ○ | × | `marker` だけ |
+| `interaction` | ○ | ○ | ○ | ○ | `interaction` だけ |
+| `attack` | ○ | ○ | ○ | ○ | `interaction` だけ |
+| `width` | ○ | ○ | ○ | ○ | `interaction` だけ。変換時にわかる大きさに限る |
+| `height` | ○ | ○ | ○ | ○ | `interaction` だけ。変換時にわかる大きさに限る |
+| `response` | ○ | ○ | ○ | ○ | `interaction` だけ。反応音は未確認 |
+| `equipment` | ○ | ○ | ○ | × | 装備枠を Script API で扱える種類と、防具立て・ゾンビ・スケルトン・ピグリン・村人だけ。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ |
+| `HandItems` | × | × | × | × | 旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める |
+| `ArmorItems` | × | × | × | × | 旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める |
+| `Inventory` | ○ | ○ | ○ | × | プレイヤー（書き込み不可）・村人・ピグリンだけ |
+| `SelectedItem` | ○ | × | × | ○ | プレイヤーだけ |
+| `EnderItems` | ○ | × | × | × | プレイヤーだけ。BDS で中身を読めるかは未確認 |
+| `Item` | ○ | × | ○ | ○ | 落下アイテムだけ。消せるのは `Item` 全体 |
+| `Health` | × | × | × | × | 召喚・再配置のときだけ反映する |
+| `active_effects` | × | × | × | × | `effect` コマンドは使える |
+| `fall_distance` | × | × | × | × |  |
+| `XpLevel` | × | × | × | × | セレクタの `level=` は使える |
+| `Passengers` | × | × | × | × |  |
+| `Glowing` | × | × | × | × |  |
+| `Invulnerable` | × | × | × | × |  |
+| `Silent` | × | × | × | × |  |
+| `NoAI` | × | × | × | × |  |
+| `PersistenceRequired` | × | × | × | × | 召喚・再配置のときだけ反映する |
+| `CanPickUpLoot` | × | × | × | × |  |
+| `DeathLootTable` | × | × | × | × |  |
+| `Fixed` | × | × | × | × |  |
+| `FromBucket` | × | × | × | × |  |
+| `IsImmuneToZombification` | × | × | × | × |  |
+| `CanBreakDoors` | × | × | × | × |  |
+| `Sitting` | × | × | × | × |  |
+| `Small` | × | × | × | × |  |
+| `ShowArms` | × | × | × | × |  |
+| `Pose` | × | × | × | × |  |
+| `Marker` | × | × | × | × |  |
+| `Offers` | × | × | × | × |  |
+| `Owner` | × | × | × | × | `execute on owner` は使える |
+| 表示エンティティのキー（`transformation`、`billboard`、`interpolation_duration`、`teleport_duration`、`start_interpolation`、`brightness`、`view_range`、`shadow_radius`、`shadow_strength`、`glow_color_override`、`text`、`background`、`shadow`、`line_width`、`text_opacity`、`alignment`、`see_through`、`default_background`、`item`、`item_display`、`block_state`） | ○ | × | × | × | 召喚・再配置のときの値を読める。後から変える操作は未対応 |
+| NBT 全体（パスなし） | × | — | — | — |  |
+
+<!-- /generated -->
+
+`execute store … entity` は書き込み、`execute if data entity` と `function … with entity` は読み取りの列に従う。ブロックの NBT（容器の中身など）は `data` で扱えない。
+
+| 対象 | Java との差 | 根拠 |
+| --- | --- | --- |
+| `Motion` と位置の同時変更 | 同じ tick に位置と速度を変えると、BE では速度が効き始めるのが遅れることがある | [実測](../findings/36-仮想-NBT-の書き込みと-execute-store-380/01-仮想-NBT-の書き込みと-execute-store-380.md) |
+| `Fire` | 消火した後の既定値は Java 26.3 に合わせる。1.21.4 の既定値（−1）は再現しない | [実測](../findings/37-名前-タグ-火-接地とフラグの仮想-NBT-381/01-名前-タグ-火-接地とフラグの仮想-NBT-381.md) |
+| `OnGround` | Java は書き込めるが、BE では失敗する | 同上 |
+| `NoGravity`（防具立て） | 防具立ての定義を上書きして再現する。同じ定義を上書きする別のパックとの併用は未確認 | [実測](../findings/37-名前-タグ-火-接地とフラグの仮想-NBT-381/02-防具立ての-NoGravity-の切り替え-513.md) |
+| 落下アイテムの `Item` | 個数や中身を書き換えられない。`Item` の削除（個体を消す）だけ使える | [実測](../findings/38-エンティティの装備-インベントリ-アイテムの-NBT-382/01-エンティティの装備-インベントリ-アイテムの-NBT-382.md) |
+| `nbt=` の数値の型 | Java と同じく型を区別する（`3` と `3b` は一致しない） | [実測](../findings/52-落下アイテムと接地の-NBT-セレクタ-482/01-落下アイテムと接地の-NBT-セレクタ-482.md) |
+
+## 代替エンティティの近似
+
+| 種類 | 再現するもの | 再現しないもの・差 | 根拠 |
+| --- | --- | --- | --- |
+| `marker` | 位置・タグ・UUID・`data` | クライアントで見えないことは未確認 | [実測](../findings/53-marker-の代替と仮想-NBT-484/02-marker-runtime-500.md) |
+| `interaction` | 当たり判定の大きさ、クリックの記録（`interaction`・`attack`） | 変換時にわからない大きさへの変更は失敗する。実クライアントの右クリックと反応音は未確認 | [実測](../findings/04-Script-API/491-interaction-runtime.md) |
+| `text_display` | 固定の文字、背景、均一な拡大 | 不透明度、文字揃え、折り返し、四元数の回転、不均一な拡大、向きを固定する表示、補間。表示数の上限で出ないことがある。見た目は未確認 | [実測](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/461-summon-initial-nbt.md) |
+| `item_display`・`block_display` | 位置・タグ・NBT。石・丸石・土・オークの板材・オークのハーフブロック・オークの原木・ダイヤ・ダイヤの剣・リンゴ・棒・鉄インゴットは形も描く | ほかのモデルは描かない（警告 `CMD_DISPLAY_MODEL`）。回転・補間・明るさ・影・`custom_model_data` は反映しない。見た目は未確認 | [実測](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/658-display-models.md) |
+
+表示エンティティ（`text_display`・`item_display`・`block_display`）は、召喚・再配置の後に表示の NBT を `data` で変えられない。
