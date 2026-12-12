@@ -9,10 +9,13 @@ import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
 import { MappingLookup, nbt, writeNbt } from "@je2be/core";
 import { SCRIPT_API_VERSION } from "@je2be/converter";
+import { defaultExecutionBudget } from "../../packages/core/src/runtime/command.ts";
+import { tickTimeBudgetMs } from "../../packages/runtime-host/src/tick-budget.ts";
 import { collectDatapacks } from "../../packages/converter/src/datapacks.ts";
 import { fixedJavaDataVersion, javaGrammarSources, setupJavaGrammar } from "../../packages/converter/src/java-grammars.ts";
 
 type Sample = Record<string, number>;
+type Mode = "default" | "extended" | "guarded";
 const here = new URL("./", import.meta.url);
 const stats = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -80,17 +83,30 @@ it("measures converted synthetic tick functions and verifies effects and persist
     });
   }}]});
   const recording = !!process.env.JE2BE_TICK_COST_OUTPUT;
-  const results = {date: new Date().toISOString(), environment: {bedrock: servers.bedrock.version, javaGrammar: grammar.version, scriptApi: SCRIPT_API_VERSION, node: process.version, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), revision: execFileSync("git", ["rev-parse", "HEAD"], {encoding: "utf8"}).trim(), persistence573: "before"}, method: {timerResolutionMs: 1, mix, profiling: true, recording, hangThresholdMs: recording ? 300000 : 10000, fullWorkloadBranches: 200000, defaultBranches: 10000, bundleSha256: createHash("sha256").update(readFileSync(join(pack, "scripts/main.js"))).digest("hex")}, runs: [] as Record<string, unknown>[], warnings: [] as string[]};
+  const properties = readFileSync(join(paths.bedrockServer, "server.properties"), "utf8");
+  const hangThresholdMs = Number(properties.match(/^script-watchdog-hang-threshold=(\d+)/m)?.[1] ?? 10000);
+  const results = {date: new Date().toISOString(), environment: {bedrock: servers.bedrock.version, javaGrammar: grammar.version, scriptApi: SCRIPT_API_VERSION, node: process.version, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), revision: execFileSync("git", ["rev-parse", "HEAD"], {encoding: "utf8"}).trim(), persistence573: "after"}, method: {timerResolutionMs: 1, mix, profiling: true, recording, hangThresholdMs, fullWorkloadBranches: 200000, defaultBranches: defaultExecutionBudget.branches, tickTimeBudgetMs, bundleSha256: createHash("sha256").update(readFileSync(join(pack, "scripts/main.js"))).digest("hex")}, runs: [] as Record<string, unknown>[], warnings: [] as string[]};
   let bds: BedrockServer | undefined;
-  const propertiesPath = join(paths.bedrockServer, "server.properties");
-  const originalProperties = readFileSync(propertiesPath, "utf8");
+  // One branch for the tick tag and one per selected entity of each of the ten as lines.
+  const nearLimit = Math.floor((defaultExecutionBudget.branches - 1) / 10);
+  const workload = (lines: number, entities: number, modes: Mode[]) => ({lines, entities, modes});
+  const cases = [
+    workload(50, nearLimit, ["default"]),
+    workload(50, nearLimit + 1, ["default"]),
+    ...(recording
+      ? [0, 50, 200].flatMap(entities => [50, 200, 800].map(lines => workload(lines, entities,
+        lines === 800 && entities === 200 ? ["default", "guarded", "extended"] : ["default", "extended"])))
+      : [workload(50, 0, ["default"])]),
+  ];
   try {
-    if (recording) writeFileSync(propertiesPath, originalProperties + "\nscript-watchdog-hang-threshold=300000\n");
     bds = await BedrockServer.start({behaviorPacks: [pack]});
-    for (const entities of recording ? [0, 50, 200] : [0, 50]) for (const lines of recording ? [50, 200, 800] : [50]) {
+    for (const {entities, lines, modes} of cases) {
       let defaultBudget: unknown;
-      for (const mode of recording ? ["default", "extended"] as const : ["default"] as const) {
-        const sampling = mode === "default" && recording ? {samples: 1, warmup: 0}
+      for (const mode of modes) {
+        // Only as @e and the tick tag fan out in this fixture (#681).
+        const exceedsBudget = mode === "default" && 1 + lines / 5 * entities > defaultExecutionBudget.branches;
+        const sampling = mode === "guarded" || exceedsBudget || (mode === "default" && modes.length > 1) ? {samples: 1, warmup: 0}
+          : recording && mode === "default" ? {samples: 4, warmup: 0}
           : entities === 0 && recording ? {samples: 60, warmup: 10} : entities === 200 ? {samples: 1, warmup: 0} : {samples: 3, warmup: 1};
         const id = `${lines}lines-${entities}entities-${mode}`, startLoad = loadavg();
         const offset = bds.log.length;
@@ -101,25 +117,21 @@ it("measures converted synthetic tick functions and verifies effects and persist
         expect(logs.filter(line => line.includes("TICK_ERROR"))).toEqual([]);
         const verified = decode("TICK_DONE ")[0];
         expect(verified).toMatchObject({id, ok: true, entities});
-        if (mode === "default" && recording) {
-          // One branch for the tick tag and one per entity of each `as @e` line; `at @s` and conditions are free (#681).
-          const exceedsBudget = 1 + lines / 5 * entities > 10000;
-          expect(verified.completed).toBe(!exceedsBudget);
-        }
+        if (mode === "default") expect(verified.completed).toBe(!exceedsBudget);
         const samples: Sample[] = decode("TICK_SAMPLES ").flatMap(row => row.samples);
         expect(samples).toHaveLength(sampling.samples);
         expect(samples.every(s => s.gap === 1)).toBe(true);
         if (mode === "extended" || verified.completed) {
           expect(verified.completed).toBe(true);
           expect(samples.every(s => s.nativeCalls === lines / 5 && s.selectorCalls === lines / 5 * (1 + 2 * entities))).toBe(true);
-        } else expect(verified.coreError).toContain("branch budget exceeded");
+        } else expect(verified.coreError).toContain(mode === "guarded" ? "time budget exceeded" : "branch budget exceeded");
         expect(samples.every(s => s.totalMs === s.selectorMs! + s.nativeMs! + s.coreMs! + s.hostMs! + s.commitMs! && s.coreMs! >= 0 && s.hostMs! >= 0)).toBe(true);
         const metrics = Object.fromEntries(["totalMs", "selectorMs", "nativeMs", "coreMs", "hostMs", "commitMs", "intervalMs", "beforeNativeMs", "prepareMs", "routeMs", "executeNativeMs"].map(key => [key, stats(samples.map(s => s[key]!))]));
         const run = {id, lines, entities, sampling, startLoad, metrics, samples, verified};
         console.log(JSON.stringify({id, metrics, completed: verified.completed}));
         if (mode === "default") defaultBudget = run;
-        if (mode === "extended" || !recording) {
-          results.runs.push({...run, defaultBudget});
+        if (mode !== "default" || modes.length === 1) {
+          results.runs.push(mode === "extended" ? {...run, defaultBudget} : run);
           if (recording) writeFileSync(process.env.JE2BE_TICK_COST_OUTPUT!, JSON.stringify(results, null, 2) + "\n");
         }
       }
@@ -143,9 +155,6 @@ it("measures converted synthetic tick functions and verifies effects and persist
         if (recording) writeFileSync(process.env.JE2BE_TICK_COST_OUTPUT! + ".log", bds.log.filter(line => !line.includes("TICK_SAMPLES ")).join("\n") + "\n");
         await bds.stop();
       }
-    } finally {
-      if (recording) writeFileSync(propertiesPath, originalProperties);
-      rmSync(root, {recursive: true, force: true});
-    }
+    } finally { rmSync(root, {recursive: true, force: true}); }
   }
 }, 1_800_000);

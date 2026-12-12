@@ -108,9 +108,10 @@ export function advanceScheduledTick(state: RuntimeState, budget: ExecutionBudge
  * which keeps its branch) and each function a tag runs. Conditions and plain function calls continue their branch (#681).
  */
 export interface ExecutionBudget { instructions: number; depth: number; branches: number }
+type BudgetLimit = keyof ExecutionBudget | "time";
 /** Where and how far execution got when a budget stopped it (#681). */
 export interface BudgetDiagnostic {
-  limit: keyof ExecutionBudget;
+  limit: BudgetLimit;
   /** The innermost function line running at that point; absent for a line run outside a function. */
   origin?: FunctionLine;
   /** The command being run or, for branches, the line whose step fanned out. */
@@ -119,15 +120,16 @@ export interface BudgetDiagnostic {
   branches: number;
   depth: number;
 }
-export type BudgetExceeded = {success: false; error: `${"instruction" | "depth" | "branch"} budget exceeded`; budget: BudgetDiagnostic};
-const budgetErrors = {instructions: "instruction budget exceeded", depth: "depth budget exceeded", branches: "branch budget exceeded"} as const;
+export type BudgetExceeded = {success: false; error: `${"instruction" | "depth" | "branch" | "time"} budget exceeded`; budget: BudgetDiagnostic};
+const budgetErrors = {instructions: "instruction budget exceeded", depth: "depth budget exceeded", branches: "branch budget exceeded", time: "time budget exceeded"} as const;
 
 /** `test:loop line 1 (function test:loop): 12 branches, 130 instructions, depth 129` */
 export function describeBudget(budget: BudgetDiagnostic): string {
   const where = budget.origin ? `${budget.origin.function} line ${budget.origin.line} (${budget.source})` : budget.source;
   return `${where}: ${budget.branches} branches, ${budget.instructions} instructions, depth ${budget.depth}`;
 }
-export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, depth: 128, branches: 10000};
+// Measured BDS fan-out cost and headroom for the rest of the tick: docs/findings/08-性能/682-tick-budget.md.
+export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, depth: 128, branches: 250};
 export type RewardCall = {id: string; context: ExecutionContext};
 export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: boolean; rewards?: RewardCall[]};
 type NativeRequest = {kind: "native"; command: NonNullable<CommandIR["command"]>; context: ExecutionContext; source: string};
@@ -136,8 +138,8 @@ export type Frame<T = Outcome> = Generator<Request, T, Outcome>;
 /** Called before each delegated command or click display, with the request, so a host can project state the command may read. */
 type BeforeNative = (request: NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext}) => Extract<ExecutionResult, {success: false}> | undefined;
 
-/** Execute supported commands using an explicit stack of suspended frames. */
-export function executeCommand(state: RuntimeState, ir: CommandIR, budget: ExecutionBudget = defaultExecutionBudget, context: ExecutionContext = defaultExecutionContext(), beforeNative?: BeforeNative, continueAfterUnknownNative = false): CommandResult {
+/** Execute supported commands using an explicit stack of suspended frames. The host may supply a shared tick deadline. */
+export function executeCommand(state: RuntimeState, ir: CommandIR, budget: ExecutionBudget = defaultExecutionBudget, context: ExecutionContext = defaultExecutionContext(), beforeNative?: BeforeNative, continueAfterUnknownNative = false, timeExpired?: () => boolean): CommandResult {
   if (Object.values(budget).some(limit => !Number.isSafeInteger(limit) || limit < 0)) return {success: false, error: "invalid execution budget"};
   const frames: Frame[] = [];
   // The function line each frame belongs to, so delegated commands can name where they came from.
@@ -148,9 +150,15 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
   let request: Request = {kind: "command", ir, depth: 0, context: {...context, dimension: dimensionId(context.dimension)}};
   let value: Outcome = {success: true, result: 0};
   let unknown = false;
-  const exceeded = (limit: keyof ExecutionBudget, origin: FunctionLine | undefined, line: {source: string; depth: number}): BudgetExceeded =>
+  const exceeded = (limit: BudgetLimit, origin: FunctionLine | undefined, line: {source: string; depth: number}): BudgetExceeded =>
     ({success: false, error: budgetErrors[limit], budget: {limit, ...origin && {origin: {...origin}}, source: line.source, instructions, branches, depth: line.depth}});
   while (true) {
+    if (timeExpired?.()) {
+      const origin = origins[origins.length - 1];
+      return request.kind === "command"
+        ? exceeded("time", request.origin ?? origin, {source: request.ir.source, depth: request.depth})
+        : exceeded("time", origin, lines[lines.length - 1]!);
+    }
     if (request.kind === "command") {
       const origin = request.origin ?? origins[origins.length - 1];
       const line = {source: request.ir.source, depth: request.depth};

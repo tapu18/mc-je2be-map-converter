@@ -37,9 +37,10 @@ vi.mock("@minecraft/server", () => ({
     getDimension: () => ({runCommand: (command: string) => { fake.commands.push(command); return {successCount: 1}; }}),
   },
 }));
-import { RuntimeState } from "../../core/src/runtime/command.ts";
+import { defaultExecutionBudget, RuntimeState } from "../../core/src/runtime/command.ts";
 import { RuntimeSession, type SessionOptions } from "./host.ts";
 import { runFunctionTag, startTicking, type Scheduler } from "./loop.ts";
+import { tickTimeBudgetMs } from "./tick-budget.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -63,11 +64,12 @@ function start(functions: Record<string, string[]>, options: SessionOptions = {f
   const runtime = new RuntimeSession(state, source => source === "say delegated" ? {command: source, completion: "synchronous"} : undefined, {...options, warn});
   let callback: (() => void) | undefined;
   const scheduler: Scheduler = {runInterval: run => { callback = run; return 7; }, clearRun: vi.fn(() => { callback = undefined; })};
+  const commit = vi.fn();
   runFunctionTag(runtime, "minecraft:load");
-  startTicking(runtime, () => {}, scheduler, warn, now);
+  startTicking(runtime, commit, scheduler, warn, now);
   const tick = (count: number) => { for (let i = 0; i < count; i++) callback?.(); };
   const score = (holder: string) => fake.objectives.get("clock")!.scores.get(holder);
-  return {runtime, scheduler, warnings, tick, score, running: () => callback !== undefined};
+  return {runtime, scheduler, warnings, tick, score, commit, running: () => callback !== undefined};
 }
 
 beforeEach(() => {
@@ -181,18 +183,46 @@ it("still stops the tick loop when a budget is exceeded", () => {
 it.each([
   ["depth", {"test:tick": ["scoreboard players add #before clock 1", "function test:loop"], "test:loop": ["function test:loop"]}, {},
     "depth budget exceeded at test:loop line 1 (function test:loop): 1 branches, 131 instructions, depth 129"],
-  ["branch", {"test:tick": ["function #test:many"], "test:noop": []}, {"test:many": Array<string>(10001).fill("test:noop")},
-    "branch budget exceeded at test:tick line 1 (function #test:many): 10001 branches, 2 instructions, depth 1"],
+  ["branch", {"test:tick": ["function #test:many"], "test:noop": []}, {"test:many": Array<string>(defaultExecutionBudget.branches).fill("test:noop")},
+    `branch budget exceeded at test:tick line 1 (function #test:many): ${defaultExecutionBudget.branches + 1} branches, 2 instructions, depth 1`],
   ["instruction", {"test:tick": ["function #test:many"], "test:wide": Array<string>(1000).fill("scoreboard players add #wide clock 1")},
     {"test:many": Array<string>(101).fill("test:wide")},
     "instruction budget exceeded at test:wide line 999 (scoreboard players add #wide clock 1): 101 branches, 100001 instructions, depth 2"],
 ] as const)("names the function line, counts and tick time when the %s budget stops the loop (#681)", (_, functions, tags, detail) => {
-  let time = 1000;
-  const {runtime, warnings, tick, running} = start({...functions}, undefined, {...tags}, () => (time += 25));
+  let time = 975;
+  const {runtime, warnings, tick, running} = start({...functions}, undefined, {...tags}, () => (time = Math.min(time + 25, 1025)));
   tick(1);
   expect(running()).toBe(false);
   expect(runtime.isConsistent).toBe(false);
   expect(warnings).toEqual([`[je2be] tick stopped: Error: function #minecraft:tick: ${detail} (tick ran 25 ms)`]);
+});
+
+it("uses the same deadline for queued work and function lines, and skips commit on timeout", () => {
+  let elapsed = 0;
+  const {runtime, warnings, tick, score, commit, running} = start({"test:tick": [
+    "say delegated", "scoreboard players add #after clock 1",
+  ]}, undefined, {}, () => elapsed + (fake.commands.length ? 1 : 0));
+  runtime.queueChain(() => { elapsed = tickTimeBudgetMs - 1; });
+  tick(2);
+  expect(running()).toBe(false);
+  expect(runtime.isConsistent).toBe(false);
+  expect(score("#after")).toBeUndefined();
+  expect(commit).not.toHaveBeenCalled();
+  expect(warnings).toEqual([
+    `[je2be] tick stopped: Error: function #minecraft:tick: time budget exceeded at test:tick line 2 (scoreboard players add #after clock 1): 1 branches, 2 instructions, depth 1 (tick ran ${tickTimeBudgetMs} ms)`,
+  ]);
+});
+
+it("stops subsequent ticks when the state commit itself crosses the deadline", () => {
+  let elapsed = 0;
+  const {commit, tick, warnings, running} = start({}, undefined, {}, () => elapsed);
+  commit.mockImplementation(() => { elapsed = tickTimeBudgetMs; });
+  tick(2);
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(running()).toBe(false);
+  expect(warnings).toEqual([
+    `[je2be] tick stopped: Error: time budget exceeded at state commit (tick ran ${tickTimeBudgetMs} ms)`,
+  ]);
 });
 
 it("rewrites concrete native lines and diagnoses unsupported terminals without stopping the function", () => {
