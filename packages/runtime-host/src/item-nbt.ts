@@ -13,6 +13,12 @@ export function storeItemComponents(stack: ItemStack, components: NbtCompound): 
 }
 
 const damageKey = "minecraft:damage";
+/** Components an item predicate compares (#582, #667). Java gives every damageable stack a damage component, also when undamaged. */
+export function predicateComponents(stack: ItemStack): NbtCompound {
+  const components = storedItemComponents(stack), durability = stack.getComponent("minecraft:durability");
+  if (durability) components.value.set(damageKey, nbt.int(durability.damage));
+  return components;
+}
 const virtualComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data"]);
 const modelFields = new Map([["floats", "float"], ["flags", "byte"], ["strings", "string"], ["colors", "int"]]);
 const slotNames = {
@@ -154,11 +160,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     if (equippable) {
       const stack = equippable.getEquipment(slot.script as EquipmentSlot);
       if (!stack) return {living: true};
-      const components = storedItemComponents(stack);
-      // Java gives every damageable stack a damage component, also when undamaged.
-      const durability = stack.getComponent("minecraft:durability");
-      if (durability) components.value.set(damageKey, nbt.int(durability.damage));
-      return {living: true, item: {id: toJava.get(stack.typeId) ?? null, count: stack.amount, components}};
+      return {living: true, item: {id: toJava.get(stack.typeId) ?? null, count: stack.amount, components: predicateComponents(stack)}};
     }
     if (!commandEquipment.has(entity.typeId)) {
       // The pack's own types (marker…) stand for Java entities that are not living, but Bedrock still gives them health.

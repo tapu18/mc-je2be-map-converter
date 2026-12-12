@@ -4,11 +4,13 @@ import { readAdvancementDefinition } from "./state.ts";
 import { RuntimeState, executeCommand } from "../../runtime/command.ts";
 import type { RuntimeEntity } from "../../runtime/context.ts";
 import { MappingLookup } from "../../mappings/mappings.ts";
+import { parseSnbt } from "../../command/snbt.ts";
+import type { NbtCompound } from "../../nbt/nbt.ts";
 
 const player: RuntimeEntity = {id: "p", name: "Alice", type: "minecraft:player", tags: [], position: [0, 80, 0], rotation: [0, 0], dimension: "minecraft:overworld", eyeHeight: 1.62};
 const stack = (id: string, count = 1) => ({id: "minecraft:" + id, count, max: 64});
 it("rejects unknown conditions without losing manual criteria and reports unsupported nested predicates", () => {
-  for (const conditions of [{item: {components: {}}}, {player: {equipment: {}}}, {unknown: true}]) {
+  for (const conditions of [{item: {components: {"minecraft:damage": 1}}}, {player: {equipment: {}}}, {unknown: true}]) {
     expect(readAdvancementTrigger({trigger: "using_item", conditions})).toHaveProperty("reason");
   }
   expect(readAdvancementTrigger({trigger: "inventory_changed", conditions: {slots: {empty: 34}}}, undefined, "1.20.6")).toHaveProperty("reason");
@@ -26,7 +28,7 @@ it("accepts wildcard consumption and supported IDs while reporting unsupported c
   for (const items of ["stick", "crossbow", "custom:food", ["apple", "stick"]]) {
     expect(read({item: {items}})).toHaveProperty("reason", expect.stringContaining("no supported Bedrock consumption event"));
   }
-  expect(read({item: {items: "bread", components: {}}})).toEqual({reason: "unsupported field components"});
+  expect(read({item: {items: "bread", components: {"minecraft:lore": []}}})).toEqual({reason: "unsupported component minecraft:lore"});
 });
 it("maps exact item IDs and rejects tags, data variants and collapsed mappings", () => {
   const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [
@@ -66,4 +68,45 @@ it("evaluates event stack counts, inventory combinations and player/target predi
   expect(fire({trigger: "inventory_changed", item: stack("diamond", 2), inventory: [stack("diamond", 2)]})).toEqual([]);
   expect(fire({trigger: "player_hurt_entity", entity: {...player, type: "minecraft:pig"}})).toEqual([]);
   expect(fire({trigger: "player_hurt_entity", entity: {...player, type: "minecraft:cow"}})).toHaveLength(1);
+});
+it("compares item components of every Java version's form, and presence alone for the custom_model_data predicate (#667)", () => {
+  const read = (item: object, version?: string) => readAdvancementTrigger({trigger: "using_item", conditions: {item}}, undefined, version);
+  const grants = (item: object, id: string, components: string, version?: string) => {
+    const state = new RuntimeState({entities: () => [player], readBlock: () => undefined});
+    state.advancements.definitions.set("test:a", readAdvancementDefinition({criteria: {a: {trigger: "using_item", conditions: {item}}}}, undefined, version)!);
+    return [...advancementGrants(state, {trigger: "using_item", player, item: {...stack(id), components: parseSnbt(components) as NbtCompound}})].length === 1;
+  };
+  const model = '{"minecraft:custom_model_data":{strings:["2"]}}';
+  expect(grants({predicates: {custom_model_data: {strings: ["1"]}}}, "stick", model)).toBe(true);
+  expect(grants({predicates: {custom_model_data: {strings: ["1"]}}}, "stick", "{}")).toBe(false);
+  expect(grants({components: {custom_model_data: {strings: ["1"]}}}, "stick", model)).toBe(false);
+  expect(grants({nbt: "{CustomModelData:2}"}, "stick", '{"minecraft:custom_model_data":{floats:[2f]}}', "1.20.4")).toBe(true);
+  expect(grants({nbt: "{env:1}"}, "stick", '{"minecraft:custom_data":{env:1,more:1b}}', "1.20.4")).toBe(true);
+  expect(grants({nbt: "{env:1}"}, "stick", '{"minecraft:custom_data":{env:1b}}', "1.20.4")).toBe(false);
+  expect(grants({components: {item_name: {text: "A"}}}, "stick", '{"minecraft:item_name":"A"}')).toBe(true);
+  expect(grants({components: {item_name: "A"}}, "stick", '{"minecraft:item_name":{text:"A",color:"red"}}')).toBe(false);
+  expect(grants({components: {enchantment_glint_override: true}}, "nether_star", "{}")).toBe(true);
+  expect(grants({components: {enchantment_glint_override: false}}, "stick", "{}")).toBe(false);
+  expect(read({components: {item_name: {text: "A", color: "red"}}})).toEqual({reason: "unsupported item_name field color"});
+  expect(read({components: {item_name: '"A"'}}, "1.21.4")).toHaveProperty("reason");
+  expect(read({nbt: "{a:1b}"})).toEqual({reason: "unsupported item field nbt"});
+});
+it("tests the causing and the direct entity of damage, and fails when either is absent (#667)", () => {
+  const read = (trigger: string, conditions: object) => readAdvancementTrigger({trigger, conditions});
+  const cow = {...player, id: "cow", type: "minecraft:cow", tags: ["target"]}, arrow = {...player, id: "arrow", type: "minecraft:arrow"};
+  const state = new RuntimeState({entities: () => [player], readBlock: () => undefined});
+  const add = (id: string, trigger: string, conditions: object) => state.advancements.definitions.set(id, readAdvancementDefinition({criteria: {a: {trigger, conditions}}})!);
+  add("k:any", "player_killed_entity", {});
+  add("k:arrow", "player_killed_entity", {entity: {nbt: "{Tags:[target]}"}, killing_blow: {direct_entity: {type: "arrow"}, source_entity: {type: "player"}}});
+  add("h:both", "entity_hurt_player", {player: [], damage: {source_entity: {nbt: "{Tags:[target]}"}, type: {source_entity: {type: "cow"}, direct_entity: {type: "arrow"}}}});
+  const fire = (event: Omit<AdvancementEvent, "player">) => [...advancementGrants(state, {...event, player})].map(g => g.ir.source.split(" ").at(-2));
+  expect(fire({trigger: "player_killed_entity", entity: cow})).toEqual(["k:any"]);
+  expect(fire({trigger: "player_killed_entity", entity: cow, source: player, direct: player})).toEqual(["k:any"]);
+  expect(fire({trigger: "player_killed_entity", entity: cow, source: player, direct: arrow})).toEqual(["k:any", "k:arrow"]);
+  expect(fire({trigger: "entity_hurt_player"})).toEqual([]);
+  expect(fire({trigger: "entity_hurt_player", source: cow, direct: cow})).toEqual([]);
+  expect(fire({trigger: "entity_hurt_player", source: {...cow, tags: []}, direct: arrow})).toEqual([]);
+  expect(fire({trigger: "entity_hurt_player", source: cow, direct: arrow})).toEqual(["h:both"]);
+  expect(read("entity_hurt_player", {damage: {dealt: {min: 1}}})).toEqual({reason: "unsupported damage field dealt"});
+  expect(read("player_killed_entity", {killing_blow: {tags: []}})).toEqual({reason: "unsupported damage source field tags"});
 });

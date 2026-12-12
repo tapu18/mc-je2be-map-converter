@@ -48,3 +48,25 @@ it("matches Java 1.20.4's equipment item nbt against the compiled predicates (#5
   });
   expect(java.state.scores!.r).toEqual(expected);
 });
+
+it("matches any custom_model_data value in an item's component predicate on Java 1.21.11 (#667)", async () => {
+  const g = await setupJavaGrammar(javaGrammarSources().find(s => s.version === "1.21.11")!);
+  const held = {none: "stick", same: 'stick[custom_model_data={strings:["1"]}]', other: 'stick[custom_model_data={strings:["2"]}]'};
+  const java = await runJava({
+    description: "custom_model_data component predicate",
+    setup: ["scoreboard objectives add r dummy", "summon armor_stand 8.5 -59 8.5 {Tags:[\"gear\"]}"],
+    datapack: {
+      predicates: {"probe:model": {condition: "minecraft:entity_properties", entity: "this",
+        predicate: {equipment: {mainhand: {predicates: {"minecraft:custom_model_data": {strings: ["1"]}}}}}}},
+      functions: {"probe:run": Object.entries(held).flatMap(([name, item]) => [
+        `item replace entity @e[tag=gear] weapon.mainhand with ${item}`,
+        `execute as @e[tag=gear] store success score ${name} r if predicate probe:model`,
+      ])},
+    },
+    actions: [{ticks: 2}, {run: "function probe:run"}], observe: {scores: ["r"]},
+  }, {
+    runtime: {java: g.java, serverDirectory: g.serverDirectory}, packFormat: g.packFormat,
+    packMinor: g.packMinor, functionDirectory: g.source.functionDirectory,
+  });
+  expect(java.state.scores!.r).toEqual({none: 0, same: 1, other: 1});
+});

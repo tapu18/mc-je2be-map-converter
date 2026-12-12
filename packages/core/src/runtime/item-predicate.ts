@@ -1,13 +1,14 @@
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { VANILLA_ITEM_KEYS } from "../command/legacy-item-keys.ts";
+import { isEarlierJavaRelease } from "../command/java-release.ts";
 import { parseSnbt } from "../command/snbt.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
 import { equalNbt } from "./nbt-mutation.ts";
 import { matchesNbt } from "./nbt-path.ts";
 import { bounds, inBounds, keys, object, resourceIds, type Bounds } from "./predicate-json.ts";
 
-// Item predicates of entity_properties equipment (#582), compared with Java in scenarios/datapack/predicate-entity-state
-// and predicate-item-components. Definitions are saved as JSON, so NBT stays in its source form until it is compared.
+// Item predicates of entity_properties equipment (#582) and advancement triggers (#667), compared with Java in
+// scenarios/datapack/predicate-entity-state, predicate-item-components and advancement-conditions.servers.test.ts. Definitions are saved as JSON, so NBT stays in its source form until it is compared.
 
 export const equipmentSlots = ["mainhand", "offhand", "head", "chest", "legs", "feet"] as const;
 export type EquipmentSlotName = typeof equipmentSlots[number];
@@ -30,12 +31,21 @@ export interface ItemTest {
   /** Exact component values. */
   model?: ModelData;
   data?: unknown;
+  /** Literal text of item_name. */
+  name?: string;
+  /** enchantment_glint_override. */
+  glint?: boolean;
+  /** A custom_model_data component with any value. */
+  hasModel?: boolean;
   /** Partial custom_data match: SNBT, or a JSON object without numbers. */
   dataSubset?: unknown;
   damage?: Bounds;
 }
 
 const customData = "minecraft:custom_data", customModelData = "minecraft:custom_model_data", damage = "minecraft:damage";
+const itemName = "minecraft:item_name", glint = "minecraft:enchantment_glint_override";
+/** Items whose Java default components override the glint. */
+const glintsByDefault = new Set(["enchanted_book", "enchanted_golden_apple", "end_crystal", "experience_bottle", "nether_star", "written_book", "debug_stick"].map(id => "minecraft:" + id));
 const namespaced = (id: string) => id.includes(":") ? id : `minecraft:${id}`;
 const component = (v: unknown, read: (name: string, value: unknown) => void) => {
   for (const [name, value] of Object.entries(object(v))) read(namespaced(name), value);
@@ -74,6 +84,18 @@ function modelData(v: unknown): ModelData {
   return result;
 }
 
+/** Java compares parsed text, so "x" equals {text: "x"}. Styled and dynamic text is not compared. */
+function literalName(v: unknown): string {
+  if (typeof v === "string") return v;
+  const o = object(v); keys(o, ["text"], "item_name field");
+  if (typeof o.text !== "string") throw Error("expected item_name text");
+  return o.text;
+}
+function matchesName(tag: NbtTag | undefined, name: string): boolean {
+  const value = tag?.type === "compound" && tag.value.size === 1 ? tag.value.get("text") : tag;
+  return value?.type === "string" && value.value === name;
+}
+
 /**
  * Item `nbt` up to Java 1.20.4: the runtime stores such stacks as converted components, so a subset of the old tag is a
  * custom_data subset, and CustomModelData is the only float of custom_model_data (the same split as normalize-1-20-5.ts).
@@ -90,7 +112,9 @@ function legacyItemNbt(v: unknown): Pick<ItemTest, "model" | "dataSubset"> {
   return {dataSubset: v};
 }
 
-function readItemTest(raw: unknown, mappings?: MappingLookup, legacy = false): ItemTest {
+/** Items before Java 1.20.5 have `nbt` instead of components. */
+export function readItemTest(raw: unknown, mappings?: MappingLookup, sourceVersion = "26.3"): ItemTest {
+  const legacy = isEarlierJavaRelease(sourceVersion, "1.20.5");
   const o = object(raw); keys(o, ["items", "count", ...(legacy ? ["nbt"] : ["components", "predicates"])], "item field");
   const test: ItemTest = {};
   if (o.nbt !== undefined) Object.assign(test, legacyItemNbt(o.nbt));
@@ -102,6 +126,11 @@ function readItemTest(raw: unknown, mappings?: MappingLookup, legacy = false): I
   if (o.components !== undefined) component(o.components, (name, value) => {
     if (name === customModelData) test.model = modelData(value);
     else if (name === customData) { dataNbt(value); test.data = value; }
+    else if (name === itemName) {
+      // Before 1.21.5 the text is JSON inside a string.
+      if (isEarlierJavaRelease(sourceVersion, "1.21.5")) throw Error("unsupported item_name JSON string");
+      test.name = literalName(value);
+    } else if (name === glint && typeof value === "boolean") test.glint = value;
     else throw Error(`unsupported component ${name}`);
   });
   if (o.predicates !== undefined) component(o.predicates, (name, value) => {
@@ -109,17 +138,18 @@ function readItemTest(raw: unknown, mappings?: MappingLookup, legacy = false): I
     else if (name === damage) {
       const range = object(value); keys(range, ["damage"], "damage predicate field");
       test.damage = range.damage === undefined ? {} : bounds(range.damage);
-    } else throw Error(`unsupported component predicate ${name}`);
+    // Java checks only that the component exists and ignores the value here (measured on 1.21.11 and 26.3, #667).
+    } else if (name === customModelData) test.hasModel = true;
+    else throw Error(`unsupported component predicate ${name}`);
   });
   return test;
 }
 
 export type EquipmentTest = Partial<Record<EquipmentSlotName, ItemTest>>;
-/** `legacy`: the definition is for Java 1.20.4 or earlier, whose items have `nbt` instead of components. */
-export function readEquipmentTest(raw: unknown, mappings?: MappingLookup, legacy = false): EquipmentTest {
+export function readEquipmentTest(raw: unknown, mappings?: MappingLookup, sourceVersion?: string): EquipmentTest {
   const o = object(raw); keys(o, [...equipmentSlots], "slot");
   if (!Object.keys(o).length) throw Error("unsupported empty condition");
-  return Object.fromEntries(Object.entries(o).map(([slot, item]) => [slot, readItemTest(item, mappings, legacy)]));
+  return Object.fromEntries(Object.entries(o).map(([slot, item]) => [slot, readItemTest(item, mappings, sourceVersion)]));
 }
 
 function matchesModel(tag: NbtTag | undefined, model: ModelData): boolean {
@@ -134,6 +164,9 @@ function matchesModel(tag: NbtTag | undefined, model: ModelData): boolean {
   });
 }
 
+/** Whether a test needs the components of the stack. */
+export const testsComponents = (test: ItemTest): boolean => Object.entries(test).some(([key, value]) => key !== "items" && key !== "count" && value !== undefined);
+
 /** `item` undefined is an empty slot: it has no ID or components, and its count is 0. A string is an unreadable field. */
 export function matchesItem(test: ItemTest, item: EquippedItem | undefined): boolean | string {
   if (test.items) {
@@ -146,10 +179,16 @@ export function matchesItem(test: ItemTest, item: EquippedItem | undefined): boo
     if (count === undefined) return "equipped item count unavailable";
     if (!inBounds(count, test.count)) return false;
   }
-  if (!test.model && test.data === undefined && test.dataSubset === undefined && test.damage === undefined) return true;
+  if (!testsComponents(test)) return true;
   if (!item) return false;
   const components = item.components;
   if (!components) return "equipped item components unavailable";
+  if (test.hasModel && !components.value.has(customModelData)) return false;
+  if (test.name !== undefined && !matchesName(components.value.get(itemName), test.name)) return false;
+  if (test.glint !== undefined) {
+    const value = components.value.get(glint);
+    if ((value ? value.type === "byte" && value.value !== 0 : item.id != null && glintsByDefault.has(item.id) || undefined) !== test.glint) return false;
+  }
   if (test.model && !matchesModel(components.value.get(customModelData), test.model)) return false;
   const data = components.value.get(customData);
   if (test.data !== undefined && !(data && equalNbt(data, dataNbt(test.data)))) return false;
