@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, type InitialStateIssue, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
-import { classifyReason, collectWarnings, describeScope, isJapanese, renderMarkdownReport, type WarningArea } from "./convert-report.ts";
+import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
 import { lineRejectionReasons } from "./datapacks.ts";
 import { deferredMacro, deferredSuccess, delegatedResult, sharedStateReason } from "./command-chains.ts";
@@ -358,4 +358,66 @@ it("reports saved forceload losses with chunk counts and bounds in JSON and Mark
   expect(markdown).toContain("(-50, 11)〜(-3, 12)");
   expect(markdown).toContain("カスタムディメンションのため");
   expect(markdown).toContain("保存済み forceload 2 チャンク");
+});
+
+describe("対処の区分と大量の警告の要約（#643）", () => {
+  const datapackWarnings = (entries: [string, number][]) => collectWarnings({ ...empty, datapacks: { ...empty.datapacks, diagnostics:
+    entries.flatMap(([reason, n]) => Array.from({ length: n }, (_, i) => ({ pack: "p", path: `data/p/function/a.mcfunction:${i + 1}`, reason, command: `${reason} ${i + 1}` }))) } });
+  const rows = (md: string, code: string) => md.slice(md.indexOf("## 詳細")).split("\n").filter(line => line.endsWith(`| ${code} |`));
+
+  it("対処の文から区分を決める", () => {
+    const kind = (area: WarningArea, reason: string) => remedyKind({ severity: "action", remedy: classifyReason(area, reason)!.remedy });
+    for (const reason of ["command parse failed", "invalid tag JSON", "function tag cycle", "predicate unsupported", "execute on target unsupported"]) expect(kind("datapack", reason), reason).toBe("java");
+    // 該当箇所を調べる案内だけの対処は、直す内容が決まっていない。
+    for (const reason of ["entity NBT unsupported", "execute step unsupported", "runtime command unsupported", "item command unsupported", "item condition unsupported", "click event unsupported", "advancement trigger unsupported", "native rewrite unsupported"]) {
+      expect(kind("datapack", reason), reason).toBe("converter");
+    }
+    expect(kind("chain", "チェーンの構成が未対応: x")).toBe("java");
+    expect(kind("chain", "unsupported execute on target (stable Script API)")).toBe("converter");
+    for (const rule of Object.values(HAZARD_RULES)) expect(remedyKind(rule), rule.code).toBe("java");
+    expect(remedyKind({ severity: "caution", remedy: UNDECIDED })).toBe("converter");
+    expect(remedyKind({ severity: "info", remedy: "不要" })).toBe("none");
+  });
+
+  it("Java 側で対処できる項目を、件数の多い変換器の対応待ちより先に出す", () => {
+    const warnings = datapackWarnings([["entity NBT unsupported", 3], ["native rewrite unsupported", 5], ["command parse failed", 2]]);
+    const md = renderMarkdownReport(empty, warnings, ctx);
+    const summary = md.split("\n").filter(line => /^\| (Java 側で対処可|変換器の対応待ち) \|/.test(line)).map(line => line.split(" | ").slice(0, 4).join(" | "));
+    expect(summary).toEqual(["| Java 側で対処可 | 要対応 | DP_PARSE_FAILED | 2", "| 変換器の対応待ち | 要対応 | DP_NATIVE_UNSUPPORTED | 5", "| 変換器の対応待ち | 要対応 | DP_ENTITY_NBT | 3"]);
+    expect(md).toContain("Java 側で対処できるものは 2 件、変換器の対応待ちは 8 件です。");
+    const java = md.indexOf("### Java 側で対処できる項目（2 件）"), converter = md.indexOf("### 変換器の対応待ち（対処は未定）（8 件）");
+    expect(java).toBeGreaterThan(0);
+    expect(converter).toBeGreaterThan(java);
+    expect(md.slice(java, converter)).toContain("`command parse failed 1`");
+    expect(md.slice(java, converter)).not.toContain("DP_ENTITY_NBT");
+    expect(md).not.toMatch(/ほか \d+ 件/);
+  });
+
+  it("上限を超えた同じコードの警告を先頭の行と省略行にまとめ、元の一覧は変えない", () => {
+    const total = 6000;
+    const warnings = datapackWarnings([["entity NBT unsupported", total], ["command parse failed", MARKDOWN_ROWS_PER_CODE + 1], ["native rewrite unsupported", MARKDOWN_ROWS_PER_CODE]]);
+    const before = JSON.stringify(warnings);
+    const md = renderMarkdownReport(empty, warnings, ctx);
+    const nbt = rows(md, "DP_ENTITY_NBT");
+    expect(nbt).toHaveLength(MARKDOWN_ROWS_PER_CODE + 1);
+    expect(nbt[0]).toContain("a.mcfunction:1 |");
+    expect(nbt.at(-1)).toBe(`| ほか ${total - MARKDOWN_ROWS_PER_CODE} 件（全件は JSON レポートを参照） | — | — | — | DP_ENTITY_NBT |`);
+    expect(rows(md, "DP_PARSE_FAILED").at(-1)).toContain("ほか 1 件");
+    expect(rows(md, "DP_NATIVE_UNSUPPORTED")).toHaveLength(MARKDOWN_ROWS_PER_CODE);
+    expect(md).toContain(`| DP_ENTITY_NBT | ${total} |`);
+    expect(md.split("\n").length).toBeLessThan(150);
+    expect(JSON.stringify(warnings)).toBe(before);
+    expect(warnings).toHaveLength(total + 2 * MARKDOWN_ROWS_PER_CODE + 1);
+  });
+
+  it("値で文が変わるコードの理由は、最も多い文と種類数にまとめる", () => {
+    const warning = (message: string): ReportWarning => ({ code: "ENTITY_STATE_UNSUPPORTED", severity: "caution", area: "entity", where: "x", message, remedy: UNDECIDED });
+    expect(renderMarkdownReport(empty, [warning("甲"), warning("乙"), warning("乙")], ctx)).toContain("| ENTITY_STATE_UNSUPPORTED | 3 | 乙（ほか 1 種類の理由） |");
+  });
+
+  it("大量の分類できない英語の理由も Markdown に出さない", () => {
+    const md = renderMarkdownReport(empty, collectWarnings({ ...empty, datapacks: { ...empty.datapacks, diagnostics: Array.from({ length: 50 }, () => ({ pack: "p", path: "x", reason: "brand new internal reason" })) } }), ctx);
+    expect(md).not.toContain("brand new internal reason");
+    expect(md).toContain("| 変換器の対応待ち | 要対応 | UNCLASSIFIED | 50 |");
+  });
 });
