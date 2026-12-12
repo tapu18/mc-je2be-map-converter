@@ -67,7 +67,7 @@ export class RuntimeState {
   readonly storage = new StorageState();
   readonly schedule = new ScheduleState();
   readonly advancements = new AdvancementState();
-  readonly predicates = new PredicateState();
+  readonly predicates = new PredicateState(this.scores);
   readonly functions = new FunctionTable();
   readonly functionTags = new Map<string, string[]>();
   entityTypeTags: EntityTypeTags | undefined;

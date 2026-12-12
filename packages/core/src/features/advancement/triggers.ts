@@ -80,7 +80,7 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
     const result: Exclude<AdvancementTrigger, {reason: string}> = {trigger};
     const entity = (raw: unknown): Predicate => {
       const loot = Array.isArray(raw) || !!raw && typeof raw === "object" && ("condition" in raw || "entity" in raw);
-      const p = loot ? readPredicate(raw, mappings) : readPredicate({condition: "minecraft:entity_properties", entity: "this", predicate: raw}, mappings);
+      const p = loot ? readPredicate(raw, mappings, sourceVersion) : readPredicate({condition: "minecraft:entity_properties", entity: "this", predicate: raw}, mappings, sourceVersion);
       const problems = predicateProblems(p);
       if (problems.length) throw Error(problems.join("; "));
       const checkTypes = (p: Predicate): void => {
@@ -95,7 +95,7 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
     };
     if (c.player !== undefined) result.player = entity(c.player);
     if (c.location !== undefined) {
-      const p = readPredicate({condition: "minecraft:location_check", predicate: c.location}, mappings);
+      const p = readPredicate({condition: "minecraft:location_check", predicate: c.location}, mappings, sourceVersion);
       const problems = predicateProblems(p);
       if (problems.length) throw Error(problems.join("; "));
       result.player = {kind: "all", terms: [...(result.player ? [result.player] : []), p]};

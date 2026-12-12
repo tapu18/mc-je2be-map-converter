@@ -200,7 +200,7 @@ function scoreReason(nodes: NonNullable<CommandIR["command"]>["nodes"]): Runtime
   return "score";
 }
 export function runtimeDefinitionCoverage(kind: "predicate" | "advancement", raw: unknown, ctx: RewriteContext): RuntimeReason[] {
-  if (kind === "predicate") return [...new Set(predicateProblems(readPredicate(raw, ctx.mappings)).map((problem): RuntimeReason => {
+  if (kind === "predicate") return [...new Set(predicateProblems(readPredicate(raw, ctx.mappings, ctx.sourceVersion ?? ctx.parser.options.version)).map((problem): RuntimeReason => {
     switch (problem) {
       case "unsupported field equipment": return "predicateEquipment";
       case "unsupported field effects": return "predicateEffects";

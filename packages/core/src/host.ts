@@ -2,6 +2,7 @@
 // ここに載せるのは Node / DOM の API を使わず、パーサや文法表を引き込まないモジュールだけにする
 // （tools/build-runtime-host.ts がバンドルの入力を検査する）。runtime-host は core の内部パスを直接参照しない。
 export type { NbtPathNode, TextFormat } from "./command/arguments.ts";
+export { bedrockEffect } from "./features/effect/ids.ts";
 export { javaEntityType } from "./command/bedrock-command-ids.ts";
 export { deserializeCommandIR, deserializeStorage, serializeStorage } from "./command/ir-codec.ts";
 export type { CommandIR } from "./command/parser.ts";
@@ -42,6 +43,7 @@ export type { InitPackData, ObjectiveData, ObjectiveEntry, PlacedEntity, SavedFo
 export type { CommandResult, ExecutionResult } from "./runtime/index.ts";
 export { equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "./runtime/nbt-mutation.ts";
 export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";
+export type { EquippedItem } from "./runtime/item-predicate.ts";
 export { eventCriterion } from "./runtime/scores.ts";
 export { scoreboardView } from "./runtime/scoreboard-view.ts";
 export type { EventCriterion } from "./runtime/scores.ts";

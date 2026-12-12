@@ -10,6 +10,7 @@ import { normalize26_2TeamColor } from "./normalize-26-2.ts";
 import { normalize26_3DataArgumentNames } from "./normalize-26-3.ts";
 import { normalize26_3DisplayBlockState } from "./normalize-26-3-display.ts";
 import { normalize26_3Schedule } from "./normalize-schedule-26-3.ts";
+import { isEarlierJavaRelease } from "./java-release.ts";
 import type { CommandIR } from "./parser.ts";
 
 export type CommandNormalization = { ok: true; ir: CommandIR } | { ok: false; reason: string; start: number; end: number };
@@ -34,17 +35,6 @@ const boundaries: readonly {
     return display.ok ? normalize26_3Schedule(normalize26_3DataArgumentNames(display.ir)) : display;
   } },
 ];
-
-export function isEarlierJavaRelease(version: string, boundary: string): boolean {
-  const parts = version.split(".").map(Number);
-  const target = boundary.split(".").map(Number);
-  for (let index = 0; index < Math.max(parts.length, target.length); index++) {
-    const part = parts[index] ?? 0;
-    const other = target[index] ?? 0;
-    if (part !== other) return part < other;
-  }
-  return false;
-}
 
 /** 元の版でパースした IR に、26.3 までの境界を順に適用する。位置と source は元の入力を指す。 */
 export function normalizeCommandIR(ir: CommandIR, sourceVersion: string): CommandNormalization {

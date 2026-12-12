@@ -41,6 +41,7 @@ export { readAdvancementDefinition, type AdvancementDefinition } from "./feature
 export { readAdvancementCommand } from "./features/advancement/command.ts";
 
 export * from "./runtime/predicates.ts";
+export type { EquippedItem, EquipmentSlotName } from "./runtime/item-predicate.ts";
 
 export { irTextFormat, setIrTextFormat } from "./command/ir-codec.ts";
 export { itemCommandRejection, itemConditionRejection, itemRuntime } from "./features/item/command.ts";

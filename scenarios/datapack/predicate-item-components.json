@@ -1,0 +1,331 @@
+{
+  "description": "predicate の equipment の custom_model_data の完全一致と damage の範囲を Java で記録する (#582)",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add s dummy",
+    "scoreboard objectives add q dummy",
+    "summon armor_stand 14.5 -59 12.5 {Tags:[\"gear\"]}"
+  ],
+  "datapack": {
+    "predicates": {
+      "probe:model": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "components": {
+                "minecraft:custom_model_data": {
+                  "strings": [
+                    "4"
+                  ],
+                  "floats": [
+                    2
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:model_partial": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "components": {
+                "minecraft:custom_model_data": {
+                  "strings": [
+                    "4"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:model_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "components": {
+                "minecraft:custom_model_data": {
+                  "strings": [
+                    "5"
+                  ],
+                  "floats": [
+                    2
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:model_explicit": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "components": {
+                "minecraft:custom_model_data": {
+                  "strings": [
+                    "4"
+                  ],
+                  "floats": [
+                    2
+                  ],
+                  "flags": [],
+                  "colors": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:model_id": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "components": {
+                "minecraft:custom_model_data": {
+                  "strings": [
+                    "4"
+                  ],
+                  "floats": [
+                    2
+                  ]
+                }
+              },
+              "items": "minecraft:warped_fungus_on_a_stick",
+              "predicates": {
+                "minecraft:damage": {
+                  "damage": {
+                    "min": 0,
+                    "max": 10
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:model_absent": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "offhand": {
+              "components": {
+                "minecraft:custom_model_data": {}
+              }
+            }
+          }
+        }
+      },
+      "probe:damage": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "minecraft:damage": {
+                  "damage": 10
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:damage_range": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "minecraft:damage": {
+                  "damage": {
+                    "min": 1,
+                    "max": 11
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:damage_low": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "minecraft:damage": {
+                  "damage": {
+                    "max": 9
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:damage_zero": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "head": {
+              "predicates": {
+                "minecraft:damage": {
+                  "damage": {
+                    "max": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:damage_one": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "head": {
+              "predicates": {
+                "minecraft:damage": {
+                  "damage": {
+                    "min": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:damage_none": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "offhand": {
+              "predicates": {
+                "minecraft:damage": {
+                  "damage": {
+                    "max": 5
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:damage_open": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "offhand": {
+              "predicates": {
+                "minecraft:damage": {
+                  "damage": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "functions": {
+      "probe:prepare": [
+        "item replace entity @e[type=armor_stand,tag=gear] weapon.mainhand with warped_fungus_on_a_stick[custom_model_data={strings:[\"4\"],floats:[2f]},damage=10]",
+        "item replace entity @e[type=armor_stand,tag=gear] weapon.offhand with stick 1",
+        "item replace entity @e[type=armor_stand,tag=gear] armor.head with diamond_helmet"
+      ],
+      "probe:run": [
+        "scoreboard players set if_model r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:model run scoreboard players add if_model r 1",
+        "scoreboard players set unless_model r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:model run scoreboard players add unless_model r 1",
+        "scoreboard players set if_model_partial r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:model_partial run scoreboard players add if_model_partial r 1",
+        "scoreboard players set unless_model_partial r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:model_partial run scoreboard players add unless_model_partial r 1",
+        "scoreboard players set if_model_wrong r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:model_wrong run scoreboard players add if_model_wrong r 1",
+        "scoreboard players set unless_model_wrong r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:model_wrong run scoreboard players add unless_model_wrong r 1",
+        "scoreboard players set if_model_explicit r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:model_explicit run scoreboard players add if_model_explicit r 1",
+        "scoreboard players set unless_model_explicit r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:model_explicit run scoreboard players add unless_model_explicit r 1",
+        "scoreboard players set if_model_id r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:model_id run scoreboard players add if_model_id r 1",
+        "scoreboard players set unless_model_id r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:model_id run scoreboard players add unless_model_id r 1",
+        "scoreboard players set if_model_absent r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:model_absent run scoreboard players add if_model_absent r 1",
+        "scoreboard players set unless_model_absent r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:model_absent run scoreboard players add unless_model_absent r 1",
+        "scoreboard players set if_damage r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:damage run scoreboard players add if_damage r 1",
+        "scoreboard players set unless_damage r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:damage run scoreboard players add unless_damage r 1",
+        "scoreboard players set if_damage_range r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:damage_range run scoreboard players add if_damage_range r 1",
+        "scoreboard players set unless_damage_range r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:damage_range run scoreboard players add unless_damage_range r 1",
+        "scoreboard players set if_damage_low r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:damage_low run scoreboard players add if_damage_low r 1",
+        "scoreboard players set unless_damage_low r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:damage_low run scoreboard players add unless_damage_low r 1",
+        "scoreboard players set if_damage_zero r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:damage_zero run scoreboard players add if_damage_zero r 1",
+        "scoreboard players set unless_damage_zero r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:damage_zero run scoreboard players add unless_damage_zero r 1",
+        "scoreboard players set if_damage_one r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:damage_one run scoreboard players add if_damage_one r 1",
+        "scoreboard players set unless_damage_one r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:damage_one run scoreboard players add unless_damage_one r 1",
+        "scoreboard players set if_damage_none r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:damage_none run scoreboard players add if_damage_none r 1",
+        "scoreboard players set unless_damage_none r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:damage_none run scoreboard players add unless_damage_none r 1",
+        "scoreboard players set if_damage_open r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:damage_open run scoreboard players add if_damage_open r 1",
+        "scoreboard players set unless_damage_open r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:damage_open run scoreboard players add unless_damage_open r 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:prepare"
+    },
+    {
+      "run": "function probe:run"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockPending": "Bedrock の item 命令で custom_model_data と damage を持つアイテムを作れない (#180)",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

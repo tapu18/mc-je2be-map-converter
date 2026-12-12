@@ -1,5 +1,6 @@
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { readNbtPath, type ArgumentValue, type ItemComponent, type NbtPathNode } from "./arguments.ts";
+import { VANILLA_ITEM_KEYS } from "./legacy-item-keys.ts";
 import { normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
@@ -8,18 +9,6 @@ import { parseSnbt } from "./snbt.ts";
 
 const CUSTOM_DATA = "minecraft:custom_data";
 const CUSTOM_MODEL_DATA = "minecraft:custom_model_data";
-
-// ItemStackComponentizationFix in Java 1.20.5 also consumes item-specific keys.
-// Reserve them even when the item ID is a tag or the path does not constrain the ID.
-const VANILLA_ITEM_KEYS = new Set([
-  "Age", "AttributeModifiers", "BlockEntityTag", "BlockStateTag", "BucketVariantTag", "CanDestroy",
-  "CanPlaceOn", "Charged", "ChargedProjectiles", "CustomModelData", "CustomPotionColor", "Damage",
-  "DebugProperty", "Decorations", "Enchantments", "EntityTag", "Explosion", "Fireworks", "Glowing",
-  "Health", "HideFlags", "HuntingCooldown", "Invulnerable", "Items", "LodestoneDimension", "LodestonePos",
-  "LodestoneTracked", "NoAI", "NoGravity", "Potion", "Recipes", "RepairCost", "Silent", "SkullOwner",
-  "StoredEnchantments", "Trim", "Unbreakable", "Variant", "author", "custom_potion_effects", "display",
-  "effects", "filtered_pages", "filtered_title", "generation", "instrument", "pages", "resolved", "title",
-]);
 
 function customDataProblem(tag: NbtCompound): string | undefined {
   if (!tag.value.size) return "空の旧アイテム tag の有無を保持できない";

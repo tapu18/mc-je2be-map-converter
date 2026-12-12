@@ -1,6 +1,7 @@
 import type { SummonInitial } from "../features/entity/summon.ts";
 import type { ItemOperation } from "../features/item/command.ts";
 import type { PredicateState } from "./predicates.ts";
+import type { EquippedItem, EquipmentSlotName } from "./item-predicate.ts";
 import type { AdvancementState } from "../features/advancement/state.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
@@ -78,6 +79,13 @@ export interface ExecutionHost {
   /** BE's world time: the time of day in [0, 24000) and the day count (#737). */
   worldTime?(): {timeOfDay: number; day: number};
   entityPredicateFlag?(id: string, flag: string): boolean | undefined;
+  /** A Java effect ID on an entity, without `effect` when it is not active. Duration is in ticks, -1 when infinite. */
+  readEntityEffect?(id: string, effect: string): {effect?: {amplifier: number; duration: number}} | undefined;
+  /**
+   * The stack in one slot, without `item` when the slot is empty. Java's equipment predicate never matches an entity that
+   * is not living. Types whose slots can only be probed by ID compare `candidates` (Java IDs) and may leave fields out.
+   */
+  readEntityEquipment?(id: string, slot: EquipmentSlotName, candidates: readonly string[]): {living: boolean; item?: EquippedItem} | {error: string};
   /** An empty location block constraint still requires a readable block, including valid Y bounds. */
   isBlockLoaded?(dimension: string, position: Position): boolean;
   /** Resolve a live relationship in host order. An absent relationship produces no executors. */
