@@ -1,5 +1,6 @@
 import { textFormatFor } from "../command/version.ts";
 import { staticScoreDisplayText } from "../features/score/display.ts";
+import { toRawText } from "../features/text/rawtext.ts";
 import { readJsonText } from "../command/arguments.ts";
 import { StringReader } from "../command/reader.ts";
 // Java版ワールドの保存データの読み込み（region、チャンク、スコアボード、storage、エンティティ）。
@@ -218,6 +219,16 @@ export interface ObjectiveScores {
   scores: { participant: string; score: number }[];
 }
 
+/** 保存されたテキストコンポーネントを読む関数を、保存時の版の形式に合わせて返す。JSON として読めなければ undefined */
+function savedComponentReader(root: NbtCompound): (tag: NbtTag) => NbtTag | undefined {
+  const version = child(root, "DataVersion");
+  const format = textFormatFor(version?.type === "int" ? version.value : undefined);
+  return tag => {
+    if (format !== "json" || tag.type !== "string") return tag;
+    try { return readJsonText(new StringReader(tag.value)); } catch { return undefined; }
+  };
+}
+
 /** data/minecraft/scoreboard.dat（展開済み）を読む */
 export function readScoreboard(root: NbtCompound): ObjectiveScores[] {
   const data = child(root, "data");
@@ -231,14 +242,10 @@ export function readScoreboard(root: NbtCompound): ObjectiveScores[] {
       if (name?.type === "string") out.set(name.value, { objective: name.value, scores: [], ...(criterion?.type === "string" && criterion.value !== "dummy" && { criterion: criterion.value }) });
     }
   }
-  const version = child(root, "DataVersion");
-  const format = textFormatFor(version?.type === "int" ? version.value : undefined);
+  const component = savedComponentReader(root);
   const displayText = (tag: NbtTag | undefined): string | undefined => {
-    if (!tag) return undefined;
-    if (format === "json" && tag.type === "string") {
-      try { return staticScoreDisplayText(readJsonText(new StringReader(tag.value))); } catch { return undefined; }
-    }
-    return staticScoreDisplayText(tag);
+    const value = tag && component(tag);
+    return value && staticScoreDisplayText(value);
   };
   const slots = child(data, "DisplaySlots");
   for (const [id, objective] of out) {
@@ -271,6 +278,58 @@ export function readScoreboard(root: NbtCompound): ObjectiveScores[] {
     }
   }
   return [...out.values()];
+}
+
+/** 保存済みのチーム。設定は保存されている項目だけを、`team modify` の項目名と値で持つ（新しい版は既定値を保存しない） */
+export interface SavedTeam {
+  name: string;
+  /** 所属するメンバーの数（プレイヤー名を含み得るため、名前は持たない） */
+  members: number;
+  options: Record<string, string>;
+}
+
+const TEAM_FLAGS = [["AllowFriendlyFire", "friendlyFire"], ["SeeFriendlyInvisibles", "seeFriendlyInvisibles"]] as const;
+const TEAM_CHOICES = [["TeamColor", "color"], ["CollisionRule", "collisionRule"], ["NameTagVisibility", "nametagVisibility"], ["DeathMessageVisibility", "deathMessageVisibility"]] as const;
+const TEAM_TEXTS = [["DisplayName", "displayName"], ["MemberNamePrefix", "prefix"], ["MemberNameSuffix", "suffix"]] as const;
+
+/** 書式を除いた文。翻訳やセレクタなど、静的に読めないコンポーネントは undefined */
+function unstyledText(value: NbtTag): string | undefined {
+  const { rawtext, issues } = toRawText(value, { selector: () => ({ ok: false, message: "dynamic team text" }) });
+  if (issues.length || rawtext.rawtext.some(part => part.text === undefined)) return undefined;
+  return rawtext.rawtext.map(part => part.text).join("").replace(/§./g, "");
+}
+
+/** scoreboard.dat（展開済み）の保存済みチームを読む */
+export function readTeams(root: NbtCompound): SavedTeam[] {
+  const teams = child(child(root, "data"), "Teams");
+  if (teams?.type !== "list") return [];
+  const component = savedComponentReader(root);
+  const out: SavedTeam[] = [];
+  for (const element of teams.value) {
+    const team = unwrapListElement(element);
+    const name = child(team, "Name");
+    if (name?.type !== "string") continue;
+    const options: Record<string, string> = {};
+    for (const [key, option] of TEAM_FLAGS) {
+      const value = child(team, key);
+      if (value?.type === "byte") options[option] = String(value.value !== 0);
+    }
+    for (const [key, option] of TEAM_CHOICES) {
+      const value = child(team, key);
+      if (value?.type === "string") options[option] = value.value;
+    }
+    for (const [key, option] of TEAM_TEXTS) {
+      const value = child(team, key);
+      if (!value) continue;
+      const parsed = component(value);
+      // 静的に読めないコンポーネントは、保存値のまま示す。
+      const label = (parsed && unstyledText(parsed)) ?? (value.type === "string" ? value.value : JSON.stringify(nbtToPlain(value)));
+      if (label !== "" && !(option === "displayName" && label === name.value)) options[option] = label;
+    }
+    const players = child(team, "Players");
+    out.push({ name: name.value, members: players?.type === "list" ? players.value.length : 0, options });
+  }
+  return out;
 }
 
 /** data/<名前空間>/command_storage.dat（展開済み）を読み、`名前空間:パス` → 値 を返す */

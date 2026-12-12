@@ -9,10 +9,12 @@ import {
   readCommandStorage,
   readNbt,
   readScoreboard,
+  readTeams,
   RegionFile,
   type NbtCompound,
   type NbtTag,
   type ObjectiveScores,
+  type SavedTeam,
 } from "@je2be/core";
 
 export const decompress = (kind: "gzip" | "zlib", data: Uint8Array): Uint8Array =>
@@ -125,11 +127,22 @@ export class JavaWorld {
     return undefined;
   }
 
-  scoreboard(): ObjectiveScores[] {
+  private scoreboardRoot(): NbtCompound | undefined {
     const modern = join(this.dir, "data", "minecraft", "scoreboard.dat");
     const legacy = join(this.dir, "data", "scoreboard.dat");
     const path = existsSync(modern) ? modern : legacy;
-    return existsSync(path) ? readScoreboard(readGzipNbt(path)) : [];
+    return existsSync(path) ? readGzipNbt(path) : undefined;
+  }
+
+  scoreboard(): ObjectiveScores[] {
+    const root = this.scoreboardRoot();
+    return root ? readScoreboard(root) : [];
+  }
+
+  /** scoreboard.dat に保存されたチーム */
+  teams(): SavedTeam[] {
+    const root = this.scoreboardRoot();
+    return root ? readTeams(root) : [];
   }
 
   /** 保存済み forceload。領域ファイルのない次元と、パスにスラッシュを含む次元 ID も拾う。 */

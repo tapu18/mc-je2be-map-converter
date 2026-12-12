@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
+import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type SignClickTable } from "@je2be/core";
 import { terrainCommandMappings, writeChunkerBlockMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
@@ -58,7 +58,9 @@ export interface ConvertReport {
   /** 初期化パックに入れた目的変数と参加者の数 */
   scores: { objectives: number; participants: number; skipped: SkippedScore[];
     /** プレイヤーが /trigger で変える目的変数（保存済みと、関数・コマンドブロックで追加するもの）。BE では /je2be:trigger で入力する（#724） */
-    triggers?: string[] };
+    triggers?: string[];
+    /** scoreboard.dat に保存されたチーム。BE ワールドには移さない（#642） */
+    teams?: SavedTeam[] };
   storage: { entries: number; errors: { source: string; reason: string }[] };
   gameRules?: InitialGameRulesReport;
   difficultyLock?: DifficultyLockWarning;
@@ -212,6 +214,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const placed = collectPlacedEntities(source, legacy, version, items);
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
   const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities);
+  const teams = source.teams();
   const work = !opts.ownedInput && (opts.rewrite || hasEntitiesToRemove) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
   let mappingsWork: string | undefined;
   try {
@@ -253,7 +256,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       ...(initial.difficultyLock && { difficultyLock: initial.difficultyLock }),
       storage: { entries: storageEntries.length, errors: storageErrors },
       scores: { objectives: objectives.length, participants: objectives.reduce((n, o) => n + o.scores.length, 0)
-        + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(triggers.length ? { triggers } : {}) },
+        + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(triggers.length ? { triggers } : {}), ...(teams.length ? { teams } : {}) },
       entities: placed.report,
       ...(forceload.report.scheduled || forceload.report.omitted.length || forceload.report.errors.length ? {savedForceload: forceload.report} : {}),
       datapacks: datapacks.report,
