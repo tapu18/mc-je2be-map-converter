@@ -407,7 +407,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
     notChecked.push("保存済み forceload 領域の起動時の作成結果（失敗はワールドのコンテンツログに出る）");
   }
   processed.push(`スコアの目的 ${report.scores.objectives} 個・値 ${report.scores.participants} 件と storage ${report.storage.entries} 件を初期化パックに入れた`);
-  processed.push("出力ワールドでコマンドを有効にした");
+  processed.push("出力ワールドでコマンドとコマンドブロックを有効にした。Beta APIs などの実験設定は変更していない");
   if (report.gameRules) processed.push(`Java の保存済みゲームルールを読み、${report.gameRules.applied} 件を BE の level.dat に反映した`);
   const triggers = report.scores.triggers ?? [];
   if (triggers.length) processed.push(`trigger の目的変数 ${triggers.length} 個（${triggers.join("、")}）を、BE ではプレイヤーが /je2be:trigger で入力できるようにした`);

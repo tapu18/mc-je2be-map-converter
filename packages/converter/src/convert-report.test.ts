@@ -206,6 +206,18 @@ describe("Markdown のレポート", () => {
     expect(describeScope(report, ctx).notChecked.some(n => n.includes("異なる版"))).toBe(false);
     expect(renderMarkdownReport(empty, [], ctx)).toContain("警告はありません。");
   });
+
+  it("出力ワールドのコマンド設定と実験設定の扱いを示す（#639）", () => {
+    const settings = "出力ワールドでコマンドとコマンドブロックを有効にした。Beta APIs などの実験設定は変更していない";
+    const enabledBetaApis = /Beta APIs[^。\n]*を有効にした/;
+    const scope = describeScope(empty, ctx).processed;
+    const markdown = renderMarkdownReport(empty, [], ctx);
+
+    expect(scope.join("\n")).not.toMatch(enabledBetaApis);
+    expect(markdown).not.toMatch(enabledBetaApis);
+    expect(scope).toContain(settings);
+    expect(markdown).toContain(`- ${settings}`);
+  });
 });
 
 it("keeps omitted summon keys visible as caution on a runtime chain (#459)", () => {
