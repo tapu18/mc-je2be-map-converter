@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, type InitialStateIssue, type NbtTag } from "@je2be/core";
+import { CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -348,7 +348,26 @@ describe("trigger の入力の案内（#724）", () => {
   it("trigger の目的変数があれば /je2be:trigger の入力を案内する", async () => {
     const { triggerObjectives } = await import("./convert.ts");
     expect(triggerObjectives([{ objective: "saved", criterion: "trigger", scores: [] }, { objective: "d", criterion: "dummy", scores: [] }],
-      ["{\"source\":\"execute as @a run scoreboard objectives add menu trigger\"}", "scoreboard objectives add plain dummy"])).toEqual(["menu", "saved"]);
+      [], ["execute as @a run scoreboard objectives add menu trigger", "/scoreboard objectives add slash trigger \"名前\"",
+        "scoreboard objectives add plain dummy", "say scoreboard objectives add said trigger", "scoreboard objectives add late triggered"])).toEqual(["menu", "saved", "slash"]);
+    // 解析済みの命令からは命令の構造で拾い、文章とマクロの穴（仮の値が入る）は拾わない（#784）。
+    const argument = (parser: string, children?: Record<string, CommandTreeNode>): CommandTreeNode => ({ type: "argument", parser, executable: true, ...(children && { children }) });
+    const literal = (children: Record<string, CommandTreeNode>): CommandTreeNode => ({ type: "literal", children });
+    const parser = new CommandParser({ type: "root", children: {
+      say: literal({ message: argument("minecraft:message") }),
+      execute: literal({ run: { type: "literal" } }),
+      scoreboard: literal({ objectives: literal({ add: literal({ objective: { ...argument("brigadier:string", { criteria: argument("minecraft:objective_criteria") }), properties: { type: "word" } } }) }) }),
+    } }, { textFormat: "snbt", version: "26.3" });
+    const line = (source: string) => {
+      const parsed = parser.parse(source);
+      if (!parsed.ok) throw Error(parsed.error.message);
+      return serializeCommandIR({ grammarVersion: "26.3", textFormat: "snbt", ir: toCommandIR(source, parsed.nodes) });
+    };
+    const template = compileMacroTemplate(parser, "$scoreboard objectives add $(name) trigger", "26.3");
+    if (!template.ok) throw Error(template.reason);
+    const macro = serializeCommandIR({ grammarVersion: "26.3", textFormat: "snbt", ir: template.ir });
+    expect(triggerObjectives([], { packs: [{ functions: { "a:b": [macro, line("say scoreboard objectives add said trigger"),
+      line("scoreboard objectives add direct trigger"), line("execute run scoreboard objectives add nested trigger"), line("scoreboard objectives add d dummy")] } }] })).toEqual(["direct", "nested"]);
     const withTriggers: ConvertReport = { ...empty, scores: { ...empty.scores, triggers: ["menu"] } };
     const warnings = collectWarnings(withTriggers);
     expect(warnings).toMatchObject([{ code: "SCORE_TRIGGER_INPUT", severity: "caution", area: "score", where: "スコア menu", what: "/trigger menu" }]);

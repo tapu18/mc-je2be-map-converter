@@ -64,7 +64,7 @@ async function measure(lines: number) {
     state.functions.decodeAll();
     const nodeDecodeAllMs = performance.now() - decodeStart;
     const world = join(root, "world");
-    writeInitPack(world, [{objective: "bench", scores: []}], [], datapackData, "[]", converted.nativeCommands);
+    writeInitPack(world, [{objective: "bench", scores: []}], [], data, "[]", converted.nativeCommands);
     const pack = join(world, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

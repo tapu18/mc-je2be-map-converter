@@ -78,7 +78,7 @@ it("matches Java trigger conditions, intermediate inventory, rewards and rejecte
 
   const dir = mkdtempSync(join(paths.servers, "advancement-triggers-"));
   try {
-    writeInitPack(dir, triggerNames.map(objective => ({objective, scores: []})), [], JSON.stringify({schemaVersion: 1, packs}));
+    writeInitPack(dir, triggerNames.map(objective => ({objective, scores: []})), [], {schemaVersion: 1, packs});
     const pack = join(dir, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

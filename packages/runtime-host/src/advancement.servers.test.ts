@@ -164,7 +164,7 @@ it("matches Java advancement commands, selectors and rewards in Node and across 
 
   const dir = mkdtempSync(join(paths.servers, "advancement-"));
   try {
-    writeInitPack(dir, initial, [], JSON.stringify(data));
+    writeInitPack(dir, initial, [], data);
     const pack = join(dir, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

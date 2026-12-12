@@ -41,7 +41,7 @@ function writePack(scripts: Record<string, string[]>, objectives: string[] = ["c
   const big = parseSnbt(`{v:"${"x".repeat(BIG)}"}`);
   if (big.type !== "compound") throw Error("storage must be a compound");
   writeInitPack(dir, objectives.map(objective => ({objective, scores: [{participant: "#tick", score: 0}]})), [],
-    JSON.stringify({schemaVersion: 1, packs: [{functions, tags}]}),
+    {schemaVersion: 1, packs: [{functions, tags}]},
     JSON.stringify([{id: "test:big", chunks: [serializeStorage(big)]}]));
   const pack = join(dir, "behavior_packs", "je2be_init");
   addRuntimeProbe(pack);

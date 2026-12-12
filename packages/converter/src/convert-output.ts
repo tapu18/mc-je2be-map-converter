@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { fileURLToPath } from "node:url";
 import { selectCommandGrammar, type MappingTables } from "@je2be/core";
 import { writeWorldZip } from "./zip.ts";
-import { convertWorld, RUNTIME_HOST_BUNDLE } from "./convert.ts";
+import { convertWorld, RUNTIME_HOST_BUNDLE, type ConvertReport } from "./convert.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
@@ -43,6 +43,13 @@ function converterVersion(): string {
 export function packageMcworld(world: string, output: string): void {
   if (existsSync(output)) throw new Error("archive output exists");
   writeWorldZip(world, output);
+}
+
+/** CLI の標準出力用。診断は理由ごとの件数だけにし、全件は report のファイルに残す（#784）。 */
+function summarizeDatapacks({ diagnostics, ...rest }: ConvertReport["datapacks"]) {
+  const reasons: Record<string, number> = {};
+  for (const { reason } of diagnostics) reasons[reason] = (reasons[reason] ?? 0) + 1;
+  return { ...rest, diagnostics: { total: diagnostics.length, reasons } };
 }
 
 /** CLI用。原本をコピーして変換し、レポートと新規の出力だけを作る。 */
@@ -101,7 +108,7 @@ export function convertOutput(input: string, output: string, flags: Record<strin
       for (const name of readdirSync(world)) renameSync(join(world, name), join(target, name));
     }
     return { output: target, report: reportPath, markdown: markdownPath, status: fullReport.status, clientVerification: fullReport.clientVerification, clearConfirmed: false,
-      scores: report.scores, storage: report.storage, entities: report.entities, datapacks: report.datapacks, commands: report.commands?.counts, limitations: fullReport.limitations };
+      scores: report.scores, storage: report.storage, entities: report.entities, datapacks: summarizeDatapacks(report.datapacks), commands: report.commands?.counts, limitations: fullReport.limitations };
   } catch (error) {
     if (ownsTarget) rmSync(target, { recursive: true, force: true });
     if (ownsReport) rmSync(reportPath, { force: true });

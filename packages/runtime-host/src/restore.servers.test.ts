@@ -146,7 +146,7 @@ it("retries only an unloaded rectangle and starts datapacks and chains despite a
         "test:tick": [wire("scoreboard players add ticks restore_test 1")]},
       tags: {"minecraft:load": {values: ["test:load"]}, "minecraft:tick": {values: ["test:tick"]}},
     }]};
-    writeInitPack(dir, [{objective: "restore_test", scores: []}], entities, JSON.stringify(datapacks), "[]", [], {
+    writeInitPack(dir, [{objective: "restore_test", scores: []}], entities, datapacks, "[]", [], {
       "chain@restore": {dimension: "minecraft:overworld", nativeCommands: [], blocks: [{
         pos: [0, 64, 0], facing: "south", auto: true, conditional: false,
         command: wire("scoreboard players add chain restore_test 1"),

@@ -2,8 +2,11 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export function stableUuid(seed: string): string {
-  const h = createHash("sha256").update(seed).digest("hex");
+/** UUID of the concatenated seed parts, hashed one by one so that large pack data is not copied into one string. */
+export function stableUuid(...seed: string[]): string {
+  const hash = createHash("sha256");
+  for (const part of seed) hash.update(part);
+  const h = hash.digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 

@@ -33,7 +33,7 @@ it("keeps running load, tick and scheduled functions past unsupported lines, war
       "minecraft:load": {values: ["test:load"]},
       "minecraft:tick": {values: ["test:tick"]},
     }}]};
-    writeInitPack(dir, [{objective: "clock", scores: [{participant: "#after", score: 0}]}], [], JSON.stringify(datapacks));
+    writeInitPack(dir, [{objective: "clock", scores: [{participant: "#after", score: 0}]}], [], datapacks);
 
     const bds = await BedrockServer.start({behaviorPacks: [join(dir, "behavior_packs", "je2be_init")], tickingArea: false});
     try {
