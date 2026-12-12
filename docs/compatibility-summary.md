@@ -4,7 +4,7 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 
 | 族 | 項目数 | 方式の内訳 | 台帳に対応づいた行・定義ファイル | 対応表・代表入力で出力ありと判定した項目の頻度比 | 書き換え器の出力行の割合 | 作品数 |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
-| advancement_trigger | 58 | runtime 8 / uninvestigated 50 | — 行・714 定義 | 97.06% | — | 8 |
+| advancement_trigger | 58 | runtime 10 / uninvestigated 48 | — 行・714 定義 | 98.60% | — | 8 |
 | attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
 | click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 0.00% | 4 |
 | command | 1489 | native 61 / rewrite 170 / runtime 249 / approximation 109 / impossible 8 / uninvestigated 892 | 198027 行・— 定義 | 69.99% | — | 18 |
@@ -23,11 +23,11 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | --- | ---: |
 | native | 62 |
 | rewrite | 363 |
-| runtime | 264 |
+| runtime | 266 |
 | asset | 1 |
 | approximation | 2118 |
 | impossible | 43 |
-| uninvestigated | 1319 |
+| uninvestigated | 1317 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
@@ -80,6 +80,6 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | loot_entry | `minecraft:alternatives` | 8 | 3 |
 | loot_condition | `minecraft:killed_by_player` | 8 | 1 |
 | loot_function | `minecraft:set_potion` | 8 | 1 |
-| advancement_trigger | `minecraft:player_killed_entity` | 7 | 2 |
 | loot_function | `minecraft:apply_bonus` | 7 | 2 |
 | loot_function | `minecraft:explosion_decay` | 7 | 2 |
+| loot_function | `minecraft:set_enchantments` | 7 | 2 |

@@ -21,23 +21,26 @@ const conditionLoss: Record<Condition, string[]> = {
     "entity predicate fields other than type, distance, location, flags, nbt, equipment and effects (type_specific, team, vehicle, passenger, slots, stepping_on, movement, components, predicates…)",
     "entity type tags",
     "nbt fields other than Tags, OnGround, NoGravity, interaction fields and Item/SelectedItem id, count and custom_data",
-    "equipment: item tags, body and saddle slots, components other than exact custom_data and custom_model_data, component predicates other than custom_data and damage.damage, numbers in custom_data JSON",
+    "equipment: item tags, body and saddle slots, components other than exact custom_data, custom_model_data, plain item_name and enchantment_glint_override, component predicates other than custom_data, damage.damage and the presence of custom_model_data, numbers in custom_data JSON",
     "equipment of mobs other than armor stand, zombie, skeleton, piglin and villager; on those only item IDs and their counts",
     "effects: ambient and visible, and effects Bedrock lacks (glowing, luck…)",
   ],
 };
 const player = "player and entity conditions only as far as predicates support them";
-const item = "item fields other than items and count (components, predicates), item tags";
+const item = "item fields other than items, count, exact custom_data, custom_model_data, plain item_name and enchantment_glint_override, partial custom_data, damage.damage and the presence of custom_model_data; item tags";
+const itemData = "custom item data only on unstackable items the runtime created; item commands set custom_data but not custom_model_data, item_name or enchantment_glint_override (#895)";
 const triggerLoss: Record<Trigger, string[]> = {
   impossible: [],
   tick: [player],
   location: [player, "absolute phase of the 20-tick check"],
-  using_item: [player, item, "evaluation starts on the tick after the use starts"],
-  consume_item: [player, item, "items made consumable by a component; only vanilla consumables have a Bedrock completion event"],
-  inventory_changed: [player, item, "equipment-only changes have no inventory event", "player conditions are sampled when the change is replayed",
+  using_item: [player, item, itemData, "evaluation starts on the tick after the use starts"],
+  consume_item: [player, item, itemData, "items made consumable by a component; only vanilla consumables have a Bedrock completion event"],
+  inventory_changed: [player, item, itemData, "equipment-only changes have no inventory event", "player conditions are sampled when the change is replayed",
     "slot counts of versions other than 26.3"],
   player_hurt_entity: [player, "damage conditions"],
-  player_interacted_with_entity: [player, item, "input delivery from a normal client is not compared (#421)"],
+  player_interacted_with_entity: [player, item, itemData, "input delivery from a normal client is not compared (#421)"],
+  player_killed_entity: [player, "killing_blow fields other than source_entity and direct_entity (tags, is_direct)", "projectiles Bedrock scripts cannot spawn (fireball, small_fireball, wither_skull) are not compared"],
+  entity_hurt_player: [player, "damage fields other than source_entity, type.source_entity and type.direct_entity (dealt, taken, blocked, type.tags, type.is_direct)"],
 };
 
 /** Scenarios the Node predicate test and the BDS scenario run compare with Java. */
@@ -45,6 +48,9 @@ const conditionTest = "packages/bridge/src/predicates.data.test.ts";
 const conditionScenarios = ["predicates", "predicate-entity-state", "predicate-item-components"];
 const triggerTest = "packages/runtime-host/src/advancement-triggers.servers.test.ts";
 const triggerDefinitions = "packages/bridge/src/scenario/runtime-host/advancement-triggers.ts";
+const combatDefinitions = "packages/bridge/src/scenario/runtime-host/advancement-conditions.ts";
+const combatTest = "packages/runtime-host/src/advancement-conditions.servers.test.ts";
+const combatTriggers = new Set<Trigger>(["player_killed_entity", "entity_hurt_player"]);
 const manualTest = "packages/runtime-host/src/advancement.servers.test.ts";
 const consumeTest = "packages/runtime-host/src/consume-item.servers.test.ts";
 
@@ -87,14 +93,16 @@ export function conditionVerdicts(root: string, java: string): Map<string, Verdi
 }
 
 export function triggerVerdicts(root: string, java: string, bedrock: string): Map<string, Verdict> {
-  const definitions = text(root, triggerDefinitions);
-  for (const file of [triggerTest, consumeTest]) text(root, file);
+  const basic = text(root, triggerDefinitions), combat = text(root, combatDefinitions);
+  for (const file of [triggerTest, consumeTest, combatTest]) text(root, file);
   if (!text(root, manualTest).includes("minecraft:impossible")) throw new Error(`${manualTest} no longer uses minecraft:impossible`);
   return new Map((["impossible", ...runtimeTriggers] as Trigger[]).map(name => {
+    const definitions = combatTriggers.has(name) ? combat : basic;
     if (name !== "impossible" && !definitions.includes(`["${name}", `)) throw new Error(`No runtime scenario covers advancement trigger ${name}`);
     return [`minecraft:${name}`, {
-      method: "runtime", implementation: "partial", loss: triggerLoss[name].length ? triggerLoss[name] : null, issue: name === "impossible" ? 412 : 413,
-      evidence: { confidence: "measured", source: name === "impossible" ? manualTest : [triggerDefinitions, triggerTest, ...(name === "consume_item" ? [consumeTest] : [])].join("; "),
+      method: "runtime", implementation: "partial", loss: triggerLoss[name].length ? triggerLoss[name] : null, issue: name === "impossible" ? 412 : combatTriggers.has(name) ? 667 : 413,
+      evidence: { confidence: "measured", source: name === "impossible" ? manualTest : [...(combatTriggers.has(name) ? [] : [triggerDefinitions, triggerTest]), ...(name === "consume_item" ? [consumeTest] : []),
+          ...(combat.includes(`["${name}", `) ? [combatDefinitions, combatTest] : [])].join("; "),
         scope: `Java ${java} / BDS ${bedrock}: ` + (name === "impossible" ? "never granted naturally; manual grant and revoke match Java" : "criteria and reward functions match Java's recorded results; inputs outside the test unverified") },
     }];
   }));
