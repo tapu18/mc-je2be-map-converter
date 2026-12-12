@@ -1,10 +1,10 @@
-import { javaEntityType, type Block, type ExecutionHost, type Position } from "@je2be/core/host";
+import { bedrockEffect, javaEntityType, type Block, type ExecutionHost, type Position } from "@je2be/core/host";
 import { world, type Entity } from "@minecraft/server";
 import { blockNbtStore, readBlockNbt, virtualBlockNbt } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
 import { spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
-import { applyEntityFields, applyTransform, entityMotion, javaUuid, readEntityField } from "./entity-nbt.ts";
+import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, javaUuid, readEntityField } from "./entity-nbt.ts";
 import { attempt } from "./host-result.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { itemCommands } from "./item-command.ts";
@@ -93,6 +93,25 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         }
       });
       return result.ok ? result.value : undefined;
+    },
+    readEntityEffect: (id, effect) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id), type = bedrockEffect(effect);
+        if (!entity?.isValid || !type) return undefined;
+        // An armor stand's Java `Invisible` flag is drawn with this effect; Java has no effect then.
+        if (type === "invisibility" && hasVirtualInvisibility(entity)) return {};
+        const active = entity.getEffect(type);
+        return active ? {effect: {amplifier: active.amplifier, duration: active.duration}} : {};
+      });
+      return result.ok ? result.value : undefined;
+    },
+    readEntityEquipment: (id, slot, candidates) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        return items.equipped(entity, slot, candidates);
+      });
+      return result.ok ? result.value : {error: result.error.message};
     },
     matchBlock: (dimension, [x, y, z], predicate) => {
       const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})

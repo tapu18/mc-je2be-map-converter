@@ -7,6 +7,7 @@ import { GEYSER_SOURCE, loadRewriteContext } from "@je2be/converter";
 import { applyVerdicts } from "./compatibility-verdicts.ts";
 import { attachCorpus } from "./compatibility-corpus.ts";
 import { findConfidenceDrops, formatConfidenceDropError, readServerVersions, registryVerdict, verifyRegistryEvidenceTests } from "./compatibility-registry.ts";
+import { conditionVerdicts, triggerVerdicts } from "./compatibility-conditions.ts";
 import { runtimeScenarioLines } from "./compatibility-runtime.ts";
 import { executableShapes, executeModifiers, matchedModifiers, methods, probeShape, registries, rowKey, terminalShape, textActions, unknown, type Family, type Row, type Verdict } from "./compatibility-inventory.ts";
 
@@ -93,6 +94,15 @@ for (const [family, registry] of Object.entries(registries) as [keyof typeof reg
   const entries = registryData["minecraft:" + registry]?.entries;
   if (!entries || !Object.keys(entries).length) throw new Error(`Missing or empty Java registry: ${registry}`);
   for (const id of Object.keys(entries)) add(family, id, `registries.json#minecraft:${registry}`, registryVerdict(family, id, context, { java, bedrock }));
+}
+// Loot conditions and advancement triggers the runtime evaluates itself (#582).
+for (const [family, verdicts] of [["loot_condition", conditionVerdicts(root, java)], ["advancement_trigger", triggerVerdicts(root, java, bedrock)]] as const) {
+  for (const [id, verdict] of verdicts) {
+    const row = rows.get(rowKey(family, id));
+    if (row) Object.assign(row, verdict);
+    // Older Java versions have conditions that left the registry.
+    else if (id !== "minecraft:reference") throw new Error(`Runtime ${family} ${id} is not in the Java registry`);
+  }
 }
 const jar = join(root, "servers", `java-${java}`, "versions", java, `server-${java}.jar`);
 for (const [family, kind] of [["click", "Click"], ["hover", "Hover"]] as const) {

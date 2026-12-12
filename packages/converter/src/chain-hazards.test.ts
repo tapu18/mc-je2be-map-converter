@@ -192,3 +192,15 @@ it("detects tag reads hidden behind selector predicate references", () => {
     chain([block([0, 0, 5], "tag @e add ready")], "native"),
   ], [], functions)).toMatchObject([{kind: "runtime_native_state", state: "tag ready"}]);
 });
+
+it("detects score and item reads hidden in predicates (#582)", () => {
+  const functions = new RuntimeState();
+  functions.predicates.definitions.set("demo:score", readPredicate({condition: "entity_scores", entity: "this", scores: {a: {min: {type: "score", target: {type: "fixed", name: "#low"}, score: "b"}}}}));
+  functions.predicates.definitions.set("demo:gear", readPredicate({condition: "entity_properties", entity: "this", predicate: {equipment: {head: {}}}}));
+  expect(functions.predicates.stateReads("demo:score")).toEqual([{state: "score a"}, {state: "score b", holder: "#low"}]);
+  expect(functions.predicates.stateReads("demo:gear")).toEqual([{state: "items"}]);
+  expect(detect([
+    chain([block([0, 0, 0], "execute as @e[predicate=demo:score] run say hi")], "runtime"),
+    chain([block([0, 0, 5], "scoreboard players set #low b 1")], "native"),
+  ], [], functions)).toMatchObject([{kind: "runtime_native_state", state: "score b"}]);
+});

@@ -112,6 +112,9 @@ export function applyArmorStandInvisibility(entity: Entity, invisible: boolean):
   entity.setDynamicProperty(invisibleProperty, invisible || undefined);
 }
 
+/** The stand's invisibility effect stands for Java's `Invisible` flag, not for an effect. */
+export const hasVirtualInvisibility = (entity: Entity): boolean => entity.getDynamicProperty(invisibleProperty) === true;
+
 // The generated pack overrides minecraft:armor_stand with these events (pack/entities/armor_stand.json, #513).
 const noGravityProperty = "je2be:armor_stand_no_gravity";
 const armorStandGravityReason = "unsupported entity NBT: NoGravity is implemented for armor stands only";

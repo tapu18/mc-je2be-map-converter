@@ -19,7 +19,7 @@ import type { MappingLookup } from "../mappings/mappings.ts";
 import type { EntitySelector, Range } from "./arguments.ts";
 import { readSelector } from "./arguments.ts";
 import { bedrockEntityType } from "./bedrock-command-ids.ts";
-import { isEarlierJavaRelease } from "./normalize-command.ts";
+import { isEarlierJavaRelease } from "./java-release.ts";
 import type { CommandIR, CommandParser, ParsedNode } from "./parser.ts";
 import { plainText, toRawText } from "../features/text/rawtext.ts";
 import { rewriteTextNode, rewriteTitleHead } from "../features/text/rewrite.ts";

@@ -74,7 +74,7 @@ it.skipIf(!existsSync(commandsJson))("reports core, delegates, unsupported argum
     const out = output(input, definitions);
     expect(out).not.toMatch(/confidential|Private|Confidential/);
     expect(out).toContain("| map-3 | 8 | 5 | 1 | 75.00% | 2 |");
-    expect(out).toContain("predicate の equipment が未対応 | 段階2 / #582 | 1 |");
+    expect(out).toContain("predicate の equipment の一部が未対応 | 段階1 / #914 | 1 |");
     expect(out).toContain("| map-4 | 1 | 1 |");
     const withoutDefinitions = output(input);
     expect(withoutDefinitions).toContain("定義は未集計");

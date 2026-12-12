@@ -1,5 +1,5 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtPath, getNbtPath, matchesNbt, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
 
 const custom = "je2be:item_components";
 export function storedItemComponents(stack: ItemStack): NbtCompound {
@@ -147,6 +147,44 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     return stack;
   }
 
+  /** One slot for equipment predicates (#582). Candidates are the Java IDs the predicate names. */
+  function equipped(entity: Entity, name: string, candidates: readonly string[]): {living: boolean; item?: EquippedItem} {
+    const slot = equipmentSlot(name) ?? unsupported("this equipment slot is not available");
+    const equippable = entity.getComponent("minecraft:equippable");
+    if (equippable) {
+      const stack = equippable.getEquipment(slot.script as EquipmentSlot);
+      if (!stack) return {living: true};
+      const components = storedItemComponents(stack);
+      // Java gives every damageable stack a damage component, also when undamaged.
+      const durability = stack.getComponent("minecraft:durability");
+      if (durability) components.value.set(damageKey, nbt.int(durability.damage));
+      return {living: true, item: {id: toJava.get(stack.typeId) ?? null, count: stack.amount, components}};
+    }
+    if (!commandEquipment.has(entity.typeId)) {
+      // The pack's own types (marker…) stand for Java entities that are not living, but Bedrock still gives them health.
+      const living = !entity.typeId.startsWith("je2be:") && entity.getComponent("minecraft:health");
+      return living ? unsupported("equipment of " + entity.typeId + " cannot be read") : {living: false};
+    }
+    for (const id of candidates) {
+      const item = bedrockId(id);
+      if (!equipmentCount(entity, slot.command, item, "1..")) continue;
+      return {living: true, item: {id, count: candidateCount(entity, slot.command, item)}};
+    }
+    if (emptySlot(entity, slot.command)) return {living: true};
+    return {living: true, item: candidates.length ? {id: null} : {}};
+  }
+
+  /** Binary search: hasitem only answers whether the count is in a range. */
+  function candidateCount(entity: Entity, slot: string, item: string): number {
+    let low = 1, high = new ItemStack(item).maxAmount;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (equipmentCount(entity, slot, item, `${middle}..`)) low = middle;
+      else high = middle - 1;
+    }
+    return low;
+  }
+
   function readEquipment(entity: Entity, path: readonly NbtPathNode[]): NbtTag[] {
     const equippable = entity.getComponent("minecraft:equippable");
     if (equippable) {
@@ -185,13 +223,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     if (!equipmentCount(entity, slot.command, item, count === undefined ? "1.." : String(count))) return [];
     if (key(leaf) === "id") return [id];
     if (count !== undefined) return [nbt.int(count)];
-    let low = 1, high = new ItemStack(item).maxAmount;
-    while (low < high) {
-      const middle = Math.ceil((low + high) / 2);
-      if (equipmentCount(entity, slot.command, item, `${middle}..`)) low = middle;
-      else high = middle - 1;
-    }
-    return [nbt.int(low)];
+    return [nbt.int(candidateCount(entity, slot.command, item))];
   }
 
   function read(entity: Entity, path: readonly NbtPathNode[]) {
@@ -368,5 +400,5 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     return success(merge ? 1 : changed);
   }
 
-  return {read, write};
+  return {read, write, equipped};
 }

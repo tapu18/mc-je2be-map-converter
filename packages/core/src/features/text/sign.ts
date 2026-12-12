@@ -1,5 +1,5 @@
 import { readJsonText, type TextFormat } from "../../command/arguments.ts";
-import { isEarlierJavaRelease } from "../../command/normalize-command.ts";
+import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import type { CommandIR } from "../../command/parser.ts";
 import { StringReader } from "../../command/reader.ts";
 import type { RewriteIRContext as RewriteContext } from "../../command/rewrite-ir.ts";

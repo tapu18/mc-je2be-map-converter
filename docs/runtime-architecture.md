@@ -125,11 +125,13 @@ Node のフェイクホストでは Java の正解データ（#96）と意味論
 
 `PredicateState` を execute の if/unless と、全ランタイムのエンティティ選択で共有する。selector の predicate は候補エンティティを実行者・原点にして sort/limit の前に評価する。execute は現在の実行コンテキストを使う。ホストは entity flag と乱数、既存のブロック照合を提供する。定義を参照するコマンドブロックのチェーンは、参照先に隠れた読み取りが委譲した書き込みを観測できるよう、全体を書き込み可能な段階に移す。
 
-対象は entity_properties（this の種類・距離・位置・主要フラグ・Tags/OnGround/Item の NBT 部分集合）、location_check（座標範囲・dimension・ブロック ID/文字列状態・整数offset）、random_chance（固定値）、all_of・any_of・inverted・reference。旧 condition/配列/reference と、新 type/名前空間付き entity 条件/参照文字列を同じ判定木にする。ブロック条件は Geyser の既存 blockPredicate 対応表で変換する。
+対象は entity_properties（this の種類・距離・位置・主要フラグ・Tags/OnGround/Item の NBT 部分集合・equipment・effects）、entity_scores（範囲と、固定名・this のスコア参照の上下限）、location_check（座標範囲・dimension・ブロック ID/文字列状態・整数offset）、random_chance（固定値）、all_of・any_of・inverted・reference。旧 condition/配列/reference と、新 type/名前空間付き entity 条件/参照文字列を同じ判定木にする。ブロック条件は Geyser の既存 blockPredicate 対応表で変換する。
 
-未対応の種類・項目・タグ参照・動的な数値プロバイダー・欠けた参照・循環参照は変換レポートに記録する。判定不能は真偽値と区別し、unless・inverted・any_of でも成功へ変えない。装備・効果・biome・light・fluid・構造物などは対象外。確率の分布や Java と同じ乱数列は保証せず、実機照合は確率0/1を対象とする。
+未対応の種類・項目・タグ参照・動的な数値プロバイダー・欠けた参照・循環参照は変換レポートに記録する。判定不能は真偽値と区別し、unless・inverted・any_of でも成功へ変えない。biome・light・fluid・構造物などは対象外。確率の分布や Java と同じ乱数列は保証せず、実機照合は確率0/1を対象とする。
 
-NBT Tags のリテラル参照は参照先の predicate まで走査し、既存のチェーン間のタグ共有状態の検出にも渡す。
+equipment（#582）は手・防具の6スロットについて、アイテム ID・個数、`custom_data`（完全一致と部分一致）、`custom_model_data`（完全一致）、`damage` の範囲を見る。空のスロットは個数 0 のスタックとして扱う。ホストは `readEntityEquipment` で1スロットを Java 形式で返し、読めなかった項目は省く。中核は、判定に必要な項目がなければ不一致ではなくエラーにする。BE で `minecraft:equippable` を持たない Mob は、条件に書かれた ID を `hasitem` で問い合わせるため、成分の条件は判定できない。Java 1.20.4 以前の定義のアイテム `nbt` は、変換後のスタックが持つ成分（`custom_data`・`custom_model_data`）の条件に置き換える。effects は `readEntityEffect` の増幅度と残り tick（無期限は -1）を見る。BE にない効果（`glowing`・`luck` など）は、常に不一致とせず変換レポートに出す。
+
+predicate が読むタグ・スコア・アイテムは参照先まで走査し、既存のチェーン間の共有状態の検出にも渡す（`PredicateState.stateReads`）。
 
 ### スコアボードの表示状態（#386、PM #564）
 

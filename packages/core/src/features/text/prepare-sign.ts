@@ -1,5 +1,5 @@
 // Conversion only: sign click commands need the parser and rewriter (#589).
-import { isEarlierJavaRelease } from "../../command/normalize-command.ts";
+import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import type { CommandIR } from "../../command/parser.ts";
 import type { RewriteContext } from "../../command/rewrite.ts";
 import { compileSignClicks, signFacing } from "./sign-click.ts";

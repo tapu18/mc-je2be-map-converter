@@ -8,7 +8,7 @@ import {
   type CommandIR, type ExecuteStep, type ExecutionHost, type HostProfile, type LineRejection, type ParsedNode, type RewriteContext,
 } from "@je2be/core";
 
-// Checked against OPEN issues and their milestones on 2026-12-08 (#680). Do not use compatibility.jsonl's
+// Checked against OPEN issues and their milestones on 2026-12-12 (#582). Do not use compatibility.jsonl's
 // historical owners (some are closed). Unmapped failures explicitly request a new issue. A string owner
 // marks a reason that is not unsupported work (no issue can own it).
 export const runtimeReasons = {
@@ -35,10 +35,10 @@ export const runtimeReasons = {
   scoreWildcard: ["scoreboard の * ワイルドカードが未対応", 2, 786],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
   native: ["中核の受け手・BE 委譲がない命令", 2, 179],
-  predicate: ["predicate の条件が未対応", 2, 582],
-  predicateEquipment: ["predicate の equipment が未対応", 2, 582],
-  predicateEffects: ["predicate の effects が未対応", 2, 582],
-  predicateScores: ["predicate の entity_scores が未対応", 2, 582],
+  predicate: ["predicate の条件が未対応", 1, 914],
+  predicateEquipment: ["predicate の equipment の一部が未対応", 1, 914],
+  predicateEffects: ["predicate の effects の一部が未対応", 1, 914],
+  predicateScores: ["predicate の entity_scores の一部が未対応", 1, 914],
   advancement: ["進捗の自動達成条件が未対応", 2, 176],
   definitionInvalid: ["定義の形式・JSON が不正", 0, 0],
 } as const satisfies Record<string, readonly [string, 0 | 1 | 2, number | string]>;
@@ -200,13 +200,11 @@ function scoreReason(nodes: NonNullable<CommandIR["command"]>["nodes"]): Runtime
   return "score";
 }
 export function runtimeDefinitionCoverage(kind: "predicate" | "advancement", raw: unknown, ctx: RewriteContext): RuntimeReason[] {
-  if (kind === "predicate") return [...new Set(predicateProblems(readPredicate(raw, ctx.mappings)).map((problem): RuntimeReason => {
-    switch (problem) {
-      case "unsupported field equipment": return "predicateEquipment";
-      case "unsupported field effects": return "predicateEffects";
-      case "unsupported field entity_scores": return "predicateScores";
-      default: return "predicate";
-    }
+  if (kind === "predicate") return [...new Set(predicateProblems(readPredicate(raw, ctx.mappings, ctx.sourceVersion ?? ctx.parser.options.version)).map((problem): RuntimeReason => {
+    if (problem.startsWith("equipment: ")) return "predicateEquipment";
+    if (problem.startsWith("effects: ")) return "predicateEffects";
+    if (problem.startsWith("entity_scores: ")) return "predicateScores";
+    return "predicate";
   }))];
   const definition = readAdvancementDefinition(raw, ctx.mappings, ctx.sourceVersion ?? ctx.parser.options.version);
   if (!definition) return ["definitionInvalid"];

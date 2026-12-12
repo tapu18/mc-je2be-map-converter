@@ -1,0 +1,35 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "if_model": 1,
+        "if_damage_zero": 1,
+        "unless_model_absent": 1,
+        "unless_damage_range": 0,
+        "if_damage_one": 0,
+        "if_damage_none": 0,
+        "unless_model_partial": 1,
+        "if_model_wrong": 0,
+        "unless_model_id": 0,
+        "unless_damage_one": 1,
+        "if_damage_open": 0,
+        "unless_damage_open": 1,
+        "unless_model_wrong": 1,
+        "if_damage": 1,
+        "if_model_absent": 0,
+        "unless_damage_none": 1,
+        "unless_damage": 0,
+        "unless_damage_zero": 0,
+        "if_damage_range": 1,
+        "if_damage_low": 0,
+        "if_model_partial": 0,
+        "if_model_explicit": 1,
+        "unless_model": 0,
+        "unless_damage_low": 1,
+        "if_model_id": 1,
+        "unless_model_explicit": 0
+      }
+    }
+  }
+}

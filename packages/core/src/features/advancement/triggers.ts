@@ -5,7 +5,9 @@ import { defaultExecutionContext, scoreHolder, type RuntimeEntity } from "../../
 import { predicateProblems, readPredicate, type Predicate } from "../../runtime/predicates.ts";
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 
-export type Trigger = "tick" | "using_item" | "inventory_changed" | "location" | "consume_item" | "player_interacted_with_entity" | "player_hurt_entity";
+/** Triggers the runtime grants naturally. The compatibility ledger reads this list. */
+export const runtimeTriggers = ["tick", "using_item", "inventory_changed", "location", "consume_item", "player_interacted_with_entity", "player_hurt_entity"] as const;
+export type Trigger = typeof runtimeTriggers[number];
 type Bounds = number | {min?: number; max?: number};
 type ItemTest = {items?: string[]; count?: Bounds};
 export type AdvancementTrigger = {trigger: Trigger; player?: Predicate; entity?: Predicate; item?: ItemTest;
@@ -69,7 +71,7 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
     const o = object(raw);
     const name = typeof o.trigger === "string" ? o.trigger.replace(/^minecraft:/, "") : "";
     if (name === "impossible") return;
-    if (!["tick", "using_item", "inventory_changed", "location", "consume_item", "player_interacted_with_entity", "player_hurt_entity"].includes(name)) throw Error(`unsupported trigger ${String(o.trigger)}`);
+    if (!(runtimeTriggers as readonly string[]).includes(name)) throw Error(`unsupported trigger ${String(o.trigger)}`);
     const trigger = name as Trigger;
     const c = o.conditions === undefined ? {} : object(o.conditions);
     const fields: Record<Trigger, string[]> = {
@@ -80,7 +82,7 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
     const result: Exclude<AdvancementTrigger, {reason: string}> = {trigger};
     const entity = (raw: unknown): Predicate => {
       const loot = Array.isArray(raw) || !!raw && typeof raw === "object" && ("condition" in raw || "entity" in raw);
-      const p = loot ? readPredicate(raw, mappings) : readPredicate({condition: "minecraft:entity_properties", entity: "this", predicate: raw}, mappings);
+      const p = loot ? readPredicate(raw, mappings, sourceVersion) : readPredicate({condition: "minecraft:entity_properties", entity: "this", predicate: raw}, mappings, sourceVersion);
       const problems = predicateProblems(p);
       if (problems.length) throw Error(problems.join("; "));
       const checkTypes = (p: Predicate): void => {
@@ -95,7 +97,7 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
     };
     if (c.player !== undefined) result.player = entity(c.player);
     if (c.location !== undefined) {
-      const p = readPredicate({condition: "minecraft:location_check", predicate: c.location}, mappings);
+      const p = readPredicate({condition: "minecraft:location_check", predicate: c.location}, mappings, sourceVersion);
       const problems = predicateProblems(p);
       if (problems.length) throw Error(problems.join("; "));
       result.player = {kind: "all", terms: [...(result.player ? [result.player] : []), p]};

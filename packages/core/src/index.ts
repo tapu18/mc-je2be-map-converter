@@ -37,10 +37,12 @@ export * from "./runtime/host-profile.ts";
 export * from "./runtime/line-capability.ts";
 export { runtimeCommandRejection } from "./runtime/runtime-command.ts";
 export * from "./features/lectern/placement.ts";
+export { runtimeTriggers } from "./features/advancement/triggers.ts";
 export { readAdvancementDefinition, type AdvancementDefinition } from "./features/advancement/state.ts";
 export { readAdvancementCommand } from "./features/advancement/command.ts";
 
 export * from "./runtime/predicates.ts";
+export type { EquippedItem, EquipmentSlotName } from "./runtime/item-predicate.ts";
 
 export { irTextFormat, setIrTextFormat } from "./command/ir-codec.ts";
 export { itemCommandRejection, itemConditionRejection, itemRuntime } from "./features/item/command.ts";

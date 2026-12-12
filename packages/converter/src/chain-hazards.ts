@@ -126,7 +126,7 @@ const named = (nodes: Nodes, name: string) => nodes.find(node => node.kind === "
 
 /** 1 行のコマンドが読み書きするスコア・タグ・storage。関数呼び出しは `calls` に返す。 */
 export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void, advancements?: RuntimeState["advancements"], predicates?: RuntimeState["predicates"]): void {
-  for (const id of predicateReferences(ir)) for (const tag of predicates?.tagReads(id) ?? []) add(`tag ${tag}`, false);
+  for (const id of predicateReferences(ir)) for (const read of predicates?.stateReads(id) ?? []) add(read.state, false, read.holder);
   const all: Nodes = [...ir.context.flatMap(step => step.nodes), ...(ir.command?.nodes ?? [])];
   for (const node of all) if (node.value?.kind === "selector") selectorReads(node.value.selector, add);
   const storage = (nodes: Nodes, write: (node: Nodes[number]) => boolean) => {

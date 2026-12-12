@@ -3,11 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
 import { javaGrammarSources, setupJavaGrammar, writeInitPack } from "@je2be/converter";
-import { buildMcstructure, CommandParser, nbt, normalizeCommandIR, serializeStorage, toCommandIR } from "@je2be/core";
+import { buildMcstructure, CommandParser, nbt, normalizeCommandIR, parseSnbt, readPredicate, serializeStorage, type NbtCompound, toCommandIR } from "@je2be/core";
 import { expect, it } from "vitest";
 import { jsonLines, waitForLog, writeStructure } from "../../bridge/src/poc-kit.ts";
 
 const target = "@e[tag=dropped,limit=1]";
+// Java's results for a stand wearing the same three stacks (#582). Bedrock item commands cannot create these components yet.
+const componentScenario = new URL("../../../scenarios/datapack/predicate-item-components", import.meta.url);
+const componentDefinitions = Object.entries((JSON.parse(readFileSync(new URL(componentScenario + ".json"), "utf8")) as {datapack: {predicates: Record<string, unknown>}}).datapack.predicates);
+const componentScores = (JSON.parse(readFileSync(new URL(componentScenario + ".java.json"), "utf8")) as {state: {scores: {r: Record<string, number>}}}).state.scores.r;
 const itemCommands = [
   `data get entity ${target} Item.count`,
   `data modify entity ${target} Item.count set value 2`,
@@ -99,6 +103,7 @@ it("compares dropped Item removal and probes BDS equipment, frame and respawn li
     manifest.dependencies.push({module_name: "@minecraft/server-gametest", version: "1.0.0-beta"});
     writeFileSync(manifestPath, JSON.stringify(manifest));
     const components = serializeStorage(nbt.compound({"minecraft:custom_data": nbt.compound({probe: nbt.short(7)})}));
+    const rodComponents = serializeStorage(parseSnbt('{"minecraft:custom_model_data":{strings:["4"],floats:[2f]}}') as NbtCompound);
     writeFileSync(main, `
 import { ItemStack, system, world } from "@minecraft/server";
 import { register } from "@minecraft/server-gametest";
@@ -117,7 +122,8 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   const runtime = new RuntimeSession(undefined, undefined, {itemIds: [
     ["minecraft:apple", "minecraft:apple"], ["minecraft:diamond_sword", "minecraft:diamond_sword"],
     ["minecraft:feather", "minecraft:feather"], ["minecraft:diamond_helmet", "minecraft:diamond_helmet"],
-    ["minecraft:iron_helmet", "minecraft:iron_helmet"], ["minecraft:shield", "minecraft:shield"]
+    ["minecraft:iron_helmet", "minecraft:iron_helmet"], ["minecraft:shield", "minecraft:shield"],
+    ["minecraft:warped_fungus_on_a_stick", "minecraft:warped_fungus_on_a_stick"]
   ]});
   const stand = dimension.spawnEntity("minecraft:armor_stand", {x:3,y:90,z:3});
   stand.addTag("legacy_gear");
@@ -173,12 +179,25 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   const playerNbt = {equippable:!!gear, inventory:run(6), ender:run(7), selected:run(8), write:run(9),
     mainhand:run(11), head:run(12), inventoryCount:run(13),
     legacySlots:legacy.slice(${legacyCommands.length}).map(command => runtime.execute(command).core)};
+  const rod = new ItemStack("warped_fungus_on_a_stick");
+  rod.getComponent("minecraft:durability").damage = 10;
+  rod.setDynamicProperty("je2be:item_components", ${JSON.stringify(rodComponents)});
+  gear.setEquipment("Mainhand", rod);
+  gear.setEquipment("Offhand", new ItemStack("arrow"));
+  const componentPredicates = {};
+  for (const [id, definition] of ${JSON.stringify(componentDefinitions.map(([id, raw]) => [id, readPredicate(raw)]))}) {
+    runtime.state.predicates.definitions.set(id, definition);
+    componentPredicates[id] = runtime.state.predicates.evaluate(id,
+      {executor: player.id, position: [0, 0, 0], rotation: [0, 0], anchor: "feet", dimension: "minecraft:overworld"}, runtime.state.host);
+  }
+  inventory.setItem(2, new ItemStack("apple", 4));
+  gear.setEquipment("Offhand", new ItemStack("shield"));
   const frameRemove = run(10);
   const pickup = dimension.spawnItem(new ItemStack("apple"), player.location);
   for (let tick = 0; tick < 100 && pickup.isValid; tick++) await system.waitTicks(1);
   const pickedUp = !pickup.isValid && (inventory.getItem(2)?.amount === 5 || inventory.getItem(0)?.typeId === "minecraft:apple");
   console.warn("ITEM_NBT_PROBE " + JSON.stringify({
-    respawn, read, write, delay, remove, missing, customRead, appleCustom, equipment, frameEntity, frameRemove, playerNbt, pickedUp, legacyResults,
+    respawn, read, write, delay, remove, missing, customRead, appleCustom, equipment, frameEntity, frameRemove, playerNbt, pickedUp, legacyResults, componentPredicates,
     frame: {type: frameBlock.typeId, components: frameBlock.getComponents().map(comp => comp.typeId)}
   }));
 });
@@ -209,6 +228,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
           mainhand: {success: false, error: "no elements match the path"}, head: {success: true, result: 1},
           inventoryCount: {success: true, result: 1}, legacySlots: [{success: true, result: 1}, {success: true, result: 1}]},
         pickedUp: true,
+        componentPredicates: Object.fromEntries(componentDefinitions.map(([id]) => [id, componentScores["if_" + id.slice("probe:".length)] === 1])),
         legacyResults: [3, 1, 1, undefined, 2, 1, 1].map(value => value === undefined
           ? {success: false, error: "nothing changed"} : {success: true, result: value}),
         frame: {type: "minecraft:frame", components: expect.not.arrayContaining(["minecraft:inventory"])},

@@ -70,6 +70,15 @@ describe("runtime corpus coverage", () => {
   it("counts one unsupported definition even with multiple unsupported leaves", () => {
     expect(runtimeDefinitionCoverage("predicate", [{condition: "private:one"}, {condition: "private:two"}], context)).toEqual(["predicate"]);
     expect(runtimeDefinitionCoverage("predicate", {condition: "minecraft:random_chance", chance: 0.5}, context)).toEqual([]);
+    const entity = (predicate: object) => runtimeDefinitionCoverage("predicate", {condition: "minecraft:entity_properties", entity: "this", predicate}, context);
+    expect(entity({equipment: {mainhand: {count: 1}}, effects: {speed: {}}})).toEqual([]);
+    expect(entity({equipment: {body: {}}})).toEqual(["predicateEquipment"]);
+    expect(entity({equipment: {mainhand: {predicates: {enchantments: []}}}})).toEqual(["predicateEquipment"]);
+    expect(entity({equipment: {mainhand: {nbt: "{a:1b}"}}})).toEqual(["predicateEquipment"]);
+    expect(entity({equipment: {mainhand: {predicates: {custom_data: {n: 1}}}}})).toEqual(["predicateEquipment"]);
+    expect(entity({effects: {glowing: {}}})).toEqual(["predicateEffects"]);
+    expect(entity({nbt: "{Item:{components:{\"minecraft:damage\":1}}}"})).toEqual(["predicate"]);
+    expect(runtimeDefinitionCoverage("predicate", {condition: "entity_scores", entity: "this", scores: {a: {min: 0.5}}}, context)).toEqual(["predicateScores"]);
     expect(runtimeDefinitionCoverage("advancement", {criteria: {manual: {trigger: "minecraft:impossible"}}}, context)).toEqual([]);
     expect(runtimeDefinitionCoverage("advancement", null, context)).toEqual(["definitionInvalid"]);
   });
@@ -95,17 +104,18 @@ describe("runtime corpus coverage", () => {
     expect(runtimeCommandCoverage("execute on target run say private", steps)).toEqual({handled: false, reason: "execute"});
   });
   it("flags owner issues that closed, moved stage or vanished, and malformed owner rows (#611)", () => {
-    const open = new Map<number, OwnerIssue>(ownerIssues().map(n => [n, {state: "OPEN", milestone: "段階2 静的処理の拡大"}]));
+    const open = new Map<number, OwnerIssue>(Object.values(runtimeReasons).flatMap(([, stage, owner]) =>
+      typeof owner === "number" && owner ? [[owner, {state: "OPEN", milestone: `段階${stage} …`}]] : []));
     expect(ownerIssues().length).toBeGreaterThan(0);
     expect(ownerProblems(open)).toEqual([]);
     const [first, second, third] = ownerIssues();
     const changed = new Map(open);
     changed.set(first!, {state: "CLOSED", milestone: "段階2 静的処理の拡大"});
-    changed.set(second!, {state: "OPEN", milestone: "段階1 1〜3時間規模のマップ"});
+    changed.set(second!, {state: "OPEN", milestone: "段階3 …"});
     changed.delete(third!);
     const problems = ownerProblems(changed);
     expect(problems.some(p => p.endsWith(`#${first} is closed`))).toBe(true);
-    expect(problems.some(p => p.includes(`#${second} is in 段階1`))).toBe(true);
+    expect(problems.some(p => p.includes(`#${second} is in 段階3`))).toBe(true);
     expect(problems.some(p => p.endsWith(`#${third} not found`))).toBe(true);
     expect(ownerProblems(new Map(), {a: ["x", 2, 0], b: ["x", 0, 5], c: ["", 0, 0], d: ["y", 1, "note"]})).toEqual([
       "a: stage 2 without an owner issue", "b: label is empty or duplicated", "b: #5 without a stage", "b: #5 not found",

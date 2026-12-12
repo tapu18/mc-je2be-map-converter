@@ -101,7 +101,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
         if (grammar && directory !== expected) { omitted.add(directory!); continue; }
         let raw: unknown;
         try { raw = JSON.parse(bytes.toString("utf8")); } catch { /* compiler diagnoses invalid JSON */ }
-        const definition = readPredicate(raw, rewrite?.mappings);
+        const definition = readPredicate(raw, rewrite?.mappings, grammar?.version);
         (pack.predicates ??= {})[`${namespace}:${path}`] = definition;
         for (const reason of predicateProblems(definition)) diagnostics.push({pack: name, path: key, reason: "predicate unsupported", error: reason});
         continue;

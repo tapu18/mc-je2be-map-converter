@@ -1,0 +1,1134 @@
+{
+  "description": "predicate の equipment・effects・entity_scores を Java 正解データと照合する (#582)",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add s dummy",
+    "scoreboard objectives add q dummy",
+    "setblock 12 -60 12 stone",
+    "summon villager 12.5 -59 12.5 {Tags:[\"gear\"],PersistenceRequired:1b}",
+    "summon armor_stand 14.5 -59 12.5 {Tags:[\"gear\"]}",
+    "summon pig 16.5 -59 12.5 {Tags:[\"fx\"],PersistenceRequired:1b}",
+    "summon marker 18.5 -59 12.5 {Tags:[\"inert\"]}"
+  ],
+  "datapack": {
+    "predicates": {
+      "probe:hand": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": "minecraft:carrot_on_a_stick"
+            }
+          }
+        }
+      },
+      "probe:hand_list": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": [
+                "minecraft:stick",
+                "minecraft:carrot_on_a_stick"
+              ]
+            }
+          }
+        }
+      },
+      "probe:hand_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": "minecraft:stick"
+            }
+          }
+        }
+      },
+      "probe:off_count": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "offhand": {
+              "count": 3
+            }
+          }
+        }
+      },
+      "probe:off_range": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "offhand": {
+              "items": "minecraft:arrow",
+              "count": {
+                "min": 2,
+                "max": 4
+              }
+            }
+          }
+        }
+      },
+      "probe:off_more": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "offhand": {
+              "items": "minecraft:arrow",
+              "count": {
+                "min": 4
+              }
+            }
+          }
+        }
+      },
+      "probe:head": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "head": {
+              "items": "minecraft:carved_pumpkin"
+            }
+          }
+        }
+      },
+      "probe:both": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": "minecraft:carrot_on_a_stick"
+            },
+            "head": {
+              "items": "minecraft:carved_pumpkin"
+            }
+          }
+        }
+      },
+      "probe:one_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": "minecraft:carrot_on_a_stick"
+            },
+            "head": {
+              "items": "minecraft:stick"
+            }
+          }
+        }
+      },
+      "probe:filled_any": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {}
+          }
+        }
+      },
+      "probe:empty_any": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "feet": {}
+          }
+        }
+      },
+      "probe:empty_zero": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "feet": {
+              "count": 0
+            }
+          }
+        }
+      },
+      "probe:empty_max": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "feet": {
+              "count": {
+                "max": 5
+              }
+            }
+          }
+        }
+      },
+      "probe:empty_one": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "feet": {
+              "count": {
+                "min": 1
+              }
+            }
+          }
+        }
+      },
+      "probe:empty_id": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "feet": {
+              "items": "minecraft:stick"
+            }
+          }
+        }
+      },
+      "probe:data": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": "minecraft:carrot_on_a_stick",
+              "predicates": {
+                "minecraft:custom_data": "{Tags:[\"skill\",\"0\"]}"
+              }
+            }
+          }
+        }
+      },
+      "probe:data_subset": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "minecraft:custom_data": "{Tags:[\"skill\"],flag:1b}"
+              }
+            }
+          }
+        }
+      },
+      "probe:data_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "minecraft:custom_data": "{Tags:[\"other\"]}"
+              }
+            }
+          }
+        }
+      },
+      "probe:data_short": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "custom_data": "{n:1}"
+              }
+            }
+          }
+        }
+      },
+      "probe:data_type": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "minecraft:custom_data": "{n:1b}"
+              }
+            }
+          }
+        }
+      },
+      "probe:data_object": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "minecraft:custom_data": {
+                  "name": "x",
+                  "Tags": [
+                    "skill"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:data_object_text": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "minecraft:custom_data": {
+                  "flag": "1b"
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:data_object_bool": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "predicates": {
+                "minecraft:custom_data": {
+                  "flag": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:data_none": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "offhand": {
+              "predicates": {
+                "minecraft:custom_data": "{a:1b}"
+              }
+            }
+          }
+        }
+      },
+      "probe:data_empty_slot": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "feet": {
+              "predicates": {
+                "minecraft:custom_data": "{a:1b}"
+              }
+            }
+          }
+        }
+      },
+      "probe:data_exact": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "components": {
+                "minecraft:custom_data": "{Tags:[\"skill\",\"0\"],flag:1b,n:1,name:\"x\"}"
+              }
+            }
+          }
+        }
+      },
+      "probe:data_exact_partial": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "components": {
+                "minecraft:custom_data": "{n:1}"
+              }
+            }
+          }
+        }
+      },
+      "probe:player_score": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": 8
+        }
+      },
+      "probe:player_score_wrong": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": 5
+        }
+      },
+      "probe:player_unset": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "q": {}
+        }
+      },
+      "probe:villager_id": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": "minecraft:feather"
+            }
+          }
+        }
+      },
+      "probe:villager_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": "minecraft:stick"
+            }
+          }
+        }
+      },
+      "probe:villager_count": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": "minecraft:feather",
+              "count": {
+                "min": 2,
+                "max": 3
+              }
+            }
+          }
+        }
+      },
+      "probe:villager_more": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "items": "minecraft:feather",
+              "count": {
+                "min": 4
+              }
+            }
+          }
+        }
+      },
+      "probe:villager_empty": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "offhand": {
+              "count": 0
+            }
+          }
+        }
+      },
+      "probe:stand_id": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "head": {
+              "items": [
+                "minecraft:iron_helmet",
+                "minecraft:diamond_helmet"
+              ]
+            }
+          }
+        }
+      },
+      "probe:stand_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "head": {
+              "items": "minecraft:iron_helmet"
+            }
+          }
+        }
+      },
+      "probe:stand_empty": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {}
+          }
+        }
+      },
+      "probe:speed": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {}
+          }
+        }
+      },
+      "probe:poison": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:poison": {}
+          }
+        }
+      },
+      "probe:speed_level": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {
+              "amplifier": 1
+            }
+          }
+        }
+      },
+      "probe:speed_level_min": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {
+              "amplifier": {
+                "min": 2
+              }
+            }
+          }
+        }
+      },
+      "probe:speed_level_max": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {
+              "amplifier": {
+                "max": 1
+              }
+            }
+          }
+        }
+      },
+      "probe:speed_time": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {
+              "duration": {
+                "min": 1000,
+                "max": 6000
+              }
+            }
+          }
+        }
+      },
+      "probe:speed_short": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {
+              "duration": {
+                "max": 100
+              }
+            }
+          }
+        }
+      },
+      "probe:infinite": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:resistance": {
+              "duration": -1
+            }
+          }
+        }
+      },
+      "probe:infinite_min": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:resistance": {
+              "duration": {
+                "min": 1
+              }
+            }
+          }
+        }
+      },
+      "probe:infinite_max": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:resistance": {
+              "duration": {
+                "max": 100
+              },
+              "amplifier": 0
+            }
+          }
+        }
+      },
+      "probe:hero": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:hero_of_the_village": {}
+          }
+        }
+      },
+      "probe:two_effects": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {},
+            "minecraft:resistance": {}
+          }
+        }
+      },
+      "probe:effect_missing": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {},
+            "minecraft:poison": {}
+          }
+        }
+      },
+      "probe:score": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": 5
+        }
+      },
+      "probe:score_wrong": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": 4
+        }
+      },
+      "probe:score_min": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": {
+            "min": 5
+          }
+        }
+      },
+      "probe:score_max": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": {
+            "max": 4
+          }
+        }
+      },
+      "probe:score_range": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": {
+            "min": 4,
+            "max": 6
+          }
+        }
+      },
+      "probe:score_open": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": {}
+        }
+      },
+      "probe:score_two": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": 5,
+          "q": {
+            "min": 5
+          }
+        }
+      },
+      "probe:score_two_wrong": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": 5,
+          "q": 6
+        }
+      },
+      "probe:score_no_objective": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "absent": {}
+        }
+      },
+      "probe:score_none": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {}
+      },
+      "probe:score_fixed": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": {
+            "min": {
+              "type": "minecraft:score",
+              "target": {
+                "type": "minecraft:fixed",
+                "name": "#low"
+              },
+              "score": "s"
+            },
+            "max": {
+              "type": "minecraft:score",
+              "target": {
+                "type": "minecraft:fixed",
+                "name": "#low"
+              },
+              "score": "s"
+            }
+          }
+        }
+      },
+      "probe:score_fixed_range": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": {
+            "min": {
+              "type": "minecraft:score",
+              "target": {
+                "type": "minecraft:fixed",
+                "name": "#high"
+              },
+              "score": "s"
+            }
+          }
+        }
+      },
+      "probe:score_fixed_unset": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": {
+            "max": {
+              "type": "minecraft:score",
+              "target": {
+                "type": "minecraft:fixed",
+                "name": "#unset"
+              },
+              "score": "s"
+            }
+          }
+        }
+      },
+      "probe:score_this": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": {
+            "min": {
+              "type": "minecraft:score",
+              "target": {
+                "type": "minecraft:context",
+                "target": "this"
+              },
+              "score": "q"
+            }
+          }
+        }
+      },
+      "probe:inert_equipment": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {}
+          }
+        }
+      },
+      "probe:inert_effect": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:speed": {}
+          }
+        }
+      },
+      "probe:inert_score": {
+        "type": "minecraft:entity_scores",
+        "entity": "this",
+        "scores": {
+          "s": {}
+        }
+      }
+    },
+    "functions": {
+      "probe:prepare": [
+        "item replace entity @a[name=Probe] weapon.mainhand with carrot_on_a_stick[custom_data={Tags:[\"skill\",\"0\"],flag:1b,n:1,name:\"x\"}]",
+        "item replace entity @a[name=Probe] weapon.offhand with arrow 3",
+        "item replace entity @a[name=Probe] armor.head with carved_pumpkin",
+        "data modify entity @e[type=villager,tag=gear,limit=1] equipment.mainhand set value {id:\"minecraft:feather\",count:3}",
+        "data modify entity @e[type=armor_stand,tag=gear,limit=1] equipment.head set value {id:\"minecraft:diamond_helmet\",count:1}",
+        "effect give @e[type=pig,tag=fx] speed 300 1",
+        "effect give @e[type=pig,tag=fx] resistance infinite",
+        "effect give @e[type=pig,tag=fx] hero_of_the_village 300",
+        "scoreboard players set @e[type=pig,tag=fx] s 5",
+        "scoreboard players set @a[name=Probe] s 8",
+        "scoreboard players set #low s 5",
+        "scoreboard players set #high s 7",
+        "scoreboard players set @e[type=pig,tag=fx] q 5"
+      ],
+      "probe:run": [
+        "scoreboard players set if_hand r 0",
+        "execute as @a[name=Probe] if predicate probe:hand run scoreboard players add if_hand r 1",
+        "scoreboard players set unless_hand r 0",
+        "execute as @a[name=Probe] unless predicate probe:hand run scoreboard players add unless_hand r 1",
+        "scoreboard players set if_hand_list r 0",
+        "execute as @a[name=Probe] if predicate probe:hand_list run scoreboard players add if_hand_list r 1",
+        "scoreboard players set unless_hand_list r 0",
+        "execute as @a[name=Probe] unless predicate probe:hand_list run scoreboard players add unless_hand_list r 1",
+        "scoreboard players set if_hand_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:hand_wrong run scoreboard players add if_hand_wrong r 1",
+        "scoreboard players set unless_hand_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:hand_wrong run scoreboard players add unless_hand_wrong r 1",
+        "scoreboard players set if_off_count r 0",
+        "execute as @a[name=Probe] if predicate probe:off_count run scoreboard players add if_off_count r 1",
+        "scoreboard players set unless_off_count r 0",
+        "execute as @a[name=Probe] unless predicate probe:off_count run scoreboard players add unless_off_count r 1",
+        "scoreboard players set if_off_range r 0",
+        "execute as @a[name=Probe] if predicate probe:off_range run scoreboard players add if_off_range r 1",
+        "scoreboard players set unless_off_range r 0",
+        "execute as @a[name=Probe] unless predicate probe:off_range run scoreboard players add unless_off_range r 1",
+        "scoreboard players set if_off_more r 0",
+        "execute as @a[name=Probe] if predicate probe:off_more run scoreboard players add if_off_more r 1",
+        "scoreboard players set unless_off_more r 0",
+        "execute as @a[name=Probe] unless predicate probe:off_more run scoreboard players add unless_off_more r 1",
+        "scoreboard players set if_head r 0",
+        "execute as @a[name=Probe] if predicate probe:head run scoreboard players add if_head r 1",
+        "scoreboard players set unless_head r 0",
+        "execute as @a[name=Probe] unless predicate probe:head run scoreboard players add unless_head r 1",
+        "scoreboard players set if_both r 0",
+        "execute as @a[name=Probe] if predicate probe:both run scoreboard players add if_both r 1",
+        "scoreboard players set unless_both r 0",
+        "execute as @a[name=Probe] unless predicate probe:both run scoreboard players add unless_both r 1",
+        "scoreboard players set if_one_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:one_wrong run scoreboard players add if_one_wrong r 1",
+        "scoreboard players set unless_one_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:one_wrong run scoreboard players add unless_one_wrong r 1",
+        "scoreboard players set if_filled_any r 0",
+        "execute as @a[name=Probe] if predicate probe:filled_any run scoreboard players add if_filled_any r 1",
+        "scoreboard players set unless_filled_any r 0",
+        "execute as @a[name=Probe] unless predicate probe:filled_any run scoreboard players add unless_filled_any r 1",
+        "scoreboard players set if_empty_any r 0",
+        "execute as @a[name=Probe] if predicate probe:empty_any run scoreboard players add if_empty_any r 1",
+        "scoreboard players set unless_empty_any r 0",
+        "execute as @a[name=Probe] unless predicate probe:empty_any run scoreboard players add unless_empty_any r 1",
+        "scoreboard players set if_empty_zero r 0",
+        "execute as @a[name=Probe] if predicate probe:empty_zero run scoreboard players add if_empty_zero r 1",
+        "scoreboard players set unless_empty_zero r 0",
+        "execute as @a[name=Probe] unless predicate probe:empty_zero run scoreboard players add unless_empty_zero r 1",
+        "scoreboard players set if_empty_max r 0",
+        "execute as @a[name=Probe] if predicate probe:empty_max run scoreboard players add if_empty_max r 1",
+        "scoreboard players set unless_empty_max r 0",
+        "execute as @a[name=Probe] unless predicate probe:empty_max run scoreboard players add unless_empty_max r 1",
+        "scoreboard players set if_empty_one r 0",
+        "execute as @a[name=Probe] if predicate probe:empty_one run scoreboard players add if_empty_one r 1",
+        "scoreboard players set unless_empty_one r 0",
+        "execute as @a[name=Probe] unless predicate probe:empty_one run scoreboard players add unless_empty_one r 1",
+        "scoreboard players set if_empty_id r 0",
+        "execute as @a[name=Probe] if predicate probe:empty_id run scoreboard players add if_empty_id r 1",
+        "scoreboard players set unless_empty_id r 0",
+        "execute as @a[name=Probe] unless predicate probe:empty_id run scoreboard players add unless_empty_id r 1",
+        "scoreboard players set if_data r 0",
+        "execute as @a[name=Probe] if predicate probe:data run scoreboard players add if_data r 1",
+        "scoreboard players set unless_data r 0",
+        "execute as @a[name=Probe] unless predicate probe:data run scoreboard players add unless_data r 1",
+        "scoreboard players set if_data_subset r 0",
+        "execute as @a[name=Probe] if predicate probe:data_subset run scoreboard players add if_data_subset r 1",
+        "scoreboard players set unless_data_subset r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_subset run scoreboard players add unless_data_subset r 1",
+        "scoreboard players set if_data_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:data_wrong run scoreboard players add if_data_wrong r 1",
+        "scoreboard players set unless_data_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_wrong run scoreboard players add unless_data_wrong r 1",
+        "scoreboard players set if_data_short r 0",
+        "execute as @a[name=Probe] if predicate probe:data_short run scoreboard players add if_data_short r 1",
+        "scoreboard players set unless_data_short r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_short run scoreboard players add unless_data_short r 1",
+        "scoreboard players set if_data_type r 0",
+        "execute as @a[name=Probe] if predicate probe:data_type run scoreboard players add if_data_type r 1",
+        "scoreboard players set unless_data_type r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_type run scoreboard players add unless_data_type r 1",
+        "scoreboard players set if_data_object r 0",
+        "execute as @a[name=Probe] if predicate probe:data_object run scoreboard players add if_data_object r 1",
+        "scoreboard players set unless_data_object r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_object run scoreboard players add unless_data_object r 1",
+        "scoreboard players set if_data_object_text r 0",
+        "execute as @a[name=Probe] if predicate probe:data_object_text run scoreboard players add if_data_object_text r 1",
+        "scoreboard players set unless_data_object_text r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_object_text run scoreboard players add unless_data_object_text r 1",
+        "scoreboard players set if_data_object_bool r 0",
+        "execute as @a[name=Probe] if predicate probe:data_object_bool run scoreboard players add if_data_object_bool r 1",
+        "scoreboard players set unless_data_object_bool r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_object_bool run scoreboard players add unless_data_object_bool r 1",
+        "scoreboard players set if_data_none r 0",
+        "execute as @a[name=Probe] if predicate probe:data_none run scoreboard players add if_data_none r 1",
+        "scoreboard players set unless_data_none r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_none run scoreboard players add unless_data_none r 1",
+        "scoreboard players set if_data_empty_slot r 0",
+        "execute as @a[name=Probe] if predicate probe:data_empty_slot run scoreboard players add if_data_empty_slot r 1",
+        "scoreboard players set unless_data_empty_slot r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_empty_slot run scoreboard players add unless_data_empty_slot r 1",
+        "scoreboard players set if_data_exact r 0",
+        "execute as @a[name=Probe] if predicate probe:data_exact run scoreboard players add if_data_exact r 1",
+        "scoreboard players set unless_data_exact r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_exact run scoreboard players add unless_data_exact r 1",
+        "scoreboard players set if_data_exact_partial r 0",
+        "execute as @a[name=Probe] if predicate probe:data_exact_partial run scoreboard players add if_data_exact_partial r 1",
+        "scoreboard players set unless_data_exact_partial r 0",
+        "execute as @a[name=Probe] unless predicate probe:data_exact_partial run scoreboard players add unless_data_exact_partial r 1",
+        "scoreboard players set if_player_score r 0",
+        "execute as @a[name=Probe] if predicate probe:player_score run scoreboard players add if_player_score r 1",
+        "scoreboard players set unless_player_score r 0",
+        "execute as @a[name=Probe] unless predicate probe:player_score run scoreboard players add unless_player_score r 1",
+        "scoreboard players set if_player_score_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:player_score_wrong run scoreboard players add if_player_score_wrong r 1",
+        "scoreboard players set unless_player_score_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:player_score_wrong run scoreboard players add unless_player_score_wrong r 1",
+        "scoreboard players set if_player_unset r 0",
+        "execute as @a[name=Probe] if predicate probe:player_unset run scoreboard players add if_player_unset r 1",
+        "scoreboard players set unless_player_unset r 0",
+        "execute as @a[name=Probe] unless predicate probe:player_unset run scoreboard players add unless_player_unset r 1",
+        "scoreboard players set if_villager_id r 0",
+        "execute as @e[type=villager,tag=gear] if predicate probe:villager_id run scoreboard players add if_villager_id r 1",
+        "scoreboard players set unless_villager_id r 0",
+        "execute as @e[type=villager,tag=gear] unless predicate probe:villager_id run scoreboard players add unless_villager_id r 1",
+        "scoreboard players set if_villager_wrong r 0",
+        "execute as @e[type=villager,tag=gear] if predicate probe:villager_wrong run scoreboard players add if_villager_wrong r 1",
+        "scoreboard players set unless_villager_wrong r 0",
+        "execute as @e[type=villager,tag=gear] unless predicate probe:villager_wrong run scoreboard players add unless_villager_wrong r 1",
+        "scoreboard players set if_villager_count r 0",
+        "execute as @e[type=villager,tag=gear] if predicate probe:villager_count run scoreboard players add if_villager_count r 1",
+        "scoreboard players set unless_villager_count r 0",
+        "execute as @e[type=villager,tag=gear] unless predicate probe:villager_count run scoreboard players add unless_villager_count r 1",
+        "scoreboard players set if_villager_more r 0",
+        "execute as @e[type=villager,tag=gear] if predicate probe:villager_more run scoreboard players add if_villager_more r 1",
+        "scoreboard players set unless_villager_more r 0",
+        "execute as @e[type=villager,tag=gear] unless predicate probe:villager_more run scoreboard players add unless_villager_more r 1",
+        "scoreboard players set if_villager_empty r 0",
+        "execute as @e[type=villager,tag=gear] if predicate probe:villager_empty run scoreboard players add if_villager_empty r 1",
+        "scoreboard players set unless_villager_empty r 0",
+        "execute as @e[type=villager,tag=gear] unless predicate probe:villager_empty run scoreboard players add unless_villager_empty r 1",
+        "scoreboard players set if_stand_id r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:stand_id run scoreboard players add if_stand_id r 1",
+        "scoreboard players set unless_stand_id r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:stand_id run scoreboard players add unless_stand_id r 1",
+        "scoreboard players set if_stand_wrong r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:stand_wrong run scoreboard players add if_stand_wrong r 1",
+        "scoreboard players set unless_stand_wrong r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:stand_wrong run scoreboard players add unless_stand_wrong r 1",
+        "scoreboard players set if_stand_empty r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:stand_empty run scoreboard players add if_stand_empty r 1",
+        "scoreboard players set unless_stand_empty r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:stand_empty run scoreboard players add unless_stand_empty r 1",
+        "scoreboard players set if_speed r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:speed run scoreboard players add if_speed r 1",
+        "scoreboard players set unless_speed r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:speed run scoreboard players add unless_speed r 1",
+        "scoreboard players set if_poison r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:poison run scoreboard players add if_poison r 1",
+        "scoreboard players set unless_poison r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:poison run scoreboard players add unless_poison r 1",
+        "scoreboard players set if_speed_level r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:speed_level run scoreboard players add if_speed_level r 1",
+        "scoreboard players set unless_speed_level r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:speed_level run scoreboard players add unless_speed_level r 1",
+        "scoreboard players set if_speed_level_min r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:speed_level_min run scoreboard players add if_speed_level_min r 1",
+        "scoreboard players set unless_speed_level_min r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:speed_level_min run scoreboard players add unless_speed_level_min r 1",
+        "scoreboard players set if_speed_level_max r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:speed_level_max run scoreboard players add if_speed_level_max r 1",
+        "scoreboard players set unless_speed_level_max r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:speed_level_max run scoreboard players add unless_speed_level_max r 1",
+        "scoreboard players set if_speed_time r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:speed_time run scoreboard players add if_speed_time r 1",
+        "scoreboard players set unless_speed_time r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:speed_time run scoreboard players add unless_speed_time r 1",
+        "scoreboard players set if_speed_short r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:speed_short run scoreboard players add if_speed_short r 1",
+        "scoreboard players set unless_speed_short r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:speed_short run scoreboard players add unless_speed_short r 1",
+        "scoreboard players set if_infinite r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:infinite run scoreboard players add if_infinite r 1",
+        "scoreboard players set unless_infinite r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:infinite run scoreboard players add unless_infinite r 1",
+        "scoreboard players set if_infinite_min r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:infinite_min run scoreboard players add if_infinite_min r 1",
+        "scoreboard players set unless_infinite_min r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:infinite_min run scoreboard players add unless_infinite_min r 1",
+        "scoreboard players set if_infinite_max r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:infinite_max run scoreboard players add if_infinite_max r 1",
+        "scoreboard players set unless_infinite_max r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:infinite_max run scoreboard players add unless_infinite_max r 1",
+        "scoreboard players set if_hero r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:hero run scoreboard players add if_hero r 1",
+        "scoreboard players set unless_hero r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:hero run scoreboard players add unless_hero r 1",
+        "scoreboard players set if_two_effects r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:two_effects run scoreboard players add if_two_effects r 1",
+        "scoreboard players set unless_two_effects r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:two_effects run scoreboard players add unless_two_effects r 1",
+        "scoreboard players set if_effect_missing r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:effect_missing run scoreboard players add if_effect_missing r 1",
+        "scoreboard players set unless_effect_missing r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:effect_missing run scoreboard players add unless_effect_missing r 1",
+        "scoreboard players set if_score r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score run scoreboard players add if_score r 1",
+        "scoreboard players set unless_score r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score run scoreboard players add unless_score r 1",
+        "scoreboard players set if_score_wrong r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_wrong run scoreboard players add if_score_wrong r 1",
+        "scoreboard players set unless_score_wrong r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_wrong run scoreboard players add unless_score_wrong r 1",
+        "scoreboard players set if_score_min r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_min run scoreboard players add if_score_min r 1",
+        "scoreboard players set unless_score_min r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_min run scoreboard players add unless_score_min r 1",
+        "scoreboard players set if_score_max r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_max run scoreboard players add if_score_max r 1",
+        "scoreboard players set unless_score_max r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_max run scoreboard players add unless_score_max r 1",
+        "scoreboard players set if_score_range r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_range run scoreboard players add if_score_range r 1",
+        "scoreboard players set unless_score_range r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_range run scoreboard players add unless_score_range r 1",
+        "scoreboard players set if_score_open r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_open run scoreboard players add if_score_open r 1",
+        "scoreboard players set unless_score_open r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_open run scoreboard players add unless_score_open r 1",
+        "scoreboard players set if_score_two r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_two run scoreboard players add if_score_two r 1",
+        "scoreboard players set unless_score_two r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_two run scoreboard players add unless_score_two r 1",
+        "scoreboard players set if_score_two_wrong r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_two_wrong run scoreboard players add if_score_two_wrong r 1",
+        "scoreboard players set unless_score_two_wrong r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_two_wrong run scoreboard players add unless_score_two_wrong r 1",
+        "scoreboard players set if_score_no_objective r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_no_objective run scoreboard players add if_score_no_objective r 1",
+        "scoreboard players set unless_score_no_objective r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_no_objective run scoreboard players add unless_score_no_objective r 1",
+        "scoreboard players set if_score_none r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_none run scoreboard players add if_score_none r 1",
+        "scoreboard players set unless_score_none r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_none run scoreboard players add unless_score_none r 1",
+        "scoreboard players set if_score_fixed r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_fixed run scoreboard players add if_score_fixed r 1",
+        "scoreboard players set unless_score_fixed r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_fixed run scoreboard players add unless_score_fixed r 1",
+        "scoreboard players set if_score_fixed_range r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_fixed_range run scoreboard players add if_score_fixed_range r 1",
+        "scoreboard players set unless_score_fixed_range r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_fixed_range run scoreboard players add unless_score_fixed_range r 1",
+        "scoreboard players set if_score_fixed_unset r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_fixed_unset run scoreboard players add if_score_fixed_unset r 1",
+        "scoreboard players set unless_score_fixed_unset r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_fixed_unset run scoreboard players add unless_score_fixed_unset r 1",
+        "scoreboard players set if_score_this r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:score_this run scoreboard players add if_score_this r 1",
+        "scoreboard players set unless_score_this r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:score_this run scoreboard players add unless_score_this r 1",
+        "scoreboard players set if_inert_equipment r 0",
+        "execute as @e[type=marker,tag=inert] if predicate probe:inert_equipment run scoreboard players add if_inert_equipment r 1",
+        "scoreboard players set unless_inert_equipment r 0",
+        "execute as @e[type=marker,tag=inert] unless predicate probe:inert_equipment run scoreboard players add unless_inert_equipment r 1",
+        "scoreboard players set if_inert_effect r 0",
+        "execute as @e[type=marker,tag=inert] if predicate probe:inert_effect run scoreboard players add if_inert_effect r 1",
+        "scoreboard players set unless_inert_effect r 0",
+        "execute as @e[type=marker,tag=inert] unless predicate probe:inert_effect run scoreboard players add unless_inert_effect r 1",
+        "scoreboard players set if_inert_score r 0",
+        "execute as @e[type=marker,tag=inert] if predicate probe:inert_score run scoreboard players add if_inert_score r 1",
+        "scoreboard players set unless_inert_score r 0",
+        "execute as @e[type=marker,tag=inert] unless predicate probe:inert_score run scoreboard players add unless_inert_score r 1",
+        "scoreboard players set sel_speed r 0",
+        "execute as @e[type=pig,predicate=probe:speed] run scoreboard players add sel_speed r 1",
+        "scoreboard players set neg_speed r 0",
+        "execute as @e[type=pig,predicate=!probe:speed] run scoreboard players add neg_speed r 1",
+        "scoreboard players set sel_score r 0",
+        "execute as @e[type=pig,predicate=probe:score] run scoreboard players add sel_score r 1",
+        "scoreboard players set neg_score r 0",
+        "execute as @e[type=pig,predicate=!probe:score] run scoreboard players add neg_score r 1",
+        "scoreboard players set sel_hand r 0",
+        "execute as @e[type=player,predicate=probe:hand] run scoreboard players add sel_hand r 1",
+        "scoreboard players set neg_hand r 0",
+        "execute as @e[type=player,predicate=!probe:hand] run scoreboard players add neg_hand r 1",
+        "scoreboard players set no_entity r 0",
+        "execute unless predicate probe:score_none unless predicate probe:speed unless predicate probe:hand run scoreboard players set no_entity r 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:prepare"
+    },
+    {
+      "run": "function probe:run"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}
