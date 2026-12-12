@@ -16,7 +16,7 @@ import { collectDatapacks } from "./datapacks.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
 import { collectInitialGameRules, type InitialGameRulesReport } from "./initial-game-rules.ts";
 import { collectInitialWorldSettings, type DifficultyLockWarning } from "./initial-world-settings.ts";
-import { JavaWorld } from "./java-world.ts";
+import { JavaWorld, type CustomDimension } from "./java-world.ts";
 import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
@@ -66,6 +66,8 @@ export interface ConvertReport {
   difficultyLock?: DifficultyLockWarning;
   entities: PlacedEntityReport;
   savedForceload?: SavedForceloadReport;
+  /** 入力ワールドにある、BE にないディメンション。地形もエンティティも移さない（#656） */
+  customDimensions?: CustomDimension[];
   datapacks: ReturnType<typeof collectDatapacks>["report"];
   displayCommands?: DisplayCommandWarning[];
   /** コマンドブロックの書き換え（rewrite を渡したときだけ） */
@@ -210,6 +212,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   // エンティティが terrain region から専用 region に移ったのは Java 1.17。
   const legacy = version === undefined || version < 2724;
   const items = tables?.items ?? [];
+  const customDimensions = source.customDimensions();
   const forceload = collectSavedForceload(source);
   const placed = collectPlacedEntities(source, legacy, version, items);
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
@@ -259,6 +262,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
         + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(triggers.length ? { triggers } : {}), ...(teams.length ? { teams } : {}) },
       entities: placed.report,
       ...(forceload.report.scheduled || forceload.report.omitted.length || forceload.report.errors.length ? {savedForceload: forceload.report} : {}),
+      ...(customDimensions.length ? { customDimensions } : {}),
       datapacks: datapacks.report,
       ...(displayCommands.length ? {displayCommands} : {}),
       ...(commands ? { commands } : {}),

@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup } from "@je2be/core";
+import { CommandParser, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
@@ -13,6 +13,7 @@ import type { LecternStructures } from "./lectern-structures.ts";
 /** Diagnostic reasons of lines the runtime rejects; the report maps each to a stable code (#624). */
 export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
   executeTarget: "execute on target unsupported",
+  dimension: "custom dimension unsupported",
   selectorNbt: "entity NBT selector unsupported",
   entityCondition: "entity NBT unsupported",
   entityStore: "entity NBT unsupported",
@@ -30,6 +31,9 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate> }[] = [];
   const entityTypePacks: {name: string; entityTypeTags: Record<string, unknown>}[] = [];
   const diagnostics: { pack: string; path: string; reason: string; start?: number; end?: number; command?: string; error?: string }[] = [];
+  const diagnoseDimensionConditions = (ir: CommandIR, pack: string, path: string, command: string) => {
+    for (const id of customDimensions(ir).conditions) diagnostics.push({pack, path, reason: "custom dimension condition never matches", command, error: id});
+  };
   const predicateSites: {pack: string; path: string; id: string}[] = [];
   const omitted = new Set<string>();
   const nativeCommands = new Map<string, string | null>();
@@ -153,6 +157,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                 if (textCommandPlan(template.ir)?.profile.styles.has("click")) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "click event unsupported", command: line, error: "マクロ内のクリック選択肢は変換時に固定できない"});
                 const targetRejection = executeTargetRejection(template.ir);
                 if (targetRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "execute on target unsupported", command: line, error: targetRejection});
+                for (const id of customDimensions(template.ir).targets) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: lineRejectionReasons.dimension, command: line, error: `unsupported dimension: ${id}`});
+                diagnoseDimensionConditions(template.ir, name, `${key}:${index + 1}`, line);
                 const selectorRejection = entitySelectorNbtRejection(template.ir);
                 if (selectorRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});
                 for (const id of macroStaticBlocks(template.ir)) macroBlocks.add(id);
@@ -190,6 +196,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             }
             lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: normalized.ir }));
             for (const id of predicateReferences(normalized.ir)) predicateSites.push({pack: name, path: `${key}:${index + 1}`, id});
+            diagnoseDimensionConditions(normalized.ir, name, `${key}:${index + 1}`, line);
             // The same judgement as the runtime's, with the bundled function host's capabilities (#624).
             const rejection = runtimeLineRejection(normalized.ir, functionHostProfile, {...(rewrite ? {mappings: rewrite.mappings} : {}), textFormat: grammar.textFormat});
             if (rejection) {

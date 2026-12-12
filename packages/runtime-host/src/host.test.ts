@@ -22,20 +22,23 @@ class Objective {
         getEntity: () => { if (!key.isValid) throw Error("Failed to call function 'getEntity'"); return key; }});
   }
 }
-const fake = vi.hoisted(() => ({entities: new Map<string, unknown>(), players: [] as unknown[], objectives: new Map<string, unknown>()}));
+const fake = vi.hoisted(() => ({entities: new Map<string, unknown>(), players: [] as unknown[], getDimension: vi.fn((id: string): unknown => { throw Error(`Dimension '${id}' is invalid`); }), objectives: new Map<string, unknown>()}));
 vi.mock("@minecraft/server", () => ({
   DisplaySlotId: {Sidebar: "Sidebar", List: "List", BelowName: "BelowName"},
   ScoreboardIdentityType: {FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player"},
   BlockPermutation: {}, GameMode: {},
   world: {
+    getDimension: fake.getDimension,
     getPlayers: () => fake.players,
     getEntity: (id: string) => fake.entities.get(id),
     scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined,getObjective: (id: string) => fake.objectives.get(id)},
   },
 }));
 import { orderQueuedChains, RuntimeSession } from "./host.ts";
+import { executeNative } from "./native.ts";
 import { scoreBlindNative } from "./session.ts";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
+import { defaultExecutionContext, executeCommand, type CommandIR } from "@je2be/core";
 import { bundledHostMembers } from "@je2be/core/host";
 
 beforeEach(() => { fake.entities.clear(); fake.players.length = 0; fake.objectives.clear(); });
@@ -137,4 +140,25 @@ it("スコアを変えない BE コマンドだけを score-blind とみなす (
   for (const command of ["scoreboard players set a x 1", "execute store result score a x run setblock 1 2 3 stone", "execute as @a run execute as @s run kill @s", "function foo", "kill @e", "summon pig", "gamerule commandblockoutput false"]) {
     expect(scoreBlindNative(command), command).toBe(false);
   }
+});
+
+it("BE にないディメンションは、Script API に ID を渡さず、例外にせず失敗を返す (#656)", () => {
+  const {session} = setup();
+  fake.getDimension.mockClear();
+  const ir: CommandIR = {source: "execute in demo:room run say", context: [{kind: "in", nodes: [
+    {kind: "argument", name: "dimension", start: 11, end: 20, value: {kind: "resource", id: "demo:room", tag: false}},
+  ]}], command: {name: "say", nodes: []}} as unknown as CommandIR;
+  const failure = {success: false, error: "unsupported dimension: demo:room"};
+  expect(executeCommand(session.state, ir)).toEqual(failure);
+  const context = {...defaultExecutionContext(), dimension: "demo:room"};
+  for (const command of ["say x", "setblock 0 0 0 stone", "kill @e"]) {
+    expect(executeNative(context, {command, completion: "synchronous"}), command).toEqual(failure);
+  }
+  expect(fake.getDimension).not.toHaveBeenCalled();
+  // Host operations that receive a context directly turn the API's error into a result.
+  const host = session.state.host!;
+  expect(host.summonMarker!("demo:room", [0, 0, 0], {} as never)).toMatchObject({success: false});
+  expect(host.placeLectern!("demo:room", [0, 0, 0], {} as never, false)).toMatchObject({success: false});
+  expect(host.readBlock("demo:room", [0, 0, 0])).toBeUndefined();
+  expect(host.isLoaded!("demo:room", [0, 0, 0])).toBe(false);
 });

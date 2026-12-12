@@ -2,7 +2,7 @@ import { countItems, itemConditionRejection } from "../features/item/command.ts"
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
-  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, scoreHolder, selectEntities, selectRuntimeEntities,
+  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, hasBedrockDimension, inRange, resolvePosition, scoreHolder, selectEntities, selectRuntimeEntities,
   type ExecutionContext, type ExecutionHost, type Heightmap, type Position, type Rotation, type RuntimeEntity,
 } from "./context.ts";
 import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions } from "./world.ts";
@@ -291,6 +291,29 @@ export function executeTargetRejection(ir: CommandIR): string | undefined {
       return "unsupported execute on target (stable Script API)";
     }
   }
+}
+
+/** `execute in` a dimension BE does not have. The line fails before any host call receives the unknown ID (#656). */
+export function executeDimensionRejection(step: ExecuteStep): string | undefined {
+  const dimension = step.kind === "in" ? step.nodes[0]?.value : undefined;
+  if (dimension?.kind === "resource" && !hasBedrockDimension(dimension.id)) return `unsupported dimension: ${dimensionId(dimension.id)}`;
+}
+
+/**
+ * Dimensions BE does not have that a line names, through `return run`. `targets` are in `execute in` and fail the line;
+ * `conditions` are in `execute if|unless dimension`, which still evaluates but never matches. Macro holes are skipped.
+ */
+export function customDimensions(ir: CommandIR): {targets: string[]; conditions: string[]} {
+  const targets = new Set<string>(), conditions = new Set<string>();
+  const holes = ir.macro?.arguments ?? [];
+  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) for (const step of line.context) {
+    const condition = (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "dimension";
+    const node = condition ? step.nodes[1] : step.kind === "in" ? step.nodes[0] : undefined;
+    if (node?.value?.kind !== "resource" || hasBedrockDimension(node.value.id)
+      || holes.some(hole => hole.start < node.end && hole.end > node.start)) continue;
+    (condition ? conditions : targets).add(dimensionId(node.value.id));
+  }
+  return {targets: [...targets], conditions: [...conditions]};
 }
 
 export function entityConditionRejection(step: ExecuteStep): string | undefined {

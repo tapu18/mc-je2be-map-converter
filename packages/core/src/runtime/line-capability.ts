@@ -5,7 +5,7 @@ import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { itemConditionRejection } from "../features/item/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import type { ExecutionHost } from "./context.ts";
-import { compileModifier, entityConditionRejection, entityStorePathRejection, executeTargetRejection } from "./execute-steps.ts";
+import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection, executeTargetRejection } from "./execute-steps.ts";
 import { profileHost, type HostProfile } from "./host-profile.ts";
 import { terminalRoute } from "./command.ts";
 import { runtimeCommandRejection } from "./runtime-command.ts";
@@ -15,7 +15,7 @@ import { runtimeCommandRejection } from "./runtime-command.ts";
  * data pack function line fails like a Java command failing at run time (#353, #679) and a chain needs another route.
  */
 export type LineRejection = {
-  kind: "executeTarget" | "selectorNbt" | "entityCondition" | "entityStore" | "itemCondition" | "executeStep" | "entityNbt" | "runtimeCommand";
+  kind: "executeTarget" | "dimension" | "selectorNbt" | "entityCondition" | "entityStore" | "itemCondition" | "executeStep" | "entityNbt" | "runtimeCommand";
   error: string;
   /** The execute step at fault, for kinds that belong to one step. */
   step?: ExecuteStep;
@@ -23,7 +23,7 @@ export type LineRejection = {
 
 /**
  * The rejections the runtime applies before compiling a line's execute steps: execute on target and entity NBT
- * selectors anywhere in the line (including `return run`), then entity NBT conditions and stores of this level.
+ * selectors anywhere in the line (including `return run`), then unknown dimensions and entity NBT conditions and stores of this level.
  */
 export function staticExecuteRejection(ir: CommandIR): LineRejection | undefined {
   const target = executeTargetRejection(ir);
@@ -31,6 +31,8 @@ export function staticExecuteRejection(ir: CommandIR): LineRejection | undefined
   const selector = entitySelectorNbtRejection(ir);
   if (selector) return {kind: "selectorNbt", error: selector};
   for (const step of ir.context) {
+    const dimension = executeDimensionRejection(step);
+    if (dimension) return {kind: "dimension", error: dimension, step};
     const condition = entityConditionRejection(step);
     if (condition) return {kind: "entityCondition", error: condition, step};
     const store = entityStorePathRejection(step);

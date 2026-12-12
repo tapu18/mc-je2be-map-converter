@@ -9,7 +9,7 @@ import type { initialEntityKeys } from "@je2be/core";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
 export type WarningSeverity = "action" | "caution" | "info";
-export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule" | "world_setting" | "forceload";
+export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule" | "world_setting" | "forceload" | "dimension";
 
 export interface ReportWarning {
   /** 安定した警告コード。分類できない理由は UNCLASSIFIED（試験で落とす） */
@@ -50,6 +50,7 @@ function runtimeRule(chain: ChainDecision): { code: string; message: string } {
 /** BE で /trigger の代わりに入力するコマンドの案内（#724） */
 export const TRIGGER_GUIDE = "BE には Java の /trigger がないため、プレイヤーはチャットで /je2be:trigger <目的変数> [add|set <値>] と入力する。有効化と 1 回の消費は Java と同じ";
 export const UNDECIDED = "対処は未定（変換器の対応を待つ）";
+const CUSTOM_DIMENSION_REMEDY = "Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す";
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 export const isJapanese = (text: string): boolean => JAPANESE.test(text);
 
@@ -82,6 +83,7 @@ const initialStateRules: Rule[] = [
 const RULES: Record<WarningArea, Rule[]> = {
   game_rule: [], // ゲームルールの問題には変換時にコードを付ける。
   world_setting: [],
+  dimension: [], // コードは警告を作るときに付ける。
   command_block: [
     { code: "CMD_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、コマンドを書き換えていない" },
     versionUpgrade,
@@ -102,6 +104,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_CONDITIONAL", pattern: /^条件付きブロックが/, message: "条件付きブロックが、ランタイムで再現できない成否を参照する" },
     { code: "CHAIN_FUNCTION", pattern: /^(呼び出し先の|再帰する関数|関数呼び出しが)/, message: "呼び出す関数を静的に判定できない" },
     { code: "CHAIN_EXECUTE_TARGET", pattern: /^unsupported execute on target \(stable Script API\)$/, message: "チェーンに安定版 Script API で再現できない execute on target がある", remedy: "JSON レポートで該当するコマンドブロックを確認する" },
+    { code: "CHAIN_EXECUTE_DIMENSION", pattern: /^unsupported dimension: /, message: "BE にないカスタムディメンションを execute in で指定している", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "CHAIN_ENTITY_NBT", pattern: /^unsupported entity NBT: /, message: "エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う" },
     { code: "CHAIN_RUNTIME_COMMAND", pattern: /^unsupported runtime command: /, message: "ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形を使う。BE に任せるとランタイムの状態とずれるため任せない" },
     { code: "CHAIN_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、チェーンを振り分けていない" },
@@ -139,6 +142,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_ENTITY_NBT", pattern: /^entity NBT unsupported$/, message: "関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パスを確認する" },
     { code: "DP_RUNTIME_COMMAND", pattern: /^runtime command unsupported$/, message: "関数の行に、ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形がある。BE に任せるとランタイムの状態とずれるため任せない。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で未対応の形を確認する" },
     { code: "DP_ITEM_COMMAND", pattern: /^item command unsupported$/, message: "関数のアイテム操作を再現できない", remedy: "JSON レポートで対象スロットやコンポーネントを確認する" },
+    { code: "DP_CUSTOM_DIMENSION", pattern: /^custom dimension unsupported$/, message: "関数の行が、BE にないカスタムディメンションを execute in で指定している。関数は同梱したが、この行は実行時に失敗する", remedy: CUSTOM_DIMENSION_REMEDY },
+    { code: "DP_CUSTOM_DIMENSION_CONDITION", pattern: /^custom dimension condition never matches$/, message: "関数の行が、BE にないカスタムディメンションにいるかを調べている。BE では if dimension は常に不成立、unless dimension は常に成立になる", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "DP_EXECUTE_TARGET", pattern: /^execute on target unsupported$/, message: "安定版 Script API では execute on target を再現できない。この行は実行時に失敗する", remedy: "Java 側で攻撃対象を明示的に管理する" },
     { code: "DP_ITEM_CONDITION", pattern: /^item condition unsupported$/, message: "関数のアイテム条件を再現できない", remedy: "JSON レポートで未対応のアイテム条件を確認する" },
     { code: "DP_NATIVE_UNSUPPORTED", pattern: /^native rewrite unsupported$/, message: "関数の行を BE のコマンドに書き換えられない。関数は同梱したが、この行は実行時に失敗する" },
@@ -327,7 +332,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   });
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
-    add("datapack", ["sign text approximated", "advancement trigger approximated", "score display approximated", "summon NBT approximated"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
+    add("datapack", ["sign text approximated", "advancement trigger approximated", "score display approximated", "summon NBT approximated", "custom dimension condition never matches"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
     if (d.error) warnings[warnings.length - 1]!.detail = d.error;
   }
   for (const dir of report.datapacks.omitted) {
@@ -364,6 +369,13 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
     });
   }
   for (const s of report.storage.errors) add("storage", "action", `storage ${s.source}`, s.reason);
+  for (const { dimension, regionFiles, entityFiles } of report.customDimensions ?? []) {
+    add("dimension", "action", dimension, "", `地形の領域ファイル ${regionFiles} 個、エンティティの領域ファイル ${entityFiles} 個`, {
+      code: "WORLD_CUSTOM_DIMENSION",
+      message: "BE にないカスタムディメンションのため、地形・ブロック・エンティティを BE ワールドに移していない",
+      remedy: CUSTOM_DIMENSION_REMEDY,
+    });
+  }
   for (const {dimension, count, min, max, reason} of report.savedForceload?.omitted ?? []) {
     const where = `${dimension} のチャンク範囲 (${min.x}, ${min.z})〜(${max.x}, ${max.z})`;
     add("forceload", "action", where, reason, `保存済み forceload ${count} チャンク`);
@@ -435,7 +447,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
 const SEVERITY: Record<WarningSeverity, string> = { action: "要対応", caution: "注意", info: "情報" };
 const AREA: Record<WarningArea, string> = {
   command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板", game_rule: "初期ゲームルール",
-  world_setting: "初期ワールド設定", forceload: "保存済み forceload",
+  world_setting: "初期ワールド設定", forceload: "保存済み forceload", dimension: "ディメンション",
 };
 
 /** Markdown の表のセルに入れる。入力由来の文字列はコードとして出し、表を壊す文字を逃がす。 */

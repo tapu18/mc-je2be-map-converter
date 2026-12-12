@@ -1,4 +1,4 @@
-import { dimensionId, type CommandIR, type CommandResult, type ExecutionContext } from "@je2be/core/host";
+import { dimensionId, hasBedrockDimension, type CommandIR, type CommandResult, type ExecutionContext } from "@je2be/core/host";
 import { world } from "@minecraft/server";
 import { attempt } from "./host-result.ts";
 import { runNative } from "./host-api.ts";
@@ -31,6 +31,7 @@ function nativeNumber(value: number): string {
 const contextFreeCommand = (command: string): boolean => /^(?:setblock|fill|clone) [^@~^]*$/.test(command);
 
 export function executeNative(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
+  if (!hasBedrockDimension(context.dimension)) return {success: false, error: `unsupported dimension: ${context.dimension}`};
   const dimension = bedrockDimension(context.dimension);
   const contextFree = contextFreeCommand(native.command);
   const source = () => {

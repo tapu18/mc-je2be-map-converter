@@ -57,7 +57,9 @@ vi.mock("./java-grammars.ts", () => ({
       run: { type: "literal" },
       positioned: { type: "literal", children: { over: { type: "literal", children: { heightmap: { type: "argument", parser: "minecraft:heightmap", redirect: ["execute"] } } } } },
       summon: { type: "literal", children: { entity: { type: "argument", parser: "minecraft:resource", properties: { registry: "minecraft:entity_type" }, redirect: ["execute"] } } },
-      if: { type: "literal", children: { data: { type: "literal", children: { entity: { type: "literal", children: { source: {
+      in: { type: "literal", children: { dimension: { type: "argument", parser: "minecraft:dimension", redirect: ["execute"] } } },
+      unless: { type: "literal", children: { dimension: { type: "literal", children: { dimension: { type: "argument", parser: "minecraft:dimension", executable: true, redirect: ["execute"] } } } } },
+      if: { type: "literal", children: { dimension: { type: "literal", children: { dimension: { type: "argument", parser: "minecraft:dimension", executable: true, redirect: ["execute"] } } }, data: { type: "literal", children: { entity: { type: "literal", children: { source: {
         type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "single" },
         children: { path: { type: "argument", executable: true, parser: "minecraft:nbt_path", redirect: ["execute"] } },
       } } } } } } },
@@ -270,6 +272,32 @@ it("keeps functions with execute steps the function host cannot run and warns at
       {pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT unsupported", command: lines[2], error: expect.stringMatching(/^unsupported entity NBT: /)},
     ]);
     expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(["DP_EXECUTE_STEP", "DP_EXECUTE_STEP", "DP_ENTITY_NBT"]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("warns at each line that names a dimension BE does not have, including macros (#656)", () => {
+  const lines = [
+    "execute in demo:room run say", "execute in minecraft:the_nether run say", "execute if dimension demo:room run say",
+    "execute unless dimension overworld run say", "execute unless dimension demo:room in demo:hall run say",
+    "$execute in demo:room run tellraw @a \"$(x)\"", "$execute in $(dimension) run say",
+  ];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(lines.length);
+    expect(result.nativeCommands.map(([line]) => line)).toEqual([lines[1], lines[2], lines[3]]);
+    const site = (line: number, reason: string, error: string) => ({pack: "one", path: `data/demo/function/a.mcfunction:${line}`, reason, command: lines[line - 1], error});
+    const diagnostics = result.report.diagnostics;
+    expect(diagnostics).toEqual([
+      site(1, "custom dimension unsupported", "unsupported dimension: demo:room"),
+      site(3, "custom dimension condition never matches", "demo:room"),
+      site(5, "custom dimension condition never matches", "demo:room"),
+      site(5, "custom dimension unsupported", "unsupported dimension: demo:hall"),
+      site(6, "custom dimension unsupported", "unsupported dimension: demo:room"),
+    ]);
+    expect(diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual([
+      "DP_CUSTOM_DIMENSION", "DP_CUSTOM_DIMENSION_CONDITION", "DP_CUSTOM_DIMENSION_CONDITION", "DP_CUSTOM_DIMENSION", "DP_CUSTOM_DIMENSION",
+    ]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

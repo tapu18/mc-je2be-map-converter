@@ -114,7 +114,7 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
   return {verdict: {handled: false, reason: assessed.reason}, shape};
 }
 const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep">, RuntimeReason> = {
-  executeTarget: "execute", selectorNbt: "entityNbt", entityCondition: "entityNbt", entityStore: "entityNbt", entityNbt: "entityNbt", itemCondition: "item",
+  executeTarget: "execute", dimension: "execute", selectorNbt: "entityNbt", entityCondition: "entityNbt", entityStore: "entityNbt", entityNbt: "entityNbt", itemCondition: "item",
   runtimeCommand: "native", // Terminal only; executeLevelRejection never returns it.
 };
 function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assessed {

@@ -1,5 +1,5 @@
 // Java版ワールドのディレクトリを読む（Node 専用）。region・スコア・storage・エンティティの場所の違い（26.x と以前）を吸収する。
-import { existsSync, globSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { deflateSync, gunzipSync, inflateSync } from "node:zlib";
 import {
@@ -28,6 +28,7 @@ const CHUNKER_HANGING_TYPES = new Set(["item_frame", "glow_item_frame", "paintin
 export const BEDROCK_DIMENSIONS = new Map([
   ["minecraft:overworld", "overworld"], ["minecraft:the_nether", "nether"], ["minecraft:the_end", "the_end"],
 ]);
+export interface CustomDimension { dimension: string; regionFiles: number; entityFiles: number }
 export interface ChunkPosition { x: number; z: number }
 
 const CHUNK_TICKETS = ["data", "minecraft", "chunk_tickets.dat"];
@@ -70,6 +71,23 @@ export class JavaWorld {
     if (existsSync(join(this.dir, "DIM-1", "region"))) out.add("minecraft:the_nether");
     if (existsSync(join(this.dir, "DIM1", "region"))) out.add("minecraft:the_end");
     return [...out].sort();
+  }
+
+  /** BE にないディメンション（ID にスラッシュを含むものも拾う）と、地形・エンティティの領域ファイルの数（#656） */
+  customDimensions(): CustomDimension[] {
+    const root = join(this.dir, "dimensions");
+    const found = new Map<string, CustomDimension>();
+    if (existsSync(root)) for (const path of globSync("*/*/**/{region,entities}", {cwd: root}).sort()) {
+      const parts = path.split(sep);
+      const folder = parts.pop()!;
+      const [ns, ...name] = parts;
+      const dimension = `${ns}:${name.join("/")}`;
+      if (!name.length || BEDROCK_DIMENSIONS.has(dimension) || !statSync(join(root, path)).isDirectory()) continue;
+      const entry = found.get(dimension) ?? {dimension, regionFiles: 0, entityFiles: 0};
+      entry[folder === "region" ? "regionFiles" : "entityFiles"] = readdirSync(join(root, path)).filter(file => REGION_NAME.test(file)).length;
+      found.set(dimension, entry);
+    }
+    return [...found.values()];
   }
 
   /** ディメンションのディレクトリ（26.x は dimensions/<ns>/<名前>、それより前は ./、DIM-1、DIM1） */

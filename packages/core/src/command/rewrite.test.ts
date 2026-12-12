@@ -296,6 +296,7 @@ describe("command rewrite", () => {
     expect(rw("execute if block ~ ~ ~ oak_stairs[facing=west] run kill @s")).toMatchObject({ command: 'execute if block ~ ~ ~ minecraft:oak_stairs ["weirdo_direction"=1] run kill @s' });
     expect(rw("execute if block ~ ~ ~ oak_stairs[waterlogged=true] run kill @s")).toMatchObject({ status: "unsupported" });
     expect(rw("execute in minecraft:the_nether run kill @s")).toMatchObject({ command: "execute in nether run kill @s" });
+    expect(rw("execute in demo:room run kill @s")).toMatchObject({ status: "unsupported", issues: [{ message: "カスタムディメンション demo:room は BE にない" }] });
     expect(rw("give @a minecraft:red_wool 3")).toMatchObject({ command: "give @a minecraft:wool 3 14" });
     expect(rw("give @a minecraft:white_wool")).toMatchObject({ command: "give @a minecraft:wool" });
     expect(rw("give @a minecraft:red_concrete 2")).toMatchObject({ command: "give @a minecraft:red_concrete 2" });

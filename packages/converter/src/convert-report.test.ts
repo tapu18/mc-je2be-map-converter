@@ -25,6 +25,8 @@ const sources: [WarningArea, string[]][] = [
   ["chain", literals(source("./command-rewrite.ts"), /reason: "([^"]+)"/g)],
   ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。npm run setup:grammars で対象版を生成する",
     "unsupported entity NBT: writing entity NBT (data merge entity) is not supported", "unsupported runtime command: scoreboard: unsupported score form"]],
+  ["chain", ["unsupported dimension: demo:room"]],
+  ["command_block", ["カスタムディメンション demo:room は BE にない"]],
   ["command_block", literals(source("../../core/src/features/entity/rewrite.ts"), /unsupported\("([^"]+)"\)/g)],
   ["command_block", ["text_display", "item_display", "block_display"].flatMap(type => displayWarnings(`minecraft:${type}`))],
   ["command_block", ["DataVersion 不明 の文法がない。npm run setup:grammars で対象版を生成する", "BE にチームはない（team=）", "26.2 → 26.3: x"]],
@@ -420,4 +422,23 @@ describe("対処の区分と大量の警告の要約（#643）", () => {
     expect(md).not.toContain("brand new internal reason");
     expect(md).toContain("| 変換器の対応待ち | 要対応 | UNCLASSIFIED | 50 |");
   });
+});
+
+it("reports custom dimension folders and function lines that use them in JSON and Markdown (#656)", () => {
+  const report: ConvertReport = {...empty,
+    customDimensions: [{dimension: "fixture:room", regionFiles: 2, entityFiles: 1}],
+    datapacks: {...empty.datapacks, diagnostics: [
+      {pack: "p", path: "data/p/function/a.mcfunction:1", reason: lineRejectionReasons.dimension, command: "execute in fixture:room run say", error: "unsupported dimension: fixture:room"},
+      {pack: "p", path: "data/p/function/a.mcfunction:2", reason: "custom dimension condition never matches", command: "execute if dimension fixture:room run say", error: "fixture:room"},
+    ]},
+  };
+  const warnings = collectWarnings(report);
+  expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([
+    {code: "DP_CUSTOM_DIMENSION", severity: "action", area: "datapack", where: "p data/p/function/a.mcfunction:1", what: "execute in fixture:room run say"},
+    {code: "DP_CUSTOM_DIMENSION_CONDITION", severity: "caution", area: "datapack", where: "p data/p/function/a.mcfunction:2"},
+    {code: "WORLD_CUSTOM_DIMENSION", severity: "action", area: "dimension", where: "fixture:room", what: "地形の領域ファイル 2 個、エンティティの領域ファイル 1 個"},
+  ]);
+  const markdown = renderMarkdownReport(report, warnings, ctx);
+  for (const code of ["DP_CUSTOM_DIMENSION", "DP_CUSTOM_DIMENSION_CONDITION", "WORLD_CUSTOM_DIMENSION"]) expect(markdown).toContain(`| ${code} |`);
+  expect(markdown).toContain("要対応: ディメンション（1 件）");
 });

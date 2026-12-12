@@ -14,6 +14,7 @@ const parser = new CommandParser({type: "root", children: {
   execute: lit({
     run: {type: "literal"},
     as: lit({targets: step("minecraft:entity", {type: "entities", amount: "multiple"})}),
+    in: lit({dimension: step("minecraft:dimension")}),
     positioned: lit({over: lit({heightmap: step("minecraft:heightmap")})}),
     summon: lit({entity: step("minecraft:resource", {registry: "minecraft:entity_type"})}),
     if: lit({loaded: lit({pos: {...step("minecraft:block_pos"), executable: true}})}),
@@ -45,8 +46,13 @@ describe("runtimeLineRejection (#624)", () => {
     expect(runtimeLineRejection(ir("execute as @e[nbt={Inventory:[]}] run say"), functionHostProfile)).toMatchObject({kind: "selectorNbt"});
     expect(runtimeLineRejection(ir("return run data get entity @s Brain"), functionHostProfile)).toMatchObject({kind: "entityNbt"});
   });
+  it("rejects execute in a dimension BE does not have (#656)", () => {
+    for (const id of ["overworld", "minecraft:the_nether", "the_end"]) expect(runtimeLineRejection(ir(`execute in ${id} run say`), functionHostProfile), id).toBeUndefined();
+    expect(runtimeLineRejection(ir("return run execute as @a in demo:room run say"), functionHostProfile))
+      .toMatchObject({kind: "dimension", error: "unsupported dimension: demo:room", step: {kind: "in"}});
+  });
   it("agrees with the runtime's own preparation of the line", () => {
-    for (const source of ["execute positioned over world_surface run say", "execute as @e[nbt={Inventory:[]}] run say", "execute as @e run say"]) {
+    for (const source of ["execute in demo:room run say", "execute positioned over world_surface run say", "execute as @e[nbt={Inventory:[]}] run say", "execute as @e run say"]) {
       const state = new RuntimeState();
       state.host = profileHost(functionHostProfile);
       const prepared = prepareExecute(state, ir(source));

@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  chainHostProfile, profileHost, executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
+  chainHostProfile, profileHost, executeDimensionRejection, executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -202,7 +202,7 @@ export function compileRuntimeChain(
     for (const step of ir.context) {
       const items = (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "items";
       if (items) deferred = nbtDeferred = true;
-      const rejection = entityConditionRejection(step) ?? entityStorePathRejection(step) ?? (items ? itemConditionRejection(step.nodes, ctx.mappings) : undefined);
+      const rejection = executeDimensionRejection(step) ?? entityConditionRejection(step) ?? entityStorePathRejection(step) ?? (items ? itemConditionRejection(step.nodes, ctx.mappings) : undefined);
       if (rejection) return skip(rejection, own, stack);
     }
     for (const step of ir.context.filter(readsBlockCondition)) {
