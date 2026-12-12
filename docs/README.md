@@ -1,6 +1,7 @@
 # 文書の索引
 
 - [設計の正本](design.md)、[初期の検討履歴](design-notes.md)、[ランタイム構造](runtime-architecture.md)
+- 変換を使う: [変換だけに必要な準備](setup.md)
 - [実測結果の分類](findings.md)、[シナリオ](scenarios.md)、[PoC](poc.md)
 - [役割（所有者・PM・worker）](roles.md)、[開発の進め方](workflow.md)、[agent-runner](agent-runner.md)
 - コマンド: [検証と警告](command-validation.md)、[版別文法](command-versions.md)
