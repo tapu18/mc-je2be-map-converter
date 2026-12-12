@@ -442,3 +442,21 @@ it("reports custom dimension folders and function lines that use them in JSON an
   for (const code of ["DP_CUSTOM_DIMENSION", "DP_CUSTOM_DIMENSION_CONDITION", "WORLD_CUSTOM_DIMENSION"]) expect(markdown).toContain(`| ${code} |`);
   expect(markdown).toContain("要対応: ディメンション（1 件）");
 });
+
+it("reports bundled resource packs and generated structures in JSON and Markdown (#669)", () => {
+  const report: ConvertReport = {...empty,
+    resourcePacks: [{file: "resources.zip", bytes: 217435}],
+    generatedStructures: [{namespace: "demo", directory: "generated/demo/structures", files: ["hall.nbt", "room.nbt"]}],
+  };
+  const warnings = collectWarnings(report);
+  expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([
+    {code: "WORLD_RESOURCE_PACK", severity: "action", area: "world_file", where: "resources.zip", what: "同梱リソースパック（217435 バイト）"},
+    {code: "WORLD_GENERATED_STRUCTURES", severity: "action", area: "world_file", where: "generated/demo/structures/", what: "構造物ファイル（.nbt）2 個"},
+  ]);
+  for (const w of warnings) { expect(isJapanese(w.message)).toBe(true); expect(isJapanese(w.remedy)).toBe(true); }
+  const markdown = renderMarkdownReport(report, warnings, ctx);
+  for (const code of ["WORLD_RESOURCE_PACK", "WORLD_GENERATED_STRUCTURES"]) expect(markdown).toContain(`| ${code} |`);
+  expect(markdown).toContain("構造物ファイル（.nbt）2 個");
+  expect(markdown).toContain("ワールド同梱ファイル");
+  expect(markdown).not.toContain("UNCLASSIFIED");
+});

@@ -29,6 +29,10 @@ export const BEDROCK_DIMENSIONS = new Map([
   ["minecraft:overworld", "overworld"], ["minecraft:the_nether", "nether"], ["minecraft:the_end", "the_end"],
 ]);
 export interface CustomDimension { dimension: string; regionFiles: number; entityFiles: number }
+/** ワールドに同梱されたリソースパック。file はワールドからの相対パス */
+export interface WorldResourcePack { file: string; bytes: number }
+/** ストラクチャーブロックなどが保存した構造物。directory はワールドからの相対パス、files はその中の .nbt */
+export interface GeneratedStructures { namespace: string; directory: string; files: string[] }
 export interface ChunkPosition { x: number; z: number }
 
 const CHUNK_TICKETS = ["data", "minecraft", "chunk_tickets.dat"];
@@ -86,6 +90,29 @@ export class JavaWorld {
       const entry = found.get(dimension) ?? {dimension, regionFiles: 0, entityFiles: 0};
       entry[folder === "region" ? "regionFiles" : "entityFiles"] = readdirSync(join(root, path)).filter(file => REGION_NAME.test(file)).length;
       found.set(dimension, entry);
+    }
+    return [...found.values()];
+  }
+
+  /** 同梱リソースパック。26.x の配布ワールドには resourcepacks/ の中に置くものがある（#669） */
+  resourcePacks(): WorldResourcePack[] {
+    return ["resources.zip", "resourcepacks/resources.zip"].flatMap(file => {
+      const stat = statSync(join(this.dir, file), {throwIfNoEntry: false});
+      return stat?.isFile() ? [{file, bytes: stat.size}] : [];
+    });
+  }
+
+  /** generated/<名前空間>/ の構造物。フォルダ名は structures と、26.x の配布ワールドにある structure の両方を見る（#669） */
+  generatedStructures(): GeneratedStructures[] {
+    const root = join(this.dir, "generated");
+    const found = new Map<string, GeneratedStructures>();
+    if (existsSync(root)) for (const path of globSync("*/{structures,structure}/**/*.nbt", {cwd: root}).sort()) {
+      if (!statSync(join(root, path)).isFile()) continue;
+      const [namespace, folder, ...name] = path.split(sep) as [string, string, ...string[]];
+      const directory = `generated/${namespace}/${folder}`;
+      const entry = found.get(directory) ?? {namespace, directory, files: []};
+      entry.files.push(name.join("/"));
+      found.set(directory, entry);
     }
     return [...found.values()];
   }

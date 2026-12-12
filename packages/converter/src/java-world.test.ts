@@ -105,3 +105,27 @@ it("lists dimensions Bedrock does not have, with their region file counts (#656)
     ]);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
+
+it("lists bundled resource packs and generated structures in the old and 26.x locations (#669)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-world-files-"));
+  try {
+    const put = (file: string, text = "") => { mkdirSync(dirname(join(dir, file)), {recursive: true}); writeFileSync(join(dir, file), text); };
+    put("level.dat");
+    // 名前が同じだけのもの、構造物でないもの、データパックの中（DP_OMITTED で報告済み）は数えない。
+    mkdirSync(join(dir, "resources.zip"));
+    for (const file of ["resourcepacks/other.zip", "generated/demo/structures/note.txt", "generated/demo/other/a.nbt", "datapacks/p/data/demo/structure/a.nbt"]) put(file);
+    mkdirSync(join(dir, "generated/demo/structures/folder.nbt"));
+    expect(new JavaWorld(dir).resourcePacks()).toEqual([]);
+    expect(new JavaWorld(dir).generatedStructures()).toEqual([]);
+
+    rmSync(join(dir, "resources.zip"), {recursive: true});
+    put("resources.zip", "abc");
+    put("resourcepacks/resources.zip", "abcd");
+    for (const file of ["demo/structures/room.nbt", "demo/structures/nested/hall.nbt", "minecraft/structure/gate.nbt"]) put(`generated/${file}`);
+    expect(new JavaWorld(dir).resourcePacks()).toEqual([{file: "resources.zip", bytes: 3}, {file: "resourcepacks/resources.zip", bytes: 4}]);
+    expect(new JavaWorld(dir).generatedStructures()).toEqual([
+      {namespace: "demo", directory: "generated/demo/structures", files: ["nested/hall.nbt", "room.nbt"]},
+      {namespace: "minecraft", directory: "generated/minecraft/structure", files: ["gate.nbt"]},
+    ]);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});

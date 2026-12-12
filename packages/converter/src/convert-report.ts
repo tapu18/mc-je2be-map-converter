@@ -9,7 +9,7 @@ import type { initialEntityKeys } from "@je2be/core";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
 export type WarningSeverity = "action" | "caution" | "info";
-export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule" | "world_setting" | "forceload" | "dimension";
+export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule" | "world_setting" | "forceload" | "dimension" | "world_file";
 
 export interface ReportWarning {
   /** 安定した警告コード。分類できない理由は UNCLASSIFIED（試験で落とす） */
@@ -83,7 +83,7 @@ const initialStateRules: Rule[] = [
 const RULES: Record<WarningArea, Rule[]> = {
   game_rule: [], // ゲームルールの問題には変換時にコードを付ける。
   world_setting: [],
-  dimension: [], // コードは警告を作るときに付ける。
+  dimension: [], world_file: [], // コードは警告を作るときに付ける。
   command_block: [
     { code: "CMD_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、コマンドを書き換えていない" },
     versionUpgrade,
@@ -377,6 +377,19 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       remedy: CUSTOM_DIMENSION_REMEDY,
     });
   }
+  for (const { file, bytes } of report.resourcePacks ?? []) {
+    add("world_file", "action", file, "", `同梱リソースパック（${bytes} バイト）`, {
+      code: "WORLD_RESOURCE_PACK",
+      message: "ワールドに同梱された Java のリソースパックは BE ワールドに入れていない。独自のテクスチャ・モデル・フォント・音などは BE では表示・再生されない",
+    });
+  }
+  for (const { directory, files } of report.generatedStructures ?? []) {
+    add("world_file", "action", `${directory}/`, "", `構造物ファイル（.nbt）${files.length} 個`, {
+      code: "WORLD_GENERATED_STRUCTURES",
+      message: "ワールドに保存された構造物ファイルは BE ワールドに入れていない。ストラクチャーブロックや place template で読み込む仕掛けは、BE では構造物を置けない",
+      remedy: "仕掛けで使う構造物は、Java 側であらかじめワールドに設置しておき、読み込みの代わりに clone で複製する。使っていないファイルなら対処は不要",
+    });
+  }
   for (const {dimension, count, min, max, reason} of report.savedForceload?.omitted ?? []) {
     const where = `${dimension} のチャンク範囲 (${min.x}, ${min.z})〜(${max.x}, ${max.z})`;
     add("forceload", "action", where, reason, `保存済み forceload ${count} チャンク`);
@@ -448,7 +461,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
 const SEVERITY: Record<WarningSeverity, string> = { action: "要対応", caution: "注意", info: "情報" };
 const AREA: Record<WarningArea, string> = {
   command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板", game_rule: "初期ゲームルール",
-  world_setting: "初期ワールド設定", forceload: "保存済み forceload", dimension: "ディメンション",
+  world_setting: "初期ワールド設定", forceload: "保存済み forceload", dimension: "ディメンション", world_file: "ワールド同梱ファイル",
 };
 
 /** Markdown の表のセルに入れる。入力由来の文字列はコードとして出し、表を壊す文字を逃がす。 */
