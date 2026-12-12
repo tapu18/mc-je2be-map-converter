@@ -87,7 +87,7 @@ npm run coverage:corpus -- /tmp/commands.jsonl --breakdown=20                   
 `--breakdown[=N]` を付けると、既定の出力の後に、扱えない行の理由ごとの行数・作品数と、次の3つの軸の上位 N 形を出す。
 傘の理由（`execute`・`native`・`blockNbt`・`item` など）や受け持ちなしの理由の中で、どの形が多いかを確かめるために使う。
 
-- 拒否箇所：失敗した execute ステップ、または末尾命令の全体の形。ランタイムの行の拒否種別（`executeStep`・`executeTarget`・`entityStore` など、
+- 拒否箇所：失敗した execute ステップ、または末尾命令の全体の形。ランタイムの行の拒否種別（`executeStep`・`blockTag`・`executeTarget`・`entityStore` など、
   `LineRejection` の固定語彙）があれば前置する。拒否種別だけで箇所を持たない行は種別だけを出す。
 - 末尾命令：`run` の先の命令名と、続くリテラル（例：`scoreboard players set`）。
 - 修飾子：execute の各サブコマンド名と、続くリテラル（例：`if score`・`store result score`）。1行に同じ形が複数あっても1回と数える。

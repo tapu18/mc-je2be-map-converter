@@ -19,6 +19,8 @@ export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
   entityStore: "entity NBT unsupported",
   entityNbt: "entity NBT unsupported",
   itemCondition: "item condition unsupported",
+  selectorArgument: "selector argument unsupported",
+  blockTag: "block tag condition unsupported",
   executeStep: "execute step unsupported",
   runtimeCommand: "runtime command unsupported",
 };
