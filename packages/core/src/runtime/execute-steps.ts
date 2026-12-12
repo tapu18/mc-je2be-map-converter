@@ -2,7 +2,7 @@ import { countItems, itemConditionRejection } from "../features/item/command.ts"
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
-  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, scoreHolder, selectEntities,
+  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, inRange, resolvePosition, scoreHolder, selectEntities, selectRuntimeEntities,
   type ExecutionContext, type ExecutionHost, type Heightmap, type Position, type Rotation, type RuntimeEntity,
 } from "./context.ts";
 import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions } from "./world.ts";
@@ -76,7 +76,7 @@ function select(node: ParsedNode | undefined, transform: (context: ExecutionCont
   // `@s` keeps the single branch it is given; every other selection charges one branch per selected entity (#681).
   const fansOut = target.kind !== "selector" || target.selector.variable !== "s";
   return function* (state, branch) {
-    const entities = selectEntities(state.host, branch.context, target, state.scores, state.advancements, false, state.predicates);
+    const entities = selectRuntimeEntities(state, branch.context, target);
     if (!Array.isArray(entities)) return entities;
     const branches: ExecuteBranch[] = [];
     for (const entity of entities) {
@@ -105,7 +105,7 @@ function scoreHolders(value: ArgumentValue, state: RuntimeState, context: Execut
   if (value.kind === "name") return [value.value];
   const target = entityTarget(value);
   if (!target || !state.host) return {success: false, error: "unsupported entity selection"};
-  const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
+  const entities = selectRuntimeEntities(state, context, target);
   return Array.isArray(entities) ? entities.map(scoreHolder) : entities;
 }
 function scoreHolderArgument(value: ArgumentValue | undefined, single = false): value is ArgumentValue {
@@ -146,7 +146,7 @@ const conditions = new Map<string, Compile>([
       const entityPath = path.value.path;
       if (!target || entityConditionRejection(step)) return;
       return condition(step, function* (state, context) {
-        const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
+        const entities = selectRuntimeEntities(state, context, target);
         if (!Array.isArray(entities)) return entities;
         if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
         const matches = matchVirtualEntityPath(state.host, entities[0]!, entityPath, textFormat);
@@ -207,7 +207,7 @@ const conditions = new Map<string, Compile>([
     const target = entityTarget(step.nodes[1]?.value);
     if (!host || !target) return;
     return condition(step, function* (state, context) {
-      const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
+      const entities = selectRuntimeEntities(state, context, target);
       if (!Array.isArray(entities)) return entities;
       return entities.length || false;
     }, true);
@@ -343,7 +343,7 @@ const stores = new Map<string, Compile>([
     const store = numericStore(step);
     if (!target || !store) return;
     return function* (state, branch) {
-      const entities = selectEntities(host, branch.context, target, state.scores, state.advancements, false, state.predicates);
+      const entities = selectEntities(host, branch.context, target, state.scores, state.advancements, false, state.predicates, state.entityTypeTags);
       if (!Array.isArray(entities)) return entities;
       if (entities.length !== 1) return {success: false, error: entities.length ? "only one entity is allowed" : "no entity was found"};
       const id = entities[0]!.id;

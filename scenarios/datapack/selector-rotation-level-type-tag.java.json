@@ -1,0 +1,26 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "selection": {
+        "#level_below": 0,
+        "#yaw_wrap_boundary": 1,
+        "#yaw_wrap_outside": 0,
+        "#pitch_zero_upper": 1,
+        "#empty": 0,
+        "#level_excludes_nonplayers": 0,
+        "#yaw_exact": 1,
+        "#yaw_wrap_inside": 1,
+        "#nested": 2,
+        "#level_above": 1,
+        "#absent": 0,
+        "#pitch_positive_excluded": 0,
+        "#absent_negated": 3,
+        "#pitch_negative_excluded": 0,
+        "#negated": 1,
+        "#level_boundary": 1,
+        "#vanilla": 1
+      }
+    }
+  }
+}

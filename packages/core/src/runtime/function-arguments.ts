@@ -1,7 +1,7 @@
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import type { RuntimeState } from "./command.ts";
-import { entityTarget, selectEntities, type ExecutionContext } from "./context.ts";
+import { entityTarget, selectRuntimeEntities, type ExecutionContext } from "./context.ts";
 import { getNbtPath } from "./nbt-path.ts";
 import { matchVirtualEntityPath, unsupportedEntityPath } from "../features/entity_nbt/virtual.ts";
 import { irTextFormat } from "../command/ir-codec.ts";
@@ -25,7 +25,7 @@ function entityValues(ir: CommandIR, state: RuntimeState, node: ParsedNode, path
   const reason = functionEntityArgumentRejection(ir);
   if (reason) return {error: reason};
   const nbtPath = path?.value?.kind === "nbtPath" ? path.value.path : undefined;
-  const entities = selectEntities(state.host, context, target, state.scores, state.advancements, false, state.predicates);
+  const entities = selectRuntimeEntities(state, context, target);
   if (!Array.isArray(entities)) return {error: entities.error};
   if (!entities.length) return {error: "no entity was found"};
   if (entities.length > 1) return {error: "only one entity is allowed"};

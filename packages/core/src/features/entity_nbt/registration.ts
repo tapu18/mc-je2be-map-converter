@@ -1,7 +1,7 @@
 import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
-import { entityTarget, selectEntities, type ExecutionContext, type RuntimeEntity } from "../../runtime/context.ts";
+import { entityTarget, selectRuntimeEntities, type ExecutionContext, type RuntimeEntity } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { dataGetResult, executeStorageCommand } from "../storage/runtime.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
@@ -15,7 +15,7 @@ const fail = (error: string): ExecutionResult => ({success: false, error});
 type Selection = {entity: RuntimeEntity} | Extract<ExecutionResult, {success: false}>;
 
 function selectOne(state: RuntimeState, context: ExecutionContext, node: ParsedNode): Selection {
-  const entities = selectEntities(state.host, context, entityTarget(node.value)!, state.scores, state.advancements, false, state.predicates);
+  const entities = selectRuntimeEntities(state, context, entityTarget(node.value)!);
   if (!Array.isArray(entities)) return entities;
   if (!entities.length) return {success: false, error: "no entity was found"};
   if (entities.length > 1) return {success: false, error: "only one entity is allowed"};

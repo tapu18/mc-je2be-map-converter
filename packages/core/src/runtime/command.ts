@@ -23,6 +23,7 @@ import { irGrammarVersion, irTextFormat, setIrTextFormat } from "../command/ir-c
 import type { TextFormat } from "../command/arguments.ts";
 import { expandMacro } from "../command/macro-arguments.ts";
 import { readFunctionArguments } from "./function-arguments.ts";
+import type { EntityTypeTags } from "./datapacks.ts";
 
 export type { ExecutionContext, FunctionLine } from "./context.ts";
 export { defaultExecutionContext } from "./context.ts";
@@ -69,6 +70,7 @@ export class RuntimeState {
   readonly predicates = new PredicateState();
   readonly functions = new FunctionTable();
   readonly functionTags = new Map<string, string[]>();
+  entityTypeTags: EntityTypeTags | undefined;
   /** Compiled execute modifiers of executed lines (#648). Not saved. */
   readonly preparedLines: PreparedLines = new WeakMap();
   host: ExecutionHost | undefined;

@@ -15,7 +15,6 @@ export const runtimeReasons = {
   grammar: ["文法なし・版の候補で不一致", 0, 0],
   syntax: ["構文不受理", 0, 0], normalization: ["旧版の意味の正規化が未対応", 0, 0],
   macro: ["マクロの具体値がなく判定できない", 0, "判定対象外（静的に具体値なし。実行時に具体化した行で判定）"],
-  selectorOther: ["中核セレクタの回転・level・type タグ", 2, 581],
   selector: ["その他の中核セレクタ", 0, 0],
   entityNbt: ["エンティティ NBT の未対応の投影・操作", 2, 492],
   blockArguments: ["function with block のホスト読み出しなし", 0, 0],
@@ -87,8 +86,7 @@ function selectorReason(ir: CommandIR, terminal: boolean): {reason: RuntimeReaso
     ...(terminal && ir.command ? [{nodes: ir.command.nodes, at: () => commandForm(ir.command!)}] : [])];
   for (const site of sites) for (const {value} of site.nodes) {
     if (value?.kind !== "selector" || entityTarget(value)) continue;
-    const other = value.selector.arguments.some(a => ["x_rotation", "y_rotation", "level"].includes(a.key) || a.key === "type" && a.value.kind === "resource" && a.value.tag);
-    return {reason: other ? "selectorOther" : "selector", at: site.at()};
+    return {reason: "selector", at: site.at()};
   }
 }
 export function runtimeCommandCoverage(source: string, ctx?: RewriteContext, profile: HostProfile = functionHostProfile): RuntimeVerdict {
