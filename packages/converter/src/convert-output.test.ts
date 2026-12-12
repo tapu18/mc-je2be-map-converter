@@ -7,12 +7,16 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { checkedOutputPaths, convertOutput, packageMcworld } from "./convert-output.ts";
-import { convertWorld } from "./convert.ts";
+import { convertWorld, RUNTIME_HOST_BUNDLE } from "./convert.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { copyWorldTree } from "./world-copy.ts";
 
 // 変換の本体（Chunker）は動かさず、convertOutput が渡す作業コピーと回数だけを見る（#626）。
-vi.mock("./convert.ts", () => ({ convertWorld: vi.fn(() => { throw new Error("convertWorld stub"); }) }));
+vi.mock("./convert.ts", async (original) => ({
+  ...await original<typeof import("./convert.ts")>(),
+  convertWorld: vi.fn(() => { throw new Error("convertWorld stub"); }),
+}));
+vi.mock("node:fs", { spy: true });
 vi.mock("./world-copy.ts", async (original) => {
   const actual = await original<typeof import("./world-copy.ts")>();
   return { ...actual, copyWorldTree: vi.fn(actual.copyWorldTree) };
@@ -79,6 +83,22 @@ const assets = (dir: string): Record<string, string> => {
   writeFileSync(join(asset, "mappings.json"), JSON.stringify({ source: GEYSER_SOURCE }));
   return { java: join(asset, "java"), chunker: join(asset, "chunker.jar"), commands: join(asset, "commands.json"), blocks: join(asset, "blocks.json"), mappings: join(asset, "mappings.json") };
 };
+
+it("reports the build command for a missing runtime bundle before staging or running Chunker", async () => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat());
+  const flags = assets(dir);
+  const before = readdirSync(dir).sort();
+  const { existsSync: actualExistsSync } = await vi.importActual<typeof import("node:fs")>("node:fs");
+
+  vi.mocked(existsSync).withImplementation(path => path !== RUNTIME_HOST_BUNDLE && actualExistsSync(path), () => {
+    expect(() => convertOutput(world, join(dir, "converted.mcworld"), flags))
+      .toThrow(/pack\/scripts\/main\.js.*npm run build:runtime-host/);
+  });
+  expect(convertWorld).not.toHaveBeenCalled();
+  expect(copyWorldTree).not.toHaveBeenCalled();
+  expect(readdirSync(dir).sort()).toEqual(before);
+});
 
 const links: [string, (dir: string, world: string) => void][] = [
   ["直下のファイル", (dir, world) => symlinkSync(join(dir, "outside.txt"), join(world, "linked.txt"))],
