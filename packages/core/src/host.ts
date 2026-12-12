@@ -7,7 +7,7 @@ export { deserializeCommandIR, deserializeStorage, serializeStorage } from "./co
 export type { CommandIR } from "./command/parser.ts";
 export { rewriteRuntimeNative } from "./command/runtime-native.ts";
 export type { RuntimeBlockTable } from "./command/runtime-native.ts";
-export { advancementGrants } from "./features/advancement/triggers.ts";
+export { advancementGrants, isConsumableItem } from "./features/advancement/triggers.ts";
 export type { AdvancementEvent, TriggerItem } from "./features/advancement/triggers.ts";
 export { isDisplayField, isDisplayType } from "./features/entity/display-schema.ts";
 export { displayModel, displayModelProperty } from "./features/entity/display-model.ts";

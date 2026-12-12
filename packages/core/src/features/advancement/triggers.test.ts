@@ -11,11 +11,22 @@ it("rejects unknown conditions without losing manual criteria and reports unsupp
   for (const conditions of [{item: {components: {}}}, {player: {equipment: {}}}, {unknown: true}]) {
     expect(readAdvancementTrigger({trigger: "using_item", conditions})).toHaveProperty("reason");
   }
-  expect(readAdvancementTrigger({trigger: "consume_item"})).toHaveProperty("reason");
   expect(readAdvancementTrigger({trigger: "inventory_changed", conditions: {slots: {empty: 34}}}, undefined, "1.20.6")).toHaveProperty("reason");
   const d = readAdvancementDefinition({criteria: {a: {trigger: "minecraft:unknown"}, b: {trigger: "impossible"}}})!;
   expect(d.criteria).toEqual(["a", "b"]);
   expect(d.triggers!.a).toHaveProperty("reason");
+});
+it("accepts wildcard consumption and supported IDs while reporting unsupported consumption", () => {
+  const read = (conditions?: object) => readAdvancementTrigger({trigger: "consume_item", conditions});
+  expect(read()).toEqual({trigger: "consume_item"});
+  expect(read({item: {count: 2}})).toEqual({trigger: "consume_item", item: {count: 2}});
+  expect(read({item: {items: ["bread", "honey_bottle"]}})).toMatchObject({
+    item: {items: ["minecraft:bread", "minecraft:honey_bottle"]},
+  });
+  for (const items of ["stick", "crossbow", "custom:food", ["apple", "stick"]]) {
+    expect(read({item: {items}})).toHaveProperty("reason", expect.stringContaining("no supported Bedrock consumption event"));
+  }
+  expect(read({item: {items: "bread", components: {}}})).toEqual({reason: "unsupported field components"});
 });
 it("maps exact item IDs and rejects tags, data variants and collapsed mappings", () => {
   const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [

@@ -1,6 +1,6 @@
 import { recordInteraction } from "./interaction.ts";
 import { system, world, EquipmentSlot, type Entity, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
-import { advancementGrants, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
+import { advancementGrants, isConsumableItem, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 
 function entity(e: Entity): RuntimeEntity {
@@ -54,7 +54,10 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
   world.afterEvents.entityDie.subscribe(e => { using.delete(e.deadEntity.id); });
   world.afterEvents.itemCompleteUse.subscribe(e => {
     using.delete(e.source.id);
-    if (e.itemStack.typeId === "minecraft:apple") safe(r => dispatchAdvancement(r, {trigger: "consume_item", player: entity(e.source), item: item(e.itemStack)!}));
+    // itemCompleteUse also fires for charging items such as crossbows.
+    if (isConsumableItem(e.itemStack.typeId)) {
+      safe(r => dispatchAdvancement(r, {trigger: "consume_item", player: entity(e.source), item: item(e.itemStack)!}));
+    }
   });
   world.afterEvents.playerInteractWithEntity.subscribe(e => safe(r => dispatchEntityInteraction(r, e.player, e.target, e.beforeItemStack)));
   world.afterEvents.entityHurt.subscribe(e => {

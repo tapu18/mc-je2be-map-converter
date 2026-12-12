@@ -18,6 +18,21 @@ export interface AdvancementEvent {
   inventory?: readonly (TriggerItem | undefined)[];
   entity?: RuntimeEntity;
 }
+// Native consumables with a matching Bedrock completion event. Shared by conversion and the host.
+const consumableItems = new Set([
+  "apple", "baked_potato", "beef", "beetroot", "beetroot_soup", "bread", "carrot", "chicken",
+  "chorus_fruit", "cod", "cooked_beef", "cooked_chicken", "cooked_cod", "cooked_mutton",
+  "cooked_porkchop", "cooked_rabbit", "cooked_salmon", "cookie", "dried_kelp",
+  "enchanted_golden_apple", "glow_berries", "golden_apple", "golden_carrot", "honey_bottle",
+  "melon_slice", "milk_bucket", "mushroom_stew", "mutton", "ominous_bottle", "poisonous_potato",
+  "porkchop", "potato", "potion", "pufferfish", "pumpkin_pie", "rabbit", "rabbit_stew",
+  "rotten_flesh", "salmon", "spider_eye", "suspicious_stew", "sweet_berries", "tropical_fish",
+].map(id => "minecraft:" + id));
+
+export function isConsumableItem(id: string): boolean {
+  return consumableItems.has(id);
+}
+
 const object = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== "object" || Array.isArray(v)) throw Error("expected object");
   return v as Record<string, unknown>;
@@ -96,9 +111,9 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
       if (slots.empty !== undefined && sourceVersion !== "26.3") throw Error("empty slot count is only measured for Java 26.3");
       result.slots = Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, bounds(v)]));
     }
-    // Only the apple completion path has been measured as consumption (#411).
-    if (trigger === "consume_item" && (!result.item?.items?.length || result.item.items.some(id => id !== "minecraft:apple"))) {
-      throw Error("consume_item currently requires explicit apple items");
+    if (trigger === "consume_item") {
+      const unsupported = result.item?.items?.filter(id => !isConsumableItem(id));
+      if (unsupported?.length) throw Error(`consume_item has no supported Bedrock consumption event for ${unsupported.join(", ")}`);
     }
     return result;
   } catch (e) { return {reason: e instanceof Error ? e.message : String(e)}; }
