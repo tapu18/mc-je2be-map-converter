@@ -48,9 +48,13 @@ function location(v: unknown, mappings?: MappingLookup): Location {
   }
   return result;
 }
+/** Name the condition a rejected field belongs to. */
+function within<T>(part: string, read: () => T): T {
+  try { return read(); } catch (e) { throw Error(`${part}: ${e instanceof Error ? e.message : String(e)}`); }
+}
 function effects(v: unknown): NonNullable<Properties["effects"]> {
   const entries = Object.entries(object(v));
-  if (!entries.length) throw Error("unsupported empty effects");
+  if (!entries.length) throw Error("unsupported empty condition");
   return Object.fromEntries(entries.map(([key, raw]) => {
     const effect = resourceId(key);
     // Bedrock never has the other effects, so a false result would hide the missing one.
@@ -79,6 +83,8 @@ function scoreRange(v: unknown): ScoreRange {
   const o = object(v); keys(o, ["min", "max"], "score range field");
   return {...(o.min === undefined ? {} : {min: scoreLimit(o.min)}), ...(o.max === undefined ? {} : {max: scoreLimit(o.max)})};
 }
+/** Loot conditions the runtime evaluates as predicates; `reference` left the Java registry in 26.3. The compatibility ledger reads this list. */
+export const runtimeConditions = ["all_of", "any_of", "inverted", "reference", "random_chance", "location_check", "entity_scores", "entity_properties"] as const;
 /** Compile only measured projections; unsupported leaves remain failures even under inversion. */
 export function readPredicate(raw: unknown, mappings?: MappingLookup, sourceVersion = "26.3"): Predicate {
   try {
@@ -86,29 +92,31 @@ export function readPredicate(raw: unknown, mappings?: MappingLookup, sourceVers
     if (Array.isArray(raw)) return {kind: "all", terms: raw.map(v => readPredicate(v, mappings, sourceVersion))};
     const o = object(raw), condition = resourceId(o.condition ?? o.type);
     const check = (...fields: string[]) => keys(o, ["condition", "type", ...fields]);
-    switch (condition) {
-      case "minecraft:all_of": case "minecraft:any_of":
+    const name = runtimeConditions.find(name => condition === `minecraft:${name}`);
+    switch (name) {
+      case "all_of": case "any_of":
         check("terms");
         if (o.terms === undefined) throw Error("expected terms");
         const terms = Array.isArray(o.terms) ? o.terms : [o.terms];
-        return {kind: condition === "minecraft:all_of" ? "all" : "any", terms: terms.map(v => readPredicate(v, mappings, sourceVersion))};
-      case "minecraft:inverted": check("term"); return {kind: "not", term: readPredicate(o.term, mappings, sourceVersion)};
-      case "minecraft:reference": check("name"); return {kind: "reference", name: resourceId(o.name)};
-      case "minecraft:random_chance": {
+        return {kind: name === "all_of" ? "all" : "any", terms: terms.map(v => readPredicate(v, mappings, sourceVersion))};
+      case "inverted": check("term"); return {kind: "not", term: readPredicate(o.term, mappings, sourceVersion)};
+      case "reference": check("name"); return {kind: "reference", name: resourceId(o.name)};
+      case "random_chance": {
         check("chance"); const chance = number(o.chance);
         if (chance < 0 || chance > 1) throw Error("chance outside [0, 1]");
         return {kind: "random", chance};
       }
-      case "minecraft:location_check": {
+      case "location_check": {
         check("predicate", "offsetX", "offsetY", "offsetZ");
         const offset = [o.offsetX ?? 0, o.offsetY ?? 0, o.offsetZ ?? 0].map(number) as Position;
         if (!offset.every(Number.isInteger)) throw Error("noninteger location offset");
         return {kind: "location", location: location(o.predicate ?? {}, mappings), offset};
       }
-      case "minecraft:entity_scores":
+      case "entity_scores":
         check("entity", "scores"); if (o.entity !== "this") throw Error("unsupported entity target");
-        return {kind: "scores", scores: Object.fromEntries(Object.entries(object(o.scores)).map(([objective, range]) => [objective, scoreRange(range)]))};
-      case "minecraft:entity_properties": {
+        return {kind: "scores", scores: within("entity_scores", () =>
+          Object.fromEntries(Object.entries(object(o.scores)).map(([objective, range]) => [objective, scoreRange(range)])))};
+      case "entity_properties": {
         check("entity", "predicate"); if (o.entity !== "this") throw Error("unsupported entity target");
         const source = object(o.predicate ?? {});
         const aliases: Record<string, string> = {"minecraft:entity_type": "type", "minecraft:distance": "distance", "minecraft:location": "location", "minecraft:flags": "flags", "minecraft:nbt": "nbt",
@@ -124,8 +132,8 @@ export function readPredicate(raw: unknown, mappings?: MappingLookup, sourceVers
           if (Object.values(flags).some(v => typeof v !== "boolean")) throw Error("expected boolean flags");
           properties.flags = flags as Record<string, boolean>;
         }
-        if (e.equipment !== undefined) properties.equipment = readEquipmentTest(e.equipment, mappings, isEarlierJavaRelease(sourceVersion, "1.20.5"));
-        if (e.effects !== undefined) properties.effects = effects(e.effects);
+        if (e.equipment !== undefined) properties.equipment = within("equipment", () => readEquipmentTest(e.equipment, mappings, isEarlierJavaRelease(sourceVersion, "1.20.5")));
+        if (e.effects !== undefined) properties.effects = within("effects", () => effects(e.effects));
         if (e.nbt !== undefined) {
           if (typeof e.nbt !== "string") throw Error("expected SNBT");
           const parsed = parseSnbt(e.nbt);
@@ -136,7 +144,7 @@ export function readPredicate(raw: unknown, mappings?: MappingLookup, sourceVers
         }
         return {kind: "entity", properties};
       }
-      default: throw Error(`unsupported condition ${condition}`);
+      case undefined: throw Error(`unsupported condition ${condition}`);
     }
   } catch (e) { return {kind: "unsupported", reason: e instanceof Error ? e.message : String(e)}; }
 }

@@ -27,6 +27,8 @@
 - `evidence` に確度 `measured`（実測）、`estimated`（推定）、`unconfirmed`（未確認）、出典と確認範囲を持つ。実測は記録された Java・BDS・必要な対応表の版に限定する。
 - `frequency` は `lines`（コマンド行）、`definitions`（JSON定義ファイル）、`maps`（その項目を使う上位ZIPの本数）。未計数の欄は `null`、計数対象内で未検出なら `0`。コーパスを渡さなければ `frequency` 全体が `null`。
 
+`loot_condition` と `advancement_trigger` の行は、中核が評価する一覧（`runtimeConditions`・`runtimeTriggers`）から `runtime` を付ける（#582、[`tools/compatibility-conditions.ts`](../tools/compatibility-conditions.ts)）。根拠は、その条件を使うシナリオ・テストを読んで決め、見つからなければ生成が失敗する。行の中で評価できない項目は `loss` に書く。`method: uninvestigated` の行は、ランタイムが評価しない。条件の行は predicate ファイルと進捗の評価を指し、ルートテーブルの中の条件は含まない（#894）。
+
 コマンド形の初期判定は未調査。生成器は引数の代表値で試験入力を作り、同じ実行可能節にパースされ、既存書き換え器が出力したときに方式を付ける。警告があれば近似、出力の文字列が変われば書き換え、他はネイティブ候補。
 確度は未確認。値の組み合わせ、連鎖、実行成功の検証は #112 で追跡する。
 対応表付きの音・粒子は近似扱い。BDS で成功件数 1 が返ったという実測には架空 ID も含まれるため、各 ID の再生・描画は引き続き未確認。

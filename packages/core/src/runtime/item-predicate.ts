@@ -91,7 +91,7 @@ function legacyItemNbt(v: unknown): Pick<ItemTest, "model" | "dataSubset"> {
 }
 
 function readItemTest(raw: unknown, mappings?: MappingLookup, legacy = false): ItemTest {
-  const o = object(raw); keys(o, ["items", "count", ...(legacy ? ["nbt"] : ["components", "predicates"])], "equipment item field");
+  const o = object(raw); keys(o, ["items", "count", ...(legacy ? ["nbt"] : ["components", "predicates"])], "item field");
   const test: ItemTest = {};
   if (o.nbt !== undefined) Object.assign(test, legacyItemNbt(o.nbt));
   if (o.items !== undefined) {
@@ -102,14 +102,14 @@ function readItemTest(raw: unknown, mappings?: MappingLookup, legacy = false): I
   if (o.components !== undefined) component(o.components, (name, value) => {
     if (name === customModelData) test.model = modelData(value);
     else if (name === customData) { dataNbt(value); test.data = value; }
-    else throw Error(`unsupported equipment component ${name}`);
+    else throw Error(`unsupported component ${name}`);
   });
   if (o.predicates !== undefined) component(o.predicates, (name, value) => {
     if (name === customData) { dataNbt(value); test.dataSubset = value; }
     else if (name === damage) {
       const range = object(value); keys(range, ["damage"], "damage predicate field");
       test.damage = range.damage === undefined ? {} : bounds(range.damage);
-    } else throw Error(`unsupported equipment component predicate ${name}`);
+    } else throw Error(`unsupported component predicate ${name}`);
   });
   return test;
 }
@@ -117,8 +117,8 @@ function readItemTest(raw: unknown, mappings?: MappingLookup, legacy = false): I
 export type EquipmentTest = Partial<Record<EquipmentSlotName, ItemTest>>;
 /** `legacy`: the definition is for Java 1.20.4 or earlier, whose items have `nbt` instead of components. */
 export function readEquipmentTest(raw: unknown, mappings?: MappingLookup, legacy = false): EquipmentTest {
-  const o = object(raw); keys(o, [...equipmentSlots], "equipment slot");
-  if (!Object.keys(o).length) throw Error("unsupported empty equipment");
+  const o = object(raw); keys(o, [...equipmentSlots], "slot");
+  if (!Object.keys(o).length) throw Error("unsupported empty condition");
   return Object.fromEntries(Object.entries(o).map(([slot, item]) => [slot, readItemTest(item, mappings, legacy)]));
 }
 
