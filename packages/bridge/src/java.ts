@@ -35,6 +35,19 @@ function playerName(name: string): string {
   return name;
 }
 
+/** チャンクの実際の読み込みを待つ。forceload の成功応答は読み込み完了を示さない。 */
+export async function waitForJavaChunk(java: Pick<Rcon, "exec">, dimension: string, pos: Vec3): Promise<void> {
+  const command = `execute in ${dimension} if loaded ${pos.join(" ")}`;
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const response = (await java.exec(command)).trim();
+    if (response === "Test passed") return;
+    if (response !== "Test failed") throw new Error(`Java chunk load check failed: ${command}: ${response}`);
+    if (Date.now() >= deadline) throw new Error(`Timed out waiting for Java chunk: ${command}: ${response}`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
 export class JavaServer {
   private readonly proc: ServerProcess;
   private readonly rcon: Rcon;
@@ -129,11 +142,7 @@ export class JavaServer {
       // プレイヤーがいないとチャンクが読み込まれないため、BDS側のticking areaと同じ範囲を常時読み込む
       const [x0, z0, x1, z1] = opts.forceload ?? [0, 0, 63, 63];
       await rcon.exec(`forceload add ${x0} ${z0} ${x1} ${z1}`);
-      const deadline = Date.now() + 60_000;
-      while (!/Test passed/.test(await rcon.exec(`execute if loaded ${x0} 0 ${z0}`))) {
-        if (Date.now() > deadline) throw new Error("forceloaded chunks did not load");
-        await new Promise((r) => setTimeout(r, 250));
-      }
+      await waitForJavaChunk(rcon, "minecraft:overworld", [x0, 0, z0]);
       return { proc, rcon };
     } catch (e) {
       proc.kill();

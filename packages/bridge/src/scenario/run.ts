@@ -9,7 +9,7 @@ import { bedrockTriggerInput, buildMcstructure, commandBlock, type Facing as BeF
 import { convertWorld, INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar, type ConvertReport } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
 import { dumpJavaWorld } from "../java-dump.ts";
-import { JavaServer } from "../java.ts";
+import { JavaServer, waitForJavaChunk } from "../java.ts";
 import { paths, repoRoot } from "../paths.ts";
 import { rewriteResources } from "../rewrite-resources.ts";
 import { createDataPack, waitBedrockTicks } from "../poc-kit.ts";
@@ -77,6 +77,14 @@ export async function javaAction(java: JavaServer, a: Action, log: string[], inp
   }
 }
 
+async function runJavaSetup(java: JavaServer, s: Scenario, log: string[]): Promise<void> {
+  for (const c of s.setup) await javaAction(java, { run: c }, log);
+  for (const { dimension, pos } of s.javaWaitForChunks ?? []) {
+    await waitForJavaChunk(java, dimension, pos);
+    log.push(`Java chunk loaded: ${dimension} ${pos.join(" ")}`);
+  }
+}
+
 export async function runJava(s: Scenario, version?: ScenarioJavaVersion, start = JavaServer.start): Promise<{ state: NormalizedState; log: string[] }> {
   if (s.players?.length && version) throw new ScenarioError("試験プレイヤーは固定版 Carpet 専用。旧版の記録には使えない");
   const log: string[] = [];
@@ -85,7 +93,7 @@ export async function runJava(s: Scenario, version?: ScenarioJavaVersion, start 
     // tick を止め、シナリオの ticks だけ進める（決定的にするため）
     await java.exec("tick freeze");
     for (const name of s.players ?? []) await java.spawnFakePlayer(name, [8.5, -59, 8.5]);
-    for (const c of s.setup) await javaAction(java, { run: c }, log);
+    await runJavaSetup(java, s, log);
     if (s.datapack) await loadScenarioDatapack(java, s.datapack, log, version);
     for (const a of s.actions) {
       if ("restart" in a) {
@@ -162,7 +170,7 @@ export async function buildConvertedWorld(s: Scenario, log: string[]): Promise<{
   try {
     try {
       await java.exec("tick freeze");
-      for (const c of s.setup) await javaAction(java, { run: c }, log);
+      await runJavaSetup(java, s, log);
       if (s.datapack) await loadScenarioDatapack(java, s.datapack, log);
       for (const a of s.actions) await javaAction(java, a, log);
       await java.dump({});
