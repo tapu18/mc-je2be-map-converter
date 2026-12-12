@@ -6,7 +6,7 @@ import { datapacks } from "./datapacks.js";
 import { initialize } from "./initialize.ts";
 import { RuntimeSession } from "./host.ts";
 import { registerScoreCriteria } from "./score-criteria.ts";
-import { loadDatapacks } from "@je2be/core/host";
+import { loadDatapacks, type ExecutionHost } from "@je2be/core/host";
 import { commitState, type Properties } from "./persistence.ts";
 import { storage } from "./storage.js";
 import * as data from "./data.js";
@@ -19,8 +19,16 @@ import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./s
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
 export let session: RuntimeSession | undefined;
+// A local smoke run imports its observer before this bundle. Ordinary converted packs have no observer.
+const smoke = (globalThis as typeof globalThis & {je2beSmoke?: {
+  phase(name: "startup" | "load" | "tick" | "init_failed" | "tick_stopped"): void;
+  functions(ids: Iterable<string>): void;
+  functionFailure: NonNullable<ExecutionHost["functionFailure"]>;
+  tickTag(): void;
+  repeat(): void;
+}}).je2beSmoke;
 let chains: ReturnType<typeof loadChains>;
-registerLauncher(() => session, () => chains);
+registerLauncher(() => session, () => chains, smoke?.repeat);
 trackEntityNbt();
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session);
@@ -28,6 +36,7 @@ registerInteractions();
 registerAdvancementTriggers(() => session);
 registerSignClicks(() => session);
 world.afterEvents.worldLoad.subscribe(() => {
+  smoke?.phase("startup");
   initialize(data.objectives, data.entities, storage, data.savedForceload).then(state => {
     // Like Java, a tag naming an unloaded function is skipped; the rest of the world still starts (#630).
     const loadStart = Date.now();
@@ -48,11 +57,23 @@ world.afterEvents.worldLoad.subscribe(() => {
     ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks})});
     const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
     setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
+    if (smoke) {
+      smoke.functions(state.functions.keys());
+      state.host!.functionFailure = smoke.functionFailure;
+    }
+    smoke?.phase("load");
     runFunctionTag(runtime, "minecraft:load");
     commitState(properties, state);
     session = runtime;
-    startTicking(runtime, () => commitState(properties, state), system, message => console.warn(message));
-  }).catch((error: unknown) => console.warn("[je2be] initialization failed: " + error));
+    startTicking(runtime, () => commitState(properties, state), system, message => {
+      smoke?.phase("tick_stopped");
+      console.warn(message);
+    }, Date.now, smoke?.tickTag);
+    smoke?.phase("tick");
+  }).catch((error: unknown) => {
+    smoke?.phase("init_failed");
+    console.warn("[je2be] initialization failed: " + error);
+  });
 });
 
 // 公開された中核の入口。呼び出しとホスト実装は後続の作業で接続する。

@@ -27,7 +27,8 @@
     "ledger:compatibility": "node tools/compatibility-ledger.ts",
     "decisions": "node tools/decisions.ts",
     "coverage:owners": "node tools/runtime-coverage-owners.ts",
-    "blockers": "node tools/milestone-blockers.ts"
+    "blockers": "node tools/milestone-blockers.ts",
+    "smoke:corpus": "node tools/smoke-corpus.ts"
   },
   "devDependencies": {
     "@minecraft/server": "2.11.0",

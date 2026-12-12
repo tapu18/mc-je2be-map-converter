@@ -152,8 +152,10 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
   let request: Request = {kind: "command", ir, depth: 0, context: {...context, dimension: dimensionId(context.dimension)}};
   let value: Outcome = {success: true, result: 0};
   let unknown = false;
-  const exceeded = (limit: BudgetLimit, origin: FunctionLine | undefined, line: {source: string; depth: number}): BudgetExceeded =>
-    ({success: false, error: budgetErrors[limit], budget: {limit, ...origin && {origin: {...origin}}, source: line.source, instructions, branches, depth: line.depth}});
+  const exceeded = (limit: BudgetLimit, origin: FunctionLine | undefined, line: {source: string; depth: number}): BudgetExceeded => {
+    if (origin) state.host?.functionFailure?.(origin.function, origin.line, budgetErrors[limit]);
+    return {success: false, error: budgetErrors[limit], budget: {limit, ...origin && {origin: {...origin}}, source: line.source, instructions, branches, depth: line.depth}};
+  };
   while (true) {
     if (timeExpired?.()) {
       const origin = origins[origins.length - 1];
@@ -356,6 +358,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
           const expanded = stored.ok ? instantiateFunction(stored.lines, input.value) : {success: false as const, error: stored.error};
           if (!Array.isArray(expanded)) {
             state.host?.diagnostic?.(`function ${name}: ${expanded.error}`);
+            state.host?.functionFailure?.(name, 0, expanded.error);
             single = expanded; continue;
           }
           let count = 0;
@@ -363,6 +366,10 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
           for (const line of expanded) {
             const result = yield {kind: "command", ir: line, depth: depth + 1, context, origin: {function: name, line: count + 1}};
             count++;
+            if (!result.success && !result.explicitReturn && !isNoResult(result)
+                && result.error !== "condition failed" && result.error !== "no execution targets" && result.error !== "return fail") {
+              state.host?.functionFailure?.(name, count, result.error);
+            }
             const unsupported = !result.success && result.error.startsWith("unsupported");
             const unsupportedLine = state.host?.unsupportedLine;
             if (unsupported && !unsupportedLine) { returned = result; break; }

@@ -32,10 +32,8 @@ function* records(bytes: Buffer): Generator<Buffer> {
   if (fragments) throw new Error("truncated LevelDB fragmented record");
 }
 
-export function readSavedStructure(db: string, name: string): Buffer {
-  const wanted = Buffer.from(`structuretemplate_${name}`);
-  let latest = -1n;
-  let result: Buffer | undefined;
+/** Stream matching writes and deletes from active WAL files, with their LevelDB sequence numbers. */
+export function* savedWorldWrites(db: string, matches: (key: Buffer) => boolean): Generator<{ key: Buffer; value: Buffer | undefined; seq: bigint }> {
   for (const file of readdirSync(db).filter((f) => /^\d+\.log$/.test(f))) {
     for (const batch of records(readFileSync(join(db, file)))) {
       if (batch.length < 12) throw new Error("truncated LevelDB batch");
@@ -63,10 +61,19 @@ export function readSavedStructure(db: string, name: string): Buffer {
         const key = slice();
         const value = type === 1 ? slice() : undefined;
         const seq = sequence + BigInt(i);
-        if (key.equals(wanted) && seq > latest) { latest = seq; result = value; }
+        if (matches(key)) yield { key, value, seq };
       }
       if (pos !== batch.length) throw new Error("invalid LevelDB batch count");
     }
+  }
+}
+
+export function readSavedStructure(db: string, name: string): Buffer {
+  const wanted = Buffer.from(`structuretemplate_${name}`);
+  let latest = -1n;
+  let result: Buffer | undefined;
+  for (const { value, seq } of savedWorldWrites(db, key => key.equals(wanted))) {
+    if (seq > latest) { latest = seq; result = value; }
   }
   if (!result) throw new Error(`${name} not found in WAL; use a fresh PoC world (SST is unsupported)`);
   return result;
