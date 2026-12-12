@@ -74,9 +74,11 @@ export interface InitPackData {
   blockStates?: BlockReadMappings;
   macroBlocks?: RuntimeBlockTable;
   savedForceload?: SavedForceloadArea[];
+  /** モデルの種類と内容から、リソースパック内の選択番号を引く。 */
+  displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "blockStates", "macroBlocks", "savedForceload"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "blockStates", "macroBlocks", "savedForceload", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

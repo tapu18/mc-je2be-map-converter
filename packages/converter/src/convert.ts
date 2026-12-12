@@ -1,4 +1,4 @@
-import { displayTypes } from "@je2be/core";
+import { displayModelProperty, displayTypes } from "@je2be/core";
 import { interactionDefinition } from "./interaction-pack.ts";
 import { LecternStructures } from "./lectern-structures.ts";
 // Java ワールドを BE ワールドに変換する（#61、design.md 4章・5.10）。
@@ -6,7 +6,6 @@ import { LecternStructures } from "./lectern-structures.ts";
 // BE の初回読み込み時に書き込むビヘイビアーパック（初期化パック）として出す。
 // コマンドブロックのコマンドは、Chunker に渡す前の Java ワールドのコピーで BE の書き方に書き換える（#62）。
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,11 +13,13 @@ import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeS
 import { terrainCommandMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
+import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
 import { collectInitialGameRules, type InitialGameRulesReport } from "./initial-game-rules.ts";
 import { collectInitialWorldSettings, type DifficultyLockWarning } from "./initial-world-settings.ts";
 import { JavaWorld } from "./java-world.ts";
 import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
+import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
 import { fileURLToPath } from "node:url";
 
@@ -64,6 +65,7 @@ export interface ConvertReport {
   entities: PlacedEntityReport;
   savedForceload?: SavedForceloadReport;
   datapacks: ReturnType<typeof collectDatapacks>["report"];
+  displayCommands?: DisplayCommandWarning[];
   /** コマンドブロックの書き換え（rewrite を渡したときだけ） */
   commands?: CommandRewriteReport;
 }
@@ -94,14 +96,10 @@ export function triggerObjectives(objectives: readonly ObjectiveScores[], source
   return [...names].sort();
 }
 
-/** 内容から決まる UUID（同じ入力なら同じパックになるように） */
-function stableUuid(seed: string): string {
-  const h = createHash("sha256").update(seed).digest("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
-
-/** 初期化パックを BE ワールドの behavior_packs/ に置き、world_behavior_packs.json に足す */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = []): void {
+/** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapackData = "", storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = []): DisplayCommandWarning[] {
+  const {catalog, warnings} = collectDisplayModels(entities, chains, datapackData ? JSON.parse(datapackData) as Datapacks : undefined);
+  const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog);
   const chunk = (n: number) => Math.floor(n / 16);
   const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const itemIds = scriptItemMappings(items);
@@ -111,9 +109,10 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     objectives: objectives.map(objectiveEntry), entities: sorted, nativeCommands, chains, itemIds,
     lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}),
     ...(savedForceload.length && {savedForceload}),
+    ...(modelIds.length && {displayModels: modelIds}),
   });
   const script = files.map((file) => readFileSync(join(scriptsDir, file), "utf8")).join("\n") + scriptData;
-  const uuid = stableUuid(`pack:${script}:${datapackData}:${storageData}`);
+  const uuid = stableUuid(`pack:${script}:${datapackData}:${storageData}` + (dependency ? `:${dependency.uuid}` : ""));
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "entities"), {recursive: true});
@@ -122,7 +121,11 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition({placed: entities.map(e => e.interactionNbt), commands: [chains, datapackData]})));
   for (const kind of displayTypes) {
     const definition = JSON.parse(readFileSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), "utf8"));
-    definition["minecraft:entity"].description.identifier = `je2be:${kind}`;
+    const description = definition["minecraft:entity"].description;
+    description.identifier = `je2be:${kind}`;
+    if (kind !== "text_display" && counts.has(kind)) description.properties = {
+      [displayModelProperty]: {type: "int", range: [0, counts.get(kind)!], default: 0, client_sync: true},
+    };
     writeFileSync(join(dir, "entities", kind + ".json"), JSON.stringify(definition));
   }
   const version = [0, 1, 0];
@@ -136,7 +139,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
           { type: "script", language: "javascript", uuid: stableUuid(`module:${script}:${datapackData}:${storageData}`), version, entry: "scripts/main.js" },
           { type: "data", uuid: stableUuid(`entities:${uuid}`), version },
         ],
-        dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: "2.0.0" }],
+        dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: "2.0.0" }, ...(dependency ? [dependency] : [])],
       },
       null,
       2,
@@ -152,9 +155,8 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   writeFileSync(join(dir, "scripts", "data.js"), scriptData);
   writeFileSync(join(dir, "scripts", "datapacks.js"), `export const datapacks = ${datapackData || '{"schemaVersion":1,"packs":[]}'};\n`);
   writeFileSync(join(dir, "scripts", "storage.js"), `export const storage = ${storageData};\n`);
-  const refsPath = join(worldDir, "world_behavior_packs.json");
-  const refs = existsSync(refsPath) ? (JSON.parse(readFileSync(refsPath, "utf8")) as { pack_id: string; version: number[] }[]) : [];
-  writeFileSync(refsPath, JSON.stringify([...refs.filter((r) => r.pack_id !== uuid), { pack_id: uuid, version }], null, 2));
+  registerWorldPack(worldDir, "behavior", {pack_id: uuid, version});
+  return warnings;
 }
 
 /** 出力ワールドのコマンド設定と保存済みの初期設定を反映する。 */
@@ -238,7 +240,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
     const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
     const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-    writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas);
+    const displayCommands = writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas);
     configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));
     const triggers = triggerObjectives(objectives, [JSON.stringify(datapackData), ...(commands?.commandBlocks.map(block => block.java) ?? [])]);
     return {
@@ -250,6 +252,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       entities: placed.report,
       ...(forceload.report.scheduled || forceload.report.omitted.length || forceload.report.errors.length ? {savedForceload: forceload.report} : {}),
       datapacks: datapacks.report,
+      ...(displayCommands.length ? {displayCommands} : {}),
       ...(commands ? { commands } : {}),
     };
   } finally {

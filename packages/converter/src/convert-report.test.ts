@@ -42,7 +42,7 @@ describe("警告コード", () => {
   it("理由を出す箇所を読み取れている", () => {
     for (const [area, reasons] of sources) expect(reasons.length, area).toBeGreaterThan(0);
     expect(sources.find(([area]) => area === "entity")![1]).toContain("乗客の再配置は未対応");
-    expect(sources.flat(2).filter(reason => reason.startsWith("表示エンティティ"))).toHaveLength(5);
+    expect(sources.flat(2).filter(reason => reason.startsWith("表示エンティティ"))).toHaveLength(6);
   });
 
   it("ランタイムが実行できない関数の行は、行ごとの警告として Markdown と JSON に出る (#624)", () => {
@@ -285,16 +285,15 @@ describe("表示エンティティの召喚の理由（#714）", () => {
     return collectWarnings({ ...empty, commands: { ...report.commands!, commandBlocks, chains, hazards: [] } }).filter(w => w.area === "command_block");
   };
 
-  it("4 種の英語の理由を日本語の警告コードに分類する", () => {
+  it("3 種の英語の理由を日本語の警告コードに分類する", () => {
     const warnings = run("runtime");
     expect(warnings).toHaveLength(cases.flatMap(c => c.issues).length);
     for (const w of warnings) {
       expect(w.code, w.detail).not.toBe("UNCLASSIFIED");
       expect(isJapanese(w.message)).toBe(true);
     }
-    expect(new Set(warnings.map(w => w.code))).toEqual(new Set(["CMD_DISPLAY_RUNTIME", "CMD_DISPLAY_APPROXIMATED", "CMD_DISPLAY_TEXT_APPROXIMATED", "CMD_DISPLAY_MODEL"]));
+    expect(new Set(warnings.map(w => w.code))).toEqual(new Set(["CMD_DISPLAY_RUNTIME", "CMD_DISPLAY_APPROXIMATED", "CMD_DISPLAY_TEXT_APPROXIMATED"]));
     expect(warnings.filter(w => w.code === "CMD_DISPLAY_TEXT_APPROXIMATED").map(w => w.what)).toEqual(['summon text_display ~ ~ ~ {Tags:["a"]}']);
-    expect(warnings.filter(w => w.code === "CMD_DISPLAY_MODEL").map(w => w.what)).toEqual(['summon item_display ~ ~ ~ {Tags:["a"]}', 'summon block_display ~ ~ ~ {Tags:["a"]}']);
   });
 
   it.each(["runtime", "unsupported", "none"] as const)("チェーンが %s でも見た目の近似は注意、ランタイム初期化はランタイムなら情報・それ以外は要対応", status => {

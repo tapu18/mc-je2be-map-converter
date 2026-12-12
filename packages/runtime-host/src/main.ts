@@ -22,7 +22,7 @@ export let session: RuntimeSession | undefined;
 let chains: ReturnType<typeof loadChains>;
 registerLauncher(() => session, () => chains);
 trackEntityNbt();
-trackDisplays();
+trackDisplays(data.displayModels);
 registerScoreCriteria(() => session);
 registerInteractions();
 registerAdvancementTriggers(() => session);

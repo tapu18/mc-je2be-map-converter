@@ -32,9 +32,10 @@ describe("collectPlacedEntities: 表示エンティティ (#640)", () => {
     expect(text!.get("text")).toEqual(nbt.string("Hi"));
     expect(item!.get("item")).toEqual(nbt.compound({ id: nbt.string("minecraft:diamond"), count: nbt.int(2) }));
     expect(block!.get("block_state")).toEqual(nbt.compound({ id: nbt.string("minecraft:oak_log"), properties: nbt.compound({ axis: nbt.string("x") }) }));
-    // 見た目の近似は種類ごとに 1 件。既定値の共通の値（Motion・Air 等）は出さない。
+    // 既定値の共通の値（Motion・Air 等）は出さない。
     expect(report.fields.map((f) => [f.type, f.field])).toEqual([
-      ["minecraft:text_display", "display"], ["minecraft:item_display", "display"], ["minecraft:item_display", "Silent"], ["minecraft:block_display", "display"],
+      ["minecraft:text_display", "display"], ["minecraft:item_display", "display"], ["minecraft:item_display", "Rotation"], ["minecraft:item_display", "Silent"],
+      ["minecraft:block_display", "display"], ["minecraft:block_display", "display"], ["minecraft:block_display", "Rotation"],
     ]);
   });
 

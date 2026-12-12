@@ -90,7 +90,6 @@ const RULES: Record<WarningArea, Rule[]> = {
     // 表示エンティティの召喚（core の features/entity/rewrite.ts と display.ts の displayWarnings、#461・#714）
     { code: "CMD_DISPLAY_RUNTIME", pattern: /^display summon uses runtime initialization$/, message: "表示エンティティの召喚は BE のコマンド 1 個に書き換えず、ランタイムで初期化する", remedy: "チェーンの警告を確認し、チェーンをランタイムで実行できる形にする" },
     { code: "CMD_DISPLAY_TEXT_APPROXIMATED", pattern: /^display: TextPrimitive approximates /, message: "text_display の見た目は BE の文字表示で近似する（静的な文字・背景・奥行き・回転・均一な拡大）。不透明度・文字揃え・折り返し・四元数の回転・不均一な拡大・向き付きのビルボードは異なり、表示数の上限で描画されないことがある" },
-    { code: "CMD_DISPLAY_MODEL", pattern: /^display: item\/block model projection /, message: "item_display・block_display の見た目（モデル）は表示しない。位置・タグ・NBT は保持する（リソースパックの生成は未実装）" },
     { code: "CMD_DISPLAY_APPROXIMATED", pattern: /^display: /, message: "表示エンティティの NBT は型を保って保持するが、補間・明るさ・影・カリング・Java の文字の配置は再現しない" },
     { code: "CMD_SIGN_UNSUPPORTED", pattern: /^看板の配置を変換できない/, message: "看板の配置を変換できない" },
     { code: "CMD_NOT_NATIVE", pattern: JAPANESE, message: "BE のコマンド 1 個に書き換えられない" },
@@ -149,7 +148,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_PASSENGER", pattern: /^乗客の再配置は未対応$/, message: "乗り物に乗ったエンティティは再配置しない" },
     { code: "ENTITY_DIMENSION", pattern: /^カスタムディメンション/, message: "カスタムディメンションのエンティティは再配置しない" },
     { code: "ENTITY_DISPLAY_UNREADABLE", pattern: /^表示エンティティの NBT/, message: "表示エンティティの保存値を読み取れない、または大きすぎるため再配置しない" },
-    { code: "ENTITY_DISPLAY_APPEARANCE", pattern: /^表示エンティティの見た目/, message: "表示エンティティは位置・タグ・NBT を保持するが、見た目は近似（text_display）するか表示しない（item_display・block_display）" },
+    { code: "ENTITY_DISPLAY_APPEARANCE", pattern: /^表示エンティティの見た目/, message: "表示エンティティは位置・タグ・NBT を保持し、対応する見た目を近似する" },
     { code: "ENTITY_DISPLAY_FIELD", pattern: /^表示エンティティでは保存値の復元は未対応$/, message: "表示エンティティのこの保存値は再現しない" },
     { code: "ENTITY_DISPLAY_ITEM", pattern: /^1\.20\.5 より前のアイテム NBT/, message: "表示エンティティの旧形式のアイテムを components に変換しない" },
     { code: "ENTITY_JAVA_ONLY", pattern: /^Java 専用/, message: "Java 専用のエンティティで、BE に同じものがない" },
@@ -320,6 +319,9 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       add("sign", severity, site(sign.dimension, sign.pos), issue);
     }
   }
+  for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, {
+    code: "CMD_DISPLAY_MODEL", message: "表示モデルの描画に近似または省略がある",
+  });
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
     add("datapack", ["sign text approximated", "advancement trigger approximated", "score display approximated", "summon NBT approximated"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
@@ -414,7 +416,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
     : "チェーンどうし・関数どうしの状態の依存（実行順の前後関係）");
   if (c?.signs?.length) processed.push(`クリック命令のある看板 ${c.signs.length} 個を確認した（BE で登録 ${c.signs.filter(s => s.status === "registered").length}）`);
   notChecked.push("本・ストラクチャーなど、コマンドブロックと看板以外に書かれたコマンドやテキスト");
-  notChecked.push("リソースパック（移植していない）");
+  notChecked.push("入力の Java リソースパック（移植していない）");
   notChecked.push("ブロック・アイテムなど地形の変換結果（地形変換器 Chunker に任せている）");
   if (ctx.dataVersion !== ctx.mappingDataVersion) notChecked.push(`Java ${ctx.mappingJavaVersion} と異なる版のブロック・アイテムの差（ID の対応表は Java ${ctx.mappingJavaVersion} のもの）`);
   return { processed, notChecked };

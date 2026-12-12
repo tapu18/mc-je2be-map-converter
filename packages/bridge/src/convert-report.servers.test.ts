@@ -10,7 +10,7 @@ import { loadScenarioDatapack, startScenarioJava } from "./scenario/datapack.ts"
 
 const config = JSON.parse(readFileSync(new URL("../../../tools/servers.json", import.meta.url), "utf8")) as { java: { version: string; dataVersion: number }; chunker: { version: string } };
 
-it("shows a command block, a data pack function and an omitted entity with Java locations and Japanese reasons", async () => {
+it("reports command block, data pack function and display appearance limitations with Java locations and Japanese reasons", async () => {
   const source = javaGrammarSources().find(s => s.version === config.java.version);
   if (!source) throw new Error("fixed grammar source missing");
   await setupJavaGrammar(source);
@@ -36,7 +36,7 @@ it("shows a command block, a data pack function and an omitted entity with Java 
     expect(json.warnings.map(w => w.code)).toEqual(expect.arrayContaining(["CMD_NOT_NATIVE", "DP_MACRO_SHAPE", "ENTITY_DISPLAY_APPEARANCE"]));
     expect(md).toMatch(/\| minecraft:overworld \(2, -60, 2\) \| `tellraw @a \{"keybind":"key\.jump"\}` \| [^|]*[ぁ-んァ-ヶ一-龠][^|]* \|/);
     expect(md).toMatch(/\| je2be-scenario data\/demo\/function\/macro\.mcfunction:1[^|]* \| `\$\$\(command\) hello` \| マクロの値によってコマンドの形が変わり得る/);
-    expect(md).toMatch(/\| minecraft:overworld \(5\.50, -60, 5\.50\) \| `minecraft:text_display[^`]* の display` \| 表示エンティティは位置・タグ・NBT を保持するが/);
+    expect(md).toMatch(/\| minecraft:overworld \(5\.50, -60, 5\.50\) \| `minecraft:text_display[^`]* の display` \| 表示エンティティは位置・タグ・NBT を保持し、対応する見た目を近似する（詳細: 表示エンティティの見た目: 文字は TextPrimitive で近似する[^|]* \|[^|]* \| ENTITY_DISPLAY_APPEARANCE \|/);
     expect(md).toContain("未検証");
     expect(md).toContain("minecraft:interaction");
     expect(md).toContain(`入力の版: DataVersion ${config.java.dataVersion}`);
