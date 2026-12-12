@@ -48,8 +48,9 @@ it("converts through the CLI to a directory and importable archive without chang
     expect(names).toContain("level.dat");
     expect(names.some(n => n.startsWith("db/"))).toBe(true);
     expect(names).toContain("world_behavior_packs.json");
-    expect(names).toContain("behavior_packs/je2be_init/LICENSE.geyser.txt");
-    expect(names).toContain("NOTICE.geyser.txt");
+    for (const prefix of ["", "behavior_packs/je2be_init/"]) for (const name of ["LICENSE.geyser.txt", "NOTICE.geyser.txt", "THIRD_PARTY_NOTICES.md"]) {
+      expect(names.filter(entry => entry === prefix + name)).toHaveLength(1);
+    }
     const report = JSON.parse(readFileSync(zipResult.report, "utf8")) as { commands: { counts: { unsupported: number } }; limitations: string[] };
     expect(report.commands.counts.unsupported).toBe(1);
     expect(report.limitations.length).toBeGreaterThan(0);

@@ -168,6 +168,7 @@ describe("入力ワールドのシンボリックリンク（#626）", () => {
     const { java, args } = fakeJava(dir);
     const mappingsJson = join(dir, "mappings.json");
     writeFileSync(mappingsJson, JSON.stringify({ schemaVersion: 1, source: { sha256: {} }, blocks: [], items: [] }));
+    for (const name of ["LICENSE.geyser.txt", "NOTICE.txt"]) writeFileSync(join(dir, name), name);
     const rewrite = { commandsJson: join(dir, "none"), blocksJson: join(dir, "none"), mappingsJson };
     const chunkerJar = join(dir, "chunker.jar");
     writeFileSync(chunkerJar, "");
@@ -179,5 +180,50 @@ describe("入力ワールドのシンボリックリンク（#626）", () => {
     rmSync(args);
     expect(() => convertWorld(world, join(dir, "owned"), { java, chunkerJar, rewrite, ownedInput: true })).toThrow();
     expect(input()).toBe(world);
+  });
+
+  describe.skipIf(process.platform === "win32")("許諾表示（#670）", () => {
+    const notices = ["LICENSE.geyser.txt", "NOTICE.geyser.txt", "THIRD_PARTY_NOTICES.md"];
+    /** Chunker の代わりに、-o の出力先へ level.dat だけを置く。 */
+    const setup = () => {
+      const dir = tmp();
+      const world = javaWorld(dir);
+      const level = join(dir, "bedrock-level.dat");
+      writeFileSync(level, writeBedrockLevelDat({ storageVersion: 10, root: { name: "", tag: nbt.compound({}) } }));
+      const java = join(dir, "fake-chunker.sh");
+      writeFileSync(java, `#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\nmkdir -p "$2"\ncp '${level}' "$2/level.dat"\n`);
+      chmodSync(java, 0o755);
+      const chunkerJar = join(dir, "chunker.jar");
+      writeFileSync(chunkerJar, "");
+      const mappingsJson = join(dir, "mappings.json");
+      writeFileSync(mappingsJson, JSON.stringify({ schemaVersion: 1, source: { sha256: {} }, blocks: [], items: [] }));
+      return { dir, world, out: join(dir, "bedrock"), opts: { java, chunkerJar }, rewrite: { commandsJson: join(dir, "none"), blocksJson: join(dir, "none"), mappingsJson } };
+    };
+
+    it("対応表を使えば、パックに入る対応が空でもワールド直下と初期化パックの両方に同じ表示を置く", () => {
+      const { dir, world, out, opts, rewrite } = setup();
+      writeFileSync(join(dir, "LICENSE.geyser.txt"), "geyser license");
+      writeFileSync(join(dir, "NOTICE.txt"), "geyser notice");
+      convertWorld(world, out, { ...opts, rewrite });
+      for (const target of [out, join(out, "behavior_packs", "je2be_init")]) {
+        expect(notices.map(name => readFileSync(join(target, name), "utf8"))).toEqual([
+          "geyser license", "geyser notice", readFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "utf8"),
+        ]);
+      }
+    });
+
+    it("対応表を使わなければ表示を置かない", () => {
+      const { world, out, opts } = setup();
+      convertWorld(world, out, opts);
+      for (const target of [out, join(out, "behavior_packs", "je2be_init")]) {
+        for (const name of notices) expect(existsSync(join(target, name))).toBe(false);
+      }
+    });
+
+    it("対応表の横に許諾表示がなければ、Chunker を動かす前に失敗する", () => {
+      const { world, out, opts, rewrite } = setup();
+      expect(() => convertWorld(world, out, { ...opts, rewrite })).toThrow(/許諾表示がありません.*LICENSE\.geyser\.txt/);
+      expect(existsSync(out)).toBe(false);
+    });
   });
 });

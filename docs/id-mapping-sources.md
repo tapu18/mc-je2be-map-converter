@@ -161,8 +161,9 @@ npm run setup:mappings
 - `LICENSE.geyser.txt`: 対応表と同じ固定版から取得・検証した MIT 許諾文
 - `NOTICE.txt`: 出典、著作権表示と同梱要件
 
-表を配布する変換器や生成パックには **3ファイルを一緒に含める**。パックの生成処理は
-まだ実装していないため、このコマンドがワールドやビヘイビアーパックを生成するわけではない。
+表を配布する変換器には **3ファイルを一緒に含める**。対応表を使って変換したワールドには、
+`convertWorld()` がワールド直下と初期化パックの両方へ `LICENSE.geyser.txt`・`NOTICE.geyser.txt`
+（`NOTICE.txt` の写し）・`THIRD_PARTY_NOTICES.md` を置く（#670）。
 JSON にはブロック35,723状態、アイテム1,658件、サウンド1,917件、パーティクル92件の
 対応を格納する。コンポーネント、形状、ネットワーク runtime ID 等のフィールドは除く。
 サウンドには `sounds.json` の `playsound_mapping`、パーティクルには `particles.json` の

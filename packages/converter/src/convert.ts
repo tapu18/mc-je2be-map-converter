@@ -16,6 +16,7 @@ import { collectDatapacks } from "./datapacks.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
 import { collectInitialGameRules, type InitialGameRulesReport } from "./initial-game-rules.ts";
 import { collectInitialWorldSettings, type DifficultyLockWarning } from "./initial-world-settings.ts";
+import { assertMappingNotices, writeMappingNotices } from "./license-notices.ts";
 import { JavaWorld, type CustomDimension, type GeneratedStructures, type WorldResourcePack } from "./java-world.ts";
 import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
@@ -157,7 +158,6 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     for (const [name, bytes] of lecterns.assets) writeFileSync(join(structures, `${name}.mcstructure`), bytes);
   }
   cpSync(RUNTIME_HOST_BUNDLE, join(dir, "scripts", "main.js"));
-  if (itemIds.length || blockStates || macroBlocks) cpSync(new URL("../../../THIRD_PARTY_NOTICES.md", import.meta.url), join(dir, "THIRD_PARTY_NOTICES.md"));
   writeFileSync(join(dir, "scripts", "data.js"), scriptData);
   writeFileSync(join(dir, "scripts", "datapacks.js"), `export const datapacks = ${datapackData || '{"schemaVersion":1,"packs":[]}'};\n`);
   writeFileSync(join(dir, "scripts", "storage.js"), `export const storage = ${storageData};\n`);
@@ -204,6 +204,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   assertPlainWorldTree(javaDir);
   const format = opts.format ?? DEFAULT_CHUNKER_FORMAT;
   const tables = opts.rewrite && JSON.parse(readFileSync(opts.rewrite.mappingsJson, "utf8")) as MappingTables;
+  if (opts.rewrite) assertMappingNotices(opts.rewrite.mappingsJson);
   const mappings = tables && terrainCommandMappings(tables, opts.chunkerJar, format);
   const lecterns = new LecternStructures();
   const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, lecterns} : undefined);
@@ -258,6 +259,8 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
     const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
     const displayCommands = writeInitPack(outDir, objectives, placed.entities, JSON.stringify(datapackData), JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas);
+    // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
+    if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);
     configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));
     const triggers = triggerObjectives(objectives, [JSON.stringify(datapackData), ...(commands?.commandBlocks.map(block => block.java) ?? [])]);
     return {
