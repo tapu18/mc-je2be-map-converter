@@ -10,10 +10,12 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** グループ名 → 対象のパス（先頭一致）。所要時間（CI、2026-11-15）がおおむね揃うように分ける */
+/** グループ名 → 対象のパス（先頭一致、上が優先）。bridge と misc は server-test-plan.ts が所要時間でさらに分割する */
 export const GROUPS: Record<string, string[]> = {
   // 正解データのシナリオ。CI ではこのファイルだけシナリオ ID で分割する。
   scenarios: ["packages/bridge/src/scenario/scenarios.servers.test.ts"],
+  // 変換シナリオのボタン操作。scenarios と同じく CI ではシナリオ ID で分割する（#655）。
+  playtest: ["packages/bridge/src/playtest.servers.test.ts"],
   grammar: ["packages/bridge/src/versioned-grammar"],
   bridge: ["packages/"],
   "poc-a": ["poc/tick-order/", "poc/launcher/dimension", "poc/coordinates/"],

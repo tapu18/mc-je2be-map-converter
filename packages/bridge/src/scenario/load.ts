@@ -64,6 +64,14 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
     });
 }
 
+/**
+ * ボタンで操作する検証用マップ（playtest.servers.test.ts）にするシナリオ。
+ * プレイヤーが入力するコマンド（input）はボタンにできないので、そのシナリオ自体の照合だけで確かめる（#724）。
+ */
+export function loadPlaytestScenarios(dir = scenariosDir): (Scenario & { id: string })[] {
+  return loadScenarios(dir).filter((s) => s.play?.length && !s.play.some((a) => "input" in a));
+}
+
 export function goldenPath(s: Scenario, dir = scenariosDir, version?: string): string {
   if (version && !/^\d+\.\d+(?:\.\d+)?$/.test(version)) throw new Error("Invalid Java version");
   return join(dir, `${s.id}.java${version ? `.${version}` : ""}.json`);
