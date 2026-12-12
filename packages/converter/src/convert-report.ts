@@ -443,6 +443,41 @@ const flat = (text: string): string => text.replace(/\|/g, "\\|").replace(/\r?\n
 const cell = (text: string): string => flat(text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const code = (text: string): string => { const body = flat(text); return body.includes("`") ? `\`\` ${body} \`\`` : `\`${body}\``; };
 
+/** 対処の区分。java：作者が Java 側の変更や案内で対処できる。converter：変換器の対応を待つ。none：対処は不要 */
+export type RemedyKind = "java" | "converter" | "none";
+/** 該当箇所を調べる案内だけの対処。作者が直す内容は決まっていないので、変換器の対応待ちに数える。 */
+const LOOKUP_ONLY = /^JSON レポート[^、]*を確認する$/;
+export function remedyKind(w: Pick<ReportWarning, "severity" | "remedy">): RemedyKind {
+  if (w.severity === "info" || w.remedy === "不要") return "none";
+  return w.remedy === UNDECIDED || LOOKUP_ONLY.test(w.remedy) ? "converter" : "java";
+}
+const REMEDY_KIND: Record<RemedyKind, { label: string; heading: string; note: string }> = {
+  java: { label: "Java 側で対処可", heading: "Java 側で対処できる項目", note: "作者が Java 側のワールド・データパックの修正や、プレイヤーへの案内で対処できる項目です。上から順に確認してください。" },
+  converter: { label: "変換器の対応待ち", heading: "変換器の対応待ち（対処は未定）", note: "変換器が対応していない項目です。Java 側で直す内容は決まっていません。該当の仕掛けが BE で動かない、または変わり得る箇所の確認に使ってください。" },
+  none: { label: "対処不要", heading: "対処が不要な項目（処理の記録）", note: "変換の処理の記録です。" },
+};
+const SEVERITIES = ["action", "caution", "info"] as const;
+const REMEDY_KINDS = ["java", "converter", "none"] as const;
+
+/** 詳細の表に、同じ区分・重大度・分野・コードの警告を出す上限。超えた分は件数だけを出す。 */
+export const MARKDOWN_ROWS_PER_CODE = 20;
+
+/** 出現順を保って分ける。 */
+function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const group = groups.get(key(item));
+    if (group) group.push(item); else groups.set(key(item), [item]);
+  }
+  return groups;
+}
+
+/** コード別の表の理由。値で文が変わるコードは、最も多い文と残りの種類数を出す。 */
+function summaryMessage(group: readonly ReportWarning[]): string {
+  const messages = [...groupBy(group, w => w.message)].sort(([, a], [, b]) => b.length - a.length);
+  return messages[0]![0] + (messages.length > 1 ? `（ほか ${messages.length - 1} 種類の理由）` : "");
+}
+
 export function renderMarkdownReport(report: ConvertReport, warnings: readonly ReportWarning[], ctx: ReportContext): string {
   const { processed, notChecked } = describeScope(report, ctx);
   const count = (s: WarningSeverity) => warnings.filter(w => w.severity === s).length;
@@ -458,11 +493,16 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
   for (const p of processed) lines.push(`- ${p}`);
   lines.push("", "### 検査していない範囲", "");
   for (const n of notChecked) lines.push(`- ${n}`);
-  const codes = new Map<string, number>();
-  for (const w of warnings) codes.set(w.code, (codes.get(w.code) ?? 0) + 1);
-  if (codes.size) {
-    lines.push("", "### 警告コード別の件数", "", "| コード | 件数 |", "| --- | --- |");
-    for (const [c, n] of [...codes].sort(([a], [b]) => a.localeCompare(b))) lines.push(`| ${c} | ${n} |`);
+  const kinds = (kind: RemedyKind) => warnings.filter(w => remedyKind(w) === kind);
+  if (warnings.length) {
+    lines.push("", "### 警告コード別の件数", "");
+    lines.push(`要対応と注意のうち、Java 側で対処できるものは ${kinds("java").length} 件、変換器の対応待ちは ${kinds("converter").length} 件です。`, "");
+    lines.push("| 対処の区分 | 重大度 | コード | 件数 | 理由 |", "| --- | --- | --- | --- | --- |");
+    for (const kind of REMEDY_KINDS) for (const severity of SEVERITIES) {
+      const byCode = [...groupBy(kinds(kind).filter(w => w.severity === severity), w => w.code)]
+        .sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b));
+      for (const [c, group] of byCode) lines.push(`| ${REMEDY_KIND[kind].label} | ${SEVERITY[severity]} | ${c} | ${group.length} | ${cell(summaryMessage(group))} |`);
+    }
   }
   const triggers = report.scores.triggers ?? [];
   if (triggers.length) {
@@ -471,15 +511,23 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
   }
   lines.push("", "## 詳細", "");
   if (!warnings.length) lines.push("警告はありません。");
-  for (const severity of ["action", "caution", "info"] as const) {
-    for (const area of Object.keys(AREA) as WarningArea[]) {
-      const group = warnings.filter(w => w.severity === severity && w.area === area);
+  else lines.push(`同じ分野・重大度・コードの警告が ${MARKDOWN_ROWS_PER_CODE} 件を超える場合は、先頭の ${MARKDOWN_ROWS_PER_CODE} 件だけを示します。全件は JSON レポートの \`warnings\` にあります。`, "");
+  for (const kind of REMEDY_KINDS) {
+    const ofKind = kinds(kind);
+    if (!ofKind.length) continue;
+    lines.push(`### ${REMEDY_KIND[kind].heading}（${ofKind.length} 件）`, "", REMEDY_KIND[kind].note, "");
+    for (const severity of SEVERITIES) for (const area of Object.keys(AREA) as WarningArea[]) {
+      const group = ofKind.filter(w => w.severity === severity && w.area === area);
       if (!group.length) continue;
-      lines.push(`### ${SEVERITY[severity]}: ${AREA[area]}（${group.length} 件）`, "");
+      lines.push(`#### ${SEVERITY[severity]}: ${AREA[area]}（${group.length} 件）`, "");
       lines.push("| どこが | 何が | なぜ | 対処 | コード |", "| --- | --- | --- | --- | --- |");
-      for (const w of group) {
-        const why = w.detail && isJapanese(w.detail) && w.detail !== w.message ? `${w.message}（詳細: ${w.detail}）` : w.message;
-        lines.push(`| ${cell(w.where)} | ${w.what ? code(w.what) : "—"} | ${cell(why)} | ${cell(w.remedy)} | ${w.code} |`);
+      for (const [c, same] of groupBy(group, w => w.code)) {
+        for (const w of same.slice(0, MARKDOWN_ROWS_PER_CODE)) {
+          const why = w.detail && isJapanese(w.detail) && w.detail !== w.message ? `${w.message}（詳細: ${w.detail}）` : w.message;
+          lines.push(`| ${cell(w.where)} | ${w.what ? code(w.what) : "—"} | ${cell(why)} | ${cell(w.remedy)} | ${w.code} |`);
+        }
+        const omitted = same.length - MARKDOWN_ROWS_PER_CODE;
+        if (omitted > 0) lines.push(`| ほか ${omitted} 件（全件は JSON レポートを参照） | — | — | — | ${c} |`);
       }
       lines.push("");
     }
