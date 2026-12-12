@@ -68,3 +68,22 @@ describe("collectPlacedEntities: 種類の変換 (#636)", () => {
     ]);
   });
 });
+
+it("装備に正規 ID と平坦化済み ID を使い、衝突する派生種と色付きベッドを報告する (#701)", () => {
+  const rows = [
+    ["stick", "stick", 0], ["debug_stick", "stick", 0],
+    ["arrow", "arrow", 0], ["spectral_arrow", "arrow", 0], ["tipped_arrow", "arrow", 0],
+    ["book", "book", 0], ["knowledge_book", "book", 0],
+    ["birch_planks", "birch_planks", 2], ["red_concrete", "red_concrete", 14],
+    ["white_bed", "bed", 0], ["red_bed", "bed", 14],
+  ] as const;
+  const id = (value: string) => "minecraft:" + value;
+  const {entities, report} = collectPlacedEntities(world(rows.map(([java]) => base("minecraft:armor_stand", {
+    equipment: nbt.compound({mainhand: nbt.compound({id: nbt.string(id(java)), count: nbt.int(1)})}),
+  }))), false, 5023, rows.map(([java, bedrock, data]) => ({javaId: id(java), bedrockId: id(bedrock), data})));
+  expect(entities.flatMap(entity => entity.equipment.map(item => item.type))).toEqual(
+    ["stick", "arrow", "book", "birch_planks", "red_concrete"].map(id),
+  );
+  expect(report.fields).toEqual(["debug_stick", "spectral_arrow", "tipped_arrow", "knowledge_book", "white_bed", "red_bed"].map(item =>
+    expect.objectContaining({field: "equipment.Mainhand", reason: expect.stringContaining(id(item))})));
+});

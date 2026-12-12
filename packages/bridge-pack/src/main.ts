@@ -51,6 +51,15 @@ const handlers: Record<string, Handler> = {
     return { id: entity.id };
   },
 
+  itemStackTypes: (req) => (req.types as string[]).map(type => {
+    try {
+      const stack = new ItemStack(type);
+      return {type, read: stack.typeId, amount: stack.amount};
+    } catch (error) {
+      return {type, error: String(error)};
+    }
+  }),
+
   worldSpawn: () => {
     const p = world.getDefaultSpawnLocation();
     return [p.x, p.y, p.z];

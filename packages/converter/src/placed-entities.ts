@@ -1,4 +1,4 @@
-import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, scriptItemMappings, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 import { BEDROCK_DIMENSIONS, chunkerHangingEntity } from "./java-world.ts";
@@ -54,7 +54,7 @@ function hasNonDefault(tag: NbtTag | undefined): boolean {
 
 /** Java の保存エンティティを初期化パック用の値に変換する。 */
 export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVersion: number | undefined, items: readonly ItemMapping[]) {
-  const mappings = new Map(items.map((item) => [item.javaId, item]));
+  const mappings = new Map(scriptItemMappings(items));
   const entities: PlacedEntity[] = [];
   const skipped: EntityIssue[] = [];
   const fields: EntityIssue[] = [];
@@ -153,12 +153,13 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     const equipment = javaEquipment(child(entity, "equipment"), child(entity, "ArmorItems"), child(entity, "HandItems"));
     for (const issue of equipment.issues) omit(issue.field, issue.reason);
     for (const item of equipment.items) {
-      const mapping = mappings.get(item.type);
-      if (!/^minecraft:[a-z0-9_]+$/.test(mapping?.bedrockId ?? item.type) || (mapping?.data ?? 0) !== 0) {
-        omit(`equipment.${item.slot}`, `${item.type} のスロットまたはデータ値は未対応`);
+      // Without a mapping table, keep the previous best-effort vanilla placement.
+      const type = items.length ? mappings.get(item.type) : item.type;
+      if (!type || !/^minecraft:[a-z0-9_]+$/.test(type)) {
+        omit(`equipment.${item.slot}`, `${item.type} を Script API で一意に扱える BE のアイテム ID がない`);
         continue;
       }
-      next.equipment.push({ ...item, type: mapping?.bedrockId ?? item.type });
+      next.equipment.push({ ...item, type });
     }
     entities.push(next);
   }

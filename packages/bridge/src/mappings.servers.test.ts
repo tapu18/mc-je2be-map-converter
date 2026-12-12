@@ -74,4 +74,20 @@ describe("Geyser mapping tables", () => {
       status: "mapped", target: { bedrockId: "minecraft:hopper_minecart" }, sharedBy: 2, verification: "unverified",
     });
   });
+
+  it("constructs and reads all 172 unique item IDs with legacy data values", async () => {
+    const targets = Map.groupBy(tables.items, row => row.bedrockId);
+    const flattened = tables.items.filter(row => row.data && targets.get(row.bedrockId)?.length === 1);
+    const lookup = new MappingLookup(tables);
+    for (const row of flattened) expect(lookup.scriptItem(row.javaId)).toBe(row.bedrockId);
+    const types = flattened.map(row => row.bedrockId);
+    expect(types).toHaveLength(172);
+    const observed: unknown[] = [];
+    for (let start = 0; start < types.length; start += 25) {
+      const response = await bds.request<unknown[]>("itemStackTypes", {types: types.slice(start, start + 25)});
+      expect(response.ok, JSON.stringify(response)).toBe(true);
+      observed.push(...response.result!);
+    }
+    expect(observed).toEqual(types.map(type => ({type, read: type, amount: 1})));
+  });
 });

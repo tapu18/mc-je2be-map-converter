@@ -33,10 +33,18 @@ it("maps exact item IDs and rejects tags, data variants and collapsed mappings",
     {javaId: "test:source", bedrockId: "test:target"},
     {javaId: "test:a", bedrockId: "test:shared"}, {javaId: "test:b", bedrockId: "test:shared"},
     {javaId: "test:data", bedrockId: "test:variant", data: 1},
+    {javaId: "minecraft:arrow", bedrockId: "minecraft:arrow"},
+    {javaId: "minecraft:spectral_arrow", bedrockId: "minecraft:arrow"},
+    {javaId: "minecraft:red_bed", bedrockId: "minecraft:bed", data: 14},
+    {javaId: "minecraft:white_bed", bedrockId: "minecraft:bed", data: 0},
   ]});
   const read = (items: string) => readAdvancementTrigger({trigger: "using_item", conditions: {item: {items}}}, mappings);
   expect(read("test:source")).toMatchObject({item: {items: ["test:target"]}});
-  for (const id of ["#test:tag", "test:a", "test:data", "test:missing"]) expect(read(id)).toHaveProperty("reason");
+  expect(read("test:data")).toMatchObject({item: {items: ["test:variant"]}});
+  expect(read("arrow")).toMatchObject({item: {items: ["minecraft:arrow"]}});
+  for (const id of ["#test:tag", "test:a", "test:missing", "spectral_arrow", "red_bed", "white_bed"]) {
+    expect(read(id)).toHaveProperty("reason");
+  }
 });
 it("evaluates event stack counts, inventory combinations and player/target predicates before granting once", () => {
   const state = new RuntimeState({entities: () => [player], readBlock: () => undefined});

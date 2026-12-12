@@ -15,10 +15,10 @@ export function rewriteClear(nodes: ParsedNode[], _head: ParsedNode, mappings: M
   if (predicate.tag || predicate.id === "*" || predicate.alternatives.length || predicate.legacyTag) {
     return ed.unsupported("clear のワイルドカード・コンポーネント条件にはランタイムが必要");
   }
-  const mapped = mappings.item(predicate.id);
-  if (mapped.status !== "mapped") return ed.unsupported(`BE に対応のないアイテム ${predicate.id}`);
+  const target = mappings.commandItem(predicate.id);
+  if (!target) return ed.unsupported(`BE のコマンドで区別できる対応がないアイテム ${predicate.id}`);
   const max = nodes.find(n => n.name === "maxCount");
-  ed.replace(item.start, item.end, `${mapped.target.bedrockId} ${mapped.target.data ?? -1}`);
+  ed.replace(item.start, item.end, `${target.bedrockId} ${target.data ?? -1}`);
   // BE の maxCount=0 も所持数の照会。省略時は全個数。
   if (!max) ed.replace(item.end, item.end, " -1");
 }

@@ -96,6 +96,12 @@ describe("mapping lookup", () => {
     const lookup = new MappingLookup(tables());
     expect(lookup.item("minecraft:arrow")).toMatchObject({ sharedBy: 2, verification: "unverified" });
     expect(lookup.item("minecraft:tipped_arrow")).toMatchObject({ target: { bedrockId: "minecraft:arrow", data: 5 }, sharedBy: 1 });
+    expect(lookup.scriptItem("minecraft:arrow")).toBe("minecraft:arrow");
+    expect(lookup.scriptItem("minecraft:test_arrow")).toBeUndefined();
+    expect(lookup.scriptItem("minecraft:tipped_arrow")).toBeUndefined();
+    expect(lookup.commandItem("minecraft:arrow")).toMatchObject({ bedrockId: "minecraft:arrow", data: 0 });
+    expect(lookup.commandItem("minecraft:test_arrow")).toBeUndefined();
+    expect(lookup.commandItem("minecraft:tipped_arrow")).toMatchObject({ bedrockId: "minecraft:arrow", data: 5 });
     expect(lookup.item("custom:arrow")).toEqual({ status: "unknown-item" });
   });
 
