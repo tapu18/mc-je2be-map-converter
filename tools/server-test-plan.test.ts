@@ -91,7 +91,7 @@ describe("server-test matrix", () => {
     const shards = jobs.filter(({ group }) => group === "bridge");
     expect(shards).toHaveLength(9);
     expect(shards.flatMap(({ files }) => files).sort()).toEqual(files);
-    expect(jobs.find(({ name }) => name === "grammar")?.files).toEqual([grammar]);
+    expect(jobs.find(({ name }) => name === "grammar-1")?.files).toEqual([grammar]);
   });
 
   it("balances quarantined jobs separately", () => {

@@ -9,7 +9,7 @@ import { assign } from "./server-test-groups.ts";
 const scenariosPerJob = 10;
 const playtestsPerJob = 12;
 /** 所要時間の見積もりで分割するグループ */
-export const balancedGroups = ["bridge", "misc"];
+export const balancedGroups = ["bridge", "misc", "grammar"];
 export type DurationTable = {
   defaultSeconds: number;
   targetSeconds: number;

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** グループ名 → 対象のパス（先頭一致、上が優先）。bridge と misc は server-test-plan.ts が所要時間でさらに分割する */
+/** グループ名 → 対象のパス（先頭一致、上が優先）。bridge・misc・grammar は server-test-plan.ts が所要時間でさらに分割する */
 export const GROUPS: Record<string, string[]> = {
   // 正解データのシナリオ。CI ではこのファイルだけシナリオ ID で分割する。
   scenarios: ["packages/bridge/src/scenario/scenarios.servers.test.ts"],
