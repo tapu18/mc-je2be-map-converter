@@ -1,0 +1,811 @@
+{
+  "setup": {
+    "read": [
+      "a",
+      "b"
+    ],
+    "headerUuid": null,
+    "stackable": true,
+    "amount": 5,
+    "set": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+    "remove": true
+  },
+  "types": {
+    "stick": {
+      "property": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+      "argument": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "appended": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "codes": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "name": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "adventure": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    "paper": {
+      "property": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+      "argument": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "appended": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "codes": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "name": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "adventure": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    "apple": {
+      "property": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+      "argument": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "appended": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "codes": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "name": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "adventure": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    "beetroot": {
+      "property": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+      "argument": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "appended": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "codes": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "name": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "adventure": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    "ender_eye": {
+      "property": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+      "argument": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "appended": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "codes": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "name": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "adventure": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    "carved_pumpkin": {
+      "property": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+      "argument": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "appended": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "codes": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "name": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "adventure": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    "honey_bottle": {
+      "property": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+      "argument": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "appended": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "codes": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "name": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "adventure": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    "trial_key": {
+      "property": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+      "argument": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "appended": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "codes": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "name": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "adventure": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    "amethyst_block": {
+      "property": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items.",
+      "argument": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "appended": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "codes": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "name": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "adventure": [
+        true,
+        true,
+        false,
+        false
+      ]
+    }
+  },
+  "limits": {
+    "plainLine": 1000,
+    "argument": {
+      "ascii": 955,
+      "quote": 477,
+      "kana": 955
+    },
+    "lineError": "Unsupported or out of bounds value passed to function argument [0]: Lore line length, Value: 1001, Argument bounds: [0, 1000]",
+    "lines": {
+      "20": "ok",
+      "21": "ok",
+      "100": "ok",
+      "101": "ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [0]: Lore line count, Value: 101, Argument bounds: [0, 100]",
+      "1000": "ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [0]: Lore line count, Value: 1000, Argument bounds: [0, 100]"
+    },
+    "name": {
+      "ascii": 255,
+      "kana": 85,
+      "code": 85
+    },
+    "copied": {
+      "raw": true,
+      "lore": true
+    },
+    "adventureError": true
+  },
+  "custom": {
+    "set": "ok",
+    "stackable": false,
+    "max": 1,
+    "hasVanilla": 0,
+    "hasCustom": 1,
+    "food": [
+      true,
+      true
+    ],
+    "tags": [
+      [
+        "minecraft:is_food"
+      ],
+      []
+    ],
+    "names": [
+      "item.apple.name",
+      "item.probe:apple"
+    ]
+  },
+  "hopper": {
+    "argument": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "appended": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "codes": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "name": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "adventure": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "property": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    }
+  },
+  "dropped": {
+    "argument": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "appended": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "codes": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "name": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "adventure": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    },
+    "property": {
+      "a": [
+        5
+      ],
+      "b": [
+        2
+      ],
+      "plain": [
+        1
+      ]
+    }
+  },
+  "player": {
+    "argument": {
+      "added": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "thrown": {
+        "a": [
+          5
+        ]
+      },
+      "picked": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "broken": {
+        "a": [
+          4
+        ]
+      }
+    },
+    "appended": {
+      "added": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "thrown": {
+        "a": [
+          5
+        ]
+      },
+      "picked": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "broken": {
+        "a": [
+          4
+        ]
+      }
+    },
+    "codes": {
+      "added": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "thrown": {
+        "a": [
+          5
+        ]
+      },
+      "picked": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "broken": {
+        "a": [
+          4
+        ]
+      }
+    },
+    "name": {
+      "added": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "thrown": {
+        "a": [
+          5
+        ]
+      },
+      "picked": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "broken": {
+        "a": [
+          4
+        ]
+      }
+    },
+    "adventure": {
+      "added": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "thrown": {
+        "a": [
+          5
+        ]
+      },
+      "picked": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "broken": {
+        "a": [
+          4
+        ]
+      }
+    },
+    "property": {
+      "added": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "thrown": {
+        "a": [
+          5
+        ]
+      },
+      "picked": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ]
+      },
+      "broken": {
+        "a": [
+          4
+        ]
+      }
+    }
+  },
+  "saved": {
+    "argument": {
+      "chest": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      },
+      "ground": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      }
+    },
+    "appended": {
+      "chest": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      },
+      "ground": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      }
+    },
+    "codes": {
+      "chest": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      },
+      "ground": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      }
+    },
+    "name": {
+      "chest": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      },
+      "ground": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      }
+    },
+    "adventure": {
+      "chest": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      },
+      "ground": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      }
+    },
+    "property": {
+      "chest": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      },
+      "ground": {
+        "a": [
+          5
+        ],
+        "b": [
+          2
+        ],
+        "plain": [
+          1
+        ]
+      }
+    }
+  }
+}
