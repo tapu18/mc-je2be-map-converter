@@ -224,6 +224,22 @@ worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on
 
 別案として Codex CLI の `codex exec resume <SESSION_ID> <PROMPT>` は既存セッションへ追加指示を送れる（ローカルの `--help` で確認）。同じ文脈を保てる一方、セッション ID の保存・再開失敗・時間と回数の制御が別途必要になる。今回の方式は既存の起動と worktree の再開を維持し、push を検証して上限だけを調整する。
 
+## コードの構成
+
+`tools/agent-runner.ts` は起動・ロックと1回の巡回の流れだけを持ち、処理は `tools/agent-runner/` のモジュールに置く。
+
+| ファイル | 責務 |
+| --- | --- |
+| `config.ts`・`state.ts`・`context.ts` | 設定の検証、`state.json` の読み書き、各モジュールに渡す共通の値 |
+| `github.ts` | `git`・`gh` の呼び出し、claim と collaborator の確認、着手候補 |
+| `base-ci.ts` | base の CI の監視・再実行・復旧 Issue、マージ直前の安全確認 |
+| `limits.ts` | 使用量の上限・起動失敗による CLI ごとの見送り |
+| `manager.ts`・`manager-run.ts` | PM 巡回の判定と起動 |
+| `unblock.ts` | 未着手 Issue の依存解除 |
+| `worker.ts`・`review.ts` | worker の起動と保留、PR の CI 待ちとマージ |
+| `self-update.ts`・`self-update-run.ts` | 入れ替わりの条件と復旧手順、入れ替わりの実行 |
+| `inspect.ts` | `--report` と `--dry-run` |
+
 ## コードの更新と入れ替わり
 
 管理プログラムは checkout の HEAD のコードを読んで動く。巡回の頭で `origin/<base>` を fetch し、自分のコード（`tools/agent-runner.ts` と `tools/agent-runner/`）が起動時と違えば、次の条件をすべて満たすときに自分で入れ替わる。
