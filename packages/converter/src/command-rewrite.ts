@@ -4,7 +4,7 @@ import { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemReport } from
 // Java ワールドのコマンドブロックのコマンドを BE の書き方に書き換える（#62、design.md 5.3・5.10）。
 // Chunker はコマンド文字列を変えずに運ぶ（docs/findings.md）ため、Chunker に渡す前の Java ワールド（のコピー）を書き換える。
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import {
   blockAt,
@@ -41,7 +41,8 @@ import {
 } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
-import { BEDROCK_DIMENSIONS, decompress, JavaWorld } from "./java-world.ts";
+import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "./world-grammar.ts";
+import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
 import { compileRuntimeChain, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { inputGroups } from "./input-order.ts";
 import { commandMappings } from "./chunker-block-mappings.ts";
@@ -54,6 +55,11 @@ export interface RewriteResources {
   blocksJson: string;
   /** Geyser の対応表（npm run setup:mappings の mappings.json） */
   mappingsJson: string;
+  /**
+   * 利用者が明示した --commands / --blocks。指定した項目はワールドの版によらず、コマンドブロックとデータパックの両方で使う（#843）。
+   * 省略した項目は、固定版なら上の commandsJson・blocksJson、旧版なら生成済みの版別資材を使う。
+   */
+  overrides?: GrammarOverrides;
 }
 
 /** 書き換えに使う文法・対応表を読む。textFormat はワールドの DataVersion から決める */
@@ -70,13 +76,23 @@ function rewriteContext(tree: CommandTreeNode, options: ParseOptions, mappings: 
   return { parser: new CommandParser(tree, options), ...(options.version && { sourceVersion: options.version }), mappings, blockDefaults: loadBlockDefaults(blocksJson) };
 }
 
-function worldRewriteContext(res: RewriteResources, dataVersion: number | undefined, mappings?: MappingLookup): { ctx: RewriteContext; version: string } | undefined {
-  if (dataVersion === fixedJavaDataVersion) return { ctx: loadRewriteContext(res, textFormatFor(dataVersion), mappings), version: fixedJavaVersion };
+function worldRewriteContext(res: RewriteResources, dataVersion: number | undefined, mappings?: MappingLookup): { ctx: RewriteContext; version: string; textFormat: TextFormat } | undefined {
+  const { overrides } = res;
+  if (overrides?.commandsJson) {
+    const grammar = overriddenGrammarVersion(loadJavaGrammars(), dataVersion, overrides.commandsJson);
+    if (!grammar) return undefined;
+    const tree = parseCommandTree(readFileSync(overrides.commandsJson, "utf8"));
+    return { ctx: rewriteContext(tree, grammar, mappings ?? loadRewriteMappings(res), blocksJsonFor(grammar, res.blocksJson, overrides)), version: grammar.version, textFormat: grammar.textFormat };
+  }
+  if (dataVersion === fixedJavaDataVersion) {
+    const textFormat = textFormatFor(dataVersion);
+    return { ctx: loadRewriteContext({ ...res, blocksJson: overrides?.blocksJson ?? res.blocksJson }, textFormat, mappings), version: fixedJavaVersion, textFormat };
+  }
   if (dataVersion === undefined) return undefined;
   const selection = selectCommandGrammar(loadJavaGrammars(), { dataVersion });
   if (!selection.ok) return undefined;
   const grammar = selection.grammar;
-  return { ctx: rewriteContext(loadGrammarTree(grammar), grammar, mappings ?? loadRewriteMappings(res), join(dirname(grammar.commandsPath), "blocks.json")), version: grammar.version };
+  return { ctx: rewriteContext(loadGrammarTree(grammar), grammar, mappings ?? loadRewriteMappings(res), blocksJsonFor(grammar, res.blocksJson, overrides)), version: grammar.version, textFormat: grammar.textFormat };
 }
 
 export interface CommandBlockRewrite {
@@ -234,8 +250,8 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
 }): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; placedItems: PlacedItemReport } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
-  const textFormat = textFormatFor(dataVersion);
   const grammar = worldRewriteContext(res, dataVersion, mappings);
+  const textFormat = grammar?.textFormat ?? textFormatFor(dataVersion);
   const ctx = grammar?.ctx;
   const unavailable: RewriteResult = {
     status: "unsupported",
@@ -350,7 +366,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   for (const dimension of dimensions) {
     const dir = join(world.dimensionDir(dimension), "region");
     if (!existsSync(dir)) continue;
-    for (const name of readdirSync(dir).filter((n) => n.endsWith(".mca")).sort()) {
+    for (const name of readdirSync(dir).filter((n) => REGION_NAME.test(n)).sort()) {
       const file = join(dir, name);
       const out = rewriteRegion(new Uint8Array(readFileSync(file)), decompress, (d) => new Uint8Array(deflateSync(d)), (chunk) => {
         let changed = false;

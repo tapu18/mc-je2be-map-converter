@@ -1,11 +1,12 @@
 // 変換器の CLI。
 // 使い方: node packages/converter/src/cli.ts extract <Javaワールドのディレクトリ> [--summary] [--no-entities] [--blocks <blocks.json>]
-// --blocks を省くと、servers/reports-*/reports/blocks.json（npm run setup:converter で作る）を探す
-import { existsSync, readdirSync } from "node:fs";
+// --blocks を省くと、ワールドの版の blocks.json（npm run setup:converter -- <版> で作る）を servers/ から探し、なければ固定版で代用する
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { extractWorld } from "./extract.ts";
+import { JavaWorld } from "./java-world.ts";
+import { installedBlocksJson } from "./world-grammar.ts";
 import { convertOutput } from "./convert-output.ts";
 
 const [cmd, dir, ...flags] = process.argv.slice(2);
@@ -31,16 +32,16 @@ if (cmd !== "extract" || !dir) {
   console.error("usage: node packages/converter/src/cli.ts extract <world-dir> [--summary] [--no-entities]\n       node packages/converter/src/cli.ts convert <world-dir> --out <directory|file.mcworld>");
   process.exit(2);
 }
-function findBlocksJson(): string | undefined {
+function findBlocksJson(world: string): string | undefined {
   const i = flags.indexOf("--blocks");
   if (i >= 0) return flags[i + 1];
   const servers = join(dirname(fileURLToPath(import.meta.url)), "../../../servers");
-  if (!existsSync(servers)) return undefined;
-  const dir = readdirSync(servers).filter((n) => n.startsWith("reports-")).sort().pop();
-  const p = dir ? join(servers, dir, "reports", "blocks.json") : undefined;
-  return p && existsSync(p) ? p : undefined;
+  const dataVersion = new JavaWorld(world).dataVersion();
+  const found = installedBlocksJson(dataVersion, servers);
+  if (found && !found.exact) console.error(`warning: DataVersion ${dataVersion ?? "不明"} の blocks.json がないため、固定版の既定状態で代用する（npm run setup:converter -- <ワールドの Java 版> で作る）`);
+  return found?.path;
 }
-const blocks = findBlocksJson();
+const blocks = findBlocksJson(dir);
 if (!blocks) console.error("warning: blocks.json がない。既定値の状態が省かれたブロックの向きが取れない（npm run setup:converter で作る）");
 const x = extractWorld(dir, { entities: !flags.includes("--no-entities"), ...(blocks ? { blockDefaults: loadBlockDefaults(blocks) } : {}) });
 if (flags.includes("--summary")) {

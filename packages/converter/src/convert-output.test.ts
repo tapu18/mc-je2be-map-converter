@@ -114,7 +114,7 @@ it("fails clearly on missing assets and leaves neither output nor report", () =>
   expect(readdirSync(dir).sort()).toEqual(["java"]);
 });
 
-const levelDat = () => gzipSync(writeNbt({ name: "", tag: { type: "compound", value: new Map([["Data", { type: "compound", value: new Map([["DataVersion", { type: "int", value: 5023 }]]) }]]) } }, "java"));
+const levelDat = (dataVersion = 5023) => gzipSync(writeNbt({ name: "", tag: { type: "compound", value: new Map([["Data", { type: "compound", value: new Map([["DataVersion", { type: "int", value: dataVersion }]]) }]]) } }, "java"));
 /** 資材の検査を通す仮の資材。中身は使わない（convertWorld は差し替え済み）。 */
 const assets = (dir: string): Record<string, string> => {
   const asset = join(dir, "assets");
@@ -208,6 +208,21 @@ it("入力ワールドは1回だけ作業コピーし、convertWorld には書�
   // 失敗しても原本は変わらず、作業ディレクトリも残さない。
   expect(readdirSync(dir).sort()).toEqual(before);
   expect(readFileSync(join(world, "datapacks", "pack", "pack.mcmeta"), "utf8")).toBe("{}");
+});
+
+it("明示した --commands / --blocks だけを、自動選択より優先する指定として convertWorld に渡す（#843）", () => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat());
+  const flags = assets(dir);
+  expect(() => convertOutput(world, join(dir, "converted"), flags)).toThrow(/stub/);
+  expect(vi.mocked(convertWorld).mock.calls[0]![2].rewrite?.overrides).toEqual({ commandsJson: flags.commands, blocksJson: flags.blocks });
+});
+
+it("版を決められないワールドでは、明示した --commands を黙って無視せず変換前に断る（#843）", () => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat(1));
+  expect(() => convertOutput(world, join(dir, "converted"), assets(dir))).toThrow(/--commands の文法を DataVersion 1 /);
+  expect(convertWorld).not.toHaveBeenCalled();
 });
 
 it("標準出力用の結果は診断を理由ごとの件数にし、全件は JSON レポートに残す（#784）", () => {

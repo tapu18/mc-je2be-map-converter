@@ -8,6 +8,7 @@ import { convertWorld, RUNTIME_HOST_BUNDLE, type ConvertReport } from "./convert
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
+import { overriddenGrammarVersion } from "./world-grammar.ts";
 import { mappingNoticeFiles } from "./license-notices.ts";
 import { resolveJava } from "./java-runtime.ts";
 import { JavaWorld } from "./java-world.ts";
@@ -98,6 +99,10 @@ export function convertOutput(input: string, output: string, flags: Record<strin
   const mappings = flags.mappings ?? join(root, "servers", "mappings", "mappings.json");
   const licenses = mappingNoticeFiles(mappings).map(file => file.source);
   for (const file of [chunkerJar, commands, blocks, mappings, ...licenses]) if (!existsSync(file)) throw new Error(`必要な資材がありません: ${file}。npm run setup:converter で用意してください`);
+  if (flags.commands && !overriddenGrammarVersion(loadJavaGrammars(), dataVersion, flags.commands)) {
+    throw new Error(`--commands の文法を DataVersion ${dataVersion} のワールドに使えません（対象版の情報がない）。npm run setup:converter -- <ワールドの Java 版> を実行してください`);
+  }
+  const overrides = { ...(flags.commands && { commandsJson: flags.commands }), ...(flags.blocks && { blocksJson: flags.blocks }) };
   const mappingData = JSON.parse(readFileSync(mappings, "utf8")) as MappingTables;
   if (mappingData.source.repository !== GEYSER_SOURCE.repository || mappingData.source.revision !== GEYSER_SOURCE.revision) throw new Error("CLIは承認済み固定Geyser対応表を使用してください");
   const work = mkdtempSync(join(dirname(target), ".je2be-output-"));
@@ -109,7 +114,7 @@ export function convertOutput(input: string, output: string, flags: Record<strin
     copyWorldTree(source, stagedInput);
     const world = join(work, "bedrock");
     // 作業コピーは使い捨てなので、convertWorld に2回目の全体コピーをさせない。
-    const report = convertWorld(stagedInput, world, { java, chunkerJar, ownedInput: true, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings } });
+    const report = convertWorld(stagedInput, world, { java, chunkerJar, ownedInput: true, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings, overrides } });
     const context: ReportContext = { ...(dataVersion === undefined ? {} : { dataVersion }), converterVersion: converterVersion(),
       chunkerVersion: config.chunker.version, mappingJavaVersion: config.java.version, mappingDataVersion: fixedJavaDataVersion };
     const warnings = collectWarnings(report);

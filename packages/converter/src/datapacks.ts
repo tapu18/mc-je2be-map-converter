@@ -1,9 +1,10 @@
-import { lstatSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
-import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareItemBlocks, losesItemEffect, itemCommandWarnings, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR } from "@je2be/core";
+import { lstatSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareItemBlocks, losesItemEffect, itemCommandWarnings, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR, type BlockDefaults } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
-import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
+import { loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
+import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "./world-grammar.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
 import { readDatapackDirectory, readDatapackZip } from "./zip.ts";
 import { collectEntityTypeTags, entityTypeTagPath, readEntityTypeTag } from "./entity-type-tags.ts";
@@ -46,9 +47,13 @@ function approximationReason(command: string | undefined, warning: string): stri
 }
 
 /** Preserve pack order and tag definitions, including replace and optional references. */
-export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; lecterns?: LecternStructures}) {
+export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; overrides?: GrammarOverrides; lecterns?: LecternStructures}) {
   const context = readJavaValidationContext(world);
   const grammars = loadJavaGrammars();
+  // An explicit --commands applies to every pack, read as the same version as the command blocks (#843).
+  const explicitCommands = rewrite?.overrides?.commandsJson;
+  const explicitVersion = explicitCommands ? overriddenGrammarVersion(grammars, context.dataVersion, explicitCommands) : undefined;
+  const explicitTree = explicitCommands && explicitVersion ? parseCommandTree(readFileSync(explicitCommands, "utf8")) : undefined;
   const worldGrammar = grammars.find(grammar => grammar.dataVersion === context.dataVersion);
   const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate> }[] = [];
   const entityTypePacks: {name: string; entityTypeTags: Record<string, unknown>}[] = [];
@@ -62,10 +67,11 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   /** Every function line offered for delegation, in reading order. `reason` is set when this site's own rewrite failed. */
   const nativeSites: { line: string; pack: string; path: string; start: number; end: number; reason?: string; error?: string; warnings: string[] }[] = [];
   const candidates = new Map<string, Map<string, string | null>>();
-  /** Block IDs named outside macro holes; their rows ship with the runtime (#692). */
-  const macroBlocks = new Set<string>();
-  let defaults: ReturnType<typeof loadBlockDefaults> | undefined;
-  const runtimeDefaults = rewrite && (() => defaults ??= loadBlockDefaults(rewrite.blocksJson));
+  /**
+   * Block IDs named outside macro holes; their rows ship with the runtime (#692). Each keeps the default states
+   * of its pack's version (#843); without a world DataVersion the versions can differ and the later pack wins.
+   */
+  const macroBlocks = new Map<string, BlockDefaults>();
   /** Whether the top-most definition of each function converted. Java uses only that definition (#630). */
   const functionStatus = new Map<string, boolean>();
   /** Tag file of each pack, for diagnostics. */
@@ -100,7 +106,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     // The pack's own range is only a fallback for worlds without a DataVersion.
     const range = context.dataVersion === undefined ? readPackFormatRange(metadata) : undefined;
     const selection = selectCommandGrammar(grammars, context.dataVersion !== undefined ? { dataVersion: context.dataVersion } : range ? { packFormatRange: range } : {});
-    const grammar = selection.ok ? selection.grammar : undefined;
+    const installed = selection.ok ? selection.grammar : undefined;
+    const grammar = explicitCommands ? explicitVersion : installed;
     if (!grammar) {
       // Nothing in the pack can be read: one diagnostic stands for all of it (#772). The empty entries keep
       // the pack order that `packOrder` indexes.
@@ -113,10 +120,10 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       }
       continue;
     }
-    const parser = new CommandParser(loadGrammarTree(grammar), grammar);
+    const parser = new CommandParser(explicitTree ?? loadGrammarTree(installed!), grammar);
     const nativeContext = rewrite ? {
       parser, sourceVersion: grammar.version, mappings: rewrite.mappings,
-      blockDefaults: loadBlockDefaults(grammar.dataVersion === fixedJavaDataVersion ? rewrite.blocksJson : join(dirname(grammar.commandsPath), "blocks.json")),
+      blockDefaults: loadBlockDefaults(blocksJsonFor(grammar, rewrite.blocksJson, rewrite.overrides)),
     } : undefined;
     const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();
     const pack: typeof packs[number] = { name, grammar: grammar.version, functions: {}, tags: {} };
@@ -197,15 +204,15 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                 const blocks = macroStaticBlocks(template.ir);
                 diagnoseDimensionConditions(template.ir, site.pack, site.path, line);
                 // Report only what fails for every value of the holes (#808).
-                const rejection = macroLineRejection(template.ir, functionHostProfile, rewrite
-                  ? {mappings: rewrite.mappings, blocks: runtimeBlockTable(blocks, rewrite.mappings, blocks.length ? runtimeDefaults!() : () => undefined)} : {});
+                const rejection = macroLineRejection(template.ir, functionHostProfile, nativeContext
+                  ? {mappings: nativeContext.mappings, blocks: runtimeBlockTable(blocks, nativeContext.mappings, nativeContext.blockDefaults)} : {});
                 const click = textCommandPlan(template.ir)?.profile.styles.has("click");
                 if (click) diagnostics.push({...site, reason: "click event unsupported", error: "マクロ内のクリック選択肢は変換時に固定できない"});
                 if (rejection && !(click && rejection.kind === "native")) diagnostics.push({...site, reason: macroRejectionReasons[rejection.kind], error: rejection.error});
                 else if (!rejection) for (const error of macroLineWarnings(template.ir)) {
                   diagnostics.push({...site, reason: approximationReason(terminalCommand(template.ir)?.name, error), error});
                 }
-                for (const id of blocks) macroBlocks.add(id);
+                if (nativeContext) for (const id of blocks) macroBlocks.set(id, nativeContext.blockDefaults);
                 lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: template.ir }));
               } else {
                 diagnostics.push({ pack: name, path: `${key}:${index + 1}`, reason: template.reason, start: indent + template.start, end: indent + template.end, command: line });
@@ -350,7 +357,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     packs,
     ...(entityTypeTags && {registryTags: {entity_type: entityTypeTags}}),
     nativeCommands: [...nativeCommands].filter((entry): entry is [string, string] => entry[1] !== null),
-    ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks, rewrite.mappings, runtimeDefaults!()) } : {}),
+    ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks.keys(), rewrite.mappings, id => macroBlocks.get(id)?.(id)) } : {}),
     report: { functions: packs.reduce((n, p) => n + Object.keys(p.functions).length, 0), omitted: [...omitted].sort(), nativeLines, diagnostics },
   };
 }
