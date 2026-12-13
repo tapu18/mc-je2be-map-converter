@@ -163,6 +163,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_EXECUTE_TARGET", pattern: /^execute on target unsupported$/, message: "安定版 Script API では execute on target を再現できない。この行は実行時に失敗する", remedy: "Java 側で攻撃対象を明示的に管理する" },
     { code: "DP_ITEM_CONDITION", pattern: /^item condition unsupported$/, message: "関数のアイテム条件を再現できない", remedy: "JSON レポートで未対応のアイテム条件を確認する" },
     { code: "DP_NATIVE_UNSUPPORTED", pattern: /^native rewrite unsupported$/, message: "関数の行を BE のコマンドに書き換えられない。関数は同梱したが、この行は実行時に失敗する" },
+    { code: "DP_REWRITE_CHANGED", pattern: /^native rewrite changed$/, message: "関数の行を BE のコマンドに書き換えたが、意味や見た目が変わり得る" },
     { code: "DP_NATIVE_VERSION_CONFLICT", pattern: /^native rewrite differs across grammar versions$/, message: "同じ関数の行が、パックの版ごとに違う BE のコマンドになるため委譲しない。関数は同梱したが、この行は実行時に失敗する" },
     { code: "DP_MACRO_ARGUMENT_TYPE", pattern: /^macro argument type (\S+) is unsupported or requires an ID mapping/, summary: "マクロの値が入る引数の型が、ID の対応表での変換を必要とするか未対応", message: (m) => `マクロの値が入る引数の型（${m[1]}）は、値を ID の対応表で変換する必要があるか未対応` },
     versionUpgrade,
@@ -284,6 +285,8 @@ const VOLUME_TOUCH_RULE = {
   message: "範囲（dx・dy・dz）の選択箱の面にちょうど接するエンティティ（壁に押し付けたプレイヤーなど）を、BE では選ぶ。幅 1 の x・z 軸と distance との併用では、箱を縮めて Java に合わせられない",
   remedy: "接するだけの位置で選ばれて困る場合は、Java 側で dx・dz を 1 以上にするか、境界を壁の面からずらす",
 };
+/** 同じ差がデータパックの関数の行にあるとき（#835） */
+const DP_VOLUME_TOUCH_RULE = { ...VOLUME_TOUCH_RULE, code: "DP_SELECTOR_VOLUME_TOUCH" };
 /** 表示エンティティの見た目の近似・未実装。召喚をランタイムで実行しても残る差なので注意として出す（#714） */
 const DISPLAY_APPEARANCE = /^display: /;
 /** ランタイムで動かしても残るアイテムの差（#895） */
@@ -375,7 +378,7 @@ export function reportCodes(): ReportCode[] {
   }
   for (const [kind, rule] of Object.entries(HAZARD_RULES)) if (kind !== "command_block_write") add("chain", rule);
   add("chain", CHAIN_BLOCK_SKIPPED);
-  for (const rule of [functionDirectoryRule("<ディレクトリ>"), omittedRule("<ディレクトリ>"), CMD_DISPLAY_MODEL]) add("datapack", rule);
+  for (const rule of [functionDirectoryRule("<ディレクトリ>"), omittedRule("<ディレクトリ>"), CMD_DISPLAY_MODEL, DP_VOLUME_TOUCH_RULE]) add("datapack", rule);
   for (const rule of [SCORE_TRIGGER_INPUT, SCORE_TEAM_UNSUPPORTED]) add("score", rule);
   for (const [code, message] of Object.entries(GAME_RULE_SUMMARIES)) add("game_rule", { code, message });
   for (const { severity: _severity, ...rule } of Object.values(ITEM_RULES)) add("item", rule);
@@ -450,7 +453,8 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, CMD_DISPLAY_MODEL);
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
-    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
+    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches", "native rewrite changed"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command,
+      d.reason === "native rewrite changed" && VOLUME_TOUCH.test(d.error ?? "") ? DP_VOLUME_TOUCH_RULE : undefined);
     if (d.error) warnings[warnings.length - 1]!.detail = d.error;
   }
   for (const dir of report.datapacks.omitted) {

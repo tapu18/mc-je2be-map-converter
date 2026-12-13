@@ -60,7 +60,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   const omitted = new Set<string>();
   const nativeCommands = new Map<string, string | null>();
   /** Every function line offered for delegation, in reading order. `reason` is set when this site's own rewrite failed. */
-  const nativeSites: { line: string; pack: string; path: string; start: number; end: number; reason?: string; error?: string }[] = [];
+  const nativeSites: { line: string; pack: string; path: string; start: number; end: number; reason?: string; error?: string; warnings: string[] }[] = [];
   const candidates = new Map<string, Map<string, string | null>>();
   /** Block IDs named outside macro holes; their rows ship with the runtime (#692). */
   const macroBlocks = new Set<string>();
@@ -292,7 +292,9 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               const candidate = result.status === "rewritten" || result.status === "unchanged" ? result.command : null;
               const failure = result.status === "invalid" ? `${result.message}（${result.position + 1}文字目）`
                 : result.status === "unsupported" ? result.issues.filter(issue => issue.severity === "unsupported").map(issue => issue.message).join("; ") || "unsupported" : undefined;
-              nativeSites.push({ ...site, pack: name, ...(failure === undefined ? {} : { reason: "native rewrite unsupported", error: failure }) });
+              // Differences that remain in a successful rewrite; reported only if the line ends up delegated (#835).
+              const warnings = candidate === null || !("issues" in result) ? [] : result.issues.filter(issue => issue.severity === "warning").map(issue => issue.message);
+              nativeSites.push({ ...site, pack: name, warnings, ...(failure === undefined ? {} : { reason: "native rewrite unsupported", error: failure }) });
               if (!candidates.has(line)) candidates.set(line, new Map());
               candidates.get(line)!.set(grammar.version, candidate);
               // The runtime receives only the source line. Conflicting rewrites across grammar versions are ambiguous.
@@ -331,9 +333,13 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   }
   const nativeLines = { delegated: 0, undelegated: 0 };
   for (const site of nativeSites) {
-    if (nativeCommands.get(site.line) !== null) { nativeLines.delegated++; continue; }
-    nativeLines.undelegated++;
     const { pack, path, start, end, line: command } = site;
+    if (nativeCommands.get(site.line) !== null) {
+      nativeLines.delegated++;
+      for (const error of site.warnings) diagnostics.push({ pack, path, reason: "native rewrite changed", start, end, command, error });
+      continue;
+    }
+    nativeLines.undelegated++;
     if (site.reason) diagnostics.push({ pack, path, reason: site.reason, start, end, command, ...(site.error ? { error: site.error } : {}) });
     else {
       const versions = [...candidates.get(command)!].map(([version, candidate]) => `${version}: ${candidate ?? "unsupported"}`).join("; ");

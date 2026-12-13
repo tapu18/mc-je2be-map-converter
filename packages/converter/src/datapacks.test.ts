@@ -75,6 +75,14 @@ vi.mock("./java-grammars.ts", () => ({
       } } } } } } },
     } },
     say: { type: "literal", executable: true },
+    weather: { type: "literal", children: { rain: { type: "literal", executable: true } } },
+    forceload: { type: "literal", children: {
+      add: { type: "literal", children: { from: { type: "argument", parser: "minecraft:column_pos", executable: true } } },
+      remove: { type: "literal", children: { all: { type: "literal", executable: true } } },
+    } },
+    spawnpoint: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:entity", properties: { type: "players", amount: "multiple" }, children: {
+      pos: { type: "argument", parser: "minecraft:block_pos", executable: true, children: { rotation: { type: "argument", parser: "minecraft:rotation", executable: true } } },
+    } } } },
     spectate: { type: "literal", executable: true },
     tellraw: { type: "literal", children: { targets: {
       type: "argument", parser: "minecraft:entity", children: { message: { type: "argument", parser: "minecraft:component", executable: true } },
@@ -203,8 +211,39 @@ it("reports function lines whose terminal command has no BE rewrite, per site, a
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
+it("reports the differences left in delegated lines per site and still delegates them (#835)", () => {
+  const touch = expect.stringMatching(/^Java は選択箱（dx・dy・dz）の面に接するだけのエンティティを選ばないが、BE は選ぶ/);
+  const text = '{"text":"hi"}';
+  // `start` is the first argument of the delegated command, as in the other native line diagnostics.
+  const cases: [command: string, start: number, code: string, error: unknown][] = [
+    [`tellraw @a[limit=1] ${text}`, 8, "DP_REWRITE_CHANGED", expect.stringContaining("limit=1 の選び方が変わる")],
+    [`tellraw @a[x=1,y=2,z=3,dx=0,dy=0,dz=0] ${text}`, 8, "DP_SELECTOR_VOLUME_TOUCH", touch],
+    ["forceload add 0 0", 10, "DP_REWRITE_CHANGED", expect.stringContaining("最大10領域")],
+    ["forceload remove all", 10, "DP_REWRITE_CHANGED", expect.stringContaining("remove_all")],
+    ["spawnpoint @s 1 2 3 90 0", 11, "DP_REWRITE_CHANGED", expect.stringContaining("向きを落とした")],
+    ["weather rain", 8, "DP_REWRITE_CHANGED", expect.stringContaining("継続時間")],
+    // Only the delegated terminal is rewritten; the runtime evaluates the execute frames itself.
+    ["execute as @e[limit=1] run weather rain", 35, "DP_REWRITE_CHANGED", expect.stringContaining("継続時間")],
+  ];
+  const lines = [...cases.map(([command]) => command), "say"];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": lines.join("\n"), "b.mcfunction": "  weather rain\n" }]]);
+  try {
+    const result = collectDatapacks(world, { mappings, blocksJson: "" });
+    const site = (file: string, line: number, indent: number, [command, start, , error]: typeof cases[number]) => ({
+      pack: "one", path: `data/demo/function/${file}.mcfunction:${line}`, reason: "native rewrite changed",
+      start: indent + start, end: indent + command.length, command, error,
+    });
+    expect(result.report.diagnostics).toEqual([...cases.map((one, i) => site("a", i + 1, 0, one)), site("b", 1, 2, cases[5]!)]);
+    expect(result.report.nativeLines).toEqual({ delegated: lines.length + 1, undelegated: 0 });
+    expect(result.nativeCommands.map(([line]) => line)).toEqual(lines);
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(lines.length);
+    const warnings = collectWarnings({ scores: { skipped: [] }, entities: { skipped: [], fields: [] }, storage: { errors: [] }, datapacks: result.report } as unknown as ConvertReport);
+    expect(warnings.map(w => [w.code, w.severity, w.what, w.detail])).toEqual([...cases, cases[5]!].map(([command, , code, error]) => [code, "caution", command, error]));
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
 it("reports lines whose BE rewrite differs across pack grammar versions", () => {
-  vi.mocked(rewriteNativeCommand).mockImplementation((line, ctx) => ({ status: "rewritten", command: `${line} ${ctx.parser.options.version}`, issues: [] }));
+  vi.mocked(rewriteNativeCommand).mockImplementation((line, ctx) => ({ status: "rewritten", command: `${line} ${ctx.parser.options.version}`, issues: [{ severity: "warning", message: "委譲しない行の差は出さない" }] }));
   // Grammars differ per pack only when the world has no DataVersion.
   const world = packWorld([["new", 42, "function", { "a.mcfunction": "say\n" }], ["old", 26, "functions", { "a.mcfunction": "say\n" }]], null);
   try {

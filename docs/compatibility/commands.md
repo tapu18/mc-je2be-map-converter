@@ -76,7 +76,7 @@
 | `scores` | ○ | ○ | ○ |  |
 | `distance` | ○ | ○ | ○ |  |
 | `x`・`y`・`z` | ○ | ○ | ○ |  |
-| `dx`・`dy`・`dz` | ○ | ○ | ○ | BE コマンドで選ぶときは、箱の面に接するだけのエンティティも選ぶことがある（警告 `CMD_SELECTOR_VOLUME_TOUCH`） |
+| `dx`・`dy`・`dz` | ○ | ○ | ○ | BE コマンドで選ぶときは、箱の面に接するだけのエンティティも選ぶことがある（警告 `CMD_SELECTOR_VOLUME_TOUCH`・`DP_SELECTOR_VOLUME_TOUCH`） |
 | `x_rotation`・`y_rotation` | ○ | ○ | ○ |  |
 | `level` | ○ | ○ | ○ |  |
 | `gamemode` | ○ | ○ | ○ |  |

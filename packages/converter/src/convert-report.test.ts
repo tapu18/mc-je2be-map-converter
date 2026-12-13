@@ -271,6 +271,22 @@ it("classifies the dx/dy/dz touch warning from the selector rewrite (#580)", () 
   expect(collectWarnings(input).filter(w => w.what === java)).toEqual([expect.objectContaining({code: "CMD_SELECTOR_VOLUME_TOUCH", severity: "caution", what: java})]);
 });
 
+it("classifies the rewrite warnings of data pack lines as cautions with their detail in Markdown (#835)", () => {
+  const rewritten = rewriteSelectorString("@a[x=1,y=2,z=3,dx=0,dy=0,dz=0,limit=1]");
+  if (!rewritten.ok) throw new Error(rewritten.message);
+  expect(rewritten.warnings).toHaveLength(2);
+  const input: ConvertReport = {...empty, datapacks: {...empty.datapacks, diagnostics: rewritten.warnings.map(error => ({
+    pack: "p", path: "data/p/function/a.mcfunction:1", reason: "native rewrite changed", start: 0, end: 8, command: "say test", error,
+  }))}};
+  const warnings = collectWarnings(input);
+  expect(warnings).toEqual([
+    expect.objectContaining({code: "DP_SELECTOR_VOLUME_TOUCH", severity: "caution", area: "datapack", detail: rewritten.warnings[0], remedy: expect.stringContaining("dx・dz を 1 以上")}),
+    expect.objectContaining({code: "DP_REWRITE_CHANGED", severity: "caution", area: "datapack", detail: rewritten.warnings[1]}),
+  ]);
+  const markdown = renderMarkdownReport(input, warnings, ctx);
+  for (const warning of rewritten.warnings) expect(markdown).toContain(warning);
+});
+
 describe("エンティティの初期状態の理由（#665）", () => {
   // initialEntityKeys の全キーに、未対応・近似・不正値を作る値を入れ、prepareEntityInitialState が返し得る理由を集める。
   const values: NbtTag[] = [nbt.byte(1), nbt.float(10), nbt.float(0), nbt.string("x"), nbt.string("{bad"), nbt.string('{"selector":"@p"}'),
