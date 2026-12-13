@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { gzipSync } from "node:zlib";
+import { deflateSync, gzipSync } from "node:zlib";
 import { nbt, nbtToPlain, writeNbt, type NbtCompound } from "@je2be/core";
 import { expect, it } from "vitest";
-import { JavaWorld } from "./java-world.ts";
+import { decompress, JavaWorld, NBT_MAX_BYTES, readGzipNbt } from "./java-world.ts";
 
 function writeRegion(folder: string, tag: NbtCompound): void {
   mkdirSync(folder, { recursive: true });
@@ -128,4 +128,43 @@ it("lists bundled resource packs and generated structures in the old and 26.x lo
       {namespace: "minecraft", directory: "generated/minecraft/structure", files: ["gate.nbt"]},
     ]);
   } finally { rmSync(dir, {recursive: true, force: true}); }
+});
+
+it.each([["gzip", gzipSync], ["zlib", deflateSync]] as const)("%s のチャンクは展開後サイズの上限ちょうどまで読み、超えたら拒否する（#837）", (kind, compress) => {
+  const data = compress(Buffer.alloc(1000, 7));
+  expect(decompress(kind, data, 1000)).toEqual(new Uint8Array(1000).fill(7));
+  expect(() => decompress(kind, data, 999)).toThrow(/展開後サイズが上限（999 バイト）/);
+  // 壊れたデータは上限超過と区別する。
+  expect(() => decompress(kind, Buffer.from("broken"), 1000)).toThrow(expect.objectContaining({ code: "Z_DATA_ERROR" }));
+});
+
+it("既定の上限を超えて展開される小さなチャンクと .dat を拒否する（#837）", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-nbt-limit-"));
+  try {
+    const bomb = gzipSync(Buffer.alloc(NBT_MAX_BYTES + 1));
+    expect(bomb.length).toBeLessThan(100_000);
+    writeFileSync(join(dir, "level.dat"), bomb);
+    expect(() => new JavaWorld(dir).dataVersion()).toThrow(/level\.dat を展開できません.*展開後サイズが上限/);
+
+    const region = Buffer.alloc(8192 + 5 + bomb.length);
+    region.writeUInt32BE(2 * 256 + 1, 0);
+    region.writeUInt32BE(bomb.length + 1, 8192);
+    region[8196] = 1; // gzip
+    region.set(bomb, 8197);
+    mkdirSync(join(dir, "region"));
+    writeFileSync(join(dir, "region", "r.0.0.mca"), region);
+    expect(() => new JavaWorld(dir).chunk("minecraft:overworld", 0, 0)).toThrow(/展開後サイズが上限/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("readGzipNbt は展開後とファイル自体のサイズの両方を上限で拒否し、ファイル名を示す（#837）", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-nbt-limit-"));
+  try {
+    const file = join(dir, "scoreboard.dat");
+    const raw = writeNbt({ name: "", tag: nbt.compound({ text: nbt.string("a".repeat(1000)) }) }, "java");
+    writeFileSync(file, gzipSync(raw));
+    expect(nbtToPlain(readGzipNbt(file, raw.length))).toEqual({ text: "a".repeat(1000) });
+    expect(() => readGzipNbt(file, raw.length - 1)).toThrow(/scoreboard\.dat を展開できません.*展開後サイズが上限/);
+    expect(() => readGzipNbt(file, 10)).toThrow(/scoreboard\.dat を展開できません.*ファイルサイズが上限/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
