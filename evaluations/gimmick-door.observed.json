@@ -31,7 +31,7 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-door（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-door.java.json",
         "docs/findings.md: データパックだけで動く仕掛けのランタイム照合（#361）",
-        "2026-11-28: 同シナリオの Java・BE テストを3回連続成功（BE 17.6 / 17.5 / 17.8 秒）。スコア 8 件は一致、storage は log だけが既知差分"
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。knownDiffs なしで全項目が一致（completeMatch）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -48,7 +48,7 @@
         "変換先を BDS で開き、ランタイムの load と tick 1〜8 を動かす"
       ],
       "successCriteria": [
-        "委譲先のない advancement の行の後も、load の後続行（#loaded=1）と毎 tick の後続行（#after=8）が動く",
+        "BE に委譲先のない bossbar の行の後も、load の後続行（#loaded=1）と毎 tick の後続行（#after=8）が動く",
         "BE では行ごとに警告が1回だけ出る"
       ],
       "requiredFeatures": [
@@ -60,12 +60,24 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-door（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-door.java.json",
         "docs/findings.md: データパックだけで動く仕掛けのランタイム照合（#361）",
-        "2026-11-28: 同シナリオの Java・BE テストを3回連続成功（BE 17.6 / 17.5 / 17.8 秒）。スコア 8 件は一致、storage は log だけが既知差分"
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。knownDiffs なしで全項目が一致（completeMatch）",
+        "2026-12-13: 変換後のワールドを BDS で約8秒動かし、fails without a BE command の警告が m2:door/load の7行目と m2:door/tick の4行目に1回ずつだけ出た（手動の確認。自動テストは packages/runtime-host/src/undelegated.servers.test.ts）"
       ],
       "knownDiffs": [],
       "incomparable": [],
       "fixes": [],
-      "warnings": [],
+      "warnings": [
+        {
+          "id": "native-unsupported-load",
+          "location": "変換レポート datapacks.diagnostics（DP_NATIVE_UNSUPPORTED、data/m2/function/door/load.mcfunction:7）",
+          "message": "native rewrite unsupported（bossbar の書き換えは未対応）。関数は同梱したが、この行は実行時に失敗する"
+        },
+        {
+          "id": "native-unsupported-tick",
+          "location": "変換レポート datapacks.diagnostics（DP_NATIVE_UNSUPPORTED、data/m2/function/door/tick.mcfunction:4）",
+          "message": "native rewrite unsupported（bossbar の書き換えは未対応）。関数は同梱したが、この行は実行時に失敗する"
+        }
+      ],
       "failures": []
     },
     {
@@ -93,11 +105,9 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-door（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-door.java.json",
         "docs/findings.md: データパックだけで動く仕掛けのランタイム照合（#361）",
-        "2026-11-28: 同シナリオの Java・BE テストを3回連続成功（BE 17.6 / 17.5 / 17.8 秒）。スコア 8 件は一致、storage は log だけが既知差分"
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。knownDiffs なしで全項目が一致（completeMatch）"
       ],
-      "knownDiffs": [
-        "storage.m2:door.log: 予約した関数の記録の順序と tick 番号（#440）"
-      ],
+      "knownDiffs": [],
       "incomparable": [],
       "fixes": [],
       "warnings": [],
@@ -127,11 +137,9 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-door（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-door.java.json",
         "docs/findings.md: データパックだけで動く仕掛けのランタイム照合（#361）",
-        "2026-11-28: 同シナリオの Java・BE テストを3回連続成功（BE 17.6 / 17.5 / 17.8 秒）。スコア 8 件は一致、storage は log だけが既知差分"
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。knownDiffs なしで全項目が一致（completeMatch）"
       ],
-      "knownDiffs": [
-        "storage.m2:door.log: 予約した関数の記録の順序と tick 番号（#440）"
-      ],
+      "knownDiffs": [],
       "incomparable": [],
       "fixes": [],
       "warnings": [],
@@ -155,27 +163,19 @@
         "同じ tick の schedule と tick 関数の順序"
       ],
       "required": true,
-      "status": "failed",
+      "status": "passed",
       "evidence": [
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-door（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-door.java.json",
         "docs/findings.md: データパックだけで動く仕掛けのランタイム照合（#361）",
-        "2026-11-28: 同シナリオの Java・BE テストを3回連続成功（BE 17.6 / 17.5 / 17.8 秒）。スコア 8 件は一致、storage は log だけが既知差分"
+        "docs/findings/28-データパックだけで動く仕掛けのランタイム照合-361/440-schedule-tick-order.md: 2026-11-28 の不成立（pulse が tick 1・4）は #440 で解消",
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。knownDiffs なしで全項目が一致（completeMatch）"
       ],
-      "knownDiffs": [
-        "storage.m2:door.log: 予約した関数の記録の順序と tick 番号（#440）"
-      ],
+      "knownDiffs": [],
       "incomparable": [],
       "fixes": [],
       "warnings": [],
-      "failures": [
-        {
-          "location": "m2:door/pulse（load からの schedule）",
-          "reason": "BE のランタイムは期限の来た schedule を tick 関数より前に動かし、pulse の記録が tick 1・4 になった（Java は 2・5）。#pulses=2 と never の未実行は一致（#440）",
-          "priorWarningIds": [],
-          "warningAssessment": "missed"
-        }
-      ]
+      "failures": []
     }
   ]
 }

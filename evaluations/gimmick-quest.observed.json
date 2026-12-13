@@ -34,7 +34,8 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-quest.java.json",
         "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
-        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）"
+        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）",
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。knownDiffs なしで全項目が一致（completeMatch）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -66,7 +67,8 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-quest.java.json",
         "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
-        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）"
+        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）",
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。knownDiffs なしで全項目が一致（completeMatch）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -99,7 +101,8 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-quest.java.json",
         "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）",
-        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）"
+        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）",
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。knownDiffs なしで全項目が一致（completeMatch）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -128,7 +131,8 @@
         "packages/bridge/src/scenario/scenarios.servers.test.ts: scenario datapack/gimmick-quest（JE 26.3 / BDS 1.26.66.1、bedrockRuntime: load-tick）",
         "scenarios/datapack/gimmick-quest.java.json",
         "docs/findings.md: マクロを使う仕掛けのランタイム照合（#374）・function with entity の仮想 NBT 読み出し（#465）",
-        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）"
+        "2026-12-05: #465 の後、同シナリオの Java・BE テストを3回連続成功。knownDiffs なしで全項目が一致（completeMatch）",
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。knownDiffs なしで全項目が一致（completeMatch）"
       ],
       "knownDiffs": [],
       "incomparable": [],

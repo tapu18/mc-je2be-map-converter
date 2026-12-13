@@ -1,5 +1,5 @@
 {
-  "description": "配布マップの関数で多い型だけで作った扉の仕掛け（#361）。load で目的変数と storage を用意し、tick でタイマーを進め、しきい値で関数を呼んで開き、schedule で閉じる。委譲先のない advancement の行を load と tick に混ぜ、後続の行と以後の tick が続くことも確かめる",
+  "description": "配布マップの関数で多い型だけで作った扉の仕掛け（#361）。load で目的変数と storage を用意し、tick でタイマーを進め、しきい値で関数を呼んで開き、schedule で閉じる。BE に委譲先のない bossbar の行を load と tick に混ぜ、後続の行と以後の tick が続くことも確かめる",
   "setup": [],
   "datapack": {
     "functions": {
@@ -10,7 +10,7 @@
         "scoreboard players set #limit door 3",
         "data modify storage m2:door log set value []",
         "data modify storage m2:door config set value {open:{delay:2},name:\"door\"}",
-        "advancement revoke @a only m2:door/none",
+        "bossbar set m2:door/none visible false",
         "scoreboard players set #loaded door 1",
         "schedule function m2:door/pulse 2t",
         "schedule function m2:door/never 6t"
@@ -19,7 +19,7 @@
         "scoreboard players add #timer door 1",
         "execute if score #phase door matches 0 if score #timer door >= #limit door run function m2:door/open",
         "execute store result storage m2:door timer int 1 run scoreboard players get #timer door",
-        "advancement revoke @a only m2:door/none",
+        "bossbar set m2:door/none visible false",
         "scoreboard players add #after door 1"
       ],
       "m2:door/open": [
