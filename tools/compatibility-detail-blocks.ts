@@ -147,7 +147,7 @@ function entityTypeTable(registries: Registries): string {
 
 /** Known entity NBT keys with a value to write, and what the static judgement cannot show. */
 const nbtKeys: Record<string, [value: string, note?: string]> = {
-  Pos: ["[0d,0d,0d]"], Rotation: ["[0f,0f]"], Motion: ["[0d,0d,0d]", "絶対値が 10 を超える成分は 0 にする"], UUID: ["[I;0,0,0,0]", "ランタイムが Java の UUID を持つ個体だけ"],
+  Pos: ["[0d,0d,0d]"], Rotation: ["[0f,0f]"], Motion: ["[0d,0d,0d]", "絶対値が 10 を超える成分は 0 にする"], UUID: ["[I;0,0,0,0]", "変換前の個体は Java の UUID。それ以外は最初に読んだときにランタイムが割り当てる"],
   Dimension: ['"minecraft:overworld"', "プレイヤーだけ（Java と同じ）"],
   CustomName: ['"a"', "書けるのは固定の文字だけ。翻訳・スコア・セレクタを含む名前は書けない"], Tags: ['["a"]', "読み返す順序は Java でも一定しない"],
   Fire: ["20s"], OnGround: ["1b", "物理的に接地しているかを返す"], Invisible: ["1b", "防具立てだけ"], NoGravity: ["1b", "防具立てだけ"],
@@ -156,9 +156,10 @@ const nbtKeys: Record<string, [value: string, note?: string]> = {
   equipment: ["{}", "装備枠を Script API で扱える種類と、防具立て・ゾンビ・スケルトン・ピグリン・村人だけ。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ"], HandItems: ["[{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
   ArmorItems: ["[{},{},{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
   Inventory: ["[]", "プレイヤー（書き込み不可）・村人・ピグリンだけ"], SelectedItem: ["{}", "プレイヤーだけ"], EnderItems: ["[]", "プレイヤーだけ。BDS で中身を読めるかは未確認"], Item: ["{}", "落下アイテムだけ。消せるのは `Item` 全体"],
-  Health: ["1f", "召喚・再配置のときだけ反映する"], active_effects: ["[]", "`effect` コマンドは使える"], fall_distance: ["0d"], XpLevel: ["1", "セレクタの `level=` は使える"], Passengers: ["[]"],
-  Glowing: ["1b"], Invulnerable: ["1b"], Silent: ["1b"], NoAI: ["1b"], PersistenceRequired: ["1b", "召喚・再配置のときだけ反映する"], CanPickUpLoot: ["1b"], DeathLootTable: ['"a:b"'], Fixed: ["1b"], FromBucket: ["1b"],
-  IsImmuneToZombification: ["1b"], CanBreakDoors: ["1b"], Sitting: ["1b"], Small: ["1b"], ShowArms: ["1b"], Pose: ["{}"], Marker: ["1b"], Offers: ["{}"], Owner: ["[I;0,0,0,0]", "`execute on owner` は使える"],
+  Health: ["1f", "体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可"], active_effects: ["[]", "`effect` コマンドは使える"], fall_distance: ["0d"], XpLevel: ["1", "セレクタの `level=` は使える"], Passengers: ["[]"],
+  Glowing: ["1b"], Invulnerable: ["1b", "mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可"], Silent: ["1b"], NoAI: ["1b"], PersistenceRequired: ["1b", "召喚・再配置のときだけ反映する"], CanPickUpLoot: ["1b"], DeathLootTable: ['"a:b"'], Fixed: ["1b"], FromBucket: ["1b"],
+  IsImmuneToZombification: ["1b"], CanBreakDoors: ["1b"], Sitting: ["1b"], Small: ["1b"], ShowArms: ["1b"], Pose: ["{}", "防具立ての関節の角度"], pose: ['"standing"', "BE に `mannequin` がない"], Age: ["0", "落下アイテムと mob"], Marker: ["1b"], Offers: ["{}"], Owner: ["[I;0,0,0,0]", "投射物・落下アイテム・オオカミ・ネコ・オウムだけ。飼い慣らした後の変更と解除は不可"], Thrower: ["[I;0,0,0,0]", "落下アイテムだけ。`execute on origin` に反映する"],
+  PickupDelay: ["0", "落下アイテムだけ。読めるのは書いた後。BE 固有の拾得遅延が残っている間は、短くしても拾えない"],
 };
 const displayKeys = new Set<string>();
 for (const key of virtualEntityKeys) if (!nbtKeys[key]) displayKeys.add(key);

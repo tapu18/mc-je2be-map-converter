@@ -17,6 +17,8 @@ export const runtimeReasons = {
   macro: ["マクロの具体値がなく判定できない", 0, "判定対象外（静的に具体値なし。実行時に具体化した行で判定）"],
   selector: ["その他の中核セレクタ", 0, 0],
   entityNbt: ["エンティティ NBT の未対応の投影・操作", 2, 492],
+  entityAge: ["落下アイテムと mob の Age が未対応", 1, 970],
+  selectorItems: ["セレクタの nbt= の持ち物・装備が未対応", 1, 893],
   displayNbt: ["表示エンティティの NBT の値（行列の分解・文字の成分など）が未対応", 2, 659],
   blockArguments: ["function with block の NBT 全体の読み出しが未対応", 2, 607],
   execute: ["execute の中核・ホストが未対応", 2, 179],
@@ -117,18 +119,31 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
 }
 /** Container items belong to #889; other block entity keys stay with the block-NBT work (#607). */
 const blockNbtReason = (error: string): RuntimeReason => /block key|must start with Items|whole block NBT/.test(error) ? "blockNbt" : "containerNbt";
-/** Values no display can hold are named by their field and stay with #659; other entity NBT is #492's. */
-const displayNbtReason = (error: string): RuntimeReason => /^unsupported entity NBT: (?:text|transformation)[.:]/.test(error) ? "displayNbt" : "entityNbt";
-const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "blockNbt">, RuntimeReason> = {
-  executeTarget: "execute", dimension: "execute", selectorNbt: "entityNbt", entityCondition: "entityNbt", entityStore: "entityNbt", entityNbt: "entityNbt", itemCondition: "item",
+/**
+ * Values no display can hold are named by their field and stay with #659, `Age` with #970 and carried items in `nbt=`
+ * with #893. The rest of entity NBT, including fields with no Bedrock state, is #492's.
+ */
+const entityNbtReason = (error: string): RuntimeReason => /^unsupported entity NBT: (?:text|transformation)[.:]/.test(error) ? "displayNbt"
+  : /^unsupported entity NBT: (?:nbt= cannot read )?Age\b/.test(error) ? "entityAge"
+  : /^unsupported entity NBT: nbt= cannot read (?:Inventory|SelectedItem|equipment)\b/.test(error) ? "selectorItems" : "entityNbt";
+const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "blockNbt" | "selectorNbt" | "entityCondition" | "entityStore" | "entityNbt">, RuntimeReason> = {
+  executeTarget: "execute", dimension: "execute", itemCondition: "item",
   selectorArgument: "selector", blockTag: "blockRead",
   runtimeCommand: "native", // Terminal only; executeLevelRejection never returns it.
 };
+function levelReason({kind, error}: LineRejection): RuntimeReason {
+  switch (kind) {
+    case "executeStep": return "execute";
+    case "blockNbt": return blockNbtReason(error);
+    case "selectorNbt": case "entityCondition": case "entityStore": case "entityNbt": return entityNbtReason(error);
+    default: return levelReasons[kind];
+  }
+}
 function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assessed {
   // The runtime's own judgement for this execute level, shared with the converter's diagnostics.
   const rejection = executeLevelRejection(ir, host, {mappings: ctx.mappings, textFormat: ctx.parser.options.textFormat});
   const terminal = ir.command ? commandForm(ir.command) : undefined;
-  if (rejection && rejection.kind !== "executeStep") return fail(rejection.kind === "blockNbt" ? blockNbtReason(rejection.error) : levelReasons[rejection.kind], rejection.step ? stepForm(rejection.step) : undefined, rejection.kind);
+  if (rejection && rejection.kind !== "executeStep") return fail(levelReason(rejection), rejection.step ? stepForm(rejection.step) : undefined, rejection.kind);
   const selection = selectorReason(ir, false);
   if (selection) return fail(selection.reason, selection.at);
   for (const step of ir.context) {
@@ -158,7 +173,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
     if (selection) return fail(selection.reason, selection.at);
   }
   const entityNbt = entityNbtRejection(ir);
-  if (entityNbt) return fail(displayNbtReason(entityNbt), terminal);
+  if (entityNbt) return fail(entityNbtReason(entityNbt), terminal);
   if (itemCommandRejection(ir, ctx.mappings)) return fail("item", terminal);
   if (ir.command?.name === "function" && ir.command.nodes[1]?.name === "with") {
     if (functionEntityArgumentRejection(ir)) return fail("entityNbt", terminal);

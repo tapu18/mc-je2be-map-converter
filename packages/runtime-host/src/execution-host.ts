@@ -4,7 +4,8 @@ import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
-import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, javaUuid, readEntityField } from "./entity-nbt.ts";
+import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
+import { ensureJavaUuid, isDying } from "./entity-state.ts";
 import { attempt } from "./host-result.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { itemCommands } from "./item-command.ts";
@@ -185,8 +186,9 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     worldTime: () => ({timeOfDay: world.getTimeOfDay(), day: world.getDay()}),
     // Java lists @e in the order entities joined the world; getEntities() does not (#736).
     entities: () => dimensions.flatMap(dimension => sortBySpawnOrder(world.getDimension(dimension).getEntities()
-      .map(entity => runtimeEntity(entity, dimension)), entity => entity.id)),
+      .filter(entity => !isDying(entity.id)).map(entity => runtimeEntity(entity, dimension)), entity => entity.id)),
     entityById: id => {
+      if (isDying(id)) return undefined;
       const result = attempt(() => {
         const entity = world.getEntity(id);
         if (!entity?.isValid) return undefined;
@@ -214,7 +216,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : undefined;
     },
     entityUuid: id => {
-      const result = attempt(() => { const entity = world.getEntity(id); return entity && javaUuid(entity); });
+      const result = attempt(() => { const entity = world.getEntity(id); return entity && ensureJavaUuid(entity); });
       return result.ok ? result.value : undefined;
     },
     readEntityField: (id, key) => {

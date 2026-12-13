@@ -267,7 +267,7 @@
 | `data get entity <target> <path> …` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data get storage <target> …` | ○ | ランタイム |
 | `data merge block <target> <nbt>` | △ | 受け付けない値の例: `{Tags:["a"]}`、`{Health:1f}`。受け付けない理由: このブロック NBT に未対応 |
-| `data merge entity <target> <nbt>` | △ | 受け付けない値の例: `{Health:1f}`、`{Items:[]}`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data merge entity <target> <nbt>` | △ | 受け付けない値の例: `{Items:[]}`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data merge storage <target> <nbt>` | ○ | ランタイム |
 | `data modify block <target> <targetPath> (append\|merge\|prepend\|set) compute …` | × | このブロック NBT に未対応 |
 | `data modify block <target> <targetPath> (append\|merge\|prepend\|set) from block <source>` | × | このブロック NBT に未対応 |

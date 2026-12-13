@@ -31,7 +31,7 @@ export function prepareEntityInitialState(type: string, source: NbtCompound, tex
     if (!Object.hasOwn(initialEntityKeys, field)) continue;
     const mode = initialEntityKeys[field as keyof typeof initialEntityKeys];
     if (mode === "unsupported") {
-      reject(field, entityFieldRejection(field, true) ?? `${field}: no generic Bedrock setter for this Java entity state`);
+      reject(field, field === "Invulnerable" ? "Invulnerable: not applied to summoned or placed entities; write it with the data command" : entityFieldRejection(field, true) ?? `${field}: no generic Bedrock setter for this Java entity state`);
     } else if (mode === "name") {
       const update: EntityFieldUpdate = {};
       const result = updateEntityField(update, "CustomName", [{kind: "key", key: "CustomName"}], undefined, value, false, textFormat);

@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc entity data fields",
+    "description": "Health・Owner・Invulnerable・拾得遅延の実状態を Script API で扱えるかの PoC（#892）",
+    "uuid": "489c9dac-a996-4d46-8871-710ad661f5a4",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 60]
+  },
+  "modules": [
+    { "type": "script", "language": "javascript", "uuid": "be35d8db-ba49-4653-8e27-5a2b7a5a8c45", "version": [0, 1, 0], "entry": "scripts/main.js" }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.12.0-beta" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}

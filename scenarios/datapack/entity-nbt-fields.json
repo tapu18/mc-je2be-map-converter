@@ -335,7 +335,7 @@
   ],
   "knownDiffs": {
     "scores.nbt.#glowing": "BDS に Java の輪郭表示フラグがない。",
-    "scores.nbt.#invulnerable": "BDS の既存個体のダメージ耐性を直接設定する汎用 API がない。",
+    "scores.nbt.#invulnerable": "BDS は防具立ての被ダメージを取り消せるイベントを出さない（#892）。",
     "scores.nbt.#silent": "BDS の既存個体の音を無効化する汎用 API がない。",
     "storage.m2:fields.ground_after_write": "BDS は物理的な接地を読み取れる。直接の書き込み口がない。",
     "scores.nbt.#noai": "BDS の既存個体の AI を無効化する汎用 API がない。",

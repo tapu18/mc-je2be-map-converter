@@ -29,7 +29,6 @@ const itemDiagnostics = new Map([
   ["HandDropChances", "Bedrock has no per-entity equipment drop chance API"],
   ["drop_chances", "Bedrock has no per-entity equipment drop chance API"],
   ["DisabledSlots", "Bedrock has no Java armor stand DisabledSlots bitmask"],
-  ["PickupDelay", "Bedrock does not expose the dropped item's pickup delay"],
 ]);
 const droppedItemWriteReason = "Bedrock cannot write an item stack in place or preserve identity and pickup delay by respawning it";
 
@@ -106,9 +105,9 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
     if (reason) return reason;
     if (isEntityField(first.key) && entityFieldPath(first.key, path!.slice(1), true)) return;
   }
-  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible and NoGravity, supported inventory entries and dropped Item";
+  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, armor stand Invisible and NoGravity, supported inventory entries and dropped Item";
   if (first?.kind !== "key" || !isTransformKey(first.key) || rest.length || (second && second.kind !== "index" && second.kind !== "all")) {
-    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, armor stand Invisible and NoGravity, and supported equipment and inventory paths";
+    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, armor stand Invisible and NoGravity, and supported equipment and inventory paths";
   }
 }
 
@@ -189,8 +188,8 @@ export function writeVirtualEntity(
     if (isEntityField(key)) {
       const current = host?.readEntityField?.(entity.id, key);
       if (!current || !host?.writeEntityFields) return fail(`unsupported entity NBT: host cannot update ${key}`);
-      if ("error" in current) return fail(current.error);
-      const count = updateEntityField(fields, key, path, current.value, value, merge, textFormat);
+      if ("error" in current && !current.writable) return fail(current.error);
+      const count = updateEntityField(fields, key, path, "error" in current ? undefined : current.value, value, merge, textFormat);
       if (typeof count === "string") return fail(count);
       changed += count;
       continue;

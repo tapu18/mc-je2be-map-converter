@@ -96,7 +96,7 @@ export interface ExecutionHost {
   /** Virtual NBT `UUID` as Java's four signed ints, or undefined when the host holds no Java UUID for the entity (#345). */
   entityUuid?(id: string): readonly [number, number, number, number] | undefined;
   /** Undefined indicates an unavailable read. An empty result means the Java tag is absent. */
-  readEntityField?(id: string, key: EntityField): {value?: NbtTag} | {error: string} | undefined;
+  readEntityField?(id: string, key: EntityField): {value?: NbtTag} | {error: string; writable?: true} | undefined;
   /** The whole virtual NBT of a display entity (#890). Callers must not change it. */
   readDisplayNbt?(id: string): NbtCompound | undefined;
   writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;

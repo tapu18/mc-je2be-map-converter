@@ -5,7 +5,7 @@ import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response"] as const;
+export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -18,14 +18,23 @@ export interface EntityFieldUpdate {
   data?: NbtCompound;
   /** The whole virtual NBT of a display entity after the update, normalized. */
   display?: NbtCompound;
+  /** Null restores the maximum, as Java does when the field is missing. The host clamps it to the Bedrock range. */
+  health?: number | null;
+  invulnerable?: boolean;
+  /** Java UUIDs; null when the field is missing or is not a UUID. */
+  owner?: readonly number[] | null;
+  thrower?: readonly number[] | null;
+  pickupDelay?: number;
   interactionFields?: Partial<Record<"interaction" | "attack" | "width" | "height" | "response", NbtTag | null>>;
 }
 
 const unavailable = new Map([
   ["Glowing", "the Java outline flag has no Bedrock equivalent"],
-  ["Invulnerable", "there is no generic setter for immunity to damage"],
   ["Silent", "there is no generic setter for entity sounds"],
   ["NoAI", "there is no generic setter to disable mob AI"],
+  ["Age", "Bedrock scripts can neither read nor change the remaining lifetime of a dropped item or the growth time of a mob"],
+  ["Pose", "the joint angles of a Bedrock armor stand are not exposed to scripts"],
+  ["pose", "Bedrock has no mannequin entity"],
   ["PersistenceRequired", "Script API persistence is an initial spawn option"],
   ["CanPickUpLoot", "item pickup depends on the Bedrock entity behavior"],
   ["DeathLootTable", "the death loot table belongs to the Bedrock entity definition"],
@@ -47,12 +56,22 @@ export function entityFieldPath(key: EntityField, parts: readonly NbtPathNode[],
   if (["data", "interaction", "attack"].includes(key)) return true;
   if (!parts.length) return true;
   if (key === "CustomName") return !write;
+  if (key === "Owner" || key === "Thrower") return !write && parts.length === 1 && parts[0]?.kind === "index";
   return key === "Tags" && parts.length === 1 && (parts[0]?.kind === "index" || parts[0]?.kind === "all");
 }
 
 /** Emit the name in the querying command's Java text format. */
 export function entityFieldValue(key: EntityField, value: NbtTag | undefined, textFormat: TextFormat | undefined): NbtTag | undefined {
   return (key === "CustomName" || key === "text") && value && textFormat === "json" ? nbt.string(JSON.stringify(componentJson(value))) : value;
+}
+
+const numericTag = (tag: NbtTag | undefined): number | undefined =>
+  typeof tag?.value === "number" ? tag.value : typeof tag?.value === "bigint" ? Number(BigInt.asIntN(32, tag.value)) : undefined;
+
+/** Java reads a UUID from an int array or a list of four numbers and ignores anything else. */
+function uuidParts(tag: NbtTag | undefined): readonly number[] | null {
+  const parts = tag?.type === "intArray" ? [...tag.value] : tag?.type === "list" ? tag.value.map(part => numericTag(part) ?? NaN) : [];
+  return parts.length === 4 && parts.every(Number.isFinite) ? parts.map(part => part | 0) : null;
 }
 
 export function updateEntityField(
@@ -101,6 +120,18 @@ export function updateEntityField(
     const tags = next?.value as Extract<NbtTag, {type: "string"}>[] | undefined;
     update.tags = [...new Set(tags?.map(tag => tag.value))];
     if (update.tags.length > 1024) return "Tags: Java supports at most 1024 distinct tags";
+  } else if (key === "Health") {
+    const health = numericTag(next);
+    if (next && (health === undefined || !Number.isFinite(health))) return "Health: expected a finite number";
+    update.health = health === undefined ? null : Math.fround(health);
+  } else if (key === "Invulnerable") {
+    update.invulnerable = Boolean(Math.trunc(numericTag(next) ?? 0) << 24);
+  } else if (key === "Owner") {
+    update.owner = uuidParts(next);
+  } else if (key === "Thrower") {
+    update.thrower = uuidParts(next);
+  } else if (key === "PickupDelay") {
+    update.pickupDelay = (numericTag(next) ?? 0) << 16 >> 16;
   } else if (key === "Invisible" || key === "NoGravity") {
     if (next && (next.type !== "byte" && next.type !== "short" && next.type !== "int")) return `${key}: expected an integer boolean`;
     if (key === "Invisible") update.invisible = Boolean(next?.value);

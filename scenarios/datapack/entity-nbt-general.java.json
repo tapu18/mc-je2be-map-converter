@@ -1,0 +1,84 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "nbt": {
+        "#thrower_same": 0,
+        "#owner_cleared": 1,
+        "#health_same": 0,
+        "#guarded_killed": 1,
+        "#arrow_index": 1,
+        "#owner_still_absent": 1,
+        "#invulnerable_clear": 1,
+        "#arrow_absent": 1,
+        "#wolf_wild": 1,
+        "#wolf_owned": 1,
+        "#pet_owner": 1,
+        "#health_over": 1,
+        "#health_int": 1,
+        "#not_picked": 1,
+        "#wolf_still_owned": 1,
+        "#thrower_set": 1,
+        "#owner_remove_absent": 0,
+        "#thrower_index": 1,
+        "#delay_same": 0,
+        "#owner_invalid": 1,
+        "#health_absent": 1,
+        "#health_ignored": 1,
+        "#thrower_origin": 1,
+        "#arrow_length": 4,
+        "#owner_ignored": 1,
+        "#health_marker": 1,
+        "#wolf_self": 1,
+        "#self_owner": 1,
+        "#invulnerable_same": 0,
+        "#pet_same": 0,
+        "#health_set": 1,
+        "#dead_removed": 1,
+        "#dead_selected": 0,
+        "#thrower_absent": 1,
+        "#health_scaled": 1000,
+        "#health_remove": 1,
+        "#thrower_removed": 1,
+        "#thrower_remove": 1,
+        "#arrow_set": 1,
+        "#arrow_same": 0,
+        "#health_if": 1,
+        "#invulnerable_set": 1,
+        "#copied_origin": 1,
+        "#pet_owned": 1,
+        "#arrow_origin": 1,
+        "#thrower_length": 4,
+        "#picked": 1
+      }
+    },
+    "storage": {
+      "m2:general": {
+        "health_fraction": 7.300000190734863,
+        "item_owner": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "delay_kept": 32767,
+        "health": 10,
+        "health_guarded": 10,
+        "owner_unknown": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "health_clamped": 10,
+        "health_from_int": 5,
+        "invulnerable": 1,
+        "health_stored": 5,
+        "invulnerable_default": 0,
+        "health_reset": 10,
+        "health_hurt": 4,
+        "delay_never": 32767
+      }
+    }
+  }
+}

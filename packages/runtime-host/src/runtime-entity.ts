@@ -1,6 +1,7 @@
 import { dimensionId, javaEntityType, type EntityRelation, type Position, type Rotation, type RuntimeEntity } from "@je2be/core/host";
 import { GameMode, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { entityRotation } from "./entity-nbt.ts";
+import { heldRelation } from "./entity-state.ts";
 
 // コアに渡すエンティティの見え方と、エンティティ間の関係の解決（#634 で host.ts から分割）。
 
@@ -17,10 +18,10 @@ export function relatedEntities(entity: Entity, relation: EntityRelation): reado
     case "passengers": return entity.getComponent("minecraft:rideable")?.getRiders() ?? [];
     case "vehicle": return [entity.getComponent("minecraft:riding")?.entityRidingOn];
     case "leasher": return [entity.getComponent("minecraft:leashable")?.leashHolder];
-    case "origin": return [entity.getComponent("minecraft:projectile")?.owner];
+    case "origin": return [entity.getComponent("minecraft:projectile")?.owner ?? heldRelation(entity, "origin")];
     case "owner": return [entity.getComponent("minecraft:is_tamed")?.tamedToPlayer
       ?? entity.getComponent("minecraft:tameable")?.tamedToPlayer
-      ?? entity.getComponent("minecraft:tamemount")?.tamedToPlayer];
+      ?? entity.getComponent("minecraft:tamemount")?.tamedToPlayer ?? heldRelation(entity, "owner")];
     case "controller": {
       const rideable = entity.getComponent("minecraft:rideable");
       if (!rideable || rideable.controllingSeat !== 0) return [];

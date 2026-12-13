@@ -14,6 +14,7 @@ import { registerLauncher } from "./launcher.ts";
 import { loadChains } from "./command-chains.ts";
 import { runFunctionTag, startTicking } from "./loop.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
+import { trackEntityState } from "./entity-state.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
 
@@ -30,6 +31,7 @@ const smoke = (globalThis as typeof globalThis & {je2beSmoke?: {
 let chains: ReturnType<typeof loadChains>;
 registerLauncher(() => session, () => chains, smoke?.repeat);
 trackEntityNbt();
+trackEntityState();
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session);
 registerInteractions();

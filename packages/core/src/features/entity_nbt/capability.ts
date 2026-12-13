@@ -128,15 +128,18 @@ export function assessEntityNbt(input: CapabilityInput): CapabilityResult {
   return {status: "unsupported", reason: problem ?? "not an entity NBT command", warnings: [], requiredContext: []};
 }
 
-/** Equipment reads can use native slot probes, which need the same writable phase as NBT writes. */
+/** Equipment reads can use native slot probes, and a UUID is assigned when it is first read. Both need the writable phase of NBT writes. */
 export function entityNbtNeedsWritablePhase(ir: CommandIR): boolean {
   if (ir.command?.name === "summon" && ir.command.nodes[0]?.value?.kind === "resource" && (["minecraft:marker", "minecraft:interaction"].includes(ir.command.nodes[0].value.id) || isDisplayType(ir.command.nodes[0].value.id))) return true;
-  const equipmentRead = (path: ParsedNode | undefined) => {
+  const writingRead = (path: ParsedNode | undefined) => {
+    const first = path?.value?.kind === "nbtPath" ? path.value.path[0] : undefined;
+    if (first?.kind === "key" && ["UUID", "Owner"].includes(first.key)) return true;
+    if (first?.kind === "filter" && first.filter.type === "compound" && (first.filter.value.has("UUID") || first.filter.value.has("Owner"))) return true;
     const key = path?.value?.kind === "nbtPath" ? itemPathKey(path.value.path) : undefined;
     return key === "equipment" || (key !== undefined && legacyEquipmentSlots.has(key));
   };
   const form = entityNbtForm(ir);
-  if (form?.status === "runtime" && ("write" in form || equipmentRead(form.read.path))) return true;
+  if (form?.status === "runtime" && ("write" in form || writingRead(form.read.path))) return true;
   return ir.context.some(step => (step.kind === "if" || step.kind === "unless")
-    && step.nodes[0]?.name === "data" && step.nodes[1]?.name === "entity" && equipmentRead(step.nodes[3]));
+    && step.nodes[0]?.name === "data" && step.nodes[1]?.name === "entity" && writingRead(step.nodes[3]));
 }
