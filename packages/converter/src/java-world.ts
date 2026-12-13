@@ -17,10 +17,33 @@ import {
   type SavedTeam,
 } from "@je2be/core";
 
-export const decompress = (kind: "gzip" | "zlib", data: Uint8Array): Uint8Array =>
-  new Uint8Array(kind === "gzip" ? gunzipSync(data) : inflateSync(data));
+/**
+ * 1つの圧縮 NBT（.mca のチャンク、gzip の .dat）を展開してよい最大バイト数（#837）。小さな入力が数 GB に展開されるのを防ぐ。
+ * 配布マップ 19 ワールドの最大は .dat が 450,609、チャンクが 335,843 バイトで、その約 150 倍の余裕を持たせた
+ * （scripts/measure_world_limits.py、実測の記録は docs/findings の 837-入力サイズの上限.md）。
+ */
+export const NBT_MAX_BYTES = 64 * 1024 * 1024;
 
-export const readGzipNbt = (file: string): NbtCompound => readNbt(new Uint8Array(gunzipSync(readFileSync(file))), "java").tag;
+/** maxBytes はテストが小さな値で境界を確かめるためのもの */
+export function decompress(kind: "gzip" | "zlib", data: Uint8Array, maxBytes = NBT_MAX_BYTES): Uint8Array {
+  try {
+    return new Uint8Array((kind === "gzip" ? gunzipSync : inflateSync)(data, { maxOutputLength: maxBytes }));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ERR_BUFFER_TOO_LARGE") throw error;
+    throw new Error(`圧縮された NBT の展開後サイズが上限（${maxBytes} バイト）を超えています`, { cause: error });
+  }
+}
+
+export function readGzipNbt(file: string, maxBytes = NBT_MAX_BYTES): NbtCompound {
+  let raw: Uint8Array;
+  try {
+    if (statSync(file).size > maxBytes) throw new Error(`ファイルサイズが上限（${maxBytes} バイト）を超えています`);
+    raw = decompress("gzip", readFileSync(file), maxBytes);
+  } catch (error) {
+    throw new Error(`${file} を展開できません: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
+  return readNbt(raw, "java").tag;
+}
 
 const REGION_NAME = /^r\.(-?\d+)\.(-?\d+)\.mca$/;
 

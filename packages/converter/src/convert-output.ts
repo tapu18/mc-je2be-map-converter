@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { selectCommandGrammar, type MappingTables } from "@je2be/core";
@@ -11,7 +11,7 @@ import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
 import { mappingNoticeFiles } from "./license-notices.ts";
 import { resolveJava } from "./java-runtime.ts";
 import { JavaWorld } from "./java-world.ts";
-import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
+import { assertPlainWorldTree, copyOpenFile, copyWorldTree } from "./world-copy.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const inside = (parent: string, child: string): boolean => { const r = relative(parent, child); return r === "" || (!r.startsWith(".." + sep) && r !== ".." && !isAbsolute(r)); };
@@ -45,6 +45,30 @@ export function packageMcworld(world: string, output: string): void {
   writeWorldZip(world, output);
 }
 
+/**
+ * 完成したアーカイブを target に置く。既存のファイルは上書きせず EEXIST で失敗する。
+ * ハードリンクできない出力先では排他作成したファイルへ写す（#837）。非対応を示すエラーコードは OS とファイルシステムで
+ * 異なるため列挙せず、EEXIST 以外はすべて写しを試す。出力先そのものに書けない場合は、写しの側がその原因で失敗する。
+ */
+export function publishArchive(archive: string, target: string): void {
+  try {
+    linkSync(archive, target);
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw error;
+  }
+  const from = openSync(archive, "r");
+  try {
+    const to = openSync(target, "wx");
+    try {
+      try { copyOpenFile(from, to); } finally { closeSync(to); }
+    } catch (error) {
+      rmSync(target, { force: true }); // ここで作った書きかけだけを消す。
+      throw error;
+    }
+  } finally { closeSync(from); }
+}
+
 /** CLI の標準出力用。診断は理由ごとの件数だけにし、全件は report のファイルに残す（#784）。 */
 function summarizeDatapacks({ diagnostics, ...rest }: ConvertReport["datapacks"]) {
   const reasons: Record<string, number> = {};
@@ -55,7 +79,7 @@ function summarizeDatapacks({ diagnostics, ...rest }: ConvertReport["datapacks"]
 /** CLI用。原本をコピーして変換し、レポートと新規の出力だけを作る。 */
 export function convertOutput(input: string, output: string, flags: Record<string, string> = {}) {
   const { source, target, reportPath, markdownPath } = checkedOutputPaths(input, output, flags.report);
-  // level.dat を読む前に、入力ワールド内のシンボリックリンク・特殊ファイルを辿らずに拒否する（#626）。
+  // level.dat を読む前に、入力ワールド内のシンボリックリンク・特殊ファイルを辿らずに拒否し、件数・総量の上限も確かめる（#626、#837）。
   assertPlainWorldTree(source);
   if (!existsSync(RUNTIME_HOST_BUNDLE)) {
     throw new Error("ランタイムが未ビルドです（packages/runtime-host/pack/scripts/main.js）。リポジトリのルートで npm run build:runtime-host を実行してください");
@@ -100,7 +124,7 @@ export function convertOutput(input: string, output: string, flags: Record<strin
     if (target.toLowerCase().endsWith(".mcworld")) {
       const archive = join(work, "output.mcworld");
       packageMcworld(world, archive);
-      linkSync(archive, target); // 同じファイルシステム。既存ファイルへは上書きしない。
+      publishArchive(archive, target);
       ownsTarget = true;
     } else {
       mkdirSync(target); // 既存ディレクトリも拒否する。作った空のディレクトリへ中身を移す。

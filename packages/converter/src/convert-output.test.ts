@@ -2,11 +2,11 @@ import AdmZip from "adm-zip";
 import { crc32, gzipSync } from "node:zlib";
 import { writeNbt } from "@je2be/core";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { checkedOutputPaths, convertOutput, packageMcworld } from "./convert-output.ts";
+import { checkedOutputPaths, convertOutput, packageMcworld, publishArchive } from "./convert-output.ts";
 import { convertWorld, RUNTIME_HOST_BUNDLE } from "./convert.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { copyWorldTree } from "./world-copy.ts";
@@ -232,4 +232,55 @@ it("標準出力用の結果は診断を理由ごとの件数にし、全件は 
   expect(report.schemaVersion).toBe(1);
   expect(report.datapacks).toEqual({ functions: 5000, omitted: ["recipe"], nativeLines: { delegated: 1, undelegated: 2 }, diagnostics });
   expect(report.warnings.length).toBeGreaterThanOrEqual(5000);
+});
+
+const linkFailure = (code: string) => () => { throw Object.assign(new Error(`simulated ${code}`), { code }); };
+const stubConversion = () => vi.mocked(convertWorld).mockImplementationOnce((_, out) => {
+  mkdirSync(out);
+  writeFileSync(join(out, "level.dat"), "bedrock");
+  return { scores: { objectives: 0, participants: 0, skipped: [] }, storage: { entries: 0, errors: [] }, entities: { scheduled: 0, skipped: [], fields: [] },
+    datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [] } };
+});
+
+// EISDIR は、Windows が「その機能はない」と返したときに Node が出し得るコード（未確認）。コードを問わず写しに切り替わることを見る。
+it.each(["EPERM", "EXDEV", "ENOSYS", "ENOTSUP", "EISDIR"])("ハードリンクが %s で失敗する出力先にも .mcworld を書き出す（#837）", (code) => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat());
+  const output = join(dir, "converted.mcworld");
+  stubConversion();
+  vi.mocked(linkSync).mockImplementationOnce(linkFailure(code));
+  convertOutput(world, output, assets(dir));
+  expect(new AdmZip(output).readAsText("level.dat")).toBe("bedrock");
+  expect(readdirSync(dir).filter(name => name.startsWith(".je2be-output-"))).toEqual([]);
+});
+
+it.each([["ハードリンク", undefined], ["写し", "EPERM"]])("変換中に現れた同名のファイルを%sで上書きも削除もしない（#837）", (_, code) => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat());
+  const output = join(dir, "converted.mcworld");
+  const flags = assets(dir);
+  const before = readdirSync(dir);
+  stubConversion();
+  vi.mocked(linkSync).mockImplementationOnce((archive, target) => {
+    writeFileSync(target, "other");
+    if (code) linkFailure(code)();
+    linkSync(archive, target);
+  });
+  expect(() => convertOutput(world, output, flags)).toThrow(expect.objectContaining({ code: "EEXIST" }));
+  expect(readFileSync(output, "utf8")).toBe("other");
+  // レポートと作業ディレクトリは残さない。
+  expect(readdirSync(dir).sort()).toEqual([...before, "converted.mcworld"].sort());
+});
+
+it("写しの途中で失敗したら書きかけの出力を残さない（#837）", async () => {
+  const { dir } = fixture();
+  const archive = join(dir, "archive");
+  const target = join(dir, "target.mcworld");
+  writeFileSync(archive, Buffer.alloc(100 * 1024, 1));
+  const { writeFileSync: actualWrite } = await vi.importActual<typeof import("node:fs")>("node:fs");
+  vi.mocked(linkSync).mockImplementationOnce(linkFailure("EPERM"));
+  vi.mocked(writeFileSync).mockImplementationOnce(actualWrite).mockImplementationOnce(linkFailure("ENOSPC"));
+  expect(() => publishArchive(archive, target)).toThrow(expect.objectContaining({ code: "ENOSPC" }));
+  expect(existsSync(target)).toBe(false);
+  expect(existsSync(archive)).toBe(true);
 });
