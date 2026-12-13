@@ -90,7 +90,7 @@ function selectorTable(context: RewriteContext): string {
   };
   const notes: Record<string, string> = {
     "`team`": "所属を移していないため、誰もチームに入っていない扱いになる。`team=a` は常に不一致、`team=!a` は全員に一致する",
-    "`dx`・`dy`・`dz`": "BE コマンドで選ぶときは、箱の面に接するだけのエンティティも選ぶことがある（警告 `CMD_SELECTOR_VOLUME_TOUCH`）",
+    "`dx`・`dy`・`dz`": "BE コマンドで選ぶときは、箱の面に接するだけのエンティティも選ぶことがある（警告 `CMD_SELECTOR_VOLUME_TOUCH`・`DP_SELECTOR_VOLUME_TOUCH`）",
     "`nbt`（プレイヤーの `Inventory`・`equipment`）": "`@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Slot`・`id`・`count` と `custom_data`・`custom_model_data`・`damage` を比べる",
     "`predicate`": "対応する条件は[データパック](datapacks.md#predicate)",
   };
