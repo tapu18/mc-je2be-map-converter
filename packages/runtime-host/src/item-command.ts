@@ -1,5 +1,5 @@
 import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { nbt, equalNbt, matchesNbt, type ItemOperation, type ItemPredicate, type ItemTarget, type StackSpec, type ExecutionResult } from "@je2be/core/host";
+import { nbt, equalNbt, matchesNbt, matchesStoredComponent, type ItemOperation, type ItemPredicate, type ItemTarget, type StackSpec, type ExecutionResult } from "@je2be/core/host";
 import { storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {
@@ -15,6 +15,7 @@ const equipment: Record<string, EquipmentSlot> = {
 };
 const customData = "minecraft:custom_data";
 const customModelData = "minecraft:custom_model_data";
+const count = "minecraft:count";
 const air = "minecraft:air";
 
 function entity(id: string): Entity {
@@ -88,8 +89,17 @@ export function buildStack(spec: StackSpec, mapped: (id: string) => string, base
     if (!durability || spec.damage >= durability.maxDurability) return unsupported("damage does not fit the Bedrock durability component");
     durability.damage = spec.damage;
   }
-  if (spec.customData || spec.customModelData) {
+  if (spec.unbreakable) {
+    // An item without durability cannot break in either edition.
+    const durability = stack.getComponent("minecraft:durability");
+    if (durability) durability.unbreakable = true;
+  }
+  if (spec.canBreak) stack.setCanDestroy(spec.canBreak);
+  if (spec.canPlaceOn) stack.setCanPlaceOn(spec.canPlaceOn);
+  const compared = stack.isStackable ? undefined : spec.compared;
+  if (spec.customData || spec.customModelData || compared) {
     const stored = storedItemComponents(stack);
+    for (const [name, value] of compared?.value ?? []) stored.value.set(name, value);
     if (spec.customData) stored.value.set(customData, spec.customData);
     if (spec.customModelData) stored.value.set(customModelData, spec.customModelData);
     storeItemComponents(stack, stored);
@@ -135,6 +145,8 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
         if (test.key === customData) {
           const data = storedItemComponents(stack).value.get(customData);
           match = data !== undefined && (!value || (test.op === "~" ? matchesNbt(data, value) : equalNbt(data, value)));
+        } else if (test.key !== count) {
+          match = matchesStoredComponent(test, storedItemComponents(stack).value.get(test.key), stack.typeId);
         } else if (value?.type === "int") match = value.value === stack.amount;
         else if (value?.type === "compound") {
           const min = value.value.get("min"), max = value.value.get("max");

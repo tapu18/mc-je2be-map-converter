@@ -18,8 +18,9 @@ export type { EntityInitialState, EquipmentItem } from "./features/entity/initia
 export { interactionSizeEvent } from "./features/entity/interaction.ts";
 export { legacyEquipmentSlots, legacyInventory } from "./features/entity_nbt/equipment.ts";
 export type { EntityField, EntityFieldUpdate } from "./features/entity_nbt/fields.ts";
-export { componentStackSpec } from "./features/item/command.ts";
-export type { ItemOperation, ItemPredicate, ItemTarget, StackSpec } from "./features/item/command.ts";
+export type { ItemOperation, ItemPredicate, ItemTarget } from "./features/item/command.ts";
+export { componentStackSpec, matchesStoredComponent } from "./features/item/components.ts";
+export type { StackSpec } from "./features/item/components.ts";
 export { bedrockTriggerCommand, triggerInputIR } from "./features/score/trigger-input.ts";
 export type { TriggerOperation } from "./features/score/trigger-input.ts";
 export { clickText } from "./features/text/click.ts";

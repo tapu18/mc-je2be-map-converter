@@ -1,42 +1,27 @@
 import type { MappingLookup } from "../../mappings/mappings.ts";
-import { readJsonText, type ArgumentValue, type ItemPredicateTest } from "../../command/arguments.ts";
+import type { ArgumentValue, ItemPredicateTest } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
-import { StringReader } from "../../command/reader.ts";
-import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget, selectRuntimeEntities, type ExecutionContext, type Position } from "../../runtime/context.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { blockPosition } from "../../runtime/world.ts";
-import { toRawText } from "../text/rawtext.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
+import { comparesStoredComponent, stackSpec, type StackSpec } from "./components.ts";
 
 export type ItemPredicate = Extract<ArgumentValue, {kind: "itemPredicate"}>;
 export type ItemTarget = {entities: string[]; slots: string[]} | {dimension: string; position: Position; slots: string[]};
-export interface StackSpec {
-  id: string;
-  amount: number;
-  name?: string;
-  lore?: string[];
-  enchantments?: [string, number][];
-  customData?: NbtTag;
-  /** Set by block NBT only (#889). `give` and `item` reject them until #895. */
-  damage?: number;
-  customModelData?: NbtTag;
-  book?: {title: string; author: string; pages: string[]};
-}
 export type ItemOperation =
   | {kind: "give"; players: string[]; stack: StackSpec}
   | {kind: "clear"; players: string[]; predicate: ItemPredicate; max: number}
   | {kind: "replace"; to: ItemTarget; source: StackSpec | ItemTarget}
   | {kind: "count"; from: ItemTarget; predicate: ItemPredicate};
 
-type Item = Extract<ArgumentValue, {kind: "item"}>;
 type Target = {block: boolean; argument: ParsedNode; slots: string[]};
 type Plan =
-  | {kind: "give"; player: ParsedNode; stack: StackSpec}
+  | {kind: "give"; player: ParsedNode; stack: StackSpec; warnings: string[]}
   | {kind: "clear"; player: ParsedNode; predicate: ItemPredicate; max: number}
-  | {kind: "replace"; to: Target; source: StackSpec | Target};
+  | {kind: "replace"; to: Target; source: StackSpec | Target; warnings?: string[]};
 
 const customData = "minecraft:custom_data";
 const countKey = "minecraft:count";
@@ -60,121 +45,6 @@ function target(kind: ParsedNode | undefined, node: ParsedNode | undefined, slot
   if (slots.length) return {block, argument: node, slots};
 }
 
-function text(value: NbtTag, json: boolean): string | undefined {
-  if (json && value.type === "string") {
-    const reader = new StringReader(value.value);
-    try {
-      value = readJsonText(reader);
-      reader.skipWhitespace();
-      if (reader.canRead()) return;
-    } catch { return; }
-  }
-  const rendered = toRawText(value, {selector: () => ({ok: false, message: "動的なセレクタ"})});
-  // BE treats these two Java format codes as colors.
-  if (rendered.issues.length || !rendered.rawtext.rawtext.every(part => part.text !== undefined && Object.keys(part).length === 1)) return;
-  const plain = rendered.rawtext.rawtext.map(part => part.text).join("");
-  if (!/§[mn]/.test(plain)) return plain;
-}
-
-function bookSpec(value: NbtTag, json: boolean): StackSpec["book"] {
-  if (value.type !== "compound" || [...value.value.keys()].some(k => !["title", "author", "pages", "generation", "resolved"].includes(k))) return;
-  const raw = (tag: NbtTag | undefined) => tag?.type === "compound" && tag.value.size === 1 && tag.value.has("raw") ? tag.value.get("raw") : tag;
-  const title = raw(value.value.get("title")), author = value.value.get("author"), pages = value.value.get("pages");
-  const generation = value.value.get("generation");
-  if (title?.type !== "string" || title.value.length < 1 || title.value.length > 16 || author?.type !== "string"
-      || generation && (generation.type !== "int" || generation.value !== 0)
-      || pages && (pages.type !== "list" || pages.value.length > 50)) return;
-  const strings = pages?.value.map(page => text(raw(page)!, json)) ?? [];
-  if (strings.every((page): page is string => page !== undefined && page.length <= 256)) {
-    return {title: title.value, author: author.value, pages: strings};
-  }
-}
-
-function enchantments(value: NbtTag): StackSpec["enchantments"] {
-  if (value.type !== "compound") return;
-  if (value.value.has("levels")) {
-    if ([...value.value.keys()].some(k => k !== "levels" && k !== "show_in_tooltip")) return;
-    const tooltip = value.value.get("show_in_tooltip");
-    if (tooltip && (tooltip.type !== "byte" || !tooltip.value)) return;
-    value = value.value.get("levels")!;
-    if (value.type !== "compound") return;
-  }
-  const result: [string, number][] = [];
-  for (const [id, level] of value.value) {
-    if (level.type !== "int" || level.value < 1) return;
-    result.push([id.includes(":") ? id : "minecraft:" + id, level.value]);
-  }
-  return result;
-}
-
-function stackSpec(item: Item, amount: number, json: boolean): StackSpec | string {
-  if (item.legacyTag || item.id === air && item.components.length) return "未対応のアイテム NBT";
-  const spec: StackSpec = {id: item.id, amount};
-  const seen = new Set<string>();
-  for (const {key, value, removed} of item.components) {
-    if (removed || !value || seen.has(key)) return `アイテムのコンポーネント ${key} の除去・重複は未対応`;
-    seen.add(key);
-    switch (key) {
-      case "minecraft:custom_name": {
-        const name = text(value, json);
-        if (name && name.length <= 255) {
-          spec.name = name;
-          continue;
-        }
-        break;
-      }
-      case "minecraft:lore": {
-        const lines = value.type === "list" && value.value.map(line => text(line, json));
-        if (lines && lines.length <= 20 && lines.every((line): line is string => line !== undefined && line.length <= 50)) {
-          spec.lore = lines;
-          continue;
-        }
-        break;
-      }
-      case "minecraft:enchantments": {
-        const levels = enchantments(value);
-        if (levels) {
-          spec.enchantments = levels;
-          continue;
-        }
-        break;
-      }
-      case customData:
-        if (value.type === "compound") {
-          spec.customData = value;
-          continue;
-        }
-        break;
-      case "minecraft:written_book_content": {
-        const book = item.id === "minecraft:written_book" ? bookSpec(value, json) : undefined;
-        if (book) {
-          spec.book = book;
-          continue;
-        }
-        break;
-      }
-    }
-    return `アイテムのコンポーネント ${key} をこの値で再現できない`;
-  }
-  return spec;
-}
-
-/** The stack that an NBT `components` compound describes, or the component that cannot be represented. */
-export function componentStackSpec(id: string, amount: number, components: NbtCompound, json: boolean): StackSpec | string {
-  const own: Pick<StackSpec, "damage" | "customModelData"> = {};
-  const shared: Item["components"] = [];
-  for (const [name, value] of components.value) {
-    const key = name.includes(":") ? name : "minecraft:" + name;
-    if (key === "minecraft:damage") {
-      if (value.type !== "int" || value.value < 0) return `アイテムのコンポーネント ${key} をこの値で再現できない`;
-      own.damage = value.value;
-    } else if (key === "minecraft:custom_model_data") own.customModelData = value;
-    else shared.push({key, value, removed: false});
-  }
-  const spec = stackSpec({kind: "item", id, tag: false, components: shared}, amount, json);
-  return typeof spec === "string" ? spec : {...spec, ...own};
-}
-
 function countTest(test: ItemPredicateTest): boolean {
   const value = test.value;
   if (!value) return false;
@@ -190,6 +60,7 @@ export function itemPredicateRejection(predicate: ItemPredicate): string | undef
   for (const test of predicate.alternatives.flat()) {
     if (test.key === customData && (!test.op || test.value?.type === "compound")) continue;
     if (test.key === countKey && countTest(test)) continue;
+    if (comparesStoredComponent(test)) continue;
     return `アイテムの条件 ${test.key} を再現できない`;
   }
 }
@@ -200,8 +71,8 @@ function plan(ir: CommandIR): Plan | string | undefined {
   const [first, second, third, fourth, fifth, sixth, seventh, eighth] = command.nodes;
   if (command.name === "give" && second?.value?.kind === "item" && second.value.components.length) {
     if (!first || !entityTarget(first.value) || second.value.id === air) return "give の対象またはアイテムが未対応";
-    const stack = stackSpec(second.value, third?.value?.kind === "number" ? third.value.value : 1, irTextFormat(ir) === "json");
-    return typeof stack === "string" ? stack : {kind: "give", player: first, stack};
+    const spec = stackSpec(second.value, third?.value?.kind === "number" ? third.value.value : 1, irTextFormat(ir) === "json");
+    return typeof spec === "string" ? spec : {kind: "give", player: first, ...spec};
   }
   if (command.name === "clear" && second?.value?.kind === "itemPredicate"
       && (second.value.alternatives.length || second.value.id === "*" || second.value.tag)) {
@@ -215,8 +86,8 @@ function plan(ir: CommandIR): Plan | string | undefined {
   const to = target(second, third, fourth);
   if (!to) return "item replace の配置先スロットまたは対象が未対応";
   if (fifth?.name === "with" && sixth?.value?.kind === "item") {
-    const source = stackSpec(sixth.value, seventh?.value?.kind === "number" ? seventh.value.value : 1, irTextFormat(ir) === "json");
-    return typeof source === "string" ? source : {kind: "replace", to, source};
+    const spec = stackSpec(sixth.value, seventh?.value?.kind === "number" ? seventh.value.value : 1, irTextFormat(ir) === "json");
+    return typeof spec === "string" ? spec : {kind: "replace", to, source: spec.stack, warnings: spec.warnings};
   }
   if (fifth?.name === "from" && command.nodes.length === 8) {
     const source = target(sixth, seventh, eighth);
@@ -237,6 +108,12 @@ export function itemCommandRejection(ir: CommandIR, mappings?: MappingLookup): s
   if (result.kind === "clear") return mappingRejection(result.predicate.id, mappings);
   const stack = result.kind === "give" ? result.stack : result.source;
   if ("id" in stack) return mappingRejection(stack.book ? "minecraft:writable_book" : stack.id, mappings);
+}
+
+/** What a supported `give` or `item replace` loses in Bedrock. */
+export function itemCommandWarnings(ir: CommandIR): string[] {
+  const result = plan(ir);
+  return result && typeof result !== "string" && "warnings" in result ? result.warnings ?? [] : [];
 }
 
 function select(state: RuntimeState, context: ExecutionContext, node: ParsedNode, players: boolean) {
@@ -272,7 +149,7 @@ export const itemRuntime = {
   assess(input: CapabilityInput): CapabilityResult {
     if (input.status === "invalid") return invalidCapability(input);
     const result = plan(input.ir);
-    const extras = {warnings: [], requiredContext: []};
+    const extras = {warnings: itemCommandWarnings(input.ir), requiredContext: []};
     return result && typeof result !== "string" ? {status: "runtime", reason: "Script API のアイテム操作", ...extras}
       : {status: "unsupported", reason: result ?? "アイテム操作の対象外", ...extras};
   },

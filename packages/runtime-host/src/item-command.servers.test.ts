@@ -41,11 +41,49 @@ const scenario = {functions: {
 }};
 
 const unsupportedFunction = [
-  'give @s diamond[unbreakable={}]',
+  'give @s diamond[!damage]',
   'item replace entity @s hotbar.2 with debug_stick',
   'execute unless items entity @s hotbar.1 *[custom_model_data~{}] run scoreboard players set wrong probe 2',
   'item replace entity @s hotbar.1 from entity @s hotbar.0 probe:missing_modifier',
 ];
+
+/** Run a script beside the converted packs' runtime and return the JSON it logs after ITEM_RESULT. */
+async function runInBedrock(converted: ReturnType<typeof collectDatapacks>, items: MappingTables["items"], script: string): Promise<unknown> {
+  const folder = mkdtempSync(join(paths.servers, "item-command-"));
+  try {
+    writeInitPack(folder, [{objective: "probe", scores: scoreNames.map(participant => ({participant, score: 0}))}], [],
+      {schemaVersion: 1, packs: converted.packs}, "[]", converted.nativeCommands, {}, items);
+    const pack = join(folder, "behavior_packs", "je2be_init");
+    const manifestPath = join(pack, "manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    manifest.dependencies.push({module_name: "@minecraft/server-gametest", version: "1.0.0-beta"});
+    manifest.modules.find((m: {type: string}) => m.type === "script").entry = "scripts/probe.js";
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    writeFileSync(join(pack, "scripts", "probe.js"), `
+import { GameMode, ItemStack, system, world } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+import { session } from "./main.js";
+const test = (condition, message) => { if (!condition) throw Error(message); };
+const runFunction = (p, id) => {
+  const result = session.execute({
+    source: "function " + id,
+    context: [],
+    command: {name: "function", nodes: [{kind: "argument", name: "name", start: 9, end: 9 + id.length,
+      value: {kind: "resource", id, tag: false}}]},
+  }, {executor: p.id, dimension: "minecraft:overworld", position: [8.5, 80, 8.5], rotation: [0, 0], anchor: "feet"});
+  test(result.status === "executed" && (result.core.success || result.core.error === "no result"), JSON.stringify(result));
+};
+${script}`);
+    const bds = await BedrockServer.start({behaviorPacks: [pack], tickingArea: false});
+    try {
+      await bds.exec("tickingarea add 0 79 0 31 81 31 item_probe");
+      bds.console("scriptevent probe:items run");
+      const line = await bds.waitForLog(l => /ITEM_(RESULT|ERROR)/.test(l), 60_000, "item command result");
+      expect(line).not.toContain("ITEM_ERROR");
+      return JSON.parse(line.split("ITEM_RESULT ")[1]!);
+    } finally { await bds.stop(); }
+  } finally { rmSync(folder, {recursive: true, force: true}); }
+}
 
 it("matches Java give, item replace with/from, and custom_data selection and clearing in BDS", async () => {
   await setupJavaGrammar(javaGrammarSources().find(s => s.version === fixedJavaVersion)!);
@@ -98,20 +136,7 @@ it("matches Java give, item replace with/from, and custom_data selection and cle
   } finally { await java.stop(); }
   expect(observations).toEqual([[2, 1, 1, 0, 2, 0, 0, 4, 1, 0, 0], [2, 1, 1, 0, 2, 1, 1, 4, 1, 1, 1]]);
 
-  const folder = mkdtempSync(join(paths.servers, "item-command-"));
-  try {
-    writeInitPack(folder, [{objective: "probe", scores: scoreNames.map(participant => ({participant, score: 0}))}], [],
-      {schemaVersion: 1, packs: converted.packs}, "[]", converted.nativeCommands, {}, mappings.items);
-    const pack = join(folder, "behavior_packs", "je2be_init");
-    const manifestPath = join(pack, "manifest.json");
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    manifest.dependencies.push({module_name: "@minecraft/server-gametest", version: "1.0.0-beta"});
-    manifest.modules.find((m: {type: string}) => m.type === "script").entry = "scripts/probe.js";
-    writeFileSync(manifestPath, JSON.stringify(manifest));
-    writeFileSync(join(pack, "scripts", "probe.js"), `
-import { GameMode, ItemStack, system, world } from "@minecraft/server";
-import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
-import { session } from "./main.js";
+  expect(await runInBedrock(converted, mappings.items, `
 let started = false;
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   if (id !== "probe:items" || started) return;
@@ -124,7 +149,6 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     const p = spawnSimulatedPlayer({dimension: dim, x: 8.5, y: 80, z: 8.5}, "${player}", GameMode.Survival);
     await system.waitTicks(1);
     const inv = p.getComponent("minecraft:inventory").container;
-    const test = (condition, message) => { if (!condition) throw Error(message); };
     dim.runCommand("give ${player} stick 3");
     test(inv.getItem(0)?.amount === 3, "native give");
     dim.runCommand("replaceitem entity ${player} slot.hotbar 2 stick 4");
@@ -139,16 +163,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     catch { stackableRejected = true; }
     test(stackableRejected, "stackable custom data possible");
 
-    const run = stage => {
-      const id = "probe:" + stage;
-      const result = session.execute({
-        source: "function " + id,
-        context: [],
-        command: {name: "function", nodes: [{kind: "argument", name: "name", start: 9, end: 9 + id.length,
-          value: {kind: "resource", id, tag: false}}]},
-      }, {executor: p.id, dimension: "minecraft:overworld", position: [8.5, 80, 8.5], rotation: [0, 0], anchor: "feet"});
-      test(result.status === "executed" && (result.core.success || result.core.error === "no result"), JSON.stringify(result));
-    };
+    const run = stage => runFunction(p, "probe:" + stage);
     const snap = () => ${JSON.stringify(scoreNames)}.map(name => session.state.scores.get(name, "probe"));
     run("prepare");
     const storage = dim.getBlock({x: 10, y: 80, z: 8}).getComponent("minecraft:inventory").container;
@@ -168,14 +183,93 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     console.warn("ITEM_RESULT " + JSON.stringify([before, snap()]));
   } catch (error) { console.warn("ITEM_ERROR " + error + error.stack); }
 });
-`);
-    const bds = await BedrockServer.start({behaviorPacks: [pack], tickingArea: false});
-    try {
-      await bds.exec("tickingarea add 0 79 0 31 81 31 item_probe");
-      bds.console("scriptevent probe:items run");
-      const line = await bds.waitForLog(l => /ITEM_(RESULT|ERROR)/.test(l), 30_000, "item command result");
-      expect(line).not.toContain("ITEM_ERROR");
-      expect(JSON.parse(line.split("ITEM_RESULT ")[1]!)).toEqual(observations);
-    } finally { await bds.stop(); }
-  } finally { rmSync(folder, {recursive: true, force: true}); }
+`)).toEqual(observations);
 }, 150_000);
+
+const gear = {functions: {"probe:gear": [
+  'item replace entity @s hotbar.0 with iron_pickaxe[can_break=[{blocks:["glass"]}],unbreakable={},damage=5,custom_name={text:"Cutter",color:"red"},lore=["Cuts glass"],custom_data={cutter:1b}]',
+  "item replace entity @s hotbar.1 with iron_pickaxe[can_break={blocks:\"glass\"},damage=5]",
+  'item replace entity @s hotbar.2 with gold_block[can_place_on={blocks:["stone"]},item_name={text:"Plate"}] 2',
+]}};
+const gearPositions = {front: [8, 80, 10], floor: [8, 79, 10]} as const;
+
+it("breaks and places blocks in adventure mode as can_break, can_place_on and unbreakable allow in Java and BDS (#895)", async () => {
+  await setupJavaGrammar(javaGrammarSources().find(s => s.version === fixedJavaVersion)!);
+  const resources = await rewriteResources();
+  const lookup = loadRewriteContext(resources, "snbt");
+  const mappings = JSON.parse(readFileSync(resources.mappingsJson, "utf8")) as MappingTables;
+  const java = await startScenarioJava(gear, undefined, JavaServer.startCarpet);
+  let converted: ReturnType<typeof collectDatapacks>;
+  const observed: unknown[] = [];
+  const front = gearPositions.front.join(" "), floor = gearPositions.floor.join(" ");
+  try {
+    const block = async (id: string) => /Test passed/.test(await java.exec(`execute if block ${front} ${id}`));
+    const damage = async () => Number(/(\d+)\s*$/.exec(await java.exec(`data get entity ${player} SelectedItem.components."minecraft:damage"`))![1]);
+    await java.exec("fill 5 79 5 16 79 16 stone");
+    await java.spawnFakePlayer(player, [8.5, 80, 8.5]);
+    await loadScenarioDatapack(java, gear, []);
+    await java.exec(`execute as ${player} run function probe:gear`);
+    await java.exec(`gamemode adventure ${player}`);
+    await java.exec("tick unfreeze");
+    for (const [slot, target] of [[1, "glass"], [1, "dirt"], [2, "glass"]] as const) {
+      await java.exec(`setblock ${front} ${target}`);
+      await java.exec(`player ${player} hotbar ${slot}`);
+      await java.exec(`player ${player} look at 8.5 80.5 10.5`);
+      await java.exec(`player ${player} attack continuous`);
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      await java.exec(`player ${player} stop`);
+      observed.push([!await block(target), await damage()]);
+    }
+    await java.exec(`player ${player} hotbar 3`);
+    for (const ground of ["stone", "dirt"]) {
+      await java.exec(`setblock ${front} air`);
+      await java.exec(`setblock ${floor} ${ground}`);
+      await java.rightClickFakePlayer(player, [8.5, 80, 10.5]);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      observed.push(await block("gold_block"));
+    }
+    converted = collectDatapacks(java.worldDirectory, {mappings: lookup.mappings, blocksJson: resources.blocksJson});
+    expect(converted.report.diagnostics).toEqual([]);
+  } finally { await java.stop(); }
+  expect(observed).toEqual([[true, 5], [false, 5], [true, 6], true, false]);
+
+  expect(await runInBedrock(converted, mappings.items, `
+let started = false;
+system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
+  if (id !== "probe:items" || started) return;
+  started = true;
+  try {
+    const dim = world.getDimension("overworld");
+    while (!session || !dim.isChunkLoaded({x: 8, y: 80, z: 8})) await system.waitTicks(1);
+    dim.runCommand("fill 5 79 5 16 79 16 stone");
+    const p = spawnSimulatedPlayer({dimension: dim, x: 8.5, y: 80, z: 8.5}, "${player}", GameMode.Survival);
+    await system.waitTicks(5);
+    runFunction(p, "probe:gear");
+    dim.runCommand("gamemode adventure ${player}");
+    const inv = p.getComponent("minecraft:inventory").container;
+    const cutter = inv.getItem(0);
+    test(cutter.nameTag === "§cCutter" && cutter.getLore()[0] === "Cuts glass", "name and lore: " + cutter.nameTag);
+    test(inv.getItem(2).nameTag === "Plate" && inv.getItem(2).amount === 2, "item_name of a stackable item");
+    const front = {x: 8, y: 80, z: 10}, observed = [];
+    for (const [slot, target] of [[0, "glass"], [0, "dirt"], [1, "glass"]]) {
+      dim.runCommand("setblock ${front} " + target);
+      p.selectedSlotIndex = slot;
+      await system.waitTicks(5);
+      p.breakBlock(front, 1);
+      await system.waitTicks(60);
+      p.stopBreakingBlock();
+      const tool = inv.getItem(slot), durability = tool.getComponent("minecraft:durability");
+      observed.push([dim.getBlock(front).typeId !== "minecraft:" + target, durability.damage]);
+    }
+    for (const ground of ["stone", "dirt"]) {
+      dim.runCommand("setblock ${front} air");
+      dim.runCommand("setblock ${floor} " + ground);
+      p.useItemInSlotOnBlock(2, {x: 8, y: 79, z: 10}, "Up");
+      await system.waitTicks(5);
+      observed.push(dim.getBlock(front).typeId === "minecraft:gold_block");
+    }
+    console.warn("ITEM_RESULT " + JSON.stringify(observed));
+  } catch (error) { console.warn("ITEM_ERROR " + error + error.stack); }
+});
+`)).toEqual(observed);
+}, 180_000);

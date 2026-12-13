@@ -28,7 +28,7 @@ const conditionLoss: Record<Condition, string[]> = {
 };
 const player = "player and entity conditions only as far as predicates support them";
 const item = "item fields other than items, count, exact custom_data, custom_model_data, plain item_name and enchantment_glint_override, partial custom_data, damage.damage and the presence of custom_model_data; item tags";
-const itemData = "custom item data only on unstackable items the runtime created; item commands set custom_data but not custom_model_data, item_name or enchantment_glint_override (#895)";
+const itemData = "custom item data only on unstackable items the runtime created; item commands deliver stackable items without custom_model_data, item_name and enchantment_glint_override and fail for custom_data (#966)";
 const triggerLoss: Record<Trigger, string[]> = {
   impossible: [],
   tick: [player],

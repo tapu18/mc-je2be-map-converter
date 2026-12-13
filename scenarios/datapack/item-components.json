@@ -1,0 +1,83 @@
+{
+  "description": "give・item replace の頻出コンポーネント（custom_model_data・光沢・損傷・壊れない・can_break・食べ物など）付きのアイテムを渡し、条件・clear・nbt= の結果と所持数を Java と照合する（#895）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:prepare": [
+        "clear Probe",
+        "give Probe warped_fungus_on_a_stick[custom_model_data={strings:[\"3\"],floats:[2]},enchantment_glint_override=true,tooltip_display={hidden_components:[\"attribute_modifiers\"]},max_damage=21,attribute_modifiers=[{type:\"movement_speed\",amount:0.1,slot:\"hand\",operation:\"add_multiplied_base\",id:\"probe:speed\"}]]",
+        "item replace entity Probe hotbar.1 with wooden_pickaxe[damage=58,can_break={blocks:\"cobblestone\"}]",
+        "item replace entity Probe hotbar.2 with diamond_pickaxe[unbreakable={},can_break=[{blocks:[\"red_terracotta\",\"blue_terracotta\"]}],custom_data={key:1b}]",
+        "item replace entity Probe hotbar.3 with ender_eye[can_place_on={blocks:[\"end_portal_frame\"]}] 2",
+        "item replace entity Probe hotbar.4 with iron_sword[custom_model_data={flags:[true]},item_name={text:\"Gate key\"},enchantment_glint_override=false]",
+        "item replace entity Probe hotbar.5 with poisonous_potato[custom_name={text:\"Candy\",color:\"#ff00ff\"},lore=[{text:\"Right click\",strikethrough:true}],food={nutrition:1,saturation:1,can_always_eat:true},consumable={consume_seconds:0.1},use_cooldown={seconds:0.2},item_model=\"probe:candy\",rarity=\"epic\"] 3",
+        "item replace entity Probe hotbar.6 with written_book[written_book_content={title:\"Route\",author:\"Guide\",pages:[\"Turn left\"]}]"
+      ],
+      "probe:check": [
+        "execute store result score model_exact r if items entity Probe hotbar.0 *[custom_model_data={floats:[2.0f],strings:[\"3\"]}]",
+        "execute store result score model_empty_list r if items entity Probe hotbar.0 *[custom_model_data={floats:[2],strings:[\"3\"],flags:[]}]",
+        "execute store result score model_partial r if items entity Probe hotbar.0 *[custom_model_data={strings:[\"3\"]}]",
+        "execute store result score model_any r if items entity Probe hotbar.* *[custom_model_data]",
+        "execute store result score model_flags r if items entity Probe hotbar.4 iron_sword[custom_model_data={flags:[1b]}]",
+        "execute store result score model_not r if items entity Probe hotbar.4 iron_sword[!custom_model_data={flags:[true]}]",
+        "execute store result score glint_true r if items entity Probe hotbar.0 *[enchantment_glint_override=true]",
+        "execute store result score glint_false r if items entity Probe hotbar.4 *[enchantment_glint_override=false]",
+        "execute store result score glint_wrong r if items entity Probe hotbar.4 *[enchantment_glint_override=true]",
+        "execute store result score glint_default r if items entity Probe hotbar.6 written_book[enchantment_glint_override=true]",
+        "execute store result score glint_absent r if items entity Probe hotbar.1 *[enchantment_glint_override]",
+        "execute store result score damage r if entity @a[nbt={Inventory:[{id:\"minecraft:wooden_pickaxe\",components:{\"minecraft:damage\":58}}]}]",
+        "execute store result score damage_wrong r if entity @a[nbt={Inventory:[{id:\"minecraft:wooden_pickaxe\",components:{\"minecraft:damage\":57}}]}]",
+        "execute store result score data_beside r if entity @a[nbt={Inventory:[{id:\"minecraft:diamond_pickaxe\",components:{\"minecraft:custom_data\":{key:1b}}}]}]",
+        "execute store result score eyes r if items entity Probe hotbar.3 ender_eye",
+        "execute store result score candy r if items entity Probe hotbar.5 poisonous_potato"
+      ],
+      "probe:copy": [
+        "item replace entity Probe inventory.0 from entity Probe hotbar.0",
+        "execute store result score cleared_query r run clear Probe warped_fungus_on_a_stick[custom_model_data={strings:[\"3\"],floats:[2]}] 0",
+        "execute store result score cleared r run clear Probe *[custom_model_data={strings:[\"3\"],floats:[2]},enchantment_glint_override=true] 1",
+        "execute store result score cleared_left r run clear Probe warped_fungus_on_a_stick[custom_model_data={strings:[\"3\"],floats:[2]}] 0",
+        "execute store result score cleared_wrong r run clear Probe *[custom_model_data={floats:[9]}]"
+      ],
+      "probe:count": [
+        "execute store result score left_warped_fungus_on_a_stick r if items entity Probe container.* warped_fungus_on_a_stick",
+        "execute store result score left_wooden_pickaxe r if items entity Probe container.* wooden_pickaxe",
+        "execute store result score left_diamond_pickaxe r if items entity Probe container.* diamond_pickaxe",
+        "execute store result score left_ender_eye r if items entity Probe container.* ender_eye",
+        "execute store result score left_iron_sword r if items entity Probe container.* iron_sword",
+        "execute store result score left_poisonous_potato r if items entity Probe container.* poisonous_potato",
+        "execute store result score left_written_book r if items entity Probe container.* written_book"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:prepare"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:check"
+    },
+    {
+      "run": "function probe:copy"
+    },
+    {
+      "run": "function probe:count"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

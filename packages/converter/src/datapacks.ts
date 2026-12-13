@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR } from "@je2be/core";
+import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareItemBlocks, losesItemEffect, itemCommandWarnings, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
@@ -37,6 +37,13 @@ function terminalCommand(ir: CommandIR): CommandIR["command"] {
 export const macroRejectionReasons: Record<MacroLineRejection["kind"], string> = {
   ...lineRejectionReasons, itemCommand: "item command unsupported", native: "native rewrite unsupported",
 };
+
+/** The report reason for a difference that the runtime's assessment of a supported line returns. */
+function approximationReason(command: string | undefined, warning: string): string {
+  if (command === "summon") return "summon NBT approximated";
+  if (command === "scoreboard") return "score display approximated";
+  return losesItemEffect(warning) ? "item effect lost" : "item appearance approximated";
+}
 
 /** Preserve pack order and tag definitions, including replace and optional references. */
 export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; lecterns?: LecternStructures}) {
@@ -155,7 +162,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
         }
         for (const [criterion, trigger] of Object.entries(definition?.triggers ?? {})) {
           if ("reason" in trigger || ![...(trigger.item ? [trigger.item] : []), ...trigger.items ?? []].some(testsComponents)) continue;
-          diagnostics.push({pack: name, path: key, reason: "advancement item components approximated", error: `${criterion}: custom item data exists only on stacks the runtime created; Bedrock keeps it on unstackable items only, and item commands can set custom_data but not custom_model_data, item_name or enchantment_glint_override`});
+          diagnostics.push({pack: name, path: key, reason: "advancement item components approximated", error: `${criterion}: custom item data exists only on stacks the runtime created; Bedrock keeps it on unstackable items only`});
         }
         if (definition) (pack.advancements ??= {})[`${namespace}:${path}`] = definition;
         else diagnostics.push({pack: name, path: key, reason: "invalid advancement definition"});
@@ -196,7 +203,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                 if (click) diagnostics.push({...site, reason: "click event unsupported", error: "マクロ内のクリック選択肢は変換時に固定できない"});
                 if (rejection && !(click && rejection.kind === "native")) diagnostics.push({...site, reason: macroRejectionReasons[rejection.kind], error: rejection.error});
                 else if (!rejection) for (const error of macroLineWarnings(template.ir)) {
-                  diagnostics.push({...site, reason: terminalCommand(template.ir)?.name === "summon" ? "summon NBT approximated" : "score display approximated", error});
+                  diagnostics.push({...site, reason: approximationReason(terminalCommand(template.ir)?.name, error), error});
                 }
                 for (const id of blocks) macroBlocks.add(id);
                 lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: template.ir }));
@@ -225,7 +232,10 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             setIrTextFormat(normalized.ir, grammar.textFormat);
             if (nativeContext) for (const error of prepareClickText(normalized.ir, nativeContext)) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "click event unsupported", command: line, error});
             const sign = nativeContext && prepareBlockPlacement(normalized.ir, nativeContext);
-            if (rewrite) prepareBlockPredicates(normalized.ir, rewrite.mappings);
+            if (rewrite) {
+              prepareBlockPredicates(normalized.ir, rewrite.mappings);
+              prepareItemBlocks(normalized.ir, rewrite.mappings);
+            }
             if (sign && "placement" in sign) {
               for (const warning of sign.warnings) diagnostics.push({
                 pack: name, path: `${key}:${index + 1}`, reason: sign.kind === "sign" ? "sign text approximated" : "container NBT approximated", error: warning, command: line,
@@ -253,9 +263,12 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "item command unsupported", command: line, error: itemRejection});
               continue;
             }
+            for (const error of itemCommandWarnings(terminal)) {
+              diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: approximationReason("item", error), command: line, error});
+            }
             if (["scoreboard", "summon"].includes(terminal.command?.name ?? "")) {
               const warnings = runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir: terminal}).warnings);
-              for (const error of warnings) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: terminal.command?.name === "summon" ? "summon NBT approximated" : "score display approximated", command: line, error});
+              for (const error of warnings) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: approximationReason(terminal.command?.name, error), command: line, error});
             }
             const lectern = lecternPlacement(terminal.command);
             if (rewrite?.lecterns && grammar.version === lecternJavaVersion && lectern && !("reason" in lectern)) {

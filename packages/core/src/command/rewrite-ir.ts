@@ -1,4 +1,5 @@
-import { itemCommandRejection, itemConditionRejection } from "../features/item/command.ts";
+import { itemCommandRejection, itemCommandWarnings, itemConditionRejection } from "../features/item/command.ts";
+import { prepareItemBlocks } from "../features/item/components.ts";
 import { setIrTextFormat } from "./ir-codec.ts";
 // Java のコマンドを BE のコマンドに書き換える（design.md 5.3・5.4、#62）。
 // パースした節の位置を使って、元の文字列のうち変える必要のある部分だけを差し替える。
@@ -547,6 +548,7 @@ function checkExecuteStep(kind: string, nodes: ParsedNode[], ed: Editor): void {
 export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext, start: number): RewriteResult {
   const ed = new Editor(ir.source);
   setIrTextFormat(ir, ctx.parser.options.textFormat);
+  prepareItemBlocks(ir, ctx.mappings);
   const item = itemCommandRejection(ir, ctx.mappings);
   if (item) return {status: "unsupported", issues: [{severity: "unsupported", message: item}]};
   const sign = compileSignPlacement(ir.command, ctx);
@@ -573,6 +575,8 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
     if (!handler) ed.unsupported(`${ir.command.name} の書き換えは未対応`);
     else {
       if (!ed.failed) handler(ir.command.nodes, head, ctx, ed, ir);
+      // The runtime runs these commands; what it loses is reported with the block.
+      for (const warning of itemCommandWarnings(ir)) ed.unsupported(warning);
     }
   }
   if (ed.failed) return { status: "unsupported", issues: ed.issues };

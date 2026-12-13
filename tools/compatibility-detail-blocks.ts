@@ -200,10 +200,21 @@ function initialTable(): string {
 
 // --- items and text ---
 
-const componentValues = ["{}", "1", "1b", '"a"', "[]", '["a"]', '{levels:{"minecraft:sharpness":1}}', '{"minecraft:sharpness":1}', '{title:"a",author:"b",pages:["c"]}'];
+const componentValues = ["{}", "1", "1b", '"a"', "[]", '["a"]', '{levels:{"minecraft:sharpness":1}}', '{"minecraft:sharpness":1}', '{title:"a",author:"b",pages:["c"]}', '{blocks:"stone"}'];
 /** The limits of supported components. A newly supported component must be described here. */
+const blockListNote = "ブロック ID の列挙だけ。タグ・状態・NBT の条件とマクロ行では失敗する。BE で同じ ID になるブロック（色違いのベッドなど）は区別しない";
+const comparedNote = "条件で比べる値は、積み重ならないアイテムにだけ残る。条件は有無と完全一致（`=`）だけ";
+const lookNote = "アイテムは渡すが、この見た目は再現しない（警告は注意）", effectNote = "アイテムは渡すが、この働きは再現しない（警告は要対応）";
 const componentNotes: Record<string, string> = {
-  "minecraft:custom_name": "書式つきの固定の文字。255 文字まで", "minecraft:lore": "20 行まで、1 行 50 文字まで。固定の文字だけ",
+  "minecraft:custom_name": "書式つきの固定の文字だけ。255 バイトで切る。16 進の色は 16 色のうち近い色にし、取り消し線・下線は落とす（警告あり）",
+  "minecraft:lore": "固定の文字だけ。書式は `custom_name` と同じ。20 行・1 行 50 文字を超えると、BE での表示は未確認（警告あり）",
+  "minecraft:item_name": "`custom_name` がなければ BE の名前として付ける。進捗の条件では比べられる",
+  "minecraft:damage": "BE の耐久値に収まる値だけ。それ以外は実行時に失敗する", "minecraft:unbreakable": "耐久値のないアイテムでは何もしない",
+  "minecraft:can_break": blockListNote, "minecraft:can_place_on": blockListNote,
+  "minecraft:custom_model_data": `見た目は変わらない。${comparedNote}`, "minecraft:enchantment_glint_override": `光沢は変わらない。${comparedNote}`,
+  "minecraft:item_model": lookNote, "minecraft:rarity": lookNote, "minecraft:tooltip_display": lookNote, "minecraft:tooltip_style": lookNote,
+  "minecraft:attribute_modifiers": effectNote, "minecraft:consumable": effectNote, "minecraft:food": effectNote, "minecraft:max_damage": effectNote,
+  "minecraft:max_stack_size": effectNote, "minecraft:use_cooldown": effectNote,
   "minecraft:enchantments": "BE にないエンチャントや、BE がそのアイテムに認めない組み合わせは実行時に失敗する", "minecraft:custom_data": "型を保つ。積み重なるアイテムには保存できず、実行時に失敗する",
   "minecraft:written_book_content": "署名済みの本だけ。50 ページ・1 ページ 256 文字まで、初版だけ",
   "minecraft:count": "個数の完全一致と範囲（`count~{min:1}`）",
@@ -211,7 +222,10 @@ const componentNotes: Record<string, string> = {
 function componentBlocks(context: RewriteContext, registries: Registries): Record<string, string> {
   const accepts = (line: string) => runtimeCommandCoverage(line, context).handled;
   const components = entriesOf(registries, "data_component_type");
-  const given = components.filter(id => componentValues.some(value => accepts(`give @s minecraft:${id === "minecraft:written_book_content" ? "written_book" : "stone"}[${id}=${value}]`)));
+  const gives = (id: string) => componentValues.map(value => `give @s minecraft:${id === "minecraft:written_book_content" ? "written_book" : "stone"}[${id}=${value}]`).filter(accepts);
+  const given = components.filter(id => gives(id).length);
+  const loses = (line: string) => { const result = rewriteCommand(line, context); return "issues" in result && result.issues.some(issue => /^アイテムの(見た目|効果): /.test(issue.message)); };
+  const give = (id: string) => given.includes(id) ? gives(id).every(loses) ? "△" : "○" : "×";
   const tested = [...components, "minecraft:count", ...entriesOf(registries, "data_component_predicate_type").filter(id => !components.includes(id))]
     .filter(id => componentValues.some(value => accepts(`clear @s *[${id}=${value}]`) || accepts(`clear @s *[${id}~${value}]`)));
   const note = (id: string) => {
@@ -221,7 +235,7 @@ function componentBlocks(context: RewriteContext, registries: Registries): Recor
   };
   return {
     "item-components": table(["コンポーネント", "`give`・`item replace`", "条件（`clear`・`if items`）", "制限"],
-      [...new Set([...given, ...tested])].map(id => [code(short(id)), mark(given.includes(id)), mark(tested.includes(id)), note(id)])),
+      [...new Set([...given, ...tested])].map(id => [code(short(id)), give(id), mark(tested.includes(id)), note(id)])),
     "item-components-unsupported": list(components.filter(id => !given.includes(id) && !tested.includes(id))),
   };
 }
