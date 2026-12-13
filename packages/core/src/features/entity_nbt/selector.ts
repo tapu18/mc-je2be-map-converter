@@ -77,13 +77,16 @@ function matchesItems(host: ExecutionHost | undefined, entity: RuntimeEntity, ke
   if (entity.type !== "minecraft:player") {
     return `unsupported entity NBT: nbt= cannot read ${key === "equipment" ? key : "Inventory"} of ${entity.type}`;
   }
-  const every = (results: Iterable<boolean | string>) => {
-    for (const result of results) if (result !== true) return result;
+  const every = <T>(values: Iterable<T>, test: (value: T) => boolean | string) => {
+    for (const value of values) {
+      const result = test(value);
+      if (result !== true) return result;
+    }
     return true;
   };
   if (key === "equipment") {
     if (pattern.type !== "compound") return false;
-    if (pattern.value.size) return every([...pattern.value].map(([slot, filter]) => slot !== "mainhand" && stack([key, slot], filter)));
+    if (pattern.value.size) return every(pattern.value, ([slot, filter]) => slot !== "mainhand" && stack([key, slot], filter));
     // Java omits the field while every slot is empty.
     for (const slot of playerSlots) {
       const worn = stack([key, slot], pattern);
@@ -92,7 +95,7 @@ function matchesItems(host: ExecutionHost | undefined, entity: RuntimeEntity, ke
     return false;
   }
   if (pattern.type !== "list") return false;
-  if (pattern.value.length) return every(pattern.value.map(filter => stack([key], filter, true)));
+  if (pattern.value.length) return every(pattern.value, filter => stack([key], filter, true));
   const any = stack([key], nbt.compound({}), true);
   return typeof any === "string" ? any : !any;
 }
