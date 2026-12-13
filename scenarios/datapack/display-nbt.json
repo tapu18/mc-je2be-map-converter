@@ -1,0 +1,1299 @@
+{
+  "description": "#890: 表示エンティティの text・item・block_state・transformation・補間・表示設定を data modify/merge/remove/get と execute store・from entity で読み書きする",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add e dummy",
+    "scoreboard players set #seven r 7",
+    "scoreboard players set #neg r -3",
+    "scoreboard players set #two r 2",
+    "data modify storage p:src v set value {t:{text:\"From\",color:\"gold\"},s:\"Plain\",tr:[0f,1.5f,0f],item:{id:\"minecraft:apple\",count:3},m:[2f,0f,0f,1f,0f,2f,0f,2f,0f,0f,2f,3f,0f,0f,0f,1f],n:9}",
+    "summon armor_stand 4 -50 4 {Tags:[\"named\"],CustomName:\"Alice\",UUID:[I;890,0,0,1],NoGravity:1b}",
+    "summon armor_stand 6 -50 4 {Tags:[\"named2\"],CustomName:{text:\"Bob\",color:\"red\"},UUID:[I;890,0,0,2],NoGravity:1b}",
+    "scoreboard players set @e[tag=named,limit=1] e 42",
+    "summon text_display 8 -50 8 {Tags:[\"ta\"],text:\"Init\"}",
+    "summon text_display 10 -50 8 {Tags:[\"tb\"],text:\"Init\"}",
+    "summon text_display 12 -50 8 {Tags:[\"tc\"],text:\"Init\"}",
+    "summon text_display 14 -50 8 {Tags:[\"td\"],text:\"Init\"}",
+    "summon item_display 8 -50 12 {Tags:[\"ia\"],item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:custom_data\":{probe:7}}}}",
+    "summon item_display 10 -50 12 {Tags:[\"ib\"],item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:custom_data\":{probe:7}}}}",
+    "summon item_display 12 -50 12 {Tags:[\"ic\"],item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:custom_data\":{probe:7}}}}",
+    "summon item_display 16 -50 12 {Tags:[\"ie\"]}",
+    "summon block_display 8 -50 16 {Tags:[\"ba\"],block_state:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}",
+    "summon block_display 10 -50 16 {Tags:[\"bb\"],block_state:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}",
+    "summon armor_stand 30 -50 30 {Tags:[\"plain\"],UUID:[I;890,0,0,3],NoGravity:1b}"
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "actions": [
+    {
+      "run": "execute store result score #text_same r run data modify entity @e[tag=ta,limit=1] text set value \"Init\""
+    },
+    {
+      "run": "data modify storage p:d text_same set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_string r run data modify entity @e[tag=ta,limit=1] text set value \"Hello\""
+    },
+    {
+      "run": "data modify storage p:d text_string set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_again r run data modify entity @e[tag=ta,limit=1] text set value \"Hello\""
+    },
+    {
+      "run": "data modify storage p:d text_again set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_plain_compound r run data modify entity @e[tag=ta,limit=1] text set value {text:\"Hello\"}"
+    },
+    {
+      "run": "data modify storage p:d text_plain_compound set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_styled r run data modify entity @e[tag=ta,limit=1] text set value {text:\"A\",color:\"red\",bold:true}"
+    },
+    {
+      "run": "data modify storage p:d text_styled set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_merge_style r run data merge entity @e[tag=ta,limit=1] {text:{text:\"B\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_merge_style set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_merge_same r run data merge entity @e[tag=ta,limit=1] {text:{text:\"B\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_merge_same set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_color r run data modify entity @e[tag=ta,limit=1] text.color set value \"blue\""
+    },
+    {
+      "run": "data modify storage p:d text_color set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_path_merge r run data modify entity @e[tag=ta,limit=1] text merge value {italic:true}"
+    },
+    {
+      "run": "data modify storage p:d text_path_merge set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_extra_append r run data modify entity @e[tag=ta,limit=1] text.extra append value {text:\"!\"}"
+    },
+    {
+      "run": "data modify storage p:d text_extra_append set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_extra_append2 r run data modify entity @e[tag=ta,limit=1] text.extra append value {text:\"?\",color:\"red\"}"
+    },
+    {
+      "run": "data modify storage p:d text_extra_append2 set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_remove_key r run data remove entity @e[tag=ta,limit=1] text.bold"
+    },
+    {
+      "run": "data modify storage p:d text_remove_key set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_list r run data modify entity @e[tag=ta,limit=1] text set value [{text:\"a\",color:\"red\"},{text:\"b\"},{text:\"c\",bold:true}]"
+    },
+    {
+      "run": "data modify storage p:d text_list set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_list_mixed r run data modify entity @e[tag=ta,limit=1] text set value [\"\",{text:\"a\",color:\"red\"},\"b\"]"
+    },
+    {
+      "run": "data modify storage p:d text_list_mixed set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_from_storage r run data modify entity @e[tag=ta,limit=1] text set from storage p:src v.t"
+    },
+    {
+      "run": "data modify storage p:d text_from_storage set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_string_from_storage r run data modify entity @e[tag=ta,limit=1] text set from storage p:src v.s"
+    },
+    {
+      "run": "data modify storage p:d text_string_from_storage set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_from_name r run data modify entity @e[tag=ta,limit=1] text set from entity @e[tag=named2,limit=1] CustomName"
+    },
+    {
+      "run": "data modify storage p:d text_from_name set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_from_text r run data modify entity @e[tag=tb,limit=1] text set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "data modify storage p:d text_from_text set from entity @e[tag=tb,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_string_sub r run data modify storage p:d sub set string entity @e[tag=tc,limit=1] text 1 3"
+    },
+    {
+      "run": "data modify storage p:d text_string_sub set from entity @e[tag=tc,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_store_string r run data modify entity @e[tag=tc,limit=1] text set string storage p:src v.s 1 4"
+    },
+    {
+      "run": "data modify storage p:d text_store_string set from entity @e[tag=tc,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_empty r run data modify entity @e[tag=ta,limit=1] text set value \"\""
+    },
+    {
+      "run": "data modify storage p:d text_empty set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_newline r run data modify entity @e[tag=ta,limit=1] text set value \"a\\nb\""
+    },
+    {
+      "run": "data modify storage p:d text_newline set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_number r run data modify entity @e[tag=ta,limit=1] text set value 5"
+    },
+    {
+      "run": "data modify storage p:d text_number set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_translate r run data modify entity @e[tag=ta,limit=1] text set value {translate:\"block.minecraft.stone\",color:\"green\"}"
+    },
+    {
+      "run": "data modify storage p:d text_translate set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_invalid r run data modify entity @e[tag=ta,limit=1] text set value {foo:\"x\"}"
+    },
+    {
+      "run": "data modify storage p:d text_invalid set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "data modify entity @e[tag=ta,limit=1] text set value \"reset\""
+    },
+    {
+      "run": "execute store result score #text_remove r run data remove entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "data modify storage p:d text_remove set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score r run data modify entity @e[tag=ta,limit=1] text set value {score:{name:\"#seven\",objective:\"r\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_score set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_again r run data modify entity @e[tag=ta,limit=1] text set value {score:{name:\"#seven\",objective:\"r\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_score_again set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_extra r run data modify entity @e[tag=ta,limit=1] text set value {text:\"HP \",color:\"red\",extra:[{score:{name:\"#seven\",objective:\"r\"},bold:true},{text:\"/\"},{score:{name:\"#neg\",objective:\"r\"}}]}"
+    },
+    {
+      "run": "data modify storage p:d text_score_extra set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_list r run data modify entity @e[tag=ta,limit=1] text set value [\"\",{score:{name:\"#seven\",objective:\"r\"},color:\"gold\"},\" pts\"]"
+    },
+    {
+      "run": "data modify storage p:d text_score_list set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_missing r run data modify entity @e[tag=ta,limit=1] text set value [\"x\",{score:{name:\"#none\",objective:\"r\"}},{score:{name:\"#seven\",objective:\"nope\"}}]"
+    },
+    {
+      "run": "data modify storage p:d text_score_missing set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_selector r run data modify entity @e[tag=ta,limit=1] text set value {score:{name:\"@e[tag=named,limit=1]\",objective:\"e\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_score_selector set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_selector_none r run data modify entity @e[tag=ta,limit=1] text set value [\"x\",{score:{name:\"@e[tag=nobody,limit=1]\",objective:\"e\"}}]"
+    },
+    {
+      "run": "data modify storage p:d text_score_selector_none set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_selector_many r run data modify entity @e[tag=ta,limit=1] text set value [\"y\",{score:{name:\"@e[tag=named,limit=2]\",objective:\"e\"}}]"
+    },
+    {
+      "run": "data modify storage p:d text_score_selector_many set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "scoreboard players set @e[tag=ta,limit=1] e 11"
+    },
+    {
+      "run": "execute store result score #text_score_self r run data modify entity @e[tag=ta,limit=1] text set value {score:{name:\"@s\",objective:\"e\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_score_self set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_star r run execute as @e[tag=named,limit=1] run data modify entity @e[tag=ta,limit=1] text set value [\"z\",{score:{name:\"*\",objective:\"e\"}}]"
+    },
+    {
+      "run": "data modify storage p:d text_score_star set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector r run data modify entity @e[tag=ta,limit=1] text set value {selector:\"@e[tag=named,limit=1]\"}"
+    },
+    {
+      "run": "data modify storage p:d text_selector set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector_colored r run data modify entity @e[tag=ta,limit=1] text set value {selector:\"@e[tag=named2,limit=1]\",bold:true}"
+    },
+    {
+      "run": "data modify storage p:d text_selector_colored set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector_extra r run data modify entity @e[tag=ta,limit=1] text set value [\"Name: \",{selector:\"@e[tag=named,limit=1]\"}]"
+    },
+    {
+      "run": "data modify storage p:d text_selector_extra set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector_many r run data modify entity @e[tag=ta,limit=1] text set value {selector:\"@e[type=armor_stand,sort=nearest]\"}"
+    },
+    {
+      "run": "data modify storage p:d text_selector_many set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector_sep r run data modify entity @e[tag=ta,limit=1] text set value {selector:\"@e[type=armor_stand,sort=nearest]\",separator:\"; \"}"
+    },
+    {
+      "run": "data modify storage p:d text_selector_sep set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector_none r run data modify entity @e[tag=ta,limit=1] text set value [\"n\",{selector:\"@e[tag=nobody]\"}]"
+    },
+    {
+      "run": "data modify storage p:d text_selector_none set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_translate_score r run data modify entity @e[tag=ta,limit=1] text set value {translate:\"%s-%s\",with:[{score:{name:\"#seven\",objective:\"r\"}},\"q\"]}"
+    },
+    {
+      "run": "data modify storage p:d text_translate_score set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_unresolved_later r run data modify entity @e[tag=td,limit=1] text set value {score:{name:\"#two\",objective:\"r\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_score_unresolved_later set from entity @e[tag=td,limit=1] text"
+    },
+    {
+      "run": "scoreboard players set #two r 99"
+    },
+    {
+      "run": "execute store result score #text_score_kept r run data merge entity @e[tag=td,limit=1] {view_range:2f}"
+    },
+    {
+      "run": "data modify storage p:d text_score_kept set from entity @e[tag=td,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_summon_score r run summon text_display 18 -50 8 {Tags:[\"ts\"],text:{score:{name:\"#seven\",objective:\"r\"},color:\"aqua\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_summon_score set from entity @e[tag=ts,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_summon_selector r run summon text_display 20 -50 8 {Tags:[\"tn\"],text:[\"Hi \",{selector:\"@e[tag=named,limit=1]\"}]}"
+    },
+    {
+      "run": "data modify storage p:d text_summon_selector set from entity @e[tag=tn,limit=1] text"
+    },
+    {
+      "run": "execute store result score #f01_background r run data modify entity @e[tag=tb,limit=1] background set value 255"
+    },
+    {
+      "run": "data modify storage p:d f01_background set from entity @e[tag=tb,limit=1] background"
+    },
+    {
+      "run": "execute store result score #f02_line_width r run data modify entity @e[tag=tb,limit=1] line_width set value 90"
+    },
+    {
+      "run": "data modify storage p:d f02_line_width set from entity @e[tag=tb,limit=1] line_width"
+    },
+    {
+      "run": "execute store result score #f03_text_opacity r run data modify entity @e[tag=tb,limit=1] text_opacity set value -128b"
+    },
+    {
+      "run": "data modify storage p:d f03_text_opacity set from entity @e[tag=tb,limit=1] text_opacity"
+    },
+    {
+      "run": "execute store result score #f04_text_opacity r run data modify entity @e[tag=tb,limit=1] text_opacity set value 300"
+    },
+    {
+      "run": "data modify storage p:d f04_text_opacity set from entity @e[tag=tb,limit=1] text_opacity"
+    },
+    {
+      "run": "execute store result score #f05_shadow r run data modify entity @e[tag=tb,limit=1] shadow set value true"
+    },
+    {
+      "run": "data modify storage p:d f05_shadow set from entity @e[tag=tb,limit=1] shadow"
+    },
+    {
+      "run": "execute store result score #f06_shadow r run data modify entity @e[tag=tb,limit=1] shadow set value 5"
+    },
+    {
+      "run": "data modify storage p:d f06_shadow set from entity @e[tag=tb,limit=1] shadow"
+    },
+    {
+      "run": "execute store result score #f07_see_through r run data modify entity @e[tag=tb,limit=1] see_through set value 1b"
+    },
+    {
+      "run": "data modify storage p:d f07_see_through set from entity @e[tag=tb,limit=1] see_through"
+    },
+    {
+      "run": "execute store result score #f08_default_background r run data modify entity @e[tag=tb,limit=1] default_background set value 1b"
+    },
+    {
+      "run": "data modify storage p:d f08_default_background set from entity @e[tag=tb,limit=1] default_background"
+    },
+    {
+      "run": "execute store result score #f09_alignment r run data modify entity @e[tag=tb,limit=1] alignment set value \"left\""
+    },
+    {
+      "run": "data modify storage p:d f09_alignment set from entity @e[tag=tb,limit=1] alignment"
+    },
+    {
+      "run": "execute store result score #f10_alignment r run data modify entity @e[tag=tb,limit=1] alignment set value \"bogus\""
+    },
+    {
+      "run": "data modify storage p:d f10_alignment set from entity @e[tag=tb,limit=1] alignment"
+    },
+    {
+      "run": "execute store result score #f11_billboard r run data modify entity @e[tag=tb,limit=1] billboard set value \"center\""
+    },
+    {
+      "run": "data modify storage p:d f11_billboard set from entity @e[tag=tb,limit=1] billboard"
+    },
+    {
+      "run": "execute store result score #f12_billboard r run data modify entity @e[tag=tb,limit=1] billboard set value \"bogus\""
+    },
+    {
+      "run": "data modify storage p:d f12_billboard set from entity @e[tag=tb,limit=1] billboard"
+    },
+    {
+      "run": "execute store result score #f13_view_range r run data modify entity @e[tag=tb,limit=1] view_range set value 2"
+    },
+    {
+      "run": "data modify storage p:d f13_view_range set from entity @e[tag=tb,limit=1] view_range"
+    },
+    {
+      "run": "execute store result score #f14_view_range r run data modify entity @e[tag=tb,limit=1] view_range set value 0.1"
+    },
+    {
+      "run": "data modify storage p:d f14_view_range set from entity @e[tag=tb,limit=1] view_range"
+    },
+    {
+      "run": "execute store result score #f15_view_range r run data modify entity @e[tag=tb,limit=1] view_range set value \"x\""
+    },
+    {
+      "run": "data modify storage p:d f15_view_range set from entity @e[tag=tb,limit=1] view_range"
+    },
+    {
+      "run": "execute store result score #f16_shadow_radius r run data modify entity @e[tag=tb,limit=1] shadow_radius set value 2.5d"
+    },
+    {
+      "run": "data modify storage p:d f16_shadow_radius set from entity @e[tag=tb,limit=1] shadow_radius"
+    },
+    {
+      "run": "execute store result score #f17_shadow_strength r run data modify entity @e[tag=tb,limit=1] shadow_strength set value 3f"
+    },
+    {
+      "run": "data modify storage p:d f17_shadow_strength set from entity @e[tag=tb,limit=1] shadow_strength"
+    },
+    {
+      "run": "execute store result score #f18_glow_color_override r run data modify entity @e[tag=tb,limit=1] glow_color_override set value 255"
+    },
+    {
+      "run": "data modify storage p:d f18_glow_color_override set from entity @e[tag=tb,limit=1] glow_color_override"
+    },
+    {
+      "run": "execute store result score #f19_width r run data modify entity @e[tag=tb,limit=1] width set value 2"
+    },
+    {
+      "run": "data modify storage p:d f19_width set from entity @e[tag=tb,limit=1] width"
+    },
+    {
+      "run": "execute store result score #f20_height r run data modify entity @e[tag=tb,limit=1] height set value -1f"
+    },
+    {
+      "run": "data modify storage p:d f20_height set from entity @e[tag=tb,limit=1] height"
+    },
+    {
+      "run": "execute store result score #f21_line_width r run data modify entity @e[tag=tb,limit=1] line_width set value 7.9d"
+    },
+    {
+      "run": "data modify storage p:d f21_line_width set from entity @e[tag=tb,limit=1] line_width"
+    },
+    {
+      "run": "execute store result score #f22_background r run data modify entity @e[tag=tb,limit=1] background set value 3000000000L"
+    },
+    {
+      "run": "data modify storage p:d f22_background set from entity @e[tag=tb,limit=1] background"
+    },
+    {
+      "run": "execute store result score #brightness_set r run data merge entity @e[tag=tb,limit=1] {brightness:{sky:15,block:3}}"
+    },
+    {
+      "run": "data modify storage p:d brightness_set set from entity @e[tag=tb,limit=1] brightness"
+    },
+    {
+      "run": "execute store result score #brightness_partial r run data modify entity @e[tag=tb,limit=1] brightness.sky set value 4"
+    },
+    {
+      "run": "data modify storage p:d brightness_partial set from entity @e[tag=tb,limit=1] brightness"
+    },
+    {
+      "run": "execute store result score #brightness_invalid r run data modify entity @e[tag=tb,limit=1] brightness set value {sky:20,block:3}"
+    },
+    {
+      "run": "data modify storage p:d brightness_invalid set from entity @e[tag=tb,limit=1] brightness"
+    },
+    {
+      "run": "data merge entity @e[tag=tb,limit=1] {brightness:{sky:15,block:3}}"
+    },
+    {
+      "run": "execute store result score #brightness_key_removed r run data remove entity @e[tag=tb,limit=1] brightness.sky"
+    },
+    {
+      "run": "data modify storage p:d brightness_key_removed set from entity @e[tag=tb,limit=1] brightness"
+    },
+    {
+      "run": "data merge entity @e[tag=tb,limit=1] {brightness:{sky:15,block:3}}"
+    },
+    {
+      "run": "execute store result score #brightness_removed r run data remove entity @e[tag=tb,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage p:d brightness_removed set from entity @e[tag=tb,limit=1] brightness"
+    },
+    {
+      "run": "execute store result score #removed_background r run data remove entity @e[tag=tb,limit=1] background"
+    },
+    {
+      "run": "data modify storage p:d removed_background set from entity @e[tag=tb,limit=1] background"
+    },
+    {
+      "run": "execute store result score #removed_view_range r run data remove entity @e[tag=tb,limit=1] view_range"
+    },
+    {
+      "run": "data modify storage p:d removed_view_range set from entity @e[tag=tb,limit=1] view_range"
+    },
+    {
+      "run": "execute store result score #removed_absent r run data remove entity @e[tag=tb,limit=1] brightness"
+    },
+    {
+      "run": "data modify storage p:d removed_absent set from entity @e[tag=tb,limit=1] view_range"
+    },
+    {
+      "run": "execute store result score #interp_set r run data modify entity @e[tag=ia,limit=1] interpolation_duration set value 20"
+    },
+    {
+      "run": "data modify storage p:d interp_set set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result score #interp_same r run data modify entity @e[tag=ia,limit=1] interpolation_duration set value 20"
+    },
+    {
+      "run": "data modify storage p:d interp_same set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result score #interp_double r run data modify entity @e[tag=ia,limit=1] interpolation_duration set value 12.7d"
+    },
+    {
+      "run": "data modify storage p:d interp_double set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result score #interp_negative r run data modify entity @e[tag=ia,limit=1] interpolation_duration set value -5"
+    },
+    {
+      "run": "data modify storage p:d interp_negative set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result score #interp_floor r run data modify entity @e[tag=ia,limit=1] interpolation_duration set value -2.5d"
+    },
+    {
+      "run": "data modify storage p:d interp_floor set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result score #interp_long r run data modify entity @e[tag=ia,limit=1] interpolation_duration set value 3000000000L"
+    },
+    {
+      "run": "data modify storage p:d interp_long set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result score #interp_string r run data modify entity @e[tag=ia,limit=1] interpolation_duration set value \"x\""
+    },
+    {
+      "run": "data modify storage p:d interp_string set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result score #start_set r run data modify entity @e[tag=ia,limit=1] start_interpolation set value 0"
+    },
+    {
+      "run": "data modify storage p:d start_set set from entity @e[tag=ia,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score #start_again r run data merge entity @e[tag=ia,limit=1] {start_interpolation:0}"
+    },
+    {
+      "run": "data modify storage p:d start_again set from entity @e[tag=ia,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score #start_remove r run data remove entity @e[tag=ia,limit=1] start_interpolation"
+    },
+    {
+      "run": "data modify storage p:d start_remove set from entity @e[tag=ia,limit=1] start_interpolation"
+    },
+    {
+      "run": "execute store result score #teleport r run data merge entity @e[tag=ia,limit=1] {teleport_duration:3}"
+    },
+    {
+      "run": "data modify storage p:d teleport set from entity @e[tag=ia,limit=1] teleport_duration"
+    },
+    {
+      "run": "execute store result score #teleport_same r run data merge entity @e[tag=ia,limit=1] {teleport_duration:3}"
+    },
+    {
+      "run": "data modify storage p:d teleport_same set from entity @e[tag=ia,limit=1] teleport_duration"
+    },
+    {
+      "run": "execute store result score #teleport_big r run data merge entity @e[tag=ia,limit=1] {teleport_duration:100}"
+    },
+    {
+      "run": "data modify storage p:d teleport_big set from entity @e[tag=ia,limit=1] teleport_duration"
+    },
+    {
+      "run": "execute store result score #teleport_neg r run data merge entity @e[tag=ia,limit=1] {teleport_duration:-4}"
+    },
+    {
+      "run": "data modify storage p:d teleport_neg set from entity @e[tag=ia,limit=1] teleport_duration"
+    },
+    {
+      "run": "execute store result entity @e[tag=ia,limit=1] interpolation_duration int 1 run scoreboard players get #seven r"
+    },
+    {
+      "run": "data modify storage p:d store_int_1 set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result entity @e[tag=ia,limit=1] interpolation_duration int 2.5 run scoreboard players get #seven r"
+    },
+    {
+      "run": "data modify storage p:d store_int_2_5 set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result entity @e[tag=ia,limit=1] interpolation_duration float 0.5 run scoreboard players get #seven r"
+    },
+    {
+      "run": "data modify storage p:d store_float_0_5 set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result entity @e[tag=ia,limit=1] interpolation_duration byte 1 run scoreboard players get #seven r"
+    },
+    {
+      "run": "data modify storage p:d store_byte_1 set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result entity @e[tag=ia,limit=1] interpolation_duration double 0.3 run scoreboard players get #seven r"
+    },
+    {
+      "run": "data modify storage p:d store_double_0_3 set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result entity @e[tag=ia,limit=1] start_interpolation int 1 run scoreboard players get #seven r"
+    },
+    {
+      "run": "data modify storage p:d store_start set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store success entity @e[tag=ia,limit=1] teleport_duration int 5 run scoreboard players get #seven r"
+    },
+    {
+      "run": "data modify storage p:d store_success_tp set from entity @e[tag=ia,limit=1] teleport_duration"
+    },
+    {
+      "run": "execute store result score #tr_scale r run data merge entity @e[tag=ia,limit=1] {transformation:{scale:[2f,3f,0.5f]}}"
+    },
+    {
+      "run": "data modify storage p:d tr_scale set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_scale_same r run data merge entity @e[tag=ia,limit=1] {transformation:{scale:[2f,3f,0.5f]}}"
+    },
+    {
+      "run": "data modify storage p:d tr_scale_same set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_scale_int r run data merge entity @e[tag=ia,limit=1] {transformation:{scale:[1,2,3]}}"
+    },
+    {
+      "run": "data modify storage p:d tr_scale_int set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_scale_double r run data merge entity @e[tag=ia,limit=1] {transformation:{scale:[0.1d,0.2d,0.3d]}}"
+    },
+    {
+      "run": "data modify storage p:d tr_scale_double set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_full r run data merge entity @e[tag=ia,limit=1] {start_interpolation:0,interpolation_duration:5,transformation:{translation:[1f,2f,3f],scale:[1f,1f,1f],left_rotation:[0f,1f,0f,0f],right_rotation:[0f,0f,0f,1f]}}"
+    },
+    {
+      "run": "data modify storage p:d tr_full set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_full_repeat r run data merge entity @e[tag=ia,limit=1] {start_interpolation:0,interpolation_duration:5,transformation:{translation:[1f,2f,3f],scale:[1f,1f,1f],left_rotation:[0f,1f,0f,0f],right_rotation:[0f,0f,0f,1f]}}"
+    },
+    {
+      "run": "data modify storage p:d tr_full_repeat set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_element r run data modify entity @e[tag=ia,limit=1] transformation.translation[1] set value 0.25f"
+    },
+    {
+      "run": "data modify storage p:d tr_element set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_element_type r run data modify entity @e[tag=ia,limit=1] transformation.translation[1] set value 3"
+    },
+    {
+      "run": "data modify storage p:d tr_element_type set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_all r run data modify entity @e[tag=ia,limit=1] transformation.scale[] set value 1.5f"
+    },
+    {
+      "run": "data modify storage p:d tr_all set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_from_storage r run data modify entity @e[tag=ia,limit=1] transformation.translation set from storage p:src v.tr"
+    },
+    {
+      "run": "data modify storage p:d tr_from_storage set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_rotation r run data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [0f,0.70710677f,0f,0.70710677f]"
+    },
+    {
+      "run": "data modify storage p:d tr_rotation set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_rotation_unnormalized r run data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [0f,1f,0f,1f]"
+    },
+    {
+      "run": "data modify storage p:d tr_rotation_unnormalized set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_rotation_rounded r run data modify entity @e[tag=ia,limit=1] transformation.right_rotation set value [0.1f,0.2f,0.3f,0.4f]"
+    },
+    {
+      "run": "data modify storage p:d tr_rotation_rounded set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_rotation_corpus r run data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [-0.2706f,0.6533f,0.2706f,0.6533f]"
+    },
+    {
+      "run": "data modify storage p:d tr_rotation_corpus set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_rotation_after r run data modify entity @e[tag=ia,limit=1] transformation.translation[0] set value 9f"
+    },
+    {
+      "run": "data modify storage p:d tr_rotation_after set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result entity @e[tag=ia,limit=1] transformation.translation[2] float 0.1 run scoreboard players get #seven r"
+    },
+    {
+      "run": "data modify storage p:d store_tr_element set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result entity @e[tag=ia,limit=1] transformation.scale[1] float 1 run scoreboard players get #neg r"
+    },
+    {
+      "run": "data modify storage p:d store_tr_negative set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_matrix r run data merge entity @e[tag=ia,limit=1] {transformation:[2f,0f,0f,1f,0f,2f,0f,2f,0f,0f,2f,3f,0f,0f,0f,1f],start_interpolation:0}"
+    },
+    {
+      "run": "data modify storage p:d tr_matrix set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_matrix_root r run data modify entity @e[tag=ia,limit=1] {} merge value {transformation:[3f,0f,0f,0f,0f,3f,0f,0f,0f,0f,3f,0f,0f,0f,0f,1f],start_interpolation:0}"
+    },
+    {
+      "run": "data modify storage p:d tr_matrix_root set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_matrix_storage r run data modify entity @e[tag=ia,limit=1] transformation set from storage p:src v.m"
+    },
+    {
+      "run": "data modify storage p:d tr_matrix_storage set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_bad_length r run data modify entity @e[tag=ia,limit=1] transformation.scale set value [1f,2f]"
+    },
+    {
+      "run": "data modify storage p:d tr_bad_length set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_bad_matrix r run data modify entity @e[tag=ia,limit=1] transformation set value [1f,2f]"
+    },
+    {
+      "run": "data modify storage p:d tr_bad_matrix set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data merge entity @e[tag=ia,limit=1] {transformation:{scale:[2f,2f,2f]}}"
+    },
+    {
+      "run": "execute store result score #tr_removed_part r run data remove entity @e[tag=ia,limit=1] transformation.scale"
+    },
+    {
+      "run": "data modify storage p:d tr_removed_part set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data merge entity @e[tag=ia,limit=1] {transformation:{scale:[2f,2f,2f]}}"
+    },
+    {
+      "run": "execute store result score #tr_removed r run data remove entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify storage p:d tr_removed set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #item_set r run data modify entity @e[tag=ib,limit=1] item set value {id:\"minecraft:diamond\",count:1}"
+    },
+    {
+      "run": "data modify storage p:d item_set set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_set_short r run data modify entity @e[tag=ib,limit=1] item set value {id:\"stick\"}"
+    },
+    {
+      "run": "data modify storage p:d item_set_short set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_set_same r run data modify entity @e[tag=ib,limit=1] item set value {id:\"minecraft:stick\",count:1}"
+    },
+    {
+      "run": "data modify storage p:d item_set_same set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_id r run data modify entity @e[tag=ib,limit=1] item.id set value \"minecraft:apple\""
+    },
+    {
+      "run": "data modify storage p:d item_id set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_count r run data modify entity @e[tag=ib,limit=1] item.count set value 5"
+    },
+    {
+      "run": "data modify storage p:d item_count set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_merge r run data merge entity @e[tag=ib,limit=1] {item:{components:{\"minecraft:custom_data\":{a:1b}}}}"
+    },
+    {
+      "run": "data modify storage p:d item_merge set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_path_merge r run data modify entity @e[tag=ib,limit=1] item merge value {components:{\"minecraft:custom_data\":{b:2s}}}"
+    },
+    {
+      "run": "data modify storage p:d item_path_merge set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_component r run data modify entity @e[tag=ib,limit=1] item.components.\"minecraft:custom_data\".c set value 3L"
+    },
+    {
+      "run": "data modify storage p:d item_component set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_model r run data modify entity @e[tag=ib,limit=1] item.components.\"minecraft:item_model\" set value \"minecraft:stone\""
+    },
+    {
+      "run": "data modify storage p:d item_model set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_cmd r run data modify entity @e[tag=ib,limit=1] item.components.\"minecraft:custom_model_data\" set value {floats:[3f]}"
+    },
+    {
+      "run": "data modify storage p:d item_cmd set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_cmd_int r run data modify entity @e[tag=ib,limit=1] item.components.\"minecraft:custom_model_data\" set value {floats:[3]}"
+    },
+    {
+      "run": "data modify storage p:d item_cmd_int set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_data_remove r run data remove entity @e[tag=ib,limit=1] item.components.\"minecraft:custom_data\""
+    },
+    {
+      "run": "data modify storage p:d item_data_remove set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_get_count r run data get entity @e[tag=ib,limit=1] item.count"
+    },
+    {
+      "run": "data modify storage p:d item_get_count set from entity @e[tag=ib,limit=1] item.count"
+    },
+    {
+      "run": "execute store result score #item_from_storage r run data modify entity @e[tag=ib,limit=1] item set from storage p:src v.item"
+    },
+    {
+      "run": "data modify storage p:d item_from_storage set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_from_display r run data modify entity @e[tag=ie,limit=1] item set from entity @e[tag=ic,limit=1] item"
+    },
+    {
+      "run": "data modify storage p:d item_from_display set from entity @e[tag=ie,limit=1] item"
+    },
+    {
+      "run": "execute store result entity @e[tag=ib,limit=1] item.count int 1 run scoreboard players get #two r"
+    },
+    {
+      "run": "data modify storage p:d store_item_count set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_air r run data modify entity @e[tag=ib,limit=1] item set value {id:\"minecraft:air\",count:1}"
+    },
+    {
+      "run": "data modify storage p:d item_air set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "data modify entity @e[tag=ib,limit=1] item set value {id:\"minecraft:diamond\",count:1}"
+    },
+    {
+      "run": "execute store result score #item_removed r run data remove entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "data modify storage p:d item_removed set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_if r run execute if data entity @e[tag=ie,limit=1] item.components.\"minecraft:custom_data\"{probe:7}"
+    },
+    {
+      "run": "data modify storage p:d item_if set from entity @e[tag=ie,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_context r run data modify entity @e[tag=ib,limit=1] item_display set value \"head\""
+    },
+    {
+      "run": "data modify storage p:d item_context set from entity @e[tag=ib,limit=1] item_display"
+    },
+    {
+      "run": "execute store result score #item_context_bad r run data modify entity @e[tag=ib,limit=1] item_display set value \"nope\""
+    },
+    {
+      "run": "data modify storage p:d item_context_bad set from entity @e[tag=ib,limit=1] item_display"
+    },
+    {
+      "run": "execute store result score #block_string r run data merge entity @e[tag=ba,limit=1] {block_state:\"minecraft:stone\"}"
+    },
+    {
+      "run": "data modify storage p:d block_string set from entity @e[tag=ba,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score #block_compound r run data merge entity @e[tag=ba,limit=1] {block_state:{id:\"minecraft:oak_log\",properties:{axis:\"z\"}}}"
+    },
+    {
+      "run": "data modify storage p:d block_compound set from entity @e[tag=ba,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score #block_prop r run data modify entity @e[tag=ba,limit=1] block_state.properties.axis set value \"x\""
+    },
+    {
+      "run": "data modify storage p:d block_prop set from entity @e[tag=ba,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score #block_removed r run data remove entity @e[tag=ba,limit=1] block_state"
+    },
+    {
+      "run": "data modify storage p:d block_removed set from entity @e[tag=ba,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score #mixed r run data merge entity @e[tag=tb,limit=1] {Tags:[\"tb\",\"extra\"],text:\"mixed\",text_opacity:10b,background:0,CustomName:\"nm\"}"
+    },
+    {
+      "run": "data modify storage p:d mixed set from entity @e[tag=tb,limit=1] text"
+    },
+    {
+      "run": "execute store result score #mixed_tags r run data get entity @e[tag=tb,limit=1] Tags"
+    },
+    {
+      "run": "data modify storage p:d mixed_opacity set from entity @e[tag=tb,limit=1] text_opacity"
+    },
+    {
+      "run": "execute store result score #mixed_rotation r run data merge entity @e[tag=tb,limit=1] {Rotation:[90f,0f],view_range:3f}"
+    },
+    {
+      "run": "data modify storage p:d mixed_rotation set from entity @e[tag=tb,limit=1] Rotation"
+    },
+    {
+      "run": "execute store result score #other_text_on_item r run data modify entity @e[tag=ia,limit=1] text set value \"x\""
+    },
+    {
+      "run": "data modify storage p:d other_text_on_item set from entity @e[tag=ia,limit=1] interpolation_duration"
+    },
+    {
+      "run": "execute store result score #other_text_on_stand r run data merge entity @e[tag=named,limit=1] {text:\"x\"}"
+    },
+    {
+      "run": "data modify storage p:d other_text_on_stand set from entity @e[tag=named,limit=1] CustomName"
+    },
+    {
+      "run": "execute store success score #other_read r run data get entity @e[tag=ia,limit=1] text"
+    },
+    {
+      "run": "execute store result score #get_len r run data get entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "data modify storage p:d get_len set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #root_if r run execute if data entity @e[tag=tb,limit=1] {text:\"mixed\",view_range:3f}"
+    },
+    {
+      "run": "data modify storage p:d root_if set from entity @e[tag=tb,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_score_many r run data modify entity @e[tag=ta,limit=1] text set value [\"w\",{score:{name:\"@e[type=armor_stand]\",objective:\"e\"}}]"
+    },
+    {
+      "run": "data modify storage p:d text_score_many set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector_unnamed r run data modify entity @e[tag=ta,limit=1] text set value {selector:\"@e[tag=plain,limit=1]\"}"
+    },
+    {
+      "run": "data modify storage p:d text_selector_unnamed set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector_override r run data modify entity @e[tag=ta,limit=1] text set value {selector:\"@e[tag=named2,limit=1]\",color:\"blue\",extra:[\"!\"]}"
+    },
+    {
+      "run": "data modify storage p:d text_selector_override set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector_many_extra r run data modify entity @e[tag=ta,limit=1] text set value {selector:\"@e[type=armor_stand,distance=..20,sort=nearest]\",color:\"blue\",extra:[\"!\"],separator:{text:\"/\",color:\"red\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_selector_many_extra set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_selector_nearest r run data modify entity @e[tag=ta,limit=1] text set value {selector:\"@e[type=armor_stand,sort=nearest,limit=1]\"}"
+    },
+    {
+      "run": "data modify storage p:d text_selector_nearest set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_summon_nearest r run summon text_display 31 -50 30 {Tags:[\"tm\"],text:{selector:\"@e[type=armor_stand,sort=nearest,limit=1]\"}}"
+    },
+    {
+      "run": "data modify storage p:d text_summon_nearest set from entity @e[tag=tm,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_summon_score_self r run summon text_display 22 -50 8 {Tags:[\"tv\"],text:[\"s\",{score:{name:\"@s\",objective:\"e\"}},{score:{name:\"*\",objective:\"e\"}}]}"
+    },
+    {
+      "run": "data modify storage p:d text_summon_score_self set from entity @e[tag=tv,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_summon_invalid r run summon text_display 24 -50 8 {Tags:[\"tw\"],text:{foo:1}}"
+    },
+    {
+      "run": "data modify storage p:d text_summon_invalid set from entity @e[tag=tw,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_bad_selector r run data modify entity @e[tag=ta,limit=1] text set value {selector:\"@e[nope=1]\"}"
+    },
+    {
+      "run": "data modify storage p:d text_bad_selector set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "data modify entity @e[tag=ta,limit=1] text set value \"reset\""
+    },
+    {
+      "run": "execute store result score #text_number_content r run data modify entity @e[tag=ta,limit=1] text set value {text:5}"
+    },
+    {
+      "run": "data modify storage p:d text_number_content set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_empty_list r run data modify entity @e[tag=ta,limit=1] text set value []"
+    },
+    {
+      "run": "data modify storage p:d text_empty_list set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_bad_child r run data modify entity @e[tag=ta,limit=1] text set value [\"a\",{foo:1}]"
+    },
+    {
+      "run": "data modify storage p:d text_bad_child set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_empty_extra r run data modify entity @e[tag=ta,limit=1] text set value {text:\"e\",extra:[]}"
+    },
+    {
+      "run": "data modify storage p:d text_empty_extra set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_bool_int r run data modify entity @e[tag=ta,limit=1] text set value {text:\"i\",bold:1}"
+    },
+    {
+      "run": "data modify storage p:d text_bool_int set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #text_false_style r run data modify entity @e[tag=ta,limit=1] text set value {text:\"i\",bold:false,color:\"#FF8800\"}"
+    },
+    {
+      "run": "data modify storage p:d text_false_style set from entity @e[tag=ta,limit=1] text"
+    },
+    {
+      "run": "execute store result score #tr_number r run data modify entity @e[tag=ia,limit=1] transformation set value 5"
+    },
+    {
+      "run": "data modify storage p:d tr_number set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_axis_angle r run data merge entity @e[tag=ia,limit=1] {transformation:{left_rotation:{angle:1.5707964f,axis:[0f,1f,0f]}}}"
+    },
+    {
+      "run": "data modify storage p:d tr_axis_angle set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_axis_angle2 r run data merge entity @e[tag=ia,limit=1] {transformation:{left_rotation:{angle:-2.5f,axis:[0f,0f,1f]},right_rotation:{angle:4f,axis:[1f,0f,0f]}}}"
+    },
+    {
+      "run": "data modify storage p:d tr_axis_angle2 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_axis_angle_long r run data merge entity @e[tag=ia,limit=1] {transformation:{left_rotation:{angle:0.7f,axis:[1f,2f,3f]}}}"
+    },
+    {
+      "run": "data modify storage p:d tr_axis_angle_long set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [0f,0f,0f,1f]"
+    },
+    {
+      "run": "execute store result score #tr_q0 r run data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [0.1f,0.2f,0.3f,0.9f]"
+    },
+    {
+      "run": "data modify storage p:d tr_q0 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify entity @e[tag=ia,limit=1] interpolation_duration set value 30"
+    },
+    {
+      "run": "data modify storage p:d store_q0 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_q1 r run data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [0.5f,0.5f,0.5f,0.5f]"
+    },
+    {
+      "run": "data modify storage p:d tr_q1 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify entity @e[tag=ia,limit=1] interpolation_duration set value 31"
+    },
+    {
+      "run": "data modify storage p:d store_q1 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_q2 r run data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [0.3827f,0f,0f,0.9239f]"
+    },
+    {
+      "run": "data modify storage p:d tr_q2 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify entity @e[tag=ia,limit=1] interpolation_duration set value 32"
+    },
+    {
+      "run": "data modify storage p:d store_q2 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_q3 r run data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [-0.12f,0.98f,0.05f,-0.33f]"
+    },
+    {
+      "run": "data modify storage p:d tr_q3 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify entity @e[tag=ia,limit=1] interpolation_duration set value 33"
+    },
+    {
+      "run": "data modify storage p:d store_q3 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_q4 r run data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [0.70710677f,0.70710677f,0f,0f]"
+    },
+    {
+      "run": "data modify storage p:d tr_q4 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify entity @e[tag=ia,limit=1] interpolation_duration set value 34"
+    },
+    {
+      "run": "data modify storage p:d store_q4 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "execute store result score #tr_q5 r run data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [0.9659258f,0.25881904f,0f,0f]"
+    },
+    {
+      "run": "data modify storage p:d tr_q5 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify entity @e[tag=ia,limit=1] interpolation_duration set value 35"
+    },
+    {
+      "run": "data modify storage p:d store_q5 set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify entity @e[tag=ia,limit=1] transformation.left_rotation set value [0f,0.70710677f,0f,0.70710677f]"
+    },
+    {
+      "run": "tag @e[tag=ia,limit=1] add touched"
+    },
+    {
+      "run": "data modify storage p:d store_q_tag set from entity @e[tag=ia,limit=1] transformation"
+    },
+    {
+      "run": "data modify entity @e[tag=ib,limit=1] item set value {id:\"minecraft:diamond\",count:1}"
+    },
+    {
+      "run": "execute store result score #item_count_0 r run data modify entity @e[tag=ib,limit=1] item.count set value 0"
+    },
+    {
+      "run": "data modify storage p:d item_count_0 set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "data modify entity @e[tag=ib,limit=1] item set value {id:\"minecraft:diamond\",count:1}"
+    },
+    {
+      "run": "execute store result score #item_count_99 r run data modify entity @e[tag=ib,limit=1] item.count set value 99"
+    },
+    {
+      "run": "data modify storage p:d item_count_99 set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "data modify entity @e[tag=ib,limit=1] item set value {id:\"minecraft:diamond\",count:1}"
+    },
+    {
+      "run": "execute store result score #item_count_100 r run data modify entity @e[tag=ib,limit=1] item.count set value 100"
+    },
+    {
+      "run": "data modify storage p:d item_count_100 set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "data modify entity @e[tag=ib,limit=1] item set value {id:\"minecraft:diamond\",count:1}"
+    },
+    {
+      "run": "execute store result score #item_count_m1 r run data modify entity @e[tag=ib,limit=1] item.count set value -1"
+    },
+    {
+      "run": "data modify storage p:d item_count_m1 set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "data modify entity @e[tag=ib,limit=1] item set value {id:\"minecraft:diamond\",count:1}"
+    },
+    {
+      "run": "execute store result score #item_count_double r run data modify entity @e[tag=ib,limit=1] item.count set value 3.7d"
+    },
+    {
+      "run": "data modify storage p:d item_count_double set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_short_key r run data modify entity @e[tag=ib,limit=1] item set value {id:\"diamond_sword\",components:{custom_data:{z:1},damage:5}}"
+    },
+    {
+      "run": "data modify storage p:d item_short_key set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #item_no_id r run data modify entity @e[tag=ib,limit=1] item set value {count:3}"
+    },
+    {
+      "run": "data modify storage p:d item_no_id set from entity @e[tag=ib,limit=1] item"
+    },
+    {
+      "run": "execute store result score #block_0 r run data modify entity @e[tag=ba,limit=1] block_state set value \"minecraft:oak_log\""
+    },
+    {
+      "run": "data modify storage p:d block_0 set from entity @e[tag=ba,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score #block_1 r run data modify entity @e[tag=ba,limit=1] block_state set value \"oak_stairs\""
+    },
+    {
+      "run": "data modify storage p:d block_1 set from entity @e[tag=ba,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score #block_2 r run data modify entity @e[tag=ba,limit=1] block_state set value {id:\"minecraft:oak_stairs\"}"
+    },
+    {
+      "run": "data modify storage p:d block_2 set from entity @e[tag=ba,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score #block_4 r run data modify entity @e[tag=ba,limit=1] block_state set value {properties:{axis:\"x\"}}"
+    },
+    {
+      "run": "data modify storage p:d block_4 set from entity @e[tag=ba,limit=1] block_state"
+    },
+    {
+      "run": "execute store result score #block_5 r run data modify entity @e[tag=ba,limit=1] block_state set value 5"
+    },
+    {
+      "run": "data modify storage p:d block_5 set from entity @e[tag=ba,limit=1] block_state"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "storage": [
+      "p:d"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "storage.p:d.text_styled",
+    "storage.p:d.text_list",
+    "storage.p:d.text_from_name",
+    "storage.p:d.text_score_extra",
+    "storage.p:d.text_score_selector",
+    "storage.p:d.text_selector_many_extra",
+    "storage.p:d.text_summon_nearest",
+    "storage.p:d.item_path_merge",
+    "storage.p:d.item_from_display",
+    "storage.p:d.tr_full",
+    "storage.p:d.tr_matrix_root",
+    "storage.p:d.tr_rotation_corpus",
+    "storage.p:d.store_int_2_5",
+    "storage.p:d.store_tr_element",
+    "storage.p:d.interp_set",
+    "storage.p:d.teleport_big",
+    "scores.r.#start_again",
+    "scores.r.#tr_all",
+    "scores.r.#other_text_on_stand"
+  ]
+}

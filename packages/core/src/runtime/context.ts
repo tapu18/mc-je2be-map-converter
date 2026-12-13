@@ -97,6 +97,8 @@ export interface ExecutionHost {
   entityUuid?(id: string): readonly [number, number, number, number] | undefined;
   /** Undefined indicates an unavailable read. An empty result means the Java tag is absent. */
   readEntityField?(id: string, key: EntityField): {value?: NbtTag} | {error: string} | undefined;
+  /** The whole virtual NBT of a display entity (#890). Callers must not change it. */
+  readDisplayNbt?(id: string): NbtCompound | undefined;
   writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;
   /** Apply validated virtual NBT fields to one non-player entity. */
   writeEntityTransform?(id: string, transform: EntityTransform): ExecutionResult;

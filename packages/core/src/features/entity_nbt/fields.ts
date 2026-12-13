@@ -2,7 +2,7 @@ import { displayFields, isDisplayField } from "../entity/display-schema.ts";
 import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
-import { parseSnbt } from "../../command/snbt.ts";
+import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 
 export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response"] as const;
@@ -16,6 +16,8 @@ export interface EntityFieldUpdate {
   invisible?: boolean;
   noGravity?: boolean;
   data?: NbtCompound;
+  /** The whole virtual NBT of a display entity after the update, normalized. */
+  display?: NbtCompound;
   interactionFields?: Partial<Record<"interaction" | "attack" | "width" | "height" | "response", NbtTag | null>>;
 }
 
@@ -35,68 +37,22 @@ const unavailable = new Map([
 ]);
 
 export function entityFieldRejection(key: string, write: boolean): string | undefined {
-  if (isDisplayField(key) && write) return `${key}: display NBT updates are not implemented`;
   if (key === "OnGround" && write) return "OnGround: the Bedrock API can only observe physical contact with the ground";
   const reason = unavailable.get(key);
   if (reason) return `${key}: ${reason}`;
 }
 
 export function entityFieldPath(key: EntityField, parts: readonly NbtPathNode[], write: boolean): boolean {
-  if (isDisplayField(key)) return !write;
+  if (isDisplayField(key)) return true;
   if (["data", "interaction", "attack"].includes(key)) return true;
   if (!parts.length) return true;
   if (key === "CustomName") return !write;
   return key === "Tags" && parts.length === 1 && (parts[0]?.kind === "index" || parts[0]?.kind === "all");
 }
 
-const unwrap = (tag: NbtTag): NbtTag => tag.type === "compound" && tag.value.size === 1 ? tag.value.get("") ?? tag : tag;
-
-function componentList(parts: NbtTag[]): NbtTag {
-  const wrapped = parts.some(part => part.type !== parts[0]?.type);
-  const value = wrapped ? parts.map(part => part.type === "compound" ? part : nbt.compound({"": part})) : parts;
-  return nbt.list(value[0]?.type ?? "end", value);
-}
-
-// The Java codec flattens a component list into the first component's extra and emits bare text-only children.
-function normalizeName(tag: NbtTag): NbtTag {
-  if (tag.type === "list" && tag.value.length) {
-    const [head, ...siblings] = tag.value.map(part => normalizeName(unwrap(part)));
-    if (!siblings.length) return head!;
-    const root = head?.type === "compound" ? new Map(head.value) : new Map([["text", head!]]);
-    const extra = root.get("extra");
-    const parts = extra?.type === "list" ? extra.value.map(unwrap) : [];
-    return nbt.compound(root.set("extra", componentList([...parts, ...siblings])));
-  }
-  if (tag.type !== "compound") return tag;
-  const root = new Map(tag.value);
-  const extra = root.get("extra");
-  if (extra?.type === "list") {
-    if (extra.value.length) root.set("extra", componentList(extra.value.map(part => normalizeName(unwrap(part)))));
-    else root.delete("extra");
-  }
-  const literal = root.get("text");
-  return root.size === 1 && literal?.type === "string" ? literal : nbt.compound(root);
-}
-
-const jsonStyles = ["color", "bold", "italic", "underlined", "strikethrough", "obfuscated", "insertion", "clickEvent", "hoverEvent", "font"];
-const booleanStyles = new Set(jsonStyles.slice(1, 6));
-
-function jsonName(tag: NbtTag): unknown {
-  if (tag.type === "list") return tag.value.map(part => jsonName(unwrap(part)));
-  if (tag.type === "compound") {
-    const content = [...tag.value.keys()].filter(key => key !== "extra" && !jsonStyles.includes(key));
-    const keys = content.concat(["extra", ...jsonStyles].filter(key => tag.value.has(key)));
-    return Object.fromEntries(keys.map(key => {
-      const part = tag.value.get(key)!;
-      return [key, booleanStyles.has(key) && part.type === "byte" ? part.value !== 0 : jsonName(part)];
-    }));
-  }
-  return tag.type === "long" ? String(tag.value) : tag.value;
-}
-
 /** Emit the name in the querying command's Java text format. */
 export function entityFieldValue(key: EntityField, value: NbtTag | undefined, textFormat: TextFormat | undefined): NbtTag | undefined {
-  return (key === "CustomName" || key === "text") && value && textFormat === "json" ? nbt.string(JSON.stringify(jsonName(value))) : value;
+  return (key === "CustomName" || key === "text") && value && textFormat === "json" ? nbt.string(JSON.stringify(componentJson(value))) : value;
 }
 
 export function updateEntityField(
@@ -129,16 +85,10 @@ export function updateEntityField(
       update.name = {display: ""};
       return changed;
     }
-    let component = next;
-    if (textFormat === "json") {
-      if (next.type !== "string") return "CustomName: legacy entity NBT requires a JSON string";
-      try {
-        component = parseSnbt(JSON.stringify(JSON.parse(next.value)));
-      } catch {
-        return "CustomName: invalid legacy JSON component";
-      }
-    }
-    component = normalizeName(component);
+    if (textFormat === "json" && next.type !== "string") return "CustomName: legacy entity NBT requires a JSON string";
+    const parsed = parseComponent(next, textFormat);
+    if (!parsed) return "CustomName: invalid legacy JSON component";
+    const component = normalizeComponent(parsed);
     const converted = toRawText(component, {selector: () => ({ok: false, message: "dynamic selectors are unsupported in entity names"})});
     if (converted.issues.some(issue => issue.severity === "unsupported") || converted.rawtext.rawtext.some(part => part.text === undefined)) {
       return "unsupported entity NBT: CustomName requires a static text component for nameTag";

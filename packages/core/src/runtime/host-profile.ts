@@ -10,7 +10,7 @@ export const bundledHostMembers = [
   "placeSign", "itemCommand", "random", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "matchBlock",
   "summonEntity", "summonDisplay", "summonInteraction", "summonMarker", "killEntity", "worldTime",
   "entities", "entityById", "relatedEntities", "entityMotion", "entityUuid",
-  "readEntityField", "writeEntityFields", "writeEntityTransform", "readEntityItemNbt", "writeEntityItemNbt",
+  "readEntityField", "readDisplayNbt", "writeEntityFields", "writeEntityTransform", "readEntityItemNbt", "writeEntityItemNbt",
   "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "isBlockLoaded", "isLoaded", "readBiome", "worldSpawn",
   "nativeBlockConditions", "hasNativeBlockCondition", "readBlockCandidates", "readBlock", "placeLectern",
   "runNative", "diagnostic", "showClickText",

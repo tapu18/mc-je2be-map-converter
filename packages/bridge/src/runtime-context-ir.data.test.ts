@@ -483,7 +483,6 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
     "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Health": "entity NBT path Health is not supported",
-    "data modify storage test:nbt x set string entity @e[tag=probe,limit=1] UUID": "data modify ... string entity is not supported",
   };
   for (const [line, reason] of Object.entries(rejected)) {
     const result = run(line);

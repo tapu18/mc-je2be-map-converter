@@ -1,8 +1,12 @@
 import type { ArgumentValue, NbtPathNode, TextFormat } from "../../command/arguments.ts";
-import { nbt, type NbtTag } from "../../nbt/nbt.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { dimensionId, type EntityTransform, type ExecutionHost, type Position, type Rotation, type RuntimeEntity } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
+import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
+import { prepareDisplay } from "../entity/display.ts";
+import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
+import type { TextSource } from "../text/resolve.ts";
 import { legacyEquipmentSlots, legacyInventory } from "./equipment.ts";
 import { entityFieldPath, entityFieldRejection, entityFields, entityFieldValue, isEntityField, updateEntityField, type EntityField, type EntityFieldUpdate } from "./fields.ts";
 
@@ -114,15 +118,51 @@ function numeric(tag: NbtTag): number {
   return typeof tag.value === "number" || typeof tag.value === "bigint" ? Number(tag.value) : NaN;
 }
 
+/** `edit` changes a display field in place of `value` and returns how many tags it changed, or why it failed. */
+export interface EntityWrite {path: readonly NbtPathNode[]; value?: NbtTag; edit?: (root: NbtCompound) => number | string}
+
+/** Display fields belong to the whole NBT of a display. Java loads it all again after a write, so it is normalized as one. */
+function displayEditor(host: ExecutionHost | undefined, entity: RuntimeEntity, textFormat: TextFormat | undefined) {
+  const display = isDisplayType(entity.type);
+  let root: NbtCompound | undefined, previous: NbtCompound | undefined, textWritten = false;
+  return {
+    owns: (key: string) => isDisplayField(key) || display && (key === "width" || key === "height"),
+    write(key: EntityField, {path, value, edit}: EntityWrite, merge: boolean): number | string {
+      if (!display && key === "item" && /^minecraft:(?:(?:spectral_)?arrow|trident)$/.test(entity.type)) return `unsupported entity NBT: item of ${entity.type} is not available`;
+      if (!root) {
+        previous = display ? host?.readDisplayNbt?.(entity.id) : nbt.compound({});
+        if (!previous || display && !host?.writeEntityFields) return `unsupported entity NBT: host cannot update ${key}`;
+        root = copyNbt(previous) as NbtCompound;
+        const text = entityFieldValue("text", previous.value.get("text"), textFormat);
+        if (text) root.value.set("text", copyNbt(text));
+      }
+      textWritten ||= key === "text";
+      if (edit) return edit(root);
+      if (!value) return removeNbtPath(root, path);
+      const current = root.value.get(key);
+      return merge && current?.type === "compound" && value.type === "compound" ? Number(mergeNbt(current, value)) : setNbtPath(root, path, value, {mixed: true});
+    },
+    /** Java accepts a field the entity does not have and ignores it (scenarios/datapack/display-nbt). */
+    finish(source: (() => TextSource | undefined) | undefined): NbtCompound | undefined {
+      if (!display || !root || !previous) return;
+      if (!textWritten) root.value.delete("text");
+      const texts = textWritten && root.value.has("text") ? source?.() : undefined;
+      return prepareDisplay(entity.type, root, textFormat, {previous, ...(texts && {source: texts})});
+    },
+  };
+}
+
 /** Validate and collect the entire update before handing any fields to the host. */
 export function writeVirtualEntity(
   host: ExecutionHost | undefined,
   entity: RuntimeEntity,
-  writes: readonly {path: readonly NbtPathNode[]; value?: NbtTag}[],
+  writes: readonly EntityWrite[],
   merge = false,
   textFormat?: TextFormat,
+  textSource?: () => TextSource | undefined,
 ): ExecutionResult {
   if (entity.type === "minecraft:player") return fail("player NBT cannot be modified");
+  const display = displayEditor(host, entity, textFormat);
   if (writes.some(({path}) => itemPathKey(path))) {
     const entry = writes[0];
     if (writes.length !== 1 || !entry) return fail("unsupported entity NBT: mixed-field item merges cannot be applied atomically");
@@ -134,10 +174,18 @@ export function writeVirtualEntity(
   const transform: EntityTransform = {};
   const fields: EntityFieldUpdate = {};
   let changed = 0;
-  for (const {path, value} of writes) {
-    const reason = unsupportedEntityWrite(path, value === undefined);
+  for (const write of writes) {
+    const {path, value, edit} = write;
+    const reason = unsupportedEntityWrite(path, value === undefined && !edit);
     if (reason) return fail(`unsupported entity NBT: ${reason}`);
     const key = (path[0] as {key: TransformKey | EntityField}).key;
+    if (isEntityField(key) && display.owns(key)) {
+      const count = display.write(key, write, merge);
+      if (typeof count === "string") return fail(count);
+      changed += count;
+      continue;
+    }
+    if (edit) return fail(`unsupported entity NBT: ${key} supports only set, merge and remove`);
     if (isEntityField(key)) {
       const current = host?.readEntityField?.(entity.id, key);
       if (!current || !host?.writeEntityFields) return fail(`unsupported entity NBT: host cannot update ${key}`);
@@ -183,6 +231,12 @@ export function writeVirtualEntity(
     } else transform.position = numbers as Position;
   }
   if (!changed) return fail("nothing changed");
+  try {
+    const next = display.finish(textSource);
+    if (next) fields.display = next;
+  } catch (error) {
+    return fail(`unsupported entity NBT: ${error instanceof Error ? error.message : String(error)}`);
+  }
   if (Object.keys(fields).length) {
     const outcome = host!.writeEntityFields!(entity.id, fields);
     if (!outcome.success) return outcome;

@@ -1,4 +1,4 @@
-import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, scriptItemMappings, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 import { BEDROCK_DIMENSIONS, chunkerHangingEntity } from "./java-world.ts";
@@ -176,6 +176,8 @@ function placeDisplay(entity: NbtCompound, type: string, dataVersion: number | u
   const block = child(entity, "block_state");
   // 26.3 は {id, properties} で保存する。Name があるのはそれより前の保存形式（#782）。
   if (block?.type === "compound" && block.value.has("Name")) input = nbt.compound(new Map([...entity.value, ["block_state", legacyDisplayBlockState(block)]]));
+  // Before 1.20.5 a stack has `Count` and `tag`, and before 1.21.4 its model data is a number (#890).
+  input = legacyDisplayModelData(legacyDisplayItem(input));
   let encoded: string;
   let normalized: NbtCompound;
   try {
@@ -195,8 +197,8 @@ function placeDisplay(entity: NbtCompound, type: string, dataVersion: number | u
     const pitch = list(child(entity, "Rotation"))[1];
     if (projection.model && pitch && number(pitch)) omitted.push(["Rotation", "表示エンティティの見た目: 個体の pitch は保持するが描画には反映しない"]);
   }
-  const item = child(entity, "item");
-  if (item?.type === "compound" && (item.value.has("Count") || item.value.has("tag"))) omitted.push(["item", "1.20.5 より前のアイテム NBT（Count・tag）は components に変換せずそのまま保持"]);
+  const item = child(normalized, "item");
+  if (item?.type === "compound" && (item.value.has("Count") || item.value.has("tag"))) omitted.push(["item", "1.20.5 より前のアイテム NBT（Count・tag）に components へ変換できない内容があり、そのまま保持"]);
   for (const [key, tag] of entity.value) {
     if (DISPLAY_INERT.has(key) || (displayFields as readonly string[]).includes(key) || !hasNonDefault(tag)) continue;
     omitted.push([key, "表示エンティティでは保存値の復元は未対応"]);

@@ -87,7 +87,7 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | `schedule` | 対応済み | 予約は再起動後も残る | — | [保存と再起動](findings/21-schedule-の保存-再起動-123/01-schedule-の保存-再起動-123.md) |
 | `scoreboard`・`trigger` | 一部対応 | 値の演算、主なイベントの評価基準、表示場所の設定は動く。`health` などの基準、数値書式、`*` の一括指定は未対応。`trigger` の入力方法は「5. UI・演出・出力」を参照 | 段階2 [#810]、[#786]、[#787] | [評価基準](findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md)、[表示設定](findings/05-コマンドの意味の違い/386-score-display-runtime.md) |
 | `data`（storage） | 対応済み | `compute` は未対応。`from block` は容器の `Items` だけ | 段階2 [#552] | [storage の操作](findings/22-execute-の追加修飾句-134/11-storage-の各操作と文字列化-384.md) |
-| `data`（エンティティ、仮想 NBT） | 一部対応 | 位置・向き・速度・UUID・名前・タグ・火・一部の装備とアイテムを読み書きする。体力、NBT 全体の読み取り、表示エンティティの更新は未対応 | 段階1 [#890]、[#892]、段階2 [#492] | [対象とパスの調査](research/data-entity-nbt.md)、[読み取り](findings/27-地形とコマンドのブロック状態の対応差-111/16-エンティティ-NBT-の読み取り-345.md)、[書き込み](findings/36-仮想-NBT-の書き込みと-execute-store-380/01-仮想-NBT-の書き込みと-execute-store-380.md) |
+| `data`（エンティティ、仮想 NBT） | 一部対応 | 位置・向き・速度・UUID・名前・タグ・火・一部の装備とアイテムを読み書きする。表示エンティティの文字・アイテム・変形なども書ける（回転を含む行列は不可）。体力、NBT 全体の読み取りは未対応 | 段階1 [#892]、段階2 [#492] | [対象とパスの調査](research/data-entity-nbt.md)、[読み取り](findings/27-地形とコマンドのブロック状態の対応差-111/16-エンティティ-NBT-の読み取り-345.md)、[書き込み](findings/36-仮想-NBT-の書き込みと-execute-store-380/01-仮想-NBT-の書き込みと-execute-store-380.md)、[表示エンティティ](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/890-display-nbt-writes.md) |
 | `data`（ブロック） | 一部対応 | [容器の `Items`](compatibility/commands.md#容器の中身) を読み書きし、`execute if data block`・`execute store … block` にも使える。つながった大きいチェスト、名前や説明の読み取り、容器以外の NBT は未対応 | 段階2 [#607] | [容器の実測](findings/04-Script-API/889-container-nbt.md)、[ブロックエンティティの調査](research/block-entity-nbt.md) |
 | アイテム操作（`give`・`clear`・`item`） | 一部対応 | 名前・説明・エンチャント・署名済みの本・独自データは使える。`can_break`・`custom_model_data` などの指定と `item modify` は失敗する | 段階1 [#895]、段階2 [#180] | [アイテム命令](findings/04-Script-API/417-item-commands.md) |
 | ブロック操作（`setblock`・`fill`・`clone`） | 一部対応 | 文のある看板、本を載せた書見台、中身入りの容器は置ける。ほかの NBT 付きの設置は未対応。`strict` も未対応 | 段階2 [#574]、[#607] | [3コマンドの調査](findings/05-コマンドの意味の違い/clone-fill-setblock-387.md)、[看板](findings/51-コマンドで設置した看板の文-494/01-コマンドで設置した看板の文-494.md)、[書見台](findings/50-コマンドで置く書見台-495/01-コマンドで置く書見台-495.md) |
@@ -109,8 +109,8 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | 無敵・AI 停止・消音・ポーズなどの状態 | 未対応 | 設定を省いて召喚・再配置する（警告あり）。透明化と重力なしは防具立てだけ再現する | 段階2 [#182] | [初期状態の台帳](entity-initial-state.md) |
 | `marker` | 対応済み | 専用の見えないエンティティに置き換え、`data`・タグ・UUID を保つ。縦の向きに差が残る。クライアントで見えないことは未確認 | 段階2 [#603] | [代替方式](findings/53-marker-の代替と仮想-NBT-484/01-marker-の代替と仮想-NBT-484.md)、[ランタイム](findings/53-marker-の代替と仮想-NBT-484/02-marker-runtime-500.md) |
 | `interaction` | 一部対応 | 当たり判定とクリックの記録を再現する。大きさは変換時にわかる値だけ。実クライアントの右クリックと反応音は未確認 | 段階1 [#891]、[#421] | [ランタイムの実測](findings/04-Script-API/491-interaction-runtime.md) |
-| `text_display` | 一部対応 | 静的な文字・背景・等倍の拡大を近似する。不透明度・折り返し・補間は再現しない。見た目は未確認 | 段階1 [#890]、段階2 [#659]、[#825] | [召喚](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/461-summon-initial-nbt.md)、[保存済みの個体](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/640-saved-displays.md) |
-| `item_display`・`block_display` | 一部対応 | 石・原木・ダイヤの剣など 11 種類のモデルだけ描画を割り当てる。ほかは位置・タグ・NBT だけを保つ（画面には出ない見込み、未確認）。回転と補間は再現しない | 段階1 [#890]、段階2 [#874]、[#824] | [生成モデル](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/658-display-models.md)、[設計 5.8](design.md#58-代替エンティティ) |
+| `text_display` | 一部対応 | 文字・背景・等倍の拡大を近似し、`data` による書き換えを反映する。スコアとセレクタは書いた時点の値になる（Java と同じ）。不透明度・折り返し・補間は再現しない。見た目は未確認 | 段階2 [#659]、[#825] | [召喚](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/461-summon-initial-nbt.md)、[保存済みの個体](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/640-saved-displays.md)、[書き換え](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/890-display-nbt-writes.md) |
+| `item_display`・`block_display` | 一部対応 | 石・原木・ダイヤの剣など 11 種類のモデルだけ描画を割り当てる。ほかは位置・タグ・NBT だけを保つ（画面には出ない見込み、未確認）。`data` でアイテムやブロックを変えると、生成済みのモデルに切り替わる。回転と補間、召喚後の変形の変更は描かない | 段階2 [#874]、[#824] | [生成モデル](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/658-display-models.md)、[設計 5.8](design.md#58-代替エンティティ) |
 | 機械生成のアニメーション（Animated Java など） | 未対応 | 表示エンティティの変形を大量に更新する形は動かない | 段階2 [#880] | [設計 5.8](design.md#58-代替エンティティ) |
 
 ## 5. UI・演出・出力
@@ -190,7 +190,6 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#880]: https://github.com/tapu18/mc-je2be-map-converter/issues/880
 [#884]: https://github.com/tapu18/mc-je2be-map-converter/issues/884
 [#888]: https://github.com/tapu18/mc-je2be-map-converter/issues/888
-[#890]: https://github.com/tapu18/mc-je2be-map-converter/issues/890
 [#891]: https://github.com/tapu18/mc-je2be-map-converter/issues/891
 [#892]: https://github.com/tapu18/mc-je2be-map-converter/issues/892
 [#893]: https://github.com/tapu18/mc-je2be-map-converter/issues/893

@@ -17,6 +17,7 @@ export const runtimeReasons = {
   macro: ["マクロの具体値がなく判定できない", 0, "判定対象外（静的に具体値なし。実行時に具体化した行で判定）"],
   selector: ["その他の中核セレクタ", 0, 0],
   entityNbt: ["エンティティ NBT の未対応の投影・操作", 2, 492],
+  displayNbt: ["表示エンティティの NBT の値（行列の分解・文字の成分など）が未対応", 2, 659],
   blockArguments: ["function with block の NBT 全体の読み出しが未対応", 2, 607],
   execute: ["execute の中核・ホストが未対応", 2, 179],
   blockRead: ["ワールドの読み取り条件（ブロックタグ・positioned over 等）が未対応", 2, 683],
@@ -116,6 +117,8 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
 }
 /** Container items belong to #889; other block entity keys stay with the block-NBT work (#607). */
 const blockNbtReason = (error: string): RuntimeReason => /block key|must start with Items|whole block NBT/.test(error) ? "blockNbt" : "containerNbt";
+/** Values no display can hold are named by their field and stay with #659; other entity NBT is #492's. */
+const displayNbtReason = (error: string): RuntimeReason => /^unsupported entity NBT: (?:text|transformation)[.:]/.test(error) ? "displayNbt" : "entityNbt";
 const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "blockNbt">, RuntimeReason> = {
   executeTarget: "execute", dimension: "execute", selectorNbt: "entityNbt", entityCondition: "entityNbt", entityStore: "entityNbt", entityNbt: "entityNbt", itemCondition: "item",
   selectorArgument: "selector", blockTag: "blockRead",
@@ -154,7 +157,8 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
     const selection = selectorReason(ir, true);
     if (selection) return fail(selection.reason, selection.at);
   }
-  if (entityNbtRejection(ir)) return fail("entityNbt", terminal);
+  const entityNbt = entityNbtRejection(ir);
+  if (entityNbt) return fail(displayNbtReason(entityNbt), terminal);
   if (itemCommandRejection(ir, ctx.mappings)) return fail("item", terminal);
   if (ir.command?.name === "function" && ir.command.nodes[1]?.name === "with") {
     if (functionEntityArgumentRejection(ir)) return fail("entityNbt", terminal);

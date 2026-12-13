@@ -309,13 +309,15 @@ Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する
 
 保存済みの Java 個体（#640）は、変換時に同じ `prepareDisplay` で正規化した仮想 NBT を初期化パックに書き、初回読み込みで召喚と同じ配置処理（`placeDisplay`）に渡す。26.2 以前の保存形式（`block_state {Name, Properties}`、JSON テキスト、型の混ざった数値リスト）は #782 の規則でそろえる。UUID の重複は変換時に除くため、復元では他の個体を走査せず、再試行の照合は個体のチャンク内だけで行う。UUID スコアは他の保存個体と同じく `selectScores` で移す。BE の表示用の個体は向きの縦成分（pitch）を保持しないため、`Rotation[1]` は個体の動的プロパティ `je2be:display_pitch` に持ち、`data get`・テキストの投影はそこから読む。乗客の個体と、テキストを静的な文字にできない個体は再配置せず、レポートに出す。
 
-初期値は Java の読み戻し形式へ正規化する。変形は `translation`・`scale`・左右の quaternion の float リスト、表示寸法は float、duration は int、テキストのフラグと不透明度は byte とする。`start_interpolation` は保存パスに現れず、既定の空 `item` は存在しない。複合体変形と正の等方スケール＋平行移動の行列を受け、一般行列の分解は未対応として報告する。表示フィールドの更新・補間は本実装の対象外で、読み取りと初期化を先に接続する。
+初期値は Java の読み戻し形式へ正規化する。変形は `translation`・`scale`・左右の quaternion の float リスト、表示寸法は float、duration は int、テキストのフラグと不透明度は byte とする。`start_interpolation` は保存パスに現れず、既定の空 `item` は存在しない。複合体変形と正の等方スケール＋平行移動の行列を受け、一般行列の分解は未対応として報告する。
+
+`data modify|merge|remove entity`・`execute store … entity`・`from entity` は、書いた値を現在の仮想 NBT に編集し、召喚と同じ `prepareDisplay` で正規化してから保存と投影を更新する（#890）。失敗した書き込みは保存も投影も変えない。`text` のスコア・セレクタは Java と同じく書いた時点で解決し、結果の文字を保存する。保持できない値（一般行列、`keybind`・`nbt`・`object` の文字）は、キー名を付けて変換レポートと実行時の診断に出す。表示の更新は、文字は同じ形状を書き換え、アイテムとブロックは生成済みのモデルの番号を選び直す。補間と、召喚後の変形の描画は対象外（#659）。旧版の `item`（`Count`・`tag`）と `block_state`（`Name`・`Properties`）は版境界の正規化で 26.3 の形にそろえる。根拠は[実測](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/890-display-nbt-writes.md)。
 
 `text_display` は安定版 Script API の `TextPrimitive` を付け、静的テキスト・背景 ARGB・深度テスト・平行移動・個体の向き・等方スケール・描画距離を近似する。形状は再起動後と個体ロード時に再構築し、アンロード・削除時に解放する。非等方スケール、quaternion の投影、軸限定 billboard、文字の不透明度・折返し・行揃え、照明・影・描画間引き・補間、形状上限による表示欠落は変換レポートに明記する。クライアントでの見た目の一致は未確認で、層4で別途比較する。
 
-`item_display`・`block_display` は、保存個体とコマンドブロック・データパックの静的な召喚値から使用モデルを集める（#658）。対応するモデルがある場合は、BE 標準テクスチャを参照するジオメトリと描画設定を生成し、`world_resource_packs.json` に登録する。個体はクライアント同期プロパティ `je2be:display_model` にモデルの選択番号を保存し、描画設定はその番号でジオメトリとテクスチャを選ぶ。空の表示や対象外モデルには描画を割り当てない。
+`item_display`・`block_display` は、保存個体とコマンドブロック・データパックの静的な召喚値から使用モデルを集める（#658）。`data` で書く静的な `item`・`block_state` からは、変形なしのモデルを集める（#890）。対応するモデルがある場合は、BE 標準テクスチャを参照するジオメトリと描画設定を生成し、`world_resource_packs.json` に登録する。個体はクライアント同期プロパティ `je2be:display_model` にモデルの選択番号を保存し、描画設定はその番号でジオメトリとテクスチャを選ぶ。空の表示や対象外モデルには描画を割り当てない。
 
-生成対象は stone、cobblestone、dirt、oak_planks、oak_slab、oak_log のブロックとそのアイテム、diamond、diamond_sword、apple、stick、iron_ingot。oak_slab の上下・2段と oak_log の木口の軸、平行移動（各軸 ±64 ブロック）と正の拡大率（各軸 64 まで）をジオメトリへ反映する。アイテムは平面またはブロック形状で近似し、`item_model` は生成対象のモデルを選択できる。見た目に影響しない `custom_data` は型付き NBT に保持する。未対応の ID、状態、成分、変形は変換レポートに出す。モデルの初期選択を扱い、Java のリソースパックや動的なモデル・姿勢の変更は後続の対象。クライアントでの確認項目は #658 の実測記録に記す。
+生成対象は stone、cobblestone、dirt、oak_planks、oak_slab、oak_log のブロックとそのアイテム、diamond、diamond_sword、apple、stick、iron_ingot。oak_slab の上下・2段と oak_log の木口の軸、平行移動（各軸 ±64 ブロック）と正の拡大率（各軸 64 まで）をジオメトリへ反映する。アイテムは平面またはブロック形状で近似し、`item_model` は生成対象のモデルを選択できる。見た目に影響しない `custom_data` は型付き NBT に保持する。未対応の ID、状態、成分、変形は変換レポートに出す。Java のリソースパックと、動的なモデル・姿勢の変更は後続の対象。クライアントでの確認項目は #658 の実測記録に記す。
 
 `interaction` は [判断 #528](https://github.com/tapu18/mc-je2be-map-converter/issues/528) の案1に従い、生成パックの `je2be:interaction` で置き換える。保存個体と `summon interaction` を同じ初期化経路へ渡し、Java の型は `minecraft:interaction`、BE のネイティブセレクタは `je2be:interaction` とする。元の Java UUID と完了印で復元の再試行を照合する。
 

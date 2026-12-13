@@ -2,7 +2,7 @@ import type { NbtPathNode } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
-import { copyNbt, copyPlainNbt, ensureNbtPath, insertNbtPath, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
+import { copyNbt, copyPlainNbt, ensureNbtPath, insertNbtPath, mergeNbt, removeNbtPath, setNbtPath, type ListOptions } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
 
 const fail = (error: string): Extract<ExecutionResult, {success: false}> => ({success: false, error});
@@ -95,7 +95,7 @@ export function modificationValues(nodes: ParsedNode[], storage: StorageState, r
 }
 
 /** Apply `data merge|modify|remove` to a root. `root` is called once the arguments are known to be valid. */
-export function editNbt(nodes: ParsedNode[], root: () => NbtCompound, values: NbtTag[]): ExecutionResult {
+export function editNbt(nodes: ParsedNode[], root: () => NbtCompound, values: NbtTag[], options?: ListOptions): ExecutionResult {
   const op = nodes[0]?.name;
   if (op === "merge") {
     const nbt = value(nodes, "nbt");
@@ -107,7 +107,7 @@ export function editNbt(nodes: ParsedNode[], root: () => NbtCompound, values: Nb
   if (!targetPath) return fail("missing target path");
   const operation = nodes[4]?.name;
   if (!values.length) return fail("source path missing");
-  if (operation === "set") return result(setNbtPath(root(), targetPath, values[values.length - 1]!));
+  if (operation === "set") return result(setNbtPath(root(), targetPath, values[values.length - 1]!, options));
   if (operation === "merge") {
     if (!values.every(v => v.type === "compound")) return fail("merge values must be compounds");
     let count = 0;
@@ -124,7 +124,7 @@ export function editNbt(nodes: ParsedNode[], root: () => NbtCompound, values: Nb
     if (index === undefined) return fail("missing index");
     const target = root();
     ensureNbtPath(target, targetPath, {type: "list", elementType: "end", value: []});
-    return result(insertNbtPath(target, targetPath, index, values));
+    return result(insertNbtPath(target, targetPath, index, values, options));
   }
   return fail("unsupported storage modification");
 }

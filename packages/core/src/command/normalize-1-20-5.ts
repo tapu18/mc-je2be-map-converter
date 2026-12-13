@@ -56,7 +56,29 @@ function stableStackFilter(filter: NbtTag): boolean {
     (key === "Slot" && tag.type === "byte") || (key === "id" && tag.type === "string"));
 }
 
+/**
+ * The stack of an item display, whose components the runtime holds as NBT (#890). `item.Count` becomes `item.count`, and
+ * the tag's model number and the map's own keys move to their components. Undefined for a path that is not such a stack's.
+ */
+function normalizeDisplayItemPath(path: NbtPathNode[]): NbtPathNode[] | string | undefined {
+  const [root, ...rest] = path;
+  if (root?.kind === "filter" && root.compound && !rest.length) {
+    const filter = legacyDisplayItem(root.filter);
+    return filter === root.filter || containsTagKey(filter) ? undefined : [{ ...root, filter }];
+  }
+  if (keyOf(root) !== "item") return;
+  const [field, key, ...parts] = rest;
+  if (keyOf(field) === "Count") return [root!, keyNode("count"), ...rest.slice(1)];
+  if (keyOf(field) !== "tag") return;
+  const name = keyOf(key);
+  if (name === "CustomModelData") return [root!, keyNode("components"), keyNode(CUSTOM_MODEL_DATA), ...parts];
+  if (name === undefined || VANILLA_ITEM_KEYS.has(name)) return "旧アイテム tag 全体または専用フィールドを参照する NBT パスを変換できない";
+  return [root!, keyNode("components"), keyNode(CUSTOM_DATA), key!, ...parts];
+}
+
 function normalizePath(path: NbtPathNode[], source: string | undefined, writable: boolean): NbtPathNode[] | string {
+  const display = source === "entity" ? normalizeDisplayItemPath(path) : undefined;
+  if (display) return display;
   if (source === "storage" || !hasTagPath(path)) return path;
   if (writable) return "旧アイテム tag の書き込み・削除はコンポーネントの検証や生成を伴う";
   const root = keyOf(path[0]);
@@ -77,7 +99,7 @@ function normalizePath(path: NbtPathNode[], source: string | undefined, writable
 /** `Count` became an int `count`. Filters compare tag types, so the number changes type too. */
 const stackCount = (tag: NbtTag): NbtTag => tag.type === "byte" ? { type: "int", value: tag.value } : tag;
 
-/** Container items as the block NBT projection lists them. A stack whose `tag` cannot be converted, or without items, stays as written. */
+/** Container and display items as the block NBT projection lists them. A stack whose `tag` cannot be converted, or without items, stays as written. */
 function normalizeBlockStacks(tag: NbtTag): NbtTag {
   if (tag.type === "list") return { ...tag, value: tag.value.map(normalizeBlockStacks) };
   if (tag.type !== "compound") return tag;
@@ -95,6 +117,12 @@ function normalizeBlockStacks(tag: NbtTag): NbtTag {
     value.set("count", stackCount(count));
   }
   return { type: "compound", value };
+}
+
+/** Convert the `item` of an item display in entity NBT from `{id, Count, tag}`. */
+export function legacyDisplayItem<T extends NbtTag>(tag: T): T | NbtCompound {
+  const item = tag.type === "compound" ? tag.value.get("item") : undefined;
+  return tag.type === "compound" && item ? { type: "compound", value: new Map([...tag.value, ["item", normalizeBlockStacks(item)]]) } : tag;
 }
 
 /** `Items[…].Count` of a container. */
@@ -195,6 +223,11 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
     const writable = owner === "store" || (owner === "data" && (node.name === "targetPath" || nodes[0]?.name === "remove"));
     const path = normalizePath(value.path, source, writable);
     return typeof path === "string" ? path : { ...value, path: source === "block" ? normalizeBlockPath(path) : path };
+  }
+  if (value?.kind === "nbt" && (owner === "summon" || owner === "data" && nodes[1]?.name === "entity")) {
+    const path = owner === "data" && nodes[0]?.name === "modify" && nodes[3]?.value?.kind === "nbtPath" ? nodes[3].value.path : [];
+    const stack = keyOf(path[0]) === "item" && path.length === 1 ? normalizeBlockStacks(value.value) : legacyDisplayItem(value.value);
+    return stack === value.value ? undefined : { ...value, value: stack };
   }
   // `data merge|modify block` and the stacks `setblock` writes.
   if (value?.kind === "nbt" && owner === "data" && nodes[1]?.name === "block") return { ...value, value: normalizeBlockStacks(value.value) };

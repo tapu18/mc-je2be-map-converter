@@ -51,6 +51,24 @@ export function equalNbt(a: NbtTag, b: NbtTag): boolean {
   return a.value === b.value;
 }
 
+/**
+ * Java 1.21.5+ lists hold any types, saved as compounds where a value of another type is `{"": value}`. Off by default,
+ * because older versions refuse such a value; then nothing changes. Only display NBT, which is normalized afterwards, allows it.
+ */
+export interface ListOptions { mixed?: boolean }
+const wrapped = (tag: NbtTag): NbtTag => tag.type === "compound" ? tag : { type: "compound", value: new Map([["", tag]]) };
+/** Make the list accept `value` and return what to store, or undefined when its type does not fit. */
+function fitElement(list: Extract<NbtTag, {type: "list"}>, value: NbtTag, mixed = false): NbtTag | undefined {
+  if (!list.value.length || list.elementType === value.type) {
+    list.elementType = value.type;
+    return value;
+  }
+  if (!mixed) return;
+  list.value = list.value.map(wrapped);
+  list.elementType = "compound";
+  return wrapped(value);
+}
+
 type Slot = { get(): NbtTag; set(value: NbtTag): void; remove(): void; created?: boolean };
 
 /** What Java puts at a missing key or in an empty list for the next path node to continue from. */
@@ -60,15 +78,14 @@ function container(next: NbtPathNode | undefined, last: NbtTag): NbtTag {
   return next.kind === "key" ? { type: "compound", value: new Map() } : { type: "list", elementType: "end", value: [] };
 }
 
-function append(list: Extract<NbtTag, {type: "list"}>, value: NbtTag): boolean {
-  if (list.value.length && list.elementType !== value.type) return false;
-  list.elementType = value.type;
-  list.value.push(value);
-  return true;
+function append(list: Extract<NbtTag, {type: "list"}>, value: NbtTag, mixed?: boolean): boolean {
+  const element = fitElement(list, value, mixed);
+  if (element) list.value.push(element);
+  return element !== undefined;
 }
 
 /** `create` returns what a missing key or an empty list receives. An unmatched `[{…}]` then appends its own pattern, as in Java. */
-function slots(slot: Slot, node: NbtPathNode, create?: () => NbtTag): Slot[] {
+function slots(slot: Slot, node: NbtPathNode, create?: () => NbtTag, mixed?: boolean): Slot[] {
   const parent = slot.get();
   if (node.kind === "filter" && node.compound) return matchesNbt(parent, node.filter) ? [slot] : [];
   if (node.kind === "key" && parent.type === "compound") {
@@ -95,7 +112,10 @@ function slots(slot: Slot, node: NbtPathNode, create?: () => NbtTag): Slot[] {
   }
   return indices.map(index => ({
     get: () => parent.value[index]!,
-    set: value => { if (value.type === parent.elementType) parent.value[index] = value; },
+    set: value => {
+      const element = fitElement(parent, value, mixed);
+      if (element) parent.value[index] = element;
+    },
     remove: () => { parent.value.splice(index, 1); },
   }));
 }
@@ -110,7 +130,7 @@ export function ensureNbtPath(root: NbtTag, path: readonly NbtPathNode[], last: 
 }
 
 /** Assign to existing matches, creating missing compound keys along the way. */
-export function setNbtPath(root: NbtTag, path: readonly NbtPathNode[], value: NbtTag): number {
+export function setNbtPath(root: NbtTag, path: readonly NbtPathNode[], value: NbtTag, {mixed}: ListOptions = {}): number {
   if (!path.length) return 0;
   let parents = [rootSlot(root)];
   for (let i = 0; i < path.length - 1; i++) parents = parents.flatMap(slot => slots(slot, path[i]!, () => container(path[i + 1], value)));
@@ -119,11 +139,11 @@ export function setNbtPath(root: NbtTag, path: readonly NbtPathNode[], value: Nb
   for (const parent of parents) {
     const list = parent.get();
     if (last.kind === "all" && list.type === "list" && !list.value.length) {
-      if (append(list, copyNbt(value))) count++;
+      if (append(list, copyNbt(value), mixed)) count++;
       continue;
     }
     // An unmatched `[{…}]` as the final node assigns nothing.
-    for (const target of slots(parent, last, last.kind === "key" ? () => copyNbt(value) : undefined)) {
+    for (const target of slots(parent, last, last.kind === "key" ? () => copyNbt(value) : undefined, mixed)) {
       const before = target.get();
       if (target.created) count++;
       else if (!equalNbt(before, value)) {
@@ -146,7 +166,7 @@ export function removeNbtPath(root: NbtTag, path: readonly NbtPathNode[]): numbe
 }
 
 /** Insert copied values into each existing list selected by a path. */
-export function insertNbtPath(root: NbtTag, path: readonly NbtPathNode[], index: number, values: readonly NbtTag[]): number {
+export function insertNbtPath(root: NbtTag, path: readonly NbtPathNode[], index: number, values: readonly NbtTag[], {mixed}: ListOptions = {}): number {
   let count = 0;
   for (const target of getNbtPath(root, path)) {
     if (target.type !== "list") continue;
@@ -154,9 +174,9 @@ export function insertNbtPath(root: NbtTag, path: readonly NbtPathNode[], index:
     if (position < 0 || position > target.value.length) continue;
     let changed = false;
     for (const value of values) {
-      if (target.value.length && target.elementType !== value.type) continue;
-      target.elementType = value.type;
-      target.value.splice(position++, 0, copyNbt(value));
+      const element = fitElement(target, copyNbt(value), mixed);
+      if (!element) continue;
+      target.value.splice(position++, 0, element);
       changed = true;
     }
     if (changed) count++;
