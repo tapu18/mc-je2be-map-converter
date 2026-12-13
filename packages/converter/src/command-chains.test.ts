@@ -634,8 +634,8 @@ it("skips unsupported runtime-owned commands instead of delegating them to BE (#
 
   // BE could run the reset, but the runtime owns scores and must not delegate it.
   const result = compile("scoreboard players set #a flag 1", reset, "say after");
-  expect(result).toMatchObject({skipped: [{at: at(1), reason: "unsupported runtime command: scoreboard: unsupported score form"}], chain: {nativeCommands: [["say after", "say after"]]}});
-  expect(compile(reset)).toEqual({at: at(0), reason: "unsupported runtime command: scoreboard: unsupported score form"});
+  expect(result).toMatchObject({skipped: [{at: at(1), reason: "unsupported runtime command: scoreboard: unsupported score form: holder * in players reset"}], chain: {nativeCommands: [["say after", "say after"]]}});
+  expect(compile(reset)).toEqual({at: at(0), reason: "unsupported runtime command: scoreboard: unsupported score form: holder * in players reset"});
   // BE would reject the delegated line when it runs (#656).
   expect(compile("execute in demo:room run say x", "say after")).toMatchObject({skipped: [{at: at(0), reason: "unsupported dimension: demo:room"}], chain: {nativeCommands: [["say after", "say after"]]}});
   // Commands the runtime delegates on purpose still reach BE.

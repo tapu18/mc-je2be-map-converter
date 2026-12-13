@@ -34,7 +34,7 @@
 
 変換器はコマンドブロックと同じ書き換え処理でデータパックの末尾命令を判定し、書き換え結果を初期化パックの `data.js` の `nativeCommands` に渡す。版によって同じ行の結果が異なる場合は行の委譲を拒否する。書き換え結果がないときは `unsupported command` を返す。関数・タグの読み込みと load/tick 起動は #235 の範囲。
 
-ランタイムだけが状態を持つコマンド（`scoreboard`・`trigger`、`data ... storage`、`schedule`、`advancement`、ディスプレイの `summon`）は、ランタイムが対応しない形でも BE に委譲しない（#771）。BE 側だけが変わってランタイムの正本とずれるためである。中核の `runtimeCommandRejection` が理由を返し、ランタイムは `unsupported runtime command: ...` で失敗させ、変換器は関数の行を `DP_RUNTIME_COMMAND`、チェーンのブロックを `CHAIN_RUNTIME_COMMAND` として報告する。`tellraw`・`kill`・ほかの種類の `summon` など、ランタイム専用の形以外を意図して委譲するコマンドは対象外。
+ランタイムだけが状態を持つコマンド（`scoreboard`・`trigger`、`data ... storage`、`schedule`、`advancement`、ディスプレイの `summon`）は、ランタイムが対応しない形でも BE に委譲しない（#771）。BE 側だけが変わってランタイムの正本とずれるためである。中核の `runtimeCommandRejection` が理由を返し、ランタイムは `unsupported runtime command: ...` で失敗させ、変換器は関数の行を `DP_RUNTIME_COMMAND`、チェーンのブロックを `CHAIN_RUNTIME_COMMAND` として報告する。理由の文で原因がわかる形は `DP_RUNTIME_COMMAND_SCORE_WILDCARD` などの個別のコードに分ける（#838）。`tellraw`・`kill`・ほかの種類の `summon` など、ランタイム専用の形以外を意図して委譲するコマンドは対象外。
 
 load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換え結果のない行（委譲先のない行）を Java で実行時に失敗した命令と同じに扱う（#353）。成功は 0、結果は 0 で、関数の後続行と以後の tick を続け、`execute store` には失敗として伝わる。本来は成功する命令が失敗になる点が Java とのずれで、変換レポートで事前に警告する（#354）。ホストの `RuntimeSession` は警告を出した行を記録し、同じ行では最初の1回だけ `function <ID> command <番号>` と行の本文をコンテンツログに出す。番号は関数の命令のうちの 1 始まりの位置で、空行とコメントを数えないため、元のファイルの行番号とは一致しない場合がある。呼び出された関数の中の行は、その関数の位置で示す。`unknown` の扱いは変えない。コマンドブロックのチェーンでの扱いは下の #747 の段落。投影の失敗（不整合）、予算の超過、厳格モードでのそれ以外の `unsupported`（未対応の execute 修飾句など）ではこれまでどおり tick を止める。
 

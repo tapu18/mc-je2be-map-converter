@@ -426,13 +426,14 @@ it("keeps unsupported runtime-owned lines out of native delegation and reports t
     expect(result.packs[0]!.functions["demo:a"]).toHaveLength(rejected.length + 1 + delegated.length);
     expect(result.nativeCommands.map(([line]) => line)).toEqual(delegated);
     expect(result.report.nativeLines).toEqual({delegated: delegated.length, undelegated: 0});
-    const errors = ["unsupported runtime command: scoreboard: unsupported score form", "unsupported runtime command: scoreboard: unsupported score form",
-      "unsupported runtime command: scoreboard: unsupported score form", "unsupported runtime command: summon: Error: transformation: matrix decomposition supports positive uniform scale and translation only"];
+    const errors = ["unsupported runtime command: scoreboard: unsupported score form: holder * in players reset", "unsupported runtime command: scoreboard: unsupported score form: holder * in players operation",
+      "unsupported runtime command: scoreboard: unsupported score form: criterion health", "unsupported runtime command: summon: Error: transformation: matrix decomposition supports positive uniform scale and translation only"];
     expect(result.report.diagnostics).toEqual([
       ...rejected.map((command, i) => ({pack: "one", path: `data/demo/function/a.mcfunction:${i + 1}`, reason: "runtime command unsupported", command, error: errors[i]})),
       {pack: "one", path: `data/demo/function/a.mcfunction:${rejected.length + 1}`, reason: "entity NBT unsupported", command: nbtLine, error: expect.stringMatching(/^unsupported entity NBT: /)},
     ]);
-    expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual([...rejected.map(() => "DP_RUNTIME_COMMAND"), "DP_ENTITY_NBT"]);
+    const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
+    expect(warnings.map(w => w.code)).toEqual(["DP_RUNTIME_COMMAND_SCORE_WILDCARD", "DP_RUNTIME_COMMAND_SCORE_WILDCARD", "DP_RUNTIME_COMMAND_SCORE_CRITERION", "DP_RUNTIME_COMMAND_DISPLAY_MATRIX", "DP_ENTITY_NBT"]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

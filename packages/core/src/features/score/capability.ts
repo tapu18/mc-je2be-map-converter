@@ -4,6 +4,21 @@ import { entityTarget } from "../../runtime/context.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
 
+/** Why the form is unsupported. The converter's report tells the causes apart by this text (#838). */
+function unsupportedForm(group: string | undefined, op: string | undefined, text: (name: string) => string | undefined, displayName: boolean): string {
+  if (op === "modify" || op === "display" || op === "setdisplay") return scoreDisplayLoss;
+  const form = "unsupported score form";
+  if (group === "players" && ["targets", "target", "source"].some(name => text(name) === "*")) return `${form}: holder * in players ${op}`;
+  if (group === "objectives" && op === "add") {
+    const criterion = text("criteria");
+    if (criterion !== undefined && !supportedCriterion(criterion)) return `${form}: criterion ${criterion}`;
+    if (displayName) return `${form}: display name is not plain static text`;
+  }
+  return form;
+}
+
+const supportedCriterion = (criterion: string | undefined) => criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion) !== undefined;
+
 /** Decide whether the score runtime supports this command's parsed form. */
 export function assessScore(input: CapabilityInput): CapabilityResult {
   if (input.status === "invalid") return invalidCapability(input);
@@ -16,10 +31,9 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
   const group = nodes[0]?.name, op = nodes[1]?.name;
   let supported = command?.name === "trigger";
   if (command?.name === "scoreboard" && group === "objectives") {
-    const criterion = text("criteria");
     if (op === "setdisplay") supported = !!text("slot") && ["sidebar", "list", "below_name"].includes(text("slot")!);
     else if (op === "modify") supported = nodes.some(n => n.name === "displayname") && scoreDisplayText(nodes, "displayName") !== undefined;
-    else supported = !!text("objective") && (op === "remove" || (op === "add" && (criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion) !== undefined)) && (!nodes.some(n => n.name === "displayName") || scoreDisplayText(nodes, "displayName") !== undefined));
+    else supported = !!text("objective") && (op === "remove" || (op === "add" && supportedCriterion(text("criteria")))) && (!nodes.some(n => n.name === "displayName") || scoreDisplayText(nodes, "displayName") !== undefined);
   } else if (command?.name === "scoreboard" && group === "players") {
     const holder = text("targets") ?? text("target");
     const objective = text("objective") ?? text("targetObjective");
@@ -39,5 +53,5 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
       }
     }
   }
-  return { status: supported ? "runtime" : "unsupported", reason: supported ? "score runtime" : (op === "modify" || op === "display" || op === "setdisplay") ? scoreDisplayLoss : "unsupported score form", warnings: op === "display" ? [scoreDisplayLoss] : [], requiredContext: [] };
+  return { status: supported ? "runtime" : "unsupported", reason: supported ? "score runtime" : unsupportedForm(group, op, text, nodes.some(n => n.name === "displayName")), warnings: op === "display" ? [scoreDisplayLoss] : [], requiredContext: [] };
 }

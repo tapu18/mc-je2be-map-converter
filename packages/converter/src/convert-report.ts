@@ -85,6 +85,23 @@ const ITEM_APPEARANCE = "アイテムは渡すが、名前・説明・ツール�
 const ITEM_LOSS_REMEDY = "JSON レポートの詳細で該当するコンポーネントを確認する";
 const ITEM_EFFECT = "アイテムは渡すが、属性・食べ物・最大数などの働きを変えるコンポーネントを再現しない。BE の元のアイテムと同じ働きをする";
 
+/**
+ * ランタイム専用コマンドの未対応の形（core の runtimeCommandRejection、#838）。ここに当たらない形は *_RUNTIME_COMMAND の汎用文で受ける。
+ * pattern は「unsupported runtime command: 」に続く理由に当てる。
+ */
+const RUNTIME_COMMAND_FORMS: { suffix: string; pattern: string; message: string; remedy: string }[] = [
+  { suffix: "SCORE_WILDCARD", pattern: "scoreboard: unsupported score form: holder \\*", message: "scoreboard players で、全保持者を表す * を対象か参照元に使っている。ランタイムは * に対応していない", remedy: "Java 側で * の代わりに対象の保持者名かセレクタを指定する" },
+  { suffix: "SCORE_CRITERION", pattern: "scoreboard: unsupported score form: criterion ", message: "scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する", remedy: "Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる" },
+  { suffix: "SCORE_OBJECTIVE_NAME", pattern: "scoreboard: unsupported score form: display name", message: "scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する", remedy: "Java 側で表示名を色・書式のない固定の文字にする" },
+  { suffix: "SCORE_DISPLAY", pattern: "scoreboard: BE keeps numeric scores", message: "スコアボードの表示設定（表示名の書式、数値の書式 numberformat、ハート表示、チーム色のサイドバーなど）は BE のスコアボードで再現できない。スコアの値には影響しない", remedy: "Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する" },
+  { suffix: "STORAGE", pattern: "data: unsupported storage form", message: "data … storage に、ランタイムが対応していない値の取得元（from block など）か書き方がある", remedy: "JSON レポートで未対応の形を確認する" },
+  { suffix: "DISPLAY_TEXT", pattern: "summon: (?:Error: )?text: ", message: "text_display の text に、BE の文字にできない成分（nbt・keybind・object などの動的なテキスト）がある。表示エンティティは召喚されない", remedy: "Java 側で text を固定の文字やスコアの表示だけにする" },
+  { suffix: "DISPLAY_MATRIX", pattern: "summon: (?:Error: )?transformation: matrix decomposition", message: "表示エンティティの transformation が 16 個の数の行列で、回転や軸ごとに違う拡大を含む。ランタイムが読める行列は平行移動と均一な拡大だけで、表示エンティティは召喚されない", remedy: "Java 側で transformation を translation・left_rotation・scale・right_rotation に分けて書く" },
+];
+const runtimeCommandRules = (prefix: "DP" | "CHAIN", effect: string): Rule[] => RUNTIME_COMMAND_FORMS.map(form => ({
+  code: `${prefix}_RUNTIME_COMMAND_${form.suffix}`, pattern: new RegExp(`^unsupported runtime command: ${form.pattern}`), message: `${form.message}。${effect}`, remedy: form.remedy,
+}));
+
 /** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
 const RULES: Record<WarningArea, Rule[]> = {
   item: [],
@@ -115,6 +132,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_EXECUTE_TARGET", pattern: /^unsupported execute on target \(stable Script API\)$/, message: "チェーンに安定版 Script API で再現できない execute on target がある", remedy: "JSON レポートで該当するコマンドブロックを確認する" },
     { code: "CHAIN_EXECUTE_DIMENSION", pattern: /^unsupported dimension: /, message: "BE にないカスタムディメンションを execute in で指定している", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "CHAIN_ENTITY_NBT", pattern: /^unsupported entity NBT: /, message: "エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う" },
+    { code: "CHAIN_BLOCK_NBT", pattern: /^unsupported block NBT: /, message: "ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items だけ" },
+    ...runtimeCommandRules("CHAIN", "BE に任せるとランタイムの状態とずれるため任せない"),
     { code: "CHAIN_RUNTIME_COMMAND", pattern: /^unsupported runtime command: /, message: "ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形を使う。BE に任せるとランタイムの状態とずれるため任せない" },
     { code: "CHAIN_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、チェーンを振り分けていない" },
     versionUpgrade,
@@ -154,6 +173,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_EXECUTE_STEP", pattern: /^execute step unsupported$/, message: "関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当するサブコマンドを確認する" },
     { code: "DP_ENTITY_NBT", pattern: /^entity NBT unsupported$/, message: "関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パスを確認する" },
     { code: "DP_BLOCK_NBT", pattern: /^block NBT unsupported$/, message: "関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items だけ。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する" },
+    // error の文に当てる。当たらなければ reason で次の汎用の規則に落とす（runtimeCommandRule）。
+    ...runtimeCommandRules("DP", "関数は同梱したが、この行は実行時に失敗する"),
     { code: "DP_RUNTIME_COMMAND", pattern: /^runtime command unsupported$/, message: "関数の行に、ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形がある。BE に任せるとランタイムの状態とずれるため任せない。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で未対応の形を確認する" },
     { code: "DP_ITEM_COMMAND", pattern: /^item command unsupported$/, message: "関数のアイテム操作を再現できない", remedy: "JSON レポートで対象スロットやコンポーネントを確認する" },
     { code: "DP_ITEM_APPEARANCE", pattern: /^item appearance approximated$/, message: ITEM_APPEARANCE, remedy: ITEM_LOSS_REMEDY },
@@ -299,6 +320,13 @@ const CHAIN_BLOCK_SKIPPED: FixedRule = {
   code: "CHAIN_BLOCK_SKIPPED",
   message: "チェーンのこのコマンドブロックはランタイム・BE のどちらでも実行できず、BE では失敗したものとして扱う。チェーンの残りのブロックは実行する",
 };
+/** 省いたブロックの理由が作者に説明できる形なら、汎用文に理由と対処を足す（#838） */
+function skippedBlockRule(reason: string): FixedRule {
+  const cause = /^unsupported (?:runtime command|block NBT): /.test(reason) ? classifyReason("chain", reason) : undefined;
+  return cause ? { ...CHAIN_BLOCK_SKIPPED, message: `${CHAIN_BLOCK_SKIPPED.message}。理由: ${cause.message}`, remedy: cause.remedy } : CHAIN_BLOCK_SKIPPED;
+}
+/** ランタイム専用コマンドの未対応は、reason が共通なので error の文で分ける。知らない error は undefined で、reason の汎用文になる（#838） */
+const runtimeCommandRule = (error = ""): FixedRule | undefined => error.startsWith("unsupported runtime command: ") ? classifyReason("datapack", error) : undefined;
 const functionDirectoryRule = (dir: string): FixedRule => ({ code: "DP_FUNCTION_DIRECTORY", message: `パックの版では読まれないディレクトリ名（${dir}）の関数・タグは同梱していない`, remedy: "Java 側で、パックの版に合うディレクトリ名（1.21 以降は function、それより前は functions）か確かめる" });
 const omittedRule = (dir: string): FixedRule => ({ code: "DP_OMITTED", message: `${dir} は移植の対象外で、BE ワールドに入れていない` });
 const SCORE_TRIGGER_INPUT: FixedRule = {
@@ -432,7 +460,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       // 実行できないブロックだけを失敗させ、残りのブロックは動かす（#747）
       for (const skip of chain.skipped ?? []) {
         const block = site(skip.at.dimension, skip.at.pos);
-        add("chain", "action", `${head} から ${chain.blocks.length} 個のチェーン（該当: ${block}）`, skip.reason, javaAt.get(block), CHAIN_BLOCK_SKIPPED);
+        add("chain", "action", `${head} から ${chain.blocks.length} 個のチェーン（該当: ${block}）`, skip.reason, javaAt.get(block), skippedBlockRule(skip.reason));
       }
     }
     for (const hazard of commands.hazards ?? []) {
@@ -454,7 +482,8 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
     add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches", "native rewrite changed"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command,
-      d.reason === "native rewrite changed" && VOLUME_TOUCH.test(d.error ?? "") ? DP_VOLUME_TOUCH_RULE : undefined);
+      d.reason === "native rewrite changed" && VOLUME_TOUCH.test(d.error ?? "") ? DP_VOLUME_TOUCH_RULE
+        : d.reason === "runtime command unsupported" ? runtimeCommandRule(d.error) : undefined);
     if (d.error) warnings[warnings.length - 1]!.detail = d.error;
   }
   for (const dir of report.datapacks.omitted) {
@@ -654,7 +683,8 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
       lines.push("| どこが | 何が | なぜ | 対処 | コード |", "| --- | --- | --- | --- | --- |");
       for (const [c, same] of groupBy(group, w => w.code)) {
         for (const w of same.slice(0, MARKDOWN_ROWS_PER_CODE)) {
-          const why = w.detail && isJapanese(w.detail) && w.detail !== w.message ? `${w.message}（詳細: ${w.detail}）` : w.message;
+          // ランタイムの理由は日本語を含んでも英語の内部の文が前に付く。
+          const why = w.detail && isJapanese(w.detail) && !w.detail.startsWith("unsupported runtime command: ") && w.detail !== w.message ? `${w.message}（詳細: ${w.detail}）` : w.message;
           lines.push(`| ${cell(w.where)} | ${w.what ? code(w.what) : "—"} | ${cell(why)} | ${cell(w.remedy)} | ${w.code} |`);
         }
         const omitted = same.length - MARKDOWN_ROWS_PER_CODE;
