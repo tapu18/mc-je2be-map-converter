@@ -21,6 +21,7 @@ const expectedCodes: Record<string, number> = {
   CHAIN_RUNTIME_DEFERRED_SUCCESS: 12,
   CMD_NOT_NATIVE: 135,
   DP_ADVANCEMENT_TRIGGER_APPROXIMATED: 1,
+  DP_REWRITE_CHANGED: 21, // 区画4の関数の limit=1（7 行 × 3 部屋。#835）。部屋ごとのタグで選び、BDS の照合は全点一致
   DP_SUMMON_NBT: 6,
   ENTITY_DISPLAY_APPEARANCE: 3, // 区画の text_display（#640 で再配置するようになった）
   ENTITY_FIELD: 5,
