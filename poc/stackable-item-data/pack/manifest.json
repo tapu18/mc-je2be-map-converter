@@ -1,0 +1,24 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc stackable item data",
+    "description": "スタック可能アイテムにデータを持たせる方式のPoC（#966）",
+    "uuid": "5f0f8f0c-6a0b-4a56-9b0e-5d1f3f7f9a61",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 60]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "c1a3c3de-2f3a-4c39-8a53-0c5b6c1d9e42",
+      "version": [0, 1, 0],
+      "entry": "scripts/main.js"
+    },
+    { "type": "data", "uuid": "0d7c7f55-8f0d-4b0c-a6a7-7f2f4b0f2c13", "version": [0, 1, 0] }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.11.0" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}

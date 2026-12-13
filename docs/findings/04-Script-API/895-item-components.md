@@ -29,7 +29,7 @@ Java 26.3 と BDS 1.26.66.1（`@minecraft/server` 2.11.0）で比べた。根拠
 | 同上の引数 | `minecraft:` を省いた ID も通る。重複は1つになる。存在しない ID は例外 | 手元 |
 | 耐久値の `unbreakable` | 動的プロパティ・`setCanDestroy`・名前・説明と併用でき、複製とチェストの出し入れで残る | 手元 |
 
-ワールドの再起動をまたいだ保持は測っていない。
+説明・名前・`setCanDestroy`・`setCanPlaceOn` の再起動後の保持と、説明の正確な上限は [#966 の実測](966-stackable-item-data.md)。耐久値の `unbreakable` の再起動後は測っていない。
 
 ## コーパスの頻度と対応
 
