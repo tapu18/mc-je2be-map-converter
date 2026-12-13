@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { loadScenarios } from "./load.ts";
 
 const dirs: string[] = [];
@@ -23,4 +23,21 @@ it("requires an owning Issue number in a bedrockPending reason (#584)", () => {
 
 it("names an owning Issue in every repository scenario left pending on BE (#584)", () => {
   for (const s of loadScenarios()) if (s.bedrockPending !== undefined) expect(s.bedrockPending, s.id).toMatch(/#\d+/);
+});
+
+it("reads scenarios from JE2BE_SCENARIOS_DIR so that map excerpts stay outside the repository (#902)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-scenarios-"));
+  try {
+    writeFileSync(join(dir, "own.json"), JSON.stringify({ description: "own", setup: [], actions: [], observe: {} }));
+    vi.stubEnv("JE2BE_SCENARIOS_DIR", dir);
+    vi.resetModules();
+    const own = await import("./load.ts");
+    const [scenario, ...rest] = own.loadScenarios();
+    expect(rest).toEqual([]);
+    expect(own.goldenPath(scenario!)).toBe(join(dir, "own.java.json"));
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

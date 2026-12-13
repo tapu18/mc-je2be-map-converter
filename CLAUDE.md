@@ -15,6 +15,7 @@ Java版（JE）の配布ワールドを統合版（BE）で遊べる形に変換
 | `packages/core/src/runtime` | Minecraft 非依存のランタイム中核。契約と未実装の範囲は `docs/runtime-architecture.md` |
 | `packages/bridge-pack` | BDSに入れる検証用ビヘイビアーパック。`scriptevent je2be:req <JSON>` を受け、`JE2BE_RES <JSON>` をコンソールに出す |
 | `scenarios/` | 正解データのシナリオと、Java で記録した結果（`docs/scenarios.md`）。機能は先にシナリオを書いてから作る |
+| `.claude/skills/` | エージェント向けの手順。`tier3-rewrite` は変換で残った未対応の関数を1件書き直し、検証して取り込む（`docs/design.md` 5.12） |
 | `poc/` | PoC（実機での検証）。各ディレクトリにパック、テスト、実測結果（`results.json`） |
 | `tools/` | 開発用スクリプト。`servers.json` に検証用サーバーの固定バージョン。`parse-corpus.ts` は配布マップのパース成功率の集計（`scripts/dump_commands.py` の出力を読む） |
 | `scripts/` | コーパス調査用のPythonスクリプト（`sample-map/` を読む） |
