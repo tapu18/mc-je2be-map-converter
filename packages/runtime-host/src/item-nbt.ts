@@ -152,7 +152,9 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     const components = child(value, "components");
     if (components && components.type !== "compound") return unsupported("expected an item components compound");
     const retained = nbt.compound({});
+    const kept = previous?.typeId === type ? storedItemComponents(previous).value : undefined;
     for (const [name, tag] of components?.value ?? []) {
+      const before = kept?.get(name);
       if (name === damageKey) {
         const durability = stack.getComponent("minecraft:durability"), damage = integer(tag);
         if (!durability || damage === undefined || damage < 0 || damage >= durability.maxDurability) {
@@ -160,7 +162,9 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
         }
         durability.damage = damage;
       } else if (virtualComponents.has(name) && tag.type === "compound"
-        && (name === "minecraft:custom_data" || supportedModelData(tag))) retained.value.set(name, tag);
+        && (name === "minecraft:custom_data" || supportedModelData(tag))
+        // give and item store more components (#895). They can stay as they are but not change here.
+        || before && equalNbt(before, tag)) retained.value.set(name, tag);
       else return unsupported("item component " + name + " cannot be represented");
     }
     if (!components?.value.has(damageKey) && previous?.typeId === type) {

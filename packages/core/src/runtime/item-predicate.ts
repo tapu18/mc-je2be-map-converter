@@ -45,7 +45,7 @@ export interface ItemTest {
 const customData = "minecraft:custom_data", customModelData = "minecraft:custom_model_data", damage = "minecraft:damage";
 const itemName = "minecraft:item_name", glint = "minecraft:enchantment_glint_override";
 /** Items whose Java default components override the glint. */
-const glintsByDefault = new Set(["enchanted_book", "enchanted_golden_apple", "end_crystal", "experience_bottle", "nether_star", "written_book", "debug_stick"].map(id => "minecraft:" + id));
+export const glintsByDefault = new Set(["enchanted_book", "enchanted_golden_apple", "end_crystal", "experience_bottle", "nether_star", "written_book", "debug_stick"].map(id => "minecraft:" + id));
 const namespaced = (id: string) => id.includes(":") ? id : `minecraft:${id}`;
 const component = (v: unknown, read: (name: string, value: unknown) => void) => {
   for (const [name, value] of Object.entries(object(v))) read(namespaced(name), value);

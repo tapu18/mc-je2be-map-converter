@@ -19,7 +19,7 @@ const alternatives: Record<string, string[]> = {
   "minecraft:nbt_tag": ["[]"],
   "minecraft:block_state": ["minecraft:chest{Items:[]}", "minecraft:jukebox{RecordItem:{}}"],
   "minecraft:block_predicate": ["#minecraft:logs"],
-  "minecraft:item_stack": ["minecraft:stone[custom_name=\"a\"]", "minecraft:stone[max_stack_size=1]"],
+  "minecraft:item_stack": ["minecraft:stone[custom_name=\"a\"]", "minecraft:stone[entity_data={id:\"pig\"}]"],
   "minecraft:item_predicate": ["minecraft:stone[custom_data~{a:1}]", "#minecraft:logs"],
   "minecraft:component": ['{storage:"a:b",nbt:"c"}'],
   "minecraft:loot_predicate": ["a:b"],

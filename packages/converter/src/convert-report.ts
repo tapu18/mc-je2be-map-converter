@@ -80,6 +80,11 @@ const initialStateRules: Rule[] = [
   },
 ];
 
+// give・item replace は動くが、渡したアイテムに残る差（core の features/item/components.ts、#895）
+const ITEM_APPEARANCE = "アイテムは渡すが、名前・説明・ツールチップ・モデル・光沢などの見た目の一部を再現しない";
+const ITEM_LOSS_REMEDY = "JSON レポートの詳細で該当するコンポーネントを確認する";
+const ITEM_EFFECT = "アイテムは渡すが、属性・食べ物・最大数などの働きを変えるコンポーネントを再現しない。BE の元のアイテムと同じ働きをする";
+
 /** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
 const RULES: Record<WarningArea, Rule[]> = {
   item: [],
@@ -95,6 +100,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "CMD_DISPLAY_RUNTIME", pattern: /^display summon uses runtime initialization$/, message: "表示エンティティの召喚は BE のコマンド 1 個に書き換えず、ランタイムで初期化する", remedy: "チェーンの警告を確認し、チェーンをランタイムで実行できる形にする" },
     { code: "CMD_DISPLAY_TEXT_APPROXIMATED", pattern: /^display: TextPrimitive approximates /, message: "text_display の見た目は BE の文字表示で近似する（静的な文字・背景・奥行き・回転・均一な拡大）。不透明度・文字揃え・折り返し・四元数の回転・不均一な拡大・向き付きのビルボードは異なり、表示数の上限で描画されないことがある" },
     { code: "CMD_DISPLAY_APPROXIMATED", pattern: /^display: /, message: "表示エンティティの NBT は型を保って保持するが、補間・明るさ・影・カリング・Java の文字の配置は再現しない" },
+    { code: "CMD_ITEM_APPEARANCE", pattern: /^アイテムの見た目: /, message: ITEM_APPEARANCE, remedy: ITEM_LOSS_REMEDY },
+    { code: "CMD_ITEM_EFFECT", pattern: /^アイテムの効果: /, message: ITEM_EFFECT, remedy: ITEM_LOSS_REMEDY },
     { code: "CMD_SIGN_UNSUPPORTED", pattern: /^看板の配置を変換できない/, message: "看板の配置を変換できない" },
     { code: "CMD_NOT_NATIVE", pattern: JAPANESE, message: "BE のコマンド 1 個に書き換えられない" },
   ],
@@ -149,6 +156,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_BLOCK_NBT", pattern: /^block NBT unsupported$/, message: "関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items だけ。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する" },
     { code: "DP_RUNTIME_COMMAND", pattern: /^runtime command unsupported$/, message: "関数の行に、ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形がある。BE に任せるとランタイムの状態とずれるため任せない。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で未対応の形を確認する" },
     { code: "DP_ITEM_COMMAND", pattern: /^item command unsupported$/, message: "関数のアイテム操作を再現できない", remedy: "JSON レポートで対象スロットやコンポーネントを確認する" },
+    { code: "DP_ITEM_APPEARANCE", pattern: /^item appearance approximated$/, message: ITEM_APPEARANCE, remedy: ITEM_LOSS_REMEDY },
+    { code: "DP_ITEM_EFFECT", pattern: /^item effect lost$/, message: ITEM_EFFECT, remedy: ITEM_LOSS_REMEDY },
     { code: "DP_CUSTOM_DIMENSION", pattern: /^custom dimension unsupported$/, message: "関数の行が、BE にないカスタムディメンションを execute in で指定している。関数は同梱したが、この行は実行時に失敗する", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "DP_CUSTOM_DIMENSION_CONDITION", pattern: /^custom dimension condition never matches$/, message: "関数の行が、BE にないカスタムディメンションにいるかを調べている。BE では if dimension は常に不成立、unless dimension は常に成立になる", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "DP_EXECUTE_TARGET", pattern: /^execute on target unsupported$/, message: "安定版 Script API では execute on target を再現できない。この行は実行時に失敗する", remedy: "Java 側で攻撃対象を明示的に管理する" },
@@ -277,6 +286,8 @@ const VOLUME_TOUCH_RULE = {
 };
 /** 表示エンティティの見た目の近似・未実装。召喚をランタイムで実行しても残る差なので注意として出す（#714） */
 const DISPLAY_APPEARANCE = /^display: /;
+/** ランタイムで動かしても残るアイテムの差（#895） */
+const ITEM_APPEARANCE_NOTE = /^アイテムの見た目: /, ITEM_EFFECT_NOTE = /^アイテムの効果: /;
 
 const CMD_INVALID: FixedRule = { code: "CMD_INVALID", message: "ワールドの版の Java コマンドとして読めない", remedy: "Java 側でこのコマンドが動くか確かめる" };
 const CMD_REWRITE_CHANGED: FixedRule = { code: "CMD_REWRITE_CHANGED", message: "BE のコマンドに書き換えたが、意味や見た目が変わり得る" };
@@ -402,7 +413,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       }
       const signRuntime = runtime && block.issues.some(entry => entry.message === "看板の文の配置にはランタイムが必要");
       for (const issue of block.issues) {
-        const severity = SUMMON_NBT_KEY.test(issue.message) || DISPLAY_APPEARANCE.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
+        const severity = ITEM_EFFECT_NOTE.test(issue.message) ? "action" : ITEM_APPEARANCE_NOTE.test(issue.message) || SUMMON_NBT_KEY.test(issue.message) || DISPLAY_APPEARANCE.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
         if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, VOLUME_TOUCH.test(issue.message) ? VOLUME_TOUCH_RULE : CMD_REWRITE_CHANGED);
         else add("command_block", severity, where, issue.message, block.java);
       }
@@ -439,7 +450,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, CMD_DISPLAY_MODEL);
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
-    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "custom dimension condition never matches"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
+    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command);
     if (d.error) warnings[warnings.length - 1]!.detail = d.error;
   }
   for (const dir of report.datapacks.omitted) {

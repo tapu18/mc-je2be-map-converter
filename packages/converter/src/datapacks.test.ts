@@ -7,7 +7,8 @@ import { zipSync } from "fflate";
 import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
 import { describe, expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
-import { classifyReason } from "./convert-report.ts";
+import { classifyReason, collectWarnings } from "./convert-report.ts";
+import type { ConvertReport } from "./convert.ts";
 import { readDatapackDirectory, readDatapackZip, ZIP_MAX_BYTES } from "./zip.ts";
 
 vi.mock("@je2be/core", async (importOriginal) => {
@@ -355,6 +356,19 @@ it("warns at macro lines that fail for every value of their holes, and not at th
     expect(result.report.diagnostics).toEqual(reported.map(([command, reason], i) =>
       ({pack: "one", path: `data/demo/function/a.mcfunction:${i + 1}`, reason, command, error: expect.any(String)})));
     expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(reported.map(([, , code]) => code));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("separates item components that only look different from those that work differently (#895)", () => {
+  const lines = ["give @s stick[tooltip_display={}]", "give @s stick[food={nutrition:1,saturation:1}]", "give @s stick[entity_data={id:'pig'}]", "give @s stick[unbreakable={}]"];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": `${lines.join("\n")}\n`}]]);
+  try {
+    const stick = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [{javaId: "minecraft:stick", bedrockId: "minecraft:stick"}]});
+    const {diagnostics} = collectDatapacks(world, {mappings: stick, blocksJson: ""}).report;
+    const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: {omitted: [], diagnostics}} as unknown as ConvertReport);
+    expect(warnings.map(({code, severity, what}) => [code, severity, what])).toEqual([
+      ["DP_ITEM_APPEARANCE", "caution", lines[0]], ["DP_ITEM_EFFECT", "action", lines[1]], ["DP_ITEM_COMMAND", "action", lines[2]],
+    ]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

@@ -50,7 +50,8 @@ export { testsComponents } from "./runtime/item-predicate.ts";
 export type { EquippedItem, EquipmentSlotName } from "./runtime/item-predicate.ts";
 
 export { irTextFormat, setIrTextFormat } from "./command/ir-codec.ts";
-export { itemCommandRejection, itemConditionRejection, itemRuntime } from "./features/item/command.ts";
+export { itemCommandRejection, itemCommandWarnings, itemConditionRejection, itemRuntime } from "./features/item/command.ts";
+export { losesItemEffect, prepareItemBlocks } from "./features/item/components.ts";
 
 export { macroStaticBlocks, rewriteRuntimeNative, runtimeBlockTable, type RuntimeBlockTable } from "./command/runtime-native.ts";
 

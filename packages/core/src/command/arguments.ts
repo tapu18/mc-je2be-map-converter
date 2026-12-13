@@ -55,6 +55,8 @@ export interface ItemComponent {
   removed: boolean;
   key: string;
   value?: NbtTag;
+  /** Conversion only: Bedrock IDs of the blocks that `can_break` or `can_place_on` names (#895). */
+  bedrockBlocks?: string[];
 }
 
 export interface ItemPredicateTest {

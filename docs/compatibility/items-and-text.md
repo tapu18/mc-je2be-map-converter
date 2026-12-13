@@ -8,10 +8,25 @@
 
 | コンポーネント | `give`・`item replace` | 条件（`clear`・`if items`） | 制限 |
 | --- | --- | --- | --- |
+| `attribute_modifiers` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
+| `consumable` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
 | `custom_data` | ○ | ○ | 型を保つ。積み重なるアイテムには保存できず、実行時に失敗する |
-| `custom_name` | ○ | × | 書式つきの固定の文字。255 文字まで |
+| `custom_model_data` | △ | ○ | 見た目は変わらない。条件で比べる値は、積み重ならないアイテムにだけ残る。条件は有無と完全一致（`=`）だけ |
+| `custom_name` | ○ | × | 書式つきの固定の文字だけ。255 バイトで切る。16 進の色は 16 色のうち近い色にし、取り消し線・下線は落とす（警告あり） |
+| `damage` | ○ | × | BE の耐久値に収まる値だけ。それ以外は実行時に失敗する |
+| `enchantment_glint_override` | △ | ○ | 光沢は変わらない。条件で比べる値は、積み重ならないアイテムにだけ残る。条件は有無と完全一致（`=`）だけ |
 | `enchantments` | ○ | × | BE にないエンチャントや、BE がそのアイテムに認めない組み合わせは実行時に失敗する |
-| `lore` | ○ | × | 20 行まで、1 行 50 文字まで。固定の文字だけ |
+| `food` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
+| `item_model` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
+| `item_name` | ○ | × | `custom_name` がなければ BE の名前として付ける。進捗の条件では比べられる |
+| `lore` | ○ | × | 固定の文字だけ。書式は `custom_name` と同じ。20 行・1 行 50 文字を超えると、BE での表示は未確認（警告あり） |
+| `max_damage` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
+| `max_stack_size` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
+| `rarity` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
+| `tooltip_display` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
+| `tooltip_style` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
+| `unbreakable` | ○ | × | 耐久値のないアイテムでは何もしない |
+| `use_cooldown` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
 | `written_book_content` | ○ | × | 署名済みの本だけ。50 ページ・1 ページ 256 文字まで、初版だけ |
 | `count` | × | ○ | 個数の完全一致と範囲（`count~{min:1}`） |
 
@@ -21,14 +36,15 @@
 
 <!-- generated:item-components-unsupported -->
 
-`additional_trade_cost`、`attack_animation`、`attack_range`、`attribute_modifiers`、`axolotl/variant`、`banner_patterns`、`base_color`、`bees`、`block_entity_data`、`block_state`、`block_transformer`、`blocks_attacks`、`break_sound`、`brewing_fuel`、`bucket_entity_data`、`bundle_contents`、`can_break`、`can_place_on`、`cat/collar`、`cat/sound_variant`、`cat/variant`、`charged_projectiles`、`chicken/sound_variant`、`chicken/variant`、`compostable`、`consumable`、`container`、`container_loot`、`cooking_fuel`、`cow/sound_variant`、`cow/variant`、`creative_slot_lock`、`cushion/color`、`custom_model_data`、`damage`、`damage_resistant`、`damage_type`、`death_protection`、`debug_stick_state`、`dye`、`dyed_color`、`enchantable`、`enchantment_glint_override`、`entity_data`、`equippable`、`firework_explosion`、`fireworks`、`food`、`fox/variant`、`frog/variant`、`glider`、`horse/variant`、`instrument`、`intangible_projectile`、`interact_animation`、`item_model`、`item_name`、`jukebox_playable`、`kinetic_weapon`、`llama/variant`、`lock`、`lodestone_tracker`、`map_decorations`、`map_id`、`map_post_processing`、`max_damage`、`max_stack_size`、`minimum_attack_charge`、`mob_visibility`、`mooshroom/variant`、`note_block_sound`、`ominous_bottle_amplifier`、`painting/variant`、`parrot/variant`、`piercing_weapon`、`pig/sound_variant`、`pig/variant`、`pot_decorations`、`potion_contents`、`potion_duration_scale`、`profile`、`provides_banner_patterns`、`provides_pottery_pattern`、`provides_trim_material`、`rabbit/variant`、`rarity`、`recipes`、`repair_cost`、`repairable`、`salmon/size`、`sheep/color`、`shulker/color`、`sign_text_back`、`sign_text_front`、`stored_enchantments`、`sulfur_cube_content`、`suspicious_stew_effects`、`tool`、`tooltip_display`、`tooltip_style`、`trim`、`tropical_fish/base_color`、`tropical_fish/pattern`、`tropical_fish/pattern_color`、`unbreakable`、`use_cooldown`、`use_effects`、`use_remainder`、`villager/variant`、`villager_food`、`waxed`、`weapon`、`wolf/collar`、`wolf/sound_variant`、`wolf/variant`、`writable_book_content`、`zombie_nautilus/variant`
+`additional_trade_cost`、`attack_animation`、`attack_range`、`axolotl/variant`、`banner_patterns`、`base_color`、`bees`、`block_entity_data`、`block_state`、`block_transformer`、`blocks_attacks`、`break_sound`、`brewing_fuel`、`bucket_entity_data`、`bundle_contents`、`can_break`、`can_place_on`、`cat/collar`、`cat/sound_variant`、`cat/variant`、`charged_projectiles`、`chicken/sound_variant`、`chicken/variant`、`compostable`、`container`、`container_loot`、`cooking_fuel`、`cow/sound_variant`、`cow/variant`、`creative_slot_lock`、`cushion/color`、`damage_resistant`、`damage_type`、`death_protection`、`debug_stick_state`、`dye`、`dyed_color`、`enchantable`、`entity_data`、`equippable`、`firework_explosion`、`fireworks`、`fox/variant`、`frog/variant`、`glider`、`horse/variant`、`instrument`、`intangible_projectile`、`interact_animation`、`jukebox_playable`、`kinetic_weapon`、`llama/variant`、`lock`、`lodestone_tracker`、`map_decorations`、`map_id`、`map_post_processing`、`minimum_attack_charge`、`mob_visibility`、`mooshroom/variant`、`note_block_sound`、`ominous_bottle_amplifier`、`painting/variant`、`parrot/variant`、`piercing_weapon`、`pig/sound_variant`、`pig/variant`、`pot_decorations`、`potion_contents`、`potion_duration_scale`、`profile`、`provides_banner_patterns`、`provides_pottery_pattern`、`provides_trim_material`、`rabbit/variant`、`recipes`、`repair_cost`、`repairable`、`salmon/size`、`sheep/color`、`shulker/color`、`sign_text_back`、`sign_text_front`、`stored_enchantments`、`sulfur_cube_content`、`suspicious_stew_effects`、`tool`、`trim`、`tropical_fish/base_color`、`tropical_fish/pattern`、`tropical_fish/pattern_color`、`use_effects`、`use_remainder`、`villager/variant`、`villager_food`、`waxed`、`weapon`、`wolf/collar`、`wolf/sound_variant`、`wolf/variant`、`writable_book_content`、`zombie_nautilus/variant`
 
 <!-- /generated -->
 
+- △ のコンポーネントは、付けてもアイテムは渡る。見た目の差は警告 `DP_ITEM_APPEARANCE`・`CMD_ITEM_APPEARANCE`（注意）、働きの差は `DP_ITEM_EFFECT`・`CMD_ITEM_EFFECT`（要対応）で出す。
 - アイテムのタグ（`#…`）、コンポーネントを除く指定（`!…`）、`item modify`、旧形式の述語は使えない。
 - `execute if items`・`item replace` のスロットは、`container`・`hotbar`・`inventory`・`weapon`・`armor` だけ。ブロックは `container` だけ。
 - BE で 1 対 1 に決まらない ID は失敗する。
-- Java と比べたのは、名前・説明・エンチャント・署名済みの本・`custom_data` の代表的な値（[実測](../findings/04-Script-API/417-item-commands.md)）。`predicate` と進捗で使える条件は[別の表](datapacks.md#アイテムの条件)。
+- Java と比べたのは代表的な値だけ（[名前・エンチャント・本・`custom_data`](../findings/04-Script-API/417-item-commands.md)、[損傷・`can_break`・`custom_model_data` など](../findings/04-Script-API/895-item-components.md)）。`predicate` と進捗で使える条件は[別の表](datapacks.md#アイテムの条件)。
 - 保存済みの容器の中身は地形変換器に任せる。コンポーネントがどこまで残るかは未確認。
 
 ## テキスト

@@ -115,7 +115,7 @@ const value = one(
   obj({kind: lit("string", "name", "word"), value: str}), obj({kind: lit("selector"), selector}),
   obj({kind: lit("coordinates"), coordinates: arr(obj({kind: lit("absolute", "relative", "local"), value: num}))}),
   obj({kind: lit("block"), id: str, tag: bool, states: record(str)}, {nbt, bedrockPredicate: obj(blockState), container: obj({...blockState, mode: lit("replace", "keep", "destroy")}), sign: obj({...blockState, mode: lit("replace", "keep", "destroy"), front: str, back: str, waxed: bool}, {clicks: signClicks})}),
-  obj({kind: lit("item"), id: str, tag: bool, components: arr(obj({removed: bool, key: str}, {value: nbt}))}),
+  obj({kind: lit("item"), id: str, tag: bool, components: arr(obj({removed: bool, key: str}, {value: nbt, bedrockBlocks: arr(str)}))}),
   obj({kind: lit("itemPredicate"), id: str, tag: bool, alternatives: arr(arr(obj({key: str, negated: bool}, {op: lit("=", "~"), value: nbt})))}),
   obj({kind: lit("nbt"), value: nbt}),
   obj({kind: lit("nbtPath"), path: arr(one(obj({kind: lit("key"), key: str}, {legacyCount: bool}), obj({kind: lit("index"), index: num}), obj({kind: lit("all")}), obj({kind: lit("filter"), filter: nbt}, {compound: bool})))}),

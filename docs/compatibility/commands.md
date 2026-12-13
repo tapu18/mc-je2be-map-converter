@@ -99,7 +99,7 @@
 | --- | --- |
 | ブロック | チェスト、トラップチェスト、銅のチェスト、樽、シュルカーボックス、ホッパー、ディスペンサー、ドロッパー、かまど、燻製器、溶鉱炉、醸造台。**つながった大きいチェストは不可**（[#956](https://github.com/tapu18/mc-je2be-map-converter/issues/956)） |
 | 読み書きできるキー | `Slot`、`id`、`count`、`components` の `damage`・`custom_data`・`custom_model_data` |
-| 書くだけのコンポーネント | [`give` と同じもの](items-and-text.md)。名前や説明は読み返せず、条件にも使えない |
+| 書くだけのコンポーネント | `custom_name`・`lore`・`enchantments`・`written_book_content`。書式の近似が要る値は失敗する。読み返せず、条件にも使えない |
 | `custom_data`・`custom_model_data` | 積み重ならないアイテムにだけ残る |
 | 個数 | BE の最大数まで。それより多いと失敗する |
 | 読むだけのキー | 座標 `x`・`y`・`z` |
@@ -402,7 +402,7 @@
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `give <targets> <item> …` | △ | 受け付けない値の例: `minecraft:stone[max_stack_size=1]`。受け付けない理由: このアイテム・条件・修飾子に未対応 |
+| `give <targets> <item> …` | △ | 受け付けない値の例: `minecraft:stone[entity_data={id:"pig"}]`。受け付けない理由: このアイテム・条件・修飾子に未対応 |
 
 ### item
 
@@ -412,7 +412,7 @@
 | `item modify (block\|entity) <target> <slots> <modifier>` | × | このアイテム・条件・修飾子に未対応 |
 | `item replace (block\|entity) <target> <slots> from (block\|entity) <source> <sourceSlots>` | ○ | ランタイム |
 | `item replace (block\|entity) <target> <slots> from (block\|entity) <source> <sourceSlots> <modifier>` | × | このアイテム・条件・修飾子に未対応 |
-| `item replace (block\|entity) <target> <slots> with <item> …` | △ | 受け付けない値の例: `minecraft:stone[max_stack_size=1]`。受け付けない理由: このアイテム・条件・修飾子に未対応 |
+| `item replace (block\|entity) <target> <slots> with <item> …` | △ | 受け付けない値の例: `minecraft:stone[entity_data={id:"pig"}]`。受け付けない理由: このアイテム・条件・修飾子に未対応 |
 
 ### kill
 

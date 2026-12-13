@@ -1,0 +1,36 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "glint_wrong": 0,
+        "eyes": 2,
+        "candy": 3,
+        "data_beside": 1,
+        "left_iron_sword": 1,
+        "glint_true": 1,
+        "damage": 1,
+        "model_flags": 1,
+        "left_diamond_pickaxe": 1,
+        "model_empty_list": 1,
+        "left_poisonous_potato": 3,
+        "model_exact": 1,
+        "glint_false": 1,
+        "cleared_query": 2,
+        "model_any": 2,
+        "glint_default": 1,
+        "glint_absent": 0,
+        "cleared": 1,
+        "left_warped_fungus_on_a_stick": 1,
+        "cleared_wrong": 0,
+        "cleared_left": 1,
+        "left_wooden_pickaxe": 1,
+        "model_not": 0,
+        "left_ender_eye": 2,
+        "left_written_book": 1,
+        "damage_wrong": 0,
+        "model_partial": 0
+      }
+    }
+  }
+}

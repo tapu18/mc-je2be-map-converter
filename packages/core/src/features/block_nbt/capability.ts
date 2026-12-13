@@ -7,7 +7,7 @@ import { nbt, type NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
 import { unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
-import { componentStackSpec } from "../item/command.ts";
+import { componentStackSpec } from "../item/components.ts";
 
 /** Item components the host reads back from a Bedrock stack. Names and lore keep no Java text component. */
 const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraft:custom_model_data"]);
