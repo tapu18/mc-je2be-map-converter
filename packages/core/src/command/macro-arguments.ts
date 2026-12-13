@@ -123,13 +123,43 @@ function readsAlternative(text: string, alternative: MacroAlternative, options: 
 
 export type MacroExpansion = { ok: true; ir: CommandIR } | { ok: false; reason: string };
 
+/** The text and value that replace each hole argument, by the argument's start, in source order. */
+export type MacroEdits = Map<number, { end: number; text: string; value: ArgumentValue }>;
+
+/** The template with its hole arguments replaced. Node offsets follow the new text. */
+export function bindMacroArguments(ir: CommandIR, edits: MacroEdits): CommandIR {
+  let source = "";
+  let cursor = 0;
+  for (const [start, edit] of edits) {
+    source += ir.source.slice(cursor, start) + edit.text;
+    cursor = edit.end;
+  }
+  source += ir.source.slice(cursor);
+  const move = (position: number) => {
+    let offset = 0;
+    for (const [start, edit] of edits) {
+      if (edit.end > position) break;
+      offset += edit.text.length - (edit.end - start);
+    }
+    return position + offset;
+  };
+  const nodes = (list: ParsedNode[]) => list.map(node => {
+    const edit = edits.get(node.start);
+    return {...node, start: move(node.start), end: move(node.end), ...(edit && {value: edit.value})};
+  });
+  const bind = ({context, command}: CommandIR): CommandIR => ({
+    source,
+    context: context.map(step => ({...step, nodes: nodes(step.nodes)})),
+    ...(command && {command: {...command, nodes: nodes(command.nodes), ...(command.run && {run: bind(command.run)})}}),
+  });
+  return bind(ir);
+}
+
 /** Read each changed argument in isolation. A value cannot spill into a neighboring node. */
 export function expandMacro(ir: CommandIR, input: NbtCompound | undefined): MacroExpansion {
   const template = ir.macro;
   if (!template) return {ok: true, ir};
-  const edits = new Map<number, { end: number; text: string; value: ArgumentValue }>();
-  let source = "";
-  let cursor = 0;
+  const edits: MacroEdits = new Map();
   for (const argument of template.arguments) {
     let text = "";
     for (const part of argument.parts) {
@@ -156,27 +186,7 @@ export function expandMacro(ir: CommandIR, input: NbtCompound | undefined): Macr
       if (!(error instanceof CommandSyntaxError)) throw error;
       return {ok: false, reason: `invalid macro argument (${argument.parser}): ${error.message}`};
     }
-    source += ir.source.slice(cursor, argument.start) + text;
-    cursor = argument.end;
   }
-  source += ir.source.slice(cursor);
-  const move = (position: number) => {
-    let offset = 0;
-    for (const [start, edit] of edits) {
-      if (edit.end > position) break;
-      offset += edit.text.length - (edit.end - start);
-    }
-    return position + offset;
-  };
-  const nodes = (list: ParsedNode[]) => list.map(node => {
-    const edit = edits.get(node.start);
-    return {...node, start: move(node.start), end: move(node.end), ...(edit && {value: edit.value})};
-  });
-  const bind = ({context, command}: CommandIR): CommandIR => ({
-    source,
-    context: context.map(step => ({...step, nodes: nodes(step.nodes)})),
-    ...(command && {command: {...command, nodes: nodes(command.nodes), ...(command.run && {run: bind(command.run)})}}),
-  });
-  const normalized = normalizeCommandIR(bind(ir), template.version);
+  const normalized = normalizeCommandIR(bindMacroArguments(ir, edits), template.version);
   return normalized.ok ? normalized : {ok: false, reason: normalized.reason};
 }

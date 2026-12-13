@@ -44,7 +44,15 @@ vi.mock("./java-grammars.ts", () => ({
     }}, objectives: {type: "literal", children: {add: {type: "literal", children: {objective: {type: "argument", parser: "brigadier:string", properties: {type: "word"}, children: {
       criteria: {type: "argument", parser: "minecraft:objective_criteria", executable: true, children: {displayName: {type: "argument", parser: "minecraft:component", executable: true}}},
     }}}}}}}},
-    data: {type: "literal", children: {modify: {type: "literal", children: {entity: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
+    team: {type: "literal", children: {add: {type: "literal", children: {team: {type: "argument", parser: "minecraft:team", executable: true}}}}},
+    setblock: {type: "literal", children: {pos: {type: "argument", parser: "minecraft:block_pos", children: {block: {type: "argument", parser: "minecraft:block_state", executable: true}}}}},
+    data: {type: "literal", children: {merge: {type: "literal", children: {entity: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
+      nbt: {type: "argument", parser: "minecraft:nbt_compound_tag", executable: true},
+    }}}}}}, modify: {type: "literal", children: {storage: {type: "literal", children: {target: {type: "argument", parser: "minecraft:resource_location", children: {
+      targetPath: {type: "argument", parser: "minecraft:nbt_path", children: {set: {type: "literal", children: {value: {type: "literal", children: {
+        value: {type: "argument", parser: "minecraft:nbt_tag", executable: true},
+      }}}}}},
+    }}}}, entity: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
       targetPath: {type: "argument", parser: "minecraft:nbt_path", children: {set: {type: "literal", children: {value: {type: "literal", children: {
         value: {type: "argument", parser: "minecraft:nbt_tag", executable: true},
       }}}}}},
@@ -317,6 +325,36 @@ it("warns at each line that names a dimension BE does not have, including macros
     expect(diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual([
       "DP_CUSTOM_DIMENSION", "DP_CUSTOM_DIMENSION_CONDITION", "DP_CUSTOM_DIMENSION_CONDITION", "DP_CUSTOM_DIMENSION", "DP_CUSTOM_DIMENSION",
     ]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("warns at macro lines that fail for every value of their holes, and not at the others (#808)", () => {
+  const reported: [string, string, string][] = [
+    ["$execute positioned over world_surface as @e[tag=$(tag)] run say", "execute step unsupported", "DP_EXECUTE_STEP"],
+    ["$execute if data entity @e[tag=$(tag),limit=1] Brain run say", "entity NBT unsupported", "DP_ENTITY_NBT"],
+    ["$execute as @e[tag=$(tag),nbt={Inventory:[]}] run say", "entity NBT selector unsupported", "DP_ENTITY_NBT_SELECTOR"],
+    ["$data merge entity $(uuid) {start_interpolation:0,text:'$(text)'}", "entity NBT unsupported", "DP_ENTITY_NBT"],
+    ["$data modify entity @s HandItems[$(i)] set value {}", "entity NBT unsupported", "DP_ENTITY_NBT"],
+    ["$team add $(team)", "native rewrite unsupported", "DP_NATIVE_UNSUPPORTED"],
+    ["$setblock $(x) $(y) $(z) demo:unknown", "native rewrite unsupported", "DP_NATIVE_UNSUPPORTED"],
+    ["$scoreboard players reset * $(objective)", "runtime command unsupported", "DP_RUNTIME_COMMAND"],
+    ["$summon pig ~ ~ ~ {Silent:$(silent)b,Tags:['$(tag)']}", "summon NBT approximated", "DP_SUMMON_NBT"],
+  ];
+  const silent = [
+    "$setblock $(x) $(y) $(z) stone", "$data modify storage demo:a k set value $(v)", "$data modify entity @s $(path) set value 1",
+    "$data merge entity @s $(nbt)", "$execute in $(dimension) run say", "$kill @e[type=$(type)]", "$summon pig ~ ~ ~ $(nbt)",
+  ];
+  const lines = [...reported.map(([line]) => line), ...silent];
+  const stone = {java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}};
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": `${lines.join("\n")}\n`}]]);
+  try {
+    const withStone = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [stone], items: []});
+    const result = collectDatapacks(world, {mappings: withStone, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(lines.length);
+    expect(result.report.nativeLines).toEqual({delegated: 0, undelegated: 0});
+    expect(result.report.diagnostics).toEqual(reported.map(([command, reason], i) =>
+      ({pack: "one", path: `data/demo/function/a.mcfunction:${i + 1}`, reason, command, error: expect.any(String)})));
+    expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(reported.map(([, , code]) => code));
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
