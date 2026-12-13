@@ -1,10 +1,10 @@
 // Java resolves the scores and selectors of a display's text when its NBT is loaded, and stores the result (#890).
 import { readSelector } from "../../command/arguments.ts";
 import { CommandSyntaxError, StringReader } from "../../command/reader.ts";
-import { nbt, type NbtTag } from "../../nbt/nbt.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import { entityTarget, findEntity, scoreHolder, selectRuntimeEntities, type ExecutionContext, type RuntimeEntity } from "../../runtime/context.ts";
-import { componentChildren, componentStyle, normalizeComponent, unwrapElement, withChildren } from "./component.ts";
+import { componentChildren, componentList, componentStyle, normalizeComponent, unwrapElement, withChildren } from "./component.ts";
 
 /** Java logs the failure and keeps the previous text. */
 export class UnresolvableText extends Error {}
@@ -52,12 +52,29 @@ function entityName(entity: RuntimeEntity, source: TextSource): NbtTag {
   return nbt.compound(styled);
 }
 
-/** Replace the scores and selectors of a decoded component. Throws `UnresolvableText` where Java gives up. */
-export function resolveComponent(tag: NbtTag, source: TextSource): NbtTag {
+/**
+ * Replace contents through a component, its children and its translation arguments. `content` returns what a component
+ * shows, or undefined to keep its own content; `resolve` maps a component it refers to, such as a separator.
+ */
+export function mapComponent(tag: NbtTag, content: (component: NbtCompound, resolve: (part: NbtTag) => NbtTag) => NbtTag | undefined): NbtTag {
   if (tag.type !== "compound") return tag;
-  const resolve = (part: NbtTag) => resolveComponent(unwrapElement(part), source);
+  const resolve = (part: NbtTag) => mapComponent(normalizeComponent(unwrapElement(part)), content);
   const children = componentChildren(tag).map(resolve);
-  let content: NbtTag;
+  const shown = content(tag, resolve);
+  if (!shown) {
+    const own = new Map(tag.value), args = own.get("with");
+    if (args?.type === "list") own.set("with", componentList(args.value.map(resolve)));
+    return withChildren(nbt.compound(own), children);
+  }
+  // The component's own style wins over the style of what it resolved to.
+  const merged = new Map([...(shown.type === "compound" ? shown.value : new Map([["text", shown]])), ...componentStyle(tag)]);
+  return normalizeComponent(withChildren(nbt.compound(merged), [...componentChildren(shown), ...children]));
+}
+
+/** Replace the scores and selectors of a decoded component. Throws `UnresolvableText` where Java gives up. */
+export const resolveComponent = (tag: NbtTag, source: TextSource): NbtTag => mapComponent(tag, (component, resolve) => resolvedContent(component, source, resolve));
+
+function resolvedContent(tag: NbtCompound, source: TextSource, resolve: (part: NbtTag) => NbtTag): NbtTag | undefined {
   const score = tag.value.get("score"), selector = tag.value.get("selector");
   if (score?.type === "compound" && !tag.value.has("text") && !tag.value.has("translate")) {
     const name = stringOf(score.value.get("name"));
@@ -68,27 +85,16 @@ export function resolveComponent(tag: NbtTag, source: TextSource): NbtTag {
       holder = found[0];
     }
     const value = holder === undefined ? undefined : source.score(holder, stringOf(score.value.get("objective")));
-    content = nbt.string(value === undefined ? "" : String(value));
-  } else if (selector && !tag.value.has("text") && !tag.value.has("translate")) {
+    return nbt.string(value === undefined ? "" : String(value));
+  }
+  if (selector && !tag.value.has("text") && !tag.value.has("translate")) {
     const target = selectorTarget(stringOf(selector), "text.selector");
     if (source.summoning && target.kind === "selector" && target.selector.variable === "s") throw Error("text.selector: @s is not supported in the text of a summoned display");
     const names = source.select(target).map(entity => entityName(entity, source));
     const separator = tag.value.get("separator");
     const between = separator ? resolve(separator) : nbt.compound({color: nbt.string("gray"), text: nbt.string(", ")});
-    content = names.length === 1 ? names[0]! : withChildren(nbt.string(""), names.flatMap((name, index) => index ? [between, name] : [name]));
-  } else {
-    const own = new Map(tag.value), args = own.get("with");
-    if (args?.type === "list") {
-      const parts = args.value.map(resolve);
-      const mixed = parts.some(part => part.type !== parts[0]!.type);
-      own.set("with", nbt.list(mixed ? "compound" : parts[0]?.type ?? "end", mixed ? parts.map(part => part.type === "compound" ? part : nbt.compound({"": part})) : parts));
-    }
-    content = nbt.compound(own);
-    return withChildren(content, children);
+    return names.length === 1 ? names[0]! : withChildren(nbt.string(""), names.flatMap((name, index) => index ? [between, name] : [name]));
   }
-  // The component's own style wins over the style of what it resolved to.
-  const merged = new Map([...(content.type === "compound" ? content.value : new Map([["text", content]])), ...componentStyle(tag)]);
-  return normalizeComponent(withChildren(nbt.compound(merged), [...componentChildren(content), ...children]));
 }
 
 /** Read scores and entities from the runtime. `executor` is the display itself, absent while it is being summoned. */

@@ -6,7 +6,8 @@ import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 /** 1.21.5+ wraps each element of a mixed-type list as `{"": value}`. */
 export const unwrapElement = (tag: NbtTag): NbtTag => tag.type === "compound" && tag.value.size === 1 ? tag.value.get("") ?? tag : tag;
 
-function componentList(parts: NbtTag[]): NbtTag {
+/** A list of components, wrapped when their types differ. */
+export function componentList(parts: NbtTag[]): NbtTag {
   const wrapped = parts.some(part => part.type !== parts[0]?.type);
   const value = wrapped ? parts.map(part => part.type === "compound" ? part : nbt.compound({"": part})) : parts;
   return nbt.list(value[0]?.type ?? "end", value);

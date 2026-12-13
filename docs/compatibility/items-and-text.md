@@ -57,7 +57,7 @@
 | `translate`・`with` | △ | × | 翻訳キーが BE で同じ文になるとは限らない。`fallback` は警告なしで落とす |
 | `score` | ○ | × |  |
 | `selector` | ○ | × | `separator` は落とす |
-| `nbt`（storage・entity・block） | × | × | 行ごと失敗する |
+| `nbt`（storage・entity・block） | ○ | × | 行ごと失敗する |
 | `keybind` | × | × | 行ごと失敗する |
 | `object` | × | × | 行ごと失敗する |
 | 色の名前・太字などの書式 | ○ | ○ | 見た目の一致は未確認 |

@@ -14,8 +14,8 @@
 
 <!-- generated:command-overview -->
 
-- **全部の形を受け付ける**：[`advancement`](#advancement)、[`gamemode`](#gamemode)、[`kill`](#kill)、[`playsound`](#playsound)、[`return`](#return)、[`say`](#say)、[`schedule`](#schedule)、[`setworldspawn`](#setworldspawn)、[`spawnpoint`](#spawnpoint)、[`tag`](#tag)、[`teleport`](#teleport)（別名 `tp`）、[`trigger`](#trigger)、[`weather`](#weather)
-- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`particle`](#particle)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`tellraw`](#tellraw)、[`time`](#time)、[`title`](#title)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
+- **全部の形を受け付ける**：[`advancement`](#advancement)、[`gamemode`](#gamemode)、[`kill`](#kill)、[`playsound`](#playsound)、[`return`](#return)、[`say`](#say)、[`schedule`](#schedule)、[`setworldspawn`](#setworldspawn)、[`spawnpoint`](#spawnpoint)、[`tag`](#tag)、[`teleport`](#teleport)（別名 `tp`）、[`tellraw`](#tellraw)、[`title`](#title)、[`trigger`](#trigger)、[`weather`](#weather)
+- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`particle`](#particle)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`time`](#time)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
 - **どの形も受け付けない**（実行すると失敗する）：`attribute`、`ban`、`ban-ip`、`banlist`、`bossbar`、`compute`、`damage`、`datapack`、`debug`、`defaultgamemode`、`deop`、`dialog`、`enchant`、`fetchprofile`、`fillbiome`、`help`、`jfr`、`kick`、`list`、`locate`、`loot`、`me`、`msg`・`tell`・`w`、`op`、`pardon`、`pardon-ip`、`perf`、`place`、`posteffect`、`publish`、`random`、`recipe`、`reload`、`ride`、`rotate`、`save-all`、`save-off`、`save-on`、`seed`、`setidletimeout`、`spectate`、`spreadplayers`、`stop`、`stopsound`、`stopwatch`、`swing`、`team`、`teammsg`・`tm`、`test`、`tick`、`transfer`、`unpublish`、`version`、`waypoint`、`whitelist`、`worldborder`
 
 <!-- /generated -->
@@ -526,7 +526,7 @@
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `tellraw <targets> <message>` | △ | 受け付けない値の例: `{storage:"a:b",nbt:"c"}`。受け付けない理由: テキストの nbt 成分（storage・エンティティ・ブロックの値の表示）は BE の rawtext にないため、ランタイムで値を読んで文字にする必要がある |
+| `tellraw <targets> <message>` | ○ | 値によりランタイムまたは BE コマンド |
 
 ### time
 
@@ -546,7 +546,7 @@
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `title <targets> (actionbar\|subtitle\|title) <title>` | △ | 受け付けない値の例: `{storage:"a:b",nbt:"c"}`。受け付けない理由: テキストの nbt 成分（storage・エンティティ・ブロックの値の表示）は BE の rawtext にないため、ランタイムで値を読んで文字にする必要がある |
+| `title <targets> (actionbar\|subtitle\|title) <title>` | ○ | 値によりランタイムまたは BE コマンド |
 | `title <targets> (clear\|reset)` | ○ | BE コマンド |
 | `title <targets> times <fadeIn> <stay> <fadeOut>` | ○ | BE コマンド |
 

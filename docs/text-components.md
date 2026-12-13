@@ -25,7 +25,7 @@
 | `fallback` | 落とす（警告なし） | BE の rawtext にない。未知の翻訳キーの代わりの文は出ない |
 | `score` | rawtext の `score`。名前のセレクタは BE の書き方に変える | BE で書けないセレクタ（`team=` など）は unsupported |
 | `selector` | rawtext の `selector` | `separator` は落として警告 |
-| `nbt`（storage・entity・block） | unsupported。理由「ランタイムで値を読んで文字にする必要がある（#345 の後）」 | BE の rawtext にない。変換レポートのチェーンの理由にも同じ文を出す（`packages/converter/src/command-chains.ts`） |
+| `nbt`（storage・entity・block） | ランタイムで値を読み、文字と色にして rawtext に入れる（#840） | BE の rawtext にない。Java の版ごとの表示は[実測](findings/04-Script-API/840-nbt-text-component.md)。仮想 NBT 層で読めないパスは unsupported。コマンドブロックでは、チェーン全体をランタイムで実行する |
 | `keybind`・`object` | unsupported | BE の rawtext にない |
 | 色の名前・`bold`・`italic`・`underlined`・`strikethrough`・`obfuscated` | `§` の書式コード | 見た目の一致は未確認 |
 | 16 進の色 | 16 色のうち近い色の `§` コード。警告 | BE の rawtext に 16 進の色はない |
@@ -105,7 +105,7 @@
 | 分類 | 行数 | 作品数 |
 | --- | ---: | ---: |
 | `warning: 16進の色 #… を近い書式コードの色に寄せた` | 788 | 6 |
-| `unsupported: テキストの nbt 成分（storage・エンティティ・ブロックの値の表示）は BE の rawtext にないため、ランタイムで値を読んで文字にする必要がある（仮想 NBT 層 #345 の後）` | 335 | 4 |
+| `unsupported: テキストの nbt 成分（storage・エンティティ・ブロックの値の表示）は BE の rawtext にないため、ランタイムで値を読んで文字にする必要がある` | 335 | 4 |
 | `warning: BE にない 'clickEvent' を落とした` | 320 | 3 |
 | `warning: BE にない 'hoverEvent' を落とした` | 238 | 3 |
 | `warning: BE にない 'font' を落とした` | 151 | 1 |

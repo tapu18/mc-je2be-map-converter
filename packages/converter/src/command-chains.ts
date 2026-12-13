@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  chainHostProfile, profileHost, executeDimensionRejection, executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
+  chainHostProfile, profileHost, nbtTextRuntime, executeDimensionRejection, executeTargetRejection, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -95,7 +95,7 @@ export const readAfterDelegation = "委譲したブロックの書き込みの�
 export const deferredReads = "ワールドの読み取りに書き込み可能な段階が必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredReward = "進捗の報酬関数に BE へ委譲する命令があるため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredMacro = "呼び出す関数のマクロ命令を実行時に BE へ委譲するため、チェーン全体をその tick のコマンドブロックの後に実行する";
-export const deferredNbt = "看板・容器の配置、NBT の更新またはアイテムの操作に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const deferredNbt = "看板・容器の配置、NBT の更新・文字への展開またはアイテムの操作に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 
 type Nodes = CommandIR["context"][number]["nodes"];
 type Writes = { entities: boolean; blocks: boolean };
@@ -294,7 +294,9 @@ export function compileRuntimeChain(
       }
       return;
     }
-    if (command.name === "tellraw" && command.nodes.some(n => n.value?.kind === "text" && n.value.clicks)) deferred = nbtDeferred = true;
+    // Forms, and the rewrite of a text whose values the runtime has read (#840), need the writable phase.
+    if (command.name === "tellraw" && command.nodes.some(n => n.value?.kind === "text" && n.value.clicks)
+      || nbtTextRuntime.assess({ status: "parsed", ir }).status === "runtime") deferred = nbtDeferred = true;
     const itemRejection = itemCommandRejection(ir, ctx.mappings);
     if (itemRejection) return skip(itemRejection, consumes, stack);
     if (itemRuntime.assess({status: "parsed", ir}).status === "runtime") {
@@ -316,9 +318,6 @@ export function compileRuntimeChain(
     if (rejection) return skip(rejection, consumes, stack);
     const native = resolve(ir.source);
     if (native === undefined) {
-      // nbt 成分のテキストは、ランタイムに回すべき理由（値の読み出し）をそのまま出す（#347）
-      const text = command.name === "tellraw" || command.name === "title" ? assessText({ status: "parsed", ir }) : undefined;
-      if (text?.status === "unsupported" && text.requiredContext.length) return skip(text.reason, consumes, stack);
       return skip(`ランタイム実行・BE への委譲ともに未対応: ${command.name}`, consumes, stack);
     }
     if (consumes === "result") return delegatedResult;

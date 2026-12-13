@@ -14,7 +14,7 @@ export class ClickForms {
   display(ir: CommandIR, context: ExecutionContext) {
     const plan = clickText(ir), state = this.runtime.state;
     const target = entityTarget(ir.command?.nodes[0]?.value);
-    if (!plan || !target || !state.host) return {success: false as const, error: "invalid click text target"};
+    if (!plan?.chat || !target || !state.host) return {success: false as const, error: "invalid click text target"};
     const recipients = selectRuntimeEntities(state, context, target);
     if (!Array.isArray(recipients)) return recipients;
     const players = recipients.map(e => world.getEntity(e.id)).filter((e): e is Player => e?.typeId === "minecraft:player" && e.isValid);

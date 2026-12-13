@@ -8,11 +8,12 @@ import { isDisplayType } from "../features/entity/display-schema.ts";
 import { scheduleRuntime } from "../features/schedule/registration.ts";
 import { scoreRuntime } from "../features/score/registration.ts";
 import { storageRuntime } from "../features/storage/registration.ts";
+import { nbtTextRuntime } from "../features/text/nbt-text.ts";
 
 /**
  * The family that owns a terminal command whose state lives only in the runtime (scores, storage, schedule,
- * advancements, display entities). Delegating such a command to BE would change BE alone and desync the runtime state
- * (#771). Commands that the runtime delegates on purpose (`tellraw`, `kill`, `summon` of other types) have no owner.
+ * advancements, display entities, values shown by nbt text components). Delegating such a command to BE would change BE alone and desync the runtime state
+ * (#771). Commands that the runtime delegates on purpose (other `tellraw`, `kill`, `summon` of other types) have no owner.
  */
 function owner(ir: CommandIR): {assess: (input: {status: "parsed"; ir: CommandIR}) => CapabilityResult} | undefined {
   const command = ir.command;
@@ -21,6 +22,7 @@ function owner(ir: CommandIR): {assess: (input: {status: "parsed"; ir: CommandIR
     case "schedule": return scheduleRuntime;
     case "advancement": return advancementRuntime;
     case "data": return blockNbtForm(ir) ? blockNbtRuntime : command.nodes[1]?.name === "storage" ? storageRuntime : undefined;
+    case "tellraw": case "title": return nbtTextRuntime.owns(ir) ? nbtTextRuntime : undefined;
     case "summon": {
       const type = command.nodes[0]?.value;
       return type?.kind === "resource" && isDisplayType(type.id) ? displayRuntime : undefined;

@@ -7,6 +7,7 @@ import type { NbtCompound } from "../nbt/nbt.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
 import { blockNbtRuntime } from "../features/block_nbt/registration.ts";
 import { clickRuntime, clickText } from "../features/text/click.ts";
+import { nbtTextRuntime, resolveNbtText } from "../features/text/nbt-text.ts";
 import { scoreRuntime } from "../features/score/registration.ts";
 import { Scoreboard } from "./scores.ts";
 import { StorageState } from "../features/storage/runtime.ts";
@@ -41,7 +42,7 @@ import { nativeTargetsRuntime } from "../features/entity/native-targets.ts";
 import { timeQueryRuntime } from "../features/time/query.ts";
 
 const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, killRuntime, timeQueryRuntime] as const;
-export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime] as const;
+export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime, nbtTextRuntime] as const;
 
 /**
  * Whether the runtime evaluates this line's terminal itself rather than delegating it to `ExecutionHost.runNative`.
@@ -302,7 +303,7 @@ function compileExecute(host: ExecutionHost | undefined, ir: CommandIR): Prepare
   return modifiers as Modifier[];
 }
 
-type TerminalRoute = {kind: "click"} | {kind: "targets"} | {kind: "advancement"; command: NonNullable<ReturnType<typeof readAdvancementCommand>>}
+type TerminalRoute = {kind: "click"} | {kind: "nbtText"} | {kind: "targets"} | {kind: "advancement"; command: NonNullable<ReturnType<typeof readAdvancementCommand>>}
   | {kind: "family"; family: typeof synchronousFamilies[number]} | {kind: "rejected"; error: string} | {kind: "world"};
 
 /** How a terminal other than `return` and `function` runs. Depends only on the line and its text format. */
@@ -317,6 +318,7 @@ export function terminalRoute(ir: CommandIR): TerminalRoute {
 
 function routeTerminal(ir: CommandIR): TerminalRoute {
   if (clickText(ir)) return {kind: "click"};
+  if (nbtTextRuntime.assess({status: "parsed", ir}).status === "runtime") return {kind: "nbtText"};
   const advancement = readAdvancementCommand(ir);
   if (advancement) return {kind: "advancement", command: advancement};
   const family = synchronousFamilies.find(entry => entry.assess({status: "parsed", ir}).status === "runtime");
@@ -398,7 +400,11 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
     }
   } else {
     const route = terminalRoute(ir);
-    if (route.kind === "click") return yield {kind: "click", ir, context};
+    if (route.kind === "click" || route.kind === "nbtText") {
+      const shown = resolveNbtText(state, ir, context);
+      if ("error" in shown) return fail(`unsupported nbt text component: ${shown.error}`);
+      return yield route.kind === "click" ? {kind: "click", ir: shown, context} : {kind: "native", command: shown.command!, context, source: ir.source};
+    }
     if (route.kind === "targets") return yield* nativeTargetsRuntime.execute(state, ir, context);
     if (route.kind === "advancement") return yield* advancementRuntime.execute(state, route.command, context);
     outcome = route.kind === "family" ? route.family.execute(state, ir, context)

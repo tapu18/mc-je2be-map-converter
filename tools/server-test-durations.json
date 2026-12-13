@@ -290,6 +290,12 @@
     "packages/runtime-host/src/startup.servers.test.ts": {
       "seconds": 3
     },
+    "packages/runtime-host/src/text-nbt-versions.servers.test.ts": {
+      "seconds": 65
+    },
+    "packages/runtime-host/src/text-nbt.servers.test.ts": {
+      "seconds": 28
+    },
     "packages/runtime-host/src/time-query.servers.test.ts": {
       "seconds": 2
     },

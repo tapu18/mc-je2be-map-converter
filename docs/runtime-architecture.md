@@ -141,6 +141,10 @@ predicate が読むタグ・スコア・アイテムは参照先まで走査し�
 
 生成パックは従来の `nativeCommands` を先に引き、対応がない行については、実行器から渡された具体化済み・正規化済みの末尾IRを `rewriteRuntimeNative` で書き換える。`execute` と `return` のフレームは中核が評価済みなので、BEへ渡すのは末尾命令だけである。変換時のパース入口とIRの書き換えを分離し、既存のセレクタ・命令の書き換え処理を共有する。構文パーサーとJava文法、外部のID対応表は同梱しない。
 
-実行時の対象は `say`、`kill`、`tag`、`tp` / `teleport`、NBTなしの `summon`、`effect`、`xp` / `experience`、`spawnpoint`、`setworldspawn`、`gamemode`、`weather`、`difficulty`、`gamerule`。各命令の引数とセレクタにも既存の書き換え制約を適用する。対応表が必要な命令と対象外の命令は理由付きで失敗させ、関数・行番号と具体化した文面を一度ずつ警告する。これは通常のコマンド失敗として扱い、後続行は実行する。コマンドブロックのチェーンは従来の対応表と経路を使う。
+実行時の対象は `say`、`tellraw`、`title`、`kill`、`tag`、`tp` / `teleport`、NBTなしの `summon`、`effect`、`xp` / `experience`、`spawnpoint`、`setworldspawn`、`gamemode`、`weather`、`difficulty`、`gamerule`。各命令の引数とセレクタにも既存の書き換え制約を適用する。対応表が必要な命令と対象外の命令は理由付きで失敗させ、関数・行番号と具体化した文面を一度ずつ警告する。これは通常のコマンド失敗として扱い、後続行は実行する。コマンドブロックのチェーンは従来の対応表と経路を使う。
+
+### テキストの nbt 成分（#840）
+
+`tellraw`・`title` の `nbt` 成分は、中核（`features/text/nbt-text.ts`）が storage・エンティティ（仮想 NBT）・ブロックの値を読み、文字と色の成分に置き換えてから、同じ末尾命令として委譲する。スコアとセレクタの成分は BE の rawtext に残す。表示の形は IR のテキスト値が持つ（`nbtText: "compact"` は 26.1 より前の形。版の正規化が付ける）。読めないパスや BE にない成分を含む行は `runtimeCommandRejection` が理由を返し、変換時に `*_RUNTIME_COMMAND_TEXT_NBT` などで報告する。`interpret` で読んだ値に BE にない成分（`keybind` など）があるときは、実行時にその行が失敗する。クリック付きの `tellraw` は選択肢を変換時に固定し、本文だけを実行時に作る。
 
 `scenarios/datapack/macro-shapes.json` と `packages/runtime-host/src/macro-native.servers.test.ts` が、製品パックでの `tag`・2形の `tp` と未対応命令の診断を検証する。型紙の引数境界と分岐の制約による既知差分は #615 に記録する。

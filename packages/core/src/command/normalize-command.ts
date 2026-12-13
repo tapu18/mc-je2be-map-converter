@@ -5,7 +5,7 @@ import { normalize1_21_4CustomModelData } from "./normalize-1-21-4.ts";
 import { normalize1215Equipment } from "./normalize-1-21-5-equipment.ts";
 import { normalize1_21_9SpawnRotation } from "./normalize-1-21-9.ts";
 import { normalize1_21_11Worldborder } from "./normalize-1-21-11.ts";
-import { normalize26_1Time } from "./normalize-26-1.ts";
+import { normalize26_1NbtText, normalize26_1Time } from "./normalize-26-1.ts";
 import { normalize26_2TeamColor } from "./normalize-26-2.ts";
 import { normalize26_3DataArgumentNames } from "./normalize-26-3.ts";
 import { normalize26_3DisplayBlockState } from "./normalize-26-3-display.ts";
@@ -28,7 +28,7 @@ const boundaries: readonly {
   { from: "1.21.4", to: "1.21.5", apply: normalize1215Equipment },
   { from: "1.21.8", to: "1.21.9", apply: normalize1_21_9SpawnRotation },
   { from: "1.21.10", to: "1.21.11", apply: normalize1_21_11Worldborder },
-  { from: "1.21.11", to: "26.1", apply: normalize26_1Time },
+  { from: "1.21.11", to: "26.1", apply: ir => normalize26_1NbtText(normalize26_1Time(ir)) },
   { from: "26.1", to: "26.2", apply: normalize26_2TeamColor },
   { from: "26.2", to: "26.3", apply: ir => {
     const display = normalize26_3DisplayBlockState(ir);

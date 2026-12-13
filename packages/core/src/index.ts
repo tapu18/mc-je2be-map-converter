@@ -19,7 +19,9 @@ export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } fr
 
 export * from "./runtime/scores.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";
-export { assessText, nbtTextRuntimeReason, textCommandPlan, type TextCommandPlan } from "./features/text/capability.ts";
+export { nbtTextRuntimeReason } from "./features/text/components.ts";
+export { nbtTextRuntime } from "./features/text/nbt-text.ts";
+export { assessText, textCommandPlan, type TextCommandPlan } from "./features/text/capability.ts";
 export { profileText, textKind, textKinds, textStyles, type TextKind, type TextProfile, type TextStyle } from "./features/text/components.ts";
 export { gameRuleByJavaName, gameRules } from "./features/game_rule/rules.ts";
 export * from "./features/score/runtime.ts";

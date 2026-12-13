@@ -148,7 +148,7 @@ it("delegates a function's setblock and score-bearing tellraw to BDS three times
   const parse = (source: string) => {
     const parsed = rewrite.parser.parse(source);
     if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
-    return toCommandIR(source, parsed.nodes);
+    return serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: toCommandIR(source, parsed.nodes)});
   };
   const nativeCommands = [lines[2]!, lines[4]!].map(source => {
     const result = rewriteNativeCommand(source, rewrite);
@@ -170,11 +170,12 @@ export const nativeCommands = ${JSON.stringify([[tag, tagRewrite.command]])};\n`
     writeFileSync(join(pack, "scripts/probe.js"), `
 import { world } from "@minecraft/server";
 import { register } from "@minecraft/server-gametest";
-import { RuntimeSession, session as preparedSession } from "./main.js";
+import { RuntimeSession, deserializeCommandIR, session as preparedSession } from "./main.js";
+const decode = line => { const read = deserializeCommandIR(line); if (!read.ok) throw Error(read.diagnostic); return read.document.ir; };
 register("je2be", "native_delegate", test => {
   try {
     const player = test.spawnSimulatedPlayer({x: 0, y: 0, z: 0}, "Delegate");
-    const prepared = preparedSession.execute(${JSON.stringify(parse(tag))});
+    const prepared = preparedSession.execute(decode(${JSON.stringify(parse(tag))}));
     const {x, y, z} = player.location;
     const commands = new Map(${JSON.stringify(nativeCommands)}), observed = [];
     const session = new RuntimeSession(undefined, source => {
@@ -183,14 +184,14 @@ register("je2be", "native_delegate", test => {
       observed.push(world.scoreboard.getObjective("delegated")?.getScore("alice"));
       return {command, completion: "synchronous"};
     });
-    session.state.functions.set("test:delegate", ${JSON.stringify(lines.map(parse))});
-    const result = session.execute(${JSON.stringify(parse("function test:delegate"))});
-    const dimension = session.execute(${JSON.stringify(parse("data modify storage test:nbt dimension set from entity @a[name=Delegate,limit=1] Dimension"))});
+    session.state.functions.set("test:delegate", ${JSON.stringify(lines.map(parse))}.map(decode));
+    const result = session.execute(decode(${JSON.stringify(parse("function test:delegate"))}));
+    const dimension = session.execute(decode(${JSON.stringify(parse("data modify storage test:nbt dimension set from entity @a[name=Delegate,limit=1] Dimension"))}));
     const javaDimension = session.state.storage.get("test:nbt").value.get("dimension")?.value;
     const block = player.dimension.getBlock({x: Math.floor(x) + 2, y: Math.floor(y) + 2, z: Math.floor(z)});
     const deferred = new RuntimeSession(undefined, () => ({command: "tag Delegate add deferred_native", completion: "deferred"}));
-    const unknown = deferred.execute(${JSON.stringify(parse("tag Delegate add deferred_native"))});
-    const stopped = deferred.execute(${JSON.stringify(parse(tag))});
+    const unknown = deferred.execute(decode(${JSON.stringify(parse("tag Delegate add deferred_native"))}));
+    const stopped = deferred.execute(decode(${JSON.stringify(parse(tag))}));
     console.warn("NATIVE_PROBE " + JSON.stringify({result, observed, block: block?.typeId, prepared, tagged: player.hasTag("prepared_native"), unknown, stopped, dimension, javaDimension}));
     test.succeed();
   } catch (error) { console.warn("NATIVE_PROBE_ERROR " + error + " " + error.stack); }

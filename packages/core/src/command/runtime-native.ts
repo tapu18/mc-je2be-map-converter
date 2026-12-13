@@ -1,11 +1,12 @@
 // Rewrite already instantiated, normalized terminals without shipping Java grammar or the full mapping tables (#452).
 import type { CommandIR, ParsedNode } from "./parser.ts";
 import { MappingLookup, type BlockMapping, type MappingTables } from "../mappings/mappings.ts";
+import { profileText } from "../features/text/components.ts";
 import { rewriteIR, type RewriteResult } from "./rewrite-ir.ts";
 
 const independent = new Set([
   "say", "kill", "tag", "tp", "teleport", "summon", "effect", "xp", "experience", "spawnpoint", "setworldspawn",
-  "gamemode", "weather", "difficulty", "gamerule", "forceload",
+  "gamemode", "weather", "difficulty", "gamerule", "forceload", "tellraw", "title",
 ]);
 const blockCommands = new Set(["setblock", "fill"]);
 const mapped = new Set(["setblock", "fill", "clone", "give", "clear", "playsound", "particle"]);
@@ -59,6 +60,9 @@ export function rewriteRuntimeNative(command: NonNullable<CommandIR["command"]>,
   const reject = (message: string): RewriteResult => ({status: "unsupported", issues: [{severity: "unsupported", message}]});
   if (mapped.has(command.name) && !(blockCommands.has(command.name) && blocks)) return reject(`${command.name} の実行時書き換えには対応表が必要 (#240)`);
   if (!mapped.has(command.name) && !independent.has(command.name)) return reject(`${command.name} の実行時書き換えは未対応`);
+  if (command.name === "tellraw" && command.nodes.some(node => node.value?.kind === "text" && profileText(node.value.value).styles.has("click"))) {
+    return reject("クリック付き tellraw の選択肢は変換時に決める必要がある");
+  }
   // Nodes retain offsets into the full concrete Java line, including its execute/return frames.
   const prefix = source.slice(0, command.nodes[0]?.start ?? source.length).trimEnd();
   const token = /\S+$/.exec(prefix);
