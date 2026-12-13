@@ -1,4 +1,4 @@
-// #637: Java が保存した額縁・絵画を、BDS のブロックと構造物データで照合する。
+// #637・#852: Java が保存した額縁・絵画を、BDS のブロックと構造物データで照合する。
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,12 +46,17 @@ async function verifyBedrock(world: string, throughConverter: boolean): Promise<
     const paintings = await bds.request<{ pos: number[]; rot: number[] }[]>("entities", { query: { type: "minecraft:painting" } });
     expect(paintings.ok).toBe(true);
     expect(paintings.result?.sort((a, b) => a.pos[0]! - b.pos[0]!)).toMatchObject(paintingPositions.map(pos => ({ pos, rot: [0, 180] })));
+    // Java の Tags は絵画に残らない。同じ検索は、BE で付けたタグなら見つける。
+    const tagged = async (tag: string) => (await bds.request<unknown[]>("entities", { query: { type: "minecraft:painting", tags: [tag] } })).result;
+    expect(await tagged("probe")).toEqual([]);
     if (throughConverter) {
       const control = await bds.request<unknown[]>("entities", { query: { type: "minecraft:armor_stand", tags: ["replaced"] } });
       expect(control.ok).toBe(true);
       expect(control.result).toHaveLength(1);
     }
     expect((await bds.exec(`structure save ${structureName} 0 -52 3 15 -47 6 true disk true`)).result?.successCount).toBe(1);
+    expect((await bds.exec("tag @e[type=painting] add added")).ok).toBe(true);
+    expect(await tagged("added")).toHaveLength(2);
   } finally {
     await bds.stop();
   }
@@ -70,12 +75,16 @@ async function verifyBedrock(world: string, throughConverter: boolean): Promise<
     { id: "GlowItemFrame", x: 3, y: -50, z: 5, Item: { Name: "minecraft:emerald", Count: 1 }, ItemRotation: 270 },
     { id: "ItemFrame", x: 5, y: -50, z: 5, Item: { Name: "minecraft:filled_map", Count: 1, tag: { map_uuid: "7" } }, ItemRotation: 0 },
   ]);
-  for (const field of ["Invisible", "Fixed", "CustomName"]) expect(frames[0]).not.toHaveProperty(field);
+  for (const field of ["Invisible", "Fixed", "CustomName", "Tags"]) for (const frame of frames) expect(frame).not.toHaveProperty(field);
 
   const entityData = child(structure, "entities");
   if (entityData?.type !== "list") throw new Error("missing structure entities");
   const paintings = entityData.value.filter(entity => child(entity, "identifier")?.value === "minecraft:painting");
   expect(paintings.map(entity => child(entity, "Motif")?.value).sort()).toEqual(["Kebab", "Pool"]);
+  for (const painting of paintings.map(nbtToPlain)) {
+    expect(painting).toMatchObject({ Tags: [] });
+    expect(painting).not.toHaveProperty("CustomName");
+  }
 }
 
 it.each(versions)("converts hanging entities from Java %s through Chunker and loads them in BDS", async (version) => {
@@ -93,13 +102,13 @@ it.each(versions)("converts hanging entities from Java %s through Chunker and lo
         `summon minecraft:${type} ${x} -50 5 {${anchor(x)}Facing:3b,${extra}}`;
       const item = (kind: string, extra = "") =>
         `Item:{id:"minecraft:${kind}",${oldItem ? "Count:1b" : "count:1"}${extra}}`;
-      const painting = (x: number, motive: string) =>
-        `summon minecraft:painting ${x} -50 5 {${anchor(x)}${oldItem ? "Facing" : "facing"}:0b,variant:"minecraft:${motive}"}`;
+      const painting = (x: number, motive: string, extra = "") =>
+        `summon minecraft:painting ${x} -50 5 {${anchor(x)}${oldItem ? "Facing" : "facing"}:0b,variant:"minecraft:${motive}"${extra}}`;
       const commands = [
-        frame(1, "item_frame", `${item("diamond")},ItemRotation:3b,Invisible:1b,Fixed:1b,CustomName:${modern ? '"probe"' : "'\"probe\"'"}`),
-        frame(3, "glow_item_frame", `${item("emerald")},ItemRotation:6b`),
+        frame(1, "item_frame", `${item("diamond")},ItemRotation:3b,Tags:["probe"],Invisible:1b,Fixed:1b,CustomName:${modern ? '"probe"' : "'\"probe\"'"}`),
+        frame(3, "glow_item_frame", `${item("emerald")},ItemRotation:6b,Tags:["probe"]`),
         frame(5, "item_frame", item("filled_map", oldItem ? ",tag:{map:7}" : ',components:{"minecraft:map_id":7}')),
-        painting(8, "kebab"),
+        painting(8, "kebab", `,Tags:["probe"],CustomName:${modern ? '"probe"' : "'\"probe\"'"}`),
         painting(12, "pool"),
         'summon minecraft:armor_stand 7.5 -50 8.5 {Tags:["replaced"]}',
       ];
@@ -114,13 +123,13 @@ it.each(versions)("converts hanging entities from Java %s through Chunker and lo
     const sourceRegion = [...source.entities()];
     const frames = sourceRegion.filter(entity => String(child(entity, "id")?.value).endsWith("item_frame"));
     expect(frames.map(nbtToPlain)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ ItemRotation: 3, Invisible: 1, Fixed: 1, CustomName: modern ? "probe" : '"probe"' }),
-      expect.objectContaining({ ItemRotation: 6 }),
+      expect.objectContaining({ ItemRotation: 3, Tags: ["probe"], Invisible: 1, Fixed: 1, CustomName: modern ? "probe" : '"probe"' }),
+      expect.objectContaining({ ItemRotation: 6, Tags: ["probe"] }),
     ]));
     expect(frames).toHaveLength(3);
     const paintings = sourceRegion.filter(entity => child(entity, "id")?.value === "minecraft:painting");
     expect(paintings.map(nbtToPlain)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ variant: "minecraft:kebab", Pos: paintingPositions[0] }),
+      expect.objectContaining({ variant: "minecraft:kebab", Tags: ["probe"], CustomName: modern ? "probe" : '"probe"', Pos: paintingPositions[0] }),
       expect.objectContaining({ variant: "minecraft:pool", Pos: paintingPositions[1] }),
     ]));
     writeTestMap(source, modern, dataVersion);
@@ -135,8 +144,11 @@ it.each(versions)("converts hanging entities from Java %s through Chunker and lo
       const output = join(work, "converter");
       const report = convertWorld(source.dir, output, conversion);
       expect(report.entities).toMatchObject({ scheduled: 1, chunker: 5, skipped: [] });
-      expect(report.entities.fields.map(field => field.field).sort()).toEqual(["CustomName", "Fixed", "Invisible"]);
-      expect(collectWarnings(report)).toMatchObject(Array.from({ length: 3 }, () => ({ code: "ENTITY_CHUNKER_FRAME_FIELD", severity: "caution" })));
+      expect(report.entities.fields.map(field => field.field).sort()).toEqual(["CustomName", "CustomName", "Fixed", "Invisible", "Tags", "Tags", "Tags"]);
+      expect(report.entities.frameItems).toEqual({ containers: 3, items: 3, issues: [] });
+      expect(collectWarnings(report).map(warning => warning.code).sort()).toEqual([
+        ...Array(3).fill("ENTITY_CHUNKER_FRAME_FIELD"), "ENTITY_CHUNKER_PAINTING_NAME", ...Array(3).fill("ENTITY_CHUNKER_TAGS"),
+      ]);
       expect(describeScope(report, { converterVersion: "test", chunkerVersion: servers.chunker.version, mappingJavaVersion: servers.java.version }).processed)
         .toContain("額縁・光る額縁・絵画の計 5 体を地形変換器 Chunker に渡した");
       await verifyBedrock(output, true);
