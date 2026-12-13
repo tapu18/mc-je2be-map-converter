@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_CHUNKER_FORMAT, MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "../packages/converter/src/bedrock-target.ts";
+import { measured } from "../packages/converter/src/chunker-block-mappings.ts";
 import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
-import { bedrockSeries, geyserSeriesMismatches, javaSeries } from "./version-series.ts";
+import { bedrockPinMismatches, bedrockSeries, geyserSeriesMismatches, javaSeries, type BedrockPins } from "./version-series.ts";
 
-const servers = JSON.parse(readFileSync(new URL("./servers.json", import.meta.url), "utf8"));
+const json = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
+const servers = json("tools/servers.json");
 
 describe("Geyser mapping version series (#362)", () => {
   it("matches the pinned Java server and BDS", () => {
@@ -31,5 +34,39 @@ describe("Geyser mapping version series (#362)", () => {
     expect(javaSeries("1.21")).toBe("1.21.0");
     expect(javaSeries("1.21.4")).not.toBe(javaSeries("1.21.5"));
     expect(() => bedrockSeries("26.60")).toThrow("unexpected Bedrock version");
+  });
+});
+
+describe("Bedrock version pins (#844)", () => {
+  const pins: BedrockPins = {
+    converter: { scriptApi: SCRIPT_API_VERSION, scriptUi: SCRIPT_UI_VERSION, minEngineVersion: MIN_ENGINE_VERSION, chunkerFormat: DEFAULT_CHUNKER_FORMAT },
+    runtimeHost: json("packages/runtime-host/package.json").dependencies,
+    bridgePackMinEngineVersion: json("packages/bridge-pack/pack/manifest.json").header.min_engine_version,
+    measured,
+    geyser: GEYSER_SOURCE,
+    servers,
+  };
+  const { converter } = pins;
+
+  it("agree with each other", () => {
+    // 失敗したら docs/workflow.md の「サーバー・API の版上げ」に従う。
+    expect(bedrockPinMismatches(pins)).toEqual([]);
+  });
+
+  it.each<[string, Partial<BedrockPins>, RegExp[]]>([
+    ["@minecraft/server", { converter: { ...converter, scriptApi: "0.0.1" } }, [/^SCRIPT_API_VERSION is 0\.0\.1/]],
+    ["@minecraft/server-ui", { converter: { ...converter, scriptUi: "0.0.1" } }, [/^SCRIPT_UI_VERSION is 0\.0\.1/]],
+    ["a runtime-host dependency", { runtimeHost: { ...pins.runtimeHost, "@minecraft/server-ui": "0.0.1" } }, [/^SCRIPT_UI_VERSION .* is 0\.0\.1$/]],
+    ["the converter min_engine_version", { converter: { ...converter, minEngineVersion: [1, 20, 0] } }, [/^MIN_ENGINE_VERSION is 1\.20\.0/]],
+    ["the bridge pack min_engine_version", { bridgePackMinEngineVersion: [1, 20, 0] }, [/^min_engine_version in packages\/bridge-pack.* is 1\.20\.0/]],
+    ["the Chunker format", { converter: { ...converter, chunkerFormat: "BEDROCK_R20_0" } }, [/^DEFAULT_CHUNKER_FORMAT is BEDROCK_R20_0/, /^measured\.format .*Re-measure/]],
+    ["the BDS feature release", { servers: { ...servers, bedrock: { version: "1.99.0.1" } } }, [/^MIN_ENGINE_VERSION .* is 1\.99\.0$/, /^min_engine_version in .* is 1\.99\.0$/, /^DEFAULT_CHUNKER_FORMAT .* is BEDROCK_R99_0$/]],
+    ["the Chunker jar", { servers: { ...servers, chunker: { sha256: "other" } } }, [/^measured\.chunkerSha256 .*Re-measure/]],
+    ["the Geyser revision", { geyser: { ...GEYSER_SOURCE, revision: "other" } }, [/^measured\.geyserRevision .*Re-measure/]],
+    ["the Geyser block table", { geyser: { ...GEYSER_SOURCE, sha256: { ...GEYSER_SOURCE.sha256, "blocks.nbt": "other" } } }, [/^measured\.geyserBlocksSha256 .*Re-measure/]],
+    ["the Java block report", { geyser: { ...GEYSER_SOURCE, sha256: { ...GEYSER_SOURCE.sha256, "java-blocks.json": "other" } } }, [/^measured\.javaBlocksSha256 .*Re-measure/]],
+    ["the measured format", { measured: { ...measured, format: "other" } }, [/^measured\.format is other.*Re-measure/]],
+  ])("fails when only %s moves", (_name, drift, expected) => {
+    expect(bedrockPinMismatches({ ...pins, ...drift })).toEqual(expected.map(pattern => expect.stringMatching(pattern)));
   });
 });

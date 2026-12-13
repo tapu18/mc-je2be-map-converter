@@ -5,6 +5,7 @@ import {
   irTextFormat, modelDisplayKinds, nbt, prepareDisplay,
   type CommandIR, type Datapacks, type DisplayModel, type NbtCompound, type PlacedEntity, type RuntimeChain,
 } from "@je2be/core";
+import { MIN_ENGINE_VERSION } from "./bedrock-target.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
 
 type Kind = typeof modelDisplayKinds[number];
@@ -176,7 +177,7 @@ export function writeDisplayPack(worldDir: string, catalog: ReturnType<typeof co
   const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")).header.uuid as string : undefined;
   writeFileSync(manifestPath, JSON.stringify({
     format_version: 2,
-    header: {name: "Silkport displays", description: "Generated item and block display models", uuid, version, min_engine_version: [1, 26, 60]},
+    header: {name: "Silkport displays", description: "Generated item and block display models", uuid, version, min_engine_version: MIN_ENGINE_VERSION},
     modules: [{type: "resources", uuid: stableUuid(`resources:${uuid}`), version}],
   }));
   registerWorldPack(worldDir, "resource", {pack_id: uuid, version}, previous);

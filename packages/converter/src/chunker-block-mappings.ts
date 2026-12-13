@@ -5,7 +5,8 @@ import { blockStateKey, MappingLookup, type BlockMapping, type MappingTables } f
 import overrides from "./chunker-block-overrides.json" with { type: "json" };
 
 // #111 の実測を #323 で検証した組み合わせ。版を上げるときは再計測する。
-const measured = {
+// 一致しない入力では対応表の上書きを使わない。固定版とのずれは tools/version-series.test.ts が検査する（#844）。
+export const measured = {
   format: "BEDROCK_R26_60",
   chunkerSha256: "63148e587f5ee5a2ca7ebae1079b235c82ae4d1eff8f7a8a8a3398332513dda6",
   geyserRevision: "e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7",

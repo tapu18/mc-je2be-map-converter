@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { nbt, readBedrockLevelDat, writeBedrockLevelDat, writeNbt, type NbtTag } from "@je2be/core";
 import { collectWarnings, renderMarkdownReport } from "./convert-report.ts";
+import { MIN_ENGINE_VERSION } from "./bedrock-target.ts";
 import { configureOutputWorld, convertWorld, RUNTIME_HOST_BUNDLE, SCRIPT_API_VERSION, selectScores, writeInitPack } from "./convert.ts";
 import { stableUuid } from "./world-packs.ts";
 
@@ -97,6 +98,9 @@ describe("初期化パック", () => {
     expect(server.version).toBe(SCRIPT_API_VERSION);
     expect(runtime.dependencies["@minecraft/server"]).toBe(server.version);
     expect(workspace.devDependencies["@minecraft/server"]).toBe(server.version);
+    const ui = manifest.dependencies.find((d: {module_name: string}) => d.module_name === "@minecraft/server-ui");
+    expect(ui.version).toBe(runtime.dependencies["@minecraft/server-ui"]);
+    expect(manifest.header.min_engine_version).toEqual(MIN_ENGINE_VERSION);
   });
 });
 

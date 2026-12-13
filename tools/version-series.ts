@@ -32,3 +32,56 @@ export function geyserSeriesMismatches(geyser: GeyserVersions, servers: ServerVe
   }
   return problems;
 }
+
+/** BE の版に追従して固定している値（#844）。 */
+export type BedrockPins = {
+  /** 変換器が生成するパックに書く版（packages/converter/src/bedrock-target.ts） */
+  readonly converter: {
+    readonly scriptApi: string;
+    readonly scriptUi: string;
+    readonly minEngineVersion: readonly number[];
+    readonly chunkerFormat: string;
+  };
+  /** packages/runtime-host/package.json の dependencies */
+  readonly runtimeHost: Readonly<Record<string, string>>;
+  /** packages/bridge-pack/pack/manifest.json の min_engine_version */
+  readonly bridgePackMinEngineVersion: readonly number[];
+  /** Chunker の上書き表を計測した組み合わせ（packages/converter/src/chunker-block-mappings.ts の measured） */
+  readonly measured: {
+    readonly format: string;
+    readonly chunkerSha256: string;
+    readonly geyserRevision: string;
+    readonly geyserBlocksSha256: string;
+    readonly javaBlocksSha256: string;
+  };
+  readonly geyser: { readonly revision: string; readonly sha256: { readonly "blocks.nbt": string; readonly "java-blocks.json": string } };
+  readonly servers: { readonly bedrock: { readonly version: string }; readonly chunker: { readonly sha256: string } };
+};
+
+/** 固定値のずれを返す。空なら一致。 */
+export function bedrockPinMismatches(pins: BedrockPins): string[] {
+  const { converter, runtimeHost, measured, geyser, servers } = pins;
+  const problems: string[] = [];
+  const compare = (name: string, actual: string, source: string, expected: string | undefined, hint = "") => {
+    if (actual !== expected) problems.push(`${name} is ${actual}, but ${source} is ${expected}${hint}`);
+  };
+  const runtime = "packages/runtime-host/package.json";
+  compare("SCRIPT_API_VERSION", converter.scriptApi, `@minecraft/server in ${runtime}`, runtimeHost["@minecraft/server"]);
+  compare("SCRIPT_UI_VERSION", converter.scriptUi, `@minecraft/server-ui in ${runtime}`, runtimeHost["@minecraft/server-ui"]);
+
+  const series = bedrockSeries(servers.bedrock.version);
+  const pinned = `the series of BDS ${servers.bedrock.version} in tools/servers.json`;
+  compare("MIN_ENGINE_VERSION", converter.minEngineVersion.join("."), pinned, series);
+  compare("min_engine_version in packages/bridge-pack/pack/manifest.json", pins.bridgePackMinEngineVersion.join("."), pinned, series);
+  // Chunker の形式名は BE の 1.A.B を BEDROCK_RA_B と書く。
+  compare("DEFAULT_CHUNKER_FORMAT", converter.chunkerFormat, pinned, `BEDROCK_R${series.split(".").slice(1).join("_")}`);
+
+  // ずれると terrainCommandMappings が上書き表を黙って使わなくなる。値だけを合わせず、表を計測し直す。
+  const remeasure = "; chunker-block-overrides.json would be silently ignored. Re-measure the Chunker block states (#111, #323) and update the overrides together with `measured`";
+  compare("measured.format", measured.format, "DEFAULT_CHUNKER_FORMAT", converter.chunkerFormat, remeasure);
+  compare("measured.chunkerSha256", measured.chunkerSha256, "chunker.sha256 in tools/servers.json", servers.chunker.sha256, remeasure);
+  compare("measured.geyserRevision", measured.geyserRevision, "GEYSER_SOURCE.revision", geyser.revision, remeasure);
+  compare("measured.geyserBlocksSha256", measured.geyserBlocksSha256, "GEYSER_SOURCE.sha256[\"blocks.nbt\"]", geyser.sha256["blocks.nbt"], remeasure);
+  compare("measured.javaBlocksSha256", measured.javaBlocksSha256, "GEYSER_SOURCE.sha256[\"java-blocks.json\"]", geyser.sha256["java-blocks.json"], remeasure);
+  return problems;
+}

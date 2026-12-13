@@ -13,6 +13,7 @@ export * from "./command-rewrite.ts";
 export { commandBlockWrite, comparatorsInChunk, detectChainHazards, stateAccesses, type ChainHazard, type HazardKind, type HazardSite } from "./chain-hazards.ts";
 export * from "./evaluation.ts";
 export * from "./static-coverage.ts";
+export { MIN_ENGINE_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 export { convertOutput } from "./convert-output.ts";
 export { classifyReason, collectWarnings, MARKDOWN_ROWS_PER_CODE, renderMarkdownReport, reportCodes, WARNING_AREAS, type ReportCode, type ReportWarning, type WarningArea } from "./convert-report.ts";
 
