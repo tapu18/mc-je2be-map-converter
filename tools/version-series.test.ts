@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CHUNKER_FORMAT, MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "../packages/converter/src/bedrock-target.ts";
 import { measured } from "../packages/converter/src/chunker-block-mappings.ts";
 import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
-import { bedrockPinMismatches, bedrockSeries, geyserSeriesMismatches, javaSeries, type BedrockPins } from "./version-series.ts";
+import { bedrockPinMismatches, bedrockSeries, carpetVersionMismatches, geyserSeriesMismatches, javaSeries, type BedrockPins } from "./version-series.ts";
 
 const json = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 const servers = json("tools/servers.json");
@@ -34,6 +34,33 @@ describe("Geyser mapping version series (#362)", () => {
     expect(javaSeries("1.21")).toBe("1.21.0");
     expect(javaSeries("1.21.4")).not.toBe(javaSeries("1.21.5"));
     expect(() => bedrockSeries("26.60")).toThrow("unexpected Bedrock version");
+  });
+});
+
+describe("Carpet server version (#854)", () => {
+  it("matches the pinned Java server", () => {
+    // 失敗したら docs/workflow.md の「サーバー・API の版上げ」に従う。
+    expect(carpetVersionMismatches(servers)).toEqual([]);
+  });
+
+  it("fails when only the Java server moves, including a hotfix", () => {
+    for (const version of ["99.1", `${servers.java.version}.9`]) {
+      expect(carpetVersionMismatches({ ...servers, java: { ...servers.java, version } })).toEqual([
+        expect.stringMatching(/^carpet\.minecraftVersion is /),
+        expect.stringMatching(/^carpet\.launcher\.url is /),
+        expect.stringMatching(/^carpet\.mod\.version is /),
+      ]);
+    }
+  });
+
+  it("fails when carpet.minecraftVersion alone differs", () => {
+    const drifted = { ...servers, carpet: { ...servers.carpet, minecraftVersion: "1.0" } };
+    expect(carpetVersionMismatches(drifted)).toEqual([`carpet.minecraftVersion is 1.0, but java.version in tools/servers.json is ${servers.java.version}`]);
+  });
+
+  it("fails when carpet.minecraftVersion moves without the downloads", () => {
+    const drifted = { ...servers, java: { ...servers.java, version: "99.1" }, carpet: { ...servers.carpet, minecraftVersion: "99.1" } };
+    expect(carpetVersionMismatches(drifted)).toEqual([expect.stringMatching(/^carpet\.launcher\.url is /), expect.stringMatching(/^carpet\.mod\.version is /)]);
   });
 });
 
