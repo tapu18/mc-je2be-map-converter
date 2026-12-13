@@ -33,6 +33,18 @@ export function geyserSeriesMismatches(geyser: GeyserVersions, servers: ServerVe
   return problems;
 }
 
+/** 擬似プレイヤー検証（JavaServer.startCarpet）と素のサーバーの Java 版のずれを返す。空なら一致（#854）。 */
+export function carpetVersionMismatches(servers: { readonly java: { readonly version: string }; readonly carpet: { readonly minecraftVersion: string; readonly launcher: { readonly url: string }; readonly mod: { readonly version: string } } }): string[] {
+  const { java, carpet } = servers;
+  const problems: string[] = [];
+  const expected = `java.version in tools/servers.json is ${java.version}`;
+  if (carpet.minecraftVersion !== java.version) problems.push(`carpet.minecraftVersion is ${carpet.minecraftVersion}, but ${expected}`);
+  // minecraftVersion だけを書き換えて、配布物を古い版のまま残す漏れも見つける。
+  if (!carpet.launcher.url.includes(`/versions/loader/${java.version}/`)) problems.push(`carpet.launcher.url is ${carpet.launcher.url}, but ${expected}`);
+  if (!carpet.mod.version.startsWith(`${java.version}+`)) problems.push(`carpet.mod.version is ${carpet.mod.version}, but ${expected}`);
+  return problems;
+}
+
 /** BE の版に追従して固定している値（#844）。 */
 export type BedrockPins = {
   /** 変換器が生成するパックに書く版（packages/converter/src/bedrock-target.ts） */
