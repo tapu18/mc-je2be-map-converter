@@ -1,5 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
+import { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemReport } from "./placed-items.ts";
 // Java ワールドのコマンドブロックのコマンドを BE の書き方に書き換える（#62、design.md 5.3・5.10）。
 // Chunker はコマンド文字列を変えずに運ぶ（docs/findings.md）ため、Chunker に渡す前の Java ワールド（のコピー）を書き換える。
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,7 +41,7 @@ import {
 } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
-import { decompress, JavaWorld } from "./java-world.ts";
+import { BEDROCK_DIMENSIONS, decompress, JavaWorld } from "./java-world.ts";
 import { compileRuntimeChain, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { inputGroups } from "./input-order.ts";
 import { commandMappings } from "./chunker-block-mappings.ts";
@@ -230,7 +231,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   datapacks: Datapacks;
   nativeCommands: [string, string][];
   lecterns?: LecternStructures;
-}): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable } {
+}): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; placedItems: PlacedItemReport } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
   const textFormat = textFormatFor(dataVersion);
@@ -260,6 +261,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const comparators: Comparator[] = [];
   const signClicks: SignClickTable = [];
   const signReports: SignClickReport[] = [];
+  const placedItems = emptyPlacedItemReport();
   const dimensions = world.dimensions();
   for (const dimension of dimensions) for (const chunk of world.chunks(dimension)) {
     blocks.push(...commandBlocksInChunk(chunk, dimension, ctx?.blockDefaults));
@@ -267,6 +269,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     const signs = signClicksInChunk(chunk, dimension, ctx, dataVersion, ctx?.blockDefaults);
     signClicks.push(...signs.table);
     signReports.push(...signs.report);
+    if (BEDROCK_DIMENSIONS.has(dimension)) placedItemsInChunk(chunk, dimension, dataVersion, placedItems);
   }
   const results = new Map<string, { entry: CommandBlockRewrite; replacement?: string; disable?: boolean }>();
   const rewritten = new Map<string, RewriteResult>();
@@ -381,5 +384,5 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
   });
   hazards.push(...inputOrder.hazards);
-  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}) }, runtimeChains, signClicks };
+  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}) }, runtimeChains, signClicks, placedItems };
 }

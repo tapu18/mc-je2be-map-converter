@@ -23,6 +23,7 @@ import { collectSavedForceload, type SavedForceloadReport } from "./saved-forcel
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
+import type { PlacedItemReport } from "./placed-items.ts";
 
 /** 初期化パックが使う @minecraft/server の安定版。runtime-host の依存と揃える。 */
 export const SCRIPT_API_VERSION = "2.11.0";
@@ -76,6 +77,8 @@ export interface ConvertReport {
   generatedStructures?: GeneratedStructures[];
   datapacks: ReturnType<typeof collectDatapacks>["report"];
   displayCommands?: DisplayCommandWarning[];
+  /** 容器・書見台に置かれたアイテムのうち、Chunker の変換で失われるデータ（#842。rewrite を渡したときだけ） */
+  placedItems?: PlacedItemReport;
   /** コマンドブロックの書き換え（rewrite を渡したときだけ） */
   commands?: CommandRewriteReport;
 }
@@ -252,6 +255,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     let commands: CommandRewriteReport | undefined;
     let runtimeChains: Record<string, RuntimeChain> | undefined;
     let signClicks: SignClickTable = [];
+    let placedItems: PlacedItemReport | undefined;
     if (work || opts.ownedInput) {
       if (work) {
         input = join(work, "java");
@@ -263,6 +267,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
         commands = prepared.report;
         runtimeChains = prepared.runtimeChains;
         signClicks = prepared.signClicks;
+        placedItems = prepared.placedItems;
       }
     }
     const chunkerArgs = ["-jar", opts.chunkerJar, "-i", input, "-f", format, "-o", outDir];
@@ -296,6 +301,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       ...(generatedStructures.length ? { generatedStructures } : {}),
       datapacks: datapacks.report,
       ...(displayCommands.length ? {displayCommands} : {}),
+      ...(placedItems ? { placedItems } : {}),
       ...(commands ? { commands } : {}),
     };
   } finally {

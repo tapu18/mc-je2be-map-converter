@@ -38,7 +38,7 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 | 要素 | 現状 | 主な制限・誤差 | 予定 | 詳しく |
 | --- | --- | --- | --- | --- |
 | 地形・ブロック | 一部対応 | Chunker に任せる。個々のブロックの変換結果は検査しない。カスタムディメンションは移らない | カスタムディメンション：段階2 [#718] | [地形変換器の実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/01-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式.md)、[ブロック状態の差](findings/27-地形とコマンドのブロック状態の対応差-111/01-地形とコマンドのブロック状態の対応差-111.md) |
-| 容器の中身 | 一部対応 | Chunker に任せる。名前・説明・独自データなどを持つアイテムがどこまで残るかは未確認で、警告なし | 段階1 [#842]、[#906] | [#842] |
+| 容器の中身 | 一部対応 | Chunker に任せる。名前・説明・エンチャント・耐久・本の文は残る。独自データ・本のクリック・`can_break`・壊れない設定などは失われ、書き方によっては容器の中身がすべて消える（警告あり）。容器の鍵は失われ、警告なし | 段階1 [#906]、横断 [#952] | [容器のアイテムの実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/842-容器のアイテム.md) |
 | 額縁・絵画 | 一部対応 | 中身・向き・絵柄は移る。額縁の透明化・固定・名前は失われる。タグも失われ、警告なし | 横断 [#852] | [額縁と絵画](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/637-額縁と絵画.md) |
 | 保存スコア | 一部対応 | 目的・値・対応する評価基準を移す。体力など未対応の基準は増えなくなり、警告なし。再配置しないエンティティのスコアは移らない | 横断 [#855]、段階2 [#810] | [評価基準](findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md)、[保持者](findings/27-地形とコマンドのブロック状態の対応差-111/12-エンティティとプレイヤーのスコア保持者-331.md) |
 | 保存チーム | 未対応 | 所属・色・味方への攻撃などの設定が失われる（警告あり） | 段階2 [#758] | [設計 5.10](design.md#510-ワールドへの書き戻し) |
@@ -175,7 +175,6 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#835]: https://github.com/tapu18/mc-je2be-map-converter/issues/835
 [#838]: https://github.com/tapu18/mc-je2be-map-converter/issues/838
 [#840]: https://github.com/tapu18/mc-je2be-map-converter/issues/840
-[#842]: https://github.com/tapu18/mc-je2be-map-converter/issues/842
 [#852]: https://github.com/tapu18/mc-je2be-map-converter/issues/852
 [#855]: https://github.com/tapu18/mc-je2be-map-converter/issues/855
 [#856]: https://github.com/tapu18/mc-je2be-map-converter/issues/856
@@ -210,3 +209,4 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#915]: https://github.com/tapu18/mc-je2be-map-converter/issues/915
 [#917]: https://github.com/tapu18/mc-je2be-map-converter/issues/917
 [#938]: https://github.com/tapu18/mc-je2be-map-converter/issues/938
+[#952]: https://github.com/tapu18/mc-je2be-map-converter/issues/952
