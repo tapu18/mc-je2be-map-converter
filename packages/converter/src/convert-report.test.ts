@@ -370,6 +370,29 @@ it("classifies the rewrite warnings of data pack lines as cautions with their de
   for (const warning of rewritten.warnings) expect(markdown).toContain(warning);
 });
 
+it("引き継がない大きさ・ルートテーブル・クッション・ボートの木材を、安定したコードと日本語でレポートに出す（#856）", () => {
+  const field = (type: string, field: string, reason: string) => ({ type, dimension: "minecraft:overworld", pos: { x: 0, y: 64, z: 0 }, field, reason });
+  const input: ConvertReport = { ...empty, entities: { scheduled: 4, skipped: [], fields: [
+    field("minecraft:cat", "scale", "大きさ（scale 属性）の復元は未対応: 基礎値 1.3"),
+    field("minecraft:chest_minecart", "LootTable", "中身のルートテーブルの復元は未対応: minecraft:chests/abandoned_mineshaft"),
+    field("minecraft:cushion", "color", "クッションの色の復元は未対応: brown"),
+    field("minecraft:cushion", "block_pos", "クッションの設置座標の復元は未対応: 0 64 0"),
+    field("minecraft:boat", "Type", "ボートの木材の復元は未対応: cherry"),
+  ] } };
+  const warnings = collectWarnings(input);
+  expect(warnings.map(w => [w.code, w.severity, w.what])).toEqual([
+    ["ENTITY_SCALE", "caution", "minecraft:cat の scale"], ["ENTITY_LOOT_TABLE", "caution", "minecraft:chest_minecart の LootTable"],
+    ["ENTITY_CUSHION", "caution", "minecraft:cushion の color"], ["ENTITY_CUSHION", "caution", "minecraft:cushion の block_pos"],
+    ["ENTITY_BOAT_TYPE", "caution", "minecraft:boat の Type"],
+  ]);
+  const md = renderMarkdownReport(input, warnings, ctx);
+  for (const w of warnings) {
+    expect(isJapanese(w.message)).toBe(true);
+    expect(md).toContain(w.message);
+    expect(md).toContain(w.detail);
+  }
+});
+
 describe("エンティティの初期状態の理由（#665）", () => {
   // initialEntityKeys の全キーに、未対応・近似・不正値を作る値を入れ、prepareEntityInitialState が返し得る理由を集める。
   const values: NbtTag[] = [nbt.byte(1), nbt.float(10), nbt.float(0), nbt.string("x"), nbt.string("{bad"), nbt.string('{"selector":"@p"}'),

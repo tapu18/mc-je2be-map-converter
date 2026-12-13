@@ -160,6 +160,10 @@
 | `ENTITY_ARMOR_STAND_ONLY` | 透明化（Invisible）・重力の無効化（NoGravity）は防具立てでだけ再現し、ほかの種類では再現しない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_STATE_INVALID` | 真偽値のキーの値が整数でなく、再現しない | Java 側で値を 0b または 1b にする |
 | `ENTITY_STATE_UNSUPPORTED` | BE で設定する汎用の方法がない初期状態（Invulnerable・DeathLootTable・Marker・Silent・NoAI・active_effects・Small・ShowArms・NoBasePlate・CustomNameVisible・Pose）は再現しない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_SCALE` | 保存された大きさ（scale 属性）を引き継がず、BE の標準の大きさで再配置する | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_LOOT_TABLE` | チェスト付きトロッコなどの中身のルートテーブル（LootTable）を引き継がず、開けたときに入るはずの中身は入らない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_CUSHION` | クッションの色（color）・設置座標（block_pos）を引き継がない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_BOAT_TYPE` | ボートの木材の種類（Type）を引き継がず、BE の既定のボートで再配置する | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_FIELD_NOT_RESTORED` | この保存値は再現しない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_FIELD` | エンティティの属性の一部を再現しない | 対処は未定（変換器の対応を待つ） |
 
