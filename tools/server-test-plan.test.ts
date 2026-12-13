@@ -74,6 +74,15 @@ describe("server-test matrix", () => {
     }
   });
 
+  it("runs server tests for data files under docs/ even alongside Markdown", () => {
+    const report = "packages/bridge/src/block-placement-report.servers.test.ts";
+    const testGroups = { ...groups, bridge: [bridge, report] };
+    const select = (changed: string[]) => planServerTests(testGroups, ["scores/a"], changed, false, empty).flatMap(({ files }) => files);
+    expect(select(["docs/compatibility.jsonl"])).toContain(report);
+    expect(select(["docs/workflow.md", "docs/compatibility.jsonl"])).toContain(report);
+    expect(select(["docs/workflow.md", "docs/compatibility/README.md"])).toEqual([]);
+  });
+
   it("shards 150 scenarios without omitting or duplicating any IDs", () => {
     const ids = Array.from({ length: 150 }, (_, i) => `scores/${i}`);
     const jobs = planServerTests(groups, ids, undefined, false, empty).filter(({ group }) => group === "scenarios");

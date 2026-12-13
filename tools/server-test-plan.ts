@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { loadPlaytestScenarios, loadScenarios } from "../packages/bridge/src/scenario/load.ts";
 import { repoRoot } from "../packages/bridge/src/paths.ts";
+import { inertBaseChange } from "./agent-runner/policy.ts";
 import { assign } from "./server-test-groups.ts";
 
 /** シナリオ ID で分割するグループの 1 ジョブあたりの最大件数。準備込みで 7 分以内を目安にする（#655） */
@@ -42,7 +43,6 @@ type ServerJob = { name: string; group: string; files: string[]; scenarios: stri
 
 const scenarioId = (path: string) => /^scenarios\/(.+?)(?:\.java(?:\.\d+\.\d+(?:\.\d+)?)?)?\.json$/.exec(path)?.[1];
 const pocFamily = (path: string) => /^poc\/([^/]+)\//.exec(path)?.[1];
-const inert = (path: string) => path.startsWith("docs/") || /^[^/]+\.md$/.test(path);
 
 // 1 ファイルのテストを、シナリオ ID の順に最大 perJob 件ずつのジョブへ分ける。
 function shardIds(prefix: string, group: string, files: string[], ids: string[], perJob: number, quarantine: boolean): ServerJob[] {
@@ -78,7 +78,8 @@ export function planServerTests(
   const families = new Set(files.flatMap(([, paths]) => paths.map(pocFamily)));
   const all = changed === undefined || changed.some((path) => {
     const family = pocFamily(path);
-    return !inert(path) && !scenarioId(path) && !(family && families.has(family));
+    // docs/ のデータ（compatibility.jsonl など）は実機テストが読むため、省くのは Markdown だけ（#822）。
+    return !inertBaseChange(path) && !scenarioId(path) && !(family && families.has(family));
   });
   const jobs: ServerJob[] = [];
   for (const isolated of nightly ? [false, true] : [false]) {
