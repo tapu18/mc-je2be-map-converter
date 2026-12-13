@@ -4,6 +4,7 @@
 - 何が動くか: [対応状況の概要](feature-status.md)
 - 細かい非対応と既知の誤差: [コマンド・データパック・NBT などの要素ごと](compatibility/README.md)
 - 変換を使う: [変換だけに必要な準備](setup.md)
+- 変換で残った未対応を AI エージェントで書き直す（Tier3）: [skill](../.claude/skills/tier3-rewrite/SKILL.md)、[設計 5.12](design.md#512-tier3-の書き直し)
 - [実測結果の分類](findings.md)、[シナリオ](scenarios.md)、[PoC](poc.md)
 - [役割（所有者・PM・worker）](roles.md)、[開発の進め方](workflow.md)、[agent-runner](agent-runner.md)
 - コマンド: [検証と警告](command-validation.md)、[版別文法](command-versions.md)
