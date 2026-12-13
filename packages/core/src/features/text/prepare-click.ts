@@ -11,6 +11,7 @@ import { serializeCommandIR } from "../../command/ir-codec.ts";
 import type { NbtTag } from "../../nbt/nbt.ts";
 import type { ClickChoice } from "./click.ts";
 import { profileText } from "./components.ts";
+import { clickChat, nbtTextRuntime } from "./nbt-text.ts";
 
 const string = (t: NbtTag | undefined) => t?.type === "string" ? t.value : undefined;
 // #415 measured these Java operator commands; other permission mappings remain unsupported.
@@ -102,13 +103,17 @@ export function prepareClickText(ir: CommandIR, ctx: RewriteContext, depth = 0):
     if (args?.type === "list") args.value.forEach(child => walk(child, event));
   };
   walk(value.value);
-  const textNode = ir.command.nodes.find(n => n.value === value)!;
-  const chat = rewriteNativeCommand(`tellraw @s ${ir.source.slice(textNode.start, textNode.end)}`, ctx);
-  if (chat.status === "rewritten" || chat.status === "unchanged") {
-    const raw = JSON.parse(chat.command.slice("tellraw @s ".length)) as {rawtext: {text?: string}[]};
-    for (const hint of hints) raw.rawtext.push({text: "\n" + hint});
-    value.clicks = {chat: "tellraw @s " + JSON.stringify(raw), choices};
+  if (profileText(value.value).kinds.has("nbt")) {
+    value.clicks = {choices, ...(hints.size && {hints: [...hints]})};
+    const result = nbtTextRuntime.assess({status: "parsed", ir});
+    if (result.status !== "runtime") {
+      delete value.clicks;
+      issues.push(`クリック本文を rawtext に変換できない（${result.reason}）`);
+    }
+  } else {
+    const chat = clickChat(value.value, [...hints]);
+    if ("chat" in chat) value.clicks = {...chat, choices};
+    else issues.push("クリック本文を rawtext に変換できない");
   }
-  else issues.push("クリック本文を rawtext に変換できない");
   return [...new Set(issues)];
 }

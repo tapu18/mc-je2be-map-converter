@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { blockEntities, CommandParser, deserializeCommandIR, nbtTextRuntimeReason, MappingLookup, nbt, nbtToPlain, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
+import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
 import { expect, it } from "vitest";
-import { compileRuntimeChain, deferredReads, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
+import { compileRuntimeChain, deferredReads, deferredNbt, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
 import { JavaWorld } from "./java-world.ts";
@@ -101,12 +101,12 @@ it("reports native, runtime and unsupported chains at their Java coordinates", (
         reason: deferredSuccess, at: site(2, 512) },
       { head: site(4, 511), blocks: [[4, 0, 511]], status: "native", reason: expect.stringContaining("BE コマンド") },
       { head: site(6, 511), blocks: [[6, 0, 511], [6, 0, 512], [7, 0, 512]], status: "unsupported", reason: expect.stringContaining("合流") },
-      // nbt 成分のテキストは、ランタイムに回すべき理由をそのまま出す（#347）
-      { head: site(8, 511), blocks: [[8, 0, 511], [8, 0, 512]], status: "unsupported", reason: nbtTextRuntimeReason, at: site(8, 512) },
+      // The runtime reads the value and delegates the resulting rawtext in the writable phase (#840).
+      { head: site(8, 511), blocks: [[8, 0, 511], [8, 0, 512]], status: "runtime", deferred: true, launcherId: "chain@4", reason: deferredNbt, at: site(8, 512) },
       { head: site(10, 512), blocks: [[10, 0, 512], [11, 0, 512]], status: "unsupported", reason: expect.stringContaining("ループ") },
     ]);
     const chain = runtimeChains["chain@0"]!;
-    expect(Object.keys(runtimeChains)).toEqual(["chain@0", "chain@1"]);
+    expect(Object.keys(runtimeChains)).toEqual(["chain@0", "chain@1", "chain@4"]);
     expect(runtimeChains["chain@1"]).toMatchObject({deferred: true, nativeCommands: [["say guarded", "say guarded"]]});
     expect(chain.nativeCommands).toEqual([["say delegated", "say delegated"]]);
     expect(deserializeCommandIR(chain.blocks[0]!.command!)).toMatchObject({ok: true, document: {ir: {source: "return 1"}}});

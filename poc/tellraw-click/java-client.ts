@@ -42,6 +42,8 @@ export class ClickClient {
   private incoming: Buffer = Buffer.alloc(0);
   private ticking?: ReturnType<typeof setInterval>;
   readonly messages: Buffer[] = [];
+  /** Texts set by `title`, by the packet that carried them. */
+  readonly titles: { packet: string; data: Buffer }[] = [];
   private protocol = protocolVersion;
   /** Block interaction sequences acknowledged by the server. */
   acknowledged = 0;
@@ -164,6 +166,7 @@ export class ClickClient {
       }
       if (is("keep_alive")) this.send("keep_alive", data);
       if (is("system_chat")) this.messages.push(data);
+      for (const packet of ["set_title_text", "set_subtitle_text", "set_action_bar_text"]) if (is(packet)) this.titles.push({ packet, data });
     }
   }
 }

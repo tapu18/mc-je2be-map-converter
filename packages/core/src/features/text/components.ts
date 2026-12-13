@@ -3,6 +3,10 @@
 // 種類の決め方は rawtext.ts と同じで、キーの優先順位は text → translate → score → selector → keybind → nbt → object。
 import type { NbtTag } from "../../nbt/nbt.ts";
 
+/** nbt 成分を BE のコマンド1つに書き換えられない理由。ランタイムが値を読んで rawtext にする（nbt-text.ts、#840） */
+export const nbtTextRuntimeReason =
+  "テキストの nbt 成分（storage・エンティティ・ブロックの値の表示）は BE の rawtext にないため、ランタイムで値を読んで文字にする";
+
 export const textKinds = ["text", "translate", "score", "selector", "keybind", "nbt", "object", "empty"] as const;
 export type TextKind = (typeof textKinds)[number];
 

@@ -75,6 +75,7 @@ describe("警告コード", () => {
         operation: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:score_holder", properties: { amount: "multiple" }, children: { targetObjective: { type: "argument", parser: "minecraft:objective", children: { operation: { type: "argument", parser: "minecraft:operation", children: { source: { type: "argument", parser: "minecraft:score_holder", properties: { amount: "multiple" }, children: { sourceObjective: { type: "argument", parser: "minecraft:objective", executable: true } } } } } } } } } } },
       } },
     } },
+    tellraw: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:entity", properties: { amount: "multiple", type: "players" }, children: { message: { type: "argument", parser: "minecraft:component", executable: true } } } } },
     summon: { type: "literal", children: { entity: { type: "argument", parser: "minecraft:resource", properties: { registry: "minecraft:entity_type" }, children: { pos: { type: "argument", parser: "minecraft:vec3", children: { nbt: { type: "argument", parser: "minecraft:nbt_compound_tag", executable: true } } } } } } },
   } } as CommandTreeNode, { textFormat: "snbt" });
   const rejection = (line: string) => {
@@ -89,6 +90,8 @@ describe("警告コード", () => {
     ["scoreboard objectives modify obj numberformat blank", "SCORE_DISPLAY", "numberformat"],
     ["scoreboard objectives add obj minecraft.custom:minecraft.crouch_one_cm", "SCORE_CRITERION", "判定基準"],
     ["scoreboard objectives add obj dummy {text:\"x\",color:\"gold\"}", "SCORE_OBJECTIVE_NAME", "表示名"],
+    ["tellraw @a {nbt:\"Brain\",entity:\"@s\"}", "TEXT_NBT", "nbt 成分"],
+    ["tellraw @a {nbt:\"CustomName\",block:\"~ ~ ~\"}", "TEXT_NBT", "nbt 成分"],
     ["summon minecraft:text_display ~ ~ ~ {text:{nbt:\"a\",storage:\"demo:a\"}}", "DISPLAY_TEXT", "動的なテキスト"],
     ["summon minecraft:item_display ~ ~ ~ {transformation:[1f,0f,0f,0f,0f,2f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f]}", "DISPLAY_MATRIX", "行列"],
   ])("ランタイム専用コマンドの未対応を原因ごとに分ける: %s (#838)", (command, suffix, text) => {

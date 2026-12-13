@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CommandParser, toCommandIR, type CommandTreeNode } from "../../command/parser.ts";
-import { assessText, nbtTextRuntimeReason } from "./capability.ts";
+import { assessText } from "./capability.ts";
 import { profileText } from "./components.ts";
 
 const entities = { type: "entities", amount: "multiple" };
@@ -35,11 +35,16 @@ describe("text components", () => {
     expect(profile("tellraw @a {nbt:'p',storage:'a:b',interpret:1b}")).toMatchObject({ kinds: new Set(["nbt"]), nbtSources: new Set(["storage"]) });
   });
 
-  it("keeps BE rawtext kinds native and gives nbt the runtime reason", () => {
+  it("keeps BE rawtext kinds native and runs readable nbt components in the runtime", () => {
     expect(assessText({ status: "parsed", ir: parse("title @a actionbar {score:{name:'@s',objective:'t'}}") }))
       .toMatchObject({ status: "native", requiredContext: ["executor", "scores"], value: { command: "title", display: "actionbar" } });
-    expect(assessText({ status: "parsed", ir: parse("tellraw @a {nbt:'p',entity:'@s'}") }))
-      .toEqual({ status: "unsupported", reason: nbtTextRuntimeReason, warnings: [], requiredContext: ["entityNbt"] });
+    const nbt = (source: string) => assessText({ status: "parsed", ir: parse(source) });
+    expect(nbt("tellraw @a {nbt:'Pos',entity:'@s'}")).toMatchObject({ status: "runtime", requiredContext: ["entityNbt"] });
+    expect(nbt("return run title @a actionbar {nbt:'p',storage:'a:b'}")).toMatchObject({ status: "runtime", requiredContext: ["storage"] });
+    expect(nbt("tellraw @a {nbt:'Brain',entity:'@s'}")).toMatchObject({ status: "unsupported", reason: expect.stringContaining("Brain") });
+    expect(nbt("tellraw @a {nbt:'Items[0].components.\"minecraft:custom_name\"',block:'0 0 0'}")).toMatchObject({ status: "unsupported", reason: expect.stringContaining("custom_name") });
+    expect(nbt("tellraw @a [{nbt:'p',storage:'a:b'},{keybind:'key.jump'}]")).toMatchObject({ status: "unsupported", reason: expect.stringContaining("keybind") });
+    expect(nbt("tellraw @a {nbt:'p[',storage:'a:b'}")).toMatchObject({ status: "unsupported", reason: expect.stringContaining("invalid NBT path") });
     expect(assessText({ status: "parsed", ir: parse("tellraw @a {keybind:'key.jump'}") })).toMatchObject({ status: "unsupported", requiredContext: [] });
     expect(assessText({ status: "parsed", ir: parse("title @a clear") })).toMatchObject({ status: "unsupported" });
     expect(assessText({ status: "parsed", ir: parse("return run tellraw @a 'x'") })).toMatchObject({ status: "native", value: { command: "tellraw" } });
