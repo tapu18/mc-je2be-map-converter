@@ -4,7 +4,7 @@
 import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
 import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
 import { SAVED_FORCELOAD_LIMITS } from "./saved-forceload.ts";
-import type { ConvertReport } from "./convert.ts";
+import type { ConvertReport, UnsupportedObjective } from "./convert.ts";
 import type { initialEntityKeys } from "@je2be/core";
 import type { PlacedItemIssue, PlacedItemIssueKind } from "./placed-items.ts";
 
@@ -337,6 +337,19 @@ const SCORE_TRIGGER_INPUT: FixedRule = {
   code: "SCORE_TRIGGER_INPUT", message: TRIGGER_GUIDE,
   remedy: "マップ内の案内（看板・本・tellraw など）が /trigger を示す場合は、配布ページなどで BE では /je2be:trigger と入力するよう案内する",
 };
+/** 保存済みの目的変数の、再現しない設定（#855）。コマンドで追加する目的変数は RUNTIME_COMMAND_FORMS の SCORE_CRITERION・SCORE_DISPLAY */
+const SCORE_OBJECTIVE_RULES: Record<UnsupportedObjective["kind"], FixedRule & { severity: WarningSeverity }> = {
+  criterion: {
+    code: "SCORE_CRITERION_UNSUPPORTED", severity: "action",
+    message: "scoreboard.dat に保存された目的変数の判定基準（health や統計など）に、ランタイムが対応していない。目的変数と保存された値は移すが dummy と同じ扱いになり、ゲーム中の出来事では値が変わらない",
+    remedy: "Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる",
+  },
+  render_type: {
+    code: "SCORE_RENDER_TYPE_UNSUPPORTED", severity: "caution",
+    message: "scoreboard.dat に保存された目的変数の描画の種類（ハート表示）は BE のスコアボードで再現できず、数値で表示する。スコアの値には影響しない",
+    remedy: "数値の表示で困る場合は、Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する",
+  },
+};
 const SCORE_TEAM_UNSUPPORTED: FixedRule = {
   code: "SCORE_TEAM_UNSUPPORTED",
   message: "scoreboard.dat に保存されたチームは BE ワールドに移していない。メンバーの所属と、味方への攻撃・色・名札・衝突・接頭辞などの設定は失われる",
@@ -416,6 +429,7 @@ export function reportCodes(): ReportCode[] {
   for (const [kind, rule] of Object.entries(HAZARD_RULES)) if (kind !== "command_block_write") add("chain", rule);
   add("chain", CHAIN_BLOCK_SKIPPED);
   for (const rule of [functionDirectoryRule("<ディレクトリ>"), omittedRule("<ディレクトリ>"), CMD_DISPLAY_MODEL, DP_VOLUME_TOUCH_RULE]) add("datapack", rule);
+  for (const { severity: _severity, ...rule } of Object.values(SCORE_OBJECTIVE_RULES)) add("score", rule);
   for (const rule of [SCORE_TRIGGER_INPUT, SCORE_TEAM_UNSUPPORTED]) add("score", rule);
   for (const [code, message] of Object.entries(GAME_RULE_SUMMARIES)) add("game_rule", { code, message });
   for (const { severity: _severity, ...rule } of Object.values(ITEM_RULES)) add("item", rule);
@@ -505,6 +519,10 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const e of report.entities.skipped) add("entity", "action", entity(e), e.reason, label(e));
   for (const e of report.entities.fields) add("entity", "caution", entity(e), e.reason, label(e, e.field));
   for (const s of report.scores.skipped) add("score", "caution", `スコア ${s.objective}`, s.reason, `参加者 ${s.participant}`);
+  for (const { objective, kind, value } of report.scores.unsupported ?? []) {
+    const { severity, ...rule } = SCORE_OBJECTIVE_RULES[kind];
+    add("score", severity, `スコア ${objective}`, "", `${kind === "criterion" ? "判定基準" : "描画の種類"} ${value}`, rule);
+  }
   for (const objective of report.scores.triggers ?? []) add("score", "caution", `スコア ${objective}`, "", `/trigger ${objective}`, SCORE_TRIGGER_INPUT);
   for (const team of report.scores.teams ?? []) {
     const what = [`メンバー ${team.members}`, ...Object.entries(team.options).map(([key, value]) => `${key}=${value}`)].join("、");
