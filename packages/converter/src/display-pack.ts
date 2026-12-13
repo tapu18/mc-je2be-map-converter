@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   child, deserializeCommandIR, deserializeStorage, displayModel, displayModelProperty, displaySummonInput,
-  irTextFormat, modelDisplayKinds, prepareDisplay,
+  irTextFormat, modelDisplayKinds, nbt, prepareDisplay,
   type CommandIR, type Datapacks, type DisplayModel, type NbtCompound, type PlacedEntity, type RuntimeChain,
 } from "@je2be/core";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
@@ -15,14 +15,31 @@ export interface DisplayCommandWarning {
   reason: string;
 }
 
+/**
+ * Items and blocks that `data` commands write into displays. The transformation of the target is not known here, so its
+ * model is generated untransformed, which the host falls back to (#890).
+ */
+function displayWrites(ir: CommandIR): [string, NbtCompound][] {
+  const nodes = ir.command!.nodes, value = nodes.find(node => node.value?.kind === "nbt")?.value;
+  if (nodes[1]?.name !== "entity" || value?.kind !== "nbt") return [];
+  const path = nodes[0]?.name === "modify" && nodes[3]?.value?.kind === "nbtPath" ? nodes[3].value.path : [];
+  const [first] = path;
+  const written = (key: string) => first?.kind === "key" ? first.key === key && path.length === 1 ? value.value : undefined
+    : value.value.type === "compound" ? value.value.value.get(key) : undefined;
+  return ([["minecraft:item_display", "item"], ["minecraft:block_display", "block_state"]] as const).flatMap(([type, key]) => {
+    const tag = written(key);
+    return tag ? [[type, nbt.compound({[key]: tag})] as [string, NbtCompound]] : [];
+  });
+}
+
 /** Use the same normalized NBT and model definition as the host, including inside execute ... run. */
 export function collectDisplayModels(entities: PlacedEntity[], chains: Record<string, RuntimeChain>, datapacks?: Datapacks) {
   const models = new Map<Kind, Map<string, DisplayModel>>(modelDisplayKinds.map(kind => [kind, new Map()]));
   const warnings: DisplayCommandWarning[] = [];
-  function add(type: string, nbt: NbtCompound) {
+  function add(type: string, display: NbtCompound) {
     const catalog = models.get(type.split(":")[1] as Kind);
     if (!catalog) return;
-    const projection = displayModel(type, nbt);
+    const projection = displayModel(type, display);
     if (projection.model) catalog.set(JSON.stringify(projection.model), projection.model);
     return projection;
   }
@@ -34,6 +51,13 @@ export function collectDisplayModels(entities: PlacedEntity[], chains: Record<st
     if (ir.command?.run) visit(ir.command.run, area, where, macro);
     const entry = displaySummonInput(ir);
     const warn = (reason: string) => warnings.push({area, where, command: ir.source, reason});
+    if (ir.command?.name === "data") {
+      for (const [type, initial] of displayWrites(ir)) {
+        const projection = add(type, prepareDisplay(type, initial));
+        if (!macro) for (const reason of projection?.warnings ?? []) warn(reason);
+      }
+      return;
+    }
     if (ir.command?.name !== "summon") return;
     const kind = entry?.type.split(":")[1] as Kind | undefined;
     const hasModelKind = kind !== undefined && models.has(kind);

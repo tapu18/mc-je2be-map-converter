@@ -11,6 +11,7 @@ import { loadScenarioDatapack, startScenarioJava } from "./scenario/datapack.ts"
 const config = JSON.parse(readFileSync(new URL("../../../tools/servers.json", import.meta.url), "utf8")) as {chunker: {version: string}; java: {version: string}};
 const chunkerJar = join(paths.servers, "tools", `chunker-cli-${config.chunker.version}.jar`);
 const functionCommand = "function display:spawn";
+const changeCommand = "function display:change", hideCommand = "function display:hide";
 const summoned = [
   'execute positioned 8 -50 8 run summon block_display ~ ~ ~ {Tags:["upper"],block_state:{id:"minecraft:oak_slab",properties:{type:"top",waterlogged:"false"}},transformation:{translation:[0.25f,0.5f,0f],scale:[1f,2f,1f],left_rotation:[0f,1f,0f,0f],right_rotation:[0f,0f,0f,1f]}}',
   'summon item_display 12 -50 8 {Tags:["unsupported"],item:{id:"minecraft:shield",count:1}}',
@@ -24,7 +25,17 @@ const placed = [
 interface Snapshot { id: string; tag: string; type: string; model: number | null; nbt: string }
 
 it("converts saved and summoned display models and reads back model selections and typed NBT after BDS restart", async () => {
-  const datapack = {functions: {"display:spawn": [...summoned, "return 1"]}};
+  const datapack = {functions: {"display:spawn": [...summoned, "return 1"],
+    "display:change": [
+      'data modify entity @e[tag=as_apple,limit=1] item set value {id:"minecraft:iron_ingot",count:1}',
+      'data modify entity @e[tag=log,limit=1] block_state set value {id:"minecraft:stone"}',
+      'data modify entity @e[tag=sword,limit=1] item.id set value "minecraft:shield"',
+      'data modify entity @e[tag=sword,limit=1] item.id set value "minecraft:diamond_sword"',
+      'data modify entity @e[tag=sword,limit=1] transformation.translation set value [0f,1f,0f]',
+      "return 1",
+    ],
+    "display:hide": ['data remove entity @e[tag=as_apple,limit=1] item', "return 1"],
+  }};
   const dir = mkdtempSync(join(paths.servers, "display-model-"));
   let bds: BedrockServer | undefined;
   try {
@@ -76,9 +87,11 @@ it("converts saved and summoned display models and reads back model selections a
     writeFileSync(bpManifestPath, JSON.stringify(bpManifest));
 
     const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
-    const parsed = parser.parse(functionCommand);
-    if (!parsed.ok) throw Error(parsed.error.message);
-    const run = serializeCommandIR({grammarVersion: config.java.version, textFormat: "snbt", ir: toCommandIR(functionCommand, parsed.nodes)});
+    const runs = Object.fromEntries([functionCommand, changeCommand, hideCommand].map(command => {
+      const parsed = parser.parse(command);
+      if (!parsed.ok) throw Error(parsed.error.message);
+      return [command, serializeCommandIR({grammarVersion: config.java.version, textFormat: "snbt", ir: toCommandIR(command, parsed.nodes)})];
+    }));
     writeFileSync(join(pack, "scripts", "probe.js"), `
 import { session, deserializeCommandIR } from "./main.js";
 import { system, world } from "@minecraft/server";
@@ -86,7 +99,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
   if (event.id !== "je2be:probe") return;
   const req = JSON.parse(event.message);
   try {
-    const result = req.op === "run" ? session.execute(deserializeCommandIR(${JSON.stringify(run)}).document.ir).core
+    const result = req.op === "run" ? session.execute(deserializeCommandIR(${JSON.stringify(runs)}[req.command]).document.ir).core
       : world.getDimension("overworld").getEntities().filter(e => /^je2be:(block|item)_display$/.test(e.typeId)).map(e => ({
         id: e.id, tag: e.getTags()[0], type: e.typeId, model: e.getProperty(${JSON.stringify(displayModelProperty)}) ?? null,
         nbt: e.getDynamicProperty("je2be:display_nbt"),
@@ -99,7 +112,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
 
     bds = await BedrockServer.start({world: out, worldSettings: "preserve", betaApis: false});
     await bds.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "converted world initialized");
-    expect(await probe(bds, "run")).toMatchObject({success: true});
+    expect(await probe(bds, "run", {command: functionCommand})).toMatchObject({success: true});
     const before = await probe<Snapshot[]>(bds, "snapshot");
     expect(before.map(({tag, type}) => [tag, type])).toEqual([
       ["as_apple", "je2be:item_display"], ["log", "je2be:block_display"], ["sword", "je2be:item_display"],
@@ -122,8 +135,19 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     expect(unsupported.model).toBe(0);
     for (const saved of before) expect(deserializeStorage(saved.nbt), saved.tag).toEqual(normalized.get(saved.tag));
 
+    // Writes select the models collected from the written values (#890).
+    expect(await probe(bds, "run", {command: changeCommand})).toMatchObject({success: true});
+    const changed = await probe<Snapshot[]>(bds, "snapshot");
+    const model = (tag: string) => changed.find(saved => saved.tag === tag)!.model;
+    expect(refs("item_display")[`model_${model("as_apple")}`]).toBe("textures/items/iron_ingot");
+    expect(refs("block_display")[`model_${model("log")}`]).toBe("textures/blocks/stone");
+    // Written away and back in one tick. No model was generated for its transformation, so the untransformed one stays.
+    expect(model("sword")).toBe(sword.model);
+
     bds = await bds.restart();
-    await expect.poll(() => probe(bds!, "snapshot"), {timeout: 30_000}).toEqual(before);
+    await expect.poll(() => probe(bds!, "snapshot"), {timeout: 30_000}).toEqual(changed);
+    expect(await probe(bds, "run", {command: hideCommand})).toMatchObject({success: true});
+    expect((await probe<Snapshot[]>(bds, "snapshot")).find(saved => saved.tag === "as_apple")!.model).toBe(0);
   } finally {
     await bds?.stop();
     rmSync(dir, {recursive: true, force: true});

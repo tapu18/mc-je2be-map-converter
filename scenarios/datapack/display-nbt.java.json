@@ -1,0 +1,1980 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#tr_scale_int": 1,
+        "#item_count_m1": 1,
+        "#text_selector_many": 1,
+        "#item_data_remove": 1,
+        "#text_string_from_storage": 1,
+        "#item_id": 1,
+        "#f13_view_range": 1,
+        "#start_again": 1,
+        "#seven": 7,
+        "#f01_background": 1,
+        "#f06_shadow": 1,
+        "#text_number_content": 1,
+        "#text_selector": 1,
+        "#block_4": 1,
+        "#text_selector_colored": 1,
+        "#f22_background": 1,
+        "#tr_matrix_root": 1,
+        "#tr_q2": 1,
+        "#text_bad_child": 1,
+        "#text_score_many": 1,
+        "#text_from_name": 1,
+        "#text_same": 0,
+        "#text_score_list": 1,
+        "#text_score_selector_many": 1,
+        "#text_bad_selector": 1,
+        "#mixed_tags": 2,
+        "#item_set_same": 0,
+        "#teleport": 1,
+        "#text_path_merge": 1,
+        "#item_count_0": 1,
+        "#text_translate": 1,
+        "#text_score_again": 1,
+        "#tr_scale_double": 1,
+        "#tr_q5": 1,
+        "#text_score": 1,
+        "#text_score_self": 1,
+        "#tr_rotation_unnormalized": 1,
+        "#item_component": 1,
+        "#text_bool_int": 1,
+        "#item_count": 1,
+        "#start_remove": 0,
+        "#text_extra_append": 1,
+        "#text_from_storage": 1,
+        "#interp_set": 1,
+        "#mixed_rotation": 1,
+        "#text_string": 1,
+        "#interp_string": 1,
+        "#block_prop": 1,
+        "#text_store_string": 1,
+        "#item_count_99": 1,
+        "#item_air": 1,
+        "#text_empty": 1,
+        "#text_translate_score": 1,
+        "#item_short_key": 1,
+        "#f02_line_width": 1,
+        "#start_set": 1,
+        "#block_removed": 1,
+        "#tr_q3": 1,
+        "#item_merge": 1,
+        "#interp_long": 1,
+        "#other_text_on_stand": 1,
+        "#tr_q1": 1,
+        "#tr_element": 1,
+        "#f12_billboard": 1,
+        "#item_context_bad": 1,
+        "#text_selector_override": 1,
+        "#f17_shadow_strength": 1,
+        "#text_extra_append2": 1,
+        "#interp_double": 1,
+        "#f10_alignment": 1,
+        "#text_selector_unnamed": 1,
+        "#tr_number": 1,
+        "#text_summon_score": 1,
+        "#text_empty_list": 1,
+        "#tr_q0": 1,
+        "#text_again": 0,
+        "#item_count_100": 1,
+        "#other_text_on_item": 1,
+        "#removed_view_range": 1,
+        "#f11_billboard": 1,
+        "#brightness_key_removed": 1,
+        "#text_score_selector_none": 1,
+        "#text_from_text": 1,
+        "#text_summon_nearest": 1,
+        "#text_selector_many_extra": 1,
+        "#brightness_partial": 1,
+        "#text_color": 1,
+        "#item_if": 1,
+        "#text_score_kept": 1,
+        "#item_removed": 1,
+        "#tr_rotation_rounded": 1,
+        "#brightness_invalid": 1,
+        "#text_selector_none": 1,
+        "#interp_same": 0,
+        "#block_2": 1,
+        "#text_list": 1,
+        "#tr_matrix_storage": 1,
+        "#tr_full": 1,
+        "#tr_removed": 1,
+        "#item_set": 1,
+        "#tr_all": 3,
+        "#tr_rotation": 1,
+        "#tr_bad_matrix": 1,
+        "#item_cmd_int": 1,
+        "#other_read": 0,
+        "#f20_height": 1,
+        "#f03_text_opacity": 1,
+        "#brightness_set": 1,
+        "#root_if": 1,
+        "#tr_from_storage": 1,
+        "#f07_see_through": 1,
+        "#text_merge_style": 1,
+        "#tr_removed_part": 1,
+        "#interp_floor": 1,
+        "#text_summon_invalid": 1,
+        "#f08_default_background": 1,
+        "#text_score_missing": 1,
+        "#tr_element_type": 1,
+        "#item_path_merge": 1,
+        "#tr_q4": 1,
+        "#text_styled": 1,
+        "#item_from_display": 1,
+        "#text_invalid": 1,
+        "#tr_bad_length": 1,
+        "#text_list_mixed": 1,
+        "#tr_axis_angle_long": 1,
+        "#f16_shadow_radius": 1,
+        "#interp_negative": 1,
+        "#f14_view_range": 1,
+        "#tr_rotation_corpus": 1,
+        "#text_selector_sep": 1,
+        "#text_score_unresolved_later": 1,
+        "#tr_axis_angle": 1,
+        "#item_no_id": 1,
+        "#teleport_neg": 1,
+        "#item_context": 1,
+        "#get_len": 2,
+        "#teleport_big": 1,
+        "#text_selector_extra": 1,
+        "#text_selector_nearest": 1,
+        "#item_set_short": 1,
+        "#item_from_storage": 1,
+        "#block_string": 1,
+        "#text_score_extra": 1,
+        "#block_5": 1,
+        "#tr_scale_same": 0,
+        "#f15_view_range": 1,
+        "#text_remove": 1,
+        "#tr_axis_angle2": 1,
+        "#block_1": 1,
+        "#neg": -3,
+        "#item_cmd": 1,
+        "#two": 99,
+        "#text_score_selector": 1,
+        "#text_remove_key": 1,
+        "#f19_width": 1,
+        "#tr_full_repeat": 1,
+        "#text_newline": 1,
+        "#text_string_sub": 1,
+        "#tr_matrix": 1,
+        "#text_number": 1,
+        "#text_merge_same": 0,
+        "#text_plain_compound": 1,
+        "#block_compound": 1,
+        "#tr_rotation_after": 1,
+        "#text_score_star": 1,
+        "#mixed": 1,
+        "#item_count_double": 1,
+        "#text_empty_extra": 1,
+        "#f04_text_opacity": 1,
+        "#teleport_same": 0,
+        "#f18_glow_color_override": 1,
+        "#removed_background": 1,
+        "#f09_alignment": 1,
+        "#brightness_removed": 1,
+        "#text_summon_score_self": 1,
+        "#text_summon_selector": 1,
+        "#f05_shadow": 1,
+        "#tr_scale": 1,
+        "#item_model": 1,
+        "#item_get_count": 5,
+        "#block_0": 1,
+        "#text_false_style": 1,
+        "#removed_absent": 0,
+        "#f21_line_width": 1
+      }
+    },
+    "storage": {
+      "p:d": {
+        "text_summon_score_self": {
+          "extra": [
+            "",
+            ""
+          ],
+          "text": "s"
+        },
+        "item_set": {
+          "count": 1,
+          "id": "minecraft:diamond"
+        },
+        "text_again": "Hello",
+        "tr_full_repeat": {
+          "left_rotation": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "translation": [
+            1,
+            2,
+            3
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "interp_negative": -5,
+        "tr_all": {
+          "left_rotation": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "translation": [
+            1,
+            3,
+            3
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "item_count_double": {
+          "count": 3,
+          "id": "minecraft:diamond"
+        },
+        "store_float_0_5": 3,
+        "f15_view_range": 1,
+        "tr_element": {
+          "left_rotation": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "translation": [
+            1,
+            0.25,
+            3
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "text_bool_int": {
+          "text": "i",
+          "bold": 1
+        },
+        "item_count_99": {
+          "count": 99,
+          "id": "minecraft:diamond"
+        },
+        "text_merge_style": {
+          "color": "red",
+          "text": "B",
+          "bold": 1
+        },
+        "text_selector_many_extra": {
+          "color": "blue",
+          "extra": [
+            {
+              "color": "red",
+              "insertion": "0000037a-0000-0000-0000-000000000002",
+              "text": "Bob",
+              "hover_event": {
+                "name": {
+                  "color": "red",
+                  "text": "Bob"
+                },
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  2
+                ]
+              }
+            },
+            {
+              "color": "red",
+              "text": "/"
+            },
+            {
+              "insertion": "0000037a-0000-0000-0000-000000000001",
+              "text": "Alice",
+              "hover_event": {
+                "name": "Alice",
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  1
+                ]
+              }
+            },
+            "!"
+          ],
+          "text": ""
+        },
+        "item_context_bad": "none",
+        "text_selector_sep": {
+          "extra": [
+            {
+              "color": "red",
+              "insertion": "0000037a-0000-0000-0000-000000000002",
+              "text": "Bob",
+              "hover_event": {
+                "name": {
+                  "color": "red",
+                  "text": "Bob"
+                },
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  2
+                ]
+              }
+            },
+            "; ",
+            {
+              "insertion": "0000037a-0000-0000-0000-000000000001",
+              "text": "Alice",
+              "hover_event": {
+                "name": "Alice",
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  1
+                ]
+              }
+            },
+            "; ",
+            {
+              "insertion": "0000037a-0000-0000-0000-000000000003",
+              "hover_event": {
+                "name": {
+                  "translate": "entity.minecraft.armor_stand"
+                },
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  3
+                ]
+              },
+              "translate": "entity.minecraft.armor_stand"
+            }
+          ],
+          "text": ""
+        },
+        "text_score_again": "7",
+        "text_translate_score": {
+          "with": [
+            "7",
+            "q"
+          ],
+          "translate": "%s-%s"
+        },
+        "f07_see_through": 1,
+        "mixed_rotation": [
+          90,
+          0
+        ],
+        "tr_bad_length": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "block_compound": {
+          "id": "minecraft:oak_log",
+          "properties": {
+            "axis": "z"
+          }
+        },
+        "tr_element_type": {
+          "left_rotation": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "translation": [
+            1,
+            3,
+            3
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "tr_rotation_after": {
+          "left_rotation": [
+            -0.27059319615364075,
+            0.6532835364341736,
+            0.27059319615364075,
+            0.6532835364341736
+          ],
+          "translation": [
+            9,
+            1.5,
+            0
+          ],
+          "right_rotation": [
+            0.18257419764995575,
+            0.3651483952999115,
+            0.5477226376533508,
+            0.730296790599823
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "text_same": "Init",
+        "item_count": {
+          "count": 5,
+          "id": "minecraft:apple"
+        },
+        "item_data_remove": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                3
+              ]
+            },
+            "minecraft:item_model": "minecraft:stone"
+          },
+          "count": 5,
+          "id": "minecraft:apple"
+        },
+        "f20_height": -1,
+        "tr_axis_angle_long": {
+          "left_rotation": [
+            0.34289780259132385,
+            0.6857956051826477,
+            1.028693437576294,
+            0.939372718334198
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "get_len": {
+          "with": [
+            "7",
+            "q"
+          ],
+          "translate": "%s-%s"
+        },
+        "text_score_many": {
+          "with": [
+            "7",
+            "q"
+          ],
+          "translate": "%s-%s"
+        },
+        "text_number_content": "reset",
+        "text_string_from_storage": "Plain",
+        "text_score_star": {
+          "extra": [
+            "11"
+          ],
+          "text": "z"
+        },
+        "block_string": "minecraft:stone",
+        "other_text_on_item": 5,
+        "f19_width": 2,
+        "text_extra_append2": {
+          "color": "blue",
+          "extra": [
+            "!",
+            {
+              "color": "red",
+              "text": "?"
+            }
+          ],
+          "text": "B",
+          "bold": 1,
+          "italic": 1
+        },
+        "store_item_count": {
+          "count": 99,
+          "id": "minecraft:apple"
+        },
+        "f04_text_opacity": 44,
+        "item_count_100": {
+          "count": 1,
+          "id": "minecraft:diamond"
+        },
+        "text_empty_list": "reset",
+        "text_from_text": {
+          "color": "red",
+          "text": "Bob"
+        },
+        "text_score_self": "11",
+        "f16_shadow_radius": 2.5,
+        "item_get_count": 5,
+        "brightness_set": {
+          "sky": 15,
+          "block": 3
+        },
+        "brightness_partial": {
+          "sky": 4,
+          "block": 3
+        },
+        "item_cmd": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                3
+              ]
+            },
+            "minecraft:item_model": "minecraft:stone",
+            "minecraft:custom_data": {
+              "a": 1,
+              "b": 2,
+              "c": "3"
+            }
+          },
+          "count": 5,
+          "id": "minecraft:apple"
+        },
+        "text_color": {
+          "color": "blue",
+          "text": "B",
+          "bold": 1
+        },
+        "tr_number": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "text_newline": "a\nb",
+        "other_text_on_stand": "Alice",
+        "sub": "ni",
+        "text_remove_key": {
+          "color": "blue",
+          "extra": [
+            "!",
+            {
+              "color": "red",
+              "text": "?"
+            }
+          ],
+          "text": "B",
+          "italic": 1
+        },
+        "text_score_unresolved_later": "2",
+        "text_summon_nearest": {
+          "insertion": "0000037a-0000-0000-0000-000000000001",
+          "text": "Alice",
+          "hover_event": {
+            "name": "Alice",
+            "action": "show_entity",
+            "id": "minecraft:armor_stand",
+            "uuid": [
+              890,
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        "f21_line_width": 7,
+        "block_removed": "minecraft:air",
+        "block_0": "minecraft:oak_log",
+        "item_merge": {
+          "components": {
+            "minecraft:custom_data": {
+              "a": 1
+            }
+          },
+          "count": 5,
+          "id": "minecraft:apple"
+        },
+        "block_1": "minecraft:oak_stairs",
+        "text_score_selector": "42",
+        "text_from_name": {
+          "color": "red",
+          "text": "Bob"
+        },
+        "tr_rotation": {
+          "left_rotation": [
+            0,
+            0.7071068286895752,
+            0,
+            0.7071068286895752
+          ],
+          "translation": [
+            0,
+            1.5,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "item_component": {
+          "components": {
+            "minecraft:custom_data": {
+              "a": 1,
+              "b": 2,
+              "c": "3"
+            }
+          },
+          "count": 5,
+          "id": "minecraft:apple"
+        },
+        "interp_double": 12,
+        "store_double_0_3": 2,
+        "item_set_same": {
+          "count": 1,
+          "id": "minecraft:stick"
+        },
+        "text_path_merge": {
+          "color": "blue",
+          "text": "B",
+          "bold": 1,
+          "italic": 1
+        },
+        "mixed_opacity": 10,
+        "text_selector_unnamed": {
+          "insertion": "0000037a-0000-0000-0000-000000000003",
+          "hover_event": {
+            "name": {
+              "translate": "entity.minecraft.armor_stand"
+            },
+            "action": "show_entity",
+            "id": "minecraft:armor_stand",
+            "uuid": [
+              890,
+              0,
+              0,
+              3
+            ]
+          },
+          "translate": "entity.minecraft.armor_stand"
+        },
+        "text_list": {
+          "color": "red",
+          "extra": [
+            "b",
+            {
+              "text": "c",
+              "bold": 1
+            }
+          ],
+          "text": "a"
+        },
+        "tr_scale_int": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            2,
+            3
+          ]
+        },
+        "text_store_string": "lai",
+        "teleport_neg": 0,
+        "store_q4": {
+          "left_rotation": [
+            0.7071068286895752,
+            0.7071068286895752,
+            0,
+            0
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "tr_removed_part": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "store_q3": {
+          "left_rotation": [
+            -0.11514003574848175,
+            0.9403102993965149,
+            0.04797501489520073,
+            -0.3166351020336151
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "removed_absent": 1,
+        "store_q5": {
+          "left_rotation": [
+            0.9659258127212524,
+            0.258819043636322,
+            0,
+            0
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "text_plain_compound": "Hello",
+        "text_selector_nearest": {
+          "color": "red",
+          "insertion": "0000037a-0000-0000-0000-000000000002",
+          "text": "Bob",
+          "hover_event": {
+            "name": {
+              "color": "red",
+              "text": "Bob"
+            },
+            "action": "show_entity",
+            "id": "minecraft:armor_stand",
+            "uuid": [
+              890,
+              0,
+              0,
+              2
+            ]
+          }
+        },
+        "text_bad_child": "a",
+        "item_context": "head",
+        "text_score_list": {
+          "extra": [
+            {
+              "color": "gold",
+              "text": "7"
+            },
+            " pts"
+          ],
+          "text": ""
+        },
+        "tr_scale": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            2,
+            3,
+            0.5
+          ]
+        },
+        "removed_background": 1073741824,
+        "text_invalid": {
+          "color": "green",
+          "translate": "block.minecraft.stone"
+        },
+        "interp_string": 0,
+        "interp_floor": -3,
+        "block_prop": {
+          "id": "minecraft:oak_log",
+          "properties": {
+            "axis": "x"
+          }
+        },
+        "tr_scale_double": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            0.10000000149011612,
+            0.20000000298023224,
+            0.30000001192092896
+          ]
+        },
+        "interp_long": -1294967296,
+        "f09_alignment": "left",
+        "f11_billboard": "center",
+        "f02_line_width": 90,
+        "text_selector_override": {
+          "color": "blue",
+          "extra": [
+            "!"
+          ],
+          "insertion": "0000037a-0000-0000-0000-000000000002",
+          "text": "Bob",
+          "hover_event": {
+            "name": {
+              "color": "red",
+              "text": "Bob"
+            },
+            "action": "show_entity",
+            "id": "minecraft:armor_stand",
+            "uuid": [
+              890,
+              0,
+              0,
+              2
+            ]
+          }
+        },
+        "text_string_sub": "Init",
+        "text_empty_extra": "e",
+        "item_count_0": {
+          "count": 1,
+          "id": "minecraft:diamond"
+        },
+        "tr_scale_same": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            2,
+            3,
+            0.5
+          ]
+        },
+        "tr_axis_angle2": {
+          "left_rotation": [
+            0,
+            0,
+            0.9489845633506775,
+            -0.31532251834869385
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "teleport_same": 3,
+        "f10_alignment": "center",
+        "text_string": "Hello",
+        "store_q_tag": {
+          "left_rotation": [
+            0,
+            0.7071068286895752,
+            0,
+            0.7071068286895752
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "removed_view_range": 1,
+        "item_set_short": {
+          "count": 1,
+          "id": "minecraft:stick"
+        },
+        "store_q0": {
+          "left_rotation": [
+            0.10259784758090973,
+            0.20519569516181946,
+            0.307793527841568,
+            0.9233806133270264
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "text_translate": {
+          "color": "green",
+          "translate": "block.minecraft.stone"
+        },
+        "text_score_kept": "2",
+        "f14_view_range": 0.10000000149011612,
+        "tr_rotation_corpus": {
+          "left_rotation": [
+            -0.27059319615364075,
+            0.6532835364341736,
+            0.27059319615364075,
+            0.6532835364341736
+          ],
+          "translation": [
+            0,
+            1.5,
+            0
+          ],
+          "right_rotation": [
+            0.18257419764995575,
+            0.3651483952999115,
+            0.5477226376533508,
+            0.730296790599823
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "store_q2": {
+          "left_rotation": [
+            0.3826903700828552,
+            0,
+            0,
+            0.9238767623901367
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "text_remove": "reset",
+        "store_q1": {
+          "left_rotation": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "text_score_extra": {
+          "color": "red",
+          "extra": [
+            {
+              "text": "7",
+              "bold": 1
+            },
+            "/",
+            "-3"
+          ],
+          "text": "HP "
+        },
+        "tr_rotation_rounded": {
+          "left_rotation": [
+            0,
+            0.7071068286895752,
+            0,
+            0.7071068286895752
+          ],
+          "translation": [
+            0,
+            1.5,
+            0
+          ],
+          "right_rotation": [
+            0.18257419764995575,
+            0.3651483952999115,
+            0.5477226376533508,
+            0.730296790599823
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "item_from_storage": {
+          "count": 3,
+          "id": "minecraft:apple"
+        },
+        "tr_from_storage": {
+          "left_rotation": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "translation": [
+            0,
+            1.5,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "f08_default_background": 1,
+        "item_model": {
+          "components": {
+            "minecraft:item_model": "minecraft:stone",
+            "minecraft:custom_data": {
+              "a": 1,
+              "b": 2,
+              "c": "3"
+            }
+          },
+          "count": 5,
+          "id": "minecraft:apple"
+        },
+        "text_score_selector_many": {
+          "extra": [
+            "42"
+          ],
+          "text": "y"
+        },
+        "f12_billboard": "fixed",
+        "item_count_m1": {
+          "count": 1,
+          "id": "minecraft:diamond"
+        },
+        "f13_view_range": 2,
+        "block_2": "minecraft:oak_stairs",
+        "tr_axis_angle": {
+          "left_rotation": [
+            0,
+            0.7071067690849304,
+            0,
+            0.7071067690849304
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "block_4": "minecraft:air",
+        "tr_matrix_root": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            3,
+            3,
+            3
+          ]
+        },
+        "block_5": "minecraft:air",
+        "text_empty": "",
+        "f05_shadow": 1,
+        "store_int_2_5": 17,
+        "item_short_key": {
+          "components": {
+            "minecraft:damage": 5,
+            "minecraft:custom_data": {
+              "z": 1
+            }
+          },
+          "count": 1,
+          "id": "minecraft:diamond_sword"
+        },
+        "tr_rotation_unnormalized": {
+          "left_rotation": [
+            0,
+            0.7071067690849304,
+            0,
+            0.7071067690849304
+          ],
+          "translation": [
+            0,
+            1.5,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "text_selector_many": {
+          "extra": [
+            {
+              "color": "red",
+              "insertion": "0000037a-0000-0000-0000-000000000002",
+              "text": "Bob",
+              "hover_event": {
+                "name": {
+                  "color": "red",
+                  "text": "Bob"
+                },
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  2
+                ]
+              }
+            },
+            {
+              "color": "gray",
+              "text": ", "
+            },
+            {
+              "insertion": "0000037a-0000-0000-0000-000000000001",
+              "text": "Alice",
+              "hover_event": {
+                "name": "Alice",
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  1
+                ]
+              }
+            },
+            {
+              "color": "gray",
+              "text": ", "
+            },
+            {
+              "insertion": "0000037a-0000-0000-0000-000000000003",
+              "hover_event": {
+                "name": {
+                  "translate": "entity.minecraft.armor_stand"
+                },
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  3
+                ]
+              },
+              "translate": "entity.minecraft.armor_stand"
+            }
+          ],
+          "text": ""
+        },
+        "text_score": "7",
+        "teleport": 3,
+        "store_tr_element": {
+          "left_rotation": [
+            -0.27059319615364075,
+            0.6532835364341736,
+            0.27059319615364075,
+            0.6532835364341736
+          ],
+          "translation": [
+            9,
+            1.5,
+            0.699999988079071
+          ],
+          "right_rotation": [
+            0.18257419764995575,
+            0.3651483952999115,
+            0.5477226376533508,
+            0.730296790599823
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "teleport_big": 59,
+        "mixed": "mixed",
+        "tr_bad_matrix": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "f03_text_opacity": -128,
+        "tr_q5": {
+          "left_rotation": [
+            0.965925931930542,
+            0.2588190734386444,
+            0,
+            0
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "f18_glow_color_override": 255,
+        "tr_q4": {
+          "left_rotation": [
+            0.7071068286895752,
+            0.7071068286895752,
+            0,
+            0
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "text_extra_append": {
+          "color": "blue",
+          "extra": [
+            "!"
+          ],
+          "text": "B",
+          "bold": 1,
+          "italic": 1
+        },
+        "text_score_missing": {
+          "extra": [
+            "",
+            ""
+          ],
+          "text": "x"
+        },
+        "tr_q3": {
+          "left_rotation": [
+            -0.11514003574848175,
+            0.9403102993965149,
+            0.04797501489520073,
+            -0.3166351020336151
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "tr_q2": {
+          "left_rotation": [
+            0.38269031047821045,
+            0,
+            0,
+            0.9238766431808472
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "f17_shadow_strength": 3,
+        "tr_q1": {
+          "left_rotation": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "item_path_merge": {
+          "components": {
+            "minecraft:custom_data": {
+              "a": 1,
+              "b": 2
+            }
+          },
+          "count": 5,
+          "id": "minecraft:apple"
+        },
+        "tr_q0": {
+          "left_rotation": [
+            0.10259783267974854,
+            0.20519566535949707,
+            0.3077934980392456,
+            0.9233804941177368
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0.9092974066734314,
+            0,
+            0,
+            -0.4161469042301178
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "root_if": "mixed",
+        "text_styled": {
+          "color": "red",
+          "text": "A",
+          "bold": 1
+        },
+        "text_selector_extra": {
+          "extra": [
+            {
+              "insertion": "0000037a-0000-0000-0000-000000000001",
+              "text": "Alice",
+              "hover_event": {
+                "name": "Alice",
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  1
+                ]
+              }
+            }
+          ],
+          "text": "Name: "
+        },
+        "item_cmd_int": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                3
+              ]
+            },
+            "minecraft:item_model": "minecraft:stone",
+            "minecraft:custom_data": {
+              "a": 1,
+              "b": 2,
+              "c": "3"
+            }
+          },
+          "count": 5,
+          "id": "minecraft:apple"
+        },
+        "text_from_storage": {
+          "color": "gold",
+          "text": "From"
+        },
+        "f01_background": 255,
+        "store_int_1": 7,
+        "text_false_style": {
+          "color": "#FF8800",
+          "text": "i",
+          "bold": 0
+        },
+        "text_number": "a\nb",
+        "item_id": {
+          "count": 1,
+          "id": "minecraft:apple"
+        },
+        "text_list_mixed": {
+          "extra": [
+            {
+              "color": "red",
+              "text": "a"
+            },
+            "b"
+          ],
+          "text": ""
+        },
+        "text_selector_colored": {
+          "color": "red",
+          "insertion": "0000037a-0000-0000-0000-000000000002",
+          "text": "Bob",
+          "bold": 1,
+          "hover_event": {
+            "name": {
+              "color": "red",
+              "text": "Bob"
+            },
+            "action": "show_entity",
+            "id": "minecraft:armor_stand",
+            "uuid": [
+              890,
+              0,
+              0,
+              2
+            ]
+          }
+        },
+        "store_success_tp": 5,
+        "tr_matrix_storage": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            1,
+            2,
+            3
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            2,
+            2,
+            2
+          ]
+        },
+        "text_summon_invalid": "",
+        "tr_matrix": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            1,
+            2,
+            3
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            2,
+            2,
+            2
+          ]
+        },
+        "text_bad_selector": {
+          "color": "red",
+          "insertion": "0000037a-0000-0000-0000-000000000002",
+          "text": "Bob",
+          "hover_event": {
+            "name": {
+              "color": "red",
+              "text": "Bob"
+            },
+            "action": "show_entity",
+            "id": "minecraft:armor_stand",
+            "uuid": [
+              890,
+              0,
+              0,
+              2
+            ]
+          }
+        },
+        "text_score_selector_none": {
+          "extra": [
+            ""
+          ],
+          "text": "x"
+        },
+        "text_selector": {
+          "insertion": "0000037a-0000-0000-0000-000000000001",
+          "text": "Alice",
+          "hover_event": {
+            "name": "Alice",
+            "action": "show_entity",
+            "id": "minecraft:armor_stand",
+            "uuid": [
+              890,
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        "item_from_display": {
+          "components": {
+            "minecraft:custom_data": {
+              "probe": 7
+            }
+          },
+          "count": 1,
+          "id": "minecraft:diamond_sword"
+        },
+        "item_if": {
+          "components": {
+            "minecraft:custom_data": {
+              "probe": 7
+            }
+          },
+          "count": 1,
+          "id": "minecraft:diamond_sword"
+        },
+        "text_selector_none": {
+          "extra": [
+            ""
+          ],
+          "text": "n"
+        },
+        "text_summon_selector": {
+          "extra": [
+            {
+              "insertion": "0000037a-0000-0000-0000-000000000001",
+              "text": "Alice",
+              "hover_event": {
+                "name": "Alice",
+                "action": "show_entity",
+                "id": "minecraft:armor_stand",
+                "uuid": [
+                  890,
+                  0,
+                  0,
+                  1
+                ]
+              }
+            }
+          ],
+          "text": "Hi "
+        },
+        "text_summon_score": {
+          "color": "aqua",
+          "text": "7"
+        },
+        "interp_set": 20,
+        "text_merge_same": {
+          "color": "red",
+          "text": "B",
+          "bold": 1
+        },
+        "store_tr_negative": {
+          "left_rotation": [
+            -0.27059319615364075,
+            0.6532835364341736,
+            0.27059319615364075,
+            0.6532835364341736
+          ],
+          "translation": [
+            9,
+            1.5,
+            0.699999988079071
+          ],
+          "right_rotation": [
+            0.18257419764995575,
+            0.3651483952999115,
+            0.5477226376533508,
+            0.730296790599823
+          ],
+          "scale": [
+            1.5,
+            -3,
+            1.5
+          ]
+        },
+        "store_start": 2,
+        "tr_full": {
+          "left_rotation": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "translation": [
+            1,
+            2,
+            3
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "f06_shadow": 1,
+        "store_byte_1": 7,
+        "f22_background": -1294967296,
+        "interp_same": 20,
+        "tr_removed": {
+          "left_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "right_rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    }
+  }
+}

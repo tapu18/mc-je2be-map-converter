@@ -1,3 +1,4 @@
+import { isDisplayField } from "../features/entity/display-schema.ts";
 import { countItems, itemConditionRejection } from "../features/item/command.ts";
 import { blockStepRejection } from "../features/block_nbt/capability.ts";
 import { editContainer, readBlockRoot } from "../features/block_nbt/registration.ts";
@@ -342,7 +343,7 @@ export function entityStorePathRejection(step: ExecuteStep): string | undefined 
   if (path?.kind !== "nbtPath") return;
   const first = path.path[0];
   const reason = unsupportedEntityWrite(path.path) ?? (first?.kind !== "key" || (
-    !["Pos", "Rotation", "Motion"].includes(first.key) || path.path.length === 1
+    !isDisplayField(first.key) && (!["Pos", "Rotation", "Motion"].includes(first.key) || path.path.length === 1)
   ) ? "numeric stores need a vector component path" : undefined);
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
@@ -372,7 +373,7 @@ const stores = new Map<string, Compile>([
       return [{...branch, stores: [...branch.stores, apply]}];
     };
   }],
-  ["entity", (step, host) => {
+  ["entity", (step, host, textFormat) => {
     if (!host?.writeEntityTransform) return;
     const target = entityTarget(step.nodes[2]?.value);
     const store = numericStore(step);
@@ -385,7 +386,7 @@ const stores = new Map<string, Compile>([
       const apply: Store = outcome => {
         // The command can have moved, rotated, or removed the target since the store was registered.
         const entity = host.entities().find(candidate => candidate.id === id);
-        if (entity) reportStoreFailure(host, writeVirtualEntity(host, entity, [{path: store.path, value: store.value(outcome)}]));
+        if (entity) reportStoreFailure(host, writeVirtualEntity(host, entity, [{path: store.path, value: store.value(outcome)}], false, textFormat));
       };
       return [{...branch, stores: [...branch.stores, apply]}];
     };

@@ -57,7 +57,6 @@ describe("macroLineRejection (#808)", () => {
     ["$execute as @e[nbt={data:{id:$(id)}}] run say a", "selectorNbt", "nbt= cannot read data"],
     ["$execute as @e[tag=$(t),predicate=#demo:p] run say a", "selectorArgument", "predicate=#demo:p"],
     ["$execute if data entity $(who) Brain run say a", "entityCondition", "Brain"],
-    ["$data merge entity $(who) {start_interpolation:0,text:'$(t)'}", "entityNbt", "start_interpolation"],
     ["$data merge entity @s {Glowing:$(v)}", "entityNbt", "Glowing"],
     ["$data modify entity @s Brain.$(key) set value 1", "entityNbt", "unsupported entity NBT"],
     ["$return run data modify entity @s HandItems[$(i)] set value {}", "entityNbt", "HandItems"],
@@ -75,7 +74,7 @@ describe("macroLineRejection (#808)", () => {
     "$data modify storage demo:a k set value $(v)", "$data modify storage demo:a $(path).x set value 1",
     "$data modify entity @s $(path) set value 1", "$data modify entity @s Pos[$(i)] set value 1d", "$data modify entity @s equipment.$(slot) set value {}",
     "$data remove entity @s $(path)", "$data get entity @s $(path)",
-    "$data merge entity @s $(nbt)", "$data merge entity @s {$(key):1b}", "$data merge entity @s {Fire:$(v)}",
+    "$data merge entity @s $(nbt)", "$data merge entity @s {$(key):1b}", "$data merge entity @s {Fire:$(v)}", "$data merge entity $(who) {start_interpolation:0,text:'$(t)'}",
     "$summon pig ~ ~ ~ $(nbt)", "$summon pig ~ ~ ~ {Tags:$(tags),Rotation:[$(yaw)f,0f]}", "$summon block_display ~ ~ ~ {transformation:$(m)}",
   ])("stays silent when some value runs: %s", source => {
     expect(reject(source)).toBeUndefined();

@@ -300,7 +300,10 @@
 | `data modify entity <target> <targetPath> set from (block\|storage) <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set from entity <source>` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set from entity <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
-| `data modify entity <target> <targetPath> set string (block\|entity\|storage) <source> …` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set string (block\|storage) <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set string (block\|storage) <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set string entity <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set string entity <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set value <value>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) compute …` | × | compute（数値プロバイダー）に未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) from block <source>` | × | このブロック NBT に未対応 |
@@ -310,7 +313,8 @@
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) from storage <source> …` | ○ | ランタイム |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string block <source>` | × | このブロック NBT に未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string block <source> <sourcePath> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
-| `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string entity <source> …` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string entity <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string entity <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string storage <source> …` | ○ | ランタイム |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) value <value>` | ○ | ランタイム |
 | `data modify storage <target> <targetPath> insert <index> compute …` | × | compute（数値プロバイダー）に未対応 |
@@ -321,7 +325,8 @@
 | `data modify storage <target> <targetPath> insert <index> from storage <source> …` | ○ | ランタイム |
 | `data modify storage <target> <targetPath> insert <index> string block <source>` | × | このブロック NBT に未対応 |
 | `data modify storage <target> <targetPath> insert <index> string block <source> <sourcePath> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
-| `data modify storage <target> <targetPath> insert <index> string entity <source> …` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify storage <target> <targetPath> insert <index> string entity <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify storage <target> <targetPath> insert <index> string entity <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> insert <index> string storage <source> …` | ○ | ランタイム |
 | `data modify storage <target> <targetPath> insert <index> value <value>` | ○ | ランタイム |
 | `data remove block <target> <path>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |

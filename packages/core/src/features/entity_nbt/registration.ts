@@ -3,14 +3,16 @@ import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import { entityTarget, selectRuntimeEntities, type ExecutionContext, type RuntimeEntity } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
-import { dataGetResult, executeStorageCommand } from "../storage/runtime.ts";
+import { dataGetResult, editNbt, executeStorageCommand, modificationValues, type SourceReader } from "../storage/runtime.ts";
+import { displayTextSource } from "../text/resolve.ts";
+import { mergeNbt } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { blockPosition } from "../../runtime/world.ts";
-import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
-import { assessEntityNbt, entityNbtForm } from "./capability.ts";
-import { matchVirtualEntityPath, writeVirtualEntity } from "./virtual.ts";
+import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
+import { assessEntityNbt, entityNbtForm, entityNbtProblem, rootMergeRejection } from "./capability.ts";
+import { matchVirtualEntityPath, writeVirtualEntity, type EntityWrite } from "./virtual.ts";
 
-const fail = (error: string): ExecutionResult => ({success: false, error});
+const fail = (error: string): Extract<ExecutionResult, {success: false}> => ({success: false, error});
 
 type Selection = {entity: RuntimeEntity} | Extract<ExecutionResult, {success: false}>;
 
@@ -22,35 +24,51 @@ function selectOne(state: RuntimeState, context: ExecutionContext, node: ParsedN
   return {entity: entities[0]!};
 }
 
-function executeWrite(state: RuntimeState, ir: CommandIR, context: ExecutionContext, entity: RuntimeEntity, write: "set" | "merge" | "remove"): ExecutionResult {
+/** Read the source of `data modify ... from|string entity|block`. */
+function sourceReader(state: RuntimeState, ir: CommandIR, context: ExecutionContext): SourceReader {
+  return (kind, node, path) => {
+    if (kind === "entity") {
+      const from = selectOne(state, context, node);
+      if ("success" in from) return from;
+      const matches = matchVirtualEntityPath(state.host, from.entity, path ?? [], irTextFormat(ir));
+      return matches.ok ? matches.values : fail(matches.error);
+    }
+    const root = kind === "block" ? state.host?.readBlockNbt?.(context.dimension, blockPosition(node, ir.source, context, state.host)) : undefined;
+    if (!root) return fail("unsupported block NBT source: no block entity data exposed by the host");
+    return getNbtPath(root, path ?? []);
+  };
+}
+
+function executeWrite(state: RuntimeState, ir: CommandIR, context: ExecutionContext, entity: RuntimeEntity, write: "modify" | "merge" | "remove"): ExecutionResult {
   const nodes = ir.command!.nodes;
   const textFormat = irTextFormat(ir);
   const target = nodes[3]!.value!;
-  if (write === "merge" && target.kind === "nbt" && target.value.type === "compound") {
-    return writeVirtualEntity(state.host, entity, [...target.value.value].map(([key, value]) => ({path: [{kind: "key", key}], value})), true, textFormat);
-  }
+  const apply = (writes: readonly EntityWrite[], merge = false) => writeVirtualEntity(state.host, entity, writes, merge, textFormat, () => displayTextSource(state, entity.id));
+  const mergeRoot = (value: NbtCompound) => apply([...value.value].map(([key, value]) => ({path: [{kind: "key", key}], value})), true);
+  if (write === "merge" && target.kind === "nbt" && target.value.type === "compound") return mergeRoot(target.value);
   if (target.kind !== "nbtPath") return fail("missing target path");
-  if (write === "remove") return writeVirtualEntity(state.host, entity, [{path: target.path}], false, textFormat);
-  const [, , , , , operation, sourceKind, source, sourcePath] = nodes;
-  const assign = (value: NbtTag) => writeVirtualEntity(state.host, entity, [{path: target.path, value}], false, textFormat);
-  if (operation?.name === "value" && sourceKind?.value?.kind === "nbt") return assign(sourceKind.value.value);
-  const path = sourcePath?.value?.kind === "nbtPath" ? sourcePath.value.path : [];
-  if (sourceKind?.name === "entity" && source) {
-    const from = selectOne(state, context, source);
-    if ("success" in from) return from;
-    const value = matchVirtualEntityPath(state.host, from.entity, path, textFormat);
-    if (!value.ok) return fail(value.error);
-    const last = value.values.at(-1);
-    return last ? assign(last) : fail("source path missing");
+  if (write === "remove") return apply([{path: target.path}]);
+  const values = modificationValues(nodes, state.storage, sourceReader(state, ir, context));
+  if (!Array.isArray(values)) return values;
+  const last = values.at(-1);
+  if (!last) return fail("source path missing");
+  if (nodes[4]!.name === "set") return apply([{path: target.path, value: last}]);
+  if (target.path[0]?.kind !== "filter") {
+    return apply([{path: target.path, value: last, edit: root => {
+      const result = editNbt(nodes, () => root, values, {mixed: true});
+      return result.success ? result.result : result.error === "nothing changed" ? 0 : result.error;
+    }}]);
   }
-  let root: NbtCompound | undefined;
-  if (sourceKind?.name === "storage" && source?.value?.kind === "resource") root = state.storage.get(source.value.id);
-  if (sourceKind?.name === "block" && source?.value?.kind === "coordinates") {
-    root = state.host?.readBlockNbt?.(context.dimension, blockPosition(source, ir.source, context, state.host));
-    if (!root) return fail("unsupported block NBT source: no block entity data exposed by the host");
+  const matches = matchVirtualEntityPath(state.host, entity, target.path, textFormat);
+  if (!matches.ok) return fail(matches.error);
+  if (!matches.values.length) return fail("nothing changed");
+  const merged = nbt.compound({});
+  for (const value of values) {
+    if (value.type !== "compound") return fail("merge values must be compounds");
+    mergeNbt(merged, value);
   }
-  const value = root && getNbtPath(root, path).at(-1);
-  return value ? assign(value) : fail("source path missing");
+  const reason = rootMergeRejection(merged);
+  return reason ? fail(`unsupported entity NBT: ${reason}`) : mergeRoot(merged);
 }
 
 /** Entity data commands and copies from an entity through the virtual NBT layer. */
@@ -78,6 +96,6 @@ export const entityNbtRuntime = {
 
 /** The reasoned rejection for an entity NBT command the runtime cannot evaluate, instead of delegating it. */
 export function entityNbtRejection(ir: CommandIR): string | undefined {
-  const form = entityNbtForm(ir);
-  return form?.status === "unsupported" ? `unsupported entity NBT: ${form.reason}` : undefined;
+  const problem = entityNbtProblem(ir);
+  return problem && `unsupported entity NBT: ${problem}`;
 }

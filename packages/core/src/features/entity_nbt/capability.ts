@@ -1,9 +1,12 @@
-import { isDisplayType } from "../entity/display-schema.ts";
+import { irTextFormat } from "../../command/ir-codec.ts";
+import { displayValueRejection } from "../entity/display.ts";
+import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
+import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget } from "../../runtime/context.ts";
-import { itemPathKey, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
+import { itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
 import { legacyEquipmentSlots } from "./equipment.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
@@ -11,11 +14,22 @@ export interface EntityNbtRead { kind: "get" | "storage"; target: ParsedNode; pa
 
 export type EntityNbtForm =
   | {status: "runtime"; read: EntityNbtRead}
-  | {status: "runtime"; write: "set" | "merge" | "remove"; target: ParsedNode}
+  /** `modify` names the operation in the command; `merge` is `data merge entity`. */
+  | {status: "runtime"; write: "modify" | "merge" | "remove"; target: ParsedNode}
   | {status: "unsupported"; reason: string};
 
 const modifications = ["set", "merge", "insert", "prepend", "append"];
 const text = (ir: CommandIR, node?: ParsedNode) => node ? ir.source.slice(node.start, node.end) : "";
+
+/** Why a compound cannot be merged into an entity's root. */
+export function rootMergeRejection(value: NbtCompound): string | undefined {
+  const keys = [...value.value.keys()];
+  if (keys.length > 1 && keys.some(key => itemPathKey([{kind: "key", key}]))) return "mixed-field item merges cannot be applied atomically";
+  for (const key of keys) {
+    const reason = unsupportedEntityWrite([{kind: "key", key}]);
+    if (reason) return reason.startsWith(`${key}:`) ? reason : `${key}: ${reason}`;
+  }
+}
 
 /** Classify `data` commands that touch entity NBT; undefined when no entity is involved. */
 export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
@@ -36,39 +50,47 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
     const target = nodes[2];
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
     if (op === "merge" && nodes[3]?.value?.kind === "nbt" && nodes[3].value.value.type === "compound") {
-      if (nodes[3].value.value.value.size > 1 && [...nodes[3].value.value.value.keys()].some(key => itemPathKey([{kind: "key", key}]))) {
-        return unsupported("mixed-field item merges cannot be applied atomically");
-      }
-      for (const key of nodes[3].value.value.value.keys()) {
-        const reason = unsupportedEntityWrite([{kind: "key", key}]);
-        if (reason) return unsupported(reason.startsWith(`${key}:`) ? reason : `${key}: ${reason}`);
-      }
-      return {status: "runtime", write: "merge", target};
+      const reason = rootMergeRejection(nodes[3].value.value);
+      return reason ? unsupported(reason) : {status: "runtime", write: "merge", target};
     }
     if (op === "remove" && nodes[3]?.value?.kind === "nbtPath") {
       const reason = unsupportedItemTarget(nodes[3].value.path, target.value) ?? unsupportedEntityWrite(nodes[3].value.path, true);
       return reason ? unsupported(reason) : {status: "runtime", write: "remove", target};
     }
-    if (op === "modify" && nodes[4]?.name === "set" && nodes[3]?.value?.kind === "nbtPath") {
-      const reason = unsupportedItemTarget(nodes[3].value.path, target.value) ?? unsupportedEntityWrite(nodes[3].value.path);
-      if (reason) return unsupported(reason);
-      if (nodes[5]?.name === "value") return {status: "runtime", write: "set", target};
-      if (nodes[5]?.name === "from") {
-        if (nodes[6]?.name === "entity") {
-          const source = readable("storage", nodes[7], nodes[8]);
-          if (source.status === "unsupported") return source;
-        } else {
-          if (!["storage", "block"].includes(nodes[6]?.name ?? "")) return unsupported("unsupported entity NBT source");
-          if (!nodes[8]) return unsupported("a compound source requires a path selecting the supported entity value");
+    const operation = nodes[4]?.name ?? "";
+    if (op === "modify" && modifications.includes(operation) && nodes[3]?.value?.kind === "nbtPath" && (operation !== "insert" || nodes[5]?.value?.kind === "number")) {
+      const path = nodes[3].value.path, first = path[0];
+      const literal = nodes.find(node => node.value?.kind === "nbt")?.value;
+      const root = first?.kind === "filter" && first.compound && path.length === 1;
+      if (root) {
+        // `data modify entity @s {…} merge value {…}` merges into the root when the filter matches.
+        if (operation !== "merge") return unsupported(`data modify ... ${operation} cannot replace an entity's whole NBT`);
+        const reason = unsupportedEntityCondition(path)
+          ?? (literal?.kind === "nbt" && literal.value.type === "compound" ? rootMergeRejection(literal.value) : undefined);
+        if (reason) return unsupported(reason);
+      } else {
+        const reason = unsupportedItemTarget(path, target.value) ?? unsupportedEntityWrite(path);
+        if (reason) return unsupported(reason);
+      }
+      if (root || operation === "set" || first?.kind === "key" && isDisplayField(first.key)) {
+        const source = nodes[operation === "insert" ? 6 : 5]?.name, at = operation === "insert" ? 7 : 6;
+        if (source === "value" && literal) return {status: "runtime", write: "modify", target};
+        if (source === "from" || source === "string") {
+          if (nodes[at]?.name === "entity") {
+            const read = readable("storage", nodes[at + 1], nodes[at + 2]);
+            if (read.status === "unsupported") return read;
+          } else {
+            if (!["storage", "block"].includes(nodes[at]?.name ?? "")) return unsupported("unsupported entity NBT source");
+            if (nodes[at + 2]?.value?.kind !== "nbtPath") return unsupported("a compound source requires a path selecting the supported entity value");
+          }
+          return {status: "runtime", write: "modify", target};
         }
-        return {status: "runtime", write: "set", target};
       }
     }
     return unsupported(`writing entity NBT (data ${op} entity) is not supported for this operation or source`);
   }
   const source = nodes.findIndex((node, index) => (node.name === "from" || node.name === "string") && nodes[index + 1]?.name === "entity");
   if (source < 0) return;
-  if (nodes[source]!.name === "string") return unsupported("data modify ... string entity is not supported");
   if (op !== "modify" || nodes[1]?.name !== "storage") return unsupported(`copying entity NBT into data ${op} ${nodes[1]?.name ?? ""} is not supported`);
   const operation = nodes[4]?.name ?? "";
   if (!modifications.includes(operation) || nodes[3]?.value?.kind !== "nbtPath" || nodes[2]?.value?.kind !== "resource"
@@ -76,11 +98,34 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   return readable("storage", nodes[source + 2], nodes[source + 3]);
 }
 
+/** A value written in the command that no display can hold. Macro lines have stand-ins there, so they fail when they run. */
+function literalRejection(ir: CommandIR): string | undefined {
+  const form = entityNbtForm(ir);
+  if (ir.macro || form?.status !== "runtime" || !("write" in form) || form.write === "remove") return;
+  const {nodes} = ir.command!, value = nodes.find(node => node.value?.kind === "nbt")?.value;
+  if (value?.kind !== "nbt") return;
+  const path = form.write === "modify" && nodes[3]?.value?.kind === "nbtPath" ? nodes[3].value.path : [];
+  const key = path[0]?.kind === "key" ? path[0].key : undefined;
+  const entries: [string, NbtTag][] = key === undefined ? value.value.type === "compound" ? [...value.value.value] : []
+    : path.length === 1 && nodes[4]?.name === "set" ? [[key, value.value]] : [];
+  for (const [name, tag] of entries) {
+    const reason = isDisplayField(name) && displayValueRejection(name, tag, irTextFormat(ir));
+    if (reason) return reason;
+  }
+}
+
+/** Why the runtime cannot evaluate a line's entity NBT, including the values written in it. */
+export function entityNbtProblem(ir: CommandIR): string | undefined {
+  const form = entityNbtForm(ir);
+  return form?.status === "unsupported" ? form.reason : literalRejection(ir);
+}
+
 export function assessEntityNbt(input: CapabilityInput): CapabilityResult {
   if (input.status === "invalid") return invalidCapability(input);
   const form = entityNbtForm(input.ir);
-  if (form?.status === "runtime") return {status: "runtime", reason: "virtual entity NBT", warnings: [], requiredContext: []};
-  return {status: "unsupported", reason: form?.reason ?? "not an entity NBT command", warnings: [], requiredContext: []};
+  const problem = entityNbtProblem(input.ir);
+  if (form?.status === "runtime" && !problem) return {status: "runtime", reason: "virtual entity NBT", warnings: [], requiredContext: []};
+  return {status: "unsupported", reason: problem ?? "not an entity NBT command", warnings: [], requiredContext: []};
 }
 
 /** Equipment reads can use native slot probes, which need the same writable phase as NBT writes. */

@@ -2,7 +2,7 @@ import { bedrockEffect, javaEntityType, type Block, type ExecutionHost, type Nbt
 import { world, type Entity } from "@minecraft/server";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
-import { spawnDisplay } from "./display.ts";
+import { readDisplay, spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, javaUuid, readEntityField } from "./entity-nbt.ts";
 import { attempt } from "./host-result.ts";
@@ -221,6 +221,13 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const result = attempt(() => {
         const entity = world.getEntity(id);
         return entity?.isValid ? readEntityField(entity, key) : undefined;
+      });
+      return result.ok ? result.value : undefined;
+    },
+    readDisplayNbt: id => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        return entity?.isValid ? readDisplay(entity) : undefined;
       });
       return result.ok ? result.value : undefined;
     },

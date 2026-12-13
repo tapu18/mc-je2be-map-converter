@@ -62,4 +62,6 @@ export { displayTypes, displayFields, isDisplayType, isDisplayField, legacyDispl
 export { bedrockEntityType, javaEntityType } from "./command/bedrock-command-ids.ts";
 export { UNSUMMONABLE } from "./features/entity/rewrite.ts";
 export { displayModel, displayModelProperty, modelDisplayKinds, type DisplayModel } from "./features/entity/display-model.ts";
+export { legacyDisplayItem } from "./command/normalize-1-20-5.ts";
+export { legacyDisplayModelData } from "./command/normalize-1-21-4.ts";
 export { prepareDisplay, displayWarnings, displaySummonInput } from "./features/entity/display.ts";

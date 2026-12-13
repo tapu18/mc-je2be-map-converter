@@ -19,6 +19,8 @@ it("retains display identity and typed NBT across restart and reconstructs stabl
       ['block', 'summon block_display 16 -50 8 {Tags:["block"],block_state:{id:"minecraft:oak_log",properties:{axis:"x"}}}'],
       ['duplicate', 'summon text_display 8 -50 8 {UUID:[I;461,2,3,4]}'],
       ['invalid', 'summon text_display 8 -50 8 {Tags:[""],text:"invalid"}'],
+      ['write', 'data merge entity @e[type=text_display,limit=1] {text:{text:"Changed",color:"red"},background:-16776961,see_through:0b,transformation:{translation:[4f,5f,6f],scale:[3f,3f,3f]}}'],
+      ['default', 'data modify entity @e[type=text_display,limit=1] default_background set value 1b'],
       ['kill', 'kill @e[type=text_display]'],
     ].map(([id, source]) => {
       const parsed = parser.parse(source!);
@@ -38,7 +40,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     else if (req.op === "snapshot") result = world.getDimension("overworld").getEntities().filter(e => /^je2be:(text|item|block)_display$/.test(e.typeId)).map(e => ({
       id:e.id, type:e.typeId, uuid:e.getDynamicProperty("je2be:java_uuid"),nbt:e.getDynamicProperty("je2be:display_nbt")
     })).sort((a,b) => a.type.localeCompare(b.type));
-    else if (req.op === "shapes") result = world.primitiveShapesManager.getShapes().map(s => ({text:s.text,attached:s.attachedTo?.id,background:s.backgroundColorOverride,scale:s.scale,depth:s.depthTest,range:s.maximumRenderDistance}));
+    else if (req.op === "shapes") result = world.primitiveShapesManager.getShapes().map(s => ({text:s.text,location:s.location,attached:s.attachedTo?.id,background:s.backgroundColorOverride,scale:s.scale,depth:s.depthTest,range:s.maximumRenderDistance}));
     console.warn("JE2BE_PROBE " + JSON.stringify({id:req.id,ok:true,result}));
   } catch(error) { console.warn("JE2BE_PROBE " + JSON.stringify({id:req.id,ok:false,error:String(error)})); }
 });`);
@@ -62,10 +64,19 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     expect(shapes).toHaveLength(1);
     expect(shapes[0]).toMatchObject({scale:2,depth:false,range:128,background:{red:0,green:1,blue:0}});
     expect(shapes[0].background.alpha).toBeCloseTo(64 / 255, 6);
+    // Writes change the same shape instead of adding another (#890).
+    expect(await probe(bds,"run",{command:"write"})).toMatchObject({success:true});
+    const changed = await probe<any[]>(bds,"shapes");
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toMatchObject({location:{x:4,y:5,z:6},attached:shapes[0].attached,scale:3,depth:true,background:{red:0,green:0,blue:1,alpha:1}});
+    expect(JSON.stringify(changed[0].text)).toContain("Changed");
+    expect(await probe(bds,"run",{command:"default"})).toMatchObject({success:true});
+    expect((await probe<any[]>(bds,"shapes"))[0].background).toBeUndefined();
+    const written = {snapshot: await probe(bds,"snapshot"), shapes: await probe(bds,"shapes")};
     bds = await bds.restart();
 
-    await expect.poll(() => probe(bds!,"snapshot"), {timeout:30_000}).toEqual(snapshot);
-    await expect.poll(() => probe(bds!,"shapes"), {timeout:30_000}).toEqual(shapes);
+    await expect.poll(() => probe(bds!,"snapshot"), {timeout:30_000}).toEqual(written.snapshot);
+    await expect.poll(() => probe(bds!,"shapes"), {timeout:30_000}).toEqual(written.shapes);
     expect(await probe(bds,"run",{command:"kill"})).toEqual({success:true,result:1});
     await expect.poll(() => probe(bds!,"shapes"), {timeout:30_000}).toEqual([]);
   } finally { await bds?.stop(); rmSync(dir,{recursive:true,force:true}); }
