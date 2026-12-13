@@ -34,7 +34,8 @@
         "scenarios/convert/gimmick-vault.java.json",
         "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
         "2026-12-05: #468 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 11 件が一致、#code（lamp）が既知差分",
-        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。スコア 12 件中 11 件が一致、#code（lamp）だけが既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-12-13 に再確認）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -63,7 +64,8 @@
         "scenarios/convert/gimmick-vault.java.json",
         "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
         "2026-12-05: #468 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 11 件が一致、#code（lamp）が既知差分",
-        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。スコア 12 件中 11 件が一致、#code（lamp）だけが既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-12-13 に再確認）"
       ],
       "knownDiffs": [
         "scores.lamp.#code: BE ではチェーンの 2 個目以降を無効化するので比較器が点灯しない（design.md 5.5）"
@@ -112,7 +114,8 @@
         "scenarios/convert/gimmick-vault.java.json",
         "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）・末尾の data storage・block 条件の store（#467）",
         "2026-12-05: #468 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 11 件が一致、#code（lamp）が既知差分",
-        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。スコア 12 件中 11 件が一致、#code（lamp）だけが既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-12-13 に再確認）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -145,7 +148,8 @@
         "scenarios/convert/gimmick-vault.java.json",
         "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）・return のない関数の結果（#468）",
         "2026-12-05: #468 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 11 件が一致、#code（lamp）が既知差分",
-        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。スコア 12 件中 11 件が一致、#code（lamp）だけが既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-12-13 に再確認）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -175,7 +179,8 @@
         "scenarios/convert/gimmick-vault.java.json",
         "docs/findings.md: コマンドブロックからランタイムを起動する仕掛けの照合（#375）",
         "2026-12-05: #468 の後、同シナリオの Java・BE テストを3回連続成功。スコア 12 件中 11 件が一致、#code（lamp）が既知差分",
-        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-11-29）"
+        "2026-12-13（#104、コミット 70ed81e）: 同シナリオの Java・BE テストを3回連続成功（再試行なし）。スコア 12 件中 11 件が一致、#code（lamp）だけが既知差分",
+        "packages/bridge/src/playtest.servers.test.ts: convert/gimmick-vault（CLI で .mcworld に変換し、ボタンで同じ結果。2026-12-13 に再確認）"
       ],
       "knownDiffs": [],
       "incomparable": [],
@@ -184,7 +189,7 @@
         {
           "id": "hazard-shared-state-6-58-6",
           "location": "変換レポート commands.hazards（runtime_native_state、6 -58 6 と 18 -58 2、score vault）",
-          "message": "ランタイムに回したチェーンと BE コマンドのまま残したチェーンが同じ状態を読み書きする。同じ tick に動くと、ランタイムの書き込みは次の tick の先頭まで BE に反映されず、読む順序が Java と変わり得る"
+          "message": "実行フェーズ（BE コマンド・即時ランタイム・tick の最後のランタイム）が異なるチェーンが同じ状態を読み書きする。同じ tick に動くと、実行時期や BE への書き込みの反映時期の違いにより、読む順序が Java と変わり得る"
         }
       ],
       "failures": []

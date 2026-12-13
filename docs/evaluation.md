@@ -60,7 +60,9 @@ JE 26.3 → Chunker 1.21.0 → BDS 1.26.63.1で同シナリオのJava・BEテス
 `evaluations/gimmick-door.observed.json` は自作の `scenarios/datapack/gimmick-door.json`（#361）に対応する。
 配布マップの関数の上位の型だけで作った扉の仕掛けを、初期化・委譲先のない行の後続・タイマーで開く・予約で閉じる・
 繰り返しの予約の5ギミックに分けた。JE 26.3 → BDS 1.26.66.1 のランタイムで3回連続同じ結果（2026-11-28）。
-繰り返しの予約は、同じ tick の `schedule` と `tick` 関数の順序が Java と逆なため不成立（#440）で、変換レポートは事前に警告していない。
+当初、繰り返しの予約は、同じ tick の `schedule` と `tick` 関数の順序が Java と逆なため不成立で、変換レポートは事前に警告していなかった（自動成立率 4/5、警告捕捉率 0/1）。
+#440 で順序を Java に合わせた後、5ギミックとも knownDiffs なしで成立した（2026-12-13、3回連続）。
+委譲先のない行は、当初の `advancement revoke` をランタイムが扱うようになった（#412）ため、`bossbar` に替えた（#104）。変換レポートの `DP_NATIVE_UNSUPPORTED` が2行とも事前に警告する。
 
 `evaluations/gimmick-quest.observed.json` は自作の `scenarios/datapack/gimmick-quest.json`（#374）に対応する。
 マクロの上位の型で作った依頼板の仕掛けを、直接指定の引数・storage からの判定・穴を埋めた報酬・エンティティからの引数の4ギミックに分けた。
@@ -74,6 +76,10 @@ JE 26.3 → Chunker 1.21.0 → BDS 1.26.66.1 で3回連続同じ結果（2026-11
 #467 で末尾の `data storage` 条件の store を Java に合わせた後、tick 関数の開扉が成立し、自動成立率 3/5、警告捕捉率 1/2（2026-12-05、3回連続）。
 #468 で `return` のない関数の結果を Java に合わせた（store を書かず、条件付きブロックに失敗を伝える）後、リピートの受け取りも成立し、自動成立率 4/5、警告捕捉率 1/1（2026-12-05、3回連続）。
 BE コマンドのままのリピートには `runtime_native_state` の警告が出たが、結果は Java と一致した。
+
+M2 の検証用マップ3本（door・quest・vault）の締めの照合（#104、2026-12-13、3回連続）では、14ギミック中13が人手なしで成立した。
+残る不成立は vault の比較器の1件だけで、`CHAIN_SUCCESS_READ` が事前に警告する（警告捕捉率 1/1）。手修正が要ったものはない。
+サーバー内の照合なので clearConfirmed は false のまま。実クライアントでの確認は #421 で行う。
 
 `evaluations/representative-map.observed.json` は段階1の代表マップ（[representative-map.md](representative-map.md)、#402〜#410）に対応する（#420）。
 仕様のギミック表の14行を1ギミックずつ記録した。全7区画を1ワールドで変換し BDS で順に進める `full.servers.test.ts` が、JE 26.3 → BDS 1.26.66.1 で
