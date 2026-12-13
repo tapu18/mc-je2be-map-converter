@@ -34,11 +34,20 @@ export function writeInteractionFields(entity: Entity, update: NonNullable<Entit
   entity.setDynamicProperty(property, encoded);
 }
 
+/** Summon an interaction, whose Java UUID must be unused in every dimension. */
 export function spawnInteraction(dimension: string, position: {x: number; y: number; z: number}, initial: NbtCompound, uuid?: string): Entity {
   uuid ??= entityUuid(initial) ?? freshUuid();
   for (const id of ["overworld", "nether", "the_end"]) {
     if (world.getDimension(id).getEntities().some(e => e.getDynamicProperty(javaUuidProperty) === uuid)) throw Error("an entity with this Java UUID already exists");
   }
+  return placeInteraction(dimension, position, initial, uuid);
+}
+
+/**
+ * Publish only a fully initialized entity. Shared by summon and the restore of saved interactions (#836), which checks
+ * Java UUID uniqueness itself, like `placeMarker`.
+ */
+export function placeInteraction(dimension: string, position: {x: number; y: number; z: number}, initial: NbtCompound, uuid: string): Entity {
   const entity = world.getDimension(dimension).spawnEntity("je2be:interaction", position);
   try {
     entity.setDynamicProperty(javaUuidProperty, uuid);

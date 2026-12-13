@@ -28,6 +28,7 @@ vi.mock("@minecraft/server", () => ({
   ScoreboardIdentityType: {FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player"},
   BlockPermutation: {}, GameMode: {},
   world: {
+    getTimeOfDay: () => 13000, getDay: () => 5,
     getDefaultSpawnLocation: () => ({x: 0, y: 0, z: 0}),
     getDimension: fake.getDimension,
     getPlayers: () => fake.players,
@@ -39,7 +40,7 @@ import { orderQueuedChains, RuntimeSession } from "./host.ts";
 import { executeNative } from "./native.ts";
 import { scoreBlindNative } from "./session.ts";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
-import { defaultExecutionContext, executeCommand, type CommandIR } from "@je2be/core";
+import { defaultExecutionContext, executeCommand, toCommandIR, type CommandIR } from "@je2be/core";
 import { bundledHostMembers } from "@je2be/core/host";
 
 beforeEach(() => { fake.entities.clear(); fake.players.length = 0; fake.objectives.clear(); });
@@ -130,6 +131,23 @@ it("tick の中では、BE を読んだ後はスコアを変えうる操作が�
   objective.setScore("a", 7);
   session.syncScores();
   expect(state.scores.get("a", "held")).toBe(7);
+});
+
+it.each([["daytime", 13000], ["day", 5]])("time query %s の後の同期は BE のスコアを読み直さない (#836)", (option, result) => {
+  const {objective, state, session} = setup();
+  session.beginTick();
+  session.syncScores();
+  // Stands for a change the session did not account for; only a sync that reads BE again would see it.
+  objective.setScore("a", 5);
+  const source = `time query ${option}`;
+  const ir = toCommandIR(source, [
+    {kind: "literal", name: "time", start: 0, end: 4},
+    {kind: "literal", name: "query", start: 5, end: 10},
+    {kind: "literal", name: option, start: 11, end: source.length},
+  ]);
+  expect(executeCommand(state, ir)).toEqual({success: true, result});
+  session.syncScores();
+  expect(state.scores.get("a", "held")).toBeUndefined();
 });
 
 it("スコアを変えない BE コマンドだけを score-blind とみなす (#770)", () => {

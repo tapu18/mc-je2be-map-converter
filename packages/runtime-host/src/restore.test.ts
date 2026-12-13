@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlacedEntity } from "@je2be/core/host";
+
+type Query = {type?: string; location?: {x: number; y: number; z: number}; maxDistance?: number};
+class FakeEntity {
+  readonly properties = new Map<string, unknown>();
+  readonly tags = new Set<string>();
+  readonly typeId: string;
+  readonly location: {x: number; y: number; z: number};
+  constructor(typeId: string, location: {x: number; y: number; z: number}) { this.typeId = typeId; this.location = location; }
+  getDynamicProperty(key: string) { return this.properties.get(key); }
+  setDynamicProperty(key: string, value: unknown) { this.properties.set(key, value); }
+  addTag(tag: string) { this.tags.add(tag); return true; }
+  hasTag(tag: string) { return this.tags.has(tag); }
+  setRotation() {}
+  triggerEvent() {}
+  remove() { fake.entities.splice(fake.entities.indexOf(this), 1); }
+}
+const fake = vi.hoisted(() => ({properties: new Map<string, unknown>(), entities: [] as FakeEntity[], queries: [] as unknown[]}));
+vi.mock("@minecraft/server", () => ({
+  system: {waitTicks: async () => {}},
+  TextPrimitive: class {},
+  world: {
+    getDynamicProperty: (key: string) => fake.properties.get(key),
+    setDynamicProperty: (key: string, value: unknown) => fake.properties.set(key, value),
+    tickingAreaManager: {hasTickingArea: () => false},
+    getDimension: () => ({
+      getEntities: (query?: Query) => {
+        fake.queries.push(query);
+        return fake.entities.filter(entity => (!query?.type || entity.typeId === query.type) && (!query?.location || query.maxDistance === undefined
+          || Math.hypot(entity.location.x - query.location.x, entity.location.y - query.location.y, entity.location.z - query.location.z) <= query.maxDistance));
+      },
+      spawnEntity: (type: string, location: {x: number; y: number; z: number}) => {
+        const entity = new FakeEntity(type, location);
+        fake.entities.push(entity);
+        return entity;
+      },
+    }),
+  },
+}));
+vi.mock("./ticking-area.ts", () => ({loadTickingArea: async () => {}}));
+import { nbt } from "@je2be/core/host";
+import { spawnInteraction } from "./interaction.ts";
+import { spawnMarker } from "./marker.ts";
+import { restoreEntities } from "./restore.ts";
+
+beforeEach(() => { fake.properties.clear(); fake.entities.length = 0; fake.queries.length = 0; });
+
+const uuid = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+const placed = (type: string, index: number): PlacedEntity => ({
+  type, uuid: uuid(index), dimension: "overworld", pos: {x: index * 2, y: 64, z: 0}, rot: {x: 0, y: 0},
+  persistent: true, tags: [`t${index}`], scores: [], equipment: [],
+});
+
+describe.each([["je2be:marker", spawnMarker], ["je2be:interaction", spawnInteraction]] as const)("%s", (type, spawn) => {
+  it("restores saved entities by searching only their own position (#836)", async () => {
+    const entries = [0, 1, 2].map(index => placed(type, index));
+    expect(await restoreEntities(entries)).toMatchObject({failures: 0, pending: 0});
+    expect(fake.entities.map(entity => [...entity.tags])).toEqual([["t0"], ["t1"], ["t2"]]);
+    expect(fake.queries).toEqual(entries.map(({pos}) => ({type, location: pos, maxDistance: 1})));
+  });
+
+  it("keeps a finished entity and replaces an unfinished one when an interrupted restore resumes", async () => {
+    const entries = [0, 1].map(index => placed(type, index));
+    await restoreEntities(entries);
+    const [finished, unfinished] = [...fake.entities];
+    unfinished!.properties.delete(`${type}_ready`);
+    fake.properties.clear();
+    expect(await restoreEntities(entries)).toMatchObject({failures: 0});
+    expect(fake.entities).toHaveLength(2);
+    expect(fake.entities).toContain(finished);
+    expect(fake.entities).not.toContain(unfinished);
+  });
+
+  it("still rejects a summon whose Java UUID is in use anywhere", async () => {
+    await restoreEntities([placed(type, 1)]);
+    expect(() => spawn("overworld", {x: 500, y: 64, z: 500}, nbt.compound({}), uuid(1))).toThrow("already exists");
+    expect(fake.entities).toHaveLength(1);
+  });
+});
