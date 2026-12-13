@@ -1,10 +1,11 @@
 // scenarios/ のシナリオと正解データの読み書き。
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { repoRoot } from "../paths.ts";
 import type { NormalizedState, Scenario } from "./types.ts";
 
-export const scenariosDir = join(repoRoot, "scenarios");
+/** JE2BE_SCENARIOS_DIR でリポジトリの外のシナリオを選べる。利用者の作品の断片をリポジトリに置かずに照合するため（#902） */
+export const scenariosDir = process.env.JE2BE_SCENARIOS_DIR ? resolve(process.env.JE2BE_SCENARIOS_DIR) : join(repoRoot, "scenarios");
 
 export interface Golden {
   /** 記録に使った Java 版サーバー */

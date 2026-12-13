@@ -99,6 +99,7 @@ npx vitest run --config vitest.servers.config.ts packages/bridge/src/scenario   
 JE2BE_RECORD=1 npm run scenarios:record                                          # 正解データを記録し直す（Java だけ）
 ```
 
+- `JE2BE_SCENARIOS_DIR=<ディレクトリ>` を付けると、`scenarios/` の代わりにそのディレクトリのシナリオを読み、正解データもそこに書く。利用者の作品の断片をリポジトリに置かずに照合するために使う（[Tier3 の skill](../.claude/skills/tier3-rewrite/SKILL.md)）。
 - 正解データがないシナリオは、手元では実行時に記録される。CI では失敗になるので、記録してからコミットする。
 - Java版サーバーのバージョンを上げたら記録し直し、差分を確かめてからコミットする。
 - 1シナリオごとに新しいワールドで起動する（1本あたり十数秒）。`bedrockPending` の場合は Java だけを起動する。
