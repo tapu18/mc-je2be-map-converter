@@ -42,12 +42,12 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     expect(runtimeReasons.containerNbt[2]).toBe(889);
   });
 
-  it("separates entity lifetimes and carried items in selectors from other entity NBT (#892)", () => {
+  it("separates entity lifetimes from other entity NBT and evaluates carried items in selectors (#892, #893)", () => {
     const ctx = context();
     for (const source of ["data modify entity @s Age set value 0", "data merge entity @s {Age:0s}", "execute if data entity @s Age run say x", "kill @e[type=item,nbt={Age:3000s}]"]) {
       expect(reason(source, ctx), source).toBe("entityAge");
     }
-    expect(reason("execute if entity @a[nbt={Inventory:[{id:\"minecraft:stone\"}]}] run say x", ctx)).toBe("selectorItems");
+    expect(reason("execute if entity @a[nbt={Inventory:[{id:\"minecraft:stone\"}]}] run say x", ctx)).toBe("host");
     for (const source of ["data modify entity @s NoAI set value 1b", "data merge entity @s {pose:\"crouching\"}", "data get entity @s Offers"]) expect(reason(source, ctx), source).toBe("entityNbt");
     for (const source of [
       "execute store result score @s hp run data get entity @s Health 100", "execute store result entity @s Health float 1 run data get entity @s Health",

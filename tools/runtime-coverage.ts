@@ -18,7 +18,6 @@ export const runtimeReasons = {
   selector: ["その他の中核セレクタ", 0, 0],
   entityNbt: ["エンティティ NBT の未対応の投影・操作", 2, 492],
   entityAge: ["落下アイテムと mob の Age が未対応", 1, 970],
-  selectorItems: ["セレクタの nbt= の持ち物・装備が未対応", 1, 893],
   displayNbt: ["表示エンティティの NBT の値（行列の分解・文字の成分など）が未対応", 2, 659],
   blockArguments: ["function with block の NBT 全体の読み出しが未対応", 2, 607],
   execute: ["execute の中核・ホストが未対応", 2, 179],
@@ -120,12 +119,10 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
 /** Container items belong to #889; other block entity keys stay with the block-NBT work (#607). */
 const blockNbtReason = (error: string): RuntimeReason => /block key|must start with Items|whole block NBT/.test(error) ? "blockNbt" : "containerNbt";
 /**
- * Values no display can hold are named by their field and stay with #659, `Age` with #970 and carried items in `nbt=`
- * with #893. The rest of entity NBT, including fields with no Bedrock state, is #492's.
+ * Values no display can hold are named by their field and stay with #659 and `Age` with #970. The rest of entity NBT, including fields with no Bedrock state, is #492's.
  */
 const entityNbtReason = (error: string): RuntimeReason => /^unsupported entity NBT: (?:text|transformation)[.:]/.test(error) ? "displayNbt"
-  : /^unsupported entity NBT: (?:nbt= cannot read )?Age\b/.test(error) ? "entityAge"
-  : /^unsupported entity NBT: nbt= cannot read (?:Inventory|SelectedItem|equipment)\b/.test(error) ? "selectorItems" : "entityNbt";
+  : /^unsupported entity NBT: (?:nbt= cannot read )?Age\b/.test(error) ? "entityAge" : "entityNbt";
 const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "blockNbt" | "selectorNbt" | "entityCondition" | "entityStore" | "entityNbt">, RuntimeReason> = {
   executeTarget: "execute", dimension: "execute", itemCondition: "item",
   selectorArgument: "selector", blockTag: "blockRead",

@@ -76,12 +76,12 @@ function commandBlocks(context: RewriteContext): Record<string, string> {
 }
 
 function selectorTable(context: RewriteContext): string {
-  const options: [string, string][] = [
+  const options: [string, string, "a"?][] = [
     ["条件なし", ""], ["`type`", "type=pig"], ["`type`（タグ）", "type=#minecraft:skeletons"], ["`name`", "name=a"], ["`tag`", "tag=a"], ["`scores`", "scores={a=1..}"],
     ["`distance`", "distance=..5"], ["`x`・`y`・`z`", "x=1,y=2,z=3"], ["`dx`・`dy`・`dz`", "dx=1,dy=1,dz=1"], ["`x_rotation`・`y_rotation`", "x_rotation=..0"],
     ["`level`", "level=1.."], ["`gamemode`", "gamemode=survival"], ["`limit`・`sort`", "limit=1,sort=nearest"], ["`advancements`", "advancements={minecraft:story/root=true}"],
     ["`predicate`", "predicate=a:b"], ["`team`", "team=a"], ["`nbt`（`OnGround`）", "nbt={OnGround:1b}"], ["`nbt`（`SelectedItem`・`Item` の `id`・`count`・`custom_data`）", 'nbt={SelectedItem:{id:"minecraft:stick"}}'],
-    ["`nbt`（`Inventory`）", "nbt={Inventory:[{}]}"], ["`nbt`（`Tags`）", 'nbt={Tags:["a"]}'],
+    ["`nbt`（プレイヤーの `Inventory`・`equipment`）", "nbt={Inventory:[{}]}", "a"], ["`nbt`（`Tags`）", 'nbt={Tags:["a"]}'],
   ];
   const ok = (line: string) => {
     const verdict = runtimeCommandCoverage(line, context);
@@ -91,15 +91,16 @@ function selectorTable(context: RewriteContext): string {
   const notes: Record<string, string> = {
     "`team`": "所属を移していないため、誰もチームに入っていない扱いになる。`team=a` は常に不一致、`team=!a` は全員に一致する",
     "`dx`・`dy`・`dz`": "BE コマンドで選ぶときは、箱の面に接するだけのエンティティも選ぶことがある（警告 `CMD_SELECTOR_VOLUME_TOUCH`）",
+    "`nbt`（プレイヤーの `Inventory`・`equipment`）": "`@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Slot`・`id`・`count` と `custom_data`・`custom_model_data`・`damage` を比べる",
     "`predicate`": "対応する条件は[データパック](datapacks.md#predicate)",
   };
   for (const label of Object.keys(notes)) if (!options.some(([name]) => name === label)) throw new Error(`No selector row ${label}`);
-  return table(["条件", "`execute as` など", "`kill`・`tag`・`effect`・`tp`", "ほかの BE コマンド（`gamemode` など）", "差"], options.map(([label, option]) => {
+  return table(["条件", "`execute as` など", "`kill`・`tag`・`effect`・`tp`", "ほかの BE コマンド（`gamemode` など）", "差"], options.map(([label, option, all = "e"]) => {
     const target = (variable: string) => `@${variable}${option ? `[${option}]` : ""}`;
     const players = ok(`gamemode survival ${target(option.startsWith("type") ? "s" : "a").replace(/^@s\[type=[^\]]*\]$/, "@a")}`);
     // The runtime accepts team= but holds no membership (#758).
-    const core = ok(`execute as ${target("e")} run say a`);
-    return [label, label === "`team`" && core === "○" ? "△" : core, ok(`kill ${target("e")}`), option.startsWith("type") ? "—" : players, notes[label] ?? ""];
+    const core = ok(`execute as ${target(all)} run say a`);
+    return [label, label === "`team`" && core === "○" ? "△" : core, ok(`kill ${target(all)}`), option.startsWith("type") ? "—" : players, notes[label] ?? ""];
   }));
 }
 

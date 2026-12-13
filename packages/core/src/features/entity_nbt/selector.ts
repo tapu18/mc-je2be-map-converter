@@ -1,23 +1,53 @@
 import type { EntitySelector } from "../../command/arguments.ts";
 import type { CommandIR } from "../../command/parser.ts";
-import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import type { ExecutionHost, RuntimeEntity } from "../../runtime/context.ts";
 import { matchesNbt } from "../../runtime/nbt-path.ts";
+import { legacyInventory } from "./equipment.ts";
 import { matchVirtualEntityPath } from "./virtual.ts";
+
+const scalarFields = ["OnGround", "NoGravity"];
+const interactionFields = ["interaction", "attack", "width", "height", "response"];
+const inventoryFields = new Set(["Inventory", legacyInventory]);
+const itemFields = new Set(["Item", "SelectedItem", "equipment", ...inventoryFields]);
+/** Slots of a player's `equipment`. Java keeps the held stack in Inventory, so `mainhand` is never there (#893). */
+const playerSlots = ["head", "chest", "legs", "feet", "offhand"];
+const stackComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data", "minecraft:damage"]);
+const supported = "Supported fields are Item, SelectedItem, player Inventory and equipment, OnGround and armor stand NoGravity";
+
+/** Whether `nbt=` compares item stacks, for the converter's shared-state analysis. */
+export const selectorNbtReadsItems = (pattern: NbtCompound): boolean => [...itemFields].some(key => pattern.value.has(key));
+
+function unsupportedStack(path: string, stack: NbtTag, slot = false): string | undefined {
+  if (stack.type !== "compound") return;
+  for (const [name, field] of stack.value) {
+    if (name === "id" || name === "count" || slot && name === "Slot") continue;
+    if (name === "components" && field.type === "compound" && field.value.size
+      && [...field.value].every(([key, data]) => stackComponents.has(key) && (key !== "minecraft:custom_data" || data.type === "compound"))) continue;
+    return `unsupported entity NBT: nbt= cannot read ${path}.${name}; only custom_data, custom_model_data and damage are supported under components`;
+  }
+}
+
+const selectsPlayers = ({variable, arguments: args}: EntitySelector) => ["a", "p", "r", "s"].includes(variable)
+  || args.some(({key, value, negated}) => key === "type" && !negated && value.kind === "resource" && /^(?:minecraft:)?player$/.test(value.id));
 
 export function unsupportedSelectorNbt(selector: EntitySelector): string | undefined {
   for (const {value} of selector.arguments) {
     if (value.kind !== "nbt" || value.value.type !== "compound") continue;
     for (const [key, tag] of value.value.value) {
-      if (["OnGround", "NoGravity", "interaction", "attack", "width", "height", "response"].includes(key)) continue;
-      if (key !== "Item" && key !== "SelectedItem") return `unsupported entity NBT: nbt= cannot read ${key}. Supported fields are Item, SelectedItem, OnGround and armor stand NoGravity`;
-      if (tag.type !== "compound") continue;
-      for (const [name, field] of tag.value) {
-        if (name === "id" || name === "count") continue;
-        if (name === "components" && field.type === "compound" && field.value.size
-          && [...field.value].every(([key, data]) => key === "minecraft:custom_data" && data.type === "compound")) continue;
-        return `unsupported entity NBT: nbt= cannot read ${key}.${name}; only custom_data is supported under components`;
-      }
+      if (scalarFields.includes(key) || interactionFields.includes(key)) continue;
+      let reason: string | undefined;
+      if (key === "Item" || key === "SelectedItem") reason = unsupportedStack(key, tag);
+      else if (inventoryFields.has(key) || key === "equipment") {
+        const name = key === "equipment" ? key : "Inventory";
+        if (!selectsPlayers(selector)) return `unsupported entity NBT: nbt= cannot read ${name} of entities other than players`;
+        if (name === "Inventory") reason = tag.type === "list" ? tag.value.map(stack => unsupportedStack(name, stack, true)).find(Boolean) : undefined;
+        else if (tag.type === "compound") for (const [slot, stack] of tag.value) {
+          if (slot !== "mainhand" && !playerSlots.includes(slot)) return `unsupported entity NBT: nbt= cannot read equipment.${slot}`;
+          reason ??= unsupportedStack(`equipment.${slot}`, stack);
+        }
+      } else return `unsupported entity NBT: nbt= cannot read ${key}. ${supported}`;
+      if (reason) return reason;
     }
   }
 }
@@ -32,32 +62,56 @@ export function entitySelectorNbtRejection(ir: CommandIR): string | undefined {
   if (ir.command?.run) return entitySelectorNbtRejection(ir.command.run);
 }
 
+/** Whether the item fields of the pattern match. The host compares each stack, so one without a Java ID does not stop the others. */
+function matchesItems(host: ExecutionHost | undefined, entity: RuntimeEntity, key: string, pattern: NbtTag): boolean | string {
+  const stack = (path: readonly string[], filter: NbtTag, element = false): boolean | string => {
+    if (filter.type !== "compound") return false;
+    // A serialized stack always has a count.
+    const read = matchVirtualEntityPath(host, entity, [...path.map(key => ({kind: "key", key}) as const),
+      {kind: "filter", filter, ...(!element && {compound: true as const})}, {kind: "key", key: "count"}]);
+    return read.ok ? read.values.length > 0 : read.error;
+  };
+  if (key === "Item" || key === "SelectedItem") {
+    return entity.type === (key === "Item" ? "minecraft:item" : "minecraft:player") && stack([key], pattern);
+  }
+  if (entity.type !== "minecraft:player") {
+    return `unsupported entity NBT: nbt= cannot read ${key === "equipment" ? key : "Inventory"} of ${entity.type}`;
+  }
+  const every = (results: Iterable<boolean | string>) => {
+    for (const result of results) if (result !== true) return result;
+    return true;
+  };
+  if (key === "equipment") {
+    if (pattern.type !== "compound") return false;
+    if (pattern.value.size) return every([...pattern.value].map(([slot, filter]) => slot !== "mainhand" && stack([key, slot], filter)));
+    // Java omits the field while every slot is empty.
+    for (const slot of playerSlots) {
+      const worn = stack([key, slot], pattern);
+      if (worn) return worn;
+    }
+    return false;
+  }
+  if (pattern.type !== "list") return false;
+  if (pattern.value.length) return every(pattern.value.map(filter => stack([key], filter, true)));
+  const any = stack([key], nbt.compound({}), true);
+  return typeof any === "string" ? any : !any;
+}
+
 /** Read only the projected fields used by this predicate. Ordinary absence is a non-match. */
 export function matchesEntityNbt(host: ExecutionHost | undefined, entity: RuntimeEntity, pattern: NbtCompound): boolean | string {
-  const root = nbt.compound({});
-  for (const key of ["OnGround", "NoGravity"]) {
-    if (!pattern.value.has(key)) continue;
+  const root = nbt.compound({}), scalars = nbt.compound({}), items: [string, NbtTag][] = [];
+  for (const [key, tag] of pattern.value) {
+    if (itemFields.has(key)) { items.push([key, tag]); continue; }
+    scalars.value.set(key, tag);
+    if (!scalarFields.includes(key) && !(entity.type === "minecraft:interaction" && interactionFields.includes(key))) continue;
     const field = matchVirtualEntityPath(host, entity, [{kind: "key", key}]);
     if (!field.ok) return field.error;
     if (field.values[0]) root.value.set(key, field.values[0]);
   }
-  if (entity.type === "minecraft:interaction") for (const key of ["interaction", "attack", "width", "height", "response"]) {
-    if (!pattern.value.has(key)) continue;
-    const field = matchVirtualEntityPath(host, entity, [{kind: "key", key}]);
-    if (!field.ok) return field.error;
-    if (field.values[0]) root.value.set(key, field.values[0]);
+  if (!matchesNbt(root, scalars)) return false;
+  for (const [key, tag] of items) {
+    const result = matchesItems(host, entity, key, tag);
+    if (result !== true) return result;
   }
-  for (const [name, type] of [["Item", "minecraft:item"], ["SelectedItem", "minecraft:player"]] as const) {
-    const item = pattern.value.get(name);
-    if (item?.type !== "compound" || entity.type !== type) continue;
-    const stack = nbt.compound({});
-    // A serialized stack always has a count. Use it also to check Item:{}.
-    for (const key of item.value.size ? item.value.keys() : ["count"]) {
-      const field = matchVirtualEntityPath(host, entity, [{kind: "key", key: name}, {kind: "key", key}]);
-      if (!field.ok) return field.error;
-      if (field.values[0]) stack.value.set(key, field.values[0]);
-    }
-    if (stack.value.size) root.value.set(name, stack);
-  }
-  return matchesNbt(root, pattern);
+  return true;
 }

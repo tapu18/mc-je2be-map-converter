@@ -254,7 +254,7 @@ it("reads macro lines of a 1.21.4 pack with its JSON text grammar and runs the f
 });
 
 it("keeps functions with unsupported selector NBT and warns at the source line", () => {
-  const command = "tellraw @a[nbt=!{Inventory:[]}] {\"text\":\"hello\"}";
+  const command = "tellraw @a[nbt=!{Brain:{}}] {\"text\":\"hello\"}";
   const world = packWorld([["one", 42, "function", { "a.mcfunction": `say\n${command}\n` }]]);
   try {
     const result = collectDatapacks(world, {mappings, blocksJson: ""});
@@ -262,7 +262,7 @@ it("keeps functions with unsupported selector NBT and warns at the source line",
     expect(result.nativeCommands).toEqual([["say", "say"]]);
     expect(result.report.diagnostics).toEqual([{
       pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "entity NBT selector unsupported", command,
-      error: "unsupported entity NBT: nbt= cannot read Inventory. Supported fields are Item, SelectedItem, OnGround and armor stand NoGravity",
+      error: "unsupported entity NBT: nbt= cannot read Brain. Supported fields are Item, SelectedItem, player Inventory and equipment, OnGround and armor stand NoGravity",
     }]);
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_ENTITY_NBT_SELECTOR"});
   } finally { rmSync(world, {recursive: true, force: true}); }
@@ -445,7 +445,7 @@ it("reports every unsupported summon NBT key while retaining the runtime functio
 
 it("joins backslash continuations and reports diagnostics at the logical line's first physical line (#623)", () => {
   const world = packWorld([["one", 42, "function", {
-    "a.mcfunction": 'tellraw @a \\\n  {"text":"a"}\n# c\ntellraw @a[nbt=!{Inventory:[]}] \\\r\n\t{"text":"b"}\n',
+    "a.mcfunction": 'tellraw @a \\\n  {"text":"a"}\n# c\ntellraw @a[nbt=!{Brain:{}}] \\\r\n\t{"text":"b"}\n',
     "b.mcfunction": "say\n  say\\\n",
     "c.mcfunction": "say \\\n\nspec\\\n  tate x\n",
   }]]);
@@ -455,7 +455,7 @@ it("joins backslash continuations and reports diagnostics at the logical line's 
     expect(result.packs[0]!.functions).not.toHaveProperty("demo:b");
     expect(result.packs[0]!.functions).not.toHaveProperty("demo:c");
     expect(result.report.diagnostics).toEqual([
-      expect.objectContaining({pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT selector unsupported", command: 'tellraw @a[nbt=!{Inventory:[]}] {"text":"b"}'}),
+      expect.objectContaining({pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT selector unsupported", command: 'tellraw @a[nbt=!{Brain:{}}] {"text":"b"}'}),
       {pack: "one", path: "data/demo/function/b.mcfunction:2", reason: "line continuation at end of file"},
       {pack: "one", path: "data/demo/function/c.mcfunction:1", reason: "command parse failed", command: "say ", error: "行末の空白はコマンドとして読めない（4文字目）"},
       expect.objectContaining({pack: "one", path: "data/demo/function/c.mcfunction:3", reason: "command parse failed", command: "spectate x"}),

@@ -1,5 +1,5 @@
-import { legacyItemFields } from "../features/entity_nbt/equipment.ts";
-import { normalizeArguments } from "./normalize-arguments.ts";
+import { legacyItemFields, legacySelectorNbt } from "../features/entity_nbt/equipment.ts";
+import { mapSelectorNbt, normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR } from "./parser.ts";
 
@@ -7,6 +7,7 @@ import type { CommandIR } from "./parser.ts";
 export function normalize1215Equipment(ir: CommandIR): CommandNormalization {
   return normalizeArguments(ir, (nodes, index, owner) => {
     const value = nodes[index]?.value;
+    if (value?.kind === "selector") return mapSelectorNbt(value, legacySelectorNbt);
     if (value?.kind === "nbtPath" && ["data", "if", "unless", "store"].includes(owner) && nodes[index - 2]?.name === "entity") {
       const [root, ...rest] = value.path;
       const key = root?.kind === "key" && legacyItemFields.get(root.key);

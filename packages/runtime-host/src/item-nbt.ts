@@ -121,9 +121,20 @@ export function stackCodec(toBedrock: ReadonlyMap<string, string>) {
 export function entityItems(toBedrock: ReadonlyMap<string, string>) {
   const {toJava, bedrockId, javaId, stackNbt} = stackCodec(toBedrock);
 
-  function readStackComponents(stack: ItemStack, path: readonly NbtPathNode[]): NbtTag[] {
-    const components = stackComponents(stack);
-    return components.value.size ? getNbtPath(components, path) : [];
+  /**
+   * A path into one stack, optionally starting with a filter. A stack without an unambiguous Java ID is none of the
+   * mapped IDs, so it fails only when the filter or the result needs its ID (#893).
+   */
+  function readStack(stack: ItemStack, path: readonly NbtPathNode[], slot?: number): NbtTag[] {
+    const id = toJava.get(stack.typeId), [first, second] = path;
+    const filter = first?.kind === "filter" ? first.filter : undefined, wanted = child(filter, "id");
+    if (wanted?.type === "string" && wanted.value !== id) {
+      if (id === undefined) bedrockId(wanted.value);
+      return [];
+    }
+    const values = getNbtPath(stackNbt(stack, slot, id ?? ""), path);
+    if (values.length && id === undefined && !["count", "Slot", "components"].includes(key(filter ? second : first) ?? "")) javaId(stack);
+    return values;
   }
 
   function makeStack(value: NbtTag | undefined, previous?: ItemStack): ItemStack | undefined {
@@ -205,7 +216,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
         const slot = equipmentSlot(name);
         if (!slot) return unsupported("this equipment slot is not available");
         const stack = equippable.getEquipment(slot.script as EquipmentSlot);
-        return stack ? getNbtPath(stackNbt(stack), path.slice(1)) : [];
+        return stack ? readStack(stack, path.slice(1)) : [];
       }
       const gear = nbt.compound({});
       for (const [name, {script}] of Object.entries(slotNames)) {
@@ -263,18 +274,11 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     if (field === "Item" || field === "SelectedItem") {
       if (entity.typeId === "minecraft:player" && field === "SelectedItem") {
         const stack = container(entity, "Inventory").getItem((entity as Player).selectedSlotIndex);
-        if (!stack) return [];
-        if (parts.length === 1 && key(parts[0]) === "count") return [nbt.int(stack.amount)];
-        if (key(parts[0]) === "components") return readStackComponents(stack, parts.slice(1));
-        return getNbtPath(stackNbt(stack), parts);
+        return stack ? readStack(stack, parts) : [];
       }
       if (field !== "Item" || entity.typeId !== "minecraft:item") return unsupported(field + " has no supported Bedrock entity representation on " + entity.typeId);
       const item = entity.getComponent("minecraft:item")?.itemStack;
-      if (!item) return [];
-      if (parts.length === 1 && key(parts[0]) === "count") return [nbt.int(item.amount)];
-      if (parts.length === 1 && key(parts[0]) === "id") return [nbt.string(javaId(item))];
-      if (key(parts[0]) === "components") return readStackComponents(item, parts.slice(1));
-      return getNbtPath(stackNbt(item), parts);
+      return item ? readStack(item, parts) : [];
     }
     const player = entity.typeId === "minecraft:player";
     if (!field || !(player || field === "Inventory" && mobInventory.has(entity.typeId))) {
@@ -287,6 +291,12 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
         const stack = gear.getEquipment(equipment as EquipmentSlot);
         if (stack) contents.push({slot, stack});
       }
+    }
+    const element = parts[0];
+    if (element?.kind === "filter") {
+      // A filter in braces compares the list itself.
+      const path = [{...element, compound: true as const}, ...parts.slice(1)];
+      return element.compound ? [] : contents.flatMap(({slot, stack}) => readStack(stack, path, player ? slot : undefined));
     }
     return getNbtPath(nbt.list("compound", contents.map(({slot, stack}) => stackNbt(stack, player ? slot : undefined))), parts);
   }

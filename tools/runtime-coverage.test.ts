@@ -73,7 +73,8 @@ describe("runtime corpus coverage", () => {
     expect(runtimeCommandCoverage("data get entity @s PrivateSecret", context)).toEqual({handled: false, reason: "entityNbt"});
     expect(runtimeCommandCoverage("data get entity @s Age", context)).toEqual({handled: false, reason: "entityAge"});
     expect(runtimeCommandCoverage("kill @e[nbt={Age:1s}]", context)).toEqual({handled: false, reason: "entityAge"});
-    expect(runtimeCommandCoverage("tag @a[nbt={Inventory:[]}] add private", context)).toEqual({handled: false, reason: "selectorItems"});
+    expect(runtimeCommandCoverage("tag @a[nbt={Inventory:[]}] add private", context)).toEqual({handled: true, route: "core"});
+    expect(runtimeCommandCoverage("tag @e[nbt={Inventory:[]}] add private", context)).toEqual({handled: false, reason: "entityNbt"});
     expect(runtimeCommandCoverage("data get entity @e[dx=1,limit=1] Pos", context)).toEqual({handled: true, route: "core"});
     expect(runtimeCommandCoverage("data get entity @e[dx=1,x_rotation=0..90,limit=1] Pos", context)).toEqual({handled: true, route: "core"});
     expect(runtimeCommandCoverage("data get entity @e[x_rotation=0..90,limit=1] Pos", context)).toEqual({handled: true, route: "core"});
@@ -95,7 +96,7 @@ describe("runtime corpus coverage", () => {
     expect(entity({equipment: {mainhand: {nbt: "{a:1b}"}}})).toEqual(["predicateEquipment"]);
     expect(entity({equipment: {mainhand: {predicates: {custom_data: {n: 1}}}}})).toEqual(["predicateEquipment"]);
     expect(entity({effects: {glowing: {}}})).toEqual(["predicateEffects"]);
-    expect(entity({nbt: "{Item:{components:{\"minecraft:damage\":1}}}"})).toEqual(["predicate"]);
+    expect(entity({nbt: "{Item:{components:{\"minecraft:lore\":[]}}}"})).toEqual(["predicate"]);
     expect(runtimeDefinitionCoverage("predicate", {condition: "entity_scores", entity: "this", scores: {a: {min: 0.5}}}, context)).toEqual(["predicateScores"]);
     expect(runtimeDefinitionCoverage("advancement", {criteria: {manual: {trigger: "minecraft:impossible"}}}, context)).toEqual([]);
     expect(runtimeDefinitionCoverage("advancement", null, context)).toEqual(["definitionInvalid"]);
