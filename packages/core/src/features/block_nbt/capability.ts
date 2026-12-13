@@ -156,10 +156,18 @@ export function assessBlockNbt(input: CapabilityInput): CapabilityResult {
 export const isBlockDataStep = (step: ExecuteStep): boolean => (step.kind === "if" || step.kind === "unless")
   && step.nodes[0]?.name === "data" && step.nodes[1]?.name === "block";
 
+/** The NBT pattern of `execute if|unless block <pos> <block>{…}`. */
+function blockPredicateNbt(step: ExecuteStep): NbtTag | undefined {
+  const value = (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "block" ? step.nodes[2]?.value : undefined;
+  return value?.kind === "block" ? value.nbt : undefined;
+}
+
 /** Why an execute step needs block NBT that the runtime does not hold. */
 export function blockStepRejection(step: ExecuteStep): string | undefined {
   let reason: string | undefined;
-  if (isBlockDataStep(step)) reason = blockPathRejection(pathOf(step.nodes[3]));
+  const pattern = blockPredicateNbt(step);
+  if (pattern) reason = rootFilter(pattern);
+  else if (isBlockDataStep(step)) reason = blockPathRejection(pathOf(step.nodes[3]));
   else if (step.kind === "store" && step.nodes[1]?.name === "block") {
     const path = pathOf(step.nodes[3]), first = path?.[0];
     reason = first?.kind === "key" && first.key === "is_waxed" && path!.length === 1 ? undefined
@@ -226,6 +234,10 @@ export const literalItemsRejection = (items: NbtTag | undefined, mappings: Mappi
 export function blockItemValueRejection(ir: CommandIR, mappings: MappingLookup): string | undefined {
   const check: Check = {mappings, json: irTextFormat(ir) === "json"};
   const reasons = ir.context.filter(isBlockDataStep).map(step => pathIds(pathOf(step.nodes[3]), check));
+  for (const step of ir.context) {
+    const pattern = blockPredicateNbt(step);
+    if (pattern?.type === "compound") reasons.push(literalStacks(pattern.value.get("Items"), check));
+  }
   const command = ir.command;
   if (command?.run) reasons.push(blockItemValueRejection(command.run, mappings)?.slice(prefix.length));
   if (command && blockNbtForm(ir)?.status === "runtime") {

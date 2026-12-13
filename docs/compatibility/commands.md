@@ -93,7 +93,7 @@
 
 ## 容器の中身
 
-`data … block`、`data … from|string block`、`execute if|unless data block`、`execute store … block`、`function … with block`、`setblock …{Items:[…]}` は、次の範囲の `Items` を扱う。範囲外は変換レポートに理由付きで出し（`DP_BLOCK_NBT`、`setblock` は `DP_NATIVE_UNSUPPORTED`）、その行は実行時に失敗する。
+`data … block`、`data … from|string block`、`execute if|unless data block`、`execute if|unless block …{NBT}`、`execute store … block`、`function … with block`、`setblock …{Items:[…]}` は、次の範囲の `Items` を扱う。範囲外は変換レポートに理由付きで出し（`DP_BLOCK_NBT`、`setblock` は `DP_NATIVE_UNSUPPORTED`）、その行は実行時に失敗する。
 
 | 項目 | 範囲 |
 | --- | --- |

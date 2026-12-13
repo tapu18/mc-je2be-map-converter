@@ -39,6 +39,7 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     for (const line of [
       "execute if data block 0 0 0 Items[{id:\"minecraft:apple\"}] run say x", "execute unless data block 0 0 0 Items run say x",
       "function a:b with block 0 0 0 Items[0].components.\"minecraft:custom_data\"", "function a:b with block 0 0 0",
+      "execute if block 0 0 0 chest{Items:[{id:\"minecraft:apple\",Slot:3b}]} run say x", "execute if block 0 0 0 oak_sign{is_waxed:1b} run say x",
       "execute store result block 0 0 0 Items[0].Slot byte 1 run say x", "execute store success block 0 0 0 is_waxed byte 1 run say x",
     ]) expect(rejection(line), line).toBeUndefined();
   });
@@ -53,6 +54,9 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
       ["data get block 0 0 0 Items[0].components.\"minecraft:lore\"", "item component minecraft:lore cannot be read from a Bedrock container"],
       ["execute if data block 0 0 0 Items[{components:{\"minecraft:custom_name\":\"x\"}}] run say x", "item component minecraft:custom_name cannot be read from a Bedrock container"],
       ["function a:b with block 0 0 0 front_text", "block key front_text is not exposed"],
+      ["execute if block 0 0 0 chest{Lock:\"a\"} run say x", "block key Lock is not exposed"],
+      ["execute unless block 0 0 0 chest{Items:[{components:{\"minecraft:lore\":[]}}]} run say x", "item component minecraft:lore cannot be read from a Bedrock container"],
+      ["execute if block 0 0 0 chest{Items:[{id:\"minecraft:not_an_item\"}]} run say x", "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
       ["execute store result block 0 0 0 BurnTime int 1 run say x", "block key BurnTime cannot be written"],
       ["data modify block 0 0 0 Items append value {Slot:0b,id:\"minecraft:not_an_item\"}", "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
       ["execute if data block 0 0 0 Items[{id:\"minecraft:not_an_item\"}] run say x", "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
