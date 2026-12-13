@@ -28,7 +28,7 @@ it("rejects unsupported score and storage forms before runtime dispatch", () => 
     // Entity NBT outside the virtual layer is rejected with its reason (#345).
     // An unsupported score form is not delegated to BE either (#771).
     const error = line.includes("entity") ? expect.stringMatching(/^unsupported entity NBT: entity NBT path foo is not supported/)
-      : line.includes("health") ? "unsupported runtime command: scoreboard: unsupported score form" : "unsupported command";
+      : line.includes("health") ? "unsupported runtime command: scoreboard: unsupported score form: criterion health" : "unsupported command";
     expect(executeCommand(state, toCommandIR(line, parsed.nodes)), line).toMatchObject({success: false, error});
   }
   expect(state.scores.objectives.size).toBe(0);
@@ -46,10 +46,10 @@ it("fails unsupported runtime-owned forms instead of running them natively, and 
   const state = new RuntimeState();
   state.host = {runNative} as unknown as ExecutionHost;
   const rejected: [string, string][] = [
-    ["scoreboard players reset * obj", "scoreboard: unsupported score form"],
-    ["scoreboard players operation * obj = @s obj", "scoreboard: unsupported score form"],
-    ["scoreboard players operation @s obj = * obj", "scoreboard: unsupported score form"],
-    ["scoreboard objectives add obj dummy {selector:\"@p\"}", "scoreboard: unsupported score form"],
+    ["scoreboard players reset * obj", "scoreboard: unsupported score form: holder * in players reset"],
+    ["scoreboard players operation * obj = @s obj", "scoreboard: unsupported score form: holder * in players operation"],
+    ["scoreboard players operation @s obj = * obj", "scoreboard: unsupported score form: holder * in players operation"],
+    ["scoreboard objectives add obj dummy {selector:\"@p\"}", "scoreboard: unsupported score form: display name is not plain static text"],
     ["summon minecraft:block_display ~ ~ ~ {transformation:[1f,0f,0f,0f,0f,2f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f]}", "summon: Error: transformation: matrix decomposition supports positive uniform scale and translation only"],
   ];
   for (const [line, reason] of rejected) {

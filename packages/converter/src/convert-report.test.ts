@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag } from "@je2be/core";
+import { CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -25,7 +25,7 @@ const sources: [WarningArea, string[]][] = [
   ["chain", literals(source("./command-chains.ts"), /(?:return |reason: |skip\()[`"]([^`"]+)[`"]/g)],
   ["chain", literals(source("./command-rewrite.ts"), /reason: "([^"]+)"/g)],
   ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。npm run setup:grammars で対象版を生成する",
-    "unsupported entity NBT: writing entity NBT (data merge entity) is not supported", "unsupported runtime command: scoreboard: unsupported score form"]],
+    "unsupported entity NBT: writing entity NBT (data merge entity) is not supported", "unsupported runtime command: scoreboard: unsupported score form", "unsupported block NBT: block key Lock cannot be written"]],
   ["chain", ["unsupported dimension: demo:room"]],
   ["command_block", ["カスタムディメンション demo:room は BE にない"]],
   ["command_block", literals(source("../../core/src/features/entity/rewrite.ts"), /unsupported\("([^"]+)"\)/g)],
@@ -61,6 +61,73 @@ describe("警告コード", () => {
     expect(md).toContain("DP_EXECUTE_STEP");
     expect(md).toContain("この行は実行時に失敗する");
     expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([{ code: "DP_EXECUTE_STEP", where: "p data/p/function/a.mcfunction:2" }, { code: "DP_ENTITY_NBT" }, { code: "DP_RUNTIME_COMMAND", detail: "unsupported runtime command: scoreboard: unsupported score form" }]);
+  });
+
+  // 配布マップの DP_RUNTIME_COMMAND に現れた系統（#838）。error は core が実際に返す文から取る。
+  const runtimeParser = new CommandParser({ type: "root", children: {
+    scoreboard: { type: "literal", children: {
+      objectives: { type: "literal", children: {
+        add: { type: "literal", children: { objective: { type: "argument", parser: "minecraft:objective", children: { criteria: { type: "argument", parser: "minecraft:objective_criteria", executable: true, children: { displayName: { type: "argument", parser: "minecraft:component", executable: true } } } } } } },
+        modify: { type: "literal", children: { objective: { type: "argument", parser: "minecraft:objective", children: { numberformat: { type: "literal", children: { blank: { type: "literal", executable: true } } } } } } },
+      } },
+      players: { type: "literal", children: {
+        reset: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:score_holder", properties: { amount: "multiple" }, executable: true, children: { objective: { type: "argument", parser: "minecraft:objective", executable: true } } } } },
+        operation: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:score_holder", properties: { amount: "multiple" }, children: { targetObjective: { type: "argument", parser: "minecraft:objective", children: { operation: { type: "argument", parser: "minecraft:operation", children: { source: { type: "argument", parser: "minecraft:score_holder", properties: { amount: "multiple" }, children: { sourceObjective: { type: "argument", parser: "minecraft:objective", executable: true } } } } } } } } } } },
+      } },
+    } },
+    summon: { type: "literal", children: { entity: { type: "argument", parser: "minecraft:resource", properties: { registry: "minecraft:entity_type" }, children: { pos: { type: "argument", parser: "minecraft:vec3", children: { nbt: { type: "argument", parser: "minecraft:nbt_compound_tag", executable: true } } } } } } },
+  } } as CommandTreeNode, { textFormat: "snbt" });
+  const rejection = (line: string) => {
+    const parsed = runtimeParser.parse(line);
+    if (!parsed.ok) throw new Error(`${line}: ${parsed.error.message}`);
+    return runtimeCommandRejection(toCommandIR(line, parsed.nodes))!;
+  };
+  it.each([
+    ["scoreboard players reset * obj", "SCORE_WILDCARD", "全保持者を表す *"],
+    ["scoreboard players operation * obj = a obj", "SCORE_WILDCARD", "全保持者を表す *"],
+    ["scoreboard players operation a obj = * obj", "SCORE_WILDCARD", "全保持者を表す *"],
+    ["scoreboard objectives modify obj numberformat blank", "SCORE_DISPLAY", "numberformat"],
+    ["scoreboard objectives add obj minecraft.custom:minecraft.crouch_one_cm", "SCORE_CRITERION", "判定基準"],
+    ["scoreboard objectives add obj dummy {text:\"x\",color:\"gold\"}", "SCORE_OBJECTIVE_NAME", "表示名"],
+    ["summon minecraft:text_display ~ ~ ~ {text:{nbt:\"a\",storage:\"demo:a\"}}", "DISPLAY_TEXT", "動的なテキスト"],
+    ["summon minecraft:item_display ~ ~ ~ {transformation:[1f,0f,0f,0f,0f,2f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f]}", "DISPLAY_MATRIX", "行列"],
+  ])("ランタイム専用コマンドの未対応を原因ごとに分ける: %s (#838)", (command, suffix, text) => {
+    expectRuntimeCause(command, rejection(command), suffix, text);
+  });
+  it.each([
+    ["summon text_display ~ ~ ~ {}", "unsupported runtime command: summon: Error: text: unsupported entity NBT: CustomName requires a static text component for nameTag", "DISPLAY_TEXT", "動的なテキスト"],
+    ["data modify storage demo:a k set from block ~ ~ ~ Items", "unsupported runtime command: data: unsupported storage form", "STORAGE", "from block"],
+  ])("ランタイム専用コマンドの未対応を error の文から分ける: %s (#838)", expectRuntimeCause);
+
+  function expectRuntimeCause(command: string, error: string, suffix: string, text: string) {
+    expect(error).toMatch(/^unsupported runtime command: /);
+    const diagnostics = [{ pack: "p", path: "data/p/function/a.mcfunction:1", reason: lineRejectionReasons.runtimeCommand, command, error }];
+    const head = { dimension: "minecraft:overworld", pos: [0, 64, 0] as [number, number, number] }, next = { ...head, pos: [0, 64, 1] as [number, number, number] };
+    const blocks = [head.pos, next.pos];
+    const warnings = collectWarnings({ ...empty, datapacks: { ...empty.datapacks, diagnostics }, commands: { ...report.commands!, commandBlocks: [], hazards: [], signs: [], chains: [
+      { head, blocks, status: "unsupported", reason: error },
+      { head, blocks, status: "runtime", reason: "x", launcherId: "c0", skipped: [{ at: next, reason: error }] },
+    ] } });
+    const actions = warnings.filter(w => w.severity === "action");
+    expect(actions.map(w => w.code).sort()).toEqual(["CHAIN_BLOCK_SKIPPED", `CHAIN_RUNTIME_COMMAND_${suffix}`, `DP_RUNTIME_COMMAND_${suffix}`]);
+    for (const warning of actions) expect(warning).toMatchObject({ message: expect.stringContaining(text), detail: error });
+    const md = renderMarkdownReport(empty, warnings, ctx);
+    expect(md).toContain(text);
+    expect(md).not.toMatch(/unsupported|Error:|BE keeps/);
+  }
+
+  it("storage への from block は、ブロック NBT の未対応として分ける (#838)", () => {
+    const error = "unsupported block NBT: block key Lock is not exposed";
+    const command = "data modify storage demo:a k set from block ~ ~ ~ Lock";
+    const warnings = collectWarnings({ ...empty, datapacks: { ...empty.datapacks, diagnostics: [{ pack: "p", path: "a:1", reason: lineRejectionReasons.blockNbt, command, error }] } });
+    expect(warnings).toMatchObject([{ code: "DP_BLOCK_NBT", message: expect.stringContaining("ブロック NBT の読み書き") }]);
+    expect(classifyReason("chain", error)).toMatchObject({ code: "CHAIN_BLOCK_NBT", message: expect.stringContaining("from block") });
+  });
+
+  it.each([undefined, "unsupported runtime command: schedule: unsupported schedule form", "unsupported runtime command: scoreboard: unsupported score form", "unsupported runtime command: brandnew: x", "別の理由"])("知らないランタイム専用コマンドの未対応は汎用文で受ける: %s (#838)", error => {
+    const diagnostics = [{ pack: "p", path: "a:1", reason: lineRejectionReasons.runtimeCommand, ...(error === undefined ? {} : { error }) }];
+    expect(collectWarnings({ ...empty, datapacks: { ...empty.datapacks, diagnostics } }).map(w => w.code)).toEqual(["DP_RUNTIME_COMMAND"]);
+    if (error?.startsWith("unsupported")) expect(classifyReason("chain", error)?.code).toBe("CHAIN_RUNTIME_COMMAND");
   });
 
   it("未対応のセレクタ引数とブロックタグは、execute のサブコマンドの未対応と分けて出す (#783)", () => {
