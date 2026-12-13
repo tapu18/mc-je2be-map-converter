@@ -88,6 +88,22 @@ JSON テキストの `show_item` は、文字列と真偽値の型を保持で�
 対象の文法がない場合は、各コマンドブロックを `unsupported` としてレポートに残す。
 ブロック・アイテム・サウンド・パーティクルの BE 対応には固定 Geyser 表を使う。
 
+### `--commands` と `--blocks` の明示（#843）
+
+`convert:world` に `--commands <commands.json>`・`--blocks <blocks.json>` を付けると、ワールドの版による自動選択より優先し、
+コマンドブロックと全データパックの両方に使う。片方だけなら、もう片方は自動選択のまま。規則は `packages/converter/src/world-grammar.ts` にまとめる。
+
+| 資材 | 省略時 | 明示時 |
+| --- | --- | --- |
+| 文法 | ワールドの DataVersion と同じ版 | 指定したファイル |
+| ブロックの既定状態（マクロのブロック表を含む） | 固定版は `servers/reports-<版>/`、旧版は `servers/grammars/<版>/` の `blocks.json` | 指定したファイル |
+
+`commands.json` には版の情報がない。正規化・関数ディレクトリ名に使う版は、ワールドの DataVersion と同じ版、
+内容のハッシュが一致する生成済みの文法、（DataVersion がないワールドに限り）固定版の順に決める。
+どれにも当たらなければ推測せず、変換の前にエラーにする。パックの overlay の選択には、これまでどおり生成済みの版別文法が要る。
+
+`extract` も `--blocks` を省くと対象版の `blocks.json` を使う。手元になければ警告を出して固定版で代用する。
+
 ## コーパスでの利用
 
 ```sh

@@ -45,7 +45,8 @@ export function readGzipNbt(file: string, maxBytes = NBT_MAX_BYTES): NbtCompound
   return readNbt(raw, "java").tag;
 }
 
-const REGION_NAME = /^r\.(-?\d+)\.(-?\d+)\.mca$/;
+/** 読み書きするリージョンファイルの名前。macOS の ._r.0.0.mca などは対象にしない */
+export const REGION_NAME = /^r\.(-?\d+)\.(-?\d+)\.mca$/;
 
 const CHUNKER_HANGING_TYPES = new Set(["item_frame", "glow_item_frame", "painting"]);
 export const BEDROCK_DIMENSIONS = new Map([

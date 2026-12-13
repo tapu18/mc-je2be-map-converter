@@ -230,7 +230,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   if (opts.rewrite) assertMappingNotices(opts.rewrite.mappingsJson);
   const mappings = tables && terrainCommandMappings(tables, opts.chunkerJar, format);
   const lecterns = new LecternStructures();
-  const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, lecterns} : undefined);
+  const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, ...(opts.rewrite.overrides && {overrides: opts.rewrite.overrides}), lecterns} : undefined);
   const datapackData: Datapacks = { schemaVersion: 1, packs: datapacks.packs, ...(datapacks.registryTags && {registryTags: datapacks.registryTags}) };
   const source = new JavaWorld(javaDir);
   const { settings: rules, report: gameRules } = collectInitialGameRules(source);
