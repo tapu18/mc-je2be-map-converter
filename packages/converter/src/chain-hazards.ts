@@ -3,7 +3,7 @@
 // 直し方は Java 側の修正として書く（#117）。検出は保守的で、実行時に同じ tick に動くかまでは確かめない。
 import {
   blockAt, blockEntities, child, predicateReferences, commandBlockBehind, readAdvancementCommand, toCommandIR,
-  type BlockDefaults, type CommandBlockInfo, type CommandIR, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type RuntimeState,
+  type BlockDefaults, type CommandBlockInfo, type CommandIR, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type NbtTag, type RuntimeState,
 } from "@je2be/core";
 import type { ChainDecision } from "./command-chains.ts";
 
@@ -124,6 +124,8 @@ const wordOf = (node: Nodes[number] | undefined): string | undefined =>
   node?.value && (node.value.kind === "word" || node.value.kind === "string" || node.value.kind === "name") ? node.value.value : undefined;
 const named = (nodes: Nodes, name: string) => nodes.find(node => node.kind === "argument" && node.name === name);
 
+const hasItems = (tag: NbtTag | undefined): boolean => tag?.type === "compound" && tag.value.has("Items");
+
 /** 1 行のコマンドが読み書きするスコア・タグ・storage。関数呼び出しは `calls` に返す。 */
 export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void, advancements?: RuntimeState["advancements"], predicates?: RuntimeState["predicates"]): void {
   for (const id of predicateReferences(ir)) for (const read of predicates?.stateReads(id) ?? []) add(read.state, false, read.holder);
@@ -135,8 +137,11 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
       if (node.kind === "literal" && node.name === "storage" && id?.value?.kind === "resource") add(`storage ${id.value.id}`, write(id));
     }
   };
+  /** 容器の中身はアイテムの操作（give・item・clear）とも共有する */
+  const isBlock = (node: Nodes[number] | undefined) => node?.kind === "literal" && node.name === "block";
   for (const step of ir.context) {
     if (step.kind === "store") {
+      if (isBlock(step.nodes[1])) add("items", true);
       const objective = wordOf(named(step.nodes, "objective"));
       if (step.nodes[1]?.name === "score" && objective) add(`score ${objective}`, true, holderOf(named(step.nodes, "targets")));
       storage(step.nodes, () => true);
@@ -150,6 +155,7 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
         }
       }
       if (head === "data") storage(step.nodes, () => false);
+      if (head === "data" && isBlock(step.nodes[1]) || head === "block" && step.nodes.some(node => node.value?.kind === "block" && hasItems(node.value.nbt))) add("items", false);
       if (head === "items") add("items", false);
       if (head === "function" && step.nodes[1]?.value?.kind === "resource") calls(step.nodes[1].value.id, step.nodes[1].value.tag);
     }
@@ -194,7 +200,10 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
   if (command.name === "data") {
     const sub = nodes[0]?.name;
     storage(nodes, node => sub !== "get" && node.name === "target");
+    if (isBlock(nodes[1])) add("items", sub !== "get");
+    else if (nodes.some((node, index) => isBlock(node) && ["from", "string"].includes(nodes[index - 1]?.name ?? ""))) add("items", false);
   }
+  if (command.name === "setblock" && nodes.some(node => node.value?.kind === "block" && hasItems(node.value.nbt))) add("items", true);
 }
 
 // ---- コマンドブロックの書き換え ----

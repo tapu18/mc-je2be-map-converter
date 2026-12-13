@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } f
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
-import { buildMcstructure, CommandParser, rewriteNativeCommand, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import { buildMcstructure, CommandParser, normalizeCommandIR, rewriteNativeCommand, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { SCRIPT_API_VERSION, loadRewriteContext } from "@je2be/converter";
 import { writeStructure } from "../../bridge/src/poc-kit.ts";
 import { rewriteResources } from "../../bridge/src/rewrite-resources.ts";
@@ -14,7 +14,14 @@ it("projects core scores and exercises the Script API host on BDS three times", 
     "data modify entity @e[tag=pose_probe,limit=1] Motion set value [0.125d,-0.25d,0.125d]",
     "execute store result block 2 100 0 Items[0].Count int 2 run return 2",
     "execute store success block 2 100 0 Items[0].Count int 1 run return fail"];
-  const commands = lines.map(line => { const parsed = parser.parse(line); if (!parsed.ok) throw Error(parsed.error.message); return toCommandIR(line, parsed.nodes); });
+  const commands = lines.map(line => { const parsed = parser.parse(line); if (!parsed.ok) throw Error(parsed.error.message); 
+    const ir = toCommandIR(line, parsed.nodes);
+    if (!line.includes("Count")) return ir;
+    // `Count` is the stack size of Java 1.20.4 (#380).
+    const normalized = normalizeCommandIR(ir, "1.20.4");
+    if (!normalized.ok) throw Error(normalized.reason);
+    return normalized.ir;
+  });
   const fieldLines = [
     `data merge entity @e[tag=pose_probe,limit=1] {CustomName:'{"extra":[{"text":"!"}],"color":"red","text":"Beta"}'}`,
     "data modify storage test:entity name set from entity @e[tag=pose_probe,limit=1] CustomName",

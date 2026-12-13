@@ -31,8 +31,8 @@ const MAX_LINES = 256;
 
 const self: ArgumentValue = {kind: "selector", selector: {variable: "s", arguments: []}};
 const key = (name: string): NbtPathNode => ({kind: "key", key: name});
-/** Paths that some entity NBT operation supports: a vector component to read and store, and a removable field. */
-const supportedPaths: NbtPathNode[][] = [[key("Pos"), {kind: "index", index: 0}], [key("CustomName")]];
+/** Paths that some NBT operation supports: an entity vector component to read and store, a removable entity field, and an item count in a container. */
+const supportedPaths: NbtPathNode[][] = [[key("Pos"), {kind: "index", index: 0}], [key("CustomName")], [key("Items"), {kind: "index", index: 0}, key("count")]];
 
 function read(argument: MacroArgument, sample: string, template: MacroTemplate): ArgumentValue | undefined {
   const reader = new StringReader(argument.parts.map(part => typeof part === "string" ? part : sample).join(""));

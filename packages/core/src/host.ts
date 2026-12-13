@@ -2,6 +2,7 @@
 // ここに載せるのは Node / DOM の API を使わず、パーサや文法表を引き込まないモジュールだけにする
 // （tools/build-runtime-host.ts がバンドルの入力を検査する）。runtime-host は core の内部パスを直接参照しない。
 export type { NbtPathNode, TextFormat } from "./command/arguments.ts";
+export type { ContainerPlacement } from "./features/block_nbt/placement.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";
 export { javaEntityType } from "./command/bedrock-command-ids.ts";
 export { deserializeCommandIR, deserializeStorage, serializeStorage } from "./command/ir-codec.ts";
@@ -17,6 +18,7 @@ export type { EntityInitialState, EquipmentItem } from "./features/entity/initia
 export { interactionSizeEvent } from "./features/entity/interaction.ts";
 export { legacyEquipmentSlots, legacyInventory } from "./features/entity_nbt/equipment.ts";
 export type { EntityField, EntityFieldUpdate } from "./features/entity_nbt/fields.ts";
+export { componentStackSpec } from "./features/item/command.ts";
 export type { ItemOperation, ItemPredicate, ItemTarget, StackSpec } from "./features/item/command.ts";
 export { bedrockTriggerCommand, triggerInputIR } from "./features/score/trigger-input.ts";
 export type { TriggerOperation } from "./features/score/trigger-input.ts";
@@ -41,7 +43,7 @@ export { loadDatapacks } from "./runtime/datapacks.ts";
 export type { Datapacks } from "./runtime/datapacks.ts";
 export type { InitPackData, ObjectiveData, ObjectiveEntry, PlacedEntity, SavedForceloadArea, ScoreDisplayData } from "./runtime/init-pack.ts";
 export type { CommandResult, ExecutionResult } from "./runtime/index.ts";
-export { equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "./runtime/nbt-mutation.ts";
+export { copyNbt, equalNbt, mergeNbt, nbtOrigin, setNbtOrigin, removeNbtPath, setNbtPath } from "./runtime/nbt-mutation.ts";
 export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";
 export type { EquippedItem } from "./runtime/item-predicate.ts";
 export { eventCriterion } from "./runtime/scores.ts";

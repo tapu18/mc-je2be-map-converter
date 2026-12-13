@@ -1,5 +1,6 @@
 import type { TextFormat } from "../command/arguments.ts";
 import type { CommandIR, ExecuteStep } from "../command/parser.ts";
+import { blockNbtForm, blockStepRejection, functionBlockArgumentRejection } from "../features/block_nbt/capability.ts";
 import { entityNbtRejection } from "../features/entity_nbt/registration.ts";
 import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { itemConditionRejection } from "../features/item/command.ts";
@@ -15,7 +16,7 @@ import { runtimeCommandRejection } from "./runtime-command.ts";
  * data pack function line fails like a Java command failing at run time (#353, #679) and a chain needs another route.
  */
 export type LineRejection = {
-  kind: "executeTarget" | "dimension" | "selectorNbt" | "entityCondition" | "entityStore" | "itemCondition" | "selectorArgument" | "blockTag" | "executeStep" | "entityNbt" | "runtimeCommand";
+  kind: "executeTarget" | "dimension" | "selectorNbt" | "entityCondition" | "entityStore" | "blockNbt" | "itemCondition" | "selectorArgument" | "blockTag" | "executeStep" | "entityNbt" | "runtimeCommand";
   error: string;
   /** The execute step at fault, for kinds that belong to one step. */
   step?: ExecuteStep;
@@ -37,6 +38,8 @@ export function staticExecuteRejection(ir: CommandIR): LineRejection | undefined
     if (condition) return {kind: "entityCondition", error: condition, step};
     const store = entityStorePathRejection(step);
     if (store) return {kind: "entityStore", error: store, step};
+    const block = blockStepRejection(step);
+    if (block) return {kind: "blockNbt", error: block, step};
   }
 }
 
@@ -98,8 +101,12 @@ export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, option
     const rejection = executeLevelRejection(line, host, options);
     if (rejection) return rejection;
     if (!line.command?.run) {
+      const args = functionBlockArgumentRejection(line.command);
+      if (args) return {kind: "blockNbt", error: args};
       // As the runtime routes the terminal: a runtime family may claim it before entity NBT is rejected.
       if (!line.command || ["return", "function"].includes(line.command.name) || terminalRoute(line).kind !== "rejected") return;
+      const block = blockNbtForm(line);
+      if (block?.status === "unsupported") return {kind: "blockNbt", error: block.reason};
       const error = entityNbtRejection(line);
       if (error) return {kind: "entityNbt", error};
       const owned = runtimeCommandRejection(line);

@@ -9,7 +9,10 @@ export * from "./command/index.ts";
 
 export * from "./runtime/index.ts";
 export { prepareClickText } from "./features/text/prepare-click.ts";
+export { copyNbt } from "./runtime/nbt-mutation.ts";
 export { prepareSignPlacement } from "./features/text/prepare-sign.ts";
+export { prepareBlockPlacement } from "./features/block_nbt/prepare-placement.ts";
+export { blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep } from "./features/block_nbt/capability.ts";
 export { prepareBlockPredicates } from "./features/block/predicate.ts";
 export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./features/text/sign-click.ts";
 export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "./features/text/sign-click-table.ts";

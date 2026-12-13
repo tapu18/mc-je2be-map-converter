@@ -18,7 +18,7 @@ const operatorClickCommands = new Set(["function", "setblock", "execute"]);
 const unavailable = () => ({success: false, error: "conversion host"} as const);
 const conversionHost: ExecutionHost = {
   entities: () => [], relatedEntities: () => [], readBlock: () => undefined,
-  writeEntityTransform: unavailable, blockNbtStore: unavailable, matchBlock: () => undefined,
+  writeEntityTransform: unavailable, blockNbtStore: unavailable, readBlockNbt: () => undefined, editBlockNbt: unavailable, matchBlock: () => undefined,
 };
 function contextProblem(ir: CommandIR, ctx: RewriteContext): string | undefined {
   const selector = entitySelectorNbtRejection(ir);

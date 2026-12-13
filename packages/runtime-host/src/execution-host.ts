@@ -1,6 +1,6 @@
-import { bedrockEffect, javaEntityType, type Block, type ExecutionHost, type Position } from "@je2be/core/host";
+import { bedrockEffect, javaEntityType, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
 import { world, type Entity } from "@minecraft/server";
-import { blockNbtStore, readBlockNbt, virtualBlockNbt } from "./block-nbt.ts";
+import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
 import { spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
@@ -23,6 +23,7 @@ import { sortBySpawnOrder } from "./spawn-order.ts";
 export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
   const itemIds = new Map(options.itemIds ?? []);
   const items = entityItems(itemIds);
+  const containers = blockNbt(itemIds);
   const executeItem = itemCommands(itemIds, id => world.getDimension(bedrockDimension(id)));
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
   // Rows per Bedrock ID with their states as arrays. BDS runs scripts in an interpreter, where
@@ -55,15 +56,22 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       if (entry) {
         const waterlogged = entry.waterlogged ? String(block.isWaterlogged) : undefined;
         const hasBook = entry.book ? String(!!block.getComponent("minecraft:inventory")?.container?.getItem(0)) : undefined;
-        let nbt: ReturnType<typeof virtualBlockNbt> | null = null;
+        // Most callers compare only the state, so the block entity is read on demand.
+        let nbt: NbtCompound | undefined | null = null;
+        const readNbt = () => {
+          if (nbt === null) {
+            const read = attempt(() => containers.virtual(block));
+            nbt = read.ok ? read.value : undefined;
+          }
+          return nbt;
+        };
         for (const row of entry.rows) {
           if (waterlogged !== undefined && row.waterlogged !== undefined && row.waterlogged !== waterlogged) continue;
           if (hasBook !== undefined && row.hasBook !== undefined && row.hasBook !== hasBook) continue;
           let same = true;
           for (let i = 0; i < row.keys.length; i++) if (observed[row.keys[i]!] !== row.values[i]) { same = false; break; }
           if (!same) continue;
-          if (nbt === null) nbt = virtualBlockNbt(block);
-          candidates.push(nbt ? {kind: "block", id: row.id, states: row.states, tag: false, nbt} : {kind: "block", id: row.id, states: row.states, tag: false});
+          candidates.push({kind: "block", id: row.id, states: row.states, tag: false, get nbt() { return readNbt(); }} as Block);
         }
       }
       if (!candidates.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`};
@@ -72,6 +80,8 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return {success: false, error: String(error)};
     }
   };
+  // The runtime recognizes unsupported constructs by the start of the message (#679).
+  const thrown = (message: string) => ({success: false as const, error: message.replace(/^Error: (?=unsupported)/, "")});
   return {
     placeSign,
     itemCommand: operation => {
@@ -247,11 +257,19 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : {success: false, error: result.error.message};
     },
     readBlockNbt: (dimension, position) => {
-      const result = attempt(() => readBlockNbt(bedrockDimension(dimension), position));
+      const result = attempt(() => containers.read(dimension, position));
       return result.ok ? result.value : undefined;
     },
+    editBlockNbt: (dimension, position, edit, textFormat) => {
+      const result = attempt(() => containers.edit(dimension, position, edit, textFormat));
+      return result.ok ? result.value : thrown(result.error.message);
+    },
+    placeContainer: (dimension, position, container, textFormat) => {
+      const result = attempt(() => containers.place(dimension, position, container, textFormat));
+      return result.ok ? result.value : thrown(result.error.message);
+    },
     blockNbtStore: (dimension, position, path) => {
-      const result = attempt(() => blockNbtStore(bedrockDimension(dimension), position, path));
+      const result = attempt(() => blockNbtStore(dimension, position, path));
       if (!result.ok) return {success: false, error: result.error.message};
       const store = result.value;
       if (typeof store !== "function") return store;

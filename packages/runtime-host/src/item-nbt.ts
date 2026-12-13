@@ -1,5 +1,5 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
 
 const custom = "je2be:item_components";
 export function storedItemComponents(stack: ItemStack): NbtCompound {
@@ -93,30 +93,37 @@ function emptySlot(entity: Entity, slot: string): boolean {
   return !!entity.runCommand(`replaceitem entity @s ${slot} 0 keep air`).successCount;
 }
 
-export function entityItems(toBedrock: ReadonlyMap<string, string>) {
+function stackComponents(stack: ItemStack): NbtCompound {
+  const components = storedItemComponents(stack);
+  const damage = stack.getComponent("minecraft:durability")?.damage;
+  if (damage) components.value.set(damageKey, nbt.int(damage));
+  return components;
+}
+
+/** Java item IDs and item stack NBT for Bedrock stacks, shared by entity and block NBT. */
+export function stackCodec(toBedrock: ReadonlyMap<string, string>) {
   // The generated table has at most one Java row per Bedrock type.
   const toJava = new Map(Array.from(toBedrock, ([java, bedrock]) => [bedrock, java]));
   const bedrockId = (id: string) => toBedrock.get(id.includes(":") ? id : "minecraft:" + id)
     ?? unsupported("no unambiguous Bedrock item mapping for " + id);
-
   const javaId = (stack: ItemStack) => toJava.get(stack.typeId) ?? unsupported("no unambiguous Java item mapping for " + stack.typeId);
 
-  function stackComponents(stack: ItemStack): NbtCompound {
-    const components = storedItemComponents(stack);
-    const damage = stack.getComponent("minecraft:durability")?.damage;
-    if (damage) components.value.set(damageKey, nbt.int(damage));
-    return components;
+  function stackNbt(stack: ItemStack, slot?: number, id = javaId(stack)): NbtCompound {
+    const components = stackComponents(stack);
+    const tag = nbt.compound({id: nbt.string(id), count: nbt.int(stack.amount),
+      ...(slot !== undefined && {Slot: nbt.byte(slot)}), ...(components.value.size && {components})});
+    setNbtOrigin(tag, stack);
+    return tag;
   }
+  return {toJava, bedrockId, javaId, stackNbt};
+}
+
+export function entityItems(toBedrock: ReadonlyMap<string, string>) {
+  const {toJava, bedrockId, javaId, stackNbt} = stackCodec(toBedrock);
 
   function readStackComponents(stack: ItemStack, path: readonly NbtPathNode[]): NbtTag[] {
     const components = stackComponents(stack);
     return components.value.size ? getNbtPath(components, path) : [];
-  }
-
-  function stackNbt(stack: ItemStack, slot?: number): NbtCompound {
-    const components = stackComponents(stack);
-    return nbt.compound({id: nbt.string(javaId(stack)), count: nbt.int(stack.amount),
-      ...(slot !== undefined && {Slot: nbt.byte(slot)}), ...(components.value.size && {components})});
   }
 
   function makeStack(value: NbtTag | undefined, previous?: ItemStack): ItemStack | undefined {

@@ -127,7 +127,8 @@ it.skipIf(!existsSync(commandsJson))("uses runtime context selectors while allow
     ["function confidential:secret with entity @s", "entityNbt"],
     ["function confidential:secret with entity @s Brain", "entityNbt"],
     ["function confidential:secret with block ~ ~ ~", "blockArguments"],
-    ["setblock ~ ~ ~ chest{Items:[]}", "blockNbt"],
+    ["data merge block ~ ~ ~ {Text1:'x'}", "blockNbt"],
+    ["data modify block ~ ~ ~ Items[0].tag set value {}", "containerNbt"],
   ] as const;
   for (const [source, reason] of cases) expect(runtimeCommandCoverage(source, context), source).toEqual({handled: false, reason});
   expect(runtimeCommandCoverage("execute as @e[level=1,y_rotation=170..-170,type=#minecraft:skeletons] run return 1", context)).toEqual({handled: true, route: "core"});

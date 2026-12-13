@@ -9,6 +9,7 @@ import type { ArgumentValue, Coordinate, TextFormat, EntitySelector, NbtPathNode
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
 import type { BedrockBlockState } from "../mappings/mappings.ts";
+import type { ContainerPlacement } from "../features/block_nbt/placement.ts";
 import type { SignPlacement } from "../features/text/sign.ts";
 import type { Scoreboard } from "./scores.ts";
 import type { RuntimeState } from "./command.ts";
@@ -118,6 +119,12 @@ export interface ExecutionHost {
   writeBlock?(dimension: string, position: Position, block: Block): ExecutionResult;
   /** Java-format block entity data exposed by the host, including coordinates when available. */
   readBlockNbt?(dimension: string, position: Position): NbtCompound | undefined;
+  /**
+   * Let `edit` change the NBT of a container, then write the changed slots. A failed edit or an item the host cannot
+   * represent leaves the container as it was.
+   */
+  editBlockNbt?(dimension: string, position: Position, edit: (root: NbtCompound) => ExecutionResult, textFormat: TextFormat): ExecutionResult;
+  placeContainer?(dimension: string, position: Position, container: ContainerPlacement, textFormat: TextFormat): ExecutionResult;
   /** Bind the block entity before running the command that supplies the value. */
   blockNbtStore?(dimension: string, position: Position, path: readonly NbtPathNode[]):
     ((value: NbtTag) => ExecutionResult) | Extract<ExecutionResult, {success: false}>;

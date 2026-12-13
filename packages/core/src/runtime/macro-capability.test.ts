@@ -61,7 +61,7 @@ describe("macroLineRejection (#808)", () => {
     ["$data merge entity @s {Glowing:$(v)}", "entityNbt", "Glowing"],
     ["$data modify entity @s Brain.$(key) set value 1", "entityNbt", "unsupported entity NBT"],
     ["$return run data modify entity @s HandItems[$(i)] set value {}", "entityNbt", "HandItems"],
-    ["$data get block $(x) $(y) $(z)", "native", "data の実行時書き換えは未対応"],
+    ["$data get block $(x) $(y) $(z)", "blockNbt", "unsupported block NBT: reading the whole"],
     ["$team add $(t)", "native", "team の実行時書き換えは未対応"],
   ])("reports %s", (source, kind, error) => {
     expect(reject(source)).toEqual({kind, error: expect.stringContaining(error)});

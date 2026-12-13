@@ -713,3 +713,28 @@ it("keeps runtime chains when a function tag names a function the conversion omi
     rmSync(dir, {recursive: true, force: true});
   }
 });
+
+it("runs container NBT in the writable phase and names unsupported paths (#889)", () => {
+  const position = {children: {pos: {type: "argument" as const, parser: "minecraft:block_pos", children: {path: {type: "argument" as const, parser: "minecraft:nbt_path", executable: true, redirect: ["execute"]}}}}};
+  const literal = (children: NonNullable<CommandTreeNode["children"]>): CommandTreeNode => ({type: "literal", children});
+  const parser = new CommandParser({type: "root", children: {
+    scoreboard: readTree.children!.scoreboard!,
+    data: literal({get: literal({block: {type: "literal", ...position}}), remove: literal({block: {type: "literal", ...position}})}),
+    execute: literal({run: {type: "literal"}, if: literal({data: literal({block: {type: "literal", ...position}})})}),
+  }}, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
+    dimension: "minecraft:overworld", pos: [0, 0, z], kind: z ? "chain" : "impulse", facing: "south",
+    conditional: false, auto: true, trackOutput: false, command,
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt",
+  new RuntimeState(), new Map(), new LecternStructures());
+  const score = "scoreboard players set #a flag 1";
+  for (const line of ["data remove block 1 2 3 Items[0]", "data get block 1 2 3 Items", `execute if data block 1 2 3 Items[0] run ${score}`]) {
+    expect(compile(line, score), line).toMatchObject({deferred: "nbt", skipped: []});
+  }
+  expect(compile(score, "data remove block 1 2 3 Lock")).toMatchObject({skipped: [{reason: "unsupported block NBT: block key Lock cannot be written"}]});
+  expect(compile(`execute if data block 1 2 3 BurnTime run ${score}`)).toMatchObject({reason: "unsupported block NBT: block key BurnTime is not exposed"});
+  expect(compile("data get block 1 2 3 Items[{id:\"a:b\"}]")).toMatchObject({reason: "unsupported block NBT: no unambiguous Bedrock item mapping for a:b"});
+});

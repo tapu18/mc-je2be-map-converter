@@ -1,4 +1,5 @@
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
+import type { TextFormat } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { Frame, RuntimeState } from "./command.ts";
 import { resolvePosition, type Block, type ExecutionContext, type ExecutionHost, type Position } from "./context.ts";
@@ -72,7 +73,7 @@ export function isRuntimeSetblock(command: NonNullable<CommandIR["command"]>): b
     && !value.nbt && !value.tag && (!mode || mode.name === "replace") && command.nodes.length <= 3;
 }
 
-export function* executeWorldCommand(state: RuntimeState, command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, grammarVersion?: string): Frame<ExecutionResult | undefined> {
+export function* executeWorldCommand(state: RuntimeState, command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, grammarVersion?: string, textFormat: TextFormat = "snbt"): Frame<ExecutionResult | undefined> {
   const lectern = lecternPlacement(command);
   if (lectern && !("reason" in lectern) && grammarVersion === lecternJavaVersion && state.host?.placeLectern) {
     return state.host.placeLectern(context.dimension, blockPosition(command.nodes[0]!, source, context, state.host), lectern.book, lectern.keep);
@@ -81,6 +82,10 @@ export function* executeWorldCommand(state: RuntimeState, command: NonNullable<C
   if (command.name === "setblock" && position && block?.value?.kind === "block" && block.value.sign) {
     return state.host?.placeSign?.(context.dimension, blockPosition(position, source, context, state.host), block.value.sign)
       ?? {success: false, error: "unsupported sign placement host"};
+  }
+  if (command.name === "setblock" && position && block?.value?.kind === "block" && block.value.container && block.value.nbt?.type === "compound") {
+    return state.host?.placeContainer?.(context.dimension, blockPosition(position, source, context, state.host), {...block.value.container, nbt: block.value.nbt}, textFormat)
+      ?? {success: false, error: "unsupported container placement host"};
   }
   if (state.host?.writeBlock && isRuntimeSetblock(command)) {
     const value = block!.value;

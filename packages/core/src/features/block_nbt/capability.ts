@@ -1,0 +1,251 @@
+// Which block NBT the runtime evaluates: the `Items` of containers the Script API can open (#889).
+import type { NbtPathNode } from "../../command/arguments.ts";
+import { irTextFormat } from "../../command/ir-codec.ts";
+import type { CommandIR, ExecuteStep, ParsedNode } from "../../command/parser.ts";
+import type { MappingLookup } from "../../mappings/mappings.ts";
+import { nbt, type NbtTag } from "../../nbt/nbt.ts";
+import { entityTarget } from "../../runtime/context.ts";
+import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
+import { unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
+import { componentStackSpec } from "../item/command.ts";
+
+/** Item components the host reads back from a Bedrock stack. Names and lore keep no Java text component. */
+const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraft:custom_model_data"]);
+/** Keys of a container root besides `Items`. `is_waxed` belongs to signs, which share the read path. */
+const rootKeys = new Set(["x", "y", "z", "is_waxed"]);
+const stackKeys = new Set(["id", "count", "Slot", "components"]);
+const modifications = new Set(["set", "merge", "insert", "prepend", "append"]);
+const prefix = "unsupported block NBT: ";
+
+const componentReason = (name: string) => readable.has(name) ? undefined : `item component ${name} cannot be read from a Bedrock container`;
+
+function componentsFilter(filter: NbtTag | undefined): string | undefined {
+  if (filter?.type !== "compound") return;
+  for (const name of filter.value.keys()) {
+    const reason = componentReason(name);
+    if (reason) return reason;
+  }
+}
+
+function stackFilter(filter: NbtTag): string | undefined {
+  if (filter.type !== "compound") return;
+  for (const key of filter.value.keys()) if (!stackKeys.has(key)) return `item key ${key} is not exposed`;
+  return componentsFilter(filter.value.get("components"));
+}
+
+function rootFilter(filter: NbtTag): string | undefined {
+  if (filter.type !== "compound") return;
+  for (const [key, value] of filter.value) {
+    if (key === "Items") {
+      for (const entry of value.type === "list" ? value.value : []) {
+        const reason = stackFilter(entry);
+        if (reason) return reason;
+      }
+    } else if (!rootKeys.has(key)) return `block key ${key} is not exposed`;
+  }
+}
+
+/** Why the runtime cannot read a block NBT path, or, with `assigned`, replace what it selects. */
+export function blockPathRejection(path: readonly NbtPathNode[] | undefined, assigned = false): string | undefined {
+  if (!path) return "reading the whole block NBT is not supported";
+  let rest = path;
+  const root = rest[0];
+  if (root?.kind === "filter") {
+    const reason = rootFilter(root.filter);
+    if (reason) return reason;
+    rest = rest.slice(1);
+    if (!rest.length) return;
+  }
+  const [first, entry, ...parts] = rest;
+  if (first?.kind !== "key") return "the path must start with Items";
+  if (first.key !== "Items") return rootKeys.has(first.key) && !entry ? undefined : `block key ${first.key} is not exposed`;
+  if (entry?.kind === "key") return `Items is a list and has no key ${entry.key}`;
+  if (entry?.kind === "filter") {
+    const reason = stackFilter(entry.filter);
+    if (reason) return reason;
+  }
+  const [key, component] = parts;
+  if (key?.kind !== "key") return;
+  if (!stackKeys.has(key.key)) return `item key ${key.key} is not exposed`;
+  if (key.key !== "components") return;
+  if (component?.kind === "filter") return componentsFilter(component.filter);
+  // A whole component can be assigned without reading the old one.
+  if (component?.kind === "key" && !(assigned && parts.length === 2)) return componentReason(component.key);
+}
+
+type Operation = "get" | "merge" | "remove" | "modify";
+export type BlockNbtForm =
+  | {status: "runtime"; kind: "read"; target: ParsedNode; path: ParsedNode}
+  | {status: "runtime"; kind: "write"; target: ParsedNode; operation: Exclude<Operation, "get">}
+  /** A storage modification whose values come from a block. */
+  | {status: "runtime"; kind: "storage"}
+  | {status: "unsupported"; reason: string};
+
+/** The `from|string` source of a `data modify`. */
+export function modificationSource(nodes: readonly ParsedNode[]): {kind: string; string: boolean; from?: ParsedNode; path?: ParsedNode} | undefined {
+  const index = nodes.findIndex((node, i) => i > 3 && node.kind === "literal" && (node.name === "from" || node.name === "string"));
+  const kind = nodes[index + 1]?.name;
+  if (index < 0 || kind === undefined) return;
+  const path = nodes.slice(index + 3).find(node => node.value?.kind === "nbtPath");
+  return {kind, string: nodes[index]!.name === "string", ...(nodes[index + 2] && {from: nodes[index + 2]!}), ...(path && {path})};
+}
+
+const pathOf = (node: ParsedNode | undefined) => node?.value?.kind === "nbtPath" ? node.value.path : undefined;
+const isPosition = (node: ParsedNode | undefined): node is ParsedNode => node?.value?.kind === "coordinates" && node.value.coordinates.length === 3;
+
+/** Classify `data` commands that read or write block NBT; undefined when no block is involved. */
+export function blockNbtForm(ir: CommandIR): BlockNbtForm | undefined {
+  const command = ir.command;
+  if (command?.name !== "data") return;
+  const {nodes} = command;
+  const [operation, kind, target, argument, modification, index] = nodes;
+  const unsupported = (reason: string): BlockNbtForm => ({status: "unsupported", reason: prefix + reason});
+  const source = operation?.name === "modify" ? modificationSource(nodes) : undefined;
+  if (kind?.name !== "block" && !(kind?.name === "storage" && source?.kind === "block")) return;
+
+  if (operation?.name === "modify") {
+    if (!modifications.has(modification?.name ?? "") || modification?.name === "insert" && index?.value?.kind !== "number" || !pathOf(argument)) {
+      return unsupported(`data modify ... ${modification?.name ?? ""} is not supported`);
+    }
+    if (!source) {
+      if (!nodes.some(node => node.kind === "literal" && node.name === "value")) return unsupported("computed values are not supported");
+    } else if (source.kind === "block") {
+      if (!isPosition(source.from)) return unsupported("missing source position");
+      const reason = blockPathRejection(pathOf(source.path));
+      if (reason) return unsupported(reason);
+    } else if (source.kind === "entity") {
+      if (!entityTarget(source.from?.value)) return unsupported("the source entity selector is not supported");
+      const path = pathOf(source.path);
+      const reason = unsupportedItemTarget(path, source.from!.value) ?? unsupportedEntityPath(path);
+      if (reason) return unsupported(reason);
+    }
+  }
+  if (kind.name === "storage") return target?.value?.kind === "resource" ? {status: "runtime", kind: "storage"} : unsupported("missing storage target");
+  if (!isPosition(target)) return unsupported("missing block position");
+
+  const path = pathOf(argument);
+  if (operation?.name === "get") {
+    const reason = blockPathRejection(path);
+    return reason ? unsupported(reason) : {status: "runtime", kind: "read", target, path: argument!};
+  }
+  if (operation?.name === "merge") {
+    const value = argument?.value?.kind === "nbt" && argument.value.value.type === "compound" ? argument.value.value : undefined;
+    if (!value) return unsupported("invalid merge value");
+    const key = [...value.value.keys()].find(name => name !== "Items");
+    if (key !== undefined) return unsupported(`block key ${key} cannot be written`);
+    return {status: "runtime", kind: "write", target, operation: "merge"};
+  }
+  if (operation?.name !== "remove" && operation?.name !== "modify") return unsupported("unknown data operation");
+  const first = path?.[0];
+  if (first?.kind === "key" && first.key !== "Items") return unsupported(`block key ${first.key} cannot be written`);
+  const reason = blockPathRejection(path, modification?.name === "set");
+  return reason ? unsupported(reason) : {status: "runtime", kind: "write", target, operation: operation.name};
+}
+
+export function assessBlockNbt(input: CapabilityInput): CapabilityResult {
+  if (input.status === "invalid") return invalidCapability(input);
+  const form = blockNbtForm(input.ir);
+  return {
+    status: form?.status === "runtime" ? "runtime" : "unsupported",
+    reason: form?.status === "unsupported" ? form.reason : form ? "virtual block NBT" : "not a block NBT command",
+    warnings: [], requiredContext: [],
+  };
+}
+
+/** `execute if|unless data block`. */
+export const isBlockDataStep = (step: ExecuteStep): boolean => (step.kind === "if" || step.kind === "unless")
+  && step.nodes[0]?.name === "data" && step.nodes[1]?.name === "block";
+
+/** Why an execute step needs block NBT that the runtime does not hold. */
+export function blockStepRejection(step: ExecuteStep): string | undefined {
+  let reason: string | undefined;
+  if (isBlockDataStep(step)) reason = blockPathRejection(pathOf(step.nodes[3]));
+  else if (step.kind === "store" && step.nodes[1]?.name === "block") {
+    const path = pathOf(step.nodes[3]), first = path?.[0];
+    reason = first?.kind === "key" && first.key === "is_waxed" && path!.length === 1 ? undefined
+      : first?.kind === "key" && first.key !== "Items" ? `block key ${first.key} cannot be written` : blockPathRejection(path);
+  }
+  return reason && prefix + reason;
+}
+
+/** Why `function … with block <pos> <path>` cannot read its arguments. Without a path the host passes the keys it exposes. */
+export function functionBlockArgumentRejection(command: CommandIR["command"]): string | undefined {
+  const [, mode, type, , path] = command?.name === "function" ? command.nodes : [];
+  const reason = mode?.name === "with" && type?.name === "block" && path ? blockPathRejection(pathOf(path)) : undefined;
+  return reason && prefix + reason;
+}
+
+/** Block NBT reads and writes use the Script API in the writable phase, after preceding delegated commands. */
+export function blockNbtNeedsWritablePhase(ir: CommandIR): boolean {
+  return blockNbtForm(ir)?.status === "runtime" || ir.context.some(isBlockDataStep);
+}
+
+type Check = {mappings: MappingLookup; json: boolean};
+
+function literalId(tag: NbtTag | undefined, {mappings}: Check): string | undefined {
+  if (tag?.type !== "string") return;
+  const id = tag.value.includes(":") ? tag.value : "minecraft:" + tag.value;
+  if (!mappings.scriptItem(id)) return `no unambiguous Bedrock item mapping for ${id}`;
+}
+
+function literalStack(tag: NbtTag, check: Check): string | undefined {
+  if (tag.type !== "compound") return;
+  const id = tag.value.get("id"), components = tag.value.get("components");
+  // The 1.20.5 normalization leaves stacks it cannot convert in the old form.
+  const legacyCount = tag.value.get("Count")?.value;
+  if (legacyCount !== undefined && tag.value.has("tag")) return "the legacy item tag needs a conversion to item components";
+  if (typeof legacyCount === "number" && legacyCount <= 0) return "a legacy stack without items is not supported";
+  const reason = literalId(id, check);
+  if (reason || components?.type !== "compound") return reason;
+  // A component written on its own does not say which item receives it.
+  const item = id?.type === "string" ? id.value : "minecraft:written_book";
+  const spec = componentStackSpec(item.includes(":") ? item : "minecraft:" + item, 1, components, check.json);
+  return typeof spec === "string" ? spec : undefined;
+}
+
+const literalStacks = (tag: NbtTag | undefined, check: Check): string | undefined =>
+  (tag?.type === "list" ? tag.value : []).map(entry => literalStack(entry, check)).find(reason => reason);
+
+function pathIds(path: readonly NbtPathNode[] | undefined, check: Check): string | undefined {
+  for (const node of path ?? []) {
+    if (node.kind !== "filter" || node.filter.type !== "compound") continue;
+    const items = node.filter.value.get("Items");
+    const reason = literalId(node.filter.value.get("id"), check) ?? literalStacks(items, check);
+    if (reason) return reason;
+  }
+}
+
+/** Why an `Items` list written in a command cannot be represented. */
+export const literalItemsRejection = (items: NbtTag | undefined, mappings: MappingLookup, json: boolean): string | undefined =>
+  literalStacks(items, {mappings, json});
+
+/**
+ * Why the item IDs and components written in a line cannot be represented. Only for lines without macro holes, whose
+ * stand-in values would be judged here as if the map had written them.
+ */
+export function blockItemValueRejection(ir: CommandIR, mappings: MappingLookup): string | undefined {
+  const check: Check = {mappings, json: irTextFormat(ir) === "json"};
+  const reasons = ir.context.filter(isBlockDataStep).map(step => pathIds(pathOf(step.nodes[3]), check));
+  const command = ir.command;
+  if (command?.run) reasons.push(blockItemValueRejection(command.run, mappings)?.slice(prefix.length));
+  if (command && blockNbtForm(ir)?.status === "runtime") {
+    const {nodes} = command;
+    if (nodes[1]?.name === "block") reasons.push(pathIds(pathOf(nodes[3]), check));
+    const source = modificationSource(nodes);
+    if (source?.kind === "block") reasons.push(pathIds(pathOf(source.path), check));
+    const literal = nodes.find(node => node.value?.kind === "nbt")?.value;
+    if (nodes[1]?.name === "block" && literal?.kind === "nbt") {
+      const path = pathOf(nodes[3]), value = literal.value;
+      const [, , key, component] = path ?? [];
+      if (!path) reasons.push(value.type === "compound" ? literalStacks(value.value.get("Items"), check) : undefined);
+      else if (path.length === 1) reasons.push(nodes[4]?.name === "set" ? literalStacks(value, check) : literalStack(value, check));
+      else if (path.length === 2) reasons.push(literalStack(value, check));
+      else if (key?.kind === "key" && path.length === 3) reasons.push(literalStack(nbt.compound({[key.key]: value}), check));
+      else if (key?.kind === "key" && key.key === "components" && component?.kind === "key" && path.length === 4) {
+        reasons.push(literalStack(nbt.compound({components: nbt.compound({[component.key]: value})}), check));
+      }
+    }
+  }
+  const reason = reasons.find(value => value);
+  return reason && prefix + reason;
+}

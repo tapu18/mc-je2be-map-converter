@@ -98,7 +98,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 
 <!-- /generated -->
 
-`execute store … entity` は書き込み、`execute if data entity` と `function … with entity` は読み取りの列に従う。ブロックの NBT（容器の中身など）は `data` で扱えない。
+`execute store … entity` は書き込み、`execute if data entity` と `function … with entity` は読み取りの列に従う。ブロックの NBT は[容器の `Items`](commands.md#容器の中身) だけ扱える。
 
 | 対象 | Java との差 | 根拠 |
 | --- | --- | --- |

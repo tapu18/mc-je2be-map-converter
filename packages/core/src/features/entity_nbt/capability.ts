@@ -20,7 +20,8 @@ const text = (ir: CommandIR, node?: ParsedNode) => node ? ir.source.slice(node.s
 /** Classify `data` commands that touch entity NBT; undefined when no entity is involved. */
 export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   const command = ir.command;
-  if (command?.name !== "data") return;
+  // Block targets own their entity sources (#889).
+  if (command?.name !== "data" || command.nodes[1]?.name === "block") return;
   const nodes = command.nodes;
   const op = nodes[0]?.name ?? "";
   const unsupported = (reason: string): EntityNbtForm => ({status: "unsupported", reason});

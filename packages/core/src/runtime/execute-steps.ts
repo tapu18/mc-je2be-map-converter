@@ -1,4 +1,6 @@
 import { countItems, itemConditionRejection } from "../features/item/command.ts";
+import { blockStepRejection } from "../features/block_nbt/capability.ts";
+import { editContainer, readBlockRoot } from "../features/block_nbt/registration.ts";
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
@@ -152,6 +154,16 @@ const conditions = new Map<string, Compile>([
         const matches = matchVirtualEntityPath(state.host, entities[0]!, entityPath, textFormat);
         if (!matches.ok) return {success: false, error: matches.error};
         const count = matches.values.length;
+        return step.kind === "if" ? count || false : count !== 0;
+      }, true);
+    }
+    if (kind?.name === "block" && host?.readBlockNbt && coordinates(id, 3) && path?.value?.kind === "nbtPath") {
+      const blockPath = path.value.path;
+      if (blockStepRejection(step)) return;
+      return condition(step, function* (state, context, _depth, source) {
+        const root = readBlockRoot(state, context, id, source);
+        if ("success" in root) return root;
+        const count = getNbtPath(root, blockPath).length;
         return step.kind === "if" ? count || false : count !== 0;
       }, true);
     }
@@ -378,13 +390,22 @@ const stores = new Map<string, Compile>([
       return [{...branch, stores: [...branch.stores, apply]}];
     };
   }],
-  ["block", (step, host) => {
+  ["block", (step, host, textFormat) => {
     const position = step.nodes[2];
     const store = numericStore(step);
-    if (!host?.blockNbtStore || !coordinates(position, 3) || !store) return;
-    return function* (_state, branch, _depth, source) {
+    if (!host?.blockNbtStore || !host.editBlockNbt || !coordinates(position, 3) || !store || blockStepRejection(step)) return;
+    const waxed = store.path[0]?.kind === "key" && store.path[0].key === "is_waxed";
+    return function* (state, branch, _depth, source) {
       const {dimension} = branch.context;
       const target = blockPosition(position, source, branch.context, host);
+      if (!waxed) {
+        // Java binds the block entity first and fails the line without one. A path that then matches nothing is ignored.
+        const root = readBlockRoot(state, branch.context, position, source);
+        if ("success" in root) return root;
+        const apply: Store = outcome => reportStoreFailure(host, editContainer(host, dimension, target, edited =>
+          setNbtPath(edited, store.path, store.value(outcome)) ? {success: true, result: 1} : {success: false, error: "nothing changed"}, textFormat ?? "snbt", store.path));
+        return [{...branch, stores: [...branch.stores, apply]}];
+      }
       const write = host.blockNbtStore!(dimension, target, store.path);
       if (typeof write !== "function") return write;
       const apply: Store = outcome => reportStoreFailure(host, write(store.value(outcome)));
@@ -412,9 +433,9 @@ const compileCondition: Compile = (step, host, textFormat) => conditions.get(ste
 const modifiers = new Map<string, Compile>([
   ["if", compileCondition],
   ["unless", compileCondition],
-  ["store", (step, host) => {
+  ["store", (step, host, textFormat) => {
     const [mode, kind] = step.nodes;
-    if (mode?.name === "result" || mode?.name === "success") return stores.get(kind?.name ?? "")?.(step, host);
+    if (mode?.name === "result" || mode?.name === "success") return stores.get(kind?.name ?? "")?.(step, host, textFormat);
   }],
   ["as", (step, host) => host && select(step.nodes[0], (context, entity) => ({...context, executor: entity.id}))],
   ["on", (step, host) => {

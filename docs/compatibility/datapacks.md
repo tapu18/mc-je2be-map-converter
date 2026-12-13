@@ -28,7 +28,7 @@
 | 値がブロック・アイテム・エンティティの種類・効果など、BE の ID への対応付けが必要な引数に入る | 動かない | `DP_MACRO_ARGUMENT_TYPE` |
 | `function … with storage` | 使える | — |
 | `function … with entity` | [読み取れる NBT](entities.md#data-と-nbt-の条件)のパスだけ | `DP_ENTITY_NBT` |
-| `function … with block` | 動かない | — |
+| `function … with block` | [容器の `Items`](commands.md#容器の中身)の中の 1 つの複合値を選ぶパスだけ | `DP_BLOCK_NBT` |
 
 マクロ行の中の受け付けないコマンド・`execute`・エンティティ NBT は、穴の値によらず確実に失敗するものだけを、通常の行と同じコードで警告する。値によっては動く行（例：`$data modify entity @s $(path) set value 1`）には警告が出ず、BE で失敗したときにコンテンツログへ出る。
 
