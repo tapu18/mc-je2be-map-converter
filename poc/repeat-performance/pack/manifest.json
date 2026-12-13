@@ -5,7 +5,7 @@
     "description": "Native commands and queued script launchers",
     "uuid": "650bb3e8-c427-456d-90a3-132c08ca3b07",
     "version": [1, 0, 0],
-    "min_engine_version": [1, 26, 60]
+    "min_engine_version": [1, 26, 70]
   },
   "modules": [
     {
@@ -16,5 +16,5 @@
       "entry": "scripts/main.js"
     }
   ],
-  "dependencies": [{ "module_name": "@minecraft/server", "version": "2.12.0-beta" }]
+  "dependencies": [{ "module_name": "@minecraft/server", "version": "2.13.0-beta" }]
 }

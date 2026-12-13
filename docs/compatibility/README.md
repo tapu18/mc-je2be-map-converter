@@ -4,7 +4,7 @@ Java 版のコマンドや要素のうち、**何が動かないか・Java と�
 
 <!-- generated:versions -->
 
-対象の版：Java 26.3 / BDS 1.26.66.1（`tools/servers.json`）、ID の対応表は Geyser `e9271c0`。
+対象の版：Java 26.3 / BDS 1.26.70.3（`tools/servers.json`）、ID の対応表は Geyser `03224e6`。
 
 <!-- /generated -->
 

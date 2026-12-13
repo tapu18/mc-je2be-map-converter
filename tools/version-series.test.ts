@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CHUNKER_FORMAT, MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "../packages/converter/src/bedrock-target.ts";
 import { measured } from "../packages/converter/src/chunker-block-mappings.ts";
 import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
-import { bedrockPinMismatches, bedrockSeries, geyserSeriesMismatches, javaSeries, type BedrockPins } from "./version-series.ts";
+import { bedrockPinMismatches, bedrockSeries, expectedChunkerFormat, geyserSeriesMismatches, javaSeries, type BedrockPins } from "./version-series.ts";
 
 const json = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 const servers = json("tools/servers.json");
@@ -15,8 +15,8 @@ describe("Geyser mapping version series (#362)", () => {
   });
 
   it("fails when BDS moves to the next feature release without new mappings", () => {
-    const drifted = { ...servers, bedrock: { ...servers.bedrock, version: "1.26.70.1" } };
-    expect(geyserSeriesMismatches(GEYSER_SOURCE, drifted)).toEqual([expect.stringMatching(/^Bedrock: .*1\.26\.70\.1 \(series 1\.26\.70\)/)]);
+    const drifted = { ...servers, bedrock: { ...servers.bedrock, version: "1.26.80.1" } };
+    expect(geyserSeriesMismatches(GEYSER_SOURCE, drifted)).toEqual([expect.stringMatching(/^Bedrock: .*1\.26\.80\.1 \(series 1\.26\.80\)/)]);
   });
 
   it("fails when the Java server moves to the next release without new mappings", () => {
@@ -53,6 +53,13 @@ describe("Bedrock version pins (#844)", () => {
     expect(bedrockPinMismatches(pins)).toEqual([]);
   });
 
+  it("uses the BDS series unless the pinned Chunker cannot write it yet (#850)", () => {
+    expect(expectedChunkerFormat("1.26.70.3", "BEDROCK_R26_60")).toBe("BEDROCK_R26_60");
+    expect(expectedChunkerFormat("1.26.70.3", "BEDROCK_R26_70")).toBe("BEDROCK_R26_70");
+    expect(expectedChunkerFormat("1.26.70.3", "BEDROCK_R27_0")).toBe("BEDROCK_R26_70");
+    expect(() => expectedChunkerFormat("1.26.70.3", "JAVA_R26_3")).toThrow("unexpected Chunker format");
+  });
+
   it.each<[string, Partial<BedrockPins>, RegExp[]]>([
     ["@minecraft/server", { converter: { ...converter, scriptApi: "0.0.1" } }, [/^SCRIPT_API_VERSION is 0\.0\.1/]],
     ["@minecraft/server-ui", { converter: { ...converter, scriptUi: "0.0.1" } }, [/^SCRIPT_UI_VERSION is 0\.0\.1/]],
@@ -60,8 +67,9 @@ describe("Bedrock version pins (#844)", () => {
     ["the converter min_engine_version", { converter: { ...converter, minEngineVersion: [1, 20, 0] } }, [/^MIN_ENGINE_VERSION is 1\.20\.0/]],
     ["the bridge pack min_engine_version", { bridgePackMinEngineVersion: [1, 20, 0] }, [/^min_engine_version in packages\/bridge-pack.* is 1\.20\.0/]],
     ["the Chunker format", { converter: { ...converter, chunkerFormat: "BEDROCK_R20_0" } }, [/^DEFAULT_CHUNKER_FORMAT is BEDROCK_R20_0/, /^measured\.format .*Re-measure/]],
-    ["the BDS feature release", { servers: { ...servers, bedrock: { version: "1.99.0.1" } } }, [/^MIN_ENGINE_VERSION .* is 1\.99\.0$/, /^min_engine_version in .* is 1\.99\.0$/, /^DEFAULT_CHUNKER_FORMAT .* is BEDROCK_R99_0$/]],
-    ["the Chunker jar", { servers: { ...servers, chunker: { sha256: "other" } } }, [/^measured\.chunkerSha256 .*Re-measure/]],
+    ["the BDS feature release", { servers: { ...servers, bedrock: { version: "1.99.0.1" } } }, [/^MIN_ENGINE_VERSION .* is 1\.99\.0$/, /^min_engine_version in .* is 1\.99\.0$/]],
+    ["the formats supported by Chunker", { servers: { ...servers, chunker: { ...servers.chunker, latestBedrockFormat: "BEDROCK_R26_70" } } }, [/^DEFAULT_CHUNKER_FORMAT .* is BEDROCK_R26_70$/]],
+    ["the Chunker jar", { servers: { ...servers, chunker: { ...servers.chunker, sha256: "other" } } }, [/^measured\.chunkerSha256 .*Re-measure/]],
     ["the Geyser revision", { geyser: { ...GEYSER_SOURCE, revision: "other" } }, [/^measured\.geyserRevision .*Re-measure/]],
     ["the Geyser block table", { geyser: { ...GEYSER_SOURCE, sha256: { ...GEYSER_SOURCE.sha256, "blocks.nbt": "other" } } }, [/^measured\.geyserBlocksSha256 .*Re-measure/]],
     ["the Java block report", { geyser: { ...GEYSER_SOURCE, sha256: { ...GEYSER_SOURCE.sha256, "java-blocks.json": "other" } } }, [/^measured\.javaBlocksSha256 .*Re-measure/]],

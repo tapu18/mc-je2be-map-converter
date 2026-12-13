@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nbt, type NbtCompound } from "@je2be/core";
-import { normalizeGeyserMappings, verifyMappingSource } from "./geyser.ts";
+import { normalizeGeyserMappings, soundIds, verifyMappingSource } from "./geyser.ts";
 
 // 最小の独自 fixture。Geyser のゲームデータをテストに複写しない。
 const root = (): NbtCompound => nbt.compound({
@@ -47,6 +47,20 @@ describe("Geyser normalization", () => {
     expect(() => normalizeGeyserMappings(bad, {}, report())).toThrow(/unsupported Bedrock state type/);
     expect(() => normalizeGeyserMappings(root(), { "minecraft:a": { bedrock_identifier: "geyseropt:a" } }, report())).toThrow(/invalid vanilla identifier/);
     expect(() => normalizeGeyserMappings(root(), { "minecraft:a": { bedrock_identifier: "minecraft:a", bedrock_data: -1 } }, report())).toThrow(/invalid item data/);
+  });
+
+  it("keeps vanilla sounds, replaces sounds of Geyser's own pack and rejects an unknown format (#850)", () => {
+    expect(soundIds({
+      "minecraft:test.plain": "be.plain",
+      "minecraft:test.adjusted": { play_sound: "be.adjusted", volume: 0.5, pitch: 1.8 },
+      "minecraft:test.pack_only": "geyseropt:test.pack_only",
+      "minecraft:ui.toast.challenge_complete": "geyseropt:ui.toast.challenge_complete",
+    })).toEqual({
+      "minecraft:test.adjusted": "be.adjusted",
+      "minecraft:test.plain": "be.plain",
+      "minecraft:ui.toast.challenge_complete": "random.toast",
+    });
+    expect(() => soundIds({ "minecraft:test.old": { playsound_mapping: "be.old" } })).toThrow(/invalid sound mapping/);
   });
 
   it("fails checksum verification for corrupt sources and a different JE report", () => {

@@ -1,6 +1,6 @@
 # 互換性台帳の集計
 
-Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。再生成手順と数値の範囲は [互換性台帳](compatibility-ledger.md)。
+Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。再生成手順と数値の範囲は [互換性台帳](compatibility-ledger.md)。
 
 | 族 | 項目数 | 方式の内訳 | 台帳に対応づいた行・定義ファイル | 対応表・代表入力で出力ありと判定した項目の頻度比 | 書き換え器の出力行の割合 | 作品数 |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
@@ -17,7 +17,7 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | loot_entry | 9 | uninvestigated 9 | — 行・618 定義 | 0.00% | — | 7 |
 | loot_function | 42 | uninvestigated 42 | — 行・1170 定義 | 0.00% | — | 5 |
 | particle | 128 | approximation 92 / uninvestigated 36 | 1985 行・— 定義 | 77.93% | 3.83% | 14 |
-| sound | 1991 | approximation 1917 / uninvestigated 74 | 1924 行・— 定義 | 97.25% | 91.27% | 15 |
+| sound | 1991 | approximation 1970 / uninvestigated 21 | 1924 行・— 定義 | 97.61% | 91.63% | 15 |
 
 | 方式 | 全項目数 |
 | --- | ---: |
@@ -25,14 +25,14 @@ Java 26.3 / BDS 1.26.66.1 / Geyser `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`。
 | rewrite | 363 |
 | runtime | 266 |
 | asset | 1 |
-| approximation | 2118 |
+| approximation | 2171 |
 | impossible | 43 |
-| uninvestigated | 1317 |
+| uninvestigated | 1264 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
 全 115487 行のうち、版選択不能 5、範囲内で結果が異なる 93、マクロ 3630、構文不受理 2373、パース済みで形が対応づかない 1584。
-形が対応づいた 107802 行で書き換え器が出力したのは 22323 行（20.71%、全入力の 19.33%）。うち警告付き 3656 行。
+形が対応づいた 107802 行で書き換え器が出力したのは 22330 行（20.71%、全入力の 19.34%）。うち警告付き 3663 行。
 
 ## 未調査の頻度上位20件（行数）
 

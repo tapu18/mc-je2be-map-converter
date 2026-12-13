@@ -10,20 +10,20 @@ ID・ブロックステートの対応と変換に必要な情報を使う。検
 
 | 資料 | 固定した版 | 記載・用途（未確認） |
 | --- | --- | --- |
-| [GeyserMC/mappings](https://github.com/GeyserMC/mappings/tree/e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7) | `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7` | README は JE 26.3 / BE 1.26.60 向けと記載 |
+| [GeyserMC/mappings](https://github.com/GeyserMC/mappings/tree/03224e6f18805cfccff3bea37770320cb62193d2) | `03224e6f18805cfccff3bea37770320cb62193d2` | README は JE 26.3 / BE 1.26.70 向けと記載 |
 | [GeyserMC/mappings-generator](https://github.com/GeyserMC/mappings-generator/tree/2ded44ee4f6f2c0b4164f2878c8c5dc515bdb961) | `2ded44ee4f6f2c0b4164f2878c8c5dc515bdb961` | 出力形式・生成方法の説明。生成器を本プロジェクトで実行したわけではない |
 | [HiveGamesOSS/Chunker](https://github.com/HiveGamesOSS/Chunker/tree/50aaf6d82e8b68929279161b790d95fdddfe0a40) | 1.21.0、`50aaf6d82e8b68929279161b790d95fdddfe0a40` | 既に採用済みの地形変換器。対応は版別の Java 実装にある |
 | [kbinani/je2be-core](https://github.com/kbinani/je2be-core/tree/8dfc4de1ba5c7f72e804abea8663380c0dbd5680) | `8dfc4de1ba5c7f72e804abea8663380c0dbd5680` | 比較用。C++ のブロック・アイテム・エンティティ変換実装がある |
 
-本プロジェクトの検証対象は `tools/servers.json` の JE 26.3 / BDS 1.26.63.1。
-Geyser の BE 1.26.60 と同一バージョンではないので、そのまま適合済みとは扱わない。
+本プロジェクトの検証対象は `tools/servers.json` の JE 26.3 / BDS 1.26.70.3。
+Geyser の BE 1.26.70 と同一バージョンではないので、そのまま適合済みとは扱わない。
 旧 JE 1.20.5 以降についても、現行の表だけで網羅できるという確認はしていない。
 
 ## ライセンスの比較（未確認・採用判断用）
 
 | 候補 | 一次資料の表示 | 組み込む場合の扱いの提案 |
 | --- | --- | --- |
-| Geyser mappings / generator | [mappings LICENSE](https://github.com/GeyserMC/mappings/blob/e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7/LICENSE) は MIT、著作権表示は GeyserMC。[README](https://github.com/GeyserMC/mappings/blob/e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7/README.md) は、許諾対象を貢献者が権利を持つ独自の部分に限定し、Mojang / Microsoft の素材を再許諾しないと明記 | 派生 JSON に元ファイル・コミット・加工方法を記録。配布する変換器と生成パックの両方に著作権表示と MIT 本文を含める。Minecraft 由来データの再配布範囲の判断は MIT 表示だけで済ませず、所有者の採用承認の対象にする |
+| Geyser mappings / generator | [mappings LICENSE](https://github.com/GeyserMC/mappings/blob/03224e6f18805cfccff3bea37770320cb62193d2/LICENSE) は MIT、著作権表示は GeyserMC。[README](https://github.com/GeyserMC/mappings/blob/03224e6f18805cfccff3bea37770320cb62193d2/README.md) は、許諾対象を貢献者が権利を持つ独自の部分に限定し、Mojang / Microsoft の素材を再許諾しないと明記 | 派生 JSON に元ファイル・コミット・加工方法を記録。配布する変換器と生成パックの両方に著作権表示と MIT 本文を含める。Minecraft 由来データの再配布範囲の判断は MIT 表示だけで済ませず、所有者の採用承認の対象にする |
 | Chunker | [LICENSE](https://github.com/HiveGamesOSS/Chunker/blob/50aaf6d82e8b68929279161b790d95fdddfe0a40/LICENSE) は MIT、著作権表示は Hive Games | 移植する対応処理・生成した表にも出典を保持し、上と同様に配布物へ表示・許諾文を含める。CLI の採用承認と対応表の転載承認を分ける |
 | je2be-core | [LICENSE](https://github.com/kbinani/je2be-core/blob/8dfc4de1ba5c7f72e804abea8663380c0dbd5680/LICENSE) は GPL v3 本文、リポジトリ表示は GPL-3.0 | 今回の同梱元候補から外す。コードや表の複写・翻訳を行わない。取り込む場合は派生物の配布条件を別途判断する。別プロセスで動かすことと、対応処理をコピーすることを同じ扱いにしない |
 
@@ -53,15 +53,15 @@ Geyser は接続中の JE サーバーを前提としたネットワーク変換
 | ブロック・ステート | `blocks.nbt`。generator README は JE の各状態から BE 状態への表と説明。`blocks_debug.json` は生成出力として説明されるが mappings リポジトリの固定版にはない | Chunker の `JavaBlockIdentifierResolver` → 中間型 → `BedrockBlockIdentifierResolver` と `BedrockStateGroups` は版別変換。地形との一致を検証する基準に使える。je2be は `src/java-block-data.cpp` 等の C++ 実装で、独立した汎用 JSON 表としては扱えない |
 | アイテム | `items.json` 1,658 件。全行に `bedrock_identifier`、202 行に `bedrock_data`。ネットワーク用の block runtime ID もある | Chunker もアイテム resolver とポーション等の追加処理を持つ。名前だけの変換では状態・ダメージ値・コンポーネントを落とす。je2be は `src/java-item.cpp` 等に変換処理 |
 | エンティティ | 固定版のファイル一覧に独立したエンティティ対応表はない。`util.json` の `dangerous_entities` は対応表ではない | Chunker のエンティティ処理が存在することは通常エンティティの移送保証にはならない。既存の実測は `design.md` 5.8 / #6 を参照。je2be には `src/java-entity.cpp` 等がある。BE の登録 ID と JE の一覧から別に照合し、marker・表示系等は代替経路へ |
-| サウンド | `sounds.json` 1,991 件。`playsound_mapping` が非空の行は 1,917 件、欠落・空は 74 件。`bedrock_mapping`・`level_event` 等も含む | `playsound` 用 ID とプロトコルイベントを区別する。表の行数を再生可能数に数えない。音量・ピッチ変換も別に確認する |
+| サウンド | `sounds.json` 1,983 件。値は BE の音の ID（1,972 件）か、音量・ピッチの補正を伴うオブジェクト（11 件）。ID のうち 25 件は Geyser の同梱パックの音（`geyseropt:`） | `geyseropt:` はバニラにないため、以前の固定版にバニラの対応があった 12 件はそれを使い、残りは対応なしにする。音量・ピッチの補正は #993。表の行数を再生可能数に数えない |
 | パーティクル | `particles.json` 125 件。`bedrock_id` は `minecraft:` 92 件、`geyseropt:` 13 件、欠落 20 件。イベント型の行もある | `geyseropt:` はバニラ BDS に存在すると仮定しない。イベント種別を `/particle` 引数にしない。色・速度・形など JE 引数の再現は別問題 |
 | ステータス効果 | `effects.json` は `SOUND_CRAFTER_CRAFT` 等のレベルイベント対応であり、ポーション効果の表ではない | Chunker の `BedrockEffectIDResolver` は数値保存 ID を中間 enum に対応させる。`/effect` や Script API の文字列 ID への直接流用はできない。BE `EffectTypes` との照合が必要 |
 | エンチャント | 固定版のファイル一覧に独立した対応表はない | Chunker の `BedrockEnchantmentIDResolver` は保存用数値 ID。JE 名・BE API 名・保存 ID を区別する。JE 固有・データパック定義は未対応として明示する |
 
 Geyser の形式説明は [generator README の Data generated](https://github.com/GeyserMC/mappings-generator/blob/2ded44ee4f6f2c0b4164f2878c8c5dc515bdb961/README.md#data-generated)、
-件数は固定版の [`items.json`](https://github.com/GeyserMC/mappings/blob/e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7/items.json)、
-[`sounds.json`](https://github.com/GeyserMC/mappings/blob/e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7/sounds.json)、
-[`particles.json`](https://github.com/GeyserMC/mappings/blob/e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7/particles.json) を JSON として数えたもの。
+件数は固定版の [`items.json`](https://github.com/GeyserMC/mappings/blob/03224e6f18805cfccff3bea37770320cb62193d2/items.json)、
+[`sounds.json`](https://github.com/GeyserMC/mappings/blob/03224e6f18805cfccff3bea37770320cb62193d2/sounds.json)、
+[`particles.json`](https://github.com/GeyserMC/mappings/blob/03224e6f18805cfccff3bea37770320cb62193d2/particles.json) を JSON として数えたもの。
 置換や近似も行数に含むため、互換率としては使わない。
 
 Chunker の具体的な参照箇所：
