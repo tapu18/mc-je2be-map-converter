@@ -337,14 +337,16 @@ export function entityConditionRejection(step: ExecuteStep): string | undefined 
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
 
+const scalarFields = new Set(["Fire", "Health", "Invisible", "Invulnerable", "NoGravity", "PickupDelay"]);
+
 export function entityStorePathRejection(step: ExecuteStep): string | undefined {
   if (step.kind !== "store" || step.nodes[1]?.name !== "entity") return;
   const path = step.nodes[3]?.value;
   if (path?.kind !== "nbtPath") return;
   const first = path.path[0];
   const reason = unsupportedEntityWrite(path.path) ?? (first?.kind !== "key" || (
-    !isDisplayField(first.key) && (!["Pos", "Rotation", "Motion"].includes(first.key) || path.path.length === 1)
-  ) ? "numeric stores need a vector component path" : undefined);
+    !isDisplayField(first.key) && !scalarFields.has(first.key) && (!["Pos", "Rotation", "Motion"].includes(first.key) || path.path.length === 1)
+  ) ? "numeric stores need a vector component or a numeric field" : undefined);
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
 

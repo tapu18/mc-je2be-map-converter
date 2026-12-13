@@ -1,0 +1,393 @@
+{
+  "description": "体力・無敵・所有者・投げた者・拾得遅延を data・execute store・execute if data で読み書きし、実際の被ダメージ・死亡・execute on・拾得に反映されることを確かめる（#892）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add nbt dummy",
+    "fill 0 87 0 31 89 15 stone",
+    "gamerule spawn_mobs false",
+    "fill 2 88 2 2 89 2 air",
+    "summon cow 2.5 88 2.5 {PersistenceRequired:1b,NoAI:1b,Tags:[\"cow\"]}",
+    "fill 2 88 6 2 89 6 air",
+    "summon cow 2.5 88 6.5 {PersistenceRequired:1b,NoAI:1b,Tags:[\"victim\"]}",
+    "fill 2 88 10 2 89 10 air",
+    "summon cow 2.5 88 10.5 {PersistenceRequired:1b,NoAI:1b,Tags:[\"guarded\"]}",
+    "summon marker 6.5 90 2.5 {Tags:[\"marker\"]}",
+    "fill 20 88 2 20 89 2 air",
+    "summon wolf 20.5 88 2.5 {PersistenceRequired:1b,NoAI:1b,Tags:[\"wolf\"]}",
+    "fill 20 88 8 20 89 8 air",
+    "summon wolf 20.5 88 8.5 {PersistenceRequired:1b,NoAI:1b,Tags:[\"pet\"]}"
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "actions": [
+    {
+      "run": "setblock 26 90 8 cobblestone"
+    },
+    {
+      "run": "setblock 26 90 8 air destroy"
+    },
+    {
+      "run": "tag @e[type=item,limit=1] add item"
+    },
+    {
+      "run": "summon arrow 10.5 91 2.5 {Tags:[\"arrow\"]}"
+    },
+    {
+      "run": "summon arrow 10.5 91 8.5 {Tags:[\"copied\"]}"
+    },
+    {
+      "run": "data modify storage m2:general health set from entity @e[tag=cow,limit=1] Health"
+    },
+    {
+      "run": "execute store result score #health_scaled nbt run data get entity @e[tag=cow,limit=1] Health 100"
+    },
+    {
+      "run": "execute store success score #health_set nbt run data modify entity @e[tag=cow,limit=1] Health set value 7.3f"
+    },
+    {
+      "run": "data modify storage m2:general health_fraction set from entity @e[tag=cow,limit=1] Health"
+    },
+    {
+      "run": "execute store success score #health_same nbt run data modify entity @e[tag=cow,limit=1] Health set value 7.3f"
+    },
+    {
+      "run": "execute store success score #health_int nbt run data modify entity @e[tag=cow,limit=1] Health set value 5"
+    },
+    {
+      "run": "data modify storage m2:general health_from_int set from entity @e[tag=cow,limit=1] Health"
+    },
+    {
+      "run": "execute store success score #health_over nbt run data merge entity @e[tag=cow,limit=1] {Health:500f}"
+    },
+    {
+      "run": "data modify storage m2:general health_clamped set from entity @e[tag=cow,limit=1] Health"
+    },
+    {
+      "run": "data modify entity @e[tag=cow,limit=1] Health set value 2f"
+    },
+    {
+      "run": "execute store success score #health_remove nbt run data remove entity @e[tag=cow,limit=1] Health"
+    },
+    {
+      "run": "data modify storage m2:general health_reset set from entity @e[tag=cow,limit=1] Health"
+    },
+    {
+      "run": "execute store result entity @e[tag=cow,limit=1] Health float 0.5 run data get entity @e[tag=cow,limit=1] Health 1"
+    },
+    {
+      "run": "data modify storage m2:general health_stored set from entity @e[tag=cow,limit=1] Health"
+    },
+    {
+      "run": "execute store success score #health_if nbt run execute if data entity @e[tag=cow,limit=1] {Health:5.0f}"
+    },
+    {
+      "run": "execute store success score #health_absent nbt run execute unless data entity @e[tag=arrow,limit=1] Health"
+    },
+    {
+      "run": "execute store success score #health_ignored nbt run data merge entity @e[tag=arrow,limit=1] {Health:3f}"
+    },
+    {
+      "run": "execute store success score #health_marker nbt run execute unless data entity @e[tag=marker,limit=1] Health"
+    },
+    {
+      "run": "data modify entity @e[tag=victim,limit=1] Health set value 0f"
+    },
+    {
+      "run": "execute store success score #dead_selected nbt run execute if entity @e[tag=victim]"
+    },
+    {
+      "ticks": 30
+    },
+    {
+      "run": "execute store success score #dead_removed nbt run execute unless entity @e[tag=victim]"
+    },
+    {
+      "run": "data modify storage m2:general invulnerable_default set from entity @e[tag=cow,limit=1] Invulnerable"
+    },
+    {
+      "run": "execute store success score #invulnerable_set nbt run data merge entity @e[tag=cow,limit=1] {Invulnerable:1b}"
+    },
+    {
+      "run": "data modify storage m2:general invulnerable set from entity @e[tag=cow,limit=1] Invulnerable"
+    },
+    {
+      "run": "execute store success score #invulnerable_same nbt run data modify entity @e[tag=cow,limit=1] Invulnerable set value 1b"
+    },
+    {
+      "run": "data modify entity @e[tag=cow,limit=1] Health set value 10f"
+    },
+    {
+      "run": "effect give @e[tag=cow,limit=1] instant_damage 1 0 true"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "data modify storage m2:general health_guarded set from entity @e[tag=cow,limit=1] Health"
+    },
+    {
+      "run": "execute store success score #invulnerable_clear nbt run data modify entity @e[tag=cow,limit=1] Invulnerable set value 0b"
+    },
+    {
+      "run": "effect give @e[tag=cow,limit=1] instant_damage 1 0 true"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "data modify storage m2:general health_hurt set from entity @e[tag=cow,limit=1] Health"
+    },
+    {
+      "run": "data modify entity @e[tag=guarded,limit=1] Invulnerable set value true"
+    },
+    {
+      "run": "kill @e[tag=guarded,limit=1]"
+    },
+    {
+      "ticks": 30
+    },
+    {
+      "run": "execute store success score #guarded_killed nbt run execute unless entity @e[tag=guarded]"
+    },
+    {
+      "run": "execute store success score #arrow_absent nbt run execute unless data entity @e[tag=arrow,limit=1] Owner"
+    },
+    {
+      "run": "data modify storage m2:general_ids arrow set from entity @e[tag=cow,limit=1] UUID"
+    },
+    {
+      "run": "execute store success score #arrow_set nbt run data modify entity @e[tag=arrow,limit=1] Owner set from storage m2:general_ids arrow"
+    },
+    {
+      "run": "execute store success score #arrow_same nbt run data modify entity @e[tag=arrow,limit=1] Owner set from entity @e[tag=cow,limit=1] UUID"
+    },
+    {
+      "run": "execute store result score #arrow_length nbt run data get entity @e[tag=arrow,limit=1] Owner"
+    },
+    {
+      "run": "execute store success score #arrow_index nbt run execute if data entity @e[tag=arrow,limit=1] Owner[3]"
+    },
+    {
+      "run": "execute as @e[tag=arrow,limit=1] on origin run tag @s add arrow_origin"
+    },
+    {
+      "run": "execute store success score #arrow_origin nbt run execute if entity @e[tag=cow,tag=arrow_origin]"
+    },
+    {
+      "run": "data modify entity @e[tag=copied,limit=1] Owner set from entity @e[tag=arrow,limit=1] Owner"
+    },
+    {
+      "run": "execute as @e[tag=copied,limit=1] on origin run tag @s add copied_origin"
+    },
+    {
+      "run": "execute store success score #copied_origin nbt run execute if entity @e[tag=cow,tag=copied_origin]"
+    },
+    {
+      "run": "data modify entity @e[tag=arrow,limit=1] Owner set value [I;1,2,3,4]"
+    },
+    {
+      "run": "data modify storage m2:general owner_unknown set from entity @e[tag=arrow,limit=1] Owner"
+    },
+    {
+      "run": "execute store result score #unknown_origin nbt run execute as @e[tag=arrow,limit=1] on origin run return 1"
+    },
+    {
+      "run": "execute store success score #owner_invalid nbt run data modify entity @e[tag=arrow,limit=1] Owner set value \"x\""
+    },
+    {
+      "run": "execute store success score #owner_cleared nbt run execute unless data entity @e[tag=arrow,limit=1] Owner"
+    },
+    {
+      "run": "execute store success score #owner_remove_absent nbt run data remove entity @e[tag=arrow,limit=1] Owner"
+    },
+    {
+      "run": "execute store success score #owner_ignored nbt run data modify entity @e[tag=cow,limit=1] Owner set value [I;1,2,3,4]"
+    },
+    {
+      "run": "execute store success score #owner_still_absent nbt run execute unless data entity @e[tag=cow,limit=1] Owner"
+    },
+    {
+      "run": "execute store success score #thrower_absent nbt run execute unless data entity @e[tag=item,limit=1] Thrower"
+    },
+    {
+      "run": "data modify storage m2:general_ids thrower set from entity @e[tag=cow,limit=1] UUID"
+    },
+    {
+      "run": "execute store success score #thrower_set nbt run data modify entity @e[tag=item,limit=1] Thrower set from storage m2:general_ids thrower"
+    },
+    {
+      "run": "execute store success score #thrower_same nbt run data modify entity @e[tag=item,limit=1] Thrower set from entity @e[tag=cow,limit=1] UUID"
+    },
+    {
+      "run": "execute store result score #thrower_length nbt run data get entity @e[tag=item,limit=1] Thrower"
+    },
+    {
+      "run": "execute store success score #thrower_index nbt run execute if data entity @e[tag=item,limit=1] Thrower[3]"
+    },
+    {
+      "run": "execute as @e[tag=item,limit=1] on origin run tag @s add thrower_origin"
+    },
+    {
+      "run": "execute store success score #thrower_origin nbt run execute if entity @e[tag=cow,tag=thrower_origin]"
+    },
+    {
+      "run": "execute store success score #thrower_remove nbt run data remove entity @e[tag=item,limit=1] Thrower"
+    },
+    {
+      "run": "execute store success score #thrower_removed nbt run execute unless data entity @e[tag=item,limit=1] Thrower"
+    },
+    {
+      "run": "data modify entity @e[tag=item,limit=1] Owner set value [I;1,2,3,4]"
+    },
+    {
+      "run": "data modify storage m2:general item_owner set from entity @e[tag=item,limit=1] Owner"
+    },
+    {
+      "run": "data remove entity @e[tag=item,limit=1] Owner"
+    },
+    {
+      "run": "execute store success score #wolf_wild nbt run execute unless data entity @e[tag=wolf,limit=1] Owner"
+    },
+    {
+      "run": "execute store success score #wolf_self nbt run execute as @e[tag=wolf,limit=1] run data modify entity @s Owner set from entity @s UUID"
+    },
+    {
+      "run": "execute store success score #wolf_owned nbt run execute if data entity @e[tag=wolf,limit=1] Owner"
+    },
+    {
+      "run": "execute as @e[tag=wolf,limit=1] on owner run tag @s add self_owner"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute store success score #self_owner nbt run execute if entity @e[tag=wolf,tag=self_owner]"
+    },
+    {
+      "run": "execute store success score #wolf_still_owned nbt run execute if data entity @e[tag=wolf,limit=1] Owner"
+    },
+    {
+      "run": "data modify entity @e[tag=pet,limit=1] Owner set from entity @p UUID"
+    },
+    {
+      "run": "execute store success score #pet_owned nbt run execute if data entity @e[tag=pet,limit=1] Owner"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute as @e[tag=pet,limit=1] on owner run tag @s add pet_owner"
+    },
+    {
+      "run": "execute store success score #pet_owner nbt run execute if entity @a[tag=pet_owner]"
+    },
+    {
+      "run": "execute store success score #pet_same nbt run data modify entity @e[tag=pet,limit=1] Owner set from entity @p UUID"
+    },
+    {
+      "run": "data modify entity @e[tag=item,limit=1] PickupDelay set value 32767s"
+    },
+    {
+      "run": "data modify storage m2:general delay_never set from entity @e[tag=item,limit=1] PickupDelay"
+    },
+    {
+      "run": "execute store success score #delay_same nbt run data modify entity @e[tag=item,limit=1] PickupDelay set value 32767s"
+    },
+    {
+      "run": "tp @p @e[tag=item,limit=1]"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "execute store success score #not_picked nbt run execute if entity @e[tag=item]"
+    },
+    {
+      "run": "data modify storage m2:general delay_kept set from entity @e[tag=item,limit=1] PickupDelay"
+    },
+    {
+      "run": "data merge entity @e[tag=item,limit=1] {PickupDelay:0s}"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "execute store success score #picked nbt run execute unless entity @e[tag=item]"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "nbt"
+    ],
+    "storage": [
+      "m2:general"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.nbt.#arrow_absent",
+    "scores.nbt.#arrow_index",
+    "scores.nbt.#arrow_length",
+    "scores.nbt.#arrow_origin",
+    "scores.nbt.#arrow_same",
+    "scores.nbt.#arrow_set",
+    "scores.nbt.#copied_origin",
+    "scores.nbt.#dead_removed",
+    "scores.nbt.#dead_selected",
+    "scores.nbt.#delay_same",
+    "scores.nbt.#guarded_killed",
+    "scores.nbt.#health_absent",
+    "scores.nbt.#health_if",
+    "scores.nbt.#health_ignored",
+    "scores.nbt.#health_int",
+    "scores.nbt.#health_marker",
+    "scores.nbt.#health_over",
+    "scores.nbt.#health_remove",
+    "scores.nbt.#health_same",
+    "scores.nbt.#health_scaled",
+    "scores.nbt.#health_set",
+    "scores.nbt.#invulnerable_clear",
+    "scores.nbt.#invulnerable_same",
+    "scores.nbt.#invulnerable_set",
+    "scores.nbt.#not_picked",
+    "scores.nbt.#owner_cleared",
+    "scores.nbt.#owner_ignored",
+    "scores.nbt.#owner_invalid",
+    "scores.nbt.#owner_remove_absent",
+    "scores.nbt.#owner_still_absent",
+    "scores.nbt.#pet_owned",
+    "scores.nbt.#pet_owner",
+    "scores.nbt.#pet_same",
+    "scores.nbt.#picked",
+    "scores.nbt.#self_owner",
+    "scores.nbt.#thrower_absent",
+    "scores.nbt.#thrower_index",
+    "scores.nbt.#thrower_length",
+    "scores.nbt.#thrower_origin",
+    "scores.nbt.#thrower_remove",
+    "scores.nbt.#thrower_removed",
+    "scores.nbt.#thrower_same",
+    "scores.nbt.#thrower_set",
+    "scores.nbt.#wolf_owned",
+    "scores.nbt.#wolf_self",
+    "scores.nbt.#wolf_still_owned",
+    "scores.nbt.#wolf_wild",
+    "storage.m2:general.delay_kept",
+    "storage.m2:general.delay_never",
+    "storage.m2:general.health",
+    "storage.m2:general.health_clamped",
+    "storage.m2:general.health_fraction",
+    "storage.m2:general.health_from_int",
+    "storage.m2:general.health_guarded",
+    "storage.m2:general.health_hurt",
+    "storage.m2:general.health_reset",
+    "storage.m2:general.health_stored",
+    "storage.m2:general.invulnerable",
+    "storage.m2:general.invulnerable_default",
+    "storage.m2:general.item_owner",
+    "storage.m2:general.owner_unknown"
+  ]
+}

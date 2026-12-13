@@ -1,5 +1,6 @@
 import { readDisplay, writeDisplay } from "./display.ts";
 import { isDisplayField, isDisplayType, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
+import { applyStateFields, isStateField, readStateField, type FieldRead } from "./entity-state.ts";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { system, world, type Entity } from "@minecraft/server";
 
@@ -134,7 +135,8 @@ export function setEntityName(entity: Entity, display: string, stored?: string):
   entity.setDynamicProperty(nameProperty, stored);
 }
 
-export function readEntityField(entity: Entity, key: EntityField): {value?: NbtTag} | {error: string} {
+export function readEntityField(entity: Entity, key: EntityField): FieldRead {
+  if (isStateField(key)) return readStateField(entity, key);
   if (isDisplayType(entity.typeId) && (isDisplayField(key) || key === "width" || key === "height")) {
     const value = readDisplay(entity).value.get(key);
     return value ? {value} : {};
@@ -232,7 +234,8 @@ function setFire(entity: Entity, ticks: number): void {
   else fireAdjustments.delete(entity.id);
 }
 
-export function applyEntityFields(entity: Entity, {tags, name, fire, invisible, noGravity, data, display, interactionFields}: EntityFieldUpdate): void {
+export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): void {
+  const {tags, name, fire, invisible, noGravity, data, display, interactionFields} = update;
   if (data && entity.typeId !== "je2be:marker") throw Error("data is available for marker entities only");
   if (interactionFields && entity.typeId !== "je2be:interaction") throw Error("interaction fields are available for interaction entities only");
   const beforeDisplay = display && readDisplay(entity);
@@ -252,6 +255,7 @@ export function applyEntityFields(entity: Entity, {tags, name, fire, invisible, 
     if (name) setEntityName(entity, name.display, property);
     if (invisible !== undefined) applyArmorStandInvisibility(entity, invisible);
     if (noGravity !== undefined) applyArmorStandGravity(entity, noGravity);
+    applyStateFields(entity, update);
     if (fire !== undefined) setFire(entity, fire);
   } catch (error) {
     if (beforeDisplay) writeDisplay(entity, beforeDisplay);
