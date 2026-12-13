@@ -5,7 +5,7 @@ import { editContainer, readBlockRoot } from "../features/block_nbt/registration
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
-  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, hasBedrockDimension, inRange, resolvePosition, scoreHolder, selectEntities, selectRuntimeEntities,
+  anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, findEntity, hasBedrockDimension, inRange, resolvePosition, scoreHolder, selectEntities, selectRuntimeEntities,
   type ExecutionContext, type ExecutionHost, type Heightmap, type Position, type Rotation, type RuntimeEntity,
 } from "./context.ts";
 import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions } from "./world.ts";
@@ -387,7 +387,7 @@ const stores = new Map<string, Compile>([
       const id = entities[0]!.id;
       const apply: Store = outcome => {
         // The command can have moved, rotated, or removed the target since the store was registered.
-        const entity = host.entities().find(candidate => candidate.id === id);
+        const entity = findEntity(host, id);
         if (entity) reportStoreFailure(host, writeVirtualEntity(host, entity, [{path: store.path, value: store.value(outcome)}], false, textFormat));
       };
       return [{...branch, stores: [...branch.stores, apply]}];

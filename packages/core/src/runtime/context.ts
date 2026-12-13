@@ -184,7 +184,7 @@ export function dimensionScale(id: string): number {
 export function anchoredPosition(context: ExecutionContext, host?: ExecutionHost): Position {
   const [x, y, z] = context.position;
   const executor = context.anchor === "eyes" && context.executor !== undefined
-    ? host?.entities().find(entity => entity.id === context.executor) : undefined;
+    ? findEntity(host, context.executor) : undefined;
   return [x, y + (executor?.eyeHeight ?? 0), z];
 }
 
