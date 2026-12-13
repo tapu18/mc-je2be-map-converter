@@ -170,6 +170,8 @@
 | `SCORE_DISPLAY` | 保存されたスコア表示の一部を再現しない | 対処は未定（変換器の対応を待つ） |
 | `SCORE_ENTITY_CHUNKER` | 保存された額縁・絵画が持つスコアは、地形変換器が変換した BE の額縁・絵画に結び付けられず、移さない | 対処は未定（変換器の対応を待つ） |
 | `SCORE_ENTITY_MISSING` | スコアを持つエンティティを再配置しないため、このスコアは移さない | 対処は未定（変換器の対応を待つ） |
+| `SCORE_CRITERION_UNSUPPORTED` | scoreboard.dat に保存された目的変数の判定基準（health や統計など）に、ランタイムが対応していない。目的変数と保存された値は移すが dummy と同じ扱いになり、ゲーム中の出来事では値が変わらない | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
+| `SCORE_RENDER_TYPE_UNSUPPORTED` | scoreboard.dat に保存された目的変数の描画の種類（ハート表示）は BE のスコアボードで再現できず、数値で表示する。スコアの値には影響しない | 数値の表示で困る場合は、Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する |
 | `SCORE_TRIGGER_INPUT` | BE には Java の /trigger がないため、プレイヤーはチャットで /je2be:trigger &lt;目的変数> [add\|set &lt;値>] と入力する。有効化と 1 回の消費は Java と同じ | マップ内の案内（看板・本・tellraw など）が /trigger を示す場合は、配布ページなどで BE では /je2be:trigger と入力するよう案内する |
 | `SCORE_TEAM_UNSUPPORTED` | scoreboard.dat に保存されたチームは BE ワールドに移していない。メンバーの所属と、味方への攻撃・色・名札・衝突・接頭辞などの設定は失われる | 対処は未定（変換器の対応を待つ） |
 

@@ -213,6 +213,8 @@ export function blockEntities(chunk: NbtCompound): NbtCompound[] {
 export interface ObjectiveScores {
   objective: string;
   criterion?: string;
+  /** 既定（integer）以外の描画の種類（hearts） */
+  renderType?: string;
   enabled?: string[];
   display?: ScoreDisplayData;
   displayLoss?: string[];
@@ -239,7 +241,10 @@ export function readScoreboard(root: NbtCompound): ObjectiveScores[] {
     for (const o of objectives.value) {
       const name = child(o, "Name");
       const criterion = child(o, "CriteriaName");
-      if (name?.type === "string") out.set(name.value, { objective: name.value, scores: [], ...(criterion?.type === "string" && criterion.value !== "dummy" && { criterion: criterion.value }) });
+      const renderType = child(o, "RenderType");
+      if (name?.type === "string") out.set(name.value, { objective: name.value, scores: [],
+        ...(criterion?.type === "string" && criterion.value !== "dummy" && { criterion: criterion.value }),
+        ...(renderType?.type === "string" && renderType.value !== "integer" && { renderType: renderType.value }) });
     }
   }
   const component = savedComponentReader(root);

@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { nbt, readBedrockLevelDat, writeBedrockLevelDat, writeNbt, type NbtTag } from "@je2be/core";
+import { eventCriteria, nbt, readBedrockLevelDat, writeBedrockLevelDat, writeNbt, type NbtTag } from "@je2be/core";
 import { collectWarnings, renderMarkdownReport } from "./convert-report.ts";
 import { MIN_ENGINE_VERSION } from "./bedrock-target.ts";
-import { configureOutputWorld, convertWorld, RUNTIME_HOST_BUNDLE, SCRIPT_API_VERSION, selectScores, writeInitPack } from "./convert.ts";
+import { configureOutputWorld, convertWorld, RUNTIME_HOST_BUNDLE, SCRIPT_API_VERSION, selectScores, unsupportedObjectives, writeInitPack } from "./convert.ts";
 import { stableUuid } from "./world-packs.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -29,6 +29,27 @@ describe("selectScores", () => {
     ]);
     expect(objectives).toEqual([{ objective: "t", scores: [{ participant: "#a", score: 1 }] }]);
     expect(skipped).toMatchObject([{ objective: "t", participant: "0b6d4e7a-1f2c-4d3e-9a8b-7c6d5e4f3a2b" }]);
+  });
+});
+
+describe("unsupportedObjectives (#855)", () => {
+  it("未対応の判定基準と既定以外の描画の種類を拾う", () => {
+    expect(unsupportedObjectives([
+      { objective: "hp", criterion: "health", renderType: "hearts", scores: [] },
+      { objective: "damage", criterion: "minecraft.custom:minecraft.damage_taken", scores: [] },
+      { objective: "powder", criterion: "minecraft.mined:minecraft.red_concrete_powder", scores: [] },
+      { objective: "hearts", renderType: "hearts", scores: [] },
+    ])).toEqual([
+      { objective: "hp", kind: "criterion", value: "health" },
+      { objective: "hp", kind: "render_type", value: "hearts" },
+      { objective: "damage", kind: "criterion", value: "minecraft.custom:minecraft.damage_taken" },
+      { objective: "powder", kind: "criterion", value: "minecraft.mined:minecraft.red_concrete_powder" },
+      { objective: "hearts", kind: "render_type", value: "hearts" },
+    ]);
+  });
+  it("対応済みの判定基準では警告しない", () => {
+    const criteria = [undefined, "dummy", "trigger", ...Object.values(eventCriteria)];
+    expect(unsupportedObjectives(criteria.map((criterion, i) => ({ objective: `o${i}`, ...(criterion && { criterion }), scores: [] })))).toEqual([]);
   });
 });
 

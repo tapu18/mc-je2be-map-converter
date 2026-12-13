@@ -4,7 +4,7 @@ import {
   entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareItemBlocks,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareBlockPlacement, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
-  readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, eventCriterion,
+  readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, isSupportedCriterion,
   type CommandIR, type ExecuteStep, type ExecutionHost, type HostProfile, type LineRejection, type ParsedNode, type RewriteContext,
 } from "@je2be/core";
 
@@ -216,7 +216,7 @@ function scoreReason(nodes: NonNullable<CommandIR["command"]>["nodes"]): Runtime
   };
   if (group === "objectives") {
     // Criteria other than dummy/trigger/events and numberformat have no runtime form (#810).
-    if (op === "add" && word("criteria") !== "dummy" && word("criteria") !== "trigger" && eventCriterion(word("criteria")) === undefined) return "scoreObjective";
+    if (op === "add" && !isSupportedCriterion(word("criteria"))) return "scoreObjective";
     if (op === "modify" && nodes.some(n => n.name === "numberformat")) return "scoreObjective";
     return "scoreDisplay";
   }
