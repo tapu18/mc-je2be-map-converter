@@ -170,6 +170,7 @@ canary 関連の変更を含む PR では、候補検出、API の導入と `npm
 版を正式に上げる際は別の作業ブランチで次を行う。
 
 1. artifact の候補と公式配布元を確認し、`tools/servers.json` の URL・ハッシュ・Java DataVersion と `packages/*/package.json` の `@minecraft/*` を更新する。BE は BDS と API を同時に上げ、必要なら各パックの manifest の API 版も合わせる。`npm install` で lockfile を更新する。
+   変換器が出力に書く版（Script API 2種、`min_engine_version`、Chunker の形式）は `packages/converter/src/bedrock-target.ts` で上げる。`npm run check` の `tools/version-series.test.ts` が、これらと検証パックの `min_engine_version`、`chunker-block-mappings.ts` の `measured` を固定版と照合する。`measured` がずれたときは値だけを合わせず、#111 の手順でブロック状態を計測し直し、`chunker-block-overrides.json` と一緒に更新する（ずれたままでは上書き表が黙って使われない）。
 2. `npm ci && npm run setup:servers && npm run setup:mappings && npm run docs:compatibility && npm run build:pack && npm run check && npm run test:servers` を実行する。`docs:compatibility` が書き換えた[要素ごとの表](compatibility/README.md)も確かめて同じ PR に入れる。新しい版に必要な JRE や対応表があれば、出典・版を確認して更新する。
 3. `npm run scenarios:record` で Java の正解を再記録し、差分の意味を実機で確認する。`docs/compatibility-ledger.md` の手順で台帳を再生成し、差分と根拠を確認して反映する。配布マップを使う場合は同文書の非公開入力の扱いに従う。
 4. API、ID、文法、保存形式の失敗をそれぞれ調査して修正し、実測と根拠を記録する。CI と関連する実機テストが通ることを確認して PR にする。

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MIN_ENGINE_VERSION } from "@je2be/converter";
 import type { BedrockServer } from "./bedrock.ts";
 
 // ---- パックの出力ログ ----
@@ -90,7 +91,7 @@ export function createDataPack(structures: Record<string, Uint8Array> = {}): str
     join(dir, "manifest.json"),
     JSON.stringify({
       format_version: 2,
-      header: { name: "je2be data pack", description: "", uuid: randomUUID(), version: [0, 1, 0], min_engine_version: [1, 26, 60] },
+      header: { name: "je2be data pack", description: "", uuid: randomUUID(), version: [0, 1, 0], min_engine_version: MIN_ENGINE_VERSION },
       modules: [{ type: "data", uuid: randomUUID(), version: [0, 1, 0] }],
     }),
   );

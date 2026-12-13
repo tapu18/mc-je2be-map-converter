@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type SignClickTable } from "@je2be/core";
+import { DEFAULT_CHUNKER_FORMAT, MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 import { terrainCommandMappings, writeChunkerBlockMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
@@ -25,10 +26,7 @@ import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
 import type { PlacedItemReport } from "./placed-items.ts";
 
-/** 初期化パックが使う @minecraft/server の安定版。runtime-host の依存と揃える。 */
-export const SCRIPT_API_VERSION = "2.11.0";
-/** Chunker の出力形式の既定値（BE 1.26.60 形式。#6 で確かめたもの） */
-export const DEFAULT_CHUNKER_FORMAT = "BEDROCK_R26_60";
+export { DEFAULT_CHUNKER_FORMAT, SCRIPT_API_VERSION };
 /** 初期化パックが一度だけ動いたことを記録する動的プロパティ */
 export const INIT_PROPERTY = "je2be:initialized";
 /** 初期化を終えたときにコンテンツログへ出す印 */
@@ -164,12 +162,12 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     JSON.stringify(
       {
         format_version: 2,
-        header: { name: "Silkport init", description: "Java ワールドのエンティティとスコアを復元する（Silkport が生成）", uuid, version, min_engine_version: [1, 26, 60] },
+        header: { name: "Silkport init", description: "Java ワールドのエンティティとスコアを復元する（Silkport が生成）", uuid, version, min_engine_version: MIN_ENGINE_VERSION },
         modules: [
           { type: "script", language: "javascript", uuid: stableUuid("module:", script, ":", datapackData, ":", storageData), version, entry: "scripts/main.js" },
           { type: "data", uuid: stableUuid(`entities:${uuid}`), version },
         ],
-        dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: "2.0.0" }, ...(dependency ? [dependency] : [])],
+        dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: SCRIPT_UI_VERSION }, ...(dependency ? [dependency] : [])],
       },
       null,
       2,
