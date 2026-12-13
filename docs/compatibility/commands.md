@@ -35,7 +35,7 @@
 | `execute (if\|unless) biome <pos> <biome>` | ○ |  |
 | `execute (if\|unless) block <pos> <block>` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ブロックのタグ・高さマップを条件に使えない |
 | `execute (if\|unless) blocks <start> <end> <destination> (all\|masked)` | ○ |  |
-| `execute (if\|unless) data block <source> <path>` | × | ブロックの NBT を扱えない |
+| `execute (if\|unless) data block <source> <path>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `execute (if\|unless) data entity <source> <path>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `execute (if\|unless) data storage <source> <path>` | ○ |  |
 | `execute (if\|unless) dimension <dimension>` | ○ | カスタムディメンションは BE にないため、`if` は常に不成立 |
@@ -53,10 +53,11 @@
 | `execute positioned as <targets>` | ○ |  |
 | `execute positioned over <heightmap>` | × | ブロックのタグ・高さマップを条件に使えない |
 | `execute positioned <pos>` | ○ |  |
-| `execute store (result\|success) (block\|storage) <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | ○ | ブロックは看板のワックス状態（`is_waxed`）と容器のアイテムの個数だけ |
+| `execute store (result\|success) block <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応。看板のワックス状態（`is_waxed`）と容器の `Items` だけ |
 | `execute store (result\|success) bossbar <id> (max\|value)` | × | この修飾句・条件をランタイムが実行できない |
 | `execute store (result\|success) entity <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | △ | 受け付ける値の例: `Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `execute store (result\|success) score <targets> <objective>` | ○ |  |
+| `execute store (result\|success) storage <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | ○ |  |
 | `execute summon <entity>` | × | この修飾句・条件をランタイムが実行できない |
 
 <!-- /generated -->
@@ -90,6 +91,21 @@
 
 <!-- /generated -->
 
+## 容器の中身
+
+`data … block`、`data … from|string block`、`execute if|unless data block`、`execute if|unless block …{NBT}`、`execute store … block`、`function … with block`、`setblock …{Items:[…]}` は、次の範囲の `Items` を扱う。範囲外は変換レポートに理由付きで出し（`DP_BLOCK_NBT`、`setblock` は `DP_NATIVE_UNSUPPORTED`）、その行は実行時に失敗する。
+
+| 項目 | 範囲 |
+| --- | --- |
+| ブロック | チェスト、トラップチェスト、銅のチェスト、樽、シュルカーボックス、ホッパー、ディスペンサー、ドロッパー、かまど、燻製器、溶鉱炉、醸造台。**つながった大きいチェストは不可**（[#956](https://github.com/tapu18/mc-je2be-map-converter/issues/956)） |
+| 読み書きできるキー | `Slot`、`id`、`count`、`components` の `damage`・`custom_data`・`custom_model_data` |
+| 書くだけのコンポーネント | [`give` と同じもの](items-and-text.md)。名前や説明は読み返せず、条件にも使えない |
+| `custom_data`・`custom_model_data` | 積み重ならないアイテムにだけ残る |
+| 個数 | BE の最大数まで。それより多いと失敗する |
+| 読むだけのキー | 座標 `x`・`y`・`z` |
+| ほかのキー（`Lock`・`LootTable`・`BurnTime` など） | 読み書きできない。`setblock` では警告して省く。`Items` がなく `LootTable` だけの `setblock` は失敗する |
+| 1.20.4 以前の書き方 | `Count` と、`tag` の独自のキーと `CustomModelData` は新しい形に直す。容器から storage に写した値は新しい形（`count`・`components`）になる |
+
 ## 既知の誤差
 
 受け付ける形でも、次の点は Java と違う。
@@ -108,7 +124,8 @@
 | `scoreboard players operation` | 割り算と余りの丸め方、桁あふれは BE のコマンドと Java で違うが、ランタイムが Java の結果に合わせる | [実測](../findings/05-コマンドの意味の違い/01-コマンドの意味の違い.md) |
 | `execute if biome`・`loaded` | 読み込み範囲の境界は Java と比べていない | [実測](../findings/35-execute-if-unless-の条件-377/02-ランタイムのワールド読み取り-470.md) |
 | `execute on controller` | プレイヤーが乗った場合は Java と比べていない | [実測](../findings/39-execute-on-の関係参照-378/01-execute-on-の関係参照-378.md) |
-| `execute store … block` | 看板のワックス状態と容器の個数だけ。大きいチェストは未対応 | [実測](../findings/36-仮想-NBT-の書き込みと-execute-store-380/01-仮想-NBT-の書き込みと-execute-store-380.md) |
+| `execute store … block` | 看板のワックス状態と[容器の `Items`](#容器の中身)だけ | [実測](../findings/04-Script-API/889-container-nbt.md) |
+| `setblock`（中身を書かない容器） | 同じ状態の容器に置き直すと、Java は失敗して中身を残し、BE は失敗を返しつつ中身を空にする | [実測](../findings/04-Script-API/889-container-nbt.md) |
 | `trigger`（プレイヤーの入力） | BE では `/je2be:trigger <名前>` と入力する（警告 `SCORE_TRIGGER_INPUT`） | [実測](../findings/04-Script-API/724-player-trigger-input.md) |
 | 大量の分岐 | 1 回の実行で分岐 250、命令 100,000、入れ子 128 を超えた処理は止まる | [実測](../findings/08-性能/682-tick-budget.md) |
 
@@ -244,14 +261,38 @@
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `data get block <target> …` | × | ブロックの NBT を扱えない |
+| `data get block <target>` | × | このブロック NBT に未対応 |
+| `data get block <target> <path> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `data get entity <target>` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data get entity <target> <path> …` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data get storage <target> …` | ○ | ランタイム |
-| `data merge block <target> <nbt>` | × | ブロックの NBT を扱えない |
-| `data merge entity <target> <nbt>` | △ | 受け付けない値の例: `{Health:1f}`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data merge block <target> <nbt>` | △ | 受け付けない値の例: `{Tags:["a"]}`、`{Health:1f}`。受け付けない理由: このブロック NBT に未対応 |
+| `data merge entity <target> <nbt>` | △ | 受け付けない値の例: `{Health:1f}`、`{Items:[]}`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data merge storage <target> <nbt>` | ○ | ランタイム |
-| `data modify block <target> <targetPath> …` | × | compute（数値プロバイダー）に未対応／ブロックの NBT を扱えない／エンティティの NBT のこの読み書きに未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) compute …` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) from block <source>` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) from block <source> <sourcePath>` | △ | 受け付ける値の例: `~ ~ ~`、`Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) from entity <source>` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) from entity <source> <sourcePath>` | △ | 受け付ける値の例: `~ ~ ~`、`Items[0].count`、`Pos[0]`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) from storage <source> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) string block <source>` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) string block <source> <sourcePath> …` | △ | 受け付ける値の例: `~ ~ ~`、`Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) string entity <source>` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) string entity <source> <sourcePath> …` | △ | 受け付ける値の例: `~ ~ ~`、`Items[0].count`、`Pos[0]`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) string storage <source> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> (append\|merge\|prepend\|set) value <value>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> compute …` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> from block <source>` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> from block <source> <sourcePath>` | △ | 受け付ける値の例: `~ ~ ~`、`Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> from entity <source>` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> from entity <source> <sourcePath>` | △ | 受け付ける値の例: `~ ~ ~`、`Items[0].count`、`Pos[0]`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> from storage <source> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> string block <source>` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> string block <source> <sourcePath> …` | △ | 受け付ける値の例: `~ ~ ~`、`Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> string entity <source>` | × | このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> string entity <source> <sourcePath> …` | △ | 受け付ける値の例: `~ ~ ~`、`Items[0].count`、`Pos[0]`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> string storage <source> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
+| `data modify block <target> <targetPath> insert <index> value <value>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `data modify entity <target> <targetPath> (append\|merge\|prepend) …` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> insert <index> …` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set compute …` | × | エンティティの NBT のこの読み書きに未対応 |
@@ -262,24 +303,28 @@
 | `data modify entity <target> <targetPath> set string (block\|entity\|storage) <source> …` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set value <value>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) compute …` | × | compute（数値プロバイダー）に未対応 |
-| `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) from block <source> …` | × | ブロックの NBT を扱えない |
+| `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) from block <source>` | × | このブロック NBT に未対応 |
+| `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) from block <source> <sourcePath>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) from entity <source>` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) from entity <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) from storage <source> …` | ○ | ランタイム |
-| `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string block <source> …` | × | ブロックの NBT を扱えない |
+| `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string block <source>` | × | このブロック NBT に未対応 |
+| `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string block <source> <sourcePath> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string entity <source> …` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) string storage <source> …` | ○ | ランタイム |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) value <value>` | ○ | ランタイム |
 | `data modify storage <target> <targetPath> insert <index> compute …` | × | compute（数値プロバイダー）に未対応 |
-| `data modify storage <target> <targetPath> insert <index> from block <source> …` | × | ブロックの NBT を扱えない |
+| `data modify storage <target> <targetPath> insert <index> from block <source>` | × | このブロック NBT に未対応 |
+| `data modify storage <target> <targetPath> insert <index> from block <source> <sourcePath>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `data modify storage <target> <targetPath> insert <index> from entity <source>` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> insert <index> from entity <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> insert <index> from storage <source> …` | ○ | ランタイム |
-| `data modify storage <target> <targetPath> insert <index> string block <source> …` | × | ブロックの NBT を扱えない |
+| `data modify storage <target> <targetPath> insert <index> string block <source>` | × | このブロック NBT に未対応 |
+| `data modify storage <target> <targetPath> insert <index> string block <source> <sourcePath> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `data modify storage <target> <targetPath> insert <index> string entity <source> …` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> insert <index> string storage <source> …` | ○ | ランタイム |
 | `data modify storage <target> <targetPath> insert <index> value <value>` | ○ | ランタイム |
-| `data remove block <target> <path>` | × | ブロックの NBT を扱えない |
+| `data remove block <target> <path>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `data remove entity <target> <path>` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data remove storage <target> <path>` | ○ | ランタイム |
 
@@ -311,10 +356,10 @@
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `fill <from> <to> <block>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`。受け付けない理由: ブロックの NBT を扱えない |
-| `fill <from> <to> <block> (destroy\|hollow\|keep\|outline)` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`。受け付けない理由: ブロックの NBT を扱えない |
-| `fill <from> <to> <block> replace` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`。受け付けない理由: ブロックの NBT を扱えない |
-| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`#minecraft:logs`。受け付けない理由: ブロックの NBT を扱えない |
+| `fill <from> <to> <block>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
+| `fill <from> <to> <block> (destroy\|hollow\|keep\|outline)` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
+| `fill <from> <to> <block> replace` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
+| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`、`#minecraft:logs`。受け付けない理由: このブロック NBT に未対応 |
 | `fill <from> <to> <block> replace <filter> destroy` | × | fill の replace と destroy の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> hollow` | × | fill の replace と hollow の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> outline` | × | fill の replace と outline の組み合わせは BE にない |
@@ -336,7 +381,8 @@
 | --- | --- | --- |
 | `function <name>` | ○ | ランタイム |
 | `function <name> <arguments>` | ○ | ランタイム |
-| `function <name> with block <source> …` | × | ブロックの NBT をマクロの引数にできない |
+| `function <name> with block <source>` | × | ブロックの NBT 全体はマクロの引数にできない |
+| `function <name> with block <source> <path>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `function <name> with entity <source>` | × | エンティティの NBT のこの読み書きに未対応 |
 | `function <name> with entity <source> <path>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `function <name> with storage <source> …` | ○ | ランタイム |
@@ -432,8 +478,8 @@
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `setblock <pos> <block>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`。受け付けない理由: ブロックの NBT を扱えない。NBT 付きで置けるのは、文のある看板と本を載せた書見台だけ |
-| `setblock <pos> <block> (destroy\|keep\|replace)` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`。受け付けない理由: ブロックの NBT を扱えない |
+| `setblock <pos> <block>` | △ | 受け付けない値の例: `minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応。NBT 付きで置けるのは、文のある看板、本を載せた書見台、`Items` を持つ容器だけ |
+| `setblock <pos> <block> (destroy\|keep\|replace)` | △ | 受け付けない値の例: `minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
 | `setblock <pos> <block> strict` | × | setblock の strict（隣接ブロックの更新抑止）は BE にない。通常配置への置換は更新を起こすため変換できない |
 
 ### setworldspawn

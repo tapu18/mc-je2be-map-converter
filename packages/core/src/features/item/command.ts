@@ -3,7 +3,7 @@ import { readJsonText, type ArgumentValue, type ItemPredicateTest } from "../../
 import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import { StringReader } from "../../command/reader.ts";
-import type { NbtTag } from "../../nbt/nbt.ts";
+import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget, selectRuntimeEntities, type ExecutionContext, type Position } from "../../runtime/context.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
@@ -20,6 +20,9 @@ export interface StackSpec {
   lore?: string[];
   enchantments?: [string, number][];
   customData?: NbtTag;
+  /** Set by block NBT only (#889). `give` and `item` reject them until #895. */
+  damage?: number;
+  customModelData?: NbtTag;
   book?: {title: string; author: string; pages: string[]};
 }
 export type ItemOperation =
@@ -154,6 +157,22 @@ function stackSpec(item: Item, amount: number, json: boolean): StackSpec | strin
     return `アイテムのコンポーネント ${key} をこの値で再現できない`;
   }
   return spec;
+}
+
+/** The stack that an NBT `components` compound describes, or the component that cannot be represented. */
+export function componentStackSpec(id: string, amount: number, components: NbtCompound, json: boolean): StackSpec | string {
+  const own: Pick<StackSpec, "damage" | "customModelData"> = {};
+  const shared: Item["components"] = [];
+  for (const [name, value] of components.value) {
+    const key = name.includes(":") ? name : "minecraft:" + name;
+    if (key === "minecraft:damage") {
+      if (value.type !== "int" || value.value < 0) return `アイテムのコンポーネント ${key} をこの値で再現できない`;
+      own.damage = value.value;
+    } else if (key === "minecraft:custom_model_data") own.customModelData = value;
+    else shared.push({key, value, removed: false});
+  }
+  const spec = stackSpec({kind: "item", id, tag: false, components: shared}, amount, json);
+  return typeof spec === "string" ? spec : {...spec, ...own};
 }
 
 function countTest(test: ItemPredicateTest): boolean {

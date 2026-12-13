@@ -1,6 +1,8 @@
 import type { CommandIR } from "../command/parser.ts";
 import type { CapabilityResult } from "../features/capability.ts";
 import { advancementRuntime } from "../features/advancement/command.ts";
+import { blockNbtForm } from "../features/block_nbt/capability.ts";
+import { blockNbtRuntime } from "../features/block_nbt/registration.ts";
 import { displayRuntime } from "../features/entity/display.ts";
 import { isDisplayType } from "../features/entity/display-schema.ts";
 import { scheduleRuntime } from "../features/schedule/registration.ts";
@@ -18,7 +20,7 @@ function owner(ir: CommandIR): {assess: (input: {status: "parsed"; ir: CommandIR
     case "scoreboard": case "trigger": return scoreRuntime;
     case "schedule": return scheduleRuntime;
     case "advancement": return advancementRuntime;
-    case "data": return command.nodes[1]?.name === "storage" ? storageRuntime : undefined;
+    case "data": return blockNbtForm(ir) ? blockNbtRuntime : command.nodes[1]?.name === "storage" ? storageRuntime : undefined;
     case "summon": {
       const type = command.nodes[0]?.value;
       return type?.kind === "resource" && isDisplayType(type.id) ? displayRuntime : undefined;
@@ -34,5 +36,7 @@ export function runtimeCommandRejection(ir: CommandIR): string | undefined {
   const family = owner(ir);
   if (!family) return;
   const result = family.assess({status: "parsed", ir});
+  // Block NBT reasons already name the construct and reach the converter's report as they are (#889).
+  if (result.reason.startsWith("unsupported block NBT")) return result.status === "runtime" ? undefined : result.reason;
   return result.status === "runtime" ? undefined : `unsupported runtime command: ${ir.command!.name}: ${result.reason}`;
 }

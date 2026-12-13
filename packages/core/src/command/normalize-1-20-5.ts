@@ -74,6 +74,35 @@ function normalizePath(path: NbtPathNode[], source: string | undefined, writable
   return [...path.slice(0, tagIndex), keyNode("components"), keyNode(CUSTOM_DATA), ...path.slice(tagIndex + 1)];
 }
 
+/** `Count` became an int `count`. Filters compare tag types, so the number changes type too. */
+const stackCount = (tag: NbtTag): NbtTag => tag.type === "byte" ? { type: "int", value: tag.value } : tag;
+
+/** Container items as the block NBT projection lists them. A stack whose `tag` cannot be converted, or without items, stays as written. */
+function normalizeBlockStacks(tag: NbtTag): NbtTag {
+  if (tag.type === "list") return { ...tag, value: tag.value.map(normalizeBlockStacks) };
+  if (tag.type !== "compound") return tag;
+  const value = new Map([...tag.value].map(([key, child]): [string, NbtTag] => [key, key === "Items" ? normalizeBlockStacks(child) : child]));
+  const legacy = value.get("tag"), count = value.get("Count");
+  if (count && typeof count.value === "number" && count.value <= 0) return tag;
+  if (legacy) {
+    const components = legacy.type === "compound" ? normalizeItemTag(legacy) : "旧アイテム tag は compound が必要";
+    if (typeof components === "string") return tag;
+    value.delete("tag");
+    value.set("components", { type: "compound", value: new Map(components.map(({ key, value }) => [key, value])) });
+  }
+  if (count) {
+    value.delete("Count");
+    value.set("count", stackCount(count));
+  }
+  return { type: "compound", value };
+}
+
+/** `Items[…].Count` of a container. */
+function normalizeBlockPath(path: NbtPathNode[]): NbtPathNode[] {
+  return path.map((node, index) => node.kind === "filter" ? { ...node, filter: normalizeBlockStacks(node.filter) as NbtCompound }
+    : index === 2 && keyOf(node) === "Count" && keyOf(path[0]) === "Items" ? { kind: "key", key: "count", legacyCount: true } : node);
+}
+
 // JSON ops can preserve strings and booleans (NBT bytes 0/1) without coercing
 // the numeric width or losing the distinction between a typed array and a list.
 function jsonCustomData(tag: NbtTag): boolean {
@@ -165,7 +194,12 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
     const source = nodes[index - 2]?.name;
     const writable = owner === "store" || (owner === "data" && (node.name === "targetPath" || nodes[0]?.name === "remove"));
     const path = normalizePath(value.path, source, writable);
-    return typeof path === "string" ? path : { ...value, path };
+    return typeof path === "string" ? path : { ...value, path: source === "block" ? normalizeBlockPath(path) : path };
+  }
+  // `data merge|modify block` and the stacks `setblock` writes.
+  if (value?.kind === "nbt" && owner === "data" && nodes[1]?.name === "block") return { ...value, value: normalizeBlockStacks(value.value) };
+  if (value?.kind === "block" && value.nbt?.type === "compound" && value.nbt.value.has("Items")) {
+    return { ...value, nbt: normalizeBlockStacks(value.nbt) as NbtCompound };
   }
   if (value?.kind === "text" && value.format === "json") {
     try {

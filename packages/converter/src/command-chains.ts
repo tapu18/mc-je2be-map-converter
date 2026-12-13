@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  chainHostProfile, profileHost, executeDimensionRejection, executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareSignPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
+  chainHostProfile, profileHost, executeDimensionRejection, executeTargetRejection, assessText, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -95,7 +95,7 @@ export const readAfterDelegation = "委譲したブロックの書き込みの�
 export const deferredReads = "ワールドの読み取りに書き込み可能な段階が必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredReward = "進捗の報酬関数に BE へ委譲する命令があるため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredMacro = "呼び出す関数のマクロ命令を実行時に BE へ委譲するため、チェーン全体をその tick のコマンドブロックの後に実行する";
-export const deferredNbt = "看板の配置、NBT の更新またはアイテムの操作に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const deferredNbt = "看板・容器の配置、NBT の更新またはアイテムの操作に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 
 type Nodes = CommandIR["context"][number]["nodes"];
 type Writes = { entities: boolean; blocks: boolean };
@@ -178,7 +178,7 @@ export function compileRuntimeChain(
   const isBlockCondition = (step: CommandIR["context"][number]) =>
     ["block", "blocks"].includes(step.nodes[0]?.name ?? "");
   const readsBlockCondition = (step: CommandIR["context"][number]) =>
-    ["if", "unless"].includes(step.kind) && (isBlockCondition(step) || ["loaded", "biome"].includes(step.nodes[0]?.name ?? ""));
+    ["if", "unless"].includes(step.kind) && (isBlockCondition(step) || isBlockDataStep(step) || ["loaded", "biome"].includes(step.nodes[0]?.name ?? ""));
   const unsupportedStep = (ir: CommandIR) => ir.context.find(step => !compileModifier(step, host));
 
   function assess(
@@ -202,7 +202,7 @@ export function compileRuntimeChain(
     for (const step of ir.context) {
       const items = (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "items";
       if (items) deferred = nbtDeferred = true;
-      const rejection = executeDimensionRejection(step) ?? entityConditionRejection(step) ?? entityStorePathRejection(step) ?? (items ? itemConditionRejection(step.nodes, ctx.mappings) : undefined);
+      const rejection = executeDimensionRejection(step) ?? entityConditionRejection(step) ?? entityStorePathRejection(step) ?? blockStepRejection(step) ?? (items ? itemConditionRejection(step.nodes, ctx.mappings) : undefined);
       if (rejection) return skip(rejection, own, stack);
     }
     for (const step of ir.context.filter(readsBlockCondition)) {
@@ -225,7 +225,9 @@ export function compileRuntimeChain(
     // Predicate resources can hide block/entity reads behind references. Evaluate the whole chain in the writable
     // phase, so native writes earlier in the chain (or an earlier fork) are visible through those resources.
     if (predicateReferences(ir).length) deferred = true;
-    if (entityNbtNeedsWritablePhase(ir)) deferred = nbtDeferred = true;
+    const blockItems = blockItemValueRejection(ir, ctx.mappings);
+    if (blockItems) return skip(blockItems, own, stack);
+    if (entityNbtNeedsWritablePhase(ir) || blockNbtNeedsWritablePhase(ir)) deferred = nbtDeferred = true;
     const before = { ...delegated };
     const reason = assessLine(ir, 0, consumes, resolve, stack);
     if (reason) return reason;
@@ -273,7 +275,7 @@ export function compileRuntimeChain(
       return;
     }
     const block = command.nodes[1]?.value;
-    if (command.name === "setblock" && block?.kind === "block" && block.sign) {
+    if (command.name === "setblock" && block?.kind === "block" && (block.sign || block.container)) {
       deferred = nbtDeferred = true;
       return;
     }
@@ -303,7 +305,7 @@ export function compileRuntimeChain(
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
       // Script API spawns and kills, and commands delegated per selected entity (#608), need the writable phase.
       if (["summon", "kill", "tag", "effect", "tp", "teleport"].includes(command.name)) deferred = nbtDeferred = true;
-      if (entityNbtNeedsWritablePhase({...ir, context: []})) {
+      if (entityNbtNeedsWritablePhase({...ir, context: []}) || blockNbtNeedsWritablePhase({...ir, context: []})) {
         // These reads use Script API in the writable phase, after the preceding delegate.
         return;
       }
@@ -376,7 +378,7 @@ export function compileRuntimeChain(
     if (!normalized.ok) return { at, reason: normalized.reason };
     setIrTextFormat(normalized.ir, textFormat);
     prepareClickText(normalized.ir, ctx);
-    const sign = prepareSignPlacement(normalized.ir, ctx);
+    const sign = prepareBlockPlacement(normalized.ir, ctx);
     prepareBlockPredicates(normalized.ir, ctx.mappings);
     if (sign && "reason" in sign) {
       // Without the placement the runtime would delegate a plain sign, so the step carries no command and fails (#760).

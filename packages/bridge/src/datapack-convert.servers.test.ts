@@ -41,8 +41,10 @@ it("bundles functions and load/tick tags from a saved Java world", async () => {
 it.each([
   { version: "1.20.5", command: "time set noon", grammarVersion: "1.20.5" },
   { version: "1.21.1", command: "execute if items block 1 2 3 container.0 minecraft:stone run time set noon", grammarVersion: "1.21.1" },
-  { version: "26.2", command: "data modify block 1 2 3 foo set from block 4 5 6", grammarVersion: "26.2" },
-])("bundles normalized functions and reports unconvertible functions from Java $version", async ({ version, command, grammarVersion }) => {
+  { version: "26.2", command: "data modify block 1 2 3 foo set from block 4 5 6", grammarVersion: "26.2",
+    // The line converts, but the runtime does not read a whole block NBT (#889).
+    unsupported: { reason: "block NBT unsupported", error: "unsupported block NBT: reading the whole block NBT is not supported" } },
+])("bundles normalized functions and reports unconvertible functions from Java $version", async ({ version, command, grammarVersion, unsupported }) => {
   const sources = javaGrammarSources();
   const grammar = await setupJavaGrammar(sources.find(s => s.version === version)!);
   // 1.20.5 と 1.20.6 は同一の pack_format と文法を持つ。両方があってもワールドの DataVersion の版を選ぶ（#629）。
@@ -57,10 +59,11 @@ it.each([
     await java.stop();
     const out = join(work, "bedrock");
     const report = convertWorld(java.worldDirectory, out, conversion);
-    expect(report.datapacks.diagnostics).toEqual([{
+    const warned = (file: string) => unsupported ? [{ pack: "je2be-scenario", path: `data/demo/${grammar.source.functionDirectory}/${file}.mcfunction:1`, command, ...unsupported }] : [];
+    expect(report.datapacks.diagnostics).toEqual([...warned("invalid"), {
       pack: "je2be-scenario", path: `data/demo/${grammar.source.functionDirectory}/invalid.mcfunction:2`,
       reason: expect.stringContaining("26.2 → 26.3: schedule clear"), start: 28, end: 31, command: "return run schedule clear foo",
-    }]);
+    }, ...warned("valid")]);
     const js = readFileSync(join(out, "behavior_packs", "je2be_init", "scripts", "datapacks.js"), "utf8");
     const data = JSON.parse(js.slice("export const datapacks = ".length, -2));
     const entry = data.packs[0];

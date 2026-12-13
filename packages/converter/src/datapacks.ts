@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { CommandParser, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR } from "@je2be/core";
+import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
@@ -18,6 +18,7 @@ export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
   entityCondition: "entity NBT unsupported",
   entityStore: "entity NBT unsupported",
   entityNbt: "entity NBT unsupported",
+  blockNbt: "block NBT unsupported",
   itemCondition: "item condition unsupported",
   selectorArgument: "selector argument unsupported",
   blockTag: "block tag condition unsupported",
@@ -223,11 +224,11 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             }
             setIrTextFormat(normalized.ir, grammar.textFormat);
             if (nativeContext) for (const error of prepareClickText(normalized.ir, nativeContext)) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "click event unsupported", command: line, error});
-            const sign = nativeContext && prepareSignPlacement(normalized.ir, nativeContext);
+            const sign = nativeContext && prepareBlockPlacement(normalized.ir, nativeContext);
             if (rewrite) prepareBlockPredicates(normalized.ir, rewrite.mappings);
             if (sign && "placement" in sign) {
               for (const warning of sign.warnings) diagnostics.push({
-                pack: name, path: `${key}:${index + 1}`, reason: "sign text approximated", error: warning, command: line,
+                pack: name, path: `${key}:${index + 1}`, reason: sign.kind === "sign" ? "sign text approximated" : "container NBT approximated", error: warning, command: line,
               });
             }
             lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: normalized.ir }));
@@ -237,6 +238,11 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             const rejection = runtimeLineRejection(normalized.ir, functionHostProfile, {...(rewrite ? {mappings: rewrite.mappings} : {}), textFormat: grammar.textFormat});
             if (rejection) {
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: lineRejectionReasons[rejection.kind], command: line, error: rejection.error});
+              continue;
+            }
+            const blockItems = rewrite && blockItemValueRejection(normalized.ir, rewrite.mappings);
+            if (blockItems) {
+              diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: lineRejectionReasons.blockNbt, command: line, error: blockItems});
               continue;
             }
             if (sign && "placement" in sign) continue;

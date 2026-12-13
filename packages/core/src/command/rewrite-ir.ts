@@ -12,6 +12,7 @@ import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/playe
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
+import { compileContainerPlacement } from "../features/block_nbt/placement.ts";
 import { compileSignPlacement } from "../features/text/sign.ts";
 import { rewriteSound } from "../features/sound/rewrite.ts";
 import type { BlockDefaults } from "../java/world.ts";
@@ -554,6 +555,15 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
     else {
       ed.unsupported("看板の文の配置にはランタイムが必要");
       sign.warnings.forEach(warning => ed.warn(warning));
+    }
+    return { status: "unsupported", issues: ed.issues };
+  }
+  const container = compileContainerPlacement(ir.command, ctx);
+  if (container) {
+    if ("reason" in container) ed.unsupported(container.reason);
+    else {
+      ed.unsupported("容器の中身の配置にはランタイムが必要");
+      container.warnings.forEach(warning => ed.warn(warning));
     }
     return { status: "unsupported", issues: ed.issues };
   }

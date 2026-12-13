@@ -153,6 +153,10 @@ describe("チャンクをまたぐリピートチェーンが同じ状態を読�
     expect(detect([repeat([0, 0, 0], "data merge storage demo:s {a:1b}"), repeat([15, 0, 15], "data get storage demo:s")])).toEqual([]);
     expect(detect([repeat([0, 0, 0], "data merge storage demo:s {a:1b}"), chain([block([16, 0, 0], "data get storage demo:s")], "native")])).toEqual([]);
     expect(detect([repeat([0, 0, 0], "data get storage demo:s"), repeat([16, 0, 0], "data get storage demo:s")])).toEqual([]);
+    // Container NBT shares the state of item commands (#889).
+    expect(detect([repeat([0, 0, 0], "data merge block 1 2 3 {Items:[]}"), repeat([16, 0, 0], "data merge block 1 2 3 {Items:[]}")])).toMatchObject([
+      { kind: "repeat_chunk_state", state: "items" },
+    ]);
   });
 });
 

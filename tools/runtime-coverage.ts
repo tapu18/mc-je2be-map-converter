@@ -3,7 +3,7 @@ import {
   chainHostProfile, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
   entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
-  prepareSignPlacement, rewriteNativeCommand, setIrTextFormat, toCommandIR,
+  prepareBlockPlacement, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
   readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, eventCriterion,
   type CommandIR, type ExecuteStep, type ExecutionHost, type HostProfile, type LineRejection, type ParsedNode, type RewriteContext,
 } from "@je2be/core";
@@ -17,10 +17,11 @@ export const runtimeReasons = {
   macro: ["マクロの具体値がなく判定できない", 0, "判定対象外（静的に具体値なし。実行時に具体化した行で判定）"],
   selector: ["その他の中核セレクタ", 0, 0],
   entityNbt: ["エンティティ NBT の未対応の投影・操作", 2, 492],
-  blockArguments: ["function with block のホスト読み出しなし", 0, 0],
+  blockArguments: ["function with block の NBT 全体の読み出しが未対応", 2, 607],
   execute: ["execute の中核・ホストが未対応", 2, 179],
   blockRead: ["ワールドの読み取り条件（ブロックタグ・positioned over 等）が未対応", 2, 683],
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 2, 607],
+  containerNbt: ["容器の NBT（data block・execute・setblock の Items）の一部が未対応", 1, 889],
   item: ["アイテム操作・条件・コンポーネントが未対応", 2, 180],
   click: ["クリックの変換が未対応", 2, 178],
   sound: ["サウンドの委譲が未対応", 2, 189], particle: ["粒子の委譲が未対応", 2, 188],
@@ -113,7 +114,9 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
   if (assessed.at !== undefined) shape.at = assessed.at;
   return {verdict: {handled: false, reason: assessed.reason}, shape};
 }
-const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep">, RuntimeReason> = {
+/** Container items belong to #889; other block entity keys stay with the block-NBT work (#607). */
+const blockNbtReason = (error: string): RuntimeReason => /block key|must start with Items|whole block NBT/.test(error) ? "blockNbt" : "containerNbt";
+const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "blockNbt">, RuntimeReason> = {
   executeTarget: "execute", dimension: "execute", selectorNbt: "entityNbt", entityCondition: "entityNbt", entityStore: "entityNbt", entityNbt: "entityNbt", itemCondition: "item",
   selectorArgument: "selector", blockTag: "blockRead",
   runtimeCommand: "native", // Terminal only; executeLevelRejection never returns it.
@@ -122,7 +125,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   // The runtime's own judgement for this execute level, shared with the converter's diagnostics.
   const rejection = executeLevelRejection(ir, host, {mappings: ctx.mappings, textFormat: ctx.parser.options.textFormat});
   const terminal = ir.command ? commandForm(ir.command) : undefined;
-  if (rejection && rejection.kind !== "executeStep") return fail(levelReasons[rejection.kind], rejection.step ? stepForm(rejection.step) : undefined, rejection.kind);
+  if (rejection && rejection.kind !== "executeStep") return fail(rejection.kind === "blockNbt" ? blockNbtReason(rejection.error) : levelReasons[rejection.kind], rejection.step ? stepForm(rejection.step) : undefined, rejection.kind);
   const selection = selectorReason(ir, false);
   if (selection) return fail(selection.reason, selection.at);
   for (const step of ir.context) {
@@ -133,14 +136,14 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   }
   if (rejection) {
     const at = rejection.step ? stepForm(rejection.step) : undefined;
-    // execute if/unless data block reads block NBT, which the block-NBT work owns (#607).
-    if (rejection.step?.nodes[0]?.name === "data") return fail("blockNbt", at, rejection.kind);
     return fail(rejection.step && readsWorldStep(rejection.step) ? "blockRead" : "execute", at, rejection.kind);
   }
   if (ir.command?.run) return assess(ir.command.run, ctx, host);
   if (prepareClickText(ir, ctx).length) return fail("click", terminal);
-  const sign = prepareSignPlacement(ir, ctx);
-  if (sign && "reason" in sign) return fail("blockNbt", terminal);
+  const sign = prepareBlockPlacement(ir, ctx);
+  if (sign && "reason" in sign) return fail(sign.kind === "container" ? blockNbtReason(String(sign.reason)) : "blockNbt", terminal);
+  const blockItems = blockItemValueRejection(ir, ctx.mappings);
+  if (blockItems) return fail("containerNbt", terminal);
   const lectern = lecternPlacement(ir.command);
   if (lectern && ("reason" in lectern || (ctx.sourceVersion ?? ctx.parser.options.version) !== lecternJavaVersion)) return fail("blockNbt", terminal);
   // The bundled host has placeSign/placeLectern but no writeBlock. Ordinary setblock must
@@ -155,9 +158,13 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   if (itemCommandRejection(ir, ctx.mappings)) return fail("item", terminal);
   if (ir.command?.name === "function" && ir.command.nodes[1]?.name === "with") {
     if (functionEntityArgumentRejection(ir)) return fail("entityNbt", terminal);
-    if (ir.command.nodes[2]?.name === "block") return fail("blockArguments", terminal);
+    const args = functionBlockArgumentRejection(ir.command);
+    if (args) return fail(blockNbtReason(args), terminal);
+    if (ir.command.nodes[2]?.name === "block" && !ir.command.nodes[4]) return fail("blockArguments", terminal);
   }
   if (core || !ir.command) return {handled: true, route: "core"};
+  const block = blockNbtForm(ir);
+  if (block?.status === "unsupported") return fail(blockNbtReason(block.reason), terminal);
   // The runtime fails its own commands' unsupported forms instead of delegating them (#771).
   const native = runtimeCommandRejection(ir) ? undefined : rewriteNativeCommand(ir.source, ctx);
   if (native?.status === "unchanged" || native?.status === "rewritten") return {handled: true, route: "host"};

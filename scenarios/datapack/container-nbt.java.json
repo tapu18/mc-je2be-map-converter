@@ -1,0 +1,1300 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#never": 0,
+        "#s70r": 0,
+        "#s20": 1,
+        "#s87r": 1,
+        "#s77": 1,
+        "#s12r": 0,
+        "#s50": 1,
+        "#seven": 7,
+        "#s54": 0,
+        "#s73": 1,
+        "#s81r": 0,
+        "#s26r": 1,
+        "#s73r": 7,
+        "#s80": 1,
+        "#s58": 1,
+        "#s13": 1,
+        "#s47": 1,
+        "#s01": 1,
+        "#s09": 1,
+        "#s88": 1,
+        "#s84r": 1,
+        "#s24": 1,
+        "#s76r": -9,
+        "#s31r": 1,
+        "#s68r": 1,
+        "#s61": 1,
+        "#s39": 0,
+        "#s45r": 0,
+        "#s62": 1,
+        "#s51r": 1,
+        "#s59r": 0,
+        "#s34r": 1,
+        "#s02": 1,
+        "#s06": 1,
+        "#s62r": 1,
+        "#s84": 1,
+        "#s85": 1,
+        "#s57r": 1,
+        "#s17": 1,
+        "#s04r": 2,
+        "#s05": 0,
+        "#s90r": 1,
+        "#s72": 1,
+        "#s29r": 1,
+        "#s16": 0,
+        "#s28": 0,
+        "#s49r": 1,
+        "#s03r": 2,
+        "#s29": 1,
+        "#s70": 0,
+        "#s61r": 1,
+        "#s38r": 1,
+        "#s81": 0,
+        "#s11r": 15,
+        "#s10r": 10,
+        "#s08": 1,
+        "#s35r": 1,
+        "#s27r": 1,
+        "#s72r": 7,
+        "#s39r": 0,
+        "#s83r": 0,
+        "#s90": 1,
+        "#s48r": 7,
+        "#s71r": 0,
+        "#s36r": 1,
+        "#s01r": 3,
+        "#s37r": 0,
+        "#s82r": 1,
+        "#s79": 0,
+        "#s58r": 1,
+        "#s41r": 0,
+        "#s55r": 1,
+        "#s49": 1,
+        "#s44r": 1,
+        "#s22": 0,
+        "#s26": 1,
+        "#s69r": 0,
+        "#s30r": 1,
+        "#s41": 0,
+        "#s86": 1,
+        "#s11": 1,
+        "#s07": 1,
+        "#s52r": 1,
+        "#s47r": 2,
+        "#s19": 0,
+        "#s02r": 2,
+        "#s75": 1,
+        "#s52": 1,
+        "#s80r": 1,
+        "#s60": 1,
+        "#s38": 1,
+        "#s63": 1,
+        "#s60r": 1,
+        "#s37": 0,
+        "#s63r": 1,
+        "#s14": 0,
+        "#s28r": 0,
+        "#s18": 0,
+        "#s83": 0,
+        "#s82": 1,
+        "#s03": 1,
+        "#s05r": 0,
+        "#s15": 1,
+        "#s71": 0,
+        "#s86r": 1,
+        "#s33r": 1,
+        "#s74r": 7,
+        "#s04": 1,
+        "#s21": 0,
+        "#s64r": 1,
+        "#s78": 1,
+        "#s25": 0,
+        "#s23": 0,
+        "#s50r": 1,
+        "#s06r": 2,
+        "#s27": 1,
+        "#s67r": 0,
+        "#s74": 1,
+        "#s53": 1,
+        "#s32r": 1,
+        "#s46": 1,
+        "#s75r": 7,
+        "#s89r": 1,
+        "#s59": 0,
+        "#s43r": 6,
+        "#s40": 1,
+        "#s56r": 1,
+        "#s88r": 1,
+        "#s48": 1,
+        "#s51": 1,
+        "#macro": 12,
+        "#s87": 1,
+        "#s12": 0,
+        "#s36": 1,
+        "#s65": 1,
+        "#s64": 1,
+        "#s54r": 0,
+        "#s07r": 3,
+        "#s35": 1,
+        "#s33": 1,
+        "#s30": 1,
+        "#s65r": 1,
+        "#s10": 1,
+        "#s40r": 1,
+        "#s69": 0,
+        "#s42r": 1,
+        "#s89": 1,
+        "#s66": 1,
+        "#s34": 1,
+        "#s77r": 1,
+        "#s79r": 0,
+        "#s66r": 1,
+        "#s42": 1,
+        "#s57": 1,
+        "#s43": 1,
+        "#s55": 1,
+        "#s09r": 5,
+        "#s08r": 3,
+        "#s45": 0,
+        "#s53r": 1,
+        "#s32": 1,
+        "#s68": 1,
+        "#s67": 0,
+        "#s31": 1,
+        "#s56": 1,
+        "#s44": 1,
+        "#s78r": 12
+      }
+    },
+    "storage": {
+      "t:o": {
+        "saved": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s71": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:clay"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s70": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:clay"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s73": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:clay"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s72": [
+          {
+            "count": 7,
+            "Slot": 0,
+            "id": "minecraft:clay"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s31": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 64,
+            "Slot": 26,
+            "id": "minecraft:arrow"
+          }
+        ],
+        "s75": [
+          {
+            "count": 5,
+            "Slot": 7,
+            "id": "minecraft:clay"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s30": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          }
+        ],
+        "s74": [
+          {
+            "count": 5,
+            "Slot": 7,
+            "id": "minecraft:clay"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s33": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:feather"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 64,
+            "Slot": 26,
+            "id": "minecraft:arrow"
+          }
+        ],
+        "s77": [
+          {
+            "components": {
+              "minecraft:custom_data": {
+                "score": 12,
+                "name": "macro"
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s32": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:feather"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 64,
+            "Slot": 26,
+            "id": "minecraft:arrow"
+          }
+        ],
+        "s76": [
+          {
+            "count": 5,
+            "Slot": 7,
+            "id": "minecraft:clay"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s35": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:feather"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 26,
+            "id": "minecraft:egg"
+          }
+        ],
+        "s79": [
+          {
+            "components": {
+              "minecraft:custom_data": {
+                "score": 12,
+                "name": "macro"
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s34": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:feather"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 64,
+            "Slot": 26,
+            "id": "minecraft:arrow"
+          }
+        ],
+        "s78": [
+          {
+            "components": {
+              "minecraft:custom_data": {
+                "score": 12,
+                "name": "macro"
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s37": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:flint"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 26,
+            "id": "minecraft:egg"
+          }
+        ],
+        "s36": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:flint"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 26,
+            "id": "minecraft:egg"
+          }
+        ],
+        "s39": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:flint"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 6,
+            "Slot": 26,
+            "id": "minecraft:egg"
+          }
+        ],
+        "s38": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:flint"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 6,
+            "Slot": 26,
+            "id": "minecraft:egg"
+          }
+        ],
+        "s80": [
+          {
+            "count": 3,
+            "Slot": 4,
+            "id": "minecraft:diamond"
+          }
+        ],
+        "s82": [
+          {
+            "count": 3,
+            "Slot": 5,
+            "id": "minecraft:diamond"
+          }
+        ],
+        "s81": [
+          {
+            "count": 3,
+            "Slot": 4,
+            "id": "minecraft:diamond"
+          }
+        ],
+        "s40": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:flint"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 1,
+            "Slot": 4,
+            "id": "minecraft:emerald"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 6,
+            "Slot": 26,
+            "id": "minecraft:egg"
+          }
+        ],
+        "s84": [
+          {
+            "count": 1,
+            "Slot": 6,
+            "id": "minecraft:gold_ingot"
+          }
+        ],
+        "s83": [
+          {
+            "count": 3,
+            "Slot": 5,
+            "id": "minecraft:diamond"
+          }
+        ],
+        "s42": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:flint"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 1,
+            "Slot": 4,
+            "id": "minecraft:emerald"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 8,
+            "Slot": 20,
+            "id": "minecraft:coal"
+          },
+          {
+            "count": 6,
+            "Slot": 26,
+            "id": "minecraft:egg"
+          }
+        ],
+        "s86": [],
+        "s41": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:flint"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 1,
+            "Slot": 4,
+            "id": "minecraft:emerald"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 6,
+            "Slot": 26,
+            "id": "minecraft:egg"
+          }
+        ],
+        "s44": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "deep": {
+                  "a": [
+                    1,
+                    2
+                  ]
+                },
+                "key": 1
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          },
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s43": [
+          {
+            "count": 2,
+            "Slot": 0,
+            "id": "minecraft:flint"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 2,
+            "Slot": 2,
+            "id": "minecraft:string"
+          },
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:emerald"
+          },
+          {
+            "count": 2,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 2,
+            "Slot": 20,
+            "id": "minecraft:coal"
+          },
+          {
+            "count": 2,
+            "Slot": 26,
+            "id": "minecraft:egg"
+          }
+        ],
+        "s87": [
+          {
+            "components": {
+              "minecraft:damage": 3
+            },
+            "count": 1,
+            "Slot": 1,
+            "id": "minecraft:iron_sword"
+          }
+        ],
+        "s02": [
+          {
+            "count": 5,
+            "Slot": 1,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s01": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 2,
+            "Slot": 13,
+            "id": "minecraft:stick"
+          },
+          {
+            "components": {
+              "minecraft:damage": 9
+            },
+            "count": 1,
+            "Slot": 26,
+            "id": "minecraft:wooden_sword"
+          }
+        ],
+        "s45": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "deep": {
+                  "a": [
+                    1,
+                    2
+                  ]
+                },
+                "key": 1
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          },
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s89": [
+          {
+            "count": 16,
+            "Slot": 8,
+            "id": "minecraft:arrow"
+          }
+        ],
+        "s04": [
+          {
+            "count": 5,
+            "Slot": 3,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 2,
+            "Slot": 7,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s48": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "deep": {
+                  "a": [
+                    1,
+                    2
+                  ]
+                },
+                "key": 1
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          },
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s03": [
+          {
+            "count": 5,
+            "Slot": 2,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 2,
+            "Slot": 8,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s47": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "deep": {
+                  "a": [
+                    1,
+                    2
+                  ]
+                },
+                "key": 1
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          },
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s06": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 5,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s49": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "deep": {
+                  "a": [
+                    1,
+                    2
+                  ]
+                },
+                "key": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          },
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s08": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:glass_bottle"
+          },
+          {
+            "count": 1,
+            "Slot": 2,
+            "id": "minecraft:glass_bottle"
+          },
+          {
+            "count": 3,
+            "Slot": 3,
+            "id": "minecraft:nether_wart"
+          }
+        ],
+        "s07": [
+          {
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:dirt"
+          },
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:stone"
+          },
+          {
+            "count": 3,
+            "Slot": 2,
+            "id": "minecraft:iron_ingot"
+          }
+        ],
+        "s09": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 5,
+            "id": "minecraft:bow"
+          }
+        ],
+        "word": "<minecraft:clay>",
+        "s90": [
+          {
+            "count": 16,
+            "Slot": 0,
+            "id": "minecraft:arrow"
+          }
+        ],
+        "s51": [
+          {
+            "components": {
+              "minecraft:damage": 30,
+              "minecraft:custom_data": {
+                "deep": {
+                  "a": [
+                    1,
+                    2
+                  ]
+                },
+                "key": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          },
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s50": [
+          {
+            "components": {
+              "minecraft:custom_data": {
+                "deep": {
+                  "a": [
+                    1,
+                    2
+                  ]
+                },
+                "key": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          },
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s53": [
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          },
+          {
+            "components": {
+              "minecraft:damage": 30,
+              "minecraft:custom_data": {
+                "key": 2
+              }
+            },
+            "count": 1,
+            "Slot": 12,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s52": [
+          {
+            "components": {
+              "minecraft:damage": 30,
+              "minecraft:custom_data": {
+                "key": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:bow"
+          },
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s11": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 5,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s55": [
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          },
+          {
+            "count": 1,
+            "Slot": 12,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s10": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 5,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s54": [
+          {
+            "count": 3,
+            "Slot": 1,
+            "id": "minecraft:stick"
+          },
+          {
+            "components": {
+              "minecraft:damage": 30,
+              "minecraft:custom_data": {
+                "key": 2
+              }
+            },
+            "count": 1,
+            "Slot": 12,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s57": [
+          {
+            "count": 1,
+            "Slot": 12,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s12": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 5,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s56": [
+          {
+            "count": 1,
+            "Slot": 12,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s59": [],
+        "s58": [],
+        "s60": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 5,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s62": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 5,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s61": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          }
+        ],
+        "s64": [],
+        "s63": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s66": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          }
+        ],
+        "s65": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s68": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:clay"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s67": [
+          {
+            "count": 5,
+            "Slot": 0,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 1,
+            "Slot": 13,
+            "id": "minecraft:bow"
+          }
+        ],
+        "s26": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:stone"
+          },
+          {
+            "count": 4,
+            "Slot": 3,
+            "id": "minecraft:apple"
+          }
+        ],
+        "s69": [
+          {
+            "count": 5,
+            "Slot": 1,
+            "id": "minecraft:apple"
+          },
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:stick"
+          }
+        ],
+        "s28": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:stone"
+          },
+          {
+            "count": 4,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          }
+        ],
+        "s27": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:stone"
+          },
+          {
+            "count": 4,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          }
+        ],
+        "s29": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:stone"
+          },
+          {
+            "count": 9,
+            "Slot": 7,
+            "id": "minecraft:apple"
+          }
+        ]
+      }
+    }
+  }
+}

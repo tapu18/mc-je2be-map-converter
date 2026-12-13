@@ -5,6 +5,7 @@ import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placem
 import type { CommandIR } from "../command/parser.ts";
 import type { NbtCompound } from "../nbt/nbt.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
+import { blockNbtRuntime } from "../features/block_nbt/registration.ts";
 import { clickRuntime, clickText } from "../features/text/click.ts";
 import { scoreRuntime } from "../features/score/registration.ts";
 import { Scoreboard } from "./scores.ts";
@@ -39,7 +40,7 @@ import { killRuntime } from "../features/entity/kill.ts";
 import { nativeTargetsRuntime } from "../features/entity/native-targets.ts";
 import { timeQueryRuntime } from "../features/time/query.ts";
 
-const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, killRuntime, timeQueryRuntime] as const;
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, killRuntime, timeQueryRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime] as const;
 
 /**
@@ -58,7 +59,7 @@ export function evaluatesInRuntime(ir: CommandIR): boolean {
   const lectern = lecternPlacement(command);
   if (lectern && !("reason" in lectern) && irGrammarVersion(ir) === lecternJavaVersion) return true;
   const block = command.nodes[1]?.value;
-  if (command.name === "setblock" && block?.kind === "block" && block.sign) return true;
+  if (command.name === "setblock" && block?.kind === "block" && (block.sign || block.container)) return true;
   return runtimeFamilies.some(family => family.assess({status: "parsed", ir}).status === "runtime") || isRuntimeSetblock(command);
 }
 
@@ -402,7 +403,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
     if (route.kind === "advancement") return yield* advancementRuntime.execute(state, route.command, context);
     outcome = route.kind === "family" ? route.family.execute(state, ir, context)
       : route.kind === "rejected" ? fail(route.error)
-      : (yield* executeWorldCommand(state, command, context, ir.source, irGrammarVersion(ir))) ?? fail("unsupported command");
+      : (yield* executeWorldCommand(state, command, context, ir.source, irGrammarVersion(ir), irTextFormat(ir))) ?? fail("unsupported command");
   }
   return outcome;
 }

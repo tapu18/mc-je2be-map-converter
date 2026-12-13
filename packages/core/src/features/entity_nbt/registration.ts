@@ -72,7 +72,7 @@ export const entityNbtRuntime = {
       const scale = nodes[4]?.value?.kind === "number" ? nodes[4].value.value : undefined;
       return value.values.length === 1 ? dataGetResult(value.values[0]!, scale) : fail("expected one value");
     }
-    return executeStorageCommand(state.storage, ir.command!, value.values);
+    return executeStorageCommand(state.storage, ir.command!, () => value.values);
   },
 };
 

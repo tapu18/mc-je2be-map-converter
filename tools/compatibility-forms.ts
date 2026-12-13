@@ -14,10 +14,10 @@ type Judged = { command: string; ok: boolean; route?: "core" | "host"; reason?: 
 
 /** Second values for arguments where the judgement depends on the value. Each is tried alone and all together. */
 const alternatives: Record<string, string[]> = {
-  "minecraft:nbt_path": ["Tags", "Pos[0]"],
-  "minecraft:nbt_compound_tag": ['{Tags:["a"]}', "{Health:1f}"],
+  "minecraft:nbt_path": ["Tags", "Pos[0]", "Items[0].count"],
+  "minecraft:nbt_compound_tag": ['{Tags:["a"]}', "{Health:1f}", "{Items:[]}"],
   "minecraft:nbt_tag": ["[]"],
-  "minecraft:block_state": ["minecraft:chest{Items:[]}"],
+  "minecraft:block_state": ["minecraft:chest{Items:[]}", "minecraft:jukebox{RecordItem:{}}"],
   "minecraft:block_predicate": ["#minecraft:logs"],
   "minecraft:item_stack": ["minecraft:stone[custom_name=\"a\"]", "minecraft:stone[max_stack_size=1]"],
   "minecraft:item_predicate": ["minecraft:stone[custom_data~{a:1}]", "#minecraft:logs"],
@@ -32,7 +32,9 @@ const alternatives: Record<string, string[]> = {
   "minecraft:heightmap": ["world_surface"],
   "minecraft:game_profile": ["Steve"],
 };
-const namedAlternatives: Record<string, string[]> = { delta: ["1 1 1"], speed: ["1"], count: ["5"], timemarker: ["minecraft:day", "a:b"] };
+const namedAlternatives: Record<string, string[]> = { delta: ["1 1 1"], speed: ["1"], count: ["5"], 
+  // Cycles with nbt_path, so that the sixth pair reads an entity field into container items.
+  sourcePath: ["Tags", "Pos[0]", "Items[0].count", "Tags", "Items[0].count", "Pos[0]"], timemarker: ["minecraft:day", "a:b"] };
 const registryAlternatives: Record<string, string[]> = {
   "minecraft:entity_type": ["minecraft:item"], "minecraft:mob_effect": ["minecraft:luck"],
 };
@@ -60,9 +62,10 @@ const JAPANESE = /[぀-ヿ㐀-鿿]/;
 const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
   native: "ランタイムにも BE コマンドにも実装がない",
   entityNbt: "エンティティの NBT のこの読み書きに未対応",
-  blockNbt: "ブロックの NBT を扱えない",
+  blockNbt: "このブロック NBT に未対応",
+  containerNbt: "このブロック NBT に未対応",
   blockRead: "ブロックのタグ・高さマップを条件に使えない",
-  blockArguments: "ブロックの NBT をマクロの引数にできない",
+  blockArguments: "ブロックの NBT 全体はマクロの引数にできない",
   execute: "この修飾句・条件をランタイムが実行できない",
   score: "スコアボードのこの形に未対応",
   scoreDisplay: "スコアボードの表示設定のこの形に未対応",
@@ -80,9 +83,9 @@ function judge(command: string, context: RewriteContext, profile: HostProfile): 
   if (!verdict.handled && verdict.reason === "blockNbt" && / compute /.test(command)) return { command, ok: false, reason: "compute（数値プロバイダー）に未対応" };
   if (verdict.handled) return { command, ok: true, route: verdict.route };
   if (verdict.reason === "syntax") return;
-  const specific = ["native", "blockNbt", "particle", "sound", "click"].includes(verdict.reason) ? rewriteCommand(command, context) : undefined;
+  const specific = ["native", "blockNbt", "containerNbt", "particle", "sound", "click"].includes(verdict.reason) ? rewriteCommand(command, context) : undefined;
   if (shape?.rejection === "dimension") return { command, ok: false, reason: "BE にないディメンションは指定できない" };
-  const message = specific?.status === "unsupported" ? specific.issues.find(issue => issue.severity === "unsupported" && JAPANESE.test(issue.message) && !/書き換えは未対応|未実装/.test(issue.message))?.message : undefined;
+  const message = specific?.status === "unsupported" ? specific.issues.find(issue => issue.severity === "unsupported" && JAPANESE.test(issue.message) && !/書き換えは未対応|未実装|^execute store は/.test(issue.message))?.message : undefined;
   return { command, ok: false, reason: message ? trim(message) : coverageReason(verdict.reason) };
 }
 

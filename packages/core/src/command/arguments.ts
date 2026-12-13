@@ -6,6 +6,7 @@ import { StringReader } from "./reader.ts";
 import { readSnbtCompound, readSnbtValue, uuidToInts } from "./snbt.ts";
 
 import type { BedrockBlockState } from "../mappings/mappings.ts";
+import type { ContainerState } from "../features/block_nbt/placement.ts";
 import type { SignPlacement } from "../features/text/sign.ts";
 
 export type TextFormat = "json" | "snbt";
@@ -65,10 +66,11 @@ export interface ItemPredicateTest {
 }
 
 export type NbtPathNode =
-  | { kind: "key"; key: string }
+  | { kind: "key"; key: string; /** Written as the `Count` of Java 1.20.4. */ legacyCount?: true }
   | { kind: "index"; index: number }
   | { kind: "all" }
-  | { kind: "filter"; filter: NbtTag };
+  /** `[{…}]` filters list elements; `compound` marks `{…}`, which tests the compound itself. */
+  | { kind: "filter"; filter: NbtTag; compound?: true };
 
 export type ArgumentValue =
   | { kind: "bool"; value: boolean }
@@ -79,7 +81,7 @@ export type ArgumentValue =
   /** プレイヤー名、UUID、スコアの保持者名、`*` */
   | { kind: "name"; value: string }
   | { kind: "coordinates"; coordinates: Coordinate[] }
-  | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag; sign?: SignPlacement; bedrockPredicate?: BedrockBlockState }
+  | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag; sign?: SignPlacement; container?: ContainerState; bedrockPredicate?: BedrockBlockState }
   | { kind: "item"; id: string; tag: boolean; components: ItemComponent[]; legacyTag?: NbtCompound }
   | { kind: "itemPredicate"; id: string; tag: boolean; alternatives: ItemPredicateTest[][]; legacyTag?: NbtCompound }
   | { kind: "nbt"; value: NbtTag }
@@ -318,7 +320,7 @@ export function readNbtPath(r: StringReader): NbtPathNode[] {
     const c = r.peek();
     if (c === "{") {
       if (!first && path.at(-1)?.kind !== "key") throw r.error("フィルタの位置が不正");
-      path.push({ kind: "filter", filter: readSnbtCompound(r) });
+      path.push({ kind: "filter", filter: readSnbtCompound(r), compound: true });
     } else if (c === "[") {
       r.skip();
       const p = r.peek();

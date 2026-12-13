@@ -1,0 +1,121 @@
+// Which block NBT the runtime accepts, with the fixed Java grammar (#889). The behavior itself is compared with Java in
+// scenarios/datapack/container-nbt.json and scenarios/convert/container-nbt-chain.json.
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  blockItemValueRejection, CommandParser, evaluatesInRuntime, executeCommand, functionHostProfile, MappingLookup, nbt,
+  normalizeCommandIR, prepareBlockPlacement, RuntimeState, runtimeLineRejection, toCommandIR,
+  type CommandTreeNode, type ExecutionHost, type RewriteContext,
+} from "@je2be/core";
+import { paths } from "./paths.ts";
+
+describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings))("block NBT", () => {
+  const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt", version: "26.3"});
+  const mappings = new MappingLookup(JSON.parse(readFileSync(paths.mappings, "utf8")));
+  const ctx: RewriteContext = {parser, mappings, blockDefaults: id => id === "minecraft:chest" ? {facing: "north", type: "single", waterlogged: "false"} : undefined};
+  const parse = (line: string) => {
+    const parsed = parser.parse(line);
+    if (!parsed.ok) throw Error(`${line}: ${parsed.error.message}`);
+    return toCommandIR(line, parsed.nodes);
+  };
+  const rejection = (line: string) => {
+    const ir = parse(line);
+    return runtimeLineRejection(ir, functionHostProfile, {mappings})?.error ?? blockItemValueRejection(ir, mappings);
+  };
+
+  it("accepts container item paths", () => {
+    for (const line of [
+      "data get block 0 0 0 Items", "data get block ~ ~ ~ Items[{id:\"minecraft:apple\",Slot:3b}].count 2",
+      "data get block 0 0 0 Items[0].components.\"minecraft:custom_data\".deep.a[1]", "data get block 0 0 0 {Items:[{id:\"minecraft:apple\"}]}.Items[0]",
+      "data merge block 0 0 0 {Items:[{Slot:0b,id:\"apple\",count:1}]}", "data remove block 0 0 0 Items[{Slot:1b}]",
+      "data modify block 0 0 0 Items append from block 1 0 0 Items[0]", "data modify block 0 0 0 Items[0].id set string storage a:b c 1 2",
+      "data modify block 0 0 0 Items[0].count set from entity @s Pos[0]", "data modify storage a:b c set from block 0 0 0 Items",
+      // A whole component can be assigned without reading the old one.
+      "data modify block 0 0 0 Items[0].components.\"minecraft:custom_name\" set value \"x\"",
+    ]) {
+      expect(rejection(line), line).toBeUndefined();
+      expect(evaluatesInRuntime(parse(line)), line).toBe(true);
+    }
+    for (const line of [
+      "execute if data block 0 0 0 Items[{id:\"minecraft:apple\"}] run say x", "execute unless data block 0 0 0 Items run say x",
+      "function a:b with block 0 0 0 Items[0].components.\"minecraft:custom_data\"", "function a:b with block 0 0 0",
+      "execute if block 0 0 0 chest{Items:[{id:\"minecraft:apple\",Slot:3b}]} run say x", "execute if block 0 0 0 oak_sign{is_waxed:1b} run say x",
+      "execute store result block 0 0 0 Items[0].Slot byte 1 run say x", "execute store success block 0 0 0 is_waxed byte 1 run say x",
+    ]) expect(rejection(line), line).toBeUndefined();
+  });
+
+  it("names the path, item or component it cannot hold", () => {
+    for (const [line, reason] of [
+      ["data get block 0 0 0", "reading the whole block NBT is not supported"],
+      ["data get block 0 0 0 front_text.messages", "block key front_text is not exposed"],
+      ["data merge block 0 0 0 {Items:[],LootTable:\"a:b\"}", "block key LootTable cannot be written"],
+      ["data remove block 0 0 0 Lock", "block key Lock cannot be written"],
+      ["data get block 0 0 0 Items[0].tag", "item key tag is not exposed"],
+      ["data get block 0 0 0 Items[0].components.\"minecraft:lore\"", "item component minecraft:lore cannot be read from a Bedrock container"],
+      ["execute if data block 0 0 0 Items[{components:{\"minecraft:custom_name\":\"x\"}}] run say x", "item component minecraft:custom_name cannot be read from a Bedrock container"],
+      ["function a:b with block 0 0 0 front_text", "block key front_text is not exposed"],
+      ["execute if block 0 0 0 chest{Lock:\"a\"} run say x", "block key Lock is not exposed"],
+      ["execute unless block 0 0 0 chest{Items:[{components:{\"minecraft:lore\":[]}}]} run say x", "item component minecraft:lore cannot be read from a Bedrock container"],
+      ["execute if block 0 0 0 chest{Items:[{id:\"minecraft:not_an_item\"}]} run say x", "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
+      ["execute store result block 0 0 0 BurnTime int 1 run say x", "block key BurnTime cannot be written"],
+      ["data modify block 0 0 0 Items append value {Slot:0b,id:\"minecraft:not_an_item\"}", "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
+      ["execute if data block 0 0 0 Items[{id:\"minecraft:not_an_item\"}] run say x", "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
+    ] as const) expect(rejection(line), line).toBe("unsupported block NBT: " + reason);
+  });
+
+  it("prepares containers placed with items and reports what it leaves out", () => {
+    const prepare = (line: string) => {
+      const ir = parse(line);
+      return {result: prepareBlockPlacement(ir, ctx), runtime: evaluatesInRuntime(ir)};
+    };
+    expect(prepare("setblock 0 0 0 chest{Items:[{Slot:0b,id:\"minecraft:apple\",count:1}],Lock:{}} keep")).toMatchObject({
+      runtime: true, result: {kind: "container", placement: {id: "minecraft:chest", mode: "keep"}, warnings: ["容器 NBT の Lock を省略した"]},
+    });
+    expect(prepare("setblock 0 0 0 chest{LootTable:\"a:b\"}")).toMatchObject({runtime: false, result: {reason: expect.stringContaining("LootTable")}});
+    expect(prepare("setblock 0 0 0 chest{Items:[{id:\"minecraft:not_an_item\"}]}")).toMatchObject({runtime: false, result: {reason: expect.stringContaining("not_an_item")}});
+    // Plain containers, other blocks and strict placement stay with the native rewrite.
+    for (const line of ["setblock 0 0 0 chest", "setblock 0 0 0 jukebox{RecordItem:{}}", "setblock 0 0 0 chest{Items:[]} strict"]) expect(prepare(line).result, line).toBeUndefined();
+  });
+
+  it("reads 1.20.4 stacks in their current form", () => {
+    const convert = (line: string) => {
+      const normalized = normalizeCommandIR(parse(line), "1.20.4");
+      if (!normalized.ok) throw Error(normalized.reason);
+      return normalized.ir.command!.nodes;
+    };
+    expect(convert("data get block 0 0 0 Items[{id:\"minecraft:apple\",Count:2b}].Count").at(-1)!.value)
+      .toEqual({kind: "nbtPath", path: [
+        {kind: "key", key: "Items"}, {kind: "filter", filter: nbt.compound({id: nbt.string("minecraft:apple"), count: nbt.int(2)})}, {kind: "key", key: "count", legacyCount: true},
+      ]});
+    expect(convert("data merge block 0 0 0 {Items:[{Slot:0b,id:\"minecraft:bow\",Count:1b,tag:{key:1b}}]}").at(-1)!.value)
+      .toEqual(parse("data merge block 0 0 0 {Items:[{Slot:0b,id:\"minecraft:bow\",count:1,components:{\"minecraft:custom_data\":{key:1b}}}]}").command!.nodes.at(-1)!.value);
+    // A tag that needs its own component conversion is reported instead of dropped.
+    const enchanted = normalizeCommandIR(parse("data merge block 0 0 0 {Items:[{Slot:0b,id:\"minecraft:bow\",Count:1b,tag:{Enchantments:[]}}]}"), "1.20.4");
+    expect(enchanted.ok && blockItemValueRejection(enchanted.ir, mappings)).toBe("unsupported block NBT: the legacy item tag needs a conversion to item components");
+  });
+
+  it("fails for blocks without a container and leaves the container alone when an edit fails", () => {
+    let root = nbt.compound({Items: nbt.list("compound", [])});
+    let edits = 0;
+    const host: ExecutionHost = {
+      entities: () => [], readBlock: () => undefined, blockNbtStore: () => ({success: false, error: "not used"}),
+      readBlockNbt: (_dimension, [x]) => x === 0 ? root : undefined,
+      editBlockNbt: (_dimension, [x], edit) => {
+        if (x !== 0) return {success: false, error: "no container"};
+        const next = nbt.compound(Object.fromEntries(root.value)), result = edit(next);
+        if (result.success) { root = next; edits++; }
+        return result;
+      },
+    };
+    const state = new RuntimeState(host);
+    const run = (line: string) => executeCommand(state, parse(line));
+    expect(run("data merge block 0 0 0 {Items:[{Slot:0b,id:\"minecraft:apple\",count:3}]}")).toMatchObject({success: true, result: 1});
+    expect(run("data merge block 0 0 0 {Items:[{Slot:0b,id:\"minecraft:apple\",count:3}]}")).toMatchObject({success: false, error: "nothing changed"});
+    expect(edits).toBe(1);
+    expect(run("data get block 0 0 0 Items[0].count 2")).toMatchObject({success: true, result: 6});
+    expect(run("execute if data block 0 0 0 Items[0]")).toMatchObject({success: true, result: 1});
+    for (const line of ["data get block 1 0 0 Items", "execute unless data block 1 0 0 Items", "execute store result block 1 0 0 Items[0].count int 1 run data get block 0 0 0 Items"]) {
+      expect(run(line), line).toMatchObject({success: false, error: "the target block is not loaded or exposes no container to the Script API"});
+    }
+  });
+});

@@ -1,0 +1,151 @@
+{
+  "description": "チェーンの容器 NBT：if block{Items}・if data block・data modify/remove・setblock{Items}・execute store block・from block の変化を同じ tick の後続が読む（#889）",
+  "setup": [
+    "scoreboard objectives add ok dummy",
+    "setblock 10 -60 10 waxed_copper_chest{Items:[{Slot:0b,id:\"minecraft:bow\",count:1}]}",
+    "setblock 14 -60 10 hopper[enabled=false]"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:check": [
+        "execute if data block 14 -60 10 Items[{id:\"minecraft:apple\"}] run scoreboard players set #in_function ok 1",
+        "execute store success score #merged ok run data merge block 14 -60 10 {Items:[{Slot:0b,id:\"minecraft:stick\",count:2}]}",
+        "execute store success score #merged_again ok run data merge block 14 -60 10 {Items:[{Slot:0b,id:\"minecraft:stick\",count:2}]}"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "execute if block 10 -60 10 minecraft:waxed_copper_chest{Items:[{id:\"minecraft:bow\",count:1,Slot:0b}]} run data modify block 10 -60 10 Items[{id:\"minecraft:bow\"}].Slot set value 5b",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if data block 10 -60 10 Items[{id:\"minecraft:bow\",Slot:5b}] run scoreboard players set #moved ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless data block 10 -60 10 Items[{Slot:0b}] run scoreboard players set #left ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "setblock 12 -60 10 barrel[facing=up]{Items:[{Slot:3b,id:\"minecraft:apple\",count:4}]}"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #count ok run data get block 12 -60 10 Items[0].count"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result block 12 -60 10 Items[0].count int 2 run scoreboard players get #count ok"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "data modify block 14 -60 10 Items append from block 12 -60 10 Items[0]"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #copied ok run data get block 14 -60 10 Items[{Slot:3b}].count"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "function probe:check"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "data remove block 12 -60 10 Items[{id:\"minecraft:apple\"}]"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless data block 12 -60 10 Items[0] run scoreboard players set #removed ok 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 40
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "ok"
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok"
+  ]
+}

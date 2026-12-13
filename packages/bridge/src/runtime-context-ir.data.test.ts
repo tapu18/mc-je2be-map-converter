@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { deserialize, serialize } from "node:v8";
 import { expect, it } from "vitest";
 import {
-  advanceScheduledTick, CommandParser, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand, isNoResult,
+  advanceScheduledTick, CommandParser, copyNbt, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand, isNoResult,
   MappingLookup, nbt, nbtToPlain, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity,
 } from "@je2be/core";
@@ -84,17 +84,22 @@ class FakeHost implements ExecutionHost {
         return {success: true, result: 1};
       };
     }
-    const items = data?.value.get("Items");
-    const index = path[1];
-    if (items?.type === "list" && index?.kind === "index" && path[2]?.kind === "key" && path[2].key === "count") {
-      return value => {
-        const item = items.value.at(index.index);
-        if (item?.type !== "compound") return {success: false, error: "nothing changed"};
-        item.value.set("count", nbt.int(Math.max(1, Number(value.value))));
-        return {success: true, result: 1};
-      };
-    }
     return {success: false, error: "unsupported block NBT store"};
+  }
+
+  editBlockNbt(dimension: string, position: Position, edit: Parameters<NonNullable<ExecutionHost["editBlockNbt"]>>[2]) {
+    const block = this.readBlock(dimension, position);
+    const before = this.readBlockNbt(dimension, position);
+    if (!block || !before) return {success: false, error: "no block entity"} as const;
+    const root = nbt.compound(Object.fromEntries([...before.value].map(([key, value]) => [key, copyNbt(value)])));
+    const result = edit(root);
+    // Java's item codec reads a count out of range as one.
+    const items = root.value.get("Items");
+    for (const item of items?.type === "list" ? items.value : []) {
+      if (item.type === "compound" && !(Number(item.value.get("count")?.value ?? 1) >= 1)) item.value.set("count", nbt.int(1));
+    }
+    if (result.success) this.blocks.set(`${dimension}:${position}`, {...block, nbt: root});
+    return result;
   }
 
   isLoaded(dimension: string, [x, , z]: Position) {
@@ -479,7 +484,6 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Health": "entity NBT path Health is not supported",
     "data modify storage test:nbt x set string entity @e[tag=probe,limit=1] UUID": "data modify ... string entity is not supported",
-    "data modify block 0 -60 0 Items set from entity @e[tag=probe,limit=1] Pos": "copying entity NBT into data modify block is not supported",
   };
   for (const [line, reason] of Object.entries(rejected)) {
     const result = run(line);

@@ -3,7 +3,7 @@ import { readNbtPath } from "../command/arguments.ts";
 import { StringReader } from "../command/reader.ts";
 import { parseSnbt } from "../command/snbt.ts";
 import { getNbtPath } from "./nbt-path.ts";
-import { insertNbtPath, removeNbtPath, setNbtPath } from "./nbt-mutation.ts";
+import { copyPlainNbt, ensureNbtPath, insertNbtPath, nbtOrigin, removeNbtPath, setNbtOrigin, setNbtPath } from "./nbt-mutation.ts";
 
 const path = (s: string) => readNbtPath(new StringReader(s));
 it("creates compound paths and copies inserted values", () => {
@@ -35,4 +35,32 @@ it("inserts copies into lists at positive and negative positions", () => {
   expect(root).toEqual(parseSnbt('{list:[{id:1},{id:3},{id:2},{id:4}]}'));
   expect(getNbtPath(root, path('list[1]'))[0]).not.toBe(value);
   expect(insertNbtPath(root, path('list'), 9, [value])).toBe(0);
+});
+// Recorded on Java 26.3 for container items (#889, scenarios/datapack/container-nbt.json).
+it("creates what a path needs, as Java does", () => {
+  const set = (source: string, at: string, value: string) => {
+    const root = parseSnbt(source);
+    return [setNbtPath(root, path(at), parseSnbt(value)), root];
+  };
+  // An unmatched element filter in the middle of a path appends its own pattern.
+  expect(set('{l:[{id:"a"}]}', 'l[{id:"b"}].n', "4")).toEqual([1, parseSnbt('{l:[{id:"a"},{id:"b",n:4}]}')]);
+  expect(set('{l:[{id:"a"}]}', 'l[{id:"b"}]', "{n:4}")).toEqual([0, parseSnbt('{l:[{id:"a"}]}')]);
+  // `[]` fills an empty list with one element; an index never does.
+  expect(set("{}", "l[].n", "4")).toEqual([1, parseSnbt("{l:[{n:4}]}")]);
+  expect(set("{}", "l[]", "4")).toEqual([1, parseSnbt("{l:[4]}")]);
+  expect(set("{l:[]}", "l[0].n", "4")).toEqual([0, parseSnbt("{l:[]}")]);
+  expect(set("{}", "r{a:1}.b", "4")).toEqual([1, parseSnbt("{r:{a:1,b:4}}")]);
+  const root = parseSnbt("{l:[{q:2}]}");
+  expect(ensureNbtPath(root, path("l[{q:1}]"), parseSnbt("{}"))).toEqual([parseSnbt("{q:1}")]);
+  expect(root).toEqual(parseSnbt("{l:[{q:2},{q:1}]}"));
+});
+it("keeps the origin of an item through copies, but not in storage", () => {
+  const item = parseSnbt('{id:"a",components:{x:1}}'), stack = {};
+  setNbtOrigin(item, stack);
+  const list = parseSnbt("{l:[]}");
+  insertNbtPath(list, path("l"), 0, [item]);
+  const moved = getNbtPath(list, path("l[0]"))[0]!;
+  expect(nbtOrigin(moved)).toBe(stack);
+  expect(nbtOrigin(copyPlainNbt(moved))).toBeUndefined();
+  expect(copyPlainNbt(moved)).toEqual(item);
 });

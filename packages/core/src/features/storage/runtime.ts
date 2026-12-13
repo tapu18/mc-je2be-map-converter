@@ -2,10 +2,10 @@ import type { NbtPathNode } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
-import { copyNbt, insertNbtPath, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
+import { copyNbt, copyPlainNbt, ensureNbtPath, insertNbtPath, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
 
-const fail = (error: string): ExecutionResult => ({success: false, error});
+const fail = (error: string): Extract<ExecutionResult, {success: false}> => ({success: false, error});
 const result = (count: number): ExecutionResult => count ? {success: true, result: count} : fail("nothing changed");
 const argument = (nodes: ParsedNode[], name: string) => nodes.find(n => n.kind === "argument" && n.name === name)?.value;
 const resource = (nodes: ParsedNode[], name: string): string | undefined => { const v = argument(nodes, name); return v?.kind === "resource" ? v.id : undefined; };
@@ -54,58 +54,64 @@ export function dataGetResult(tag: NbtTag, scale?: number): ExecutionResult {
   return {success: true, result: Math.floor(n * (scale ?? 1))};
 }
 
-/** Execute supported storage commands, rejecting other sources and operations. */
-export function executeStorageCommand(storage: StorageState, command: NonNullable<CommandIR["command"]>, resolvedSource?: NbtTag[]): ExecutionResult {
-  const nodes = command.nodes;
-  if (command.name !== "data" || nodes[1]?.name !== "storage") return fail("unsupported data source");
-  const id = resource(nodes, "target");
-  if (!id) return fail("missing storage target");
-  const op = nodes[0]?.name;
-  if (op === "get") {
-    const p = path(nodes, "path"); const matches = p ? getNbtPath(storage.get(id), p) : [storage.get(id)];
-    if (matches.length !== 1) return fail("expected one value");
-    return p ? dataGetResult(matches[0]!, number(nodes, "scale")) : {success: true, result: 1};
+type Failure = Extract<ExecutionResult, {success: false}>;
+
+/** The substring of each `data modify … string` source tag. */
+function stringValues(nodes: ParsedNode[], source: readonly NbtTag[]): NbtTag[] | Failure {
+  const values: NbtTag[] = [];
+  for (const tag of source) {
+    if (tag.type !== "string" && typeof tag.value !== "number" && typeof tag.value !== "bigint") return fail("string source must be a string or number");
+    const text = stringSource(tag);
+    if (text === undefined) return fail("unsupported floating-point string source: Java SNBT formatting required");
+    const length = text.length;
+    const startArg = number(nodes, "start") ?? 0, endArg = number(nodes, "end") ?? length;
+    const start = startArg < 0 ? length + startArg : startArg;
+    const end = endArg < 0 ? length + endArg : endArg;
+    if (start < 0 || end > length || start > end) return fail("substring bounds");
+    values.push({type: "string", value: text.slice(start, end)});
   }
+  return values;
+}
+
+/** Reads the NBT that `from|string entity|block` names. Storage sources are read here. */
+export type SourceReader = (kind: string, node: ParsedNode, path: NbtPathNode[] | undefined) => NbtTag[] | Failure;
+
+/** The values a `data modify` operation inserts, copied or converted from their source. */
+export function modificationValues(nodes: ParsedNode[], storage: StorageState, readSource?: SourceReader): NbtTag[] | Failure {
+  const direct = value(nodes, "value");
+  if (direct) return [direct];
+  const index = nodes.findIndex((n, i) => i > 3 && n.kind === "literal" && (n.name === "from" || n.name === "string"));
+  const kind = nodes[index + 1]?.name, source = nodes[index + 2];
+  if (index < 0 || !kind || !source) return fail("unsupported storage value source");
+  const sourcePath = path(nodes, "sourcePath");
+  let tags: NbtTag[] | Failure;
+  if (kind === "storage" && source.value?.kind === "resource") {
+    const root = storage.get(source.value.id);
+    tags = sourcePath ? getNbtPath(root, sourcePath) : [root];
+  } else tags = readSource?.(kind, source, sourcePath) ?? fail("unsupported storage value source");
+  if (!Array.isArray(tags)) return tags;
+  if (nodes[index]!.name === "string") return stringValues(nodes, tags);
+  return tags.map(copyNbt);
+}
+
+/** Apply `data merge|modify|remove` to a root. `root` is called once the arguments are known to be valid. */
+export function editNbt(nodes: ParsedNode[], root: () => NbtCompound, values: NbtTag[]): ExecutionResult {
+  const op = nodes[0]?.name;
   if (op === "merge") {
     const nbt = value(nodes, "nbt");
-    return nbt?.type === "compound" ? result(mergeNbt(storage.writable(id), nbt) ? 1 : 0) : fail("invalid merge value");
+    return nbt?.type === "compound" ? result(mergeNbt(root(), nbt) ? 1 : 0) : fail("invalid merge value");
   }
-  if (op === "remove") { const p = path(nodes, "path"); return p ? result(removeNbtPath(storage.get(id), p)) : fail("missing path"); }
+  if (op === "remove") { const p = path(nodes, "path"); return p ? result(removeNbtPath(root(), p)) : fail("missing path"); }
   if (op !== "modify") return fail("unsupported storage operation");
   const targetPath = path(nodes, "targetPath");
   if (!targetPath) return fail("missing target path");
   const operation = nodes[4]?.name;
-  const direct = value(nodes, "value");
-  const sourceId = resource(nodes, "source");
-  const sourcePath = path(nodes, "sourcePath");
-  let values: NbtTag[];
-  if (resolvedSource) values = resolvedSource;
-  else if (direct) values = [direct];
-  else if (sourceId && nodes.some((n, i) => n.name === "string" && nodes[i + 1]?.name === "storage")) {
-    const source = sourcePath ? getNbtPath(storage.get(sourceId), sourcePath) : [storage.get(sourceId)];
-    values = [];
-    for (const tag of source) {
-      if (tag.type !== "string" && typeof tag.value !== "number" && typeof tag.value !== "bigint") return fail("string source must be a string or number");
-      const text = stringSource(tag);
-      if (text === undefined) return fail("unsupported floating-point string source: Java SNBT formatting required");
-      const length = text.length;
-      const startArg = number(nodes, "start") ?? 0, endArg = number(nodes, "end") ?? length;
-      const start = startArg < 0 ? length + startArg : startArg;
-      const end = endArg < 0 ? length + endArg : endArg;
-      if (start < 0 || end > length || start > end) return fail("substring bounds");
-      values.push({type: "string", value: text.slice(start, end)});
-    }
-  }
-  else if (sourceId && nodes.some(n => n.name === "from") && nodes.some((n, i) => n.name === "from" && nodes[i + 1]?.name === "storage")) values = sourcePath ? getNbtPath(storage.get(sourceId), sourcePath).map(copyNbt) : [copyNbt(storage.get(sourceId))];
-  else return fail("unsupported storage value source");
   if (!values.length) return fail("source path missing");
-  const root = storage.writable(id);
-  if (operation === "set") return result(setNbtPath(root, targetPath, values[values.length - 1]!));
+  if (operation === "set") return result(setNbtPath(root(), targetPath, values[values.length - 1]!));
   if (operation === "merge") {
     if (!values.every(v => v.type === "compound")) return fail("merge values must be compounds");
-    if (!getNbtPath(root, targetPath).length) setNbtPath(root, targetPath, {type: "compound", value: new Map()});
     let count = 0;
-    for (const target of getNbtPath(root, targetPath)) {
+    for (const target of ensureNbtPath(root(), targetPath, {type: "compound", value: new Map()})) {
       if (target.type !== "compound") continue;
       let changed = false;
       for (const v of values) if (v.type === "compound" && mergeNbt(target, v)) changed = true;
@@ -116,8 +122,26 @@ export function executeStorageCommand(storage: StorageState, command: NonNullabl
   if (operation === "insert" || operation === "prepend" || operation === "append") {
     const index = operation === "prepend" ? 0 : operation === "append" ? -1 : number(nodes, "index");
     if (index === undefined) return fail("missing index");
-    if (!getNbtPath(root, targetPath).length) setNbtPath(root, targetPath, {type: "list", elementType: "end", value: []});
-    return result(insertNbtPath(root, targetPath, index, values));
+    const target = root();
+    ensureNbtPath(target, targetPath, {type: "list", elementType: "end", value: []});
+    return result(insertNbtPath(target, targetPath, index, values));
   }
   return fail("unsupported storage modification");
+}
+
+/** Execute supported storage commands, rejecting other sources and operations. */
+export function executeStorageCommand(storage: StorageState, command: NonNullable<CommandIR["command"]>, readSource?: SourceReader): ExecutionResult {
+  const nodes = command.nodes;
+  if (command.name !== "data" || nodes[1]?.name !== "storage") return fail("unsupported data source");
+  const id = resource(nodes, "target");
+  if (!id) return fail("missing storage target");
+  const op = nodes[0]?.name;
+  if (op === "get") {
+    const p = path(nodes, "path"); const matches = p ? getNbtPath(storage.get(id), p) : [storage.get(id)];
+    if (matches.length !== 1) return fail("expected one value");
+    return p ? dataGetResult(matches[0]!, number(nodes, "scale")) : {success: true, result: 1};
+  }
+  const values = op === "modify" ? modificationValues(nodes, storage, readSource) : [];
+  if (!Array.isArray(values)) return values;
+  return editNbt(nodes, () => op === "remove" ? storage.get(id) : storage.writable(id), values.map(copyPlainNbt));
 }

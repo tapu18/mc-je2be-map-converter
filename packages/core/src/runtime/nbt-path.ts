@@ -39,8 +39,8 @@ export function getNbtPath(root: NbtTag, path: readonly NbtPathNode[]): NbtTag[]
         else if (child !== undefined) next.push({type: tag.type === "byteArray" ? "byte" : "int", value: child});
       } else if (node.kind === "all" && tag.type === "list") next.push(...tag.value);
       else if (node.kind === "filter") {
-        if (tag.type === "list") next.push(...tag.value.filter(child => matchesNbt(child, node.filter)));
-        else if (matchesNbt(tag, node.filter)) next.push(tag);
+        if (node.compound) { if (matchesNbt(tag, node.filter)) next.push(tag); }
+        else if (tag.type === "list") next.push(...tag.value.filter(child => matchesNbt(child, node.filter)));
       }
     }
     current = next;

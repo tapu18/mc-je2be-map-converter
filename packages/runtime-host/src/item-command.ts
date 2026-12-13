@@ -14,6 +14,7 @@ const equipment: Record<string, EquipmentSlot> = {
   "armor.legs": "Legs" as EquipmentSlot, "armor.chest": "Chest" as EquipmentSlot, "armor.head": "Head" as EquipmentSlot,
 };
 const customData = "minecraft:custom_data";
+const customModelData = "minecraft:custom_model_data";
 const air = "minecraft:air";
 
 function entity(id: string): Entity {
@@ -59,6 +60,43 @@ function clearSlots(player: Entity): Slot[] {
   return slots;
 }
 
+/** A new stack for a spec, or `base` with the spec's components applied over its own. */
+export function buildStack(spec: StackSpec, mapped: (id: string) => string, base?: ItemStack): ItemStack {
+  const stack = base && !spec.book ? base : new ItemStack(mapped(spec.book ? "minecraft:writable_book" : spec.id));
+  if (spec.name !== undefined) stack.nameTag = spec.name;
+  if (spec.lore !== undefined) stack.setLore(spec.lore);
+  if (spec.enchantments?.length) {
+    const component = stack.getComponent("minecraft:enchantable");
+    if (!component) return unsupported("item is not enchantable in Bedrock");
+    for (const [id, level] of spec.enchantments) {
+      const type = EnchantmentTypes.get(id);
+      if (!type) return unsupported("Bedrock has no enchantment " + id);
+      const enchantment = {type, level};
+      if (!component.canAddEnchantment(enchantment)) return unsupported("Bedrock rejected enchantment " + id);
+      component.addEnchantment(enchantment);
+    }
+  }
+  if (spec.book) {
+    const book = stack.getComponent("minecraft:book");
+    if (!book) return unsupported("book component is unavailable");
+    book.setContents(spec.book.pages);
+    book.signBook(spec.book.title, spec.book.author);
+    if (!stack.getComponent("minecraft:book")?.isSigned) return unsupported("Bedrock rejected signing a book");
+  }
+  if (spec.damage !== undefined) {
+    const durability = stack.getComponent("minecraft:durability");
+    if (!durability || spec.damage >= durability.maxDurability) return unsupported("damage does not fit the Bedrock durability component");
+    durability.damage = spec.damage;
+  }
+  if (spec.customData || spec.customModelData) {
+    const stored = storedItemComponents(stack);
+    if (spec.customData) stored.value.set(customData, spec.customData);
+    if (spec.customModelData) stored.value.set(customModelData, spec.customModelData);
+    storeItemComponents(stack, stored);
+  }
+  return stack;
+}
+
 export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: string) => Dimension) {
   const mapped = (id: string) => ids.get(id) ?? unsupported("no unambiguous Bedrock item mapping for " + id);
 
@@ -75,7 +113,7 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
     const inventory = block?.getComponent("minecraft:inventory")?.container;
     if (!inventory) return unsupported("block container is unavailable");
     // Java addresses either half of a double chest independently.
-    if (inventory.size > 27 && (block.typeId === "minecraft:chest" || block.typeId === "minecraft:trapped_chest")) {
+    if (inventory.size > 27) {
       return unsupported("double chest has no verified Java slot mapping");
     }
     return [target.slots.flatMap(name => {
@@ -84,31 +122,7 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
     })];
   }
 
-  function stackFor(spec: StackSpec): ItemStack {
-    const stack = new ItemStack(mapped(spec.book ? "minecraft:writable_book" : spec.id));
-    if (spec.name !== undefined) stack.nameTag = spec.name;
-    if (spec.lore !== undefined) stack.setLore(spec.lore);
-    if (spec.enchantments?.length) {
-      const component = stack.getComponent("minecraft:enchantable");
-      if (!component) return unsupported("item is not enchantable in Bedrock");
-      for (const [id, level] of spec.enchantments) {
-        const type = EnchantmentTypes.get(id);
-        if (!type) return unsupported("Bedrock has no enchantment " + id);
-        const enchantment = {type, level};
-        if (!component.canAddEnchantment(enchantment)) return unsupported("Bedrock rejected enchantment " + id);
-        component.addEnchantment(enchantment);
-      }
-    }
-    if (spec.book) {
-      const book = stack.getComponent("minecraft:book");
-      if (!book) return unsupported("book component is unavailable");
-      book.setContents(spec.book.pages);
-      book.signBook(spec.book.title, spec.book.author);
-      if (!stack.getComponent("minecraft:book")?.isSigned) return unsupported("Bedrock rejected signing a book");
-    }
-    if (spec.customData) storeItemComponents(stack, nbt.compound({[customData]: spec.customData}));
-    return stack;
-  }
+  const stackFor = (spec: StackSpec) => buildStack(spec, mapped);
 
   function matcher(predicate: ItemPredicate): (stack: ItemStack) => boolean {
     const id = predicate.id === "*" || predicate.id === air ? undefined : mapped(predicate.id);

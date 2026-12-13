@@ -36,11 +36,11 @@ const states = { yes: "○", some: "△", no: "×" } as const;
 
 /** Limits that the form judgement cannot show, because it does not look at the world. Keys must be existing forms. */
 const formNotes: Record<string, string> = {
-  "execute store (result|success) (block|storage) <target> <path> (byte|double|float|int|long|short) <scale>": "ブロックは看板のワックス状態（`is_waxed`）と容器のアイテムの個数だけ",
+  "execute store (result|success) block <target> <path> (byte|double|float|int|long|short) <scale>": "看板のワックス状態（`is_waxed`）と容器の `Items` だけ",
   "execute (if|unless) dimension <dimension>": "カスタムディメンションは BE にないため、`if` は常に不成立",
   "execute (if|unless) predicate <predicate>": "条件の JSON をコマンドに直接書く形は未対応。データパックの ID で指定する",
   "forceload add <from> …": "1 回 100 チャンク未満、全体で 10 領域まで",
-  "setblock <pos> <block>": "NBT 付きで置けるのは、文のある看板と本を載せた書見台だけ",
+  "setblock <pos> <block>": "NBT 付きで置けるのは、文のある看板、本を載せた書見台、`Items` を持つ容器だけ",
   "time set <timemarker>": "`day`・`noon`・`night`・`midnight` だけ",
   "summon <entity> …": "NBT のキーごとの扱いは[エンティティと NBT](entities.md#召喚と保存エンティティの初期状態)",
 };
