@@ -6,10 +6,11 @@ import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStat
 import { SAVED_FORCELOAD_LIMITS } from "./saved-forceload.ts";
 import type { ConvertReport } from "./convert.ts";
 import type { initialEntityKeys } from "@je2be/core";
+import type { PlacedItemIssue, PlacedItemIssueKind } from "./placed-items.ts";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
 export type WarningSeverity = "action" | "caution" | "info";
-export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "game_rule" | "world_setting" | "forceload" | "dimension" | "world_file";
+export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "item" | "game_rule" | "world_setting" | "forceload" | "dimension" | "world_file";
 
 export interface ReportWarning {
   /** 安定した警告コード。分類できない理由は UNCLASSIFIED（試験で落とす） */
@@ -81,6 +82,7 @@ const initialStateRules: Rule[] = [
 
 /** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
 const RULES: Record<WarningArea, Rule[]> = {
+  item: [],
   game_rule: [], // ゲームルールの問題には変換時にコードを付ける。
   world_setting: [],
   dimension: [], world_file: [], // コードは警告を作るときに付ける。
@@ -256,6 +258,12 @@ function hazardWhere(h: ChainHazard): string {
   return `${hazardSite(h.at)}${h.state ? `（${h.state}）` : ""}${related.length ? `／関係: ${shown}${more}` : ""}`;
 }
 
+/** 置かれたアイテムの「どこが」。容器の種類、スロット、入れ子の外側の容器アイテム */
+function itemWhere({ dimension, pos, container, slots, within }: PlacedItemIssue): string {
+  const slot = slots ? ` スロット ${slots.join("・")}` : "";
+  return `${site(dimension, pos)} の ${container}${slot}${within ? ` の ${within.join(" の ")} の中` : ""}`;
+}
+
 /** 召喚の NBT のキーの省略・近似。チェーンをランタイムで実行しても残る差なので注意として出す */
 const SUMMON_NBT_KEY = /^summon NBT (未対応|近似)キー:/;
 /** core の rewriteVolume の警告（#580） */
@@ -303,6 +311,33 @@ const WORLD_GENERATED_STRUCTURES: FixedRule = {
   message: "ワールドに保存された構造物ファイルは BE ワールドに入れていない。ストラクチャーブロックや place template で読み込む仕掛けは、BE では構造物を置けない",
   remedy: "仕掛けで使う構造物は、Java 側であらかじめワールドに設置しておき、読み込みの代わりに clone で複製する。使っていないファイルなら対処は不要",
 };
+/** 置かれたアイテムの警告（#842）。何が失われるかは Chunker 1.21.0 と BDS の実測による */
+const ITEM_RULES: Record<PlacedItemIssueKind, FixedRule & { severity: WarningSeverity }> = {
+  emptied: {
+    code: "ITEM_CONTAINER_EMPTIED", severity: "action",
+    message: "このアイテムの can_break・can_place_on の書き方を地形変換器が読めず、同じ容器の中身がすべて失われる（1.21.4 以前は 1 つの条件に複数のブロック、1.21.5 以降は複数の条件）",
+    remedy: "Java 側で、1.21.4 以前なら条件を 1 ブロックずつに分け、1.21.5 以降なら条件を 1 つにまとめて blocks に並べる（1.21.5 以降は、容器の中身は残るが破壊・設置の許可は失われる）",
+  },
+  custom_data: {
+    code: "ITEM_CUSTOM_DATA_LOST", severity: "action",
+    message: "置かれたアイテムの独自データ（custom_data・custom_model_data・旧 tag の独自キー）は BE に移らず、このデータを調べるコマンドの条件に一致しない",
+  },
+  book_click: {
+    code: "ITEM_BOOK_CLICK_LOST", severity: "action",
+    message: "置かれた本の文のクリック操作は BE で動かない（文は残る）",
+    remedy: "Java 側で、本のクリックの代わりに、ボタンやコマンドを実行する看板を使う",
+  },
+  adventure: {
+    code: "ITEM_ADVENTURE_LOST", severity: "action",
+    message: "置かれたアイテムの can_break・can_place_on の全部または一部が失われ、アドベンチャーモードで Java と同じブロックを壊す・置くことができない",
+  },
+  text: {
+    code: "ITEM_TEXT_CHANGED", severity: "caution",
+    message: "置かれたアイテムの名前・説明・本の文のうち、固定の文字と 16 色・太字などの書式以外は移らない（翻訳はキーがそのまま表示され、キー割り当て・スコア・セレクタ・NBT は空になる）",
+  },
+  dropped: { code: "ITEM_DATA_LOST", severity: "caution", message: "置かれたアイテムのこのデータは BE に移らない" },
+  unverified: { code: "ITEM_DATA_UNVERIFIED", severity: "caution", message: "置かれたアイテムのこのデータが BE に移るかは確認していない" },
+};
 /** 初期ゲームルールの警告文はルールごとに initial-game-rules.ts が作る。ここは一覧に載せる要約。 */
 const GAME_RULE_SUMMARIES: Record<NonNullable<ConvertReport["gameRules"]>["issues"][number]["code"], string> = {
   GAME_RULE_UNSUPPORTED: "BE に対応するゲームルールがなく、Java の既定値から変えた設定を移していない",
@@ -330,6 +365,7 @@ export function reportCodes(): ReportCode[] {
   for (const rule of [functionDirectoryRule("<ディレクトリ>"), omittedRule("<ディレクトリ>"), CMD_DISPLAY_MODEL]) add("datapack", rule);
   for (const rule of [SCORE_TRIGGER_INPUT, SCORE_TEAM_UNSUPPORTED]) add("score", rule);
   for (const [code, message] of Object.entries(GAME_RULE_SUMMARIES)) add("game_rule", { code, message });
+  for (const { severity: _severity, ...rule } of Object.values(ITEM_RULES)) add("item", rule);
   add("world_setting", WORLD_DIFFICULTY_LOCK_UNSUPPORTED);
   add("dimension", WORLD_CUSTOM_DIMENSION);
   for (const rule of [WORLD_RESOURCE_PACK, WORLD_GENERATED_STRUCTURES]) add("world_file", rule);
@@ -393,6 +429,10 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       const severity = /^allow_op_features|権限レベル2を超える/.test(issue) ? "info" : sign.status === "skipped" ? "action" : "caution";
       add("sign", severity, site(sign.dimension, sign.pos), issue);
     }
+  }
+  for (const issue of report.placedItems?.issues ?? []) {
+    const { severity, ...rule } = ITEM_RULES[issue.kind];
+    add("item", severity, itemWhere(issue), "", `${issue.item} の ${issue.fields.join("、")}`, rule);
   }
   for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, CMD_DISPLAY_MODEL);
   for (const d of report.datapacks.diagnostics) {
@@ -495,7 +535,11 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
     ? "関数どうしの状態の依存と、ブロック・エンティティを介したチェーンどうしの依存（チェーンどうしはスコア・タグ・storage だけを調べた）"
     : "チェーンどうし・関数どうしの状態の依存（実行順の前後関係）");
   if (c?.signs?.length) processed.push(`クリック命令のある看板 ${c.signs.length} 個を確認した（BE で登録 ${c.signs.filter(s => s.status === "registered").length}）`);
-  notChecked.push("本・ストラクチャーなど、コマンドブロックと看板以外に書かれたコマンドやテキスト");
+  const items = report.placedItems;
+  if (items?.items) processed.push(`容器・書見台 ${items.containers} 個に置かれたアイテム ${items.items} 個のデータを調べた（失われる・変わる・未確認の指摘 ${items.issues.length} 件）`);
+  notChecked.push(items
+    ? "ストラクチャーなど、コマンドブロック・看板・置かれた本以外に書かれたコマンドやテキスト"
+    : "本・ストラクチャーなど、コマンドブロックと看板以外に書かれたコマンドやテキスト");
   notChecked.push("入力の Java リソースパック（移植していない）");
   notChecked.push("ブロック・アイテムなど地形の変換結果（地形変換器 Chunker に任せている）");
   if (ctx.dataVersion !== ctx.mappingDataVersion) notChecked.push(`Java ${ctx.mappingJavaVersion} と異なる版のブロック・アイテムの差（ID の対応表は Java ${ctx.mappingJavaVersion} のもの）`);
@@ -504,7 +548,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
 
 const SEVERITY: Record<WarningSeverity, string> = { action: "要対応", caution: "注意", info: "情報" };
 export const WARNING_AREAS: Record<WarningArea, string> = {
-  command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板", game_rule: "初期ゲームルール",
+  command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板", item: "置かれたアイテム", game_rule: "初期ゲームルール",
   world_setting: "初期ワールド設定", forceload: "保存済み forceload", dimension: "ディメンション", world_file: "ワールド同梱ファイル",
 };
 

@@ -19,3 +19,4 @@ export { classifyReason, collectWarnings, MARKDOWN_ROWS_PER_CODE, renderMarkdown
 export { collectDatapacks } from "./datapacks.ts";
 export { readFunctionLines, type FunctionLine } from "./mcfunction-lines.ts";
 export { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
+export { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemIssue, type PlacedItemIssueKind, type PlacedItemReport } from "./placed-items.ts";
