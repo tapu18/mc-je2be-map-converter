@@ -1,0 +1,183 @@
+{
+  "description": "プレイヤーの nbt= の Inventory・SelectedItem・equipment を、ID・個数・スロット・コンポーネントの部分一致、否定、空の持ち物で Java と照合する（#893）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy"
+  ],
+  "datapack": {
+    "predicates": {
+      "probe:carries": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{Inventory:[{id:\"minecraft:bread\"},{id:\"minecraft:paper\"}]}"
+        }
+      }
+    },
+    "functions": {
+      "probe:prepare": [
+        "clear Probe",
+        "item replace entity Probe hotbar.0 with netherite_nautilus_armor[custom_data={timeskip:0,Tags:[\"quest\",\"crystal\"],deep:{a:1,b:2}}]",
+        "item replace entity Probe inventory.0 with bread 3",
+        "item replace entity Probe inventory.1 with paper",
+        "setblock 12 -60 12 chest{Items:[{Slot:0b,id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:damage\":5,\"minecraft:custom_model_data\":{floats:[2.0f]}}}]}",
+        "item replace entity Probe inventory.2 from block 12 -60 12 container.0",
+        "item replace entity Probe armor.feet with netherite_boots[custom_data={boots:1b}]",
+        "item replace entity Probe armor.head with iron_helmet",
+        "item replace entity Probe weapon.offhand with shield"
+      ],
+      "probe:filled": [
+        "execute store result score sel_id r if entity @a[nbt={SelectedItem:{id:\"minecraft:netherite_nautilus_armor\"}}]",
+        "execute store result score not_sel_id r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:netherite_nautilus_armor\"}}]",
+        "execute store result score sel_wrong r if entity @a[nbt={SelectedItem:{id:\"minecraft:apple\"}}]",
+        "execute store result score not_sel_wrong r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:apple\"}}]",
+        "execute store result score sel_count r if entity @a[nbt={SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",count:1}}]",
+        "execute store result score not_sel_count r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",count:1}}]",
+        "execute store result score sel_count_byte r if entity @a[nbt={SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",count:1b}}]",
+        "execute store result score not_sel_count_byte r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",count:1b}}]",
+        "execute store result score sel_data r if entity @a[nbt={SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",count:1,components:{\"minecraft:custom_data\":{timeskip:0}}}}]",
+        "execute store result score not_sel_data r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",count:1,components:{\"minecraft:custom_data\":{timeskip:0}}}}]",
+        "execute store result score sel_data_value r if entity @a[nbt={SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",components:{\"minecraft:custom_data\":{timeskip:1}}}}]",
+        "execute store result score not_sel_data_value r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",components:{\"minecraft:custom_data\":{timeskip:1}}}}]",
+        "execute store result score sel_data_type r if entity @a[nbt={SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",components:{\"minecraft:custom_data\":{timeskip:0b}}}}]",
+        "execute store result score not_sel_data_type r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:netherite_nautilus_armor\",components:{\"minecraft:custom_data\":{timeskip:0b}}}}]",
+        "execute store result score sel_data_list r if entity @a[nbt={SelectedItem:{components:{\"minecraft:custom_data\":{Tags:[\"crystal\"]}}}}]",
+        "execute store result score not_sel_data_list r if entity @a[nbt=!{SelectedItem:{components:{\"minecraft:custom_data\":{Tags:[\"crystal\"]}}}}]",
+        "execute store result score sel_data_nested r if entity @a[nbt={SelectedItem:{components:{\"minecraft:custom_data\":{deep:{a:1}}}}}]",
+        "execute store result score not_sel_data_nested r if entity @a[nbt=!{SelectedItem:{components:{\"minecraft:custom_data\":{deep:{a:1}}}}}]",
+        "execute store result score sel_data_empty_list r if entity @a[nbt={SelectedItem:{components:{\"minecraft:custom_data\":{Tags:[]}}}}]",
+        "execute store result score not_sel_data_empty_list r if entity @a[nbt=!{SelectedItem:{components:{\"minecraft:custom_data\":{Tags:[]}}}}]",
+        "execute store result score inv_id r if entity @a[nbt={Inventory:[{id:\"minecraft:bread\"}]}]",
+        "execute store result score not_inv_id r if entity @a[nbt=!{Inventory:[{id:\"minecraft:bread\"}]}]",
+        "execute store result score inv_missing r if entity @a[nbt={Inventory:[{id:\"minecraft:emerald\"}]}]",
+        "execute store result score not_inv_missing r if entity @a[nbt=!{Inventory:[{id:\"minecraft:emerald\"}]}]",
+        "execute store result score inv_short_id r if entity @a[nbt={Inventory:[{id:\"bread\"}]}]",
+        "execute store result score not_inv_short_id r if entity @a[nbt=!{Inventory:[{id:\"bread\"}]}]",
+        "execute store result score inv_count r if entity @a[nbt={Inventory:[{id:\"minecraft:bread\",count:3}]}]",
+        "execute store result score not_inv_count r if entity @a[nbt=!{Inventory:[{id:\"minecraft:bread\",count:3}]}]",
+        "execute store result score inv_count_less r if entity @a[nbt={Inventory:[{id:\"minecraft:bread\",count:2}]}]",
+        "execute store result score not_inv_count_less r if entity @a[nbt=!{Inventory:[{id:\"minecraft:bread\",count:2}]}]",
+        "execute store result score inv_slot r if entity @a[nbt={Inventory:[{Slot:9b,id:\"minecraft:bread\"}]}]",
+        "execute store result score not_inv_slot r if entity @a[nbt=!{Inventory:[{Slot:9b,id:\"minecraft:bread\"}]}]",
+        "execute store result score inv_slot_wrong r if entity @a[nbt={Inventory:[{Slot:8b,id:\"minecraft:bread\"}]}]",
+        "execute store result score not_inv_slot_wrong r if entity @a[nbt=!{Inventory:[{Slot:8b,id:\"minecraft:bread\"}]}]",
+        "execute store result score inv_slot_int r if entity @a[nbt={Inventory:[{Slot:9,id:\"minecraft:bread\"}]}]",
+        "execute store result score not_inv_slot_int r if entity @a[nbt=!{Inventory:[{Slot:9,id:\"minecraft:bread\"}]}]",
+        "execute store result score inv_two r if entity @a[nbt={Inventory:[{id:\"minecraft:bread\"},{id:\"minecraft:paper\"}]}]",
+        "execute store result score not_inv_two r if entity @a[nbt=!{Inventory:[{id:\"minecraft:bread\"},{id:\"minecraft:paper\"}]}]",
+        "execute store result score inv_two_one_missing r if entity @a[nbt={Inventory:[{id:\"minecraft:bread\"},{id:\"minecraft:emerald\"}]}]",
+        "execute store result score not_inv_two_one_missing r if entity @a[nbt=!{Inventory:[{id:\"minecraft:bread\"},{id:\"minecraft:emerald\"}]}]",
+        "execute store result score inv_same_twice r if entity @a[nbt={Inventory:[{id:\"minecraft:bread\"},{count:3}]}]",
+        "execute store result score not_inv_same_twice r if entity @a[nbt=!{Inventory:[{id:\"minecraft:bread\"},{count:3}]}]",
+        "execute store result score inv_cross r if entity @a[nbt={Inventory:[{id:\"minecraft:paper\",count:3}]}]",
+        "execute store result score not_inv_cross r if entity @a[nbt=!{Inventory:[{id:\"minecraft:paper\",count:3}]}]",
+        "execute store result score inv_selected r if entity @a[nbt={Inventory:[{Slot:0b,id:\"minecraft:netherite_nautilus_armor\",components:{\"minecraft:custom_data\":{timeskip:0}}}]}]",
+        "execute store result score not_inv_selected r if entity @a[nbt=!{Inventory:[{Slot:0b,id:\"minecraft:netherite_nautilus_armor\",components:{\"minecraft:custom_data\":{timeskip:0}}}]}]",
+        "execute store result score inv_damage r if entity @a[nbt={Inventory:[{id:\"minecraft:iron_sword\",components:{\"minecraft:damage\":5}}]}]",
+        "execute store result score not_inv_damage r if entity @a[nbt=!{Inventory:[{id:\"minecraft:iron_sword\",components:{\"minecraft:damage\":5}}]}]",
+        "execute store result score inv_damage_wrong r if entity @a[nbt={Inventory:[{id:\"minecraft:iron_sword\",components:{\"minecraft:damage\":4}}]}]",
+        "execute store result score not_inv_damage_wrong r if entity @a[nbt=!{Inventory:[{id:\"minecraft:iron_sword\",components:{\"minecraft:damage\":4}}]}]",
+        "execute store result score inv_model r if entity @a[nbt={Inventory:[{id:\"minecraft:iron_sword\",components:{\"minecraft:custom_model_data\":{floats:[2.0f]}}}]}]",
+        "execute store result score not_inv_model r if entity @a[nbt=!{Inventory:[{id:\"minecraft:iron_sword\",components:{\"minecraft:custom_model_data\":{floats:[2.0f]}}}]}]",
+        "execute store result score inv_armor r if entity @a[nbt={Inventory:[{id:\"minecraft:netherite_boots\"}]}]",
+        "execute store result score not_inv_armor r if entity @a[nbt=!{Inventory:[{id:\"minecraft:netherite_boots\"}]}]",
+        "execute store result score inv_offhand r if entity @a[nbt={Inventory:[{id:\"minecraft:shield\"}]}]",
+        "execute store result score not_inv_offhand r if entity @a[nbt=!{Inventory:[{id:\"minecraft:shield\"}]}]",
+        "execute store result score inv_empty r if entity @a[nbt={Inventory:[]}]",
+        "execute store result score not_inv_empty r if entity @a[nbt=!{Inventory:[]}]",
+        "execute store result score inv_any r if entity @a[nbt={Inventory:[{}]}]",
+        "execute store result score not_inv_any r if entity @a[nbt=!{Inventory:[{}]}]",
+        "execute store result score inv_compound r if entity @a[nbt={Inventory:{}}]",
+        "execute store result score not_inv_compound r if entity @a[nbt=!{Inventory:{}}]",
+        "execute store result score eq_feet r if entity @a[nbt={equipment:{feet:{id:\"minecraft:netherite_boots\"}}}]",
+        "execute store result score not_eq_feet r if entity @a[nbt=!{equipment:{feet:{id:\"minecraft:netherite_boots\"}}}]",
+        "execute store result score eq_feet_wrong r if entity @a[nbt={equipment:{feet:{id:\"minecraft:iron_boots\"}}}]",
+        "execute store result score not_eq_feet_wrong r if entity @a[nbt=!{equipment:{feet:{id:\"minecraft:iron_boots\"}}}]",
+        "execute store result score eq_feet_data r if entity @a[nbt={equipment:{feet:{components:{\"minecraft:custom_data\":{boots:1b}}}}}]",
+        "execute store result score not_eq_feet_data r if entity @a[nbt=!{equipment:{feet:{components:{\"minecraft:custom_data\":{boots:1b}}}}}]",
+        "execute store result score eq_head r if entity @a[nbt={equipment:{head:{id:\"minecraft:iron_helmet\"}}}]",
+        "execute store result score not_eq_head r if entity @a[nbt=!{equipment:{head:{id:\"minecraft:iron_helmet\"}}}]",
+        "execute store result score eq_chest_empty r if entity @a[nbt={equipment:{chest:{}}}]",
+        "execute store result score not_eq_chest_empty r if entity @a[nbt=!{equipment:{chest:{}}}]",
+        "execute store result score eq_legs_any r if entity @a[nbt={equipment:{legs:{}}}]",
+        "execute store result score not_eq_legs_any r if entity @a[nbt=!{equipment:{legs:{}}}]",
+        "execute store result score eq_offhand r if entity @a[nbt={equipment:{offhand:{id:\"minecraft:shield\",count:1}}}]",
+        "execute store result score not_eq_offhand r if entity @a[nbt=!{equipment:{offhand:{id:\"minecraft:shield\",count:1}}}]",
+        "execute store result score eq_mainhand r if entity @a[nbt={equipment:{mainhand:{id:\"minecraft:netherite_nautilus_armor\"}}}]",
+        "execute store result score not_eq_mainhand r if entity @a[nbt=!{equipment:{mainhand:{id:\"minecraft:netherite_nautilus_armor\"}}}]",
+        "execute store result score eq_both r if entity @a[nbt={equipment:{feet:{id:\"minecraft:netherite_boots\"},head:{id:\"minecraft:iron_helmet\"}}}]",
+        "execute store result score not_eq_both r if entity @a[nbt=!{equipment:{feet:{id:\"minecraft:netherite_boots\"},head:{id:\"minecraft:iron_helmet\"}}}]",
+        "execute store result score eq_both_wrong r if entity @a[nbt={equipment:{feet:{id:\"minecraft:netherite_boots\"},head:{id:\"minecraft:golden_helmet\"}}}]",
+        "execute store result score not_eq_both_wrong r if entity @a[nbt=!{equipment:{feet:{id:\"minecraft:netherite_boots\"},head:{id:\"minecraft:golden_helmet\"}}}]",
+        "execute store result score eq_empty r if entity @a[nbt={equipment:{}}]",
+        "execute store result score not_eq_empty r if entity @a[nbt=!{equipment:{}}]",
+        "execute store result score mixed r if entity @a[nbt={SelectedItem:{id:\"minecraft:netherite_nautilus_armor\"},Inventory:[{id:\"minecraft:bread\"}],equipment:{feet:{id:\"minecraft:netherite_boots\"}}}]",
+        "execute store result score not_mixed r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:netherite_nautilus_armor\"},Inventory:[{id:\"minecraft:bread\"}],equipment:{feet:{id:\"minecraft:netherite_boots\"}}}]",
+        "execute store result score mixed_wrong r if entity @a[nbt={SelectedItem:{id:\"minecraft:netherite_nautilus_armor\"},Inventory:[{id:\"minecraft:emerald\"}]}]",
+        "execute store result score not_mixed_wrong r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:netherite_nautilus_armor\"},Inventory:[{id:\"minecraft:emerald\"}]}]",
+        "execute as @a if entity @s[nbt={equipment:{feet:{id:\"minecraft:netherite_boots\"}}}] run scoreboard players add #as_self r 1",
+        "execute as @p[nbt={Inventory:[{id:\"minecraft:bread\"}]}] run scoreboard players add #nearest r 1",
+        "execute as @e[type=player,nbt={Inventory:[{id:\"minecraft:bread\"}]}] run scoreboard players add #typed r 1",
+        "execute as @a if predicate probe:carries run scoreboard players add #predicate r 1",
+        "tag @a[nbt={Inventory:[{id:\"minecraft:bread\"}]}] add carrier",
+        "execute store result score #tagged r if entity @a[tag=carrier]"
+      ],
+      "probe:bed": [
+        "give Probe white_bed",
+        "execute store result score bed_inv_id r if entity @a[nbt={Inventory:[{id:\"minecraft:bread\"}]}]",
+        "execute store result score bed_not_inv_id r if entity @a[nbt=!{Inventory:[{id:\"minecraft:bread\"}]}]",
+        "execute store result score bed_inv_missing r if entity @a[nbt={Inventory:[{id:\"minecraft:emerald\"}]}]",
+        "execute store result score bed_not_inv_missing r if entity @a[nbt=!{Inventory:[{id:\"minecraft:emerald\"}]}]",
+        "execute store result score bed_inv_two_one_missing r if entity @a[nbt={Inventory:[{id:\"minecraft:bread\"},{id:\"minecraft:emerald\"}]}]",
+        "execute store result score bed_not_inv_two_one_missing r if entity @a[nbt=!{Inventory:[{id:\"minecraft:bread\"},{id:\"minecraft:emerald\"}]}]"
+      ],
+      "probe:cleared": [
+        "clear Probe",
+        "execute store result score clear_sel_id r if entity @a[nbt={SelectedItem:{id:\"minecraft:netherite_nautilus_armor\"}}]",
+        "execute store result score clear_not_sel_id r if entity @a[nbt=!{SelectedItem:{id:\"minecraft:netherite_nautilus_armor\"}}]",
+        "execute store result score clear_inv_id r if entity @a[nbt={Inventory:[{id:\"minecraft:bread\"}]}]",
+        "execute store result score clear_not_inv_id r if entity @a[nbt=!{Inventory:[{id:\"minecraft:bread\"}]}]",
+        "execute store result score clear_inv_empty r if entity @a[nbt={Inventory:[]}]",
+        "execute store result score clear_not_inv_empty r if entity @a[nbt=!{Inventory:[]}]",
+        "execute store result score clear_inv_any r if entity @a[nbt={Inventory:[{}]}]",
+        "execute store result score clear_not_inv_any r if entity @a[nbt=!{Inventory:[{}]}]",
+        "execute store result score clear_eq_feet r if entity @a[nbt={equipment:{feet:{id:\"minecraft:netherite_boots\"}}}]",
+        "execute store result score clear_not_eq_feet r if entity @a[nbt=!{equipment:{feet:{id:\"minecraft:netherite_boots\"}}}]",
+        "execute store result score clear_eq_empty r if entity @a[nbt={equipment:{}}]",
+        "execute store result score clear_not_eq_empty r if entity @a[nbt=!{equipment:{}}]",
+        "execute store result score clear_eq_legs_any r if entity @a[nbt={equipment:{legs:{}}}]",
+        "execute store result score clear_not_eq_legs_any r if entity @a[nbt=!{equipment:{legs:{}}}]",
+        "execute store result score clear_sel_any r if entity @a[nbt={SelectedItem:{}}]",
+        "execute store result score clear_not_sel_any r if entity @a[nbt=!{SelectedItem:{}}]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:prepare"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:filled"
+    },
+    {
+      "run": "function probe:bed"
+    },
+    {
+      "run": "function probe:cleared"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

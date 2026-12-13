@@ -1,6 +1,20 @@
+import type { NbtCompound } from "../nbt/nbt.ts";
 import type { ArgumentValue } from "./arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
+
+/** Rewrite the compounds of `nbt=`. A selector without changes is returned as it is. */
+export function mapSelectorNbt(selector: Extract<ArgumentValue, {kind: "selector"}>, map: (pattern: NbtCompound) => NbtCompound): ArgumentValue {
+  let changed = false;
+  const args = selector.selector.arguments.map(argument => {
+    if (argument.value.kind !== "nbt" || argument.value.value.type !== "compound") return argument;
+    const value = map(argument.value.value);
+    if (value === argument.value.value) return argument;
+    changed = true;
+    return {...argument, value: {...argument.value, value}};
+  });
+  return changed ? {...selector, selector: {...selector.selector, arguments: args}} : selector;
+}
 
 type NormalizeArgument = (nodes: ParsedNode[], index: number, owner: string) => ArgumentValue | string | undefined;
 type Failure = Extract<CommandNormalization, { ok: false }>;

@@ -2,7 +2,7 @@
 // 振り分け（command-chains.ts）の後に、チェーンどうし・比較器との関係から、BE で動きが変わり得る箇所を探す。
 // 直し方は Java 側の修正として書く（#117）。検出は保守的で、実行時に同じ tick に動くかまでは確かめない。
 import {
-  blockAt, blockEntities, child, predicateReferences, commandBlockBehind, readAdvancementCommand, toCommandIR,
+  blockAt, blockEntities, child, predicateReferences, commandBlockBehind, readAdvancementCommand, selectorNbtReadsItems, toCommandIR,
   type BlockDefaults, type CommandBlockInfo, type CommandIR, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type NbtTag, type RuntimeState,
 } from "@je2be/core";
 import type { ChainDecision } from "./command-chains.ts";
@@ -109,8 +109,7 @@ function selectorReads(selector: EntitySelector, add: (state: string, write: boo
   for (const argument of selector.arguments) {
     if (argument.key === "tag" && argument.value.kind === "string" && argument.value.value) add(`tag ${argument.value.value}`, false);
     if (argument.value.kind === "nbt" && argument.value.value.type === "compound") {
-      const fields = argument.value.value.value;
-      if (fields.has("Item") || fields.has("SelectedItem")) add("items", false);
+      if (selectorNbtReadsItems(argument.value.value)) add("items", false);
     }
     if (argument.value.kind === "advancements") {
       for (const id of Object.keys(argument.value.advancements)) add(`advancement ${id}`, false);

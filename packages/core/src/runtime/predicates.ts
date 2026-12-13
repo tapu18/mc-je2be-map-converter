@@ -1,8 +1,10 @@
 import type { CommandIR } from "../command/parser.ts";
 import type { BedrockBlockState, MappingLookup } from "../mappings/mappings.ts";
 import { findEntity, scoreHolder, type ExecutionContext, type ExecutionHost, type Position, type RuntimeEntity } from "./context.ts";
+import { isEarlierJavaRelease } from "../command/java-release.ts";
 import { parseSnbt } from "../command/snbt.ts";
-import { unsupportedSelectorNbt, matchesEntityNbt } from "../features/entity_nbt/selector.ts";
+import { legacySelectorNbt } from "../features/entity_nbt/equipment.ts";
+import { matchesEntityNbt, selectorNbtReadsItems, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
 import { nbt, type NbtCompound } from "../nbt/nbt.ts";
 import { matchesNbt } from "./nbt-path.ts";
 import { bedrockEffect } from "../features/effect/ids.ts";
@@ -14,6 +16,7 @@ type Location = {position?: Partial<Record<"x" | "y" | "z", Bounds>>; dimension?
   block?: {blocks?: string[]; state: Record<string, string>; bedrock?: BedrockBlockState[]}};
 type Properties = {type?: string[]; distance?: Partial<Record<"x" | "y" | "z" | "absolute" | "horizontal", Bounds>>;
   location?: Location; flags?: Record<string, boolean>; nbt?: string;
+  /** `nbt` was written for Java 1.21.4 or earlier. */ legacyNbt?: true;
   equipment?: EquipmentTest; effects?: Record<string, {amplifier?: Bounds; duration?: Bounds}>};
 /** A score limit: an integer, or the score of a fixed holder or of the context entity (no holder). */
 type ScoreLimit = number | {holder?: string; objective: string};
@@ -140,6 +143,7 @@ export function readPredicate(raw: unknown, mappings?: MappingLookup, sourceVers
           const reason = unsupportedSelectorNbt({variable: "s", arguments: [{key: "nbt", value: {kind: "nbt", value: {...parsed, value: new Map([...parsed.value].filter(([k]) => k !== "Tags"))}}, negated: false}]});
           if (reason) throw Error(reason);
           properties.nbt = e.nbt;
+          if (parsed.value.has("Inventory") && isEarlierJavaRelease(sourceVersion, "1.21.5")) properties.legacyNbt = true;
         }
         return {kind: "entity", properties};
       }
@@ -201,6 +205,7 @@ export class PredicateState {
         if (p.properties.equipment) add("items");
         if (!p.properties.nbt) return;
         const pattern = parseSnbt(p.properties.nbt) as NbtCompound;
+        if (selectorNbtReadsItems(pattern)) add("items");
         const list = pattern.value.get("Tags");
         if (list?.type === "list") for (const tag of list.value) if (tag.type === "string") add(`tag ${tag.value}`);
       }
@@ -282,7 +287,7 @@ export class PredicateState {
             const tags = pattern.value.get("Tags");
             if (tags && !matchesNbt(nbt.compound({Tags: nbt.list("string", e.tags.map(nbt.string))}), nbt.compound({Tags: tags}))) return false;
             pattern.value.delete("Tags");
-            return matchesEntityNbt(host, e, pattern);
+            return matchesEntityNbt(host, e, props.legacyNbt ? legacySelectorNbt(pattern) : pattern);
           }
           return true;
         }

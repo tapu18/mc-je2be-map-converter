@@ -86,7 +86,7 @@
 | `team` | △ | × | × | 所属を移していないため、誰もチームに入っていない扱いになる。`team=a` は常に不一致、`team=!a` は全員に一致する |
 | `nbt`（`OnGround`） | ○ | ○ | × |  |
 | `nbt`（`SelectedItem`・`Item` の `id`・`count`・`custom_data`） | ○ | ○ | × |  |
-| `nbt`（`Inventory`） | × | × | × |  |
+| `nbt`（プレイヤーの `Inventory`・`equipment`） | ○ | ○ | × | `@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Slot`・`id`・`count` と `custom_data`・`custom_model_data`・`damage` を比べる |
 | `nbt`（`Tags`） | × | × | × |  |
 
 <!-- /generated -->

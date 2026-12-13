@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { executeCommand, nbt, RuntimeState, type RuntimeEntity } from "@je2be/core";
 import { expect, it } from "vitest";
+import { getNbtPath } from "@je2be/core/host";
 import { itemSpawns, killCommand, killProbes, probes, probeTag, selectorCommand, selectorGolden, selectorParser, unsupportedProbe } from "./scenario/entity-nbt-selector.ts";
 
 it("matches Java's selector counts using the virtual NBT host", () => {
@@ -18,9 +19,7 @@ it("matches Java's selector counts using the virtual NBT host", () => {
     readEntityItemNbt: (id, path) => {
       const stack = itemSpawns[Number(id)]!;
       expect(path[0]).toEqual({kind: "key", key: "Item"});
-      const field = path[1];
-      expect(field).toMatchObject({kind: "key", key: expect.stringMatching(/^(id|count)$/)});
-      return {ok: true, values: [field?.kind === "key" && field.key === "id" ? nbt.string(stack.id) : nbt.int(stack.count)]};
+      return {ok: true, values: getNbtPath(nbt.compound({id: nbt.string(stack.id), count: nbt.int(stack.count)}), path.slice(1))};
     },
     runNative: () => { throw Error("unexpected native delegation"); },
     killEntity: id => {

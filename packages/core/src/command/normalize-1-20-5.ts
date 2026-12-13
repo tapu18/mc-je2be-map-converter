@@ -1,7 +1,7 @@
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { readNbtPath, type ArgumentValue, type ItemComponent, type NbtPathNode } from "./arguments.ts";
 import { VANILLA_ITEM_KEYS } from "./legacy-item-keys.ts";
-import { normalizeArguments } from "./normalize-arguments.ts";
+import { mapSelectorNbt, normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
 import { CommandSyntaxError, StringReader } from "./reader.ts";
@@ -125,6 +125,18 @@ export function legacyDisplayItem<T extends NbtTag>(tag: T): T | NbtCompound {
   return tag.type === "compound" && item ? { type: "compound", value: new Map([...tag.value, ["item", normalizeBlockStacks(item)]]) } : tag;
 }
 
+const SELECTOR_ITEMS = new Set(["Item", "SelectedItem", "Inventory"]);
+/** Carried and dropped stacks of `nbt=`. One with CustomModelData stays as written: later versions store other types for it. */
+function normalizeSelectorStacks(pattern: NbtCompound): NbtCompound {
+  if (![...SELECTOR_ITEMS].some(key => pattern.value.has(key))) return pattern;
+  const convert = (stack: NbtTag): NbtTag => {
+    if (stack.type === "list") return { ...stack, value: stack.value.map(convert) };
+    const tag = stack.type === "compound" ? stack.value.get("tag") : undefined;
+    return tag?.type === "compound" && tag.value.has("CustomModelData") ? stack : normalizeBlockStacks(stack);
+  };
+  return { type: "compound", value: new Map([...pattern.value].map(([key, tag]) => [key, SELECTOR_ITEMS.has(key) ? convert(tag) : tag])) };
+}
+
 /** `Items[…].Count` of a container. */
 function normalizeBlockPath(path: NbtPathNode[]): NbtPathNode[] {
   return path.map((node, index) => node.kind === "filter" ? { ...node, filter: normalizeBlockStacks(node.filter) as NbtCompound }
@@ -217,6 +229,7 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
       : { kind, id, tag, alternatives: [components.map(({ key, value }) =>
         ({ key, value, negated: false, op: key === CUSTOM_DATA ? "~" : "=" }))] };
   }
+  if (value?.kind === "selector") return mapSelectorNbt(value, normalizeSelectorStacks);
   if (value?.kind === "nbtPath") {
     // The source literal precedes the single block position, entity or storage ID argument.
     const source = nodes[index - 2]?.name;
