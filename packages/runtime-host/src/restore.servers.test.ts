@@ -21,14 +21,28 @@ export async function seed() {
     probe("seed", manager.hasTickingArea(id));
   } else {
     world.setDynamicProperty("test:booted", true);
-    // Leave less than 64 chunks available so the distant rectangle can still be restored.
-    const manager = world.tickingAreaManager;
-    for (let used = 0; used <= manager.maxChunkCount - 64; used += 32) {
-      const pos = corner(2048 + used * 16, 2048);
-      await manager.createTickingArea("test_busy_" + used, areaOptions(pos, corner(pos.x + 7 * 16, pos.z + 3 * 16)));
-    }
-    probe("capacity", manager.maxChunkCount - manager.chunkCount);
   }
+}
+// The first boot refuses only the rectangle at (128, 128), as if it had not loaded in time.
+export function createArea(id, options) {
+  if (options.from.x === 128 && !world.getDynamicProperty("test:refused")) {
+    world.setDynamicProperty("test:refused", true);
+    return Promise.reject(Error("refused by the test"));
+  }
+  return world.tickingAreaManager.createTickingArea(id, options);
+}
+export async function seedBusy() {
+  // Leave fewer than 64 chunks available, as permanent areas would.
+  const manager = world.tickingAreaManager;
+  for (let used = 0; used <= manager.maxChunkCount - 64; used += 32) {
+    const pos = corner(2048 + used * 16, 2048);
+    await manager.createTickingArea("test_busy_" + used, areaOptions(pos, corner(pos.x + 7 * 16, pos.z + 3 * 16)));
+  }
+  const room = manager.maxChunkCount - manager.chunkCount;
+  let reason;
+  try { await manager.createTickingArea("test_over", areaOptions(corner(128, 128), corner(240, 240))); }
+  catch (error) { reason = error.reason; }
+  probe("capacity", {room, reason, after: manager.maxChunkCount - manager.chunkCount});
 }
 system.afterEvents.scriptEventReceive.subscribe(async ({id: event, message: op}) => {
   if (event !== "je2be:restore_probe") return;
@@ -49,6 +63,12 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id: event, message: op})
       for (const [index, pos] of positions.entries()) await manager.createTickingArea("snapshot_" + index, areaOptions(pos));
       probe(op, overworld().getEntities({type: "je2be:marker"}).flatMap(entity => entity.getTags()).sort());
       for (const [index] of positions.entries()) manager.removeTickingArea("snapshot_" + index);
+    } else if (op === "grid") {
+      for (const area of manager.getAllTickingAreas()) manager.removeTickingArea(area);
+      await system.waitTicks(1);
+      await manager.createTickingArea("grid", areaOptions(corner(128, 128), corner(240, 240)));
+      await manager.createTickingArea("grid_distant", areaOptions(corner(384, 384)));
+      probe(op, overworld().getEntities({type: "je2be:marker"}).flatMap(entity => entity.getTags()).sort());
     } else if (op === "rectangle" || op === "individual") {
       const origin = op === "rectangle" ? 512 : 768;
       const positions = Array.from({length: 64}, (_, i) => corner(origin + 16 * (i >> 3), origin + 16 * (i % 8)));
@@ -85,6 +105,21 @@ async function probe<T>(bds: BedrockServer, op: string, send = true): Promise<T>
   const line = await bds.waitForLog(line => line.includes(mark), 30_000, op)
     .catch(error => { throw Error(String(error) + "\n" + bds.log.slice(-15).join("\n")); });
   return JSON.parse(line.slice(line.indexOf(mark) + "RESTORE_PROBE ".length)).value as T;
+}
+
+const marker = (x: number, z: number, tag: string, markerNbt?: string): PlacedEntity => ({
+  dimension: "overworld", type: "je2be:marker", pos: {x, y: 64, z}, rot: {x: 0, y: 0},
+  persistent: true, tags: [tag], scores: [], equipment: [], markerNbt,
+});
+
+/** Run a probe function at the entry to the actual generated startup code. */
+function seedStartup(dir: string, seed: string, rewrite = (source: string) => source) {
+  const path = join(dir, "behavior_packs/je2be_init/scripts/main.js");
+  const source = readFileSync(path, "utf8");
+  const entry = ".afterEvents.worldLoad.subscribe(() => {";
+  expect(source.split(entry)).toHaveLength(2);
+  writeFileSync(path, `import {${seed} as testSeed, createArea as testCreateArea} from "./probe.js";\n` +
+    rewrite(source).replace(entry, ".afterEvents.worldLoad.subscribe(async () => {\n  await testSeed();"));
 }
 
 async function withPack(name: string, configure: (dir: string) => void, run: (server: BedrockServer) => Promise<void>) {
@@ -136,10 +171,6 @@ it("retries only an unloaded rectangle and starts datapacks and chains despite a
       if (!parsed.ok) throw Error(parsed.error.message);
       return serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: toCommandIR(source, parsed.nodes)});
     };
-    const marker = (x: number, z: number, tag: string, markerNbt?: string): PlacedEntity => ({
-      dimension: "overworld", type: "je2be:marker", pos: {x, y: 64, z}, rot: {x: 0, y: 0},
-      persistent: true, tags: [tag], scores: [], equipment: [], markerNbt,
-    });
     const entities = [marker(128, 128, "invalid", "{"), marker(128, 128, "first"), marker(240, 240, "second"), marker(384, 384, "distant"), marker(544, 544, "far")];
     const datapacks = {schemaVersion: 1, packs: [{
       functions: {"test:load": [wire("scoreboard players add loaded restore_test 1")],
@@ -152,13 +183,11 @@ it("retries only an unloaded rectangle and starts datapacks and chains despite a
         command: wire("scoreboard players add chain restore_test 1"),
       }]},
     });
-    // Seed engine state at the entry to the actual generated startup code.
-    const path = join(dir, "behavior_packs/je2be_init/scripts/main.js");
-    const source = readFileSync(path, "utf8");
-    const entry = ".afterEvents.worldLoad.subscribe(() => {";
-    expect(source.split(entry)).toHaveLength(2);
-    writeFileSync(path, 'import {seed} from "./probe.js";\n' +
-      source.replace(entry, ".afterEvents.worldLoad.subscribe(async () => {\n  await seed();"));
+    seedStartup(dir, "seed", source => {
+      const create = /\w+\.tickingAreaManager\.createTickingArea\(/g;
+      expect(source.match(create)).toHaveLength(1);
+      return source.replace(create, "testCreateArea(");
+    });
   }, async bds => {
     const assertRunning = async (boots: number) => {
       expect((await bds.exec('je2be:run "chain@restore" 0 64 0 0 64 1 minecraft:overworld')).result?.successCount).toBe(1);
@@ -170,9 +199,6 @@ it("retries only an unloaded rectangle and starts datapacks and chains despite a
       }).toMatchObject({loaded: boots, chain: boots, ticks: expect.toSatisfy((ticks: number) => ticks > 0)});
     };
     try {
-      const capacity = await probe<number>(bds, "capacity", false);
-      expect(capacity).toBeGreaterThanOrEqual(4);
-      expect(capacity).toBeLessThan(64);
       await bds.waitForLog(line => line.includes("entity restore batch deferred"), 30_000, "deferred rectangle");
       const first = await bds.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "partial initialization");
       expect(first).toMatch(/0 entity errors, 2 ticking areas .* 1 batches deferred/);
@@ -189,6 +215,29 @@ it("retries only an unloaded rectangle and starts datapacks and chains despite a
       expect(await probe(bds, "status")).toEqual({present: false, initialized: true});
       expect(await probe(bds, "snapshot")).toEqual(["distant", "far", "first", "second"]);
       console.log(second);
+    } finally {
+      await bds.stop();
+    }
+  });
+});
+
+it("restores an 8x8 chunk batch in smaller rectangles on the first boot when fewer than 64 chunks are free", async () => {
+  const grid = Array.from({length: 64}, (_, i) => marker(128 + 16 * (i >> 3), 128 + 16 * (i % 8), `grid_${i}`));
+  const entities = [...grid, marker(384, 384, "distant")];
+  await withPack("restore-split-", dir => {
+    writeInitPack(dir, [], entities);
+    seedStartup(dir, "seedBusy");
+  }, async bds => {
+    try {
+      const capacity = await probe<{room: number}>(bds, "capacity", false);
+      expect(capacity).toEqual({room: 44, reason: "OverChunkLimit", after: 44});
+      const line = await bds.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "initialization");
+      // 8x5 and 8x3 chunks, then the distant chunk.
+      expect(line).toMatch(/0 entity errors, 3 ticking areas .* 0 batches deferred/);
+      expect(bds.log.some(line => line.includes("entity restore batch deferred"))).toBe(false);
+      expect(await probe(bds, "status")).toEqual({present: false, initialized: true});
+      expect(await probe(bds, "grid")).toEqual(entities.flatMap(entity => entity.tags).sort());
+      console.log(JSON.stringify(capacity), line);
     } finally {
       await bds.stop();
     }

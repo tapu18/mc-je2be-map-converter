@@ -28,6 +28,21 @@ export interface PlacedEntity {
   scores: [string, number][];
 }
 
+/** 復元時に一度に読み込む矩形の一辺の上限（チャンク）。converter の整列と runtime-host の切り分けが同じ値を使う（#853） */
+export const RESTORE_AREA_SIDE = 8;
+
+/**
+ * 復元順にエンティティを並べた写し。次元、RESTORE_AREA_SIDE 四方の区画、チャンクの順にし、
+ * 入力順のまま矩形へ切る runtime-host の矩形数を、エンティティがいる区画の数以下にする（#853）。
+ */
+export function inRestoreOrder(entities: readonly PlacedEntity[]): PlacedEntity[] {
+  const chunk = (n: number) => Math.floor(n / 16);
+  const tile = (n: number) => Math.floor(chunk(n) / RESTORE_AREA_SIDE);
+  return [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension)
+    || tile(a.pos.x) - tile(b.pos.x) || tile(a.pos.z) - tile(b.pos.z)
+    || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
+}
+
 /** 目的変数の表示名・表示枠・保持者の表示名 */
 export type ScoreDisplayData = { displayName?: string; slots: string[]; playerNames: [string, string][] };
 

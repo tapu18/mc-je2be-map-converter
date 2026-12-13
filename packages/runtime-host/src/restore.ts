@@ -3,11 +3,11 @@ import { placeDisplay, randomUuid } from "./display.ts";
 import { placeInteraction } from "./interaction.ts";
 import { placeMarker } from "./marker.ts";
 import { deserializeStorage, nbt } from "@je2be/core/host";
-import { world, system, type Dimension } from "@minecraft/server";
+import { world, system, TickingAreaError, TickingAreaErrorReason, type Dimension } from "@minecraft/server";
 import type { PlacedEntity } from "@je2be/core/host";
 import { applyArmorStandInvisibility, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 import { loadTickingArea } from "./ticking-area.ts";
-import { restoreBatches } from "./restore-batches.ts";
+import { chunkCount, restoreBatch, restoreBatches } from "./restore-batches.ts";
 
 const PROGRESS = "je2be:entity_progress";
 const RETRY = "je2be:entity_retry:";
@@ -49,30 +49,45 @@ export async function restoreEntities(entities: PlacedEntity[]) {
       }
       continue;
     }
-    // Let BDS release the previous area before reusing its identifier.
-    if (waitBeforeArea) await system.waitTicks(1);
     // Temporarily load the rectangle without relying on a player or the spawn chunks.
     try {
       const dimension = world.getDimension(batch.dimension);
-      const from = {x: min.x * 16, y: 0, z: min.z * 16};
-      const to = {x: max.x * 16, y: 0, z: max.z * 16};
-      await loadTickingArea(AREA, {dimension, from, to});
-      loaded++;
+      let maxChunks: number | undefined;
       while (index < end) {
-        const entry = entities[index]!;
-        const attempt = (field: string, run: () => void) => {
-          try { run(); } catch (error) {
-            failures++;
-            console.warn("[je2be] entity " + JSON.stringify({
-              type: entry.type, uuid: entry.uuid, dimension: entry.dimension, pos: entry.pos, field, error: String(error)
-            }));
-          }
-        };
-        placeEntity(entry, dimension, attempt);
-        index++;
-        if (retry !== undefined) world.setDynamicProperty(key, index);
-        advance(index);
-        if (index % ENTITIES_PER_TICK === 0) await system.waitTicks(1);
+        // Normally the rest of the batch; smaller once the batch turned out not to fit in the chunk limit (#853).
+        const part = restoreBatch(entities, index, end, maxChunks);
+        // Let BDS release the previous area before reusing its identifier.
+        if (waitBeforeArea) await system.waitTicks(1);
+        waitBeforeArea = false;
+        const from = {x: part.min.x * 16, y: 0, z: part.min.z * 16};
+        const to = {x: part.max.x * 16, y: 0, z: part.max.z * 16};
+        try {
+          await loadTickingArea(AREA, {dimension, from, to});
+        } catch (error) {
+          const chunks = chunkCount(part);
+          if (chunks === 1 || !(error instanceof TickingAreaError) || error.reason !== TickingAreaErrorReason.OverChunkLimit) throw error;
+          const free = areas.maxChunkCount - areas.chunkCount;
+          maxChunks = free < chunks ? Math.max(1, free) : chunks >> 1;
+          continue;
+        }
+        loaded++;
+        while (index < part.end) {
+          const entry = entities[index]!;
+          const attempt = (field: string, run: () => void) => {
+            try { run(); } catch (error) {
+              failures++;
+              console.warn("[je2be] entity " + JSON.stringify({
+                type: entry.type, uuid: entry.uuid, dimension: entry.dimension, pos: entry.pos, field, error: String(error)
+              }));
+            }
+          };
+          placeEntity(entry, dimension, attempt);
+          index++;
+          if (retry !== undefined) world.setDynamicProperty(key, index);
+          advance(index);
+          if (index % ENTITIES_PER_TICK === 0) await system.waitTicks(1);
+        }
+        waitBeforeArea = releaseArea();
       }
       world.setDynamicProperty(key, undefined);
     } catch (error) {
@@ -85,7 +100,7 @@ export async function restoreEntities(entities: PlacedEntity[]) {
         dimension: batch.dimension, min, max, start: index, end, error: String(error)
       }));
     } finally {
-      waitBeforeArea = releaseArea();
+      waitBeforeArea = releaseArea() || waitBeforeArea;
     }
   }
   return {failures, pending, loaded, elapsedMs: Date.now() - started};
