@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
-import { CommandParser, serializeCommandIR, toCommandIR, type CommandTreeNode, type PlacedEntity } from "@je2be/core";
+import { buildMcstructure, commandBlock, CommandParser, serializeCommandIR, toCommandIR, type CommandTreeNode, type PlacedEntity } from "@je2be/core";
 import { writeInitPack } from "@je2be/converter";
 
 const area = "je2be_entity_init";
@@ -31,6 +31,18 @@ export function createArea(id, options) {
   }
   return world.tickingAreaManager.createTickingArea(id, options);
 }
+// After "interrupt", entity restoration waits while a command arrives, as it would for a large map.
+export async function createSlowArea(id, options) {
+  if (world.getDynamicProperty("test:interrupted")) {
+    world.setDynamicProperty("test:interrupted", undefined);
+    await system.waitTicks(20);
+    const result = overworld().runCommand("je2be:run test:once 0 0 0 0 0 1 minecraft:overworld");
+    await system.waitTicks(40);
+    probe("launched", {successCount: result.successCount});
+  }
+  return world.tickingAreaManager.createTickingArea(id, options);
+}
+export function seedNothing() {}
 export async function seedBusy() {
   // Leave fewer than 64 chunks available, as permanent areas would.
   const manager = world.tickingAreaManager;
@@ -57,6 +69,19 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id: event, message: op})
       probe(op, {error, present: manager.hasTickingArea(id), chunks: manager.chunkCount, max: manager.maxChunkCount});
     } else if (op === "status") {
       probe(op, {present: manager.hasTickingArea(id), initialized: world.getDynamicProperty("je2be:initialized") ?? false});
+    } else if (op === "interrupt") {
+      // As if the entities had been saved without the progress of their restore.
+      world.setDynamicProperty("je2be:initialized", undefined);
+      world.setDynamicProperty("je2be:entity_progress", undefined);
+      world.setDynamicProperty("test:interrupted", true);
+      probe(op, true);
+    } else if (op === "ordinary") {
+      await manager.createTickingArea("ordinary", areaOptions(corner(112, 112), corner(144, 144)));
+      probe(op, overworld().getEntities().flatMap(entity => {
+        const uuid = entity.getDynamicProperty("je2be:java_uuid");
+        return uuid ? [entity.typeId + " " + uuid] : [];
+      }).sort());
+      manager.removeTickingArea("ordinary");
     } else if (op === "snapshot") {
       // Load the two placement ranges for observation after the runtime has removed its temporary area.
       const positions = [corner(128, 128), corner(240, 240), corner(384, 384), corner(544, 544)];
@@ -113,13 +138,19 @@ const marker = (x: number, z: number, tag: string, markerNbt?: string): PlacedEn
 });
 
 /** Run a probe function at the entry to the actual generated startup code. */
-function seedStartup(dir: string, seed: string, rewrite = (source: string) => source) {
+function seedStartup(dir: string, seed: string, rewrite = (source: string) => source, createArea = "createArea") {
   const path = join(dir, "behavior_packs/je2be_init/scripts/main.js");
   const source = readFileSync(path, "utf8");
   const entry = ".afterEvents.worldLoad.subscribe(() => {";
   expect(source.split(entry)).toHaveLength(2);
-  writeFileSync(path, `import {${seed} as testSeed, createArea as testCreateArea} from "./probe.js";\n` +
+  writeFileSync(path, `import {${seed} as testSeed, ${createArea} as testCreateArea} from "./probe.js";\n` +
     rewrite(source).replace(entry, ".afterEvents.worldLoad.subscribe(async () => {\n  await testSeed();"));
+}
+
+function hookCreateArea(source: string) {
+  const create = /\w+\.tickingAreaManager\.createTickingArea\(/g;
+  expect(source.match(create)).toHaveLength(1);
+  return source.replace(create, "testCreateArea(");
 }
 
 async function withPack(name: string, configure: (dir: string) => void, run: (server: BedrockServer) => Promise<void>) {
@@ -163,14 +194,18 @@ it("measures duplicate names, forced restart and 64-chunk rectangle loading", as
   });
 });
 
+function commandWire() {
+  const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
+  return (source: string) => {
+    const parsed = parser.parse(source);
+    if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+    return serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: toCommandIR(source, parsed.nodes)});
+  };
+}
+
 it("retries only an unloaded rectangle and starts datapacks and chains despite an invalid marker", async () => {
   await withPack("restore-runtime-", dir => {
-    const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
-    const wire = (source: string) => {
-      const parsed = parser.parse(source);
-      if (!parsed.ok) throw Error(parsed.error.message);
-      return serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: toCommandIR(source, parsed.nodes)});
-    };
+    const wire = commandWire();
     const entities = [marker(128, 128, "invalid", "{"), marker(128, 128, "first"), marker(240, 240, "second"), marker(384, 384, "distant"), marker(544, 544, "far")];
     const datapacks = {schemaVersion: 1, packs: [{
       functions: {"test:load": [wire("scoreboard players add loaded restore_test 1")],
@@ -183,11 +218,7 @@ it("retries only an unloaded rectangle and starts datapacks and chains despite a
         command: wire("scoreboard players add chain restore_test 1"),
       }]},
     });
-    seedStartup(dir, "seed", source => {
-      const create = /\w+\.tickingAreaManager\.createTickingArea\(/g;
-      expect(source.match(create)).toHaveLength(1);
-      return source.replace(create, "testCreateArea(");
-    });
+    seedStartup(dir, "seed", hookCreateArea);
   }, async bds => {
     const assertRunning = async (boots: number) => {
       expect((await bds.exec('je2be:run "chain@restore" 0 64 0 0 64 1 minecraft:overworld')).result?.successCount).toBe(1);
@@ -203,6 +234,7 @@ it("retries only an unloaded rectangle and starts datapacks and chains despite a
       const first = await bds.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "partial initialization");
       expect(first).toMatch(/0 entity errors, 2 ticking areas .* 1 batches deferred/);
       await assertRunning(1);
+      await bds.waitForLog(line => line.includes("[je2be] starting without 3 of 5 entities: 1 areas did not load"), 30_000, "missing entities");
       expect(await probe(bds, "status")).toEqual({present: false, initialized: false});
       expect(await probe(bds, "snapshot")).toEqual(["distant", "far"]);
 
@@ -238,6 +270,69 @@ it("restores an 8x8 chunk batch in smaller rectangles on the first boot when few
       expect(await probe(bds, "status")).toEqual({present: false, initialized: true});
       expect(await probe(bds, "grid")).toEqual(entities.flatMap(entity => entity.tags).sort());
       console.log(JSON.stringify(capacity), line);
+    } finally {
+      await bds.stop();
+    }
+  });
+});
+
+it("keeps launches that arrive during an interrupted restore and does not place ordinary entities twice (#857)", async () => {
+  const types = ["minecraft:armor_stand", "minecraft:pig", "minecraft:villager_v2"];
+  const entities = types.map((type, index): PlacedEntity => ({
+    dimension: "overworld", type, uuid: `00000000-0000-4000-8000-00000000000${index}`, pos: {x: 130.5 + index * 4, y: -60, z: 130.5},
+    rot: {x: 0, y: 0}, persistent: true, tags: [`ordinary_${index}`], scores: [], equipment: [],
+  }));
+  const placed = entities.map(({type, uuid}) => `${type} ${uuid}`);
+  await withPack("restore-launches-", dir => {
+    const wire = commandWire();
+    const functions = {
+      // A launch that ran before load would be reset here.
+      "test:load": ["scoreboard players set once launches 0", "scoreboard players set repeat launches 0", "scoreboard players set ticks launches 0"],
+      "test:once": ["scoreboard players add once launches 1"],
+      "test:repeat": ["scoreboard players add repeat launches 1"],
+      "test:tick": [
+        "execute if score ticks launches matches 0 run scoreboard players operation first_once launches = once launches",
+        "execute if score ticks launches matches 0 run scoreboard players operation first_repeat launches = repeat launches",
+        "scoreboard players add ticks launches 1",
+      ],
+    };
+    writeInitPack(dir, [{objective: "launches", scores: []}], entities, {schemaVersion: 1, packs: [{
+      functions: Object.fromEntries(Object.entries(functions).map(([id, lines]) => [id, lines.map(wire)])),
+      tags: {"minecraft:load": {values: ["test:load"]}, "minecraft:tick": {values: ["test:tick"]}},
+    }]});
+    seedStartup(dir, "seedNothing", hookCreateArea, "createSlowArea");
+    const structures = join(dir, "behavior_packs/je2be_init/structures/je2be");
+    mkdirSync(structures, {recursive: true});
+    writeFileSync(join(structures, "repeat.mcstructure"), buildMcstructure({size: [1, 1, 1], blocks: [
+      commandBlock({pos: [0, 0, 0], kind: "repeat", command: "je2be:run test:repeat ~ ~ ~ ^ ^ ^1 overworld", facing: 3, alwaysActive: true}),
+    ]}));
+  }, async bds => {
+    const scores = async () => {
+      const {result} = await bds.request<{objective: string; scores: {participant: string; score: number}[]}[]>("scores");
+      return Object.fromEntries(result?.find(row => row.objective === "launches")?.scores.map(
+        ({participant, score}) => [participant, score],
+      ) ?? []) as Record<string, number>;
+    };
+    try {
+      await bds.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "first initialization");
+      expect(await probe(bds, "ordinary")).toEqual(placed);
+      expect((await bds.exec("tickingarea add 0 0 0 15 0 15 repeat")).result?.successCount).toBe(1);
+      await expect.poll(async () => (await bds.exec("structure load je2be:repeat 4 -50 4")).result?.successCount, {timeout: 30_000}).toBe(1);
+      await expect.poll(async () => (await scores()).repeat, {timeout: 30_000}).toBeGreaterThan(0);
+      expect(await probe(bds, "interrupt")).toBe(true);
+
+      bds = await bds.restart();
+      expect(await probe(bds, "launched", false)).toEqual({successCount: 0});
+      const line = await bds.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "resumed initialization");
+      expect(line).toMatch(/0 entity errors, 1 ticking areas .* 0 batches deferred/);
+      await expect.poll(async () => (await scores()).ticks, {timeout: 30_000}).toBeGreaterThan(1);
+      const first = await scores();
+      expect(first).toMatchObject({once: 1, first_once: 1});
+      // The block launched on every tick of the restore. One launch was kept; the block may launch again before the first tick tag.
+      expect([1, 2]).toContain(first.first_repeat);
+      expect(await probe(bds, "ordinary")).toEqual(placed);
+      expect(bds.log.filter(line => /not ready|tick stopped|initialization failed/.test(line))).toEqual([]);
+      console.log(JSON.stringify(first), line);
     } finally {
       await bds.stop();
     }
