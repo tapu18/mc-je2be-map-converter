@@ -203,6 +203,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_NO_BEDROCK_TYPE", pattern: /^BE に対応する種類がない /, message: "BE に対応する種類がなく、再配置しない" },
     { code: "ENTITY_SPECIAL_TYPE", pattern: /^種類専用の再配置が必要$/, message: "この種類は専用の再配置が必要で、まだ再配置しない" },
     { code: "ENTITY_CHUNKER_FRAME_FIELD", pattern: /^Chunker の額縁変換では/, message: "Chunker は額縁を BE のブロックへ変換し、この保存値は引き継がない" },
+    { code: "ENTITY_CHUNKER_TAGS", pattern: /^Chunker に渡した額縁・絵画のタグ/, message: "保存された額縁・絵画のタグは BE に移らず、tag= で選ぶコマンドの対象にならない" },
+    { code: "ENTITY_CHUNKER_PAINTING_NAME", pattern: /^Chunker に渡した絵画の名前/, message: "保存された絵画の名前（CustomName）は BE に移らない" },
     { code: "ENTITY_NO_POSITION", pattern: /^位置を読み取れない$/, message: "保存データから位置を読み取れない" },
     { code: "ENTITY_DUPLICATE_UUID", pattern: /^同じ UUID/, message: "同じ UUID のエンティティが複数保存されている", remedy: "Java 側で重複したエンティティを 1 体にする" },
     { code: "ENTITY_NAME", pattern: /^(旧版の名前|名前の|翻訳・スコア等の動的テキスト|テキストの|score の対象)/, message: "名前（CustomName）の一部を再現できない" },
@@ -216,6 +218,7 @@ const RULES: Record<WarningArea, Rule[]> = {
   ],
   score: [
     { code: "SCORE_DISPLAY", pattern: /表示名|表示スロット/, message: "保存されたスコア表示の一部を再現しない" },
+    { code: "SCORE_ENTITY_CHUNKER", pattern: /^Chunker に渡した額縁・絵画のスコア/, message: "保存された額縁・絵画が持つスコアは、地形変換器が変換した BE の額縁・絵画に結び付けられず、移さない" },
     { code: "SCORE_ENTITY_MISSING", pattern: /^UUID に対応する再配置対象がない$/, message: "スコアを持つエンティティを再配置しないため、このスコアは移さない" },
   ],
   forceload: [
@@ -356,12 +359,17 @@ const WORLD_GENERATED_STRUCTURES: FixedRule = {
   message: "ワールドに保存された構造物ファイルは BE ワールドに入れていない。ストラクチャーブロックや place template で読み込む仕掛けは、BE では構造物を置けない",
   remedy: "仕掛けで使う構造物は、Java 側であらかじめワールドに設置しておき、読み込みの代わりに clone で複製する。使っていないファイルなら対処は不要",
 };
-/** 置かれたアイテムの警告（#842）。何が失われるかは Chunker 1.21.0 と BDS の実測による */
+/** 置かれたアイテムの警告（容器・書見台 #842、額縁 #852）。何が失われるかは Chunker 1.21.0 と BDS の実測による */
 const ITEM_RULES: Record<PlacedItemIssueKind, FixedRule & { severity: WarningSeverity }> = {
   emptied: {
     code: "ITEM_CONTAINER_EMPTIED", severity: "action",
     message: "このアイテムの can_break・can_place_on の書き方を地形変換器が読めず、同じ容器の中身がすべて失われる（1.21.4 以前は 1 つの条件に複数のブロック、1.21.5 以降は複数の条件）",
     remedy: "Java 側で、1.21.4 以前なら条件を 1 ブロックずつに分け、1.21.5 以降なら条件を 1 つにまとめて blocks に並べる（1.21.5 以降は、容器の中身は残るが破壊・設置の許可は失われる）",
+  },
+  frame_lost: {
+    code: "ITEM_FRAME_LOST", severity: "action",
+    message: "額縁の中のアイテムの can_break・can_place_on の書き方を地形変換器が読めず、額縁ごと失われる（1.21.4 以前は 1 つの条件に複数のブロック、1.21.5 以降は複数の条件）",
+    remedy: "Java 側で、1.21.4 以前なら条件を 1 ブロックずつに分け、1.21.5 以降なら条件を 1 つにまとめて blocks に並べる。飾るだけのアイテムなら、この成分を外す",
   },
   custom_data: {
     code: "ITEM_CUSTOM_DATA_LOST", severity: "action",
@@ -475,7 +483,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       add("sign", severity, site(sign.dimension, sign.pos), issue);
     }
   }
-  for (const issue of report.placedItems?.issues ?? []) {
+  for (const issue of [...report.placedItems?.issues ?? [], ...report.entities.frameItems?.issues ?? []]) {
     const { severity, ...rule } = ITEM_RULES[issue.kind];
     add("item", severity, itemWhere(issue), "", `${issue.item} の ${issue.fields.join("、")}`, rule);
   }
@@ -567,7 +575,9 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
   if (report.entities.scheduled) notChecked.push("エンティティの再配置の成否（失敗はワールドのコンテンツログに出る）");
   if (report.entities.chunker) {
     processed.push(`額縁・光る額縁・絵画の計 ${report.entities.chunker} 体を地形変換器 Chunker に渡した`);
-    notChecked.push("Chunker に渡した額縁の中身・絵画の絵柄など、個々の変換結果");
+    const frames = report.entities.frameItems;
+    if (frames) processed.push(`額縁 ${frames.containers} 個の中身のアイテムのデータを調べた（失われる・変わる・未確認の指摘 ${frames.issues.length} 件）`);
+    notChecked.push("Chunker に渡した額縁・絵画の位置・向き・絵柄など、個々の変換結果");
   }
   if (report.savedForceload?.scheduled) {
     processed.push(`保存済み forceload の ${report.savedForceload.scheduled} チャンクを ${report.savedForceload.areas} 領域として初期化パックに入れた`);

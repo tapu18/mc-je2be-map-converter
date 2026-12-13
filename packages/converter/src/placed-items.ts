@@ -1,22 +1,22 @@
-// Items stored in placed containers and lecterns (#842). Chunker converts them; this only reports what does not reach BE.
-// What Chunker 1.21.0 keeps and drops was measured with BDS (poc/terrain-converter/container-items.servers.test.ts).
+// Items stored in placed containers, lecterns (#842) and item frames (#852). Chunker converts them; this only reports what
+// does not reach BE. What Chunker 1.21.0 keeps and drops was measured with BDS (poc/terrain-converter/container-items.servers.test.ts).
 import {
   blockEntities, child, profileText, readJsonText, StringReader, textFormatFor,
   type NbtCompound, type NbtTag, type TextFormat,
 } from "@je2be/core";
 
 /**
- * emptied: the whole container arrives empty. custom_data: data that the runtime's item conditions compare.
+ * emptied: the whole container arrives empty. frame_lost: the item frame itself disappears with its item. custom_data: data that the runtime's item conditions compare.
  * book_click: click actions in a written book. adventure: can_break / can_place_on. text: names, lore and pages that change.
  * dropped: other data known to be lost. unverified: data whose result has not been measured.
  */
-export type PlacedItemIssueKind = "emptied" | "custom_data" | "book_click" | "adventure" | "text" | "dropped" | "unverified";
+export type PlacedItemIssueKind = "emptied" | "frame_lost" | "custom_data" | "book_click" | "adventure" | "text" | "dropped" | "unverified";
 
 export interface PlacedItemIssue {
   kind: PlacedItemIssueKind;
   dimension: string;
   pos: [number, number, number];
-  /** Java block entity type of the container */
+  /** Java block entity type of the container, or entity type of the item frame */
   container: string;
   /** Slots of the container, in saved order. Absent for single-item blocks such as lecterns. */
   slots?: number[];
@@ -28,7 +28,7 @@ export interface PlacedItemIssue {
 }
 
 export interface PlacedItemReport {
-  /** Containers and lecterns holding at least one item */
+  /** Containers, lecterns or item frames holding at least one item */
   containers: number;
   /** Item stacks in them, without the contents of nested containers */
   items: number;
@@ -219,27 +219,40 @@ export function placedItemsInChunk(chunk: NbtCompound, dimension: string, worldD
     const stacks = [...ITEM_LISTS.flatMap(key => list(child(be, key))), ...SINGLE_ITEMS.flatMap(key => child(be, key) ?? [])]
       .flatMap(tag => stackOf(tag) ?? []);
     if (!stacks.length) continue;
-    report.containers++;
-    report.items += stacks.length;
-    const pos: PlacedItemIssue["pos"] = [num(child(be, "x")), num(child(be, "y")), num(child(be, "z"))];
-    // The same stack in several slots is one entry.
-    const issues = new Map<string, PlacedItemIssue>();
-    for (const stack of stacks) {
-      const slot = num(child(stack, "Slot"));
-      const visit: Visit = (tag, within) => {
-        const current = stackOf(tag);
-        if (!current) return;
-        const item = string(child(current, "id"))!;
-        for (const [kind, names] of inspect(current, textFormat, visit, within)) {
-          const fields = [...names];
-          const key = JSON.stringify([kind, item, within, fields]);
-          const known = issues.get(key);
-          if (known) { if (Number.isFinite(slot) && !known.slots?.includes(slot)) (known.slots ??= []).push(slot); }
-          else issues.set(key, { kind, dimension, pos, container, ...(Number.isFinite(slot) ? { slots: [slot] } : {}), item, ...(within.length ? { within } : {}), fields });
-        }
-      };
-      visit(stack, []);
-    }
-    report.issues.push(...issues.values());
+    addStacks(report, stacks, textFormat, { dimension, pos: [num(child(be, "x")), num(child(be, "y")), num(child(be, "z"))], container });
   }
+}
+
+type Place = Pick<PlacedItemIssue, "dimension" | "pos" | "container">;
+
+/** Add the item of one item frame entity to the report. `at.pos` is the block that holds the frame. */
+export function placedItemInFrame(frame: NbtCompound, at: Place, worldDataVersion: number | undefined, report: PlacedItemReport): void {
+  const item = child(frame, "Item");
+  const stack = item && stackOf(item);
+  if (stack) addStacks(report, [stack], textFormatFor(worldDataVersion), at, kind => kind === "emptied" ? "frame_lost" : kind);
+}
+
+function addStacks(report: PlacedItemReport, stacks: readonly NbtCompound[], textFormat: TextFormat, at: Place, kindOf = (kind: PlacedItemIssueKind) => kind): void {
+  report.containers++;
+  report.items += stacks.length;
+  // The same stack in several slots is one entry.
+  const issues = new Map<string, PlacedItemIssue>();
+  for (const stack of stacks) {
+    const slot = num(child(stack, "Slot"));
+    const visit: Visit = (tag, within) => {
+      const current = stackOf(tag);
+      if (!current) return;
+      const item = string(child(current, "id"))!;
+      for (const [found, names] of inspect(current, textFormat, visit, within)) {
+        const kind = kindOf(found);
+        const fields = [...names];
+        const key = JSON.stringify([kind, item, within, fields]);
+        const known = issues.get(key);
+        if (known) { if (Number.isFinite(slot) && !known.slots?.includes(slot)) (known.slots ??= []).push(slot); }
+        else issues.set(key, { kind, ...at, ...(Number.isFinite(slot) ? { slots: [slot] } : {}), item, ...(within.length ? { within } : {}), fields });
+      }
+    };
+    visit(stack, []);
+  }
+  report.issues.push(...issues.values());
 }

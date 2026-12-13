@@ -1,6 +1,8 @@
-import { deserializeStorage, nbt, type NbtCompound, type NbtTag } from "@je2be/core";
+import { deserializeStorage, nbt, parseSnbt, type NbtCompound, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import type { JavaWorld } from "./java-world.ts";
+import { collectWarnings } from "./convert-report.ts";
+import { selectScores } from "./convert.ts";
 import { collectPlacedEntities } from "./placed-entities.ts";
 
 const world = (entities: NbtCompound[]) => ({
@@ -86,4 +88,58 @@ it("装備に正規 ID と平坦化済み ID を使い、衝突する派生種�
   );
   expect(report.fields).toEqual(["debug_stick", "spectral_arrow", "tipped_arrow", "knowledge_book", "white_bed", "red_bed"].map(item =>
     expect.objectContaining({field: "equipment.Mainhand", reason: expect.stringContaining(id(item))})));
+});
+
+describe("Chunker に渡した額縁・絵画 (#852)", () => {
+  const entity = (snbt: string) => parseSnbt(snbt) as NbtCompound;
+  const collect = (entities: string[], dataVersion = 5023) => {
+    const placed = collectPlacedEntities(world(entities.map(entity)), false, dataVersion, []);
+    const warnings = collectWarnings({
+      scores: { objectives: 0, participants: 0, skipped: [] }, storage: { entries: 0, errors: [] }, entities: placed.report,
+      datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [] },
+    });
+    return { ...placed, codes: warnings.map(warning => warning.code), warnings };
+  };
+  const stick = (components: string) => `Item:{id:"minecraft:stick",count:1,components:{${components}}}`;
+
+  it("タグと絵画の名前を警告し、空のタグと引き継がれる値は警告しない", () => {
+    const { report, codes } = collect([
+      `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:["a","b"]}`,
+      `{id:"minecraft:glow_item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:["a"],Invisible:1b}`,
+      `{id:"minecraft:painting",Pos:[1.5d,2.5d,3.03125d],Tags:["a"],CustomName:"n",variant:"minecraft:kebab"}`,
+      `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:[],Fixed:0b,ItemRotation:3b,${stick(`"minecraft:damage":3`)}}`,
+      `{id:"minecraft:painting",Pos:[1.5d,2.5d,3.03125d],variant:"minecraft:kebab"}`,
+    ]);
+    expect(report).toMatchObject({ scheduled: 0, skipped: [], chunker: 5, frameItems: { containers: 1, items: 1, issues: [] } });
+    expect(report.fields.map(issue => [issue.type, issue.field])).toEqual([
+      ["minecraft:item_frame", "Tags"], ["minecraft:glow_item_frame", "Tags"], ["minecraft:glow_item_frame", "Invisible"],
+      ["minecraft:painting", "Tags"], ["minecraft:painting", "CustomName"],
+    ]);
+    expect(codes).toEqual(["ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_FRAME_FIELD", "ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_PAINTING_NAME"]);
+  });
+
+  it("額縁の中のアイテムで失われるデータを、額縁のブロックの座標で警告する", () => {
+    const { report, codes, warnings } = collect([
+      `{id:"minecraft:item_frame",Pos:[-1.5d,2.5d,-3.03125d],${stick(`"minecraft:custom_data":{a:1},"minecraft:custom_model_data":{floats:[1f]}`)}}`,
+      `{id:"minecraft:glow_item_frame",Pos:[1.5d,2.5d,3.03125d],${stick(`"minecraft:can_break":[{blocks:"minecraft:dirt"},{blocks:"minecraft:stone"}]`)}}`,
+      `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Item:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{pages:[{raw:{text:"a",click_event:{action:"run_command",command:"x"}}}]}}}}`,
+    ]);
+    expect(report.fields).toEqual([]);
+    expect(report.frameItems?.issues[0]).toEqual({ kind: "custom_data", dimension: "minecraft:overworld", pos: [-2, 2, -4], container: "minecraft:item_frame",
+      item: "minecraft:stick", fields: ["minecraft:custom_data", "minecraft:custom_model_data"] });
+    expect(codes).toEqual(["ITEM_CUSTOM_DATA_LOST", "ITEM_FRAME_LOST", "ITEM_BOOK_CLICK_LOST"]);
+    expect(warnings[0]).toMatchObject({ severity: "action", where: "minecraft:overworld (-2, 2, -4) の minecraft:item_frame" });
+    expect(collect([`{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Item:{id:"minecraft:stick",Count:1b,tag:{key:1b}}}`], 3700).codes).toEqual(["ITEM_CUSTOM_DATA_LOST"]);
+  });
+
+  it("額縁・絵画の UUID のスコアは、Chunker に渡したためと分かる理由で省く", () => {
+    const { entities, chunkerUuids } = collect([`{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],UUID:[I;1,2,3,4]}`]);
+    const participants = ["00000001-0000-0002-0000-000300000004", "00000001-0000-0002-0000-000300000005"];
+    const { skipped } = selectScores([{ objective: "o", criterion: "dummy", displayName: "o", scores: participants.map(participant => ({ participant, score: 1 })) } as never], entities, chunkerUuids);
+    const codes = collectWarnings({
+      scores: { objectives: 1, participants: 0, skipped }, storage: { entries: 0, errors: [] }, entities: { scheduled: 0, skipped: [], fields: [] },
+      datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [] },
+    }).map(warning => warning.code);
+    expect(codes).toEqual(["SCORE_ENTITY_CHUNKER", "SCORE_ENTITY_MISSING"]);
+  });
 });

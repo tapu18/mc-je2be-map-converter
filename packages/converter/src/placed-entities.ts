@@ -2,6 +2,7 @@ import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStora
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 import { BEDROCK_DIMENSIONS, chunkerHangingEntity } from "./java-world.ts";
+import { emptyPlacedItemReport, placedItemInFrame } from "./placed-items.ts";
 
 export type { PlacedEntity } from "@je2be/core";
 
@@ -60,6 +61,8 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
   const fields: EntityIssue[] = [];
   const uuids = new Set<string>();
   let chunker = 0;
+  const chunkerUuids = new Set<string>();
+  const frameItems = emptyPlacedItemReport();
 
   function collect(entity: NbtCompound, sourceDimension: string, passenger = false): void {
     const rawType = string(child(entity, "id")) ?? "(id なし)";
@@ -77,10 +80,16 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     if (!dimension) { skip("カスタムディメンションは未対応"); return; }
     if (chunkerHangingEntity(entity, sourceDimension)) {
       chunker++;
-      if (type !== "minecraft:painting") {
+      if (uuid) chunkerUuids.add(uuid);
+      if (hasNonDefault(child(entity, "Tags"))) omit("Tags", "Chunker に渡した額縁・絵画のタグは引き継がれない");
+      if (type === "minecraft:painting") {
+        if (child(entity, "CustomName")) omit("CustomName", "Chunker に渡した絵画の名前は引き継がれない");
+      } else {
         for (const field of ["Invisible", "Fixed", "CustomName"]) {
           if (hasNonDefault(child(entity, field))) omit(field, "Chunker の額縁変換ではこの保存値を再現しない");
         }
+        // 額縁の位置は、支えのブロックとの境目から少し離れた、額縁自身のブロックの中にある。
+        if (pos) placedItemInFrame(entity, { dimension: sourceDimension, pos: [Math.floor(pos.x), Math.floor(pos.y), Math.floor(pos.z)], container: type }, dataVersion, frameItems);
       }
       return;
     }
@@ -164,7 +173,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     entities.push(next);
   }
   for (const dimension of world.dimensions()) for (const entity of world.entities(dimension, legacy)) collect(entity, dimension);
-  return { entities, report: { scheduled: entities.length, skipped, fields, ...(chunker ? { chunker } : {}) } };
+  return { entities, chunkerUuids, report: { scheduled: entities.length, skipped, fields, ...(chunker ? { chunker } : {}), ...(frameItems.items ? { frameItems } : {}) } };
 }
 
 /**

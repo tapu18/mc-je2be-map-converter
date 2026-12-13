@@ -83,8 +83,8 @@ export interface ConvertReport {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** UUID のスコアを、再配置時に BE のエンティティへ設定する。 */
-export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[] = []): { objectives: ObjectiveScores[]; skipped: SkippedScore[] } {
+/** UUID のスコアを、再配置時に BE のエンティティへ設定する。chunkerUuids は Chunker に渡した額縁・絵画の UUID。 */
+export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[] = [], chunkerUuids: ReadonlySet<string> = new Set()): { objectives: ObjectiveScores[]; skipped: SkippedScore[] } {
   const byUuid = new Map(entities.filter((e) => e.uuid).map((e) => [e.uuid, e]));
   const skipped: SkippedScore[] = scores.flatMap(o => (o.displayLoss ?? []).map(reason => ({objective: o.objective, participant: "表示設定", reason})));
   const objectives = scores.map((o) => ({
@@ -93,7 +93,8 @@ export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[]
       if (!UUID.test(s.participant)) return true;
       const entity = byUuid.get(s.participant.toLowerCase());
       if (entity) entity.scores.push([o.objective, s.score]);
-      else skipped.push({ objective: o.objective, participant: s.participant, reason: "UUID に対応する再配置対象がない" });
+      else skipped.push({ objective: o.objective, participant: s.participant, ...(chunkerUuids.has(s.participant.toLowerCase())
+        ? { reason: "Chunker に渡した額縁・絵画のスコアは引き継がれない" } : { reason: "UUID に対応する再配置対象がない" }) });
       return false;
     }),
   }));
@@ -244,7 +245,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const forceload = collectSavedForceload(source);
   const placed = collectPlacedEntities(source, legacy, version, items);
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
-  const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities);
+  const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities, placed.chunkerUuids);
   const teams = source.teams();
   const work = !opts.ownedInput && (opts.rewrite || hasEntitiesToRemove) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
   let mappingsWork: string | undefined;
