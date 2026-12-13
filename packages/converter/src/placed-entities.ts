@@ -46,6 +46,39 @@ const string = (tag: NbtTag | undefined) => tag?.type === "string" ? tag.value :
 const number = (tag: NbtTag | undefined) => tag && typeof tag.value === "number" && Number.isFinite(tag.value) ? tag.value : undefined;
 const list = (tag: NbtTag | undefined) => tag?.type === "list" ? tag.value : [];
 
+/** 既定（等倍・修飾子なし）でない scale 属性の説明。旧形式の Name・Base・Modifiers と `generic.` 付きの ID も読む。 */
+function nonDefaultScale(entity: NbtCompound): string | undefined {
+  for (const attribute of list(child(entity, "attributes") ?? child(entity, "Attributes"))) {
+    if (attribute.type !== "compound") continue;
+    const id = string(child(attribute, "id") ?? child(attribute, "Name"));
+    if (!id || !/^(minecraft:)?(generic\.)?scale$/.test(id)) continue;
+    const base = number(child(attribute, "base") ?? child(attribute, "Base")) ?? 1;
+    const modifiers = list(child(attribute, "modifiers") ?? child(attribute, "Modifiers")).length;
+    if (base !== 1 || modifiers) return `基礎値 ${Number(base.toFixed(4))}${modifiers ? `、修飾子 ${modifiers} 件` : ""}`;
+  }
+  return undefined;
+}
+
+/** 種類や見た目に関わる保存値のうち、再配置で引き継がないもの（#856）。既定値は返さない。 */
+function omittedTypeFields(type: string, entity: NbtCompound): [field: string, reason: string][] {
+  const omitted: [string, string][] = [];
+  const scale = nonDefaultScale(entity);
+  if (scale) omitted.push(["scale", `大きさ（scale 属性）の復元は未対応: ${scale}`]);
+  const loot = string(child(entity, "LootTable"));
+  if (loot) omitted.push(["LootTable", `中身のルートテーブルの復元は未対応: ${loot}`]);
+  if (type === "minecraft:cushion") {
+    const color = string(child(entity, "color"));
+    if (color) omitted.push(["color", `クッションの色の復元は未対応: ${color}`]);
+    const block = child(entity, "block_pos");
+    if (block?.type === "intArray") omitted.push(["block_pos", `クッションの設置座標の復元は未対応: ${[...block.value].join(" ")}`]);
+  }
+  if (type === "minecraft:boat" || type === "minecraft:chest_boat") {
+    const wood = string(child(entity, "Type"))?.replace(/^minecraft:/, "");
+    if (wood && wood !== "oak") omitted.push(["Type", `ボートの木材の復元は未対応: ${wood}`]);
+  }
+  return omitted;
+}
+
 function hasNonDefault(tag: NbtTag | undefined): boolean {
   if (!tag) return false;
   if (tag.type === "compound") return tag.value.size > 0;
@@ -159,6 +192,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     for (const field of OMITTED_FIELDS) {
       if (hasNonDefault(child(entity, field))) omit(field, "保存値の復元は未対応");
     }
+    for (const [field, reason] of omittedTypeFields(type, entity)) omit(field, reason);
     const equipment = javaEquipment(child(entity, "equipment"), child(entity, "ArmorItems"), child(entity, "HandItems"));
     for (const issue of equipment.issues) omit(issue.field, issue.reason);
     for (const item of equipment.items) {

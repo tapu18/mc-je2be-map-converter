@@ -143,3 +143,48 @@ describe("Chunker に渡した額縁・絵画 (#852)", () => {
     expect(codes).toEqual(["SCORE_ENTITY_CHUNKER", "SCORE_ENTITY_MISSING"]);
   });
 });
+
+describe("見た目・中身に関わる保存値 (#856)", () => {
+  const collect = (entities: string[]) => {
+    const placed = collectPlacedEntities(world(entities.map(entity => parseSnbt(entity) as NbtCompound)), false, 5023, []);
+    const warnings = collectWarnings({
+      scores: { objectives: 0, participants: 0, skipped: [] }, storage: { entries: 0, errors: [] }, entities: placed.report,
+      datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [] },
+    });
+    return { report: placed.report, warnings };
+  };
+  const at = "Pos:[1.5d,2.5d,3.5d]";
+
+  it.each([
+    ["scale", `{id:"minecraft:cat",${at},attributes:[{id:"minecraft:max_health",base:10d},{id:"minecraft:scale",base:1.3d}]}`, ["scale"], "ENTITY_SCALE", "基礎値 1.3"],
+    ["generic. 付きの scale", `{id:"minecraft:parrot",${at},attributes:[{id:"minecraft:generic.scale",base:12d}]}`, ["scale"], "ENTITY_SCALE", "基礎値 12"],
+    ["旧形式（Name・Base）の scale", `{id:"minecraft:pig",${at},Attributes:[{Name:"minecraft:generic.scale",Base:0.5d}]}`, ["scale"], "ENTITY_SCALE", "基礎値 0.5"],
+    ["修飾子だけの scale", `{id:"minecraft:pig",${at},attributes:[{id:"minecraft:scale",base:1d,modifiers:[{id:"a:b",amount:1d,operation:"add_value"}]}]}`, ["scale"], "ENTITY_SCALE", "修飾子 1 件"],
+    ["LootTable", `{id:"minecraft:chest_minecart",${at},LootTable:"minecraft:chests/abandoned_mineshaft",LootTableSeed:5L}`, ["LootTable"], "ENTITY_LOOT_TABLE", "minecraft:chests/abandoned_mineshaft"],
+    ["クッション", `{id:"minecraft:cushion",${at},color:"brown",block_pos:[I;1,2,3]}`, ["color", "block_pos"], "ENTITY_CUSHION", "brown"],
+    ["ボートの木材", `{id:"minecraft:boat",${at},Type:"cherry"}`, ["Type"], "ENTITY_BOAT_TYPE", "cherry"],
+    ["チェスト付きボートの木材", `{id:"minecraft:chest_boat",${at},Type:"birch"}`, ["Type"], "ENTITY_BOAT_TYPE", "birch"],
+  ])("%s を注意として報告する", (_name, entity, fields, code, detail) => {
+    const { report, warnings } = collect([entity]);
+    expect(report).toMatchObject({ scheduled: 1, skipped: [] });
+    expect(report.fields.map(issue => issue.field)).toEqual(fields);
+    expect(warnings.map(warning => warning.code)).toEqual(fields.map(() => code));
+    expect(warnings[0]).toMatchObject({ severity: "caution", area: "entity", detail: expect.stringContaining(detail) });
+  });
+
+  it("既定値と、ボート以外の Type は警告しない", () => {
+    const { report, warnings } = collect([
+      `{id:"minecraft:armor_stand",${at},attributes:[{id:"minecraft:scale",base:1d}]}`,
+      `{id:"minecraft:armor_stand",${at},attributes:[{id:"minecraft:scale",base:1d,modifiers:[]}]}`,
+      `{id:"minecraft:armor_stand",${at},Attributes:[{Name:"minecraft:generic.scale",Base:1d,Modifiers:[]}]}`,
+      `{id:"minecraft:pig",${at},attributes:[{id:"minecraft:max_health",base:30d}]}`,
+      `{id:"minecraft:chest_minecart",${at},LootTable:""}`,
+      `{id:"minecraft:chest_minecart",${at},Items:[]}`,
+      `{id:"minecraft:boat",${at},Type:"oak"}`,
+      `{id:"minecraft:boat",${at}}`,
+      `{id:"minecraft:fox",${at},Type:"red"}`,
+    ]);
+    expect(report).toMatchObject({ scheduled: 9, skipped: [], fields: [] });
+    expect(warnings).toEqual([]);
+  });
+});
