@@ -1,7 +1,7 @@
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { placeDisplay, randomUuid } from "./display.ts";
-import { spawnInteraction } from "./interaction.ts";
-import { spawnMarker } from "./marker.ts";
+import { placeInteraction } from "./interaction.ts";
+import { placeMarker } from "./marker.ts";
 import { deserializeStorage, nbt } from "@je2be/core/host";
 import { world, system, type Dimension } from "@minecraft/server";
 import type { PlacedEntity } from "@je2be/core/host";
@@ -105,14 +105,16 @@ function placeEntity(entry: PlacedEntity, dimension: Dimension, attempt: (field:
       return;
     }
     if (["je2be:marker", "je2be:interaction"].includes(entry.type)) {
-      let entity = entry.uuid ? dimension.getEntities({type: entry.type}).find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
+      // As for displays above, only the saved position is searched (#836).
+      let entity = entry.uuid ? dimension.getEntities({type: entry.type, location: entry.pos, maxDistance: 1})
+        .find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
       if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
       if (!entity) {
         const encoded = entry.type === "je2be:interaction" ? entry.interactionNbt : entry.markerNbt;
         const initial = encoded ? deserializeStorage(encoded) : nbt.compound({});
         initial.value.set("Tags", nbt.list("string", entry.tags.map(nbt.string)));
         initial.value.set("Rotation", nbt.list("float", [nbt.float(entry.rot.y), nbt.float(entry.rot.x)]));
-        entity = (entry.type === "je2be:interaction" ? spawnInteraction : spawnMarker)(entry.dimension, entry.pos, initial, entry.uuid);
+        entity = (entry.type === "je2be:interaction" ? placeInteraction : placeMarker)(entry.dimension, entry.pos, initial, entry.uuid ?? randomUuid());
       }
       if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
       const name = entry.name;
