@@ -3,7 +3,7 @@ import { CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
-import { lineRejectionReasons } from "./datapacks.ts";
+import { lineRejectionReasons, macroRejectionReasons } from "./datapacks.ts";
 import { deferredMacro, deferredSuccess, delegatedResult, sharedStateReason } from "./command-chains.ts";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -15,6 +15,7 @@ const literals = (text: string, pattern: RegExp): string[] =>
 const sources: [WarningArea, string[]][] = [
   ["datapack", literals(source("./datapacks.ts"), /reason: "([^"]+)"/g)],
   ["datapack", Object.values(lineRejectionReasons)],
+  ["datapack", Object.values(macroRejectionReasons)],
   ["datapack", literals(source("../../core/src/command/macro-template.ts"), /issue\(["`]([^"`]+)["`]/g)],
   ["datapack", ["unavailable", "ambiguous", "1.20.4 → 1.20.5: 旧アイテム tag を変換できない"]],
   ["entity", literals(source("./placed-entities.ts"), /skip\("([^"]+)"\)/g)],

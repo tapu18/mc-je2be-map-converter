@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { CommandParser, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, executeTargetRejection, entitySelectorNbtRejection, itemCommandRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR } from "@je2be/core";
+import { CommandParser, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareSignPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { fixedJavaDataVersion, loadGrammarTree, loadJavaGrammars } from "./java-grammars.ts";
@@ -25,6 +25,18 @@ export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
   runtimeCommand: "runtime command unsupported",
 };
 
+/** The command a line runs after its `return run` frames. */
+function terminalCommand(ir: CommandIR): CommandIR["command"] {
+  let terminal = ir;
+  while (terminal.command?.name === "return" && terminal.command.run) terminal = terminal.command.run;
+  return terminal.command;
+}
+
+/** The same for macro lines, including terminals only the converter judges on other lines (#808). */
+export const macroRejectionReasons: Record<MacroLineRejection["kind"], string> = {
+  ...lineRejectionReasons, itemCommand: "item command unsupported", native: "native rewrite unsupported",
+};
+
 /** Preserve pack order and tag definitions, including replace and optional references. */
 export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; lecterns?: LecternStructures}) {
   const context = readJavaValidationContext(world);
@@ -44,6 +56,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   const candidates = new Map<string, Map<string, string | null>>();
   /** Block IDs named outside macro holes; their rows ship with the runtime (#692). */
   const macroBlocks = new Set<string>();
+  let defaults: ReturnType<typeof loadBlockDefaults> | undefined;
+  const runtimeDefaults = rewrite && (() => defaults ??= loadBlockDefaults(rewrite.blocksJson));
   /** Whether the top-most definition of each function converted. Java uses only that definition (#630). */
   const functionStatus = new Map<string, boolean>();
   /** Tag file of each pack, for diagnostics. */
@@ -171,14 +185,19 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             if (line.startsWith("$")) {
               const template = compileMacroTemplate(parser, line, grammar.version);
               if (template.ok) {
-                if (textCommandPlan(template.ir)?.profile.styles.has("click")) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "click event unsupported", command: line, error: "マクロ内のクリック選択肢は変換時に固定できない"});
-                const targetRejection = executeTargetRejection(template.ir);
-                if (targetRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "execute on target unsupported", command: line, error: targetRejection});
-                for (const id of customDimensions(template.ir).targets) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: lineRejectionReasons.dimension, command: line, error: `unsupported dimension: ${id}`});
-                diagnoseDimensionConditions(template.ir, name, `${key}:${index + 1}`, line);
-                const selectorRejection = entitySelectorNbtRejection(template.ir);
-                if (selectorRejection) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "entity NBT selector unsupported", command: line, error: selectorRejection});
-                for (const id of macroStaticBlocks(template.ir)) macroBlocks.add(id);
+                const site = {pack: name, path: `${key}:${index + 1}`, command: line};
+                const blocks = macroStaticBlocks(template.ir);
+                diagnoseDimensionConditions(template.ir, site.pack, site.path, line);
+                // Report only what fails for every value of the holes (#808).
+                const rejection = macroLineRejection(template.ir, functionHostProfile, rewrite
+                  ? {mappings: rewrite.mappings, blocks: runtimeBlockTable(blocks, rewrite.mappings, blocks.length ? runtimeDefaults!() : () => undefined)} : {});
+                const click = textCommandPlan(template.ir)?.profile.styles.has("click");
+                if (click) diagnostics.push({...site, reason: "click event unsupported", error: "マクロ内のクリック選択肢は変換時に固定できない"});
+                if (rejection && !(click && rejection.kind === "native")) diagnostics.push({...site, reason: macroRejectionReasons[rejection.kind], error: rejection.error});
+                else if (!rejection) for (const error of macroLineWarnings(template.ir)) {
+                  diagnostics.push({...site, reason: terminalCommand(template.ir)?.name === "summon" ? "summon NBT approximated" : "score display approximated", error});
+                }
+                for (const id of blocks) macroBlocks.add(id);
                 lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: template.ir }));
               } else {
                 diagnostics.push({ pack: name, path: `${key}:${index + 1}`, reason: template.reason, start: indent + template.start, end: indent + template.end, command: line });
@@ -306,7 +325,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     packs,
     ...(entityTypeTags && {registryTags: {entity_type: entityTypeTags}}),
     nativeCommands: [...nativeCommands].filter((entry): entry is [string, string] => entry[1] !== null),
-    ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks, rewrite.mappings, loadBlockDefaults(rewrite.blocksJson)) } : {}),
+    ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks, rewrite.mappings, runtimeDefaults!()) } : {}),
     report: { functions: packs.reduce((n, p) => n + Object.keys(p.functions).length, 0), omitted: [...omitted].sort(), nativeLines, diagnostics },
   };
 }

@@ -30,7 +30,9 @@
 | `function … with entity` | [読み取れる NBT](entities.md#data-と-nbt-の条件)のパスだけ | `DP_ENTITY_NBT` |
 | `function … with block` | 動かない | — |
 
-マクロ行の中の受け付けないコマンドには、警告が出ないものがある（[#808](https://github.com/tapu18/mc-je2be-map-converter/issues/808)）。照合した範囲は[マクロの実測](../findings/33-マクロを使う仕掛けのランタイム照合-374/01-マクロを使う仕掛けのランタイム照合-374.md)、配布マップでの書き方の調査は[型紙化の調査](../research/macro-template-coverage.md)にある。
+マクロ行の中の受け付けないコマンド・`execute`・エンティティ NBT は、穴の値によらず確実に失敗するものだけを、通常の行と同じコードで警告する。値によっては動く行（例：`$data modify entity @s $(path) set value 1`）には警告が出ず、BE で失敗したときにコンテンツログへ出る。
+
+照合した範囲は[マクロの実測](../findings/33-マクロを使う仕掛けのランタイム照合-374/01-マクロを使う仕掛けのランタイム照合-374.md)、配布マップでの書き方の調査は[型紙化の調査](../research/macro-template-coverage.md)にある。
 
 ## 進捗
 
