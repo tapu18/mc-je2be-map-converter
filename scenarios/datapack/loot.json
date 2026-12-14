@@ -1,0 +1,1111 @@
+{
+  "description": "loot give / insert / spawn / replace の出力先と戻り値、ルートテーブルの項目・修飾子・条件を Java と照合する。乱数は範囲だけを比べる（#894）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add ok dummy",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add n dummy",
+    "setblock 10 -59 8 chest",
+    "setblock 11 -59 8 stone"
+  ],
+  "datapack": {
+    "lootTables": {
+      "probe:five": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone"
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:dirt"
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:sand"
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:gravel"
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:clay_ball"
+              }
+            ]
+          }
+        ]
+      },
+      "probe:holes": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone"
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:dirt",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 0
+                }
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:sand"
+              }
+            ]
+          }
+        ]
+      },
+      "probe:many": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 150
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "probe:swords": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:iron_sword",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "probe:helmet": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:iron_helmet"
+              }
+            ]
+          }
+        ]
+      },
+      "probe:empty": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:empty"
+              }
+            ]
+          }
+        ]
+      },
+      "probe:count": {
+        "modifier": {
+          "type": "minecraft:set_count",
+          "count": 1,
+          "add": true
+        },
+        "pools": [
+          {
+            "rolls": 1,
+            "modifier": {
+              "type": "minecraft:set_count",
+              "count": 10
+            },
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_count",
+                    "count": 2
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:dirt",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 3.5
+                }
+              }
+            ]
+          },
+          {
+            "rolls": 2.5,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:sand"
+              }
+            ]
+          }
+        ]
+      },
+      "probe:nested": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:loot_table",
+                "value": "probe:count",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 5,
+                  "add": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "probe:inline": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:loot_table",
+                "value": {
+                  "pools": [
+                    {
+                      "rolls": 1,
+                      "entries": [
+                        {
+                          "type": "minecraft:item",
+                          "name": "minecraft:apple"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "probe:alternatives": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:alternatives",
+                "children": [
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:stone",
+                    "condition": {
+                      "type": "minecraft:random_chance",
+                      "chance": 0
+                    }
+                  },
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:dirt"
+                  },
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:sand",
+                    "condition": {
+                      "type": "minecraft:random_chance",
+                      "chance": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "probe:alternatives_group": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:alternatives",
+                "children": [
+                  {
+                    "type": "minecraft:group",
+                    "children": [
+                      {
+                        "type": "minecraft:item",
+                        "name": "minecraft:stone",
+                        "condition": {
+                          "type": "minecraft:random_chance",
+                          "chance": 0
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:dirt"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "probe:sequence": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:sequence",
+                "children": [
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:stone"
+                  },
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:dirt",
+                    "condition": {
+                      "type": "minecraft:random_chance",
+                      "chance": 0
+                    }
+                  },
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:sand"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "probe:group": {
+        "pools": [
+          {
+            "rolls": 300,
+            "entries": [
+              {
+                "type": "minecraft:group",
+                "children": [
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:stone"
+                  },
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:dirt",
+                    "condition": {
+                      "type": "minecraft:random_chance",
+                      "chance": 0
+                    }
+                  },
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:sand",
+                    "weight": 3
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "probe:weight": {
+        "pools": [
+          {
+            "rolls": 40,
+            "bonus_rolls": 3,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone",
+                "weight": 0
+              },
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:dirt",
+                "quality": 5
+              },
+              {
+                "type": "minecraft:empty",
+                "weight": 0
+              }
+            ]
+          }
+        ]
+      },
+      "probe:random": {
+        "pools": [
+          {
+            "rolls": {
+              "type": "minecraft:uniform",
+              "min": 2,
+              "max": 4
+            },
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": {
+                    "type": "minecraft:uniform",
+                    "min": 3,
+                    "max": 5
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "rolls": {
+              "type": "minecraft:binomial",
+              "n": 6,
+              "p": 1
+            },
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:dirt"
+              }
+            ]
+          }
+        ]
+      },
+      "probe:conditions": {
+        "pools": [
+          {
+            "rolls": 1,
+            "condition": {
+              "type": "minecraft:killed_by_player"
+            },
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone"
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "condition": {
+              "type": "minecraft:survives_explosion"
+            },
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:dirt",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 9,
+                  "condition": {
+                    "type": "minecraft:random_chance",
+                    "chance": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:sand",
+                "condition": {
+                  "type": "minecraft:inverted",
+                  "term": {
+                    "type": "minecraft:match_tool",
+                    "predicate": {
+                      "items": "minecraft:stick"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:gravel",
+                "condition": {
+                  "type": "minecraft:entity_properties",
+                  "entity": "this",
+                  "predicate": {
+                    "minecraft:entity_type": "minecraft:player"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "probe:data": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:iron_sword",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_components",
+                    "components": {
+                      "minecraft:custom_data": {
+                        "a": 1,
+                        "k": {
+                          "x": 1
+                        }
+                      },
+                      "minecraft:damage": 7,
+                      "minecraft:custom_model_data": {
+                        "strings": [
+                          "m"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "minecraft:set_custom_data",
+                    "tag": {
+                      "b": 300,
+                      "c": 70000,
+                      "f": 1.5,
+                      "t": true,
+                      "s": "x",
+                      "l": [
+                        1,
+                        2
+                      ],
+                      "k": {
+                        "y": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "minecraft:set_name",
+                    "name": {
+                      "text": "Key",
+                      "color": "yellow"
+                    }
+                  },
+                  {
+                    "type": "minecraft:set_lore",
+                    "mode": "append",
+                    "lore": [
+                      "L"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "probe:data_string": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:iron_sword",
+                "modifier": {
+                  "type": "minecraft:set_custom_data",
+                  "tag": "{a:1,b:2b}"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "probe:named": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:paper",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_count",
+                    "count": 3
+                  },
+                  {
+                    "type": "minecraft:set_name",
+                    "name": {
+                      "text": "Memo",
+                      "color": "yellow",
+                      "italic": false
+                    }
+                  },
+                  {
+                    "type": "minecraft:set_lore",
+                    "mode": "replace_all",
+                    "lore": [
+                      "one",
+                      {
+                        "text": "two",
+                        "color": "gray"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "probe:conditional_table": {
+        "pools": [
+          {
+            "rolls": 1,
+            "condition": {
+              "type": "minecraft:location_check",
+              "predicate": {
+                "position": {
+                  "x": {
+                    "min": 19,
+                    "max": 21
+                  }
+                }
+              }
+            },
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone"
+              }
+            ]
+          }
+        ]
+      },
+      "probe:hands": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:iron_sword"
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:shield"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "functions": {
+      "probe:clear": [
+        "item replace block 10 -59 8 container.0 with air",
+        "item replace block 10 -59 8 container.1 with air",
+        "item replace block 10 -59 8 container.2 with air",
+        "item replace block 10 -59 8 container.3 with air",
+        "item replace block 10 -59 8 container.4 with air",
+        "item replace block 10 -59 8 container.5 with air",
+        "item replace block 10 -59 8 container.6 with air",
+        "item replace block 10 -59 8 container.7 with air",
+        "item replace block 10 -59 8 container.8 with air",
+        "item replace block 10 -59 8 container.9 with air",
+        "item replace block 10 -59 8 container.10 with air",
+        "item replace block 10 -59 8 container.11 with air",
+        "item replace block 10 -59 8 container.12 with air",
+        "item replace block 10 -59 8 container.13 with air",
+        "item replace block 10 -59 8 container.14 with air",
+        "item replace block 10 -59 8 container.15 with air",
+        "item replace block 10 -59 8 container.16 with air",
+        "item replace block 10 -59 8 container.17 with air",
+        "item replace block 10 -59 8 container.18 with air",
+        "item replace block 10 -59 8 container.19 with air",
+        "item replace block 10 -59 8 container.20 with air",
+        "item replace block 10 -59 8 container.21 with air",
+        "item replace block 10 -59 8 container.22 with air",
+        "item replace block 10 -59 8 container.23 with air",
+        "item replace block 10 -59 8 container.24 with air",
+        "item replace block 10 -59 8 container.25 with air",
+        "item replace block 10 -59 8 container.26 with air"
+      ],
+      "probe:fill": [
+        "item replace block 10 -59 8 container.0 with diamond 64",
+        "item replace block 10 -59 8 container.1 with diamond 64",
+        "item replace block 10 -59 8 container.2 with diamond 64",
+        "item replace block 10 -59 8 container.3 with diamond 64",
+        "item replace block 10 -59 8 container.4 with diamond 64",
+        "item replace block 10 -59 8 container.5 with diamond 64",
+        "item replace block 10 -59 8 container.6 with diamond 64",
+        "item replace block 10 -59 8 container.7 with diamond 64",
+        "item replace block 10 -59 8 container.8 with diamond 64",
+        "item replace block 10 -59 8 container.9 with diamond 64",
+        "item replace block 10 -59 8 container.10 with diamond 64",
+        "item replace block 10 -59 8 container.11 with diamond 64",
+        "item replace block 10 -59 8 container.12 with diamond 64",
+        "item replace block 10 -59 8 container.13 with diamond 64",
+        "item replace block 10 -59 8 container.14 with diamond 64",
+        "item replace block 10 -59 8 container.15 with diamond 64",
+        "item replace block 10 -59 8 container.16 with diamond 64",
+        "item replace block 10 -59 8 container.17 with diamond 64",
+        "item replace block 10 -59 8 container.18 with diamond 64",
+        "item replace block 10 -59 8 container.19 with diamond 64",
+        "item replace block 10 -59 8 container.20 with diamond 64",
+        "item replace block 10 -59 8 container.21 with diamond 64",
+        "item replace block 10 -59 8 container.22 with diamond 64",
+        "item replace block 10 -59 8 container.23 with diamond 64",
+        "item replace block 10 -59 8 container.24 with diamond 64",
+        "item replace block 10 -59 8 container.25 with diamond 64",
+        "item replace block 10 -59 8 container.26 with diamond 64"
+      ],
+      "probe:fill_player": [
+        "item replace entity Probe container.0 with diamond 64",
+        "item replace entity Probe container.1 with diamond 64",
+        "item replace entity Probe container.2 with diamond 64",
+        "item replace entity Probe container.3 with diamond 64",
+        "item replace entity Probe container.4 with diamond 64",
+        "item replace entity Probe container.5 with diamond 64",
+        "item replace entity Probe container.6 with diamond 64",
+        "item replace entity Probe container.7 with diamond 64",
+        "item replace entity Probe container.8 with diamond 64",
+        "item replace entity Probe container.9 with diamond 64",
+        "item replace entity Probe container.10 with diamond 64",
+        "item replace entity Probe container.11 with diamond 64",
+        "item replace entity Probe container.12 with diamond 64",
+        "item replace entity Probe container.13 with diamond 64",
+        "item replace entity Probe container.14 with diamond 64",
+        "item replace entity Probe container.15 with diamond 64",
+        "item replace entity Probe container.16 with diamond 64",
+        "item replace entity Probe container.17 with diamond 64",
+        "item replace entity Probe container.18 with diamond 64",
+        "item replace entity Probe container.19 with diamond 64",
+        "item replace entity Probe container.20 with diamond 64",
+        "item replace entity Probe container.21 with diamond 64",
+        "item replace entity Probe container.22 with diamond 64",
+        "item replace entity Probe container.23 with diamond 64",
+        "item replace entity Probe container.24 with diamond 64",
+        "item replace entity Probe container.25 with diamond 64",
+        "item replace entity Probe container.26 with diamond 64",
+        "item replace entity Probe container.27 with diamond 64",
+        "item replace entity Probe container.28 with diamond 64",
+        "item replace entity Probe container.29 with diamond 64",
+        "item replace entity Probe container.30 with diamond 64",
+        "item replace entity Probe container.31 with diamond 64",
+        "item replace entity Probe container.32 with diamond 64",
+        "item replace entity Probe container.33 with diamond 64",
+        "item replace entity Probe container.34 with diamond 64",
+        "item replace entity Probe container.35 with diamond 64"
+      ],
+      "probe:insert": [
+        "function probe:clear",
+        "scoreboard players set five ok -1",
+        "scoreboard players set five r -1",
+        "execute store success score five ok store result score five r run loot insert 10 -59 8 loot probe:five",
+        "execute store result score five.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score five.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score five.clay_ball n if items block 10 -59 8 container.* clay_ball",
+        "function probe:clear",
+        "scoreboard players set holes ok -1",
+        "scoreboard players set holes r -1",
+        "execute store success score holes ok store result score holes r run loot insert 10 -59 8 loot probe:holes",
+        "execute store result score holes.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score holes.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score holes.sand n if items block 10 -59 8 container.* sand",
+        "function probe:clear",
+        "scoreboard players set many ok -1",
+        "scoreboard players set many r -1",
+        "execute store success score many ok store result score many r run loot insert 10 -59 8 loot probe:many",
+        "execute store result score many.stone n if items block 10 -59 8 container.* stone",
+        "function probe:clear",
+        "scoreboard players set swords ok -1",
+        "scoreboard players set swords r -1",
+        "execute store success score swords ok store result score swords r run loot insert 10 -59 8 loot probe:swords",
+        "execute store result score swords.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "function probe:clear",
+        "scoreboard players set empty ok -1",
+        "scoreboard players set empty r -1",
+        "execute store success score empty ok store result score empty r run loot insert 10 -59 8 loot probe:empty",
+        "execute store result score empty.all n if items block 10 -59 8 container.* *",
+        "function probe:clear",
+        "scoreboard players set count ok -1",
+        "scoreboard players set count r -1",
+        "execute store success score count ok store result score count r run loot insert 10 -59 8 loot probe:count",
+        "execute store result score count.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score count.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score count.sand n if items block 10 -59 8 container.* sand",
+        "function probe:clear",
+        "scoreboard players set nested ok -1",
+        "scoreboard players set nested r -1",
+        "execute store success score nested ok store result score nested r run loot insert 10 -59 8 loot probe:nested",
+        "execute store result score nested.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score nested.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score nested.sand n if items block 10 -59 8 container.* sand",
+        "function probe:clear",
+        "scoreboard players set inline ok -1",
+        "scoreboard players set inline r -1",
+        "execute store success score inline ok store result score inline r run loot insert 10 -59 8 loot probe:inline",
+        "execute store result score inline.apple n if items block 10 -59 8 container.* apple",
+        "function probe:clear",
+        "scoreboard players set alternatives ok -1",
+        "scoreboard players set alternatives r -1",
+        "execute store success score alternatives ok store result score alternatives r run loot insert 10 -59 8 loot probe:alternatives",
+        "execute store result score alternatives.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score alternatives.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score alternatives.sand n if items block 10 -59 8 container.* sand",
+        "function probe:clear",
+        "scoreboard players set alternatives_group ok -1",
+        "scoreboard players set alternatives_group r -1",
+        "execute store success score alternatives_group ok store result score alternatives_group r run loot insert 10 -59 8 loot probe:alternatives_group",
+        "execute store result score alternatives_group.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score alternatives_group.dirt n if items block 10 -59 8 container.* dirt",
+        "function probe:clear",
+        "scoreboard players set sequence ok -1",
+        "scoreboard players set sequence r -1",
+        "execute store success score sequence ok store result score sequence r run loot insert 10 -59 8 loot probe:sequence",
+        "execute store result score sequence.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score sequence.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score sequence.sand n if items block 10 -59 8 container.* sand",
+        "function probe:clear",
+        "scoreboard players set group ok -1",
+        "scoreboard players set group r -1",
+        "execute store success score group ok store result score group r run loot insert 10 -59 8 loot probe:group",
+        "execute store result score group.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score group.all n if items block 10 -59 8 container.* *",
+        "function probe:clear",
+        "scoreboard players set weight ok -1",
+        "scoreboard players set weight r -1",
+        "execute store success score weight ok store result score weight r run loot insert 10 -59 8 loot probe:weight",
+        "execute store result score weight.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score weight.dirt n if items block 10 -59 8 container.* dirt",
+        "function probe:clear",
+        "scoreboard players set conditions ok -1",
+        "scoreboard players set conditions r -1",
+        "execute store success score conditions ok store result score conditions r run loot insert 10 -59 8 loot probe:conditions",
+        "execute store result score conditions.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score conditions.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score conditions.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score conditions.gravel n if items block 10 -59 8 container.* gravel",
+        "function probe:clear",
+        "scoreboard players set conditions_player ok -1",
+        "scoreboard players set conditions_player r -1",
+        "execute store success score conditions_player ok store result score conditions_player r run execute as Probe run loot insert 10 -59 8 loot probe:conditions",
+        "execute store result score conditions_player.gravel n if items block 10 -59 8 container.* gravel"
+      ],
+      "probe:merge": [
+        "function probe:fill",
+        "scoreboard players set full ok -1",
+        "scoreboard players set full r -1",
+        "execute store success score full ok store result score full r run loot insert 10 -59 8 loot probe:five",
+        "item replace block 10 -59 8 container.2 with stone 60",
+        "item replace block 10 -59 8 container.5 with air",
+        "scoreboard players set partial ok -1",
+        "scoreboard players set partial r -1",
+        "execute store success score partial ok store result score partial r run loot insert 10 -59 8 loot probe:many",
+        "execute store result score slot2.stone n if items block 10 -59 8 container.2 stone",
+        "execute store result score slot5.stone n if items block 10 -59 8 container.5 stone",
+        "execute store result score partial.stone n if items block 10 -59 8 container.* stone",
+        "function probe:clear",
+        "item replace block 10 -59 8 container.3 with stone 60",
+        "scoreboard players set first_empty ok -1",
+        "scoreboard players set first_empty r -1",
+        "execute store success score first_empty ok store result score first_empty r run loot insert 10 -59 8 loot probe:count",
+        "execute store result score slot0.stone n if items block 10 -59 8 container.0 stone",
+        "execute store result score slot3.stone n if items block 10 -59 8 container.3 stone",
+        "scoreboard players set no_container ok -1",
+        "scoreboard players set no_container r -1",
+        "execute store success score no_container ok store result score no_container r run loot insert 11 -59 8 loot probe:five"
+      ],
+      "probe:random": [
+        "function probe:clear",
+        "loot insert 10 -59 8 loot probe:random",
+        "execute store result score random.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score amount n if items block 10 -59 8 container.* stone",
+        "execute if score amount n matches 6..20 run scoreboard players set in_range r 1",
+        "function probe:clear",
+        "loot insert 10 -59 8 loot probe:group",
+        "execute store result score share n if items block 10 -59 8 container.* stone",
+        "execute if score share n matches 30..130 run scoreboard players set share r 1",
+        "scoreboard players reset amount n",
+        "scoreboard players reset share n"
+      ],
+      "probe:replace_block": [
+        "function probe:fill",
+        "scoreboard players set rb ok -1",
+        "scoreboard players set rb r -1",
+        "execute store success score rb ok store result score rb r run loot replace block 10 -59 8 container.3 loot probe:five",
+        "execute store result score rb.diamond n if items block 10 -59 8 container.* diamond",
+        "execute store result score rb3.stone n if items block 10 -59 8 container.3 stone",
+        "execute store result score rb7.clay_ball n if items block 10 -59 8 container.7 clay_ball",
+        "function probe:fill",
+        "scoreboard players set rb_less ok -1",
+        "scoreboard players set rb_less r -1",
+        "execute store success score rb_less ok store result score rb_less r run loot replace block 10 -59 8 container.3 2 loot probe:five",
+        "execute store result score rb_less.diamond n if items block 10 -59 8 container.* diamond",
+        "execute store result score rb_less.sand n if items block 10 -59 8 container.* sand",
+        "function probe:fill",
+        "scoreboard players set rb_more ok -1",
+        "scoreboard players set rb_more r -1",
+        "execute store success score rb_more ok store result score rb_more r run loot replace block 10 -59 8 container.20 4 loot probe:helmet",
+        "execute store result score rb_more.diamond n if items block 10 -59 8 container.* diamond",
+        "execute store result score rb_more.iron_helmet n if items block 10 -59 8 container.* iron_helmet",
+        "function probe:fill",
+        "scoreboard players set rb_holes ok -1",
+        "scoreboard players set rb_holes r -1",
+        "execute store success score rb_holes ok store result score rb_holes r run loot replace block 10 -59 8 container.0 loot probe:holes",
+        "execute store result score rb_holes.diamond n if items block 10 -59 8 container.* diamond",
+        "execute store result score rb_holes.sand n if items block 10 -59 8 container.* sand",
+        "function probe:fill",
+        "scoreboard players set rb_zero ok -1",
+        "scoreboard players set rb_zero r -1",
+        "execute store success score rb_zero ok store result score rb_zero r run loot replace block 10 -59 8 container.0 0 loot probe:five",
+        "scoreboard players set rb_empty ok -1",
+        "scoreboard players set rb_empty r -1",
+        "execute store success score rb_empty ok store result score rb_empty r run loot replace block 10 -59 8 container.0 loot probe:empty",
+        "execute store result score rb_zero.diamond n if items block 10 -59 8 container.* diamond",
+        "scoreboard players set rb_slot ok -1",
+        "scoreboard players set rb_slot r -1",
+        "execute store success score rb_slot ok store result score rb_slot r run loot replace block 10 -59 8 container.30 loot probe:five",
+        "scoreboard players set rb_none ok -1",
+        "scoreboard players set rb_none r -1",
+        "execute store success score rb_none ok store result score rb_none r run loot replace block 11 -59 8 container.0 loot probe:five"
+      ],
+      "probe:give": [
+        "gamemode survival Probe",
+        "clear Probe",
+        "scoreboard players set give ok -1",
+        "scoreboard players set give r -1",
+        "execute store success score give ok store result score give r run loot give Probe loot probe:five",
+        "execute store result score give.stone n if items entity Probe container.* stone",
+        "execute store result score give.clay_ball n if items entity Probe container.* clay_ball",
+        "clear Probe",
+        "scoreboard players set give_many ok -1",
+        "scoreboard players set give_many r -1",
+        "execute store success score give_many ok store result score give_many r run loot give Probe loot probe:many",
+        "execute store result score give_many.stone n if items entity Probe container.* stone",
+        "clear Probe",
+        "scoreboard players set give_holes ok -1",
+        "scoreboard players set give_holes r -1",
+        "execute store success score give_holes ok store result score give_holes r run loot give Probe loot probe:holes",
+        "clear Probe",
+        "function probe:fill_player",
+        "scoreboard players set give_full ok -1",
+        "scoreboard players set give_full r -1",
+        "execute store success score give_full ok store result score give_full r run loot give Probe loot probe:five",
+        "item replace entity Probe hotbar.4 with stone 60",
+        "scoreboard players set give_part ok -1",
+        "scoreboard players set give_part r -1",
+        "execute store success score give_part ok store result score give_part r run loot give Probe loot probe:many",
+        "execute store result score give_part.stone n if items entity Probe container.* stone",
+        "execute store result score dropped n if entity @e[type=item]",
+        "gamemode creative Probe",
+        "function probe:fill_player",
+        "scoreboard players set give_creative r -1",
+        "execute store result score give_creative r run loot give Probe loot probe:five",
+        "gamemode survival Probe",
+        "scoreboard players set give_nobody ok -1",
+        "scoreboard players set give_nobody r -1",
+        "execute store success score give_nobody ok store result score give_nobody r run loot give @a[tag=nobody] loot probe:five",
+        "clear Probe"
+      ],
+      "probe:replace_entity": [
+        "scoreboard players set hotbar ok -1",
+        "scoreboard players set hotbar r -1",
+        "execute store success score hotbar ok store result score hotbar r run loot replace entity Probe hotbar.7 loot probe:five",
+        "execute store result score hotbar7.stone n if items entity Probe hotbar.7 stone",
+        "execute store result score inventory2.clay_ball n if items entity Probe inventory.2 clay_ball",
+        "clear Probe",
+        "scoreboard players set last ok -1",
+        "scoreboard players set last r -1",
+        "execute store success score last ok store result score last r run loot replace entity Probe inventory.25 loot probe:five",
+        "execute store result score last.dirt n if items entity Probe inventory.26 dirt",
+        "clear Probe",
+        "scoreboard players set hands ok -1",
+        "scoreboard players set hands r -1",
+        "execute store success score hands ok store result score hands r run loot replace entity Probe weapon.mainhand loot probe:hands",
+        "execute store result score offhand.shield n if items entity Probe weapon.offhand shield",
+        "execute store result score mainhand.iron_sword n if items entity Probe weapon.mainhand iron_sword",
+        "clear Probe",
+        "scoreboard players set head ok -1",
+        "scoreboard players set head r -1",
+        "execute store success score head ok store result score head r run loot replace entity Probe armor.head loot probe:helmet",
+        "execute store result score head.iron_helmet n if items entity Probe armor.head iron_helmet",
+        "scoreboard players set nobody ok -1",
+        "scoreboard players set nobody r -1",
+        "execute store success score nobody ok store result score nobody r run loot replace entity @e[tag=nobody] armor.head loot probe:helmet",
+        "clear Probe"
+      ],
+      "probe:components": [
+        "loot replace entity Probe hotbar.0 loot probe:data",
+        "execute store success score merged r if items entity Probe hotbar.0 iron_sword[custom_data={a:1b,k:{x:1b,y:2b},b:300s,c:70000,f:1.5f,t:1b,s:\"x\",l:[1b,2b]}]",
+        "execute store success score partial_data r if items entity Probe hotbar.0 iron_sword[custom_data~{b:300s}]",
+        "execute store success score wrong_type r if items entity Probe hotbar.0 iron_sword[custom_data~{b:300}]",
+        "execute store success score model r if items entity Probe hotbar.0 *[custom_model_data={strings:[\"m\"]}]",
+        "execute store success score damage r if entity @a[nbt={Inventory:[{id:\"minecraft:iron_sword\",components:{\"minecraft:damage\":7}}]}]",
+        "loot replace entity Probe hotbar.0 loot probe:data_string",
+        "execute store success score data_string r if items entity Probe hotbar.0 iron_sword[custom_data={a:1,b:2b}]",
+        "loot replace entity Probe hotbar.0 loot probe:named",
+        "execute store result score named n if items entity Probe hotbar.0 paper",
+        "clear Probe"
+      ],
+      "probe:spawn": [
+        "kill @e[type=item]",
+        "scoreboard players set spawn ok -1",
+        "scoreboard players set spawn r -1",
+        "execute store success score spawn ok store result score spawn r run loot spawn 20 -59 20 loot probe:five",
+        "execute positioned 20 -59 20 store result score spawned n if entity @e[type=item,distance=..3]",
+        "kill @e[type=item]",
+        "scoreboard players set spawn_holes ok -1",
+        "scoreboard players set spawn_holes r -1",
+        "execute store success score spawn_holes ok store result score spawn_holes r run loot spawn ~ ~ ~ loot probe:holes",
+        "kill @e[type=item]",
+        "scoreboard players set spawn_many ok -1",
+        "scoreboard players set spawn_many r -1",
+        "execute store success score spawn_many ok store result score spawn_many r run execute positioned 20.5 -58.5 20.5 run loot spawn ~ ~ ~ loot probe:many",
+        "execute store result score spawned_many n if entity @e[type=item]",
+        "kill @e[type=item]",
+        "function probe:clear",
+        "scoreboard players set here ok -1",
+        "scoreboard players set here r -1",
+        "execute store success score here ok store result score here r run execute positioned 20 -59 20 run loot insert 10 -59 8 loot probe:conditional_table",
+        "scoreboard players set away ok -1",
+        "scoreboard players set away r -1",
+        "execute store success score away ok store result score away r run execute positioned 25 -59 20 run loot insert 10 -59 8 loot probe:conditional_table"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:insert"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:merge"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:random"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:replace_block"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:give"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:replace_entity"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:components"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:spawn"
+    },
+    {
+      "ticks": 1
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok",
+      "r",
+      "n"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.ok",
+    "scores.r",
+    "scores.n"
+  ]
+}

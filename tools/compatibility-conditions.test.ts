@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
-import { predicateProblems, readPredicate, runtimeConditions, runtimeTriggers } from "@je2be/core";
+import { predicateProblems, readPredicate, runtimeConditions, runtimeLootEntries, runtimeLootFunctions, runtimeTriggers } from "@je2be/core";
 import { expect, it } from "vitest";
-import { conditionsIn, conditionVerdicts, triggerVerdicts } from "./compatibility-conditions.ts";
+import { conditionsIn, conditionVerdicts, lootVerdicts, triggerVerdicts } from "./compatibility-conditions.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -24,4 +24,11 @@ it("keeps conditions outside the list unsupported", () => {
   for (const name of ["match_tool", "weather_check", "time_check", "killed_by_player"]) {
     expect(predicateProblems(readPredicate({ condition: `minecraft:${name}` }))).toEqual([`unsupported condition minecraft:${name}`]);
   }
+});
+
+it("gives every loot entry and function the runtime evaluates a verdict from the loot scenario (#894)", () => {
+  const {entries, functions} = lootVerdicts(root, "26.3", "1.26.70.3");
+  expect([...entries.keys()]).toEqual(runtimeLootEntries.map(name => `minecraft:${name}`));
+  // set_nbt is gone from the fixed version's registry.
+  expect([...functions.keys()]).toEqual(runtimeLootFunctions.filter(name => name !== "set_nbt").map(name => `minecraft:${name}`));
 });

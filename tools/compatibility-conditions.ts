@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { runtimeConditions, runtimeTriggers } from "@je2be/core";
+import { runtimeConditions, runtimeLootEntries, runtimeLootFunctions, runtimeTriggers } from "@je2be/core";
 import type { Verdict } from "./compatibility-inventory.ts";
 
 // Ledger verdicts of the loot conditions and advancement triggers the runtime evaluates (#582). The keys follow core's own
@@ -8,7 +8,6 @@ import type { Verdict } from "./compatibility-inventory.ts";
 type Condition = typeof runtimeConditions[number];
 type Trigger = typeof runtimeTriggers[number] | "impossible";
 
-const lootTables = "loot tables do not evaluate conditions yet (#894)";
 const terms = "only as far as the nested terms are supported";
 const conditionLoss: Record<Condition, string[]> = {
   all_of: [terms], any_of: [terms], inverted: [terms], reference: [terms],
@@ -93,7 +92,7 @@ export function conditionVerdicts(root: string, java: string): Map<string, Verdi
     const id = `minecraft:${name}`, files = sources.get(id);
     if (!files) throw new Error(`No runtime scenario covers loot condition ${id}`);
     return [id, {
-      method: "runtime", implementation: "partial", loss: [...conditionLoss[name], lootTables], issue: name === "entity_scores" ? 582 : 414,
+      method: "runtime", implementation: "partial", loss: conditionLoss[name], issue: name === "entity_scores" ? 582 : 414,
       evidence: { confidence: "measured", source: [...files, conditionTest].join("; "),
         scope: `Java ${java}: predicate files referenced by execute if/unless predicate and predicate= match Java's recorded results; values outside the scenarios unverified` },
     }];
@@ -123,4 +122,40 @@ export function triggerVerdicts(root: string, java: string, bedrock: string): Ma
         scope: `Java ${java} / BDS ${bedrock}: ` + (name === "impossible" ? "never granted naturally; manual grant and revoke match Java" : "criteria and reward functions match Java's recorded results; inputs outside the test unverified") },
     }];
   }));
+}
+
+type LootEntryName = typeof runtimeLootEntries[number];
+type LootFunctionName = typeof runtimeLootFunctions[number];
+const itemValues = "values Bedrock items cannot hold are left out with a warning, as for give";
+const entryLoss: Record<LootEntryName, string[]> = {
+  item: ["items without one Bedrock item fail the command"], empty: [], group: [], alternatives: [], sequence: [],
+  loot_table: ["vanilla tables are not shipped; naming one fails the command"],
+};
+const functionLoss: Record<LootFunctionName, string[]> = {
+  set_count: ["number providers other than constant, uniform and binomial"],
+  set_components: [itemValues, "removing components the item has by default"],
+  set_custom_data: ["stackable items cannot hold custom data yet and fail the command (#980)"],
+  set_name: [itemValues], set_lore: [itemValues],
+  set_nbt: ["only CustomModelData and keys outside vanilla's own; the other vanilla keys are left out with a warning"],
+};
+const lootSource = "only the loot source of /loot; blocks, mobs, fishing and chests keep Bedrock's own tables";
+const lootScenario = "scenarios/datapack/loot.json", lootTest = "packages/bridge/src/scenario/scenarios.servers.test.ts";
+
+/** Ledger verdicts of the loot entries and functions `loot … loot` evaluates (#894). */
+export function lootVerdicts(root: string, java: string, bedrock: string): {entries: Map<string, Verdict>; functions: Map<string, Verdict>} {
+  const scenario = text(root, lootScenario);
+  text(root, lootTest);
+  const verdict = (name: string, loss: string[]): [string, Verdict] => {
+    // set_nbt left the game with 1.20.5, so the scenario, recorded on the fixed version, cannot hold it.
+    if (name !== "set_nbt" && !scenario.includes(`"minecraft:${name}"`)) throw new Error(`${lootScenario} does not use ${name}`);
+    return [`minecraft:${name}`, {
+      method: "runtime", implementation: "partial", loss: [...loss, lootSource], issue: 894,
+      evidence: { confidence: "measured", source: `${lootScenario}; ${lootTest}`,
+        scope: `Java ${java} / BDS ${bedrock}: loot give, insert, spawn and replace match Java's recorded results; values outside the scenario unverified` },
+    }];
+  };
+  return {
+    entries: new Map(runtimeLootEntries.map(name => verdict(name, entryLoss[name]))),
+    functions: new Map(runtimeLootFunctions.filter(name => name !== "set_nbt").map(name => verdict(name, functionLoss[name]))),
+  };
 }

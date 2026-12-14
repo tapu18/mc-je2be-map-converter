@@ -73,6 +73,9 @@
 | --- | --- | --- |
 | `DP_SCORE_DISPLAY` | スコアの別名は表示に反映せず、元の保持者名と数値を使う | 対処は未定（変換器の対応を待つ） |
 | `DP_PREDICATE_UNSUPPORTED` | predicate に評価できない条件がある | JSON レポートの理由を確認し、対応する条件へ変更する |
+| `DP_LOOT_TABLE` | ルートテーブルに再現できない部分がある。未対応の修飾子は適用せずにアイテムを渡し、未対応の項目・条件・抽選回数・参照に当たった loot コマンドは失敗する | JSON レポートの error で該当する項目を確認し、Java 側で対応する修飾子（set_count・set_components・set_name・set_lore・set_custom_data）だけの定義に変える |
+| `DP_LOOT_COMMAND` | 関数の loot コマンドを再現できない。この行は実行時に失敗する | Java 側で、データパックのルートテーブルを使う loot … loot <テーブル> の形に変えるか、give・item replace・summon item に置き換える |
+| `DP_LOOT_OVERRIDE` | バニラのルートテーブルの置き換えは loot コマンドからだけ使う。BE のブロックの破壊・モブ・釣り・容器の中身は変わらない | Java 側で、中身を変えたい容器には、あらかじめアイテムを入れておく |
 | `DP_BUILTIN_PACK` | Java 組み込みのデータパック（実験的機能など）は同梱しない | 対処は未定（変換器の対応を待つ） |
 | `DP_OVERLAY` | pack.mcmeta のオーバーレイを選べず、オーバーレイの中身を使っていない | Java 側で overlays の directory と formats を確かめる |
 | `DP_PACK_FORMAT` | pack.mcmeta の pack_format を読み取れず、パックの関数・タグ・進捗・predicate を読んでいない | Java 側で pack.mcmeta の pack_format（または min_format・max_format）を確かめる |

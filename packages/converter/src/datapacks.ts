@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareItemBlocks, losesItemEffect, itemCommandWarnings, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR, type BlockDefaults } from "@je2be/core";
+import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, lootCommandRejection, lootCommandTable, missingLootTable, readLootTable, type LootTable, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareItemBlocks, losesItemEffect, itemCommandWarnings, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR, type BlockDefaults } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
@@ -36,7 +36,7 @@ function terminalCommand(ir: CommandIR): CommandIR["command"] {
 
 /** The same for macro lines, including terminals only the converter judges on other lines (#808). */
 export const macroRejectionReasons: Record<MacroLineRejection["kind"], string> = {
-  ...lineRejectionReasons, itemCommand: "item command unsupported", native: "native rewrite unsupported",
+  ...lineRejectionReasons, itemCommand: "item command unsupported", lootCommand: "loot command unsupported", native: "native rewrite unsupported",
 };
 
 /** The report reason for a difference that the runtime's assessment of a supported line returns. */
@@ -55,13 +55,15 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   const explicitVersion = explicitCommands ? overriddenGrammarVersion(grammars, context.dataVersion, explicitCommands) : undefined;
   const explicitTree = explicitCommands && explicitVersion ? parseCommandTree(readFileSync(explicitCommands, "utf8")) : undefined;
   const worldGrammar = grammars.find(grammar => grammar.dataVersion === context.dataVersion);
-  const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate> }[] = [];
+  const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate>; lootTables?: Record<string, LootTable> }[] = [];
   const entityTypePacks: {name: string; entityTypeTags: Record<string, unknown>}[] = [];
   const diagnostics: { pack: string; path: string; reason: string; start?: number; end?: number; command?: string; error?: string }[] = [];
   const diagnoseDimensionConditions = (ir: CommandIR, pack: string, path: string, command: string) => {
     for (const id of customDimensions(ir).conditions) diagnostics.push({pack, path, reason: "custom dimension condition never matches", command, error: id});
   };
   const predicateSites: {pack: string; path: string; id: string}[] = [];
+  /** Where a loot table is named: by a `loot` line, or by an entry of another table. */
+  const lootSites: {pack: string; path: string; id: string; command?: string}[] = [];
   const omitted = new Set<string>();
   const nativeCommands = new Map<string, string | null>();
   /** Every function line offered for delegation, in reading order. `reason` is set when this site's own rewrite failed. */
@@ -115,7 +117,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       packs.push({ name, functions: {}, tags: {} });
       entityTypePacks.push({ name, entityTypeTags: {} });
       for (const key of entries.keys()) {
-        const directory = /^data\/[^/]+\/(?!(?:functions?|predicates?|advancements?|tags\/(?:functions?|entity_types?))\/)([^/]+)\/./.exec(key)?.[1];
+        const directory = /^data\/[^/]+\/(?!(?:functions?|predicates?|loot_tables?|advancements?|tags\/(?:functions?|entity_types?))\/)([^/]+)\/./.exec(key)?.[1];
         if (directory) omitted.add(directory);
       }
       continue;
@@ -150,6 +152,22 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
         const definition = readPredicate(raw, rewrite?.mappings, grammar.version);
         (pack.predicates ??= {})[`${namespace}:${path}`] = definition;
         for (const reason of predicateProblems(definition)) diagnostics.push({pack: name, path: key, reason: "predicate unsupported", error: reason});
+        continue;
+      }
+      const lootTable = /^data\/([a-z0-9_.-]+)\/(loot_tables?)\/([a-z0-9_./-]+)\.json$/.exec(key);
+      if (lootTable) {
+        const [, namespace, directory, path] = lootTable;
+        const expected = grammar.source.functionDirectory === "functions" ? "loot_tables" : "loot_table";
+        if (directory !== expected) { omitted.add(directory!); continue; }
+        let raw: unknown;
+        try { raw = JSON.parse(bytes.toString("utf8")); } catch { /* the reader reports it */ }
+        const reading = readLootTable(raw, rewrite?.mappings, grammar.version);
+        if (reading.table) (pack.lootTables ??= {})[`${namespace}:${path}`] = reading.table;
+        if (reading.problems.length) diagnostics.push({pack: name, path: key, reason: "loot table unsupported", error: reading.problems.join(" / ")});
+        for (const error of reading.warnings) diagnostics.push({pack: name, path: key, reason: approximationReason(undefined, error), error});
+        for (const id of reading.references) lootSites.push({pack: name, path: key, id});
+        // The game itself uses tables of these names in Java, for blocks, mobs, fishing and chests.
+        if (namespace === "minecraft") diagnostics.push({pack: name, path: key, reason: "vanilla loot table override limited"});
         continue;
       }
       const advancement = /^data\/([a-z0-9_.-]+)\/(advancements?)\/([a-z0-9_./-]+)\.json$/.exec(key);
@@ -272,6 +290,13 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "item command unsupported", command: line, error: itemRejection});
               continue;
             }
+            const lootRejection = lootCommandRejection(terminal);
+            if (lootRejection) {
+              diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: "loot command unsupported", command: line, error: lootRejection});
+              continue;
+            }
+            const loot = lootCommandTable(terminal);
+            if (loot !== undefined) lootSites.push({pack: name, path: `${key}:${index + 1}`, id: loot, command: line});
             for (const error of itemCommandWarnings(terminal)) {
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: approximationReason("item", error), command: line, error});
             }
@@ -329,6 +354,10 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   }
   for (const {pack, path, id} of predicateSites) if (!definitions.has(id)) {
     diagnostics.push({pack, path, reason: "predicate unsupported", error: `missing predicate ${id}`});
+  }
+  const lootTables = new Set(packs.flatMap(pack => Object.keys(pack.lootTables ?? {})));
+  for (const {id, command, ...site} of lootSites) if (!lootTables.has(id)) {
+    diagnostics.push({...site, reason: command === undefined ? "loot table unsupported" : "loot command unsupported", error: missingLootTable(id), ...(command !== undefined && {command})});
   }
   for (const pack of packs) for (const [id, advancement] of Object.entries(pack.advancements ?? {})) {
     for (const [criterion, trigger] of Object.entries(advancement.triggers ?? {})) {

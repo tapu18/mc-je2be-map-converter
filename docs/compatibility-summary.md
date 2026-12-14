@@ -14,8 +14,8 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | game_rule | 59 | native 1 / rewrite 27 / impossible 31 | 181 行・— 定義 | 63.54% | 65.19% | 9 |
 | hover | 3 | uninvestigated 3 | 238 行・— 定義 | 0.00% | 0.00% | 3 |
 | loot_condition | 20 | runtime 7 / uninvestigated 13 | — 行・271 定義 | 92.99% | — | 6 |
-| loot_entry | 9 | uninvestigated 9 | — 行・618 定義 | 0.00% | — | 7 |
-| loot_function | 42 | uninvestigated 42 | — 行・1170 定義 | 0.00% | — | 5 |
+| loot_entry | 9 | runtime 6 / uninvestigated 3 | — 行・618 定義 | 99.84% | — | 7 |
+| loot_function | 42 | runtime 5 / uninvestigated 37 | — 行・1170 定義 | 88.46% | — | 5 |
 | particle | 128 | approximation 92 / uninvestigated 36 | 1985 行・— 定義 | 77.93% | 3.83% | 14 |
 | sound | 1991 | approximation 1970 / uninvestigated 21 | 1924 行・— 定義 | 97.61% | 91.63% | 15 |
 
@@ -23,11 +23,11 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | --- | ---: |
 | native | 62 |
 | rewrite | 363 |
-| runtime | 271 |
+| runtime | 282 |
 | asset | 1 |
 | approximation | 2171 |
 | impossible | 43 |
-| uninvestigated | 1259 |
+| uninvestigated | 1248 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
@@ -63,23 +63,23 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 
 | 族 | 項目 | 定義ファイル数 | 作品数 |
 | --- | --- | ---: | ---: |
-| loot_entry | `minecraft:item` | 506 | 7 |
-| loot_function | `minecraft:set_name` | 361 | 5 |
-| loot_function | `minecraft:set_lore` | 240 | 3 |
-| loot_function | `minecraft:set_components` | 200 | 3 |
-| loot_function | `minecraft:set_custom_data` | 133 | 2 |
-| loot_function | `minecraft:set_count` | 101 | 4 |
-| loot_entry | `minecraft:empty` | 45 | 3 |
-| loot_entry | `minecraft:loot_table` | 43 | 2 |
 | loot_function | `minecraft:set_custom_model_data` | 31 | 2 |
 | loot_function | `minecraft:set_damage` | 23 | 2 |
 | loot_function | `minecraft:enchant_randomly` | 18 | 1 |
-| loot_entry | `minecraft:group` | 15 | 1 |
 | loot_function | `minecraft:enchant_with_levels` | 11 | 1 |
 | loot_condition | `minecraft:match_tool` | 8 | 4 |
-| loot_entry | `minecraft:alternatives` | 8 | 3 |
 | loot_condition | `minecraft:killed_by_player` | 8 | 1 |
 | loot_function | `minecraft:set_potion` | 8 | 1 |
 | loot_function | `minecraft:apply_bonus` | 7 | 2 |
 | loot_function | `minecraft:explosion_decay` | 7 | 2 |
 | loot_function | `minecraft:set_enchantments` | 7 | 2 |
+| loot_function | `minecraft:set_written_book_pages` | 7 | 1 |
+| loot_function | `minecraft:set_attributes` | 4 | 2 |
+| loot_function | `minecraft:set_stew_effect` | 4 | 1 |
+| loot_condition | `minecraft:survives_explosion` | 3 | 1 |
+| loot_function | `minecraft:exploration_map` | 3 | 1 |
+| loot_function | `minecraft:fill_player_head` | 2 | 2 |
+| advancement_trigger | `minecraft:villager_trade` | 2 | 1 |
+| advancement_trigger | `minecraft:summoned_entity` | 1 | 1 |
+| loot_entry | `minecraft:dynamic` | 1 | 1 |
+| loot_function | `minecraft:copy_components` | 1 | 1 |
