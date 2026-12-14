@@ -13,7 +13,7 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | entity | 161 | rewrite 130 / asset 1 / uninvestigated 30 | 8987 行・— 定義 | 99.35% | 18.64% | 17 |
 | game_rule | 59 | native 1 / rewrite 27 / impossible 31 | 181 行・— 定義 | 63.54% | 65.19% | 9 |
 | hover | 3 | uninvestigated 3 | 238 行・— 定義 | 0.00% | 0.00% | 3 |
-| loot_condition | 20 | runtime 7 / uninvestigated 13 | — 行・271 定義 | 92.99% | — | 6 |
+| loot_condition | 20 | runtime 9 / uninvestigated 11 | — 行・271 定義 | 92.99% | — | 6 |
 | loot_entry | 9 | runtime 6 / uninvestigated 3 | — 行・618 定義 | 99.84% | — | 7 |
 | loot_function | 42 | runtime 5 / uninvestigated 37 | — 行・1170 定義 | 88.46% | — | 5 |
 | particle | 128 | approximation 92 / uninvestigated 36 | 1985 行・— 定義 | 77.93% | 3.83% | 14 |
@@ -23,11 +23,11 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | --- | ---: |
 | native | 62 |
 | rewrite | 363 |
-| runtime | 282 |
+| runtime | 284 |
 | asset | 1 |
 | approximation | 2171 |
 | impossible | 43 |
-| uninvestigated | 1248 |
+| uninvestigated | 1246 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
