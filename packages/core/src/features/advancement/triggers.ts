@@ -1,18 +1,23 @@
 import type { MappingLookup } from "../../mappings/mappings.ts";
 import type { CommandIR } from "../../command/parser.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
-import { defaultExecutionContext, scoreHolder, type RuntimeEntity } from "../../runtime/context.ts";
+import { defaultExecutionContext, scoreHolder, type Position, type RuntimeEntity } from "../../runtime/context.ts";
 import { predicateProblems, readPredicate, type Predicate } from "../../runtime/predicates.ts";
 import { matchesItem, readItemTest, type EquippedItem, type ItemTest } from "../../runtime/item-predicate.ts";
 import { bounds, inBounds, keys, object, type Bounds } from "../../runtime/predicate-json.ts";
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 
 /** Triggers the runtime grants naturally. The compatibility ledger reads this list. */
-export const runtimeTriggers = ["tick", "using_item", "inventory_changed", "location", "consume_item", "player_interacted_with_entity", "player_hurt_entity", "player_killed_entity", "entity_hurt_player"] as const;
+export const runtimeTriggers = ["tick", "using_item", "inventory_changed", "location", "consume_item", "player_interacted_with_entity", "player_hurt_entity", "player_killed_entity", "entity_hurt_player",
+  "used_totem", "item_durability_changed", "item_used_on_block", "default_block_use", "any_block_use"] as const;
 export type Trigger = typeof runtimeTriggers[number];
 export type AdvancementTrigger = {trigger: Trigger; player?: Predicate; entity?: Predicate;
   /** The entity that caused the damage, and the one that dealt it (a projectile). */
   source?: Predicate; direct?: Predicate; item?: ItemTest;
+  /** Conditions at the center of the used block. */
+  block?: Predicate;
+  /** Uses left after the change, and the (negative) change. */
+  durability?: Bounds; delta?: Bounds;
   items?: ItemTest[]; slots?: Partial<Record<"occupied" | "empty" | "full", Bounds>>} | {reason: string};
 export type TriggerItem = {id: string; count: number; max: number; components?: NonNullable<EquippedItem["components"]>};
 export interface AdvancementEvent {
@@ -23,6 +28,9 @@ export interface AdvancementEvent {
   entity?: RuntimeEntity;
   source?: RuntimeEntity;
   direct?: RuntimeEntity;
+  /** Center of the used block. */
+  block?: Position;
+  wear?: {durability: number; delta: number};
 }
 // Native consumables with a matching Bedrock completion event. Shared by conversion and the host.
 const consumableItems = new Set([
@@ -37,6 +45,15 @@ const consumableItems = new Set([
 
 export function isConsumableItem(id: string): boolean {
   return consumableItems.has(id);
+}
+
+/**
+ * Blocks Java uses themselves instead of the held item, by Bedrock ID. block-use.java.json has the result of a stick on every block of Java 26.3 (#897).
+ * Bedrock reports only successful interactions, so a block that ignores the hand (an iron door) needs no exception.
+ */
+const usableBlock = /(?:door|fence_gate|button|lever|sign|bed|chest|shulker_box|barrel|furnace|smoker|(?<!fletching)_table|anvil|grindstone|stonecutter(?:_block)?|loom|lectern|chiseled_bookshelf|brewing_stand|beacon|bell|hopper|dispenser|dropper|crafter|noteblock|jukebox|repeater|comparator|daylight_detector(?:_inverted)?|flower_pot|cake|dragon_egg|respawn_anchor)$/;
+export function isUsableBlock(id: string): boolean {
+  return usableBlock.test(id);
 }
 
 /** Event stacks carry Bedrock item IDs. */
@@ -57,6 +74,7 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
       tick: [], location: ["location"], using_item: ["item"], consume_item: ["item"],
       inventory_changed: ["items", "slots"], player_interacted_with_entity: ["item", "entity"], player_hurt_entity: ["entity"],
       player_killed_entity: ["entity", "killing_blow"], entity_hurt_player: ["damage"],
+      used_totem: ["item"], item_durability_changed: ["item", "durability", "delta"], item_used_on_block: ["location"], default_block_use: ["location"], any_block_use: ["location"],
     };
     keys(c, ["player", ...fields[trigger]]);
     const result: Exclude<AdvancementTrigger, {reason: string}> = {trigger};
@@ -84,7 +102,20 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
       if (o.direct_entity !== undefined) result.direct = entity(o.direct_entity);
     };
     if (c.player !== undefined) result.player = entity(c.player);
-    if (c.location !== undefined) {
+    if (trigger === "item_used_on_block" || trigger === "default_block_use" || trigger === "any_block_use") {
+      const condition = (raw: unknown) => { const o = object(raw); return String(o.condition ?? o.type).replace(/^minecraft:/, ""); };
+      // A list, or all_of since Java 26.3.
+      const terms = (raw: unknown): unknown[] => Array.isArray(raw) ? raw.flatMap(terms)
+        : condition(raw) === "all_of" ? terms(object(raw).terms ?? []) : [raw];
+      const all = c.location === undefined ? [] : terms(c.location);
+      const tools = all.filter(raw => condition(raw) === "match_tool").map(object), rest = all.filter(raw => condition(raw) !== "match_tool");
+      if (tools.length > 1) throw Error("unsupported repeated match_tool");
+      if (tools[0]) {
+        keys(tools[0], ["condition", "type", "predicate"]);
+        result.item = item(tools[0].predicate ?? {}, mappings, sourceVersion);
+      }
+      if (rest.length) result.block = entity(rest);
+    } else if (c.location !== undefined) {
       const p = readPredicate({condition: "minecraft:location_check", predicate: c.location}, mappings, sourceVersion);
       const problems = predicateProblems(p);
       if (problems.length) throw Error(problems.join("; "));
@@ -98,6 +129,8 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
     }
     if (c.killing_blow !== undefined) damageSource(c.killing_blow);
     if (c.item !== undefined) result.item = item(c.item, mappings, sourceVersion);
+    if (c.durability !== undefined) result.durability = bounds(c.durability);
+    if (c.delta !== undefined) result.delta = bounds(c.delta);
     if (c.items !== undefined) {
       if (!Array.isArray(c.items)) throw Error("expected items array");
       result.items = c.items.map(v => item(v, mappings, sourceVersion));
@@ -126,6 +159,8 @@ export function* advancementGrants(state: RuntimeState, event: AdvancementEvent)
       || state.advancements.matches(scoreHolder(player), {[id]: {[criterion]: true}})) continue;
     if (!test(p.player, player) || !test(p.entity, event.entity) || !test(p.source, event.source) || !test(p.direct, event.direct)
       || p.item && !matchItem(p.item, event.item)) continue;
+    if (p.block && !(event.block && state.predicates.evaluateValue(p.block, {...context, position: event.block}, state.host, player) === true)) continue;
+    if (p.durability && !(event.wear && inBounds(event.wear.durability, p.durability)) || p.delta && !(event.wear && inBounds(event.wear.delta, p.delta))) continue;
     if (p.items || p.slots) {
       const inventory = event.inventory;
       if (!inventory) continue;

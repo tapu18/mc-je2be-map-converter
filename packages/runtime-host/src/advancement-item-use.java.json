@@ -1,0 +1,20 @@
+{
+  "totem_off": ["totem_any"],
+  "totem_off_model": ["totem_any","totem_model"],
+  "totem_main_model": ["totem_any","totem_model"],
+  "totem_both": ["totem_any"],
+  "attack": ["wear_any","wear_new","wear_left_249","wear_delta"],
+  "attack_data": ["wear_any","wear_data","wear_new","wear_left_249","wear_delta"],
+  "attack_worn": ["wear_any","wear_left","wear_delta"],
+  "attack_stick": [],
+  "mine": ["wear_any","wear_new","wear_left_249","wear_delta"],
+  "replace_worn": [],
+  "hoe": ["wear_any","wear_new","wear_left_249","wear_delta","used_any","used_farmland"],
+  "flint": ["wear_any","wear_new","wear_left","wear_delta","used_any"],
+  "egg": ["used_any","used_egg"],
+  "place": ["used_any","used_dirt_on_stone"],
+  "place_last": ["used_any","used_dirt_on_stone"],
+  "chest_dirt": ["default_any","default_chest"],
+  "table_stick": ["default_any"],
+  "stone_stick": []
+}

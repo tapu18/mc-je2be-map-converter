@@ -41,6 +41,11 @@ const triggerLoss: Record<Trigger, string[]> = {
   player_interacted_with_entity: [player, item, itemData, "input delivery from a normal client is not compared (#421)"],
   player_killed_entity: [player, "killing_blow fields other than source_entity and direct_entity (tags, is_direct)", "projectiles Bedrock scripts cannot spawn (fireball, small_fireball, wither_skull) are not compared"],
   entity_hurt_player: [player, "damage fields other than source_entity, type.source_entity and type.direct_entity (dealt, taken, blocked, type.tags, type.is_direct)"],
+  used_totem: [player, item, itemData, "with a totem in both hands Bedrock uses the offhand one, Java the main hand one"],
+  item_durability_changed: [player, item, itemData, "armor and offhand wear, and wear of the held item without an action of the player", "with delta or durability, the exact value of the use that breaks the item"],
+  item_used_on_block: [player, item, itemData, "location conditions other than match_tool and the supported predicates (block_state_property…)", "in creative mode, an item used on a block that also reacts to an empty hand counts as default_block_use"],
+  default_block_use: [player, "location conditions other than the supported predicates", "an empty hand: simulated players raise no event for it"],
+  any_block_use: [player, item, itemData, "location conditions other than match_tool and the supported predicates", "Java's result is not recorded: Carpet players never trigger it", "clicks on signs whose commands the runtime runs"],
 };
 
 /** Scenarios the Node predicate test and the BDS scenario run compare with Java. */
@@ -50,6 +55,9 @@ const triggerTest = "packages/runtime-host/src/advancement-triggers.servers.test
 const triggerDefinitions = "packages/bridge/src/scenario/runtime-host/advancement-triggers.ts";
 const combatDefinitions = "packages/bridge/src/scenario/runtime-host/advancement-conditions.ts";
 const combatTest = "packages/runtime-host/src/advancement-conditions.servers.test.ts";
+const itemUseDefinitions = "packages/bridge/src/scenario/runtime-host/advancement-item-use.ts";
+const itemUseTest = "packages/runtime-host/src/advancement-item-use.servers.test.ts";
+const itemUseTriggers = new Set<Trigger>(["used_totem", "item_durability_changed", "item_used_on_block", "default_block_use", "any_block_use"]);
 const combatTriggers = new Set<Trigger>(["player_killed_entity", "entity_hurt_player"]);
 const manualTest = "packages/runtime-host/src/advancement.servers.test.ts";
 const consumeTest = "packages/runtime-host/src/consume-item.servers.test.ts";
@@ -93,12 +101,21 @@ export function conditionVerdicts(root: string, java: string): Map<string, Verdi
 }
 
 export function triggerVerdicts(root: string, java: string, bedrock: string): Map<string, Verdict> {
-  const basic = text(root, triggerDefinitions), combat = text(root, combatDefinitions);
-  for (const file of [triggerTest, consumeTest, combatTest]) text(root, file);
+  const basic = text(root, triggerDefinitions), combat = text(root, combatDefinitions), itemUse = text(root, itemUseDefinitions);
+  for (const file of [triggerTest, consumeTest, combatTest, itemUseTest]) text(root, file);
   if (!text(root, manualTest).includes("minecraft:impossible")) throw new Error(`${manualTest} no longer uses minecraft:impossible`);
-  return new Map((["impossible", ...runtimeTriggers] as Trigger[]).map(name => {
-    const definitions = combatTriggers.has(name) ? combat : basic;
+  return new Map((["impossible", ...runtimeTriggers] as Trigger[]).map((name): [string, Verdict] => {
+    const definitions = itemUseTriggers.has(name) ? itemUse : combatTriggers.has(name) ? combat : basic;
     if (name !== "impossible" && !definitions.includes(`["${name}", `)) throw new Error(`No runtime scenario covers advancement trigger ${name}`);
+    if (itemUseTriggers.has(name)) {
+      const recorded = name !== "any_block_use";
+      return [`minecraft:${name}`, {
+        method: "runtime", implementation: "partial", loss: triggerLoss[name], issue: 897,
+        evidence: { confidence: recorded ? "measured" : "estimated", source: `${itemUseDefinitions}; ${itemUseTest}`,
+          scope: `Java ${java} / BDS ${bedrock}: ` + (recorded ? "criteria and reward functions match Java's recorded results; inputs outside the test unverified"
+            : "met on Bedrock whenever item_used_on_block or default_block_use is; Java's own result is not recorded") },
+      }];
+    }
     return [`minecraft:${name}`, {
       method: "runtime", implementation: "partial", loss: triggerLoss[name].length ? triggerLoss[name] : null, issue: name === "impossible" ? 412 : combatTriggers.has(name) ? 667 : 413,
       evidence: { confidence: "measured", source: name === "impossible" ? manualTest : [...(combatTriggers.has(name) ? [] : [triggerDefinitions, triggerTest]), ...(name === "consume_item" ? [consumeTest] : []),
