@@ -182,6 +182,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
           diagnostics.push({pack: name, path: key, reason: "advancement trigger unsupported", error: `${criterion}: ${trigger.reason}`});
         } else if (trigger.trigger === "inventory_changed") {
           diagnostics.push({pack: name, path: key, reason: "advancement trigger approximated", error: `${criterion}: equipment-only changes have no inventory event; armor and offhand are sampled on the next main-inventory change; player predicates are sampled at payload replay; two extra Java 26.3 slots are represented as empty`});
+        } else if (trigger.trigger === "item_durability_changed") {
+          diagnostics.push({pack: name, path: key, reason: "advancement trigger approximated", error: `${criterion}: only wear of the main-hand item by the player's own action is detected; armor and offhand wear has no Bedrock event`});
         } else if (trigger.trigger === "consume_item" && trigger.item?.items === undefined) {
           diagnostics.push({pack: name, path: key, reason: "advancement trigger approximated", error: `${criterion}: consume_item without item IDs detects supported vanilla consumables only; Java custom consumable components have no Bedrock equivalent`});
         }

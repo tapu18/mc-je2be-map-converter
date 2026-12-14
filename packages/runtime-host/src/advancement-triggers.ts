@@ -1,6 +1,6 @@
 import { recordInteraction } from "./interaction.ts";
-import { system, world, EquipmentSlot, type Entity, type EntityDamageSource, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
-import { advancementGrants, isConsumableItem, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
+import { system, world, EntityHealCause, EquipmentSlot, type Entity, type EntityDamageSource, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
+import { advancementGrants, isConsumableItem, isUsableBlock, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
 import { predicateComponents } from "./item-nbt.ts";
@@ -45,6 +45,21 @@ function damage(source: EntityDamageSource): Pick<AdvancementEvent, "source" | "
   const direct = !projectile ? attacker && entity(attacker) : hits.get(projectile.id)?.projectile;
   return {...(attacker && {source: entity(attacker)}), ...(direct && {direct})};
 }
+
+/** The tick of each player's last action that can wear the held item. The inventory event of the wear follows in the same tick (#897). */
+const actions = new Map<string, number>();
+/** Bedrock has no durability event: a held item that is more damaged, or gone near its end, right after an action of the player. */
+function wear({player, slot, beforeItemStack: before, itemStack: after}: PlayerInventoryItemChangeAfterEvent): AdvancementEvent["wear"] {
+  if (!before || actions.get(player.id) !== system.currentTick || slot !== player.selectedSlotIndex) return;
+  const old = before.getComponent("minecraft:durability");
+  if (!old) return;
+  if (!after) return old.maxDurability - old.damage <= 1 ? {durability: 0, delta: -1} : undefined;
+  const damage = after.typeId === before.typeId ? after.getComponent("minecraft:durability")?.damage : undefined;
+  return damage !== undefined && damage > old.damage ? {durability: old.maxDurability - damage, delta: old.damage - damage} : undefined;
+}
+
+const sameStack = (a?: ItemStack, b?: ItemStack) => a?.typeId === b?.typeId && a?.amount === b?.amount
+  && a?.getComponent("minecraft:durability")?.damage === b?.getComponent("minecraft:durability")?.damage;
 
 /** Use the same command path as manual grants, including immediate reward context and score projection. */
 export function dispatchAdvancement(runtime: RuntimeSession, event: AdvancementEvent): void {
@@ -108,7 +123,36 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
       emit(e.source, () => ({trigger: "consume_item", player: entity(e.source), item: item(e.itemStack)!}));
     }
   });
+  const act = (player: Entity | undefined) => { if (player?.typeId === "minecraft:player") actions.set(player.id, system.currentTick); };
+  world.afterEvents.entityHitEntity.subscribe(e => act(e.damagingEntity));
+  world.afterEvents.playerBreakBlock.subscribe(e => act(e.player));
+  world.afterEvents.itemUse.subscribe(e => act(e.source));
+  world.afterEvents.itemReleaseUse.subscribe(e => act(e.source));
+  // The totem is already gone in the after event. Bedrock uses the offhand first.
+  const totems = new Map<string, TriggerItem>();
+  world.beforeEvents.entityHeal.subscribe(({healedEntity, healSource}) => {
+    if (healSource.cause !== EntityHealCause.TotemOfUndying || healedEntity.typeId !== "minecraft:player") return;
+    const equipment = healedEntity.getComponent("minecraft:equippable");
+    const totem = [EquipmentSlot.Offhand, EquipmentSlot.Mainhand].map(slot => equipment?.getEquipment(slot)).find(s => s?.typeId === "minecraft:totem_of_undying");
+    if (totem) totems.set(healedEntity.id, item(totem)!);
+  });
+  world.afterEvents.entityHeal.subscribe(({healedEntity, healSource}) => {
+    if (healSource.cause !== EntityHealCause.TotemOfUndying) return;
+    const totem = totems.get(healedEntity.id);
+    totems.delete(healedEntity.id);
+    if (totem) emit(healedEntity as Player, () => ({trigger: "used_totem", player: entity(healedEntity), item: totem}));
+  });
+  world.afterEvents.playerInteractWithBlock.subscribe(({player, block, beforeItemStack, itemStack}) => {
+    act(player);
+    const usesItem = beforeItemStack && (player.isSneaking || !isUsableBlock(block.typeId) || !sameStack(beforeItemStack, itemStack));
+    for (const trigger of [usesItem ? "item_used_on_block" : "default_block_use", "any_block_use"] as const) {
+      emit(player, () => ({trigger, player: entity(player), block: [block.x + 0.5, block.y + 0.5, block.z + 0.5],
+        // Java gives default_block_use no tool.
+        ...(beforeItemStack && trigger !== "default_block_use" && {item: item(beforeItemStack)!})}));
+    }
+  });
   world.afterEvents.playerInteractWithEntity.subscribe(({player, target, beforeItemStack}) => {
+    act(player);
     const interact = () => safe(r => dispatchEntityInteraction(r, player, target, beforeItemStack));
     if (session()) interact();
     else startup.defer(() => { if (player.isValid && target.isValid) interact(); });
@@ -127,11 +171,13 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
     }
     if (e.hurtEntity.typeId === "minecraft:player") emit(e.hurtEntity as Player, () => ({trigger: "entity_hurt_player", player: entity(e.hurtEntity), ...damage(e.damageSource)}));
   });
-  world.afterEvents.playerLeave.subscribe(e => { using.delete(e.playerId); ages.delete(e.playerId); });
+  world.afterEvents.playerLeave.subscribe(e => { using.delete(e.playerId); ages.delete(e.playerId); actions.delete(e.playerId); });
   // Rewind the batch from the live inventory, then replay all payloads. A live slot read alone loses
   // intermediate changes and first-event reads can already include later writes in the same tick (#411).
   let pending: PlayerInventoryItemChangeAfterEvent[] = [];
   world.afterEvents.playerInventoryItemChange.subscribe(e => {
+    const worn = wear(e);
+    if (worn) emit(e.player, () => ({trigger: "item_durability_changed", player: entity(e.player), item: item(e.beforeItemStack)!, wear: worn}));
     pending.push(e);
     if (pending.length !== 1) return;
     const flush = () => {

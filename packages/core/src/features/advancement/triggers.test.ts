@@ -91,6 +91,28 @@ it("compares item components of every Java version's form, and presence alone fo
   expect(read({components: {item_name: '"A"'}}, "1.21.4")).toHaveProperty("reason");
   expect(read({nbt: "{a:1b}"})).toEqual({reason: "unsupported item field nbt"});
 });
+it("reads the tool and the block of block use triggers from a list or all_of, and the wear of an item (#897)", () => {
+  const state = new RuntimeState({entities: () => [player], readBlock: (_, [x, y, z]) => ({kind: "block", tag: false, id: x === 3 && y === 64 && z === -5 ? "minecraft:ender_chest" : "minecraft:stone", states: {}})});
+  const add = (id: string, trigger: string, conditions: object) => state.advancements.definitions.set(id, readAdvancementDefinition({criteria: {a: {trigger, conditions}}})!);
+  const chest = {condition: "minecraft:location_check", predicate: {block: {blocks: "minecraft:ender_chest"}}}, tool = {type: "match_tool", predicate: {items: "dirt"}};
+  add("b:any", "any_block_use", {});
+  add("b:list", "any_block_use", {location: [chest, tool]});
+  add("b:all_of", "any_block_use", {location: {type: "minecraft:all_of", terms: [tool, chest]}});
+  add("w:left", "item_durability_changed", {durability: {max: 10}, delta: -1});
+  const fire = (event: Omit<AdvancementEvent, "player">) => [...advancementGrants(state, {...event, player})].map(g => g.ir.source.split(" ").at(-2));
+  expect(fire({trigger: "any_block_use", block: [3.5, 64.5, -4.5], item: stack("dirt")})).toEqual(["b:any", "b:list", "b:all_of"]);
+  expect(fire({trigger: "any_block_use", block: [3.5, 64.5, -4.5]})).toEqual(["b:any"]);
+  expect(fire({trigger: "any_block_use", block: [3.5, 65.5, -4.5], item: stack("dirt")})).toEqual(["b:any"]);
+  expect(fire({trigger: "item_durability_changed", item: stack("bow"), wear: {durability: 10, delta: -1}})).toEqual(["w:left"]);
+  expect(fire({trigger: "item_durability_changed", item: stack("bow"), wear: {durability: 11, delta: -1}})).toEqual([]);
+  expect(fire({trigger: "item_durability_changed", item: stack("bow"), wear: {durability: 10, delta: -2}})).toEqual([]);
+  const read = (location: unknown) => readAdvancementTrigger({trigger: "item_used_on_block", conditions: {location}});
+  expect(read([tool, tool])).toEqual({reason: "unsupported repeated match_tool"});
+  expect(read({type: "inverted", term: tool})).toEqual({reason: "unsupported condition minecraft:match_tool"});
+  expect(read([{condition: "block_state_property", block: "stone"}])).toEqual({reason: "unsupported condition minecraft:block_state_property"});
+  // The shape of Java 1.19 and earlier.
+  expect(read({block: {blocks: ["stone"]}})).toHaveProperty("reason");
+});
 it("tests the causing and the direct entity of damage, and fails when either is absent (#667)", () => {
   const read = (trigger: string, conditions: object) => readAdvancementTrigger({trigger, conditions});
   const cow = {...player, id: "cow", type: "minecraft:cow", tags: ["target"]}, arrow = {...player, id: "arrow", type: "minecraft:arrow"};

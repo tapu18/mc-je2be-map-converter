@@ -335,6 +335,9 @@ function triggerBlocks(context: RewriteContext, registries: Registries): Record<
     inventory_changed: "装備だけの変更では達成しない。位置などのプレイヤー条件は、変更の後で処理するときに調べる", consume_item: "バニラで食べられる・飲めるアイテムだけ。`consumable` を付けたアイテムは達成しない",
     player_interacted_with_entity: "実クライアントの右クリックでの確認は未実施（#421）", player_hurt_entity: "ダメージの条件（`damage`）は未対応",
     player_killed_entity: "`killing_blow` は `source_entity`・`direct_entity` だけ。火の玉・ウィザーの頭蓋による撃破は比べていない", entity_hurt_player: "`damage` は攻撃者の条件だけ。ダメージの量・種類のタグは未対応",
+    used_totem: "両手に持つと、Java は利き手、BE はオフハンドのトーテムを使う", item_durability_changed: "利き手の道具を自分の操作で使ったときだけ。防具とオフハンドの消耗では達成しない",
+    item_used_on_block: "`location` は `match_tool` と、対応する `predicate` の条件だけ。クリエイティブで素手でも反応するブロックに使うと `default_block_use` になる", default_block_use: "`location` は対応する `predicate` の条件だけ。素手の操作は実測できていない",
+    any_block_use: "`item_used_on_block` と `default_block_use` のどちらかに当たる操作。Java の記録とは比べていない",
   };
   for (const name of runtimeTriggers) {
     const definition = readAdvancementDefinition({ criteria: { a: { trigger: `minecraft:${name}` } } }, context.mappings, "26.3");
