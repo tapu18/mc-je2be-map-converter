@@ -2,8 +2,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths, rewriteResources } from "@je2be/bridge";
-import type { MappingTables } from "@je2be/core";
+import { child, parseJsonText, parseSnbt, type MappingTables, type NbtCompound, type NbtTag } from "@je2be/core";
 import { fixedJavaVersion, javaGrammarSources, loadRewriteContext, setupJavaGrammar, writeInitPack } from "@je2be/converter";
+import { loadScenarios } from "../../bridge/src/scenario/load.ts";
 import { startScenarioJava, loadScenarioDatapack } from "../../bridge/src/scenario/datapack.ts";
 import { compileRuntimeChain } from "../../converter/src/command-chains.ts";
 import { RuntimeState } from "@je2be/core";
@@ -268,6 +269,104 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       await system.waitTicks(5);
       observed.push(dim.getBlock(front).typeId === "minecraft:gold_block");
     }
+    console.warn("ITEM_RESULT " + JSON.stringify(observed));
+  } catch (error) { console.warn("ITEM_ERROR " + error + error.stack); }
+});
+`)).toEqual(observed);
+}, 180_000);
+
+const lootModifierScenario = loadScenarios().find(entry => entry.id === "datapack/loot")!;
+const legacyLoot = {
+  "probe:book_pages": {pools: [{rolls: 1, entries: [{
+    type: "minecraft:item", name: "minecraft:written_book", functions: [
+      {function: "minecraft:set_nbt", tag: '{pages:[\'"Start"\',\'"Turn left"\',\'"End"\']}'},
+      {function: "minecraft:set_nbt", tag: '{title:"Route",author:"Guide",resolved:1b}'},
+    ],
+  }]}]},
+  "probe:gear_modifiers": {pools: [{rolls: 1, entries: [{
+    type: "minecraft:item", name: "minecraft:iron_sword", functions: [{
+      function: "minecraft:set_nbt",
+      tag: '{Damage:125,Enchantments:[{id:"minecraft:sharpness",lvl:3s}],display:{Name:\'"Key"\',Lore:[\'"Opens the gate"\']}}',
+    }],
+  }]}]},
+};
+const lootField = (tag: NbtTag | undefined, ...path: string[]) => path.reduce(child, tag);
+const lootProbe = "10 -59 8";
+const textValue = (tag: NbtTag | undefined): string => {
+  if (tag?.type === "string") return tag.value;
+  if (tag?.type === "compound") return textValue(tag.value.get("raw") ?? tag.value.get("text"));
+  throw Error("Expected literal text in the loot fixture");
+};
+const jsonTextValue = (tag: NbtTag | undefined) => textValue(parseJsonText(textValue(tag)));
+
+it.each(["26.3", "1.20.4"])("matches Java %s loot book pages and item components in BDS (#1012)", async version => {
+  const legacy = version === "1.20.4";
+  const grammar = await setupJavaGrammar(javaGrammarSources().find(source => source.version === version)!);
+  const versionOptions = {runtime: {java: grammar.java, serverDirectory: grammar.serverDirectory}, packFormat: grammar.packFormat,
+    packMinor: grammar.packMinor, functionDirectory: grammar.source.functionDirectory};
+  const ids = ["probe:book_pages", "probe:gear_modifiers", ...(legacy ? [] : ["probe:enchanted_book"])];
+  const tables = legacy ? legacyLoot : lootModifierScenario.datapack!.lootTables!;
+  const pack = {
+    functions: {"probe:apply": ids.map((id, slot) => `loot replace block ${lootProbe} container.${slot} loot ${id}`)},
+    lootTables: Object.fromEntries(ids.map(id => [id, tables[id as keyof typeof tables]])),
+  };
+  const resources = await rewriteResources();
+  const lookup = loadRewriteContext(resources, "snbt");
+  const mappings = JSON.parse(readFileSync(resources.mappingsJson, "utf8")) as MappingTables;
+  const java = await startScenarioJava(pack, versionOptions);
+  let converted: ReturnType<typeof collectDatapacks>;
+  let observed: unknown;
+  try {
+    await java.exec(`setblock ${lootProbe} chest`);
+    await loadScenarioDatapack(java, pack, [], versionOptions);
+    await java.exec("function probe:apply");
+    const item = async (slot: number) => {
+      const result = await java.exec(`data get block ${lootProbe} Items[{Slot:${slot}b}]`);
+      return parseSnbt(result.slice(result.indexOf("{"))) as NbtCompound;
+    };
+    const bookItem = await item(0);
+    const content = (legacy ? lootField(bookItem, "tag") : lootField(bookItem, "components", "minecraft:written_book_content")) as NbtCompound;
+    const pages = content.value.get("pages");
+    if (pages?.type !== "list") throw Error("Expected pages in Java loot");
+    const gear = await item(1);
+    const tag = lootField(gear, "tag"), enchantments = tag && lootField(tag, "Enchantments");
+    const legacySharpness = enchantments?.type === "list" ? lootField(enchantments.value[0]!, "lvl")?.value : undefined;
+    const lore = tag && lootField(tag, "display", "Lore");
+    observed = {
+      book: [textValue(content.value.get("title")), textValue(content.value.get("author")), pages.value.map(legacy ? jsonTextValue : textValue)],
+      damage: (legacy && tag ? lootField(tag, "Damage") : lootField(gear, "components", "minecraft:damage"))?.value,
+      sharpness: legacy ? legacySharpness : lootField(gear, "components", "minecraft:enchantments", "minecraft:sharpness")?.value,
+      ...(legacy && tag && lore?.type === "list" ? {name: jsonTextValue(lootField(tag, "display", "Name")), lore: lore.value.map(jsonTextValue)}
+        : {bookEnchantment: lootField(await item(2), "components", "minecraft:stored_enchantments", "minecraft:sharpness")?.value}),
+    };
+    converted = collectDatapacks(java.worldDirectory, {mappings: lookup.mappings, blocksJson: resources.blocksJson});
+    expect(converted.report.diagnostics.filter(diagnostic => diagnostic.reason !== "item appearance approximated")).toEqual([]);
+  } finally { await java.stop(); }
+
+  expect(await runInBedrock(converted, mappings.items, `
+let started = false;
+system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
+  if (id !== "probe:items" || started) return;
+  started = true;
+  try {
+    const dim = world.getDimension("overworld");
+    const pos = {x: 10, y: -59, z: 8};
+    while (!session || !dim.isChunkLoaded(pos)) await system.waitTicks(1);
+    dim.runCommand("setblock ${lootProbe} chest");
+    runFunction({}, "probe:apply");
+    const inv = dim.getBlock(pos).getComponent("minecraft:inventory").container;
+    const bookStack = inv.getItem(0);
+    const book = bookStack?.getComponent("minecraft:book");
+    test(book?.isSigned, "signed book");
+    const gear = inv.getItem(1);
+    const sharpness = item => item?.getComponent("minecraft:enchantable")?.getEnchantment("sharpness")?.level;
+    const enchantedBook = inv.getItem(2);
+    const observed = {
+      book: [book.title, book.author, book.contents],
+      damage: gear?.getComponent("minecraft:durability")?.damage,
+      sharpness: sharpness(gear),
+      ...(${legacy} ? {name: gear?.nameTag, lore: gear?.getLore()} : {bookEnchantment: sharpness(enchantedBook)}),
+    };
     console.warn("ITEM_RESULT " + JSON.stringify(observed));
   } catch (error) { console.warn("ITEM_ERROR " + error + error.stack); }
 });

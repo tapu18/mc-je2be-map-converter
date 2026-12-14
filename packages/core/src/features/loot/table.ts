@@ -2,13 +2,23 @@ import type { Predicate } from "../../runtime/predicates.ts";
 
 /** An integer, a uniform range with both ends included, or a binomial distribution. Fractions are settled at conversion. */
 export type LootNumber = number | {min: number; max: number} | {n: number; p: number};
+/** A number that keeps its fraction. The range includes the lower end only. */
+export type LootFraction = number | {from: number; to: number};
 /** NBT values are held as `serializeStorage` strings, as a data pack reaches the game as JSON. */
 export type LootFunction = {when?: Predicate} & (
   | {kind: "count"; count: LootNumber; add?: true}
   | {kind: "set"; components: string; blocks?: Record<string, string[]>; remove?: string[]}
-  | {kind: "data"; tag: string}
-  | {kind: "lore"; lines: string; mode: LoreMode; offset?: number; size?: number});
-export type LoreMode = "append" | "insert" | "replace_all" | "replace_section";
+  /** Merge into a component that is a compound: `custom_data` unless named. */
+  | {kind: "data"; tag: string; component?: string}
+  /** Lore as serialized by #894. */
+  | {kind: "lore"; lines: string; mode: ListMode; offset?: number; size?: number}
+  /** Edit a component that is a list, or the list in one of its fields. */
+  | {kind: "list"; component: string; field?: string; lines: string; mode: ListMode; offset?: number; size?: number}
+  /** Set or raise levels. Java turns a book into an enchanted book here. */
+  | {kind: "enchant"; levels: Record<string, LootNumber>; add?: true}
+  /** The part of the durability that is left, from 0 to 1. */
+  | {kind: "durability"; left: LootFraction; add?: true});
+export type ListMode = "append" | "insert" | "replace_all" | "replace_section";
 export type LootEntry = {when?: Predicate; weight?: number; functions?: LootFunction[]} & (
   | {kind: "item"; id: string}
   | {kind: "empty"}

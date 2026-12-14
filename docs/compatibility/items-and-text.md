@@ -14,8 +14,9 @@
 | `custom_model_data` | △ | ○ | 見た目は変わらない。条件で比べる値は、積み重ならないアイテムにだけ残る。条件は有無と完全一致（`=`）だけ |
 | `custom_name` | ○ | × | 書式つきの固定の文字だけ。255 バイトで切る。16 進の色は 16 色のうち近い色にし、取り消し線・下線は落とす（警告あり） |
 | `damage` | ○ | × | BE の耐久値に収まる値だけ。それ以外は実行時に失敗する |
+| `dyed_color` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
 | `enchantment_glint_override` | △ | ○ | 光沢は変わらない。条件で比べる値は、積み重ならないアイテムにだけ残る。条件は有無と完全一致（`=`）だけ |
-| `enchantments` | ○ | × | BE にないエンチャントや、BE がそのアイテムに認めない組み合わせは実行時に失敗する |
+| `enchantments` | ○ | × | BE で付かない種類・組み合わせは省き、上限を超えるレベルは下げる（警告あり） |
 | `food` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
 | `item_model` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
 | `item_name` | ○ | × | `custom_name` がなければ BE の名前として付ける。進捗の条件では比べられる |
@@ -23,11 +24,13 @@
 | `max_damage` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
 | `max_stack_size` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
 | `rarity` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
+| `stored_enchantments` | ○ | × | エンチャント済みの本だけ。BE の組み合わせとレベルの制限は enchantments と同じ |
 | `tooltip_display` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
 | `tooltip_style` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
+| `trim` | △ | × | アイテムは渡すが、この見た目は再現しない（警告は注意） |
 | `unbreakable` | ○ | × | 耐久値のないアイテムでは何もしない |
 | `use_cooldown` | △ | × | アイテムは渡すが、この働きは再現しない（警告は要対応） |
-| `written_book_content` | ○ | × | 署名済みの本だけ。50 ページ・1 ページ 256 文字まで、初版だけ |
+| `written_book_content` | ○ | × | 署名済みの本の初版だけ。256 バイトを超えるページは分割し、全体で 50 ページまで。題は 16 バイトまで。ページのクリック操作は落とす（警告あり） |
 | `count` | × | ○ | 個数の完全一致と範囲（`count~{min:1}`） |
 
 <!-- /generated -->
@@ -36,7 +39,7 @@
 
 <!-- generated:item-components-unsupported -->
 
-`additional_trade_cost`、`attack_animation`、`attack_range`、`axolotl/variant`、`banner_patterns`、`base_color`、`bees`、`block_entity_data`、`block_state`、`block_transformer`、`blocks_attacks`、`break_sound`、`brewing_fuel`、`bucket_entity_data`、`bundle_contents`、`can_break`、`can_place_on`、`cat/collar`、`cat/sound_variant`、`cat/variant`、`charged_projectiles`、`chicken/sound_variant`、`chicken/variant`、`compostable`、`container`、`container_loot`、`cooking_fuel`、`cow/sound_variant`、`cow/variant`、`creative_slot_lock`、`cushion/color`、`damage_resistant`、`damage_type`、`death_protection`、`debug_stick_state`、`dye`、`dyed_color`、`enchantable`、`entity_data`、`equippable`、`firework_explosion`、`fireworks`、`fox/variant`、`frog/variant`、`glider`、`horse/variant`、`instrument`、`intangible_projectile`、`interact_animation`、`jukebox_playable`、`kinetic_weapon`、`llama/variant`、`lock`、`lodestone_tracker`、`map_decorations`、`map_id`、`map_post_processing`、`minimum_attack_charge`、`mob_visibility`、`mooshroom/variant`、`note_block_sound`、`ominous_bottle_amplifier`、`painting/variant`、`parrot/variant`、`piercing_weapon`、`pig/sound_variant`、`pig/variant`、`pot_decorations`、`potion_contents`、`potion_duration_scale`、`profile`、`provides_banner_patterns`、`provides_pottery_pattern`、`provides_trim_material`、`rabbit/variant`、`recipes`、`repair_cost`、`repairable`、`salmon/size`、`sheep/color`、`shulker/color`、`sign_text_back`、`sign_text_front`、`stored_enchantments`、`sulfur_cube_content`、`suspicious_stew_effects`、`tool`、`trim`、`tropical_fish/base_color`、`tropical_fish/pattern`、`tropical_fish/pattern_color`、`use_effects`、`use_remainder`、`villager/variant`、`villager_food`、`waxed`、`weapon`、`wolf/collar`、`wolf/sound_variant`、`wolf/variant`、`writable_book_content`、`zombie_nautilus/variant`
+`additional_trade_cost`、`attack_animation`、`attack_range`、`axolotl/variant`、`banner_patterns`、`base_color`、`bees`、`block_entity_data`、`block_state`、`block_transformer`、`blocks_attacks`、`break_sound`、`brewing_fuel`、`bucket_entity_data`、`bundle_contents`、`can_break`、`can_place_on`、`cat/collar`、`cat/sound_variant`、`cat/variant`、`charged_projectiles`、`chicken/sound_variant`、`chicken/variant`、`compostable`、`container`、`container_loot`、`cooking_fuel`、`cow/sound_variant`、`cow/variant`、`creative_slot_lock`、`cushion/color`、`damage_resistant`、`damage_type`、`death_protection`、`debug_stick_state`、`dye`、`enchantable`、`entity_data`、`equippable`、`firework_explosion`、`fireworks`、`fox/variant`、`frog/variant`、`glider`、`horse/variant`、`instrument`、`intangible_projectile`、`interact_animation`、`jukebox_playable`、`kinetic_weapon`、`llama/variant`、`lock`、`lodestone_tracker`、`map_decorations`、`map_id`、`map_post_processing`、`minimum_attack_charge`、`mob_visibility`、`mooshroom/variant`、`note_block_sound`、`ominous_bottle_amplifier`、`painting/variant`、`parrot/variant`、`piercing_weapon`、`pig/sound_variant`、`pig/variant`、`pot_decorations`、`potion_contents`、`potion_duration_scale`、`profile`、`provides_banner_patterns`、`provides_pottery_pattern`、`provides_trim_material`、`rabbit/variant`、`recipes`、`repair_cost`、`repairable`、`salmon/size`、`sheep/color`、`shulker/color`、`sign_text_back`、`sign_text_front`、`sulfur_cube_content`、`suspicious_stew_effects`、`tool`、`tropical_fish/base_color`、`tropical_fish/pattern`、`tropical_fish/pattern_color`、`use_effects`、`use_remainder`、`villager/variant`、`villager_food`、`waxed`、`weapon`、`wolf/collar`、`wolf/sound_variant`、`wolf/variant`、`writable_book_content`、`zombie_nautilus/variant`
 
 <!-- /generated -->
 

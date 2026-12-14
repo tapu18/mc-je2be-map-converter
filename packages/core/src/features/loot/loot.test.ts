@@ -51,13 +51,64 @@ it("gives JSON numbers of custom_data the smallest type and keeps the types of S
   expect(snbt?.kind === "data" && deserializeStorage(snbt.tag)).toEqual(parseSnbt("{a:1,b:2d}"));
 });
 
-it("turns set_nbt of 1.20.4 into custom data and model data, and reports the other keys (#894)", () => {
-  const read = readLootTable(one(item("stick", {functions: [{function: "set_nbt", tag: "{mine:1b,CustomModelData:3,Unbreakable:1b}"}]})), undefined, "1.20.4");
-  expect(read.problems).toEqual(["旧アイテム NBT の Unbreakable は未対応"]);
-  const result = roll({"a:main": one(item("stick", {functions: [{function: "set_nbt", tag: "{mine:1b,CustomModelData:3}"}]}))}, "1.20.4");
-  expect(result).toMatchObject([{id: "minecraft:stick", customData: parseSnbt("{mine:1b}")}]);
+it("turns set_nbt of 1.20.4 into components, and reports the other keys (#894, #1012)", () => {
+  const read = readLootTable(one(item("potion", {functions: [{function: "set_nbt", tag: "{mine:1b,CustomPotionColor:3}"}]})), undefined, "1.20.4");
+  expect(read.problems).toEqual(["旧アイテム NBT の CustomPotionColor は未対応"]);
+  const legacy = (name: string, ...tags: string[]) => roll({"a:main": one(item(name, {functions: tags.map(tag => ({function: "set_nbt", tag}))}))}, "1.20.4");
+  expect(legacy("iron_sword", "{mine:1b,CustomModelData:3,Unbreakable:1b,Damage:2,Enchantments:[{id:'sharpness',lvl:2s}],display:{Name:'\"N\"',Lore:['\"L\"']}}")).toMatchObject([{
+    customData: parseSnbt("{mine:1b}"), unbreakable: true, damage: 2, enchantments: [["minecraft:sharpness", 2]], name: "N", lore: ["L"],
+  }]);
+  // The pages and the title come from separate functions, and Java reads raw line breaks in the JSON.
+  expect(legacy("written_book", "{pages:['[\"\",{\"text\":\"a\nb\"}]']}", "{title:'T',author:'A',resolved:1b}")).toMatchObject([{book: {title: "T", author: "A", pages: ["a\nb"]}}]);
+  expect(legacy("ender_eye", "{Enchantments:[{}]}")).toMatchObject([{compared: parseSnbt("{'minecraft:enchantment_glint_override':1b}")}]);
   expect(readLootTable(one(item("stick", {functions: [{function: "set_nbt", tag: "{mine:1b}"}]})), undefined, "1.21.4").problems)
     .toEqual(["アイテム修飾子 minecraft:set_nbt は未対応で、適用しない"]);
+});
+
+it("edits the pages of a book, filling in formats and dividing long pages (#1012)", () => {
+  const pages = (mode: string, list: unknown[], rest = {}) => ({type: "set_written_book_pages", mode, pages: list, ...rest});
+  const book = (...modifier: object[]) => roll({"a:main": one(item("written_book", {modifier}))});
+  const cover = {type: "set_components", components: {written_book_content: {title: "T", author: "A"}}};
+  expect(book(cover, pages("append", [{translate: "%s\n\n%s", with: ["a", {text: "b", color: "red"}]}, "x"]), pages("insert", [{raw: "y"}], {offset: 1})))
+    .toMatchObject([{book: {title: "T", author: "A", pages: ["a\n\n§cb§r", "y", "x"]}}]);
+  expect(book(pages("replace_all", ["あ".repeat(100)]))).toMatchObject([{book: {title: "", author: "", pages: ["あ".repeat(85), "あ".repeat(15)]}}]);
+  // Text in a style of Java alone is kept, with a note.
+  expect(readLootTable(one(item("written_book", {modifier: pages("append", [{text: "a", color: "#123456", click_event: {action: "open_url", url: "https://example.com"}}])}))))
+    .toMatchObject({problems: [], warnings: [expect.stringContaining("16進の色"), expect.stringContaining("ページのクリック操作")]});
+});
+
+it("sets and adds enchantments within what Bedrock accepts (#1012)", () => {
+  const set = (enchantments: object, add = false) => ({type: "set_enchantments", enchantments, add});
+  const levels = (name: string, ...modifier: object[]) => {
+    const result = roll({"a:main": one(item(name, {modifier}))});
+    return typeof result === "string" ? result : [result[0]!.id, result[0]!.enchantments];
+  };
+  expect(levels("iron_sword", set({sharpness: 1, knockback: 1}), set({sharpness: 2}, true), set({knockback: 0}))).toEqual(["minecraft:iron_sword", [["minecraft:sharpness", 3]]]);
+  expect(levels("book", set({wind_burst: 1}))).toEqual(["minecraft:enchanted_book", [["minecraft:wind_burst", 1]]]);
+  const armor = one(item("iron_chestplate", {modifier: set({fire_protection: 4, protection: 4, binding_curse: 1})}));
+  expect(roll({"a:main": armor})).toMatchObject([{enchantments: [["minecraft:protection", 4], ["minecraft:binding", 1]]}]);
+  expect(readLootTable(armor)).toMatchObject({problems: [], warnings: [expect.stringContaining("fire_protection は protection と同時に付かない")]});
+});
+
+it("sets the part of the durability that is left, and edits model data lists (#1012)", () => {
+  const wear = (modifier: object[], random?: () => number) => {
+    const result = roll({"a:main": one(item("iron_sword", {modifier}))}, "26.3", random);
+    return typeof result === "string" ? result : result[0]!.durabilityEdits;
+  };
+  const left = (damage: unknown, add = false) => ({type: "set_damage", damage, add});
+  expect(wear([left(0.25)])).toEqual([{left: 0.25}]);
+  expect(wear([left(0.25), left(0.5, true)])).toEqual([{left: 0.25}, {left: 0.5, add: true}]);
+  expect(wear([left(5)])).toEqual([{left: 5}]);
+  expect(wear([left({type: "uniform", min: 0.5, max: 1})], () => 0.5)).toEqual([{left: 0.75}]);
+  expect(wear([{type: "set_components", components: {damage: 3}}, left(0.5, true)])).toEqual([{left: 0.5, add: true}]);
+  const strings = (mode: string, values: string[]) => ({type: "set_custom_model_data", strings: {mode, values}});
+  expect(roll({"a:main": one(item("stick", {modifier: [strings("append", ["p"]), strings("append", ["q"])]}))}))
+    .toMatchObject([{compared: parseSnbt("{'minecraft:custom_model_data':{strings:['p','q']}}")}]);
+  expect(functions([{function: "set_custom_model_data", value: 3}], "1.21.1")).toMatchObject([{kind: "set", components: expect.stringContaining("floats")}]);
+});
+
+it("leaves out functions that need a tool, an explosion or an attacker (#1012)", () => {
+  expect(functions([{type: "explosion_decay"}, {type: "apply_bonus", enchantment: "fortune", formula: "ore_drops"}].map(({type, ...rest}) => ({function: type, ...rest})), "1.21.4")).toEqual([]);
 });
 
 it("applies functions from the entry to the pool to the table, and edits lore by mode (#894)", () => {

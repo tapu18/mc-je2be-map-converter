@@ -7,14 +7,14 @@ import type { ExecutionContext } from "../../runtime/context.ts";
 import { copyNbt, mergeNbt } from "../../runtime/nbt-mutation.ts";
 import type { Predicate } from "../../runtime/predicates.ts";
 import { stackSpec, type StackSpec } from "../item/components.ts";
-import type { LootEntry, LootFunction, LootNumber, LootPool, LootTable } from "./table.ts";
+import type { LootEntry, LootFraction, LootFunction, LootNumber, LootPool, LootTable } from "./table.ts";
 
-interface Drop {id: string; count: number; components: Map<string, ItemComponent>}
+interface Drop {id: string; count: number; components: Map<string, ItemComponent>; durabilityEdits?: StackSpec["durabilityEdits"]}
 type Choice = Exclude<LootEntry, {children: LootEntry[]}>;
 
 /** Tables that Java evaluates in reasonable time stay far below these; a larger one would hang the BDS script. */
 const MAX_ROLLS = 10_000, MAX_DEPTH = 64;
-const customData = "minecraft:custom_data", loreKey = "minecraft:lore";
+const customData = "minecraft:custom_data", damageKey = "minecraft:damage", bookContent = "minecraft:written_book_content";
 
 class Unsupported extends Error {}
 
@@ -29,11 +29,40 @@ const entries = (tag: NbtTag | undefined): NbtTag[] => tag?.type !== "list" ? []
   // A list of mixed types wraps its plain values.
   : tag.value.map(item => item.type === "compound" && item.value.size === 1 && item.value.get("") || item);
 
-function editLore(fn: Extract<LootFunction, {kind: "lore"}>, drop: Drop): void {
-  const lines = entries(value(fn, fn.lines).value.get("lines")), old = entries(drop.components.get(loreKey)?.value), at = fn.offset ?? 0;
-  const result = fn.mode === "append" ? [...old, ...lines] : fn.mode === "replace_all" ? lines
-    : [...old.slice(0, at), ...lines, ...old.slice(fn.mode === "insert" ? at : at + (fn.size ?? lines.length))];
-  drop.components.set(loreKey, {key: loreKey, removed: false, value: nbtList(result)});
+/** A component that is a compound, to be changed in place. */
+function compoundOf(drop: Drop, key: string): NbtCompound {
+  const current = drop.components.get(key)?.value;
+  // Java starts a book without content from an empty title and author.
+  const tag = current?.type === "compound" ? copyNbt(current) as NbtCompound
+    : nbt.compound(key === bookContent ? {title: nbt.string(""), author: nbt.string("")} : {});
+  drop.components.set(key, {key, removed: false, value: tag});
+  return tag;
+}
+
+function editList(fn: Extract<LootFunction, {kind: "list" | "lore"}>, drop: Drop): void {
+  const key = fn.kind === "lore" ? "minecraft:lore" : fn.component, field = fn.kind === "list" ? fn.field : undefined;
+  const current = drop.components.get(key)?.value;
+  const lines = entries(value(fn, fn.lines).value.get("lines"));
+  const old = entries(field === undefined ? current : current?.type === "compound" ? current.value.get(field) : undefined);
+  const at = fn.offset ?? 0;
+  if ((fn.mode === "insert" || fn.mode === "replace_section") && (at < 0 || at > old.length)) return;
+  const result = nbtList(fn.mode === "append" ? [...old, ...lines] : fn.mode === "replace_all" ? lines
+    : [...old.slice(0, at), ...lines, ...old.slice(fn.mode === "insert" ? at : at + (fn.size ?? lines.length))]);
+  if (field !== undefined) compoundOf(drop, key).value.set(field, result);
+  else drop.components.set(key, {key, removed: false, value: result});
+}
+
+function enchant(fn: Extract<LootFunction, {kind: "enchant"}>, drop: Drop, number: (n: LootNumber) => number): void {
+  if (drop.id === "minecraft:book") drop.id = "minecraft:enchanted_book";
+  const tag = compoundOf(drop, drop.id === "minecraft:enchanted_book" ? "minecraft:stored_enchantments" : "minecraft:enchantments");
+  // Java before 1.21.5 nests the levels.
+  const nested = tag.value.get("levels"), levels = nested?.type === "compound" ? nested : tag;
+  for (const [id, amount] of Object.entries(fn.levels)) {
+    const old = fn.add ? levels.value.get(id)?.value : 0;
+    const level = Math.max(0, Math.min(255, number(amount) + (typeof old === "number" ? old : 0)));
+    if (level) levels.value.set(id, nbt.int(level));
+    else levels.value.delete(id);
+  }
 }
 
 /**
@@ -51,6 +80,7 @@ export function rollLoot(state: RuntimeState, id: string, context: ExecutionCont
     for (let i = 0; i < Math.min(n.n, MAX_ROLLS); i++) if (random() < n.p) hits++;
     return hits;
   };
+  const fraction = (n: LootFraction): number => typeof n === "number" ? n : n.to <= n.from ? n.from : n.from + random() * (n.to - n.from);
   const passes = (when: Predicate | undefined): boolean => {
     if (!when) return true;
     const result = state.predicates.evaluateValue(when, context, state.host);
@@ -63,19 +93,24 @@ export function rollLoot(state: RuntimeState, id: string, context: ExecutionCont
       switch (fn.kind) {
         case "count": drop.count = Math.max(0, number(fn.count) + (fn.add ? drop.count : 0)); break;
         case "set":
-          for (const key of fn.remove ?? []) drop.components.delete(key);
+          for (const key of fn.remove ?? []) {
+            drop.components.delete(key);
+            if (key === damageKey) delete drop.durabilityEdits;
+          }
           for (const [key, tag] of value(fn, fn.components).value) {
+            if (key === damageKey) delete drop.durabilityEdits;
             drop.components.set(key, {key, removed: false, value: tag, ...(fn.blocks?.[key] && {bedrockBlocks: fn.blocks[key]})});
           }
           break;
-        case "data": {
-          const current = drop.components.get(customData)?.value;
-          const merged = current?.type === "compound" ? copyNbt(current) as NbtCompound : nbt.compound({});
-          mergeNbt(merged, value(fn, fn.tag));
-          drop.components.set(customData, {key: customData, removed: false, value: merged});
-          break;
-        }
-        case "lore": editLore(fn, drop);
+        case "data": mergeNbt(compoundOf(drop, fn.component ?? customData), value(fn, fn.tag)); break;
+        case "list": case "lore": editList(fn, drop); break;
+        case "enchant": enchant(fn, drop, number); break;
+        case "durability":
+          if (!fn.add) {
+            drop.components.delete(damageKey);
+            drop.durabilityEdits = [];
+          }
+          (drop.durabilityEdits ??= []).push({left: fraction(fn.left), ...(fn.add && {add: true})});
       }
     }
     return drops;
@@ -128,7 +163,7 @@ export function rollLoot(state: RuntimeState, id: string, context: ExecutionCont
       if (!drop.count || drop.id === "minecraft:air") return undefined;
       const spec = stackSpec({kind: "item", id: drop.id, tag: false, components: [...drop.components.values()]}, drop.count, false);
       if (typeof spec === "string") throw new Unsupported(spec);
-      return spec.stack;
+      return drop.durabilityEdits ? {...spec.stack, durabilityEdits: drop.durabilityEdits} : spec.stack;
     });
   } catch (error) {
     if (error instanceof Unsupported) return error.message;

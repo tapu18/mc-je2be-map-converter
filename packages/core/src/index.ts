@@ -60,6 +60,7 @@ export { missingLootTable, rollLoot } from "./features/loot/evaluate.ts";
 export { readLootTable, runtimeLootEntries, runtimeLootFunctions } from "./features/loot/read-table.ts";
 export { lootConditions, type LootTable } from "./features/loot/table.ts";
 export { losesItemEffect, prepareItemBlocks } from "./features/item/components.ts";
+export { parseJsonText } from "./features/item/name.ts";
 
 export { macroStaticBlocks, rewriteRuntimeNative, runtimeBlockTable, type RuntimeBlockTable } from "./command/runtime-native.ts";
 

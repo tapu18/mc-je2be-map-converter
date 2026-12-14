@@ -212,17 +212,19 @@ const componentNotes: Record<string, string> = {
   "minecraft:damage": "BE の耐久値に収まる値だけ。それ以外は実行時に失敗する", "minecraft:unbreakable": "耐久値のないアイテムでは何もしない",
   "minecraft:can_break": blockListNote, "minecraft:can_place_on": blockListNote,
   "minecraft:custom_model_data": `見た目は変わらない。${comparedNote}`, "minecraft:enchantment_glint_override": `光沢は変わらない。${comparedNote}`,
+  "minecraft:dyed_color": lookNote, "minecraft:hide_additional_tooltip": lookNote, "minecraft:hide_tooltip": lookNote, "minecraft:trim": lookNote,
   "minecraft:item_model": lookNote, "minecraft:rarity": lookNote, "minecraft:tooltip_display": lookNote, "minecraft:tooltip_style": lookNote,
   "minecraft:attribute_modifiers": effectNote, "minecraft:consumable": effectNote, "minecraft:food": effectNote, "minecraft:max_damage": effectNote,
   "minecraft:max_stack_size": effectNote, "minecraft:use_cooldown": effectNote,
-  "minecraft:enchantments": "BE にないエンチャントや、BE がそのアイテムに認めない組み合わせは実行時に失敗する", "minecraft:custom_data": "型を保つ。積み重なるアイテムには保存できず、実行時に失敗する",
-  "minecraft:written_book_content": "署名済みの本だけ。50 ページ・1 ページ 256 文字まで、初版だけ",
+  "minecraft:enchantments": "BE で付かない種類・組み合わせは省き、上限を超えるレベルは下げる（警告あり）",
+  "minecraft:stored_enchantments": "エンチャント済みの本だけ。BE の組み合わせとレベルの制限は enchantments と同じ", "minecraft:custom_data": "型を保つ。積み重なるアイテムには保存できず、実行時に失敗する",
+  "minecraft:written_book_content": "署名済みの本の初版だけ。256 バイトを超えるページは分割し、全体で 50 ページまで。題は 16 バイトまで。ページのクリック操作は落とす（警告あり）",
   "minecraft:count": "個数の完全一致と範囲（`count~{min:1}`）",
 };
 function componentBlocks(context: RewriteContext, registries: Registries): Record<string, string> {
   const accepts = (line: string) => runtimeCommandCoverage(line, context).handled;
   const components = entriesOf(registries, "data_component_type");
-  const gives = (id: string) => componentValues.map(value => `give @s minecraft:${id === "minecraft:written_book_content" ? "written_book" : "stone"}[${id}=${value}]`).filter(accepts);
+  const gives = (id: string) => componentValues.map(value => `give @s minecraft:${id === "minecraft:written_book_content" ? "written_book" : id === "minecraft:stored_enchantments" ? "enchanted_book" : id === "minecraft:enchantments" ? "iron_sword" : "stone"}[${id}=${value}]`).filter(accepts);
   const given = components.filter(id => gives(id).length);
   const loses = (line: string) => { const result = rewriteCommand(line, context); return "issues" in result && result.issues.some(issue => /^アイテムの(見た目|効果): /.test(issue.message)); };
   const give = (id: string) => given.includes(id) ? gives(id).every(loses) ? "△" : "○" : "×";

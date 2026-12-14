@@ -1,7 +1,7 @@
 // Items stored in placed containers, lecterns (#842) and item frames (#852). Chunker converts them; this only reports what
 // does not reach BE. What Chunker 1.21.0 keeps and drops was measured with BDS (poc/terrain-converter/container-items.servers.test.ts).
 import {
-  blockEntities, child, profileText, readJsonText, StringReader, textFormatFor,
+  blockEntities, child, parseJsonText, profileText, textFormatFor,
   type NbtCompound, type NbtTag, type TextFormat,
 } from "@je2be/core";
 
@@ -63,13 +63,6 @@ function enchantments(ids: readonly string[], field: string, { add }: Scope): vo
 /** Text that Chunker flattens: the formatting codes of the 16 colors and the literal text survive, nothing else. */
 const CHANGED_KINDS = new Map([["translate", "翻訳"], ["keybind", "キー割り当て"], ["score", "スコア"], ["selector", "セレクタ"], ["nbt", "NBT"]]);
 const CHANGED_STYLES = new Map([["color_hex", "16 進の色"], ["hover", "ホバー"], ["font", "フォント"]]);
-/** Saved books can hold raw line breaks inside JSON strings. Java reads them leniently. */
-function parseJsonText(source: string): NbtTag | undefined {
-  for (const json of [source, source.replaceAll("\r", "\\r").replaceAll("\n", "\\n")]) {
-    try { return readJsonText(new StringReader(json)); } catch { /* try the next form */ }
-  }
-  return undefined;
-}
 function text(tag: NbtTag | undefined, field: string, scope: Scope): void {
   if (!tag) return;
   const value = scope.text === "json" && tag.type === "string" ? parseJsonText(tag.value) : tag;

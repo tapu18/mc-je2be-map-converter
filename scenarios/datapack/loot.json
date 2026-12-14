@@ -12,6 +12,155 @@
   ],
   "datapack": {
     "lootTables": {
+      "probe:book_pages": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:written_book",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_components",
+                    "components": {
+                      "minecraft:written_book_content": {
+                        "title": "Route",
+                        "author": "Guide",
+                        "pages": [
+                          "Start"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "minecraft:set_written_book_pages",
+                    "mode": "append",
+                    "pages": [
+                      "End"
+                    ]
+                  },
+                  {
+                    "type": "minecraft:set_written_book_pages",
+                    "mode": "insert",
+                    "offset": 1,
+                    "pages": [
+                      {
+                        "raw": "Turn left"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "probe:enchanted_book": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:book",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_enchantments",
+                    "enchantments": {
+                      "minecraft:sharpness": 2
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "probe:gear_modifiers": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:iron_sword",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_damage",
+                    "damage": 0.5
+                  },
+                  {
+                    "type": "minecraft:set_custom_model_data",
+                    "strings": {
+                      "mode": "append",
+                      "values": [
+                        "first"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "minecraft:set_custom_model_data",
+                    "strings": {
+                      "mode": "append",
+                      "values": [
+                        "second"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "minecraft:set_enchantments",
+                    "enchantments": {
+                      "minecraft:sharpness": 1,
+                      "minecraft:knockback": 1
+                    }
+                  },
+                  {
+                    "type": "minecraft:set_enchantments",
+                    "enchantments": {
+                      "minecraft:sharpness": 2,
+                      "minecraft:knockback": -1
+                    },
+                    "add": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "probe:no_loot_context": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:coal",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_count",
+                    "count": 3
+                  },
+                  {
+                    "type": "minecraft:apply_bonus",
+                    "enchantment": "minecraft:fortune",
+                    "formula": "minecraft:ore_drops"
+                  },
+                  {
+                    "type": "minecraft:explosion_decay"
+                  },
+                  {
+                    "type": "minecraft:enchanted_count_increase",
+                    "enchantment": "minecraft:looting",
+                    "count": 5
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
       "probe:five": {
         "pools": [
           {
@@ -1007,6 +1156,16 @@
         "clear Probe"
       ],
       "probe:components": [
+        "loot replace entity Probe hotbar.0 loot probe:book_pages",
+        "execute store result score book_pages n if items entity Probe hotbar.0 written_book",
+        "loot replace entity Probe hotbar.1 loot probe:enchanted_book",
+        "execute store result score enchanted_book n if items entity Probe hotbar.1 enchanted_book",
+        "loot replace entity Probe hotbar.2 loot probe:gear_modifiers",
+        "execute store success score model_edit r if items entity Probe hotbar.2 iron_sword[custom_model_data={strings:[\"first\",\"second\"]}]",
+        "execute store success score wear r if entity @a[nbt={Inventory:[{id:\"minecraft:iron_sword\",components:{\"minecraft:damage\":125}}]}]",
+        "loot replace entity Probe hotbar.3 loot probe:no_loot_context",
+        "execute store result score missing_context n if items entity Probe hotbar.3 coal",
+        "clear Probe",
         "loot replace entity Probe hotbar.0 loot probe:data",
         "execute store success score merged r if items entity Probe hotbar.0 iron_sword[custom_data={a:1b,k:{x:1b,y:2b},b:300s,c:70000,f:1.5f,t:1b,s:\"x\",l:[1b,2b]}]",
         "execute store success score partial_data r if items entity Probe hotbar.0 iron_sword[custom_data~{b:300s}]",
