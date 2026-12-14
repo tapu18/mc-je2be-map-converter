@@ -2,6 +2,7 @@ import { system, world, type Player } from "@minecraft/server";
 import { deserializeCommandIR, dimensionId, signClickKey, signSideFacing, type ExecutionContext, type SignClicks, type SignClickTable } from "@je2be/core/host";
 import type { Properties } from "./persistence.ts";
 import type { RuntimeSession } from "./host.ts";
+import type { StartupQueue } from "./startup-queue.ts";
 
 const prefix = "je2be:sign_click:";
 
@@ -60,7 +61,7 @@ export function runSignClick(session: RuntimeSession, player: Player, dimension:
 }
 
 /** Cancel BE sign editing for a registered side and run its commands after the read-only event. */
-export function registerSignClicks(session: () => RuntimeSession | undefined): void {
+export function registerSignClicks(session: () => RuntimeSession | undefined, startup: StartupQueue): void {
   world.beforeEvents.playerInteractWithBlock.subscribe(event => {
     if (!event.isFirstEvent || !registry) return;
     const {block, player} = event;
@@ -73,13 +74,15 @@ export function registerSignClicks(session: () => RuntimeSession | undefined): v
     const lines = clicks[signSideFacing(clicks, position, [player.location.x, player.location.z])];
     if (!lines.length) return;
     event.cancel = true;
-    system.run(() => {
+    const dimensionType = block.dimension.id, location = block.location;
+    const click = () => {
       const current = session();
       if (!current?.isConsistent || !player.isValid) return;
       // The block may change between the event and this tick.
-      if (world.getDimension(block.dimension.id).getBlock(block.location)?.typeId !== clicks.id) return;
+      if (world.getDimension(dimensionType).getBlock(location)?.typeId !== clicks.id) return;
       try { runSignClick(current, player, dimension, position, lines); }
       catch (error) { console.warn(`[je2be] sign click: ${String(error)}`); }
-    });
+    };
+    system.run(() => { if (session()) click(); else startup.defer(click); });
   });
 }

@@ -16,7 +16,7 @@ class FakeEntity {
   triggerEvent() {}
   remove() { fake.entities.splice(fake.entities.indexOf(this), 1); }
 }
-const fake = vi.hoisted(() => ({properties: new Map<string, unknown>(), entities: [] as FakeEntity[], queries: [] as unknown[],
+const fake = vi.hoisted(() => ({properties: new Map<string, unknown>(), entities: [] as FakeEntity[], queries: [] as unknown[], setScore: vi.fn(),
   max: 300, busy: 0, area: 0, loads: [] as number[], beforeLoad: undefined as ((chunks: number) => void) | undefined}));
 vi.mock("@minecraft/server", () => ({
   system: {waitTicks: async () => {}},
@@ -24,6 +24,7 @@ vi.mock("@minecraft/server", () => ({
   TickingAreaError: class extends Error { reason = "OverChunkLimit"; },
   TickingAreaErrorReason: {OverChunkLimit: "OverChunkLimit"},
   world: {
+    scoreboard: {getObjective: () => ({setScore: fake.setScore})},
     getDynamicProperty: (key: string) => fake.properties.get(key),
     setDynamicProperty: (key: string, value: unknown) => fake.properties.set(key, value),
     tickingAreaManager: {
@@ -95,6 +96,33 @@ describe.each([["je2be:marker", spawnMarker], ["je2be:interaction", spawnInterac
   });
 });
 
+describe.each(["minecraft:armor_stand", "minecraft:villager_v2"])("ordinary %s (#857)", type => {
+  it("does not spawn again what an interrupted restore already placed, even if it moved", async () => {
+    const entries = [0, 1, 2].map(index => placed(type, index));
+    await restoreEntities(entries.slice(0, 2));
+    const [first, second] = [...fake.entities];
+    second!.location.z += 5;
+    // The entities were saved but the progress was not.
+    fake.properties.clear();
+    fake.queries.length = 0;
+    expect(await restoreEntities(entries)).toMatchObject({failures: 0, pending: 0});
+    expect(fake.entities).toHaveLength(3);
+    expect(fake.entities.slice(0, 2)).toEqual([first, second]);
+    expect(fake.entities.map(entity => entity.getDynamicProperty("je2be:java_uuid"))).toEqual([0, 1, 2].map(uuid));
+    // One search per type and loaded area keeps the restore linear.
+    expect(fake.queries).toEqual([{type}]);
+  });
+
+  it("restores the scores of an entity it keeps", async () => {
+    const entry: PlacedEntity = {...placed(type, 0), scores: [["points", 7]]};
+    await restoreEntities([entry]);
+    fake.properties.clear();
+    fake.setScore.mockClear();
+    await restoreEntities([entry]);
+    expect(fake.setScore).toHaveBeenCalledExactlyOnceWith(fake.entities[0], 7);
+  });
+});
+
 describe("chunk limit (#853)", () => {
   const grid = (): PlacedEntity[] => Array.from({length: 64}, (_, i) => ({
     ...placed("je2be:marker", i), pos: {x: 16 * (i >> 3), y: 64, z: 16 * (i % 8)},
@@ -122,7 +150,7 @@ describe("chunk limit (#853)", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     fake.busy = 256;
     fake.beforeLoad = chunks => { if (chunks === 24) fake.busy = 300; };
-    expect(await restoreEntities([...grid(), distant()])).toMatchObject({pending: 2, loaded: 1});
+    expect(await restoreEntities([...grid(), distant()])).toMatchObject({pending: 2, missing: 25, loaded: 1});
     expect(tags()).toEqual(all.slice(0, 40));
     expect(fake.properties.get("je2be:entity_retry:0")).toBe(40);
     fake.busy = 0;
@@ -136,7 +164,7 @@ describe("chunk limit (#853)", () => {
   it("defers a batch that failed for another reason without splitting it", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     fake.beforeLoad = chunks => { if (chunks === 64) throw Error("ticking area did not load"); };
-    expect(await restoreEntities([...grid(), distant()])).toMatchObject({pending: 1, loaded: 1});
+    expect(await restoreEntities([...grid(), distant()])).toMatchObject({pending: 1, missing: 64, loaded: 1});
     expect(fake.loads).toEqual([64, 1]);
     expect(tags()).toEqual(["t64"]);
   });

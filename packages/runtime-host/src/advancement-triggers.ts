@@ -2,6 +2,7 @@ import { recordInteraction } from "./interaction.ts";
 import { system, world, EquipmentSlot, type Entity, type EntityDamageSource, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
 import { advancementGrants, isConsumableItem, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
+import type { StartupQueue } from "./startup-queue.ts";
 import { predicateComponents } from "./item-nbt.ts";
 
 function entity(e: Entity): RuntimeEntity {
@@ -76,11 +77,19 @@ export function runAdvancementTick(runtime: RuntimeSession): void {
   for (const id of ages.keys()) if (!online.has(id)) { ages.delete(id); using.delete(id); }
 }
 
-export function registerAdvancementTriggers(session: () => RuntimeSession | undefined): void {
+export function registerAdvancementTriggers(session: () => RuntimeSession | undefined, startup: StartupQueue): void {
   const safe = (fn: (runtime: RuntimeSession) => void) => {
     const runtime = session();
     if (!runtime) return;
     try { fn(runtime); } catch (error) { runtime.halt(); console.warn("[je2be] advancement event stopped: " + error); }
+  };
+  const emit = (player: Player, build: () => AdvancementEvent) => {
+    if (session()) return safe(r => dispatchAdvancement(r, build()));
+    // Read the event now: its entities may be gone when the session starts (#857).
+    try {
+      const event = build();
+      startup.defer(() => { if (player.isValid) safe(r => dispatchAdvancement(r, event)); });
+    } catch (error) { console.warn("[je2be] advancement event during startup: " + error); }
   };
   world.afterEvents.itemStartUse.subscribe(e => { using.set(e.source.id, item(e.itemStack)!); });
   const stop = (e: {source: Player}) => { using.delete(e.source.id); };
@@ -90,16 +99,20 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
     using.delete(e.deadEntity.id);
     const player = creditedPlayer(e.deadEntity, attackerOf(e.damageSource));
     // Projectiles also die, and are gone by now.
-    if (player && e.deadEntity.isValid && player.id !== e.deadEntity.id) safe(r => dispatchAdvancement(r, {trigger: "player_killed_entity", player: entity(player), entity: entity(e.deadEntity), ...damage(e.damageSource)}));
+    if (player && e.deadEntity.isValid && player.id !== e.deadEntity.id) emit(player, () => ({trigger: "player_killed_entity", player: entity(player), entity: entity(e.deadEntity), ...damage(e.damageSource)}));
   });
   world.afterEvents.itemCompleteUse.subscribe(e => {
     using.delete(e.source.id);
     // itemCompleteUse also fires for charging items such as crossbows.
     if (isConsumableItem(e.itemStack.typeId)) {
-      safe(r => dispatchAdvancement(r, {trigger: "consume_item", player: entity(e.source), item: item(e.itemStack)!}));
+      emit(e.source, () => ({trigger: "consume_item", player: entity(e.source), item: item(e.itemStack)!}));
     }
   });
-  world.afterEvents.playerInteractWithEntity.subscribe(e => safe(r => dispatchEntityInteraction(r, e.player, e.target, e.beforeItemStack)));
+  world.afterEvents.playerInteractWithEntity.subscribe(({player, target, beforeItemStack}) => {
+    const interact = () => safe(r => dispatchEntityInteraction(r, player, target, beforeItemStack));
+    if (session()) interact();
+    else startup.defer(() => { if (player.isValid && target.isValid) interact(); });
+  });
   world.beforeEvents.entityHurt.subscribe(({damageSource: {damagingProjectile: projectile}}) => {
     if (!projectile?.isValid) return;
     for (const [id, {tick}] of hits) if (tick < system.currentTick - 1) hits.delete(id);
@@ -110,9 +123,9 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
     const source = attackerOf(e.damageSource);
     if (source?.typeId === "minecraft:player") {
       creditHit(e.hurtEntity, source as Player);
-      safe(r => dispatchAdvancement(r, {trigger: "player_hurt_entity", player: entity(source), entity: entity(e.hurtEntity)}));
+      emit(source as Player, () => ({trigger: "player_hurt_entity", player: entity(source), entity: entity(e.hurtEntity)}));
     }
-    if (e.hurtEntity.typeId === "minecraft:player") safe(r => dispatchAdvancement(r, {trigger: "entity_hurt_player", player: entity(e.hurtEntity), ...damage(e.damageSource)}));
+    if (e.hurtEntity.typeId === "minecraft:player") emit(e.hurtEntity as Player, () => ({trigger: "entity_hurt_player", player: entity(e.hurtEntity), ...damage(e.damageSource)}));
   });
   world.afterEvents.playerLeave.subscribe(e => { using.delete(e.playerId); ages.delete(e.playerId); });
   // Rewind the batch from the live inventory, then replay all payloads. A live slot read alone loses
@@ -121,7 +134,7 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
   world.afterEvents.playerInventoryItemChange.subscribe(e => {
     pending.push(e);
     if (pending.length !== 1) return;
-    system.run(() => {
+    const flush = () => {
       const batch = pending; pending = [];
       safe(runtime => {
         const inventories = new Map<string, (TriggerItem | undefined)[]>();
@@ -150,6 +163,8 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
             ...(e.itemStack && {item: item(e.itemStack)!})});
         }
       });
-    });
+    };
+    // While the runtime starts, the batch keeps growing: the live inventory is read only when it is replayed (#857).
+    system.run(() => { if (session() || startup.defer(flush) !== undefined) flush(); });
   });
 }

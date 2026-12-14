@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   fake.getObjective.mockReturnValue(undefined);
   fake.addObjective.mockReturnValue({ setScore: fake.setScore });
-  fake.restore.mockResolvedValue({failures: 0, pending: 0, loaded: 0, elapsedMs: 0});
+  fake.restore.mockResolvedValue({failures: 0, pending: 0, missing: 0, loaded: 0, elapsedMs: 0});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -56,11 +56,15 @@ describe("initialize", () => {
     expect(restored.storage.get("test:data")).toEqual(value);
   });
   it("途中で失敗した場合は既存のスコアを再設定せず再開する", async () => {
-    fake.restore.mockResolvedValueOnce({failures: 0, pending: 1, loaded: 0, elapsedMs: 0});
+    fake.restore.mockResolvedValueOnce({failures: 0, pending: 1, missing: 3, loaded: 0, elapsedMs: 0});
     const state = await initialize([["points", [["#player", 1]]]], []);
     expect(state.scores.get("#player", "points")).toBe(1);
     expect(fake.properties.get(INIT_PROPERTY)).toBeUndefined();
+    const starting = "starting without 3 of 0 entities: 1 areas did not load";
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(starting));
+    vi.mocked(console.warn).mockClear();
     await initialize([["points", [["#player", 1]]]], []);
+    expect(console.warn).not.toHaveBeenCalledWith(expect.stringContaining("starting without"));
     expect(fake.setScore).toHaveBeenCalledTimes(2);
     expect(fake.properties.get(INIT_PROPERTY)).toBe(true);
   });
@@ -83,7 +87,7 @@ it("initializes display metadata with score and trigger state, then restores com
 
 it("waits for entity restoration and recreates only missing saved areas at world load", async () => {
   const areas = [{dimension: "nether", min: {x: -2, z: 3}, max: {x: -1, z: 4}}];
-  fake.restore.mockResolvedValueOnce({failures: 0, pending: 1, loaded: 0, elapsedMs: 0});
+  fake.restore.mockResolvedValueOnce({failures: 0, pending: 1, missing: 3, loaded: 0, elapsedMs: 0});
   await initialize([], [], [], areas);
   expect(fake.createArea).not.toHaveBeenCalled();
 
