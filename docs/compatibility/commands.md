@@ -185,6 +185,8 @@
 ### 受け付けないルール
 
 保存済みのワールドでは、値が Java の既定値と違うときだけ警告する（`GAME_RULE_UNSUPPORTED`）。
+`fire_spread_radius_around_player` は、`0` と `128` だけを BE の `doFireTick`（`false`・`true`）に移す。
+次の表にない旧ルール `spawnChunkRadius`（Java 1.20.5〜1.21.8、既定値 `2`）も、常に読み込むスポーンチャンクの範囲の設定が BE にないため受け付けない。
 
 <!-- generated:gamerules-unsupported -->
 
@@ -194,7 +196,7 @@
 | `block_explosion_drop_decay` | `blockExplosionDropDecay` | `true` | BE で爆発のドロップの減り方を変えられるのは TNT だけで、ベッドなどブロックの爆発の設定がない |
 | `elytra_movement_check` | `disableElytraMovementCheck` | `true` | エリトラの移動速度の検査（不正対策）に対応する設定が BE にない |
 | `ender_pearls_vanish_on_death` | `enderPearlsVanishOnDeath` | `true` | 投げた人が死んだときにエンダーパールを残すかの設定が BE にない |
-| `fire_spread_radius_around_player` | `allowFireTicksAwayFromPlayer` | `128` | Java の火の延焼距離に対応する設定が BE にない（BE が設定できるのは延焼のオン・オフ） |
+| `fire_spread_radius_around_player` | `allowFireTicksAwayFromPlayer` | `128` | Java の火の延焼距離に対応する設定が BE にない（BE が設定できるのは延焼のオン・オフで、0 をオフ、既定値の 128 をオンとして扱う） |
 | `forgive_dead_players` | `forgiveDeadPlayers` | `true` | 怒った中立モブが、倒したプレイヤーへの怒りを解くかの設定が BE にない |
 | `global_sound_events` | `globalSoundEvents` | `true` | ボスの出現音などを全員に聞かせるかの設定が BE にない |
 | `lava_source_conversion` | `lavaSourceConversion` | `false` | 流れる溶岩を溶岩源にする設定が BE にない |
