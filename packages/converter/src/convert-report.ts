@@ -119,6 +119,7 @@ const RULES: Record<WarningArea, Rule[]> = {
   command_block: [
     { code: "CMD_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、コマンドを書き換えていない" },
     versionUpgrade,
+    { code: "CMD_MANNEQUIN_NBT", pattern: /^mannequin /, message: "mannequin の姿勢または装備の一部を近似する" },
     { code: "CMD_SUMMON_NBT", pattern: /^summon NBT 未対応キー:/, message: "召喚の NBT の一部のキーを再現しない" },
     { code: "CMD_SUMMON_NBT_APPROXIMATED", pattern: /^summon NBT 近似キー:/, message: "召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する" },
     // 表示エンティティの召喚（core の features/entity/rewrite.ts と display.ts の displayWarnings、#461・#714）
@@ -179,6 +180,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_MACRO_PLACEHOLDER", pattern: /^invalid macro placeholder$/, message: "マクロ行の $(…) の書き方が正しくない", remedy: "Java 側で $(名前) の書き方を直す" },
     { code: "DP_MACRO_SHAPE", pattern: /^(macro hole can change command shape|macro values produce different command shapes|cannot determine fixed command shape)/, message: "マクロの値によってコマンドの形が変わり得るため、事前に変換できない", remedy: "Java 側でマクロの値がコマンド名やサブコマンドを変えないようにする" },
     { code: "DP_MACRO_BOUNDARY", pattern: /^(macro hole crosses an argument boundary|macro values produce different argument boundaries|macro value changes argument boundaries)/, message: "マクロの値が引数の区切りをまたぐため、事前に変換できない", remedy: "Java 側でマクロの値を引数 1 個の中に収める" },
+    { code: "DP_MANNEQUIN_NBT", pattern: /^mannequin NBT approximated$/, message: "mannequin の姿勢または装備の一部を近似する" },
     { code: "DP_SUMMON_NBT", pattern: /^summon NBT approximated$/, message: "召喚の NBT の一部のキーを再現しない" },
     { code: "DP_SIGN_APPROXIMATED", pattern: /^sign text approximated$/, message: "看板の文の一部を近似または省略した" },
     { code: "DP_CONTAINER_APPROXIMATED", pattern: /^container NBT approximated$/, message: "容器の中身の一部を近似または省略した", remedy: "JSON レポートの error で該当する項目を確認する" },
@@ -487,7 +489,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       }
       const signRuntime = runtime && block.issues.some(entry => entry.message === "看板の文の配置にはランタイムが必要");
       for (const issue of block.issues) {
-        const severity = isAcceptedGameRule(issue.message) ? "caution" : ITEM_EFFECT_NOTE.test(issue.message) ? "action" : ITEM_APPEARANCE_NOTE.test(issue.message) || SUMMON_NBT_KEY.test(issue.message) || DISPLAY_APPEARANCE.test(issue.message) || RECIPE_TAKE.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
+        const severity = isAcceptedGameRule(issue.message) ? "caution" : ITEM_EFFECT_NOTE.test(issue.message) ? "action" : ITEM_APPEARANCE_NOTE.test(issue.message) || SUMMON_NBT_KEY.test(issue.message) || issue.message.startsWith("mannequin ") || DISPLAY_APPEARANCE.test(issue.message) || RECIPE_TAKE.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
         if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, VOLUME_TOUCH.test(issue.message) ? VOLUME_TOUCH_RULE : CMD_REWRITE_CHANGED);
         else add("command_block", severity, where, issue.message, block.java);
       }
@@ -524,7 +526,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, CMD_DISPLAY_MODEL);
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
-    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches", "game rule without effect", "native rewrite changed", "vanilla loot table override limited"].includes(d.reason) || RECIPE_TAKE.test(d.error ?? "") ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command,
+    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "mannequin NBT approximated", "item appearance approximated", "custom dimension condition never matches", "game rule without effect", "native rewrite changed", "vanilla loot table override limited"].includes(d.reason) || RECIPE_TAKE.test(d.error ?? "") ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command,
       d.reason === "native rewrite changed" && VOLUME_TOUCH.test(d.error ?? "") ? DP_VOLUME_TOUCH_RULE
         : d.reason === "runtime command unsupported" ? runtimeCommandRule(d.error)
         : d.reason === "native rewrite unsupported" ? recipeRule(d.error) : undefined);

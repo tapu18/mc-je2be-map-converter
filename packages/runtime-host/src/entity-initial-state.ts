@@ -1,5 +1,5 @@
 import { ItemStack, type Entity, type EquipmentSlot, type SpawnEntityOptions } from "@minecraft/server";
-import type { EntityInitialState, EquipmentItem } from "@je2be/core/host";
+import { mannequinPoseProperty, mannequinType, type EntityInitialState, type EquipmentItem } from "@je2be/core/host";
 import { applyArmorStandGravity, applyArmorStandInvisibility, setEntityName } from "./entity-nbt.ts";
 
 export function initialSpawnOptions(state: EntityInitialState): SpawnEntityOptions {
@@ -14,6 +14,10 @@ const ARMOR_STAND_SLOTS = {
 /** Equip Bedrock item IDs. Armor stands have no equippable component, so they use replaceitem. */
 export function applyEquipment(entity: Entity, items: readonly EquipmentItem[], attempt: (field: string, run: () => void) => void = (_field, run) => run()): void {
   for (const item of items) attempt("equipment." + item.slot, () => {
+    if (entity.typeId === mannequinType) {
+      applyMannequinMainhand(entity, item);
+      return;
+    }
     if (entity.typeId === "minecraft:armor_stand") {
       const slot = ARMOR_STAND_SLOTS[item.slot as keyof typeof ARMOR_STAND_SLOTS];
       if (!slot) throw Error("armor stand has no " + item.slot + " slot");
@@ -31,8 +35,20 @@ export function applyEquipment(entity: Entity, items: readonly EquipmentItem[], 
   });
 }
 
+/** The custom entity has command equipment slots but no Script API equippable component. */
+export function applyMannequinMainhand(entity: Entity, item: EquipmentItem | null): void {
+  if (item && item.slot !== "Mainhand") throw Error("mannequin supports only mainhand");
+  const stack = item ? `${item.type} ${item.count}` : "air";
+  if (!entity.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${stack}`).successCount) throw Error("mannequin mainhand was rejected");
+}
+
 /** Apply each independent field and let placement report individual failures. */
 export function applyEntityInitialState(entity: Entity, state: EntityInitialState, attempt: (field: string, run: () => void) => void = (_field, run) => run()): void {
+  if (state.mannequin) {
+    const {pose, scale} = state.mannequin;
+    attempt("pose", () => entity.setProperty(mannequinPoseProperty, pose));
+    if (scale === 1.2) attempt("attributes", () => entity.triggerEvent("je2be:scale_1_2"));
+  }
   if (state.name) attempt("CustomName", () => setEntityName(entity, state.name!.display, state.name!.stored));
   if (state.invisible !== undefined) attempt("Invisible", () => applyArmorStandInvisibility(entity, state.invisible!));
   if (state.noGravity !== undefined) attempt("NoGravity", () => applyArmorStandGravity(entity, state.noGravity!));

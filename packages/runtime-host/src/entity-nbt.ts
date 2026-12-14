@@ -1,5 +1,5 @@
 import { readDisplay, writeDisplay } from "./display.ts";
-import { isDisplayField, isDisplayType, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
+import { mannequinPoseProperty, mannequinType, isDisplayField, isDisplayType, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
 import { applyStateFields, isStateField, readStateField, type FieldRead } from "./entity-state.ts";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { system, world, type Entity } from "@minecraft/server";
@@ -8,6 +8,7 @@ export const javaUuidProperty = "je2be:java_uuid";
 const standPitchProperty = "je2be:armor_stand_pitch";
 /** BE keeps no pitch on the display actors; Java Rotation[1] is held here (#640). */
 export const displayPitchProperty = "je2be:display_pitch";
+const mannequinPitchProperty = "je2be:mannequin_pitch";
 const trackedStands = new Map<string, number>();
 type FireAdjustment = {kind: "rounded"; excess: number; last: number} | {kind: "signed"; ticks: number; tick: number};
 const fireAdjustments = new Map<string, FireAdjustment>();
@@ -63,8 +64,8 @@ export function holdStandPitch(entity: Entity, pitch: number): void {
 
 export function entityRotation(entity: Entity) {
   const {x, y} = entity.getRotation();
-  if (isDisplayType(entity.typeId)) {
-    const pitch = entity.getDynamicProperty(displayPitchProperty);
+  if (isDisplayType(entity.typeId) || entity.typeId === mannequinType) {
+    const pitch = entity.getDynamicProperty(entity.typeId === mannequinType ? mannequinPitchProperty : displayPitchProperty);
     return {x: typeof pitch === "number" ? pitch : 0, y};
   }
   return {x: trackedStands.get(entity.id) ?? x, y};
@@ -86,6 +87,10 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
   if (angles) {
     if (!position) entity.setRotation(angles);
     if (isDisplayType(entity.typeId)) entity.setDynamicProperty(displayPitchProperty, angles.x || undefined);
+    if (entity.typeId === mannequinType) {
+      entity.setDynamicProperty(mannequinPitchProperty, angles.x || undefined);
+      entity.setProperty("je2be:head_pitch", Math.max(-90, Math.min(90, angles.x)));
+    }
     holdStandPitch(entity, angles.x);
   }
   if (motion) {
@@ -143,6 +148,10 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
   }
   if (isDisplayField(key)) return {};
   switch (key) {
+    case "pose": {
+      const pose = entity.typeId === mannequinType ? entity.getProperty(mannequinPoseProperty) : undefined;
+      return typeof pose === "string" ? {value: nbt.string(pose)} : {};
+    }
     case "interaction": case "attack": case "width": case "height": case "response": {
       const value = entity.typeId === "je2be:interaction" ? readInteraction(entity).value.get(key) : undefined;
       return value ? {value} : {};

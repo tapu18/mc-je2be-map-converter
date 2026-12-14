@@ -1,3 +1,5 @@
+import { isMannequinPose, mannequinJavaType, type MannequinPose } from "../entity/mannequin.ts";
+import type { EquipmentItem } from "../entity/initial-equipment.ts";
 import { displayFields, isDisplayField } from "../entity/display-schema.ts";
 import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
@@ -5,7 +7,7 @@ import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age"] as const;
+export const entityFields = [...displayFields, "pose", "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -17,6 +19,8 @@ export interface EntityWrite {
 }
 
 export interface EntityFieldUpdate {
+  mannequinPose?: MannequinPose;
+  mannequinMainhand?: EquipmentItem | null;
   name?: {component?: NbtTag; display: string};
   tags?: string[];
   fire?: number;
@@ -42,7 +46,6 @@ const unavailable = new Map([
   ["Silent", "there is no generic setter for entity sounds"],
   ["NoAI", "there is no generic setter to disable mob AI"],
   ["Pose", "the joint angles of a Bedrock armor stand are not exposed to scripts"],
-  ["pose", "Bedrock has no mannequin entity"],
   ["PersistenceRequired", "Script API persistence is an initial spawn option"],
   ["CanPickUpLoot", "item pickup depends on the Bedrock entity behavior"],
   ["DeathLootTable", "the death loot table belongs to the Bedrock entity definition"],
@@ -108,6 +111,8 @@ export function updateEntityField(
       normalized = nbt.byte(next?.value ? 1 : 0);
     } else if (next && next.type !== "compound") return `${key}: expected a compound`;
     (update.interactionFields ??= {})[key as "interaction" | "attack" | "width" | "height" | "response"] = normalized ?? null;
+  } else if (key === "pose") {
+    if (entityType === mannequinJavaType) update.mannequinPose = isMannequinPose(next?.value) ? next.value : "standing";
   } else if (key === "data") {
     // Java 26.3 accepts the edit, then discards non-compound interaction data when loading it.
     if (next && next.type !== "compound" && !interactionData) return "data: expected a compound";

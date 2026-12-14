@@ -1,9 +1,9 @@
-import { bedrockEffect, javaEntityType, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
+import { bedrockEffect, javaEntityType, mannequinPoseProperty, mannequinType, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
 import { world, type Entity, type Player } from "@minecraft/server";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
-import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
+import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
 import { isBaby } from "./mob-age.ts";
@@ -167,27 +167,33 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const result = attempt(() => {
         // Use the same reversible type IDs as item commands and entity NBT.
         const equipment = (initial.state.equipment ?? []).flatMap(item => {
-          const type = itemIds.get(item.type);
+          const type = itemIds.get(item.type) ?? (initial.type === mannequinType && itemIds.size === 0 ? item.type : undefined);
           if (!type) console.warn("[je2be] summon equipment." + item.slot + ": no unambiguous Bedrock item mapping for " + item.type);
           return type ? [{...item, type}] : [];
         });
         const target = world.getDimension(bedrockDimension(dimension));
-        const before = new Set(target.getEntities().map(entity => entity.id));
+        const spawnType = initial.type.includes(":") ? initial.type : `minecraft:${initial.type}`;
         const [yaw, pitch] = initial.rotation;
         let entity: Entity;
         if (initial.state.persistent !== undefined) {
-          entity = target.spawnEntity(`minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(initial.state)});
+          entity = target.spawnEntity(spawnType, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(initial.state)});
         } else {
+          const before = new Set(target.getEntities().map(entity => entity.id));
           if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}`).successCount) throw Error("summon failed");
           const created = target.getEntities().filter(entity => !before.has(entity.id)
-            && javaEntityType(entity.typeId) === javaEntityType(`minecraft:${initial.type}`));
+            && javaEntityType(entity.typeId) === javaEntityType(spawnType));
           if (created.length !== 1) throw Error("summon did not create exactly one identifiable entity");
           entity = created[0]!;
         }
-        applyEntityInitialState(entity, initial.state);
-        applyEquipment(entity, equipment);
-        for (const tag of initial.tags) entity.addTag(tag);
-        applyTransform(entity, {rotation: initial.rotation});
+        try {
+          applyEntityInitialState(entity, initial.state);
+          applyEquipment(entity, equipment);
+          for (const tag of initial.tags) entity.addTag(tag);
+          applyTransform(entity, {rotation: initial.rotation});
+        } catch (error) {
+          if (entity.typeId === mannequinType) entity.remove();
+          throw error;
+        }
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
@@ -272,7 +278,17 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const result = attempt(() => {
         const entity = world.getEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
+        const {mannequinMainhand, mannequinPose} = fields;
+        if (mannequinMainhand !== undefined) {
+          if (entity.typeId !== mannequinType) throw Error("mainhand update requires a mannequin");
+          if (mannequinMainhand) {
+            const type = itemIds.get(mannequinMainhand.type) ?? (itemIds.size === 0 ? mannequinMainhand.type : undefined);
+            if (!type) throw Error("mannequin mainhand has no unambiguous Bedrock item mapping");
+            applyMannequinMainhand(entity, {...mannequinMainhand, type});
+          } else applyMannequinMainhand(entity, null);
+        }
         applyEntityFields(entity, fields);
+        if (mannequinPose !== undefined) entity.setProperty(mannequinPoseProperty, mannequinPose);
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },

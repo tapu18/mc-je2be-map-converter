@@ -31,7 +31,7 @@ export * from "./runtime/command.ts";
 export * from "./features/storage/runtime.ts";
 export { entitySelectorNbtRejection, selectorNbtReadsItems } from "./features/entity_nbt/selector.ts";
 export { entityNbtRejection } from "./features/entity_nbt/registration.ts";
-export { entityNbtNeedsWritablePhase } from "./features/entity_nbt/capability.ts";
+export { assessEntityNbt, entityNbtNeedsWritablePhase } from "./features/entity_nbt/capability.ts";
 export { functionEntityArgumentRejection } from "./runtime/function-arguments.ts";
 export type { Block, EntityTransform, ExecutionHost, Heightmap, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { entityTarget, resolvePosition, selectEntities } from "./runtime/context.ts";
@@ -67,6 +67,7 @@ export { macroStaticBlocks, rewriteRuntimeNative, runtimeBlockTable, type Runtim
 export { interactionSizeEvent, interactionNbtFields } from "./features/entity/interaction.ts";
 
 export * from "./features/entity/initial-state.ts";
+export { mannequinType, mannequinJavaType } from "./features/entity/mannequin.ts";
 
 export { displayTypes, displayFields, isDisplayType, isDisplayField, legacyDisplayBlockState } from "./features/entity/display-schema.ts";
 export { bedrockEntityType, javaEntityType } from "./command/bedrock-command-ids.ts";

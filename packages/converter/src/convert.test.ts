@@ -103,7 +103,8 @@ describe("初期化パック", () => {
     const pack = join(w, "behavior_packs/je2be_init");
     const manifest = JSON.parse(readFileSync(join(pack, "manifest.json"), "utf8")) as { header: { uuid: string }; modules: { uuid: string }[] };
     const seed = `${readFileSync(RUNTIME_HOST_BUNDLE, "utf8")}${readFileSync(join(pack, "scripts/data.js"), "utf8")}:${JSON.stringify(datapacks)}:${storage}`;
-    expect(manifest.header.uuid).toBe(joined(`pack:${seed}`));
+    const mannequin = JSON.parse(readFileSync(join(w, "resource_packs/je2be_mannequin/manifest.json"), "utf8"));
+    expect(manifest.header.uuid).toBe(joined(`pack:${seed}:${mannequin.header.uuid}`));
     expect(manifest.modules[0]!.uuid).toBe(joined(`module:${seed}`));
     expect(readFileSync(join(pack, "scripts/datapacks.js"), "utf8")).toBe(`export const datapacks = ${JSON.stringify(datapacks)};\n`);
   });
