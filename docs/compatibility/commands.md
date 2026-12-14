@@ -15,8 +15,8 @@
 <!-- generated:command-overview -->
 
 - **全部の形を受け付ける**：[`advancement`](#advancement)、[`gamemode`](#gamemode)、[`kill`](#kill)、[`playsound`](#playsound)、[`return`](#return)、[`say`](#say)、[`schedule`](#schedule)、[`setworldspawn`](#setworldspawn)、[`spawnpoint`](#spawnpoint)、[`tag`](#tag)、[`teleport`](#teleport)（別名 `tp`）、[`tellraw`](#tellraw)、[`title`](#title)、[`trigger`](#trigger)、[`weather`](#weather)
-- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`particle`](#particle)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`time`](#time)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
-- **どの形も受け付けない**（実行すると失敗する）：`attribute`、`ban`、`ban-ip`、`banlist`、`bossbar`、`compute`、`damage`、`datapack`、`debug`、`defaultgamemode`、`deop`、`dialog`、`enchant`、`fetchprofile`、`fillbiome`、`help`、`jfr`、`kick`、`list`、`locate`、`loot`、`me`、`msg`・`tell`・`w`、`op`、`pardon`、`pardon-ip`、`perf`、`place`、`posteffect`、`publish`、`random`、`recipe`、`reload`、`ride`、`rotate`、`save-all`、`save-off`、`save-on`、`seed`、`setidletimeout`、`spectate`、`spreadplayers`、`stop`、`stopsound`、`stopwatch`、`swing`、`team`、`teammsg`・`tm`、`test`、`tick`、`transfer`、`unpublish`、`version`、`waypoint`、`whitelist`、`worldborder`
+- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`loot`](#loot)、[`particle`](#particle)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`time`](#time)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
+- **どの形も受け付けない**（実行すると失敗する）：`attribute`、`ban`、`ban-ip`、`banlist`、`bossbar`、`compute`、`damage`、`datapack`、`debug`、`defaultgamemode`、`deop`、`dialog`、`enchant`、`fetchprofile`、`fillbiome`、`help`、`jfr`、`kick`、`list`、`locate`、`me`、`msg`・`tell`・`w`、`op`、`pardon`、`pardon-ip`、`perf`、`place`、`posteffect`、`publish`、`random`、`recipe`、`reload`、`ride`、`rotate`、`save-all`、`save-off`、`save-on`、`seed`、`setidletimeout`、`spectate`、`spreadplayers`、`stop`、`stopsound`、`stopwatch`、`swing`、`team`、`teammsg`・`tm`、`test`、`tick`、`transfer`、`unpublish`、`version`、`waypoint`、`whitelist`、`worldborder`
 
 <!-- /generated -->
 
@@ -421,6 +421,35 @@
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
 | `kill …` | ○ | BE コマンド |
+
+### loot
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `loot give <players> fish <loot_table> <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot give <players> kill <target>` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot give <players> loot <loot_table>` | ○ | ランタイム |
+| `loot give <players> mine <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot (insert\|spawn) <targetPos> fish <loot_table> <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot (insert\|spawn) <targetPos> kill <target>` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot (insert\|spawn) <targetPos> loot <loot_table>` | ○ | ランタイム |
+| `loot (insert\|spawn) <targetPos> mine <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace block <targetPos> <slot> <count> fish <loot_table> <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace block <targetPos> <slot> <count> kill <target>` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace block <targetPos> <slot> <count> loot <loot_table>` | ○ | ランタイム |
+| `loot replace block <targetPos> <slot> <count> mine <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace block <targetPos> <slot> fish <loot_table> <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace block <targetPos> <slot> kill <target>` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace block <targetPos> <slot> loot <loot_table>` | ○ | ランタイム |
+| `loot replace block <targetPos> <slot> mine <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace entity <entities> <slot> <count> fish <loot_table> <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace entity <entities> <slot> <count> kill <target>` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace entity <entities> <slot> <count> loot <loot_table>` | ○ | ランタイム |
+| `loot replace entity <entities> <slot> <count> mine <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace entity <entities> <slot> fish <loot_table> <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace entity <entities> <slot> kill <target>` | × | ランタイムにも BE コマンドにも実装がない |
+| `loot replace entity <entities> <slot> loot <loot_table>` | ○ | ランタイム |
+| `loot replace entity <entities> <slot> mine <pos> …` | × | ランタイムにも BE コマンドにも実装がない |
 
 ### particle
 

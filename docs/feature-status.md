@@ -63,7 +63,7 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 | 対象の版（1.20.4〜26.3） | 一部対応 | 旧版の書き方は新しい形に直してから変換する。直せない書き方は警告する | 段階1 [#823] | [版別の文法](command-versions.md) |
 | 進捗 | 一部対応 | 基準・報酬関数・`advancement` コマンドは動く。自動達成は `tick`・`location`・`inventory_changed`・`using_item`・`consume_item`・エンティティとの操作や戦闘など 9 種類。報酬のうち関数以外と、プレイヤーの達成済みの記録は移らない | 段階1 [#897]、段階2 [#176] | [手動の付与](findings/05-コマンドの意味の違い/412-manual-advancements.md)、[自動達成](findings/04-Script-API/413-advancement-evaluation.md)、[戦闘](findings/04-Script-API/667-combat-triggers-and-item-components.md) |
 | `predicate` | 一部対応 | 条件の組み合わせ、乱数、スコア、位置・ブロック、エンティティの種類・装備・効果などの主な項目を評価する。バイオーム・明るさ・構造物・種類ごとの条件は未対応 | 段階1 [#914] | [主要条件](findings/59-predicate-414/README.md)、[装備・効果・スコア](findings/59-predicate-414/582-equipment-effects-scores.md) |
-| `loot_table` | 未対応 | 定義を移さない。`loot` コマンドも失敗する | 段階1 [#894]、段階2 [#185]・[#186]・[#187] | [#894] |
+| `loot_table` | 一部対応 | `loot give`・`insert`・`spawn`・`replace` が、データパックのルートテーブルを評価してアイテムを渡す。個数・名前・説明文・独自データ・コンポーネントの修飾子に対応し、ほか（エンチャントの付与、耐久値など）は警告して適用しない。バニラのテーブル、`kill`・`mine`・`fish` は未対応。ブロックの破壊・モブ・釣り・容器の中身は BE のまま | 段階1 [#894]、段階2 [#185]・[#186]・[#187] | [loot の実測](findings/05-コマンドの意味の違い/894-loot.md) |
 | 関数以外のタグ | 一部対応 | エンティティ種別のタグはセレクタで使える。ブロックのタグ（`#logs` など）は条件にも `fill … replace` にも使えない | 段階2 [#683]、[#607] | [種別タグの実測](findings/05-コマンドの意味の違い/581-runtime-selector-rotation-level-type-tags.md) |
 | `recipe` | 未対応 | 独自レシピを移さない。`recipe` コマンドも失敗する | コマンド：段階1 [#896]、定義：段階2 [#718] | [#718] |
 | `structure`・`item_modifier`・`dimension`・`dimension_type` | 未対応 | 移さない（警告あり）。`place` と `item modify` も失敗する | 段階2 [#718] | [#718] |

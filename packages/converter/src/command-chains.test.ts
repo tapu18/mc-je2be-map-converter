@@ -738,3 +738,27 @@ it("runs container NBT in the writable phase and names unsupported paths (#889)"
   expect(compile(`execute if data block 1 2 3 BurnTime run ${score}`)).toMatchObject({reason: "unsupported block NBT: block key BurnTime is not exposed"});
   expect(compile("data get block 1 2 3 Items[{id:\"a:b\"}]")).toMatchObject({reason: "unsupported block NBT: no unambiguous Bedrock item mapping for a:b"});
 });
+
+it("runs loot lines in the writable phase and names unknown tables and other sources (#894)", () => {
+  const literal = (children: NonNullable<CommandTreeNode["children"]>): CommandTreeNode => ({type: "literal", children});
+  const table: CommandTreeNode = {type: "argument", parser: "minecraft:loot_table", executable: true};
+  const source = {pos: {type: "argument" as const, parser: "minecraft:vec3", children: {
+    loot: literal({loot_table: table}),
+    mine: literal({pos: {type: "argument", parser: "minecraft:block_pos", executable: true}}),
+  }}};
+  const parser = new CommandParser({type: "root", children: {scoreboard: readTree.children!.scoreboard!, loot: literal({spawn: literal(source)})}}, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const state = new RuntimeState();
+  state.lootTables.set("demo:chest", {pools: []});
+  const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
+    dimension: "minecraft:overworld", pos: [0, 0, z], kind: z ? "chain" : "impulse", facing: "south",
+    conditional: false, auto: true, trackOutput: false, command,
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt",
+  state, new Map(), new LecternStructures());
+  const score = "scoreboard players set #a flag 1";
+  expect(compile("loot spawn 1 2 3 loot demo:chest", score)).toMatchObject({deferred: "nbt", skipped: []});
+  expect(compile(score, "loot spawn 1 2 3 loot demo:none")).toMatchObject({skipped: [{reason: "ルートテーブル demo:none がデータパックにない"}]});
+  expect(compile(score, "loot spawn 1 2 3 mine 1 2 3")).toMatchObject({skipped: [{reason: "loot の入力 mine は未対応"}]});
+});

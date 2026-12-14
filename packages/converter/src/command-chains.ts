@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  chainHostProfile, profileHost, nbtTextRuntime, executeDimensionRejection, executeTargetRejection, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
+  chainHostProfile, profileHost, nbtTextRuntime, executeDimensionRejection, executeTargetRejection, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, lootCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -299,6 +299,13 @@ export function compileRuntimeChain(
       || nbtTextRuntime.assess({ status: "parsed", ir }).status === "runtime") deferred = nbtDeferred = true;
     const itemRejection = itemCommandRejection(ir, ctx.mappings);
     if (itemRejection) return skip(itemRejection, consumes, stack);
+    const lootRejection = lootCommandRejection(ir, functions.lootTables);
+    if (lootRejection) return skip(lootRejection, consumes, stack);
+    if (command.name === "loot") {
+      deferred = nbtDeferred = true;
+      if (command.nodes[0]?.name === "spawn") delegated.entities = true;
+      return;
+    }
     if (itemRuntime.assess({status: "parsed", ir}).status === "runtime") {
       deferred = nbtDeferred = true;
       if (command.name === "give") delegated.entities = true; // An overflow stack can become a dropped item.

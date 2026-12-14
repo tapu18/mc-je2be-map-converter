@@ -1,6 +1,8 @@
 import { displayRuntime } from "../features/entity/display.ts";
 import { interactionRuntime } from "../features/entity/interaction-runtime.ts";
 import { itemCommandRejection, itemRuntime } from "../features/item/command.ts";
+import { lootCommandRejection, lootRuntime } from "../features/loot/command.ts";
+import type { LootTable } from "../features/loot/table.ts";
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import type { CommandIR } from "../command/parser.ts";
 import type { NbtCompound } from "../nbt/nbt.ts";
@@ -41,7 +43,7 @@ import { killRuntime } from "../features/entity/kill.ts";
 import { nativeTargetsRuntime } from "../features/entity/native-targets.ts";
 import { timeQueryRuntime } from "../features/time/query.ts";
 
-const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, killRuntime, timeQueryRuntime] as const;
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, timeQueryRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime, nbtTextRuntime] as const;
 
 /**
@@ -71,6 +73,7 @@ export class RuntimeState {
   readonly schedule = new ScheduleState();
   readonly advancements = new AdvancementState();
   readonly predicates = new PredicateState(this.scores);
+  readonly lootTables = new Map<string, LootTable>();
   readonly functions = new FunctionTable();
   readonly functionTags = new Map<string, string[]>();
   entityTypeTags: EntityTypeTags | undefined;
@@ -325,7 +328,7 @@ function routeTerminal(ir: CommandIR): TerminalRoute {
   if (family) return {kind: "family", family};
   if (nativeTargetsRuntime.assess({status: "parsed", ir}).status === "runtime") return {kind: "targets"};
   // Entity NBT and runtime-owned state have no native BE counterpart: report why instead of delegating it (#771).
-  const rejection = entityNbtRejection(ir) ?? runtimeCommandRejection(ir) ?? itemCommandRejection(ir);
+  const rejection = entityNbtRejection(ir) ?? runtimeCommandRejection(ir) ?? itemCommandRejection(ir) ?? lootCommandRejection(ir);
   return rejection ? {kind: "rejected", error: rejection.startsWith("unsupported") ? rejection : "unsupported: " + rejection} : {kind: "world"};
 }
 

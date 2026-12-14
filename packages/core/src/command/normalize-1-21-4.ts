@@ -4,7 +4,7 @@ import { normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
 
-function normalizeModelData<T extends ItemComponent | ItemPredicateTest>(entry: T): T | string {
+export function normalizeModelData<T extends ItemComponent | ItemPredicateTest>(entry: T): T | string {
   if (entry.key !== "minecraft:custom_model_data" || ("negated" in entry && entry.op !== "=") || !entry.value) return entry;
   const old = entry.value;
   const n = old.value;

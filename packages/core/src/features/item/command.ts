@@ -15,7 +15,14 @@ export type ItemOperation =
   | {kind: "give"; players: string[]; stack: StackSpec}
   | {kind: "clear"; players: string[]; predicate: ItemPredicate; max: number}
   | {kind: "replace"; to: ItemTarget; source: StackSpec | ItemTarget}
-  | {kind: "count"; from: ItemTarget; predicate: ItemPredicate};
+  | {kind: "count"; from: ItemTarget; predicate: ItemPredicate}
+  /** `loot` outputs (#894). An undefined stack is Java's empty stack; the host splits stacks above the maximum size. */
+  | {kind: "lootGive"; players: string[]; stacks: LootStacks}
+  | {kind: "lootInsert"; dimension: string; position: Position; stacks: LootStacks}
+  | {kind: "lootSpawn"; dimension: string; position: Position; stacks: LootStacks}
+  /** Fills `count` (by default, one per stack) consecutive Java slot numbers from `slot`. */
+  | {kind: "lootReplace"; to: {entities: string[]} | {dimension: string; position: Position}; slot: number; count?: number; stacks: LootStacks};
+export type LootStacks = readonly (StackSpec | undefined)[];
 
 type Target = {block: boolean; argument: ParsedNode; slots: string[]};
 type Plan =

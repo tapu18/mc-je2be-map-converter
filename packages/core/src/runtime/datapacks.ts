@@ -1,8 +1,9 @@
 import type { Predicate } from "./predicates.ts";
 import type { AdvancementDefinition } from "../features/advancement/state.ts";
+import type { LootTable } from "../features/loot/table.ts";
 import type { RuntimeState } from "./command.ts";
 
-type Pack = { functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate> };
+type Pack = { functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate>; lootTables?: Record<string, LootTable> };
 export type RegistryTagData = { tags: Record<string, string[]>; aliases?: Record<string, string[]> };
 export type RegistryTags = { entity_type?: RegistryTagData };
 export type Datapacks = { schemaVersion: 1; packs: Pack[]; registryTags?: RegistryTags };
@@ -23,10 +24,12 @@ export function loadDatapacks(state: RuntimeState, data: Datapacks): { skippedTa
     aliases: new Map(Object.entries(entityTypes.aliases ?? {})),
   };
   state.predicates.definitions.clear();
+  state.lootTables.clear();
   const tags = new Map<string, FunctionTagEntry[]>();
   const advancements = new Map<string, AdvancementDefinition>();
   for (const pack of data.packs) {
     for (const [id, predicate] of Object.entries(pack.predicates ?? {})) state.predicates.definitions.set(id, predicate);
+    for (const [id, table] of Object.entries(pack.lootTables ?? {})) state.lootTables.set(id, table);
     for (const [id, definition] of Object.entries(pack.advancements ?? {})) advancements.set(id, definition);
     // Decoding every line here stopped BDS by the watchdog on large packs (#631). Lines decode on first use (#774).
     for (const [id, lines] of Object.entries(pack.functions)) state.functions.setEncoded(id, lines);
