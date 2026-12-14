@@ -6,7 +6,7 @@ import { rewriteIR, type RewriteResult } from "./rewrite-ir.ts";
 
 const independent = new Set([
   "say", "kill", "tag", "tp", "teleport", "summon", "effect", "xp", "experience", "spawnpoint", "setworldspawn",
-  "gamemode", "weather", "difficulty", "gamerule", "forceload", "tellraw", "title",
+  "gamemode", "weather", "difficulty", "gamerule", "forceload", "tellraw", "title", "recipe",
 ]);
 const blockCommands = new Set(["setblock", "fill"]);
 const mapped = new Set(["setblock", "fill", "clone", "give", "clear", "playsound", "particle"]);

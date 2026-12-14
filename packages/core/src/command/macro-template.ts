@@ -76,8 +76,14 @@ function macroProperties(source: Record<string, unknown> | undefined): MacroArgu
 
 const crossesBoundary = "macro hole crosses an argument boundary";
 
-/** Bossbar and storage IDs name objects the runtime keeps under their Java IDs. Other resource locations may need a mapping. */
+/**
+ * Bossbar and storage IDs name objects the runtime keeps under their Java IDs, and BE's `recipe` takes the recipe ID as
+ * it is (#896; a resource location before 1.21.2). Other resource locations and keys may need a mapping.
+ */
 function keepsResourceId(nodes: ParsedNode[], node: ParsedNode): boolean {
+  const command = nodes[nodes.indexOf(node) - 3];
+  if (command?.kind === "literal" && command.name === "recipe") return true;
+  if (node.parser !== "minecraft:resource_location") return false;
   for (let index = nodes.indexOf(node) - 1; index >= 0; index--) {
     const previous = nodes[index]!;
     if (previous.kind !== "literal") return false;
@@ -116,7 +122,7 @@ export function compileMacroTemplate(parser: CommandParser, source: string, vers
     for (const [node, group] of slots) {
       const metadata = grammar.get(node.start)!;
       const firstHole = group[0]!.hole;
-      if (!supportsMacroArgument(node.parser!) || (node.parser === "minecraft:resource_location" && !keepsResourceId(parsed.nodes, node))) {
+      if (!supportsMacroArgument(node.parser!) || (["minecraft:resource_location", "minecraft:resource_key"].includes(node.parser!) && !keepsResourceId(parsed.nodes, node))) {
         return issue(`macro argument type ${node.parser} is unsupported or requires an ID mapping`, firstHole);
       }
       // Arguments of the same type read the same text from any value, so the fixed rest of the line decides
