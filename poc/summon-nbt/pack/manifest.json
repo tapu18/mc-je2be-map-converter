@@ -5,7 +5,7 @@
     "description": "NBT 付き summon の上位キーを召喚直後に Script API で設定し、読み戻す PoC（#357）",
     "uuid": "b418434c-437f-4740-8af4-9f2ccf3bb495",
     "version": [0, 1, 0],
-    "min_engine_version": [1, 26, 60]
+    "min_engine_version": [1, 26, 70]
   },
   "modules": [
     {
@@ -17,6 +17,6 @@
     }
   ],
   "dependencies": [
-    { "module_name": "@minecraft/server", "version": "2.12.0-beta" }
+    { "module_name": "@minecraft/server", "version": "2.13.0-beta" }
   ]
 }

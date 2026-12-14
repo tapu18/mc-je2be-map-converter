@@ -98,18 +98,51 @@ export async function fetchGeyserSources(directory: string): Promise<void> {
   }
 }
 
-/** バニラのコマンドで参照できる文字列 ID だけを抽出する。 */
-function commandIds(raw: unknown, field: "playsound_mapping" | "bedrock_id"): Record<string, string> {
+/**
+ * Geyser が BE 26.70 の更新（#850）で同梱リソースパックの音（`geyseropt:`）へ移した ID の代替。
+ * そのパックは変換先にないため、直前の固定版 e9271c0 がバニラの音に割り当てていた値を使う。
+ */
+const vanillaSoundFallbacks: Readonly<Record<string, string>> = {
+  "minecraft:block.bell.resonate": "block.bell.hit",
+  "minecraft:entity.boat.paddle_water": "random.swim",
+  "minecraft:entity.player.splash.high_speed": "random.splash",
+  "minecraft:entity.skeleton_horse.ambient_water": "mob.horse.skeleton.idle",
+  "minecraft:entity.skeleton_horse.gallop_water": "mob.horse.gallop",
+  "minecraft:entity.skeleton_horse.jump_water": "mob.horse.jump",
+  "minecraft:entity.skeleton_horse.step_water": "mob.horse.soft",
+  "minecraft:entity.small_sulfur_cube.eat": "random.eat",
+  "minecraft:entity.zombie.attack_iron_door": "mob.zombie.wood",
+  "minecraft:item.armor.equip_turtle": "armor.equip_generic",
+  "minecraft:item.crop.plant": "hit.grass",
+  "minecraft:ui.toast.challenge_complete": "random.toast",
+};
+
+/**
+ * `playsound` で参照できるバニラの音だけを抽出する。
+ * 値は BE の音の ID か、音量・ピッチの補正を伴う `{ play_sound, volume?, pitch? }`。補正は使わない（#993）。
+ */
+export function soundIds(raw: unknown): Record<string, string> {
   const entries: Record<string, string> = {};
-  for (const [id, value] of Object.entries(object(raw, field))) {
+  for (const [id, value] of Object.entries(object(raw, "Geyser sounds"))) {
+    const javaId = identifier(id);
+    const target = typeof value === "string" ? value : object(value, id).play_sound;
+    // 形式が変わったときに、音を黙って落とさない。
+    if (typeof target !== "string") throw new Error(`invalid sound mapping: ${id}`);
+    const bedrockId = /^[a-z0-9_.]+$/.test(target) ? target : vanillaSoundFallbacks[javaId];
+    if (bedrockId) entries[javaId] = bedrockId;
+  }
+  return sorted(entries);
+}
+
+/** バニラのコマンドで参照できる粒子の ID だけを抽出する。 */
+function particleIds(raw: unknown): Record<string, string> {
+  const entries: Record<string, string> = {};
+  for (const [id, value] of Object.entries(object(raw, "Geyser particles"))) {
     const row = object(value, id);
-    if (field === "bedrock_id" && ("level_event" in row || "particle_type" in row)) continue;
-    const target = row[field];
-    if (typeof target !== "string" || target === "") continue;
-    if (field === "bedrock_id" && !target.startsWith("minecraft:")) continue;
-    if (field === "playsound_mapping" && !/^[a-z0-9_.]+$/.test(target)) continue;
-    const javaId = identifier(id.includes(":") ? id : `minecraft:${id}`);
-    entries[javaId] = field === "bedrock_id" ? identifier(target) : target;
+    if ("level_event" in row || "particle_type" in row) continue;
+    const target = row.bedrock_id;
+    if (typeof target !== "string" || !target.startsWith("minecraft:")) continue;
+    entries[identifier(id.includes(":") ? id : `minecraft:${id}`)] = identifier(target);
   }
   return sorted(entries);
 }
@@ -135,8 +168,8 @@ export function generateGeyserMappings(sourceDirectory: string, javaReportPath: 
   if (root.length !== decoded.length) throw new Error("trailing data in blocks.nbt");
   const tables: MappingTables = {
     schemaVersion: 1, source: GEYSER_SOURCE,
-    sounds: commandIds(loadCommandIds(sourceDirectory, "sounds.json"), "playsound_mapping"),
-    particles: commandIds(loadCommandIds(sourceDirectory, "particles.json"), "bedrock_id"),
+    sounds: soundIds(loadCommandIds(sourceDirectory, "sounds.json")),
+    particles: particleIds(loadCommandIds(sourceDirectory, "particles.json")),
     ...normalizeGeyserMappings(root.tag, JSON.parse(items.toString("utf8")), JSON.parse(report.toString("utf8"))),
   };
   // 重複等を確認してから出力する。

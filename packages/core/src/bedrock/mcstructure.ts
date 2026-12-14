@@ -21,7 +21,7 @@ export interface StructureSpec {
   blockVersion?: number;
 }
 
-// BDS 1.26.63.1 が保存した値。製品バージョンから計算しない（poc/mcstructure-version/）。
+// BDS 1.26.63.1〜1.26.70.3 が保存した値。製品バージョンから計算しない（poc/mcstructure-version/）。
 export const DEFAULT_BLOCK_VERSION = 18168865; // 0x01153c21
 
 function stateTag(v: BlockStateValue): NbtTag {
@@ -118,8 +118,8 @@ const BLOCK_NAMES: Record<CommandBlockKind, string> = {
   repeat: "minecraft:repeating_command_block",
 };
 
-// BDS が setblock で新規作成した3種類すべてで確認（poc/mcstructure-version/）。
-export const DEFAULT_COMMAND_BLOCK_VERSION = 55;
+// BDS 1.26.70.3 が setblock で新規作成した3種類すべてで確認（poc/mcstructure-version/）。
+export const DEFAULT_COMMAND_BLOCK_VERSION = 57;
 
 export function commandBlock(spec: CommandBlockSpec): StructureBlock {
   const mode = spec.kind === "impulse" ? 0 : spec.kind === "repeat" ? 1 : 2;

@@ -43,7 +43,7 @@ world.afterEvents.worldLoad.subscribe(() => {
 `);
     writeFileSync(join(pack, "manifest.json"), JSON.stringify({
       format_version: 2,
-      header: {name: "time query test", description: "time query probe", uuid: "5b0f6c43-2f1e-4b8f-9d0e-737a1c2b3d4e", version: [0, 1, 0], min_engine_version: [1, 26, 60]},
+      header: {name: "time query test", description: "time query probe", uuid: "5b0f6c43-2f1e-4b8f-9d0e-737a1c2b3d4e", version: [0, 1, 0], min_engine_version: [1, 26, 70]},
       modules: [{type: "script", language: "javascript", uuid: "8c1d2e3f-4a5b-4c6d-8e7f-737b2c3d4e5f", version: [0, 1, 0], entry: "scripts/probe.js"}],
       dependencies: [{module_name: "@minecraft/server-ui", version: "2.0.0"}, {module_name: "@minecraft/server", version: SCRIPT_API_VERSION}],
     }));

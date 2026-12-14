@@ -5,7 +5,7 @@
     "description": "tick内の実行順のPoC（tick.json、スクリプト、コマンドブロック）",
     "uuid": "6093caaa-1310-4a1f-9812-bc61b275df2f",
     "version": [0, 1, 0],
-    "min_engine_version": [1, 26, 60]
+    "min_engine_version": [1, 26, 70]
   },
   "modules": [
     {
@@ -17,6 +17,6 @@
     }
   ],
   "dependencies": [
-    { "module_name": "@minecraft/server", "version": "2.12.0-beta" }
+    { "module_name": "@minecraft/server", "version": "2.13.0-beta" }
   ]
 }

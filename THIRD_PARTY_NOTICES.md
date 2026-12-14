@@ -3,7 +3,7 @@
 ## GeyserMC mappings
 
 ID and block-state mappings are sourced from [GeyserMC/mappings](https://github.com/GeyserMC/mappings).
-The pinned source revision is `e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7`.
+The pinned source revision is `03224e6f18805cfccff3bea37770320cb62193d2`.
 `npm run setup:mappings` extracts the selected mappings and writes `NOTICE.txt` and
 `LICENSE.geyser.txt` beside `mappings.json`. When distributing derived mapping tables,
 include this copyright notice and license in both
@@ -14,7 +14,7 @@ It does not relicense Minecraft, its data, or other material owned by Mojang or 
 The selection is limited to identifiers, block states, and conversion metadata needed for mappings;
 it does not include the complete generated game-data collection.
 
-Source: [LICENSE](https://github.com/GeyserMC/mappings/blob/e9271c00413bc75d0df5b3c4f1d9ca9c9764d4c7/LICENSE).
+Source: [LICENSE](https://github.com/GeyserMC/mappings/blob/03224e6f18805cfccff3bea37770320cb62193d2/LICENSE).
 
 ```text
 The MIT License

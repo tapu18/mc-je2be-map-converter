@@ -67,8 +67,25 @@ export type BedrockPins = {
     readonly javaBlocksSha256: string;
   };
   readonly geyser: { readonly revision: string; readonly sha256: { readonly "blocks.nbt": string; readonly "java-blocks.json": string } };
-  readonly servers: { readonly bedrock: { readonly version: string }; readonly chunker: { readonly sha256: string } };
+  readonly servers: { readonly bedrock: { readonly version: string }; readonly chunker: { readonly sha256: string; readonly latestBedrockFormat: string } };
 };
+
+/** Chunker の形式名は BE の 1.A.B を BEDROCK_RA_B と書く。 */
+function chunkerFormatVersion(format: string): [number, number] {
+  const match = /^BEDROCK_R(\d+)_(\d+)$/.exec(format);
+  if (!match) throw new Error(`unexpected Chunker format: ${format}`);
+  return [Number(match[1]), Number(match[2])];
+}
+
+/**
+ * 変換に使う形式。BDS の系列の形式か、固定した Chunker が出力できる最新の形式の、古い方。
+ * Chunker のリリースが BDS より遅れている間は、BDS が読み込み時に古い形式を更新する（#850）。
+ */
+export function expectedChunkerFormat(bedrockVersion: string, latestChunkerFormat: string): string {
+  const series = `BEDROCK_R${bedrockSeries(bedrockVersion).split(".").slice(1).join("_")}`;
+  const [a, b] = chunkerFormatVersion(series), [c, d] = chunkerFormatVersion(latestChunkerFormat);
+  return a < c || (a === c && b <= d) ? series : latestChunkerFormat;
+}
 
 /** 固定値のずれを返す。空なら一致。 */
 export function bedrockPinMismatches(pins: BedrockPins): string[] {
@@ -85,8 +102,8 @@ export function bedrockPinMismatches(pins: BedrockPins): string[] {
   const pinned = `the series of BDS ${servers.bedrock.version} in tools/servers.json`;
   compare("MIN_ENGINE_VERSION", converter.minEngineVersion.join("."), pinned, series);
   compare("min_engine_version in packages/bridge-pack/pack/manifest.json", pins.bridgePackMinEngineVersion.join("."), pinned, series);
-  // Chunker の形式名は BE の 1.A.B を BEDROCK_RA_B と書く。
-  compare("DEFAULT_CHUNKER_FORMAT", converter.chunkerFormat, pinned, `BEDROCK_R${series.split(".").slice(1).join("_")}`);
+  compare("DEFAULT_CHUNKER_FORMAT", converter.chunkerFormat, `the older of ${pinned} and chunker.latestBedrockFormat`,
+    expectedChunkerFormat(servers.bedrock.version, servers.chunker.latestBedrockFormat));
 
   // ずれると terrainCommandMappings が上書き表を黙って使わなくなる。値だけを合わせず、表を計測し直す。
   const remeasure = "; chunker-block-overrides.json would be silently ignored. Re-measure the Chunker block states (#111, #323) and update the overrides together with `measured`";
