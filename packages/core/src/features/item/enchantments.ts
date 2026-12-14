@@ -1,5 +1,5 @@
-// The enchantments a Bedrock stack can hold (#1012). Measured on BDS 1.26.70.3 with `ItemEnchantableComponent` for every
-// item and every pair, and checked by item-enchantments.servers.test.ts. The API throws for anything outside these tables.
+// Bedrock enchantment limits measured with ItemEnchantableComponent on BDS 1.26.70.3 (#1012).
+// item-command.servers.test.ts checks representative sword and enchanted book results.
 
 const maxLevels: Record<string, number> = {
   aqua_affinity: 1, bane_of_arthropods: 5, binding: 1, blast_protection: 4, breach: 4, channeling: 1, density: 5, depth_strider: 3,
