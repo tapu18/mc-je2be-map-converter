@@ -1,0 +1,716 @@
+{
+  "description": "落下アイテムと mob の Age を data・execute store・nbt= で読み書きし、経過 tick・消える tick・幼体と成体の切り替わりを確かめる（#970）",
+  "setup": [
+    "scoreboard objectives add nbt dummy",
+    "fill 0 87 0 40 89 24 stone",
+    "gamerule spawn_mobs false",
+    "fill 2 88 2 2 89 2 air",
+    "summon cow 2.5 88 2.5 {PersistenceRequired:1b,NoAI:1b,Tags:[\"cow\"]}",
+    "fill 2 88 6 2 89 6 air",
+    "summon villager 2.5 88 6.5 {PersistenceRequired:1b,NoAI:1b,Tags:[\"villager\"]}",
+    "fill 2 88 10 2 89 10 air",
+    "summon wolf 2.5 88 10.5 {PersistenceRequired:1b,NoAI:1b,Tags:[\"wolf\"]}",
+    "fill 2 88 14 2 89 14 air",
+    "summon zombie 2.5 88 14.5 {PersistenceRequired:1b,NoAI:1b,Tags:[\"zombie\"],IsBaby:0b}"
+  ],
+  "datapack": {
+    "functions": {},
+    "predicates": {
+      "probe:baby": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:flags": {
+            "is_baby": true
+          }
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "setblock 4 90 20 cobblestone"
+    },
+    {
+      "run": "setblock 4 90 20 air destroy"
+    },
+    {
+      "run": "tag @e[type=item,tag=!known,limit=1] add plain"
+    },
+    {
+      "run": "tag @e[type=item,tag=plain] add known"
+    },
+    {
+      "run": "setblock 9 90 20 cobblestone"
+    },
+    {
+      "run": "setblock 9 90 20 air destroy"
+    },
+    {
+      "run": "tag @e[type=item,tag=!known,limit=1] add short"
+    },
+    {
+      "run": "tag @e[type=item,tag=short] add known"
+    },
+    {
+      "run": "setblock 14 90 20 cobblestone"
+    },
+    {
+      "run": "setblock 14 90 20 air destroy"
+    },
+    {
+      "run": "tag @e[type=item,tag=!known,limit=1] add over"
+    },
+    {
+      "run": "tag @e[type=item,tag=over] add known"
+    },
+    {
+      "run": "setblock 19 90 20 cobblestone"
+    },
+    {
+      "run": "setblock 19 90 20 air destroy"
+    },
+    {
+      "run": "tag @e[type=item,tag=!known,limit=1] add frozen"
+    },
+    {
+      "run": "tag @e[type=item,tag=frozen] add known"
+    },
+    {
+      "run": "setblock 24 90 20 cobblestone"
+    },
+    {
+      "run": "setblock 24 90 20 air destroy"
+    },
+    {
+      "run": "tag @e[type=item,tag=!known,limit=1] add negative"
+    },
+    {
+      "run": "tag @e[type=item,tag=negative] add known"
+    },
+    {
+      "run": "setblock 29 90 20 cobblestone"
+    },
+    {
+      "run": "setblock 29 90 20 air destroy"
+    },
+    {
+      "run": "tag @e[type=item,tag=!known,limit=1] add types"
+    },
+    {
+      "run": "tag @e[type=item,tag=types] add known"
+    },
+    {
+      "run": "setblock 34 90 20 cobblestone"
+    },
+    {
+      "run": "setblock 34 90 20 air destroy"
+    },
+    {
+      "run": "tag @e[type=item,tag=!known,limit=1] add selected"
+    },
+    {
+      "run": "tag @e[type=item,tag=selected] add known"
+    },
+    {
+      "run": "data modify storage m2:age item_new set from entity @e[tag=plain,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #if_path nbt run execute if data entity @e[tag=plain,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #short_set nbt run data modify entity @e[tag=short,limit=1] Age set value 5998"
+    },
+    {
+      "run": "data modify storage m2:age short set from entity @e[tag=short,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #short_same nbt run data modify entity @e[tag=short,limit=1] Age set value 5998s"
+    },
+    {
+      "run": "execute store success score #over_set nbt run data modify entity @e[tag=over,limit=1] Age set value 6000s"
+    },
+    {
+      "run": "data modify storage m2:age over set from entity @e[tag=over,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #over_selected nbt run execute if entity @e[tag=over]"
+    },
+    {
+      "run": "execute store success score #frozen_set nbt run data merge entity @e[tag=frozen,limit=1] {Age:-32768s,PickupDelay:32767s}"
+    },
+    {
+      "run": "data modify storage m2:age frozen set from entity @e[tag=frozen,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #negative_set nbt run data modify entity @e[tag=negative,limit=1] Age set value -10s"
+    },
+    {
+      "run": "execute store success score #wrapped_set nbt run data modify entity @e[tag=types,limit=1] Age set value 70000"
+    },
+    {
+      "run": "data modify storage m2:age wrapped set from entity @e[tag=types,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #float_set nbt run data modify entity @e[tag=types,limit=1] Age set value 12.9f"
+    },
+    {
+      "run": "data modify storage m2:age float set from entity @e[tag=types,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #negative_float_set nbt run data modify entity @e[tag=types,limit=1] Age set value -5.5f"
+    },
+    {
+      "run": "data modify storage m2:age negative_float set from entity @e[tag=types,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #double_set nbt run data modify entity @e[tag=types,limit=1] Age set value -7.2d"
+    },
+    {
+      "run": "data modify storage m2:age double set from entity @e[tag=types,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #long_set nbt run data modify entity @e[tag=types,limit=1] Age set value 5L"
+    },
+    {
+      "run": "data modify storage m2:age long set from entity @e[tag=types,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #string_set nbt run data modify entity @e[tag=types,limit=1] Age set value \"x\""
+    },
+    {
+      "run": "data modify storage m2:age string set from entity @e[tag=types,limit=1] Age"
+    },
+    {
+      "run": "data modify entity @e[tag=types,limit=1] Age set value 50s"
+    },
+    {
+      "run": "execute store success score #remove nbt run data remove entity @e[tag=types,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age removed set from entity @e[tag=types,limit=1] Age"
+    },
+    {
+      "run": "data modify entity @e[tag=types,limit=1] Age set value 100s"
+    },
+    {
+      "run": "execute store result score #scaled nbt run data get entity @e[tag=types,limit=1] Age 0.5"
+    },
+    {
+      "run": "execute store result entity @e[tag=types,limit=1] Age short 1 run data get entity @e[tag=types,limit=1] Age 3"
+    },
+    {
+      "run": "data modify storage m2:age stored set from entity @e[tag=types,limit=1] Age"
+    },
+    {
+      "run": "data modify entity @e[tag=selected,limit=1] Age set value 2998s"
+    },
+    {
+      "run": "execute store success score #selected_before nbt run execute if entity @e[type=item,nbt={Age:3000s}]"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "data modify storage m2:age plain_1 set from entity @e[tag=plain,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age short_1 set from entity @e[tag=short,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #over_gone nbt run execute unless entity @e[tag=over]"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store success score #short_gone nbt run execute unless entity @e[tag=short]"
+    },
+    {
+      "run": "execute store success score #selected_now nbt run execute if entity @e[type=item,tag=selected,nbt={Age:3000s}]"
+    },
+    {
+      "run": "execute store success score #selected_int nbt run execute if entity @e[type=item,nbt={Age:3000}]"
+    },
+    {
+      "run": "execute as @e[type=item,nbt={Age:3000s}] run data merge entity @s {Age:0}"
+    },
+    {
+      "run": "data modify storage m2:age selected_reset set from entity @e[tag=selected,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #negated nbt run execute if entity @e[tag=selected,nbt=!{Age:3000s}]"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "data modify storage m2:age plain_5 set from entity @e[tag=plain,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age frozen_5 set from entity @e[tag=frozen,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age negative_5 set from entity @e[tag=negative,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age selected_3 set from entity @e[tag=selected,limit=1] Age"
+    },
+    {
+      "ticks": 7
+    },
+    {
+      "run": "data modify storage m2:age negative_12 set from entity @e[tag=negative,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #others_absent nbt run execute unless data entity @e[tag=zombie,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #selector_absent nbt run execute if entity @e[tag=zombie,nbt={Age:0}]"
+    },
+    {
+      "run": "data modify entity @e[tag=frozen,limit=1] Age set value 5990s"
+    },
+    {
+      "ticks": 9
+    },
+    {
+      "run": "execute store success score #frozen_last nbt run execute if entity @e[tag=frozen]"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store success score #frozen_gone nbt run execute unless entity @e[tag=frozen]"
+    },
+    {
+      "run": "data modify storage m2:age cow_default set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #cow_adult nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #cow_set nbt run data modify entity @e[tag=cow,limit=1] Age set value -30000"
+    },
+    {
+      "run": "data modify storage m2:age cow_baby set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #cow_baby nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #cow_same nbt run data modify entity @e[tag=cow,limit=1] Age set value -30000"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "data modify storage m2:age cow_baby_5 set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #cow_baby_5 nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #cow_selected nbt run execute if entity @e[tag=cow,nbt={Age:-29995}]"
+    },
+    {
+      "run": "execute store success score #cow_zero nbt run data merge entity @e[tag=cow,limit=1] {Age:0}"
+    },
+    {
+      "run": "data modify storage m2:age cow_grown set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #cow_grown nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score #cow_grown_2 nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #cow_short nbt run data modify entity @e[tag=cow,limit=1] Age set value -4s"
+    },
+    {
+      "run": "data modify storage m2:age cow_short set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #cow_short nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute store success score #cow_short_3 nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store success score #cow_short_4 nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "data modify storage m2:age cow_short_4 set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "data modify storage m2:age cow_short_5 set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #cow_cooldown nbt run data modify entity @e[tag=cow,limit=1] Age set value 100"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "data modify storage m2:age cow_cooldown_5 set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #cow_cooldown nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "data modify entity @e[tag=cow,limit=1] Age set value -32768"
+    },
+    {
+      "run": "execute store success score #cow_remove nbt run data remove entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age cow_removed set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age cow_float_before set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "data modify entity @e[tag=cow,limit=1] Age set value -5.5f"
+    },
+    {
+      "run": "data modify storage m2:age cow_float set from entity @e[tag=cow,limit=1] Age"
+    },
+    {
+      "run": "data modify entity @e[tag=cow,limit=1] Age set value 0"
+    },
+    {
+      "run": "data modify storage m2:age villager_default set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #villager_adult nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #villager_set nbt run data modify entity @e[tag=villager,limit=1] Age set value -30000"
+    },
+    {
+      "run": "data modify storage m2:age villager_baby set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #villager_baby nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #villager_same nbt run data modify entity @e[tag=villager,limit=1] Age set value -30000"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "data modify storage m2:age villager_baby_5 set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #villager_baby_5 nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #villager_selected nbt run execute if entity @e[tag=villager,nbt={Age:-29995}]"
+    },
+    {
+      "run": "execute store success score #villager_zero nbt run data merge entity @e[tag=villager,limit=1] {Age:0}"
+    },
+    {
+      "run": "data modify storage m2:age villager_grown set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #villager_grown nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score #villager_grown_2 nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #villager_short nbt run data modify entity @e[tag=villager,limit=1] Age set value -4s"
+    },
+    {
+      "run": "data modify storage m2:age villager_short set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #villager_short nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute store success score #villager_short_3 nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store success score #villager_short_4 nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "data modify storage m2:age villager_short_4 set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "data modify storage m2:age villager_short_5 set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #villager_cooldown nbt run data modify entity @e[tag=villager,limit=1] Age set value 100"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "data modify storage m2:age villager_cooldown_5 set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #villager_cooldown nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "data modify entity @e[tag=villager,limit=1] Age set value -32768"
+    },
+    {
+      "run": "execute store success score #villager_remove nbt run data remove entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age villager_removed set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age villager_float_before set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "data modify entity @e[tag=villager,limit=1] Age set value -5.5f"
+    },
+    {
+      "run": "data modify storage m2:age villager_float set from entity @e[tag=villager,limit=1] Age"
+    },
+    {
+      "run": "data modify entity @e[tag=villager,limit=1] Age set value 0"
+    },
+    {
+      "run": "data modify entity @e[tag=wolf,limit=1] Age set value 0"
+    },
+    {
+      "run": "data modify storage m2:age wolf_default set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #wolf_adult nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #wolf_set nbt run data modify entity @e[tag=wolf,limit=1] Age set value -30000"
+    },
+    {
+      "run": "data modify storage m2:age wolf_baby set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #wolf_baby nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #wolf_same nbt run data modify entity @e[tag=wolf,limit=1] Age set value -30000"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "data modify storage m2:age wolf_baby_5 set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #wolf_baby_5 nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #wolf_selected nbt run execute if entity @e[tag=wolf,nbt={Age:-29995}]"
+    },
+    {
+      "run": "execute store success score #wolf_zero nbt run data merge entity @e[tag=wolf,limit=1] {Age:0}"
+    },
+    {
+      "run": "data modify storage m2:age wolf_grown set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #wolf_grown nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score #wolf_grown_2 nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #wolf_short nbt run data modify entity @e[tag=wolf,limit=1] Age set value -4s"
+    },
+    {
+      "run": "data modify storage m2:age wolf_short set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #wolf_short nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute store success score #wolf_short_3 nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store success score #wolf_short_4 nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "data modify storage m2:age wolf_short_4 set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "data modify storage m2:age wolf_short_5 set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #wolf_cooldown nbt run data modify entity @e[tag=wolf,limit=1] Age set value 100"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "data modify storage m2:age wolf_cooldown_5 set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "execute store success score #wolf_cooldown nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "data modify entity @e[tag=wolf,limit=1] Age set value -32768"
+    },
+    {
+      "run": "execute store success score #wolf_remove nbt run data remove entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age wolf_removed set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "data modify storage m2:age wolf_float_before set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "data modify entity @e[tag=wolf,limit=1] Age set value -5.5f"
+    },
+    {
+      "run": "data modify storage m2:age wolf_float set from entity @e[tag=wolf,limit=1] Age"
+    },
+    {
+      "run": "data modify entity @e[tag=wolf,limit=1] Age set value 0"
+    },
+    {
+      "run": "execute store success score #zombie_write nbt run data modify entity @e[tag=zombie,limit=1] Age set value -100"
+    },
+    {
+      "run": "execute store success score #zombie_absent nbt run execute unless data entity @e[tag=zombie,limit=1] Age"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score #cow_last nbt as @e[tag=cow,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #villager_last nbt as @e[tag=villager,limit=1] run execute if predicate probe:baby"
+    },
+    {
+      "run": "execute store success score #wolf_last nbt as @e[tag=wolf,limit=1] run execute if predicate probe:baby"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "nbt"
+    ],
+    "storage": [
+      "m2:age"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.nbt.#cow_adult",
+    "scores.nbt.#cow_baby",
+    "scores.nbt.#cow_baby_5",
+    "scores.nbt.#cow_cooldown",
+    "scores.nbt.#cow_grown",
+    "scores.nbt.#cow_grown_2",
+    "scores.nbt.#cow_last",
+    "scores.nbt.#cow_remove",
+    "scores.nbt.#cow_same",
+    "scores.nbt.#cow_selected",
+    "scores.nbt.#cow_set",
+    "scores.nbt.#cow_short",
+    "scores.nbt.#cow_short_3",
+    "scores.nbt.#cow_short_4",
+    "scores.nbt.#cow_zero",
+    "scores.nbt.#double_set",
+    "scores.nbt.#float_set",
+    "scores.nbt.#frozen_gone",
+    "scores.nbt.#frozen_last",
+    "scores.nbt.#frozen_set",
+    "scores.nbt.#if_path",
+    "scores.nbt.#long_set",
+    "scores.nbt.#negated",
+    "scores.nbt.#negative_float_set",
+    "scores.nbt.#negative_set",
+    "scores.nbt.#others_absent",
+    "scores.nbt.#over_gone",
+    "scores.nbt.#over_selected",
+    "scores.nbt.#over_set",
+    "scores.nbt.#remove",
+    "scores.nbt.#scaled",
+    "scores.nbt.#selected_before",
+    "scores.nbt.#selected_int",
+    "scores.nbt.#selected_now",
+    "scores.nbt.#selector_absent",
+    "scores.nbt.#short_gone",
+    "scores.nbt.#short_same",
+    "scores.nbt.#short_set",
+    "scores.nbt.#string_set",
+    "scores.nbt.#villager_adult",
+    "scores.nbt.#villager_baby",
+    "scores.nbt.#villager_baby_5",
+    "scores.nbt.#villager_cooldown",
+    "scores.nbt.#villager_grown",
+    "scores.nbt.#villager_grown_2",
+    "scores.nbt.#villager_last",
+    "scores.nbt.#villager_remove",
+    "scores.nbt.#villager_same",
+    "scores.nbt.#villager_selected",
+    "scores.nbt.#villager_set",
+    "scores.nbt.#villager_short",
+    "scores.nbt.#villager_short_3",
+    "scores.nbt.#villager_short_4",
+    "scores.nbt.#villager_zero",
+    "scores.nbt.#wolf_adult",
+    "scores.nbt.#wolf_baby",
+    "scores.nbt.#wolf_baby_5",
+    "scores.nbt.#wolf_cooldown",
+    "scores.nbt.#wolf_grown",
+    "scores.nbt.#wolf_grown_2",
+    "scores.nbt.#wolf_last",
+    "scores.nbt.#wolf_remove",
+    "scores.nbt.#wolf_same",
+    "scores.nbt.#wolf_selected",
+    "scores.nbt.#wolf_set",
+    "scores.nbt.#wolf_short",
+    "scores.nbt.#wolf_short_3",
+    "scores.nbt.#wolf_short_4",
+    "scores.nbt.#wolf_zero",
+    "scores.nbt.#wrapped_set",
+    "scores.nbt.#zombie_absent",
+    "scores.nbt.#zombie_write",
+    "storage.m2:age"
+  ]
+}

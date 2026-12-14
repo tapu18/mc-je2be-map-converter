@@ -337,7 +337,7 @@ export function entityConditionRejection(step: ExecuteStep): string | undefined 
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
 
-const scalarFields = new Set(["Fire", "Health", "Invisible", "Invulnerable", "NoGravity", "PickupDelay"]);
+const scalarFields = new Set(["Age", "Fire", "Health", "Invisible", "Invulnerable", "NoGravity", "PickupDelay"]);
 
 export function entityStorePathRejection(step: ExecuteStep): string | undefined {
   if (step.kind !== "store" || step.nodes[1]?.name !== "entity") return;

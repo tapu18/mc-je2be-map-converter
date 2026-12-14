@@ -1,5 +1,7 @@
 import { EntityInitializationCause, system, world, type Entity } from "@minecraft/server";
 import { nbt } from "@je2be/core/host";
+import { ageClock } from "./age-clock.ts";
+import { attempt } from "./host-result.ts";
 import type { FieldRead } from "./entity-state.ts";
 import type { RuntimeSession } from "./session.ts";
 
@@ -41,19 +43,19 @@ const respawnMargin = 200;
 const saveInterval = 200;
 
 interface Life {
-  /** The tick when Bedrock's own age was 0, or -Infinity when unknown. */
+  /** The `system` tick when Bedrock's own age was 0, or -Infinity when unknown. */
   born: number;
-  /** The tick when the Java age was 0, `frozen`, or undefined when unknown. */
+  /** The `ageClock` tick when the Java age was 0, `frozen`, or undefined when unknown. */
   zero: number | typeof frozen | undefined;
-  /** The tick of the last write. The runtime ends only the lives it changed. */
-  written?: number;
+  /** Whether a command wrote the age. The runtime ends only the lives it changed. */
+  written?: true;
   failed?: true;
 }
 const lives = new Map<string, Life>();
 
-const ageOf = ({zero}: Life) => zero === undefined || zero === frozen ? zero : system.currentTick - zero;
-const zeroFor = (age: number) => age === frozen ? frozen : system.currentTick - age;
-const newborn = (): Life => ({born: system.currentTick, zero: system.currentTick});
+const ageOf = ({zero}: Life) => zero === undefined || zero === frozen ? zero : ageClock.tick - zero;
+const zeroFor = (age: number) => age === frozen ? frozen : ageClock.tick - age;
+const newborn = (): Life => ({born: system.currentTick, zero: ageClock.tick});
 
 function restored(entity: Entity): Life | undefined {
   const saved = entity.getDynamicProperty(ageProperty);
@@ -61,12 +63,12 @@ function restored(entity: Entity): Life | undefined {
   const [native, age, managed] = JSON.parse(saved) as [number | null, number | null, boolean];
   return {
     born: native === null ? -Infinity : system.currentTick - native, zero: age === null ? undefined : zeroFor(age),
-    ...(managed && {written: system.currentTick - 1}),
+    ...(managed && {written: true}),
   };
 }
 function save(entity: Entity, life: Life): void {
   const native = system.currentTick - life.born;
-  entity.setDynamicProperty(ageProperty, JSON.stringify([Number.isFinite(native) ? native : null, ageOf(life) ?? null, life.written !== undefined]));
+  entity.setDynamicProperty(ageProperty, JSON.stringify([Number.isFinite(native) ? native : null, ageOf(life) ?? null, life.written === true]));
 }
 /** An item is created before its spawn event, so one that is not tracked yet is new. */
 function lifeOf(entity: Entity): Life {
@@ -85,20 +87,12 @@ export function readItemAge(entity: Entity): FieldRead {
 export function writeItemAge(entity: Entity, value: number): void {
   const life = lifeOf(entity);
   life.zero = zeroFor(value << 16 >> 16);
-  life.written = system.currentTick;
+  life.written = true;
   save(entity, life);
 }
 
-/** Java checks the age after the item's own tick, so an item survives the tick that wrote the age. */
-const expired = (life: Life) => life.written !== undefined && system.currentTick > life.written && (ageOf(life) ?? 0) >= lifetime;
-/** Hides an item at the end of its life also from what runs before `tickItems` in the same tick. */
-export const isItemExpired = (id: string): boolean => {
-  const life = lives.get(id);
-  return life !== undefined && expired(life);
-};
-
 /** Replace an item by an equal one whose Bedrock clock starts again. Only the entity ID changes. */
-function respawn(item: Entity, life: Life, session: RuntimeSession | undefined): void {
+function respawn(item: Entity, life: Life, session: RuntimeSession): void {
   const stack = item.getComponent("minecraft:item")!.itemStack;
   const copy = item.dimension.spawnItem(stack, item.location);
   try {
@@ -115,12 +109,12 @@ function respawn(item: Entity, life: Life, session: RuntimeSession | undefined):
       const score = objective.getScore(item);
       if (score !== undefined) objective.setScore(copy, score);
     }
-    const scores = session?.state.scores;
-    for (const id of scores?.objectives.keys() ?? []) {
-      const score = scores!.get(item.id, id);
+    const {scores} = session.state;
+    for (const id of scores.objectives.keys()) {
+      const score = scores.get(item.id, id);
       if (score === undefined) continue;
-      scores!.set(copy.id, id, score);
-      scores!.removeScore(item.id, id);
+      scores.set(copy.id, id, score);
+      scores.removeScore(item.id, id);
     }
     const next: Life = {...life, born: system.currentTick};
     lives.set(copy.id, next);
@@ -134,26 +128,29 @@ function respawn(item: Entity, life: Life, session: RuntimeSession | undefined):
   item.remove();
 }
 
-function tickItems(session: () => RuntimeSession | undefined): void {
-  const now = system.currentTick;
+/** Runs after `ageClock` advanced at the end of a runtime tick. An item survives the tick that wrote its age, as in Java. */
+export function tickItems(session: RuntimeSession): void {
   for (const [id, life] of [...lives]) {
-    const native = now - life.born, age = ageOf(life);
-    const ends = expired(life);
-    const renew = !ends && life.written !== undefined && age !== undefined && age < native && native >= lifetime - respawnMargin;
-    if (!ends && !renew && (now - (life.written ?? life.born)) % saveInterval !== 0) continue;
-    const item = world.getEntity(id);
-    if (!item?.isValid) continue;
-    if (ends) item.remove();
-    else if (renew) {
-      try { respawn(item, life, session()); } catch (error) {
-        if (!life.failed) console.warn(`[je2be] Age: could not extend the life of a dropped item: ${error}`);
-        life.failed = true;
-      }
-    } else save(item, life);
+    const native = system.currentTick - life.born, age = ageOf(life);
+    const ends = life.written && age !== undefined && age >= lifetime;
+    const renew = !ends && life.written && age !== undefined && age < native && native >= lifetime - respawnMargin;
+    if (!ends && !renew && (ageClock.tick - (Number(life.zero) || 0)) % saveInterval !== 0) continue;
+    const result = attempt(() => {
+      const item = world.getEntity(id);
+      if (!item?.isValid) return;
+      if (ends) item.remove();
+      else if (renew) respawn(item, life, session);
+      else save(item, life);
+    });
+    // The next tick tries again: nothing here may stop the runtime.
+    if (!result.ok && !life.failed) {
+      console.warn(`[je2be] Age: could not update a dropped item: ${result.error.message}`);
+      life.failed = true;
+    }
   }
 }
 
-export function trackDroppedItems(session: () => RuntimeSession | undefined): void {
+export function trackDroppedItems(): void {
   world.afterEvents.entitySpawn.subscribe(({entity, cause}) => {
     if (!entity.isValid || !isItem(entity) || lives.has(entity.id)) return;
     lives.set(entity.id, restored(entity) ?? (cause === EntityInitializationCause.Loaded ? {born: -Infinity, zero: undefined} : newborn()));
@@ -179,6 +176,5 @@ export function trackDroppedItems(session: () => RuntimeSession | undefined): vo
       pickupDelays.set(id, delay - 1);
       if (delay === 1 || delay % 20 === 0) world.getEntity(id)?.setDynamicProperty(pickupProperty, delay - 1);
     }
-    tickItems(session);
   }, 1);
 }

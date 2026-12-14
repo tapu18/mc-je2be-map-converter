@@ -1,5 +1,7 @@
 import { system, world, type Entity } from "@minecraft/server";
 import { javaEntityType, nbt } from "@je2be/core/host";
+import { ageClock } from "./age-clock.ts";
+import { attempt } from "./host-result.ts";
 import type { FieldRead } from "./entity-state.ts";
 
 // Java counts the `Age` of a mob towards 0: a baby has a negative one and an adult that bred a positive one.
@@ -22,16 +24,16 @@ const childhood = (entity: Entity) => entity.typeId === "minecraft:sniffer" ? 48
 const ageProperty = "je2be:mob_age";
 const saveInterval = 200;
 interface Growth {
-  /** The age at the tick `at`. */
+  /** The age at the `ageClock` tick `at`. */
   age: number;
   at: number;
-  /** The tick of the last `entity_born`, or -Infinity when unknown. */
+  /** The `system` tick of the last `entity_born`, or -Infinity when unknown. */
   born: number;
 }
 const growths = new Map<string, Growth>();
 
 const ageOf = ({age, at}: Growth) => {
-  const elapsed = system.currentTick - at;
+  const elapsed = ageClock.tick - at;
   return age < 0 ? Math.min(0, age + elapsed) : Math.max(0, age - elapsed);
 };
 function growthOf(entity: Entity): Growth | undefined {
@@ -40,7 +42,7 @@ function growthOf(entity: Entity): Growth | undefined {
   const saved = entity.getDynamicProperty(ageProperty);
   if (typeof saved !== "string") return;
   const [age, native] = JSON.parse(saved) as [number, number | null];
-  const loaded = {age, at: system.currentTick, born: native === null ? -Infinity : system.currentTick - native};
+  const loaded = {age, at: ageClock.tick, born: native === null ? -Infinity : system.currentTick - native};
   growths.set(entity.id, loaded);
   return loaded;
 }
@@ -78,36 +80,46 @@ export function writeMobAge(entity: Entity, age: number): void {
     entity.triggerEvent(after ? born : grow);
     start = system.currentTick;
   }
-  const growth = {age, at: system.currentTick, born: start};
+  const growth = {age, at: ageClock.tick, born: start};
   growths.set(entity.id, growth);
   save(entity, growth);
 }
 
-function tickMobs(): void {
-  const now = system.currentTick;
+function tickMob(id: string, growth: Growth): void {
+  const now = system.currentTick, tick = ageClock.tick, age = ageOf(growth), adult = growth.age >= 0;
+  const saves = (tick - growth.at) % saveInterval === 0;
+  if (adult && age > 0 && !saves) return;
+  const entity = world.getEntity(id);
+  if (!entity?.isValid) return;
+  const grown = () => {
+    // Kept for one more tick, in which the components still say baby.
+    const next = {age: 0, at: tick, born: growth.born};
+    growths.set(id, next);
+    save(entity, next);
+  };
+  if (adult) {
+    save(entity, growth);
+    if (age === 0) growths.delete(id);
+  } else if (age === 0) {
+    if (nativeBaby(entity)) entity.triggerEvent(growEvents.get(javaEntityType(entity.typeId))!);
+    grown();
+  } else if (now - growth.born > 2 && !nativeBaby(entity)) {
+    // Bedrock ended childhood: by its own clock, which Java outlives, or because the mob was fed.
+    if (now - growth.born < childhood(entity) - saveInterval) return grown();
+    entity.triggerEvent(born);
+    growth.born = now;
+    save(entity, growth);
+  } else if (saves) save(entity, growth);
+}
+
+/** Runs after `ageClock` advanced at the end of a runtime tick. */
+export function tickMobs(): void {
   for (const [id, growth] of growths) {
-    if (growth.at === now) continue;
-    const age = ageOf(growth);
-    if (growth.age >= 0 && age > 0 && (now - growth.at) % saveInterval !== 0) continue;
-    const entity = world.getEntity(id);
-    if (!entity?.isValid) continue;
-    if (age > 0) save(entity, growth);
-    else if (growth.age >= 0) {
-      save(entity, growth);
-      growths.delete(id);
-    } else if (age === 0) {
-      if (nativeBaby(entity)) entity.triggerEvent(growEvents.get(javaEntityType(entity.typeId))!);
-      // Kept for this tick, in which the components still say baby.
-      growths.set(id, {age: 0, at: now, born: growth.born});
-      save(entity, growth);
-    } else if (now - growth.born > 2 && !nativeBaby(entity)) {
-      // Bedrock ended childhood: by its own clock, which Java outlives, or because the mob was fed.
-      if (now - growth.born >= childhood(entity) - saveInterval) {
-        entity.triggerEvent(born);
-        growth.born = now;
-      } else growths.set(id, {age: 0, at: now, born: growth.born});
-      save(entity, growths.get(id)!);
-    } else if ((now - growth.at) % saveInterval === 0) save(entity, growth);
+    const result = attempt(() => tickMob(id, growth));
+    if (result.ok) continue;
+    // Nothing here may stop the runtime.
+    growths.delete(id);
+    console.warn(`[je2be] Age: could not update a mob: ${result.error.message}`);
   }
 }
 
@@ -118,5 +130,4 @@ export function trackMobAge(): void {
     if (growth) save(removedEntity, growth);
   });
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => { growths.delete(removedEntityId); });
-  system.runInterval(tickMobs, 1);
 }

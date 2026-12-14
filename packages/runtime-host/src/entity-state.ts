@@ -1,9 +1,10 @@
 import { EntityDamageCause, GameMode, world, type Entity, type Player } from "@minecraft/server";
 import { javaEntityType, nbt, type EntityField, type EntityFieldUpdate, type NbtTag } from "@je2be/core/host";
 import { randomUuid } from "./display.ts";
-import { isItemExpired, pickupDelay, readItemAge, setPickupDelay, trackDroppedItems, writeItemAge } from "./dropped-item.ts";
+import { ageClock } from "./age-clock.ts";
+import { pickupDelay, readItemAge, setPickupDelay, tickItems, trackDroppedItems, writeItemAge } from "./dropped-item.ts";
 import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
-import { readMobAge, trackMobAge, writeMobAge } from "./mob-age.ts";
+import { readMobAge, tickMobs, trackMobAge, writeMobAge } from "./mob-age.ts";
 import type { RuntimeSession } from "./session.ts";
 
 // Java NBT fields whose effect is kept by Bedrock components or events (#892, poc/entity-data-fields).
@@ -149,7 +150,7 @@ export function readStateField(entity: Entity, key: StateField): FieldRead {
 
 /** Mobs whose `Health` was set to 0 play their death for a second on Bedrock. Java selectors skip them at once. */
 const dying = new Set<string>();
-export const isDying = (id: string): boolean => dying.size > 0 && dying.has(id) || isItemExpired(id);
+export const isDying = (id: string): boolean => dying.size > 0 && dying.has(id);
 
 /** `Owner` and `Age` come first because they can be refused, and no mob refuses both. */
 export function applyStateFields(entity: Entity, {owner, thrower, pickupDelay: delay, age, invulnerable, health}: EntityFieldUpdate): void {
@@ -174,8 +175,15 @@ function bypassesInvulnerability(cause: EntityDamageCause, attacker: Entity | un
     || attacker?.typeId === "minecraft:player" && (attacker as Player).getGameMode() === GameMode.Creative;
 }
 
-export function trackEntityState(session: () => RuntimeSession | undefined): void {
-  trackDroppedItems(session);
+/** The entity part of a Java tick that follows its functions. */
+export function tickEntityAges(session: RuntimeSession): void {
+  ageClock.tick++;
+  tickItems(session);
+  tickMobs();
+}
+
+export function trackEntityState(): void {
+  trackDroppedItems();
   trackMobAge();
   world.beforeEvents.entityHurt.subscribe(event => {
     if (event.hurtEntity.getDynamicProperty(invulnerableProperty) !== true) return;

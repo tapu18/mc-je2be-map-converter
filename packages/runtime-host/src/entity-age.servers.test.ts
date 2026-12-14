@@ -47,6 +47,7 @@ async function first() {
   item("counted", 14.5);
   out("count", {result: run("count"), score: run("score"), unknown: run("read unknown"), ended: run("read ended")});
   const mobs = {baby: mob("baby", 4.5, [-5000, 23990]), fed: mob("fed", 12.5, [-5000, 100]), grown: mob("grown", 8.5, [-12, 100])};
+  run("read baby"); run("read fed"); run("read grown"); // Loaded entities restore their counters by event.
   await wait(1);
   out("same id", {unknown: one("unknown")[0]?.id === unknown});
   out("extend", {result: run("extend")});

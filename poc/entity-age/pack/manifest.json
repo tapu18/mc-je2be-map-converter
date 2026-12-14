@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc entity age",
+    "description": "落下アイテムの寿命と出し直し、幼体と成体の切り替えを Script API で扱えるかの PoC（#970）",
+    "uuid": "a8586f07-852f-4489-898d-9e8c0bbe2742",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    { "type": "script", "language": "javascript", "uuid": "936e998c-47a0-4075-b89a-82c86ec2dd3e", "version": [0, 1, 0], "entry": "scripts/main.js" }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.13.0-beta" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}
