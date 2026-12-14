@@ -1,0 +1,64 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ok": {
+        "typed": 1,
+        "bare": 0,
+        "removed": 0,
+        "response": 1,
+        "invalidRead": 0,
+        "emptyCompound": 0,
+        "empty": 0,
+        "get": 3,
+        "invalidWrite": 1
+      }
+    },
+    "storage": {
+      "probe:result": {
+        "macro": {
+          "room": "merged",
+          "structure": "20 -58 20"
+        },
+        "summoned": {
+          "count": 3,
+          "room": "second",
+          "structure": "20 -58 20"
+        },
+        "saved": {
+          "nested": {
+            "big": "9007199254740993",
+            "ids": [
+              1,
+              2,
+              3
+            ]
+          },
+          "room": "first",
+          "structure": "12 -58 12"
+        },
+        "created": {
+          "entry": 1
+        },
+        "reloaded": {
+          "count": 7,
+          "list": [
+            1,
+            2,
+            3
+          ],
+          "nested": {
+            "flag": 1,
+            "extra": 2
+          },
+          "room": "merged",
+          "structure": "20 -58 20"
+        },
+        "savedMacro": {
+          "room": "first",
+          "structure": "12 -58 12"
+        }
+      }
+    }
+  }
+}

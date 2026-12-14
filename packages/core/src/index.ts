@@ -64,7 +64,7 @@ export { parseJsonText } from "./features/item/name.ts";
 
 export { macroStaticBlocks, rewriteRuntimeNative, runtimeBlockTable, type RuntimeBlockTable } from "./command/runtime-native.ts";
 
-export { interactionSizeEvent } from "./features/entity/interaction.ts";
+export { interactionSizeEvent, interactionNbtFields } from "./features/entity/interaction.ts";
 
 export * from "./features/entity/initial-state.ts";
 

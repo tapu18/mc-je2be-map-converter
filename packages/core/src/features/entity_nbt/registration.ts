@@ -10,7 +10,8 @@ import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { blockPosition } from "../../runtime/world.ts";
 import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
 import { assessEntityNbt, entityNbtForm, entityNbtProblem, rootMergeRejection } from "./capability.ts";
-import { matchVirtualEntityPath, writeVirtualEntity, type EntityWrite } from "./virtual.ts";
+import { matchVirtualEntityPath, writeVirtualEntity } from "./virtual.ts";
+import type { EntityWrite } from "./fields.ts";
 
 const fail = (error: string): Extract<ExecutionResult, {success: false}> => ({success: false, error});
 

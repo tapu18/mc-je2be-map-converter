@@ -153,7 +153,7 @@ const nbtKeys: Record<string, [value: string, note?: string]> = {
   Dimension: ['"minecraft:overworld"', "プレイヤーだけ（Java と同じ）"],
   CustomName: ['"a"', "書けるのは固定の文字だけ。翻訳・スコア・セレクタを含む名前は書けない"], Tags: ['["a"]', "読み返す順序は Java でも一定しない"],
   Fire: ["20s"], OnGround: ["1b", "物理的に接地しているかを返す"], Invisible: ["1b", "防具立てだけ"], NoGravity: ["1b", "防具立てだけ"],
-  data: ["{}", "`marker` だけ"], interaction: ["{}", "`interaction` だけ"], attack: ["{}", "`interaction` だけ"], width: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"],
+  data: ["{}", "`marker` と `interaction`。後者は保存個体・召喚・マクロ引数で使え、空のときはキーが消える"], interaction: ["{}", "`interaction` だけ"], attack: ["{}", "`interaction` だけ"], width: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"],
   height: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"], response: ["1b", "`interaction` だけ。反応音は未確認"],
   equipment: ["{}", "装備枠を Script API で扱える種類と、防具立て・ゾンビ・スケルトン・ピグリン・村人だけ。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ"], HandItems: ["[{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
   ArmorItems: ["[{},{},{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],

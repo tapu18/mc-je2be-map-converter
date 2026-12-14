@@ -1,4 +1,4 @@
-import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 import { BEDROCK_DIMENSIONS, chunkerHangingEntity } from "./java-world.ts";
@@ -161,7 +161,10 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     }
     if (type === "minecraft:interaction") {
       next.persistent = true;
-      next.interactionNbt = serializeStorage(nbt.compound(new Map([...entity.value].filter(([key]) => ["width", "height", "response", "interaction", "attack"].includes(key)))));
+      next.interactionNbt = serializeStorage(nbt.compound(new Map(interactionNbtFields.flatMap(key => {
+        const value = entity.value.get(key);
+        return value ? [[key, value]] : [];
+      }))));
       omit("response", "音・振りと実クライアントの右クリック通知は未検証。寸法は変換時の定数のみ投影。GameTest の右クリックはプレイヤー付き通知を返さない（#490）");
     }
     // 満タンの Health は Java が必ず保存する既定値で、BE の既定の体力に任せる（設定も近似の警告もしない）。

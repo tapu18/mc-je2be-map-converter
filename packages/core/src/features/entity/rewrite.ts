@@ -1,7 +1,7 @@
 import { isDisplayType } from "./display-schema.ts";
 import { displayWarnings } from "./display.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState } from "./initial-state.ts";
-import { interactionLimitations } from "./interaction.ts";
+import { interactionLimitations, interactionSummonFields } from "./interaction.ts";
 // kill・tag・teleport（tp）・summon の書き換え（#346・#449）。意味の照合は scenarios/convert/。
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 import type { ParsedNode } from "../../command/parser.ts";
@@ -54,7 +54,7 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
   if (entity?.value?.kind === "resource" && entity.value.id === "minecraft:interaction") {
     ed.unsupported(`summon NBT 未対応キー: ${interactionLimitations}`);
     if (initial?.kind === "nbt" && initial.value.type === "compound") for (const key of initial.value.value.keys()) {
-      if (!["Tags", "Rotation", "UUID", "width", "height", "response", "interaction", "attack"].includes(key)) ed.unsupported(`summon NBT 未対応キー: ${key}`);
+      if (!interactionSummonFields.includes(key)) ed.unsupported(`summon NBT 未対応キー: ${key}`);
     }
     return ed.unsupported("interaction の召喚はランタイムで扱う");
   }

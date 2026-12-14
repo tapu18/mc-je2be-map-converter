@@ -1,0 +1,122 @@
+{
+  "description": "保存済みとマクロ召喚した interaction のカスタム data を変換・更新・再起動後に照合する（#1036）。",
+  "setup": [
+    "scoreboard objectives add ok dummy",
+    "summon interaction 12.5 -58 12.5 {Tags:[\"saved\"],data:{room:\"first\",structure:\"12 -58 12\",nested:{big:9007199254740993L,ids:[I;1,2,3]}}}"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:read": [
+        "$data modify storage probe:result macro set value {room:\"$(room)\",structure:\"$(structure)\"}"
+      ],
+      "probe:summon": [
+        "$summon interaction 20.5 -58 20.5 {Tags:[\"spawned\"],data:{room:\"$(room)\",structure:\"$(structure)\",count:3s}}"
+      ]
+    }
+  },
+  "bedrockRuntime": "actions",
+  "actions": [
+    {
+      "run": "data modify storage probe:result saved set from entity @e[type=interaction,tag=saved,limit=1] data"
+    },
+    {
+      "run": "execute as @e[type=interaction,tag=saved,limit=1] run function probe:read with entity @s data"
+    },
+    {
+      "run": "data modify storage probe:result savedMacro set from storage probe:result macro"
+    },
+    {
+      "run": "function probe:summon {room:\"second\",structure:\"20 -58 20\"}"
+    },
+    {
+      "run": "data modify storage probe:result summoned set from entity @e[type=interaction,tag=spawned,limit=1] data"
+    },
+    {
+      "run": "execute store result score get ok run data get entity @e[type=interaction,tag=spawned,limit=1] data.count"
+    },
+    {
+      "run": "execute store success score typed ok run execute if data entity @e[type=interaction,tag=spawned,limit=1] data{count:3s}"
+    },
+    {
+      "run": "data modify entity @e[type=interaction,tag=spawned,limit=1] data.count set value 7s"
+    },
+    {
+      "run": "data merge entity @e[type=interaction,tag=spawned,limit=1] {data:{room:\"merged\",nested:{flag:1b}},response:1b}"
+    },
+    {
+      "run": "data modify entity @e[type=interaction,tag=spawned,limit=1] data.list set value [1b,2b]"
+    },
+    {
+      "run": "data modify entity @e[type=interaction,tag=spawned,limit=1] data.list append value 3b"
+    },
+    {
+      "run": "data modify entity @e[type=interaction,tag=spawned,limit=1] data.nested merge value {extra:2s}"
+    },
+    {
+      "run": "execute store result score response ok run data get entity @e[type=interaction,tag=spawned,limit=1] response"
+    },
+    {
+      "run": "summon interaction 24.5 -58 24.5 {Tags:[\"bare\"]}"
+    },
+    {
+      "run": "execute store success score bare ok run data get entity @e[type=interaction,tag=bare,limit=1] data"
+    },
+    {
+      "run": "data modify entity @e[type=interaction,tag=bare,limit=1] data.entry set value 1"
+    },
+    {
+      "run": "data modify storage probe:result created set from entity @e[type=interaction,tag=bare,limit=1] data"
+    },
+    {
+      "run": "data remove entity @e[type=interaction,tag=bare,limit=1] data.entry"
+    },
+    {
+      "run": "execute store success score empty ok run data get entity @e[type=interaction,tag=bare,limit=1] data"
+    },
+    {
+      "restart": true
+    },
+    {
+      "run": "data modify storage probe:result reloaded set from entity @e[type=interaction,tag=spawned,limit=1] data"
+    },
+    {
+      "run": "execute as @e[type=interaction,tag=spawned,limit=1] run function probe:read with entity @s data"
+    },
+    {
+      "run": "data modify entity @e[type=interaction,tag=bare,limit=1] data set value {entry:2}"
+    },
+    {
+      "run": "execute store success score invalidWrite ok run data modify entity @e[type=interaction,tag=bare,limit=1] data set value 1"
+    },
+    {
+      "run": "execute store success score invalidRead ok run data get entity @e[type=interaction,tag=bare,limit=1] data"
+    },
+    {
+      "run": "data modify entity @e[type=interaction,tag=bare,limit=1] data set value {entry:3}"
+    },
+    {
+      "run": "data modify entity @e[type=interaction,tag=bare,limit=1] data set value {}"
+    },
+    {
+      "run": "execute store success score emptyCompound ok run data get entity @e[type=interaction,tag=bare,limit=1] data"
+    },
+    {
+      "run": "data remove entity @e[type=interaction,tag=spawned,limit=1] data"
+    },
+    {
+      "run": "execute store success score removed ok run data get entity @e[type=interaction,tag=spawned,limit=1] data"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "storage": [
+      "probe:result"
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "storage.probe:result"
+  ]
+}

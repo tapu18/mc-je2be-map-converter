@@ -1,0 +1,47 @@
+{
+  "java": "1.21.4",
+  "state": {
+    "scores": {
+      "ok": {
+        "markerMacro": 1,
+        "interactionWrongType": 1,
+        "interactionModify": 1,
+        "pigWrongType": 1,
+        "markerModify": 1,
+        "interactionMerge": 1,
+        "interactionEmpty": 1,
+        "pigMacro": 0,
+        "markerMerge": 1,
+        "markerAfterWrongType": 1,
+        "markerWrongType": 1,
+        "pigMerge": 1,
+        "pigModify": 1,
+        "pigAfterEmpty": 0,
+        "markerEmpty": 1,
+        "pigEmpty": 1,
+        "interactionAfterEmpty": 0,
+        "pigAfterWrongType": 0,
+        "interactionMacro": 0,
+        "interactionAfterWrongType": 0,
+        "markerAfterEmpty": 1
+      }
+    },
+    "storage": {
+      "probe:result": {
+        "macro": {
+          "room": "marker",
+          "structure": "1 2 3"
+        },
+        "marker": {
+          "room": "marker",
+          "structure": "1 2 3"
+        },
+        "markerReloaded": {
+          "room": "modified",
+          "structure": "1 2 3",
+          "extra": 1
+        }
+      }
+    }
+  }
+}

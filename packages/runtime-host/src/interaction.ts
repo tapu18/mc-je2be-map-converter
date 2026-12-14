@@ -1,6 +1,6 @@
 import { world, type Entity } from "@minecraft/server";
 import { deserializeStorage, serializeStorage, entityUuid, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
-import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
+import { javaUuid, javaUuidProperty, writeCustomData } from "./entity-nbt.ts";
 
 const property = "je2be:interaction_nbt";
 const fields = ["width", "height", "response", "interaction", "attack"];
@@ -64,6 +64,8 @@ export function placeInteraction(dimension: string, position: {x: number; y: num
       else if ((key === "interaction" || key === "attack") && tag.type === "compound") update[key] = tag;
     }
     writeInteractionFields(entity, update);
+    const data = initial.value.get("data");
+    if (data?.type === "compound" && data.value.size) writeCustomData(entity, data);
     const tags = initial.value.get("Tags");
     if (tags?.type === "list") for (const tag of tags.value) {
       if (tag.type !== "string" || (!entity.addTag(tag.value) && !entity.hasTag(tag.value))) throw Error("interaction tag was rejected");

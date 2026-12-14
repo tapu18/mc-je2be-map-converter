@@ -1,0 +1,127 @@
+{
+  "description": "Java の interaction・marker・pig の data の有無、型、更新と再起動を照合する（#1036）。",
+  "setup": [
+    "scoreboard objectives add ok dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:read": [
+        "$data modify storage probe:result macro set value {room:\"$(room)\",structure:\"$(structure)\"}",
+        "return 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "summon interaction 10.5 -59 12.5 {Tags:[\"interaction\"],data:{room:\"interaction\",structure:\"1 2 3\"}}"
+    },
+    {
+      "run": "data modify storage probe:result interaction set from entity @e[type=interaction,tag=interaction,limit=1] data"
+    },
+    {
+      "run": "execute store success score interactionMacro ok run execute as @e[type=interaction,tag=interaction,limit=1] run function probe:read with entity @s data"
+    },
+    {
+      "run": "execute store success score interactionModify ok run data modify entity @e[type=interaction,tag=interaction,limit=1] data.room set value \"modified\""
+    },
+    {
+      "run": "execute store success score interactionMerge ok run data merge entity @e[type=interaction,tag=interaction,limit=1] {data:{extra:1s}}"
+    },
+    {
+      "run": "summon marker 11.5 -59 12.5 {Tags:[\"marker\"],data:{room:\"marker\",structure:\"1 2 3\"}}"
+    },
+    {
+      "run": "data modify storage probe:result marker set from entity @e[type=marker,tag=marker,limit=1] data"
+    },
+    {
+      "run": "execute store success score markerMacro ok run execute as @e[type=marker,tag=marker,limit=1] run function probe:read with entity @s data"
+    },
+    {
+      "run": "execute store success score markerModify ok run data modify entity @e[type=marker,tag=marker,limit=1] data.room set value \"modified\""
+    },
+    {
+      "run": "execute store success score markerMerge ok run data merge entity @e[type=marker,tag=marker,limit=1] {data:{extra:1s}}"
+    },
+    {
+      "run": "summon pig 12.5 -59 12.5 {Tags:[\"pig\"],data:{room:\"pig\",structure:\"1 2 3\"}}"
+    },
+    {
+      "run": "data modify storage probe:result pig set from entity @e[type=pig,tag=pig,limit=1] data"
+    },
+    {
+      "run": "execute store success score pigMacro ok run execute as @e[type=pig,tag=pig,limit=1] run function probe:read with entity @s data"
+    },
+    {
+      "run": "execute store success score pigModify ok run data modify entity @e[type=pig,tag=pig,limit=1] data.room set value \"modified\""
+    },
+    {
+      "run": "execute store success score pigMerge ok run data merge entity @e[type=pig,tag=pig,limit=1] {data:{extra:1s}}"
+    },
+    {
+      "restart": true
+    },
+    {
+      "run": "data modify storage probe:result interactionReloaded set from entity @e[type=interaction,tag=interaction,limit=1] data"
+    },
+    {
+      "run": "execute store success score interactionWrongType ok run data modify entity @e[type=interaction,tag=interaction,limit=1] data set value 1"
+    },
+    {
+      "run": "execute store success score interactionAfterWrongType ok run data get entity @e[type=interaction,tag=interaction,limit=1] data"
+    },
+    {
+      "run": "data modify entity @e[type=interaction,tag=interaction,limit=1] data set value {entry:1}"
+    },
+    {
+      "run": "execute store success score interactionEmpty ok run data modify entity @e[type=interaction,tag=interaction,limit=1] data set value {}"
+    },
+    {
+      "run": "execute store success score interactionAfterEmpty ok run data get entity @e[type=interaction,tag=interaction,limit=1] data"
+    },
+    {
+      "run": "data modify storage probe:result markerReloaded set from entity @e[type=marker,tag=marker,limit=1] data"
+    },
+    {
+      "run": "execute store success score markerWrongType ok run data modify entity @e[type=marker,tag=marker,limit=1] data set value 1"
+    },
+    {
+      "run": "execute store success score markerAfterWrongType ok run data get entity @e[type=marker,tag=marker,limit=1] data"
+    },
+    {
+      "run": "data modify entity @e[type=marker,tag=marker,limit=1] data set value {entry:1}"
+    },
+    {
+      "run": "execute store success score markerEmpty ok run data modify entity @e[type=marker,tag=marker,limit=1] data set value {}"
+    },
+    {
+      "run": "execute store success score markerAfterEmpty ok run data get entity @e[type=marker,tag=marker,limit=1] data"
+    },
+    {
+      "run": "data modify storage probe:result pigReloaded set from entity @e[type=pig,tag=pig,limit=1] data"
+    },
+    {
+      "run": "execute store success score pigWrongType ok run data modify entity @e[type=pig,tag=pig,limit=1] data set value 1"
+    },
+    {
+      "run": "execute store success score pigAfterWrongType ok run data get entity @e[type=pig,tag=pig,limit=1] data"
+    },
+    {
+      "run": "data modify entity @e[type=pig,tag=pig,limit=1] data set value {entry:1}"
+    },
+    {
+      "run": "execute store success score pigEmpty ok run data modify entity @e[type=pig,tag=pig,limit=1] data set value {}"
+    },
+    {
+      "run": "execute store success score pigAfterEmpty ok run data get entity @e[type=pig,tag=pig,limit=1] data"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok"
+    ],
+    "storage": [
+      "probe:result"
+    ]
+  },
+  "bedrockPending": "interaction と marker 以外へのカスタム data の対応は #1050 で追跡する。"
+}

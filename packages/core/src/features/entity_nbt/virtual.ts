@@ -8,7 +8,7 @@ import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
 import type { TextSource } from "../text/resolve.ts";
 import { legacyEquipmentSlots, legacyInventory } from "./equipment.ts";
-import { entityFieldPath, entityFieldRejection, entityFields, entityFieldValue, isEntityField, updateEntityField, type EntityField, type EntityFieldUpdate } from "./fields.ts";
+import { entityFieldPath, entityFieldRejection, entityFields, entityFieldValue, isEntityField, updateEntityField, type EntityField, type EntityFieldUpdate, type EntityWrite } from "./fields.ts";
 
 /**
  * Virtual NBT layer (design.md 5.7, #345): Java entity NBT assembled from host values instead of a saved compound.
@@ -117,9 +117,6 @@ function numeric(tag: NbtTag): number {
   return typeof tag.value === "number" || typeof tag.value === "bigint" ? Number(tag.value) : NaN;
 }
 
-/** `edit` changes a display field in place of `value` and returns how many tags it changed, or why it failed. */
-export interface EntityWrite {path: readonly NbtPathNode[]; value?: NbtTag; edit?: (root: NbtCompound) => number | string}
-
 /** Display fields belong to the whole NBT of a display. Java loads it all again after a write, so it is normalized as one. */
 function displayEditor(host: ExecutionHost | undefined, entity: RuntimeEntity, textFormat: TextFormat | undefined) {
   const display = isDisplayType(entity.type);
@@ -184,12 +181,11 @@ export function writeVirtualEntity(
       changed += count;
       continue;
     }
-    if (edit) return fail(`unsupported entity NBT: ${key} supports only set, merge and remove`);
     if (isEntityField(key)) {
       const current = host?.readEntityField?.(entity.id, key);
       if (!current || !host?.writeEntityFields) return fail(`unsupported entity NBT: host cannot update ${key}`);
       if ("error" in current && !current.writable) return fail(current.error);
-      const count = updateEntityField(fields, key, path, "error" in current ? undefined : current.value, value, merge, textFormat);
+      const count = updateEntityField(fields, key, write, "error" in current ? undefined : current.value, merge, textFormat, entity.type);
       if (typeof count === "string") return fail(count);
       changed += count;
       continue;
