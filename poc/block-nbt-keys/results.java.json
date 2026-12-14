@@ -1,0 +1,123 @@
+{
+  "lock": {
+    "absent": [
+      true,
+      "{components: {}, Items: [{count: 1, id: \"minecraft:apple\"}], id: \"minecraft:barrel\"}"
+    ],
+    "openUnlocked": true,
+    "set": "Modified block data of 8, 80, 10",
+    "setAgain": "Nothing changed. The specified properties already have these values",
+    "data": "{components: {}, lock: {items: \"minecraft:barrier\"}, Items: [{count: 1, id: \"minecraft:apple\"}], id: \"minecraft:barrel\"}",
+    "opens": {
+      "empty": false,
+      "stick": false,
+      "key": true,
+      "keyOffhand": false,
+      "stickAndKeyOffhand": false
+    },
+    "creative": false,
+    "sneakPlaces": true,
+    "itemReplace": "Replaced 1 slot(s) at 8, 80, 10 with [Stone]",
+    "remove": "Modified block data of 8, 80, 10",
+    "removeAgain": "Nothing changed. The specified properties already have these values",
+    "openAfterRemove": true,
+    "hopperTakes": true,
+    "broken": [
+      "apple",
+      "barrel"
+    ]
+  },
+  "lootTable": {
+    "set": "Modified block data of 8, 80, 10",
+    "setAgain": "Nothing changed. The specified properties already have these values",
+    "dataAfterSet": "{LootTable: \"probe:two\", components: {}, id: \"minecraft:barrel\"}",
+    "dataAfterSecondRead": "{LootTable: \"probe:two\", components: {}, id: \"minecraft:barrel\"}",
+    "itemsPath": false,
+    "opened": true,
+    "dataAfterOpen": "{components: {}, Items: [{count: 1, id: \"minecraft:dirt\"}, {count: 1, id: \"minecraft:stone\"}], id: \"minecraft:barrel\"}",
+    "tableAfterOpen": false,
+    "ifItems": [
+      "Test passed. Count: 1",
+      "{components: {}, Items: [{count: 1, id: \"minecraft:dirt\"}, {count: 1, id: \"minecraft:stone\"}], id: \"minecraft:barrel\"}"
+    ],
+    "lootInsert": [
+      "Dropped 1 [Stone]",
+      "{components: {}, Items: [{count: 1, id: \"minecraft:dirt\"}, {count: 1, id: \"minecraft:stone\"}, {count: 1, id: \"minecraft:stone\"}], id: \"minecraft:barrel\"}"
+    ],
+    "appendItems": [
+      "Modified block data of 8, 80, 10",
+      "{LootTable: \"probe:two\", components: {}, id: \"minecraft:barrel\"}"
+    ],
+    "setItems": [
+      "Modified block data of 8, 80, 10",
+      "{LootTable: \"probe:two\", components: {}, id: \"minecraft:barrel\"}"
+    ],
+    "removeItems": [
+      "Nothing changed. The specified properties already have these values",
+      "{LootTable: \"probe:two\", components: {}, id: \"minecraft:barrel\"}"
+    ],
+    "removeTable": [
+      "Modified block data of 8, 80, 10",
+      "{components: {}, Items: [], id: \"minecraft:barrel\"}"
+    ],
+    "unknownTable": [
+      "Modified block data of 8, 80, 10",
+      "{LootTable: \"probe:missing\", components: {}, id: \"minecraft:barrel\"}"
+    ],
+    "lock": [
+      "Modified block data of 8, 80, 10",
+      "{LootTable: \"probe:two\", components: {}, lock: {items: \"minecraft:barrier\"}, id: \"minecraft:barrel\"}"
+    ],
+    "itemReplace": [
+      "Replaced 1 slot(s) at 8, 80, 10 with [Apple]",
+      false,
+      true
+    ],
+    "lockedOpen": [
+      false,
+      "{LootTable: \"probe:two\", components: {}, lock: {items: \"minecraft:barrier\"}, id: \"minecraft:barrel\"}"
+    ],
+    "hopperUnpacks": true,
+    "broken": [
+      "barrel",
+      "dirt",
+      "stone"
+    ]
+  },
+  "pot": {
+    "empty": [
+      "{components: {}, id: \"minecraft:decorated_pot\"}",
+      false
+    ],
+    "inserted": [
+      "{item: {components: {\"minecraft:item_name\": \"Tablet\"}, count: 1, id: \"minecraft:stick\"}, components: {}, id: \"minecraft:decorated_pot\"}",
+      true,
+      false
+    ],
+    "differentItem": "{item: {components: {\"minecraft:item_name\": \"Tablet\"}, count: 1, id: \"minecraft:stick\"}, components: {}, id: \"minecraft:decorated_pot\"}",
+    "sameItemTwice": "{item: {components: {\"minecraft:item_name\": \"Tablet\"}, count: 3, id: \"minecraft:stick\"}, components: {}, id: \"minecraft:decorated_pot\"}",
+    "emptyHand": "{item: {components: {\"minecraft:item_name\": \"Tablet\"}, count: 3, id: \"minecraft:stick\"}, components: {}, id: \"minecraft:decorated_pot\"}",
+    "setItem": [
+      "Modified block data of 8, 80, 10",
+      "{item: {count: 2, id: \"minecraft:apple\"}, components: {}, id: \"minecraft:decorated_pot\"}"
+    ],
+    "itemReplace": [
+      "Replaced 1 slot(s) at 8, 80, 10 with [Dirt]",
+      "{item: {count: 4, id: \"minecraft:dirt\"}, components: {}, id: \"minecraft:decorated_pot\"}"
+    ],
+    "broken": [
+      "decorated_pot",
+      "dirt"
+    ],
+    "hopperTakes": "{components: {}, id: \"minecraft:decorated_pot\"}",
+    "table": [
+      "Modified block data of 8, 80, 10",
+      "{LootTable: \"probe:one\", components: {}, id: \"minecraft:decorated_pot\"}"
+    ],
+    "tableInserted": "{item: {count: 2, id: \"minecraft:stone\"}, components: {}, id: \"minecraft:decorated_pot\"}",
+    "tableBroken": [
+      "decorated_pot",
+      "stone"
+    ]
+  }
+}

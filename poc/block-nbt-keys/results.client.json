@@ -1,0 +1,169 @@
+{
+  "unlockedEmpty": {
+    "screen": [
+      "container"
+    ],
+    "events": [
+      {
+        "event": "before",
+        "x": 8,
+        "item": null,
+        "first": true,
+        "sneaking": false,
+        "cancel": false
+      },
+      {
+        "event": "after",
+        "x": 8,
+        "item": null
+      },
+      {
+        "event": "opened",
+        "x": 8
+      }
+    ]
+  },
+  "unlockedStick": {
+    "screen": [
+      "container"
+    ],
+    "events": [
+      {
+        "event": "before",
+        "x": 8,
+        "item": "minecraft:stick",
+        "first": true,
+        "sneaking": false,
+        "cancel": false
+      },
+      {
+        "event": "after",
+        "x": 8,
+        "item": "minecraft:stick"
+      },
+      {
+        "event": "opened",
+        "x": 8
+      }
+    ]
+  },
+  "lockedEmpty": {
+    "screen": [],
+    "events": [
+      {
+        "event": "before",
+        "x": 10,
+        "item": null,
+        "first": true,
+        "sneaking": false,
+        "cancel": true
+      }
+    ]
+  },
+  "lockedStick": {
+    "screen": [],
+    "events": [
+      {
+        "event": "before",
+        "x": 10,
+        "item": "minecraft:stick",
+        "first": true,
+        "sneaking": false,
+        "cancel": true
+      }
+    ]
+  },
+  "lockedKey": {
+    "screen": [
+      "container"
+    ],
+    "events": [
+      {
+        "event": "before",
+        "x": 10,
+        "item": "minecraft:barrier",
+        "first": true,
+        "sneaking": false,
+        "cancel": false
+      },
+      {
+        "event": "after",
+        "x": 10,
+        "item": "minecraft:barrier"
+      },
+      {
+        "event": "opened",
+        "x": 10
+      }
+    ]
+  },
+  "lockedSneakEmpty": {
+    "screen": [],
+    "events": [
+      {
+        "event": "before",
+        "x": 10,
+        "item": null,
+        "first": true,
+        "sneaking": true,
+        "cancel": true
+      }
+    ],
+    "placed": false
+  },
+  "lockedSneakStone": {
+    "screen": [],
+    "events": [
+      {
+        "event": "before",
+        "x": 10,
+        "item": "minecraft:stone",
+        "first": true,
+        "sneaking": true,
+        "cancel": false
+      },
+      {
+        "event": "after",
+        "x": 10,
+        "item": null
+      }
+    ],
+    "placed": true
+  },
+  "potEmpty": {
+    "screen": [],
+    "events": [
+      {
+        "event": "before",
+        "x": 8,
+        "item": null,
+        "first": true,
+        "sneaking": false,
+        "cancel": false
+      },
+      {
+        "event": "after",
+        "x": 8,
+        "item": null
+      }
+    ]
+  },
+  "potStick": {
+    "screen": [],
+    "events": [
+      {
+        "event": "before",
+        "x": 8,
+        "item": "minecraft:stick",
+        "first": true,
+        "sneaking": false,
+        "cancel": false
+      },
+      {
+        "event": "after",
+        "x": 8,
+        "item": null
+      }
+    ]
+  }
+}
