@@ -1,5 +1,6 @@
 import { executeCommand, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionContext, type FunctionLine, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
+import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
@@ -9,8 +10,6 @@ import { project, snapshot, type Projection, type Scores } from "./score-project
 
 // ランタイムのセッション：スコアの同期、制限付き実行、チェーンの待ち行列（#634 で host.ts から分割）。
 
-/** The failure of a function line that has neither a runtime family nor a BE rewrite (#353). */
-export const UNDELEGATED = "no BE command for this line";
 export type SessionOptions = {
   /**
    * Fail function lines without a native delegate like a Java command that fails at run time, instead of reporting
@@ -30,6 +29,8 @@ export type SessionOptions = {
   macroBlocks?: RuntimeBlockTable;
   clickForm?: FormPresenter;
   warn?: (message: string) => void;
+  /** Shared with the command that switches its mode (#905); otherwise the session has its own, writing to `warn`. */
+  diagnostics?: Diagnostics;
   itemIds?: readonly (readonly [string, string])[];
   lecternIds?: readonly (readonly [string, string])[];
   blockStates?: BlockReadMappings;
@@ -112,13 +113,12 @@ export class RuntimeSession {
   private pendingNative: { before: Scores; run: () => CommandResult; source: string }[] = [];
   /** Chains moved to the writable phase (#93 decision 2), in launch order. */
   private queuedChains: { run: () => void; order?: ChainOrder }[] = [];
-  /** Lines already warned about as undelegated: `function:line`, or the source outside functions. */
-  readonly undelegatedLines = new Set<string>();
-  /** Function lines (`function:line`) already warned about as unsupported (#679). */
+  readonly diagnostics: Diagnostics;
+  /** Function lines (`function:line`) that failed as unsupported (#679). */
   readonly unsupportedLines = new Set<string>();
   constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
     this.state = state;
-    const warn = options.warn ?? (message => console.warn(message));
+    this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
       // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
       // would leave an unknown result the converter has not accounted for, so only a runtime rewrite runs, in order
@@ -140,9 +140,9 @@ export class RuntimeSession {
           return this.restricted ? {status: "unknown"} : this.native(context, {command: rewritten.command, completion: "synchronous"});
         }
         const reason = rewritten.status === "invalid" ? rewritten.message : rewritten.issues.map(issue => issue.message).join("; ");
-        return this.undelegated(source, origin, warn, reason);
+        return this.undelegated(source, origin, reason);
       }
-      if (options.failUndelegated) return this.undelegated(source, origin, warn);
+      if (options.failUndelegated) return this.undelegated(source, origin);
     }, options, () => this.chainCommands);
     const host = state.host as unknown as Record<string, unknown>;
     for (const [name, operation] of Object.entries(host)) {
@@ -150,11 +150,15 @@ export class RuntimeSession {
       host[name] = (...args: unknown[]) => { this.observed = false; return (operation as (...args: unknown[]) => unknown).apply(host, args); };
     }
     if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
-      const key = `${origin.function}:${origin.line}`;
-      if (this.unsupportedLines.has(key)) return;
-      this.unsupportedLines.add(key);
-      warn(`[je2be] function ${origin.function} command ${origin.line} fails as unsupported: ${source} (${error})`);
+      this.unsupportedLines.add(`${origin.function}:${origin.line}`);
+      this.diagnostics.report("UNSUPPORTED", origin, source, error);
     };
+    state.host.functionFailure = (id, line, error, source) => {
+      const code = failureCode(line, error);
+      // Reported where they are found, with the rewrite's reason (`undelegated`) or only when the session continues.
+      if (code !== "UNSUPPORTED" && code !== "NO_BE_COMMAND") this.diagnostics.report(code, {function: id, line}, source, error);
+    };
+    state.host.diagnostic = message => this.diagnostics.report("STORE_FAILED", state.executing, undefined, message);
     const forms = new ClickForms(this, options.clickForm);
     state.host.showClickText = (ir, context) => {
       if (this.restricted) {
@@ -244,12 +248,8 @@ export class RuntimeSession {
   }
   halt(): void { this.consistent = false; }
 
-  private undelegated(source: string, origin: FunctionLine | undefined, warn: (message: string) => void, reason?: string): CommandResult {
-    const key = origin ? `${origin.function}:${origin.line}` : source;
-    if (!this.undelegatedLines.has(key)) {
-      this.undelegatedLines.add(key);
-      warn(`[je2be] ${origin ? `function ${origin.function} command ${origin.line}` : "command"} fails without a BE command: ${source}${reason ? ` (${reason})` : ""}`);
-    }
+  private undelegated(source: string, origin: FunctionLine | undefined, reason?: string): CommandResult {
+    this.diagnostics.report("NO_BE_COMMAND", origin, source, reason);
     return {success: false, error: reason ? `${UNDELEGATED}: ${reason}` : UNDELEGATED};
   }
 

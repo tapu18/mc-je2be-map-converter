@@ -317,7 +317,5 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     placeLectern: (dimension, position, book, keep) => placeLectern(bedrockDimension(dimension), position, book, keep),
     runNative,
-    // Script console output reaches the content log, where Java's macro errors would appear in the server log.
-    diagnostic: message => console.warn(`[je2be] ${message}`),
   };
 }

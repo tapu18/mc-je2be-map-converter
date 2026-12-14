@@ -3,6 +3,7 @@ import type { CommandIR } from "../command/parser.ts";
 import { serializeCommandIR } from "../command/ir-codec.ts";
 import { RuntimeState, executeCommand } from "./command.ts";
 import { loadDatapacks } from "./datapacks.ts";
+import { lineJumps } from "./function-table.ts";
 
 const call = (id: string): CommandIR => {
   const source = `function ${id}`;
@@ -24,11 +25,33 @@ it("keeps lines encoded until a call needs them and decodes once (#774)", () => 
   expect(state.functions.get("x:a")![0]!.source).toBe("function x:b");
 });
 
-it("reports an undecodable function as a failed call through the diagnostic", () => {
+it("reports an undecodable function as a failed call to the host", () => {
   const diagnostics: string[] = [];
-  const state = new RuntimeState({diagnostic: (message: string) => { diagnostics.push(message); }} as unknown as ConstructorParameters<typeof RuntimeState>[0]);
+  const state = new RuntimeState({functionFailure: (id: string, line: number, error: string) => { diagnostics.push(`function ${id} ${line}: ${error}`); }} as unknown as ConstructorParameters<typeof RuntimeState>[0]);
   loadDatapacks(state, {schemaVersion: 1, packs: [{functions: {"x:bad": [line(call("x:b")), "{"]}, tags: {}}]});
   expect(executeCommand(state, call("x:bad"))).toMatchObject({success: false, error: expect.stringContaining("invalid function x:bad line 2")});
-  expect(diagnostics).toEqual([expect.stringContaining("function x:bad: invalid function x:bad line 2")]);
+  expect(diagnostics).toEqual([expect.stringContaining("function x:bad 0: invalid function x:bad line 2")]);
   expect(() => state.functions.decodeAll()).toThrow("invalid function x:bad line 2");
+});
+
+it("names failing lines by their place in the source file (#905)", () => {
+  const numbers = [3, 4, 8, 9, 12];
+  expect(lineJumps(numbers)).toEqual([[0, 3], [2, 8], [4, 12]]);
+  expect(lineJumps([1, 2, 3])).toBeUndefined();
+  const failures: unknown[] = [];
+  const state = new RuntimeState({functionFailure: (...args: unknown[]) => { failures.push(args); }} as unknown as ConstructorParameters<typeof RuntimeState>[0]);
+  const lines = numbers.map(() => line(call("x:missing")));
+  const pack = {tags: {}, functions: {"x:gaps": lines, "x:plain": lines.slice(0, 1)}, functionLines: {"x:gaps": lineJumps(numbers)!}};
+  loadDatapacks(state, {schemaVersion: 1, packs: [pack]});
+  // The second call reads the decoded lines.
+  for (let i = 0; i < 2; i++) {
+    executeCommand(state, call("x:gaps"));
+    expect(failures.splice(0)).toEqual(numbers.map(number => ["x:gaps", number, "unknown function", "function x:missing"]));
+  }
+  executeCommand(state, call("x:plain"));
+  expect(failures.splice(0)).toEqual([["x:plain", 1, "unknown function", "function x:missing"]]);
+  // A pack above replaces the function together with its line numbers.
+  loadDatapacks(state, {schemaVersion: 1, packs: [pack, {tags: {}, functions: {"x:gaps": lines.slice(0, 1)}}]});
+  executeCommand(state, call("x:gaps"));
+  expect(failures).toEqual([["x:gaps", 1, "unknown function", "function x:missing"]]);
 });

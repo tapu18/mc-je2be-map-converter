@@ -36,13 +36,45 @@
 
 ランタイムだけが状態を持つコマンド（`scoreboard`・`trigger`、`data ... storage`、`schedule`、`advancement`、ディスプレイの `summon`）は、ランタイムが対応しない形でも BE に委譲しない（#771）。BE 側だけが変わってランタイムの正本とずれるためである。中核の `runtimeCommandRejection` が理由を返し、ランタイムは `unsupported runtime command: ...` で失敗させ、変換器は関数の行を `DP_RUNTIME_COMMAND`、チェーンのブロックを `CHAIN_RUNTIME_COMMAND` として報告する。理由の文で原因がわかる形は `DP_RUNTIME_COMMAND_SCORE_WILDCARD` などの個別のコードに分ける（#838）。`tellraw`・`kill`・ほかの種類の `summon` など、ランタイム専用の形以外を意図して委譲するコマンドは対象外。
 
-load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換え結果のない行（委譲先のない行）を Java で実行時に失敗した命令と同じに扱う（#353）。成功は 0、結果は 0 で、関数の後続行と以後の tick を続け、`execute store` には失敗として伝わる。本来は成功する命令が失敗になる点が Java とのずれで、変換レポートで事前に警告する（#354）。ホストの `RuntimeSession` は警告を出した行を記録し、同じ行では最初の1回だけ `function <ID> command <番号>` と行の本文をコンテンツログに出す。番号は関数の命令のうちの 1 始まりの位置で、空行とコメントを数えないため、元のファイルの行番号とは一致しない場合がある。呼び出された関数の中の行は、その関数の位置で示す。`unknown` の扱いは変えない。コマンドブロックのチェーンでの扱いは下の #747 の段落。投影の失敗（不整合）、予算の超過、厳格モードでのそれ以外の `unsupported`（未対応の execute 修飾句など）ではこれまでどおり tick を止める。
+load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換え結果のない行（委譲先のない行）を Java で実行時に失敗した命令と同じに扱う（#353）。成功は 0、結果は 0 で、関数の後続行と以後の tick を続け、`execute store` には失敗として伝わる。本来は成功する命令が失敗になる点が Java とのずれで、変換レポートで事前に警告する（#354）。ホストの `RuntimeSession` は警告を出した行を記録し、同じ行では最初の1回だけ `NO_BE_COMMAND` としてコンテンツログに出す（[失敗の診断](#失敗の診断905)）。呼び出された関数の中の行は、その関数の位置で示す。`unknown` の扱いは変えない。コマンドブロックのチェーンでの扱いは下の #747 の段落。投影の失敗（不整合）、予算の超過、厳格モードでのそれ以外の `unsupported`（未対応の execute 修飾句など）ではこれまでどおり tick を止める。
 
-製品のランタイム（`main.ts`）は `continueOnUnsupported` も有効にする（#679）。関数の行が中核の未対応（`unsupported execute step`、`unsupported entity NBT`、`unsupported: item ...` など `unsupported` で始まる失敗）になったとき、関数・呼び出し元・タグを止めず、その行だけを失敗として後続の行へ進む。`execute store` には失敗（成功 0）として伝わり、`return run` の行では関数が失敗を返す（エラーは `skipped: ` で始まり、呼び出し元では再び報告しない）。中核は `ExecutionHost.unsupportedLine` があるときにこの扱いをし、ホストは同じ行では最初の1回だけ `function <ID> command <番号> fails as unsupported: <本文> (<理由>)` を出す。load・tick・schedule はこれで止まらない。投影の失敗、不明なネイティブ結果、予算の超過はこのオプションでも止める。オプションのない `RuntimeSession`（シナリオ検証・単体テストの既定）と `executeCommand` の既定では、従来どおり最初の未対応行で止めて `unsupported` を返す。
+製品のランタイム（`main.ts`）は `continueOnUnsupported` も有効にする（#679）。関数の行が中核の未対応（`unsupported execute step`、`unsupported entity NBT`、`unsupported: item ...` など `unsupported` で始まる失敗）になったとき、関数・呼び出し元・タグを止めず、その行だけを失敗として後続の行へ進む。`execute store` には失敗（成功 0）として伝わり、`return run` の行では関数が失敗を返す（エラーは `skipped: ` で始まり、呼び出し元では再び報告しない）。中核は `ExecutionHost.unsupportedLine` があるときにこの扱いをし、ホストは同じ行では最初の1回だけ `UNSUPPORTED` として出す（[失敗の診断](#失敗の診断905)）。load・tick・schedule はこれで止まらない。投影の失敗、不明なネイティブ結果、予算の超過はこのオプションでも止める。オプションのない `RuntimeSession`（シナリオ検証・単体テストの既定）と `executeCommand` の既定では、従来どおり最初の未対応行で止めて `unsupported` を返す。
 
 コマンドブロックのチェーンから呼んだ関数の行も、データパックの実行と同じに扱う（#747）。ホストはまずチェーンの委譲表（`nativeCommands`、変換器が計画した委譲）を引く。表にない行は、起動口の中（restricted）では大域の委譲を使わず、`rewriteNative` の実行時書き換えができれば `deferChainCommand` で他の委譲と同じ順に保留し、できなければ `failUndelegated` で失敗させる。大域の委譲の結果は変換器が把握していない `unknown` になるため使わない。書き込める段階（`deferred` のチェーン）では、大域の委譲と実行時書き換えを同期に実行する。変換器（`compileRuntimeChain`）は、呼び出し先の関数の行がランタイム・BE のどちらでも実行できなくても、成否・結果を後ろの命令（条件付きブロック、`execute store`、`execute if function`）が使わなければ、起動元を拒否しない。マクロ行は実行時に委譲され、書き込む対象を静的に知れないため、エンティティ・ブロックの両方を書いたものとみなしてチェーンを `deferred` にする（変換レポートの `CHAIN_RUNTIME_DEFERRED_MACRO`）。2 個以上のブロックのチェーンでは、同じ条件で実行できないブロックを失敗させて残りを実行し、変換レポートに `CHAIN_BLOCK_SKIPPED`（要対応）として出す。1 個だけのチェーンと、全部のブロックが失敗するチェーンは未対応のまま報告する。対応表にないブロック条件、委譲の後のブロック読み取り、再帰、構文エラー、チェーンの構成エラーも従来どおり拒否する。
 
 `RuntimeSession` は委譲直前と命令終了時に、最後に投影できた状態からのスコア差分を反映する。投影失敗時は委譲前に停止する。Script API が同期で成功件数を取得できる場合はその件数を返す。結果値が得られない場合は `unknown` を返し、実行中フレームの後続行や `execute store` への書き込みを行わない。
+
+### 失敗の診断（#905）
+
+関数の行・委譲したコマンド・コマンドブロックの失敗は、プレイヤーのチャットに出さない。`je2be:run` は失敗の理由を `CustomCommandStatus.Failure` の `message` で返すが、BDS はこれをコマンドブロックの出力欄に残すだけで、`commandBlockOutput`・`sendCommandFeedback` が有効でも、OP にも送らない（[実測](findings/04-Script-API/905-failure-feedback.md)）。逆に成功の `message` は `commandBlockOutput` が有効なら OP に届くため、`je2be:run` の成功は `message` を返さない。プレイヤー自身の入力（`/je2be:trigger`、クリックの選択肢）が失敗したときだけ、その人に理由を返す。
+
+診断の出力先はコンテンツログ（`console.warn`）で、書式は `packages/runtime-host/src/diagnostics.ts` が決める。1件を1行に書く。
+
+```
+[je2be] <コード> function <関数のID> line <行>: <コマンド> (<理由>)
+[je2be] <コード> function <関数のID>: <理由>        関数の全体が失敗した（FUNCTION_PREPARATION）
+[je2be] <コード> command: <コマンド> (<理由>)        関数の外（コマンドブロックなど）
+```
+
+行は元の `.mcfunction` ファイルの行番号で、変換レポートの `where` と同じ数え方にする。変換器は空行・コメント・行の継続で番号が飛ぶ関数だけ、飛ぶ位置を `datapacks.js` の `functionLines`（`[命令の添字, 行番号]` の列）に入れる。ない関数は 1 から連番とみなす。予算超過の `tick stopped` が示す行も同じ番号になる。
+
+| コード | 意味 | 出す条件 |
+| --- | --- | --- |
+| `UNSUPPORTED` | ランタイムが対応しない形 | 常に |
+| `NO_BE_COMMAND` | 対応する BE のコマンドがない | 常に |
+| `NATIVE_SYNTAX` | 委譲したコマンドを BE が構文エラーとして拒否した（変換器の誤りの疑い） | 常に |
+| `FUNCTION_PREPARATION` | マクロの展開か復号に失敗し、関数のどの行も実行されなかった | 常に（1関数につき理由 5 種類まで） |
+| `STORE_FAILED` | `execute store` の書き込みに失敗した | 常に |
+| `NATIVE_FAILED` | 委譲したコマンドの成功件数が 0 だった | 診断モード |
+| `UNKNOWN_FUNCTION` | 呼び出し先の関数がない | 診断モード |
+| `BUDGET_EXCEEDED` | 実行の予算を超えた（tick の停止は別に常に出る） | 診断モード |
+| `COMMAND_FAILED` | 上記以外の失敗 | 診断モード |
+
+「常に」の失敗は変換で生じた Java との違いを示す。「診断モード」の失敗は、対象が見つからないなど Java でも起きるもので、作品が失敗を前提にしていることもあるため、ふだんは出さない。どちらも同じ行・同じコードでは最初の1回だけ出す。`execute if` の条件が偽、対象 0 件、`return fail` は失敗として扱わない。
+
+診断モードは `/je2be:diagnostics on`・`off` で切り替える（権限は GameDirectors）。`on` にすると、出力済みの記録を消して最初から出し直す。設定はワールドの動的プロパティ `je2be:diagnostics` に残り、再起動後の `#minecraft:load` から効く。調べるときは `on` にしてワールドを開き直し、コンテンツログを `[je2be]` で絞る。
+
+コマンドブロックのチェーンの行（`[je2be] chain block <次元> <座標>: <理由>`）と保留した委譲（`[je2be] deferred ...`）は従来の書式のままで、毎回の出力の抑制は #959 で扱う。クライアントの設定でコンテンツログを画面に出している場合、この出力も画面に見えるかは未確認（実クライアントの確認は #901）。
 
 ### 起動口の保留書き込み（#369）
 

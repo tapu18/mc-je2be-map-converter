@@ -2,4 +2,4 @@
 export type { HostError, HostResult } from "./host-result.ts";
 export { candidates, entity, nativeCommand, readBlock, readProperty, writeBlock, writeProperty, type BlockState, type Property } from "./host-api.ts";
 export { bedrockDimension, type NativeCommandResolver } from "./native.ts";
-export { orderQueuedChains, RuntimeSession, UNDELEGATED, type SessionOptions } from "./session.ts";
+export { orderQueuedChains, RuntimeSession, type SessionOptions } from "./session.ts";

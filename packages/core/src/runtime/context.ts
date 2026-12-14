@@ -148,7 +148,7 @@ export interface ExecutionHost {
    */
   showClickText?(ir: CommandIR, context: ExecutionContext): ExecutionResult;
   runNative?(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, origin?: FunctionLine): CommandResult | undefined;
-  /** Report a failure Java writes to the server log instead of the command result (e.g. macro instantiation). */
+  /** Report a failure that the command result does not show (a failed `execute store` target). */
   diagnostic?(message: string): void;
   /**
    * When present, a function line that hits an unsupported construct fails like a Java command that fails at run time,
@@ -156,11 +156,14 @@ export interface ExecutionHost {
    * Without it, the unsupported error stops the function, its callers and the tag.
    */
   unsupportedLine?(error: string, source: string, origin: FunctionLine): void;
-  /** Optional diagnostic observer for failed lines and failures decoding or expanding a function. */
-  functionFailure?(id: string, line: number, error: string): void;
+  /**
+   * Diagnostic observer for failed function lines (#905). `line` is 0 and `source` is absent when the function could not be
+   * decoded or expanded, so none of its lines ran. Called on every failure, including ones Java maps expect.
+   */
+  functionFailure?(id: string, line: number, error: string, source?: string): void;
 }
 
-/** A line of a loaded function: its ID and 1-based position among the function's commands (blank and comment lines excluded). */
+/** A line of a loaded function: its ID and the 1-based line of the .mcfunction file, as in the conversion report (#905). */
 export type FunctionLine = { function: string; line: number };
 
 /**

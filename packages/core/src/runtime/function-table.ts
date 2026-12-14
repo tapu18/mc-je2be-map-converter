@@ -1,7 +1,29 @@
 import type { CommandIR } from "../command/parser.ts";
 import { deserializeCommandIR } from "../command/ir-codec.ts";
 
-export type FunctionLines = { ok: true; lines: CommandIR[] } | { ok: false; error: string };
+export type FunctionLines = { ok: true; lines: CommandIR[]; numbers?: readonly number[] } | { ok: false; error: string };
+
+/**
+ * Where the 1-based file line of a command leaves the running count: `[command index, file line]` in command order.
+ * Commands between two entries are on consecutive lines. A function without blank, comment or joined lines needs none (#905).
+ */
+export type LineJumps = readonly (readonly [number, number])[];
+
+/** The jumps of a function whose commands start on these file lines, or undefined when they are 1, 2, 3… */
+export function lineJumps(numbers: readonly number[]): LineJumps | undefined {
+  const jumps = numbers.flatMap((line, index): [number, number][] => line === (numbers[index - 1] ?? 0) + 1 ? [] : [[index, line]]);
+  return jumps.length ? jumps : undefined;
+}
+
+function fileLines(count: number, jumps: LineJumps): number[] {
+  const numbers: number[] = [];
+  let next = 0;
+  for (let index = 0, line = 1; index < count; index++, line++) {
+    if (jumps[next]?.[0] === index) line = jumps[next++]![1];
+    numbers.push(line);
+  }
+  return numbers;
+}
 
 /**
  * Datapack functions by id. Functions loaded from the runtime pack stay as their serialized lines until
@@ -11,6 +33,8 @@ export type FunctionLines = { ok: true; lines: CommandIR[] } | { ok: false; erro
 export class FunctionTable {
   private readonly stored = new Map<string, CommandIR[] | readonly string[]>();
   private readonly encoded = new Set<string>();
+  private readonly jumps = new Map<string, LineJumps>();
+  private readonly numbers = new Map<string, readonly number[]>();
 
   get size(): number { return this.stored.size; }
   has(id: string): boolean { return this.stored.has(id); }
@@ -20,12 +44,16 @@ export class FunctionTable {
   set(id: string, lines: CommandIR[]): this {
     this.stored.set(id, lines);
     this.encoded.delete(id);
+    this.jumps.delete(id);
+    this.numbers.delete(id);
     return this;
   }
 
-  /** Store serialized IR lines, decoded once on first use. */
-  setEncoded(id: string, lines: readonly string[]): this {
+  /** Store serialized IR lines, decoded once on first use. `jumps` gives their lines in the source file. */
+  setEncoded(id: string, lines: readonly string[], jumps?: LineJumps): this {
+    this.set(id, []);
     this.stored.set(id, lines);
+    if (jumps) this.jumps.set(id, jumps);
     this.encoded.add(id);
     return this;
   }
@@ -34,15 +62,20 @@ export class FunctionTable {
   read(id: string): FunctionLines | undefined {
     const value = this.stored.get(id);
     if (value === undefined) return undefined;
-    if (!this.encoded.has(id)) return {ok: true, lines: value as CommandIR[]};
+    if (!this.encoded.has(id)) {
+      const numbers = this.numbers.get(id);
+      return {ok: true, lines: value as CommandIR[], ...(numbers && {numbers})};
+    }
     const lines: CommandIR[] = [];
     for (const [index, line] of (value as readonly string[]).entries()) {
       const decoded = deserializeCommandIR(line);
       if (!decoded.ok) return {ok: false, error: `invalid function ${id} line ${index + 1}: ${decoded.diagnostic}`};
       lines.push(decoded.document.ir);
     }
+    const jumps = this.jumps.get(id);
     this.set(id, lines);
-    return {ok: true, lines};
+    if (jumps) this.numbers.set(id, fileLines(lines.length, jumps));
+    return this.read(id);
   }
 
   /** Decoded lines; throws when a stored function cannot be decoded. */
@@ -60,6 +93,8 @@ export class FunctionTable {
   clear(): void {
     this.stored.clear();
     this.encoded.clear();
+    this.jumps.clear();
+    this.numbers.clear();
   }
 
   *entries(): IterableIterator<[string, CommandIR[]]> {

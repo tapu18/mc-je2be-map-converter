@@ -54,8 +54,8 @@ const setup = () => {
 
 it("静的判定のホスト能力（bundledHostMembers）が実際のホストのメンバーと一致する (#624)", () => {
   const {session} = setup();
-  // unsupportedLine is the session's per-line failure report, not a capability.
-  const members = Object.keys(session.state.host!).filter(key => key !== "unsupportedLine").sort();
+  // unsupportedLine and functionFailure are the session's per-line failure reports, not capabilities.
+  const members = Object.keys(session.state.host!).filter(key => key !== "unsupportedLine" && key !== "functionFailure").sort();
   expect(members).toEqual([...bundledHostMembers].sort());
 });
 

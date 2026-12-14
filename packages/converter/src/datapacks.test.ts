@@ -129,6 +129,8 @@ it("collects enabled folder and zip functions and tags in saved order and report
       {pack: "one", path: "data/demo/predicate/bad.json", reason: "predicate unsupported", error: "unsupported condition minecraft:weather_check"},
     ] });
     expect(result.packs.map(p => p.name)).toEqual(["one", "two.zip"]);
+    // demo:a starts with a comment; demo:b has its command on the first line (#905).
+    expect(result.packs.map(p => p.functionLines)).toEqual([{"demo:a": [[0, 2]]}, undefined]);
     expect(result.packs[0]!.advancements?.["demo:a"]).toEqual({criteria: ["first"], requirements: [["first"]]});
     expect(result.packs[1]!.advancements?.["demo:a"]).toEqual({criteria: ["second"], requirements: [["second"]], reward: "demo:b"});
     const predicateState = new RuntimeState();

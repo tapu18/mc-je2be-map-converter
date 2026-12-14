@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, lootCommandRejection, lootCommandTable, missingLootTable, readLootTable, type LootTable, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareItemBlocks, losesItemEffect, itemCommandWarnings, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR, type BlockDefaults } from "@je2be/core";
+import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, lineJumps, type LineJumps, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, lootCommandRejection, lootCommandTable, missingLootTable, readLootTable, type LootTable, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareItemBlocks, losesItemEffect, itemCommandWarnings, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR, type BlockDefaults } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
@@ -56,7 +56,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   const explicitVersion = explicitCommands ? overriddenGrammarVersion(grammars, context.dataVersion, explicitCommands) : undefined;
   const explicitTree = explicitCommands && explicitVersion ? parseCommandTree(readFileSync(explicitCommands, "utf8")) : undefined;
   const worldGrammar = grammars.find(grammar => grammar.dataVersion === context.dataVersion);
-  const packs: { name: string; grammar?: string; functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate>; lootTables?: Record<string, LootTable> }[] = [];
+  const packs: { name: string; grammar?: string; functions: Record<string, string[]>; functionLines?: Record<string, LineJumps>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate>; lootTables?: Record<string, LootTable> }[] = [];
   const entityTypePacks: {name: string; entityTypeTags: Record<string, unknown>}[] = [];
   const diagnostics: { pack: string; path: string; reason: string; start?: number; end?: number; command?: string; error?: string }[] = [];
   const diagnoseDimensionConditions = (ir: CommandIR, pack: string, path: string, command: string) => {
@@ -210,6 +210,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
           tagPaths.get(name)!.set(id, key);
         } else {
           const lines: string[] = [];
+          const numbers: number[] = [];
           const lecterns: Parameters<LecternStructures["add"]>[0][] = [];
           const nativeLines: { line: string; path: string; start: number; end: number }[] = [];
           const source = readFunctionLines(bytes.toString("utf8"));
@@ -235,6 +236,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                 }
                 if (nativeContext) for (const id of blocks) macroBlocks.set(id, nativeContext.blockDefaults);
                 lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: template.ir }));
+                numbers.push(number);
               } else {
                 diagnostics.push({ pack: name, path: `${key}:${index + 1}`, reason: template.reason, start: indent + template.start, end: indent + template.end, command: line });
                 valid = false;
@@ -270,6 +272,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               });
             }
             lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: normalized.ir }));
+            numbers.push(number);
             for (const id of predicateReferences(normalized.ir)) predicateSites.push({pack: name, path: `${key}:${index + 1}`, id});
             diagnoseDimensionConditions(normalized.ir, name, `${key}:${index + 1}`, line);
             // The same judgement as the runtime's, with the bundled function host's capabilities (#624).
@@ -319,6 +322,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
           functionStatus.set(id, valid);
           if (valid) {
             pack.functions[id] = lines;
+            const jumps = lineJumps(numbers);
+            if (jumps) (pack.functionLines ??= {})[id] = jumps;
             for (const book of lecterns) rewrite?.lecterns?.add(book);
             if (nativeContext) for (const site of nativeLines) {
               const { line } = site;
@@ -402,11 +407,11 @@ type Diagnostic = { pack: string; path: string; reason: string; error?: string }
  * - A function Java loads but the converter omitted: its tag entries become optional, so the tag runs the rest.
  * - A function or tag Java does not load either: the runtime skips the tag as Java does. Both are reported.
  */
-function settleFunctionTags(packs: { name: string; functions: Record<string, string[]>; tags: Record<string, unknown> }[], status: ReadonlyMap<string, boolean>, paths: ReadonlyMap<string, ReadonlyMap<string, string>>): Diagnostic[] {
+function settleFunctionTags(packs: { name: string; functions: Record<string, string[]>; functionLines?: Record<string, unknown>; tags: Record<string, unknown> }[], status: ReadonlyMap<string, boolean>, paths: ReadonlyMap<string, ReadonlyMap<string, string>>): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const omitted = new Set([...status].filter(([, ok]) => !ok).map(([id]) => id));
   // An earlier pack's copy must not stand in for the top-most definition that failed.
-  for (const pack of packs) for (const id of omitted) delete pack.functions[id];
+  for (const pack of packs) for (const id of omitted) { delete pack.functions[id]; delete pack.functionLines?.[id]; }
   const merged = new Map<string, FunctionTagEntry[]>();
   for (const pack of packs) {
     for (const [id, raw] of Object.entries(pack.tags)) {

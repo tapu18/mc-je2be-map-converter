@@ -81,6 +81,8 @@ export class RuntimeState {
   /** Compiled execute modifiers of executed lines (#648). Not saved. */
   readonly preparedLines: PreparedLines = new WeakMap();
   host: ExecutionHost | undefined;
+  /** The function line whose frame is running, so a host report without an origin can name it (#905). Not saved. */
+  executing: FunctionLine | undefined;
 
   constructor(host?: ExecutionHost) {
     this.host = host;
@@ -160,7 +162,7 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
   let value: Outcome = {success: true, result: 0};
   let unknown = false;
   const exceeded = (limit: BudgetLimit, origin: FunctionLine | undefined, line: {source: string; depth: number}): BudgetExceeded => {
-    if (origin) state.host?.functionFailure?.(origin.function, origin.line, budgetErrors[limit]);
+    if (origin) state.host?.functionFailure?.(origin.function, origin.line, budgetErrors[limit], line.source);
     return {success: false, error: budgetErrors[limit], budget: {limit, ...origin && {origin: {...origin}}, source: line.source, instructions, branches, depth: line.depth}};
   };
   while (true) {
@@ -196,6 +198,7 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
       } else value = native ?? fail("unsupported command");
     } else if (++branches > budget.branches) return exceeded("branches", origins[origins.length - 1], lines[lines.length - 1]!);
     while (frames.length) {
+      state.executing = origins[origins.length - 1];
       const next = frames[frames.length - 1]!.next(value);
       if (!next.done) { request = next.value; break; }
       value = next.value;
@@ -366,18 +369,17 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
           const stored = state.functions.read(name)!;
           const expanded = stored.ok ? instantiateFunction(stored.lines, input.value) : {success: false as const, error: stored.error};
           if (!Array.isArray(expanded)) {
-            state.host?.diagnostic?.(`function ${name}: ${expanded.error}`);
             state.host?.functionFailure?.(name, 0, expanded.error);
             single = expanded; continue;
           }
-          let count = 0;
+          const numbers = stored.ok ? stored.numbers : undefined;
           let returned: Outcome | undefined;
-          for (const line of expanded) {
-            const result = yield {kind: "command", ir: line, depth: depth + 1, context, origin: {function: name, line: count + 1}};
-            count++;
+          for (const [index, line] of expanded.entries()) {
+            const number = numbers?.[index] ?? index + 1;
+            const result = yield {kind: "command", ir: line, depth: depth + 1, context, origin: {function: name, line: number}};
             if (!result.success && !result.explicitReturn && !isNoResult(result)
                 && result.error !== "condition failed" && result.error !== "no execution targets" && result.error !== "return fail") {
-              state.host?.functionFailure?.(name, count, result.error);
+              state.host?.functionFailure?.(name, number, result.error, line.source);
             }
             const unsupported = !result.success && result.error.startsWith("unsupported");
             const unsupportedLine = state.host?.unsupportedLine;
@@ -385,7 +387,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
             // A failure returned by a called function was already reported at its own line.
             if (unsupportedLine && !result.success && (unsupported || result.error.startsWith(SKIPPED) && !result.explicitReturn)) {
               const error = result.error.startsWith(SKIPPED) ? result.error.slice(SKIPPED.length) : result.error;
-              unsupportedLine(error, line.source, {function: name, line: count});
+              unsupportedLine(error, line.source, {function: name, line: number});
               if (result.returned) { returned = {...result, error: SKIPPED + error}; break; }
               continue;
             }

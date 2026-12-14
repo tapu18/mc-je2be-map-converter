@@ -1,9 +1,10 @@
 import {
-  CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, system,
+  CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, system, world,
   type Entity, type Player, type Vector3,
 } from "@minecraft/server";
 import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, facingRotation, type CommandIR, type ExecutionContext, type TriggerOperation, type Position } from "@je2be/core/host";
 import { executeChain, loadChains } from "./command-chains.ts";
+import { DETAIL_PROPERTY, type Diagnostics } from "./diagnostics.ts";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
 
@@ -17,6 +18,7 @@ function functionCall(id: string): CommandIR {
   ]}};
 }
 
+const diagnosticsModes = "je2be:diagnostics_mode";
 const triggerOperations = `${bedrockTriggerCommand}_operation`;
 
 /**
@@ -39,7 +41,7 @@ export function runTriggerInput(session: RuntimeSession | undefined, source: Ent
   return result.success ? {status: CustomCommandStatus.Success, message: `Triggered [${objective}] (${operation === "set" ? `set value to ${value}` : `added ${value ?? 1} to value`})`} : failure(result.error);
 }
 
-export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, startup: StartupQueue, repeat?: () => void): void {
+export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, startup: StartupQueue, diagnostics: Diagnostics, repeat?: () => void): void {
   /** The last tick each waiting launch of a repeating command block arrived (#857). */
   const repeated = new Map<string, number>();
   const launch = (session: RuntimeSession, id: string, dim: string, context: ExecutionContext) => {
@@ -60,10 +62,26 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
       console.warn(`[je2be] je2be:run ${id}: unknown command outcome`);
       return undefined;
     }
-    return result.success ? {status: CustomCommandStatus.Success} : failure(result.error);
+    if (result.success) return {status: CustomCommandStatus.Success};
+    // Lines inside a function report themselves; a function that does not exist has none.
+    if (!chain && !session.state.functions.has(id)) diagnostics.report("UNKNOWN_FUNCTION", undefined, `je2be:run ${id}`, result.error);
+    return failure(result.error);
   };
   system.beforeEvents.startup.subscribe(({customCommandRegistry}) => {
     customCommandRegistry.registerEnum(triggerOperations, ["add", "set"]);
+    customCommandRegistry.registerEnum(diagnosticsModes, ["on", "off"]);
+    customCommandRegistry.registerCommand({
+      name: "je2be:diagnostics",
+      description: "Also write failures that Java has too to the content log, once per function line",
+      permissionLevel: CommandPermissionLevel.GameDirectors,
+      mandatoryParameters: [{name: diagnosticsModes, type: CustomCommandParamType.Enum}],
+    }, (_origin, mode: string) => {
+      const on = mode === "on";
+      diagnostics.setDetailed(on);
+      // A command callback cannot write world state.
+      system.run(() => world.setDynamicProperty(DETAIL_PROPERTY, on || undefined));
+      return {status: CustomCommandStatus.Success, message: `je2be diagnostics: ${on ? "on" : "off"}`};
+    });
     customCommandRegistry.registerCommand({
       name: bedrockTriggerCommand,
       description: "Java /trigger: change your own enabled trigger score once",

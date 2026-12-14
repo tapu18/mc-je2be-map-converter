@@ -2,8 +2,9 @@ import type { Predicate } from "./predicates.ts";
 import type { AdvancementDefinition } from "../features/advancement/state.ts";
 import type { LootTable } from "../features/loot/table.ts";
 import type { RuntimeState } from "./command.ts";
+import type { LineJumps } from "./function-table.ts";
 
-type Pack = { functions: Record<string, string[]>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate>; lootTables?: Record<string, LootTable> };
+type Pack = { functions: Record<string, string[]>; /** File lines of functions with blank, comment or joined lines (#905). */ functionLines?: Record<string, LineJumps>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate>; lootTables?: Record<string, LootTable> };
 export type RegistryTagData = { tags: Record<string, string[]>; aliases?: Record<string, string[]> };
 export type RegistryTags = { entity_type?: RegistryTagData };
 export type Datapacks = { schemaVersion: 1; packs: Pack[]; registryTags?: RegistryTags };
@@ -32,7 +33,7 @@ export function loadDatapacks(state: RuntimeState, data: Datapacks): { skippedTa
     for (const [id, table] of Object.entries(pack.lootTables ?? {})) state.lootTables.set(id, table);
     for (const [id, definition] of Object.entries(pack.advancements ?? {})) advancements.set(id, definition);
     // Decoding every line here stopped BDS by the watchdog on large packs (#631). Lines decode on first use (#774).
-    for (const [id, lines] of Object.entries(pack.functions)) state.functions.setEncoded(id, lines);
+    for (const [id, lines] of Object.entries(pack.functions)) state.functions.setEncoded(id, lines, pack.functionLines?.[id]);
     mergeFunctionTags(tags, pack.tags);
   }
   state.advancements.setDefinitions(advancements);
