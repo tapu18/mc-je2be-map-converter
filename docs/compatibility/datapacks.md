@@ -26,11 +26,14 @@
 | 値によってコマンド名やサブコマンドが変わる（例：`$execute $(mode) …`） | 動かない | `DP_MACRO_SHAPE` |
 | 値が引数の区切りをまたぐ（例：`$setblock $(pos) stone` に `1 2 3` を渡す） | 動かない | `DP_MACRO_BOUNDARY` |
 | 値がブロック・アイテム・エンティティの種類・効果など、BE の ID への対応付けが必要な引数に入る（`recipe` のレシピは除く） | 動かない | `DP_MACRO_ARGUMENT_TYPE` |
+| 固定アイテム ID の `clear` にある単一の `custom_data~{…}` で、トップレベルの値全体またはその引用符内に穴がある | 使える。[BE のアイテムデータ保持の制限](items-and-text.md#アイテムのコンポーネント)が適用される | — |
 | `function … with storage` | 使える | — |
 | `function … with entity` | [読み取れる NBT](entities.md#data-と-nbt-の条件)のパスだけ | `DP_ENTITY_NBT` |
 | `function … with block` | [容器の `Items`](commands.md#容器の中身)の中の 1 つの複合値を選ぶパスだけ | `DP_BLOCK_NBT` |
 
 マクロ行の中の受け付けないコマンド・`execute`・エンティティ NBT は、穴の値によらず確実に失敗するものだけを、通常の行と同じコードで警告する。値によっては動く行（例：`$data modify entity @s $(path) set value 1`）には警告が出ず、BE で失敗したときにコンテンツログへ出る。
+
+動的なアイテム ID は実行時の ID 対応付けが必要になる。述語やキーを書き換える穴とあわせて `DP_MACRO_ARGUMENT_TYPE` で理由を報告し、その関数を同梱から外す。未対応行だけを失敗扱いにすると他の行でスコア更新などが起き得るため、既存の関数単位の扱いを使う。対応する型紙でも、値が `custom_data` の値の境界を越えると、関数の各行を実行する前の展開で失敗する。
 
 照合した範囲は[マクロの実測](../findings/33-マクロを使う仕掛けのランタイム照合-374/01-マクロを使う仕掛けのランタイム照合-374.md)、配布マップでの書き方の調査は[型紙化の調査](../research/macro-template-coverage.md)にある。
 

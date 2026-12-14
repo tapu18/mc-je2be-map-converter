@@ -18,11 +18,12 @@ export function parseSnbt(input: string): NbtTag {
   return tag;
 }
 
-export function readSnbtCompound(r: StringReader): Extract<NbtTag, { type: "compound" }> {
+type ValueSpan = (start: number, end: number) => void;
+
+export function readSnbtCompound(r: StringReader, valueSpan?: ValueSpan): Extract<NbtTag, { type: "compound" }> {
   r.skipWhitespace();
   if (r.peek() !== "{") throw r.error("'{' が必要");
-  const tag = readSnbtValue(r);
-  return tag as Extract<NbtTag, { type: "compound" }>;
+  return readCompound(r, valueSpan);
 }
 
 export function readSnbtValue(r: StringReader): NbtTag {
@@ -45,7 +46,7 @@ function readKey(r: StringReader): string {
   return key;
 }
 
-function readCompound(r: StringReader): NbtTag {
+function readCompound(r: StringReader, valueSpan?: ValueSpan): Extract<NbtTag, { type: "compound" }> {
   r.expect("{");
   const value = new Map<string, NbtTag>();
   r.skipWhitespace();
@@ -53,7 +54,10 @@ function readCompound(r: StringReader): NbtTag {
     const key = readKey(r);
     r.skipWhitespace();
     r.expect(":");
+    r.skipWhitespace();
+    const start = r.cursor;
     value.set(key, readSnbtValue(r));
+    valueSpan?.(start, r.cursor);
     r.skipWhitespace();
     if (r.peek() === ",") {
       r.skip();
