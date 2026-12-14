@@ -38,3 +38,25 @@ it.each(["playersNetherPortalCreativeDelay", "minecraft:players_nether_portal_cr
   for (const value of [0, 1]) expect(collect({ [name]: tag(value) }).issues).toEqual({});
   expect(collect({ [name]: tag(20) }).issues).toEqual({ [name]: "caution" });
 });
+
+const convert = (saved: Record<string, NbtTag>) => collectInitialGameRules({ gameRules: () => ({ source: "test", entries: new Map(Object.entries(saved)) }) } as unknown as JavaWorld);
+
+it("turns the fire spread radius into doFireTick only where BE has the same switch", () => {
+  const name = "minecraft:fire_spread_radius_around_player";
+  for (const [radius, fire] of [[0, 0], [128, 1]] as const) {
+    const { settings, report } = convert({ [name]: nbt.int(radius) });
+    expect(settings).toEqual(new Map([["dofiretick", nbt.byte(fire)]]));
+    expect(report).toMatchObject({ applied: 1, issues: [], covered: [] });
+  }
+  for (const radius of [-1, 1, 127, 129]) {
+    const { settings, report } = convert({ [name]: nbt.int(radius) });
+    expect(settings.size).toBe(0);
+    expect(report!.issues).toMatchObject([{ name, value: radius, code: "GAME_RULE_UNSUPPORTED", severity: "action" }]);
+  }
+});
+
+it("knows spawnChunkRadius of Java 1.20.5 to 1.21.8 and reports only a changed value", () => {
+  expect(convert({ spawnChunkRadius: nbt.string("2") }).report).toMatchObject({ applied: 0, issues: [], covered: [] });
+  for (const value of [0, 32]) expect(convert({ spawnChunkRadius: nbt.string(String(value)) }).report!.issues)
+    .toMatchObject([{ name: "spawnChunkRadius", value, code: "GAME_RULE_UNSUPPORTED", severity: "caution" }]);
+});

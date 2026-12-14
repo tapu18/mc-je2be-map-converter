@@ -80,6 +80,12 @@ describe("game rule rewrite against fixed Java grammars and BDS", () => {
     const fire = convert("gamerule doFireTick false", legacy);
     expect(await bds.exec(fire), fire).toMatchObject({ ok: true, result: { successCount: 1 } });
     await readValue("doFireTick", "false");
+    for (const [radius, value] of [[128, "true"], [0, "false"]] as const) {
+      const set = convert(`gamerule fire_spread_radius_around_player ${radius}`, modern);
+      expect(set).toBe(`gamerule doFireTick ${value}`);
+      expect(await bds.exec(set), set).toMatchObject({ ok: true, result: { successCount: 1 } });
+      await readValue("doFireTick", value);
+    }
   });
 
   it("translates the locator toggle and reports the unavailable named query", async () => {

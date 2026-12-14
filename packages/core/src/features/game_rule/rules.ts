@@ -10,6 +10,8 @@ export interface GameRule {
   legacy: string;
   javaType: JavaType;
   bedrock?: BedrockRule;
+  /** 一部の値だけを BE の真偽値のルールで表せる（#865）。ほかの値と照会には対応がない。 */
+  partial?: { name: string; values: ReadonlyMap<number, boolean> };
   javaDefault?: boolean | number;
   legacyDefault?: boolean | number;
   /** 保存値だけに使う、版によって違う既定値。1.21.11 以降へ更新したワールドには旧版の既定値が新名で残る。 */
@@ -34,7 +36,7 @@ function integer(legacy: string, min: number, max: number): GameRule {
 
 // 新規ワールドの保存値を実機で確認（#638、#898）。未対応ルールの既定値は変換レポートを抑制する。
 function unsupported(legacy: string, javaType: JavaType, javaDefault: boolean | number, impact: GameRuleImpact, difference: string,
-  extra: Pick<GameRule, "legacyDefault" | "otherDefault" | "fixed"> = {}): GameRule {
+  extra: Pick<GameRule, "legacyDefault" | "otherDefault" | "fixed" | "partial"> = {}): GameRule {
   return { legacy, javaType, javaDefault, legacyDefault: javaDefault, impact, difference, ...extra };
 }
 
@@ -57,7 +59,9 @@ export const gameRules: ReadonlyMap<string, GameRule> = new Map([
   ["fall_damage", bool("fallDamage")],
   ["fire_damage", bool("fireDamage")],
   ["fire_spread_radius_around_player", unsupported("allowFireTicksAwayFromPlayer", "integer", 128, "action",
-    "Java の火の延焼距離に対応する設定が BE にない（BE が設定できるのは延焼のオン・オフ）")],
+    "Java の火の延焼距離に対応する設定が BE にない（BE が設定できるのは延焼のオン・オフで、0 をオフ、既定値の 128 をオンとして扱う）",
+    // Java 1.21.11 は旧 doFireTick = false を 0 に、true を既定の 128 に置き換える。
+    { partial: { name: "doFireTick", values: new Map([[0, false], [128, true]]) } })],
   ["forgive_dead_players", unsupported("forgiveDeadPlayers", "bool", true, "caution",
     "怒った中立モブが、倒したプレイヤーへの怒りを解くかの設定が BE にない")],
   ["freeze_damage", bool("freezeDamage")],
@@ -139,6 +143,12 @@ legacyRules.set("allowFireTicksAwayFromPlayer", {
     "BE にプレイヤーから離れた場所の延焼だけを切り替える設定がない"),
 });
 legacyRules.set("doFireTick", { id: "fire_spread_radius_around_player", rule: bool("doFireTick") });
+// Java 1.20.5〜1.21.8 だけにあり、1.21.9 で廃止された（#865）。
+legacyRules.set("spawnChunkRadius", {
+  id: "spawnChunkRadius",
+  rule: unsupported("spawnChunkRadius", "integer", 2, "caution",
+    "常に読み込むスポーンチャンクの範囲の設定が BE にない"),
+});
 
 export function gameRuleByJavaName(name: string): { id: string; rule: GameRule } | undefined {
   const id = name.startsWith("minecraft:") ? name.slice("minecraft:".length) : name;
@@ -146,11 +156,18 @@ export function gameRuleByJavaName(name: string): { id: string; rule: GameRule }
   return rule ? { id, rule } : legacyRules.get(name);
 }
 
+/** Java の値を設定する BE のルールと、そこに書く値。value が分からないときは、すべての値を移せるルールだけを返す。 */
+export function bedrockGameRule(rule: GameRule, value: boolean | number | undefined): { target: BedrockRule; value: boolean | number | undefined } | undefined {
+  if (rule.bedrock) return { target: rule.bedrock, value };
+  const mapped = typeof value === "number" ? rule.partial?.values.get(value) : undefined;
+  return rule.partial && mapped !== undefined ? { target: { name: rule.partial.name, type: "bool" }, value: mapped } : undefined;
+}
+
 /**
  * 対応するルールがない設定の値を BE でどう扱うか（#898）。same：設定しなくても BE が同じ動作をする。
  * value が分からない（マクロの穴など）ときは、違いがあるものとして扱う。
  */
 export function unsupportedGameRuleEffect(rule: GameRule, value: boolean | number | undefined): { effect: "same" | GameRuleImpact; reason: string } | undefined {
-  if (rule.bedrock) return;
+  if (bedrockGameRule(rule, value)) return;
   return { effect: rule.fixed !== undefined && value === rule.fixed ? "same" : rule.impact ?? "action", reason: rule.difference ?? "BE に対応するゲームルールがない" };
 }
