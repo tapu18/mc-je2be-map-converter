@@ -70,8 +70,12 @@ world.afterEvents.worldLoad.subscribe(() => {
     runFunctionTag(runtime, "minecraft:load");
     commitState(properties, state);
     session = runtime;
-    startup.open();
-    startTicking(runtime, () => commitState(properties, state), system, message => {
+    startTicking(runtime, () => {
+      // Java runs command blocks after the tick tag, so what waited for the start follows the first one (#857).
+      startup.open();
+      commitState(properties, state);
+    }, system, message => {
+      startup.fail();
       smoke?.phase("tick_stopped");
       console.warn(message);
     }, Date.now, smoke?.tickTag);

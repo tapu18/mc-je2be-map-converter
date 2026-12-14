@@ -3,8 +3,8 @@ export const STARTUP_QUEUE_LIMIT = 1024;
 
 /**
  * Holds what reaches the runtime before its session exists: restoring many entities takes seconds, while command blocks
- * and players already act (#857). Java runs nothing in that time, so the jobs run once, in arrival order, after
- * `#minecraft:load` and before the first tick.
+ * and players already act (#857). Java runs nothing in that time, so the jobs run once, in arrival order, where
+ * Java's first tick runs command blocks: after `#minecraft:load` and the first `#minecraft:tick`.
  */
 export class StartupQueue {
   private jobs: (() => void)[] | undefined = [];
@@ -19,8 +19,8 @@ export class StartupQueue {
   }
 
   /**
-   * Keep a job until `open`. A job with the `key` of a waiting one is already covered by it: a repeating command block
-   * launches every tick, but owes only one launch. Returns why the job was refused, or undefined when it will run.
+   * Keep a job until `open`. A job with the `key` of a waiting one is already covered by it: a command block that
+   * launched again before the world's time began owes only one launch. Returns why the job was refused, or undefined when it will run.
    */
   defer(run: () => void, key?: string): string | undefined {
     if (!this.jobs) return this.reason;
@@ -33,8 +33,9 @@ export class StartupQueue {
     this.jobs.push(run);
   }
 
-  /** Run the waiting jobs. Call once the session accepts work; a failed job does not stop the others. */
+  /** Run the waiting jobs; later calls do nothing. Call once the session accepts work. A failed job does not stop the others. */
   open(): void {
+    if (!this.jobs) return;
     const jobs = this.close("runtime session is not ready");
     for (const run of jobs) {
       try { run(); } catch (error) { this.warn(`[je2be] work queued during startup failed: ${error}`); }

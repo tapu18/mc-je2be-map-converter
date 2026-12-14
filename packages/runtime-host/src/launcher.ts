@@ -40,6 +40,8 @@ export function runTriggerInput(session: RuntimeSession | undefined, source: Ent
 }
 
 export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, startup: StartupQueue, repeat?: () => void): void {
+  /** The last tick each waiting launch of a repeating command block arrived (#857). */
+  const repeated = new Map<string, number>();
   const launch = (session: RuntimeSession, id: string, dim: string, context: ExecutionContext) => {
     const isChain = id.startsWith(chainLaunchPrefix);
     const chain = isChain ? getChains().get(id) : undefined;
@@ -111,12 +113,17 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
         const session = getSession();
         if (session) return launch(session, id, dim, context);
         const block = origin.sourceBlock;
+        const key = block && JSON.stringify([block.dimension.id, block.location, id, context]);
+        const repeats = block?.typeId === "minecraft:repeating_command_block";
+        if (key !== undefined && repeats) repeated.set(key, system.currentTick);
         const refused = startup.defer(() => {
+          // A block still repeating launches again by itself, as in Java's first tick. One that stopped owes its launch.
+          if (key !== undefined && repeats && system.currentTick - repeated.get(key)! <= 2) return;
           const started = getSession();
           if (!started) throw Error("runtime session is not ready");
           if (executor && !executor.isValid) throw Error(`je2be:run ${id}: the executor is gone`);
           launch(started, id, dim, context);
-        }, block && JSON.stringify([block.dimension.id, block.location, id, context]));
+        }, key);
         // As for a moved chain, the outcome is unknown here: do not report success (#236).
         return failure(refused ?? `${id} runs when the runtime has started`);
       } catch (error) {

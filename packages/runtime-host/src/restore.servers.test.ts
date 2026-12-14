@@ -293,6 +293,7 @@ it("keeps launches that arrive during an interrupted restore and does not place 
       "test:tick": [
         "execute if score ticks launches matches 0 run scoreboard players operation first_once launches = once launches",
         "execute if score ticks launches matches 0 run scoreboard players operation first_repeat launches = repeat launches",
+        "execute if score ticks launches matches 1 run scoreboard players operation second_once launches = once launches",
         "scoreboard players add ticks launches 1",
       ],
     };
@@ -325,11 +326,13 @@ it("keeps launches that arrive during an interrupted restore and does not place 
       expect(await probe(bds, "launched", false)).toEqual({successCount: 0});
       const line = await bds.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "resumed initialization");
       expect(line).toMatch(/0 entity errors, 1 ticking areas .* 0 batches deferred/);
-      await expect.poll(async () => (await scores()).ticks, {timeout: 30_000}).toBeGreaterThan(1);
+      await expect.poll(async () => (await scores()).ticks, {timeout: 30_000}).toBeGreaterThan(3);
       const first = await scores();
-      expect(first).toMatchObject({once: 1, first_once: 1});
-      // The block launched on every tick of the restore. One launch was kept; the block may launch again before the first tick tag.
-      expect([1, 2]).toContain(first.first_repeat);
+      expect(first).toMatchObject({once: 1, first_once: 0, second_once: 1});
+      // The block launched on every tick of the restore, and only the launches of the started world count:
+      // at most the one between load and the first tick tag, then one per tick.
+      expect([0, 1]).toContain(first.first_repeat);
+      expect(Math.abs(first.repeat! - first.ticks!)).toBeLessThanOrEqual(1);
       expect(await probe(bds, "ordinary")).toEqual(placed);
       expect(bds.log.filter(line => /not ready|tick stopped|initialization failed/.test(line))).toEqual([]);
       console.log(JSON.stringify(first), line);
