@@ -140,7 +140,12 @@ const functionLoss: Record<LootFunctionName, string[]> = {
   set_components: [itemValues, "removing components the item has by default"],
   set_custom_data: ["stackable items cannot hold custom data yet and fail the command (#980)"],
   set_name: [itemValues], set_lore: [itemValues],
-  set_nbt: ["only CustomModelData and keys outside vanilla's own; the other vanilla keys are left out with a warning"],
+  set_nbt: [itemValues, "unmapped vanilla keys are left out with a warning"],
+  set_written_book_pages: [itemValues, "long pages may be split to fit Bedrock"],
+  set_enchantments: ["Java enchantments outside Bedrock's item, level and combination limits are approximated with a warning"],
+  set_damage: ["only constant and uniform providers; uses Bedrock maximum durability"],
+  set_custom_model_data: ["comparison data on nonstackable items; resource-pack appearance is not transferred"],
+  apply_bonus: [], explosion_decay: [], enchanted_count_increase: [],
 };
 const lootSource = "only the loot source of /loot; blocks, mobs, fishing and chests keep Bedrock's own tables";
 const lootScenario = "scenarios/datapack/loot.json", lootTest = "packages/bridge/src/scenario/scenarios.servers.test.ts";
@@ -153,7 +158,7 @@ export function lootVerdicts(root: string, java: string, bedrock: string): {entr
     // set_nbt left the game with 1.20.5, so the scenario, recorded on the fixed version, cannot hold it.
     if (name !== "set_nbt" && !scenario.includes(`"minecraft:${name}"`)) throw new Error(`${lootScenario} does not use ${name}`);
     return [`minecraft:${name}`, {
-      method: "runtime", implementation: "partial", loss: [...loss, lootSource], issue: 894,
+      method: "runtime", implementation: "partial", loss: [...loss, lootSource], issue: ["set_written_book_pages", "set_enchantments", "set_damage", "set_custom_model_data", "apply_bonus", "explosion_decay", "enchanted_count_increase"].includes(name) ? 1012 : 894,
       evidence: { confidence: "measured", source: `${lootScenario}; ${lootTest}`,
         scope: `Java ${java} / BDS ${bedrock}: loot give, insert, spawn and replace match Java's recorded results; values outside the scenario unverified` },
     }];

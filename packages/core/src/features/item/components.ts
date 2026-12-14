@@ -4,6 +4,8 @@ import type { CommandIR } from "../../command/parser.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { glintsByDefault } from "../../runtime/item-predicate.ts";
 import { equalNbt } from "../../runtime/nbt-mutation.ts";
+import { BOOK_PAGES, TITLE_BYTES, cutTitle, splitPage } from "./book.ts";
+import { bedrockEnchantments } from "./enchantments.ts";
 import { NAME_BYTES, cutName, parseText, styledText } from "./name.ts";
 
 // Java item components as a Bedrock stack can hold them (#417, #895). Measured limits: docs/findings/04-Script-API/895-item-components.md.
@@ -14,9 +16,12 @@ export interface StackSpec {
   amount: number;
   name?: string;
   lore?: string[];
+  /** Bedrock IDs and levels. */
   enchantments?: [string, number][];
   customData?: NbtTag;
   damage?: number;
+  /** Loot durability edits in order, expressed as a fraction of the remaining durability. */
+  durabilityEdits?: {left: number; add?: true}[];
   unbreakable?: true;
   /** Bedrock block IDs. */
   canBreak?: string[];
@@ -34,7 +39,7 @@ export interface StackSpec {
 const custom = "minecraft:custom_data", model = "minecraft:custom_model_data", glint = "minecraft:enchantment_glint_override";
 const adventure = {"minecraft:can_break": "canBreak", "minecraft:can_place_on": "canPlaceOn"} as const;
 /** Only the look or the tooltip changes. */
-const appearance = new Set(["item_model", "rarity", "tooltip_display", "tooltip_style"].map(key => "minecraft:" + key));
+const appearance = new Set(["dyed_color", "hide_additional_tooltip", "hide_tooltip", "item_model", "rarity", "tooltip_display", "tooltip_style", "trim"].map(key => "minecraft:" + key));
 /** The item works differently in Bedrock, but it is still the same item for the map's conditions. */
 const effects = new Set(["attribute_modifiers", "consumable", "food", "max_damage", "max_stack_size", "use_cooldown"].map(key => "minecraft:" + key));
 const effectPrefix = "アイテムの効果: ";
@@ -49,24 +54,23 @@ const lossWarnings = ({looks, effects}: Losses): string[] => [
 
 const LORE_LINE = 50, LORE_LINES = 20;
 
-/** Book pages keep their click actions and styles exactly or not at all. */
-function exactText(value: NbtTag, json: boolean): string | undefined {
-  const styled = styledText(value, json);
-  return styled?.notes.length ? undefined : styled?.text;
-}
-
-function bookSpec(value: NbtTag, json: boolean): StackSpec["book"] {
+/** The book as Bedrock can hold it, with what differs. Undefined when a page is not static text. */
+function bookSpec(value: NbtTag, json: boolean): {book: NonNullable<StackSpec["book"]>; title: string; looks: string[]; clicks: boolean} | undefined {
   if (value.type !== "compound" || [...value.value.keys()].some(k => !["title", "author", "pages", "generation", "resolved"].includes(k))) return;
   const raw = (tag: NbtTag | undefined) => tag?.type === "compound" && tag.value.size === 1 && tag.value.has("raw") ? tag.value.get("raw") : tag;
   const title = raw(value.value.get("title")), author = value.value.get("author"), pages = value.value.get("pages");
   const generation = value.value.get("generation");
-  if (title?.type !== "string" || title.value.length < 1 || title.value.length > 16 || author?.type !== "string"
-      || generation && (generation.type !== "int" || generation.value !== 0)
-      || pages && (pages.type !== "list" || pages.value.length > 50)) return;
-  const strings = pages?.value.map(page => exactText(raw(page)!, json)) ?? [];
-  if (strings.every((page): page is string => page !== undefined && page.length <= 256)) {
-    return {title: title.value, author: author.value, pages: strings};
-  }
+  if (title?.type !== "string" || author?.type !== "string" || generation && (generation.type !== "int" || generation.value !== 0)
+      || pages && pages.type !== "list") return;
+  const styled = pages?.value.map(page => styledText(raw(page)!, json)) ?? [];
+  if (!styled.every(page => page !== undefined)) return;
+  const split = styled.flatMap(page => splitPage(page.text)), short = cutTitle(title.value);
+  if (split.length > BOOK_PAGES) return;
+  const notes = [...new Set(styled.flatMap(page => page.notes))], isClick = (note: string) => /'click_?event'/i.test(note);
+  const looks = notes.filter(note => !isClick(note)).map(note => "の" + note);
+  if (split.length > styled.length) looks.push("のページを BE の上限（UTF-8 で 256 バイト）に合わせて分けた");
+  if (short !== title.value) looks.push(`の題を ${TITLE_BYTES} バイトで切った。アイテム名には全体を出す`);
+  return {book: {title: short, author: author.value, pages: split}, title: title.value, looks, clicks: notes.some(isClick)};
 }
 
 const hidesTooltip = (value: NbtCompound): boolean => {
@@ -85,8 +89,9 @@ function enchantments(value: NbtTag): {levels: [string, number][]; hidden: boole
   }
   const levels: [string, number][] = [];
   for (const [id, level] of value.value) {
-    if (level.type !== "int" || level.value < 1) return;
-    levels.push([id.includes(":") ? id : "minecraft:" + id, level.value]);
+    if (level.type !== "int" || level.value < 0) return;
+    // Java before 1.21.5 accepts level 0, which is no enchantment.
+    if (level.value) levels.push([id.includes(":") ? id : "minecraft:" + id, level.value]);
   }
   return {levels, hidden};
 }
@@ -183,10 +188,14 @@ function applyComponent(spec: StackSpec, {key, value, bedrockBlocks}: ItemCompon
       }
       return true;
     }
-    case "minecraft:enchantments": {
+    case "minecraft:enchantments": case "minecraft:stored_enchantments": {
+      // Bedrock keeps both kinds in one place. Java uses the stored ones of enchanted books only.
+      if (key !== "minecraft:enchantments" && spec.id !== "minecraft:enchanted_book") return false;
       const read = enchantments(value);
       if (!read) return false;
-      spec.enchantments = read.levels;
+      const {levels, lost} = bedrockEnchantments(spec.id, read.levels);
+      spec.enchantments = levels;
+      if (lost.length) losses.effects.push(`${key}（${lost.join("、")}）`);
       tooltip();
       return true;
     }
@@ -219,9 +228,12 @@ function applyComponent(spec: StackSpec, {key, value, bedrockBlocks}: ItemCompon
       compare(value);
       return true;
     case "minecraft:written_book_content": {
-      const book = spec.id === "minecraft:written_book" ? bookSpec(value, json) : undefined;
-      if (!book) return false;
-      spec.book = book;
+      const read = spec.id === "minecraft:written_book" ? bookSpec(value, json) : undefined;
+      if (!read) return false;
+      spec.book = read.book;
+      if (read.book.title !== read.title) spec.name ??= cutName(read.title);
+      for (const note of read.looks) look(note);
+      if (read.clicks) losses.effects.push(`${key}（ページのクリック操作）`);
       return true;
     }
   }
@@ -254,7 +266,7 @@ export function componentStackSpec(id: string, amount: number, components: NbtCo
     const key = name.includes(":") ? name : "minecraft:" + name;
     const losses: Losses = {looks: [], effects: []};
     if (key === model) stack.customModelData = value;
-    else if (!blockNbtComponents.has(key) || !applyComponent(stack, {key, value, removed: false}, json, losses) || losses.looks.length) {
+    else if (!blockNbtComponents.has(key) || !applyComponent(stack, {key, value, removed: false}, json, losses) || losses.looks.length || losses.effects.length) {
       return `アイテムのコンポーネント ${key} をこの値で再現できない`;
     }
   }

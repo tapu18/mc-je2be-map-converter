@@ -68,8 +68,6 @@ function clearSlots(player: Entity): Slot[] {
 /** A new stack for a spec, or `base` with the spec's components applied over its own. */
 export function buildStack(spec: StackSpec, mapped: (id: string) => string, base?: ItemStack): ItemStack {
   const stack = base && !spec.book ? base : new ItemStack(mapped(spec.book ? "minecraft:writable_book" : spec.id));
-  if (spec.name !== undefined) stack.nameTag = spec.name;
-  if (spec.lore !== undefined) stack.setLore(spec.lore);
   if (spec.enchantments?.length) {
     const component = stack.getComponent("minecraft:enchantable");
     if (!component) return unsupported("item is not enchantable in Bedrock");
@@ -88,15 +86,21 @@ export function buildStack(spec: StackSpec, mapped: (id: string) => string, base
     book.signBook(spec.book.title, spec.book.author);
     if (!stack.getComponent("minecraft:book")?.isSigned) return unsupported("Bedrock rejected signing a book");
   }
+  if (spec.name !== undefined) stack.nameTag = spec.name;
+  if (spec.lore !== undefined) stack.setLore(spec.lore);
+  const durability = stack.getComponent("minecraft:durability");
   if (spec.damage !== undefined) {
-    const durability = stack.getComponent("minecraft:durability");
     if (!durability || spec.damage >= durability.maxDurability) return unsupported("damage does not fit the Bedrock durability component");
     durability.damage = spec.damage;
   }
-  if (spec.unbreakable) {
-    // An item without durability cannot break in either edition.
-    const durability = stack.getComponent("minecraft:durability");
-    if (durability) durability.unbreakable = true;
+  if (durability) {
+    const max = durability.maxDurability;
+    for (const {left, add} of spec.durabilityEdits ?? []) {
+      const previous = add ? Math.fround(1 - Math.fround(durability.damage / max)) : 0;
+      const remaining = Math.max(0, Math.min(1, Math.fround(Math.fround(left) + previous)));
+      durability.damage = Math.floor(Math.fround(Math.fround(1 - remaining) * max));
+    }
+    if (spec.unbreakable) durability.unbreakable = true;
   }
   if (spec.canBreak) stack.setCanDestroy(spec.canBreak);
   if (spec.canPlaceOn) stack.setCanPlaceOn(spec.canPlaceOn);
