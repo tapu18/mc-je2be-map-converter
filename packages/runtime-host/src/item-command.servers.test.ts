@@ -187,6 +187,67 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
 `)).toEqual(observations);
 }, 150_000);
 
+it("matches Java 26.3 clear macros with string and numeric custom_data values in BDS (#1027)", async () => {
+  const macros = {functions: {
+    "probe:macro_clear": [
+      'item replace entity @s hotbar.0 with iron_sword[custom_data={id:"gold key",extra:1b}]',
+      'item replace entity @s hotbar.1 with iron_sword[custom_data={id:"gold key"}]',
+      'item replace entity @s hotbar.2 with iron_sword[custom_data={id:"silver key"}]',
+      'item replace entity @s hotbar.3 with iron_axe[custom_data={id:"gold key"}]',
+      'item replace entity @s hotbar.4 with iron_sword[custom_data={room:7}]',
+      'item replace entity @s hotbar.5 with iron_sword[custom_data={room:7}]',
+      'item replace entity @s hotbar.6 with iron_sword[custom_data={room:"7"}]',
+      'function probe:clear_id {id:"gold key"}',
+      'function probe:clear_room {room:7}',
+      'execute store result score remains probe run clear @s iron_sword[custom_data~{room:7}] 0',
+    ],
+    "probe:clear_id": [
+      '$execute store result score query probe run clear @s iron_sword[custom_data~{id:"$(id)"}] 0',
+      '$execute store result score exact probe run clear @s iron_sword[custom_data~{id:"$(id)"}]',
+    ],
+    "probe:clear_room": [
+      '$execute store result score removed probe run clear @s minecraft:iron_sword[minecraft:custom_data~{room:$(room)}] 1',
+    ],
+  }};
+  const names = ["query", "exact", "removed", "remains"];
+  await setupJavaGrammar(javaGrammarSources().find(s => s.version === fixedJavaVersion)!);
+  const resources = await rewriteResources();
+  const {mappings} = loadRewriteContext(resources, "snbt");
+  const items = (JSON.parse(readFileSync(resources.mappingsJson, "utf8")) as MappingTables).items;
+  const java = await startScenarioJava(macros, undefined, JavaServer.startCarpet);
+  let converted: ReturnType<typeof collectDatapacks>;
+  let expected: number[];
+  try {
+    await java.exec("fill 5 79 5 16 79 16 stone");
+    await java.exec("scoreboard objectives add probe dummy");
+    await java.spawnFakePlayer(player, [8.5, 80, 8.5]);
+    await loadScenarioDatapack(java, macros, []);
+    await java.exec(`execute as ${player} run function probe:macro_clear`);
+    const scores = (await java.dump({scores: true})).scores!.find(o => o.objective === "probe")!.scores;
+    expected = names.map(name => scores.find(score => score.participant === name)!.score);
+    expect(expected).toEqual([2, 2, 1, 1]);
+    converted = collectDatapacks(java.worldDirectory, {mappings, blocksJson: resources.blocksJson});
+    expect(converted.report.diagnostics).toEqual([]);
+  } finally { await java.stop(); }
+
+  expect(await runInBedrock(converted, items, `
+system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
+  if (id !== "probe:items") return;
+  try {
+    const dim = world.getDimension("overworld");
+    while (!session || !dim.isChunkLoaded({x: 8, y: 80, z: 8})) await system.waitTicks(1);
+    dim.runCommand("fill 5 79 5 16 79 16 stone");
+    const p = spawnSimulatedPlayer({dimension: dim, x: 8.5, y: 80, z: 8.5}, "${player}", GameMode.Survival);
+    await system.waitTicks(1);
+    runFunction(p, "probe:macro_clear");
+    const inv = p.getComponent("minecraft:inventory").container;
+    test(!inv.getItem(0) && !inv.getItem(1) && inv.getItem(2) && inv.getItem(3) && inv.getItem(6), "clear preserves non-matching stacks");
+    console.warn("ITEM_RESULT " + JSON.stringify(${JSON.stringify(names)}.map(name => session.state.scores.get(name, "probe"))));
+  } catch (error) { console.warn("ITEM_ERROR " + error + error.stack); }
+});
+`)).toEqual(expected);
+}, 150_000);
+
 const gear = {functions: {"probe:gear": [
   'item replace entity @s hotbar.0 with iron_pickaxe[can_break=[{blocks:["glass"]}],unbreakable={},damage=5,custom_name={text:"Cutter",color:"red"},lore=["Cuts glass"],custom_data={cutter:1b}]',
   "item replace entity @s hotbar.1 with iron_pickaxe[can_break={blocks:\"glass\"},damage=5]",

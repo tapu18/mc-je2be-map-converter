@@ -78,6 +78,9 @@ vi.mock("./java-grammars.ts", () => ({
     recipe: {type: "literal", children: Object.fromEntries(["give", "take"].map(action => [action, {type: "literal", children: {targets: {type: "argument", parser: "minecraft:entity", properties: {type: "players", amount: "multiple"}, children: {
       "*": {type: "literal", executable: true}, recipe: {type: "argument", parser: "minecraft:resource_key", properties: {registry: "minecraft:recipe"}, executable: true},
     }}}}]))},
+    clear: {type: "literal", children: {targets: {type: "argument", parser: "minecraft:entity", children: {
+      item: {type: "argument", parser: "minecraft:item_predicate", executable: true},
+    }}}},
     weather: { type: "literal", children: { rain: { type: "literal", executable: true } } },
     forceload: { type: "literal", children: {
       add: { type: "literal", children: { from: { type: "argument", parser: "minecraft:column_pos", executable: true } } },
@@ -404,6 +407,25 @@ it("warns at macro lines that fail for every value of their holes, and not at th
     expect(result.report.diagnostics).toEqual(reported.map(([command, reason], i) =>
       ({pack: "one", path: `data/demo/function/a.mcfunction:${i + 1}`, reason, command, error: expect.any(String)})));
     expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(reported.map(([, , code]) => code));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports why a dynamic clear item ID prevents bundling only its function (#1027)", () => {
+  const supported = '$clear @s book[custom_data~{id:"$(id)"}]';
+  const unsupported = '$clear @s $(item)[custom_data~{id:"$(id)"}]';
+  const world = packWorld([["one", 42, "function", {
+    "a.mcfunction": `say\n${supported}\n`,
+    "b.mcfunction": `say\n${unsupported}\n`,
+  }]]);
+  try {
+    const result = collectDatapacks(world);
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(2);
+    expect(result.packs[0]!.functions["demo:b"]).toBeUndefined();
+    const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
+    expect(warnings).toEqual([expect.objectContaining({
+      code: "DP_MACRO_ARGUMENT_TYPE", where: expect.stringContaining("data/demo/function/b.mcfunction:2"),
+      what: unsupported, detail: expect.stringContaining("a dynamic item ID requires an ID mapping"),
+    })]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

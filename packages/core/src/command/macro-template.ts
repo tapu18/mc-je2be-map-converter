@@ -1,4 +1,5 @@
 import { isMacroKey, supportsMacroArgument, type MacroArgument, type MacroArgumentProperties } from "./macro-arguments.ts";
+import { itemPredicateMacroProblem } from "./item-predicate-macro.ts";
 import { normalizeCommandIR } from "./normalize-command.ts";
 import { CommandParser, toCommandIR, type CommandIR, type ParsedArgumentGrammar, type ParsedNode } from "./parser.ts";
 
@@ -118,6 +119,9 @@ export function compileMacroTemplate(parser: CommandParser, source: string, vers
       slots.set(node, group);
     }
 
+    const ir = toCommandIR(concrete, parsed.nodes);
+    let command = ir.command;
+    while (command?.run) command = command.run.command;
     const args: MacroArgument[] = [];
     for (const [node, group] of slots) {
       const metadata = grammar.get(node.start)!;
@@ -142,12 +146,16 @@ export function compileMacroTemplate(parser: CommandParser, source: string, vers
         offset = end;
       }
       parts.push(concrete.slice(offset, node.end));
+      if (node.parser === "minecraft:item_predicate") {
+        const reason = command?.name === "clear" && command.nodes.includes(node)
+          ? itemPredicateMacroProblem(parts) : "item predicate holes are only supported in clear";
+        if (reason) return issue(`macro argument type ${node.parser} is unsupported or requires an ID mapping: ${reason}`, firstHole);
+      }
       args.push({
         start: node.start, end: node.end, parser: node.parser!, parts, properties: macroProperties(metadata.properties),
         ...(literals.length && {literals}), ...(alternatives.length && {alternatives}),
       });
     }
-    const ir = toCommandIR(concrete, parsed.nodes);
     const shape = JSON.stringify(parsed.nodes.map(node => [node.kind, node.name, node.parser, node.jump]));
     return {ok: true, shape, ir: {...ir, macro: {version, textFormat: parser.options.textFormat, arguments: args}}};
   };

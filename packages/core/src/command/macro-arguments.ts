@@ -1,5 +1,6 @@
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { ARGUMENT_PARSERS, type ArgumentOptions, type ArgumentValue } from "./arguments.ts";
+import { itemPredicateMacroProblem } from "./item-predicate-macro.ts";
 import { normalizeCommandIR } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
 import { CommandSyntaxError, StringReader } from "./reader.ts";
@@ -46,6 +47,8 @@ const supportedParsers = new Set([
   "minecraft:dimension",
   // Only bossbar, storage and recipe IDs; the template compiler checks the command (#373, #896).
   "minecraft:resource_location", "minecraft:resource_key",
+  // Only clear with a fixed item ID and holes in custom_data values (#1027).
+  "minecraft:item_predicate",
 ]);
 
 export function supportsMacroArgument(parser: string): boolean {
@@ -162,11 +165,18 @@ export function expandMacro(ir: CommandIR, input: NbtCompound | undefined): Macr
   const edits: MacroEdits = new Map();
   for (const argument of template.arguments) {
     let text = "";
+    const itemValues: string[] | undefined = argument.parser === "minecraft:item_predicate" ? [] : undefined;
     for (const part of argument.parts) {
       if (typeof part === "string") { text += part; continue; }
       const tag = input?.value.get(part.key);
       if (!tag) return {ok: false, reason: `missing macro argument '${part.key}'`};
-      text += macroValue(tag);
+      const value = macroValue(tag);
+      text += value;
+      itemValues?.push(value);
+    }
+    if (itemValues) {
+      const reason = itemPredicateMacroProblem(argument.parts, itemValues);
+      if (reason) return {ok: false, reason: `invalid macro argument (${argument.parser}): ${reason}`};
     }
     const space = text.indexOf(" ");
     if (argument.literals?.includes(space < 0 ? text : text.slice(0, space))) {
