@@ -88,8 +88,8 @@ it("runs macro functions on BDS and reports instantiation failures in the conten
   // Script の console.warn は content-log-console-output-enabled のコンテンツログに [Scripting] として出る。
   const failures = runtimeLog(bds);
   expect(failures).toEqual([
-    expect.stringMatching(/WARN\] \[Scripting\] \[je2be\] function test:macro: .*/),
-    expect.stringContaining("[Scripting] [je2be] function test:macro: missing macro argument 'holder'"),
+    expect.stringMatching(/WARN\] \[Scripting\] \[je2be\] FUNCTION_PREPARATION function test:macro: .*/),
+    expect.stringContaining("[Scripting] [je2be] FUNCTION_PREPARATION function test:macro: missing macro argument 'holder'"),
   ]);
 });
 

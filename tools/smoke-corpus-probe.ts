@@ -8,7 +8,7 @@ export const phases = ["startup", "load", "tick"] as const;
 export type Phase = typeof phases[number];
 export type Counts = Record<string, number>;
 
-export const failureCodes = ["UNSUPPORTED", "NO_BE_COMMAND", "NATIVE_FAILED", "UNKNOWN_FUNCTION", "FUNCTION_PREPARATION", "BUDGET_EXCEEDED", "COMMAND_FAILED"] as const;
+export const failureCodes = ["UNSUPPORTED", "NO_BE_COMMAND", "NATIVE_SYNTAX", "NATIVE_FAILED", "UNKNOWN_FUNCTION", "FUNCTION_PREPARATION", "BUDGET_EXCEEDED", "COMMAND_FAILED"] as const;
 
 /** The runtime bundle imports this private probe only in the temporary smoke world. */
 export function installProbe(world: string, ticks: number): string {
@@ -52,14 +52,9 @@ globalThis.je2beSmoke = {
   },
   tickTag() { if (!ended) tickTag = true; },
   repeat() { if (!ended && !repeated) { send("repeat"); repeated = true; } },
-  functionFailure(id, line, error) {
+  // The runtime classifies the failure (packages/runtime-host/src/diagnostics.ts).
+  functionFailure(id, line, code) {
     if (ended) return;
-    const code = line === 0 ? "FUNCTION_PREPARATION"
-      : error.startsWith("no BE command for this line") ? "NO_BE_COMMAND"
-      : /^(?:skipped: )?unsupported/.test(error) ? "UNSUPPORTED"
-      : error === "native command failed" ? "NATIVE_FAILED"
-      : /^(?:instruction|branch|depth|time) budget exceeded$/.test(error) ? "BUDGET_EXCEEDED"
-      : error === "unknown function" ? "UNKNOWN_FUNCTION" : "COMMAND_FAILED";
     const key = [phase, ids.get(id) ?? 0, code].join(" ");
     const count = failures.get(key) ?? [0, 0];
     count[0]++;

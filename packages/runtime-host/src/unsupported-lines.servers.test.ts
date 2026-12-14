@@ -52,8 +52,8 @@ it("keeps running load, tick and scheduled functions past unsupported lines, war
       await expect.poll(async () => (await scores())["#after"] ?? 0, {timeout: 30_000}).toBeGreaterThan(first["#after"]!);
       await expect.poll(async () => (await scores())["#later"] ?? 0, {timeout: 30_000}).toBeGreaterThan(first["#later"]!);
 
-      const warnings = bds.log.filter(line => line.includes("fails as unsupported"));
-      for (const at of ["test:load command 1 ", "test:tick command 2 ", "test:tick command 3 ", "test:tick command 5 ", "test:later command 1 "]) {
+      const warnings = bds.log.filter(line => line.includes("[je2be] UNSUPPORTED "));
+      for (const at of ["test:load line 1:", "test:tick line 2:", "test:tick line 3:", "test:tick line 5:", "test:later line 1:"]) {
         expect(warnings.filter(line => line.includes(`function ${at}`)), at).toHaveLength(1);
       }
       expect(warnings).toHaveLength(5);

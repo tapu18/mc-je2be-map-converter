@@ -6,10 +6,11 @@ import { datapacks } from "./datapacks.js";
 import { initialize } from "./initialize.ts";
 import { RuntimeSession } from "./host.ts";
 import { registerScoreCriteria } from "./score-criteria.ts";
-import { loadDatapacks, type ExecutionHost } from "@je2be/core/host";
+import { loadDatapacks } from "@je2be/core/host";
 import { commitState, type Properties } from "./persistence.ts";
 import { storage } from "./storage.js";
 import * as data from "./data.js";
+import { DETAIL_PROPERTY, Diagnostics, failureCode, type FailureCode } from "./diagnostics.ts";
 import { registerLauncher } from "./launcher.ts";
 import { StartupQueue } from "./startup-queue.ts";
 import { loadChains } from "./command-chains.ts";
@@ -25,13 +26,14 @@ export let session: RuntimeSession | undefined;
 const smoke = (globalThis as typeof globalThis & {je2beSmoke?: {
   phase(name: "startup" | "load" | "tick" | "init_failed" | "tick_stopped"): void;
   functions(ids: Iterable<string>): void;
-  functionFailure: NonNullable<ExecutionHost["functionFailure"]>;
+  functionFailure(id: string, line: number, code: FailureCode): void;
   tickTag(): void;
   repeat(): void;
 }}).je2beSmoke;
 let chains: ReturnType<typeof loadChains>;
 const startup = new StartupQueue();
-registerLauncher(() => session, () => chains, startup, smoke?.repeat);
+const diagnostics = new Diagnostics();
+registerLauncher(() => session, () => chains, startup, diagnostics, smoke?.repeat);
 trackEntityNbt();
 trackEntityState();
 trackDisplays(data.displayModels);
@@ -41,6 +43,7 @@ registerAdvancementTriggers(() => session, startup);
 registerSignClicks(() => session, startup);
 world.afterEvents.worldLoad.subscribe(() => {
   smoke?.phase("startup");
+  diagnostics.detailed = world.getDynamicProperty(DETAIL_PROPERTY) === true;
   const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
   // Set before the first wait, so that a click on a converted sign during startup is cancelled and queued (#857).
   setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
@@ -56,7 +59,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     const runtime = new RuntimeSession(state, source => {
       const command = commands.get(source);
       if (command !== undefined) return {command, completion: "synchronous"};
-    }, {failUndelegated: true, continueOnUnsupported: true, rewriteNative: true, clickForm: (player, choices) => {
+    }, {failUndelegated: true, continueOnUnsupported: true, rewriteNative: true, diagnostics, clickForm: (player, choices) => {
       const form = new ActionFormData().title("選択してください");
       for (const choice of choices) form.button(choice.label);
       return form.show(player);
@@ -64,7 +67,11 @@ world.afterEvents.worldLoad.subscribe(() => {
     ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks})});
     if (smoke) {
       smoke.functions(state.functions.keys());
-      state.host!.functionFailure = smoke.functionFailure;
+      const report = state.host!.functionFailure!;
+      state.host!.functionFailure = (id, line, error, source) => {
+        report(id, line, error, source);
+        smoke.functionFailure(id, line, failureCode(line, error));
+      };
     }
     smoke?.phase("load");
     runFunctionTag(runtime, "minecraft:load");

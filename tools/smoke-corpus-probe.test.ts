@@ -24,23 +24,23 @@ it("counts failures by private path alias, phase and code until the requested ti
     const {je2beSmoke: smoke} = context as typeof context & {je2beSmoke: {
       phase: (phase: string) => void;
       functions: (names: string[]) => void;
-      functionFailure: (id: string, line: number, error: string) => void;
+      functionFailure: (id: string, line: number, code: string) => void;
       tickTag: () => void;
       repeat: () => void;
     }};
     smoke.phase("startup");
     smoke.functions(["example:z", "example:a"]);
     smoke.phase("load");
-    smoke.functionFailure("example:z", 4, "unsupported private detail");
+    smoke.functionFailure("example:z", 4, "UNSUPPORTED");
     smoke.phase("tick");
     for (let i = 0; i < 2; i++) {
       smoke.tickTag();
       smoke.repeat();
-      smoke.functionFailure("example:a", 1, "no BE command for this line: private command");
-      smoke.functionFailure("example:a", 0, "private macro argument");
+      smoke.functionFailure("example:a", 1, "NO_BE_COMMAND");
+      smoke.functionFailure("example:a", 0, "FUNCTION_PREPARATION");
       interval?.();
     }
-    smoke.functionFailure("example:a", 2, "unexpected late failure");
+    smoke.functionFailure("example:a", 2, "COMMAND_FAILED");
     expect(interval).toBeUndefined();
     expect(logs).toEqual([
       "startup", "load", "tick", "repeat",

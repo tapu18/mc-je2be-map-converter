@@ -123,8 +123,8 @@ it("fails an undelegated line like a Java command and keeps running later lines 
   expect(score("#stored")).toBe(0);
   expect(fake.commands.filter(command => command.endsWith("run say delegated"))).toHaveLength(3);
   expect(warnings).toEqual([
-    `[je2be] function test:tick command 2 fails without a BE command: ${undelegated}`,
-    `[je2be] function test:tick command 5 fails without a BE command: ${stored}`,
+    `[je2be] NO_BE_COMMAND function test:tick line 2: ${undelegated}`,
+    `[je2be] NO_BE_COMMAND function test:tick line 5: ${stored}`,
   ]);
 });
 
@@ -149,7 +149,7 @@ it("names the innermost function line when the undelegated command is in a calle
   });
   tick(2);
   expect(score("#after")).toBe(2);
-  expect(warnings).toEqual([`[je2be] function test:inner command 2 fails without a BE command: ${undelegated}`]);
+  expect(warnings).toEqual([`[je2be] NO_BE_COMMAND function test:inner line 2: ${undelegated}`]);
 });
 
 it("starts ticking when the load function has an undelegated line", () => {
@@ -161,7 +161,7 @@ it("starts ticking when the load function has an undelegated line", () => {
   expect(running()).toBe(true);
   expect(score("#loaded")).toBe(1);
   expect(score("#tick")).toBe(2);
-  expect(warnings).toEqual([`[je2be] function test:load command 1 fails without a BE command: ${undelegated}`]);
+  expect(warnings).toEqual([`[je2be] NO_BE_COMMAND function test:load line 1: ${undelegated}`]);
 });
 
 it("still stops on an undelegated line when the session does not fail undelegated lines", () => {
@@ -255,7 +255,7 @@ it("rewrites concrete native lines and diagnoses unsupported terminals without s
   expect(fake.commands.filter(command => command.endsWith("run tag @e[tag=shape,c=1] add marked"))).toHaveLength(2);
   expect(fake.commands.filter(command => command.endsWith("run tp @e[tag=mover,c=1] 14 -60 14"))).toHaveLength(2);
   expect(warnings).toHaveLength(2);
-  expect(warnings[0]).toContain("function test:tick command 3");
+  expect(warnings[0]).toContain("function test:tick line 3");
   expect(warnings[0]).toContain("team の実行時書き換えは未対応");
   expect(warnings[1]).toContain("particle の実行時書き換えには対応表が必要 (#240)");
 });
@@ -284,10 +284,10 @@ it("fails unsupported lines in tick like a Java command and keeps the tick loop 
   // `execute store success` sees the failure.
   expect(score("#nbt")).toBe(0);
   expect(warnings).toEqual([
-    expect.stringMatching(/^\[je2be\] function test:tick command 2 fails as unsupported: data get entity @s foo \(unsupported entity NBT: /),
-    `[je2be] function test:tick command 3 fails as unsupported: ${executeStep} (unsupported execute step)`,
-    expect.stringMatching(/^\[je2be\] function test:tick command 4 fails as unsupported: item modify .* \(unsupported: item modify/),
-    expect.stringMatching(/^\[je2be\] function test:tick command 6 fails as unsupported: execute store success .* \(unsupported entity NBT: /),
+    expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:tick line 2: data get entity @s foo \(unsupported entity NBT: /),
+    `[je2be] UNSUPPORTED function test:tick line 3: ${executeStep} (unsupported execute step)`,
+    expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:tick line 4: item modify .* \(unsupported: item modify/),
+    expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:tick line 6: execute store success .* \(unsupported entity NBT: /),
   ]);
 });
 
@@ -303,8 +303,8 @@ it("runs the rest of load and starts ticking when load and a called function hav
   expect(score("#loaded")).toBe(1);
   expect(score("#tick")).toBe(2);
   expect(warnings).toEqual([
-    `[je2be] function test:inner command 1 fails as unsupported: ${executeStep} (unsupported execute step)`,
-    expect.stringMatching(/^\[je2be\] function test:load command 2 fails as unsupported: data get entity @s foo/),
+    `[je2be] UNSUPPORTED function test:inner line 1: ${executeStep} (unsupported execute step)`,
+    expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:load line 2: data get entity @s foo/),
   ]);
 });
 
@@ -316,7 +316,7 @@ it("keeps running scheduled functions with unsupported lines (#679)", () => {
   tick(3);
   expect(running()).toBe(true);
   expect(score("#later")).toBe(3);
-  expect(warnings).toEqual([expect.stringMatching(/^\[je2be\] function test:later command 1 fails as unsupported: data get entity @s foo/)]);
+  expect(warnings).toEqual([expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:later line 1: data get entity @s foo/)]);
 });
 
 it("returns failure for `return run` of an unsupported line and reports it once (#679)", () => {
@@ -329,7 +329,7 @@ it("returns failure for `return run` of an unsupported line and reports it once 
   expect(score("#after")).toBe(1);
   expect(score("#unreached")).toBeUndefined();
   expect(score("#returned")).toBe(0);
-  expect(warnings).toEqual([expect.stringMatching(/^\[je2be\] function test:inner command 1 fails as unsupported: return run data get entity @s foo/)]);
+  expect(warnings).toEqual([expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:inner line 1: return run data get entity @s foo/)]);
 });
 
 it.each([
@@ -388,7 +388,7 @@ it.each(["restricted", "writable"] as const)("fails undelegated lines and delega
   expect(score("#macro")).toBe(1);
   expect(score("#after")).toBe(1);
   expect(warnings).toEqual([
-    expect.stringMatching(/^\[je2be\] function test:fx command 1 fails without a BE command: particle minecraft:flame/),
-    `[je2be] function test:fx command 2 fails as unsupported: ${executeStep} (unsupported execute step)`,
+    expect.stringMatching(/^\[je2be\] NO_BE_COMMAND function test:fx line 1: particle minecraft:flame/),
+    `[je2be] UNSUPPORTED function test:fx line 2: ${executeStep} (unsupported execute step)`,
   ]);
 });

@@ -100,7 +100,7 @@ it("rejects missing keys and invalid values before any function line runs", () =
     return toCommandIR(source, result.nodes);
   };
   const diagnostics: string[] = [];
-  const state = new RuntimeState({entities: () => [], readBlock: () => undefined, diagnostic: message => diagnostics.push(message)});
+  const state = new RuntimeState({entities: () => [], readBlock: () => undefined, functionFailure: (id, line, error) => { if (line === 0) diagnostics.push(`function ${id}: ${error}`); }});
   const template = compileMacroTemplate(parser, "$scoreboard players set #$(holder) demo $(score)", "26.3");
   if (!template.ok) throw Error(template.reason);
   state.functions.set("demo:macro", [parse("scoreboard objectives add demo dummy"), template.ir]);
@@ -141,7 +141,7 @@ it("runs the #373 hole shapes like the Java golden state, except for the diagnos
       }
       return {success: true, result: 1};
     },
-    diagnostic: message => diagnostics.push(message),
+    functionFailure: (id, line, error) => { if (line === 0) diagnostics.push(`function ${id}: ${error}`); },
   };
   const state = new RuntimeState(host);
   const parse = (source: string) => {

@@ -50,10 +50,10 @@ it("keeps running load and tick functions past lines without a BE command, warni
       // Later ticks keep running.
       await expect.poll(async () => (await scores())["#after"] ?? 0, {timeout: 30_000}).toBeGreaterThan(first["#after"]!);
 
-      const warnings = bds.log.filter(line => line.includes("fails without a BE command"));
-      expect(warnings.filter(line => line.includes("function test:load command 1 "))).toHaveLength(1);
-      expect(warnings.filter(line => line.includes("function test:tick command 2 "))).toHaveLength(1);
-      expect(warnings.filter(line => line.includes("function test:tick command 4 "))).toHaveLength(1);
+      const warnings = bds.log.filter(line => line.includes("[je2be] NO_BE_COMMAND "));
+      expect(warnings.filter(line => line.includes("function test:load line 1:"))).toHaveLength(1);
+      expect(warnings.filter(line => line.includes("function test:tick line 2:"))).toHaveLength(1);
+      expect(warnings.filter(line => line.includes("function test:tick line 4:"))).toHaveLength(1);
       expect(warnings).toHaveLength(3);
       expect(bds.log.some(line => line.includes("tick stopped") || line.includes("initialization failed"))).toBe(false);
     } finally {

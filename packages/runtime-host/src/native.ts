@@ -1,5 +1,6 @@
 import { dimensionId, hasBedrockDimension, type CommandIR, type CommandResult, type ExecutionContext } from "@je2be/core/host";
 import { world } from "@minecraft/server";
+import { NATIVE_FAILED } from "./diagnostics.ts";
 import { attempt } from "./host-result.ts";
 import { runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
@@ -46,7 +47,7 @@ export function executeNative(context: ExecutionContext, native: NonNullable<Ret
     const killed = attempt(() => killTargets(source(), prefix, killTarget));
     if (!killed.ok) return {success: false, error: killed.error.message};
     if (native.completion === "deferred") return {status: "unknown"};
-    return killed.value > 0 ? {success: true, result: killed.value} : {success: false, error: "native command failed"};
+    return killed.value > 0 ? {success: true, result: killed.value} : {success: false, error: NATIVE_FAILED};
   }
   const command = contextFree ? native.command : `${prefix} run ${native.command}`;
   const result = runNative(source, command, native.completion);
@@ -54,7 +55,7 @@ export function executeNative(context: ExecutionContext, native: NonNullable<Ret
   if (result.value.status === "unknown") return result.value;
   return result.value.successCount > 0
     ? {success: true, result: result.value.successCount}
-    : {success: false, error: "native command failed"};
+    : {success: false, error: NATIVE_FAILED};
 }
 
 /**
