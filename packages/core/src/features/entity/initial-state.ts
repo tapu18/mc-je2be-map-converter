@@ -34,7 +34,7 @@ export function prepareEntityInitialState(type: string, source: NbtCompound, tex
       reject(field, field === "Invulnerable" ? "Invulnerable: not applied to summoned or placed entities; write it with the data command" : entityFieldRejection(field, true) ?? `${field}: no generic Bedrock setter for this Java entity state`);
     } else if (mode === "name") {
       const update: EntityFieldUpdate = {};
-      const result = updateEntityField(update, "CustomName", [{kind: "key", key: "CustomName"}], undefined, value, false, textFormat);
+      const result = updateEntityField(update, "CustomName", {path: [{kind: "key", key: "CustomName"}], value}, undefined, false, textFormat, type);
       if (typeof result === "string") reject(field, result);
       else if (update.name) state.name = {display: update.name.display, ...(update.name.component && {
         stored: serializeStorage(nbt.compound({name: update.name.component, display: nbt.string(update.name.display)})),

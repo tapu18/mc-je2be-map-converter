@@ -9,6 +9,13 @@ export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "On
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
+/** A path edit can change several matching tags, or report why it failed. */
+export interface EntityWrite {
+  path: readonly NbtPathNode[];
+  value?: NbtTag;
+  edit?: (root: NbtCompound) => number | string;
+}
+
 export interface EntityFieldUpdate {
   name?: {component?: NbtTag; display: string};
   tags?: string[];
@@ -76,16 +83,20 @@ function uuidParts(tag: NbtTag | undefined): readonly number[] | null {
 }
 
 export function updateEntityField(
-  update: EntityFieldUpdate, key: EntityField, path: readonly NbtPathNode[], before: NbtTag | undefined, value: NbtTag | undefined, merge: boolean, textFormat: TextFormat | undefined,
+  update: EntityFieldUpdate, key: EntityField, {path, value, edit}: EntityWrite, before: NbtTag | undefined, merge: boolean, textFormat: TextFormat | undefined, entityType: string,
 ): number | string {
   if (key === "OnGround") return entityFieldRejection(key, true)!;
+  const interactionData = key === "data" && entityType === "minecraft:interaction";
+  if (edit && !interactionData) return `unsupported entity NBT: ${key} supports only set, merge and remove`;
   const old = entityFieldValue(key, before, textFormat);
   const root = nbt.compound(old ? {[key]: copyNbt(old)} : {});
   const current = root.value.get(key);
-  const changed = value
-    ? merge && current?.type === "compound" && value.type === "compound" ? Number(mergeNbt(current, value)) : setNbtPath(root, path, value)
-    : removeNbtPath(root, path);
-  if (!changed) return 0;
+  let changed: number | string;
+  if (edit) changed = edit(root);
+  else if (!value) changed = removeNbtPath(root, path);
+  else if (merge && current?.type === "compound" && value.type === "compound") changed = Number(mergeNbt(current, value));
+  else changed = setNbtPath(root, path, value, {mixed: interactionData});
+  if (typeof changed === "string" || !changed) return changed;
   const next = root.value.get(key);
   if (["interaction", "attack", "width", "height", "response"].includes(key)) {
     let normalized = next;
@@ -98,8 +109,9 @@ export function updateEntityField(
     } else if (next && next.type !== "compound") return `${key}: expected a compound`;
     (update.interactionFields ??= {})[key as "interaction" | "attack" | "width" | "height" | "response"] = normalized ?? null;
   } else if (key === "data") {
-    if (next && next.type !== "compound") return "data: expected a compound";
-    update.data = next ?? nbt.compound({});
+    // Java 26.3 accepts the edit, then discards non-compound interaction data when loading it.
+    if (next && next.type !== "compound" && !interactionData) return "data: expected a compound";
+    update.data = next?.type === "compound" ? next : nbt.compound({});
   } else if (key === "CustomName") {
     if (!next) {
       update.name = {display: ""};

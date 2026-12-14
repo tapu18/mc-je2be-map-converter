@@ -147,8 +147,14 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
       const value = entity.typeId === "je2be:interaction" ? readInteraction(entity).value.get(key) : undefined;
       return value ? {value} : {};
     }
-    case "data": return entity.typeId === "je2be:marker"
-      ? {value: readMarkerData(entity)} : {error: "data is available for marker entities only"};
+    case "data": {
+      if (entity.typeId === "je2be:marker") return {value: readCustomData(entity)};
+      if (entity.typeId === "je2be:interaction") {
+        const value = readCustomData(entity);
+        return value.value.size ? {value} : {};
+      }
+      return {error: customDataUnavailable};
+    }
     case "CustomName": {
       const display = entity.nameTag;
       const stored = entity.getDynamicProperty(nameProperty);
@@ -236,11 +242,11 @@ function setFire(entity: Entity, ticks: number): void {
 
 export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): void {
   const {tags, name, fire, invisible, noGravity, data, display, interactionFields} = update;
-  if (data && entity.typeId !== "je2be:marker") throw Error("data is available for marker entities only");
+  if (data && entity.typeId !== "je2be:marker" && entity.typeId !== "je2be:interaction") throw Error(customDataUnavailable);
   if (interactionFields && entity.typeId !== "je2be:interaction") throw Error("interaction fields are available for interaction entities only");
   const beforeDisplay = display && readDisplay(entity);
   const beforeInteraction = interactionFields && readInteraction(entity);
-  const beforeData = data && readMarkerData(entity);
+  const beforeData = data && readCustomData(entity);
   const beforeInvisible = invisible === undefined ? undefined : entity.getDynamicProperty(invisibleProperty) === true;
   const beforeNoGravity = noGravity === undefined ? undefined : entity.getDynamicProperty(noGravityProperty) === true;
   const beforeTags = tags && entity.getTags();
@@ -250,7 +256,7 @@ export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): vo
   try {
     if (display) writeDisplay(entity, display);
     if (interactionFields) writeInteractionFields(entity, interactionFields);
-    if (data) writeMarkerData(entity, data);
+    if (data) writeCustomData(entity, data);
     if (tags) setTags(entity, tags);
     if (name) setEntityName(entity, name.display, property);
     if (invisible !== undefined) applyArmorStandInvisibility(entity, invisible);
@@ -260,7 +266,7 @@ export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): vo
   } catch (error) {
     if (beforeDisplay) writeDisplay(entity, beforeDisplay);
     if (beforeInteraction) writeInteractionFields(entity, {interaction: null, attack: null, ...Object.fromEntries(beforeInteraction.value)});
-    if (beforeData) writeMarkerData(entity, beforeData);
+    if (beforeData) writeCustomData(entity, beforeData);
     if (beforeInvisible !== undefined) applyArmorStandInvisibility(entity, beforeInvisible);
     if (beforeNoGravity !== undefined) applyArmorStandGravity(entity, beforeNoGravity);
     if (beforeTags) setTags(entity, beforeTags);
@@ -272,25 +278,30 @@ export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): vo
   }
 }
 
-// A committed generation keeps large, typed marker compounds across chunk unloads and restarts.
-const markerCommit = "je2be:marker_nbt";
-export function readMarkerData(entity: Entity): NbtCompound {
-  const commit = entity.getDynamicProperty(markerCommit);
+const customDataUnavailable = "data is available for marker and interaction entities only";
+
+// Keep the existing marker keys so worlds saved before interaction data support still load.
+const customDataPrefix = (entity: Entity) => entity.typeId === "je2be:marker" ? "je2be:marker" : "je2be:interaction_data";
+function readCustomData(entity: Entity): NbtCompound {
+  const prefix = customDataPrefix(entity);
+  const commit = entity.getDynamicProperty(`${prefix}_nbt`);
   if (typeof commit !== "string") return nbt.compound({});
   const {version, generation, chunks} = JSON.parse(commit);
-  if (version !== 1 || (generation !== 0 && generation !== 1) || !Number.isSafeInteger(chunks) || chunks < 1) throw Error("invalid marker NBT commit");
+  if (version !== 1 || (generation !== 0 && generation !== 1) || !Number.isSafeInteger(chunks) || chunks < 1) throw Error("invalid entity data commit");
   let encoded = "";
   for (let i = 0; i < chunks; i++) {
-    const chunk = entity.getDynamicProperty(`je2be:marker:${generation}:${i}`);
-    if (typeof chunk !== "string") throw Error("missing marker NBT chunk");
+    const chunk = entity.getDynamicProperty(`${prefix}:${generation}:${i}`);
+    if (typeof chunk !== "string") throw Error("missing entity data chunk");
     encoded += chunk;
   }
   const data = deserializeStorage(encoded).value.get("data");
-  if (data?.type !== "compound") throw Error("invalid marker data");
+  if (data?.type !== "compound") throw Error("invalid entity data");
   return data;
 }
-export function writeMarkerData(entity: Entity, data: NbtCompound): void {
-  const previous = entity.getDynamicProperty(markerCommit);
+export function writeCustomData(entity: Entity, data: NbtCompound): void {
+  const prefix = customDataPrefix(entity);
+  const commitKey = `${prefix}_nbt`;
+  const previous = entity.getDynamicProperty(commitKey);
   const old = typeof previous === "string" ? JSON.parse(previous) : undefined;
   const generation = old?.generation === 1 ? 0 : 1;
   const encoded = serializeStorage(nbt.compound({data}));
@@ -298,7 +309,7 @@ export function writeMarkerData(entity: Entity, data: NbtCompound): void {
   const points = Array.from(encoded);
   const chunks = [];
   for (let i = 0; i < points.length; i += 7000) chunks.push(points.slice(i, i + 7000).join(""));
-  chunks.forEach((chunk, i) => entity.setDynamicProperty(`je2be:marker:${generation}:${i}`, chunk));
-  entity.setDynamicProperty(markerCommit, JSON.stringify({version: 1, generation, chunks: chunks.length}));
-  if (old) for (let i = 0; i < old.chunks; i++) entity.setDynamicProperty(`je2be:marker:${old.generation}:${i}`, undefined);
+  chunks.forEach((chunk, i) => entity.setDynamicProperty(`${prefix}:${generation}:${i}`, chunk));
+  entity.setDynamicProperty(commitKey, JSON.stringify({version: 1, generation, chunks: chunks.length}));
+  if (old) for (let i = 0; i < old.chunks; i++) entity.setDynamicProperty(`${prefix}:${old.generation}:${i}`, undefined);
 }

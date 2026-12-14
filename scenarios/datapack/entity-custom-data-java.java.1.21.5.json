@@ -1,0 +1,65 @@
+{
+  "java": "1.21.5",
+  "state": {
+    "scores": {
+      "ok": {
+        "markerAfterEmpty": 0,
+        "interactionAfterWrongType": 0,
+        "interactionMacro": 1,
+        "pigAfterWrongType": 0,
+        "interactionAfterEmpty": 0,
+        "pigEmpty": 1,
+        "markerEmpty": 1,
+        "pigAfterEmpty": 0,
+        "pigModify": 1,
+        "pigMerge": 1,
+        "markerWrongType": 1,
+        "markerAfterWrongType": 0,
+        "markerMerge": 1,
+        "pigMacro": 1,
+        "interactionEmpty": 1,
+        "interactionMerge": 1,
+        "markerModify": 1,
+        "pigWrongType": 1,
+        "interactionModify": 1,
+        "interactionWrongType": 1,
+        "markerMacro": 1
+      }
+    },
+    "storage": {
+      "probe:result": {
+        "macro": {
+          "room": "pig",
+          "structure": "1 2 3"
+        },
+        "marker": {
+          "room": "marker",
+          "structure": "1 2 3"
+        },
+        "markerReloaded": {
+          "extra": 1,
+          "room": "modified",
+          "structure": "1 2 3"
+        },
+        "pigReloaded": {
+          "extra": 1,
+          "room": "modified",
+          "structure": "1 2 3"
+        },
+        "interaction": {
+          "room": "interaction",
+          "structure": "1 2 3"
+        },
+        "interactionReloaded": {
+          "extra": 1,
+          "room": "modified",
+          "structure": "1 2 3"
+        },
+        "pig": {
+          "room": "pig",
+          "structure": "1 2 3"
+        }
+      }
+    }
+  }
+}

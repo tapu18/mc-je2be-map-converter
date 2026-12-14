@@ -1,6 +1,6 @@
 import { world, type Entity } from "@minecraft/server";
 import { nbt, entityUuid, type NbtCompound } from "@je2be/core/host";
-import { javaUuidProperty, writeMarkerData } from "./entity-nbt.ts";
+import { javaUuidProperty, writeCustomData } from "./entity-nbt.ts";
 
 /** Summon a marker: the initial NBT can give the position, and its Java UUID must be unused in every dimension. */
 export function spawnMarker(dimension: string, position: {x: number; y: number; z: number}, initial: NbtCompound, uuid?: string): Entity {
@@ -32,7 +32,7 @@ export function placeMarker(dimension: string, position: {x: number; y: number; 
   const entity = world.getDimension(dimension).spawnEntity("je2be:marker", position);
   try {
     entity.setDynamicProperty(javaUuidProperty, uuid);
-    writeMarkerData(entity, data?.type === "compound" ? data : nbt.compound({}));
+    writeCustomData(entity, data?.type === "compound" ? data : nbt.compound({}));
     if (tags?.type === "list") for (const tag of tags.value) {
       if (tag.type === "string" && !entity.addTag(tag.value) && !entity.hasTag(tag.value)) throw Error("marker tag was rejected");
     }

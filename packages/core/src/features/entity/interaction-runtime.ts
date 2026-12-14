@@ -1,4 +1,4 @@
-import { interactionLimitations } from "./interaction.ts";
+import { interactionLimitations, interactionSummonFields } from "./interaction.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import type { CommandIR } from "../../command/parser.ts";
@@ -12,7 +12,7 @@ export const interactionRuntime = {
     const supported = input.status === "parsed" && input.ir.command?.name === "summon" && entity?.kind === "resource" && entity.id === "minecraft:interaction";
     const initial = input.status === "parsed" ? input.ir.command?.nodes.find(n => n.value?.kind === "nbt")?.value : undefined;
     const unknown = initial?.kind === "nbt" && initial.value.type === "compound"
-      ? [...initial.value.value.keys()].filter(key => !["Tags", "Rotation", "UUID", "width", "height", "response", "interaction", "attack"].includes(key)) : [];
+      ? [...initial.value.value.keys()].filter(key => !interactionSummonFields.includes(key)) : [];
     return {status: supported ? "runtime" : "unsupported", reason: "interaction summon", requiredContext: [], warnings: supported ? [
       `summon NBT 未対応キー: ${interactionLimitations}`,
       ...unknown.map(key => `summon NBT 未対応キー: ${key}`),

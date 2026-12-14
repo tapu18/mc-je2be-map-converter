@@ -72,7 +72,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
         const reason = unsupportedItemTarget(path, target.value) ?? unsupportedEntityWrite(path);
         if (reason) return unsupported(reason);
       }
-      if (root || operation === "set" || first?.kind === "key" && isDisplayField(first.key)) {
+      if (root || operation === "set" || first?.kind === "key" && (isDisplayField(first.key) || first.key === "data")) {
         const source = nodes[operation === "insert" ? 6 : 5]?.name, at = operation === "insert" ? 7 : 6;
         if (source === "value" && literal) return {status: "runtime", write: "modify", target};
         if (source === "from" || source === "string") {

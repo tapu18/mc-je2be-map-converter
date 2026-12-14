@@ -325,6 +325,8 @@ Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する
 
 `width`・`height` は float、`response` は byte、`interaction`・`attack` の `player` は int 配列4要素、`timestamp` は long として既存の型付き codec で `je2be:interaction_nbt` に保持する。型付き状態は個体の削除とともに消える。変換時に保存NBT・関数・チェーンから得た定数の寸法を component group に生成し、幅と高さを一緒に切り替える。生成していない動的な寸法への更新は失敗させ、古い当たり判定のまま成功を返さない。状態は1つの動的文字列に収まる範囲（32,767 UTF-8 byte）とする。
 
+カスタム `data` は保存個体と召喚の初期化時に取り込み、`marker` と同じ型付きの分割保存で保持する（#1036）。`data get/modify/merge/remove entity` と `function … with entity @s data` はこの値を使う。Java 26.3 に合わせ、`interaction` の `data` が空のときは読み取りでキーが見つからない。
+
 プレイヤーを伴う `playerInteractWithEntity` 通知では、`interaction` を最新の UUID・ワールド時刻で上書きした後、同じコールバックで進捗を評価する。`entityHitEntity` は独立した `attack` を上書きし、カスタム個体へのダメージはキャンセルする。BE 側で新しく参加したプレイヤーに Java UUID がなければ論理 UUID を一度割り当て、個体の動的プロパティに保存する。クリック履歴は仮想 NBT のパス読み取り・削除と型付き `nbt=` に公開する。
 
 通常クライアントの右クリック通知・透明個体の選択と `response` の音・振りは未確認であり、保存個体と召喚の変換レポートに記録する。#409 の PM 決定どおり、GameTest で欠測する右クリックは帰属付き入力を注入して更新・進捗評価を検証し、通常入力は #421 へ渡す。実機の根拠は [#491 の記録](findings/04-Script-API/491-interaction-runtime.md)。
