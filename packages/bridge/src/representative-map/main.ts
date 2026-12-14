@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
-import { clickUiMap, representativeMap } from "./click-ui.ts";
+import { clickUiMap } from "./click-ui.ts";
+import { dataMap } from "./data-room.ts";
+import { representativeMap, rewardMap } from "./reward-room.ts";
 import { blockMap } from "./blocks.ts";
 import { circuitMap } from "./circuits.ts";
 import { entityMap } from "./entities.ts";
@@ -12,6 +14,8 @@ import { smokeMap } from "./smoke.ts";
 if (import.meta.main) {
   const [output, mode, ...rest] = process.argv.slice(2);
   const maps = new Map([
+    ["--data-room", dataMap],
+    ["--reward-room", rewardMap],
     ["--advancements", advancementMap],
     ["--click-ui", clickUiMap],
     ["--players", playerMap],
@@ -34,7 +38,7 @@ if (import.meta.main) {
       if (report.unclassified.length) process.exitCode = 1;
     }
   } else if (!output || !map || rest.length) {
-    console.error("usage: node packages/bridge/src/representative-map/main.ts <new-output-directory> [--advancements|--players|--click-ui|--blocks|--progress|--circuits|--entities|--smoke]\n       node packages/bridge/src/representative-map/main.ts --export <new-output.mcworld>");
+    console.error("usage: node packages/bridge/src/representative-map/main.ts <new-output-directory> [--data-room|--reward-room|--advancements|--players|--click-ui|--blocks|--progress|--circuits|--entities|--smoke]\n       node packages/bridge/src/representative-map/main.ts --export <new-output.mcworld>");
     process.exitCode = 2;
   } else {
     const result = await runRepresentativeMap(map, resolve(output));

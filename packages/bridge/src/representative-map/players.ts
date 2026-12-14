@@ -1,9 +1,9 @@
-import { bedrockTriggerInput, nbtToPlain, parseSnbt } from "@je2be/core";
+import { bedrockTriggerInput } from "@je2be/core";
 import { waitBedrockTicks } from "../poc-kit.ts";
 import { simulatedInput } from "../simulated-player.ts";
 import { javaTicks } from "../scenario/run.ts";
-import { observeJavaPlayers } from "../scenario/players.ts";
-import type { PlayerState, Vec3 } from "../scenario/types.ts";
+import { observePlayerDetails } from "./room-player.ts";
+import type { Vec3 } from "../scenario/types.ts";
 import type { Checkpoint, RepresentativeMap, Section } from "./run.ts";
 import { representativeMap as previousMap } from "./entities.ts";
 
@@ -14,36 +14,13 @@ const set = (holder: string, value: number) => `scoreboard players set ${holder}
 const at = (pos: Vec3) => pos.join(" ");
 const tag = "repr_player_actor";
 const selector = "@a";
-const text = (value: unknown): string => typeof value === "string" ? value : (value as {text?: string})?.text ?? "";
 const check = (id: string, gate: Vec3, lamp: Vec3): Checkpoint => ({
   id,
   observe: { scores: ["repr_stage", objective], blocks: [gate, [gate[0], gate[1] + 1, gate[2]] as Vec3, lamp].map(from => ({from})),
     entityEffects: {[tag]: ["minecraft:speed"]} },
   required: ["scores.repr_stage.stage", `scores.${objective}`, `blocks.${gate.join(",")}`, `blocks.${gate[0]},${gate[1] + 1},${gate[2]}`, `blocks.${lamp.join(",")}`,
     `players.${playerName}`, `entityEffects.${tag}.minecraft:speed`],
-  extra: {
-    java: async java => {
-      const state = (await observeJavaPlayers(java, [playerName]))[playerName]!;
-      const response = await java.exec(`data get entity ${playerName} Inventory`);
-      const items = nbtToPlain(parseSnbt(response.split(" has the following entity data: ")[1]!)) as {
-        Slot: number; id: string; count: number; components?: Record<string, unknown>;
-      }[];
-      const mode = await java.exec(`data get entity ${playerName} playerGameType`);
-      const number = Number(mode.split(" has the following entity data: ")[1]);
-      if (!Number.isInteger(number) || number < 0 || number > 3) throw new Error(mode);
-      state.gameMode = ["Survival", "Creative", "Adventure", "Spectator"][number]!;
-      state.slots = items.map(item => ({slot: item.Slot, id: item.id, count: item.count,
-        name: text(item.components?.["minecraft:custom_name"]),
-        lore: ((item.components?.["minecraft:lore"] ?? []) as unknown[]).map(text),
-      })).sort((a, b) => a.slot - b.slot);
-      return {players: {[playerName]: state}};
-    },
-    bedrock: async bds => {
-      const result = await bds.request<Record<string, PlayerState>>("playerState", {names: [playerName], details: true});
-      if (!result.ok || !result.result) throw new Error(JSON.stringify(result));
-      return {players: result.result};
-    },
-  },
+  extra: observePlayerDetails(playerName),
 });
 
 export const playerRooms = [0, 1, 2].map(index => {

@@ -1,8 +1,8 @@
 # 段階1の代表マップ（#402）
 
-自作の7区画を順に進む、1〜3時間を目安にした探索・謎解きマップ。段階1の目標は、約1,000コマンドの Java ワールドを変換し、Bedrock で人手による修正なしに最後まで遊べること。プレイ時間は設計目標で、実クライアントでの通しプレイ（#421）で確認する。
+自作の9区画を順に進む、1〜3時間を目安にした探索・謎解きマップ。段階1の目標は、約1,000コマンドの Java ワールドを変換し、Bedrock で人手による修正なしに最後まで遊べること。プレイ時間は設計目標で、実クライアントでの通しプレイ（#421）で確認する。
 
-2026-12-12 の所有者の判断（#423）により、区画8「データと容器」と区画9「報酬と規則」を #899 で追加する。この文書の行数・進行・生成手順は、生成済みの7区画のもの。追加する区画の範囲は[追加する区画](#追加する区画899)に示す。代表マップの一致は段階1の締めの物差しの一つで、これだけでは締めにならない（[設計 7章](design.md#7-進め方)）。
+2026-12-12 の所有者の判断（#423）により、区画8「データと容器」と区画9「報酬と規則」を #899 で追加した。代表マップの一致は段階1の締めの物差しの一つで、これだけでは締めにならない（[設計 7章](design.md#7-進め方)）。
 
 ## 進行と行数
 
@@ -13,19 +13,21 @@
 | 順 | 区画 | コマンドブロック | 関数 | 計 | 主な型と配分の目安 |
 | ---: | --- | ---: | ---: | ---: | --- |
 | 1 | ブロックの仕掛け（#404・#494・#495） | 67 | 284 | 351 | `setblock` 214（うち看板・書見台の NBT 付き12）、`fill` 85、`clone` 38、`function` 14 |
-| 2 | 進行管理（#405） | 14 | 220 | 234 | `function` 94、`scoreboard` 73、`data` 39、`schedule` 12、`return` 16 |
-| 3 | コマンドブロックの回路（#406） | 73 | 27 | 100 | `function` 31、`scoreboard` 25、`setblock` 19、`kill` 13、`run` のない `execute` 12 |
-| 4 | エンティティ（#407） | 19 | 115 | 134 | `summon` 43、`tp` 33、`tag` 26、`data` 17、`kill` 15 |
+| 2 | 進行管理（#405） | 14 | 210 | 224 | `function`、`scoreboard`、`data`、`schedule`、`return` |
+| 3 | コマンドブロックの回路（#406） | 73 | 28 | 101 | `function` 31、`scoreboard` 25、`setblock` 19、`kill` 13、`run` のない `execute` 12 |
+| 4 | エンティティ（#407） | 19 | 101 | 120 | `summon`、`tp`、`tag`、`data`、`kill` |
 | 5 | プレイヤーへの作用（#408） | 19 | 84 | 103 | `tellraw` 29、`title` 13、`give` 11、`item` 12、`clear` 8、`effect` 12、`spawnpoint` 7、`gamemode` 5、`scoreboard` 6 |
 | 6 | 進捗（#409・#806） | 3 | 47 | 50 | `advancement` 10、`function` 12、`scoreboard` 12、`give` 5、`clear` 3、`run` のない `execute` 7 |
-| 7 | クリックUI（#410） | 8 | 27 | 35 | `tellraw` 21、`scoreboard` 8、`function` 6 |
-| | 合計 | **197** | **804** | **1,001** | |
+| 7 | クリックUI（#410） | 1 | 15 | 16 | `tellraw`、`scoreboard`、`function` |
+| 8 | データと容器（#899） | 1 | 21 | 22 | `data modify block`、`if data block`、`data merge/remove entity`、`nbt=`、`give`、`item replace` |
+| 9 | 報酬と規則（#899） | 3 | 16 | 19 | `loot give/insert`、進捗の報酬関数、`gamerule` |
+| | 合計 | **200** | **806** | **1,006** | |
 
-中規模11本で音・粒子を除くと、コマンドブロックは1,905 / 10,042行（19.0%）。代表マップも19%とし、様々な起動方法を扱う回路区画に多めに配分する。集計では最もコマンドブロックの多い1本がその68.0%を占めるため、19%はこの標本の行数で重み付けした値。各作品で同じ比率を想定する値ではない。ブロック操作は3,784 / 10,042行（37.7%）で、代表マップでも区画1と3の主な型になる。進捗やクリックUIには、出現行数が少なくても進行を止めうる型を含める。音・粒子は段階2。
+中規模11本で音・粒子を除くと、コマンドブロックは1,905 / 10,042行（19.0%）。代表マップは約20%で、様々な起動方法を扱う回路区画に多めに配分する。集計では最もコマンドブロックの多い1本がその68.0%を占めるため、19%はこの標本の行数で重み付けした値。各作品で同じ比率を想定する値ではない。ブロック操作は3,784 / 10,042行（37.7%）で、代表マップでも区画1と3の主な型になる。進捗やクリックUIには、出現行数が少なくても進行を止めうる型を含める。音・粒子は段階2。
 
 ## ギミックと観測
 
-開始時の共通の段階スコアは0。各区画の終了時に1進み、次の入口が開く。区画7の出口通過で段階7とクリアの印を観測する。開始時・誤入力時・成功時を比べ、成功後の入力の連打で段階や報酬が二重に進まないことも観測する。下記の値は生成時に固定する仕様で、Java の記録と BDS の観測で照合する。観測位置と入力手順は #403 の仕組みを使い、各区画で記録する。
+開始時の共通の段階スコアは0。各区画の終了時に1進み、次の入口が開く。区画7の出口で段階7になり、北の通路から区画8に入る。区画9の出口通過で段階9と最後の金ブロックを観測する。開始時・誤入力時・成功時を比べ、成功後の入力の連打で段階や報酬が二重に進まないことも観測する。下記の値は生成時に固定する仕様で、Java の記録と BDS の観測で照合する。観測位置と入力手順は #403 の仕組みを使い、各区画で記録する。
 
 | 区画 | ギミック・型 | `required` | 成功条件 |
 | --- | --- | --- | --- |
@@ -82,7 +84,7 @@ npm run test:servers -- packages/bridge/src/representative-map/circuits.servers.
 
 区画3の自動試験は空振りと標的ありの両方で非条件付きの記録が1、標的ありでのみ条件付きの記録が1となること、レバーを下げた後にカウンタが増えないこと、誤入力では消灯して扉が閉じたままであることを確かめる。変換レポートでは `kill` のチェーンが遅延実行に移され、比較器の入力用インパルスはネイティブのまま残ることを確認する。実機試験は両版の比較器出力を照合し、区画全体の結果も記録する。
 
-区画4「エンティティ」は区画3の出口から北へ進み、アメジスト・銅・クォーツの3室を通る。コマンドブロック19個と関数101行を使う。各室で Prepare、Route、Inspect、Clear の順に押す。Route は標識用の `marker` と対象の防具立てを移し、Inspect は `Pos` の変更後の位置、`NoGravity:1b` と所定の頭装備の ID を確かめる。Clear 後は対照の防具立てが1体残り、床の目印が青になる。樽から鍵を取り、白い台に正しい個数を1スタックで落とす。扉が開くと床の目印が水色になり、最後の出口で金ブロックと段階4を記録する。`text_display` と `interaction` は鍵台の横に置く。オプションを省略すると全7区画を接続する。
+区画4「エンティティ」は区画3の出口から北へ進み、アメジスト・銅・クォーツの3室を通る。コマンドブロック19個と関数101行を使う。各室で Prepare、Route、Inspect、Clear の順に押す。Route は標識用の `marker` と対象の防具立てを移し、Inspect は `Pos` の変更後の位置、`NoGravity:1b` と所定の頭装備の ID を確かめる。Clear 後は対照の防具立てが1体残り、床の目印が青になる。樽から鍵を取り、白い台に正しい個数を1スタックで落とす。扉が開くと床の目印が水色になり、最後の出口で金ブロックと段階4を記録する。`text_display` と `interaction` は鍵台の横に置く。オプションを省略すると全9区画を接続する。
 
 ```sh
 node packages/bridge/src/representative-map/main.ts /tmp/representative-entities --entities
@@ -103,7 +105,7 @@ npm run test:servers -- packages/bridge/src/representative-map/advancements.serv
 - 区画ごとに `Section` を定義し、マップの `sections` に進行順で追加する。`bounds` は両端を含み、ほかの区画と重ならないようにする。現在の読み込み範囲は X・Z が 0〜63。`setup` に床・壁・入口・出口の初期配置、`datapack` に関数とタグ、`commandBlocks` と `buttons` に操作盤を置く。関数名は区画ごとに分け、共有のスコアなどはマップの `setup` に置く。区画を順番に開く条件と次の入口を開ける処理は、各区画のコマンドと配置に記述する。
 - `start` と `finish` に開始時・終了時の `observe` と `required` を定義する。例えば `scores.repr_stage.stage` と `blocks.8,-60,4` を必須にできる。`steps` にボタン押下、tick 待ち、途中の `checkpoint` を順に記述する。保存を確かめる区画は、観測の間に `{ restart: true }` を置く。プレイヤー入力は `input.java` / `input.bedrock`、共通ブリッジにない観測はチェックポイントの `extra` で両版の処理を渡す。
 - BE で操作できない区画には理由を `bedrockPending` に書く。Java は全区画を記録する。BDS は指定区画の手前まで順に操作し、以降を理由付きの「BE 未実行」として記録する。BDS の実行エラーや照合の不一致はテストで失敗させる。
-- 実機テストは区画ごとに `*.servers.test.ts` を1ファイル置き、対象区画だけのマップを実行する。必要ならその区画に入る時点の段階をマップの `setup` で初期化する。#420 の通しテストは `full.servers.test.ts`（#733）で、全7区画を1ワールドで変換して BDS で順に進め、全区画を `bedrock-baseline.json` と突き合わせる。あわせて変換レポートの `UNCLASSIFIED` が0件で、警告コード別の件数と hazard の種類別の件数が想定どおりであることを確かめる。想定が変わったら、新しい警告と BDS の照合結果を見比べてから同じ PR で更新する。約9分かかるため CI では単独ジョブにする（`tools/server-test-durations.json` の `solo`）。照合に加え、Java で観測した値が区画の成功条件を満たすこともテストで確かめる。
+- 実機テストは区画ごとに `*.servers.test.ts` を1ファイル置き、対象区画だけのマップを実行する。必要ならその区画に入る時点の段階をマップの `setup` で初期化する。#420 の通しテストは `full.servers.test.ts`（#733）で、全9区画を1ワールドで変換して BDS で順に進め、全区画を `bedrock-baseline.json` と突き合わせる。あわせて変換レポートの `UNCLASSIFIED` が0件で、警告コード別の件数と hazard の種類別の件数が想定どおりであることを確かめる。想定が変わったら、新しい警告と BDS の照合結果を見比べてから同じ PR で更新する。約9分かかるため CI では単独ジョブにする（`tools/server-test-durations.json` の `solo`）。照合に加え、Java で観測した値が区画の成功条件を満たすこともテストで確かめる。
 
 出力の `java-world/` は入力前の初期ワールドで、そのコピーを変換した `bedrock-world/` も入力前の状態で残る。`java.json` に区画とチェックポイント順の Java 正解を、`bedrock.json` に BDS の観測・照合結果・実行時間を保存する。変換の詳細は `bedrock-world.report.json` と `bedrock-world.report.md` に残り、`bedrock.json` の `report` に警告コード別の件数・`UNCLASSIFIED` の警告・`commands.hazards` を要約する。各区画の `tickCost` は、その区画を操作した間のランタイムの tick ごとの `runTick`・`commitState` の時間と tick の開始間隔、区画の終わりの動的プロパティの量。BDS の照合が途中で失敗した場合は `bedrock.log` にサーバーのログを残す。
 
@@ -111,14 +113,25 @@ BDS は実時間で進むため、試験の環境として BDS の起動・再�
 
 実クライアント取込用の `.mcworld` は `node packages/bridge/src/representative-map/main.ts --export <新しい出力.mcworld>` で、照合と同じ初期ワールドから作る。手順と確認表は [output-validation.md](output-validation.md#代表マップの通しプレイ421)。
 
-### 追加する区画（#899）
+### 区画8「データと容器」（#899）
 
-最初の7区画は、汎用の `data … block`・容器の NBT・predicate・ルートテーブルを依存外にしていた。実配布マップ2本がまったく遊べず、頻出するこれらの型を検証していなかったことがわかったため、次の2区画を加える。どちらも未実装で、行数・成功条件・観測の仕様は #899 で定める。
+区画7の金ブロックから北へ抜け、東へ進む（x 12〜29、z 15〜17）。Forge key（16 -57 16）でチェスト（18 -57 15）の棒をトリップワイヤーフックに変更する。`execute if data block` が中身を確認すると最初の扉が開き、`data merge entity` が表示を「Key ready」に切り替える。水色の羊毛の上（24 -57 16）を右クリックすると、記録を読んで消し、名前・説明・カスタムデータ付きのハサミを `give`、木の剣を `item replace` で渡す。
 
-| 区画 | 検証する型 | 機能の Issue |
-| --- | --- | --- |
-| 8 データと容器 | `data modify block` によるチェストの中身の書き換え、`execute if data block` による容器の判定、`data merge entity` による表示エンティティの文字の書き換え、`interaction` のクリックの記録の読み取りと削除、持ち物の NBT（`Inventory`・`SelectedItem`）のセレクタ、コンポーネント付きアイテムの `give`・`item replace` | #889、#890、#892、#893、#895 |
-| 9 報酬と規則 | `loot give`・`loot insert` によるルートテーブルの報酬、進捗の自動達成（食べる・持つ・場所に入る・倒す）からの関数の起動、`gamerule` の変更と照会 | #894、#897、#898 |
+ハサミを持ち物に残したまま、ホットバーの2番に入った Relay handle を選ぶ。`Inventory` と `SelectedItem` を合わせて判定し、出口を開けて段階を8に進める。実機試験では、違うスロットを選んでいる間は扉が閉じたままであり、クリック記録の消去後にカウンタが増えないことを確認する。BDS では #409・#732 と同じ帰属付き入力を使う。通常クライアントからの右クリックと文字の描画は #421 の確認表にある。
+
+### 区画9「報酬と規則」（#899）
+
+区画8の出口から東へ進む（x 30〜52、z 15〜17）。Claim supplies（32 -57 16）を押すと、固定のルートテーブルからラピスラズリと金のリンゴを受け取り、チェスト（35 -57 15）に鉄インゴット2個が入る。再操作で報酬は増えない。ラピスラズリの入手、金のリンゴの消費、黄緑色の床（x 39〜40）への移動、標的のニワトリの討伐で、それぞれの進捗の報酬関数が1回動く。
+
+Test exit（48 -57 16）は `gamerule minecraft:keep_inventory` の照会結果をスコアに格納する。ルールが無効なら四つの進捗を達成していても閉じたまま。Enable keep inventory（46 -57 16）を押してから Test exit を押すと、出口が開き、金ブロックと段階9を記録する。
+
+単独で記録・照合するには、準備済み worktree で次のコマンドを使う。`JE2BE_RECORD=1` を付けて実機テストを実行すると単独区画の Java 正解を再記録する。通しの実機テストも区画8・9の Java 観測を同じ記録と照合する。
+
+```sh
+node packages/bridge/src/representative-map/main.ts servers/representative-data --data-room
+node packages/bridge/src/representative-map/main.ts servers/representative-reward --reward-room
+npm run test:servers -- packages/bridge/src/representative-map/data-room.servers.test.ts packages/bridge/src/representative-map/reward-room.servers.test.ts
+```
 
 ### #420 に要る Issue
 
@@ -298,7 +311,7 @@ node packages/bridge/src/representative-map/main.ts servers/representative-click
 npm run test:servers -- packages/bridge/src/representative-map/click-ui.servers.test.ts
 ```
 
-`click-ui.ts` の `clickUiSection` が区画の定義。座標 (12,-59,18)〜(22,-55,28) に床・入口用メニューボタン・クリック看板・出口を生成し、単独実行では段階6から始める。`click-ui.ts` の `representativeMap` が全7区画の通しで、`main.ts` の既定はこれを実行する（#699）。範囲・ボタン・関数 ID・進捗 ID の重複は `representative-map.test.ts` で検査する。文面と関数はこの区画専用に作ったもので、配布マップの文面は使わない。
+`click-ui.ts` の `clickUiSection` が区画の定義。座標 (12,-59,18)〜(22,-55,28) に床・入口用メニューボタン・クリック看板・出口を生成し、単独実行では段階6から始める。`main.ts` の既定では `reward-room.ts` の `representativeMap` を使い、全9区画を通す。範囲・ボタン・関数 ID・進捗 ID の重複は `representative-map.test.ts` で検査する。文面と関数はこの区画専用に作ったもので、配布マップの文面は使わない。
 
 正解は `click-ui.java.json`、BEの初期値・最終値と入力の実行状況の記録は `click-ui.bedrock.json`。Carpet の偽プレイヤー `ReprClick` を OP にし、ボタンでメニューを出す。チャットUIは Carpet でクリックできないため、定義した選択肢の命令を `execute as … at @s` で再生して選択後を観測する。この再生は RCON の権限を使うため、OP/非OPの差そのものの試験ではない。直接 `function` をクリックする場合の OP 前提の実測は #415（`poc/tellraw-click/java.servers.test.ts`）。看板には構造化テキストと `allow_op_features:1b` を保存する。偽プレイヤーを移動し、向きを合わせて実際に右クリックする。
 
@@ -319,9 +332,9 @@ npm run test:servers -- packages/bridge/src/representative-map/players.servers.t
 
 BDS の trigger 入力は未実行で、代わりのスコア書き込みはしない。プレイヤーが入力する `trigger` の BE の入口は #724 で作る。title・tellraw・サイドバーは進行に必須とせず、表示の見え方と実際のボタン操作は #421 で確認する。
 
-### BDS の一致点の基準（全7区画、#536・#699）
+### BDS の一致点の基準（全9区画、#536・#699）
 
-`packages/bridge/src/representative-map/bedrock-baseline.json` を区画単独の実機テストで検査する。全7区画の224観測点を登録する。`matched` は `comparison.passed` が安定して true になる観測点の ID、`unmatched` はそれ以外の ID と受け持ち Issue 番号の配列。`null` は **受け持ちなし** を明示する。番号は調査・修正の引き継ぎ先であり、その Issue だけで必ず全差分が解消するという意味ではない。Java の正解にある全 ID を、この2つに重複なく登録する。観測点の追加・削除・改名も更新漏れでテストが失敗する。
+`packages/bridge/src/representative-map/bedrock-baseline.json` を区画単独の実機テストで検査する。全9区画の237観測点を登録する。`matched` は `comparison.passed` が安定して true になる観測点の ID、`unmatched` はそれ以外の ID と受け持ち Issue 番号の配列。`null` は **受け持ちなし** を明示する。番号は調査・修正の引き継ぎ先であり、その Issue だけで必ず全差分が解消するという意味ではない。Java の正解にある全 ID を、この2つに重複なく登録する。観測点の追加・削除・改名も更新漏れでテストが失敗する。
 
 基準の一致点が1点でも不一致・比較不能・欠落になれば実機テストを失敗にする。新しく一致した ID は `BDS baseline …: 新しく一致` に出す。区画全体の不一致を許容していても、既存の一致点の退行は許容しない。これは全区画の一致を求める #420 の途中の基準である。
 
@@ -336,12 +349,14 @@ BDS の trigger 入力は未実行で、代わりのスコア書き込みはし�
 | players: 室の完了（trigger）以降 | 各室の装備・鍵・復帰までの9点が一致（#699、3回実測）。`trigger repr_ready set 1` を入力する BE の入口がなく、`room1-complete` 以降の23点が進まない（#724） |
 | advancements: 右クリック以降 | アイテム使用・消費・位置・攻撃を GameTest のプレイヤーで入力し、`consume` までの14点が一致（#699、3回実測）。GameTest の右クリックは `playerInteractWithEntity` を発火しないため `interaction` が0のまま、出口も開かない。通常クライアントの右クリックで確かめる（#421） |
 | click-ui: trigger・看板 | `function` の選択は BDS で実行され、`direct` の実行者・結果・報酬は一致する。チャット経路の trigger は #724 で一致した。#746 で GameTest のプレイヤーの右クリックを看板（#589）に接続し、`sign`・`completed-repeat`・`exit` も一致して全10点が一致（3回実測）。旧受け持ち #589 |
+| data-room: 容器・表示の NBT、クリック、持ち物 | 鍵と最初の扉、表示の文字を確認し、クリックによる支給は1回。名前・説明付きの道具の個数と、選択を変えた後の出口を照合する。単独・通しで試験プレイヤーの初期状態をそろえる |
+| reward-room: ルートテーブル・進捗・ゲームルール | チェストの個数と手持ち、四つの報酬関数の回数、照会値0・1での出口を照合する。単独・通しで試験プレイヤーの初期状態をそろえる |
 | circuits: 動作中のカウンタの絶対値 | BDS は観測中も tick が進むため Java より多く、実行ごとに変わる（#406、#693）。`powered` 以降の観測点で `Checkpoint.known` に入れ、差分として数えない。リピート中の増加と停止後に増えないことは両版の実機 assertion が検査する |
 
 機能の PR で一致点が増えたら、**同じ PR で基準を更新する**。
 
-1. 準備済みの worktree で `npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.test.ts packages/bridge/src/representative-map/progress.servers.test.ts packages/bridge/src/representative-map/circuits.servers.test.ts packages/bridge/src/representative-map/entities.servers.test.ts packages/bridge/src/representative-map/players.servers.test.ts packages/bridge/src/representative-map/advancements.servers.test.ts packages/bridge/src/representative-map/click-ui.servers.test.ts` を実行する。`BDS baseline` に現在の一致 ID と新しい一致 ID が出る。
-2. 新しい一致を機能の変更・比較差分と突き合わせる。詳細が必要なら `node packages/bridge/src/representative-map/main.ts <新規出力先> --blocks`（または `--progress` / `--circuits` / `--entities` / `--players` / `--advancements` / `--click-ui`）で `bedrock.json` の各 `comparison` を確認する。不一致が残れば CLI の終了コード1は正常な記録結果である。
+1. 準備済みの worktree で `npm run test:servers -- packages/bridge/src/representative-map/blocks.servers.test.ts packages/bridge/src/representative-map/progress.servers.test.ts packages/bridge/src/representative-map/circuits.servers.test.ts packages/bridge/src/representative-map/entities.servers.test.ts packages/bridge/src/representative-map/players.servers.test.ts packages/bridge/src/representative-map/advancements.servers.test.ts packages/bridge/src/representative-map/click-ui.servers.test.ts packages/bridge/src/representative-map/data-room.servers.test.ts packages/bridge/src/representative-map/reward-room.servers.test.ts` を実行する。`BDS baseline` に現在の一致 ID と新しい一致 ID が出る。
+2. 新しい一致を機能の変更・比較差分と突き合わせる。詳細が必要なら `node packages/bridge/src/representative-map/main.ts <新規出力先> --blocks`（または `--progress` / `--circuits` / `--entities` / `--players` / `--advancements` / `--click-ui` / `--data-room` / `--reward-room`）で `bedrock.json` の各 `comparison` を確認する。不一致が残れば CLI の終了コード1は正常な記録結果である。
 3. 安定した ID を `unmatched` から除いて `matched` に移す。該当する区画の実機テストを新規ワールドから3回流し、毎回その ID が一致することを確認する。時間依存の値で偶然一致する ID は移さない。測り方で決まる値（BE で tick を止められないなど）は、観測点の `known` に理由付きで入れてから移す。`known` は必須観測には指定できない。受け持ち番号は残る実際の差分に応じて見直す。受け持ち不明なら null にし、該当 Issue に一覧をコメントする。
 4. `npm run check` を実行し、3回の一致と変更した ID を PR に記録する。退行時に基準を減らして通す更新はせず、原因を調査する。仕様として観測点を変える場合は理由と影響を同じ PR に記録する。
 

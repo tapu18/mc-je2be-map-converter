@@ -35,12 +35,14 @@ export interface Checkpoint {
   };
 }
 
+type PlayerInput = { java: (server: JavaServer) => Promise<void>; bedrock: (server: BedrockServer) => Promise<void> };
+
 type Step =
   | PlaytestStep
   | { ticks: number }
   | { restart: true }
   | { checkpoint: Checkpoint }
-  | { input: { java: (server: JavaServer) => Promise<void>; bedrock: (server: BedrockServer) => Promise<void> } };
+  | { input: PlayerInput };
 
 export interface Section {
   id: string;
@@ -49,6 +51,8 @@ export interface Section {
   datapack?: ScenarioDatapack;
   commandBlocks: ScenarioCommandBlock[];
   buttons: PlaytestButton[];
+  /** 入室時に試験プレイヤーを準備する。生成ワールドには反映しない。 */
+  prepare?: PlayerInput;
   start: Checkpoint;
   steps: Step[];
   finish: Checkpoint;
@@ -114,12 +118,17 @@ function validate(map: RepresentativeMap): void {
 
 function collectDatapack(sections: Section[]): ScenarioDatapack {
   const advancements: NonNullable<ScenarioDatapack["advancements"]> = Object.create(null);
+  const lootTables: NonNullable<ScenarioDatapack["lootTables"]> = Object.create(null);
   const functions: ScenarioDatapack["functions"] = Object.create(null);
   const functionTags: NonNullable<ScenarioDatapack["functionTags"]> = Object.create(null);
   for (const { id, datapack } of sections) {
     for (const [name, value] of Object.entries(datapack?.advancements ?? {})) {
       if (Object.hasOwn(advancements, name)) throw new Error(`${id}: 進捗 ID が重複しています (${name})`);
       advancements[name] = value;
+    }
+    for (const [name, table] of Object.entries(datapack?.lootTables ?? {})) {
+      if (Object.hasOwn(lootTables, name)) throw new Error(`${id}: ルートテーブル ID が重複しています (${name})`);
+      lootTables[name] = table;
     }
     for (const [name, lines] of Object.entries(datapack?.functions ?? {})) {
       if (Object.hasOwn(functions, name)) throw new Error(`${id}: 関数 ID が重複しています (${name})`);
@@ -131,7 +140,7 @@ function collectDatapack(sections: Section[]): ScenarioDatapack {
       functionTags[name] = previous ? { values: [...previous.values, ...tag.values] } : tag;
     }
   }
-  return { functions, functionTags, advancements };
+  return { functions, functionTags, advancements, lootTables };
 }
 
 interface Driver {
@@ -147,6 +156,7 @@ async function play(section: Section, driver: Driver): Promise<Reading[]> {
   const record = async (checkpoint: Checkpoint) => {
     readings.push({ id: checkpoint.id, state: await driver.read(checkpoint) });
   };
+  if (section.prepare) await driver.input(section.prepare);
   await record(section.start);
   for (const step of section.steps) {
     if ("button" in step) {

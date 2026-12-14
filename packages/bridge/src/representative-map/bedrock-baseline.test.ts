@@ -9,10 +9,10 @@ const section = (passed = true) => ({ id: "test", checkpoints: [
   { id: "unowned", comparison: { passed: false } },
 ] });
 
-it("keeps a baseline for each of the seven sections and all 224 checkpoints", () => {
+it("keeps a baseline for each of the nine sections and all 237 checkpoints", () => {
   const baseline = readBedrockBaseline();
-  expect(Object.keys(baseline).sort()).toEqual(["advancements", "blocks", "circuits", "click-ui", "entities", "players", "progress"]);
-  expect(Object.values(baseline).reduce((n, b) => n + b.matched.length + Object.keys(b.unmatched).length, 0)).toBe(224);
+  expect(Object.keys(baseline).sort()).toEqual(["advancements", "blocks", "circuits", "click-ui", "data-room", "entities", "players", "progress", "reward-room"]);
+  expect(Object.values(baseline).reduce((n, b) => n + b.matched.length + Object.keys(b.unmatched).length, 0)).toBe(237);
 });
 
 it("rejects a regression with the checkpoint ID and comparison details", () => {
