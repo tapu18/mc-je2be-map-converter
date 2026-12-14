@@ -35,7 +35,7 @@ const startup = new StartupQueue();
 const diagnostics = new Diagnostics();
 registerLauncher(() => session, () => chains, startup, diagnostics, smoke?.repeat);
 trackEntityNbt();
-trackEntityState();
+trackEntityState(() => session);
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session, startup);
 registerInteractions();

@@ -11,10 +11,10 @@ const parse = (source: string) => {
   return toCommandIR(source, parsed.nodes);
 };
 
-/** What the core hands to the host for Health, Invulnerable, Owner, Thrower and PickupDelay (#892). */
+/** What the core hands to the host for Health, Invulnerable, Owner, Thrower, PickupDelay (#892) and Age (#970). */
 it("validates and converts entity state fields as Java loads them", () => {
   const fields: Partial<Record<EntityField, ReturnType<NonNullable<ExecutionHost["readEntityField"]>>>> = {
-    Health: { value: nbt.float(10) }, Invulnerable: { value: nbt.byte(0) }, Owner: {}, Thrower: {}, PickupDelay: { error: "unknown delay", writable: true },
+    Health: { value: nbt.float(10) }, Invulnerable: { value: nbt.byte(0) }, Owner: {}, Thrower: {}, PickupDelay: { error: "unknown delay", writable: true }, Age: { value: nbt.short(0) },
   };
   const writes: EntityFieldUpdate[] = [];
   const state = new RuntimeState({
@@ -31,6 +31,7 @@ it("validates and converts entity state fields as Java loads them", () => {
     ["Owner", "[I;1,2,3,4]", { owner: [1, 2, 3, 4] }], ["Owner", "[1,2,3,4]", { owner: [1, 2, 3, 4] }],
     ["Owner", "[I;1,2,3]", { owner: null }], ["Thrower", "\"x\"", { thrower: null }],
     ["PickupDelay", "32767s", { pickupDelay: 32767 }], ["PickupDelay", "40000", { pickupDelay: -25536 }], ["PickupDelay", "1.9d", { pickupDelay: 1 }],
+    ["Age", "5998", { age: 5998 }], ["Age", "-32768s", { age: -32768 }], ["Age", "-5.5f", { age: -6 }], ["Age", "\"x\"", { age: 0 }],
   ];
   for (const [path, value, update] of cases) {
     expect(set(path, value), `${path} ${value}`).toEqual({ success: true, result: 1 });

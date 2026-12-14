@@ -62,7 +62,6 @@ const JAPANESE = /[぀-ヿ㐀-鿿]/;
 const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
   native: "ランタイムにも BE コマンドにも実装がない",
   entityNbt: "エンティティの NBT のこの読み書きに未対応",
-  entityAge: "落下アイテムと mob の `Age` に未対応",
   blockNbt: "このブロック NBT に未対応",
   containerNbt: "このブロック NBT に未対応",
   blockRead: "ブロックのタグ・高さマップを条件に使えない",

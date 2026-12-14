@@ -5,7 +5,7 @@ import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay"] as const;
+export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -25,6 +25,8 @@ export interface EntityFieldUpdate {
   owner?: readonly number[] | null;
   thrower?: readonly number[] | null;
   pickupDelay?: number;
+  /** A 32-bit integer. Dropped items keep its low 16 bits. */
+  age?: number;
   interactionFields?: Partial<Record<"interaction" | "attack" | "width" | "height" | "response", NbtTag | null>>;
 }
 
@@ -32,7 +34,6 @@ const unavailable = new Map([
   ["Glowing", "the Java outline flag has no Bedrock equivalent"],
   ["Silent", "there is no generic setter for entity sounds"],
   ["NoAI", "there is no generic setter to disable mob AI"],
-  ["Age", "Bedrock scripts can neither read nor change the remaining lifetime of a dropped item or the growth time of a mob"],
   ["Pose", "the joint angles of a Bedrock armor stand are not exposed to scripts"],
   ["pose", "Bedrock has no mannequin entity"],
   ["PersistenceRequired", "Script API persistence is an initial spawn option"],
@@ -132,6 +133,8 @@ export function updateEntityField(
     update.thrower = uuidParts(next);
   } else if (key === "PickupDelay") {
     update.pickupDelay = (numericTag(next) ?? 0) << 16 >> 16;
+  } else if (key === "Age") {
+    update.age = Math.max(-2147483648, Math.min(2147483647, Math.floor(numericTag(next) ?? 0))) | 0;
   } else if (key === "Invisible" || key === "NoGravity") {
     if (next && (next.type !== "byte" && next.type !== "short" && next.type !== "int")) return `${key}: expected an integer boolean`;
     if (key === "Invisible") update.invisible = Boolean(next?.value);
