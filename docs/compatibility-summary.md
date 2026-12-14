@@ -7,7 +7,7 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | advancement_trigger | 58 | runtime 15 / uninvestigated 43 | — 行・714 定義 | 99.58% | — | 8 |
 | attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
 | click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 0.00% | 4 |
-| command | 1489 | native 61 / rewrite 172 / runtime 249 / approximation 109 / impossible 8 / uninvestigated 890 | 198027 行・— 定義 | 69.99% | — | 18 |
+| command | 1489 | native 61 / rewrite 172 / runtime 249 / approximation 111 / impossible 8 / uninvestigated 888 | 198027 行・— 定義 | 69.99% | — | 18 |
 | component | 122 | uninvestigated 122 | 1702 行・— 定義 | 0.00% | 0.00% | 12 |
 | effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.88% | 16 |
 | entity | 161 | rewrite 130 / asset 1 / uninvestigated 30 | 8987 行・— 定義 | 99.35% | 18.64% | 17 |
@@ -25,9 +25,9 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | rewrite | 366 |
 | runtime | 284 |
 | asset | 1 |
-| approximation | 2171 |
+| approximation | 2173 |
 | impossible | 42 |
-| uninvestigated | 1244 |
+| uninvestigated | 1242 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。

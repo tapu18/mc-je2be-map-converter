@@ -25,7 +25,7 @@
 | 値が引数 1 個の中に収まる | 使える | — |
 | 値によってコマンド名やサブコマンドが変わる（例：`$execute $(mode) …`） | 動かない | `DP_MACRO_SHAPE` |
 | 値が引数の区切りをまたぐ（例：`$setblock $(pos) stone` に `1 2 3` を渡す） | 動かない | `DP_MACRO_BOUNDARY` |
-| 値がブロック・アイテム・エンティティの種類・効果など、BE の ID への対応付けが必要な引数に入る | 動かない | `DP_MACRO_ARGUMENT_TYPE` |
+| 値がブロック・アイテム・エンティティの種類・効果など、BE の ID への対応付けが必要な引数に入る（`recipe` のレシピは除く） | 動かない | `DP_MACRO_ARGUMENT_TYPE` |
 | `function … with storage` | 使える | — |
 | `function … with entity` | [読み取れる NBT](entities.md#data-と-nbt-の条件)のパスだけ | `DP_ENTITY_NBT` |
 | `function … with block` | [容器の `Items`](commands.md#容器の中身)の中の 1 つの複合値を選ぶパスだけ | `DP_BLOCK_NBT` |
