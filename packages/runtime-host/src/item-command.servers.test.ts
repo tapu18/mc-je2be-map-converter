@@ -231,7 +231,7 @@ it("breaks and places blocks in adventure mode as can_break, can_place_on and un
     }
     converted = collectDatapacks(java.worldDirectory, {mappings: lookup.mappings, blocksJson: resources.blocksJson});
     expect(converted.report.diagnostics).toMatchObject([{
-      path: "probe:gear:3",
+      command: gear.functions["probe:gear"][2],
       reason: "item appearance approximated",
       error: expect.stringContaining("minecraft:item_name の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る"),
     }]);
