@@ -230,7 +230,11 @@ it("breaks and places blocks in adventure mode as can_break, can_place_on and un
       observed.push(await block("gold_block"));
     }
     converted = collectDatapacks(java.worldDirectory, {mappings: lookup.mappings, blocksJson: resources.blocksJson});
-    expect(converted.report.diagnostics).toEqual([]);
+    expect(converted.report.diagnostics).toMatchObject([{
+      path: "probe:gear:3",
+      reason: "item appearance approximated",
+      error: expect.stringContaining("minecraft:item_name の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る"),
+    }]);
   } finally { await java.stop(); }
   expect(observed).toEqual([[true, 5], [false, 5], [true, 6], true, false]);
 
