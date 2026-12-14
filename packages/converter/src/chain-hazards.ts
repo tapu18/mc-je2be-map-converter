@@ -2,7 +2,7 @@
 // 振り分け（command-chains.ts）の後に、チェーンどうし・比較器との関係から、BE で動きが変わり得る箇所を探す。
 // 直し方は Java 側の修正として書く（#117）。検出は保守的で、実行時に同じ tick に動くかまでは確かめない。
 import {
-  blockAt, blockEntities, child, predicateReferences, commandBlockBehind, readAdvancementCommand, selectorNbtReadsItems, toCommandIR,
+  blockAt, blockEntities, child, lootCommandTable, lootConditions, predicateReferences, commandBlockBehind, readAdvancementCommand, selectorNbtReadsItems, toCommandIR,
   type BlockDefaults, type CommandBlockInfo, type CommandIR, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type NbtTag, type RuntimeState,
 } from "@je2be/core";
 import type { ChainDecision } from "./command-chains.ts";
@@ -95,7 +95,7 @@ export function chainStateAccesses(
           visited.add(target);
           for (const next of functions.functions.get(target) ?? []) walk(next, target);
         }
-      }, functions.advancements, functions.predicates);
+      }, functions.advancements, functions.predicates, functions.lootTables);
     walk(ir, undefined);
   }
   return accesses;
@@ -126,7 +126,7 @@ const named = (nodes: Nodes, name: string) => nodes.find(node => node.kind === "
 const hasItems = (tag: NbtTag | undefined): boolean => tag?.type === "compound" && tag.value.has("Items");
 
 /** 1 行のコマンドが読み書きするスコア・タグ・storage。関数呼び出しは `calls` に返す。 */
-export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void, advancements?: RuntimeState["advancements"], predicates?: RuntimeState["predicates"]): void {
+export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void, advancements?: RuntimeState["advancements"], predicates?: RuntimeState["predicates"], lootTables?: RuntimeState["lootTables"]): void {
   for (const id of predicateReferences(ir)) for (const read of predicates?.stateReads(id) ?? []) add(read.state, false, read.holder);
   const all: Nodes = [...ir.context.flatMap(step => step.nodes), ...(ir.command?.nodes ?? [])];
   for (const node of all) if (node.value?.kind === "selector") selectorReads(node.value.selector, add);
@@ -166,7 +166,14 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
     const max = named(nodes, "maxCount")?.value;
     add("items", command.name !== "clear" || max?.kind !== "number" || max.value !== 0);
   }
-  if (command.name === "return" && command.run) return stateAccesses(command.run, add, calls, advancements, predicates);
+  if (command.name === "loot") {
+    if (nodes[0]?.name !== "spawn") add("items", true);
+    const table = lootCommandTable(ir);
+    if (table !== undefined && lootTables) for (const condition of lootConditions(table, lootTables)) {
+      for (const read of predicates?.stateReads(condition) ?? []) add(read.state, false, read.holder);
+    }
+  }
+  if (command.name === "return" && command.run) return stateAccesses(command.run, add, calls, advancements, predicates, lootTables);
   if (command.name === "function" && nodes[0]?.value?.kind === "resource") return calls(nodes[0].value.id, nodes[0].value.tag);
   const advancement = readAdvancementCommand(ir);
   if (advancement && advancements) {

@@ -1,5 +1,5 @@
 import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { nbt, equalNbt, matchesNbt, matchesStoredComponent, type ItemOperation, type ItemPredicate, type ItemTarget, type StackSpec, type ExecutionResult } from "@je2be/core/host";
+import { nbt, equalNbt, matchesNbt, matchesStoredComponent, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult } from "@je2be/core/host";
 import { storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {
@@ -13,6 +13,10 @@ const equipment: Record<string, EquipmentSlot> = {
   "weapon.mainhand": "Mainhand" as EquipmentSlot, "weapon.offhand": "Offhand" as EquipmentSlot, "armor.feet": "Feet" as EquipmentSlot,
   "armor.legs": "Legs" as EquipmentSlot, "armor.chest": "Chest" as EquipmentSlot, "armor.head": "Head" as EquipmentSlot,
 };
+type LootOperation = Extract<ItemOperation, {stacks: LootStacks}>;
+/** Java's slot numbers that an entity can have. */
+const lootSlots = new Map<number, string>([...Array.from({length: 54}, (_, index): [number, string] => [index, `container.${index}`]),
+  [98, "weapon.mainhand"], [99, "weapon.offhand"], [100, "armor.feet"], [101, "armor.legs"], [102, "armor.chest"], [103, "armor.head"]]);
 const customData = "minecraft:custom_data";
 const customModelData = "minecraft:custom_model_data";
 const count = "minecraft:count";
@@ -157,8 +161,94 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
     };
   }
 
+  /** Java splits a stack only when it exceeds the maximum size; an empty stack stays in the list. */
+  const split = (specs: LootStacks) => specs.flatMap((spec): (ItemStack | undefined)[] => {
+    if (!spec) return [undefined];
+    const stack = stackFor(spec), parts: ItemStack[] = [];
+    for (let left = spec.amount; left > 0; left -= stack.maxAmount) {
+      const part = stack.clone();
+      part.amount = Math.min(left, stack.maxAmount);
+      parts.push(part);
+    }
+    return parts;
+  });
+
+  /** Java visits the slots once in order: the first empty slot takes the rest, and equal stacks before it are filled up. */
+  function insert(container: Container, stack: ItemStack): boolean {
+    let left = stack.amount, used = false;
+    for (let index = 0; index < container.size && left > 0; index++) {
+      const current = container.getItem(index);
+      if (current && !current.isStackableWith(stack)) continue;
+      // Java counts the stack as used once it meets an equal one, even a full one.
+      used = true;
+      if (current && current.amount >= current.maxAmount) continue;
+      const moved = current ? Math.min(left, current.maxAmount - current.amount) : left;
+      const next = current ?? stack.clone();
+      next.amount = (current?.amount ?? 0) + moved;
+      container.setItem(index, next);
+      left -= moved;
+    }
+    return used;
+  }
+
+  function blockContainer(target: {dimension: string; position: Position}): Container | undefined {
+    const [x, y, z] = target.position;
+    const container = dimension(target.dimension).getBlock({x, y, z})?.getComponent("minecraft:inventory")?.container;
+    // Java addresses either half of a double chest independently.
+    return container && container.size > 27 ? unsupported("double chest has no verified Java slot mapping") : container;
+  }
+
+  /** Measured results and side effects on Java 26.3: docs/findings/05-コマンドの意味の違い/894-loot.md. */
+  function loot(operation: LootOperation): ExecutionResult {
+    const stacks = split(operation.stacks);
+    let used = 0;
+    switch (operation.kind) {
+      case "lootGive": {
+        const players = operation.players.map(id => {
+          const player = entity(id) as Player;
+          return {inventory: player.getComponent("minecraft:inventory")?.container ?? unsupported("player inventory is unavailable"),
+            creative: player.getGameMode() === "Creative"};
+        });
+        // What does not fit is lost. Only a stack that fits whole counts, except that a creative player takes any.
+        for (const stack of stacks) for (const {inventory, creative} of players) if (stack && (!inventory.addItem(stack.clone()) || creative)) used++;
+        return success(used);
+      }
+      case "lootSpawn": {
+        const [x, y, z] = operation.position;
+        for (const stack of stacks) if (stack) dimension(operation.dimension).spawnItem(stack, {x, y, z});
+        return success(stacks.length);
+      }
+      case "lootInsert": {
+        const container = blockContainer(operation);
+        if (!container) return fail("target position is not a container");
+        for (const stack of stacks) if (stack && insert(container, stack)) used++;
+        return success(used);
+      }
+      case "lootReplace": {
+        const {to, slot: first, count = stacks.length} = operation;
+        if ("entities" in to) {
+          for (const id of to.entities) for (let i = 0; i < count; i++) {
+            const name = lootSlots.get(first + i);
+            if (name && entitySlot(entity(id), name)?.write(stacks[i]?.clone())) used++;
+          }
+          return success(used);
+        }
+        const container = blockContainer(to);
+        if (!container) return fail("target position is not a container");
+        if (first >= container.size) return fail(`the target does not have slot ${first}`);
+        for (let i = 0; i < count; i++) {
+          // Java fills the slots up to the last one before it fails.
+          if (first + i >= container.size) return fail("loot replace ran past the last slot");
+          container.setItem(first + i, stacks[i]);
+        }
+        return success(count);
+      }
+    }
+  }
+
   return function execute(operation: ItemOperation): ExecutionResult {
     switch (operation.kind) {
+      case "lootGive": case "lootSpawn": case "lootInsert": case "lootReplace": return loot(operation);
       case "give": {
         const stack = stackFor(operation.stack);
         const amount = operation.stack.amount;

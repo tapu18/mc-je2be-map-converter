@@ -76,7 +76,7 @@ function readListOrArray(r: StringReader): NbtTag {
     return { type: "longArray", value: BigInt64Array.from(items.map((t) => (t.type === "long" ? t.value : BigInt(numberOf(t, r))))) };
   }
   const items = readElements(r);
-  return makeList(items);
+  return nbtList(items);
 }
 
 function readElements(r: StringReader): NbtTag[] {
@@ -105,7 +105,7 @@ function numberOf(t: NbtTag, r: StringReader): number {
  * 型が混ざったリストは、複合タグ以外の要素をキー "" の複合タグに包む（1.21.5 以降の Java の保存形式。
  * 未確認、#13）
  */
-function makeList(items: NbtTag[]): NbtTag {
+export function nbtList(items: NbtTag[]): NbtTag {
   const types = new Set(items.map((t) => t.type));
   if (types.size <= 1) return { type: "list", elementType: (items[0]?.type ?? "end") as NbtTagType, value: items };
   return {

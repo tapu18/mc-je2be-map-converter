@@ -18,7 +18,7 @@ function customDataProblem(tag: NbtCompound): string | undefined {
   return undefined;
 }
 
-function normalizeItemTag(tag: NbtCompound): (ItemComponent & { value: NbtTag })[] | string {
+export function normalizeItemTag(tag: NbtCompound): (ItemComponent & { value: NbtTag })[] | string {
   const model = tag.value.get("CustomModelData");
   const customData: NbtCompound = { type: "compound", value: new Map(tag.value) };
   customData.value.delete("CustomModelData");

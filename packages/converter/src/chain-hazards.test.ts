@@ -1,4 +1,4 @@
-import { CommandParser, readPredicate, RuntimeState, toCommandIR, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
+import { CommandParser, readLootTable, readPredicate, RuntimeState, toCommandIR, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { detectChainHazards, type Comparator, type HazardInput } from "./chain-hazards.ts";
 import type { ChainDecision } from "./command-chains.ts";
@@ -30,6 +30,8 @@ const tree: CommandTreeNode = { type: "root", children: {
       storage: lit({ children: { target: arg("minecraft:resource_location", { children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }) } }),
     } }),
   } }),
+  loot: lit({ children: { spawn: lit({ children: { targetPos: arg("minecraft:vec3", { children: { loot: lit({ children: {
+    loot_table: arg("minecraft:loot_table", { executable: true }) } }) } }) } }) } }),
   execute: lit({ children: {
     as: lit({ children: { targets: arg("minecraft:entity", { properties: entities, ...tail }) } }),
     positioned: lit({ children: { pos: arg("minecraft:vec3", tail) } }),
@@ -207,4 +209,15 @@ it("detects score and item reads hidden in predicates (#582)", () => {
     chain([block([0, 0, 0], "execute as @e[predicate=demo:score] run say hi")], "runtime"),
     chain([block([0, 0, 5], "scoreboard players set #low b 1")], "native"),
   ], [], functions)).toMatchObject([{kind: "runtime_native_state", state: "score b"}]);
+});
+
+it("detects score reads hidden in the conditions of a loot table and the tables it names (#894)", () => {
+  const functions = new RuntimeState();
+  const table = (entry: object) => readLootTable({pools: [{rolls: 1, entries: [entry]}]}).table!;
+  functions.lootTables.set("demo:outer", table({type: "loot_table", value: "demo:inner"}));
+  functions.lootTables.set("demo:inner", table({type: "item", name: "stone", condition: {type: "entity_scores", entity: "this", scores: {a: 1}}}));
+  expect(detect([
+    chain([block([0, 0, 0], "loot spawn 1 2 3 loot demo:outer")], "runtime"),
+    chain([block([0, 0, 5], "scoreboard players set #x a 1")], "native"),
+  ], [], functions)).toMatchObject([{kind: "runtime_native_state", state: "score a"}]);
 });

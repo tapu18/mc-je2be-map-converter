@@ -185,7 +185,7 @@ export class PredicateState {
   private readonly scores: Scoreboard | undefined;
   constructor(scores?: Scoreboard) { this.scores = scores; }
   /** State read through references (`tag x`, `score x`, `items`), for the converter's shared-state analysis. */
-  stateReads(id: string): {state: string; holder?: string}[] {
+  stateReads(id: string | Predicate): {state: string; holder?: string}[] {
     const reads = new Map<string, {state: string; holder?: string}>(), seen = new Set<string>();
     const add = (state: string, holder?: string) => reads.set(JSON.stringify([state, holder]), {state, ...(holder === undefined ? {} : {holder})});
     const visit = (p: Predicate): void => {
@@ -210,7 +210,7 @@ export class PredicateState {
         if (list?.type === "list") for (const tag of list.value) if (tag.type === "string") add(`tag ${tag.value}`);
       }
     };
-    const p = this.definitions.get(id);
+    const p = typeof id === "string" ? this.definitions.get(id) : id;
     if (p) visit(p);
     return [...reads.values()];
   }

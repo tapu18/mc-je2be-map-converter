@@ -59,7 +59,7 @@ function cutName(name: string): string {
   return kept;
 }
 
-function parseText(value: NbtTag, json: boolean): NbtTag | undefined {
+export function parseText(value: NbtTag, json: boolean): NbtTag | undefined {
   if (!json || value.type !== "string") return value;
   const reader = new StringReader(value.value);
   try {
@@ -167,14 +167,20 @@ function adventureBlocks(value: NbtTag): string[] | undefined {
   return ids;
 }
 
-/** Conversion only: attach the Bedrock IDs of the blocks an item can break or be placed on. The runtime has no full block table. */
+/** Conversion only: the Bedrock IDs of the blocks in `can_break` or `can_place_on`. The runtime has no full block table. */
+export function componentBlocks({key, value}: Pick<ItemComponent, "key" | "value">, mappings: Pick<MappingLookup, "placementRows">): string[] | undefined {
+  if (!Object.hasOwn(adventure, key) || !value) return;
+  const rows = adventureBlocks(value)?.map(id => mappings.placementRows(id));
+  if (rows?.length && rows.every(list => list.length)) return [...new Set(rows.flat().map(row => row.bedrock.id))];
+}
+
+/** Conversion only: attach the Bedrock IDs of the blocks an item can break or be placed on. */
 export function prepareItemBlocks(ir: CommandIR, mappings: Pick<MappingLookup, "placementRows">): void {
   for (const {value} of ir.command?.nodes ?? []) {
     if (value?.kind !== "item") continue;
     for (const component of value.components) {
-      if (!Object.hasOwn(adventure, component.key) || !component.value || component.bedrockBlocks) continue;
-      const rows = adventureBlocks(component.value)?.map(id => mappings.placementRows(id));
-      if (rows?.length && rows.every(list => list.length)) component.bedrockBlocks = [...new Set(rows.flat().map(row => row.bedrock.id))];
+      const blocks = component.bedrockBlocks ?? componentBlocks(component, mappings);
+      if (blocks) component.bedrockBlocks = blocks;
     }
   }
   if (ir.command?.run) prepareItemBlocks(ir.command.run, mappings);

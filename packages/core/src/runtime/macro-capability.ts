@@ -8,6 +8,7 @@ import { CommandSyntaxError, StringReader } from "../command/reader.ts";
 import { rewriteRuntimeNative, type RuntimeBlockTable } from "../command/runtime-native.ts";
 import { itemCommandRejection } from "../features/item/command.ts";
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
+import { lootCommandRejection } from "../features/loot/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { nbt, type NbtTag } from "../nbt/nbt.ts";
 import { runtimeFamilies, terminalRoute } from "./command.ts";
@@ -155,7 +156,7 @@ const terminalOf = (ir: CommandIR): CommandIR => {
   return line;
 };
 
-export type MacroLineRejection = {kind: LineRejection["kind"] | "itemCommand" | "native"; error: string};
+export type MacroLineRejection = {kind: LineRejection["kind"] | "itemCommand" | "lootCommand" | "native"; error: string};
 export interface MacroLineOptions {
   mappings?: MappingLookup;
   /** The block rows shipped for this line's static blocks. Native delegation is judged only when given. */
@@ -169,6 +170,8 @@ function lineRejection(ir: CommandIR, profile: HostProfile, options: MacroLineOp
   const line = terminalOf(ir);
   const item = itemCommandRejection(line, mappings);
   if (item) return {kind: "itemCommand", error: item};
+  const loot = lootCommandRejection(line);
+  if (loot) return {kind: "lootCommand", error: loot};
   if (!blocks || !line.command || ["return", "function"].includes(line.command.name) || terminalRoute(line).kind !== "world") return;
   // An instantiated line is not in the table of delegated lines: only the runtime's own rewrite can delegate it (#452).
   const lectern = lecternPlacement(line.command);

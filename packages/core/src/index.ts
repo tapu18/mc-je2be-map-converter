@@ -53,6 +53,10 @@ export type { EquippedItem, EquipmentSlotName } from "./runtime/item-predicate.t
 
 export { irTextFormat, setIrTextFormat } from "./command/ir-codec.ts";
 export { itemCommandRejection, itemCommandWarnings, itemConditionRejection, itemRuntime } from "./features/item/command.ts";
+export { lootCommandRejection, lootCommandTable, lootRuntime } from "./features/loot/command.ts";
+export { missingLootTable, rollLoot } from "./features/loot/evaluate.ts";
+export { readLootTable, runtimeLootEntries, runtimeLootFunctions } from "./features/loot/read-table.ts";
+export { lootConditions, type LootTable } from "./features/loot/table.ts";
 export { losesItemEffect, prepareItemBlocks } from "./features/item/components.ts";
 
 export { macroStaticBlocks, rewriteRuntimeNative, runtimeBlockTable, type RuntimeBlockTable } from "./command/runtime-native.ts";

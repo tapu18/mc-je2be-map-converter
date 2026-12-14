@@ -87,6 +87,10 @@ vi.mock("./java-grammars.ts", () => ({
     tellraw: { type: "literal", children: { targets: {
       type: "argument", parser: "minecraft:entity", children: { message: { type: "argument", parser: "minecraft:component", executable: true } },
     } } },
+    loot: { type: "literal", children: { spawn: { type: "literal", children: { pos: { type: "argument", parser: "minecraft:vec3", children: {
+      loot: { type: "literal", children: { loot_table: { type: "argument", parser: "minecraft:loot_table", executable: true } } },
+      kill: { type: "literal", children: { target: { type: "argument", parser: "minecraft:entity", executable: true } } },
+    } } } } } },
     give: { type: "literal", children: { targets: {
       type: "argument", parser: "minecraft:entity", children: { item: { type: "argument", parser: "minecraft:item_stack", executable: true } },
     } } },
@@ -581,7 +585,7 @@ it("reports a pack without a grammar once and reads none of its contents (#772)"
     const result = collectDatapacks(world);
     expect(result.report.diagnostics).toEqual(["one", "two"].map(pack => ({ pack, path: "pack.mcmeta", reason: "unavailable" })));
     expect(result.packs).toEqual(["one", "two"].map(name => ({ name, functions: {}, tags: {} })));
-    expect(result.report).toMatchObject({ functions: 0, omitted: ["loot_tables"] });
+    expect(result.report).toMatchObject({ functions: 0, omitted: [] });
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
@@ -722,4 +726,36 @@ describe("unsafe data packs are rejected before they reach the conversion (#633)
     });
     expectRejected(path => { writeFileSync(join(path, "big"), ""); truncateSync(join(path, "big"), ZIP_MAX_BYTES + 1); }, /size limit/);
   });
+});
+
+it("compiles loot tables and reports what they and loot lines cannot do (#894)", () => {
+  const world = packWorld([["one", 61, "function", { "a.mcfunction": "loot spawn 1 2 3 loot demo:chest\nloot spawn 1 2 3 loot demo:none\nloot spawn 1 2 3 kill @e\n" }]], 4189);
+  try {
+    const write = (path: string, body: unknown) => {
+      const file = join(world, "datapacks", "one", "data", path);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, typeof body === "string" ? body : JSON.stringify(body));
+    };
+    const item = (rest: object = {}) => ({ pools: [{ rolls: 1, entries: [{ type: "item", name: "stone", ...rest }] }] });
+    write("demo/loot_table/chest.json", item({ functions: [{ function: "enchant_randomly" }, { function: "set_count", count: 2 }] }));
+    write("demo/loot_table/outer.json", { pools: [{ rolls: 1, entries: [{ type: "loot_table", value: "demo:gone" }] }] });
+    write("demo/loot_table/broken.json", "{");
+    write("demo/loot_tables/old.json", item());
+    write("minecraft/loot_table/chests/a.json", item());
+    const result = collectDatapacks(world);
+    expect(Object.keys(result.packs[0]!.lootTables!).sort()).toEqual(["demo:chest", "demo:outer", "minecraft:chests/a"]);
+    expect(result.packs[0]!.lootTables!["demo:chest"]).toMatchObject({ pools: [{ entries: [{ kind: "item", functions: [{ kind: "count", count: 2 }] }] }] });
+    // 1.21 renamed the directory.
+    expect(result.report.omitted).toEqual(["loot_tables"]);
+    expect(result.report.diagnostics.map(({ path, reason, error }) => [path.replace("data/", ""), reason, error]).sort()).toEqual([
+      ["demo/function/a.mcfunction:2", "loot command unsupported", "ルートテーブル demo:none がデータパックにない"],
+      ["demo/function/a.mcfunction:3", "loot command unsupported", "loot の入力 kill は未対応"],
+      ["demo/loot_table/broken.json", "loot table unsupported", expect.stringContaining("定義を読めない")],
+      ["demo/loot_table/chest.json", "loot table unsupported", "アイテム修飾子 minecraft:enchant_randomly は未対応で、適用しない"],
+      ["demo/loot_table/outer.json", "loot table unsupported", "ルートテーブル demo:gone がデータパックにない"],
+      ["minecraft/loot_table/chests/a.json", "vanilla loot table override limited", undefined],
+    ]);
+    const warnings = collectWarnings({ scores: { skipped: [] }, entities: { skipped: [], fields: [] }, storage: { errors: [] }, datapacks: result.report } as unknown as ConvertReport);
+    expect(new Set(warnings.map(w => w.code))).toEqual(new Set(["DP_OMITTED", "DP_LOOT_TABLE", "DP_LOOT_COMMAND", "DP_LOOT_OVERRIDE"]));
+  } finally { rmSync(world, { recursive: true, force: true }); }
 });

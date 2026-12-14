@@ -55,6 +55,9 @@ export async function loadScenarioDatapack(java: JavaServer, datapack: ScenarioD
   for (const [id, predicate] of Object.entries(datapack.predicates ?? {})) {
     write(resourcePath(root, id, version?.functionDirectory === "functions" ? "predicates" : "predicate", ".json"), JSON.stringify(predicate));
   }
+  for (const [id, table] of Object.entries(datapack.lootTables ?? {})) {
+    write(resourcePath(root, id, version?.functionDirectory === "functions" ? "loot_tables" : "loot_table", ".json"), JSON.stringify(table));
+  }
   for (const [id, advancement] of Object.entries(datapack.advancements ?? {})) {
     write(resourcePath(root, id, version?.functionDirectory === "functions" ? "advancements" : "advancement", ".json"), JSON.stringify(advancement));
   }
