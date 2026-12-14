@@ -474,7 +474,6 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
   host.delegate = (_command, _context, source) => { delegated.push(source); return {success: true, result: 1}; };
   const rejected = {
     "data get entity @e[tag=probe,limit=1] Brain": "entity NBT path Brain is not supported",
-    "data modify entity @e[tag=probe,limit=1] Age set value 0": "Age: Bedrock scripts can neither read nor change the remaining lifetime of a dropped item or the growth time of a mob",
     "data get entity @e[tag=probe,limit=1] Pos[0].x": "entity NBT path Pos[0].x is not supported",
     "data get entity @e[tag=probe,limit=1] Pos[]": "entity NBT path Pos[] is not supported",
     "data get entity @e[tag=probe,limit=1] {Pos:[0d]}": "entity NBT path {Pos:[0d]} is not supported",
@@ -482,7 +481,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components; only custom_data, custom_model_data, damage and enchantment_glint_override are supported under components",
     "data merge entity @e[tag=probe,limit=1] {NoAI:1b}": "NoAI: there is no generic setter to disable mob AI",
     "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
-    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",
+    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Brain": "entity NBT path Brain is not supported",
   };
   for (const [line, reason] of Object.entries(rejected)) {

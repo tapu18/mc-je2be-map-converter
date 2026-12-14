@@ -1,12 +1,16 @@
-import { EntityDamageCause, GameMode, system, world, type Entity, type Player } from "@minecraft/server";
+import { EntityDamageCause, GameMode, world, type Entity, type Player } from "@minecraft/server";
 import { javaEntityType, nbt, type EntityField, type EntityFieldUpdate, type NbtTag } from "@je2be/core/host";
 import { randomUuid } from "./display.ts";
+import { ageClock } from "./age-clock.ts";
+import { pickupDelay, readItemAge, setPickupDelay, tickItems, trackDroppedItems, writeItemAge } from "./dropped-item.ts";
 import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
+import { readMobAge, tickMobs, trackMobAge, writeMobAge } from "./mob-age.ts";
+import type { RuntimeSession } from "./session.ts";
 
 // Java NBT fields whose effect is kept by Bedrock components or events (#892, poc/entity-data-fields).
 
-type StateField = Extract<EntityField, "Health" | "Invulnerable" | "Owner" | "Thrower" | "PickupDelay">;
-const stateFields: ReadonlySet<string> = new Set<StateField>(["Health", "Invulnerable", "Owner", "Thrower", "PickupDelay"]);
+type StateField = Extract<EntityField, "Health" | "Invulnerable" | "Owner" | "Thrower" | "PickupDelay" | "Age">;
+const stateFields: ReadonlySet<string> = new Set<StateField>(["Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age"]);
 export const isStateField = (key: EntityField): key is StateField => stateFields.has(key);
 /** `writable` marks a value that cannot be read until it is written. */
 export type FieldRead = {value?: NbtTag} | {error: string; writable?: true};
@@ -14,9 +18,6 @@ export type FieldRead = {value?: NbtTag} | {error: string; writable?: true};
 const invulnerableProperty = "je2be:invulnerable";
 const ownerProperty = "je2be:owner";
 const throwerProperty = "je2be:thrower";
-const pickupProperty = "je2be:pickup_delay";
-/** Java never counts this delay down. */
-const neverPickup = 32767;
 
 const isItem = (entity: Entity) => entity.typeId === "minecraft:item";
 /** The pack's own types stand for Java entities that are not living, but Bedrock still gives them health. */
@@ -116,22 +117,6 @@ export function heldRelation(entity: Entity, relation: "origin" | "owner"): Enti
   return uuid ? entityByUuid(uuid) : undefined;
 }
 
-// ---- Pickup delay ----
-
-const pickupDelays = new Map<string, number>();
-const pickupDelay = (entity: Entity): number | undefined => {
-  const tracked = pickupDelays.get(entity.id);
-  if (tracked !== undefined) return tracked;
-  const saved = entity.getDynamicProperty(pickupProperty);
-  if (typeof saved !== "number") return;
-  pickupDelays.set(entity.id, saved);
-  return saved;
-};
-function setPickupDelay(entity: Entity, ticks: number): void {
-  pickupDelays.set(entity.id, ticks);
-  entity.setDynamicProperty(pickupProperty, ticks);
-}
-
 // ---- Fields ----
 
 export function readStateField(entity: Entity, key: StateField): FieldRead {
@@ -159,6 +144,7 @@ export function readStateField(entity: Entity, key: StateField): FieldRead {
         ? {error: "unsupported entity NBT: PickupDelay: Bedrock does not expose the dropped item's own pickup delay", writable: true}
         : {value: nbt.short(delay)};
     }
+    case "Age": return isItem(entity) ? readItemAge(entity) : readMobAge(entity);
   }
 }
 
@@ -166,12 +152,13 @@ export function readStateField(entity: Entity, key: StateField): FieldRead {
 const dying = new Set<string>();
 export const isDying = (id: string): boolean => dying.size > 0 && dying.has(id);
 
-/** `Owner` comes first because only it can be refused. */
-export function applyStateFields(entity: Entity, {owner, thrower, pickupDelay, invulnerable, health}: EntityFieldUpdate): void {
+/** `Owner` and `Age` come first because they can be refused, and no mob refuses both. */
+export function applyStateFields(entity: Entity, {owner, thrower, pickupDelay: delay, age, invulnerable, health}: EntityFieldUpdate): void {
   if (owner !== undefined) writeOwner(entity, owner);
+  if (age !== undefined) (isItem(entity) ? writeItemAge : writeMobAge)(entity, age);
   if (isItem(entity)) {
     if (thrower !== undefined) entity.setDynamicProperty(throwerProperty, thrower ? formatUuid(thrower) : undefined);
-    if (pickupDelay !== undefined) setPickupDelay(entity, pickupDelay);
+    if (delay !== undefined) setPickupDelay(entity, delay);
   }
   if (invulnerable !== undefined) entity.setDynamicProperty(invulnerableProperty, invulnerable || undefined);
   const component = health === undefined ? undefined : healthOf(entity);
@@ -188,7 +175,16 @@ function bypassesInvulnerability(cause: EntityDamageCause, attacker: Entity | un
     || attacker?.typeId === "minecraft:player" && (attacker as Player).getGameMode() === GameMode.Creative;
 }
 
+/** The entity part of a Java tick that follows its functions. */
+export function tickEntityAges(session: RuntimeSession): void {
+  ageClock.tick++;
+  tickItems(session);
+  tickMobs();
+}
+
 export function trackEntityState(): void {
+  trackDroppedItems();
+  trackMobAge();
   world.beforeEvents.entityHurt.subscribe(event => {
     if (event.hurtEntity.getDynamicProperty(invulnerableProperty) !== true) return;
     if (!bypassesInvulnerability(event.damageSource.cause, event.damageSource.damagingEntity)) event.cancel = true;
@@ -198,16 +194,6 @@ export function trackEntityState(): void {
     if ((pickupDelay(event.item) ?? 0) > 0 || owner && event.entity.typeId === "minecraft:player" && uuidString(event.entity) !== owner) event.cancel = true;
   });
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => {
-    pickupDelays.delete(removedEntityId);
     dying.delete(removedEntityId);
   });
-  // A delay saved before a restart continues when the item loads.
-  world.afterEvents.entityLoad.subscribe(({entity}) => { if (entity.isValid && isItem(entity)) pickupDelay(entity); });
-  system.runInterval(() => {
-    for (const [id, delay] of pickupDelays) {
-      if (delay <= 0 || delay === neverPickup) continue;
-      pickupDelays.set(id, delay - 1);
-      if (delay === 1 || delay % 20 === 0) world.getEntity(id)?.setDynamicProperty(pickupProperty, delay - 1);
-    }
-  }, 1);
 }

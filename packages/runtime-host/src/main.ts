@@ -16,7 +16,7 @@ import { StartupQueue } from "./startup-queue.ts";
 import { loadChains } from "./command-chains.ts";
 import { runFunctionTag, startTicking } from "./loop.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
-import { trackEntityState } from "./entity-state.ts";
+import { tickEntityAges, trackEntityState } from "./entity-state.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
 
@@ -80,6 +80,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     startTicking(runtime, () => {
       // Java runs command blocks after the tick tag, so what waited for the start follows the first one (#857).
       startup.open();
+      tickEntityAges(runtime);
       commitState(properties, state);
     }, system, message => {
       startup.fail();

@@ -6,6 +6,7 @@ import { readDisplay, spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
+import { isBaby } from "./mob-age.ts";
 import { attempt } from "./host-result.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { itemCommands } from "./item-command.ts";
@@ -105,7 +106,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
           case "is_sneaking": return e.isSneaking;
           case "is_sprinting": return e.isSprinting;
           case "is_swimming": return e.isSwimming;
-          case "is_baby": return !!e.getComponent("minecraft:is_baby");
+          case "is_baby": return isBaby(e);
         }
       });
       return result.ok ? result.value : undefined;
