@@ -85,8 +85,8 @@
 | `predicate` | ○ | ○ | × | 対応する条件は[データパック](datapacks.md#predicate) |
 | `team` | △ | × | × | 所属を移していないため、誰もチームに入っていない扱いになる。`team=a` は常に不一致、`team=!a` は全員に一致する |
 | `nbt`（`OnGround`） | ○ | ○ | × |  |
-| `nbt`（`SelectedItem`・`Item` の `id`・`count`・`custom_data`） | ○ | ○ | × |  |
-| `nbt`（プレイヤーの `Inventory`・`equipment`） | ○ | ○ | × | `@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Slot`・`id`・`count` と `custom_data`・`custom_model_data`・`damage` を比べる |
+| `nbt`（`SelectedItem`・`Item`） | ○ | ○ | × | `id`・`count` と `custom_data`・`custom_model_data`・`damage`・`enchantment_glint_override`・`item_name` を比べる |
+| `nbt`（プレイヤーの `Inventory`・`equipment`） | ○ | ○ | × | `@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Inventory` では `Slot` も比べられる。アイテムのキーとコンポーネントは `SelectedItem`・`Item` と同じ |
 | `nbt`（`Tags`） | × | × | × |  |
 
 <!-- /generated -->
@@ -99,6 +99,7 @@
 | --- | --- |
 | ブロック | チェスト、トラップチェスト、銅のチェスト、樽、シュルカーボックス、ホッパー、ディスペンサー、ドロッパー、かまど、燻製器、溶鉱炉、醸造台。**つながった大きいチェストは不可**（[#956](https://github.com/tapu18/mc-je2be-map-converter/issues/956)） |
 | 読み書きできるキー | `Slot`、`id`、`count`、`components` の `damage`・`custom_data`・`custom_model_data` |
+| `components."minecraft:item_name"` の読み出し | `give`・`item replace` で積み重ならないアイテムに保存した Java の値を読める |
 | 書くだけのコンポーネント | `custom_name`・`lore`・`enchantments`・`written_book_content`。書式の近似が要る値は失敗する。読み返せず、条件にも使えない |
 | `custom_data`・`custom_model_data` | 積み重ならないアイテムにだけ残る |
 | 個数 | BE の最大数まで。それより多いと失敗する |

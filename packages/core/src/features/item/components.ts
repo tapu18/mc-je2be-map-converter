@@ -29,7 +29,7 @@ export interface StackSpec {
   /** Set by block NBT only (#889), which fails on stacks that cannot store it. */
   customModelData?: NbtTag;
   /**
-   * Set by `give` and `item` only: components that Bedrock does not show but item conditions compare. A stack that cannot
+   * Set by `give` and `item` only: original Java components for item conditions. A stack that cannot
    * store custom data is delivered without them; the conversion warns about each one.
    */
   compared?: NbtCompound;
@@ -161,16 +161,16 @@ export function prepareItemBlocks(ir: CommandIR, mappings: Pick<MappingLookup, "
 function applyComponent(spec: StackSpec, {key, value, bedrockBlocks}: ItemComponent & {value: NbtTag}, json: boolean, losses: Losses): boolean {
   const look = (note: string) => { losses.looks.push(`${key} ${note}`); };
   const tooltip = () => { if (value.type === "compound" && hidesTooltip(value)) look("のツールチップの非表示は再現しない"); };
-  const compare = (tag: NbtTag) => {
+  const compare = (tag: NbtTag, note = "は見えず、条件で比べる値も積み重ならないアイテムにだけ残る") => {
     (spec.compared ??= nbt.compound({})).value.set(key, tag);
-    look("は見えず、条件で比べる値も積み重ならないアイテムにだけ残る");
+    look(note);
   };
   switch (key) {
     case "minecraft:custom_name": case "minecraft:item_name": {
       const name = styledText(value, json);
       if (!name) return false;
       const text = cutName(name.text);
-      if (key === "minecraft:item_name") (spec.compared ??= nbt.compound({})).value.set(key, parseText(value, json)!);
+      if (key === "minecraft:item_name") compare(parseText(value, json)!, "の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る");
       // Java shows item_name only without a custom_name.
       if (key === "minecraft:custom_name" || spec.name === undefined) spec.name = text;
       for (const note of name.notes) look(`の${note}`);

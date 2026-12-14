@@ -1,0 +1,107 @@
+{
+  "description": "アイテム名を容器・持ち物・手持ち・ドロップの NBT から読み、Java と照合する（#1005）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add names dummy",
+    "setblock 12 -60 12 chest"
+  ],
+  "actions": [
+    {
+      "run": "item replace block 12 -60 12 container.0 with iron_sword[item_name={text:\"Chest key\",color:\"gold\"},custom_name=\"Display tag\"]"
+    },
+    {
+      "run": "give Probe diamond_sword[item_name=\"Player key\",custom_name=\"Display tag\"]"
+    },
+    {
+      "run": "execute store result score chest_get names run data get block 12 -60 12 Items[0].components.\"minecraft:item_name\""
+    },
+    {
+      "run": "data modify storage probe:item_names chest set from block 12 -60 12 Items[0].components.\"minecraft:item_name\""
+    },
+    {
+      "run": "execute store success score chest_match names if data block 12 -60 12 Items[0].components{\"minecraft:item_name\":{text:\"Chest key\",color:\"gold\"}}"
+    },
+    {
+      "run": "execute store success score chest_wrong names if data block 12 -60 12 Items[0].components{\"minecraft:item_name\":\"Display tag\"}"
+    },
+    {
+      "run": "execute store result score inventory_get names run data get entity Probe Inventory[{Slot:0b}].components.\"minecraft:item_name\""
+    },
+    {
+      "run": "data modify storage probe:item_names inventory set from entity Probe Inventory[{Slot:0b}].components.\"minecraft:item_name\""
+    },
+    {
+      "run": "execute store success score inventory_match names if data entity Probe Inventory[{Slot:0b}].components{\"minecraft:item_name\":\"Player key\"}"
+    },
+    {
+      "run": "execute store success score inventory_wrong names if data entity Probe Inventory[{Slot:0b}].components{\"minecraft:item_name\":\"Display tag\"}"
+    },
+    {
+      "run": "execute store result score selected_get names run data get entity Probe SelectedItem.components.\"minecraft:item_name\""
+    },
+    {
+      "run": "data modify storage probe:item_names selected set from entity Probe SelectedItem.components.\"minecraft:item_name\""
+    },
+    {
+      "run": "execute store success score selected_match names if data entity Probe SelectedItem.components{\"minecraft:item_name\":\"Player key\"}"
+    },
+    {
+      "run": "execute store success score selected_wrong names if data entity Probe SelectedItem.components{\"minecraft:item_name\":\"Display tag\"}"
+    },
+    {
+      "run": "setblock 12 -60 12 air destroy"
+    },
+    {
+      "run": "execute store result score dropped_get names run data get entity @e[type=item,nbt={Item:{id:\"minecraft:iron_sword\"}},limit=1] Item.components.\"minecraft:item_name\""
+    },
+    {
+      "run": "data modify storage probe:item_names dropped set from entity @e[type=item,nbt={Item:{id:\"minecraft:iron_sword\"}},limit=1] Item.components.\"minecraft:item_name\""
+    },
+    {
+      "run": "execute store success score dropped_match names if data entity @e[type=item,nbt={Item:{id:\"minecraft:iron_sword\"}},limit=1] Item.components{\"minecraft:item_name\":{text:\"Chest key\",color:\"gold\"}}"
+    },
+    {
+      "run": "execute store success score dropped_wrong names if data entity @e[type=item,nbt={Item:{id:\"minecraft:iron_sword\"}},limit=1] Item.components{\"minecraft:item_name\":\"Display tag\"}"
+    },
+    {
+      "run": "execute store success score player_selector names if entity @a[nbt={Inventory:[{components:{\"minecraft:item_name\":\"Player key\"}}],SelectedItem:{components:{\"minecraft:item_name\":\"Player key\"}}}]"
+    },
+    {
+      "run": "execute store success score dropped_selector names if entity @e[type=item,nbt={Item:{components:{\"minecraft:item_name\":{text:\"Chest key\"}}}}]"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "names"
+    ],
+    "storage": [
+      "probe:item_names"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "datapack": {
+    "functions": {}
+  },
+  "requiredObservations": [
+    "storage.probe:item_names.chest",
+    "scores.names.chest_get",
+    "scores.names.chest_match",
+    "scores.names.chest_wrong",
+    "storage.probe:item_names.inventory",
+    "scores.names.inventory_get",
+    "scores.names.inventory_match",
+    "scores.names.inventory_wrong",
+    "storage.probe:item_names.selected",
+    "scores.names.selected_get",
+    "scores.names.selected_match",
+    "scores.names.selected_wrong",
+    "storage.probe:item_names.dropped",
+    "scores.names.dropped_get",
+    "scores.names.dropped_match",
+    "scores.names.dropped_wrong",
+    "scores.names.player_selector",
+    "scores.names.dropped_selector"
+  ]
+}

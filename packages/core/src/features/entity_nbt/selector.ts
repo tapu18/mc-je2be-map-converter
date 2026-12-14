@@ -14,7 +14,7 @@ const inventoryFields = new Set(["Inventory", legacyInventory]);
 const itemFields = new Set(["Item", "SelectedItem", "equipment", ...inventoryFields]);
 /** Slots of a player's `equipment`. Java keeps the held stack in Inventory, so `mainhand` is never there (#893). */
 const playerSlots = ["head", "chest", "legs", "feet", "offhand"];
-const stackComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data", "minecraft:damage", "minecraft:enchantment_glint_override", nameTagComponent]);
+const stackComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data", "minecraft:damage", "minecraft:enchantment_glint_override", "minecraft:item_name", nameTagComponent]);
 const supported = "Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround and armor stand NoGravity";
 
 /** Whether `nbt=` compares item stacks, for the converter's shared-state analysis. */
@@ -26,7 +26,7 @@ function unsupportedStack(path: string, stack: NbtTag, slot = false): string | u
     if (name === "id" || name === "count" || slot && name === "Slot") continue;
     if (name === "components" && field.type === "compound" && field.value.size
       && [...field.value].every(([key, data]) => stackComponents.has(key) && (key !== "minecraft:custom_data" || data.type === "compound"))) continue;
-    return `unsupported entity NBT: nbt= cannot read ${path}.${name}; only custom_data, custom_model_data, damage and enchantment_glint_override are supported under components`;
+    return `unsupported entity NBT: nbt= cannot read ${path}.${name}; only custom_data, custom_model_data, damage, enchantment_glint_override and item_name are supported under components`;
   }
 }
 
