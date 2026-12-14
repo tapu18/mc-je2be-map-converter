@@ -479,7 +479,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1] Pos[]": "entity NBT path Pos[] is not supported",
     "data get entity @e[tag=probe,limit=1] {Pos:[0d]}": "entity NBT path {Pos:[0d]} is not supported",
     "data get entity @e[tag=probe,limit=1]": "reading an entity's whole NBT is not supported",
-    "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components; only custom_data, custom_model_data and damage are supported under components",
+    "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components; only custom_data, custom_model_data, damage and enchantment_glint_override are supported under components",
     "data merge entity @e[tag=probe,limit=1] {NoAI:1b}": "NoAI: there is no generic setter to disable mob AI",
     "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
     "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",

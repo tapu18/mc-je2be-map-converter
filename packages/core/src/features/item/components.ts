@@ -1,11 +1,10 @@
 import type { MappingLookup } from "../../mappings/mappings.ts";
-import { readJsonText, type ArgumentValue, type ItemComponent, type ItemPredicateTest } from "../../command/arguments.ts";
+import type { ArgumentValue, ItemComponent, ItemPredicateTest } from "../../command/arguments.ts";
 import type { CommandIR } from "../../command/parser.ts";
-import { StringReader } from "../../command/reader.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { glintsByDefault } from "../../runtime/item-predicate.ts";
 import { equalNbt } from "../../runtime/nbt-mutation.ts";
-import { toRawText } from "../text/rawtext.ts";
+import { NAME_BYTES, cutName, parseText, styledText } from "./name.ts";
 
 // Java item components as a Bedrock stack can hold them (#417, #895). Measured limits: docs/findings/04-Script-API/895-item-components.md.
 
@@ -48,40 +47,7 @@ const lossWarnings = ({looks, effects}: Losses): string[] => [
   ...(looks.length ? [`アイテムの見た目: ${looks.join("、")}`] : []), ...(effects.length ? [`${effectPrefix}${effects.join("、")} は BE で再現しない`] : []),
 ];
 
-const NAME_BYTES = 255, LORE_LINE = 50, LORE_LINES = 20;
-const utf8Length = (char: string) => { const code = char.codePointAt(0)!; return code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4; };
-function cutName(name: string): string {
-  let bytes = 0, kept = "";
-  for (const char of name) {
-    if ((bytes += utf8Length(char)) > NAME_BYTES) break;
-    kept += char;
-  }
-  return kept;
-}
-
-export function parseText(value: NbtTag, json: boolean): NbtTag | undefined {
-  if (!json || value.type !== "string") return value;
-  const reader = new StringReader(value.value);
-  try {
-    const parsed = readJsonText(reader);
-    reader.skipWhitespace();
-    return reader.canRead() ? undefined : parsed;
-  } catch { return; }
-}
-
-/** Text with Bedrock format codes, and how it differs from the Java text. Undefined when it is not static text. */
-function styledText(value: NbtTag, json: boolean): {text: string; notes: string[]} | undefined {
-  const parsed = parseText(value, json);
-  if (!parsed) return;
-  const {rawtext, issues} = toRawText(parsed, {selector: () => ({ok: false, message: "動的なセレクタ"})});
-  if (issues.some(issue => issue.severity === "unsupported")
-    || !rawtext.rawtext.every(part => part.text !== undefined && Object.keys(part).length === 1)) return;
-  const text = rawtext.rawtext.map(part => part.text).join(""), notes = issues.map(issue => issue.message);
-  // BE treats these two Java format codes as colors.
-  const plain = text.replace(/§[mn]/g, "");
-  if (plain !== text) notes.push("取り消し線・下線を落とした");
-  return {text: plain, notes};
-}
+const LORE_LINE = 50, LORE_LINES = 20;
 
 /** Book pages keep their click actions and styles exactly or not at all. */
 function exactText(value: NbtTag, json: boolean): string | undefined {

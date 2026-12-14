@@ -287,14 +287,17 @@ function predicateBlocks(context: RewriteContext, registries: Registries): Recor
   const supported = new Set<string>(runtimeConditions.map(name => `minecraft:${name}`));
   const conditionNotes: Record<typeof runtimeConditions[number], string> = {
     all_of: "入れ子の条件がすべて対応しているとき", any_of: "同上", inverted: "同上", reference: "参照先が対応しているとき。26.3 では ID の文字列で書く",
-    random_chance: "確率は定数だけ。Java の乱数列は再現しない", location_check: "対応する項目は下の表。ずらす量（offset）は整数だけ",
+    random_chance: "確率は定数だけ。Java の乱数列は再現しない", location_check: "対応する項目は下の表",
     entity_scores: "対象は `this` だけ。上下限は整数か、`this`・固定名のスコア", entity_properties: "対象は `this` だけ。対応する項目は下の表",
+    int_value_check: "26.2 までは `value_check`。値と上下限は整数か、`this`・固定名のスコア", time_check: "時計はオーバーワールドだけ。`period` なしの値は BE の日数から数える",
   };
   const entityValues: Record<string, [unknown, string?]> = {
-    entity_type: ["minecraft:pig", "種類のタグ（`#…`）は未対応"], distance: [{ absolute: { max: 1 } }], location: [{ position: { x: 1 } }, "`location_check` と同じ項目だけ"],
+    entity_type: ["minecraft:pig", "種類のタグ（`#…`）も使える"], distance: [{ absolute: { max: 1 } }], location: [{ position: { x: 1 } }, "`location_check` と同じ項目だけ"],
     flags: [{ is_on_fire: true }, "`is_on_ground`・`is_on_fire`・`is_sneaking`・`is_sprinting`・`is_swimming`・`is_baby`。`is_flying`・`is_fall_flying`・`is_in_water` は未対応"],
-    nbt: ["{OnGround:1b}", "`Tags` と、セレクタの `nbt=` で使えるキーだけ"],
+    nbt: ["{OnGround:1b}", "`Tags`、セレクタの `nbt=` で使えるキー、種類を `text_display` に決めたときの `text` だけ。1.20.4 以前の `tag` は独自のキー・`CustomModelData`・`display.Name` だけ"],
     equipment: [{ mainhand: { items: "minecraft:stick" } }, "`body`・`saddle` は未対応。防具立て・ゾンビ・スケルトン・ピグリン・村人以外の Mob の装備は読めないことがある"],
+    slots: [{ "container.0": {} }, "`container`・`hotbar`・`inventory`・`weapon`・`armor`（頭から足）・`player.cursor`"],
+    "type_specific/player": [{}, "`gamemode`・`level`・`looking_at` だけ"], vehicle: [{}, "乗っているエンティティの条件。対応する項目はこの表と同じ"], passenger: [{}, "どれかの乗客の条件。対応する項目はこの表と同じ"],
     effects: [{ "minecraft:speed": {} }, "強さと残り時間だけ。`ambient`・`visible` と、BE にない効果は未対応"],
   };
   const subTypes = entriesOf(registries, "entity_sub_predicate_type").map(short);
@@ -303,7 +306,7 @@ function predicateBlocks(context: RewriteContext, registries: Registries): Recor
   if (String([...accepted].sort()) !== String([...described].sort())) throw new Error(`entityValues must describe exactly the supported entity predicate fields: ${accepted.join(", ")}`);
   const locations: [string, unknown, string?][] = [
     ["position", { position: { x: { min: 0 } } }], ["dimension", { dimension: "minecraft:overworld" }], ["block", { block: { blocks: "minecraft:stone" } }, "ID と状態の完全一致だけ。タグ・NBT・状態の範囲は未対応"],
-    ["biomes", { biomes: "minecraft:plains" }], ["light", { light: { light: 1 } }], ["fluid", { fluid: { fluids: "minecraft:water" } }], ["structures", { structures: "minecraft:village_plains" }],
+    ["biomes", { biomes: "minecraft:plains" }], ["light", { light: { light: 1 } }], ["fluid", { fluid: { fluids: "minecraft:water" } }, "水と溶岩（流れも区別する）・`minecraft:empty` と、水・溶岩のタグだけ"], ["structures", { structures: "minecraft:village_plains" }],
     ["smokey", { smokey: true }], ["can_see_sky", { can_see_sky: true }],
   ];
   const item = (test: unknown) => entity({ equipment: { mainhand: test } });
@@ -311,7 +314,7 @@ function predicateBlocks(context: RewriteContext, registries: Registries): Recor
     ["`items`", { items: "minecraft:stick" }, "アイテムのタグは未対応"], ["`count`", { count: { min: 1 } }],
     ["`components`：`custom_data`", { components: { "minecraft:custom_data": { a: "b" } } }, "完全一致。JSON の数値は型がわからないため未対応"], ["`components`：`custom_model_data`", { components: { "minecraft:custom_model_data": { floats: [1] } } }],
     ["`components`：`item_name`", { components: { "minecraft:item_name": "a" } }, "書式のない文字だけ"], ["`components`：`enchantment_glint_override`", { components: { "minecraft:enchantment_glint_override": true } }],
-    ["`components`：`custom_name`", { components: { "minecraft:custom_name": "a" } }], ["`components`：`enchantments`", { components: { "minecraft:enchantments": { "minecraft:sharpness": 1 } } }],
+    ["`components`：`custom_name`", { components: { "minecraft:custom_name": "a" } }, "静的な文字だけ。BE で同じ見た目の名前は同じとみなす"], ["`components`：`enchantments`", { components: { "minecraft:enchantments": { "minecraft:sharpness": 1 } } }],
     ["`predicates`：`custom_data`", { predicates: { "minecraft:custom_data": { a: "b" } } }, "部分一致"], ["`predicates`：`damage`", { predicates: { "minecraft:damage": { damage: { min: 1 } } } }, "受けた損傷（`damage`）だけ"],
     ["`predicates`：`custom_model_data`", { predicates: { "minecraft:custom_model_data": {} } }, "あるかどうかだけ（Java と同じ）"], ["`predicates`：`enchantments`", { predicates: { "minecraft:enchantments": [{}] } }],
   ];

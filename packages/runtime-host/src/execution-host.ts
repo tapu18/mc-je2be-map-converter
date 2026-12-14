@@ -1,5 +1,5 @@
 import { bedrockEffect, javaEntityType, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
-import { world, type Entity } from "@minecraft/server";
+import { world, type Entity, type Player } from "@minecraft/server";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
@@ -18,6 +18,7 @@ import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts"
 import type { SessionOptions } from "./session.ts";
 import { placeSign } from "./sign-placement.ts";
 import { sortBySpawnOrder } from "./spawn-order.ts";
+import { lookedAtEntity } from "./view.ts";
 
 // コアの ExecutionHost を Script API で組み立てる（#634 で host.ts から分割）。
 
@@ -127,6 +128,34 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         return items.equipped(entity, slot, candidates);
       });
       return result.ok ? result.value : {error: result.error.message};
+    },
+    readEntitySlot: (id, slot) => {
+      const result = attempt(() => {
+        const entity = world.getEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        return items.slotItem(entity, slot);
+      });
+      return result.ok ? result.value : {error: result.error.message};
+    },
+    lookedAtEntity: id => {
+      const result = attempt(() => {
+        const player = world.getEntity(id);
+        if (!player?.isValid || player.typeId !== "minecraft:player") throw Error("player is unavailable");
+        const entity = lookedAtEntity(player as Player);
+        return entity ? {entity: entity.id} : {};
+      });
+      return result.ok ? result.value : {error: result.error.message};
+    },
+    readFluid: (dimension, [x, y, z]) => {
+      const result = attempt(() => {
+        const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+        if (!block) return undefined;
+        const kind = /^minecraft:(?:flowing_)?(water|lava)$/.exec(block.typeId)?.[1];
+        // Bedrock's flowing_water is a block that is still spreading; the depth tells a source.
+        if (kind) return `minecraft:${block.permutation.getState("liquid_depth") === 0 ? "" : "flowing_"}${kind}`;
+        return block.isWaterlogged || block.typeId === "minecraft:bubble_column" ? "minecraft:water" : "minecraft:empty";
+      });
+      return result.ok ? result.value : undefined;
     },
     matchBlock: (dimension, [x, y, z], predicate) => {
       const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})

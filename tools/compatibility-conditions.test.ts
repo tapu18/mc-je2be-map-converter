@@ -21,7 +21,7 @@ it("reads nested conditions, references and legacy keys from scenario predicates
 });
 
 it("keeps conditions outside the list unsupported", () => {
-  for (const name of ["match_tool", "weather_check", "time_check", "killed_by_player"]) {
+  for (const name of ["match_tool", "weather_check", "float_value_check", "killed_by_player"]) {
     expect(predicateProblems(readPredicate({ condition: `minecraft:${name}` }))).toEqual([`unsupported condition minecraft:${name}`]);
   }
 });

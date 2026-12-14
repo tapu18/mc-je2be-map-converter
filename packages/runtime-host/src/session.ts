@@ -62,7 +62,7 @@ export function orderQueuedChains(queue: readonly { run: () => void; order?: Cha
  * entity summoned or killed, an item command, a native delegate…) makes the next writable sync read BE again (#770).
  */
 const scoreBlindHost: ReadonlySet<string> = new Set([
-  "entities", "entityById", "random", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
+  "entities", "entityById", "random", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock",
   "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "shuffle", "diagnostic", "unsupportedLine",
 ]);

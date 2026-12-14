@@ -24,6 +24,7 @@ export function loadDatapacks(state: RuntimeState, data: Datapacks): { skippedTa
     tags: new Map(Object.entries(entityTypes.tags).map(([id, values]) => [id, new Set(values)])),
     aliases: new Map(Object.entries(entityTypes.aliases ?? {})),
   };
+  state.predicates.entityTypeTags = state.entityTypeTags;
   state.predicates.definitions.clear();
   state.lootTables.clear();
   const tags = new Map<string, FunctionTagEntry[]>();

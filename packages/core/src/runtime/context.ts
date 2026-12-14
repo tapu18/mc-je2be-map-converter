@@ -89,6 +89,12 @@ export interface ExecutionHost {
    * is not living. Types whose slots can only be probed by ID compare `candidates` (Java IDs) and may leave fields out.
    */
   readEntityEquipment?(id: string, slot: EquipmentSlotName, candidates: readonly string[]): {living: boolean; item?: EquippedItem} | {error: string};
+  /** A slot by Java's number, or the item a player holds on the cursor. `exists` is false when the entity has no such slot. */
+  readEntitySlot?(id: string, slot: number | "cursor"): {exists: boolean; item?: EquippedItem} | {error: string};
+  /** The entity a player looks at, as Java's `looking_at` finds it: the nearest one on the view line within 100 blocks, unless a block hides its eyes. */
+  lookedAtEntity?(id: string): {entity?: string} | {error: string};
+  /** Java ID of the fluid at a position, minecraft:empty without one, or undefined when the position is not loaded. */
+  readFluid?(dimension: string, position: Position): string | undefined;
   /** An empty location block constraint still requires a readable block, including valid Y bounds. */
   isBlockLoaded?(dimension: string, position: Position): boolean;
   /** Resolve a live relationship in host order. An absent relationship produces no executors. */

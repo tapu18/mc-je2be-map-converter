@@ -5,6 +5,7 @@ import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
 import { javaGrammarSources, setupJavaGrammar, writeInitPack } from "@je2be/converter";
 import { buildMcstructure, CommandParser, nbt, normalizeCommandIR, parseSnbt, readPredicate, serializeStorage, type NbtCompound, toCommandIR } from "@je2be/core";
 import { expect, it } from "vitest";
+import { legacyInventoryPredicates, legacyItemPredicates, legacyItemResults, legacyStacks } from "../../bridge/src/scenario/predicates-legacy-nbt.ts";
 import { jsonLines, waitForLog, writeStructure } from "../../bridge/src/poc-kit.ts";
 
 const target = "@e[tag=dropped,limit=1]";
@@ -123,7 +124,8 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     ["minecraft:apple", "minecraft:apple"], ["minecraft:diamond_sword", "minecraft:diamond_sword"],
     ["minecraft:feather", "minecraft:feather"], ["minecraft:diamond_helmet", "minecraft:diamond_helmet"],
     ["minecraft:iron_helmet", "minecraft:iron_helmet"], ["minecraft:shield", "minecraft:shield"],
-    ["minecraft:warped_fungus_on_a_stick", "minecraft:warped_fungus_on_a_stick"]
+    ["minecraft:warped_fungus_on_a_stick", "minecraft:warped_fungus_on_a_stick"], ["minecraft:carrot_on_a_stick", "minecraft:carrot_on_a_stick"],
+    ["minecraft:stick", "minecraft:stick"]
   ]});
   const stand = dimension.spawnEntity("minecraft:armor_stand", {x:3,y:90,z:3});
   stand.addTag("legacy_gear");
@@ -190,6 +192,29 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     componentPredicates[id] = runtime.state.predicates.evaluate(id,
       {executor: player.id, position: [0, 0, 0], rotation: [0, 0], anchor: "feet", dimension: "minecraft:overworld"}, runtime.state.host);
   }
+  // The tags of Java 1.20.4 on a dropped item and in the inventory (#914). Predicates-legacy compares the same results with Java.
+  const legacyItems = {}, legacyInventory = {}, evaluation = {position: [0, 0, 0], rotation: [0, 0], anchor: "feet", dimension: "minecraft:overworld"};
+  const saved = Array.from({length: inventory.size}, (_, slot) => inventory.getItem(slot));
+  gear.setEquipment("Offhand", undefined);
+  gear.setEquipment("Head", undefined);
+  inventory.clearAll();
+  for (const {stack: name, id, count, components, nameTag} of ${JSON.stringify(Object.entries(legacyStacks).map(([stack, value]) => ({...value, stack,
+    components: "components" in value ? serializeStorage(parseSnbt(value.components) as NbtCompound) : undefined})))}) {
+    const stack = new ItemStack(id, count ?? 1);
+    if (components) stack.setDynamicProperty("je2be:item_components", components);
+    stack.nameTag = nameTag;
+    const item = dimension.spawnItem(stack, location);
+    inventory.setItem(5, stack);
+    for (const [definitions, results, executor] of [[${JSON.stringify(legacyItemPredicates)}, legacyItems, item.id], [${JSON.stringify(legacyInventoryPredicates)}, legacyInventory, player.id]]) {
+      for (const [test, definition] of definitions) {
+        runtime.state.predicates.definitions.set("legacy:test", definition);
+        results[name + "_" + test] = runtime.state.predicates.evaluate("legacy:test", {...evaluation, executor}, runtime.state.host);
+      }
+    }
+    item.remove();
+  }
+  saved.forEach((stack, slot) => inventory.setItem(slot, stack));
+  gear.setEquipment("Head", new ItemStack("diamond_helmet"));
   inventory.setItem(2, new ItemStack("apple", 4));
   gear.setEquipment("Offhand", new ItemStack("shield"));
   const frameRemove = run(10);
@@ -197,7 +222,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   for (let tick = 0; tick < 100 && pickup.isValid; tick++) await system.waitTicks(1);
   const pickedUp = !pickup.isValid && (inventory.getItem(2)?.amount === 5 || inventory.getItem(0)?.typeId === "minecraft:apple");
   console.warn("ITEM_NBT_PROBE " + JSON.stringify({
-    respawn, read, write, delay, remove, missing, customRead, appleCustom, equipment, frameEntity, frameRemove, playerNbt, pickedUp, legacyResults, componentPredicates,
+    respawn, read, write, delay, remove, missing, customRead, appleCustom, equipment, frameEntity, frameRemove, playerNbt, pickedUp, legacyResults, componentPredicates, legacyItems, legacyInventory,
     frame: {type: frameBlock.typeId, components: frameBlock.getComponents().map(comp => comp.typeId)}
   }));
 });
@@ -229,6 +254,8 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
           inventoryCount: {success: true, result: 1}, legacySlots: [{success: true, result: 1}, {success: true, result: 1}]},
         pickedUp: true,
         componentPredicates: Object.fromEntries(componentDefinitions.map(([id]) => [id, componentScores["if_" + id.slice("probe:".length)] === 1])),
+        legacyItems: legacyItemResults(),
+        legacyInventory: legacyItemResults(),
         legacyResults: [3, 1, 1, undefined, 2, 1, 1].map(value => value === undefined
           ? {success: false, error: "nothing changed"} : {success: true, result: value}),
         frame: {type: "minecraft:frame", components: expect.not.arrayContaining(["minecraft:inventory"])},

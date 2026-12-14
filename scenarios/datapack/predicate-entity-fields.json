@@ -1,0 +1,344 @@
+{
+  "description": "predicate の表示エンティティの文字・PickupDelay・種類のタグ・custom_name を Java 正解データと照合する (#914)",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "setblock 8 -60 8 stone",
+    "setblock 8 -60 12 stone",
+    "setblock 16 -60 16 stone",
+    "time set midnight",
+    "summon zombie 8.5 -59 12.5 {Tags:[\"undead\"],NoAI:1b,PersistenceRequired:1b,IsBaby:0b}",
+    "summon pig 16.5 -59 16.5 {Tags:[\"rider\"],PersistenceRequired:1b,NoAI:1b,Age:0}"
+  ],
+  "datapack": {
+    "predicates": {
+      "probe:text": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:text_display",
+          "minecraft:nbt": "{text:\"\"}"
+        }
+      },
+      "probe:text_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:text_display",
+          "minecraft:nbt": "{text:\"\"}"
+        }
+      },
+      "probe:text_tags": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:text_display",
+          "minecraft:nbt": "{text:\"\",Tags:[\"td\"]}"
+        }
+      },
+      "probe:text_object": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:text_display",
+          "minecraft:nbt": "{text:{text:\"\"}}"
+        }
+      },
+      "probe:text_styled": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:text_display",
+          "minecraft:nbt": "{text:{text:\"a\",color:\"red\"}}"
+        }
+      },
+      "probe:text_partial": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:text_display",
+          "minecraft:nbt": "{text:{color:\"red\"}}"
+        }
+      },
+      "probe:pickup": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{PickupDelay:32767s}"
+        }
+      },
+      "probe:pickup_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{PickupDelay:10s}"
+        }
+      },
+      "probe:pickup_type": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{PickupDelay:32767}"
+        }
+      },
+      "probe:pickup_mob": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{PickupDelay:0s}"
+        }
+      },
+      "probe:level_mob": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{XpLevel:0}"
+        }
+      },
+      "probe:tag_type": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "#minecraft:undead"
+        }
+      },
+      "probe:tag_type_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "#minecraft:undead"
+        }
+      },
+      "probe:tag_type_own": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "#probe:farm"
+        }
+      },
+      "probe:look_tag": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {
+              "minecraft:entity_type": "#minecraft:undead"
+            }
+          }
+        }
+      },
+      "probe:look_tag_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {
+              "minecraft:entity_type": "#probe:farm"
+            }
+          }
+        }
+      },
+      "probe:name": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "components": {
+                "minecraft:custom_name": [
+                  {
+                    "text": "",
+                    "italic": false,
+                    "color": "white"
+                  },
+                  {
+                    "text": "Trader",
+                    "bold": true,
+                    "italic": false,
+                    "color": "gold"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "probe:name_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "mainhand": {
+              "components": {
+                "minecraft:custom_name": "Trader"
+              }
+            }
+          }
+        }
+      },
+      "probe:name_off": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:equipment": {
+            "offhand": {
+              "components": {
+                "minecraft:custom_name": [
+                  {
+                    "text": "",
+                    "italic": false,
+                    "color": "white"
+                  },
+                  {
+                    "text": "Trader",
+                    "bold": true,
+                    "italic": false,
+                    "color": "gold"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "lootTables": {
+      "probe:drop": {
+        "type": "minecraft:generic",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stick"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "entityTypeTags": {
+      "probe:farm": {
+        "values": [
+          "minecraft:pig",
+          "minecraft:cow"
+        ]
+      }
+    },
+    "functions": {
+      "probe:prepare": [
+        "summon text_display 20.5 -59 8.5 {Tags:[\"td\"],text:\"\"}",
+        "summon text_display 22.5 -59 8.5 {Tags:[\"styled\"],text:{text:\"a\",color:\"red\"}}",
+        "loot spawn 12.5 -59 20.5 loot probe:drop",
+        "tag @e[type=item,limit=1] add drop",
+        "data modify entity @e[type=item,tag=drop,limit=1] PickupDelay set value 32767s",
+        "item replace entity @a[name=Probe] weapon.mainhand with stick[custom_name=[{text:\"\",italic:false,color:\"white\"},{text:\"Trader\",bold:true,italic:false,color:\"gold\"}]]",
+        "tp @a[name=Probe] 8.5 -59 8.5 0 0"
+      ],
+      "probe:run": [
+        "scoreboard players set if_text r 0",
+        "execute as @e[type=text_display,tag=td] if predicate probe:text run scoreboard players add if_text r 1",
+        "scoreboard players set unless_text r 0",
+        "execute as @e[type=text_display,tag=td] unless predicate probe:text run scoreboard players add unless_text r 1",
+        "scoreboard players set if_text_wrong r 0",
+        "execute as @e[type=text_display,tag=td] if predicate probe:text_wrong run scoreboard players add if_text_wrong r 1",
+        "scoreboard players set unless_text_wrong r 0",
+        "execute as @e[type=text_display,tag=td] unless predicate probe:text_wrong run scoreboard players add unless_text_wrong r 1",
+        "scoreboard players set if_text_tags r 0",
+        "execute as @e[type=text_display,tag=td] if predicate probe:text_tags run scoreboard players add if_text_tags r 1",
+        "scoreboard players set unless_text_tags r 0",
+        "execute as @e[type=text_display,tag=td] unless predicate probe:text_tags run scoreboard players add unless_text_tags r 1",
+        "scoreboard players set if_text_object r 0",
+        "execute as @e[type=text_display,tag=td] if predicate probe:text_object run scoreboard players add if_text_object r 1",
+        "scoreboard players set unless_text_object r 0",
+        "execute as @e[type=text_display,tag=td] unless predicate probe:text_object run scoreboard players add unless_text_object r 1",
+        "scoreboard players set if_text_styled r 0",
+        "execute as @e[type=text_display,tag=styled] if predicate probe:text_styled run scoreboard players add if_text_styled r 1",
+        "scoreboard players set unless_text_styled r 0",
+        "execute as @e[type=text_display,tag=styled] unless predicate probe:text_styled run scoreboard players add unless_text_styled r 1",
+        "scoreboard players set if_text_partial r 0",
+        "execute as @e[type=text_display,tag=styled] if predicate probe:text_partial run scoreboard players add if_text_partial r 1",
+        "scoreboard players set unless_text_partial r 0",
+        "execute as @e[type=text_display,tag=styled] unless predicate probe:text_partial run scoreboard players add unless_text_partial r 1",
+        "scoreboard players set if_pickup r 0",
+        "execute as @e[type=item,tag=drop] if predicate probe:pickup run scoreboard players add if_pickup r 1",
+        "scoreboard players set unless_pickup r 0",
+        "execute as @e[type=item,tag=drop] unless predicate probe:pickup run scoreboard players add unless_pickup r 1",
+        "scoreboard players set if_pickup_wrong r 0",
+        "execute as @e[type=item,tag=drop] if predicate probe:pickup_wrong run scoreboard players add if_pickup_wrong r 1",
+        "scoreboard players set unless_pickup_wrong r 0",
+        "execute as @e[type=item,tag=drop] unless predicate probe:pickup_wrong run scoreboard players add unless_pickup_wrong r 1",
+        "scoreboard players set if_pickup_type r 0",
+        "execute as @e[type=item,tag=drop] if predicate probe:pickup_type run scoreboard players add if_pickup_type r 1",
+        "scoreboard players set unless_pickup_type r 0",
+        "execute as @e[type=item,tag=drop] unless predicate probe:pickup_type run scoreboard players add unless_pickup_type r 1",
+        "scoreboard players set if_pickup_mob r 0",
+        "execute as @e[type=pig,tag=rider] if predicate probe:pickup_mob run scoreboard players add if_pickup_mob r 1",
+        "scoreboard players set unless_pickup_mob r 0",
+        "execute as @e[type=pig,tag=rider] unless predicate probe:pickup_mob run scoreboard players add unless_pickup_mob r 1",
+        "scoreboard players set if_level_mob r 0",
+        "execute as @e[type=pig,tag=rider] if predicate probe:level_mob run scoreboard players add if_level_mob r 1",
+        "scoreboard players set unless_level_mob r 0",
+        "execute as @e[type=pig,tag=rider] unless predicate probe:level_mob run scoreboard players add unless_level_mob r 1",
+        "scoreboard players set if_tag_type r 0",
+        "execute as @e[type=zombie,tag=undead] if predicate probe:tag_type run scoreboard players add if_tag_type r 1",
+        "scoreboard players set unless_tag_type r 0",
+        "execute as @e[type=zombie,tag=undead] unless predicate probe:tag_type run scoreboard players add unless_tag_type r 1",
+        "scoreboard players set if_tag_type_wrong r 0",
+        "execute as @e[type=pig,tag=rider] if predicate probe:tag_type_wrong run scoreboard players add if_tag_type_wrong r 1",
+        "scoreboard players set unless_tag_type_wrong r 0",
+        "execute as @e[type=pig,tag=rider] unless predicate probe:tag_type_wrong run scoreboard players add unless_tag_type_wrong r 1",
+        "scoreboard players set if_tag_type_own r 0",
+        "execute as @e[type=pig,tag=rider] if predicate probe:tag_type_own run scoreboard players add if_tag_type_own r 1",
+        "scoreboard players set unless_tag_type_own r 0",
+        "execute as @e[type=pig,tag=rider] unless predicate probe:tag_type_own run scoreboard players add unless_tag_type_own r 1",
+        "scoreboard players set if_look_tag r 0",
+        "execute as @a[name=Probe] if predicate probe:look_tag run scoreboard players add if_look_tag r 1",
+        "scoreboard players set unless_look_tag r 0",
+        "execute as @a[name=Probe] unless predicate probe:look_tag run scoreboard players add unless_look_tag r 1",
+        "scoreboard players set if_look_tag_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:look_tag_wrong run scoreboard players add if_look_tag_wrong r 1",
+        "scoreboard players set unless_look_tag_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:look_tag_wrong run scoreboard players add unless_look_tag_wrong r 1",
+        "scoreboard players set if_name r 0",
+        "execute as @a[name=Probe] if predicate probe:name run scoreboard players add if_name r 1",
+        "scoreboard players set unless_name r 0",
+        "execute as @a[name=Probe] unless predicate probe:name run scoreboard players add unless_name r 1",
+        "scoreboard players set if_name_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:name_wrong run scoreboard players add if_name_wrong r 1",
+        "scoreboard players set unless_name_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:name_wrong run scoreboard players add unless_name_wrong r 1",
+        "scoreboard players set if_name_off r 0",
+        "execute as @a[name=Probe] if predicate probe:name_off run scoreboard players add if_name_off r 1",
+        "scoreboard players set unless_name_off r 0",
+        "execute as @a[name=Probe] unless predicate probe:name_off run scoreboard players add unless_name_off r 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:prepare"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:run"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}
