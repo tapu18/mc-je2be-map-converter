@@ -1,0 +1,48 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "value": {
+        "#announce": 0,
+        "#function_pvp": 0,
+        "#set_true": 1,
+        "#vines": 0,
+        "#traders": 0,
+        "#read_zero": 0,
+        "#default_bool": 0,
+        "#read_true": 1,
+        "#read_day": 0,
+        "#read_int": 5,
+        "#read_false": 0,
+        "#waypoints": 0,
+        "#set_false": 0,
+        "#set_zero": 0,
+        "#set_false_again": 0,
+        "#day_off": 0,
+        "#function": 7,
+        "#cramming": 64,
+        "#set_int": 5,
+        "#function_read": 7
+      },
+      "ok": {
+        "#announce": 1,
+        "#set_true": 1,
+        "#vines": 1,
+        "#traders": 1,
+        "#read_zero": 1,
+        "#default_bool": 1,
+        "#read_true": 1,
+        "#read_day": 1,
+        "#read_int": 1,
+        "#read_false": 1,
+        "#waypoints": 1,
+        "#set_false": 1,
+        "#set_zero": 1,
+        "#set_false_again": 0,
+        "#day_off": 1,
+        "#cramming": 1,
+        "#set_int": 1
+      }
+    }
+  }
+}

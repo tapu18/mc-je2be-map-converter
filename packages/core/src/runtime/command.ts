@@ -42,8 +42,9 @@ import { markerRuntime } from "../features/entity/marker.ts";
 import { killRuntime } from "../features/entity/kill.ts";
 import { nativeTargetsRuntime } from "../features/entity/native-targets.ts";
 import { timeQueryRuntime } from "../features/time/query.ts";
+import { gameRuleRuntime, gameRuleSetting } from "../features/game_rule/command.ts";
 
-const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, timeQueryRuntime] as const;
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, timeQueryRuntime, gameRuleRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime, nbtTextRuntime] as const;
 
 /**
@@ -410,9 +411,11 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
     }
     if (route.kind === "targets") return yield* nativeTargetsRuntime.execute(state, ir, context);
     if (route.kind === "advancement") return yield* advancementRuntime.execute(state, route.command, context);
+    const setting = route.kind === "world" ? gameRuleSetting(state, ir) : undefined;
     outcome = route.kind === "family" ? route.family.execute(state, ir, context)
       : route.kind === "rejected" ? fail(route.error)
       : (yield* executeWorldCommand(state, command, context, ir.source, irGrammarVersion(ir), irTextFormat(ir))) ?? fail("unsupported command");
+    if (setting && outcome.success) outcome = setting;
   }
   return outcome;
 }

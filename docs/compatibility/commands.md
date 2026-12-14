@@ -190,37 +190,37 @@
 
 | Java 26.3 の名前 | 旧名 | Java の既定値 | 理由 |
 | --- | --- | --- | --- |
-| `allow_entering_nether_using_portals` | `allowEnteringNetherUsingPortals` | `true` | BE に対応するゲームルールがない |
-| `block_explosion_drop_decay` | `blockExplosionDropDecay` | `true` | BE に対応するゲームルールがない |
-| `elytra_movement_check` | `disableElytraMovementCheck` | `true` | BE に対応するゲームルールがない |
-| `ender_pearls_vanish_on_death` | `enderPearlsVanishOnDeath` | `true` | BE に対応するゲームルールがない |
+| `allow_entering_nether_using_portals` | `allowEnteringNetherUsingPortals` | `true` | BE にポータルでのネザーへの移動だけを止める設定がなく、ネザーポータルに入ると移動する |
+| `block_explosion_drop_decay` | `blockExplosionDropDecay` | `true` | BE で爆発のドロップの減り方を変えられるのは TNT だけで、ベッドなどブロックの爆発の設定がない |
+| `elytra_movement_check` | `disableElytraMovementCheck` | `true` | エリトラの移動速度の検査（不正対策）に対応する設定が BE にない |
+| `ender_pearls_vanish_on_death` | `enderPearlsVanishOnDeath` | `true` | 投げた人が死んだときにエンダーパールを残すかの設定が BE にない |
 | `fire_spread_radius_around_player` | `allowFireTicksAwayFromPlayer` | `128` | Java の火の延焼距離に対応する設定が BE にない（BE が設定できるのは延焼のオン・オフ） |
-| `forgive_dead_players` | `forgiveDeadPlayers` | `true` | BE に対応するゲームルールがない |
-| `global_sound_events` | `globalSoundEvents` | `true` | BE に対応するゲームルールがない |
-| `lava_source_conversion` | `lavaSourceConversion` | `false` | BE に対応するゲームルールがない |
-| `log_admin_commands` | `logAdminCommands` | `true` | BE に対応するゲームルールがない |
-| `max_block_modifications` | `commandModificationBlockLimit` | `32768` | BE に対応するゲームルールがない |
-| `max_command_forks` | `maxCommandForkCount` | `65536` | BE に対応するゲームルールがない |
-| `max_command_sequence_length` | `maxCommandChainLength` | `65536` | Java はコマンド実行系列ごとの処理数を制限するが、BE の maxCommandChainLength は tick ごとの連鎖コマンド数を制限する |
-| `max_entity_cramming` | `maxEntityCramming` | `24` | BE に対応するゲームルールがない |
-| `max_minecart_speed` | `minecartMaxSpeed` | `8` | BE に対応するゲームルールがない |
-| `max_snow_accumulation_height` | `snowAccumulationHeight` | `1` | BE に対応するゲームルールがない |
-| `mob_explosion_drop_decay` | `mobExplosionDropDecay` | `true` | BE に対応するゲームルールがない |
-| `player_movement_check` | `disablePlayerMovementCheck` | `true` | BE に対応するゲームルールがない |
-| `players_nether_portal_creative_delay` | `playersNetherPortalCreativeDelay` | `0` | BE に対応するゲームルールがない |
-| `players_nether_portal_default_delay` | `playersNetherPortalDefaultDelay` | `80` | BE に対応するゲームルールがない |
-| `raids` | `disableRaids` | `true` | BE に対応するゲームルールがない |
-| `reduced_debug_info` | `reducedDebugInfo` | `false` | BE に対応するゲームルールがない |
-| `show_advancement_messages` | `announceAdvancements` | `true` | Java の進捗通知に対応する設定が BE にない（BE のレシピ通知は別機能） |
+| `forgive_dead_players` | `forgiveDeadPlayers` | `true` | 怒った中立モブが、倒したプレイヤーへの怒りを解くかの設定が BE にない |
+| `global_sound_events` | `globalSoundEvents` | `true` | ボスの出現音などを全員に聞かせるかの設定が BE にない |
+| `lava_source_conversion` | `lavaSourceConversion` | `false` | 流れる溶岩を溶岩源にする設定が BE にない |
+| `log_admin_commands` | `logAdminCommands` | `true` | 管理者のコマンドを Java サーバーのログに書くかの設定で、BE に対応する設定がない。遊びには影響しない |
+| `max_block_modifications` | `commandModificationBlockLimit` | `32768` | BE の fill・clone が一度に変えられる数は 32768 ブロックまでで変えられない。それを超える fill・clone は BE で失敗する |
+| `max_command_forks` | `maxCommandForkCount` | `65536` | execute の分岐数の上限に対応する設定が BE にない。ランタイムは別に 1 回の実行の分岐数を制限する |
+| `max_command_sequence_length` | `maxCommandChainLength` | `65536` | Java はコマンド実行系列ごとの処理数を制限するが、BE の maxCommandChainLength は tick ごとの連鎖コマンド数を制限する。ランタイムは別に 1 回の実行の命令数を制限する |
+| `max_entity_cramming` | `maxEntityCramming` | `24` | BE にエンティティの詰め込みによるダメージがなく、上限を設定できない |
+| `max_minecart_speed` | `minecartMaxSpeed` | `8` | トロッコの最高速度の設定が BE にない |
+| `max_snow_accumulation_height` | `snowAccumulationHeight` | `1` | 降雪で積もる雪の高さの設定が BE にない |
+| `mob_explosion_drop_decay` | `mobExplosionDropDecay` | `true` | BE で爆発のドロップの減り方を変えられるのは TNT だけで、モブの爆発の設定がない |
+| `player_movement_check` | `disablePlayerMovementCheck` | `true` | プレイヤーの移動速度の検査（不正対策）に対応する設定が BE にない |
+| `players_nether_portal_creative_delay` | `playersNetherPortalCreativeDelay` | `0` | クリエイティブでポータルに入ってから移動するまでの時間の設定が BE にない |
+| `players_nether_portal_default_delay` | `playersNetherPortalDefaultDelay` | `80` | ポータルに入ってから移動するまでの時間の設定が BE にない |
+| `raids` | `disableRaids` | `true` | 襲撃を止める設定が BE にない。不吉な予感を持つプレイヤーが村に入ると襲撃が起き得る |
+| `reduced_debug_info` | `reducedDebugInfo` | `false` | Java のデバッグ画面（F3）の情報を減らす設定で、BE にはデバッグ画面がない |
+| `show_advancement_messages` | `announceAdvancements` | `true` | BE では進捗の達成をチャットに知らせない |
 | `spawn_monsters` | `spawnMonsters` | `true` | BE の設定はモブ全体に作用する。敵対モブだけに絞るルールが BE にない |
-| `spawn_patrols` | `doPatrolSpawning` | `true` | BE に対応するゲームルールがない |
-| `spawn_wandering_traders` | `doTraderSpawning` | `true` | BE に対応するゲームルールがない |
-| `spawn_wardens` | `doWardenSpawning` | `true` | BE に対応するゲームルールがない |
-| `spawner_blocks_work` | `spawnerBlocksEnabled` | `true` | BE に対応するゲームルールがない |
-| `spectators_generate_chunks` | `spectatorsGenerateChunks` | `true` | BE に対応するゲームルールがない |
-| `spread_vines` | `doVinesSpread` | `true` | BE に対応するゲームルールがない |
-| `universal_anger` | `universalAnger` | `false` | BE に対応するゲームルールがない |
-| `water_source_conversion` | `waterSourceConversion` | `true` | BE に対応するゲームルールがない |
+| `spawn_patrols` | `doPatrolSpawning` | `true` | 略奪隊の発生だけを止める設定が BE にない |
+| `spawn_wandering_traders` | `doTraderSpawning` | `true` | 行商人の発生だけを止める設定が BE にない |
+| `spawn_wardens` | `doWardenSpawning` | `true` | ウォーデンの発生だけを止める設定が BE にない。スカルクシュリーカーから現れ得る |
+| `spawner_blocks_work` | `spawnerBlocksEnabled` | `true` | スポナーを止める設定が BE にない |
+| `spectators_generate_chunks` | `spectatorsGenerateChunks` | `true` | スペクテイターがチャンクを生成するかの設定が BE にない |
+| `spread_vines` | `doVinesSpread` | `true` | ツタの広がりだけを止める設定が BE にない。ランダムティックが動いていればツタが伸びる |
+| `universal_anger` | `universalAnger` | `false` | 怒った中立モブが近くのプレイヤー全員を襲う設定が BE にない |
+| `water_source_conversion` | `waterSourceConversion` | `true` | 流れる水を水源にしない設定が BE にない |
 
 <!-- /generated -->
 

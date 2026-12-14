@@ -5,7 +5,7 @@ import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
 import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
 import { SAVED_FORCELOAD_LIMITS } from "./saved-forceload.ts";
 import type { ConvertReport, UnsupportedObjective } from "./convert.ts";
-import type { initialEntityKeys } from "@je2be/core";
+import { isAcceptedGameRule, type initialEntityKeys } from "@je2be/core";
 import type { PlacedItemIssue, PlacedItemIssueKind } from "./placed-items.ts";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
@@ -120,6 +120,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "CMD_DISPLAY_APPROXIMATED", pattern: /^display: /, message: "表示エンティティの NBT は型を保って保持するが、補間・明るさ・影・カリング・Java の文字の配置は再現しない" },
     { code: "CMD_ITEM_APPEARANCE", pattern: /^アイテムの見た目: /, message: ITEM_APPEARANCE, remedy: ITEM_LOSS_REMEDY },
     { code: "CMD_ITEM_EFFECT", pattern: /^アイテムの効果: /, message: ITEM_EFFECT, remedy: ITEM_LOSS_REMEDY },
+    { code: "CMD_GAME_RULE", pattern: /^gamerule \S+: .*値は受け取るが、BE の動作は変わらない$/, message: "gamerule が、BE に対応する設定のないルールを変えている。コマンドは Java と同じく成功するが、BE の動作は変わらない", remedy: "違いが困る場合は、詳細の理由を確認する" },
     { code: "CMD_SIGN_UNSUPPORTED", pattern: /^看板の配置を変換できない/, message: "看板の配置を変換できない" },
     { code: "CMD_NOT_NATIVE", pattern: JAPANESE, message: "BE のコマンド 1 個に書き換えられない" },
   ],
@@ -142,6 +143,7 @@ const RULES: Record<WarningArea, Rule[]> = {
   ],
   datapack: [
     { code: "DP_SCORE_DISPLAY", pattern: /^score display approximated$/, message: "スコアの別名は表示に反映せず、元の保持者名と数値を使う" },
+    { code: "DP_GAME_RULE", pattern: /^game rule without effect$/, message: "関数の gamerule の行が、BE に対応する設定のないルールを変えている。行は Java と同じく成功するが、BE の動作は変わらない", remedy: "違いが困る場合は、JSON レポートの error で内容を確認する" },
     { code: "DP_PREDICATE_UNSUPPORTED", pattern: /^predicate unsupported$/, message: "predicate に評価できない条件がある", remedy: "JSON レポートの理由を確認し、対応する条件へ変更する" },
     { code: "DP_LOOT_TABLE", pattern: /^loot table unsupported$/, message: "ルートテーブルに再現できない部分がある。未対応の修飾子は適用せずにアイテムを渡し、未対応の項目・条件・抽選回数・参照に当たった loot コマンドは失敗する", remedy: "JSON レポートの error で該当する項目を確認し、Java 側で対応する修飾子（set_count・set_components・set_name・set_lore・set_custom_data）だけの定義に変える" },
     { code: "DP_LOOT_COMMAND", pattern: /^loot command unsupported$/, message: "関数の loot コマンドを再現できない。この行は実行時に失敗する", remedy: "Java 側で、データパックのルートテーブルを使う loot … loot <テーブル> の形に変えるか、give・item replace・summon item に置き換える" },
@@ -474,7 +476,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       }
       const signRuntime = runtime && block.issues.some(entry => entry.message === "看板の文の配置にはランタイムが必要");
       for (const issue of block.issues) {
-        const severity = ITEM_EFFECT_NOTE.test(issue.message) ? "action" : ITEM_APPEARANCE_NOTE.test(issue.message) || SUMMON_NBT_KEY.test(issue.message) || DISPLAY_APPEARANCE.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
+        const severity = isAcceptedGameRule(issue.message) ? "caution" : ITEM_EFFECT_NOTE.test(issue.message) ? "action" : ITEM_APPEARANCE_NOTE.test(issue.message) || SUMMON_NBT_KEY.test(issue.message) || DISPLAY_APPEARANCE.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
         if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, VOLUME_TOUCH.test(issue.message) ? VOLUME_TOUCH_RULE : CMD_REWRITE_CHANGED);
         else add("command_block", severity, where, issue.message, block.java);
       }
@@ -511,7 +513,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, CMD_DISPLAY_MODEL);
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
-    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches", "native rewrite changed", "vanilla loot table override limited"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command,
+    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches", "game rule without effect", "native rewrite changed", "vanilla loot table override limited"].includes(d.reason) ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command,
       d.reason === "native rewrite changed" && VOLUME_TOUCH.test(d.error ?? "") ? DP_VOLUME_TOUCH_RULE
         : d.reason === "runtime command unsupported" ? runtimeCommandRule(d.error) : undefined);
     if (d.error) warnings[warnings.length - 1]!.detail = d.error;
@@ -537,7 +539,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   const gameRules = report.gameRules;
   if (gameRules) for (const issue of gameRules.issues) {
-    add("game_rule", "action", gameRules.source, "", `${issue.name} = ${issue.value}`, {
+    add("game_rule", issue.severity, gameRules.source, "", `${issue.name} = ${issue.value}`, {
       code: issue.code, message: issue.reason,
     });
   }
@@ -610,7 +612,10 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
   }
   processed.push(`スコアの目的 ${report.scores.objectives} 個・値 ${report.scores.participants} 件と storage ${report.storage.entries} 件を初期化パックに入れた`);
   processed.push("出力ワールドでコマンドとコマンドブロックを有効にした。Beta APIs などの実験設定は変更していない");
-  if (report.gameRules) processed.push(`Java の保存済みゲームルールを読み、${report.gameRules.applied} 件を BE の level.dat に反映した`);
+  if (report.gameRules) {
+    processed.push(`Java の保存済みゲームルールを読み、${report.gameRules.applied} 件を BE の level.dat に反映した`);
+    for (const { name, value, reason } of report.gameRules.covered) processed.push(`ゲームルール ${name} = ${value}：BE に対応する設定はないが、同じ動作になる（${reason}）`);
+  }
   const triggers = report.scores.triggers ?? [];
   if (triggers.length) processed.push(`trigger の目的変数 ${triggers.length} 個（${triggers.join("、")}）を、BE ではプレイヤーが /je2be:trigger で入力できるようにした`);
   notChecked.push(c

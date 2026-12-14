@@ -354,7 +354,8 @@ M0 の結論（#11、2026-11-15 確定）：
 - 代替エンティティと、Chunker が運ばない通常のエンティティ（防具立て、豚など #6）は、パックに同梱して初回起動時に再配置する。額縁・光る額縁・絵画の変換は Chunker に任せる（#637）。
 - 通常個体の初期状態（#460）は、NBT付き `summon` と保存個体の再配置で core の共通対応表・準備関数と runtime-host の適用関数を使う。静的な名前、防具立ての透明化、生成時の永続化、BEの体力範囲内のHealthを扱い、省略・近似の理由をレポートする。キー別の範囲は [初期状態の対応台帳](entity-initial-state.md) に記録する。
 - 実装（#61、#89、`packages/converter/src/convert.ts`）。Java の保存データから初期化対象のエンティティとスコアを読み、初期化パック（`behavior_packs/je2be_init`）に入れる。Chunker に渡すコピーには変換を委ねた保存エンティティだけ残し、二重配置を防ぐ。
-- 初期ゲームルール（#638）は Java の `data/minecraft/game_rules.dat` または `level.dat` 内のルールから読む。`gamerule` コマンドと同じ対応表で変換し、Chunker が出力した BE の `level.dat` に適用する。Java で既定値を変更した未対応ルールは変換レポートに出す。
+- 初期ゲームルール（#638）は Java の `data/minecraft/game_rules.dat` または `level.dat` 内のルールから読む。`gamerule` コマンドと同じ対応表で変換し、Chunker が出力した BE の `level.dat` に適用する。Java で既定値を変更した未対応ルールは、進行への影響で要対応と注意に分け、理由を付けて変換レポートに出す。BE で同じ動作になるもの（`random_tick_speed = 0` のときの `spread_vines = false` など）は警告にせず、処理の記録に理由を書く。`spawner_blocks_work = false` は、Chunker に渡すコピーのスポナーの `RequiredPlayerRange` を 0 にして再現する（#898）。
+- `gamerule` の照会はランタイムが Script API の値で答える。設定は BE に委譲し、成功したら Java の結果の値（設定した値。26.3 では値が変わらなければ失敗）を返す。注意に分けた未対応ルールの設定は、Java と同じく成功させて BE では何もしない。要対応のものは失敗させて報告する（#898）。
 - 初期ワールド設定（#654）のうち、既定ゲームモード・難易度・ハードコアは Chunker が変換する。オーバーワールドの時計と天候は Java の専用ファイル（旧版は `level.dat`）から読み、BE の `level.dat` に補完する。難易度ロックが有効なら変換レポートに警告を出す。
 - 初回の `world.afterEvents.worldLoad` で目的変数を作り、対象チャンクを一時的に読み込んでエンティティを配置する。Java の UUID は対応する BE エンティティへのスコア設定に使う。ワールドの動的プロパティ `je2be:initialized` が初期化済みであることを記録する。
 - 起動の順序（#857）は、エンティティの復元、`#minecraft:load`、最初の `#minecraft:tick`、復元中に届いた入力とする（Java の最初の tick で、コマンドブロックが tick 関数の後に動くのに合わせる。シナリオ `datapack/load-tick`）。復元には数秒かかることがあり、その間もコマンドブロックとプレイヤーは動く。`je2be:run`・`/je2be:trigger`・看板のクリック・進捗とスコアのイベントは捨てずに待ち行列（`startup-queue.ts`）に入れ、届いた順に1回ずつ実行する。

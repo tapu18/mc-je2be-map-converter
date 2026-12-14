@@ -248,7 +248,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, ...(opts.rewrite.overrides && {overrides: opts.rewrite.overrides}), lecterns} : undefined);
   const datapackData: Datapacks = { schemaVersion: 1, packs: datapacks.packs, ...(datapacks.registryTags && {registryTags: datapacks.registryTags}) };
   const source = new JavaWorld(javaDir);
-  const { settings: rules, report: gameRules } = collectInitialGameRules(source);
+  const { settings: rules, report: gameRules, stopSpawners } = collectInitialGameRules(source);
   const initial = collectInitialWorldSettings(source.dir);
   const { storageEntries, storageErrors } = collectInitialStorage(source);
   const version = source.dataVersion();
@@ -264,7 +264,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities, placed.chunkerUuids);
   const unsupported = unsupportedObjectives(objectives);
   const teams = source.teams();
-  const work = !opts.ownedInput && (opts.rewrite || hasEntitiesToRemove) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
+  const work = !opts.ownedInput && (opts.rewrite || hasEntitiesToRemove || stopSpawners) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
   let mappingsWork: string | undefined;
   try {
     let input = javaDir;
@@ -278,6 +278,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
         copyWorldTree(javaDir, input);
       }
       if (hasEntitiesToRemove) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
+      if (stopSpawners) new JavaWorld(input).stopSpawnersInChunkerCopy();
       if (opts.rewrite) {
         const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns });
         commands = prepared.report;

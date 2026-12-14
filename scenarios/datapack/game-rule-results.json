@@ -1,0 +1,81 @@
+{
+  "description": "gamerule の照会と設定の結果の値（#898）。BE の対応があるルールは BE の値を返し、影響の小さい未対応ルールの設定は Java と同じく成功する",
+  "setup": [
+    "scoreboard objectives add value dummy",
+    "scoreboard objectives add ok dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "rules:change": [
+        "gamerule respawn_radius 7",
+        "execute store result score #function_read value run gamerule respawn_radius",
+        "execute if score #function_read value matches 7 run gamerule pvp false",
+        "execute store result score #function_pvp value run gamerule pvp",
+        "return run gamerule respawn_radius"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "execute store success score #default_bool ok store result score #default_bool value run gamerule keep_inventory"
+    },
+    {
+      "run": "execute store success score #set_true ok store result score #set_true value run gamerule keep_inventory true"
+    },
+    {
+      "run": "execute store success score #read_true ok store result score #read_true value run gamerule minecraft:keep_inventory"
+    },
+    {
+      "run": "execute store success score #set_false ok store result score #set_false value run gamerule keep_inventory false"
+    },
+    {
+      "run": "execute store success score #set_false_again ok store result score #set_false_again value run gamerule keep_inventory false"
+    },
+    {
+      "run": "execute store success score #read_false ok store result score #read_false value run gamerule keep_inventory"
+    },
+    {
+      "run": "execute store success score #set_int ok store result score #set_int value run gamerule respawn_radius 5"
+    },
+    {
+      "run": "execute store success score #read_int ok store result score #read_int value run gamerule respawn_radius"
+    },
+    {
+      "run": "execute store success score #set_zero ok store result score #set_zero value run gamerule random_tick_speed 0"
+    },
+    {
+      "run": "execute store success score #read_zero ok store result score #read_zero value run gamerule random_tick_speed"
+    },
+    {
+      "run": "execute store success score #day_off ok store result score #day_off value run gamerule advance_time false"
+    },
+    {
+      "run": "execute store success score #read_day ok store result score #read_day value run gamerule advance_time"
+    },
+    {
+      "run": "execute store success score #waypoints ok store result score #waypoints value run gamerule locator_bar false"
+    },
+    {
+      "run": "execute store success score #vines ok store result score #vines value run gamerule spread_vines false"
+    },
+    {
+      "run": "execute store success score #announce ok store result score #announce value run gamerule show_advancement_messages false"
+    },
+    {
+      "run": "execute store success score #cramming ok store result score #cramming value run gamerule max_entity_cramming 64"
+    },
+    {
+      "run": "execute store success score #traders ok store result score #traders value run gamerule spawn_wandering_traders false"
+    },
+    {
+      "run": "execute store result score #function value run function rules:change"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "value",
+      "ok"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

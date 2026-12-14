@@ -1,0 +1,15 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "value": {
+        "#keep": 1,
+        "#set": 1,
+        "#read": 6,
+        "#after_accepted": 1,
+        "#after_same": 1,
+        "#again": 0
+      }
+    }
+  }
+}

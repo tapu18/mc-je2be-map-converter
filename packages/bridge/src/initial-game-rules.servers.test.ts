@@ -84,9 +84,9 @@ it.each([
 
     const out = join(work, "converted");
     const report = convertWorld(java.worldDirectory, out, { java: paths.java, chunkerJar: chunker });
-    expect(report.gameRules).toMatchObject({ source, issues: [{ name: unsupportedRule, value: 9, code: "GAME_RULE_UNSUPPORTED" }] });
+    expect(report.gameRules).toMatchObject({ source, issues: [{ name: unsupportedRule, value: 9, code: "GAME_RULE_UNSUPPORTED", severity: "caution" }], covered: [] });
     const warnings = collectWarnings(report);
-    expect(warnings).toMatchObject([{ area: "game_rule", code: "GAME_RULE_UNSUPPORTED", where: source, what: `${unsupportedRule} = 9` }]);
+    expect(warnings).toMatchObject([{ area: "game_rule", severity: "caution", code: "GAME_RULE_UNSUPPORTED", where: source, what: `${unsupportedRule} = 9` }]);
     expect(renderMarkdownReport(report, warnings, {
       converterVersion: "test", chunkerVersion: config.chunker.version, mappingJavaVersion: "26.3",
     })).toContain("GAME_RULE_UNSUPPORTED");

@@ -79,6 +79,8 @@ export interface ExecutionHost {
   killEntity?(id: string): ExecutionResult;
   /** BE's world time: the time of day in [0, 24000) and the day count (#737). */
   worldTime?(): {timeOfDay: number; day: number};
+  /** The current value of a BE game rule, by its command name (#898). */
+  gameRule?(name: string): boolean | number | undefined;
   entityPredicateFlag?(id: string, flag: string): boolean | undefined;
   /** A Java effect ID on an entity, without `effect` when it is not active. Duration is in ticks, -1 when infinite. */
   readEntityEffect?(id: string, effect: string): {effect?: {amplifier: number; duration: number}} | undefined;

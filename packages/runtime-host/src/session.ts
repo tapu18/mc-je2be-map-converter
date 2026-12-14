@@ -63,7 +63,7 @@ export function orderQueuedChains(queue: readonly { run: () => void; order?: Cha
 const scoreBlindHost: ReadonlySet<string> = new Set([
   "entities", "entityById", "random", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock",
-  "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "shuffle", "diagnostic", "unsupportedLine",
+  "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "shuffle", "diagnostic", "unsupportedLine",
 ]);
 
 /**

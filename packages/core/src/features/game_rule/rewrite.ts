@@ -1,5 +1,6 @@
 import type { ParsedNode } from "../../command/parser.ts";
-import { gameRuleByJavaName } from "./rules.ts";
+import { acceptedGameRule, gameRuleValue } from "./command.ts";
+import { gameRuleByJavaName, unsupportedGameRuleEffect } from "./rules.ts";
 
 interface GameRuleEditor {
   replace(start: number, end: number, text: string): void;
@@ -13,9 +14,12 @@ export function rewriteGameRule(nodes: ParsedNode[], ed: GameRuleEditor): void {
   const rule = gameRuleByJavaName(name.name)?.rule;
   const target = rule?.bedrock;
   const command = `gamerule ${name.name}`;
+  if (!rule) return ed.unsupported(`${command}: BE の対応を確認できていないゲームルール。Java 側でこのルールに依存する処理を見直す`);
   if (!target) {
-    const reason = rule?.difference ?? (rule ? "BE に対応するゲームルールがない" : "BE の対応を確認できていないゲームルール");
-    return ed.unsupported(`${command}: ${reason}。Java 側でこのルールに依存する処理を見直す`);
+    const { effect, reason } = unsupportedGameRuleEffect(rule, gameRuleValue(value))!;
+    // 値を返す照会と、進行に影響する設定は実行できない。ほかの設定はランタイムが受け取る（command.ts）。
+    if (!value || effect === "action") return ed.unsupported(`${command}: ${reason}。Java 側でこのルールに依存する処理を見直す`);
+    return ed.unsupported(effect === "same" ? `${command}: ${reason}。BE は設定しなくても同じ動作になる` : `${command}: ${acceptedGameRule(reason)}`);
   }
 
   if (target.type === "integer" && value?.value?.kind === "number") {

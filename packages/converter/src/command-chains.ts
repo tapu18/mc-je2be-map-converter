@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  chainHostProfile, profileHost, nbtTextRuntime, executeDimensionRejection, executeTargetRejection, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, lootCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
+  chainHostProfile, profileHost, nbtTextRuntime, executeDimensionRejection, executeTargetRejection, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, lootCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, gameRuleSettingResult, isGameRuleQuery, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -312,6 +312,8 @@ export function compileRuntimeChain(
       return;
     }
     if (runtimeFamilies.some(family => family.assess({ status: "parsed", ir }).status === "runtime")) {
+      // A game rule set earlier in the chain takes effect at the delegation, so read it in the writable phase (#898).
+      if (isGameRuleQuery(command)) deferred = true;
       // Script API spawns and kills, and commands delegated per selected entity (#608), need the writable phase.
       if (["summon", "kill", "tag", "effect", "tp", "teleport"].includes(command.name)) deferred = nbtDeferred = true;
       if (entityNbtNeedsWritablePhase({...ir, context: []}) || blockNbtNeedsWritablePhase({...ir, context: []})) {
@@ -327,7 +329,8 @@ export function compileRuntimeChain(
     if (native === undefined) {
       return skip(`ランタイム実行・BE への委譲ともに未対応: ${command.name}`, consumes, stack);
     }
-    if (consumes === "result") return delegatedResult;
+    // The runtime knows the result of a game rule setting once BE accepts it (#898).
+    if (consumes === "result" && gameRuleSettingResult(command) === undefined) return delegatedResult;
     // A reward can delegate without making the grant's own result unknown.
     if (rewardDepth) deferred = rewardDeferred = true;
     if (consumes) deferred = successDeferred = true;
