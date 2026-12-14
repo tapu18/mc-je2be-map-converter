@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bedrockEffect, isDisplayType, rewriteCommand, type RewriteContext } from "@je2be/core";
+import { bedrockEffect, bedrockEntityType, rewriteCommand, type RewriteContext } from "@je2be/core";
 import { javaGrammarSources, loadRewriteContext, rewriteWorldCommands, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer, JavaServer, checkJavaSyntax, rewriteResources } from "./index.ts";
 import { paths } from "./paths.ts";
@@ -164,9 +164,9 @@ describe("command rewrite against the real grammar and mappings", () => {
     expect(rejected).toEqual([]);
   });
 
-  // Custom types need the generated pack; marker/interaction/display server tests exercise them.
+  // Custom types need the generated pack; the generated-world server tests exercise them.
   it("checks vanilla entity and effect IDs against BDS", async () => {
-    for (const id of types.filter(id => !isDisplayType(id) && !["minecraft:marker", "minecraft:interaction"].includes(id))) {
+    for (const id of types.filter(id => !bedrockEntityType(id)?.startsWith("je2be:"))) {
       const output = rewriteCommand(selectorProbe(id), ctx);
       if ("command" in output) {
         expect(await bds.exec(output.command), output.command).toMatchObject({ ok: true });
@@ -205,7 +205,7 @@ describe("command rewrite against the real grammar and mappings", () => {
   });
 
   it("checks mapped summon IDs against the BDS command grammar", async () => {
-    for (const id of types.filter(id => !isDisplayType(id) && !["minecraft:marker", "minecraft:interaction"].includes(id))) {
+    for (const id of types.filter(id => !bedrockEntityType(id)?.startsWith("je2be:"))) {
       const selector = rewriteCommand(selectorProbe(id), ctx);
       if (!("command" in selector)) continue;
       const type = /type=([^\]]+)/.exec(selector.command)![1];
