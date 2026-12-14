@@ -43,6 +43,7 @@ export const macroRejectionReasons: Record<MacroLineRejection["kind"], string> =
 function approximationReason(command: string | undefined, warning: string): string {
   if (command === "summon") return "summon NBT approximated";
   if (command === "scoreboard") return "score display approximated";
+  if (command === "gamerule") return "game rule without effect";
   return losesItemEffect(warning) ? "item effect lost" : "item appearance approximated";
 }
 
@@ -300,7 +301,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             for (const error of itemCommandWarnings(terminal)) {
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: approximationReason("item", error), command: line, error});
             }
-            if (["scoreboard", "summon"].includes(terminal.command?.name ?? "")) {
+            if (["scoreboard", "summon", "gamerule"].includes(terminal.command?.name ?? "")) {
               const warnings = runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir: terminal}).warnings);
               for (const error of warnings) diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: approximationReason(terminal.command?.name, error), command: line, error});
             }

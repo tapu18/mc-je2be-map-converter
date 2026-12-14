@@ -1,0 +1,137 @@
+{
+  "description": "コマンドブロックの gamerule：チェーンで設定した値の照会と、BE に対応する設定のないルールの後の条件付きブロック（#898）",
+  "setup": [
+    "scoreboard objectives add value dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "gamerule respawn_radius 6",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #read value run gamerule respawn_radius"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #set value run gamerule keep_inventory true"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #keep value run gamerule keep_inventory"
+        },
+        {
+          "pos": [
+            4,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "gamerule spread_vines false",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            4,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #after_accepted value 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            4,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "gamerule show_advancement_messages false"
+        },
+        {
+          "pos": [
+            4,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #after_same value 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store success score #again value run gamerule keep_inventory true"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #after_again value 1",
+          "conditional": true
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 4 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "value"
+    ]
+  },
+  "requiredObservations": [
+    "scores.value"
+  ],
+  "chainRoute": "runtime"
+}

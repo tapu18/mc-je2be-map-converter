@@ -184,6 +184,11 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.value ? {success: true, result: 1} : {success: false, error: "Bedrock did not kill the entity"};
     },
     worldTime: () => ({timeOfDay: world.getTimeOfDay(), day: world.getDay()}),
+    gameRule: name => {
+      // The Script API spells this one rule differently from the command.
+      const property = name === "doDaylightCycle" ? "doDayLightCycle" : name;
+      return (world.gameRules as unknown as Record<string, boolean | number | undefined>)[property];
+    },
     // Java lists @e in the order entities joined the world; getEntities() does not (#736).
     entities: () => dimensions.flatMap(dimension => sortBySpawnOrder(world.getDimension(dimension).getEntities()
       .filter(entity => !isDying(entity.id)).map(entity => runtimeEntity(entity, dimension)), entity => entity.id)),

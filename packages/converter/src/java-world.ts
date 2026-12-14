@@ -3,8 +3,10 @@ import { existsSync, globSync, readdirSync, readFileSync, statSync, writeFileSyn
 import { join, sep } from "node:path";
 import { deflateSync, gunzipSync, inflateSync } from "node:zlib";
 import {
+  blockEntities,
   child,
   chunkEntities,
+  nbt,
   rewriteRegion,
   readCommandStorage,
   readNbt,
@@ -269,6 +271,34 @@ export class JavaWorld {
       yield* chunkEntities(c);
     }
     if (legacy && !hasEntityChunks) for (const c of this.chunks(dimension, "region")) yield* chunkEntities(c);
+  }
+
+  /**
+   * Chunker 用コピーのスポナーを、中のモブを残したまま止める（#898）。BE のスポナーは doMobSpawning = false でも湧く。
+   * 試練のスポナーは対象にしない。
+   */
+  stopSpawnersInChunkerCopy(): void {
+    for (const dimension of this.dimensions()) {
+      const dir = join(this.dimensionDir(dimension), "region");
+      if (!existsSync(dir)) continue;
+      for (const name of readdirSync(dir).filter((n) => REGION_NAME.test(n))) {
+        const file = join(dir, name);
+        const result = rewriteRegion(readFileSync(file), decompress, deflateSync, (chunk) => {
+          let changed = false;
+          for (const entity of blockEntities(chunk)) {
+            const id = child(entity, "id");
+            if (id?.type !== "string" || id.value !== "minecraft:mob_spawner") continue;
+            entity.value.set("RequiredPlayerRange", nbt.short(0));
+            changed = true;
+          }
+          return changed ? chunk : undefined;
+        });
+        if (result) {
+          writeFileSync(file, result);
+          this.regionCache.delete(file);
+        }
+      }
+    }
   }
 
   /** Chunker 用コピーには委譲するエンティティだけを残し、初期化パックとの二重配置を防ぐ。 */

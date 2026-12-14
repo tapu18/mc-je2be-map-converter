@@ -20,7 +20,7 @@ const SNAPSHOT_REPLACER = `(_key, value) => value instanceof Map ? {entries: [..
 type Snapshot = { scores: NonNullable<NormalizedState["scores"]>; storage: Record<string, NbtTag> };
 /** Diagnostics that leave a function out. Lines without a BE command stay bundled and fail at run time (#353, #354). */
 const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite changed", "native rewrite differs across grammar versions", "entity NBT selector unsupported", "summon NBT approximated",
-  "advancement trigger approximated", "advancement item components approximated", "item appearance approximated", "item effect lost",
+  "advancement trigger approximated", "advancement item components approximated", "item appearance approximated", "item effect lost", "game rule without effect",
   // Lines the runtime rejects stay bundled and fail at run time (#624).
   "entity NBT unsupported", "execute step unsupported", "runtime command unsupported",
   "loot command unsupported"]);

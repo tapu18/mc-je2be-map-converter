@@ -45,7 +45,7 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 | 保存 storage | 対応済み | 数値の型を保って移す。BE が強制終了すると、直前の保存より前に戻ることがある | 段階2 [#392] | [storage の操作](findings/22-execute-の追加修飾句-134/11-storage-の各操作と文字列化-384.md)、[強制終了後の復元](findings/27-地形とコマンドのブロック状態の対応差-111/15-確定世代の強制終了-部分書き込み-容量-200.md) |
 | 保存エンティティ | 一部対応 | 位置・向き・タグ・名前・装備などを初回起動時に再配置する。乗っているエンティティ、落下アイテム、カスタムディメンションの個体は移らない。拡大率などは警告なしで失われる | 横断 [#856]、段階2 [#668]、[#802] | [再配置の実測](findings/18-変換前に配置したエンティティの復元-89/01-変換前に配置したエンティティの復元-89.md)、[初期状態の台帳](entity-initial-state.md) |
 | 保存済み `forceload` | 一部対応 | 10 領域・合計 300 チャンクまで。超えた分は省く（警告あり） | 横断 [#866] | [forceload の実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/652-保存済み-forceload.md) |
-| 初期ゲームルール | 一部対応 | BE に相当するルールだけ移す。`raids`・`max_entity_cramming` など 31 項目は対応先がなく、Java の既定値から変えた場合に警告する | 段階1 [#865]、[#898] | [ゲームルールの実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/638-初期ゲームルール.md)、[判定](compatibility-ledger.md#ゲームルールの判定318) |
+| 初期ゲームルール | 一部対応 | BE に相当するルールを移し、止めてあるスポナーも再現する。`raids`・`max_entity_cramming` などは対応先がなく、Java の既定値から変えた場合に、進行への影響で要対応と注意に分けて理由を出す | 段階1 [#865]、段階2 [#1017] | [ゲームルールの実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/638-初期ゲームルール.md)、[判定](compatibility-ledger.md#ゲームルールの判定318) |
 | 初期ゲームモード・難易度・時刻・天候 | 対応済み | 難易度のロックは移らない（警告あり）。専用サーバーでは `server.properties` の難易度が優先された | — | [ワールド設定の実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/654-初期ワールド設定.md) |
 | ワールドボーダー | 未対応 | 設定が失われる。警告なし | 横断 [#867] | [#867] |
 | カスタムボスバー（保存済み） | 未対応 | 失われる。警告なし | 段階2 [#657] | [#657] |
@@ -92,7 +92,7 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | アイテム操作（`give`・`clear`・`item`） | 一部対応 | 名前・説明・エンチャント・署名済みの本・独自データ・損傷・`unbreakable`・`can_break`・`can_place_on` は使える。`custom_model_data`・光沢の指定は見た目を変えず、条件で比べる値だけ残す。属性・食べ物などの働きは失われるが、アイテムは渡る（警告あり）。積み重なるアイテムに独自データは付けられない（#981）。`item modify` は失敗する | 段階1 [#895]、段階2 [#180] | [アイテム命令](findings/04-Script-API/417-item-commands.md)、[コンポーネント](findings/04-Script-API/895-item-components.md) |
 | ブロック操作（`setblock`・`fill`・`clone`） | 一部対応 | 文のある看板、本を載せた書見台、中身入りの容器は置ける。ほかの NBT 付きの設置は未対応。`strict` も未対応 | 段階2 [#574]、[#607] | [3コマンドの調査](findings/05-コマンドの意味の違い/clone-fill-setblock-387.md)、[看板](findings/51-コマンドで設置した看板の文-494/01-コマンドで設置した看板の文-494.md)、[書見台](findings/50-コマンドで置く書見台-495/01-コマンドで置く書見台-495.md) |
 | `tp`・`kill`・`tag`・`effect`・`gamemode`・`time`・`weather`・`difficulty`・`experience add`・`spawnpoint` | 一部対応 | 基本の形は動く。`experience set`・`query`、リスポーン時の向き、一部の効果は未対応。弱い効果を重ねたときの成否が Java と違う | 段階1 [#917]、段階2 [#550] | [`kill`・`tag`・`tp`](findings/27-地形とコマンドのブロック状態の対応差-111/17-kill-tag-teleport-をコマンドブロックに残す経路-346.md)、[`effect`](findings/27-地形とコマンドのブロック状態の対応差-111/07-ステータス効果の付与-解除-319.md) |
-| `gamerule`・`forceload` | 一部対応 | BE に相当するルールだけ変更できる。`forceload` は絶対座標で 100 チャンク未満、最大 10 領域 | 段階1 [#898]、段階2 [#684] | [判定](compatibility-ledger.md#ゲームルールの判定318)、[`forceload`](findings/05-コマンドの意味の違い/462-forceload.md) |
+| `gamerule`・`forceload` | 一部対応 | BE に相当するルールを変更・照会できる（`locator_bar` の照会を除く）。相当するルールがなく影響の小さい設定は成功だけさせる。`forceload` は絶対座標で 100 チャンク未満、最大 10 領域 | 段階2 [#684]・[#1017] | [判定](compatibility-ledger.md#ゲームルールの判定318)、[`forceload`](findings/05-コマンドの意味の違い/462-forceload.md) |
 | `attribute`・`damage` | 未対応 | 実行すると失敗する | 段階1 [#907]、段階2 [#177] | [BE の受け皿の調査](findings/27-地形とコマンドのブロック状態の対応差-111/20-random-team-bossbar-damage-rotate-forceload-recipe-ride-spectate-の-BE-の受け皿-359.md) |
 | `random`・`bossbar`・`rotate`・`place` | 未対応 | 実行すると失敗する | 段階1 [#908] | [BE の受け皿の調査](findings/27-地形とコマンドのブロック状態の対応差-111/20-random-team-bossbar-damage-rotate-forceload-recipe-ride-spectate-の-BE-の受け皿-359.md) |
 | `team`・`ride`・`spectate`・`spreadplayers`・`worldborder`・`enchant`・`msg` など | 未対応 | 実行すると失敗する | 段階2 [#388]、[#179] | [台帳](compatibility-ledger.md) |
@@ -197,7 +197,7 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#895]: https://github.com/tapu18/mc-je2be-map-converter/issues/895
 [#896]: https://github.com/tapu18/mc-je2be-map-converter/issues/896
 [#897]: https://github.com/tapu18/mc-je2be-map-converter/issues/897
-[#898]: https://github.com/tapu18/mc-je2be-map-converter/issues/898
+[#1017]: https://github.com/tapu18/mc-je2be-map-converter/issues/1017
 [#906]: https://github.com/tapu18/mc-je2be-map-converter/issues/906
 [#907]: https://github.com/tapu18/mc-je2be-map-converter/issues/907
 [#908]: https://github.com/tapu18/mc-je2be-map-converter/issues/908

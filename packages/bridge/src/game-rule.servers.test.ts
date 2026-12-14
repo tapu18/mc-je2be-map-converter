@@ -107,7 +107,8 @@ describe("game rule rewrite against fixed Java grammars and BDS", () => {
         status: "unsupported", issues: [{ message: expect.stringContaining(rule.difference ?? "BE に対応するゲームルールがない") }],
       });
       expect(rewriteCommand(`gamerule ${rule.legacy}`, legacy), rule.legacy).toMatchObject({ status: "unsupported" });
-      if (!rule.difference) expect(listed.toLowerCase()).not.toContain(`${rule.legacy.toLowerCase()} = `);
+      // The BE rule of the same name limits something else.
+      if (id !== "max_command_sequence_length") expect(listed.toLowerCase()).not.toContain(`${rule.legacy.toLowerCase()} = `);
     }
     expect(listed).toContain("maxCommandChainLength = ");
     expect(listed).toContain("doFireTick = ");
