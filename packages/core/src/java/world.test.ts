@@ -149,6 +149,19 @@ it("distinguishes current literal labels from legacy JSON scoreboard components 
   expect(readScoreboard(saved(3839, '{"text":"Legacy"}'))[0]?.display?.displayName).toBe("Legacy");
 });
 
+it("reads saved criteria and only the render types other than integer (#855)", () => {
+  const objective = (name: string, fields: Record<string, string>) => nbt.compound({ Name: nbt.string(name), ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, nbt.string(v)])) });
+  expect(readScoreboard(nbt.compound({ data: nbt.compound({ Objectives: nbt.list("compound", [
+    objective("hp", { CriteriaName: "health", RenderType: "hearts" }),
+    objective("deaths", { CriteriaName: "deathCount", RenderType: "integer" }),
+    objective("plain", { CriteriaName: "dummy" }),
+  ]) }) }))).toEqual([
+    { objective: "hp", criterion: "health", renderType: "hearts", scores: [] },
+    { objective: "deaths", criterion: "deathCount", scores: [] },
+    { objective: "plain", scores: [] },
+  ]);
+});
+
 describe("saved teams (#642)", () => {
   const saved = (version: number, teams?: NbtTag) => nbt.compound({ DataVersion: nbt.int(version), data: nbt.compound(teams ? { Teams: teams } : {}) });
 

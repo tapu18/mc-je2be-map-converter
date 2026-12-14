@@ -24,6 +24,11 @@ export function eventCriterion(criterion: string | undefined): EventCriterion | 
   return Object.hasOwn(eventCriteria, key) ? eventCriteria[key as keyof typeof eventCriteria] : undefined;
 }
 
+/** Whether the runtime keeps this objective criterion working as Java does. Commands and saved objectives share this check (#855). */
+export function isSupportedCriterion(criterion: string | undefined): boolean {
+  return criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion) !== undefined;
+}
+
 /** Runtime-owned Java scoreboard state. Values are signed 32-bit integers. */
 export class Scoreboard {
   // Writes go through the methods below so that revision and the per-objective change marks stay complete (#573).

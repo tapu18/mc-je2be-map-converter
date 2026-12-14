@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { initPackDataModule, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type SignClickTable } from "@je2be/core";
+import { initPackDataModule, inRestoreOrder, isSupportedCriterion, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type SignClickTable } from "@je2be/core";
 import { DEFAULT_CHUNKER_FORMAT, MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 import { terrainCommandMappings, writeChunkerBlockMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
@@ -55,9 +55,19 @@ export interface SkippedScore {
   reason: string;
 }
 
+/** 保存済みの目的変数の設定のうち、ランタイムが再現しないもの（#855） */
+export interface UnsupportedObjective {
+  objective: string;
+  kind: "criterion" | "render_type";
+  /** 保存されている値（CriteriaName・RenderType） */
+  value: string;
+}
+
 export interface ConvertReport {
   /** 初期化パックに入れた目的変数と参加者の数 */
   scores: { objectives: number; participants: number; skipped: SkippedScore[];
+    /** 値は移すが、判定基準か描画の種類を再現しない目的変数（#855） */
+    unsupported?: UnsupportedObjective[];
     /** プレイヤーが /trigger で変える目的変数（保存済みと、関数・コマンドブロックで追加するもの）。BE では /je2be:trigger で入力する（#724） */
     triggers?: string[];
     /** scoreboard.dat に保存されたチーム。BE ワールドには移さない（#642） */
@@ -83,8 +93,8 @@ export interface ConvertReport {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** UUID のスコアを、再配置時に BE のエンティティへ設定する。 */
-export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[] = []): { objectives: ObjectiveScores[]; skipped: SkippedScore[] } {
+/** UUID のスコアを、再配置時に BE のエンティティへ設定する。chunkerUuids は Chunker に渡した額縁・絵画の UUID。 */
+export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[] = [], chunkerUuids: ReadonlySet<string> = new Set()): { objectives: ObjectiveScores[]; skipped: SkippedScore[] } {
   const byUuid = new Map(entities.filter((e) => e.uuid).map((e) => [e.uuid, e]));
   const skipped: SkippedScore[] = scores.flatMap(o => (o.displayLoss ?? []).map(reason => ({objective: o.objective, participant: "表示設定", reason})));
   const objectives = scores.map((o) => ({
@@ -93,11 +103,20 @@ export function selectScores(scores: ObjectiveScores[], entities: PlacedEntity[]
       if (!UUID.test(s.participant)) return true;
       const entity = byUuid.get(s.participant.toLowerCase());
       if (entity) entity.scores.push([o.objective, s.score]);
-      else skipped.push({ objective: o.objective, participant: s.participant, reason: "UUID に対応する再配置対象がない" });
+      else skipped.push({ objective: o.objective, participant: s.participant, ...(chunkerUuids.has(s.participant.toLowerCase())
+        ? { reason: "Chunker に渡した額縁・絵画のスコアは引き継がれない" } : { reason: "UUID に対応する再配置対象がない" }) });
       return false;
     }),
   }));
   return { objectives, skipped };
+}
+
+/** 保存済みの目的変数から、ランタイムが再現しない判定基準と描画の種類を拾う。判定基準の対応範囲は scoreboard objectives add と同じ（#855） */
+export function unsupportedObjectives(objectives: readonly ObjectiveScores[]): UnsupportedObjective[] {
+  return objectives.flatMap(({ objective, criterion, renderType }): UnsupportedObjective[] => [
+    ...(criterion !== undefined && !isSupportedCriterion(criterion) ? [{ objective, kind: "criterion" as const, value: criterion }] : []),
+    ...(renderType !== undefined ? [{ objective, kind: "render_type" as const, value: renderType }] : []),
+  ]);
 }
 
 /** 行頭か `execute ... run`・`return run` の後ろにある、trigger の目的変数の追加。文章の中の同じ文字列は拾わない */
@@ -130,11 +149,9 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   const {catalog, warnings} = collectDisplayModels(entities, chains, datapacks);
   const datapackData = datapacks ? JSON.stringify(datapacks) : "";
   const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog);
-  const chunk = (n: number) => Math.floor(n / 16);
-  const sorted = [...entities].sort((a, b) => a.dimension.localeCompare(b.dimension) || chunk(a.pos.x) - chunk(b.pos.x) || chunk(a.pos.z) - chunk(b.pos.z));
   const itemIds = scriptItemMappings(items);
   const scriptData = initPackDataModule({
-    objectives: objectives.map(objectiveEntry), entities: sorted, nativeCommands, chains, itemIds,
+    objectives: objectives.map(objectiveEntry), entities: inRestoreOrder(entities), nativeCommands, chains, itemIds,
     lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}),
     ...(savedForceload.length && {savedForceload}),
     ...(modelIds.length && {displayModels: modelIds}),
@@ -244,7 +261,8 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
   const forceload = collectSavedForceload(source);
   const placed = collectPlacedEntities(source, legacy, version, items);
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
-  const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities);
+  const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities, placed.chunkerUuids);
+  const unsupported = unsupportedObjectives(objectives);
   const teams = source.teams();
   const work = !opts.ownedInput && (opts.rewrite || hasEntitiesToRemove) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
   let mappingsWork: string | undefined;
@@ -291,7 +309,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       ...(initial.difficultyLock && { difficultyLock: initial.difficultyLock }),
       storage: { entries: storageEntries.length, errors: storageErrors },
       scores: { objectives: objectives.length, participants: objectives.reduce((n, o) => n + o.scores.length, 0)
-        + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(triggers.length ? { triggers } : {}), ...(teams.length ? { teams } : {}) },
+        + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(unsupported.length ? { unsupported } : {}), ...(triggers.length ? { triggers } : {}), ...(teams.length ? { teams } : {}) },
       entities: placed.report,
       ...(forceload.report.scheduled || forceload.report.omitted.length || forceload.report.errors.length ? {savedForceload: forceload.report} : {}),
       ...(customDimensions.length ? { customDimensions } : {}),

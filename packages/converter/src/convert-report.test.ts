@@ -157,6 +157,19 @@ describe("警告コード", () => {
     expect(collectWarnings({ ...empty, scores: { ...empty.scores, teams: [] } })).toEqual([]);
   });
 
+  it("保存済み目的変数の未対応の判定基準と描画の種類を Markdown と JSON に出し、なければ警告しない (#855)", () => {
+    const scores: ConvertReport["scores"] = { ...empty.scores, unsupported: [{ objective: "hp", kind: "criterion", value: "health" }, { objective: "hp", kind: "render_type", value: "hearts" }] };
+    const warnings = collectWarnings({ ...empty, scores });
+    expect(JSON.parse(JSON.stringify(warnings))).toEqual([
+      expect.objectContaining({ code: "SCORE_CRITERION_UNSUPPORTED", severity: "action", area: "score", where: "スコア hp", what: "判定基準 health" }),
+      expect.objectContaining({ code: "SCORE_RENDER_TYPE_UNSUPPORTED", severity: "caution", area: "score", where: "スコア hp", what: "描画の種類 hearts" }),
+    ]);
+    const md = renderMarkdownReport({ ...empty, scores }, warnings, ctx);
+    expect(md).toMatch(/\| スコア hp \| `判定基準 health` \| [^|]*dummy と同じ扱い[^|]* \|[^|]*\| SCORE_CRITERION_UNSUPPORTED \|/);
+    expect(md).toMatch(/\| スコア hp \| `描画の種類 hearts` \| [^|]*ハート表示[^|]* \|[^|]*\| SCORE_RENDER_TYPE_UNSUPPORTED \|/);
+    expect(collectWarnings({ ...empty, scores: { ...empty.scores, unsupported: [] } })).toEqual([]);
+  });
+
   it("分類できない英語の理由は UNCLASSIFIED にして詳細を出さない", () => {
     const warnings = collectWarnings({ ...empty, datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [{ pack: "p", path: "x", reason: "brand new internal reason" }] } });
     expect(warnings).toMatchObject([{ code: "UNCLASSIFIED" }]);
@@ -355,6 +368,29 @@ it("classifies the rewrite warnings of data pack lines as cautions with their de
   ]);
   const markdown = renderMarkdownReport(input, warnings, ctx);
   for (const warning of rewritten.warnings) expect(markdown).toContain(warning);
+});
+
+it("引き継がない大きさ・ルートテーブル・クッション・ボートの木材を、安定したコードと日本語でレポートに出す（#856）", () => {
+  const field = (type: string, field: string, reason: string) => ({ type, dimension: "minecraft:overworld", pos: { x: 0, y: 64, z: 0 }, field, reason });
+  const input: ConvertReport = { ...empty, entities: { scheduled: 4, skipped: [], fields: [
+    field("minecraft:cat", "scale", "大きさ（scale 属性）の復元は未対応: 基礎値 1.3"),
+    field("minecraft:chest_minecart", "LootTable", "中身のルートテーブルの復元は未対応: minecraft:chests/abandoned_mineshaft"),
+    field("minecraft:cushion", "color", "クッションの色の復元は未対応: brown"),
+    field("minecraft:cushion", "block_pos", "クッションの設置座標の復元は未対応: 0 64 0"),
+    field("minecraft:boat", "Type", "ボートの木材の復元は未対応: cherry"),
+  ] } };
+  const warnings = collectWarnings(input);
+  expect(warnings.map(w => [w.code, w.severity, w.what])).toEqual([
+    ["ENTITY_SCALE", "caution", "minecraft:cat の scale"], ["ENTITY_LOOT_TABLE", "caution", "minecraft:chest_minecart の LootTable"],
+    ["ENTITY_CUSHION", "caution", "minecraft:cushion の color"], ["ENTITY_CUSHION", "caution", "minecraft:cushion の block_pos"],
+    ["ENTITY_BOAT_TYPE", "caution", "minecraft:boat の Type"],
+  ]);
+  const md = renderMarkdownReport(input, warnings, ctx);
+  for (const w of warnings) {
+    expect(isJapanese(w.message)).toBe(true);
+    expect(md).toContain(w.message);
+    expect(md).toContain(w.detail);
+  }
 });
 
 describe("エンティティの初期状態の理由（#665）", () => {

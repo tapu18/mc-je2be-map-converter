@@ -1,4 +1,4 @@
-// #842: Java が保存した容器・書見台のアイテムを、変換後に BDS が保存したデータと、変換レポートの警告に照合する。
+// #842・#852: Java が保存した容器・書見台・額縁のアイテムを、変換後に BDS が保存したデータと、変換レポートの警告に照合する。
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -85,6 +85,7 @@ const oldTags: Case[] = [
 const blocks = ["chest", "trapped_chest", "shulker_box", "dispenser", "dropper", "hopper", "furnace", "blast_furnace", "smoker"];
 const clickBook = (cases: Case[]) => cases.find(entry => entry.name === "book with a click")!;
 
+// 額縁はたると同じアイテムを入れて並べ、容器と同じ期待値に照合する。
 it.each([
   { version: servers.java.version, cases: modern, extraBlocks: ["crafter", "oak_shelf", "copper_chest"] },
   { version: "1.21.4", cases: jsonComponents, extraBlocks: ["crafter"] },
@@ -110,6 +111,9 @@ it.each([
       for (const [index, { item, data }] of cases.entries()) {
         const { x, z } = at(index);
         await set(x, z, `barrel{Items:[${stack(item, data, 0)},${stack("apple", "", 1)}]}`);
+        // たるの上の面に、同じアイテムを入れた額縁を付ける（#852）。
+        const frame = `summon minecraft:${index % 2 ? "glow_item_frame" : "item_frame"} ${x} -59 ${z} {${latest ? `block_pos:[I;${x},-59,${z}],` : ""}Facing:1b,Item:${stack(item, data)}}`;
+        expect(await java.exec(frame), frame).toMatch(/Summoned/);
       }
       for (const [index, block] of containers.entries()) await set(1 + index, 6, `${block}{Items:[${stack(key.item, key.data, 0)}]}`);
       const click = clickBook(cases);
@@ -117,6 +121,7 @@ it.each([
       await set(2, 8, `decorated_pot{item:${stack(key.item, key.data)}}`);
       await set(3, 8, `lectern[has_book=true]{Book:${stack("writable_book", old ? 'pages:["a","b"]' : '"minecraft:writable_book_content":{pages:[{raw:"a"},{raw:"b"}]}')},Page:1}`);
       await set(4, 8, `barrel{${old ? 'Lock:"key"' : 'lock:{items:"minecraft:stick"}'}}`);
+      expect(await java.exec(`summon minecraft:item_frame 7 -60 8 {${latest ? "block_pos:[I;7,-60,8]," : ""}Facing:1b}`)).toMatch(/Summoned/);
       await set(5, 8, `decorated_pot{LootTable:"minecraft:chests/simple_dungeon"}`);
     } finally {
       await java.stop();
@@ -133,6 +138,14 @@ it.each([
       const [stored] = saved.get(`${x},${z}`)!.Items as Record<string, unknown>[];
       expect(Object.keys((stored![old ? "tag" : "components"] ?? {}) as object), name).not.toHaveLength(0);
     }
+    // 額縁も同じデータを持つ。最後の 1 個は、中身のない比較用。
+    const javaFrames = [...source.entities("minecraft:overworld", false)].map(entity => nbtToPlain(entity) as Record<string, unknown>).filter(entity => String(entity.id).endsWith("item_frame"));
+    expect(javaFrames).toHaveLength(cases.length + 1);
+    for (const [index, { name }] of cases.entries()) {
+      const { x, z } = at(index);
+      const { Slot: _slot, ...item } = (saved.get(`${x},${z}`)!.Items as Record<string, unknown>[])[0]!;
+      expect(javaFrames.find(({ Pos }) => Math.floor((Pos as number[])[0]!) === x && Math.floor((Pos as number[])[2]!) === z)?.Item, name).toEqual(item);
+    }
 
     const output = join(work, "converted");
     const report = convertWorld(source.dir, output, {
@@ -140,8 +153,14 @@ it.each([
     });
 
     const bds = await BedrockServer.start({ world: output, tickingArea: [0, 0, 15, 15] });
+    const frameBlocks = new Map<string, string>();
     try {
-      expect((await bds.exec("structure save je2be:container_items 0 -60 0 15 -60 15 false disk true")).result?.successCount).toBe(1);
+      for (const [from, to] of [[[1, -59, 2], [14, -59, 4]], [[7, -60, 8], [7, -60, 8]]]) {
+        const blocks = await bds.request<{ pos: number[]; type: string }[]>("blocks", { from, to });
+        expect(blocks.ok).toBe(true);
+        for (const { pos, type } of blocks.result!) frameBlocks.set(`${pos[0]},${pos[2]}`, type);
+      }
+      expect((await bds.exec("structure save je2be:container_items 0 -60 0 15 -59 15 false disk true")).result?.successCount).toBe(1);
     } finally {
       await bds.stop();
     }
@@ -150,7 +169,7 @@ it.each([
     if (data?.type !== "compound") throw new Error("missing structure block positions");
     const bedrock = new Map([...data.value.values()].map(entry => {
       const plain = nbtToPlain(child(entry, "block_entity_data")!) as Plain;
-      return [`${plain.x},${plain.z}`, plain] as const;
+      return [plain.y === -60 ? `${plain.x},${plain.z}` : `frame ${plain.x},${plain.z}`, plain] as const;
     }));
     const normalize = ({ WasPickedUp: _picked, Block: _block, CanDestroy, ...item }: Record<string, unknown>) =>
       ({ ...item, ...(Array.isArray(CanDestroy) ? { CanDestroy: [...CanDestroy as string[]].sort() } : {}) });
@@ -164,7 +183,16 @@ it.each([
         { Name: "minecraft:apple", Count: 1, Damage: 0, Slot: 1 },
       ] : []);
       expect(issuesAt(x, z).map(issue => issue.kind).sort(), name).toEqual([...issues].sort());
+      // 額縁の中身も容器と同じように変わる。容器の中身がすべて消えるアイテムでは、額縁のブロックごと消える。
+      const frame = bedrock.get(`frame ${x},${z}`);
+      expect(frameBlocks.get(`${x},${z}`), name).toBe(`minecraft:${expected ? index % 2 ? "glow_frame" : "frame" : "air"}`);
+      expect(frame && normalize(frame.Item as Record<string, unknown>), name).toEqual(expected ? { Name: `minecraft:${item}`, Count: 1, Damage: 0, ...expected } : undefined);
+      const frameIssues = report.entities.frameItems!.issues.filter(issue => issue.pos[0] === x && issue.pos[2] === z);
+      expect(frameIssues.map(issue => issue.kind).sort(), name).toEqual(issues.map(kind => kind === "emptied" ? "frame_lost" : kind).sort());
+      for (const issue of frameIssues) expect(issue, name).toMatchObject({ pos: [x, -59, z], container: `minecraft:${index % 2 ? "glow_item_frame" : "item_frame"}` });
     }
+    expect(frameBlocks.get("7,8")).toBe("minecraft:frame");
+    expect(report.entities.frameItems).toMatchObject({ containers: cases.length, items: cases.length });
     // 容器の種類が違っても、独自データは同じように失われて指摘される。
     for (const [index, block] of containers.entries()) {
       const items = (bedrock.get(`${1 + index},6`)!.Items as Record<string, unknown>[]).filter(item => item.Name);
@@ -185,7 +213,7 @@ it.each([
     expect(bedrock.get("5,8")).not.toHaveProperty("LootTable");
 
     const warnings = collectWarnings(report).filter(warning => warning.area === "item");
-    expect(warnings).toHaveLength(report.placedItems!.issues.length);
+    expect(warnings).toHaveLength(report.placedItems!.issues.length + report.entities.frameItems!.issues.length);
     expect(warnings.map(warning => warning.code)).not.toContain("UNCLASSIFIED");
     expect(warnings).toContainEqual(expect.objectContaining({ code: "ITEM_BOOK_CLICK_LOST", severity: "action", where: "minecraft:overworld (1, -60, 8) の minecraft:lectern" }));
   } finally {

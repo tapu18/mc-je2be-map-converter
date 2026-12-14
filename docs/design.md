@@ -357,6 +357,7 @@ M0 の結論（#11、2026-11-15 確定）：
 - 初期ゲームルール（#638）は Java の `data/minecraft/game_rules.dat` または `level.dat` 内のルールから読む。`gamerule` コマンドと同じ対応表で変換し、Chunker が出力した BE の `level.dat` に適用する。Java で既定値を変更した未対応ルールは変換レポートに出す。
 - 初期ワールド設定（#654）のうち、既定ゲームモード・難易度・ハードコアは Chunker が変換する。オーバーワールドの時計と天候は Java の専用ファイル（旧版は `level.dat`）から読み、BE の `level.dat` に補完する。難易度ロックが有効なら変換レポートに警告を出す。
 - 初回の `world.afterEvents.worldLoad` で目的変数を作り、対象チャンクを一時的に読み込んでエンティティを配置する。Java の UUID は対応する BE エンティティへのスコア設定に使う。ワールドの動的プロパティ `je2be:initialized` が初期化済みであることを記録する。
+- `scoreboard.dat` の目的変数（#855）のうち、`scoreboard objectives add` と同じ判定（core の `isSupportedCriterion`）で未対応の `CriteriaName` は、`dummy` として値を移し `SCORE_CRITERION_UNSUPPORTED`（要対応）を出す。`integer` 以外の `RenderType` は `SCORE_RENDER_TYPE_UNSUPPORTED`（注意）を出す。
 - `scoreboard.dat` の保存済みチーム（`data.Teams`、#642）は移さない。チームごとに名前・メンバー数・保存されている設定を `SCORE_TEAM_UNSUPPORTED`（要対応）として変換レポートに出す。移行は段階2で扱う（BE 対応の調査は #359）。
 - 省いた種類・属性と、復元対象に結び付かなかった UUID スコアを変換レポートに残す。初回の復元で起きたエラーはコンテンツログに残す。storage は次項の初期データとして復元する。
 - **ランタイムの初期状態（#94 承認、実装済み）**：変換器は Java の `command_storage_*.dat` を型付きで読み、版付き初期データを分割してパックへ埋め込む。ランタイムはスコア初期化と UUID 対応の順序を合わせて初期値を取り込み、検証後にスコアと storage の初回世代を確定する。初回世代の確定後に実行を許し、中断した未確定世代は捨てて再試行する。既存の確定状態を初期値で上書きしない。型付きの値と分割は `initial-storage.test.ts` と `initial-storage.servers.test.ts`、失敗後の再開と確定値の優先は `initialize.test.ts`、`load`・`tick` の起動順は `startup.servers.test.ts` で確認する。
@@ -514,7 +515,7 @@ rewrites/
   - je2be は GPL-3.0 で、2025-11 以降更新がなく、Linux 用の CLI も配布されていないため比較対象から外した
 - [x] 同じく、エンティティとスコアボードはどこまで残るか
   - Chunker 1.21.0 は Java 26.3 のワールドから、防具立て・豚・marker・表示用エンティティ・interaction を運ばない。スコアボードと storage も運ばない（#6）
-  - 額縁・光る額縁・絵画は BE に運ばれる。額縁の不可視・固定・名前は引き継がれない（#637）
+  - 額縁・光る額縁・絵画は BE に運ばれる。額縁の不可視・固定と、額縁・絵画の名前・タグは引き継がれない（#637・#852）
   - 根拠は `poc/terrain-converter/` の `results.chunker.json` と `hanging-entities.servers.test.ts`
 - [x] `/scriptevent` とカスタムコマンドは、コマンドブロックから呼べるか。呼んだ処理は同tick内のどの時点で動くか
   - どちらも呼べる（`CommandPermissionLevel.GameDirectors`）。カスタムコマンドのハンドラはチェーンの途中で同期的に動く。`scriptevent` のハンドラと `system.run` で遅らせた処理は、チェーンの最後まで進んだ後、同じtick内で動く

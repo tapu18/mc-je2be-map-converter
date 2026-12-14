@@ -1,6 +1,8 @@
-import { deserializeStorage, nbt, type NbtCompound, type NbtTag } from "@je2be/core";
+import { deserializeStorage, nbt, parseSnbt, type NbtCompound, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import type { JavaWorld } from "./java-world.ts";
+import { collectWarnings } from "./convert-report.ts";
+import { selectScores } from "./convert.ts";
 import { collectPlacedEntities } from "./placed-entities.ts";
 
 const world = (entities: NbtCompound[]) => ({
@@ -86,4 +88,103 @@ it("装備に正規 ID と平坦化済み ID を使い、衝突する派生種�
   );
   expect(report.fields).toEqual(["debug_stick", "spectral_arrow", "tipped_arrow", "knowledge_book", "white_bed", "red_bed"].map(item =>
     expect.objectContaining({field: "equipment.Mainhand", reason: expect.stringContaining(id(item))})));
+});
+
+describe("Chunker に渡した額縁・絵画 (#852)", () => {
+  const entity = (snbt: string) => parseSnbt(snbt) as NbtCompound;
+  const collect = (entities: string[], dataVersion = 5023) => {
+    const placed = collectPlacedEntities(world(entities.map(entity)), false, dataVersion, []);
+    const warnings = collectWarnings({
+      scores: { objectives: 0, participants: 0, skipped: [] }, storage: { entries: 0, errors: [] }, entities: placed.report,
+      datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [] },
+    });
+    return { ...placed, codes: warnings.map(warning => warning.code), warnings };
+  };
+  const stick = (components: string) => `Item:{id:"minecraft:stick",count:1,components:{${components}}}`;
+
+  it("タグと絵画の名前を警告し、空のタグと引き継がれる値は警告しない", () => {
+    const { report, codes } = collect([
+      `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:["a","b"]}`,
+      `{id:"minecraft:glow_item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:["a"],Invisible:1b}`,
+      `{id:"minecraft:painting",Pos:[1.5d,2.5d,3.03125d],Tags:["a"],CustomName:"n",variant:"minecraft:kebab"}`,
+      `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:[],Fixed:0b,ItemRotation:3b,${stick(`"minecraft:damage":3`)}}`,
+      `{id:"minecraft:painting",Pos:[1.5d,2.5d,3.03125d],variant:"minecraft:kebab"}`,
+    ]);
+    expect(report).toMatchObject({ scheduled: 0, skipped: [], chunker: 5, frameItems: { containers: 1, items: 1, issues: [] } });
+    expect(report.fields.map(issue => [issue.type, issue.field])).toEqual([
+      ["minecraft:item_frame", "Tags"], ["minecraft:glow_item_frame", "Tags"], ["minecraft:glow_item_frame", "Invisible"],
+      ["minecraft:painting", "Tags"], ["minecraft:painting", "CustomName"],
+    ]);
+    expect(codes).toEqual(["ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_FRAME_FIELD", "ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_PAINTING_NAME"]);
+  });
+
+  it("額縁の中のアイテムで失われるデータを、額縁のブロックの座標で警告する", () => {
+    const { report, codes, warnings } = collect([
+      `{id:"minecraft:item_frame",Pos:[-1.5d,2.5d,-3.03125d],${stick(`"minecraft:custom_data":{a:1},"minecraft:custom_model_data":{floats:[1f]}`)}}`,
+      `{id:"minecraft:glow_item_frame",Pos:[1.5d,2.5d,3.03125d],${stick(`"minecraft:can_break":[{blocks:"minecraft:dirt"},{blocks:"minecraft:stone"}]`)}}`,
+      `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Item:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{pages:[{raw:{text:"a",click_event:{action:"run_command",command:"x"}}}]}}}}`,
+    ]);
+    expect(report.fields).toEqual([]);
+    expect(report.frameItems?.issues[0]).toEqual({ kind: "custom_data", dimension: "minecraft:overworld", pos: [-2, 2, -4], container: "minecraft:item_frame",
+      item: "minecraft:stick", fields: ["minecraft:custom_data", "minecraft:custom_model_data"] });
+    expect(codes).toEqual(["ITEM_CUSTOM_DATA_LOST", "ITEM_FRAME_LOST", "ITEM_BOOK_CLICK_LOST"]);
+    expect(warnings[0]).toMatchObject({ severity: "action", where: "minecraft:overworld (-2, 2, -4) の minecraft:item_frame" });
+    expect(collect([`{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Item:{id:"minecraft:stick",Count:1b,tag:{key:1b}}}`], 3700).codes).toEqual(["ITEM_CUSTOM_DATA_LOST"]);
+  });
+
+  it("額縁・絵画の UUID のスコアは、Chunker に渡したためと分かる理由で省く", () => {
+    const { entities, chunkerUuids } = collect([`{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],UUID:[I;1,2,3,4]}`]);
+    const participants = ["00000001-0000-0002-0000-000300000004", "00000001-0000-0002-0000-000300000005"];
+    const { skipped } = selectScores([{ objective: "o", criterion: "dummy", displayName: "o", scores: participants.map(participant => ({ participant, score: 1 })) } as never], entities, chunkerUuids);
+    const codes = collectWarnings({
+      scores: { objectives: 1, participants: 0, skipped }, storage: { entries: 0, errors: [] }, entities: { scheduled: 0, skipped: [], fields: [] },
+      datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [] },
+    }).map(warning => warning.code);
+    expect(codes).toEqual(["SCORE_ENTITY_CHUNKER", "SCORE_ENTITY_MISSING"]);
+  });
+});
+
+describe("見た目・中身に関わる保存値 (#856)", () => {
+  const collect = (entities: string[]) => {
+    const placed = collectPlacedEntities(world(entities.map(entity => parseSnbt(entity) as NbtCompound)), false, 5023, []);
+    const warnings = collectWarnings({
+      scores: { objectives: 0, participants: 0, skipped: [] }, storage: { entries: 0, errors: [] }, entities: placed.report,
+      datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [] },
+    });
+    return { report: placed.report, warnings };
+  };
+  const at = "Pos:[1.5d,2.5d,3.5d]";
+
+  it.each([
+    ["scale", `{id:"minecraft:cat",${at},attributes:[{id:"minecraft:max_health",base:10d},{id:"minecraft:scale",base:1.3d}]}`, ["scale"], "ENTITY_SCALE", "基礎値 1.3"],
+    ["generic. 付きの scale", `{id:"minecraft:parrot",${at},attributes:[{id:"minecraft:generic.scale",base:12d}]}`, ["scale"], "ENTITY_SCALE", "基礎値 12"],
+    ["旧形式（Name・Base）の scale", `{id:"minecraft:pig",${at},Attributes:[{Name:"minecraft:generic.scale",Base:0.5d}]}`, ["scale"], "ENTITY_SCALE", "基礎値 0.5"],
+    ["修飾子だけの scale", `{id:"minecraft:pig",${at},attributes:[{id:"minecraft:scale",base:1d,modifiers:[{id:"a:b",amount:1d,operation:"add_value"}]}]}`, ["scale"], "ENTITY_SCALE", "修飾子 1 件"],
+    ["LootTable", `{id:"minecraft:chest_minecart",${at},LootTable:"minecraft:chests/abandoned_mineshaft",LootTableSeed:5L}`, ["LootTable"], "ENTITY_LOOT_TABLE", "minecraft:chests/abandoned_mineshaft"],
+    ["クッション", `{id:"minecraft:cushion",${at},color:"brown",block_pos:[I;1,2,3]}`, ["color", "block_pos"], "ENTITY_CUSHION", "brown"],
+    ["ボートの木材", `{id:"minecraft:boat",${at},Type:"cherry"}`, ["Type"], "ENTITY_BOAT_TYPE", "cherry"],
+    ["チェスト付きボートの木材", `{id:"minecraft:chest_boat",${at},Type:"birch"}`, ["Type"], "ENTITY_BOAT_TYPE", "birch"],
+  ])("%s を注意として報告する", (_name, entity, fields, code, detail) => {
+    const { report, warnings } = collect([entity]);
+    expect(report).toMatchObject({ scheduled: 1, skipped: [] });
+    expect(report.fields.map(issue => issue.field)).toEqual(fields);
+    expect(warnings.map(warning => warning.code)).toEqual(fields.map(() => code));
+    expect(warnings[0]).toMatchObject({ severity: "caution", area: "entity", detail: expect.stringContaining(detail) });
+  });
+
+  it("既定値と、ボート以外の Type は警告しない", () => {
+    const { report, warnings } = collect([
+      `{id:"minecraft:armor_stand",${at},attributes:[{id:"minecraft:scale",base:1d}]}`,
+      `{id:"minecraft:armor_stand",${at},attributes:[{id:"minecraft:scale",base:1d,modifiers:[]}]}`,
+      `{id:"minecraft:armor_stand",${at},Attributes:[{Name:"minecraft:generic.scale",Base:1d,Modifiers:[]}]}`,
+      `{id:"minecraft:pig",${at},attributes:[{id:"minecraft:max_health",base:30d}]}`,
+      `{id:"minecraft:chest_minecart",${at},LootTable:""}`,
+      `{id:"minecraft:chest_minecart",${at},Items:[]}`,
+      `{id:"minecraft:boat",${at},Type:"oak"}`,
+      `{id:"minecraft:boat",${at}}`,
+      `{id:"minecraft:fox",${at},Type:"red"}`,
+    ]);
+    expect(report).toMatchObject({ scheduled: 9, skipped: [], fields: [] });
+    expect(warnings).toEqual([]);
+  });
 });

@@ -43,6 +43,7 @@ export type { Block, EntityRelation, EntityTransform, ExecutionContext, Executio
 export { loadDatapacks } from "./runtime/datapacks.ts";
 export type { Datapacks } from "./runtime/datapacks.ts";
 export type { InitPackData, ObjectiveData, ObjectiveEntry, PlacedEntity, SavedForceloadArea, ScoreDisplayData } from "./runtime/init-pack.ts";
+export { RESTORE_AREA_SIDE } from "./runtime/init-pack.ts";
 export type { CommandResult, ExecutionResult } from "./runtime/index.ts";
 export { copyNbt, equalNbt, mergeNbt, nbtOrigin, setNbtOrigin, removeNbtPath, setNbtPath } from "./runtime/nbt-mutation.ts";
 export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";

@@ -16,14 +16,22 @@ class FakeEntity {
   triggerEvent() {}
   remove() { fake.entities.splice(fake.entities.indexOf(this), 1); }
 }
-const fake = vi.hoisted(() => ({properties: new Map<string, unknown>(), entities: [] as FakeEntity[], queries: [] as unknown[]}));
+const fake = vi.hoisted(() => ({properties: new Map<string, unknown>(), entities: [] as FakeEntity[], queries: [] as unknown[],
+  max: 300, busy: 0, area: 0, loads: [] as number[], beforeLoad: undefined as ((chunks: number) => void) | undefined}));
 vi.mock("@minecraft/server", () => ({
   system: {waitTicks: async () => {}},
   TextPrimitive: class {},
+  TickingAreaError: class extends Error { reason = "OverChunkLimit"; },
+  TickingAreaErrorReason: {OverChunkLimit: "OverChunkLimit"},
   world: {
     getDynamicProperty: (key: string) => fake.properties.get(key),
     setDynamicProperty: (key: string, value: unknown) => fake.properties.set(key, value),
-    tickingAreaManager: {hasTickingArea: () => false},
+    tickingAreaManager: {
+      hasTickingArea: () => fake.area > 0,
+      removeTickingArea: () => { fake.area = 0; },
+      get maxChunkCount() { return fake.max; },
+      get chunkCount() { return fake.busy + fake.area; },
+    },
     getDimension: () => ({
       getEntities: (query?: Query) => {
         fake.queries.push(query);
@@ -38,13 +46,21 @@ vi.mock("@minecraft/server", () => ({
     }),
   },
 }));
-vi.mock("./ticking-area.ts", () => ({loadTickingArea: async () => {}}));
+vi.mock("./ticking-area.ts", () => ({loadTickingArea: async (_: string, {from, to}: {from: {x: number; z: number}; to: {x: number; z: number}}) => {
+  const chunks = ((to.x - from.x) / 16 + 1) * ((to.z - from.z) / 16 + 1);
+  fake.loads.push(chunks);
+  fake.beforeLoad?.(chunks);
+  if (fake.busy + fake.area + chunks > fake.max) throw new (TickingAreaError as unknown as new () => Error)();
+  fake.area = chunks;
+}}));
+import { TickingAreaError } from "@minecraft/server";
 import { nbt } from "@je2be/core/host";
 import { spawnInteraction } from "./interaction.ts";
 import { spawnMarker } from "./marker.ts";
 import { restoreEntities } from "./restore.ts";
 
-beforeEach(() => { fake.properties.clear(); fake.entities.length = 0; fake.queries.length = 0; });
+beforeEach(() => { fake.properties.clear(); fake.entities.length = 0; fake.queries.length = 0;
+  fake.busy = 0; fake.area = 0; fake.loads.length = 0; fake.beforeLoad = undefined; });
 
 const uuid = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
 const placed = (type: string, index: number): PlacedEntity => ({
@@ -76,5 +92,52 @@ describe.each([["je2be:marker", spawnMarker], ["je2be:interaction", spawnInterac
     await restoreEntities([placed(type, 1)]);
     expect(() => spawn("overworld", {x: 500, y: 64, z: 500}, nbt.compound({}), uuid(1))).toThrow("already exists");
     expect(fake.entities).toHaveLength(1);
+  });
+});
+
+describe("chunk limit (#853)", () => {
+  const grid = (): PlacedEntity[] => Array.from({length: 64}, (_, i) => ({
+    ...placed("je2be:marker", i), pos: {x: 16 * (i >> 3), y: 64, z: 16 * (i % 8)},
+  }));
+  const distant = (): PlacedEntity => ({...placed("je2be:marker", 64), pos: {x: 1024, y: 64, z: 1024}});
+  const tags = () => fake.entities.map(entity => [...entity.tags][0]);
+  const all = Array.from({length: 65}, (_, i) => `t${i}`);
+
+  it("splits a batch that does not fit into rectangles that do", async () => {
+    fake.busy = 256;
+    expect(await restoreEntities([...grid(), distant()])).toMatchObject({failures: 0, pending: 0, loaded: 3});
+    expect(fake.loads).toEqual([64, 40, 24, 1]);
+    expect(tags()).toEqual(all);
+    expect(fake.properties.get("je2be:entity_progress")).toBe(65);
+    expect(fake.properties.get("je2be:entity_retry:0")).toBeUndefined();
+  });
+
+  it("keeps halving when the reported room is not really available", async () => {
+    fake.beforeLoad = chunks => { if (chunks > 10) throw new (TickingAreaError as unknown as new () => Error)(); };
+    expect(await restoreEntities(grid())).toMatchObject({failures: 0, pending: 0, loaded: 8});
+    expect(fake.loads).toEqual([64, 32, 16, ...Array<number>(8).fill(8)]);
+  });
+
+  it("resumes a partly restored batch without repeating its finished rectangles", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    fake.busy = 256;
+    fake.beforeLoad = chunks => { if (chunks === 24) fake.busy = 300; };
+    expect(await restoreEntities([...grid(), distant()])).toMatchObject({pending: 2, loaded: 1});
+    expect(tags()).toEqual(all.slice(0, 40));
+    expect(fake.properties.get("je2be:entity_retry:0")).toBe(40);
+    fake.busy = 0;
+    fake.beforeLoad = undefined;
+    fake.loads.length = 0;
+    expect(await restoreEntities([...grid(), distant()])).toMatchObject({failures: 0, pending: 0, loaded: 2});
+    expect(fake.loads).toEqual([24, 1]);
+    expect(tags()).toEqual(all);
+  });
+
+  it("defers a batch that failed for another reason without splitting it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    fake.beforeLoad = chunks => { if (chunks === 64) throw Error("ticking area did not load"); };
+    expect(await restoreEntities([...grid(), distant()])).toMatchObject({pending: 1, loaded: 1});
+    expect(fake.loads).toEqual([64, 1]);
+    expect(tags()).toEqual(["t64"]);
   });
 });

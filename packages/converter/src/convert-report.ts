@@ -4,7 +4,7 @@
 import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
 import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
 import { SAVED_FORCELOAD_LIMITS } from "./saved-forceload.ts";
-import type { ConvertReport } from "./convert.ts";
+import type { ConvertReport, UnsupportedObjective } from "./convert.ts";
 import type { initialEntityKeys } from "@je2be/core";
 import type { PlacedItemIssue, PlacedItemIssueKind } from "./placed-items.ts";
 
@@ -203,6 +203,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_NO_BEDROCK_TYPE", pattern: /^BE に対応する種類がない /, message: "BE に対応する種類がなく、再配置しない" },
     { code: "ENTITY_SPECIAL_TYPE", pattern: /^種類専用の再配置が必要$/, message: "この種類は専用の再配置が必要で、まだ再配置しない" },
     { code: "ENTITY_CHUNKER_FRAME_FIELD", pattern: /^Chunker の額縁変換では/, message: "Chunker は額縁を BE のブロックへ変換し、この保存値は引き継がない" },
+    { code: "ENTITY_CHUNKER_TAGS", pattern: /^Chunker に渡した額縁・絵画のタグ/, message: "保存された額縁・絵画のタグは BE に移らず、tag= で選ぶコマンドの対象にならない" },
+    { code: "ENTITY_CHUNKER_PAINTING_NAME", pattern: /^Chunker に渡した絵画の名前/, message: "保存された絵画の名前（CustomName）は BE に移らない" },
     { code: "ENTITY_NO_POSITION", pattern: /^位置を読み取れない$/, message: "保存データから位置を読み取れない" },
     { code: "ENTITY_DUPLICATE_UUID", pattern: /^同じ UUID/, message: "同じ UUID のエンティティが複数保存されている", remedy: "Java 側で重複したエンティティを 1 体にする" },
     { code: "ENTITY_NAME", pattern: /^(旧版の名前|名前の|翻訳・スコア等の動的テキスト|テキストの|score の対象)/, message: "名前（CustomName）の一部を再現できない" },
@@ -211,11 +213,16 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_VILLAGER", pattern: /^(職業に対応する|取引レベル|.+ の服装を)/, message: "村人の職業・レベル・服装の一部を再現しない" },
     { code: "ENTITY_EQUIPMENT", pattern: /のスロットまたはデータ値は未対応$|アイテム ID がない$|の追加データを省略$|^equipment: expected a compound$/, message: "装備の一部（スロット、アイテム ID、データ値、追加データ）を再現しない" },
     ...initialStateRules,
+    { code: "ENTITY_SCALE", pattern: /^大きさ（scale 属性）の復元は未対応/, message: "保存された大きさ（scale 属性）を引き継がず、BE の標準の大きさで再配置する" },
+    { code: "ENTITY_LOOT_TABLE", pattern: /^中身のルートテーブルの復元は未対応/, message: "チェスト付きトロッコなどの中身のルートテーブル（LootTable）を引き継がず、開けたときに入るはずの中身は入らない" },
+    { code: "ENTITY_CUSHION", pattern: /^クッションの(?:色|設置座標)の復元は未対応/, message: "クッションの色（color）・設置座標（block_pos）を引き継がない" },
+    { code: "ENTITY_BOAT_TYPE", pattern: /^ボートの木材の復元は未対応/, message: "ボートの木材の種類（Type）を引き継がず、BE の既定のボートで再配置する" },
     { code: "ENTITY_FIELD_NOT_RESTORED", pattern: /^保存値の復元は未対応$/, message: "この保存値は再現しない" },
     { code: "ENTITY_FIELD", pattern: JAPANESE, message: "エンティティの属性の一部を再現しない" },
   ],
   score: [
     { code: "SCORE_DISPLAY", pattern: /表示名|表示スロット/, message: "保存されたスコア表示の一部を再現しない" },
+    { code: "SCORE_ENTITY_CHUNKER", pattern: /^Chunker に渡した額縁・絵画のスコア/, message: "保存された額縁・絵画が持つスコアは、地形変換器が変換した BE の額縁・絵画に結び付けられず、移さない" },
     { code: "SCORE_ENTITY_MISSING", pattern: /^UUID に対応する再配置対象がない$/, message: "スコアを持つエンティティを再配置しないため、このスコアは移さない" },
   ],
   forceload: [
@@ -334,6 +341,19 @@ const SCORE_TRIGGER_INPUT: FixedRule = {
   code: "SCORE_TRIGGER_INPUT", message: TRIGGER_GUIDE,
   remedy: "マップ内の案内（看板・本・tellraw など）が /trigger を示す場合は、配布ページなどで BE では /je2be:trigger と入力するよう案内する",
 };
+/** 保存済みの目的変数の、再現しない設定（#855）。コマンドで追加する目的変数は RUNTIME_COMMAND_FORMS の SCORE_CRITERION・SCORE_DISPLAY */
+const SCORE_OBJECTIVE_RULES: Record<UnsupportedObjective["kind"], FixedRule & { severity: WarningSeverity }> = {
+  criterion: {
+    code: "SCORE_CRITERION_UNSUPPORTED", severity: "action",
+    message: "scoreboard.dat に保存された目的変数の判定基準（health や統計など）に、ランタイムが対応していない。目的変数と保存された値は移すが dummy と同じ扱いになり、ゲーム中の出来事では値が変わらない",
+    remedy: "Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる",
+  },
+  render_type: {
+    code: "SCORE_RENDER_TYPE_UNSUPPORTED", severity: "caution",
+    message: "scoreboard.dat に保存された目的変数の描画の種類（ハート表示）は BE のスコアボードで再現できず、数値で表示する。スコアの値には影響しない",
+    remedy: "数値の表示で困る場合は、Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する",
+  },
+};
 const SCORE_TEAM_UNSUPPORTED: FixedRule = {
   code: "SCORE_TEAM_UNSUPPORTED",
   message: "scoreboard.dat に保存されたチームは BE ワールドに移していない。メンバーの所属と、味方への攻撃・色・名札・衝突・接頭辞などの設定は失われる",
@@ -356,12 +376,17 @@ const WORLD_GENERATED_STRUCTURES: FixedRule = {
   message: "ワールドに保存された構造物ファイルは BE ワールドに入れていない。ストラクチャーブロックや place template で読み込む仕掛けは、BE では構造物を置けない",
   remedy: "仕掛けで使う構造物は、Java 側であらかじめワールドに設置しておき、読み込みの代わりに clone で複製する。使っていないファイルなら対処は不要",
 };
-/** 置かれたアイテムの警告（#842）。何が失われるかは Chunker 1.21.0 と BDS の実測による */
+/** 置かれたアイテムの警告（容器・書見台 #842、額縁 #852）。何が失われるかは Chunker 1.21.0 と BDS の実測による */
 const ITEM_RULES: Record<PlacedItemIssueKind, FixedRule & { severity: WarningSeverity }> = {
   emptied: {
     code: "ITEM_CONTAINER_EMPTIED", severity: "action",
     message: "このアイテムの can_break・can_place_on の書き方を地形変換器が読めず、同じ容器の中身がすべて失われる（1.21.4 以前は 1 つの条件に複数のブロック、1.21.5 以降は複数の条件）",
     remedy: "Java 側で、1.21.4 以前なら条件を 1 ブロックずつに分け、1.21.5 以降なら条件を 1 つにまとめて blocks に並べる（1.21.5 以降は、容器の中身は残るが破壊・設置の許可は失われる）",
+  },
+  frame_lost: {
+    code: "ITEM_FRAME_LOST", severity: "action",
+    message: "額縁の中のアイテムの can_break・can_place_on の書き方を地形変換器が読めず、額縁ごと失われる（1.21.4 以前は 1 つの条件に複数のブロック、1.21.5 以降は複数の条件）",
+    remedy: "Java 側で、1.21.4 以前なら条件を 1 ブロックずつに分け、1.21.5 以降なら条件を 1 つにまとめて blocks に並べる。飾るだけのアイテムなら、この成分を外す",
   },
   custom_data: {
     code: "ITEM_CUSTOM_DATA_LOST", severity: "action",
@@ -408,6 +433,7 @@ export function reportCodes(): ReportCode[] {
   for (const [kind, rule] of Object.entries(HAZARD_RULES)) if (kind !== "command_block_write") add("chain", rule);
   add("chain", CHAIN_BLOCK_SKIPPED);
   for (const rule of [functionDirectoryRule("<ディレクトリ>"), omittedRule("<ディレクトリ>"), CMD_DISPLAY_MODEL, DP_VOLUME_TOUCH_RULE]) add("datapack", rule);
+  for (const { severity: _severity, ...rule } of Object.values(SCORE_OBJECTIVE_RULES)) add("score", rule);
   for (const rule of [SCORE_TRIGGER_INPUT, SCORE_TEAM_UNSUPPORTED]) add("score", rule);
   for (const [code, message] of Object.entries(GAME_RULE_SUMMARIES)) add("game_rule", { code, message });
   for (const { severity: _severity, ...rule } of Object.values(ITEM_RULES)) add("item", rule);
@@ -475,7 +501,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       add("sign", severity, site(sign.dimension, sign.pos), issue);
     }
   }
-  for (const issue of report.placedItems?.issues ?? []) {
+  for (const issue of [...report.placedItems?.issues ?? [], ...report.entities.frameItems?.issues ?? []]) {
     const { severity, ...rule } = ITEM_RULES[issue.kind];
     add("item", severity, itemWhere(issue), "", `${issue.item} の ${issue.fields.join("、")}`, rule);
   }
@@ -497,6 +523,10 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const e of report.entities.skipped) add("entity", "action", entity(e), e.reason, label(e));
   for (const e of report.entities.fields) add("entity", "caution", entity(e), e.reason, label(e, e.field));
   for (const s of report.scores.skipped) add("score", "caution", `スコア ${s.objective}`, s.reason, `参加者 ${s.participant}`);
+  for (const { objective, kind, value } of report.scores.unsupported ?? []) {
+    const { severity, ...rule } = SCORE_OBJECTIVE_RULES[kind];
+    add("score", severity, `スコア ${objective}`, "", `${kind === "criterion" ? "判定基準" : "描画の種類"} ${value}`, rule);
+  }
   for (const objective of report.scores.triggers ?? []) add("score", "caution", `スコア ${objective}`, "", `/trigger ${objective}`, SCORE_TRIGGER_INPUT);
   for (const team of report.scores.teams ?? []) {
     const what = [`メンバー ${team.members}`, ...Object.entries(team.options).map(([key, value]) => `${key}=${value}`)].join("、");
@@ -567,7 +597,9 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
   if (report.entities.scheduled) notChecked.push("エンティティの再配置の成否（失敗はワールドのコンテンツログに出る）");
   if (report.entities.chunker) {
     processed.push(`額縁・光る額縁・絵画の計 ${report.entities.chunker} 体を地形変換器 Chunker に渡した`);
-    notChecked.push("Chunker に渡した額縁の中身・絵画の絵柄など、個々の変換結果");
+    const frames = report.entities.frameItems;
+    if (frames) processed.push(`額縁 ${frames.containers} 個の中身のアイテムのデータを調べた（失われる・変わる・未確認の指摘 ${frames.issues.length} 件）`);
+    notChecked.push("Chunker に渡した額縁・絵画の位置・向き・絵柄など、個々の変換結果");
   }
   if (report.savedForceload?.scheduled) {
     processed.push(`保存済み forceload の ${report.savedForceload.scheduled} チャンクを ${report.savedForceload.areas} 領域として初期化パックに入れた`);

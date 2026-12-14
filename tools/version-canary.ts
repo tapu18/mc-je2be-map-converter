@@ -2,8 +2,8 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { selectBedrockBeta } from "./version-canary-select.ts";
-import { geyserSeriesMismatches } from "./version-series.ts";
+import { selectBedrockBeta, selectCarpet, type CarpetRelease, type FabricVersion } from "./version-canary-select.ts";
+import { carpetVersionMismatches, geyserSeriesMismatches } from "./version-series.ts";
 import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
 
 const out = "servers/version-canary";
@@ -48,6 +48,25 @@ const release = await json("https://api.github.com/repos/HiveGamesOSS/Chunker/re
 const asset = release.assets.find((x: any) => x.name === `chunker-cli-${release.tag_name}.jar`);
 if (!asset || !/^sha256:[a-f0-9]{64}$/.test(asset.digest)) throw new Error("Chunker CLI asset or SHA-256 missing");
 config.chunker = { ...config.chunker, version: release.tag_name, url: asset.browser_download_url, sha256: asset.digest.slice(7) };
+// Carpet は Java より遅れて対応する。候補の Java 版の配布がなければ固定版を残し、対応待ちとして記録する（#854）。
+const carpetReleases = await json("https://api.github.com/repos/gnembon/fabric-carpet/releases?per_page=100") as CarpetRelease[];
+const fabricMeta = (kind: string) => json(`https://meta.fabricmc.net/v2/versions/${kind}`) as Promise<FabricVersion[]>;
+const carpetSelection = selectCarpet(config.java.version, carpetReleases, {
+  game: await fabricMeta("game"), loader: await fabricMeta("loader"), installer: await fabricMeta("installer"),
+});
+if (carpetSelection.status === "available" && config.carpet.minecraftVersion !== config.java.version) {
+  const { launcher, mod } = carpetSelection;
+  // Fabric meta は起動 jar のハッシュを公開していないため、取得して計算する。
+  const sha256 = createHash("sha256").update(Buffer.from(await (await get(launcher.url)).arrayBuffer())).digest("hex");
+  config.carpet = { ...config.carpet, minecraftVersion: config.java.version, launcher: { ...launcher, sha256 }, mod };
+}
+const carpet = {
+  javaVersion: config.java.version,
+  ...carpetSelection,
+  latestRelease: carpetReleases[0]?.tag_name,
+  // 対応待ちの間は空にならず、npm run check も落ちる（tools/version-series.test.ts）。
+  versionMismatches: carpetVersionMismatches(config),
+};
 const pkgPath = "packages/bridge-pack/package.json";
 const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
 const npmVersions: Record<string, { previous: string; latestBeta: string; candidate: string }> = {};
@@ -90,7 +109,7 @@ const geyser = {
   // 候補版に対する系列のずれ。空でなければ npm run check も落ちる（tools/version-series.test.ts）。
   seriesMismatches: geyserSeriesMismatches(GEYSER_SOURCE, config),
 };
-writeFileSync(`${out}/versions.json`, JSON.stringify({ previous, candidate: config, npm: npmVersions, stableServer, geyser }, null, 2) + "\n");
+writeFileSync(`${out}/versions.json`, JSON.stringify({ previous, candidate: config, npm: npmVersions, stableServer, geyser, carpet }, null, 2) + "\n");
 writeFileSync("tools/servers.json", JSON.stringify(config, null, 2) + "\n");
 writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
 // manifest の API module version は npm の prerelease suffix を除いたもの。
@@ -108,4 +127,4 @@ for (const path of ["packages/bridge-pack/pack/manifest.json", ...pocManifests])
   dependency.version = moduleVersion;
   writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
 }
-console.log(JSON.stringify({ previous, candidate: config, npm: npmVersions, stableServer, geyser }, null, 2));
+console.log(JSON.stringify({ previous, candidate: config, npm: npmVersions, stableServer, geyser, carpet }, null, 2));

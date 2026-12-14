@@ -139,6 +139,8 @@
 
 `health`・`food`・`level` などプレイヤーの状態を映す基準と、ほかの統計は未対応。
 
+ワールドに保存済みの目的変数も同じ基準で調べる。未対応の基準は `dummy` として値だけを移し、警告 `SCORE_CRITERION_UNSUPPORTED` を出す。ハート表示などの `RenderType` は数値で表示し、警告 `SCORE_RENDER_TYPE_UNSUPPORTED` を出す。
+
 ## ゲームルール
 
 `gamerule` は、BE に相当するルールだけ受け付ける。
