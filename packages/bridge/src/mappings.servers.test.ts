@@ -29,7 +29,7 @@ describe("Geyser mapping tables", () => {
     expect(readFileSync(join(output, "LICENSE.geyser.txt"))).toEqual(readFileSync(join(source, "LICENSE")));
     expect(readFileSync(join(output, "NOTICE.txt"), "utf8")).toContain(tables.source.revision);
     expect(tables.source.javaVersion).toBe("26.3");
-    expect(tables.source.bedrockVersion).toBe("1.26.60");
+    expect(tables.source.bedrockVersion).toBe("1.26.70");
   });
 
   it("places and reads back dry stair directions/halves, slab types, log axes and renamed blocks", async () => {

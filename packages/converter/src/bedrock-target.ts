@@ -6,6 +6,6 @@ export const SCRIPT_API_VERSION = "2.11.0";
 /** 初期化パックが使う @minecraft/server-ui の安定版。runtime-host の依存と揃える。 */
 export const SCRIPT_UI_VERSION = "2.0.0";
 /** 生成するパックの min_engine_version。固定した BDS の系列（機能版）と揃える。 */
-export const MIN_ENGINE_VERSION = [1, 26, 60] as const;
-/** Chunker の出力形式の既定値（BE 1.26.60 形式。#6 で確かめたもの）。固定した BDS の系列と揃える。 */
+export const MIN_ENGINE_VERSION = [1, 26, 70] as const;
+/** Chunker の出力形式の既定値。固定した Chunker 1.21.0 は 1.26.60 形式までしか書けず、BDS 1.26.70 が読み込み時に更新する（#850）。 */
 export const DEFAULT_CHUNKER_FORMAT = "BEDROCK_R26_60";

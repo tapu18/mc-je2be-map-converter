@@ -6,7 +6,7 @@ import { conditionsIn, conditionVerdicts, triggerVerdicts } from "./compatibilit
 const root = fileURLToPath(new URL("../", import.meta.url));
 
 it("gives every condition and trigger the runtime evaluates a measured verdict with its gaps (#582)", () => {
-  const conditions = conditionVerdicts(root, "26.3"), triggers = triggerVerdicts(root, "26.3", "1.26.66.1");
+  const conditions = conditionVerdicts(root, "26.3"), triggers = triggerVerdicts(root, "26.3", "1.26.70.3");
   expect([...conditions.keys()]).toEqual(runtimeConditions.map(name => `minecraft:${name}`));
   expect([...triggers.keys()]).toEqual(["impossible", ...runtimeTriggers].map(name => `minecraft:${name}`));
   for (const verdict of [...conditions.values(), ...triggers.values()]) {

@@ -24,7 +24,7 @@ world.afterEvents.worldLoad.subscribe(() => {
 `);
     writeFileSync(join(pack, "manifest.json"), JSON.stringify({
       format_version: 2,
-      header: { name: "runtime bundle test", description: "core bundle probe", uuid: "e5693acb-1af8-49b3-8a8a-126525bca607", version: [0, 1, 0], min_engine_version: [1, 26, 60] },
+      header: { name: "runtime bundle test", description: "core bundle probe", uuid: "e5693acb-1af8-49b3-8a8a-126525bca607", version: [0, 1, 0], min_engine_version: [1, 26, 70] },
       modules: [{ type: "script", language: "javascript", uuid: "6f6b1259-bf61-4f01-93b2-27ff5b28ad98", version: [0, 1, 0], entry: "scripts/probe.js" }],
       dependencies: [{module_name: "@minecraft/server-ui", version: "2.0.0"}, { module_name: "@minecraft/server", version: SCRIPT_API_VERSION }],
     }));

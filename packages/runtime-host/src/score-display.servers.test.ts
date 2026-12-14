@@ -67,7 +67,7 @@ it("recreates objective labels preserving identities, offline values, slots and 
     writeFileSync(join(pack, "scripts/storage.js"), "export const storage=[];\n");
     writeFileSync(join(pack, "scripts/datapacks.js"), "export const datapacks={schemaVersion:1,packs:[]};\n");
     writeFileSync(join(pack, "manifest.json"), JSON.stringify({format_version: 2,
-      header: {name: "score display probe", description: "#386", uuid: "df940bfd-4075-4fcf-9e76-7d9fe90ef5aa", version: [0, 1, 0], min_engine_version: [1, 26, 60]},
+      header: {name: "score display probe", description: "#386", uuid: "df940bfd-4075-4fcf-9e76-7d9fe90ef5aa", version: [0, 1, 0], min_engine_version: [1, 26, 70]},
       modules: [{type: "script", language: "javascript", uuid: "091f8816-4440-43cf-9e37-96b3c2a1a919", version: [0, 1, 0], entry: "scripts/probe.js"}],
       dependencies: [{module_name: "@minecraft/server", version: SCRIPT_API_VERSION}, {module_name: "@minecraft/server-ui", version: "2.0.0"}, {module_name: "@minecraft/server-gametest", version: "1.0.0-beta"}],
     }));

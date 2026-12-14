@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
+import { DEFAULT_CHUNKER_FORMAT } from "@je2be/converter";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const servers = JSON.parse(readFileSync(join(here, "../../tools/servers.json"), "utf8")) as { chunker: { version: string } };
@@ -101,7 +102,7 @@ describe("chunker", () => {
     const output = join(work, "bedrock");
     cpSync(join(paths.javaServer, "je2be-test"), input, { recursive: true });
     const started = Date.now();
-    const log = execFileSync(paths.java, ["-jar", chunkerJar, "-i", input, "-f", "BEDROCK_R26_60", "-o", output], { encoding: "utf8", cwd: work, timeout: 300_000 });
+    const log = execFileSync(paths.java, ["-jar", chunkerJar, "-i", input, "-f", DEFAULT_CHUNKER_FORMAT, "-o", output], { encoding: "utf8", cwd: work, timeout: 300_000 });
     results.conversion = { ms: Date.now() - started, logTail: log.split("\n").filter((l) => l.trim()).slice(-5) };
 
     // 3. BDS で読み込む（スコアは運ばれない見込みなので、目的変数を作り直してからコマンドブロックの動作を見る）

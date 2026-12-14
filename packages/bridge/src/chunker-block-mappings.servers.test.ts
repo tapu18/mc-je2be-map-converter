@@ -10,6 +10,7 @@ it("uses Chunker's primary states for placement and exact block conditions", asy
   const mushroomB = `${mushroom}[down=false,east=false,north=true,south=true,up=true,west=false]`;
   const beets = "minecraft:beetroots[age=1]";
   const slab = "minecraft:oak_slab[type=top]";
+  const repeater = (locked: boolean) => `minecraft:repeater[delay=1,facing=north,locked=${locked},powered=false]`;
   const placement = [
     `setblock 3 -59 2 ${beets}`,
     `fill 4 -59 2 5 -59 2 ${beets}`,
@@ -29,6 +30,8 @@ it("uses Chunker's primary states for placement and exact block conditions", asy
       [condition("if", `${x} -59 10`, slab), 1],
       [condition("unless", `${x} -59 10`, slab), 0],
     ] as const),
+    // BE 1.26.70 added `locked`; Chunker's 1.26.60 output lacks it, so BDS has to fill it in (#850).
+    ...[12, 14].flatMap(x => [true, false].map(locked => [condition("if", `${x} -59 2`, repeater(locked)), Number(locked === (x === 12))] as const)),
   ];
   const unsupported = [
     [condition("if", "2 -59 6", mushroomA), "同じ BE 主層の状態"],
@@ -55,6 +58,12 @@ it("uses Chunker's primary states for placement and exact block conditions", asy
       `setblock 4 -59 6 ${mushroomB} strict`,
       "setblock 2 -59 10 minecraft:oak_slab[type=top,waterlogged=true] strict",
       "setblock 8 -59 10 minecraft:oak_slab[type=top,waterlogged=false] strict",
+      "fill 10 -60 2 14 -60 2 minecraft:stone",
+      // The powered repeater at x=11 locks the one at x=12.
+      "setblock 10 -59 2 minecraft:redstone_block",
+      "setblock 11 -59 2 minecraft:repeater[facing=west,powered=true]",
+      `setblock 12 -59 2 ${repeater(true)}`,
+      `setblock 14 -59 2 ${repeater(false)}`,
     ],
     actions: [{ commandBlocks }],
     observe: {},

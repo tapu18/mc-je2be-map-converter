@@ -50,6 +50,8 @@ it("compares the iron door half and open state of room 1 and reports a different
     `iron_door ["door_hinge_bit"=false,"minecraft:cardinal_direction"="south","open_bit"=${open},"upper_block_bit"=${upper}]`;
   const [lower, upper] = room.doorPositions as [Vec3, Vec3];
 
+  // 実際の区画と同じく床を置く。BDS 1.26.70 は床のないドアを置き換えると壊す（#850）
+  await place([lower[0], lower[1] - 1, lower[2]], "stone");
   // BE は下半分を置くと上半分も置く（上半分の setblock は変化なしで 0 件になる）。どちらの半分も観測で確かめる
   await place(lower, door(false, false));
   await bds.exec(`setblock ${upper.join(" ")} ${door(true, false)}`);
