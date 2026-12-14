@@ -1,0 +1,24 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc block nbt keys",
+    "description": "容器の鍵・ルートテーブルと飾り壺の中身のPoC（#1006）",
+    "uuid": "f7f1cace-89ec-4439-8916-30a6895dc1c9",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "9d08dd01-b143-4050-b014-46dcbf3cf7fd",
+      "version": [0, 1, 0],
+      "entry": "scripts/main.js"
+    },
+    { "type": "data", "uuid": "ef0be2f8-c275-4c04-991c-9b30817dc468", "version": [0, 1, 0] }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.11.0" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}
