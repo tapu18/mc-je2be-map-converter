@@ -85,6 +85,15 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     const entries = lstatSync(path).isDirectory() ? readDatapackDirectory(path) : readDatapackZip(path);
     let metadata: unknown;
     try { metadata = JSON.parse(entries.get("pack.mcmeta")?.toString("utf8") ?? ""); } catch { metadata = undefined; }
+    if (metadata && typeof metadata === "object" && "filter" in metadata) {
+      const filter = metadata.filter as { block?: unknown } | null;
+      if (Array.isArray(filter?.block) && filter.block.length > 0) {
+        diagnostics.push({
+          pack: name, path: "pack.mcmeta", reason: "pack filter unsupported",
+          error: `遮断ルール ${JSON.stringify(filter.block)}`,
+        });
+      }
+    }
     if (metadata && typeof metadata === "object" && "overlays" in metadata) {
       const overlays = metadata.overlays as { entries?: unknown } | undefined;
       const worldGrammar = selectCommandGrammar(grammars, context.dataVersion === undefined ? {} : { dataVersion: context.dataVersion });

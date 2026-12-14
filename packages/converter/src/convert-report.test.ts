@@ -581,6 +581,23 @@ describe("対処の区分と大量の警告の要約（#643）", () => {
   });
 });
 
+it("reports unsupported pack filters with the affected patterns in JSON and Markdown (#858)", () => {
+  const detail = '遮断ルール [{"namespace":"minecraft","path":"^(advancement|recipe)/.*"}]';
+  const report: ConvertReport = { ...empty, datapacks: { ...empty.datapacks, diagnostics: [
+    { pack: "example.zip", path: "pack.mcmeta", reason: "pack filter unsupported", error: detail },
+  ] } };
+  const warnings = collectWarnings(report);
+  expect(JSON.parse(JSON.stringify({ warnings })).warnings).toMatchObject([{
+    code: "DP_FILTER", severity: "action", area: "datapack", where: "example.zip pack.mcmeta", detail,
+    message: expect.stringContaining("filter.block"),
+    remedy: expect.stringContaining("対象パターンを確認"),
+  }]);
+  const markdown = renderMarkdownReport(report, warnings, ctx);
+  expect(markdown).toContain("| example.zip pack.mcmeta |");
+  expect(markdown).toContain("^(advancement\\|recipe)/.*");
+  expect(markdown).toContain("| DP_FILTER |");
+});
+
 it("reports custom dimension folders and function lines that use them in JSON and Markdown (#656)", () => {
   const report: ConvertReport = {...empty,
     customDimensions: [{dimension: "fixture:room", regionFiles: 2, entityFiles: 1}],

@@ -137,7 +137,10 @@ it("matches Java advancement commands, selectors and rewards in Node and across 
         completedTree: names.map(n => get("completed_tree", n)), stored: get("completed_tree", "#stored")});
     }
     const converted = collectDatapacks(java.worldDirectory);
-    expect(converted.report.diagnostics).toEqual([]);
+    expect(converted.report.diagnostics).toEqual([{
+      pack: "je2be-scenario", path: "pack.mcmeta", reason: "pack filter unsupported",
+      error: '遮断ルール [{"namespace":"minecraft","path":"advancement/.*"}]',
+    }]);
     packs = converted.packs;
   } finally { await java.stop(); }
 
