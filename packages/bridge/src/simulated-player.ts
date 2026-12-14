@@ -78,6 +78,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
     let result;
     if (request.op === "use") result = player.useItemInSlot(player.selectedSlotIndex);
     else if (request.op === "stop") result = player.stopUsingItem()?.typeId ?? null;
+    else if (request.op === "select") player.selectedSlotIndex = request.slot;
     else if (request.op === "interact") result = player.interactWithEntity(target());
     else if (request.op === "attack") result = player.attackEntity(target());
     // GameTest's interactWithBlock does not raise playerInteractWithBlock for a sign; using an item does (#589).
@@ -95,6 +96,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
 
 export type SimulatedInput =
   | { op: "use" | "stop"; name: string }
+  | { op: "select"; name: string; slot: number }
   | { op: "interact" | "attack"; name: string; tag: string }
   /**
    * Right-click a block with an item (`SimulatedPlayer.useItemOnBlock`). `faceLocation` is relative to the block's north-west bottom corner.

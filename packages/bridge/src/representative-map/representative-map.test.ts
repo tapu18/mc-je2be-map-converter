@@ -2,13 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { representativeMap } from "./click-ui.ts";
+import { representativeMap } from "./reward-room.ts";
 import { advancementSection } from "./advancements.ts";
 import { mapRules, summarizeConversionReport, summarizeTickCost, validateRepresentativeMap } from "./run.ts";
 
-const sectionIds = ["blocks", "progress", "circuits", "entities", "players", "advancements", "click-ui"];
+const sectionIds = ["blocks", "progress", "circuits", "entities", "players", "advancements", "click-ui", "data-room", "reward-room"];
 
-it("assembles all seven sections without overlapping bounds, buttons or IDs", () => {
+it("assembles all nine sections without overlapping bounds, buttons or IDs", () => {
   expect(representativeMap.sections.map((s) => s.id)).toEqual(sectionIds);
   const datapack = validateRepresentativeMap(representativeMap);
   // Each section's functions and advancements reach the merged pack unchanged.
@@ -16,7 +16,10 @@ it("assembles all seven sections without overlapping bounds, buttons or IDs", ()
   expect(Object.keys(datapack.functions).sort()).toEqual(functions.sort());
   const advancements = representativeMap.sections.flatMap((s) => Object.keys(s.datapack?.advancements ?? {}));
   expect(Object.keys(datapack.advancements ?? {}).sort()).toEqual(advancements.sort());
-  expect(representativeMap.players).toEqual(["ReprPlayer", "ReprAdvance", "ReprClick"]);
+  const tables = representativeMap.sections.flatMap(section => Object.keys(section.datapack?.lootTables ?? {}));
+  expect(Object.keys(datapack.lootTables ?? {}).sort()).toEqual(tables.sort());
+  expect(tables).toHaveLength(2);
+  expect(representativeMap.players).toEqual(["ReprPlayer", "ReprAdvance", "ReprClick", "ReprData", "ReprReward"]);
 });
 
 it("keeps hostile mobs and the clock still in every built map (#806)", () => {

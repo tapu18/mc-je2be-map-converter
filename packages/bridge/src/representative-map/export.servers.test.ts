@@ -1,4 +1,4 @@
-// #806: 実クライアントの通しプレイ（#421）用に、代表マップ全 7 区画の .mcworld を 1 コマンドで出す。
+// #806: 実クライアントの通しプレイ（#421）用に、代表マップ全 9 区画の .mcworld を 1 コマンドで出す。
 // 照合（full.servers.test.ts）と同じ初期ワールドを変換し、BDS が読み込んだ状態で敵対モブの湧き止めと時刻の固定が効いているかを見る。
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -9,7 +9,7 @@ import { readBedrockLevelDat } from "@je2be/core";
 import { INIT_LOG_MARK } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
 import { waitBedrockTicks } from "../poc-kit.ts";
-import { representativeMap } from "./click-ui.ts";
+import { representativeMap } from "./reward-room.ts";
 import { exportRepresentativeMap } from "./run.ts";
 
 test("exports the full representative map as an importable .mcworld with mob spawning and the clock stopped", async () => {

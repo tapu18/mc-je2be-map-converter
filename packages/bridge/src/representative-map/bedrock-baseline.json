@@ -257,5 +257,28 @@
       "exit"
     ],
     "unmatched": {}
+  },
+  "data-room": {
+    "matched": [
+      "initial",
+      "forged",
+      "wrong-slot",
+      "click-cleared",
+      "exit"
+    ],
+    "unmatched": {}
+  },
+  "reward-room": {
+    "matched": [
+      "initial",
+      "supplied",
+      "repeat-supply",
+      "ate",
+      "arrived",
+      "defeated",
+      "rule-disabled",
+      "exit"
+    ],
+    "unmatched": {}
   }
 }

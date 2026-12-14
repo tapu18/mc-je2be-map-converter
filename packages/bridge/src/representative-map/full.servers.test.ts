@@ -1,11 +1,13 @@
-// #420 の通し照合（#733）：全 7 区画を 1 ワールドに入れて変換し、BDS で順に進める。
+// #420 の通し照合（#733）：全 9 区画を 1 ワールドに入れて変換し、BDS で順に進める。
 // 区画どうしの段階スコアの引き継ぎ、tick 関数の合算、共有スコア・エンティティの干渉を区画単独の試験では見ないため、ここで見る。
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { extractWorld } from "@je2be/converter";
-import { representativeMap } from "./click-ui.ts";
+import { representativeMap } from "./reward-room.ts";
+import type { NormalizedState } from "../scenario/types.ts";
+import { assertRoomRecording } from "./room-recording.ts";
 import { assertBedrockBaseline } from "./bedrock-baseline.ts";
 import { runRepresentativeMap } from "./run.ts";
 
@@ -15,16 +17,16 @@ import { runRepresentativeMap } from "./run.ts";
  */
 const expectedCodes: Record<string, number> = {
   CHAIN_REPEAT_CHUNK_ORDER: 3,
-  CHAIN_RUNTIME_DEFERRED: 37,
-  CHAIN_RUNTIME_DEFERRED_NBT: 28,
-  CHAIN_RUNTIME_DEFERRED_SHARED: 34, // 区画6の空腹ボタン（#806）を含む
+  CHAIN_RUNTIME_DEFERRED: 38,
+  CHAIN_RUNTIME_DEFERRED_NBT: 30,
+  CHAIN_RUNTIME_DEFERRED_SHARED: 35, // 区画6の空腹ボタン（#806）と区画9のルール変更を含む
   CHAIN_RUNTIME_DEFERRED_SUCCESS: 12,
-  CMD_NOT_NATIVE: 135,
-  DP_ADVANCEMENT_TRIGGER_APPROXIMATED: 1,
+  CMD_NOT_NATIVE: 138,
+  DP_ADVANCEMENT_TRIGGER_APPROXIMATED: 2,
   DP_REWRITE_CHANGED: 21, // 区画4の関数の limit=1（7 行 × 3 部屋。#835）。部屋ごとのタグで選び、BDS の照合は全点一致
-  DP_SUMMON_NBT: 6,
-  ENTITY_DISPLAY_APPEARANCE: 3, // 区画の text_display（#640 で再配置するようになった）
-  ENTITY_FIELD: 5,
+  DP_SUMMON_NBT: 8,
+  ENTITY_DISPLAY_APPEARANCE: 4, // 区画4と8の text_display
+  ENTITY_FIELD: 6,
   SCORE_TRIGGER_INPUT: 2,
 };
 /**
@@ -33,7 +35,7 @@ const expectedCodes: Record<string, number> = {
  */
 const expectedHazards: Record<string, number> = { repeat_chunk_state: 3 };
 
-test("runs all seven sections in one converted world against the BDS baseline and the conversion report", async () => {
+test("runs all nine sections in one converted world against the BDS baseline and the conversion report", async () => {
   const temporary = mkdtempSync(join(tmpdir(), "je2be-representative-full-"));
   try {
     const result = await runRepresentativeMap(representativeMap, join(temporary, "full"));
@@ -52,6 +54,9 @@ test("runs all seven sections in one converted world against the BDS baseline an
       catch (error) { return [String(error)]; }
     });
     expect(errors).toEqual([]);
+    const recordings = JSON.parse(readFileSync(join(temporary, "full", "java.json"), "utf8")) as
+      { id: string; checkpoints: { id: string; state: NormalizedState }[] }[];
+    for (const recording of recordings.slice(-2)) assertRoomRecording(recording);
     expect(report.unclassified).toEqual([]);
     expect(report.codes).toEqual(expectedCodes);
     const hazards: Record<string, number> = {};

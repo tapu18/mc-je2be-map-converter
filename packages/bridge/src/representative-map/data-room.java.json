@@ -1,0 +1,263 @@
+[
+  {
+    "id": "data-room",
+    "checkpoints": [
+      {
+        "id": "initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 7
+            },
+            "repr_data": {
+              "container": 0,
+              "text": 0,
+              "owned": 0,
+              "issued": 0,
+              "pending": 0,
+              "held": 0,
+              "clicks": 0
+            }
+          },
+          "blocks": {
+            "21,-57,16": "minecraft:iron_block",
+            "29,-57,16": "minecraft:iron_block",
+            "28,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprData": {
+              "inventory": {},
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                15,
+                -57,
+                16
+              ],
+              "gameMode": "Survival",
+              "slots": []
+            }
+          }
+        }
+      },
+      {
+        "id": "forged",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 7
+            },
+            "repr_data": {
+              "container": 1,
+              "text": 1,
+              "owned": 0,
+              "issued": 0,
+              "pending": 0,
+              "held": 0,
+              "clicks": 0
+            }
+          },
+          "blocks": {
+            "21,-57,16": "minecraft:air",
+            "29,-57,16": "minecraft:iron_block",
+            "28,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprData": {
+              "inventory": {},
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                15,
+                -57,
+                16
+              ],
+              "gameMode": "Survival",
+              "slots": []
+            }
+          }
+        }
+      },
+      {
+        "id": "wrong-slot",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 7
+            },
+            "repr_data": {
+              "container": 1,
+              "text": 1,
+              "owned": 1,
+              "issued": 1,
+              "pending": 0,
+              "held": 0,
+              "clicks": 1
+            }
+          },
+          "blocks": {
+            "21,-57,16": "minecraft:air",
+            "29,-57,16": "minecraft:iron_block",
+            "28,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprData": {
+              "inventory": {
+                "minecraft:shears": 1,
+                "minecraft:wooden_sword": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                15,
+                -57,
+                16
+              ],
+              "gameMode": "Survival",
+              "slots": [
+                {
+                  "slot": 0,
+                  "id": "minecraft:shears",
+                  "count": 1,
+                  "name": "Relay shears",
+                  "lore": [
+                    "Keep this in your inventory"
+                  ]
+                },
+                {
+                  "slot": 1,
+                  "id": "minecraft:wooden_sword",
+                  "count": 1,
+                  "name": "Relay handle",
+                  "lore": [
+                    "Select this to open the passage"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "click-cleared",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 7
+            },
+            "repr_data": {
+              "container": 1,
+              "text": 1,
+              "owned": 1,
+              "issued": 1,
+              "pending": 0,
+              "held": 0,
+              "clicks": 1
+            }
+          },
+          "blocks": {
+            "21,-57,16": "minecraft:air",
+            "29,-57,16": "minecraft:iron_block",
+            "28,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprData": {
+              "inventory": {
+                "minecraft:shears": 1,
+                "minecraft:wooden_sword": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                15,
+                -57,
+                16
+              ],
+              "gameMode": "Survival",
+              "slots": [
+                {
+                  "slot": 0,
+                  "id": "minecraft:shears",
+                  "count": 1,
+                  "name": "Relay shears",
+                  "lore": [
+                    "Keep this in your inventory"
+                  ]
+                },
+                {
+                  "slot": 1,
+                  "id": "minecraft:wooden_sword",
+                  "count": 1,
+                  "name": "Relay handle",
+                  "lore": [
+                    "Select this to open the passage"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "exit",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 8
+            },
+            "repr_data": {
+              "container": 1,
+              "text": 1,
+              "owned": 1,
+              "issued": 1,
+              "pending": 0,
+              "held": 1,
+              "clicks": 1
+            }
+          },
+          "blocks": {
+            "21,-57,16": "minecraft:air",
+            "29,-57,16": "minecraft:air",
+            "28,-58,16": "minecraft:gold_block"
+          },
+          "players": {
+            "ReprData": {
+              "inventory": {
+                "minecraft:shears": 1,
+                "minecraft:wooden_sword": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                15,
+                -57,
+                16
+              ],
+              "gameMode": "Survival",
+              "slots": [
+                {
+                  "slot": 0,
+                  "id": "minecraft:shears",
+                  "count": 1,
+                  "name": "Relay shears",
+                  "lore": [
+                    "Keep this in your inventory"
+                  ]
+                },
+                {
+                  "slot": 1,
+                  "id": "minecraft:wooden_sword",
+                  "count": 1,
+                  "name": "Relay handle",
+                  "lore": [
+                    "Select this to open the passage"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]

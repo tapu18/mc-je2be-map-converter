@@ -1,0 +1,303 @@
+[
+  {
+    "id": "reward-room",
+    "checkpoints": [
+      {
+        "id": "initial",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 8
+            },
+            "repr_reward": {
+              "stored": 0,
+              "arrived": 0,
+              "rule": -1,
+              "defeated": 0,
+              "supplied": 0,
+              "ate": 0,
+              "inventory": 0
+            }
+          },
+          "blocks": {
+            "50,-57,16": "minecraft:iron_block",
+            "51,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprReward": {
+              "inventory": {},
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                31,
+                -57,
+                16
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "supplied",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 8
+            },
+            "repr_reward": {
+              "stored": 2,
+              "arrived": 0,
+              "rule": -1,
+              "defeated": 0,
+              "supplied": 1,
+              "ate": 0,
+              "inventory": 1
+            }
+          },
+          "blocks": {
+            "50,-57,16": "minecraft:iron_block",
+            "51,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprReward": {
+              "inventory": {
+                "minecraft:golden_apple": 1,
+                "minecraft:lapis_lazuli": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                31,
+                -57,
+                16
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "repeat-supply",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 8
+            },
+            "repr_reward": {
+              "stored": 2,
+              "arrived": 0,
+              "rule": -1,
+              "defeated": 0,
+              "supplied": 1,
+              "ate": 0,
+              "inventory": 1
+            }
+          },
+          "blocks": {
+            "50,-57,16": "minecraft:iron_block",
+            "51,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprReward": {
+              "inventory": {
+                "minecraft:golden_apple": 1,
+                "minecraft:lapis_lazuli": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                31,
+                -57,
+                16
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "ate",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 8
+            },
+            "repr_reward": {
+              "stored": 2,
+              "arrived": 0,
+              "rule": -1,
+              "defeated": 0,
+              "supplied": 1,
+              "ate": 1,
+              "inventory": 1
+            }
+          },
+          "blocks": {
+            "50,-57,16": "minecraft:iron_block",
+            "51,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprReward": {
+              "inventory": {
+                "minecraft:lapis_lazuli": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                31,
+                -57,
+                16
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "arrived",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 8
+            },
+            "repr_reward": {
+              "stored": 2,
+              "arrived": 1,
+              "rule": -1,
+              "defeated": 0,
+              "supplied": 1,
+              "ate": 1,
+              "inventory": 1
+            }
+          },
+          "blocks": {
+            "50,-57,16": "minecraft:iron_block",
+            "51,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprReward": {
+              "inventory": {
+                "minecraft:lapis_lazuli": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                31,
+                -57,
+                16
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "defeated",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 8
+            },
+            "repr_reward": {
+              "stored": 2,
+              "arrived": 1,
+              "rule": -1,
+              "defeated": 1,
+              "supplied": 1,
+              "ate": 1,
+              "inventory": 1
+            }
+          },
+          "blocks": {
+            "50,-57,16": "minecraft:iron_block",
+            "51,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprReward": {
+              "inventory": {
+                "minecraft:lapis_lazuli": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                31,
+                -57,
+                16
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "rule-disabled",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 8
+            },
+            "repr_reward": {
+              "stored": 2,
+              "arrived": 1,
+              "rule": 0,
+              "defeated": 1,
+              "supplied": 1,
+              "ate": 1,
+              "inventory": 1
+            }
+          },
+          "blocks": {
+            "50,-57,16": "minecraft:iron_block",
+            "51,-58,16": "minecraft:smooth_stone"
+          },
+          "players": {
+            "ReprReward": {
+              "inventory": {
+                "minecraft:lapis_lazuli": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                31,
+                -57,
+                16
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "exit",
+        "state": {
+          "scores": {
+            "repr_stage": {
+              "stage": 9
+            },
+            "repr_reward": {
+              "stored": 2,
+              "arrived": 1,
+              "rule": 1,
+              "defeated": 1,
+              "supplied": 1,
+              "ate": 1,
+              "inventory": 1
+            }
+          },
+          "blocks": {
+            "50,-57,16": "minecraft:air",
+            "51,-58,16": "minecraft:gold_block"
+          },
+          "players": {
+            "ReprReward": {
+              "inventory": {
+                "minecraft:lapis_lazuli": 1
+              },
+              "level": 0,
+              "points": 0,
+              "spawn": [
+                31,
+                -57,
+                16
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]
