@@ -122,7 +122,11 @@ it("collects enabled folder and zip functions and tags in saved order and report
     writeFileSync(join(folder, "data", "demo", "predicate", "a.json"), '{"condition":"minecraft:random_chance","chance":1}');
     writeFileSync(join(folder, "data", "demo", "predicate", "bad.json"), '{"condition":"minecraft:inverted","term":{"condition":"minecraft:weather_check","raining":true}}');
     const zip = new AdmZip();
-    zip.addFile("pack.mcmeta", Buffer.from(JSON.stringify({ pack: { pack_format: 42 }, overlays: { entries: [{ directory: "extra", formats: 42 }] } })));
+    zip.addFile("pack.mcmeta", Buffer.from(JSON.stringify({
+      pack: { pack_format: 42 },
+      overlays: { entries: [{ directory: "extra", formats: 42 }] },
+      filter: { block: [{ namespace: "minecraft", path: "recipe/.*" }] },
+    })));
     zip.addFile("data/demo/function/b.mcfunction", Buffer.from("invalid\n"));
     zip.addFile("extra/data/demo/function/b.mcfunction", Buffer.from("say\n"));
     zip.addFile("data/minecraft/tags/function/tick.json", Buffer.from('{"replace":true,"values":["demo:b"]}'));
@@ -133,6 +137,7 @@ it("collects enabled folder and zip functions and tags in saved order and report
     expect(result.report).toEqual({ functions: 2, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [
       {pack: "one", path: "data/demo/advancement/bad.json", reason: "invalid advancement definition"},
       {pack: "one", path: "data/demo/predicate/bad.json", reason: "predicate unsupported", error: "unsupported condition minecraft:weather_check"},
+      {pack: "two.zip", path: "pack.mcmeta", reason: "pack filter unsupported", error: '遮断ルール [{"namespace":"minecraft","path":"recipe/.*"}]'},
     ] });
     expect(result.packs.map(p => p.name)).toEqual(["one", "two.zip"]);
     // demo:a starts with a comment; demo:b has its command on the first line (#905).
@@ -154,7 +159,7 @@ it("collects enabled folder and zip functions and tags in saved order and report
     writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { pack_format: 999 } }));
     const unknown = collectDatapacks(world);
     expect(unknown.packs[0]).toMatchObject({ grammar: "test", functions: { "demo:a": [expect.any(String)] } });
-    expect(unknown.report.diagnostics.filter(d => d.path === "pack.mcmeta")).toEqual([]);
+    expect(unknown.report.diagnostics.filter(d => d.pack === "one" && d.path === "pack.mcmeta")).toEqual([]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
@@ -209,6 +214,21 @@ function packWorld(packs: [string, number, string, Record<string, string>][], da
   }
   return world;
 }
+
+it.each([
+  { name: "absent", filter: undefined, expected: undefined },
+  { name: "empty", filter: { block: [] }, expected: undefined },
+  { name: "nonempty", filter: { block: [{ namespace: "minecraft" }, { path: "advancement/.*" }] },
+    expected: '遮断ルール [{"namespace":"minecraft"},{"path":"advancement/.*"}]' },
+])("reports only nonempty pack filters from directory packs ($name)", ({ filter, expected }) => {
+  const world = packWorld([["one", 42, "function", {}]]);
+  try {
+    writeFileSync(join(world, "datapacks", "one", "pack.mcmeta"), JSON.stringify({ pack: { pack_format: 42 }, filter }));
+    expect(collectDatapacks(world).report.diagnostics).toEqual(expected === undefined ? [] : [
+      { pack: "one", path: "pack.mcmeta", reason: "pack filter unsupported", error: expected },
+    ]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
 
 it("reports function lines whose terminal command has no BE rewrite, per site, and keeps the function", () => {
   const world = packWorld([["one", 42, "function", { "a.mcfunction": "say\n  spectate\n", "b.mcfunction": "spectate\n" }]]);

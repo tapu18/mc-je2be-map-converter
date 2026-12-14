@@ -82,6 +82,7 @@
 | `DP_LOOT_OVERRIDE` | バニラのルートテーブルの置き換えは loot コマンドからだけ使う。BE のブロックの破壊・モブ・釣り・容器の中身は変わらない | Java 側で、中身を変えたい容器には、あらかじめアイテムを入れておく |
 | `DP_BUILTIN_PACK` | Java 組み込みのデータパック（実験的機能など）は同梱しない | 対処は未定（変換器の対応を待つ） |
 | `DP_OVERLAY` | pack.mcmeta のオーバーレイを選べず、オーバーレイの中身を使っていない | Java 側で overlays の directory と formats を確かめる |
+| `DP_FILTER` | pack.mcmeta の filter.block によるリソースの遮断を再現できない。進捗・クラフト・ドロップなどの動作が Java と異なる場合がある | 対象パターンを確認し、影響を受ける進行条件やクラフト・ドロップの制限を BE で確認し、必要に応じて調整する |
 | `DP_PACK_FORMAT` | pack.mcmeta の pack_format を読み取れず、パックの関数・タグ・進捗・predicate を読んでいない | Java 側で pack.mcmeta の pack_format（または min_format・max_format）を確かめる |
 | `DP_GRAMMAR_UNAVAILABLE` | パックの版に合うコマンド文法がなく、パックの関数・タグ・進捗・predicate を読んでいない | 対処は未定（変換器の対応を待つ） |
 | `DP_GRAMMAR_AMBIGUOUS` | pack_format だけでは文法の版が一つに決まらず、パックの関数・タグ・進捗・predicate を読んでいない | 対処は未定（変換器の対応を待つ） |
