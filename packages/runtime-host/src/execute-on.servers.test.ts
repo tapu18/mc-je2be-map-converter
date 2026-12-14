@@ -1,14 +1,32 @@
-import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { join } from "node:path";
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
 import { writeInitPack } from "@je2be/converter";
-import { buildMcstructure, CommandParser, toCommandIR } from "@je2be/core";
+import { buildMcstructure, CommandParser, predicateProblems, readPredicate, toCommandIR } from "@je2be/core";
 import { expect, it } from "vitest";
 import { jsonLines, waitForLog, writeStructure } from "../../bridge/src/poc-kit.ts";
 
+const entityPredicate = (predicate: unknown) => ({type: "minecraft:entity_properties", entity: "this", predicate});
+// The vehicle and passenger conditions of predicates read the same relationships (#914).
+const predicates = {
+  "probe:mounted": entityPredicate({"minecraft:vehicle": {}}),
+  "probe:mounted_boat": entityPredicate({"minecraft:vehicle": {"minecraft:nbt": '{Tags:["boat"]}'}}),
+  "probe:mounted_cow": entityPredicate({"minecraft:vehicle": {"minecraft:entity_type": "minecraft:cow"}}),
+  "probe:carries_second": entityPredicate({"minecraft:passenger": {"minecraft:nbt": '{Tags:["second"]}'}}),
+  "probe:carries_cow": entityPredicate({"minecraft:passenger": {"minecraft:entity_type": "minecraft:cow"}}),
+};
+const compiled = Object.entries(predicates).map(([id, raw]) => [id, readPredicate(raw)] as const);
+for (const [id, predicate] of compiled) if (predicateProblems(predicate).length) throw Error(`${id}: ${predicateProblems(predicate).join()}`);
 const relations = {
+  mounted: "as @e[tag=first] if predicate probe:mounted",
+  mountedBoat: "as @e[tag=first] if predicate probe:mounted_boat",
+  mountedCow: "as @e[tag=first] if predicate probe:mounted_cow",
+  notMounted: "as @e[tag=boat] if predicate probe:mounted",
+  carriesSecond: "as @e[tag=boat] if predicate probe:carries_second",
+  carriesCow: "as @e[tag=boat] if predicate probe:carries_cow",
+  carriesNone: "as @e[tag=first] if predicate probe:carries_second",
   passengers: "as @e[tag=boat] on passengers",
   first: "as @e[tag=boat] on passengers if entity @s[tag=first]",
   second: "as @e[tag=boat] on passengers if entity @s[tag=second]",
@@ -38,7 +56,11 @@ const parse = (line: string) => {
 };
 
 async function recordJava() {
-  const java = await JavaServer.start();
+  const work = mkdtempSync(join(tmpdir(), "je2be-execute-on-pack-")), pack = join(work, "relations");
+  mkdirSync(join(pack, "data", "probe", "predicate"), {recursive: true});
+  writeFileSync(join(pack, "pack.mcmeta"), JSON.stringify({pack: {description: "relations", min_format: 121, max_format: 121}}));
+  for (const [id, raw] of Object.entries(predicates)) writeFileSync(join(pack, "data", "probe", "predicate", id.slice("probe:".length) + ".json"), JSON.stringify(raw));
+  const java = await JavaServer.start({datapacks: [pack], initialEnabledPacks: ["vanilla", "file/relations"]}).finally(() => rmSync(work, {recursive: true, force: true}));
   try {
     await java.exec("tick freeze");
     for (const line of [
@@ -83,6 +105,7 @@ async function recordJava() {
 it("compares execute on relationships and fork context on Java and BDS", async () => {
   const javaScores = await recordJava();
   expect(Object.fromEntries(keys.map((key, i) => [key, javaScores[i]]))).toEqual({
+    mounted: 1, mountedBoat: 1, mountedCow: 0, notMounted: 0, carriesSecond: 1, carriesCow: 0, carriesNone: 0,
     passengers: 2, first: 1, second: 1, chain: 2, vehicle: 1, noController: 0,
     leasher: 1, origin: 1, owner: 1, target: 1, missing: 0, noExecutor: 0, position: 1, dimension: 1, emptyStore: 0,
   });
@@ -133,6 +156,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     const pet = spawn("wolf", "pet", 2.5, 3.5);
     if (!pet.getComponent("minecraft:tameable").tame(owner)) throw Error("tame failed");
     const runtime = new RuntimeSession();
+    for (const [name, predicate] of ${JSON.stringify(compiled)}) runtime.state.predicates.definitions.set(name, predicate);
     const run = command => runtime.execute(command).core;
     run(${JSON.stringify(parse("scoreboard objectives add probe dummy"))});
     const keys = ${JSON.stringify(keys)};

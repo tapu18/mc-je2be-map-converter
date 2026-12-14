@@ -88,8 +88,8 @@ it("rejects equipment, effects and entity_scores forms it cannot evaluate, namin
   // Item nbt exists up to 1.20.4, components from 1.20.5.
   expect(hand({nbt: "{a:1b}"})).toEqual(["equipment: unsupported item field nbt"]);
   expect(hand({nbt: "{a:1b}"}, "1.20.4")).toEqual([]);
-  expect(hand({nbt: "{display:{Name:'x'}}"}, "1.20.4")).toEqual(["equipment: unsupported legacy item NBT display"]);
-  expect(hand({nbt: "{CustomModelData:1,a:1b}"}, "1.20.4")).toEqual(["equipment: unsupported legacy item NBT CustomModelData"]);
+  expect(hand({nbt: "{display:{Name:'x'}}"}, "1.20.4")).toEqual(["equipment: unsupported legacy item NBT display; only a static Name is compared"]);
+  expect(hand({nbt: "{CustomModelData:1,a:1b}"}, "1.20.4")).toEqual(["equipment: unsupported legacy item NBT that mixes custom and vanilla keys"]);
   expect(hand({predicates: {custom_data: "{a:1b}"}}, "1.20.4")).toEqual(["equipment: unsupported item field predicates"]);
   expect(entity({effects: {"minecraft:glowing": {}}})).toEqual(["effects: no Bedrock effect for minecraft:glowing"]);
   expect(entity({effects: {"minecraft:speed": {ambient: true}}})).toEqual(["effects: unsupported effect field ambient"]);
@@ -112,4 +112,44 @@ it("reports unreadable equipment and effects as errors instead of a non-match (#
   expect(evaluate(counted, {readEntityEquipment: () => ({living: true, item: {id: "minecraft:stick"}})})).toBe("equipped item count unavailable");
   expect(evaluate(data, {readEntityEquipment: () => ({living: true, item: {id: "minecraft:stick", count: 1}})})).toBe("equipped item components unavailable");
   expect(evaluate({effects: {speed: {}}}, {})).toBe("entity effect unavailable: minecraft:speed");
+});
+
+it("rejects the forms of the conditions added in #914 that it cannot evaluate", () => {
+  const entity = (predicate: object, version?: string) => predicateProblems(readPredicate({condition: "minecraft:entity_properties", entity: "this", predicate}, undefined, version));
+  const at = (predicate: object, version?: string) => predicateProblems(readPredicate({condition: "minecraft:location_check", predicate}, undefined, version));
+  expect(entity({type_specific: {type: "minecraft:sheep"}})).toEqual(["type_specific: unsupported type minecraft:sheep"]);
+  expect(entity({type_specific: {type: "player", stats: []}})).toEqual(["type_specific: unsupported player field stats"]);
+  expect(entity({type_specific: {type: "player", looking_at: {team: "a"}}})).toEqual(["type_specific: looking_at: unsupported field team"]);
+  expect(entity({type_specific: {type: "player", gamemode: "spectator"}}, "1.21")).toEqual([]);
+  for (const range of ["container.54", "hotbar.9", "enderchest.0", "armor.body", "container.x"]) expect(entity({slots: {[range]: {}}})).toEqual([`slots: unsupported slot range ${range}`]);
+  expect(at({fluid: {fluids: "#probe:liquid"}})).toEqual(["unsupported fluid tag probe:liquid"]);
+  expect(at({fluid: {fluids: "minecraft:water", state: {}}})).toEqual(["unsupported fluid field state"]);
+  // Only the text of a text_display is compared, and the type must be fixed.
+  expect(entity({nbt: '{text:"a"}'})[0]).toContain("cannot read text");
+  expect(entity({type: "minecraft:text_display", nbt: '{text:"a",width:1f}'})[0]).toContain("cannot read text");
+  // Java compares the stored form of a name in nbt, unlike in components.
+  expect(entity({nbt: '{SelectedItem:{components:{"minecraft:custom_name":"a"}}}'})[0]).toContain("cannot read SelectedItem.components");
+  for (const stack of ["{count:1}", "{Count:1}", "{tag:{}}", "{tag:{Damage:1}}", "{tag:{display:{Lore:[]}}}"]) expect(entity({nbt: `{Item:${stack}}`}, "1.20.4"), stack).toHaveLength(1);
+  expect(predicateProblems(readPredicate({type: "minecraft:time_check", clock: "minecraft:the_end", value: 1}))).toEqual(["unsupported clock minecraft:the_end"]);
+  expect(predicateProblems(readPredicate({type: "minecraft:int_value_check", value: {type: "minecraft:uniform"}, test: 1}))).toEqual(["unsupported score limit provider minecraft:uniform"]);
+});
+
+it("reports reads the host cannot answer as errors, and scores read by value_check as shared state (#914)", () => {
+  const player = {id: "p", name: "P", type: "minecraft:player", tags: [], position: [0, 0, 0] as [number, number, number], dimension: context.dimension, eyeHeight: 1, rotation: [0, 0] as [number, number]};
+  const evaluate = (predicate: object, members: Partial<ExecutionHost> = {}) => {
+    const state = new PredicateState();
+    state.definitions.set("test:p", readPredicate({condition: "inverted", term: {condition: "entity_properties", entity: "this", predicate}}));
+    return state.evaluate("test:p", {...context, executor: "p"}, {entities: () => [player], readBlock: () => undefined, ...members});
+  };
+  expect(evaluate({slots: {"container.0": {}}})).toBe("host cannot read entity slots");
+  expect(evaluate({type_specific: {type: "player", looking_at: {}}})).toBe("looked at entity unavailable");
+  expect(evaluate({type_specific: {type: "player", gamemode: "survival"}})).toBe("player game mode unavailable");
+  expect(evaluate({type_specific: {type: "player", looking_at: {}}}, {lookedAtEntity: () => ({error: "gone"})})).toBe("gone");
+  expect(evaluate({type: "#minecraft:undead"})).toBe("entity type tag unavailable: minecraft:undead");
+  expect(evaluate({location: {fluid: {}}})).toBe("location fluid read unavailable");
+  const state = new PredicateState(), score = {type: "minecraft:score", target: {type: "minecraft:fixed", name: "#a"}, score: "o"};
+  state.definitions.set("test:v", readPredicate({type: "minecraft:int_value_check", value: score, test: {min: {...score, target: {type: "minecraft:context", target: "this"}}}}));
+  state.definitions.set("test:s", readPredicate({condition: "entity_properties", entity: "this", predicate: {vehicle: {slots: {}, nbt: "{Tags:[a]}"}}}));
+  expect(state.stateReads("test:v")).toEqual([{state: "score o", holder: "#a"}, {state: "score o"}]);
+  expect(state.stateReads("test:s")).toEqual([{state: "items"}, {state: "tag a"}]);
 });

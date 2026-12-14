@@ -1,5 +1,5 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
 
 const custom = "je2be:item_components";
 export function storedItemComponents(stack: ItemStack): NbtCompound {
@@ -12,11 +12,12 @@ export function storeItemComponents(stack: ItemStack, components: NbtCompound): 
   stack.setDynamicProperty(custom, components.value.size ? serializeStorage(components) : undefined);
 }
 
-const damageKey = "minecraft:damage";
+const damageKey = "minecraft:damage", glintKey = "minecraft:enchantment_glint_override";
 /** Components an item predicate compares (#582, #667). Java gives every damageable stack a damage component, also when undamaged. */
 export function predicateComponents(stack: ItemStack): NbtCompound {
   const components = storedItemComponents(stack), durability = stack.getComponent("minecraft:durability");
   if (durability) components.value.set(damageKey, nbt.int(durability.damage));
+  if (stack.nameTag !== undefined) components.value.set(nameTagComponent, nbt.string(stack.nameTag));
   return components;
 }
 const virtualComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data"]);
@@ -38,6 +39,7 @@ const keyPart = (key: string): NbtPathNode => ({kind: "key", key});
 const commandEquipment = new Set([
   "minecraft:armor_stand", "minecraft:zombie", "minecraft:skeleton", "minecraft:piglin", "minecraft:villager", "minecraft:villager_v2",
 ]);
+const containerEntities = new Set(["minecraft:chest_minecart", "minecraft:hopper_minecart", "minecraft:chest_boat"]);
 const mobInventory = new Set(["minecraft:villager", "minecraft:villager_v2", "minecraft:piglin"]);
 const key = (part: NbtPathNode | undefined) => part?.kind === "key" ? part.key : undefined;
 const integer = (tag: NbtTag | undefined) => tag?.type === "int" ? tag.value : undefined;
@@ -46,7 +48,7 @@ const success = (result: number) => ({success: true as const, result});
 const unsupported = (message: string): never => { throw Error("unsupported entity NBT: " + message); };
 
 function supportedComponent(name: string): boolean {
-  return name === damageKey || virtualComponents.has(name);
+  return name === damageKey || name === glintKey || name === nameTagComponent || virtualComponents.has(name);
 }
 
 function supportedModelData(tag: NbtCompound): boolean {
@@ -132,7 +134,14 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
       if (id === undefined) bedrockId(wanted.value);
       return [];
     }
-    const values = getNbtPath(stackNbt(stack, slot, id ?? ""), path);
+    const tag = stackNbt(stack, slot, id ?? "");
+    // Only the conditions of predicates name this internal component (#914).
+    if (stack.nameTag !== undefined && child(child(filter, "components"), nameTagComponent)) {
+      const components = child(tag, "components") as NbtCompound | undefined ?? nbt.compound({});
+      components.value.set(nameTagComponent, nbt.string(stack.nameTag));
+      tag.value.set("components", components);
+    }
+    const values = getNbtPath(tag, path);
     if (values.length && id === undefined && !["count", "Slot", "components"].includes(key(filter ? second : first) ?? "")) javaId(stack);
     return values;
   }
@@ -175,6 +184,25 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     return stack;
   }
 
+  const equippedItem = (stack: ItemStack): EquippedItem => ({id: toJava.get(stack.typeId) ?? null, count: stack.amount,
+    // A container range reads many stacks, and most differ by ID already.
+    get components() { return predicateComponents(stack); }});
+
+  /** One slot for `slots` predicates, by Java's slot number (#914). Java mobs keep their inventories outside these numbers. */
+  function slotItem(entity: Entity, slot: number | "cursor"): {exists: boolean; item?: EquippedItem} {
+    const player = entity.typeId === "minecraft:player";
+    if (slot === "cursor") {
+      if (!player) return {exists: false};
+      const stack = entity.getComponent("minecraft:cursor_inventory")?.item;
+      return {exists: true, ...(stack && {item: equippedItem(stack)})};
+    }
+    if (!player && !containerEntities.has(entity.typeId)) return {exists: false};
+    const inventory = container(entity, "Inventory");
+    if (slot >= inventory.size) return {exists: false};
+    const stack = inventory.getItem(slot);
+    return {exists: true, ...(stack && {item: equippedItem(stack)})};
+  }
+
   /** One slot for equipment predicates (#582). Candidates are the Java IDs the predicate names. */
   function equipped(entity: Entity, name: string, candidates: readonly string[]): {living: boolean; item?: EquippedItem} {
     const slot = equipmentSlot(name) ?? unsupported("this equipment slot is not available");
@@ -182,7 +210,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     if (equippable) {
       const stack = equippable.getEquipment(slot.script as EquipmentSlot);
       if (!stack) return {living: true};
-      return {living: true, item: {id: toJava.get(stack.typeId) ?? null, count: stack.amount, components: predicateComponents(stack)}};
+      return {living: true, item: equippedItem(stack)};
     }
     if (!commandEquipment.has(entity.typeId)) {
       // The pack's own types (marker…) stand for Java entities that are not living, but Bedrock still gives them health.
@@ -423,5 +451,5 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     return success(merge ? 1 : changed);
   }
 
-  return {read, write, equipped};
+  return {read, write, equipped, slotItem};
 }

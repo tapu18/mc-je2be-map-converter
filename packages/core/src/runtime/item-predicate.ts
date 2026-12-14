@@ -1,7 +1,8 @@
 import type { MappingLookup } from "../mappings/mappings.ts";
-import { VANILLA_ITEM_KEYS } from "../command/legacy-item-keys.ts";
 import { isEarlierJavaRelease } from "../command/java-release.ts";
 import { parseSnbt } from "../command/snbt.ts";
+import { legacyItemTag, nameTagComponent } from "../features/entity_nbt/source-stacks.ts";
+import { bedrockItemName } from "../features/item/name.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
 import { equalNbt } from "./nbt-mutation.ts";
 import { matchesNbt } from "./nbt-path.ts";
@@ -18,7 +19,7 @@ export interface EquippedItem {
   /** Java item ID. Null: the stack has no unambiguous Java ID, so it is none of the mapped IDs. */
   id?: string | null;
   count?: number;
-  /** Java-format data components, including minecraft:damage (0 when undamaged) on damageable items. */
+  /** Java-format data components, including minecraft:damage (0 when undamaged) on damageable items, and the shown name (`nameTagComponent`). */
   components?: NbtCompound;
 }
 
@@ -33,6 +34,8 @@ export interface ItemTest {
   data?: unknown;
   /** Literal text of item_name. */
   name?: string;
+  /** custom_name, as the name the Bedrock stack shows. */
+  nameTag?: string;
   /** enchantment_glint_override. */
   glint?: boolean;
   /** A custom_model_data component with any value. */
@@ -43,7 +46,7 @@ export interface ItemTest {
 }
 
 const customData = "minecraft:custom_data", customModelData = "minecraft:custom_model_data", damage = "minecraft:damage";
-const itemName = "minecraft:item_name", glint = "minecraft:enchantment_glint_override";
+const customName = "minecraft:custom_name", itemName = "minecraft:item_name", glint = "minecraft:enchantment_glint_override";
 /** Items whose Java default components override the glint. */
 export const glintsByDefault = new Set(["enchanted_book", "enchanted_golden_apple", "end_crystal", "experience_bottle", "nether_star", "written_book", "debug_stick"].map(id => "minecraft:" + id));
 const namespaced = (id: string) => id.includes(":") ? id : `minecraft:${id}`;
@@ -100,22 +103,28 @@ function matchesName(tag: NbtTag | undefined, name: string): boolean {
  * Item `nbt` up to Java 1.20.4: the runtime stores such stacks as converted components, so a subset of the old tag is a
  * custom_data subset, and CustomModelData is the only float of custom_model_data (the same split as normalize-1-20-5.ts).
  */
-function legacyItemNbt(v: unknown): Pick<ItemTest, "model" | "dataSubset"> {
+function legacyItemNbt(v: unknown): Pick<ItemTest, "model" | "nameTag" | "dataSubset"> {
   if (typeof v !== "string") throw Error("expected item SNBT");
-  const names = [...dataNbt(v).value.keys()], model = dataNbt(v).value.get("CustomModelData");
-  if (model && names.length === 1) {
-    if (model.type !== "int" || Math.fround(model.value) !== model.value) throw Error("unsupported legacy item NBT CustomModelData value");
-    return {model: {floats: [model.value]}};
-  }
-  const vanilla = names.find(name => VANILLA_ITEM_KEYS.has(name));
-  if (vanilla || !names.length) throw Error(`unsupported legacy item NBT ${vanilla ?? "{}"}`);
-  return {dataSubset: v};
+  const tag = dataNbt(v), {model, name, data} = legacyItemTag(tag);
+  // The subset is saved as written, so it cannot leave out the other keys.
+  if (data && data.value.size !== tag.value.size) throw Error("unsupported legacy item NBT that mixes custom and vanilla keys");
+  return {...(model !== undefined && {model: {floats: [model]}}), ...(name !== undefined && {nameTag: name}), ...(data && {dataSubset: v})};
+}
+
+/** The Bedrock name of a `custom_name`: JSON in a string before Java 1.21.5, the text itself since. */
+function customNameTag(v: unknown, sourceVersion: string): string {
+  const legacy = isEarlierJavaRelease(sourceVersion, "1.21.5");
+  if (legacy && typeof v !== "string") throw Error("expected custom_name JSON string");
+  const name = bedrockItemName(nbt.string(legacy ? v as string : JSON.stringify(v)), true);
+  if (name === undefined) throw Error("unsupported custom_name; only static text is compared");
+  return name;
 }
 
 /** Items before Java 1.20.5 have `nbt` instead of components. */
 export function readItemTest(raw: unknown, mappings?: MappingLookup, sourceVersion = "26.3"): ItemTest {
   const legacy = isEarlierJavaRelease(sourceVersion, "1.20.5");
-  const o = object(raw); keys(o, ["items", "count", ...(legacy ? ["nbt"] : ["components", "predicates"])], "item field");
+  const o = object(raw); keys(o, ["items", "count", ...(legacy ? ["nbt"] : ["components", "predicates", "custom_data"])], "item field");
+  // `custom_data` beside `components` is not a field, and Java ignores it (measured on 1.20.6 and 1.21.11, #914).
   const test: ItemTest = {};
   if (o.nbt !== undefined) Object.assign(test, legacyItemNbt(o.nbt));
   if (o.items !== undefined) {
@@ -126,6 +135,7 @@ export function readItemTest(raw: unknown, mappings?: MappingLookup, sourceVersi
   if (o.components !== undefined) component(o.components, (name, value) => {
     if (name === customModelData) test.model = modelData(value);
     else if (name === customData) { dataNbt(value); test.data = value; }
+    else if (name === customName) test.nameTag = customNameTag(value, sourceVersion);
     else if (name === itemName) {
       // Before 1.21.5 the text is JSON inside a string.
       if (isEarlierJavaRelease(sourceVersion, "1.21.5")) throw Error("unsupported item_name JSON string");
@@ -150,6 +160,26 @@ export function readEquipmentTest(raw: unknown, mappings?: MappingLookup, source
   const o = object(raw); keys(o, [...equipmentSlots], "slot");
   if (!Object.keys(o).length) throw Error("unsupported empty condition");
   return Object.fromEntries(Object.entries(o).map(([slot, item]) => [slot, readItemTest(item, mappings, sourceVersion)]));
+}
+
+/** Slot ranges of `slots`: an equipment slot, the number of a container slot, or the player's cursor. */
+export type SlotName = EquipmentSlotName | number | "cursor";
+export type SlotsTest = {slots: SlotName[] | "container"; test: ItemTest}[];
+const armor: EquipmentSlotName[] = ["head", "chest", "legs", "feet"];
+const namedSlots: Record<string, SlotName[] | "container"> = {
+  "container.*": "container", "hotbar.*": Array.from({length: 9}, (_, i) => i), "inventory.*": Array.from({length: 27}, (_, i) => 9 + i),
+  weapon: ["mainhand"], "weapon.mainhand": ["mainhand"], "weapon.offhand": ["offhand"], "weapon.*": ["mainhand", "offhand"],
+  "armor.*": armor, ...Object.fromEntries(armor.map(name => ["armor." + name, [name]])), "player.cursor": ["cursor"],
+};
+const numberedSlots: Record<string, [first: number, size: number]> = {container: [0, 54], hotbar: [0, 9], inventory: [9, 27]};
+function slotRange(name: string): SlotName[] | "container" {
+  if (Object.hasOwn(namedSlots, name)) return namedSlots[name]!;
+  const [, kind, digits] = /^(container|hotbar|inventory)\.(\d+)$/.exec(name) ?? [], [first, size] = numberedSlots[kind ?? ""] ?? [0, 0];
+  if (!(Number(digits) < size)) throw Error(`unsupported slot range ${name}`);
+  return [first + Number(digits)];
+}
+export function readSlotsTest(raw: unknown, mappings?: MappingLookup, sourceVersion?: string): SlotsTest {
+  return Object.entries(object(raw)).map(([name, item]) => ({slots: slotRange(name), test: readItemTest(item, mappings, sourceVersion)}));
 }
 
 function matchesModel(tag: NbtTag | undefined, model: ModelData): boolean {
@@ -184,6 +214,10 @@ export function matchesItem(test: ItemTest, item: EquippedItem | undefined): boo
   const components = item.components;
   if (!components) return "equipped item components unavailable";
   if (test.hasModel && !components.value.has(customModelData)) return false;
+  if (test.nameTag !== undefined) {
+    const tag = components.value.get(nameTagComponent);
+    if (tag?.type !== "string" || tag.value !== test.nameTag) return false;
+  }
   if (test.name !== undefined && !matchesName(components.value.get(itemName), test.name)) return false;
   if (test.glint !== undefined) {
     const value = components.value.get(glint);

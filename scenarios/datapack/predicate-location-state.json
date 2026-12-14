@@ -1,0 +1,386 @@
+{
+  "description": "predicate の location の fluid・整数でない offset・value_check・time_check を Java 正解データと照合する (#914)",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add s dummy",
+    "fill 8 -60 8 22 -58 20 stone",
+    "fill 10 -59 10 14 -59 10 air",
+    "setblock 10 -59 14 air",
+    "setblock 18 -59 14 air",
+    "setblock 16 -59 10 air",
+    "setblock 10 -59 10 water",
+    "setblock 11 -59 10 water[level=1]",
+    "setblock 12 -59 10 water[level=2]",
+    "setblock 13 -59 10 water[level=3]",
+    "setblock 10 -59 14 lava",
+    "setblock 18 -59 14 oak_slab[type=bottom,waterlogged=true]",
+    "setblock 24 -55 10 gold_block",
+    "setblock 26 -58 10 gold_block"
+  ],
+  "datapack": {
+    "predicates": {
+      "probe:fluid_water": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "fluid": {
+            "fluids": "minecraft:water"
+          }
+        }
+      },
+      "probe:fluid_flowing": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "fluid": {
+            "fluids": "minecraft:flowing_water"
+          }
+        }
+      },
+      "probe:fluid_tag": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "fluid": {
+            "fluids": "#minecraft:water"
+          }
+        }
+      },
+      "probe:fluid_lava": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "fluid": {
+            "fluids": [
+              "minecraft:lava"
+            ]
+          }
+        }
+      },
+      "probe:fluid_lava_tag": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "fluid": {
+            "fluids": "#minecraft:lava"
+          }
+        }
+      },
+      "probe:fluid_empty": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "fluid": {
+            "fluids": "minecraft:empty"
+          }
+        }
+      },
+      "probe:fluid_list": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "fluid": {
+            "fluids": [
+              "minecraft:water",
+              "minecraft:lava"
+            ]
+          }
+        }
+      },
+      "probe:fluid_any": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "fluid": {}
+        }
+      },
+      "probe:offset_p06": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:gold_block"
+          }
+        },
+        "offsetY": 0.6
+      },
+      "probe:offset_p10": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:gold_block"
+          }
+        },
+        "offsetY": 1
+      },
+      "probe:offset_p15": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:gold_block"
+          }
+        },
+        "offsetY": 1.5
+      },
+      "probe:offset_p19": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:gold_block"
+          }
+        },
+        "offsetY": 1.99
+      },
+      "probe:offset_m05": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:gold_block"
+          }
+        },
+        "offsetY": -0.5
+      },
+      "probe:offset_m10": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:gold_block"
+          }
+        },
+        "offsetY": -1
+      },
+      "probe:offset_m15": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:gold_block"
+          }
+        },
+        "offsetY": -1.5
+      },
+      "probe:value_min": {
+        "type": "minecraft:int_value_check",
+        "value": {
+          "type": "minecraft:score",
+          "target": {
+            "type": "minecraft:fixed",
+            "name": "#v"
+          },
+          "score": "s"
+        },
+        "test": {
+          "min": 5
+        }
+      },
+      "probe:value_over": {
+        "type": "minecraft:int_value_check",
+        "value": {
+          "type": "minecraft:score",
+          "target": {
+            "type": "minecraft:fixed",
+            "name": "#v"
+          },
+          "score": "s"
+        },
+        "test": {
+          "min": 6
+        }
+      },
+      "probe:value_exact": {
+        "type": "minecraft:int_value_check",
+        "value": {
+          "type": "minecraft:score",
+          "target": {
+            "type": "minecraft:fixed",
+            "name": "#v"
+          },
+          "score": "s"
+        },
+        "test": 5
+      },
+      "probe:value_unset": {
+        "type": "minecraft:int_value_check",
+        "value": {
+          "type": "minecraft:score",
+          "target": {
+            "type": "minecraft:fixed",
+            "name": "#none"
+          },
+          "score": "s"
+        },
+        "test": {
+          "max": 0
+        }
+      },
+      "probe:value_limit": {
+        "type": "minecraft:int_value_check",
+        "value": 5,
+        "test": {
+          "min": {
+            "type": "minecraft:score",
+            "target": {
+              "type": "minecraft:fixed",
+              "name": "#v"
+            },
+            "score": "s"
+          },
+          "max": {
+            "type": "minecraft:score",
+            "target": {
+              "type": "minecraft:fixed",
+              "name": "#v"
+            },
+            "score": "s"
+          }
+        }
+      },
+      "probe:time_night": {
+        "type": "minecraft:time_check",
+        "clock": "minecraft:overworld",
+        "value": {
+          "min": 13000,
+          "max": 23000
+        },
+        "period": 24000
+      },
+      "probe:time_day": {
+        "type": "minecraft:time_check",
+        "clock": "minecraft:overworld",
+        "value": {
+          "min": 0,
+          "max": 12000
+        },
+        "period": 24000
+      },
+      "probe:time_no_period": {
+        "type": "minecraft:time_check",
+        "clock": "minecraft:overworld",
+        "value": {
+          "min": 0,
+          "max": 23999
+        }
+      },
+      "probe:time_late": {
+        "type": "minecraft:time_check",
+        "clock": "minecraft:overworld",
+        "value": {
+          "min": 24000
+        }
+      }
+    },
+    "functions": {
+      "probe:run": [
+        "execute positioned 10.5 -58.5 10.5 store success score source_fluid_water r if predicate probe:fluid_water",
+        "execute positioned 10.5 -58.5 10.5 store success score source_fluid_flowing r if predicate probe:fluid_flowing",
+        "execute positioned 10.5 -58.5 10.5 store success score source_fluid_tag r if predicate probe:fluid_tag",
+        "execute positioned 10.5 -58.5 10.5 store success score source_fluid_lava r if predicate probe:fluid_lava",
+        "execute positioned 10.5 -58.5 10.5 store success score source_fluid_lava_tag r if predicate probe:fluid_lava_tag",
+        "execute positioned 10.5 -58.5 10.5 store success score source_fluid_empty r if predicate probe:fluid_empty",
+        "execute positioned 10.5 -58.5 10.5 store success score source_fluid_list r if predicate probe:fluid_list",
+        "execute positioned 10.5 -58.5 10.5 store success score source_fluid_any r if predicate probe:fluid_any",
+        "execute positioned 13.5 -58.5 10.5 store success score flow_fluid_water r if predicate probe:fluid_water",
+        "execute positioned 13.5 -58.5 10.5 store success score flow_fluid_flowing r if predicate probe:fluid_flowing",
+        "execute positioned 13.5 -58.5 10.5 store success score flow_fluid_tag r if predicate probe:fluid_tag",
+        "execute positioned 13.5 -58.5 10.5 store success score flow_fluid_lava r if predicate probe:fluid_lava",
+        "execute positioned 13.5 -58.5 10.5 store success score flow_fluid_lava_tag r if predicate probe:fluid_lava_tag",
+        "execute positioned 13.5 -58.5 10.5 store success score flow_fluid_empty r if predicate probe:fluid_empty",
+        "execute positioned 13.5 -58.5 10.5 store success score flow_fluid_list r if predicate probe:fluid_list",
+        "execute positioned 13.5 -58.5 10.5 store success score flow_fluid_any r if predicate probe:fluid_any",
+        "execute positioned 10.5 -58.5 14.5 store success score lava_fluid_water r if predicate probe:fluid_water",
+        "execute positioned 10.5 -58.5 14.5 store success score lava_fluid_flowing r if predicate probe:fluid_flowing",
+        "execute positioned 10.5 -58.5 14.5 store success score lava_fluid_tag r if predicate probe:fluid_tag",
+        "execute positioned 10.5 -58.5 14.5 store success score lava_fluid_lava r if predicate probe:fluid_lava",
+        "execute positioned 10.5 -58.5 14.5 store success score lava_fluid_lava_tag r if predicate probe:fluid_lava_tag",
+        "execute positioned 10.5 -58.5 14.5 store success score lava_fluid_empty r if predicate probe:fluid_empty",
+        "execute positioned 10.5 -58.5 14.5 store success score lava_fluid_list r if predicate probe:fluid_list",
+        "execute positioned 10.5 -58.5 14.5 store success score lava_fluid_any r if predicate probe:fluid_any",
+        "execute positioned 16.5 -58.5 10.5 store success score air_fluid_water r if predicate probe:fluid_water",
+        "execute positioned 16.5 -58.5 10.5 store success score air_fluid_flowing r if predicate probe:fluid_flowing",
+        "execute positioned 16.5 -58.5 10.5 store success score air_fluid_tag r if predicate probe:fluid_tag",
+        "execute positioned 16.5 -58.5 10.5 store success score air_fluid_lava r if predicate probe:fluid_lava",
+        "execute positioned 16.5 -58.5 10.5 store success score air_fluid_lava_tag r if predicate probe:fluid_lava_tag",
+        "execute positioned 16.5 -58.5 10.5 store success score air_fluid_empty r if predicate probe:fluid_empty",
+        "execute positioned 16.5 -58.5 10.5 store success score air_fluid_list r if predicate probe:fluid_list",
+        "execute positioned 16.5 -58.5 10.5 store success score air_fluid_any r if predicate probe:fluid_any",
+        "execute positioned 10.5 -59.5 10.5 store success score stone_fluid_water r if predicate probe:fluid_water",
+        "execute positioned 10.5 -59.5 10.5 store success score stone_fluid_flowing r if predicate probe:fluid_flowing",
+        "execute positioned 10.5 -59.5 10.5 store success score stone_fluid_tag r if predicate probe:fluid_tag",
+        "execute positioned 10.5 -59.5 10.5 store success score stone_fluid_lava r if predicate probe:fluid_lava",
+        "execute positioned 10.5 -59.5 10.5 store success score stone_fluid_lava_tag r if predicate probe:fluid_lava_tag",
+        "execute positioned 10.5 -59.5 10.5 store success score stone_fluid_empty r if predicate probe:fluid_empty",
+        "execute positioned 10.5 -59.5 10.5 store success score stone_fluid_list r if predicate probe:fluid_list",
+        "execute positioned 10.5 -59.5 10.5 store success score stone_fluid_any r if predicate probe:fluid_any",
+        "execute positioned 18.5 -58.5 14.5 store success score slab_fluid_water r if predicate probe:fluid_water",
+        "execute positioned 18.5 -58.5 14.5 store success score slab_fluid_flowing r if predicate probe:fluid_flowing",
+        "execute positioned 18.5 -58.5 14.5 store success score slab_fluid_tag r if predicate probe:fluid_tag",
+        "execute positioned 18.5 -58.5 14.5 store success score slab_fluid_lava r if predicate probe:fluid_lava",
+        "execute positioned 18.5 -58.5 14.5 store success score slab_fluid_lava_tag r if predicate probe:fluid_lava_tag",
+        "execute positioned 18.5 -58.5 14.5 store success score slab_fluid_empty r if predicate probe:fluid_empty",
+        "execute positioned 18.5 -58.5 14.5 store success score slab_fluid_list r if predicate probe:fluid_list",
+        "execute positioned 18.5 -58.5 14.5 store success score slab_fluid_any r if predicate probe:fluid_any",
+        "execute positioned 24.5 -55.5 10.5 store success score at0_offset_p06 r if predicate probe:offset_p06",
+        "execute positioned 24.5 -55.5 10.5 store success score at0_offset_p10 r if predicate probe:offset_p10",
+        "execute positioned 24.5 -55.5 10.5 store success score at0_offset_p15 r if predicate probe:offset_p15",
+        "execute positioned 24.5 -55.5 10.5 store success score at0_offset_p19 r if predicate probe:offset_p19",
+        "execute positioned 24.5 -55.5 10.5 store success score at0_offset_m05 r if predicate probe:offset_m05",
+        "execute positioned 24.5 -55.5 10.5 store success score at0_offset_m10 r if predicate probe:offset_m10",
+        "execute positioned 24.5 -55.5 10.5 store success score at0_offset_m15 r if predicate probe:offset_m15",
+        "execute positioned 24.5 -56.5 10.5 store success score at1_offset_p06 r if predicate probe:offset_p06",
+        "execute positioned 24.5 -56.5 10.5 store success score at1_offset_p10 r if predicate probe:offset_p10",
+        "execute positioned 24.5 -56.5 10.5 store success score at1_offset_p15 r if predicate probe:offset_p15",
+        "execute positioned 24.5 -56.5 10.5 store success score at1_offset_p19 r if predicate probe:offset_p19",
+        "execute positioned 24.5 -56.5 10.5 store success score at1_offset_m05 r if predicate probe:offset_m05",
+        "execute positioned 24.5 -56.5 10.5 store success score at1_offset_m10 r if predicate probe:offset_m10",
+        "execute positioned 24.5 -56.5 10.5 store success score at1_offset_m15 r if predicate probe:offset_m15",
+        "execute positioned 24.5 -54.5 10.5 store success score at2_offset_p06 r if predicate probe:offset_p06",
+        "execute positioned 24.5 -54.5 10.5 store success score at2_offset_p10 r if predicate probe:offset_p10",
+        "execute positioned 24.5 -54.5 10.5 store success score at2_offset_p15 r if predicate probe:offset_p15",
+        "execute positioned 24.5 -54.5 10.5 store success score at2_offset_p19 r if predicate probe:offset_p19",
+        "execute positioned 24.5 -54.5 10.5 store success score at2_offset_m05 r if predicate probe:offset_m05",
+        "execute positioned 24.5 -54.5 10.5 store success score at2_offset_m10 r if predicate probe:offset_m10",
+        "execute positioned 24.5 -54.5 10.5 store success score at2_offset_m15 r if predicate probe:offset_m15",
+        "execute positioned 24.5 -53.5 10.5 store success score at3_offset_p06 r if predicate probe:offset_p06",
+        "execute positioned 24.5 -53.5 10.5 store success score at3_offset_p10 r if predicate probe:offset_p10",
+        "execute positioned 24.5 -53.5 10.5 store success score at3_offset_p15 r if predicate probe:offset_p15",
+        "execute positioned 24.5 -53.5 10.5 store success score at3_offset_p19 r if predicate probe:offset_p19",
+        "execute positioned 24.5 -53.5 10.5 store success score at3_offset_m05 r if predicate probe:offset_m05",
+        "execute positioned 24.5 -53.5 10.5 store success score at3_offset_m10 r if predicate probe:offset_m10",
+        "execute positioned 24.5 -53.5 10.5 store success score at3_offset_m15 r if predicate probe:offset_m15",
+        "scoreboard players set #v s 5",
+        "execute store success score value_min r if predicate probe:value_min",
+        "execute store success score value_over r if predicate probe:value_over",
+        "execute store success score value_exact r if predicate probe:value_exact",
+        "execute store success score value_unset r if predicate probe:value_unset",
+        "execute store success score value_limit r if predicate probe:value_limit"
+      ],
+      "probe:time": [
+        "time set 6000",
+        "execute store success score time_night_6000 r if predicate probe:time_night",
+        "execute store success score time_day_6000 r if predicate probe:time_day",
+        "execute store success score time_no_period_6000 r if predicate probe:time_no_period",
+        "execute store success score time_late_6000 r if predicate probe:time_late",
+        "time set 13000",
+        "execute store success score time_night_13000 r if predicate probe:time_night",
+        "execute store success score time_day_13000 r if predicate probe:time_day",
+        "execute store success score time_no_period_13000 r if predicate probe:time_no_period",
+        "execute store success score time_late_13000 r if predicate probe:time_late",
+        "time set 23500",
+        "execute store success score time_night_23500 r if predicate probe:time_night",
+        "execute store success score time_day_23500 r if predicate probe:time_day",
+        "execute store success score time_no_period_23500 r if predicate probe:time_no_period",
+        "execute store success score time_late_23500 r if predicate probe:time_late"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "ticks": 60
+    },
+    {
+      "run": "function probe:run"
+    },
+    {
+      "run": "function probe:time"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

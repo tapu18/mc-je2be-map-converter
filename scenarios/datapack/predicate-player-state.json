@@ -1,0 +1,973 @@
+{
+  "description": "predicate の slots・type_specific（looking_at・gamemode・level）・XpLevel・vehicle をプレイヤーで Java 正解データと照合する (#914)",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "fill 1 -60 8 22 -60 8 stone",
+    "fill 8 -60 8 8 -60 22 stone",
+    "summon armor_stand 8.5 -59 14.5 {Tags:[\"near\"]}",
+    "summon armor_stand 8.5 -59 18.5 {Tags:[\"far\"]}",
+    "fill 5 -59 8 5 -57 8 stone",
+    "summon armor_stand 2.5 -59 8.5 {Tags:[\"behind\"]}",
+    "summon marker 10.5 -57.4 8.5 {Tags:[\"behind\"]}",
+    "summon interaction 12.5 -59 8.5 {Tags:[\"click\"],width:1f,height:2f}",
+    "summon armor_stand 20.5 -59 20.5 {Tags:[\"gear\"]}",
+    "setblock 20 -60 20 stone",
+    "setblock 16 -60 16 stone",
+    "summon pig 16.5 -59 16.5 {Tags:[\"fx\"],PersistenceRequired:1b,NoAI:1b}",
+    "summon marker 18.5 -59 12.5 {Tags:[\"inert\"]}"
+  ],
+  "datapack": {
+    "predicates": {
+      "probe:slot_item": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.8": {
+              "items": "minecraft:carrot_on_a_stick",
+              "predicates": {
+                "minecraft:custom_data": "{Tags:[\"skill\"]}"
+              }
+            }
+          }
+        }
+      },
+      "probe:slot_other": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.7": {
+              "items": "minecraft:carrot_on_a_stick"
+            }
+          }
+        }
+      },
+      "probe:slot_wrong_data": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.8": {
+              "predicates": {
+                "minecraft:custom_data": "{Tags:[\"none\"]}"
+              }
+            }
+          }
+        }
+      },
+      "probe:slot_two": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.9": {
+              "items": "minecraft:arrow"
+            },
+            "container.10": {
+              "items": "minecraft:diamond_sword"
+            }
+          }
+        }
+      },
+      "probe:slot_two_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.9": {
+              "items": "minecraft:arrow"
+            },
+            "container.11": {
+              "items": "minecraft:diamond_sword"
+            }
+          }
+        }
+      },
+      "probe:slot_any": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.*": {
+              "items": "minecraft:arrow"
+            }
+          }
+        }
+      },
+      "probe:slot_any_count": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.*": {
+              "items": "minecraft:arrow",
+              "count": {
+                "min": 5
+              }
+            }
+          }
+        }
+      },
+      "probe:slot_any_none": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.*": {
+              "items": "minecraft:bread"
+            }
+          }
+        }
+      },
+      "probe:slot_any_armor": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.*": {
+              "items": "minecraft:diamond_helmet"
+            }
+          }
+        }
+      },
+      "probe:slot_empty_any": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.7": {}
+          }
+        }
+      },
+      "probe:slot_empty_zero": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.7": {
+              "count": 0
+            }
+          }
+        }
+      },
+      "probe:slot_filled_zero": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.8": {
+              "count": 0
+            }
+          }
+        }
+      },
+      "probe:slot_no_slots": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {}
+        }
+      },
+      "probe:slot_inventory": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "inventory.0": {
+              "items": "minecraft:arrow"
+            }
+          }
+        }
+      },
+      "probe:slot_hotbar": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "hotbar.8": {
+              "items": "minecraft:carrot_on_a_stick"
+            }
+          }
+        }
+      },
+      "probe:slot_hotbar_any": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "hotbar.*": {
+              "items": "minecraft:arrow"
+            }
+          }
+        }
+      },
+      "probe:slot_hand": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "weapon": {
+              "items": "minecraft:feather"
+            }
+          }
+        }
+      },
+      "probe:slot_mainhand": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "weapon.mainhand": {
+              "items": "minecraft:feather"
+            }
+          }
+        }
+      },
+      "probe:slot_weapon_any": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "weapon.*": {
+              "items": "minecraft:shield"
+            }
+          }
+        }
+      },
+      "probe:slot_head": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "armor.head": {
+              "items": "minecraft:diamond_helmet"
+            }
+          }
+        }
+      },
+      "probe:slot_armor_any": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "armor.*": {
+              "items": "minecraft:diamond_helmet"
+            }
+          }
+        }
+      },
+      "probe:slot_cursor": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "player.cursor": {
+              "items": "minecraft:barrier"
+            }
+          }
+        }
+      },
+      "probe:slot_cursor_empty": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "player.cursor": {}
+          }
+        }
+      },
+      "probe:slot_beyond": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.40": {}
+          }
+        }
+      },
+      "probe:slot_unknown": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.8": {
+              "items": "minecraft:carrot_on_a_stick",
+              "custom_data": {
+                "nope": "1"
+              }
+            }
+          }
+        }
+      },
+      "probe:stand_slot_head": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "armor.head": {
+              "items": "minecraft:diamond_helmet"
+            }
+          }
+        }
+      },
+      "probe:stand_slot_feet": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "armor.feet": {}
+          }
+        }
+      },
+      "probe:stand_slot_container": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "container.0": {}
+          }
+        }
+      },
+      "probe:marker_slot": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:slots": {
+            "armor.feet": {}
+          }
+        }
+      },
+      "probe:player_any": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {}
+        }
+      },
+      "probe:mode": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "gamemode": [
+              "adventure"
+            ]
+          }
+        }
+      },
+      "probe:mode_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "gamemode": [
+              "survival",
+              "creative"
+            ]
+          }
+        }
+      },
+      "probe:mode_none": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "gamemode": []
+          }
+        }
+      },
+      "probe:level": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "level": 7
+          }
+        }
+      },
+      "probe:level_range": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "level": {
+              "min": 3,
+              "max": 8
+            }
+          }
+        }
+      },
+      "probe:level_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "level": {
+              "max": 6
+            }
+          }
+        }
+      },
+      "probe:xp_nbt": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{XpLevel:7}"
+        }
+      },
+      "probe:xp_nbt_wrong": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{XpLevel:6}"
+        }
+      },
+      "probe:xp_nbt_type": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{XpLevel:7s}"
+        }
+      },
+      "probe:glint": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{Inventory:[{id:\"minecraft:golden_hoe\",components:{\"minecraft:enchantment_glint_override\":1b}}]}"
+        }
+      },
+      "probe:glint_off": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{Inventory:[{id:\"minecraft:golden_hoe\",components:{\"minecraft:enchantment_glint_override\":0b}}]}"
+        }
+      },
+      "probe:glint_other": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:nbt": "{Inventory:[{id:\"minecraft:diamond_sword\",components:{\"minecraft:enchantment_glint_override\":1b}}]}"
+        }
+      },
+      "probe:no_vehicle": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:vehicle": {}
+        }
+      },
+      "probe:pig_player": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {}
+        }
+      },
+      "probe:look_any": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {}
+          }
+        }
+      },
+      "probe:look_near": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {
+              "minecraft:entity_type": "minecraft:armor_stand",
+              "minecraft:nbt": "{Tags:[\"near\"]}"
+            }
+          }
+        }
+      },
+      "probe:look_far": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {
+              "minecraft:nbt": "{Tags:[\"far\"]}"
+            }
+          }
+        }
+      },
+      "probe:look_behind": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {
+              "minecraft:nbt": "{Tags:[\"behind\"]}"
+            }
+          }
+        }
+      },
+      "probe:look_click": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {
+              "minecraft:entity_type": "minecraft:interaction",
+              "minecraft:nbt": "{Tags:[\"click\"]}"
+            }
+          }
+        }
+      },
+      "probe:look_distance": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {
+              "minecraft:distance": {
+                "absolute": {
+                  "max": 7
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:look_distance_short": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {
+              "minecraft:distance": {
+                "absolute": {
+                  "max": 3
+                }
+              }
+            }
+          }
+        }
+      },
+      "probe:look_self": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:type_specific/player": {
+            "looking_at": {
+              "minecraft:entity_type": "minecraft:player"
+            }
+          }
+        }
+      }
+    },
+    "functions": {
+      "probe:prepare": [
+        "gamemode adventure @a[name=Probe]",
+        "experience add @a[name=Probe] 7 levels",
+        "item replace entity @a[name=Probe] hotbar.0 with feather",
+        "item replace entity @a[name=Probe] hotbar.8 with carrot_on_a_stick[custom_data={Tags:[\"skill\",\"1\"]}]",
+        "item replace entity @a[name=Probe] inventory.0 with arrow 4",
+        "item replace entity @a[name=Probe] inventory.1 with diamond_sword",
+        "item replace entity @a[name=Probe] inventory.2 with golden_hoe[enchantment_glint_override=true]",
+        "item replace entity @a[name=Probe] weapon.offhand with shield",
+        "item replace entity @a[name=Probe] armor.head with diamond_helmet",
+        "data modify entity @e[type=armor_stand,tag=gear,limit=1] equipment.head set value {id:\"minecraft:diamond_helmet\",count:1}"
+      ],
+      "probe:run": [
+        "scoreboard players set if_slot_item r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_item run scoreboard players add if_slot_item r 1",
+        "scoreboard players set unless_slot_item r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_item run scoreboard players add unless_slot_item r 1",
+        "scoreboard players set if_slot_other r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_other run scoreboard players add if_slot_other r 1",
+        "scoreboard players set unless_slot_other r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_other run scoreboard players add unless_slot_other r 1",
+        "scoreboard players set if_slot_wrong_data r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_wrong_data run scoreboard players add if_slot_wrong_data r 1",
+        "scoreboard players set unless_slot_wrong_data r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_wrong_data run scoreboard players add unless_slot_wrong_data r 1",
+        "scoreboard players set if_slot_two r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_two run scoreboard players add if_slot_two r 1",
+        "scoreboard players set unless_slot_two r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_two run scoreboard players add unless_slot_two r 1",
+        "scoreboard players set if_slot_two_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_two_wrong run scoreboard players add if_slot_two_wrong r 1",
+        "scoreboard players set unless_slot_two_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_two_wrong run scoreboard players add unless_slot_two_wrong r 1",
+        "scoreboard players set if_slot_any r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_any run scoreboard players add if_slot_any r 1",
+        "scoreboard players set unless_slot_any r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_any run scoreboard players add unless_slot_any r 1",
+        "scoreboard players set if_slot_any_count r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_any_count run scoreboard players add if_slot_any_count r 1",
+        "scoreboard players set unless_slot_any_count r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_any_count run scoreboard players add unless_slot_any_count r 1",
+        "scoreboard players set if_slot_any_none r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_any_none run scoreboard players add if_slot_any_none r 1",
+        "scoreboard players set unless_slot_any_none r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_any_none run scoreboard players add unless_slot_any_none r 1",
+        "scoreboard players set if_slot_any_armor r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_any_armor run scoreboard players add if_slot_any_armor r 1",
+        "scoreboard players set unless_slot_any_armor r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_any_armor run scoreboard players add unless_slot_any_armor r 1",
+        "scoreboard players set if_slot_empty_any r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_empty_any run scoreboard players add if_slot_empty_any r 1",
+        "scoreboard players set unless_slot_empty_any r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_empty_any run scoreboard players add unless_slot_empty_any r 1",
+        "scoreboard players set if_slot_empty_zero r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_empty_zero run scoreboard players add if_slot_empty_zero r 1",
+        "scoreboard players set unless_slot_empty_zero r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_empty_zero run scoreboard players add unless_slot_empty_zero r 1",
+        "scoreboard players set if_slot_filled_zero r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_filled_zero run scoreboard players add if_slot_filled_zero r 1",
+        "scoreboard players set unless_slot_filled_zero r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_filled_zero run scoreboard players add unless_slot_filled_zero r 1",
+        "scoreboard players set if_slot_no_slots r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_no_slots run scoreboard players add if_slot_no_slots r 1",
+        "scoreboard players set unless_slot_no_slots r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_no_slots run scoreboard players add unless_slot_no_slots r 1",
+        "scoreboard players set if_slot_inventory r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_inventory run scoreboard players add if_slot_inventory r 1",
+        "scoreboard players set unless_slot_inventory r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_inventory run scoreboard players add unless_slot_inventory r 1",
+        "scoreboard players set if_slot_hotbar r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_hotbar run scoreboard players add if_slot_hotbar r 1",
+        "scoreboard players set unless_slot_hotbar r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_hotbar run scoreboard players add unless_slot_hotbar r 1",
+        "scoreboard players set if_slot_hotbar_any r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_hotbar_any run scoreboard players add if_slot_hotbar_any r 1",
+        "scoreboard players set unless_slot_hotbar_any r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_hotbar_any run scoreboard players add unless_slot_hotbar_any r 1",
+        "scoreboard players set if_slot_hand r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_hand run scoreboard players add if_slot_hand r 1",
+        "scoreboard players set unless_slot_hand r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_hand run scoreboard players add unless_slot_hand r 1",
+        "scoreboard players set if_slot_mainhand r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_mainhand run scoreboard players add if_slot_mainhand r 1",
+        "scoreboard players set unless_slot_mainhand r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_mainhand run scoreboard players add unless_slot_mainhand r 1",
+        "scoreboard players set if_slot_weapon_any r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_weapon_any run scoreboard players add if_slot_weapon_any r 1",
+        "scoreboard players set unless_slot_weapon_any r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_weapon_any run scoreboard players add unless_slot_weapon_any r 1",
+        "scoreboard players set if_slot_head r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_head run scoreboard players add if_slot_head r 1",
+        "scoreboard players set unless_slot_head r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_head run scoreboard players add unless_slot_head r 1",
+        "scoreboard players set if_slot_armor_any r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_armor_any run scoreboard players add if_slot_armor_any r 1",
+        "scoreboard players set unless_slot_armor_any r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_armor_any run scoreboard players add unless_slot_armor_any r 1",
+        "scoreboard players set if_slot_cursor r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_cursor run scoreboard players add if_slot_cursor r 1",
+        "scoreboard players set unless_slot_cursor r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_cursor run scoreboard players add unless_slot_cursor r 1",
+        "scoreboard players set if_slot_cursor_empty r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_cursor_empty run scoreboard players add if_slot_cursor_empty r 1",
+        "scoreboard players set unless_slot_cursor_empty r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_cursor_empty run scoreboard players add unless_slot_cursor_empty r 1",
+        "scoreboard players set if_slot_beyond r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_beyond run scoreboard players add if_slot_beyond r 1",
+        "scoreboard players set unless_slot_beyond r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_beyond run scoreboard players add unless_slot_beyond r 1",
+        "scoreboard players set if_slot_unknown r 0",
+        "execute as @a[name=Probe] if predicate probe:slot_unknown run scoreboard players add if_slot_unknown r 1",
+        "scoreboard players set unless_slot_unknown r 0",
+        "execute as @a[name=Probe] unless predicate probe:slot_unknown run scoreboard players add unless_slot_unknown r 1",
+        "scoreboard players set if_player_any r 0",
+        "execute as @a[name=Probe] if predicate probe:player_any run scoreboard players add if_player_any r 1",
+        "scoreboard players set unless_player_any r 0",
+        "execute as @a[name=Probe] unless predicate probe:player_any run scoreboard players add unless_player_any r 1",
+        "scoreboard players set if_mode r 0",
+        "execute as @a[name=Probe] if predicate probe:mode run scoreboard players add if_mode r 1",
+        "scoreboard players set unless_mode r 0",
+        "execute as @a[name=Probe] unless predicate probe:mode run scoreboard players add unless_mode r 1",
+        "scoreboard players set if_mode_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:mode_wrong run scoreboard players add if_mode_wrong r 1",
+        "scoreboard players set unless_mode_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:mode_wrong run scoreboard players add unless_mode_wrong r 1",
+        "scoreboard players set if_mode_none r 0",
+        "execute as @a[name=Probe] if predicate probe:mode_none run scoreboard players add if_mode_none r 1",
+        "scoreboard players set unless_mode_none r 0",
+        "execute as @a[name=Probe] unless predicate probe:mode_none run scoreboard players add unless_mode_none r 1",
+        "scoreboard players set if_level r 0",
+        "execute as @a[name=Probe] if predicate probe:level run scoreboard players add if_level r 1",
+        "scoreboard players set unless_level r 0",
+        "execute as @a[name=Probe] unless predicate probe:level run scoreboard players add unless_level r 1",
+        "scoreboard players set if_level_range r 0",
+        "execute as @a[name=Probe] if predicate probe:level_range run scoreboard players add if_level_range r 1",
+        "scoreboard players set unless_level_range r 0",
+        "execute as @a[name=Probe] unless predicate probe:level_range run scoreboard players add unless_level_range r 1",
+        "scoreboard players set if_level_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:level_wrong run scoreboard players add if_level_wrong r 1",
+        "scoreboard players set unless_level_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:level_wrong run scoreboard players add unless_level_wrong r 1",
+        "scoreboard players set if_xp_nbt r 0",
+        "execute as @a[name=Probe] if predicate probe:xp_nbt run scoreboard players add if_xp_nbt r 1",
+        "scoreboard players set unless_xp_nbt r 0",
+        "execute as @a[name=Probe] unless predicate probe:xp_nbt run scoreboard players add unless_xp_nbt r 1",
+        "scoreboard players set if_xp_nbt_wrong r 0",
+        "execute as @a[name=Probe] if predicate probe:xp_nbt_wrong run scoreboard players add if_xp_nbt_wrong r 1",
+        "scoreboard players set unless_xp_nbt_wrong r 0",
+        "execute as @a[name=Probe] unless predicate probe:xp_nbt_wrong run scoreboard players add unless_xp_nbt_wrong r 1",
+        "scoreboard players set if_xp_nbt_type r 0",
+        "execute as @a[name=Probe] if predicate probe:xp_nbt_type run scoreboard players add if_xp_nbt_type r 1",
+        "scoreboard players set unless_xp_nbt_type r 0",
+        "execute as @a[name=Probe] unless predicate probe:xp_nbt_type run scoreboard players add unless_xp_nbt_type r 1",
+        "scoreboard players set if_glint r 0",
+        "execute as @a[name=Probe] if predicate probe:glint run scoreboard players add if_glint r 1",
+        "scoreboard players set unless_glint r 0",
+        "execute as @a[name=Probe] unless predicate probe:glint run scoreboard players add unless_glint r 1",
+        "scoreboard players set if_glint_off r 0",
+        "execute as @a[name=Probe] if predicate probe:glint_off run scoreboard players add if_glint_off r 1",
+        "scoreboard players set unless_glint_off r 0",
+        "execute as @a[name=Probe] unless predicate probe:glint_off run scoreboard players add unless_glint_off r 1",
+        "scoreboard players set if_glint_other r 0",
+        "execute as @a[name=Probe] if predicate probe:glint_other run scoreboard players add if_glint_other r 1",
+        "scoreboard players set unless_glint_other r 0",
+        "execute as @a[name=Probe] unless predicate probe:glint_other run scoreboard players add unless_glint_other r 1",
+        "scoreboard players set if_no_vehicle r 0",
+        "execute as @a[name=Probe] if predicate probe:no_vehicle run scoreboard players add if_no_vehicle r 1",
+        "scoreboard players set unless_no_vehicle r 0",
+        "execute as @a[name=Probe] unless predicate probe:no_vehicle run scoreboard players add unless_no_vehicle r 1",
+        "scoreboard players set if_stand_slot_head r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:stand_slot_head run scoreboard players add if_stand_slot_head r 1",
+        "scoreboard players set unless_stand_slot_head r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:stand_slot_head run scoreboard players add unless_stand_slot_head r 1",
+        "scoreboard players set if_stand_slot_feet r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:stand_slot_feet run scoreboard players add if_stand_slot_feet r 1",
+        "scoreboard players set unless_stand_slot_feet r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:stand_slot_feet run scoreboard players add unless_stand_slot_feet r 1",
+        "scoreboard players set if_stand_slot_container r 0",
+        "execute as @e[type=armor_stand,tag=gear] if predicate probe:stand_slot_container run scoreboard players add if_stand_slot_container r 1",
+        "scoreboard players set unless_stand_slot_container r 0",
+        "execute as @e[type=armor_stand,tag=gear] unless predicate probe:stand_slot_container run scoreboard players add unless_stand_slot_container r 1",
+        "scoreboard players set if_marker_slot r 0",
+        "execute as @e[type=marker,tag=inert] if predicate probe:marker_slot run scoreboard players add if_marker_slot r 1",
+        "scoreboard players set unless_marker_slot r 0",
+        "execute as @e[type=marker,tag=inert] unless predicate probe:marker_slot run scoreboard players add unless_marker_slot r 1",
+        "scoreboard players set if_pig_player r 0",
+        "execute as @e[type=pig,tag=fx] if predicate probe:pig_player run scoreboard players add if_pig_player r 1",
+        "scoreboard players set unless_pig_player r 0",
+        "execute as @e[type=pig,tag=fx] unless predicate probe:pig_player run scoreboard players add unless_pig_player r 1"
+      ],
+      "probe:view_stand": [
+        "execute store success score stand_look_any r as @a[name=Probe] if predicate probe:look_any",
+        "execute store success score stand_look_near r as @a[name=Probe] if predicate probe:look_near",
+        "execute store success score stand_look_far r as @a[name=Probe] if predicate probe:look_far",
+        "execute store success score stand_look_behind r as @a[name=Probe] if predicate probe:look_behind",
+        "execute store success score stand_look_click r as @a[name=Probe] if predicate probe:look_click",
+        "execute store success score stand_look_distance r as @a[name=Probe] if predicate probe:look_distance",
+        "execute store success score stand_look_distance_short r as @a[name=Probe] if predicate probe:look_distance_short",
+        "execute store success score stand_look_self r as @a[name=Probe] if predicate probe:look_self"
+      ],
+      "probe:view_glass": [
+        "execute store success score glass_look_any r as @a[name=Probe] if predicate probe:look_any",
+        "execute store success score glass_look_near r as @a[name=Probe] if predicate probe:look_near",
+        "execute store success score glass_look_far r as @a[name=Probe] if predicate probe:look_far",
+        "execute store success score glass_look_behind r as @a[name=Probe] if predicate probe:look_behind",
+        "execute store success score glass_look_click r as @a[name=Probe] if predicate probe:look_click",
+        "execute store success score glass_look_distance r as @a[name=Probe] if predicate probe:look_distance",
+        "execute store success score glass_look_distance_short r as @a[name=Probe] if predicate probe:look_distance_short",
+        "execute store success score glass_look_self r as @a[name=Probe] if predicate probe:look_self"
+      ],
+      "probe:view_web": [
+        "execute store success score web_look_any r as @a[name=Probe] if predicate probe:look_any",
+        "execute store success score web_look_near r as @a[name=Probe] if predicate probe:look_near",
+        "execute store success score web_look_far r as @a[name=Probe] if predicate probe:look_far",
+        "execute store success score web_look_behind r as @a[name=Probe] if predicate probe:look_behind",
+        "execute store success score web_look_click r as @a[name=Probe] if predicate probe:look_click",
+        "execute store success score web_look_distance r as @a[name=Probe] if predicate probe:look_distance",
+        "execute store success score web_look_distance_short r as @a[name=Probe] if predicate probe:look_distance_short",
+        "execute store success score web_look_self r as @a[name=Probe] if predicate probe:look_self"
+      ],
+      "probe:view_slab": [
+        "execute store success score slab_look_any r as @a[name=Probe] if predicate probe:look_any",
+        "execute store success score slab_look_near r as @a[name=Probe] if predicate probe:look_near",
+        "execute store success score slab_look_far r as @a[name=Probe] if predicate probe:look_far",
+        "execute store success score slab_look_behind r as @a[name=Probe] if predicate probe:look_behind",
+        "execute store success score slab_look_click r as @a[name=Probe] if predicate probe:look_click",
+        "execute store success score slab_look_distance r as @a[name=Probe] if predicate probe:look_distance",
+        "execute store success score slab_look_distance_short r as @a[name=Probe] if predicate probe:look_distance_short",
+        "execute store success score slab_look_self r as @a[name=Probe] if predicate probe:look_self"
+      ],
+      "probe:view_water": [
+        "execute store success score water_look_any r as @a[name=Probe] if predicate probe:look_any",
+        "execute store success score water_look_near r as @a[name=Probe] if predicate probe:look_near",
+        "execute store success score water_look_far r as @a[name=Probe] if predicate probe:look_far",
+        "execute store success score water_look_behind r as @a[name=Probe] if predicate probe:look_behind",
+        "execute store success score water_look_click r as @a[name=Probe] if predicate probe:look_click",
+        "execute store success score water_look_distance r as @a[name=Probe] if predicate probe:look_distance",
+        "execute store success score water_look_distance_short r as @a[name=Probe] if predicate probe:look_distance_short",
+        "execute store success score water_look_self r as @a[name=Probe] if predicate probe:look_self"
+      ],
+      "probe:view_wall": [
+        "execute store success score wall_look_any r as @a[name=Probe] if predicate probe:look_any",
+        "execute store success score wall_look_near r as @a[name=Probe] if predicate probe:look_near",
+        "execute store success score wall_look_far r as @a[name=Probe] if predicate probe:look_far",
+        "execute store success score wall_look_behind r as @a[name=Probe] if predicate probe:look_behind",
+        "execute store success score wall_look_click r as @a[name=Probe] if predicate probe:look_click",
+        "execute store success score wall_look_distance r as @a[name=Probe] if predicate probe:look_distance",
+        "execute store success score wall_look_distance_short r as @a[name=Probe] if predicate probe:look_distance_short",
+        "execute store success score wall_look_self r as @a[name=Probe] if predicate probe:look_self"
+      ],
+      "probe:view_click": [
+        "execute store success score click_look_any r as @a[name=Probe] if predicate probe:look_any",
+        "execute store success score click_look_near r as @a[name=Probe] if predicate probe:look_near",
+        "execute store success score click_look_far r as @a[name=Probe] if predicate probe:look_far",
+        "execute store success score click_look_behind r as @a[name=Probe] if predicate probe:look_behind",
+        "execute store success score click_look_click r as @a[name=Probe] if predicate probe:look_click",
+        "execute store success score click_look_distance r as @a[name=Probe] if predicate probe:look_distance",
+        "execute store success score click_look_distance_short r as @a[name=Probe] if predicate probe:look_distance_short",
+        "execute store success score click_look_self r as @a[name=Probe] if predicate probe:look_self"
+      ],
+      "probe:view_away": [
+        "execute store success score away_look_any r as @a[name=Probe] if predicate probe:look_any",
+        "execute store success score away_look_near r as @a[name=Probe] if predicate probe:look_near",
+        "execute store success score away_look_far r as @a[name=Probe] if predicate probe:look_far",
+        "execute store success score away_look_behind r as @a[name=Probe] if predicate probe:look_behind",
+        "execute store success score away_look_click r as @a[name=Probe] if predicate probe:look_click",
+        "execute store success score away_look_distance r as @a[name=Probe] if predicate probe:look_distance",
+        "execute store success score away_look_distance_short r as @a[name=Probe] if predicate probe:look_distance_short",
+        "execute store success score away_look_self r as @a[name=Probe] if predicate probe:look_self"
+      ],
+      "probe:view_above": [
+        "execute store success score above_look_any r as @a[name=Probe] if predicate probe:look_any",
+        "execute store success score above_look_near r as @a[name=Probe] if predicate probe:look_near",
+        "execute store success score above_look_far r as @a[name=Probe] if predicate probe:look_far",
+        "execute store success score above_look_behind r as @a[name=Probe] if predicate probe:look_behind",
+        "execute store success score above_look_click r as @a[name=Probe] if predicate probe:look_click",
+        "execute store success score above_look_distance r as @a[name=Probe] if predicate probe:look_distance",
+        "execute store success score above_look_distance_short r as @a[name=Probe] if predicate probe:look_distance_short",
+        "execute store success score above_look_self r as @a[name=Probe] if predicate probe:look_self"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:prepare"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:run"
+    },
+    {
+      "run": "tp @a[name=Probe] 8.5 -59 8.5 0 0"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:view_stand"
+    },
+    {
+      "run": "setblock 8 -58 11 glass"
+    },
+    {
+      "run": "tp @a[name=Probe] 8.5 -59 8.5 0 0"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:view_glass"
+    },
+    {
+      "run": "setblock 8 -58 11 cobweb"
+    },
+    {
+      "run": "tp @a[name=Probe] 8.5 -59 8.5 0 0"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:view_web"
+    },
+    {
+      "run": "setblock 8 -58 11 stone_slab"
+    },
+    {
+      "run": "tp @a[name=Probe] 8.5 -59 8.5 0 0"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:view_slab"
+    },
+    {
+      "run": "setblock 8 -58 11 air"
+    },
+    {
+      "run": "setblock 8 -58 11 water"
+    },
+    {
+      "run": "tp @a[name=Probe] 8.5 -59 8.5 0 0"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:view_water"
+    },
+    {
+      "run": "setblock 8 -58 11 air"
+    },
+    {
+      "run": "tp @a[name=Probe] 8.5 -59 8.5 90 0"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:view_wall"
+    },
+    {
+      "run": "tp @a[name=Probe] 8.5 -59 8.5 -90 0"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:view_click"
+    },
+    {
+      "run": "tp @a[name=Probe] 8.5 -59 8.5 180 0"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:view_away"
+    },
+    {
+      "run": "tp @a[name=Probe] 8.5 -59 8.5 0 -60"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:view_above"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

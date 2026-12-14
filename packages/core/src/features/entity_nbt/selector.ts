@@ -4,16 +4,18 @@ import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import type { ExecutionHost, RuntimeEntity } from "../../runtime/context.ts";
 import { matchesNbt } from "../../runtime/nbt-path.ts";
 import { legacyInventory } from "./equipment.ts";
+import { nameTagComponent } from "./source-stacks.ts";
 import { matchVirtualEntityPath } from "./virtual.ts";
 
-const scalarFields = ["OnGround", "NoGravity"];
+/** `PickupDelay` is a field of dropped items and `XpLevel` of players; Java omits them elsewhere. */
+const scalarFields = ["OnGround", "NoGravity", "PickupDelay", "XpLevel"];
 const interactionFields = ["interaction", "attack", "width", "height", "response"];
 const inventoryFields = new Set(["Inventory", legacyInventory]);
 const itemFields = new Set(["Item", "SelectedItem", "equipment", ...inventoryFields]);
 /** Slots of a player's `equipment`. Java keeps the held stack in Inventory, so `mainhand` is never there (#893). */
 const playerSlots = ["head", "chest", "legs", "feet", "offhand"];
-const stackComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data", "minecraft:damage"]);
-const supported = "Supported fields are Item, SelectedItem, player Inventory and equipment, OnGround and armor stand NoGravity";
+const stackComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data", "minecraft:damage", "minecraft:enchantment_glint_override", nameTagComponent]);
+const supported = "Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, OnGround and armor stand NoGravity";
 
 /** Whether `nbt=` compares item stacks, for the converter's shared-state analysis. */
 export const selectorNbtReadsItems = (pattern: NbtCompound): boolean => [...itemFields].some(key => pattern.value.has(key));
@@ -24,7 +26,7 @@ function unsupportedStack(path: string, stack: NbtTag, slot = false): string | u
     if (name === "id" || name === "count" || slot && name === "Slot") continue;
     if (name === "components" && field.type === "compound" && field.value.size
       && [...field.value].every(([key, data]) => stackComponents.has(key) && (key !== "minecraft:custom_data" || data.type === "compound"))) continue;
-    return `unsupported entity NBT: nbt= cannot read ${path}.${name}; only custom_data, custom_model_data and damage are supported under components`;
+    return `unsupported entity NBT: nbt= cannot read ${path}.${name}; only custom_data, custom_model_data, damage and enchantment_glint_override are supported under components`;
   }
 }
 
@@ -106,6 +108,13 @@ export function matchesEntityNbt(host: ExecutionHost | undefined, entity: Runtim
   for (const [key, tag] of pattern.value) {
     if (itemFields.has(key)) { items.push([key, tag]); continue; }
     scalars.value.set(key, tag);
+    if (key === "XpLevel") {
+      if (entity.type !== "minecraft:player") continue;
+      if (entity.level === undefined) return "unsupported entity NBT: XpLevel is unavailable from the host";
+      root.value.set(key, nbt.int(entity.level));
+      continue;
+    }
+    if (key === "PickupDelay" && entity.type !== "minecraft:item") continue;
     if (!scalarFields.includes(key) && !(entity.type === "minecraft:interaction" && interactionFields.includes(key))) continue;
     const field = matchVirtualEntityPath(host, entity, [{kind: "key", key}]);
     if (!field.ok) return field.error;

@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { readPredicate } from "@je2be/core";
 import { predicatesLegacyItems } from "./predicates-legacy-items.ts";
+import { legacyItemScenario, legacyLocationScenario } from "./predicates-legacy-nbt.ts";
 import { loadScenarios, readGolden } from "./load.ts";
 import { runJava } from "./run.ts";
 
@@ -69,4 +70,17 @@ it("matches any custom_model_data value in an item's component predicate on Java
     packMinor: g.packMinor, functionDirectory: g.source.functionDirectory,
   });
   expect(java.state.scores!.r).toEqual({none: 0, same: 1, other: 1});
+});
+
+it.each([
+  ["item tags in nbt", "1.20.4", legacyItemScenario],
+  ...["1.20.4", "1.21", "1.21.11"].map((version): [string, string, typeof legacyLocationScenario] => ["fluid, offset, value_check and time_check", version, legacyLocationScenario]),
+] as const)("matches %s on Java %s against the compiled predicates (#914)", async (_name, version, build) => {
+  const g = await setupJavaGrammar(javaGrammarSources().find(s => s.version === version)!);
+  const {scenario, expected} = build(version);
+  const java = await runJava(scenario, {
+    runtime: {java: g.java, serverDirectory: g.serverDirectory}, packFormat: g.packFormat,
+    packMinor: g.packMinor, functionDirectory: g.source.functionDirectory,
+  });
+  expect(java.state.scores!.r).toEqual(expected);
 });

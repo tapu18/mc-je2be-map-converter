@@ -82,11 +82,13 @@
 | `inverted` | 同上 |
 | `reference` | 参照先が対応しているとき。26.3 では ID の文字列で書く |
 | `random_chance` | 確率は定数だけ。Java の乱数列は再現しない |
-| `location_check` | 対応する項目は下の表。ずらす量（offset）は整数だけ |
+| `location_check` | 対応する項目は下の表 |
 | `entity_scores` | 対象は `this` だけ。上下限は整数か、`this`・固定名のスコア |
 | `entity_properties` | 対象は `this` だけ。対応する項目は下の表 |
+| `int_value_check` | 26.2 までは `value_check`。値と上下限は整数か、`this`・固定名のスコア |
+| `time_check` | 時計はオーバーワールドだけ。`period` なしの値は BE の日数から数える |
 
-評価しない条件：`damage_source_properties`、`enchantment_active_check`、`environment_attribute_check`、`float_value_check`、`int_value_check`、`killed_by_player`、`match_block`、`match_tool`、`random_chance_with_enchanted_bonus`、`survives_explosion`、`table_bonus`、`time_check`、`weather_check`
+評価しない条件：`damage_source_properties`、`enchantment_active_check`、`environment_attribute_check`、`float_value_check`、`killed_by_player`、`match_block`、`match_tool`、`random_chance_with_enchanted_bonus`、`survives_explosion`、`table_bonus`、`weather_check`
 
 <!-- /generated -->
 
@@ -98,13 +100,17 @@
 | --- | --- |
 | `distance` |  |
 | `effects` | 強さと残り時間だけ。`ambient`・`visible` と、BE にない効果は未対応 |
-| `entity_type` | 種類のタグ（`#…`）は未対応 |
+| `entity_type` | 種類のタグ（`#…`）も使える |
 | `equipment` | `body`・`saddle` は未対応。防具立て・ゾンビ・スケルトン・ピグリン・村人以外の Mob の装備は読めないことがある |
 | `flags` | `is_on_ground`・`is_on_fire`・`is_sneaking`・`is_sprinting`・`is_swimming`・`is_baby`。`is_flying`・`is_fall_flying`・`is_in_water` は未対応 |
 | `location` | `location_check` と同じ項目だけ |
-| `nbt` | `Tags` と、セレクタの `nbt=` で使えるキーだけ |
+| `nbt` | `Tags`、セレクタの `nbt=` で使えるキー、種類を `text_display` に決めたときの `text` だけ。1.20.4 以前の `tag` は独自のキー・`CustomModelData`・`display.Name` だけ |
+| `passenger` | どれかの乗客の条件。対応する項目はこの表と同じ |
+| `slots` | `container`・`hotbar`・`inventory`・`weapon`・`armor`（頭から足）・`player.cursor` |
+| `type_specific/player` | `gamemode`・`level`・`looking_at` だけ |
+| `vehicle` | 乗っているエンティティの条件。対応する項目はこの表と同じ |
 
-未対応の項目：`components`、`entity_tags`、`movement`、`movement_affected_by`、`passenger`、`periodic_tick`、`predicates`、`slots`、`stepping_on`、`targeted_entity`、`team`、`type_specific/cube_mob`、`type_specific/fishing_hook`、`type_specific/lightning`、`type_specific/player`、`type_specific/raider`、`type_specific/sheep`、`vehicle`
+未対応の項目：`components`、`entity_tags`、`movement`、`movement_affected_by`、`periodic_tick`、`predicates`、`stepping_on`、`targeted_entity`、`team`、`type_specific/cube_mob`、`type_specific/fishing_hook`、`type_specific/lightning`、`type_specific/raider`、`type_specific/sheep`
 
 <!-- /generated -->
 
@@ -119,7 +125,7 @@
 | `block` | ○ | ID と状態の完全一致だけ。タグ・NBT・状態の範囲は未対応 |
 | `biomes` | × |  |
 | `light` | × |  |
-| `fluid` | × |  |
+| `fluid` | ○ | 水と溶岩（流れも区別する）・`minecraft:empty` と、水・溶岩のタグだけ |
 | `structures` | × |  |
 | `smokey` | × |  |
 | `can_see_sky` | × |  |
@@ -140,7 +146,7 @@
 | `components`：`custom_model_data` | ○ |  |
 | `components`：`item_name` | ○ | 書式のない文字だけ |
 | `components`：`enchantment_glint_override` | ○ |  |
-| `components`：`custom_name` | × |  |
+| `components`：`custom_name` | ○ | 静的な文字だけ。BE で同じ見た目の名前は同じとみなす |
 | `components`：`enchantments` | × |  |
 | `predicates`：`custom_data` | ○ | 部分一致 |
 | `predicates`：`damage` | ○ | 受けた損傷（`damage`）だけ |

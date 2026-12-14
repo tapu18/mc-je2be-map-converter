@@ -66,7 +66,7 @@ BE で召喚できない種類（`UNSUMMONABLE`・対応表にない種類）の
 `readPredicate` → `predicateProblems`、`readAdvancementDefinition` のトリガー拒否を使う。
 定義ファイル1個を1件とし、未対応の葉や進捗の基準が複数でも未対応定義は1件。
 理由ごとは同じ定義の同一理由を1件にまとめる（理由の合計は定義数を超え得る）。
-`equipment`・`effects`・`entity_scores` の未対応の形は専用の理由、他の predicate 条件は共通の理由にまとめ、#914 を示す。
+`equipment`・`effects`・`entity_scores` の未対応の形は専用の理由、他の predicate 条件は共通の理由にまとめ、#1021 を示す。
 定義入力を省略した場合は「未集計」と表示する。定義だけを持つ作品も出力する。
 抽出対象はコマンドと同じ ZIP 内のデータパック（内包 ZIP を含む）。有効化・overlay・上書き・参照解決は確認しない。
 そのため、定義をコンパイルできても参照先の欠落・循環はこの指標の外であり、変換時の診断を併用する。

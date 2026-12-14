@@ -12,21 +12,25 @@ const terms = "only as far as the nested terms are supported";
 const conditionLoss: Record<Condition, string[]> = {
   all_of: [terms], any_of: [terms], inverted: [terms], reference: [terms],
   random_chance: ["number providers other than a constant", "Java's random sequence; only chances 0 and 1 are compared"],
-  location_check: ["predicate fields other than position, dimension and block (biomes, fluid, light, structures, smokey, can_see_sky)",
-    "block tags, block nbt and components, block state ranges", "noninteger offsets"],
+  location_check: ["predicate fields other than position, dimension, block and fluid (biomes, light, structures, smokey, can_see_sky)",
+    "block tags, block nbt and components, block state ranges", "fluids and fluid tags other than water and lava, fluid state"],
+  int_value_check: ["values and limits other than integers and scores of this or a fixed holder (value_check until Java 26.2)"],
+  time_check: ["clocks other than the overworld", "limits other than integers and scores of this or a fixed holder", "without a period, worlds whose day count differs from Java's"],
   entity_scores: ["entity targets other than this", "score limit providers other than score of this or a fixed holder", "score provider scale", "noninteger limits"],
   entity_properties: [
     "entity targets other than this",
-    "entity predicate fields other than type, distance, location, flags, nbt, equipment and effects (type_specific, team, vehicle, passenger, slots, stepping_on, movement, components, predicates…)",
-    "entity type tags",
-    "nbt fields other than Tags, OnGround, NoGravity, interaction fields and Item/SelectedItem id, count and custom_data",
-    "equipment: item tags, body and saddle slots, components other than exact custom_data, custom_model_data, plain item_name and enchantment_glint_override, component predicates other than custom_data, damage.damage and the presence of custom_model_data, numbers in custom_data JSON",
+    "entity predicate fields other than type, distance, location, flags, nbt, equipment, slots, effects, vehicle, passenger and type_specific for players (team #758, stepping_on, movement, components, predicates…)",
+    "type_specific: types other than player, player fields other than gamemode, level and looking_at (stats, recipes, advancements, input…)",
+    "slots: ranges other than container, hotbar, inventory, weapon, armor head to feet and player.cursor; containers of mobs",
+    "nbt fields other than Tags, OnGround, NoGravity, XpLevel, PickupDelay, interaction fields, text of text_display, and stacks with id, count, custom_data, custom_model_data, damage and enchantment_glint_override (until 1.20.4 tag with custom keys, CustomModelData and display.Name)",
+    "names are compared as Bedrock shows them, so different Java texts with the same look are equal",
+    "equipment: item tags, body and saddle slots, components other than exact custom_data, custom_model_data, static custom_name, plain item_name and enchantment_glint_override, component predicates other than custom_data, damage.damage and the presence of custom_model_data, numbers in custom_data JSON",
     "equipment of mobs other than armor stand, zombie, skeleton, piglin and villager; on those only item IDs and their counts",
     "effects: ambient and visible, and effects Bedrock lacks (glowing, luck…)",
   ],
 };
 const player = "player and entity conditions only as far as predicates support them";
-const item = "item fields other than items, count, exact custom_data, custom_model_data, plain item_name and enchantment_glint_override, partial custom_data, damage.damage and the presence of custom_model_data; item tags";
+const item = "item fields other than items, count, exact custom_data, custom_model_data, static custom_name, plain item_name and enchantment_glint_override, partial custom_data, damage.damage and the presence of custom_model_data; item tags";
 const itemData = "custom item data only on unstackable items the runtime created; item commands deliver stackable items without custom_model_data, item_name and enchantment_glint_override and fail for custom_data (#966)";
 const triggerLoss: Record<Trigger, string[]> = {
   impossible: [],
@@ -49,7 +53,7 @@ const triggerLoss: Record<Trigger, string[]> = {
 
 /** Scenarios the Node predicate test and the BDS scenario run compare with Java. */
 const conditionTest = "packages/bridge/src/predicates.data.test.ts";
-const conditionScenarios = ["predicates", "predicate-entity-state", "predicate-item-components"];
+const conditionScenarios = ["predicates", "predicate-entity-state", "predicate-item-components", "predicate-player-state", "predicate-entity-fields", "predicate-location-state"];
 const triggerTest = "packages/runtime-host/src/advancement-triggers.servers.test.ts";
 const triggerDefinitions = "packages/bridge/src/scenario/runtime-host/advancement-triggers.ts";
 const combatDefinitions = "packages/bridge/src/scenario/runtime-host/advancement-conditions.ts";
@@ -92,7 +96,7 @@ export function conditionVerdicts(root: string, java: string): Map<string, Verdi
     const id = `minecraft:${name}`, files = sources.get(id);
     if (!files) throw new Error(`No runtime scenario covers loot condition ${id}`);
     return [id, {
-      method: "runtime", implementation: "partial", loss: conditionLoss[name], issue: name === "entity_scores" ? 582 : 414,
+      method: "runtime", implementation: "partial", loss: conditionLoss[name], issue: name === "entity_scores" ? 582 : ["int_value_check", "time_check"].includes(name) ? 914 : 414,
       evidence: { confidence: "measured", source: [...files, conditionTest].join("; "),
         scope: `Java ${java}: predicate files referenced by execute if/unless predicate and predicate= match Java's recorded results; values outside the scenarios unverified` },
     }];

@@ -9,7 +9,8 @@ import type { MappingLookup } from "../../mappings/mappings.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { number, object, resourceId } from "../../runtime/predicate-json.ts";
 import { predicateProblems, readPredicate, type Predicate } from "../../runtime/predicates.ts";
-import { componentBlocks, parseText, stackSpec } from "../item/components.ts";
+import { componentBlocks, stackSpec } from "../item/components.ts";
+import { parseText } from "../item/name.ts";
 import type { LootEntry, LootFunction, LootNumber, LootPool, LootTable, LoreMode } from "./table.ts";
 
 /** Entry types and functions the runtime evaluates. */

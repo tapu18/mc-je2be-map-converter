@@ -1,0 +1,47 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "unless_text_object": 1,
+        "if_tag_type": 1,
+        "unless_text_styled": 0,
+        "unless_look_tag_wrong": 1,
+        "if_pickup_type": 0,
+        "unless_tag_type": 0,
+        "unless_pickup_mob": 1,
+        "if_text_object": 0,
+        "if_text_wrong": 0,
+        "unless_text_partial": 0,
+        "unless_look_tag": 0,
+        "unless_text": 0,
+        "if_text_styled": 1,
+        "if_look_tag": 1,
+        "if_pickup": 1,
+        "unless_tag_type_own": 0,
+        "if_tag_type_own": 1,
+        "unless_pickup_wrong": 1,
+        "unless_level_mob": 1,
+        "if_text_tags": 1,
+        "unless_name_off": 1,
+        "unless_tag_type_wrong": 1,
+        "if_name_off": 0,
+        "if_text_partial": 1,
+        "unless_pickup_type": 1,
+        "if_name": 1,
+        "unless_name_wrong": 1,
+        "if_pickup_mob": 0,
+        "unless_pickup": 0,
+        "if_look_tag_wrong": 0,
+        "if_pickup_wrong": 0,
+        "unless_text_tags": 0,
+        "if_name_wrong": 0,
+        "if_text": 1,
+        "if_level_mob": 0,
+        "unless_name": 0,
+        "if_tag_type_wrong": 0,
+        "unless_text_wrong": 1
+      }
+    }
+  }
+}

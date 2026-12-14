@@ -28,7 +28,7 @@
 
 ## 検証範囲の限界
 
-効果の `ambient`・`visible`、`body`・`saddle` スロット、アイテムのタグ、他の成分（`enchantments` など）、JSON の数値を含む `custom_data` は未対応としてレポートに出す。防具立て・ゾンビ・スケルトン・ピグリン・村人以外の、`minecraft:equippable` を持たない Mob の装備は読めない。残る predicate の条件は #914。
+効果の `ambient`・`visible`、`body`・`saddle` スロット、アイテムのタグ、他の成分（`enchantments` など）、JSON の数値を含む `custom_data` は未対応としてレポートに出す。防具立て・ゾンビ・スケルトン・ピグリン・村人以外の、`minecraft:equippable` を持たない Mob の装備は読めない。残る predicate の条件は #914 と #1021。
 
 ## 反復検証
 
