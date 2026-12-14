@@ -37,6 +37,7 @@ it.each([
   "difficulty hard",
   "gamerule advance_time false",
   "say hello @e[tag=shape,limit=1]",
+  "recipe give @a minecraft:stick",
   "tag @e[nbt={Tags:[foo]}] add bar",
 ])("matches the conversion rewriter for the concrete terminal: %s", source => {
   expect(rewriteRuntimeNative(parse(source), source)).toEqual(rewriteNativeCommand(source, {

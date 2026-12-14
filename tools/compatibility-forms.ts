@@ -36,7 +36,7 @@ const namedAlternatives: Record<string, string[]> = { delta: ["1 1 1"], speed: [
   // Cycles with nbt_path, so that the sixth pair reads an entity field into container items.
   sourcePath: ["Tags", "Pos[0]", "Items[0].count", "Tags", "Items[0].count", "Pos[0]"], timemarker: ["minecraft:day", "a:b"] };
 const registryAlternatives: Record<string, string[]> = {
-  "minecraft:entity_type": ["minecraft:item"], "minecraft:mob_effect": ["minecraft:luck"],
+  "minecraft:entity_type": ["minecraft:item"], "minecraft:mob_effect": ["minecraft:luck"], "minecraft:recipe": ["a:b"],
 };
 
 function probes(path: Path): { text: string; changed: string[] }[] {

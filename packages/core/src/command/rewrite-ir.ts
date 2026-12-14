@@ -15,6 +15,7 @@ import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../feat
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
 import { compileContainerPlacement } from "../features/block_nbt/placement.ts";
 import { compileSignPlacement } from "../features/text/sign.ts";
+import { rewriteRecipe } from "../features/recipe/rewrite.ts";
 import { rewriteSound } from "../features/sound/rewrite.ts";
 import type { BlockDefaults } from "../java/world.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
@@ -463,6 +464,7 @@ const COMMANDS: Record<string, CommandHandler> = {
     if (!nodes.length) ed.unsupported("BE の difficulty は難易度を指定する必要がある");
   },
   gamerule: (nodes, _head, _ctx, ed) => rewriteGameRule(nodes, ed),
+  recipe: (nodes, _head, _ctx, ed) => rewriteRecipe(nodes, ed),
   scoreboard: (nodes, _head, _ctx, ed) => {
     const [group, sub] = literals(nodes);
     if (group === "objectives") {

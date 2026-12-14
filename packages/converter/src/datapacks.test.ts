@@ -75,6 +75,9 @@ vi.mock("./java-grammars.ts", () => ({
       } } } } } } },
     } },
     say: { type: "literal", executable: true },
+    recipe: {type: "literal", children: Object.fromEntries(["give", "take"].map(action => [action, {type: "literal", children: {targets: {type: "argument", parser: "minecraft:entity", properties: {type: "players", amount: "multiple"}, children: {
+      "*": {type: "literal", executable: true}, recipe: {type: "argument", parser: "minecraft:resource_key", properties: {registry: "minecraft:recipe"}, executable: true},
+    }}}}]))},
     weather: { type: "literal", children: { rain: { type: "literal", executable: true } } },
     forceload: { type: "literal", children: {
       add: { type: "literal", children: { from: { type: "argument", parser: "minecraft:column_pos", executable: true } } },
@@ -401,6 +404,22 @@ it("warns at macro lines that fail for every value of their holes, and not at th
     expect(result.report.diagnostics).toEqual(reported.map(([command, reason], i) =>
       ({pack: "one", path: `data/demo/function/a.mcfunction:${i + 1}`, reason, command, error: expect.any(String)})));
     expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(reported.map(([, , code]) => code));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("grades recipe lines by what BE can do with the recipe (#896)", () => {
+  const lines = ["recipe give @a demo:plate", "recipe take @a demo:plate", "$recipe give @a demo:$(id)", "recipe give @a stick", "recipe take @a *", "$recipe give @a $(id)"];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": `${lines.join("\n")}\n`}]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.nativeCommands).toEqual([["recipe give @a stick", "recipe give @a minecraft:stick"], ["recipe take @a *", "recipe take @a *"]]);
+    const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: {omitted: [], diagnostics: result.report.diagnostics}} as unknown as ConvertReport);
+    const graded = warnings.map(({code, severity, what}) => [what, code, severity]);
+    expect(graded).toHaveLength(5);
+    expect(graded).toEqual(expect.arrayContaining([
+      [lines[0], "DP_RECIPE_GIVE", "action"], [lines[1], "DP_RECIPE_TAKE", "caution"], [lines[2], "DP_RECIPE_GIVE", "action"],
+      [lines[3], "DP_REWRITE_CHANGED", "caution"], [lines[4], "DP_REWRITE_CHANGED", "caution"],
+    ]));
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
