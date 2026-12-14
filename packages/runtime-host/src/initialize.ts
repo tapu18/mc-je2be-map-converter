@@ -28,7 +28,7 @@ export async function initialize(objectives: ObjectiveData, entities: PlacedEnti
     return state;
   }
   const count = objectives.reduce((total, [, scores]) => total + scores.length, 0);
-  const {failures, pending, loaded, elapsedMs} = await restoreEntities(entities);
+  const {failures, pending, missing, loaded, elapsedMs} = await restoreEntities(entities);
   if (pending === 0) {
     world.setDynamicProperty(INIT_PROPERTY, true);
     if (savedForceload.length) {
@@ -39,6 +39,9 @@ export async function initialize(objectives: ObjectiveData, entities: PlacedEnti
   }
   console.warn(`${INIT_LOG_MARK} ${count} named scores, ${entities.length} entity placements, ${failures} entity errors, ` +
     `${loaded} ticking areas in ${elapsedMs} ms, ${pending} batches deferred until next world load`);
+  // One unloadable area must not keep the whole world from starting (#653), so the caller goes on to load and tick.
+  if (pending) console.warn(`[je2be] starting without ${missing} of ${entities.length} entities: ${pending} areas did not load; ` +
+    "reopen the world to place them");
   return state;
 }
 

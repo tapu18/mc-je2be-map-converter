@@ -3,7 +3,7 @@ import { placeDisplay, randomUuid } from "./display.ts";
 import { placeInteraction } from "./interaction.ts";
 import { placeMarker } from "./marker.ts";
 import { deserializeStorage, nbt } from "@je2be/core/host";
-import { world, system, TickingAreaError, TickingAreaErrorReason, type Dimension } from "@minecraft/server";
+import { world, system, TickingAreaError, TickingAreaErrorReason, type Dimension, type Entity } from "@minecraft/server";
 import type { PlacedEntity } from "@je2be/core/host";
 import { applyArmorStandInvisibility, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 import { loadTickingArea } from "./ticking-area.ts";
@@ -18,6 +18,7 @@ export async function restoreEntities(entities: PlacedEntity[]) {
   let progress = Number(world.getDynamicProperty(PROGRESS) ?? 0);
   let pending = 0;
   let failures = 0;
+  let missing = 0;
   let loaded = 0;
   const started = Date.now();
   const areas = world.tickingAreaManager;
@@ -71,6 +72,7 @@ export async function restoreEntities(entities: PlacedEntity[]) {
           continue;
         }
         loaded++;
+        const findRestored = restoredIn(dimension);
         while (index < part.end) {
           const entry = entities[index]!;
           const attempt = (field: string, run: () => void) => {
@@ -81,7 +83,7 @@ export async function restoreEntities(entities: PlacedEntity[]) {
               }));
             }
           };
-          placeEntity(entry, dimension, attempt);
+          placeEntity(entry, dimension, findRestored, attempt);
           index++;
           if (retry !== undefined) world.setDynamicProperty(key, index);
           advance(index);
@@ -96,6 +98,7 @@ export async function restoreEntities(entities: PlacedEntity[]) {
       world.setDynamicProperty(key, index);
       advance(end);
       pending++;
+      missing += end - index;
       console.warn("[je2be] entity restore batch deferred " + JSON.stringify({
         dimension: batch.dimension, min, max, start: index, end, error: String(error)
       }));
@@ -103,10 +106,24 @@ export async function restoreEntities(entities: PlacedEntity[]) {
       waitBeforeArea = releaseArea() || waitBeforeArea;
     }
   }
-  return {failures, pending, loaded, elapsedMs: Date.now() - started};
+  return {failures, pending, missing, loaded, elapsedMs: Date.now() - started};
 }
 
-function placeEntity(entry: PlacedEntity, dimension: Dimension, attempt: (field: string, run: () => void) => void): void {
+/**
+ * Find an ordinary entity that an interrupted restore already placed (#857): the world may have saved it without the
+ * progress. Unlike displays and markers it may have moved since, so each type is searched once in the loaded area
+ * instead of at the saved position.
+ */
+function restoredIn(dimension: Dimension) {
+  const types = new Map<string, Map<unknown, Entity>>();
+  return (type: string, uuid: string): Entity | undefined => {
+    let found = types.get(type);
+    if (!found) types.set(type, found = new Map(dimension.getEntities({type}).map(entity => [entity.getDynamicProperty(javaUuidProperty), entity])));
+    return found.get(uuid);
+  };
+}
+
+function placeEntity(entry: PlacedEntity, dimension: Dimension, findRestored: ReturnType<typeof restoredIn>, attempt: (field: string, run: () => void) => void): void {
   attempt("spawn", () => {
     if (entry.displayNbt !== undefined) {
       // Resume after an interrupted restore: only this chunk is searched, keeping the batch linear (#640).
@@ -136,6 +153,14 @@ function placeEntity(entry: PlacedEntity, dimension: Dimension, attempt: (field:
       if (!entry.initialState && name !== undefined) attempt("CustomName", () => setEntityName(entity, name, entry.nameNbt));
       for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
         world.scoreboard.getObjective(objective)!.setScore(entity, score);
+      });
+      return;
+    }
+    const restored = entry.uuid ? findRestored(entry.type, entry.uuid) : undefined;
+    if (restored) {
+      // An entity is placed within one tick, so a saved one is complete. Scores are saved apart from entities.
+      for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
+        world.scoreboard.getObjective(objective)!.setScore(restored, score);
       });
       return;
     }

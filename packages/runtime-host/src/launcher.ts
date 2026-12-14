@@ -1,10 +1,11 @@
 import {
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, system,
-  type Entity, type Vector3,
+  type Entity, type Player, type Vector3,
 } from "@minecraft/server";
-import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, facingRotation, type CommandIR, type TriggerOperation, type Position } from "@je2be/core/host";
+import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, facingRotation, type CommandIR, type ExecutionContext, type TriggerOperation, type Position } from "@je2be/core/host";
 import { executeChain, loadChains } from "./command-chains.ts";
 import type { RuntimeSession } from "./host.ts";
+import type { StartupQueue } from "./startup-queue.ts";
 
 const positionOf = ({x, y, z}: Vector3): Position => [x, y, z];
 const dimensions = new Set(["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"]);
@@ -38,7 +39,29 @@ export function runTriggerInput(session: RuntimeSession | undefined, source: Ent
   return result.success ? {status: CustomCommandStatus.Success, message: `Triggered [${objective}] (${operation === "set" ? `set value to ${value}` : `added ${value ?? 1} to value`})`} : failure(result.error);
 }
 
-export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, repeat?: () => void): void {
+export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, startup: StartupQueue, repeat?: () => void): void {
+  /** The last tick each waiting launch of a repeating command block arrived (#857). */
+  const repeated = new Map<string, number>();
+  const launch = (session: RuntimeSession, id: string, dim: string, context: ExecutionContext) => {
+    const isChain = id.startsWith(chainLaunchPrefix);
+    const chain = isChain ? getChains().get(id) : undefined;
+    if (isChain && (!chain || chain.dimension !== dim)) throw Error(`unknown chain in ${dim}: ${id}`);
+    if (chain?.deferred) {
+      const queued = session.queueChain(() => {
+        const result = executeChain(session, chain, context, "writable");
+        if ("status" in result) console.warn(`[je2be] ${id}: unknown head outcome`);
+      }, chain.order);
+      if (queued) return "status" in queued ? failure("runtime has an unknown native outcome") : failure(queued.error);
+      // The head's outcome is unknown here. Do not report success to its comparator (#236).
+      return failure(`${id} runs after this tick's command blocks`);
+    }
+    const result = chain ? executeChain(session, chain, context) : session.executeRestricted(functionCall(id), context);
+    if ("status" in result) {
+      console.warn(`[je2be] je2be:run ${id}: unknown command outcome`);
+      return undefined;
+    }
+    return result.success ? {status: CustomCommandStatus.Success} : failure(result.error);
+  };
   system.beforeEvents.startup.subscribe(({customCommandRegistry}) => {
     customCommandRegistry.registerEnum(triggerOperations, ["add", "set"]);
     customCommandRegistry.registerCommand({
@@ -48,7 +71,18 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
       mandatoryParameters: [{name: "objective", type: CustomCommandParamType.String}],
       optionalParameters: [{name: triggerOperations, type: CustomCommandParamType.Enum}, {name: "value", type: CustomCommandParamType.Integer}],
     }, (origin, objective: string, operation?: string, value?: number) => {
-      try { return runTriggerInput(getSession(), origin.sourceEntity, objective, operation, value); }
+      const source = origin.sourceEntity;
+      try {
+        if (!getSession() && source?.typeId === "minecraft:player") {
+          const refused = startup.defer(() => {
+            if (!source.isValid) return;
+            const {message} = runTriggerInput(getSession(), source, objective, operation, value);
+            (source as Player).sendMessage(message);
+          });
+          return refused ? failure(refused) : {status: CustomCommandStatus.Success, message: "The world is still starting; the trigger runs when it is ready"};
+        }
+        return runTriggerInput(getSession(), source, objective, operation, value);
+      }
       catch (error) { return failure(String(error)); }
     });
     customCommandRegistry.registerCommand({
@@ -64,10 +98,7 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
       optionalParameters: [{name: "executor", type: CustomCommandParamType.EntitySelector}],
     }, (origin, name: string, position: Vector3, forward: Vector3, dimension: string, executors?: Entity[]) => {
       if (repeat && origin.sourceBlock?.typeId === "minecraft:repeating_command_block") repeat();
-      const session = getSession();
-      if (!session) return failure("runtime session is not ready");
-      const isChain = name.startsWith(chainLaunchPrefix);
-      const id = isChain || name.includes(":") ? name : `minecraft:${name}`;
+      const id = name.startsWith(chainLaunchPrefix) || name.includes(":") ? name : `minecraft:${name}`;
       try {
         if (executors && executors.length !== 1) return failure("executor must select exactly one entity");
         const executor = executors?.[0];
@@ -79,23 +110,22 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
           ...(executor && {executor: executor.id}), position: from, rotation: facingRotation(from, to),
           anchor: "feet" as const, dimension: dim,
         };
-        const chain = isChain ? getChains().get(id) : undefined;
-        if (isChain && (!chain || chain.dimension !== dim)) return failure(`unknown chain in ${dim}: ${id}`);
-        if (chain?.deferred) {
-          const queued = session.queueChain(() => {
-            const result = executeChain(session, chain, context, "writable");
-            if ("status" in result) console.warn(`[je2be] ${id}: unknown head outcome`);
-          }, chain.order);
-          if (queued) return "status" in queued ? failure("runtime has an unknown native outcome") : failure(queued.error);
-          // The head's outcome is unknown here. Do not report success to its comparator (#236).
-          return failure(`${id} runs after this tick's command blocks`);
-        }
-        const result = chain ? executeChain(session, chain, context) : session.executeRestricted(functionCall(id), context);
-        if ("status" in result) {
-          console.warn(`[je2be] je2be:run ${id}: unknown command outcome`);
-          return undefined;
-        }
-        return result.success ? {status: CustomCommandStatus.Success} : failure(result.error);
+        const session = getSession();
+        if (session) return launch(session, id, dim, context);
+        const block = origin.sourceBlock;
+        const key = block && JSON.stringify([block.dimension.id, block.location, id, context]);
+        const repeats = block?.typeId === "minecraft:repeating_command_block";
+        if (key !== undefined && repeats) repeated.set(key, system.currentTick);
+        const refused = startup.defer(() => {
+          // A block still repeating launches again by itself, as in Java's first tick. One that stopped owes its launch.
+          if (key !== undefined && repeats && system.currentTick - repeated.get(key)! <= 2) return;
+          const started = getSession();
+          if (!started) throw Error("runtime session is not ready");
+          if (executor && !executor.isValid) throw Error(`je2be:run ${id}: the executor is gone`);
+          launch(started, id, dim, context);
+        }, key);
+        // As for a moved chain, the outcome is unknown here: do not report success (#236).
+        return failure(refused ?? `${id} runs when the runtime has started`);
       } catch (error) {
         return failure(String(error));
       }

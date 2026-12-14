@@ -11,6 +11,7 @@ import { commitState, type Properties } from "./persistence.ts";
 import { storage } from "./storage.js";
 import * as data from "./data.js";
 import { registerLauncher } from "./launcher.ts";
+import { StartupQueue } from "./startup-queue.ts";
 import { loadChains } from "./command-chains.ts";
 import { runFunctionTag, startTicking } from "./loop.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
@@ -29,16 +30,20 @@ const smoke = (globalThis as typeof globalThis & {je2beSmoke?: {
   repeat(): void;
 }}).je2beSmoke;
 let chains: ReturnType<typeof loadChains>;
-registerLauncher(() => session, () => chains, smoke?.repeat);
+const startup = new StartupQueue();
+registerLauncher(() => session, () => chains, startup, smoke?.repeat);
 trackEntityNbt();
 trackEntityState();
 trackDisplays(data.displayModels);
-registerScoreCriteria(() => session);
+registerScoreCriteria(() => session, startup);
 registerInteractions();
-registerAdvancementTriggers(() => session);
-registerSignClicks(() => session);
+registerAdvancementTriggers(() => session, startup);
+registerSignClicks(() => session, startup);
 world.afterEvents.worldLoad.subscribe(() => {
   smoke?.phase("startup");
+  const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
+  // Set before the first wait, so that a click on a converted sign during startup is cancelled and queued (#857).
+  setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
   initialize(data.objectives, data.entities, storage, data.savedForceload).then(state => {
     // Like Java, a tag naming an unloaded function is skipped; the rest of the world still starts (#630).
     const loadStart = Date.now();
@@ -57,8 +62,6 @@ world.afterEvents.worldLoad.subscribe(() => {
       return form.show(player);
     }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
     ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks})});
-    const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
-    setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
     if (smoke) {
       smoke.functions(state.functions.keys());
       state.host!.functionFailure = smoke.functionFailure;
@@ -67,13 +70,19 @@ world.afterEvents.worldLoad.subscribe(() => {
     runFunctionTag(runtime, "minecraft:load");
     commitState(properties, state);
     session = runtime;
-    startTicking(runtime, () => commitState(properties, state), system, message => {
+    startTicking(runtime, () => {
+      // Java runs command blocks after the tick tag, so what waited for the start follows the first one (#857).
+      startup.open();
+      commitState(properties, state);
+    }, system, message => {
+      startup.fail();
       smoke?.phase("tick_stopped");
       console.warn(message);
     }, Date.now, smoke?.tickTag);
     smoke?.phase("tick");
   }).catch((error: unknown) => {
     smoke?.phase("init_failed");
+    startup.fail();
     console.warn("[je2be] initialization failed: " + error);
   });
 });
