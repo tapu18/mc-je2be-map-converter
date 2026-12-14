@@ -1,0 +1,37 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "names": {
+        "chest_wrong": 0,
+        "inventory_wrong": 0,
+        "selected_match": 1,
+        "player_selector": 1,
+        "inventory_get": 10,
+        "inventory_match": 1,
+        "dropped_match": 1,
+        "chest_get": 2,
+        "selected_get": 10,
+        "chest_match": 1,
+        "dropped_get": 2,
+        "selected_wrong": 0,
+        "dropped_wrong": 0,
+        "dropped_selector": 1
+      }
+    },
+    "storage": {
+      "probe:item_names": {
+        "chest": {
+          "color": "gold",
+          "text": "Chest key"
+        },
+        "dropped": {
+          "color": "gold",
+          "text": "Chest key"
+        },
+        "inventory": "Player key",
+        "selected": "Player key"
+      }
+    }
+  }
+}

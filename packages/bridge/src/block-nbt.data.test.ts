@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  blockItemValueRejection, CommandParser, evaluatesInRuntime, executeCommand, functionHostProfile, MappingLookup, nbt,
+  blockItemValueRejection, CommandParser, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, MappingLookup, nbt,
   normalizeCommandIR, prepareBlockPlacement, RuntimeState, runtimeLineRejection, toCommandIR,
   type CommandTreeNode, type ExecutionHost, type RewriteContext,
 } from "@je2be/core";
@@ -27,6 +27,7 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     for (const line of [
       "data get block 0 0 0 Items", "data get block ~ ~ ~ Items[{id:\"minecraft:apple\",Slot:3b}].count 2",
       "data get block 0 0 0 Items[0].components.\"minecraft:custom_data\".deep.a[1]", "data get block 0 0 0 {Items:[{id:\"minecraft:apple\"}]}.Items[0]",
+      'data get block 0 0 0 Items[0].components."minecraft:item_name"',
       "data merge block 0 0 0 {Items:[{Slot:0b,id:\"apple\",count:1}]}", "data remove block 0 0 0 Items[{Slot:1b}]",
       "data modify block 0 0 0 Items append from block 1 0 0 Items[0]", "data modify block 0 0 0 Items[0].id set string storage a:b c 1 2",
       "data modify block 0 0 0 Items[0].count set from entity @s Pos[0]", "data modify storage a:b c set from block 0 0 0 Items",
@@ -38,10 +39,34 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     }
     for (const line of [
       "execute if data block 0 0 0 Items[{id:\"minecraft:apple\"}] run say x", "execute unless data block 0 0 0 Items run say x",
+      'execute if data block 0 0 0 Items[0].components{"minecraft:item_name":"Key"} run say x',
       "function a:b with block 0 0 0 Items[0].components.\"minecraft:custom_data\"", "function a:b with block 0 0 0",
       "execute if block 0 0 0 chest{Items:[{id:\"minecraft:apple\",Slot:3b}]} run say x", "execute if block 0 0 0 oak_sign{is_waxed:1b} run say x",
       "execute store result block 0 0 0 Items[0].Slot byte 1 run say x", "execute store success block 0 0 0 is_waxed byte 1 run say x",
     ]) expect(rejection(line), line).toBeUndefined();
+  });
+
+  it("warns when give and item replace can lose item_name from stackable items", () => {
+    for (const line of ['give @s paper[item_name="Key"]', 'item replace block 0 0 0 container.0 with paper[item_name="Key"]']) {
+      const ir = parse(line);
+      expect(rejection(line), line).toBeUndefined();
+      expect(itemCommandWarnings(ir), line).toEqual([
+        "アイテムの見た目: minecraft:item_name の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る",
+      ]);
+    }
+  });
+
+  it("reads the item_name projected by a container and matches it in a path filter", () => {
+    const stack = nbt.compound({components: nbt.compound({"minecraft:item_name": nbt.string("Key")})});
+    const state = new RuntimeState({
+      entities: () => [],
+      readBlock: () => undefined,
+      readBlockNbt: () => nbt.compound({Items: nbt.list("compound", [stack])}),
+    });
+    const run = (line: string) => executeCommand(state, parse(line));
+    expect(run('data get block 0 0 0 Items[0].components."minecraft:item_name"')).toMatchObject({success: true, result: 3});
+    expect(run('execute if data block 0 0 0 Items[0].components{"minecraft:item_name":"Key"}')).toMatchObject({success: true, result: 1});
+    expect(run('execute if data block 0 0 0 Items[0].components{"minecraft:item_name":"Other"}')).toMatchObject({success: false});
   });
 
   it("names the path, item or component it cannot hold", () => {

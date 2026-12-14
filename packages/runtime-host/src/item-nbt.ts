@@ -20,7 +20,7 @@ export function predicateComponents(stack: ItemStack): NbtCompound {
   if (stack.nameTag !== undefined) components.value.set(nameTagComponent, nbt.string(stack.nameTag));
   return components;
 }
-const virtualComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data"]);
+const writableVirtualComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data"]);
 const modelFields = new Map([["floats", "float"], ["flags", "byte"], ["strings", "string"], ["colors", "int"]]);
 const slotNames = {
   mainhand: { script: "Mainhand", command: "slot.weapon.mainhand" },
@@ -48,7 +48,7 @@ const success = (result: number) => ({success: true as const, result});
 const unsupported = (message: string): never => { throw Error("unsupported entity NBT: " + message); };
 
 function supportedComponent(name: string): boolean {
-  return name === damageKey || name === glintKey || name === nameTagComponent || virtualComponents.has(name);
+  return name === damageKey || name === glintKey || name === nameTagComponent || name === "minecraft:item_name" || writableVirtualComponents.has(name);
 }
 
 function supportedModelData(tag: NbtCompound): boolean {
@@ -170,7 +170,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
           return unsupported("damage does not fit the Bedrock durability component");
         }
         durability.damage = damage;
-      } else if (virtualComponents.has(name) && tag.type === "compound"
+      } else if (writableVirtualComponents.has(name) && tag.type === "compound"
         && (name === "minecraft:custom_data" || supportedModelData(tag))
         // give and item store more components (#895). They can stay as they are but not change here.
         || before && equalNbt(before, tag)) retained.value.set(name, tag);

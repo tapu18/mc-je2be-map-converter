@@ -80,7 +80,7 @@ function selectorTable(context: RewriteContext): string {
     ["条件なし", ""], ["`type`", "type=pig"], ["`type`（タグ）", "type=#minecraft:skeletons"], ["`name`", "name=a"], ["`tag`", "tag=a"], ["`scores`", "scores={a=1..}"],
     ["`distance`", "distance=..5"], ["`x`・`y`・`z`", "x=1,y=2,z=3"], ["`dx`・`dy`・`dz`", "dx=1,dy=1,dz=1"], ["`x_rotation`・`y_rotation`", "x_rotation=..0"],
     ["`level`", "level=1.."], ["`gamemode`", "gamemode=survival"], ["`limit`・`sort`", "limit=1,sort=nearest"], ["`advancements`", "advancements={minecraft:story/root=true}"],
-    ["`predicate`", "predicate=a:b"], ["`team`", "team=a"], ["`nbt`（`OnGround`）", "nbt={OnGround:1b}"], ["`nbt`（`SelectedItem`・`Item` の `id`・`count`・`custom_data`）", 'nbt={SelectedItem:{id:"minecraft:stick"}}'],
+    ["`predicate`", "predicate=a:b"], ["`team`", "team=a"], ["`nbt`（`OnGround`）", "nbt={OnGround:1b}"], ["`nbt`（`SelectedItem`・`Item`）", 'nbt={SelectedItem:{components:{"minecraft:item_name":"a"}}}'],
     ["`nbt`（プレイヤーの `Inventory`・`equipment`）", "nbt={Inventory:[{}]}", "a"], ["`nbt`（`Tags`）", 'nbt={Tags:["a"]}'],
   ];
   const ok = (line: string) => {
@@ -91,7 +91,8 @@ function selectorTable(context: RewriteContext): string {
   const notes: Record<string, string> = {
     "`team`": "所属を移していないため、誰もチームに入っていない扱いになる。`team=a` は常に不一致、`team=!a` は全員に一致する",
     "`dx`・`dy`・`dz`": "BE コマンドで選ぶときは、箱の面に接するだけのエンティティも選ぶことがある（警告 `CMD_SELECTOR_VOLUME_TOUCH`・`DP_SELECTOR_VOLUME_TOUCH`）",
-    "`nbt`（プレイヤーの `Inventory`・`equipment`）": "`@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Slot`・`id`・`count` と `custom_data`・`custom_model_data`・`damage` を比べる",
+    "`nbt`（`SelectedItem`・`Item`）": "`id`・`count` と `custom_data`・`custom_model_data`・`damage`・`enchantment_glint_override`・`item_name` を比べる",
+    "`nbt`（プレイヤーの `Inventory`・`equipment`）": "`@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Inventory` では `Slot` も比べられる。アイテムのキーとコンポーネントは `SelectedItem`・`Item` と同じ",
     "`predicate`": "対応する条件は[データパック](datapacks.md#predicate)",
   };
   for (const label of Object.keys(notes)) if (!options.some(([name]) => name === label)) throw new Error(`No selector row ${label}`);
@@ -208,7 +209,7 @@ const lookNote = "アイテムは渡すが、この見た目は再現しない�
 const componentNotes: Record<string, string> = {
   "minecraft:custom_name": "書式つきの固定の文字だけ。255 バイトで切る。16 進の色は 16 色のうち近い色にし、取り消し線・下線は落とす（警告あり）",
   "minecraft:lore": "固定の文字だけ。書式は `custom_name` と同じ。20 行・1 行 50 文字を超えると、BE での表示は未確認（警告あり）",
-  "minecraft:item_name": "`custom_name` がなければ BE の名前として付ける。進捗の条件では比べられる",
+  "minecraft:item_name": "`custom_name` がなければ BE の名前として付ける。容器・エンティティの NBT 読み出し、`nbt=`、進捗の条件に使う値は積み重ならないアイテムにだけ残る（警告あり）",
   "minecraft:damage": "BE の耐久値に収まる値だけ。それ以外は実行時に失敗する", "minecraft:unbreakable": "耐久値のないアイテムでは何もしない",
   "minecraft:can_break": blockListNote, "minecraft:can_place_on": blockListNote,
   "minecraft:custom_model_data": `見た目は変わらない。${comparedNote}`, "minecraft:enchantment_glint_override": `光沢は変わらない。${comparedNote}`,

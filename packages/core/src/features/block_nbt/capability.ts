@@ -9,8 +9,8 @@ import { invalidCapability, type CapabilityInput, type CapabilityResult } from "
 import { unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
 import { componentStackSpec } from "../item/components.ts";
 
-/** Item components the host reads back from a Bedrock stack. Names and lore keep no Java text component. */
-const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraft:custom_model_data"]);
+/** Item components the host reads back from a Bedrock stack, including the stored Java item_name. */
+const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraft:custom_model_data", "minecraft:item_name"]);
 /** Keys of a container root besides `Items`. `is_waxed` belongs to signs, which share the read path. */
 const rootKeys = new Set(["x", "y", "z", "is_waxed"]);
 const stackKeys = new Set(["id", "count", "Slot", "components"]);

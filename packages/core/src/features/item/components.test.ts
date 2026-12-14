@@ -18,7 +18,7 @@ function spec(source: string, json = false) {
 }
 
 it("maps components that Bedrock has without a warning", () => {
-  expect(spec("stone_pickaxe[damage=3,unbreakable={},can_break=[{blocks:['stone','oak_slab']}],can_place_on={predicates:[{blocks:'stone'}]},custom_data={a:1b},item_name='Key']")).toMatchObject({
+  expect(spec("stone_pickaxe[damage=3,unbreakable={},can_break=[{blocks:['stone','oak_slab']}],can_place_on={predicates:[{blocks:'stone'}]},custom_data={a:1b},custom_name='Key']")).toMatchObject({
     stack: {
       id: "minecraft:stone_pickaxe", damage: 3, unbreakable: true, name: "Key",
       canBreak: ["minecraft:stone", "minecraft:oak_slab", "minecraft:oak_double_slab"], canPlaceOn: ["minecraft:stone"],
