@@ -392,3 +392,13 @@ it.each(["restricted", "writable"] as const)("fails undelegated lines and delega
     `[je2be] UNSUPPORTED function test:fx line 2: ${executeStep} (unsupported execute step)`,
   ]);
 });
+
+it("names the function line whose `execute store` target could not be written, once (#905)", () => {
+  const store = "execute store result block 0 0 0 is_waxed byte 1 run scoreboard players get #before clock";
+  const {runtime, warnings, tick, running} = start({"test:tick": ["scoreboard players add #before clock 1", "function test:inner", store], "test:inner": ["return 1"]});
+  // The sign exists when the line starts and refuses the value at its end.
+  runtime.state.host!.blockNbtStore = () => () => ({success: false, error: "sign is gone"});
+  tick(2);
+  expect(running()).toBe(true);
+  expect(warnings).toEqual(["[je2be] STORE_FAILED function test:tick line 3: execute store: sign is gone"]);
+});

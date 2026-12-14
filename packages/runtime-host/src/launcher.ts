@@ -4,7 +4,7 @@ import {
 } from "@minecraft/server";
 import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, facingRotation, type CommandIR, type ExecutionContext, type TriggerOperation, type Position } from "@je2be/core/host";
 import { executeChain, loadChains } from "./command-chains.ts";
-import { DETAIL_PROPERTY, failureCode, type Diagnostics } from "./diagnostics.ts";
+import { DETAIL_PROPERTY, type Diagnostics } from "./diagnostics.ts";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
 
@@ -63,8 +63,8 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
       return undefined;
     }
     if (result.success) return {status: CustomCommandStatus.Success};
-    // Lines inside the function report themselves; this covers a launch that never reached one.
-    if (!chain) diagnostics.report(failureCode(1, result.error), undefined, `je2be:run ${id}`, result.error);
+    // Lines inside a function report themselves; a function that does not exist has none.
+    if (!chain && !session.state.functions.has(id)) diagnostics.report("UNKNOWN_FUNCTION", undefined, `je2be:run ${id}`, result.error);
     return failure(result.error);
   };
   system.beforeEvents.startup.subscribe(({customCommandRegistry}) => {

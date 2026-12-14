@@ -66,6 +66,7 @@ it("keeps failed lines out of the chat and names them in the content log", async
         [11, "scoreboard players add #end clock 1"],
         [12, "return fail"],
       ],
+      "test:quiet": [[1, "scoreboard players add #quiet clock 1"]],
       "test:tick": [[1, "function test:fails"], [2, "kill @e[tag=nobody]"]],
     };
     const functions = Object.fromEntries(Object.entries(scripts).map(([id, lines]) => [id, lines.map(([, source]) => {
@@ -82,7 +83,7 @@ it("keeps failed lines out of the chat and names them in the content log", async
     mkdirSync(structures, {recursive: true});
     const launch = (id: string) => `je2be:run ${id} ~ ~ ~ ^ ^ ^1 overworld`;
     const blocks = {
-      announce: "probe:announce", function: launch("test:fails"), missing: launch("test:absent"),
+      announce: "probe:announce", function: launch("test:fails"), missing: launch("test:absent"), quiet: launch("test:quiet"),
       as_players: `execute as @a run ${launch("test:fails").replace("overworld", "overworld @s")}`,
       native: "setblock 0 -70 0 stone", syntax: "nosuchcommand",
     };
@@ -147,6 +148,8 @@ it("keeps failed lines out of the chat and names them in the content log", async
       expect(await chatDuring(async () => { expect((await bds.exec("je2be:diagnostics on")).result?.successCount).toBe(1); })).toBe(0);
       expect(reports().slice(start)).toEqual(detailed);
       start = reports().length;
+      // A function that ends without `return` gives its launcher no result, which is not a failure.
+      expect(await chatDuring(place("quiet"))).toBe(0);
       expect(await chatDuring(place("missing"))).toBe(0);
       expect(reports().slice(start)).toEqual(["[je2be] UNKNOWN_FUNCTION command: je2be:run test:absent (unknown function)"]);
 
