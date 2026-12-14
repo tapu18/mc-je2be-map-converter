@@ -1,4 +1,4 @@
-import { gameRuleByJavaName, nbt, unsupportedGameRuleEffect, type GameRuleImpact, type NbtTag } from "@je2be/core";
+import { bedrockGameRule, gameRuleByJavaName, nbt, unsupportedGameRuleEffect, type GameRuleImpact, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 
 type RuleValue = boolean | number;
@@ -82,8 +82,8 @@ export function collectInitialGameRules(world: JavaWorld): {
       issues.push({ name, value: raw, code: "GAME_RULE_INVALID_VALUE", severity: "action", reason: "保存値をこのゲームルールの値として読み取れない" });
       continue;
     }
-    const target = rule.bedrock;
-    if (!target) {
+    const mapped = bedrockGameRule(rule, value);
+    if (!mapped) {
       const defaultValue = name === rule.legacy ? rule.legacyDefault : rule.javaDefault;
       if (value === defaultValue || value === rule.otherDefault) continue;
       const { effect, reason } = unsupportedGameRuleEffect(rule, value)!;
@@ -92,6 +92,7 @@ export function collectInitialGameRules(world: JavaWorld): {
       else issues.push({ name, value, code: "GAME_RULE_UNSUPPORTED", severity: effect, reason: reason + savedNote(known.id, value, values) });
       continue;
     }
+    const { target } = mapped;
     const key = target.name.toLowerCase();
     if (target.type === "integer") {
       if (typeof value !== "number" || value < target.min || value > target.max) {
@@ -103,7 +104,7 @@ export function collectInitialGameRules(world: JavaWorld): {
       // BDS の playerWaypoints は off=0、everyone=1 の int。
       settings.set(key, nbt.int(value ? 1 : 0));
     } else {
-      settings.set(key, nbt.byte(value ? 1 : 0));
+      settings.set(key, nbt.byte(mapped.value ? 1 : 0));
     }
   }
   return { settings, report: { source: saved.source, applied: settings.size, issues, covered }, stopSpawners };

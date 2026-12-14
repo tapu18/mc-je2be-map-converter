@@ -4,7 +4,7 @@ import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
-import { gameRuleByJavaName, unsupportedGameRuleEffect } from "./rules.ts";
+import { bedrockGameRule, gameRuleByJavaName, unsupportedGameRuleEffect } from "./rules.ts";
 
 type Command = NonNullable<CommandIR["command"]>;
 
@@ -36,11 +36,12 @@ export function gameRuleSetting(state: RuntimeState, ir: CommandIR): ExecutionRe
   const command = ir.command;
   const result = command && gameRuleSettingResult(command);
   if (!command || result === undefined) return;
-  const target = gameRuleByJavaName(command.nodes[0]!.name)?.rule.bedrock;
+  const rule = gameRuleByJavaName(command.nodes[0]!.name)?.rule;
+  const mapped = rule && bedrockGameRule(rule, gameRuleValue(command.nodes[1]));
   const version = irGrammarVersion(ir);
-  if (target && target.type !== "waypoints" && version && !isEarlierJavaRelease(version, "26.3")) {
-    const current = state.host?.gameRule?.(target.name);
-    if (current !== undefined && Number(current) === result) return { success: false, error: "the game rule already has this value" };
+  if (mapped && mapped.target.type !== "waypoints" && version && !isEarlierJavaRelease(version, "26.3")) {
+    const current = state.host?.gameRule?.(mapped.target.name);
+    if (current !== undefined && Number(current) === Number(mapped.value)) return { success: false, error: "the game rule already has this value" };
   }
   return { success: true, result };
 }

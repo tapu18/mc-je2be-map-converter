@@ -43,8 +43,8 @@
       "sound": 15
     },
     "familyOutput": {
-      "command": 31339,
-      "game_rule": 118,
+      "command": 31341,
+      "game_rule": 120,
       "sound": 1763,
       "entity": 1675,
       "effect": 522,
@@ -59,7 +59,7 @@
       "invalid": 2373,
       "unmatched": 1584,
       "matched": 107802,
-      "output": 22330,
+      "output": 22332,
       "outputWithWarnings": 3663
     }
   }

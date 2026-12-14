@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { gameRuleByJavaName, readBedrockLevelDat } from "@je2be/core";
-import { collectWarnings, convertWorld, DEFAULT_CHUNKER_FORMAT, JavaWorld, javaGrammarSources, renderMarkdownReport, setupJavaGrammar } from "@je2be/converter";
+import { collectInitialGameRules, collectWarnings, convertWorld, DEFAULT_CHUNKER_FORMAT, JavaWorld, javaGrammarSources, renderMarkdownReport, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer } from "./bedrock.ts";
 import { JavaServer } from "./java.ts";
 import { paths } from "./paths.ts";
@@ -31,11 +31,14 @@ const rules = [
   ["tnt_explodes", "tntExplodes", "tntExplodes", false],
 ] as const;
 
+// Java 1.21.11 replaced the doFireTick switch with a radius, where 0 stops the fire (#865).
+const fireRule = (legacy: boolean) => legacy ? ["doFireTick", "false"] as const : ["minecraft:fire_spread_radius_around_player", 0] as const;
+
 const chunkerValues = {
   fallDamage: 1, doInsomnia: 1, doImmediateRespawn: 0, pvp: undefined,
   keepInventory: 1, doDaylightCycle: 0, doWeatherCycle: 0, doMobSpawning: 0,
   commandBlockOutput: 0, drowningDamage: 1, fireDamage: 1, freezeDamage: undefined,
-  randomTickSpeed: 7, playerWaypoints: undefined, commandBlocksEnabled: 1, tntExplodes: 1,
+  randomTickSpeed: 7, playerWaypoints: undefined, commandBlocksEnabled: 1, tntExplodes: 1, doFireTick: 0,
 };
 
 it.each([
@@ -64,6 +67,8 @@ it.each([
         const name = legacy ? oldName : `minecraft:${modernName}`;
         expect(await java.exec(`gamerule ${name} ${value}`), name).toContain(String(value));
       }
+      const [fireName, fireValue] = fireRule(legacy);
+      expect(await java.exec(`gamerule ${fireName} ${fireValue}`), fireName).toContain(String(fireValue));
       expect(await java.exec(`gamerule ${unsupportedRule} 9`)).toContain("9");
     } finally {
       await java.stop();
@@ -73,6 +78,8 @@ it.each([
       const name = legacy ? oldName : `minecraft:${modernName}`;
       expect(saved.get(name)?.value, name).toBe(legacy ? String(value) : Number(value));
     }
+    const [fireName, fireValue] = fireRule(legacy);
+    expect(saved.get(fireName)?.value, fireName).toBe(fireValue);
     const raw = join(work, "chunker");
     execFileSync(paths.java, ["-jar", chunker, "-i", java.worldDirectory, "-f", DEFAULT_CHUNKER_FORMAT, "-o", raw], {
       stdio: "pipe", timeout: 600_000,
@@ -100,6 +107,7 @@ it.each([
         const expected = name === "playerWaypoints" ? "off" : String(value);
         expect(values.get(name.toLowerCase()), name).toBe(expected);
       }
+      expect(values.get("dofiretick")).toBe("false");
     };
     let bds = await BedrockServer.start({ world: out, worldSettings: "preserve", tickingArea: false });
     try {
@@ -112,4 +120,17 @@ it.each([
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+});
+
+it("reads spawnChunkRadius of Java 1.21.8 and reports only a changed value", async () => {
+  const runtime = await setupJavaGrammar(javaGrammarSources().find(entry => entry.version === "1.21.8")!);
+  const java = await JavaServer.start({ runtime, forceload: [0, 0, 0, 0] });
+  const world = new JavaWorld(java.worldDirectory);
+  try {
+    await java.dump({});
+    expect(world.gameRules()!.entries.get("spawnChunkRadius")?.value).toBe("2");
+    expect(collectInitialGameRules(world).report!.issues).toEqual([]);
+    expect(await java.exec("gamerule spawnChunkRadius 0")).toContain("0");
+  } finally { await java.stop(); }
+  expect(collectInitialGameRules(world).report!.issues).toMatchObject([{ name: "spawnChunkRadius", value: 0, code: "GAME_RULE_UNSUPPORTED", severity: "caution" }]);
 });

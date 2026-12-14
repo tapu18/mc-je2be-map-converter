@@ -7,11 +7,11 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | advancement_trigger | 58 | runtime 15 / uninvestigated 43 | — 行・714 定義 | 99.58% | — | 8 |
 | attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
 | click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 0.00% | 4 |
-| command | 1489 | native 61 / rewrite 170 / runtime 249 / approximation 109 / impossible 8 / uninvestigated 892 | 198027 行・— 定義 | 69.99% | — | 18 |
+| command | 1489 | native 61 / rewrite 172 / runtime 249 / approximation 109 / impossible 8 / uninvestigated 890 | 198027 行・— 定義 | 69.99% | — | 18 |
 | component | 122 | uninvestigated 122 | 1702 行・— 定義 | 0.00% | 0.00% | 12 |
 | effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.88% | 16 |
 | entity | 161 | rewrite 130 / asset 1 / uninvestigated 30 | 8987 行・— 定義 | 99.35% | 18.64% | 17 |
-| game_rule | 59 | native 1 / rewrite 27 / impossible 31 | 181 行・— 定義 | 63.54% | 65.19% | 9 |
+| game_rule | 59 | native 1 / rewrite 28 / impossible 30 | 181 行・— 定義 | 66.30% | 66.30% | 9 |
 | hover | 3 | uninvestigated 3 | 238 行・— 定義 | 0.00% | 0.00% | 3 |
 | loot_condition | 20 | runtime 9 / uninvestigated 11 | — 行・271 定義 | 92.99% | — | 6 |
 | loot_entry | 9 | runtime 6 / uninvestigated 3 | — 行・618 定義 | 99.84% | — | 7 |
@@ -22,17 +22,17 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | 方式 | 全項目数 |
 | --- | ---: |
 | native | 62 |
-| rewrite | 363 |
+| rewrite | 366 |
 | runtime | 284 |
 | asset | 1 |
 | approximation | 2171 |
-| impossible | 43 |
-| uninvestigated | 1246 |
+| impossible | 42 |
+| uninvestigated | 1244 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
 全 115487 行のうち、版選択不能 5、範囲内で結果が異なる 93、マクロ 3630、構文不受理 2373、パース済みで形が対応づかない 1584。
-形が対応づいた 107802 行で書き換え器が出力したのは 22330 行（20.71%、全入力の 19.34%）。うち警告付き 3663 行。
+形が対応づいた 107802 行で書き換え器が出力したのは 22332 行（20.72%、全入力の 19.34%）。うち警告付き 3663 行。
 
 ## 未調査の頻度上位20件（行数）
 

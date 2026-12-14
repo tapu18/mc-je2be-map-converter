@@ -3,6 +3,7 @@ import { serializeCommandIR, deserializeCommandIR } from "../../command/ir-codec
 import { toCommandIR, type ParsedNode } from "../../command/parser.ts";
 import { evaluatesInRuntime, executeCommand, RuntimeState } from "../../runtime/command.ts";
 import type { ExecutionHost } from "../../runtime/context.ts";
+import { rewriteGameRule } from "./rewrite.ts";
 
 function parse(name: string, value?: boolean | number, grammarVersion = "26.3") {
   const source = `gamerule ${name}${value === undefined ? "" : ` ${value}`}`;
@@ -47,4 +48,41 @@ it("accepts settings without a BE rule only when they do not affect progress", (
   expect(run("spread_vines", false)).toEqual({ success: true, result: 0 });
   expect(run("max_entity_cramming", 64)).toEqual({ success: true, result: 64 });
   for (const name of ["spawner_blocks_work", "allow_entering_nether_using_portals", "spawn_monsters"]) expect(evaluatesInRuntime(parse(name, false)), name).toBe(false);
+});
+
+/** The BE command, or the reported difference. */
+function rewrite(name: string, value?: number): string {
+  const ir = parse(name, value);
+  let command = ir.source;
+  let message: string | undefined;
+  // Edits go from the end of the line to its start, so earlier positions stay valid.
+  const edits: [number, number, string][] = [];
+  rewriteGameRule(ir.command!.nodes, { replace: (...edit) => { edits.push(edit); }, unsupported: text => { message = text; } });
+  for (const [start, end, text] of edits.sort((a, b) => b[0] - a[0])) command = command.slice(0, start) + text + command.slice(end);
+  return message ?? command;
+}
+
+it("rewrites the fire spread radius to doFireTick only for off and the default", () => {
+  for (const name of ["fire_spread_radius_around_player", "minecraft:fire_spread_radius_around_player"]) {
+    expect(rewrite(name, 0)).toBe("gamerule doFireTick false");
+    expect(rewrite(name, 128)).toBe("gamerule doFireTick true");
+    for (const value of [undefined, -1, 1, 127, 129]) {
+      expect(rewrite(name, value), String(value)).toContain("延焼距離に対応する設定が BE にない");
+      expect(evaluatesInRuntime(parse(name, value)), String(value)).toBe(false);
+    }
+  }
+});
+
+it("returns Java's radius after BE accepts doFireTick, and fails an unchanged one since 26.3", () => {
+  const host = { entities: () => [], gameRule: (name: string) => name === "doFireTick" ? true : undefined, runNative: () => ({ success: true, result: 1 }) } as unknown as ExecutionHost;
+  const run = (value: number, version?: string) => executeCommand(new RuntimeState(host), parse("fire_spread_radius_around_player", value, version));
+  expect(run(0)).toEqual({ success: true, result: 0 });
+  expect(run(128)).toMatchObject({ success: false });
+  expect(run(128, "26.2")).toEqual({ success: true, result: 128 });
+});
+
+it("accepts spawnChunkRadius with a warning", () => {
+  expect(rewrite("spawnChunkRadius", 0)).toContain("スポーンチャンクの範囲の設定が BE にない");
+  expect(rewrite("spawnChunkRadius")).toContain("スポーンチャンクの範囲の設定が BE にない");
+  expect(setup().run("spawnChunkRadius", 0)).toEqual({ success: true, result: 0 });
 });

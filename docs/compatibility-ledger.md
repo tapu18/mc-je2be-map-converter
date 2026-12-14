@@ -84,7 +84,7 @@ ID 等の族の「書き換え器の出力行の割合」は、台帳に対応�
 - `rewrite` は対応する BE ルールへ書き換える。値域や照会の制限は `loss` に記録する。
 - `impossible` は、BDS に相当するルールが見つからないか、公式仕様上、似たルールが別の動作を制御する場合。変換レポートには理由と Java 側で見直す箇所を記録する。
 
-1.21.11 で追加された延焼距離は BE の真偽値に対応づけられないため、旧版の `doFireTick` のみ延焼のオン・オフとして変換する。Java のコマンド実行系列の上限と BE の連鎖コマンド上限は、公式仕様に記載された計数対象が異なることから、別の制御と推定した。 [Java 1.21.11](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-11#game-rules) · [Java 1.20.3](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-20-3) · [BE GameRule](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/gamerule?view=minecraft-bedrock-stable)
+1.21.11 で `doFireTick` に代わった延焼距離は、`0` をオフ、既定値の `128` をオンとして BE の `doFireTick` に変換する（#865）。ほかの距離と照会は BE の真偽値に対応づけられないため、未対応として報告する。Java のコマンド実行系列の上限と BE の連鎖コマンド上限は、公式仕様に記載された計数対象が異なることから、別の制御と推定した。 [Java 1.21.11](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-11#game-rules) · [Java 1.20.3](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-20-3) · [BE GameRule](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/gamerule?view=minecraft-bedrock-stable)
 
 ## scoreboard の評価基準（#385）
 
