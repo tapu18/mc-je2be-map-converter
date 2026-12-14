@@ -195,8 +195,19 @@ async function lifetime() {
 
 /** Twenty minutes: whether repeating entity_born restarts the growth. */
 async function growth() {
-  const spawn = (x: number) => { const cow = dim().spawnEntity("minecraft:cow", { x: x + 0.5, y: -60, z: 28.5 }); cow.triggerEvent("minecraft:entity_born"); return cow; };
+  // Penned in and persistent: earlier runs lost the cows between 4000 and 30000 ticks.
+  dim().runCommand("gamerule domobspawning false");
+  const spawn = (x: number) => {
+    dim().runCommand(`fill ${x - 1} -60 27 ${x + 1} -58 29 glass`);
+    dim().runCommand(`fill ${x} -60 28 ${x} -59 28 air`);
+    const cow = dim().spawnEntity("minecraft:cow", { x: x + 0.5, y: -60, z: 28.5 }, { initialPersistence: true });
+    cow.triggerEvent("minecraft:entity_born");
+    return cow;
+  };
   const plain = spawn(10), repeated = spawn(14), regrown = spawn(18), start = system.currentTick;
+  const lost = (id: string, how: string) => { const name = [plain, repeated, regrown].findIndex(cow => cow.id === id); if (name >= 0) out("growth lost", { name: ["plain", "repeated", "regrown"][name], how, ticks: system.currentTick - start }); };
+  world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => lost(deadEntity.id, damageSource.cause));
+  world.afterEvents.entityRemove.subscribe(({ removedEntityId }) => lost(removedEntityId, "removed"));
   await wait(5); // Events change the components after the tick.
   system.runTimeout(() => repeated.triggerEvent("minecraft:entity_born"), 4000);
   system.runTimeout(() => { regrown.triggerEvent("minecraft:ageable_grow_up"); regrown.triggerEvent("minecraft:entity_born"); }, 4000);
@@ -208,6 +219,7 @@ async function growth() {
     }
     await wait(1);
   }
+  for (const [name, cow] of Object.entries({ plain, repeated, regrown })) if (result[name] === undefined) out("growth", { name, ticks: null, valid: cow.isValid, baby: cow.isValid && baby(cow) });
 }
 
 const runs: Record<string, () => Promise<unknown>> = {

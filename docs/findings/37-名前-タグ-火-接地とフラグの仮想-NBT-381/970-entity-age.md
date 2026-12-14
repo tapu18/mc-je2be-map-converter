@@ -24,7 +24,7 @@ Java 26.3 の [entity-age の正解](../../../scenarios/datapack/entity-age.java
 - `spawnItem` で出し直した個体は、同じ tick の位置と速度を引き継ぎ、その後の落下の軌道も元の個体と一致した。タグ・名前・個数・動的プロパティも引き継げた。プレイヤーに重ねて毎 tick 出し直しても、拾った個数は増えも減りもしなかった。
 - `beforeEvents.entityRemove` は、アンロードのときも `stop` のときも発生し、その中で書いた動的プロパティは保存された。
 - 幼体は `minecraft:entity_born`、成体は `minecraft:ageable_grow_up`（イルカは `ageable_grow_up`、ウサギは `grow_up`）で切り替わる。コンポーネントに反映されるのは次の tick。同じ tick に両方を起こすと、後に起こした方になる。
-- 育つまでの時間は 1200 秒、スニッファーだけ 2400 秒。
+- 育つまでの時間（`minecraft:ageable` の `duration`）は 1200 秒、スニッファーだけ 2400 秒。牛は 24000 tick 目に成体になった。4005 tick 目に `minecraft:entity_born` をもう一度起こすと、幼体のままでも成体に戻した直後でも、そこから数え直して 28005 tick 目に成体になった。スニッファーの実際の tick 数は測っていない。
 - `skeleton_horse`・`zombie_horse` は幼体になるが成体に戻すイベントがない。`wandering_trader` にはどちらのイベントもない。
 
 ### ランタイムの扱いと、Java と違うところ

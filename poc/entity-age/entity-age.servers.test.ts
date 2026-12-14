@@ -62,6 +62,7 @@ it("measures item lifetimes, respawning and baby events", async () => {
       const expected = 6000 + (row.away ?? 0) + (row.how === "merged 2000 ticks later" ? 2000 : 0);
       expect(Math.abs(row.removed - expected), row.how).toBeLessThanOrEqual(5);
     }
+    if (long) expect(of("growth").find(row => row.name === "plain")!.ticks).toBeGreaterThanOrEqual(24000);
     expect(of("reload")[0]!.saved).toMatch(/^remove /);
     expect(of("load after restart").map(row => row.saved)).toContainEqual(expect.stringMatching(/^remove /));
   } finally { rmSync(pack, { recursive: true, force: true }); }
