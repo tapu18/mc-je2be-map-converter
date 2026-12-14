@@ -38,3 +38,10 @@
 - 1.20.4 以前の `Inventory` の `tag` は、その版の試験プレイヤーがないため Java と比べていない。`Item` の結果と同じになることを BDS で確かめた。
 - 積み重なるアイテムの `custom_data`・`custom_model_data` は BE で保持できない（#966）。
 - `player.cursor` に物がある場合、100 ブロック以上離れた対象、スペクテイターが視線上にいる場合は比べていない。
+
+## 反復検証
+
+2026-12-14、次の比較とテストを3回連続で実行し、各回とも成功した。
+
+- Java と BDS の比較（各回すべて `completeMatch: true`）：`datapack/predicate-player-state`・`predicate-entity-fields`・`predicate-location-state`・`predicate-entity-state`・`predicates`・`player-item-selectors`
+- 実機テスト：`predicates-legacy.servers.test.ts`（旧版の Java との照合）、`item-nbt.servers.test.ts`、`execute-on.servers.test.ts`
