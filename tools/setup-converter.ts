@@ -59,8 +59,7 @@ Minecraft EULA（https://aka.ms/MinecraftEULA）を読み、同意する場合�
     }
   }
   const mappings = join(serversDir, "mappings");
-  const geyser = join(serversDir, "geyser-source");
-  await fetchGeyserSources(geyser);
+  const geyser = await fetchGeyserSources(join(serversDir, "geyser-source"));
   generateGeyserMappings(geyser, join(fixedReportsDir, "reports", "blocks.json"), mappings);
 
   console.log(`ok: Java ${java}\nok: ${chunker}\nok: ${fixedReportsDir}\nok: ${mappings}\nok: 変換できるワールドの版: ${[...versions].join(", ")}`);

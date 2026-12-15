@@ -3,7 +3,7 @@ export { decompress, JavaWorld, readGzipNbt } from "./java-world.ts";
 export { loadBlockDefaults } from "./block-defaults.ts";
 export { hasDefaultHealth, JAVA_DEFAULT_HEALTH } from "./java-default-health.ts";
 export { GEYSER_SOURCE } from "./geyser-source.ts";
-export { fetchGeyserSources, generateGeyserMappings } from "./geyser.ts";
+export { fetchGeyserSources, generateGeyserMappings, geyserSourceDirectory } from "./geyser.ts";
 export * from "./command-validation.ts";
 export * from "./java-grammars.ts";
 export { bundledJava, javaMajor, REQUIRED_JAVA_MAJOR, resolveJava } from "./java-runtime.ts";

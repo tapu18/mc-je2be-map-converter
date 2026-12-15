@@ -88,5 +88,36 @@ export async function installChunker(): Promise<string> {
   return jar;
 }
 
+/** 同じ Minecraft 版で Fabric Loader や Carpet が更新された場合も、検証済みの JAR を配置する。 */
+export async function installCarpet(
+  carpet = config.carpet,
+  destination = serversDir,
+  cache = cacheDir,
+): Promise<string> {
+  const directory = join(destination, `java-carpet-${carpet.minecraftVersion}`);
+  const jars = [
+    { source: carpet.launcher, cached: `fabric-loader-${carpet.launcher.sha256}.jar`, installed: join(directory, "server.jar") },
+    { source: carpet.mod, cached: `fabric-carpet-${carpet.mod.sha256}.jar`, installed: join(directory, "mods", "fabric-carpet.jar") },
+  ];
+  const updates = jars.filter(({ source, installed }) =>
+    !existsSync(installed) || createHash("sha256").update(readFileSync(installed)).digest("hex") !== source.sha256);
+
+  // 両方の取得・検証が済んでから、既存の JAR の置き換えを始める。
+  for (const { source, cached } of updates) {
+    await download(source.url, join(cache, cached), { algo: "sha256", value: source.sha256 });
+  }
+  for (const { cached, installed } of updates) {
+    mkdirSync(dirname(installed), { recursive: true });
+    const tmp = `${installed}.${process.pid}.tmp`;
+    try {
+      copyFileSync(join(cache, cached), tmp);
+      renameSync(tmp, installed);
+    } finally {
+      rmSync(tmp, { force: true });
+    }
+  }
+  return directory;
+}
+
 /** 固定版のデータ生成レポート（blocks.json など）の出力先。この下に reports/ ができる */
 export const fixedReportsDir = join(serversDir, `reports-${config.java.version}`);
