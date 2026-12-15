@@ -113,23 +113,24 @@ export function bookshelfItems(block: Block): NbtCompound[] | undefined {
   return items;
 }
 
+export function restoreBookshelves() {
+  for (const id of world.getDynamicPropertyIds()) {
+    if (!id.startsWith(propertyPrefix)) continue;
+    const value = world.getDynamicProperty(id);
+    if (typeof value !== "string") continue;
+    try {
+      const shelf = JSON.parse(value) as Shelf;
+      if (Number.isInteger(shelf.mask) && shelf.mask > 0 && shelf.mask <= 63 && Number.isInteger(shelf.direction)
+        && Array.isArray(shelf.books) && shelf.books.length === 6 && shelf.books.every(book =>
+          book === null || typeof book?.id === "string" &&
+          (book.id !== "minecraft:written_book" || typeof book.author === "string" && typeof book.title === "string"))) {
+        shelves.set(id.slice(propertyPrefix.length), shelf);
+      }
+    } catch { /* Unreadable metadata leaves the occupied slots unconfirmed. */ }
+  }
+}
+
 export function trackBookshelves() {
-  world.afterEvents.worldLoad.subscribe(() => {
-    for (const id of world.getDynamicPropertyIds()) {
-      if (!id.startsWith(propertyPrefix)) continue;
-      const value = world.getDynamicProperty(id);
-      if (typeof value !== "string") continue;
-      try {
-        const shelf = JSON.parse(value) as Shelf;
-        if (Number.isInteger(shelf.mask) && shelf.mask > 0 && shelf.mask <= 63 && Number.isInteger(shelf.direction)
-          && Array.isArray(shelf.books) && shelf.books.length === 6 && shelf.books.every(book =>
-            book === null || typeof book?.id === "string" &&
-            (book.id !== "minecraft:written_book" || typeof book.author === "string" && typeof book.title === "string"))) {
-          shelves.set(id.slice(propertyPrefix.length), shelf);
-        }
-      } catch { /* Unreadable metadata leaves the occupied slots unconfirmed. */ }
-    }
-  });
   world.beforeEvents.playerInteractWithBlock.subscribe(({block, player, itemStack, cancel}) => {
     if (cancel || block.typeId !== bookshelfType) return;
     const key = keyOf(block);
