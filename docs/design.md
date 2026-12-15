@@ -399,14 +399,14 @@ M0 の結論（#11、2026-11-15 確定）：
 
 変換レポートに「要対応」で残った関数・チェーンを、AI エージェントが1件ずつ書き直す流れ（#902）。手順は [skill](../.claude/skills/tier3-rewrite/SKILL.md) に書き、ここには決めたことだけを置く。
 
-**今できること**：skill の最初の版は、データパックの関数を対象に、変換・書き直し・検証・取り込みまでを既存の道具で行う。下の表で Issue 番号を付けたものはまだない。
+データパックの関数とコマンドブロックのチェーンを変換・検証し、`convert --rewrites` で取り込める。
 
 | 段階 | 決めたこと | まだないもの |
 | --- | --- | --- |
 | 入力 | 変換レポート（JSON）の `warnings` のうち `severity` が `action` の項目と、`datapacks.diagnostics`・`commands.chains` の同じ箇所。加えて対象の本文と、呼び出し元・呼び出し先、同じ状態を読み書きする箇所 | 本文・IR・依存を1件分だけ取り出すコマンド（#977）。今はエージェントがパックを検索する |
 | 出力 | 書き直しのディレクトリ（下記）。中身は Java のコマンドで書く。`.mcworld` や生成パックは手で書き換えない | — |
 | 検証 | 元の仕掛けの Java の記録を正解とし、書き直しを変換して BDS で照合する | 検証して記録を書くコマンド（#978）。今はシナリオの照合を呼び、エージェントが記録を書く |
-| 取り込み | 入力ワールドの作業用コピーに重ねて変換し直す。原本は変えない | `convert --rewrites`、チェーンの取り込み、レポートへの採用結果の出力（#976）。今は関数のファイルをコピーに重ねる |
+| 取り込み | `convert --rewrites <ディレクトリ>` が作業用コピーに重ね、JSON と Markdown のレポートに採否を記録する（#976） | — |
 
 **skill の置き場所**：`.claude/skills/<名前>/SKILL.md`。`name` と `description` の前書きを持つ Markdown だけで書き、特定のエージェントの道具の名前に依存しない。Claude Code 以外は [AGENTS.md](../AGENTS.md) の案内からこのファイルを読む。写しは作らない。
 
@@ -416,7 +416,7 @@ M0 の結論（#11、2026-11-15 確定）：
 - 元と書き直しの両方を Java 版サーバーで動かせるので、意味の違いを BE の実装の差と分けて調べられる
 - Script API のコードは受け付けない。型の検査・権限・ランタイムの状態との整合を別に設計する必要がある。Java のコマンドでは書けない仕掛けが #903 以降で見つかったら、その件数を根拠に見直す
 
-**書き直しのディレクトリ**（版 1。#976 の実装で不足が見つかれば改める）：
+**書き直しのディレクトリ**（版 1）：
 
 ```text
 rewrites/
@@ -433,18 +433,24 @@ rewrites/
     "id": "join-red",
     "target": { "kind": "function", "pack": "gate", "functions": ["t3:join", "t3:count"] },
     "warnings": [{ "code": "DP_NATIVE_UNSUPPORTED", "where": "gate data/t3/function/join.mcfunction:2（6〜41 文字目）" }],
-    "files": [{ "path": "packs/gate/data/t3/function/join.mcfunction", "originalSha256": "…", "sha256": "…" }],
+    "files": [
+      { "path": "packs/gate/data/t3/function/join.mcfunction", "originalSha256": "…", "sha256": "…" },
+      { "path": "packs/gate/data/t3/function/count.mcfunction", "originalSha256": null, "sha256": "…" }
+    ],
     "summary": "チームの所属をタグに置き換えた",
     "differences": ["名札の色と味方への攻撃の設定は再現しない"],
     "status": "adopted",
-    "verification": { "scenario": "join-red", "failedBefore": true, "java": "passed", "bedrock": "passed", "runs": 3, "converter": "<コミット>" }
+    "verification": { "scenario": "join-red", "failedBefore": true, "java": "passed", "bedrock": "passed", "runs": 3, "converter": "<コミット>", "sha256": "…" }
   }]
 }
 ```
 
-- `originalSha256` は元のファイルのハッシュ。補助関数のように元がないファイルは `null`
-- `status` は `adopted`（採用）か `unsupported`（未対応のまま）。`unsupported` には試したことと理由を `reason` に書き、`files` は空にする。「書き直せない」も正しい結果として残す
-- チェーンは `target` を `{ "kind": "chain", "dimension", "head" }` とし、ブロックごとのコマンドだけを差し替える。ブロックの数・種類・向き・条件は変えない。取り込みは #976 で作る
+- 関数の `files` は列挙した関数 ID ごとに1件。パック名は ZIP の場合も拡張子を含め、有効なパックのファイル名に合わせる。Java 版によっては `function/` が `functions/` になる。元と書き直しの SHA-256 はファイルのバイト列から求める。補助関数のように元がないファイルの `originalSha256` は `null` にする。同じファイルを持つオーバーレイや、後から優先される同名関数がある項目は不採用とする。追加する補助関数には有効なパック全体で未使用の名前を使う
+- チェーンの `target` は `{ "kind": "chain", "dimension": "minecraft:overworld", "head": [2, -57, 2] }`。項目直下の `commands` に先頭から順に各ブロックのコマンドを入れ、同じ階層に `originalSha256` と `sha256` を記録する。元のハッシュは `[[dimension, pos, kind, facing, conditional, auto, command], …]`、書き直しのハッシュは `commands` をそれぞれハッシュ化する。座標・ブロック数・種類・向き・条件付き・常時実行を維持する
+- `verification.sha256` は検証した対象と本文を結び付ける。関数は `["function", pack, functions, files.map(f => [f.path, f.originalSha256, f.sha256])]`、チェーンは `["chain", dimension, head, originalSha256, sha256]` をハッシュ化する
+- 上記の配列のハッシュは Node.js の `JSON.stringify` の結果を BOM・末尾改行なしの UTF-8 にした SHA-256。ハッシュは小文字の16進表記。配列要素の順序も検証時の記録に含む
+- `warnings` の `code` と `where` は元のレポートの該当する「要対応」から写す。候補ごとに、対象に要対応が残らず、ほかに要対応が増えないことを調べる。変換器は記録を検査し、サーバーでの照合は検証時に行う
+- `status` は `adopted`（採用を申請）か `unsupported`（未対応のまま）。`unsupported` は試したことと理由を `reason` に書き、`files` は空にする。各項目の採否・理由・Java との差・検証記録は JSON の `rewrites` と Markdown の Tier3 欄に出る。不採用の項目には `TIER3_REWRITE_REJECTED` が出る
 
 **採用の条件**：すべて満たしたものだけを採用し、1つでも欠ければ元の本文のまま未対応と報告する。
 
@@ -455,7 +461,7 @@ rewrites/
 5. 取り込んで変換し直したレポートで、対象の警告が消え、要対応の警告がほかに増えていない
 6. 検証した本文と取り込む本文が同じ（ハッシュで確かめる）
 
-変換だけの環境（[setup.md](setup.md)）には BDS がないため、検証できない。その場合は書き直しを採用せず、未対応のまま報告する。検証を通っても、確かめたのはシナリオに書いた範囲だけで、実クライアントでの見た目や操作は確かめていない。
+変換だけの環境（[setup.md](setup.md)）でも、検証済みの書き直しと記録が揃っていれば取り込める。新たな検証には BDS が必要で、記録がない書き直しは未対応のまま報告する。検証を通っても、確かめたのはシナリオに書いた範囲だけで、実クライアントでの見た目や操作は確かめていない。
 
 **作品の権利と本文の扱い**：
 

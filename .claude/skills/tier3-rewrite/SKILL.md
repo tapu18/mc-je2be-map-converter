@@ -1,6 +1,6 @@
 ---
 name: tier3-rewrite
-description: Java 版ワールドを統合版へ変換し、変換レポートに「要対応」で残ったデータパックの関数を1件書き直し、Java の記録と BDS で検証して取り込む。「変換で残った未対応を直して」「Tier3 で書き直して」と頼まれたとき、または convert:world のレポートに動かない仕掛けが残ったときに使う。
+description: Java 版ワールドを統合版へ変換し、変換レポートに「要対応」で残ったデータパックの関数またはチェーンを1件書き直し、Java の記録と BDS で検証して取り込む。「変換で残った未対応を直して」「Tier3 で書き直して」と頼まれたとき、または convert:world のレポートに動かない仕掛けが残ったときに使う。
 ---
 
 # 未対応の仕掛けを1件書き直す（Tier3）
@@ -14,7 +14,7 @@ description: Java 版ワールドを統合版へ変換し、変換レポート�
 | 対象 | 扱い |
 | --- | --- |
 | データパックの関数（Java 26.3 のワールド） | この手順で扱う |
-| コマンドブロックのチェーン | 取り込みの道具がない（#976）。未対応のまま報告する。チェーンが呼ぶ関数の側で直せるなら、関数として扱う |
+| コマンドブロックのチェーン | 先頭の次元・座標を指定し、実行順に各ブロックのコマンドを書き直す |
 | 26.3 以外の版のワールド | 検証のシナリオは 26.3 で動く。書き直しと元の関数が、どちらも 26.3 でも同じ文で読めるときだけ扱う |
 | プレイヤーの画面・音・見た目 | 検証で確かめられない。未対応のまま報告する |
 
@@ -23,7 +23,7 @@ description: Java 版ワールドを統合版へ変換し、変換レポート�
 次の2つに答えが得られるまで、ワールドの本文を読まない。
 
 1. 利用者が作品の作者本人か、改変の許可を得ているか。そうでなければここで止める
-2. 対象の関数と、それに関わる関数の本文が、今使っているエージェントの提供元に送られる。それでよいか
+2. 対象と、それに関わる仕掛けの本文が、今使っているエージェントの提供元に送られる。それでよいか
 
 守ること：
 
@@ -68,7 +68,7 @@ jq '[.commands.chains[]? | select(.status == "unsupported" or .skipped)]' "$WORK
 
 ## 4. 文脈を集める
 
-対象の関数を読み、次をすべて挙げる（まとめて取り出すコマンドは #977）。
+対象の関数かチェーンを読み、次をすべて挙げる（まとめて取り出すコマンドは #977）。
 
 - 呼び出し元と呼び出し先（関数、関数タグ、進捗の報酬、`schedule`、コマンドブロック）
 - 対象が読み書きするスコア・タグ・storage・チーム・ブロックの位置
@@ -98,6 +98,7 @@ ZIP のパックは `$WORK` の下に展開して読む。
 ```
 
 - `datapack.functions` に対象と依存の関数を**元のまま**写す。空行とコメントは省いてよい
+- チェーンが対象なら `actions[].commandBlocks` に元のチェーンを置く。各ブロックの種類・向き・条件付き・常時実行も再現する
 - `setup` には仕掛けの前提だけを置く。座標は x・z とも 0〜63 に移し、移した座標は書き直しのファイルに持ち込まない
 - `play` で、マップと同じきっかけ（多くはコマンドブロックの起動）を再現する。`play` のコマンドは BE でもそのまま実行されるので、両方で読める文だけを書く
 - 成功したときに変わる値と、変わってはいけない値の両方を `requiredObservations` に入れる
@@ -123,7 +124,7 @@ cp "$WORK/scenarios/<ID>.json" "$WORK/<ID>.original.json"
 - 変更は要る行だけにする。関数の ID と呼び出し方は変えない
 - 新しいスコア・タグ・storage・関数には、パック内で使われていない名前を付ける
 
-シナリオの `datapack.functions` を書き直した本文に替え、`setup`・`actions`・`play`・`observe`・`requiredObservations` は変えない。`knownDiffs` で差分を通さない。
+シナリオの対象関数は `datapack.functions`、対象チェーンは `actions[].commandBlocks` の `command` を書き直した本文に替える。ブロックの配置・数・種類・向き・条件付き・常時実行と、`setup`・`play`・`observe`・`requiredObservations` を維持する。`knownDiffs` で差分を通さない。
 
 ## 7. 検証する
 
@@ -137,24 +138,19 @@ for i in 1 2 3; do scenario || break; done   # 途中で止まれば不合格
 
 ## 8. 取り込む
 
-書き直した `.mcfunction` を `$WORK/rewrites/packs/<パック名>/data/<名前空間>/function/<パス>.mcfunction` に置く。シナリオと同じ本文にし、変えていない行とコメントは元のまま残す。`<パック名>` はワールドの `datapacks/` の中のファイル名（ZIP なら `.zip` まで）にする。
+関数を `$WORK/rewrites/packs/<パック名>/data/<名前空間>/function/<パス>.mcfunction` に置く。シナリオと同じ本文にし、変えていない行とコメントは元のまま残す。パック名はワールドの `datapacks/` にある名前を使う（ZIP なら `.zip` まで）。旧版では元のパックと同じ `functions/` を使う。
+
+`$WORK/rewrites/rewrites.json` に対象・元の警告・書き直し・検証記録を記入する。項目とハッシュの配列形式は [設計 5.12](../../../docs/design.md#512-tier3-の書き直し) を参照する。関数のハッシュは `sha256sum` を使う。チェーンの元の構成とコマンドは `node packages/converter/src/cli.ts extract "$WORLD" --no-entities` の `chains` から取り出す。配列の SHA-256 は `createHash("sha256").update(JSON.stringify(配列)).digest("hex")` で計算する。検証に使った版は `git rev-parse HEAD` で取得する。
 
 ```sh
-cp -r "$WORLD" "$WORK/java-rewritten"
-# 対象が ZIP のときだけ：同じ名前のディレクトリに展開して置き換える
-#   rm "$WORK/java-rewritten/datapacks/<名前>.zip"
-#   unzip -q "$WORLD/datapacks/<名前>.zip" -d "$WORK/java-rewritten/datapacks/<名前>.zip"
-cp -r "$WORK/rewrites/packs/." "$WORK/java-rewritten/datapacks/"
-npm run convert:world -- "$WORK/java-rewritten" --out "$WORK/after.mcworld"
-for f in before after; do jq -r '.warnings[] | select(.severity == "action") | [.code, .where] | @tsv' "$WORK/$f.mcworld.report.json" | sort > "$WORK/$f.txt"; done
-diff "$WORK/before.txt" "$WORK/after.txt"
+npm run convert:world -- "$WORLD" --out "$WORK/after.mcworld" --rewrites "$WORK/rewrites"
+jq '.rewrites' "$WORK/after.mcworld.report.json"
+jq -r '.warnings[] | select(.severity == "action") | [.code, .where] | @tsv' "$WORK/after.mcworld.report.json"
 ```
 
-対象の警告が消え、増えた行がないことを確かめる。行番号がずれただけの警告は、同じ行の警告として数える。新しい警告が増えたら採用しない。
+変換レポートの採否と理由を確認する。採用には、元のハッシュ、書き直しのハッシュ、検証記録、警告の照合がすべて必要になる。
 
 ## 9. 記録して報告する
-
-`$WORK/rewrites/rewrites.json` に1件を足す。項目の意味と例は `docs/design.md` 5.12。ハッシュは `sha256sum` で、変換器の版は `git rev-parse HEAD` で取る。
 
 利用者には次を伝える。
 
@@ -163,6 +159,6 @@ diff "$WORK/before.txt" "$WORK/after.txt"
 - 確かめた範囲。BDS でシナリオに書いた操作と観測だけで、実クライアントでは確かめていない
 - 残っている要対応の件数
 
-変換レポートには、まだ Tier3 の書き直しであることが出ない（#976）。`rewrites.json` を出力と一緒に残すよう伝える。
+JSON と Markdown のレポートに採否・理由・Java との差・検証記録が出る。再変換に使う `rewrites/` を出力と一緒に残す。
 
-**書き直せなかったとき**：`status` を `unsupported`、`files` を空にし、試した案と通らなかった差分を `reason` に書く。コピーには何も重ねず、`before.mcworld` を結果として渡す。変換器に足りない機能が原因なら、その機能の名前を伝える。作品の本文は Issue に書かない。
+**書き直せなかったとき**：`status` を `unsupported`、`files` を空にし、試した案と通らなかった差分を `reason` に書く。手順8の変換を実行し、未対応の理由を結果のレポートに残す。変換器に足りない機能が原因なら、その機能の名前を伝える。作品の本文は Issue に書かない。

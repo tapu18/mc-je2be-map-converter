@@ -13,14 +13,14 @@ const [cmd, dir, ...flags] = process.argv.slice(2);
 if (cmd === "convert" && dir) {
   try {
     const options: Record<string, string> = {};
-    const supported = new Set(["out", "report", "java", "chunker", "commands", "blocks", "mappings"]);
+    const supported = new Set(["out", "report", "java", "chunker", "commands", "blocks", "mappings", "rewrites"]);
     for (let i = 0; i < flags.length; i += 2) {
       const key = flags[i]!.replace(/^--/, "");
       const value = flags[i + 1];
       if (!flags[i]!.startsWith("--") || !supported.has(key) || !value || value.startsWith("--") || options[key] !== undefined) throw new Error("convert のオプションが不正です");
       options[key] = value;
     }
-    if (!options.out) throw new Error("convert <Java-world> --out <BE-directory|file.mcworld> [--report <file.json>] が必要です");
+    if (!options.out) throw new Error("convert <Java-world> --out <BE-directory|file.mcworld> [--report <file.json>] [--rewrites <directory>] が必要です");
     console.log(JSON.stringify(convertOutput(dir, options.out, options), null, 2));
     process.exit(0);
   } catch (error) {
@@ -29,7 +29,7 @@ if (cmd === "convert" && dir) {
   }
 }
 if (cmd !== "extract" || !dir) {
-  console.error("usage: node packages/converter/src/cli.ts extract <world-dir> [--summary] [--no-entities]\n       node packages/converter/src/cli.ts convert <world-dir> --out <directory|file.mcworld>");
+  console.error("usage: node packages/converter/src/cli.ts extract <world-dir> [--summary] [--no-entities]\n       node packages/converter/src/cli.ts convert <world-dir> --out <directory|file.mcworld> [--rewrites <directory>]");
   process.exit(2);
 }
 function findBlocksJson(world: string): string | undefined {

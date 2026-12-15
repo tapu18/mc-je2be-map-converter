@@ -12,6 +12,7 @@ import { overriddenGrammarVersion } from "./world-grammar.ts";
 import { mappingNoticeFiles } from "./license-notices.ts";
 import { resolveJava } from "./java-runtime.ts";
 import { JavaWorld } from "./java-world.ts";
+import { stageTier3Rewrites } from "./tier3-rewrites.ts";
 import { assertPlainWorldTree, copyOpenFile, copyWorldTree } from "./world-copy.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -114,7 +115,10 @@ export function convertOutput(input: string, output: string, flags: Record<strin
     copyWorldTree(source, stagedInput);
     const world = join(work, "bedrock");
     // 作業コピーは使い捨てなので、convertWorld に2回目の全体コピーをさせない。
-    const report = convertWorld(stagedInput, world, { java, chunkerJar, ownedInput: true, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings, overrides } });
+    const options = { java, chunkerJar, ownedInput: true, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings, overrides } };
+    const staged = flags.rewrites ? stageTier3Rewrites(stagedInput, work, realpathSync(flags.rewrites), options) : undefined;
+    const report = convertWorld(staged?.source ?? stagedInput, world, options);
+    if (staged) report.rewrites = staged.rewrites;
     const context: ReportContext = { ...(dataVersion === undefined ? {} : { dataVersion }), converterVersion: converterVersion(),
       chunkerVersion: config.chunker.version, mappingJavaVersion: config.java.version, mappingDataVersion: fixedJavaDataVersion };
     const warnings = collectWarnings(report);
