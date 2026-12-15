@@ -131,6 +131,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       packs.push({ name, functions: {}, tags: {} });
       entityTypePacks.push({ name, entityTypeTags: {} });
       for (const key of entries.keys()) {
+        if (templates && templatePath.test(key)) continue;
         const directory = /^data\/[^/]+\/(?!(?:functions?|predicates?|loot_tables?|advancements?|tags\/(?:functions?|entity_types?))\/)([^/]+)\/./.exec(key)?.[1];
         if (directory) omitted.add(directory);
       }
