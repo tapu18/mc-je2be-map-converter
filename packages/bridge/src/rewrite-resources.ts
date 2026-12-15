@@ -8,8 +8,7 @@ import { paths } from "./paths.ts";
 export async function rewriteResources(): Promise<RewriteResources> {
   const tables = existsSync(paths.mappings) ? JSON.parse(readFileSync(paths.mappings, "utf8")) as MappingTables : undefined;
   if (!tables?.sounds || !tables.particles) {
-    const source = join(paths.servers, "geyser-source");
-    await fetchGeyserSources(source);
+    const source = await fetchGeyserSources(join(paths.servers, "geyser-source"));
     generateGeyserMappings(source, paths.blocksReport, dirname(paths.mappings));
   }
   return { commandsJson: paths.commandsReport, blocksJson: paths.blocksReport, mappingsJson: paths.mappings };

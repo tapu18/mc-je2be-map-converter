@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { blockStateKey, MappingLookup, readNbt, type BlockMapping, type ItemMapping, type MappingTables, type NbtCompound } from "@je2be/core";
@@ -80,8 +80,13 @@ export function verifyMappingSource(name: keyof typeof GEYSER_SOURCE.sha256, byt
   if (hash !== GEYSER_SOURCE.sha256[name]) throw new Error(`${name}: SHA-256 mismatch (expected ${GEYSER_SOURCE.sha256[name]}, got ${hash})`);
 }
 
-/** 固定されたファイルのみを取得。既存ファイルも検証し、破損を黙って置き換えない。 */
-export async function fetchGeyserSources(directory: string): Promise<void> {
+export function geyserSourceDirectory(cache: string): string {
+  return join(cache, GEYSER_SOURCE.revision);
+}
+
+/** 固定 revision の原データを取得してそのディレクトリを返す。同じ revision の既存ファイルも検証する。 */
+export async function fetchGeyserSources(cache: string): Promise<string> {
+  const directory = geyserSourceDirectory(cache);
   mkdirSync(directory, { recursive: true });
   for (const name of ["blocks.nbt", "items.json", "sounds.json", "particles.json", "LICENSE"] as const) {
     const path = join(directory, name);
@@ -94,8 +99,15 @@ export async function fetchGeyserSources(directory: string): Promise<void> {
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     verifyMappingSource(name, bytes);
-    writeFileSync(path, bytes);
+    const tmp = `${path}.${process.pid}.tmp`;
+    try {
+      writeFileSync(tmp, bytes);
+      renameSync(tmp, path);
+    } finally {
+      rmSync(tmp, { force: true });
+    }
   }
+  return directory;
 }
 
 /**

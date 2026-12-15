@@ -10,11 +10,11 @@ import { BedrockServer, paths } from "./index.ts";
 describe("Geyser mapping tables", () => {
   let bds: BedrockServer;
   let tables: MappingTables;
-  const source = join(paths.servers, "geyser-source");
+  let source: string;
   const output = join(paths.servers, "mappings");
 
   beforeAll(async () => {
-    await fetchGeyserSources(source);
+    source = await fetchGeyserSources(join(paths.servers, "geyser-source"));
     tables = generateGeyserMappings(source, paths.blocksReport, output);
     bds = await BedrockServer.start();
   });

@@ -172,7 +172,9 @@ JSON にはブロック35,723状態、アイテム1,658件、サウンド1,917�
 引き続き読み込める。音と粒子を変換する場合は `npm run setup:mappings` で表を再生成する。
 
 取得元は `packages/converter/src/geyser-source.ts` の固定コミットと SHA-256。
-`blocks.nbt`・`items.json`・`sounds.json`・`particles.json`・`LICENSE` を `servers/geyser-source/` に取得する。
+`blocks.nbt`・`items.json`・`sounds.json`・`particles.json`・`LICENSE` を `servers/geyser-source/<revision>/` に取得する。
+`--source-dir` は取得先の親ディレクトリを指定する。オフラインでは原データを直接置いた
+ディレクトリも指定でき、どちらの場合も固定 SHA-256 と照合する。
 JE の `blocks.json` も固定 SHA-256 と照合する。Geyser の配列位置と JE の数値状態 ID を
 誤って別版で結び付けないため、同じ件数だけでは受理しない。版を変えるときはソース固定値と
 JE レポートを一緒に検証し直す。JE 旧版のコマンドや保存状態は別途正規化が必要。
