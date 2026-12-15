@@ -50,9 +50,9 @@ function approximationReason(command: string | undefined, warning: string): stri
 }
 
 /** Preserve pack order and tag definitions, including replace and optional references. */
-export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; overrides?: GrammarOverrides; lecterns?: LecternStructures}) {
+export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; overrides?: GrammarOverrides; lecterns?: LecternStructures; templates?: TemplateStructures}) {
   const context = readJavaValidationContext(world);
-  const templates = rewrite && new TemplateStructures(rewrite.mappings);
+  const templates = rewrite && (rewrite.templates ?? new TemplateStructures(rewrite.mappings));
   const grammars = loadJavaGrammars();
   // An explicit --commands applies to every pack, read as the same version as the command blocks (#843).
   const explicitCommands = rewrite?.overrides?.commandsJson;
@@ -153,7 +153,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       if (templates && template) {
         const [, namespace, directory, resource] = template;
         const expected = (worldGrammar ?? installed ?? grammar).source.functionDirectory === "functions" ? "structures" : "structure";
-        if (directory === expected) templates.register(`${namespace}:${resource}`, bytes);
+        if (directory === expected) templates.register(`${namespace}:${resource}`, bytes, `${name}/${key}`);
         else omitted.add(directory!);
         continue;
       }
@@ -365,6 +365,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     }
     packs.push(pack);
   }
+  templates?.reportPackCollisions();
   // Resolve native delegates after reading all packs, including references to a higher-priority pack.
   for (const {pack, context: nativeContext, sites} of pendingNative) {
     const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();

@@ -1,11 +1,17 @@
 import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { buildMcstructure, readNbt, type MappingLookup, type NbtTag, type PlaceTemplate, type StructureSpec } from "@je2be/core";
+import type { GeneratedStructures } from "./java-world.ts";
 
 export const templatePath = /^data\/([a-z0-9_.-]+)\/(structures?)\/([a-z0-9_.\/-]+)\.nbt$/;
+const maxTemplateBytes = 32 * 1024 * 1024;
+const bedrockExtension = ".mcstructure";
 
 type Point = [number, number, number];
-type Template = { name: string; size: Point } | { reason: string };
+type Template = { id: string; size: Point } | { reason: string };
+export type GeneratedStructureIssue = { path: string; id: string; kind: "collision" | "partial" | "skipped"; reason: string };
 
 function compound(tag: NbtTag | undefined) {
   if (tag?.type !== "compound") throw Error("compound が必要");
@@ -23,8 +29,18 @@ function point(tag: NbtTag | undefined): Point {
   return [x.value, y.value, z.value];
 }
 
-function structureSpec(bytes: Buffer, mappings: MappingLookup): StructureSpec {
-  const raw = gunzipSync(bytes, {maxOutputLength: 32 * 1024 * 1024});
+function countEntity(counts: Map<string, number>, payload: NbtTag | undefined): void {
+  const id = payload?.type === "compound" ? payload.value.get("id") : undefined;
+  const kind = id?.type === "string" ? id.value : "ID 不明";
+  counts.set(kind, (counts.get(kind) ?? 0) + 1);
+}
+
+function entityCounts(counts: Map<string, number>): string {
+  return [...counts].map(([id, count]) => `${id} ${count} 件`).join("、");
+}
+
+function structureSpec(bytes: Buffer, mappings: MappingLookup, issues: Set<string>): StructureSpec {
+  const raw = gunzipSync(bytes, {maxOutputLength: maxTemplateBytes});
   const decoded = readNbt(raw, "java");
   if (decoded.length !== raw.length) throw Error("構造物の NBT に余分なデータがある");
   const root = compound(decoded.tag);
@@ -35,9 +51,14 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup): StructureSpec {
   const palettes = root.get("palettes");
   if (palettes && list(palettes).length !== 1) throw Error("複数のブロックパレットは未対応");
   const palette = list(palettes ? list(palettes)[0] : root.get("palette"));
-  const errors = new Set<string>();
-  const entities = root.get("entities");
-  if (entities && list(entities).length) errors.add(`構造物内エンティティ ${list(entities).length} 件は未対応`);
+  const entitiesTag = root.get("entities");
+  const entities = entitiesTag ? list(entitiesTag) : [];
+  if (entities.length) {
+    const counts = new Map<string, number>();
+    for (const entity of entities) countEntity(counts, entity.type === "compound" ? entity.value.get("nbt") : undefined);
+    issues.add(`構造物内エンティティ ${entities.length} 件は未対応: ${entityCounts(counts)}`);
+  }
+  const blockEntities = new Map<string, number>();
   const mapped = new Map<number, Omit<StructureSpec["blocks"][number], "pos"> | undefined>();
   const occupied = new Set<string>();
   const blocks: StructureSpec["blocks"] = [];
@@ -50,7 +71,8 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup): StructureSpec {
     occupied.add(key);
     const state = block.get("state");
     if (state?.type !== "int" || !palette[state.value]) throw Error("構造物のパレット番号が不正");
-    if (block.has("nbt")) errors.add("ブロックエンティティの NBT は未対応");
+    const payload = block.get("nbt");
+    if (payload) countEntity(blockEntities, payload);
     if (!mapped.has(state.value)) {
       const entry = compound(palette[state.value]);
       const name = entry.get("id") ?? entry.get("Name");
@@ -61,18 +83,18 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup): StructureSpec {
         return [key, value.value];
       }));
       const match = mappings.block(name.value, states);
-      if (match.status !== "mapped" || match.waterlogged) {
-        errors.add(match.status === "mapped"
-          ? `構造物内の水没状態は未対応: ${name.value}`
-          : `BE に対応する構造物内ブロック状態がない: ${name.value} ${JSON.stringify(states)}`);
+      if (states.waterlogged === "true") issues.add(`構造物内の水没状態は未対応: ${name.value}`);
+      if (match.status !== "mapped") {
+        issues.add(`BE に対応する構造物内ブロック状態がない: ${name.value} ${JSON.stringify(states)}`);
         mapped.set(state.value, undefined);
       } else mapped.set(state.value, {name: match.target.id, states: match.target.states});
     }
     const target = mapped.get(state.value);
     if (target) blocks.push({pos, ...target});
   }
-  if (errors.size) throw Error([...errors].join("、"));
-  if (!blocks.length) throw Error("配置するブロックがない");
+  if (blockEntities.size) {
+    issues.add(`ブロックエンティティの NBT は未対応: ${entityCounts(blockEntities)}`);
+  }
   return {size, blocks, fillAir: false};
 }
 
@@ -82,7 +104,10 @@ const mirrors = {none: "none", front_back: "z", left_right: "x"} as const;
 /** Data pack lookup is world-wide. Later enabled packs replace earlier files with the same ID. */
 export class TemplateStructures {
   readonly assets = new Map<string, Uint8Array>();
-  private readonly files = new Map<string, Buffer>();
+  readonly generatedIssues: GeneratedStructureIssue[] = [];
+  private readonly generated = new Map<string, {path: string; template: Template}>();
+  private readonly generatedDirectories = new Map<string, string>();
+  private readonly files = new Map<string, {bytes: Buffer; path: string}>();
   private readonly converted = new Map<string, Template>();
   private readonly mappings: MappingLookup;
 
@@ -90,19 +115,82 @@ export class TemplateStructures {
     this.mappings = mappings;
   }
 
-  register(id: string, bytes: Buffer): void {
-    this.files.set(id, bytes);
+  register(id: string, bytes: Buffer, path: string): void {
+    this.files.set(id, {bytes, path});
+  }
+
+  readonly reservesAssetId = (id: string): boolean => this.generated.has(id) || this.generatedDirectories.has(id + bedrockExtension);
+
+  /** Call with the inventory of a world that passed assertPlainWorldTree. */
+  addGenerated(world: string, directories: GeneratedStructures[]): void {
+    // Inventory order puts structure/ before structures/ for the same namespace.
+    for (const {namespace, directory, files} of directories) for (const file of files) {
+      const resource = file.slice(0, -".nbt".length);
+      const id = `${namespace}:${resource}`;
+      const path = `${directory}/${file}`;
+      const parts = [namespace, ...resource.split("/")];
+      if (parts.some(part => !part || /[^a-z0-9_.-]/.test(part) || part === "." || part === "..")) {
+        this.generatedIssues.push({path, id, kind: "skipped", reason: "構造物の名前空間・パスが不正"});
+        continue;
+      }
+      const kept = this.generated.get(id);
+      if (kept) {
+        this.generatedIssues.push({path, id, kind: "collision", reason: `同じ ID の ${kept.path} を優先`});
+        continue;
+      }
+      // A Java resource path can contain a directory ending in .mcstructure.
+      // BDS would need that output path to be both a directory and a file.
+      const parents = resource.split("/").slice(0, -1).map((_, index, folders) => `${namespace}:${folders.slice(0, index + 1).join("/")}`);
+      const parentAsset = parents.find(parent => parent.endsWith(bedrockExtension) && this.assets.has(parent.slice(0, -bedrockExtension.length)));
+      const conflict = this.generatedDirectories.get(id + bedrockExtension)
+        ?? (parentAsset && this.generated.get(parentAsset.slice(0, -bedrockExtension.length))?.path);
+      if (conflict) {
+        const reason = `BE の出力先が重複するため ${conflict} を優先`;
+        this.generatedIssues.push({path, id, kind: "collision", reason});
+        this.generated.set(id, {path, template: {reason}});
+        continue;
+      }
+      const issues = new Set<string>();
+      let template: Template;
+      try {
+        const filename = join(world, path);
+        if (statSync(filename).size > maxTemplateBytes) throw Error("構造物ファイルが 32 MiB の上限を超えている");
+        const spec = structureSpec(readFileSync(filename), this.mappings, issues);
+        if (!spec.blocks.length) throw Error("配置するブロックがない");
+        this.assets.set(id, buildMcstructure(spec));
+        for (const parent of parents) if (!this.generatedDirectories.has(parent)) this.generatedDirectories.set(parent, path);
+        template = {id, size: spec.size};
+      } catch (error) {
+        issues.add(error instanceof Error ? error.message : String(error));
+        template = {reason: `構造物 ${id}: ${[...issues].join(" / ")}`};
+      }
+      for (const reason of issues) this.generatedIssues.push({path, id, kind: "reason" in template ? "skipped" : "partial", reason});
+      this.generated.set(id, {path, template});
+    }
+  }
+
+  reportPackCollisions(): void {
+    for (const [id, {path}] of this.generated) {
+      const pack = this.files.get(id);
+      if (pack) this.generatedIssues.push({path, id, kind: "collision", reason: `同じ ID のデータパック構造物 ${pack.path} よりワールドの構造物を優先`});
+    }
   }
 
   private convert(id: string): Template {
-    const bytes = this.files.get(id);
-    if (!bytes) return {reason: `データパックに構造物ファイルがない: ${id}`};
+    const generated = this.generated.get(id);
+    if (generated) return generated.template;
+    const file = this.files.get(id);
+    if (!file) return {reason: `データパックに構造物ファイルがない: ${id}`};
     try {
-      const spec = structureSpec(bytes, this.mappings);
+      const issues = new Set<string>();
+      const spec = structureSpec(file.bytes, this.mappings, issues);
+      if (issues.size) throw Error([...issues].join("、"));
+      if (!spec.blocks.length) throw Error("配置するブロックがない");
       const output = buildMcstructure(spec);
-      const name = "template_" + createHash("sha256").update(output).digest("hex");
-      this.assets.set(name, output);
-      return {name, size: spec.size};
+      let assetId = "je2be:template_" + createHash("sha256").update(output).digest("hex");
+      while (this.reservesAssetId(assetId)) assetId += "_";
+      this.assets.set(assetId, output);
+      return {id: assetId, size: spec.size};
     } catch (error) {
       return {reason: `構造物 ${id}: ${error instanceof Error ? error.message : String(error)}`};
     }
@@ -121,6 +209,7 @@ export class TemplateStructures {
       none: [x, z], clockwise_90: [-z, x], "180": [-x, -z], counterclockwise_90: [z, -x],
     } as const)[rotation];
     const offset = (a: number) => a < 0 ? `~${a}` : "~";
-    return {command: `execute positioned ${position} run structure load je2be:${template.name} ${offset(dx)} ~ ${offset(dz)} ${rotations[rotation]} ${mirrors[mirror]}`};
+    const idArg = template.id.includes("/") ? `"${template.id}"` : template.id;
+    return {command: `execute positioned ${position} run structure load ${idArg} ${offset(dx)} ~ ${offset(dz)} ${rotations[rotation]} ${mirrors[mirror]}`};
   };
 }
