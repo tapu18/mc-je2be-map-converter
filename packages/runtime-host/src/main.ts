@@ -21,6 +21,7 @@ import { trackEntityNbt } from "./entity-nbt.ts";
 import { tickEntityAges, trackEntityState } from "./entity-state.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
+import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
 export let session: RuntimeSession | undefined;
@@ -42,10 +43,12 @@ trackEntityState();
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session, startup);
 registerInteractions();
+trackBookshelves();
 registerAdvancementTriggers(() => session, startup);
 registerSignClicks(() => session, startup);
 world.afterEvents.worldLoad.subscribe(() => {
   smoke?.phase("startup");
+  restoreBookshelves();
   diagnostics.detailed = world.getDynamicProperty(DETAIL_PROPERTY) === true;
   const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
   // Set before the first wait, so that a click on a converted sign during startup is cancelled and queued (#857).
