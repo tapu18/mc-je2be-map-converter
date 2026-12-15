@@ -389,7 +389,7 @@ const WORLD_RESOURCE_PACK: FixedRule = {
 };
 const WORLD_GENERATED_STRUCTURES: FixedRule = {
   code: "WORLD_GENERATED_STRUCTURES",
-  message: "ワールドに保存された構造物ファイルは BE ワールドに入れていない。ストラクチャーブロックや place template で読み込む仕掛けは、BE では構造物を置けない",
+  message: "ワールドの generated/ に保存された構造物ファイルは BE ワールドに入れていない。この場所のファイルを読み込む仕掛けは、BE では構造物を置けない",
   remedy: "仕掛けで使う構造物は、Java 側であらかじめワールドに設置しておき、読み込みの代わりに clone で複製する。使っていないファイルなら対処は不要",
 };
 /** 置かれたアイテムの警告（容器・書見台 #842、額縁 #852）。何が失われるかは Chunker 1.21.0 と BDS の実測による */

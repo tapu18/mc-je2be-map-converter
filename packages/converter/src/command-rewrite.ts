@@ -247,12 +247,14 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   datapacks: Datapacks;
   nativeCommands: [string, string][];
   lecterns?: LecternStructures;
+  placeTemplate?: RewriteContext["placeTemplate"];
 }): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; placedItems: PlacedItemReport } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
   const grammar = worldRewriteContext(res, dataVersion, mappings);
   const textFormat = grammar?.textFormat ?? textFormatFor(dataVersion);
   const ctx = grammar?.ctx;
+  if (ctx && runtime?.placeTemplate) ctx.placeTemplate = runtime.placeTemplate;
   const unavailable: RewriteResult = {
     status: "unsupported",
     issues: [{ severity: "unsupported", message: `DataVersion ${dataVersion ?? "不明"} の文法がない。npm run setup:grammars で対象版を生成する` }],

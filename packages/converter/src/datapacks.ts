@@ -10,6 +10,8 @@ import { readDatapackDirectory, readDatapackZip } from "./zip.ts";
 import { collectEntityTypeTags, entityTypeTagPath, readEntityTypeTag } from "./entity-type-tags.ts";
 
 import type { LecternStructures } from "./lectern-structures.ts";
+import { TemplateStructures, templatePath } from "./template-structures.ts";
+import type { RewriteContext } from "@je2be/core";
 
 /** Diagnostic reasons of lines the runtime rejects; the report maps each to a stable code (#624). */
 export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
@@ -50,6 +52,7 @@ function approximationReason(command: string | undefined, warning: string): stri
 /** Preserve pack order and tag definitions, including replace and optional references. */
 export function collectDatapacks(world: string, rewrite?: {mappings: MappingLookup; blocksJson: string; overrides?: GrammarOverrides; lecterns?: LecternStructures}) {
   const context = readJavaValidationContext(world);
+  const templates = rewrite && new TemplateStructures(rewrite.mappings);
   const grammars = loadJavaGrammars();
   // An explicit --commands applies to every pack, read as the same version as the command blocks (#843).
   const explicitCommands = rewrite?.overrides?.commandsJson;
@@ -70,6 +73,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   /** Every function line offered for delegation, in reading order. `reason` is set when this site's own rewrite failed. */
   const nativeSites: { line: string; pack: string; path: string; start: number; end: number; reason?: string; error?: string; warnings: string[] }[] = [];
   const candidates = new Map<string, Map<string, string | null>>();
+  const pendingNative: {pack: string; context: RewriteContext & {sourceVersion: string}; sites: {line: string; path: string; start: number; end: number}[]}[] = [];
   /**
    * Block IDs named outside macro holes; their rows ship with the runtime (#692). Each keeps the default states
    * of its pack's version (#843); without a world DataVersion the versions can differ and the later pack wins.
@@ -136,12 +140,22 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     const nativeContext = rewrite ? {
       parser, sourceVersion: grammar.version, mappings: rewrite.mappings,
       blockDefaults: loadBlockDefaults(blocksJsonFor(grammar, rewrite.blocksJson, rewrite.overrides)),
+      ...(templates && {placeTemplate: templates.rewrite}),
     } : undefined;
-    const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();
+    const packNative: typeof pendingNative[number]["sites"] = [];
+    if (nativeContext) pendingNative.push({pack: name, context: nativeContext, sites: packNative});
     const pack: typeof packs[number] = { name, grammar: grammar.version, functions: {}, tags: {} };
     const entityTypeTags: Record<string, unknown> = {};
     entityTypePacks.push({name, entityTypeTags});
     for (const [key, bytes] of [...entries].sort(([a], [b]) => a.localeCompare(b))) {
+      const template = templates && templatePath.exec(key);
+      if (templates && template) {
+        const [, namespace, directory, resource] = template;
+        const expected = (worldGrammar ?? installed ?? grammar).source.functionDirectory === "functions" ? "structures" : "structure";
+        if (directory === expected) templates.register(`${namespace}:${resource}`, bytes);
+        else omitted.add(directory!);
+        continue;
+      }
       const entityTypeTag = entityTypeTagPath.exec(key);
       if (entityTypeTag) {
         const [, namespace, directory, path] = entityTypeTag;
@@ -334,21 +348,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             const jumps = lineJumps(numbers);
             if (jumps) (pack.functionLines ??= {})[id] = jumps;
             for (const book of lecterns) rewrite?.lecterns?.add(book);
-            if (nativeContext) for (const site of nativeLines) {
-              const { line } = site;
-              if (!rewritten.has(line)) rewritten.set(line, rewriteNativeCommand(line, nativeContext));
-              const result = rewritten.get(line)!;
-              const candidate = result.status === "rewritten" || result.status === "unchanged" ? result.command : null;
-              const failure = result.status === "invalid" ? `${result.message}（${result.position + 1}文字目）`
-                : result.status === "unsupported" ? result.issues.filter(issue => issue.severity === "unsupported").map(issue => issue.message).join("; ") || "unsupported" : undefined;
-              // Differences that remain in a successful rewrite; reported only if the line ends up delegated (#835).
-              const warnings = candidate === null || !("issues" in result) ? [] : result.issues.filter(issue => issue.severity === "warning").map(issue => issue.message);
-              nativeSites.push({ ...site, pack: name, warnings, ...(failure === undefined ? {} : { reason: "native rewrite unsupported", error: failure }) });
-              if (!candidates.has(line)) candidates.set(line, new Map());
-              candidates.get(line)!.set(grammar.version, candidate);
-              // The runtime receives only the source line. Conflicting rewrites across grammar versions are ambiguous.
-              nativeCommands.set(line, nativeCommands.has(line) && nativeCommands.get(line) !== candidate ? null : candidate);
-            }
+            if (nativeContext) for (const site of nativeLines) packNative.push(site);
           }
         }
       } else if (key.startsWith("data/")) {
@@ -357,6 +357,25 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       }
     }
     packs.push(pack);
+  }
+  // Resolve native delegates after reading all packs, including references to a higher-priority pack.
+  for (const {pack, context: nativeContext, sites} of pendingNative) {
+    const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();
+    for (const site of sites) {
+      const { line } = site;
+      if (!rewritten.has(line)) rewritten.set(line, rewriteNativeCommand(line, nativeContext));
+      const result = rewritten.get(line)!;
+      const candidate = result.status === "rewritten" || result.status === "unchanged" ? result.command : null;
+      const failure = result.status === "invalid" ? `${result.message}（${result.position + 1}文字目）`
+        : result.status === "unsupported" ? result.issues.filter(issue => issue.severity === "unsupported").map(issue => issue.message).join("; ") || "unsupported" : undefined;
+      // Differences that remain in a successful rewrite; reported only if the line ends up delegated (#835).
+      const warnings = candidate === null || !("issues" in result) ? [] : result.issues.filter(issue => issue.severity === "warning").map(issue => issue.message);
+      nativeSites.push({ ...site, pack, warnings, ...(failure === undefined ? {} : { reason: "native rewrite unsupported", error: failure }) });
+      if (!candidates.has(line)) candidates.set(line, new Map());
+      candidates.get(line)!.set(nativeContext.sourceVersion, candidate);
+      // The runtime receives only the source line. Conflicting rewrites across grammar versions are ambiguous.
+      nativeCommands.set(line, nativeCommands.has(line) && nativeCommands.get(line) !== candidate ? null : candidate);
+    }
   }
   diagnostics.push(...settleFunctionTags(packs, functionStatus, tagPaths));
   const entityTypeTags = collectEntityTypeTags(context, worldGrammar, entityTypePacks, diagnostics);
@@ -400,7 +419,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     }
   }
   return {
-    packs,
+    packs, templates,
     ...(entityTypeTags && {registryTags: {entity_type: entityTypeTags}}),
     nativeCommands: [...nativeCommands].filter((entry): entry is [string, string] => entry[1] !== null),
     ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks.keys(), rewrite.mappings, id => macroBlocks.get(id)?.(id)) } : {}),

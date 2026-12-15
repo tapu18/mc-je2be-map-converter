@@ -8,6 +8,7 @@ export * from "./grammar.ts";
 export * from "./pack-format.ts";
 export * from "../features/text/rawtext.ts";
 export * from "./rewrite.ts";
+export { placeTemplate, type PlaceTemplate } from "./place-template.ts";
 export * from "./macro-template.ts";
 
 

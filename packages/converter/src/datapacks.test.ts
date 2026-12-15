@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { zipSync } from "fflate";
-import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, readNbt, readSnbtCompound, StringReader, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
 import { describe, expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
 import { classifyReason, collectWarnings } from "./convert-report.ts";
@@ -74,6 +74,21 @@ vi.mock("./java-grammars.ts", () => ({
         children: { path: { type: "argument", executable: true, parser: "minecraft:nbt_path", redirect: ["execute"] } },
       } } } } } } },
     } },
+    place: {type: "literal", children: {template: {type: "literal", children: {
+      template: {type: "argument", parser: "minecraft:resource_location", executable: true, children: {
+        pos: {type: "argument", parser: "minecraft:block_pos", executable: true, children: {
+          rotation: {type: "argument", parser: "minecraft:template_rotation", executable: true, children: {
+            mirror: {type: "argument", parser: "minecraft:template_mirror", executable: true, children: {
+              integrity: {type: "argument", parser: "brigadier:float", properties: {min: 0, max: 1}, executable: true, children: {
+                seed: {type: "argument", parser: "brigadier:integer", executable: true, children: {
+                  strict: {type: "literal", executable: true},
+                }},
+              }},
+            }},
+          }},
+        }},
+      }},
+    }}}},
     say: { type: "literal", executable: true },
     recipe: {type: "literal", children: Object.fromEntries(["give", "take"].map(action => [action, {type: "literal", children: {targets: {type: "argument", parser: "minecraft:entity", properties: {type: "players", amount: "multiple"}, children: {
       "*": {type: "literal", executable: true}, recipe: {type: "argument", parser: "minecraft:resource_key", properties: {registry: "minecraft:recipe"}, executable: true},
@@ -214,6 +229,58 @@ function packWorld(packs: [string, number, string, Record<string, string>][], da
   }
   return world;
 }
+
+it.each([
+  {version: 1, format: 42, dir: "function", structures: "structure"},
+  {version: 3700, format: 26, dir: "functions", structures: "structures"},
+])("selects the last enabled pack structure and reports failed place template lines ($structures)", ({version, format, dir, structures}) => {
+  const place = "place template demo:room";
+  const lines = [place, "place template demo:missing", "place template demo:invalid",
+    `${place} ~ ~ ~ none none 0.5`, `${place} ~ ~ ~ none none 1 123 strict`];
+  const world = packWorld([["base", format, dir, {"a.mcfunction": lines.join("\n")}]], version);
+  const template = (palette: string, block = "{pos:[0,0,0],state:0}", entities = "[]") =>
+    gzipSync(writeNbt({name: "", tag: readSnbtCompound(new StringReader(
+      `{size:[1,1,1],palette:[${palette}],blocks:[${block}],entities:${entities}}`,
+    ))}, "java"));
+  try {
+    const folder = join(world, "datapacks", "base", "data", "demo", structures);
+    mkdirSync(folder);
+    writeFileSync(join(folder, "room.nbt"), template('{Name:"demo:unknown"}'));
+    writeFileSync(join(folder, "invalid.nbt"), template('{Name:"demo:unknown",Properties:{state:"unknown"}}',
+      '{pos:[0,0,0],state:0,nbt:{}}', "[{}]"));
+
+    const zip = new AdmZip();
+    zip.addFile("pack.mcmeta", Buffer.from(JSON.stringify({pack: {pack_format: format}})));
+    zip.addFile(`data/demo/${structures}/room.nbt`, template('{id:"minecraft:iron_block"}'));
+    zip.writeZip(join(world, "datapacks", "override.zip"));
+    writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({name: "", tag: nbt.compound({Data: nbt.compound({
+      DataVersion: nbt.int(version),
+      DataPacks: nbt.compound({Enabled: strings(["vanilla", "file/base", "file/override.zip"]), Disabled: strings([])}),
+    })})}, "java")));
+    const withIron = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}},
+      blocks: [{java: {id: "minecraft:iron_block", states: {}}, bedrock: {id: "minecraft:iron_block", states: {}}}], items: []});
+    const result = collectDatapacks(world, {mappings: withIron, blocksJson: ""});
+    const assets = [...result.templates!.assets];
+    expect(assets).toHaveLength(1);
+    const [[name, bytes]] = assets as [[string, Uint8Array]];
+    expect(nbtToPlain(readNbt(bytes, "bedrock").tag)).toMatchObject({
+      size: [1, 1, 1], structure: {palette: {default: {block_palette: [{name: "minecraft:iron_block"}]}}},
+    });
+    expect(result.nativeCommands).toEqual([[place, `execute positioned ~ ~ ~ run structure load je2be:${name} ~ ~ ~ 0_degrees none`]]);
+    const details = result.report.diagnostics.map(d => d.error);
+    expect(details).toEqual([
+      expect.stringContaining("構造物ファイルがない: demo:missing"), expect.stringContaining("構造物内エンティティ"),
+      expect.stringContaining("integrity < 1.0"), expect.stringContaining("strict"),
+    ]);
+    expect(details[1]).toContain("ブロックエンティティの NBT は未対応");
+    expect(details[1]).toContain('demo:unknown {"state":"unknown"}');
+    expect(result.report.omitted).toEqual([]);
+    const warnings = collectWarnings({
+      scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report,
+    } as unknown as ConvertReport);
+    expect(warnings.map(warning => warning.detail)).toEqual(details);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
 
 it.each([
   { name: "absent", filter: undefined, expected: undefined },
