@@ -4,4 +4,6 @@
 
 単発ブロックと連鎖ブロックの起点は、それぞれ未対応の動的ブロック ID を含む関数を間接的に呼んだ。変換結果は両方ともランタイム経路になり、BDS のコンテンツログには該当する関数の 2 行目が `UNSUPPORTED` として出た。両サーバーで該当行の前後と呼び出し元のスコアが各 2 回更新され、連鎖の後続ブロックもスコアを設定した。
 
+`packages/runtime-host/src/omitted-tag.servers.test.ts` では、形を固定できないマクロを含む関数を `minecraft:load` と `minecraft:tick` の両方から参照した。変換レポートはマクロ行の診断を残し、BDS はその行を失敗として記録した。関数の後続行、load・tick タグ内の他の関数、コマンドブロックから呼んだ関数のスコア更新を確認した。
+
 根拠は `scenarios/convert/mixed-macro-chain.java.json` と `packages/bridge/src/scenario/scenarios.servers.test.ts`。召喚に `.0` で終わる x・z を渡した試行では移動後の x・z に 0.5 の差が出たため、再現条件を #1072 に記録した。
