@@ -138,6 +138,7 @@ flowchart LR
 
 - JEワールドから、コマンドブロック（種類、向き、条件付き、常時実行、コマンド本文）、看板、本、エンティティ、スコアボード、storage、forceload範囲を取り出す。
 - データパックから、関数、タグ（`load` / `tick`）、進捗、`predicate`、ルートテーブルなどを読む。ZIP形式のパックと、ワールドなしのデータパック単体配布も扱う。
+- データパックの `place template` の参照先は、有効なパックの構造物から解決する。配置用ブロック対応表で変換できる構造物を `.mcstructure` として初期化パックに同梱し、関数とコマンドブロックから BE の `structure load` で配置する。制限は[データパックの対応表](compatibility/datapacks.md#構造物)を参照（#950）。
 - 26.x系の保存形式に対応する。JE側の形式は変わり続けるため、最新版への追従を前提にする。
 - TypeScript で実装した（`packages/converter`、#12）。配布マップ19本で Python の試作（`scripts/extract_command_blocks.py`）と件数が一致し、試作が種類を判定できなかった29個も判定できる。26.x では既定値の状態が省かれるため、データ生成の `blocks.json` で補う。
 

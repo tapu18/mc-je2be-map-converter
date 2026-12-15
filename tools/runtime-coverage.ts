@@ -4,7 +4,7 @@ import {
   entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareItemBlocks,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareBlockPlacement, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
-  readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, isSupportedCriterion,
+  placeTemplate, readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, isSupportedCriterion,
   type CommandIR, type ExecuteStep, type ExecutionHost, type HostProfile, type LineRejection, type ParsedNode, type RewriteContext,
 } from "@je2be/core";
 
@@ -37,6 +37,8 @@ export const runtimeReasons = {
   scoreWildcard: ["scoreboard の * ワイルドカードが未対応", 2, 786],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
   native: ["中核の受け手・BE 委譲がない命令", 2, 179],
+  templateResource: ["place template の参照構造物を確認できない", 0, "構造物ファイルを含むワールドで判定"],
+  templateArguments: ["place template の引数に未対応", 0, 0],
   predicate: ["predicate の条件が未対応", 1, 1021],
   predicateEquipment: ["predicate の equipment の一部が未対応", 1, 1021],
   predicateEffects: ["predicate の effects の一部が未対応", 1, 1021],
@@ -184,6 +186,9 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   const native = runtimeCommandRejection(ir) ? undefined : rewriteNativeCommand(ir.source, ctx);
   if (native?.status === "unchanged" || native?.status === "rewritten") return {handled: true, route: "host"};
   switch (ir.command.name) {
+    case "place":
+      if (ir.command.nodes[0]?.name !== "template") return fail("native", terminal);
+      return fail("reason" in placeTemplate(ir.command.nodes, ir.source) ? "templateArguments" : "templateResource", terminal);
     case "playsound": case "stopsound": return fail("sound", terminal);
     case "particle": return fail("particle", terminal);
     case "summon": {

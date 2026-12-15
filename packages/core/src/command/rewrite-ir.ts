@@ -29,7 +29,11 @@ import { plainText, toRawText } from "../features/text/rawtext.ts";
 import { rewriteTextNode, rewriteTitleHead } from "../features/text/rewrite.ts";
 import { CommandSyntaxError, StringReader } from "./reader.ts";
 
+import { placeTemplate, type PlaceTemplate } from "./place-template.ts";
+
 export interface RewriteIRContext {
+  /** Resolves pack resources during world conversion. */
+  placeTemplate?: (request: PlaceTemplate) => {command: string} | {reason: string};
   /** Conversion and runtime share options; the IR engine never parses source text. */
   parser: Pick<CommandParser, "options">;
   /** 元の文法版。渡す IR は呼び出し側で正規化しておく。 */
@@ -396,6 +400,14 @@ const COMMANDS: Record<string, CommandHandler> = {
   teleport: (nodes, _head, _ctx, ed) => rewriteTeleport(nodes, ed),
   setblock: (nodes, _head, ctx, ed, ir) => rewriteSetblock(nodes, ctx, ed, ir),
   fill: (nodes, _head, _ctx, ed) => rewriteFill(nodes, ed),
+  place: (nodes, head, ctx, ed) => {
+    const template = placeTemplate(nodes, ed.source);
+    if ("reason" in template) return ed.unsupported(template.reason);
+    const plan = ctx.placeTemplate?.(template);
+    if (!plan) return ed.unsupported("place template にはデータパックの構造物ファイルが必要");
+    if ("reason" in plan) return ed.unsupported(plan.reason);
+    ed.replace(head.start, nodes.at(-1)!.end, plan.command);
+  },
   clone: (nodes, _head, ctx, ed) => rewriteClone(nodes, ctx, ed),
   playsound: (_nodes, _head, ctx, ed, ir) => {
     rewriteSound(ir, (id) => ctx.mappings.sound(id), ed);

@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
+import { readSnbtCompound, StringReader, writeNbt } from "@je2be/core";
 import { JavaServer, type JavaStartOptions } from "../java.ts";
 import type { ScenarioDatapack } from "./types.ts";
 
@@ -15,7 +17,7 @@ function resourcePath(root: string, id: string, directory: string, extension: st
   return join(root, "data", namespace, directory, path + extension);
 }
 
-function write(path: string, body: string): void {
+function write(path: string, body: string | Uint8Array): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, body);
 }
@@ -60,6 +62,14 @@ export async function loadScenarioDatapack(java: JavaServer, datapack: ScenarioD
   }
   for (const [id, advancement] of Object.entries(datapack.advancements ?? {})) {
     write(resourcePath(root, id, version?.functionDirectory === "functions" ? "advancements" : "advancement", ".json"), JSON.stringify(advancement));
+  }
+  for (const [id, template] of Object.entries(datapack.structures ?? {})) {
+    const reader = new StringReader(template);
+    const tag = readSnbtCompound(reader);
+    reader.skipWhitespace();
+    if (reader.canRead()) throw new Error(`Invalid scenario structure: ${id}`);
+    const directory = version?.functionDirectory === "functions" ? "structures" : "structure";
+    write(resourcePath(root, id, directory, ".nbt"), gzipSync(writeNbt({name: "", tag}, "java")));
   }
   write(resourcePath(root, READY, version?.functionDirectory ?? "function", ".mcfunction"), "return 1\n");
 

@@ -8,13 +8,19 @@
 
 <!-- generated:pack-directories -->
 
-- 変換する：`advancement`、`function`、`loot_table`、`predicate`、タグは `tags/function`・`tags/entity_type`
-- 変換しない（警告 `DP_OMITTED`）：`banner_pattern`、`block_transformer`、`cat_sound_variant`、`cat_variant`、`chat_type`、`chicken_sound_variant`、`chicken_variant`、`context_float_provider`、`context_int_provider`、`cow_sound_variant`、`cow_variant`、`damage_type`、`decorated_pot_pattern`、`dialog`、`dimension`、`dimension_type`、`enchantment`、`enchantment_provider`、`frog_variant`、`instrument`、`item_modifier`、`jukebox_song`、`painting_variant`、`pig_sound_variant`、`pig_variant`、`recipe`、`slot_source`、`structure`、`sulfur_cube_archetype`、`test_environment`、`test_instance`、`timeline`、`trade_set`、`trial_spawner`、`trim_material`、`trim_pattern`、`villager_trade`、`wolf_sound_variant`、`wolf_variant`、`world_clock`、`worldgen/biome`、`worldgen/block_state_provider`、`worldgen/carver`、`worldgen/density_function`、`worldgen/feature`、`worldgen/flat_level_generator_preset`、`worldgen/material_condition`、`worldgen/material_rule`、`worldgen/multi_noise_biome_source_parameter_list`、`worldgen/noise`、`worldgen/noise_settings`、`worldgen/placed_feature`、`worldgen/processor_list`、`worldgen/structure`、`worldgen/structure_set`、`worldgen/template_pool`、`worldgen/world_preset`、`zombie_nautilus_variant`、上記以外のタグ
+- 変換する：`advancement`、`function`、`loot_table`、`predicate`、`structure`、タグは `tags/function`・`tags/entity_type`
+- 変換しない（警告 `DP_OMITTED`）：`banner_pattern`、`block_transformer`、`cat_sound_variant`、`cat_variant`、`chat_type`、`chicken_sound_variant`、`chicken_variant`、`context_float_provider`、`context_int_provider`、`cow_sound_variant`、`cow_variant`、`damage_type`、`decorated_pot_pattern`、`dialog`、`dimension`、`dimension_type`、`enchantment`、`enchantment_provider`、`frog_variant`、`instrument`、`item_modifier`、`jukebox_song`、`painting_variant`、`pig_sound_variant`、`pig_variant`、`recipe`、`slot_source`、`sulfur_cube_archetype`、`test_environment`、`test_instance`、`timeline`、`trade_set`、`trial_spawner`、`trim_material`、`trim_pattern`、`villager_trade`、`wolf_sound_variant`、`wolf_variant`、`world_clock`、`worldgen/biome`、`worldgen/block_state_provider`、`worldgen/carver`、`worldgen/density_function`、`worldgen/feature`、`worldgen/flat_level_generator_preset`、`worldgen/material_condition`、`worldgen/material_rule`、`worldgen/multi_noise_biome_source_parameter_list`、`worldgen/noise`、`worldgen/noise_settings`、`worldgen/placed_feature`、`worldgen/processor_list`、`worldgen/structure`、`worldgen/structure_set`、`worldgen/template_pool`、`worldgen/world_preset`、`zombie_nautilus_variant`、上記以外のタグ
 
 <!-- /generated -->
 
-- `pack.mcmeta` のオーバーレイは読む。バニラの定義を無効にする `filter` は効かず、警告も出ない。
+- `pack.mcmeta` のオーバーレイは読む。リソースを遮断する `filter.block` は警告 `DP_FILTER` に出る。
 - 関数の中で受け付けない行は、その行だけが失敗し、後ろの行は続く。行ごとの対応は[コマンド](commands.md)にある。
+
+## 構造物
+
+[`place template`](commands.md#place) から参照される、有効なデータパックの `structure/**/*.nbt`（旧版は `structures/**/*.nbt`）をビヘイビアーパックに同梱する。同じ ID のファイルは有効順で後のパックが優先する。座標・回転・反転と、integrity が 1 の場合の seed 指定を受け付ける。
+
+参照先がない場合や、変換できないブロック状態・水没状態、ブロックエンティティの NBT、エンティティ、複数パレットがある場合は、その配置を見送り理由をレポートに出す。integrity が 1 未満の配置、`strict`、マクロからの配置、ワールドの `generated/` に保存したファイルは対象外。
 
 ## マクロ
 

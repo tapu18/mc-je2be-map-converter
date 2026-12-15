@@ -145,7 +145,7 @@ export function triggerObjectives(objectives: readonly ObjectiveScores[], runtim
 }
 
 /** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapacks?: Datapacks, storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = []): DisplayCommandWarning[] {
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapacks?: Datapacks, storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = [], templates?: ReadonlyMap<string, Uint8Array>): DisplayCommandWarning[] {
   const {catalog, warnings} = collectDisplayModels(entities, chains, datapacks);
   const datapackData = datapacks ? JSON.stringify(datapacks) : "";
   const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog);
@@ -157,7 +157,8 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     ...(modelIds.length && {displayModels: modelIds}),
   });
   const script = readFileSync(RUNTIME_HOST_BUNDLE, "utf8") + scriptData;
-  const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, dependency ? `:${dependency.uuid}` : "");
+  const templateIds = templates?.size ? [...templates.keys()].sort().join(":") : "";
+  const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, dependency ? `:${dependency.uuid}` : "", templateIds);
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "entities"), {recursive: true});
@@ -190,10 +191,12 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
       2,
     ),
   );
-  if (lecterns?.assets.size) {
+  if (lecterns?.assets.size || templates?.size) {
     const structures = join(dir, "structures", "je2be");
     mkdirSync(structures, { recursive: true });
-    for (const [name, bytes] of lecterns.assets) writeFileSync(join(structures, `${name}.mcstructure`), bytes);
+    for (const assets of [lecterns?.assets, templates]) {
+      for (const [name, bytes] of assets ?? []) writeFileSync(join(structures, `${name}.mcstructure`), bytes);
+    }
   }
   cpSync(RUNTIME_HOST_BUNDLE, join(dir, "scripts", "main.js"));
   writeFileSync(join(dir, "scripts", "data.js"), scriptData);
@@ -280,7 +283,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
       if (hasEntitiesToRemove) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
       if (stopSpawners) new JavaWorld(input).stopSpawnersInChunkerCopy();
       if (opts.rewrite) {
-        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns });
+        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns, placeTemplate: datapacks.templates?.rewrite });
         commands = prepared.report;
         runtimeChains = prepared.runtimeChains;
         signClicks = prepared.signClicks;
@@ -300,7 +303,7 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
     if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
     const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
     const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-    const displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas);
+    const displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets);
     // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
     if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);
     configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));

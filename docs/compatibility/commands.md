@@ -15,8 +15,8 @@
 <!-- generated:command-overview -->
 
 - **全部の形を受け付ける**：[`advancement`](#advancement)、[`gamemode`](#gamemode)、[`kill`](#kill)、[`playsound`](#playsound)、[`return`](#return)、[`say`](#say)、[`schedule`](#schedule)、[`setworldspawn`](#setworldspawn)、[`spawnpoint`](#spawnpoint)、[`tag`](#tag)、[`teleport`](#teleport)（別名 `tp`）、[`tellraw`](#tellraw)、[`title`](#title)、[`trigger`](#trigger)、[`weather`](#weather)
-- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`loot`](#loot)、[`particle`](#particle)、[`recipe`](#recipe)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`time`](#time)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
-- **どの形も受け付けない**（実行すると失敗する）：`attribute`、`ban`、`ban-ip`、`banlist`、`bossbar`、`compute`、`damage`、`datapack`、`debug`、`defaultgamemode`、`deop`、`dialog`、`enchant`、`fetchprofile`、`fillbiome`、`help`、`jfr`、`kick`、`list`、`locate`、`me`、`msg`・`tell`・`w`、`op`、`pardon`、`pardon-ip`、`perf`、`place`、`posteffect`、`publish`、`random`、`reload`、`ride`、`rotate`、`save-all`、`save-off`、`save-on`、`seed`、`setidletimeout`、`spectate`、`spreadplayers`、`stop`、`stopsound`、`stopwatch`、`swing`、`team`、`teammsg`・`tm`、`test`、`tick`、`transfer`、`unpublish`、`version`、`waypoint`、`whitelist`、`worldborder`
+- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`loot`](#loot)、[`particle`](#particle)、[`place`](#place)、[`recipe`](#recipe)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`time`](#time)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
+- **どの形も受け付けない**（実行すると失敗する）：`attribute`、`ban`、`ban-ip`、`banlist`、`bossbar`、`compute`、`damage`、`datapack`、`debug`、`defaultgamemode`、`deop`、`dialog`、`enchant`、`fetchprofile`、`fillbiome`、`help`、`jfr`、`kick`、`list`、`locate`、`me`、`msg`・`tell`・`w`、`op`、`pardon`、`pardon-ip`、`perf`、`posteffect`、`publish`、`random`、`reload`、`ride`、`rotate`、`save-all`、`save-off`、`save-on`、`seed`、`setidletimeout`、`spectate`、`spreadplayers`、`stop`、`stopsound`、`stopwatch`、`swing`、`team`、`teammsg`・`tm`、`test`、`tick`、`transfer`、`unpublish`、`version`、`waypoint`、`whitelist`、`worldborder`
 
 <!-- /generated -->
 
@@ -465,6 +465,21 @@
 | `particle <name> <pos> <delta> <speed> <count> force <viewers>` | × | BE の particle で指定できない引数：表示範囲（force）、表示対象（viewers）／BE に対応のないパーティクル／BE の particle で指定できない引数：拡散・方向（delta）、表示範囲（force）、表示対象（viewers）／BE の particle で指定できない引数：速度（speed）、表示範囲（force）、表示対象（viewers）／BE の particle で指定できない引数：個数（count=5）、表示範囲（force）、表示対象（viewers） |
 | `particle <name> <pos> <delta> <speed> <count> normal` | △ | 受け付けない値の例: `minecraft:dust{color:[1,0,0],scale:1}`、`1 1 1`、`1`、`5`。受け付けない理由: BE に対応のないパーティクル／BE の particle で指定できない引数：拡散・方向（delta）／BE の particle で指定できない引数：速度（speed）／BE の particle で指定できない引数：個数（count=5） |
 | `particle <name> <pos> <delta> <speed> <count> normal <viewers>` | × | BE の particle で指定できない引数：表示対象（viewers）／BE に対応のないパーティクル／BE の particle で指定できない引数：拡散・方向（delta）、表示対象（viewers）／BE の particle で指定できない引数：速度（speed）、表示対象（viewers）／BE の particle で指定できない引数：個数（count=5）、表示対象（viewers） |
+
+### place
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `place feature <feature> …` | × | place template 以外の place は未対応 |
+| `place jigsaw <pool> <target> <max_depth> …` | × | place template 以外の place は未対応 |
+| `place structure <structure> …` | × | place template 以外の place は未対応 |
+| `place template <template>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲 |
+| `place template <template> <pos>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲 |
+| `place template <template> <pos> <rotation>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲 |
+| `place template <template> <pos> <rotation> <mirror>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲 |
+| `place template <template> <pos> <rotation> <mirror> <integrity>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲。受け付けない理由: integrity < 1.0 のランダムなブロック欠落は未対応 |
+| `place template <template> <pos> <rotation> <mirror> <integrity> <seed>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲。受け付けない理由: integrity < 1.0 のランダムなブロック欠落は未対応 |
+| `place template <template> <pos> <rotation> <mirror> <integrity> <seed> strict` | × | place template の strict は未対応／integrity < 1.0 のランダムなブロック欠落は未対応 |
 
 ### playsound
 

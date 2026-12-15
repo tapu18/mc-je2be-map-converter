@@ -61,6 +61,8 @@ export interface EditionSteps {
 }
 
 export interface ScenarioDatapack {
+  /** 名前空間:パス → 構造物ファイルのルート compound を表す SNBT。 */
+  structures?: Record<string, string>;
   predicates?: Record<string, unknown>;
   /** 名前空間:パス → ルートテーブル JSON */
   lootTables?: Record<string, unknown>;
