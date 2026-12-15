@@ -1,0 +1,79 @@
+{
+  "insert": [
+    {
+      "phase": "before",
+      "held": {
+        "author": "Author A",
+        "title": "Title A"
+      },
+      "state": 0
+    },
+    {
+      "phase": "after",
+      "before": {
+        "author": "Author A",
+        "title": "Title A"
+      },
+      "held": null,
+      "state": 2
+    },
+    {
+      "phase": "status",
+      "state": 2,
+      "books": [],
+      "drops": []
+    }
+  ],
+  "remove with empty hand": [
+    {
+      "phase": "before",
+      "held": null,
+      "state": 2
+    },
+    {
+      "phase": "after",
+      "before": null,
+      "held": {
+        "author": "Author A",
+        "title": "Title A"
+      },
+      "state": 0
+    },
+    {
+      "phase": "status",
+      "state": 0,
+      "books": [
+        {
+          "author": "Author A",
+          "title": "Title A"
+        }
+      ],
+      "drops": []
+    }
+  ],
+  "reinsert same slot": [
+    {
+      "phase": "before",
+      "held": {
+        "author": "Author B",
+        "title": "Title B"
+      },
+      "state": 0
+    },
+    {
+      "phase": "after",
+      "before": {
+        "author": "Author B",
+        "title": "Title B"
+      },
+      "held": null,
+      "state": 2
+    },
+    {
+      "phase": "status",
+      "state": 2,
+      "books": [],
+      "drops": []
+    }
+  ]
+}

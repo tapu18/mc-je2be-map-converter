@@ -1,0 +1,789 @@
+[
+  {
+    "label": "empty",
+    "value": {
+      "states": {
+        "books_stored": 0,
+        "direction": 2
+      },
+      "hasInventoryComponent": false,
+      "inventory": null
+    }
+  },
+  {
+    "label": "dynamic property",
+    "value": {
+      "stackable": true,
+      "maxAmount": 16,
+      "error": "UnsupportedFunctionalityError: Unsupported functionality: Cannot set dynamic properties on stackable items."
+    }
+  },
+  {
+    "label": "insert 4",
+    "value": {
+      "slot": 4,
+      "before": 0,
+      "after": 2,
+      "heldBefore": {
+        "type": "minecraft:written_book",
+        "author": "Author 4",
+        "title": "Title 4",
+        "storedAuthor": null,
+        "storedTitle": null
+      },
+      "heldAfter": null,
+      "dropped": [],
+      "response": true,
+      "events": [
+        {
+          "phase": "before",
+          "face": "North",
+          "at": [
+            0.5,
+            0.22,
+            0
+          ],
+          "state": 0,
+          "held": {
+            "type": "minecraft:written_book",
+            "author": "Author 4",
+            "title": "Title 4",
+            "storedAuthor": null,
+            "storedTitle": null
+          }
+        },
+        {
+          "phase": "after",
+          "face": "North",
+          "at": [
+            0.5,
+            0.22,
+            0
+          ],
+          "state": 0,
+          "before": {
+            "type": "minecraft:written_book",
+            "author": "Author 4",
+            "title": "Title 4",
+            "storedAuthor": null,
+            "storedTitle": null
+          },
+          "held": null
+        }
+      ]
+    }
+  },
+  {
+    "label": "insert 1",
+    "value": {
+      "slot": 1,
+      "before": 2,
+      "after": 18,
+      "heldBefore": {
+        "type": "minecraft:written_book",
+        "author": "Author 1",
+        "title": "Title 1",
+        "storedAuthor": null,
+        "storedTitle": null
+      },
+      "heldAfter": null,
+      "dropped": [],
+      "response": true,
+      "events": [
+        {
+          "phase": "before",
+          "face": "North",
+          "at": [
+            0.5,
+            0.78,
+            0
+          ],
+          "state": 2,
+          "held": {
+            "type": "minecraft:written_book",
+            "author": "Author 1",
+            "title": "Title 1",
+            "storedAuthor": null,
+            "storedTitle": null
+          }
+        },
+        {
+          "phase": "after",
+          "face": "North",
+          "at": [
+            0.5,
+            0.78,
+            0
+          ],
+          "state": 2,
+          "before": {
+            "type": "minecraft:written_book",
+            "author": "Author 1",
+            "title": "Title 1",
+            "storedAuthor": null,
+            "storedTitle": null
+          },
+          "held": null
+        }
+      ]
+    }
+  },
+  {
+    "label": "insert 5",
+    "value": {
+      "slot": 5,
+      "before": 18,
+      "after": 22,
+      "heldBefore": {
+        "type": "minecraft:written_book",
+        "author": "Author 5",
+        "title": "Title 5",
+        "storedAuthor": null,
+        "storedTitle": null
+      },
+      "heldAfter": null,
+      "dropped": [],
+      "response": true,
+      "events": [
+        {
+          "phase": "before",
+          "face": "North",
+          "at": [
+            0.15,
+            0.22,
+            0
+          ],
+          "state": 18,
+          "held": {
+            "type": "minecraft:written_book",
+            "author": "Author 5",
+            "title": "Title 5",
+            "storedAuthor": null,
+            "storedTitle": null
+          }
+        },
+        {
+          "phase": "after",
+          "face": "North",
+          "at": [
+            0.15,
+            0.22,
+            0
+          ],
+          "state": 18,
+          "before": {
+            "type": "minecraft:written_book",
+            "author": "Author 5",
+            "title": "Title 5",
+            "storedAuthor": null,
+            "storedTitle": null
+          },
+          "held": null
+        }
+      ]
+    }
+  },
+  {
+    "label": "insert 0",
+    "value": {
+      "slot": 0,
+      "before": 22,
+      "after": 30,
+      "heldBefore": {
+        "type": "minecraft:written_book",
+        "author": "Author 0",
+        "title": "Title 0",
+        "storedAuthor": null,
+        "storedTitle": null
+      },
+      "heldAfter": null,
+      "dropped": [],
+      "response": true,
+      "events": [
+        {
+          "phase": "before",
+          "face": "North",
+          "at": [
+            0.85,
+            0.78,
+            0
+          ],
+          "state": 22,
+          "held": {
+            "type": "minecraft:written_book",
+            "author": "Author 0",
+            "title": "Title 0",
+            "storedAuthor": null,
+            "storedTitle": null
+          }
+        },
+        {
+          "phase": "after",
+          "face": "North",
+          "at": [
+            0.85,
+            0.78,
+            0
+          ],
+          "state": 22,
+          "before": {
+            "type": "minecraft:written_book",
+            "author": "Author 0",
+            "title": "Title 0",
+            "storedAuthor": null,
+            "storedTitle": null
+          },
+          "held": null
+        }
+      ]
+    }
+  },
+  {
+    "label": "insert 3",
+    "value": {
+      "slot": 3,
+      "before": 30,
+      "after": 31,
+      "heldBefore": {
+        "type": "minecraft:written_book",
+        "author": "Author 3",
+        "title": "Title 3",
+        "storedAuthor": null,
+        "storedTitle": null
+      },
+      "heldAfter": null,
+      "dropped": [],
+      "response": true,
+      "events": [
+        {
+          "phase": "before",
+          "face": "North",
+          "at": [
+            0.85,
+            0.22,
+            0
+          ],
+          "state": 30,
+          "held": {
+            "type": "minecraft:written_book",
+            "author": "Author 3",
+            "title": "Title 3",
+            "storedAuthor": null,
+            "storedTitle": null
+          }
+        },
+        {
+          "phase": "after",
+          "face": "North",
+          "at": [
+            0.85,
+            0.22,
+            0
+          ],
+          "state": 30,
+          "before": {
+            "type": "minecraft:written_book",
+            "author": "Author 3",
+            "title": "Title 3",
+            "storedAuthor": null,
+            "storedTitle": null
+          },
+          "held": null
+        }
+      ]
+    }
+  },
+  {
+    "label": "insert 2",
+    "value": {
+      "slot": 2,
+      "before": 31,
+      "after": 63,
+      "heldBefore": {
+        "type": "minecraft:written_book",
+        "author": "Author 2",
+        "title": "Title 2",
+        "storedAuthor": null,
+        "storedTitle": null
+      },
+      "heldAfter": null,
+      "dropped": [],
+      "response": true,
+      "events": [
+        {
+          "phase": "before",
+          "face": "North",
+          "at": [
+            0.15,
+            0.78,
+            0
+          ],
+          "state": 31,
+          "held": {
+            "type": "minecraft:written_book",
+            "author": "Author 2",
+            "title": "Title 2",
+            "storedAuthor": null,
+            "storedTitle": null
+          }
+        },
+        {
+          "phase": "after",
+          "face": "North",
+          "at": [
+            0.15,
+            0.78,
+            0
+          ],
+          "state": 31,
+          "before": {
+            "type": "minecraft:written_book",
+            "author": "Author 2",
+            "title": "Title 2",
+            "storedAuthor": null,
+            "storedTitle": null
+          },
+          "held": null
+        }
+      ]
+    }
+  },
+  {
+    "label": "full",
+    "value": {
+      "states": {
+        "books_stored": 63,
+        "direction": 2
+      },
+      "hasInventoryComponent": false,
+      "inventory": null
+    }
+  },
+  {
+    "label": "full copy",
+    "value": {
+      "clone": 1,
+      "copyState": 63,
+      "destroy": 1,
+      "books": [
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 0",
+          "title": "Title 0",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 1",
+          "title": "Title 1",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 2",
+          "title": "Title 2",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 3",
+          "title": "Title 3",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 4",
+          "title": "Title 4",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 5",
+          "title": "Title 5",
+          "storedAuthor": null,
+          "storedTitle": null
+        }
+      ],
+      "byId": [
+        "Author 3",
+        "Author 4",
+        "Author 5",
+        "Author 0",
+        "Author 1",
+        "Author 2"
+      ]
+    }
+  },
+  {
+    "label": "full copy again",
+    "value": {
+      "clone": 1,
+      "copyState": 63,
+      "destroy": 1,
+      "books": [
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 0",
+          "title": "Title 0",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 1",
+          "title": "Title 1",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 2",
+          "title": "Title 2",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 3",
+          "title": "Title 3",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 4",
+          "title": "Title 4",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 5",
+          "title": "Title 5",
+          "storedAuthor": null,
+          "storedTitle": null
+        }
+      ],
+      "byId": [
+        "Author 3",
+        "Author 4",
+        "Author 5",
+        "Author 0",
+        "Author 1",
+        "Author 2"
+      ]
+    }
+  },
+  {
+    "label": "copy with one occupancy bit",
+    "value": {
+      "clone": 1,
+      "copyState": 2,
+      "destroy": 1,
+      "books": [
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 0",
+          "title": "Title 0",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 1",
+          "title": "Title 1",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 2",
+          "title": "Title 2",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 3",
+          "title": "Title 3",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 4",
+          "title": "Title 4",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 5",
+          "title": "Title 5",
+          "storedAuthor": null,
+          "storedTitle": null
+        }
+      ],
+      "byId": [
+        "Author 3",
+        "Author 4",
+        "Author 5",
+        "Author 0",
+        "Author 1",
+        "Author 2"
+      ]
+    }
+  },
+  {
+    "label": "empty hand via interact",
+    "value": {
+      "slot": 4,
+      "before": 63,
+      "after": 63,
+      "heldBefore": null,
+      "heldAfter": null,
+      "dropped": [],
+      "response": false,
+      "events": []
+    }
+  },
+  {
+    "label": "remove 4 with a book in hand",
+    "value": {
+      "slot": 4,
+      "before": 63,
+      "after": 61,
+      "heldBefore": {
+        "type": "minecraft:written_book",
+        "author": "Author 6",
+        "title": "Title 6",
+        "storedAuthor": null,
+        "storedTitle": null
+      },
+      "heldAfter": {
+        "type": "minecraft:written_book",
+        "author": "Author 6",
+        "title": "Title 6",
+        "storedAuthor": null,
+        "storedTitle": null
+      },
+      "dropped": [],
+      "response": true,
+      "events": [
+        {
+          "phase": "before",
+          "face": "North",
+          "at": [
+            0.5,
+            0.22,
+            0
+          ],
+          "state": 63,
+          "held": {
+            "type": "minecraft:written_book",
+            "author": "Author 6",
+            "title": "Title 6",
+            "storedAuthor": null,
+            "storedTitle": null
+          }
+        },
+        {
+          "phase": "after",
+          "face": "North",
+          "at": [
+            0.5,
+            0.22,
+            0
+          ],
+          "state": 63,
+          "before": {
+            "type": "minecraft:written_book",
+            "author": "Author 6",
+            "title": "Title 6",
+            "storedAuthor": null,
+            "storedTitle": null
+          },
+          "held": {
+            "type": "minecraft:written_book",
+            "author": "Author 6",
+            "title": "Title 6",
+            "storedAuthor": null,
+            "storedTitle": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "label": "sparse copy",
+    "value": {
+      "clone": 1,
+      "copyState": 61,
+      "destroy": 1,
+      "books": [
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 0",
+          "title": "Title 0",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 1",
+          "title": "Title 1",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 2",
+          "title": "Title 2",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 3",
+          "title": "Title 3",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 5",
+          "title": "Title 5",
+          "storedAuthor": null,
+          "storedTitle": null
+        }
+      ],
+      "byId": [
+        "Author 3",
+        "Author 5",
+        "Author 0",
+        "Author 1",
+        "Author 2"
+      ]
+    }
+  },
+  {
+    "label": "put a different author in slot 4",
+    "value": {
+      "slot": 4,
+      "before": 61,
+      "after": 63,
+      "heldBefore": {
+        "type": "minecraft:written_book",
+        "author": "Author 6",
+        "title": "Title 6",
+        "storedAuthor": null,
+        "storedTitle": null
+      },
+      "heldAfter": null,
+      "dropped": [],
+      "response": true,
+      "events": [
+        {
+          "phase": "before",
+          "face": "North",
+          "at": [
+            0.5,
+            0.22,
+            0
+          ],
+          "state": 61,
+          "held": {
+            "type": "minecraft:written_book",
+            "author": "Author 6",
+            "title": "Title 6",
+            "storedAuthor": null,
+            "storedTitle": null
+          }
+        },
+        {
+          "phase": "after",
+          "face": "North",
+          "at": [
+            0.5,
+            0.22,
+            0
+          ],
+          "state": 61,
+          "before": {
+            "type": "minecraft:written_book",
+            "author": "Author 6",
+            "title": "Title 6",
+            "storedAuthor": null,
+            "storedTitle": null
+          },
+          "held": null
+        }
+      ]
+    }
+  },
+  {
+    "label": "updated copy with the same mask",
+    "value": {
+      "clone": 1,
+      "copyState": 63,
+      "destroy": 1,
+      "books": [
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 0",
+          "title": "Title 0",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 1",
+          "title": "Title 1",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 2",
+          "title": "Title 2",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 3",
+          "title": "Title 3",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 5",
+          "title": "Title 5",
+          "storedAuthor": null,
+          "storedTitle": null
+        },
+        {
+          "type": "minecraft:written_book",
+          "author": "Author 6",
+          "title": "Title 6",
+          "storedAuthor": null,
+          "storedTitle": null
+        }
+      ],
+      "byId": [
+        "Author 3",
+        "Author 6",
+        "Author 5",
+        "Author 0",
+        "Author 1",
+        "Author 2"
+      ]
+    }
+  }
+]
