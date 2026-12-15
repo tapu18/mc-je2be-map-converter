@@ -243,7 +243,10 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
     branches = next;
   }
 
-  if (!ir.command && branches.some(branch => branch.conditionOutcome === undefined)) return fail("missing command");
+  if (!ir.command && branches.some(branch => branch.conditionOutcome === undefined)) {
+    // A rejected macro has source for diagnostics but no executable IR.
+    return fail(ir.context.length === 0 && ir.source.startsWith("$") ? SKIPPED + "unsupported macro template" : "missing command");
+  }
   let total = 0;
   let succeeded = false;
   let last: Outcome = failure;

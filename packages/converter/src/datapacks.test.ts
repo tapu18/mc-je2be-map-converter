@@ -364,8 +364,8 @@ it("reads macro lines of a 1.21.4 pack with its JSON text grammar and runs the f
   try {
     const result = collectDatapacks(world);
     expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual([
-      // An unquoted key is SNBT, so the 1.21.4 grammar rejects it instead of reading it as 1.21.5 would.
-      ["old", "1.21.4", ["demo:m"]],
+      // The old pack keeps the line for diagnostics when its JSON grammar cannot compile the template.
+      ["old", "1.21.4", ["demo:m", "demo:snbt"]],
       ["new", "1.21.5", ["demo:m", "demo:snbt"]],
     ]);
     expect(result.report.diagnostics).toEqual([expect.objectContaining({ pack: "old", path: "data/demo/function/snbt.mcfunction:1" })]);
@@ -497,22 +497,38 @@ it("warns at macro lines that fail for every value of their holes, and not at th
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
-it("reports why a dynamic clear item ID prevents bundling only its function (#1027)", () => {
+it("bundles functions with unsupported macro lines and keeps their diagnostics (#1027, #1057)", () => {
   const supported = '$clear @s book[custom_data~{id:"$(id)"}]';
   const unsupported = '$clear @s $(item)[custom_data~{id:"$(id)"}]';
+  const dynamicShape = "$$(command) hello";
   const world = packWorld([["one", 42, "function", {
     "a.mcfunction": `say\n${supported}\n`,
-    "b.mcfunction": `say\n${unsupported}\n`,
+    "b.mcfunction": `say\n# comment\n${unsupported}\n${dynamicShape}\nsay\n`,
   }]]);
   try {
     const result = collectDatapacks(world);
     expect(result.packs[0]!.functions["demo:a"]).toHaveLength(2);
-    expect(result.packs[0]!.functions["demo:b"]).toBeUndefined();
+    const functionFailure = vi.fn();
+    const runNative = vi.fn(() => ({success: true as const, result: 1}));
+    const state = new RuntimeState({entities: () => [], readBlock: () => undefined, functionFailure, runNative});
+    loadDatapacks(state, {schemaVersion: 1, packs: result.packs});
+    const source = "function demo:b";
+    expect(executeCommand(state, {source, context: [], command: {name: "function", nodes: [
+      {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id: "demo:b", tag: false}},
+    ]}})).toEqual({success: false, error: "no result"});
+    expect(runNative).toHaveBeenCalledTimes(2);
+    expect(functionFailure.mock.calls).toEqual([
+      ["demo:b", 3, "skipped: unsupported macro template", unsupported],
+      ["demo:b", 4, "skipped: unsupported macro template", dynamicShape],
+    ]);
     const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
-    expect(warnings).toEqual([expect.objectContaining({
-      code: "DP_MACRO_ARGUMENT_TYPE", where: expect.stringContaining("data/demo/function/b.mcfunction:2"),
-      what: unsupported, detail: expect.stringContaining("a dynamic item ID requires an ID mapping"),
-    })]);
+    expect(warnings).toEqual([
+      expect.objectContaining({
+        code: "DP_MACRO_ARGUMENT_TYPE", where: expect.stringContaining("data/demo/function/b.mcfunction:3"),
+        what: unsupported, detail: expect.stringContaining("a dynamic item ID requires an ID mapping"),
+      }),
+      expect.objectContaining({code: "DP_MACRO_SHAPE", where: expect.stringContaining("data/demo/function/b.mcfunction:4"), what: dynamicShape}),
+    ]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
@@ -731,7 +747,7 @@ it("reports function tags that name omitted or missing functions and keeps the r
     };
     for (const pack of ["one", "two"]) write(pack, "pack.mcmeta", JSON.stringify({ pack: { min_format: 42, max_format: 42 } }));
     write("one", "data/demo/function/a.mcfunction", "say\n");
-    write("one", "data/demo/function/bad.mcfunction", "say\ninvalid\n");
+    write("one", "data/demo/function/bad.mcfunction", "say\n$say $(\n");
     write("one", "data/demo/function/over.mcfunction", "say\n");
     write("two", "data/demo/function/over.mcfunction", "invalid\n");
     write("one", "data/minecraft/tags/function/load.json", JSON.stringify({ values: ["demo:a", "demo:bad", { id: "demo:bad", required: false }] }));
@@ -742,7 +758,7 @@ it("reports function tags that name omitted or missing functions and keeps the r
     write("two", "data/demo/tags/function/shape.json", JSON.stringify({ values: 3 }));
     const result = collectDatapacks(world);
     expect(result.report.diagnostics.map(({ pack, path, reason }) => [pack, path, reason])).toEqual([
-      ["one", "data/demo/function/bad.mcfunction:2", "command parse failed"],
+      ["one", "data/demo/function/bad.mcfunction:2", "invalid macro placeholder"],
       ["two", "data/demo/function/over.mcfunction:1", "command parse failed"],
       ["two", "data/demo/tags/function/shape.json", "invalid tag JSON"],
       ["one", "data/minecraft/tags/function/load.json", "function tag entry omitted"],

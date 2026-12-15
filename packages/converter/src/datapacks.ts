@@ -263,7 +263,13 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                 numbers.push(number);
               } else {
                 diagnostics.push({ pack: name, path: `${key}:${index + 1}`, reason: template.reason, start: indent + template.start, end: indent + template.end, command: line });
-                valid = false;
+                if (template.reason === "invalid macro placeholder") valid = false;
+                else {
+                  // Java loads a well-formed template even if its shape cannot be compiled ahead of time.
+                  // Keep its source and line number for runtime diagnostics.
+                  lines.push(serializeCommandIR({grammarVersion: grammar.version, textFormat: grammar.textFormat, ir: {source: line, context: []}}));
+                  numbers.push(number);
+                }
               }
               continue;
             }

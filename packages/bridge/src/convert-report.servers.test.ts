@@ -2,7 +2,7 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { convertOutput, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
+import { convertOutput, javaGrammarSources, setupJavaGrammar, type ConvertReport, type ReportWarning } from "@je2be/converter";
 import { expect, it } from "vitest";
 import { paths } from "./paths.ts";
 import { rewriteResources } from "./rewrite-resources.ts";
@@ -16,13 +16,18 @@ it("reports command block, data pack function and display appearance limitations
   await setupJavaGrammar(source);
   await rewriteResources();
   // マクロの値でコマンド名が変わる行は Java では読み込めるが、事前に変換できない。
-  const pack = { functions: { "demo:macro": ["$$(command) hello"] } };
+  const dynamicBlock = "$setblock ~ ~ ~ $(block) keep";
+  const pack = { functions: {
+    "demo:macro": ["$$(command) hello", dynamicBlock],
+    "demo:caller": ['function demo:macro {command:"say",block:"minecraft:stone"}'],
+  } };
   const java = await startScenarioJava(pack);
   const work = mkdtempSync(join(tmpdir(), "je2be-convert-report-"));
   try {
     await loadScenarioDatapack(java, pack, []);
     const command = 'tellraw @a {"keybind":"key.jump"}';
     expect(await java.exec(`setblock 2 -60 2 minecraft:command_block{Command:'${command}'}`)).toMatch(/Changed the block/);
+    expect(await java.exec("setblock 3 -60 2 minecraft:command_block{Command:'function demo:caller'}")).toMatch(/Changed the block/);
     expect(await java.exec("summon minecraft:text_display 5 -60 5")).toMatch(/Summoned/);
     expect(await java.exec("summon minecraft:interaction 6 -60 6")).toMatch(/Summoned/);
     // 保存済みチームは移さず、名前と設定を警告する（#642）。
@@ -35,9 +40,13 @@ it("reports command block, data pack function and display appearance limitations
     const result = convertOutput(join(work, "java"), join(work, "out.mcworld"), { java: paths.java, chunker: join(paths.servers, "tools", `chunker-cli-${config.chunker.version}.jar`) });
     expect(result.markdown).toBe(join(work, "out.mcworld.report.md"));
     const md = readFileSync(result.markdown, "utf8");
-    const json = JSON.parse(readFileSync(result.report, "utf8")) as { warnings: { code: string; where: string; what?: string }[]; limitations: string[] };
+    const json = JSON.parse(readFileSync(result.report, "utf8")) as ConvertReport & { warnings: ReportWarning[] };
     expect(json.warnings.map(w => w.code)).not.toContain("UNCLASSIFIED");
     expect(json.warnings.map(w => w.code)).toEqual(expect.arrayContaining(["CMD_NOT_NATIVE", "DP_MACRO_SHAPE", "ENTITY_DISPLAY_APPEARANCE"]));
+    expect(json.warnings).toContainEqual(expect.objectContaining({
+      code: "DP_MACRO_ARGUMENT_TYPE", where: expect.stringContaining("data/demo/function/macro.mcfunction:2"), what: dynamicBlock,
+    }));
+    expect(json.commands?.commandBlocks.find(block => block.java === "function demo:caller")?.bedrock).toMatch(/^je2be:run /);
     expect(md).toMatch(/\| minecraft:overworld \(2, -60, 2\) \| `tellraw @a \{"keybind":"key\.jump"\}` \| [^|]*[ぁ-んァ-ヶ一-龠][^|]* \|/);
     expect(md).toMatch(/\| je2be-scenario data\/demo\/function\/macro\.mcfunction:1[^|]* \| `\$\$\(command\) hello` \| マクロの値によってコマンドの形が変わり得る/);
     expect(md).toMatch(/\| minecraft:overworld \(5\.50, -60, 5\.50\) \| `minecraft:text_display[^`]* の display` \| 表示エンティティは位置・タグ・NBT を保持し、対応する見た目を近似する（詳細: 表示エンティティの見た目: 文字は TextPrimitive で近似する[^|]* \|[^|]* \| ENTITY_DISPLAY_APPEARANCE \|/);

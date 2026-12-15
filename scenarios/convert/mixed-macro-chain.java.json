@@ -1,0 +1,27 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "marks": {
+        "#chain_after": 1,
+        "#mixed": 17,
+        "#caller_after": 2,
+        "#before": 2,
+        "#after": 2
+      }
+    },
+    "entityPoses": {
+      "probe.mixed": {
+        "pos": [
+          10.25,
+          -60,
+          11.75
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      }
+    }
+  }
+}
