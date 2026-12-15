@@ -393,6 +393,21 @@ const WORLD_GENERATED_STRUCTURES: FixedRule = {
   message: "ワールドの generated/ に保存された構造物ファイルは BE ワールドに入れていない。この場所のファイルを読み込む仕掛けは、BE では構造物を置けない",
   remedy: "仕掛けで使う構造物は、Java 側であらかじめワールドに設置しておき、読み込みの代わりに clone で複製する。使っていないファイルなら対処は不要",
 };
+const GENERATED_STRUCTURE_RULES = {
+  collision: {
+    code: "WORLD_STRUCTURE_COLLISION",
+    message: "構造物の ID または出力先が重複している。採用したファイルは詳細に記載する",
+    remedy: "両方を使う場合は一方の ID を変更し、そのファイルを読む仕掛けの参照先も変更する",
+  },
+  partial: {
+    code: "WORLD_STRUCTURE_PARTIAL",
+    message: "構造物に未変換の要素がある。変換できたブロック状態を同梱した",
+  },
+  skipped: {
+    code: "WORLD_STRUCTURE_SKIPPED",
+    message: "構造物を変換できなかった。詳細に記載したファイルと理由を確認する",
+  },
+} satisfies Record<NonNullable<ConvertReport["generatedStructureIssues"]>[number]["kind"], FixedRule>;
 /** 置かれたアイテムの警告（容器・書見台 #842、額縁 #852）。何が失われるかは Chunker 1.21.0 と BDS の実測による */
 const ITEM_RULES: Record<PlacedItemIssueKind, FixedRule & { severity: WarningSeverity }> = {
   emptied: {
@@ -462,7 +477,7 @@ export function reportCodes(): ReportCode[] {
   for (const { severity: _severity, ...rule } of Object.values(ITEM_RULES)) add("item", rule);
   add("world_setting", WORLD_DIFFICULTY_LOCK_UNSUPPORTED);
   add("dimension", WORLD_CUSTOM_DIMENSION);
-  for (const rule of [WORLD_RESOURCE_PACK, WORLD_GENERATED_STRUCTURES]) add("world_file", rule);
+  for (const rule of [WORLD_RESOURCE_PACK, WORLD_GENERATED_STRUCTURES, ...Object.values(GENERATED_STRUCTURE_RULES)]) add("world_file", rule);
   add("rewrite", TIER3_REJECTED);
   return codes;
 }
@@ -573,8 +588,13 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const { file, bytes } of report.resourcePacks ?? []) {
     add("world_file", "action", file, "", `同梱リソースパック（${bytes} バイト）`, WORLD_RESOURCE_PACK);
   }
-  for (const { directory, files } of report.generatedStructures ?? []) {
-    add("world_file", "action", `${directory}/`, "", `構造物ファイル（.nbt）${files.length} 個`, WORLD_GENERATED_STRUCTURES);
+  if (report.generatedStructureIssues === undefined) {
+    for (const { directory, files } of report.generatedStructures ?? []) {
+      add("world_file", "action", `${directory}/`, "", `構造物ファイル（.nbt）${files.length} 個`, WORLD_GENERATED_STRUCTURES);
+    }
+  }
+  for (const {path, id, kind, reason} of report.generatedStructureIssues ?? []) {
+    add("world_file", kind === "skipped" ? "action" : "caution", path, reason, id, GENERATED_STRUCTURE_RULES[kind]);
   }
   for (const {dimension, count, min, max, reason} of report.savedForceload?.omitted ?? []) {
     const where = `${dimension} のチャンク範囲 (${min.x}, ${min.z})〜(${max.x}, ${max.z})`;

@@ -266,7 +266,7 @@ it.each([
     expect(nbtToPlain(readNbt(bytes, "bedrock").tag)).toMatchObject({
       size: [1, 1, 1], structure: {palette: {default: {block_palette: [{name: "minecraft:iron_block"}]}}},
     });
-    expect(result.nativeCommands).toEqual([[place, `execute positioned ~ ~ ~ run structure load je2be:${name} ~ ~ ~ 0_degrees none`]]);
+    expect(result.nativeCommands).toEqual([[place, `execute positioned ~ ~ ~ run structure load ${name} ~ ~ ~ 0_degrees none`]]);
     const details = result.report.diagnostics.map(d => d.error);
     expect(details).toEqual([
       expect.stringContaining("構造物ファイルがない: demo:missing"), expect.stringContaining("構造物内エンティティ"),

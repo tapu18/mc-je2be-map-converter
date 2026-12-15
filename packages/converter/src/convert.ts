@@ -7,9 +7,10 @@ import { LecternStructures } from "./lectern-structures.ts";
 // BE の初回読み込み時に書き込むビヘイビアーパック（初期化パック）として出す。
 // コマンドブロックのコマンドは、Chunker に渡す前の Java ワールドのコピーで BE の書き方に書き換える（#62）。
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { initPackDataModule, inRestoreOrder, isSupportedCriterion, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type SignClickTable } from "@je2be/core";
 import { DEFAULT_CHUNKER_FORMAT, MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 import { terrainCommandMappings, writeChunkerBlockMappings } from "./chunker-block-mappings.ts";
@@ -26,6 +27,7 @@ import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
 import type { Tier3Result } from "./tier3-rewrites.ts";
 import type { PlacedItemReport } from "./placed-items.ts";
+import { TemplateStructures, type GeneratedStructureIssue } from "./template-structures.ts";
 
 export { DEFAULT_CHUNKER_FORMAT, SCRIPT_API_VERSION };
 /** 初期化パックが一度だけ動いたことを記録する動的プロパティ */
@@ -83,8 +85,10 @@ export interface ConvertReport {
   customDimensions?: CustomDimension[];
   /** 入力ワールドに同梱されたリソースパック。BE ワールドには入れない（#669） */
   resourcePacks?: WorldResourcePack[];
-  /** 入力ワールドの generated/ に保存された構造物。BE ワールドには入れない（#669） */
+  /** 入力ワールドの generated/ に保存された構造物の一覧（#669） */
   generatedStructures?: GeneratedStructures[];
+  /** 対応表で構造物を変換したときの警告。空なら検出した全構造物を変換できた。 */
+  generatedStructureIssues?: GeneratedStructureIssue[];
   datapacks: ReturnType<typeof collectDatapacks>["report"];
   displayCommands?: DisplayCommandWarning[];
   /** 容器・書見台に置かれたアイテムのうち、Chunker の変換で失われるデータ（#842。rewrite を渡したときだけ） */
@@ -159,7 +163,8 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     ...(modelIds.length && {displayModels: modelIds}),
   });
   const script = readFileSync(RUNTIME_HOST_BUNDLE, "utf8") + scriptData;
-  const templateIds = templates?.size ? [...templates.keys()].sort().join(":") : "";
+  const templateIds = templates?.size ? JSON.stringify([...templates].sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, bytes]) => [id, createHash("sha256").update(bytes).digest("hex")])) : "";
   const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, dependency ? `:${dependency.uuid}` : "", templateIds);
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
@@ -194,10 +199,13 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     ),
   );
   if (lecterns?.assets.size || templates?.size) {
-    const structures = join(dir, "structures", "je2be");
-    mkdirSync(structures, { recursive: true });
-    for (const assets of [lecterns?.assets, templates]) {
-      for (const [name, bytes] of assets ?? []) writeFileSync(join(structures, `${name}.mcstructure`), bytes);
+    const structures = join(dir, "structures");
+    const assets = [...(lecterns?.assets ?? [])].map(([name, bytes]) => [`je2be:${name}`, bytes] as const);
+    for (const [id, bytes] of [...assets, ...(templates ?? [])]) {
+      const [namespace, name] = id.includes(":") ? id.split(":") as [string, string] : ["je2be", id];
+      const file = join(structures, namespace, `${name}.mcstructure`);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, bytes);
     }
   }
   cpSync(RUNTIME_HOST_BUNDLE, join(dir, "scripts", "main.js"));
@@ -258,10 +266,13 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
   const tables = opts.rewrite && JSON.parse(readFileSync(opts.rewrite.mappingsJson, "utf8")) as MappingTables;
   if (opts.rewrite) assertMappingNotices(opts.rewrite.mappingsJson);
   const mappings = tables && terrainCommandMappings(tables, opts.chunkerJar, format);
-  const lecterns = new LecternStructures();
-  const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, ...(opts.rewrite.overrides && {overrides: opts.rewrite.overrides}), lecterns} : undefined);
-  const datapackData: Datapacks = { schemaVersion: 1, packs: datapacks.packs, ...(datapacks.registryTags && {registryTags: datapacks.registryTags}) };
   const source = new JavaWorld(javaDir);
+  const generatedStructures = source.generatedStructures();
+  const templates = mappings && new TemplateStructures(mappings);
+  templates?.addGenerated(javaDir, generatedStructures);
+  const lecterns = new LecternStructures(templates?.reservesAssetId);
+  const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, ...(opts.rewrite.overrides && {overrides: opts.rewrite.overrides}), lecterns, ...(templates && {templates})} : undefined);
+  const datapackData: Datapacks = { schemaVersion: 1, packs: datapacks.packs, ...(datapacks.registryTags && {registryTags: datapacks.registryTags}) };
   const { settings: rules, report: gameRules, stopSpawners } = collectInitialGameRules(source);
   const initial = collectInitialWorldSettings(source.dir);
   const { storageEntries, storageErrors } = collectInitialStorage(source);
@@ -271,7 +282,6 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
   const items = tables?.items ?? [];
   const customDimensions = source.customDimensions();
   const resourcePacks = source.resourcePacks();
-  const generatedStructures = source.generatedStructures();
   const forceload = collectSavedForceload(source);
   const placed = collectPlacedEntities(source, legacy, version, items);
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
@@ -334,6 +344,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       ...(customDimensions.length ? { customDimensions } : {}),
       ...(resourcePacks.length ? { resourcePacks } : {}),
       ...(generatedStructures.length ? { generatedStructures } : {}),
+      ...(generatedStructures.length && templates ? {generatedStructureIssues: templates.generatedIssues} : {}),
       datapacks: datapacks.report,
       ...(displayCommands.length ? {displayCommands} : {}),
       ...(placedItems ? { placedItems } : {}),
