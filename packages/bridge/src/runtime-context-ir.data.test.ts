@@ -59,6 +59,12 @@ class FakeHost implements ExecutionHost {
 
   entityUuid(id: string) { return this.candidates.find(entity => entity.id === id)?.uuid; }
 
+  readEntityField(id: string, key: Parameters<NonNullable<ExecutionHost["readEntityField"]>>[1]) {
+    if (!this.candidates.some(entity => entity.id === id)) return;
+    if (key === "fall_distance") return {value: nbt.double(0)};
+    if (key === "FallDistance") return {value: nbt.float(0)};
+  }
+
   writeEntityTransform(id: string, transform: Parameters<NonNullable<ExecutionHost["writeEntityTransform"]>>[1]) {
     const entity = this.candidates.find(entity => entity.id === id);
     if (!entity) return {success: false, error: "entity missing"} as const;
@@ -480,7 +486,7 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1]": "reading an entity's whole NBT is not supported",
     "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components; only custom_data, custom_model_data, damage, enchantment_glint_override and item_name are supported under components",
     "data merge entity @e[tag=probe,limit=1] {NoAI:1b}": "NoAI: there is no generic setter to disable mob AI",
-    "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
+    "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API for writing",
     "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Brain": "entity NBT path Brain is not supported",
   };
@@ -533,15 +539,16 @@ it("entity-nbt-write matches Java's command results before physics ticks", () =>
   for (const action of scenario.actions) {
     if (!("run" in action)) break;
     const result = run(action.run);
-    if (/FallDistance|fall_distance/.test(action.run)) {
+    if (/data merge entity .*\{(?:FallDistance|fall_distance):/.test(action.run)) {
       expect(result).toMatchObject({success: false, error: expect.stringContaining("physical fall distance")});
+    } else if (/data get entity .* (?:FallDistance|fall_distance) /.test(action.run)) {
+      expect(result).toEqual({success: true, result: 0});
     }
   }
   const expected = readGolden(scenario)!.state;
   const scores = {...expected.scores!.nbt};
-  delete scores["#fall"];
   delete scores["#fall_write"];
-  delete scores["#fall_current"];
+  scores["#fall_current"] = 0; // Java wrote 3.5; the virtual field observes actual movement.
   delete scores["#fall_current_write"];
   delete scores["#fell"];
   const storage = {...expected.storage!["m2:write"] as Record<string, unknown>};

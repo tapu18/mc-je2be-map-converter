@@ -72,7 +72,9 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Item` | ○ | × | ○ | ○ | 落下アイテムだけ。消せるのは `Item` 全体 |
 | `Health` | ○ | ○ | ○ | × | 体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可 |
 | `active_effects` | × | × | × | × | `effect` コマンドは使える |
-| `fall_distance` | × | × | × | × |  |
+| `fall_distance` | ○ | × | × | ○ | BE で 1 tick ごとの落下距離を積算する |
+| `FallDistance` | ○ | × | × | ○ | 旧名の float として同じ値を返す |
+| `SleepTimer` | ○ | × | × | ○ | プレイヤーだけ。BE の就寝状態から tick を数える |
 | `XpLevel` | × | × | × | ○ | セレクタの `level=` は使える |
 | `Passengers` | × | × | × | × |  |
 | `Glowing` | × | × | × | × |  |

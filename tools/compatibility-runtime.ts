@@ -34,7 +34,7 @@ export const runtimeScenarios: readonly RuntimeScenario[] = [
     .map(id => ({ id, test: contextTest, lines: whole })),
   { id: "entity-nbt-write", test: contextTest, lines: scenario => {
     const ticks = scenario.actions.findIndex(action => "ticks" in action);
-    return scenario.actions.slice(0, ticks).flatMap(action => typeof action.run === "string" && !/FallDistance|fall_distance/.test(action.run) ? [action.run] : []);
+    return scenario.actions.slice(0, ticks).flatMap(action => typeof action.run === "string" && !/data merge entity .*\{(?:FallDistance|fall_distance):/.test(action.run) ? [action.run] : []);
   } },
   ...["schedule", "schedule-units", "schedule-day", "schedule-restart"].map(id => ({ id, test: scheduleTest, lines: whole })),
   // Macro templates ($ lines) are compiled, not parsed as a fixed shape. The test supplies

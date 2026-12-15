@@ -85,6 +85,8 @@
 | `predicate` | ○ | ○ | × | 対応する条件は[データパック](datapacks.md#predicate) |
 | `team` | △ | × | × | 所属を移していないため、誰もチームに入っていない扱いになる。`team=a` は常に不一致、`team=!a` は全員に一致する |
 | `nbt`（`OnGround`） | ○ | ○ | × |  |
+| `nbt`（`fall_distance`・`FallDistance`） | ○ | ○ | × |  |
+| `nbt`（`SleepTimer`） | ○ | ○ | × |  |
 | `nbt`（`SelectedItem`・`Item`） | ○ | ○ | × | `id`・`count` と `custom_data`・`custom_model_data`・`damage`・`enchantment_glint_override`・`item_name` を比べる |
 | `nbt`（プレイヤーの `Inventory`・`equipment`） | ○ | ○ | × | `@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Inventory` では `Slot` も比べられる。アイテムのキーとコンポーネントは `SelectedItem`・`Item` と同じ |
 | `nbt`（`Tags`） | × | × | × |  |
