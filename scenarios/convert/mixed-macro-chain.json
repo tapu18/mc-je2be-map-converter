@@ -1,0 +1,53 @@
+{
+  "description": "#1057。単発と連鎖のコマンドブロックから間接的にマクロ関数を呼ぶ。混在する座標・スコア・SNBT タグの穴と、接頭辞付き相対座標の穴を実行する。動的ブロック ID の行を挟んでも周囲のスコア命令が動く",
+  "setup": [
+    "scoreboard objectives add marks dummy",
+    "setblock 24 -60 24 minecraft:stone"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:start": [
+        "function probe:middle",
+        "scoreboard players add #caller_after marks 1"
+      ],
+      "probe:middle": [
+        "function probe:unsupported {block:\"minecraft:gold_block\"}"
+      ],
+      "probe:unsupported": [
+        "scoreboard players add #before marks 1",
+        "$setblock 24 -60 24 $(block) keep",
+        "scoreboard players add #after marks 1"
+      ],
+      "probe:mixed": [
+        "$execute positioned $(pos) run scoreboard players set $(holder) marks $(value)",
+        "$summon armor_stand $(pos) {NoGravity:1b,Tags:[probe.$(id)]}"
+      ],
+      "probe:move": [
+        "$tp @s ~$(x) ~ ~$(z)"
+      ],
+      "probe:run_mixed": [
+        "function probe:mixed {pos:\"8.25 -60 8.75\",holder:\"#mixed\",value:17,id:\"mixed\"}",
+        "execute as @e[tag=probe.mixed] at @s run function probe:move {x:2,z:3}"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [2, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function probe:start" },
+        { "pos": [6, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function probe:start" },
+        { "pos": [6, -58, 3], "kind": "chain", "facing": "south", "command": "scoreboard players set #chain_after marks 1" },
+        { "pos": [10, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function probe:run_mixed" }
+      ]
+    }
+  ],
+  "play": [
+    { "run": "setblock 2 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 6 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 10 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 }
+  ],
+  "chainRoute": "runtime",
+  "observe": { "scores": ["marks"], "entityPoses": ["probe.mixed"] },
+  "requiredObservations": ["scores.marks", "entityPoses.probe.mixed"]
+}
