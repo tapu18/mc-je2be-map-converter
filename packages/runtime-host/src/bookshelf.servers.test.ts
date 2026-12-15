@@ -24,7 +24,11 @@ const datapack = {
   functions: {
     ...Object.fromEntries(authors.map((_, i) => [`probe:book_${i}`, [loot(i)]])),
     "probe:unlock": [keyCheck],
-    "probe:wrong": [`execute ${match(4, 6)} run give @s tripwire_hook`],
+    "probe:key": ["give @s tripwire_hook"],
+    "probe:wrong": [`function probe:check_author {slot:4,author:${JSON.stringify(authors[6])}}`],
+    "probe:check_author": [
+      `$execute if data block ${shelf} Items[{Slot:$(slot)b}].components.minecraft:written_book_content{author:"$(author)"} run function probe:key`,
+    ],
     "probe:read": [`execute store result score length probe run data get block ${shelf} ${content(4)}.author`],
     "probe:empty": [`execute unless data block ${shelf} ${content(4)} run give @s tripwire_hook`],
     "probe:reset": [room],
