@@ -21,6 +21,7 @@ import { trackEntityNbt } from "./entity-nbt.ts";
 import { tickEntityAges, trackEntityState } from "./entity-state.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
+import { trackBookshelves } from "./bookshelf.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
 export let session: RuntimeSession | undefined;
@@ -42,6 +43,7 @@ trackEntityState();
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session, startup);
 registerInteractions();
+trackBookshelves();
 registerAdvancementTriggers(() => session, startup);
 registerSignClicks(() => session, startup);
 world.afterEvents.worldLoad.subscribe(() => {

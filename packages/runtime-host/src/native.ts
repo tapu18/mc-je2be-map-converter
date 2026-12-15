@@ -4,6 +4,7 @@ import { NATIVE_FAILED } from "./diagnostics.ts";
 import { attempt } from "./host-result.ts";
 import { runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
+import { invalidateBookshelvesForCommand } from "./bookshelf.ts";
 
 // BE のコマンドへの委譲（#634 で host.ts から分割）。
 
@@ -52,6 +53,9 @@ export function executeNative(context: ExecutionContext, native: NonNullable<Ret
   const command = contextFree ? native.command : `${prefix} run ${native.command}`;
   const result = runNative(source, command, native.completion);
   if (!result.ok) return {success: false, error: result.error.message};
+  if (result.value.status === "unknown" || result.value.successCount > 0) {
+    invalidateBookshelvesForCommand(dimension, context.position, native.command);
+  }
   if (result.value.status === "unknown") return result.value;
   return result.value.successCount > 0
     ? {success: true, result: result.value.successCount}

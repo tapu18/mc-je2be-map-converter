@@ -11,34 +11,51 @@ import { componentStackSpec } from "../item/components.ts";
 
 /** Item components the host reads back from a Bedrock stack, including the stored Java item_name. */
 const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraft:custom_model_data", "minecraft:item_name"]);
+const writtenBook = "minecraft:written_book_content";
 /** Keys of a container root besides `Items`. `is_waxed` belongs to signs, which share the read path. */
 const rootKeys = new Set(["x", "y", "z", "is_waxed"]);
 const stackKeys = new Set(["id", "count", "Slot", "components"]);
 const modifications = new Set(["set", "merge", "insert", "prepend", "append"]);
 const prefix = "unsupported block NBT: ";
 
-const componentReason = (name: string) => readable.has(name) ? undefined : `item component ${name} cannot be read from a Bedrock container`;
+type Access = "read" | "write" | "assign";
 
-function componentsFilter(filter: NbtTag | undefined): string | undefined {
+function bookFilter(filter: NbtTag | undefined, title = false): string | undefined {
   if (filter?.type !== "compound") return;
-  for (const name of filter.value.keys()) {
-    const reason = componentReason(name);
+  for (const [field, value] of filter.value) {
+    if (title ? field !== "raw" : field !== "author" && field !== "title") return `written book field ${field} is not exposed`;
+    if (field === "title") {
+      const reason = bookFilter(value, true);
+      if (reason) return reason;
+    }
+  }
+}
+
+function componentReason(name: string, access: Access, filter?: NbtTag): string | undefined {
+  if (name === writtenBook && access === "read") return bookFilter(filter);
+  if (!readable.has(name)) return `item component ${name} cannot be read from a Bedrock container`;
+}
+
+function componentsFilter(filter: NbtTag | undefined, access: Access): string | undefined {
+  if (filter?.type !== "compound") return;
+  for (const [name, value] of filter.value) {
+    const reason = componentReason(name, access, value);
     if (reason) return reason;
   }
 }
 
-function stackFilter(filter: NbtTag): string | undefined {
+function stackFilter(filter: NbtTag, access: Access): string | undefined {
   if (filter.type !== "compound") return;
   for (const key of filter.value.keys()) if (!stackKeys.has(key)) return `item key ${key} is not exposed`;
-  return componentsFilter(filter.value.get("components"));
+  return componentsFilter(filter.value.get("components"), access);
 }
 
-function rootFilter(filter: NbtTag): string | undefined {
+function rootFilter(filter: NbtTag, access: Access = "read"): string | undefined {
   if (filter.type !== "compound") return;
   for (const [key, value] of filter.value) {
     if (key === "Items") {
       for (const entry of value.type === "list" ? value.value : []) {
-        const reason = stackFilter(entry);
+        const reason = stackFilter(entry, access);
         if (reason) return reason;
       }
     } else if (!rootKeys.has(key)) return `block key ${key} is not exposed`;
@@ -46,12 +63,12 @@ function rootFilter(filter: NbtTag): string | undefined {
 }
 
 /** Why the runtime cannot read a block NBT path, or, with `assigned`, replace what it selects. */
-export function blockPathRejection(path: readonly NbtPathNode[] | undefined, assigned = false): string | undefined {
+export function blockPathRejection(path: readonly NbtPathNode[] | undefined, access: Access = "read"): string | undefined {
   if (!path) return "reading the whole block NBT is not supported";
   let rest = path;
   const root = rest[0];
   if (root?.kind === "filter") {
-    const reason = rootFilter(root.filter);
+    const reason = rootFilter(root.filter, access);
     if (reason) return reason;
     rest = rest.slice(1);
     if (!rest.length) return;
@@ -61,16 +78,24 @@ export function blockPathRejection(path: readonly NbtPathNode[] | undefined, ass
   if (first.key !== "Items") return rootKeys.has(first.key) && !entry ? undefined : `block key ${first.key} is not exposed`;
   if (entry?.kind === "key") return `Items is a list and has no key ${entry.key}`;
   if (entry?.kind === "filter") {
-    const reason = stackFilter(entry.filter);
+    const reason = stackFilter(entry.filter, access);
     if (reason) return reason;
   }
   const [key, component] = parts;
   if (key?.kind !== "key") return;
   if (!stackKeys.has(key.key)) return `item key ${key.key} is not exposed`;
   if (key.key !== "components") return;
-  if (component?.kind === "filter") return componentsFilter(component.filter);
+  if (component?.kind === "filter") return componentsFilter(component.filter, access);
   // A whole component can be assigned without reading the old one.
-  if (component?.kind === "key" && !(assigned && parts.length === 2)) return componentReason(component.key);
+  if (component?.kind !== "key" || access === "assign" && parts.length === 2) return;
+  if (component.key !== writtenBook || access !== "read") return componentReason(component.key, access);
+  const [, , field, child] = parts;
+  if (field?.kind === "filter") return bookFilter(field.filter);
+  if (field?.kind === "key" && field.key !== "author" && field.key !== "title") return `written book field ${field.key} is not exposed`;
+  if (field?.kind === "key" && field.key === "title") {
+    if (child?.kind === "filter") return bookFilter(child.filter, true);
+    if (child?.kind === "key" && child.key !== "raw") return `written book field title.${child.key} is not exposed`;
+  }
 }
 
 type Operation = "get" | "merge" | "remove" | "modify";
@@ -138,7 +163,7 @@ export function blockNbtForm(ir: CommandIR): BlockNbtForm | undefined {
   if (operation?.name !== "remove" && operation?.name !== "modify") return unsupported("unknown data operation");
   const first = path?.[0];
   if (first?.kind === "key" && first.key !== "Items") return unsupported(`block key ${first.key} cannot be written`);
-  const reason = blockPathRejection(path, modification?.name === "set");
+  const reason = blockPathRejection(path, modification?.name === "set" ? "assign" : "write");
   return reason ? unsupported(reason) : {status: "runtime", kind: "write", target, operation: operation.name};
 }
 
@@ -171,7 +196,7 @@ export function blockStepRejection(step: ExecuteStep): string | undefined {
   else if (step.kind === "store" && step.nodes[1]?.name === "block") {
     const path = pathOf(step.nodes[3]), first = path?.[0];
     reason = first?.kind === "key" && first.key === "is_waxed" && path!.length === 1 ? undefined
-      : first?.kind === "key" && first.key !== "Items" ? `block key ${first.key} cannot be written` : blockPathRejection(path);
+      : first?.kind === "key" && first.key !== "Items" ? `block key ${first.key} cannot be written` : blockPathRejection(path, "write");
   }
   return reason && prefix + reason;
 }

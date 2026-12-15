@@ -6,6 +6,7 @@ import {
 import { buildStack } from "./item-command.ts";
 import { stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
 import { bedrockDimension } from "./native.ts";
+import { bookshelfItems, bookshelfType, invalidateBookshelfAt, writtenBookContent } from "./bookshelf.ts";
 
 const fail = (error: string) => ({success: false as const, error});
 const saved = {success: true, result: 1} as const;
@@ -50,18 +51,30 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
   const entry = (stack: ItemStack, slot: number) => stackNbt(stack, slot, toJava.get(stack.typeId) ?? stack.typeId);
 
   /** The optional position adds coordinates to Java block entity queries that expose them. */
-  function virtual(block: Block, position?: Position): NbtCompound | undefined {
+  function virtual(block: Block, position?: Position, editing = false): NbtCompound | undefined {
+    const shelf = block.typeId === bookshelfType;
+    const books = shelf ? bookshelfItems(block) : undefined;
+    if (shelf && !books) return;
     const sign = block.getComponent("minecraft:sign");
-    const slots = javaSlots(block);
-    if (!sign && !slots && !withoutItems.has(block.typeId)) return;
+    const slots = shelf ? undefined : javaSlots(block);
+    if (!books && !sign && !slots && !withoutItems.has(block.typeId)) return;
     const root = nbt.compound({});
     if (position) for (const [axis, key] of ["x", "y", "z"].entries()) root.value.set(key, nbt.int(position[axis]!));
     if (sign) root.value.set("is_waxed", nbt.byte(Number(sign.isWaxed)));
+    if (books) root.value.set("Items", nbt.list("compound", books));
     if (slots) {
       const items: NbtTag[] = [];
       for (let slot = 0; slot < slots.size; slot++) {
         const stack = slots.get(slot);
-        if (stack) items.push(entry(stack, slot));
+        if (!stack) continue;
+        const item = entry(stack, slot);
+        const book = editing ? undefined : writtenBookContent(stack);
+        if (book) {
+          const components = child(item, "components");
+          if (components?.type === "compound") components.value.set("minecraft:written_book_content", book);
+          else item.value.set("components", nbt.compound({"minecraft:written_book_content": book}));
+        }
+        items.push(item);
       }
       if (items.length || !omitsEmptyItems(block)) root.value.set("Items", nbt.list("compound", items));
     }
@@ -117,7 +130,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     const block = at(dimension, position);
     const slots = block && javaSlots(block);
     if (!slots) return fail("the target block is not loaded or exposes no single container to the Script API");
-    const root = virtual(block, position)!;
+    const root = virtual(block, position, true)!;
     const before = new Map<number, NbtTag>();
     const listed = child(root, "Items");
     for (const tag of listed?.type === "list" ? listed.value : []) before.set(numeric(child(tag, "Slot"))!, copyNbt(tag));
@@ -169,6 +182,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     const states = Object.entries(placement.states).map(([key, value]) => `${JSON.stringify(key)}=${JSON.stringify(value)}`);
     const command = `setblock ${position.join(" ")} ${placement.id}${states.length ? ` [${states.join(",")}]` : ""} ${placement.mode}`;
     if (world.getDimension(bedrockDimension(dimension)).runCommand(command).successCount === 0) return fail("could not set the block");
+    invalidateBookshelfAt(block.dimension.id, block.location);
     return edit(dimension, position, fill, format);
   }
 
