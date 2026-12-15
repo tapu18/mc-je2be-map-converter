@@ -1,3 +1,4 @@
+import { assessEntityNbt } from "@je2be/core";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
 import { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemReport } from "./placed-items.ts";
@@ -302,7 +303,10 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     if (ctx) {
       const parsed = ctx.parser.parse(source);
       const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), ctx.sourceVersion ?? fixedJavaVersion) : undefined;
-      if (normalized?.ok) for (const message of prepareClickText(normalized.ir, ctx)) entry.issues.push({severity: "warning", message});
+      if (normalized?.ok) {
+        for (const message of prepareClickText(normalized.ir, ctx)) entry.issues.push({severity: "warning", message});
+        for (const message of assessEntityNbt({status: "parsed", ir: normalized.ir}).warnings) entry.issues.push({severity: "warning", message});
+      }
     }
     if (r.status === "invalid") entry.error = `${r.message}（${r.position}文字目）`;
     const native = r.status === "rewritten" || r.status === "unchanged" ? r.command : undefined;

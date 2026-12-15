@@ -1,3 +1,4 @@
+import { isMannequinInitialKey, mannequinJavaType } from "./mannequin.ts";
 import { isDisplayType } from "./display-schema.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState, type EntityInitialState } from "./initial-state.ts";
@@ -31,7 +32,7 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
   const prepared = prepareEntityInitialState(entity.id, initial.value, irTextFormat(ir));
   return {type, state: prepared.state, tags: tags?.type === "list" ? [...new Set(tags.value.map(tag => String(tag.value)))] : [],
     rotation: rotation?.type === "list" ? rotation.value.map(tag => Number(tag.value)) as Rotation : [0, 0],
-    warnings: [...prepared.issues.map(initialStateWarning), ...[...initial.value.value.keys()].filter(key => key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key))
+    warnings: [...prepared.issues.map(initialStateWarning), ...[...initial.value.value.keys()].filter(key => key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key) && !(entity.id === mannequinJavaType && isMannequinInitialKey(key)))
       .map(key => `summon NBT 未対応キー: ${key} (no initial-state mapping)`)]};
 }
 

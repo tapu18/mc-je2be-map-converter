@@ -1,6 +1,8 @@
 import { irTextFormat } from "../../command/ir-codec.ts";
+import { isMannequinPose, mannequinEquipment, mannequinJavaType } from "../entity/mannequin.ts";
 import { displayValueRejection } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
+import type { ArgumentValue } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
@@ -24,7 +26,9 @@ const text = (ir: CommandIR, node?: ParsedNode) => node ? ir.source.slice(node.s
 /** Why a compound cannot be merged into an entity's root. */
 export function rootMergeRejection(value: NbtCompound): string | undefined {
   const keys = [...value.value.keys()];
-  if (keys.length > 1 && keys.some(key => itemPathKey([{kind: "key", key}]))) return "mixed-field item merges cannot be applied atomically";
+  if (keys.length > 1 && keys.some(key => itemPathKey([{kind: "key", key}]))) {
+    if (!(keys.length === 2 && keys.includes("pose") && keys.includes("equipment"))) return "mixed-field item merges cannot be applied atomically";
+  }
   for (const key of keys) {
     const reason = unsupportedEntityWrite([{kind: "key", key}]);
     if (reason) return reason.startsWith(`${key}:`) ? reason : `${key}: ${reason}`;
@@ -120,11 +124,35 @@ export function entityNbtProblem(ir: CommandIR): string | undefined {
   return form?.status === "unsupported" ? form.reason : literalRejection(ir);
 }
 
+/** Only apply mannequin-specific diagnostics when the command establishes the entity type. */
+function targetsMannequin(ir: CommandIR, target: ArgumentValue | undefined): boolean {
+  if (target?.kind !== "selector") return false;
+  const type = target.selector.arguments.find(argument => argument.key === "type" && !argument.negated);
+  if (type) return type.value.kind === "resource" && !type.value.tag && type.value.id === mannequinJavaType;
+  if (target.selector.variable !== "s") return false;
+  const executor = [...ir.context].reverse().find(step => step.kind === "as" || step.kind === "on" || step.kind === "summon");
+  const source = executor?.nodes[0]?.value;
+  return executor?.kind === "as" && source?.kind === "selector" && source.selector.arguments.some(argument =>
+    argument.key === "type" && !argument.negated && argument.value.kind === "resource" && !argument.value.tag && argument.value.id === mannequinJavaType);
+}
+
 export function assessEntityNbt(input: CapabilityInput): CapabilityResult {
   if (input.status === "invalid") return invalidCapability(input);
   const form = entityNbtForm(input.ir);
   const problem = entityNbtProblem(input.ir);
-  if (form?.status === "runtime" && !problem) return {status: "runtime", reason: "virtual entity NBT", warnings: [], requiredContext: []};
+  if (form?.status === "runtime" && !problem) {
+    const warnings: string[] = [];
+    const literal = input.ir.command?.nodes[3]?.value;
+    if ("write" in form && form.write === "merge" && literal?.kind === "nbt" && literal.value.type === "compound"
+      && targetsMannequin(input.ir, form.target.value)) {
+      const pose = literal.value.value.get("pose");
+      if (pose && (input.ir.macro || !isMannequinPose(pose.value))) warnings.push("mannequin pose: only standing and crouching are supported; other poses use standing");
+      for (const {field, reason} of mannequinEquipment(literal.value.value.get("equipment")).issues) {
+        warnings.push(`mannequin ${field}: ${reason}`);
+      }
+    }
+    return {status: "runtime", reason: "virtual entity NBT", warnings, requiredContext: []};
+  }
   return {status: "unsupported", reason: problem ?? "not an entity NBT command", warnings: [], requiredContext: []};
 }
 

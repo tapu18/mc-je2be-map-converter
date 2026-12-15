@@ -8,9 +8,9 @@
 
 | 扱い | 種類 |
 | --- | --- |
-| 専用の代替エンティティで召喚・再配置する | `block_display`、`interaction`、`item_display`、`marker`、`text_display` |
+| 専用の代替エンティティで召喚・再配置する | `block_display`、`interaction`、`item_display`、`mannequin`、`marker`、`text_display` |
 | BE に種類はあるが、`summon` で召喚できない | `area_effect_cloud`、`breeze_wind_charge`、`dragon_fireball`、`ender_pearl`、`eye_of_ender`、`falling_block`、`fireball`、`fishing_bobber`、`item`、`lingering_potion`、`llama_spit`、`ominous_item_spawner`、`painting`、`player`、`shulker_bullet`、`small_fireball`、`trident`、`wither_skull` |
-| BE に対応する種類がない（セレクタの `type=` にも使えない） | `acacia_boat`、`acacia_chest_boat`、`bamboo_chest_raft`、`bamboo_raft`、`birch_boat`、`birch_chest_boat`、`cherry_boat`、`cherry_chest_boat`、`dark_oak_boat`、`dark_oak_chest_boat`、`furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`jungle_boat`、`jungle_chest_boat`、`mangrove_boat`、`mangrove_chest_boat`、`mannequin`、`oak_boat`、`oak_chest_boat`、`pale_oak_boat`、`pale_oak_chest_boat`、`poplar_boat`、`poplar_chest_boat`、`spawner_minecart`、`spectral_arrow`、`spruce_boat`、`spruce_chest_boat` |
+| BE に対応する種類がない（セレクタの `type=` にも使えない） | `acacia_boat`、`acacia_chest_boat`、`bamboo_chest_raft`、`bamboo_raft`、`birch_boat`、`birch_chest_boat`、`cherry_boat`、`cherry_chest_boat`、`dark_oak_boat`、`dark_oak_chest_boat`、`furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`jungle_boat`、`jungle_chest_boat`、`mangrove_boat`、`mangrove_chest_boat`、`oak_boat`、`oak_chest_boat`、`pale_oak_boat`、`pale_oak_chest_boat`、`poplar_boat`、`poplar_chest_boat`、`spawner_minecart`、`spectral_arrow`、`spruce_boat`、`spruce_chest_boat` |
 | 召喚できる | 上記以外 |
 
 <!-- /generated -->
@@ -63,7 +63,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `width` | ○ | ○ | ○ | ○ | `interaction` だけ。変換時にわかる大きさに限る |
 | `height` | ○ | ○ | ○ | ○ | `interaction` だけ。変換時にわかる大きさに限る |
 | `response` | ○ | ○ | ○ | ○ | `interaction` だけ。反応音は未確認 |
-| `equipment` | ○ | ○ | ○ | × | 装備枠を Script API で扱える種類と、防具立て・ゾンビ・スケルトン・ピグリン・村人だけ。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ |
+| `equipment` | ○ | ○ | ○ | × | 装備枠を Script API で扱える種類と、防具立て・ゾンビ・スケルトン・ピグリン・村人だけ。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ。`mannequin` は `data merge entity` で主手のみ変更できる |
 | `HandItems` | × | × | × | × | 旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める |
 | `ArmorItems` | × | × | × | × | 旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める |
 | `Inventory` | ○ | ○ | ○ | × | プレイヤー（書き込み不可）・村人・ピグリンだけ |
@@ -90,7 +90,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Small` | × | × | × | × |  |
 | `ShowArms` | × | × | × | × |  |
 | `Pose` | × | × | × | × | 防具立ての関節の角度 |
-| `pose` | × | × | × | × | BE に `mannequin` がない |
+| `pose` | ○ | ○ | ○ | × | `mannequin` の `standing` と `crouching`。ほかの姿勢は立位に近似する |
 | `Age` | ○ | ○ | ○ | ○ | 落下アイテムと、幼体のある mob だけ。幼体と成体を切り替えられない種類（`skeleton_horse`・`zombie_horse`・`wandering_trader`）と、書く前から幼体だった個体の読み出しは不可 |
 | `Marker` | × | × | × | × |  |
 | `Offers` | × | × | × | × |  |
@@ -118,6 +118,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | 種類 | 再現するもの | 再現しないもの・差 | 根拠 |
 | --- | --- | --- | --- |
 | `marker` | 位置・タグ・UUID・`data` | クライアントで見えないことは未確認 | [実測](../findings/53-marker-の代替と仮想-NBT-484/02-marker-runtime-500.md) |
+| `mannequin` | 位置・回転・タグ・スコア、固定スキン、立位・屈み、スケール 1・1.2、主手のアイテム ID と個数 | 通常ダメージ・重力・押し出しなし。外部テクスチャ、UUID スキン、アイテムコンポーネントは省略 | [Java／BDS の照合](../findings/04-Script-API/1053-mannequin-conversion.md) |
 | `interaction` | 当たり判定の大きさ、クリックの記録（`interaction`・`attack`）、保存個体と召喚のカスタム `data` | 変換時にわからない大きさへの変更は失敗する。実クライアントの右クリックと反応音は未確認 | [当たり判定とクリック](../findings/04-Script-API/491-interaction-runtime.md)、[カスタム data](../findings/02-Java版の保存形式-26-3-DataVersion-5023/1036-entity-custom-data.md) |
 | `text_display` | 固定の文字、背景、均一な拡大 | 不透明度、文字揃え、折り返し、四元数の回転、不均一な拡大、向きを固定する表示、補間。表示数の上限で出ないことがある。見た目は未確認 | [実測](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/461-summon-initial-nbt.md) |
 | `item_display`・`block_display` | 位置・タグ・NBT。石・丸石・土・オークの板材・オークのハーフブロック・オークの原木・ダイヤ・ダイヤの剣・リンゴ・棒・鉄インゴットは形も描く | ほかのモデルは描かない（警告 `CMD_DISPLAY_MODEL`）。回転・補間・明るさ・影・`custom_model_data` は反映しない。見た目は未確認 | [実測](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/658-display-models.md) |

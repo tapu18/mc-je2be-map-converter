@@ -16,6 +16,7 @@ import { terrainCommandMappings, writeChunkerBlockMappings } from "./chunker-blo
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
+import { writeMannequinPack } from "./mannequin-pack.ts";
 import { collectInitialGameRules, type InitialGameRulesReport } from "./initial-game-rules.ts";
 import { collectInitialWorldSettings, type DifficultyLockWarning } from "./initial-world-settings.ts";
 import { assertMappingNotices, writeMappingNotices } from "./license-notices.ts";
@@ -157,10 +158,11 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
     ...(modelIds.length && {displayModels: modelIds}),
   });
   const script = readFileSync(RUNTIME_HOST_BUNDLE, "utf8") + scriptData;
-  const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, dependency ? `:${dependency.uuid}` : "");
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "entities"), {recursive: true});
+  const mannequin = writeMannequinPack(worldDir, dir);
+  const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, `:${mannequin.uuid}`, dependency ? `:${dependency.uuid}` : "");
   cpSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), join(dir, "entities", "marker.json"));
   cpSync(new URL("../../runtime-host/pack/entities/armor_stand.json", import.meta.url), join(dir, "entities", "armor_stand.json"));
   writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition({placed: entities.map(e => e.interactionNbt), commands: [chains, datapacks]})));
@@ -184,7 +186,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
           { type: "script", language: "javascript", uuid: stableUuid("module:", script, ":", datapackData, ":", storageData), version, entry: "scripts/main.js" },
           { type: "data", uuid: stableUuid(`entities:${uuid}`), version },
         ],
-        dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: SCRIPT_UI_VERSION }, ...(dependency ? [dependency] : [])],
+        dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: SCRIPT_UI_VERSION }, mannequin, ...(dependency ? [dependency] : [])],
       },
       null,
       2,

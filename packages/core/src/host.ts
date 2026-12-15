@@ -14,6 +14,7 @@ export type { AdvancementEvent, TriggerItem } from "./features/advancement/trigg
 export { isDisplayField, isDisplayType } from "./features/entity/display-schema.ts";
 export { displayModel, displayModelProperty } from "./features/entity/display-model.ts";
 export { prepareDisplay } from "./features/entity/display.ts";
+export { mannequinType, mannequinPoseProperty } from "./features/entity/mannequin.ts";
 export type { EntityInitialState, EquipmentItem } from "./features/entity/initial-state.ts";
 export { interactionSizeEvent } from "./features/entity/interaction.ts";
 export { legacyEquipmentSlots, legacyInventory } from "./features/entity_nbt/equipment.ts";
