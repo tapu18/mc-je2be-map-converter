@@ -504,11 +504,13 @@ rewrites/
 | セレクタ | 持ち物・手持ち・装備の NBT による判定（#893） |
 | 報酬と条件 | `loot` とルートテーブル（#894）、進捗の付与・取消と自動達成の条件（#897）、predicate（#914） |
 | ゲームルール | 保存値の移行、変更、照会（#865、#898） |
-| エンティティ | 仮想 NBT、表示エンティティ、召喚できない種類の上位と `execute summon`・`on target`・`on attacker`（#909） |
+| エンティティ | 仮想 NBT、表示エンティティ、召喚できない種類の上位と `execute summon`（#909）、`interaction` のクリック関係に限定した `execute on target`・`on attacker`（#1064） |
 | 受け手のない命令の上位 | `attribute`・`damage`（#907）、`random`・`bossbar`・`rotate`・`place template` と、`tellraw`・`tp`・`tag` の残りの形（#908） |
 | クリックUI | チャットと看板の選択肢、残っているクリックイベントの上位（#910） |
 | 入力 | Java 1.20.4 のワールドとデータパック（#191、#308）、配布 ZIP の直接の入力（#911） |
 | Tier3 | skill の設計と最初の版（#902）、1件での試行（#903） |
+
+汎用の `execute on target`・`on attacker` は変換レポートの未対応箇所から Tier3（#902、5.12）に渡す。`on target` は `CHAIN_EXECUTE_TARGET`・`DP_EXECUTE_TARGET`、関数内の `on attacker` は `DP_EXECUTE_STEP` の詳細で該当箇所を特定する。固定安定版 Script API ではモブが初撃前に選んでいる対象を取得できない。直近の被弾元は `entityHurt` から一部再現できるため、被弾後の反撃やスコア更新を Tier3 で書き直す場合は、帰属・有効期限・対象の消失をマップごとに検証する。コーパスで多い `interaction` は、右クリック・左クリックを記録した仮想 NBT に基づく共通対応を #1064 で検証する。[構造集計と実測](findings/04-Script-API/965-execute-on-target-attacker.md)
 
 容器以外のブロック NBT（構造ブロックなど、#607）、コンポーネントの族の網羅（#180）、音と粒子、リソースパック（8章の例外を除く）、村人の取引、見た目の再現は段階2に残す。
 
