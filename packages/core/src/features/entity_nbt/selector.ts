@@ -8,14 +8,14 @@ import { nameTagComponent } from "./source-stacks.ts";
 import { matchVirtualEntityPath } from "./virtual.ts";
 
 /** `PickupDelay` is a field of dropped items, `Age` of dropped items and mobs that grow up, and `XpLevel` of players; Java omits them elsewhere. */
-const scalarFields = ["OnGround", "NoGravity", "PickupDelay", "Age", "XpLevel"];
+const scalarFields = ["OnGround", "NoGravity", "PickupDelay", "Age", "XpLevel", "fall_distance", "FallDistance", "SleepTimer"];
 const interactionFields = ["interaction", "attack", "width", "height", "response"];
 const inventoryFields = new Set(["Inventory", legacyInventory]);
 const itemFields = new Set(["Item", "SelectedItem", "equipment", ...inventoryFields]);
 /** Slots of a player's `equipment`. Java keeps the held stack in Inventory, so `mainhand` is never there (#893). */
 const playerSlots = ["head", "chest", "legs", "feet", "offhand"];
 const stackComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data", "minecraft:damage", "minecraft:enchantment_glint_override", "minecraft:item_name", nameTagComponent]);
-const supported = "Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround and armor stand NoGravity";
+const supported = "Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround, fall_distance, FallDistance, player SleepTimer and armor stand NoGravity";
 
 /** Whether `nbt=` compares item stacks, for the converter's shared-state analysis. */
 export const selectorNbtReadsItems = (pattern: NbtCompound): boolean => [...itemFields].some(key => pattern.value.has(key));

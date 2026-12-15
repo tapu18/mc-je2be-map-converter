@@ -1,3 +1,4 @@
+import { fallDistance, sleepTimer } from "./entity-motion-nbt.ts";
 import { readDisplay, writeDisplay } from "./display.ts";
 import { isDisplayField, isDisplayType, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
 import { applyStateFields, isStateField, readStateField, type FieldRead } from "./entity-state.ts";
@@ -177,6 +178,9 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
       return entity.getDynamicProperty(noGravityProperty) === true ? {value: nbt.byte(1)} : {};
     case "Fire": return {value: nbt.short(remainingFire(entity))};
     case "OnGround": return {value: nbt.byte(entity.isOnGround ? 1 : 0)};
+    case "fall_distance": return {value: nbt.double(fallDistance(entity))};
+    case "FallDistance": return {value: nbt.float(Math.fround(fallDistance(entity)))};
+    case "SleepTimer": return entity.typeId === "minecraft:player" ? {value: nbt.short(sleepTimer(entity))} : {};
   }
 }
 

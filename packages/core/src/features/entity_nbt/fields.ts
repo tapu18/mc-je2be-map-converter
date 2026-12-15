@@ -5,7 +5,7 @@ import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age"] as const;
+export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", "SleepTimer"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -55,6 +55,8 @@ const unavailable = new Map([
 
 export function entityFieldRejection(key: string, write: boolean): string | undefined {
   if (key === "OnGround" && write) return "OnGround: the Bedrock API can only observe physical contact with the ground";
+  if (write && (key === "fall_distance" || key === "FallDistance")) return `${key}: physical fall distance is unavailable in the Bedrock Script API for writing`;
+  if (write && key === "SleepTimer") return "SleepTimer: the Bedrock Script API can only observe sleep";
   const reason = unavailable.get(key);
   if (reason) return `${key}: ${reason}`;
 }
@@ -85,7 +87,8 @@ function uuidParts(tag: NbtTag | undefined): readonly number[] | null {
 export function updateEntityField(
   update: EntityFieldUpdate, key: EntityField, {path, value, edit}: EntityWrite, before: NbtTag | undefined, merge: boolean, textFormat: TextFormat | undefined, entityType: string,
 ): number | string {
-  if (key === "OnGround") return entityFieldRejection(key, true)!;
+  const rejection = entityFieldRejection(key, true);
+  if (rejection) return rejection;
   const interactionData = key === "data" && entityType === "minecraft:interaction";
   if (edit && !interactionData) return `unsupported entity NBT: ${key} supports only set, merge and remove`;
   const old = entityFieldValue(key, before, textFormat);

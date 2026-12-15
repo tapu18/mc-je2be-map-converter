@@ -19,8 +19,6 @@ type VirtualKey = typeof virtualEntityKeys[number];
 const transformKeys = ["Pos", "Rotation", "Motion"] as const;
 type TransformKey = typeof transformKeys[number];
 const isTransformKey = (key: string): key is TransformKey => (transformKeys as readonly string[]).includes(key);
-const isFallDistance = (key: string) => key === "FallDistance" || key === "fall_distance";
-const fallDistanceReason = "physical fall distance is unavailable in the Bedrock Script API";
 const itemKeys = new Set(["equipment", "Inventory", legacyInventory, "EnderItems", "SelectedItem", "Item"]);
 const itemDiagnostics = new Map([
   ["HandItems", "HandItems is a legacy field replaced by equipment in Java 1.21.5"],
@@ -51,7 +49,6 @@ export type VirtualRead = {ok: true; value: NbtTag} | {ok: false; error: string}
 export function unsupportedEntityPath(path: readonly NbtPathNode[] | undefined, text = ""): string | undefined {
   if (!path) return "reading an entity's whole NBT is not supported";
   const [first, second, ...rest] = path;
-  if (first?.kind === "key" && isFallDistance(first.key)) return `${first.key}: ${fallDistanceReason}`;
   if (first?.kind === "key" && itemDiagnostics.has(first.key)) return `${first.key}: ${itemDiagnostics.get(first.key)}`;
   if (itemPathKey(path)) return;
   if (first?.kind === "key") {
@@ -93,7 +90,6 @@ function rootValue(host: ExecutionHost | undefined, entity: RuntimeEntity, key: 
 
 export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined, remove = false): string | undefined {
   const [first, second, ...rest] = path ?? [];
-  if (first?.kind === "key" && isFallDistance(first.key)) return fallDistanceReason;
   if (first?.kind === "key" && itemDiagnostics.has(first.key)) return itemDiagnostics.get(first.key);
   const item = itemPathKey(path);
   if (item === "Item") return remove && !second ? undefined : droppedItemWriteReason;
