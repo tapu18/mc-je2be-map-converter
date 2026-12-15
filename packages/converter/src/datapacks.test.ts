@@ -65,6 +65,7 @@ vi.mock("./java-grammars.ts", () => ({
     execute: { type: "literal", children: {
       run: { type: "literal" },
       as: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "multiple" }, redirect: ["execute"] } } },
+      at: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "multiple" }, redirect: ["execute"] } } },
       positioned: { type: "literal", children: { over: { type: "literal", children: { heightmap: { type: "argument", parser: "minecraft:heightmap", redirect: ["execute"] } } } } },
       summon: { type: "literal", children: { entity: { type: "argument", parser: "minecraft:resource", properties: { registry: "minecraft:entity_type" }, redirect: ["execute"] } } },
       in: { type: "literal", children: { dimension: { type: "argument", parser: "minecraft:dimension", redirect: ["execute"] } } },
@@ -561,6 +562,26 @@ it("reports every unsupported summon NBT key while retaining the runtime functio
       error: expect.stringContaining(`summon NBT 未対応キー: ${key} (`),
     })));
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_SUMMON_NBT"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports mannequin equipment limits only for a known mannequin target (#1053)", () => {
+  const equipment = '{equipment:{head:{id:"minecraft:diamond_helmet"}}}';
+  const commands = [
+    `data merge entity @e[tag=gear_probe,limit=1] ${equipment}`,
+    `data merge entity @e[type=armor_stand,limit=1] ${equipment}`,
+    `data merge entity @e[type=mannequin,limit=1] ${equipment}`,
+    `execute as @e[type=mannequin] at @s run data merge entity @s ${equipment}`,
+    `execute as @e[type=mannequin] as @e[tag=gear_probe,limit=1] run data merge entity @s ${equipment}`,
+  ];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": commands.join("\n") + "\n"}]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(commands.length);
+    expect(result.report.diagnostics).toEqual([2, 3].map(index => ({
+      pack: "one", path: `data/demo/function/a.mcfunction:${index + 1}`, reason: "mannequin NBT approximated", command: commands[index],
+      error: "mannequin equipment.head: mannequin supports only mainhand",
+    })));
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

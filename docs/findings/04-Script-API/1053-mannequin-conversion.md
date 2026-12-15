@@ -12,4 +12,6 @@ Java 26.3、Chunker 1.21.0、BDS 1.26.70.3、安定版 Script API 2.11.0。[合�
 
 BDS の `getRotation()` は、初期設定した mannequin の pitch を 0° として返した。変換後のランタイムは保存した値を使う。クライアントには頭の角度を同期プロパティで渡すため、BDS の定義では float の既定値を `0.0` と書く。`0` では型不一致になり、同じ定義の姿勢プロパティも登録されなかった。
 
+`data merge entity` の近似診断は、型を直接指定したセレクタと、同じコマンドの `execute as` で型が分かる `@s` で確認した。タグだけで防具立てを選ぶ [`datapack/entity-item-nbt`](../../../scenarios/datapack/entity-item-nbt.json) では修正後に Java と BDS の必須観測 8 件が一致した。
+
 スキン・姿勢の描画、見かけのスケールと当たり判定はクライアント確認の範囲に残る。合成ワールドは `JE2BE_ACCEPTANCE_ARTIFACTS=/tmp/je2be-1053-acceptance npx vitest run --config vitest.servers.config.ts packages/bridge/src/mannequin-convert.servers.test.ts` で出力できる。再生成時は空の出力先を指定する。クライアントで `mannequin-1053.mcworld` を開き、`/tp @s 3.5 -48 8.5` で保存済みの屈み個体を観察する。次に `/summon je2be:mannequin 6.5 -50 4.5` で立位個体を並べ、固定スキンと姿勢の違いを確認する。
