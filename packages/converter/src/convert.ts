@@ -24,6 +24,7 @@ import { collectSavedForceload, type SavedForceloadReport } from "./saved-forcel
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
+import type { Tier3Result } from "./tier3-rewrites.ts";
 import type { PlacedItemReport } from "./placed-items.ts";
 
 export { DEFAULT_CHUNKER_FORMAT, SCRIPT_API_VERSION };
@@ -64,6 +65,7 @@ export interface UnsupportedObjective {
 }
 
 export interface ConvertReport {
+  rewrites?: Tier3Result[];
   /** 初期化パックに入れた目的変数と参加者の数 */
   scores: { objectives: number; participants: number; skipped: SkippedScore[];
     /** 値は移すが、判定基準か描画の種類を再現しない目的変数（#855） */
@@ -241,6 +243,15 @@ export function collectInitialStorage(source: JavaWorld) {
 
 /** Java ワールド（ディレクトリ）を BE ワールド（ディレクトリ）に変換する */
 export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptions): ConvertReport {
+  return runConversion(javaDir, opts, outDir);
+}
+
+/** Collect conversion diagnostics without running Chunker or producing a BE world. */
+export function analyzeWorldConversion(javaDir: string, opts: ConvertOptions): ConvertReport {
+  return runConversion(javaDir, { ...opts, ownedInput: false });
+}
+
+function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): ConvertReport {
   // 読み込みより前に、入力ワールド内のシンボリックリンク・特殊ファイルを辿らずに拒否する（#626）。
   assertPlainWorldTree(javaDir);
   const format = opts.format ?? DEFAULT_CHUNKER_FORMAT;
@@ -290,23 +301,27 @@ export function convertWorld(javaDir: string, outDir: string, opts: ConvertOptio
         placedItems = prepared.placedItems;
       }
     }
-    const chunkerArgs = ["-jar", opts.chunkerJar, "-i", input, "-f", format, "-o", outDir];
-    if (format === DEFAULT_CHUNKER_FORMAT) {
-      const mappingFile = join(work ?? (mappingsWork = mkdtempSync(join(tmpdir(), "je2be-chunker-mappings-"))), "blocks.json");
-      writeChunkerBlockMappings(input, mappingFile);
-      chunkerArgs.push("-m", mappingFile);
+    let displayCommands: DisplayCommandWarning[] = [];
+    // Display model warnings are cautions. All action warnings are available before emitting a BE world.
+    if (outDir !== undefined) {
+      const chunkerArgs = ["-jar", opts.chunkerJar, "-i", input, "-f", format, "-o", outDir];
+      if (format === DEFAULT_CHUNKER_FORMAT) {
+        const mappingFile = join(work ?? (mappingsWork = mkdtempSync(join(tmpdir(), "je2be-chunker-mappings-"))), "blocks.json");
+        writeChunkerBlockMappings(input, mappingFile);
+        chunkerArgs.push("-m", mappingFile);
+      }
+      execFileSync(opts.java, chunkerArgs, {
+        stdio: "pipe",
+        timeout: 600_000,
+      });
+      if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
+      const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
+      const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
+      displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets);
+      // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
+      if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);
+      configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));
     }
-    execFileSync(opts.java, chunkerArgs, {
-      stdio: "pipe",
-      timeout: 600_000,
-    });
-    if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
-    const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
-    const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-    const displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets);
-    // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
-    if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);
-    configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));
     const triggers = triggerObjectives(objectives, [runtimeChains, datapackData], commands?.commandBlocks.map(block => block.java));
     return {
       ...(gameRules && { gameRules }),

@@ -10,7 +10,7 @@ import type { PlacedItemIssue, PlacedItemIssueKind } from "./placed-items.ts";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
 export type WarningSeverity = "action" | "caution" | "info";
-export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "item" | "game_rule" | "world_setting" | "forceload" | "dimension" | "world_file";
+export type WarningArea = "command_block" | "chain" | "datapack" | "entity" | "score" | "storage" | "sign" | "item" | "game_rule" | "world_setting" | "forceload" | "dimension" | "world_file" | "rewrite";
 
 export interface ReportWarning {
   /** 安定した警告コード。分類できない理由は UNCLASSIFIED（試験で落とす） */
@@ -112,6 +112,7 @@ const recipeRules = (prefix: "DP" | "CMD"): Rule[] => [
 
 /** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
 const RULES: Record<WarningArea, Rule[]> = {
+  rewrite: [],
   item: [],
   game_rule: [], // ゲームルールの問題には変換時にコードを付ける。
   world_setting: [],
@@ -270,7 +271,7 @@ export function classifyReason(area: WarningArea, reason: string): { code: strin
 
 const FUNCTION_DIRECTORY = /^(tags\/)?functions?$/;
 const fmt = (n: number): string => Number.isInteger(n) ? String(n) : n.toFixed(2);
-const site = (dimension: string, pos: readonly number[]): string => `${dimension} (${pos.map(fmt).join(", ")})`;
+export const reportSite = (dimension: string, pos: readonly number[]): string => `${dimension} (${pos.map(fmt).join(", ")})`;
 
 /** design.md 5.5 の静的な警告（#371）のコードと対処 */
 export const HAZARD_RULES: Record<HazardKind, { code: string; severity: WarningSeverity; message: string; remedy: string }> = {
@@ -302,7 +303,7 @@ export const HAZARD_RULES: Record<HazardKind, { code: string; severity: WarningS
 };
 
 const hazardSite = (s: HazardSite): string => [
-  s.dimension && s.pos ? site(s.dimension, s.pos) : undefined,
+  s.dimension && s.pos ? reportSite(s.dimension, s.pos) : undefined,
   s.function ? `関数 ${s.function}` : undefined,
 ].filter(Boolean).join(" の ");
 
@@ -317,7 +318,7 @@ function hazardWhere(h: ChainHazard): string {
 /** 置かれたアイテムの「どこが」。容器の種類、スロット、入れ子の外側の容器アイテム */
 function itemWhere({ dimension, pos, container, slots, within }: PlacedItemIssue): string {
   const slot = slots ? ` スロット ${slots.join("・")}` : "";
-  return `${site(dimension, pos)} の ${container}${slot}${within ? ` の ${within.join(" の ")} の中` : ""}`;
+  return `${reportSite(dimension, pos)} の ${container}${slot}${within ? ` の ${within.join(" の ")} の中` : ""}`;
 }
 
 /** 召喚の NBT のキーの省略・近似。チェーンをランタイムで実行しても残る差なので注意として出す */
@@ -432,6 +433,12 @@ const GAME_RULE_SUMMARIES: Record<NonNullable<ConvertReport["gameRules"]>["issue
   GAME_RULE_OUT_OF_RANGE: "保存値が BE で設定できる範囲の外にある",
 };
 
+const TIER3_REJECTED: FixedRule = {
+  code: "TIER3_REWRITE_REJECTED",
+  message: "Tier3 の書き直しを取り込めなかった",
+  remedy: "採用結果にある理由を確認し、必要なら元のワールドから書き直しを検証し直す",
+};
+
 export interface ReportCode { area: WarningArea; code: string; message: string; remedy: string }
 /** 変換レポートに出し得る警告コードの一覧。docs/compatibility/warnings.md の元（#744）。同じコードで文が違えば別の行にする。 */
 export function reportCodes(): ReportCode[] {
@@ -456,6 +463,7 @@ export function reportCodes(): ReportCode[] {
   add("world_setting", WORLD_DIFFICULTY_LOCK_UNSUPPORTED);
   add("dimension", WORLD_CUSTOM_DIMENSION);
   for (const rule of [WORLD_RESOURCE_PACK, WORLD_GENERATED_STRUCTURES]) add("world_file", rule);
+  add("rewrite", TIER3_REJECTED);
   return codes;
 }
 
@@ -477,9 +485,9 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   const commands = report.commands;
   if (commands) {
     const runtimeBlocks = new Set<string>();
-    for (const chain of commands.chains) if (chain.status === "runtime") for (const pos of chain.blocks) runtimeBlocks.add(site(chain.head.dimension, pos));
+    for (const chain of commands.chains) if (chain.status === "runtime") for (const pos of chain.blocks) runtimeBlocks.add(reportSite(chain.head.dimension, pos));
     for (const block of commands.commandBlocks) {
-      const where = site(block.dimension, block.pos);
+      const where = reportSite(block.dimension, block.pos);
       // チェーンごとランタイムで動くブロックでは、BE コマンドへの書き換えの結果を使わない。
       const runtime = runtimeBlocks.has(where);
       if (block.status === "invalid") {
@@ -492,17 +500,17 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
         else add("command_block", severity, where, issue.message, block.java);
       }
     }
-    const javaAt = new Map(commands.commandBlocks.map(block => [site(block.dimension, block.pos), block.java]));
+    const javaAt = new Map(commands.commandBlocks.map(block => [reportSite(block.dimension, block.pos), block.java]));
     for (const chain of commands.chains) {
       if (chain.status === "native") continue;
-      const head = site(chain.head.dimension, chain.head.pos);
-      const at = chain.at ? site(chain.at.dimension, chain.at.pos) : head;
+      const head = reportSite(chain.head.dimension, chain.head.pos);
+      const at = chain.at ? reportSite(chain.at.dimension, chain.at.pos) : head;
       const where = (chain.blocks.length > 1 ? `${head} から ${chain.blocks.length} 個のチェーン` : head) + (at === head ? "" : `（該当: ${at}）`);
       if (chain.status === "runtime") add("chain", "info", where, chain.deferred ? chain.reason : "", javaAt.get(at), runtimeRule(chain));
       else add("chain", "action", where, chain.reason, javaAt.get(at));
       // 実行できないブロックだけを失敗させ、残りのブロックは動かす（#747）
       for (const skip of chain.skipped ?? []) {
-        const block = site(skip.at.dimension, skip.at.pos);
+        const block = reportSite(skip.at.dimension, skip.at.pos);
         add("chain", "action", `${head} から ${chain.blocks.length} 個のチェーン（該当: ${block}）`, skip.reason, javaAt.get(block), skippedBlockRule(skip.reason));
       }
     }
@@ -514,7 +522,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const sign of commands?.signs ?? []) {
     for (const issue of sign.issues) {
       const severity = /^allow_op_features|権限レベル2を超える/.test(issue) ? "info" : sign.status === "skipped" ? "action" : "caution";
-      add("sign", severity, site(sign.dimension, sign.pos), issue);
+      add("sign", severity, reportSite(sign.dimension, sign.pos), issue);
     }
   }
   for (const issue of [...report.placedItems?.issues ?? [], ...report.entities.frameItems?.issues ?? []]) {
@@ -535,7 +543,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       ? functionDirectoryRule(dir)
       : omittedRule(dir));
   }
-  const entity = (e: ReportEntity): string => e.pos ? site(e.dimension, [e.pos.x, e.pos.y, e.pos.z]) : `${e.dimension}（位置不明）`;
+  const entity = (e: ReportEntity): string => e.pos ? reportSite(e.dimension, [e.pos.x, e.pos.y, e.pos.z]) : `${e.dimension}（位置不明）`;
   const label = (e: ReportEntity, field?: string): string => `${e.type}${e.uuid ? `（UUID ${e.uuid}）` : ""}${field ? ` の ${field}` : ""}`;
   for (const e of report.entities.skipped) add("entity", "action", entity(e), e.reason, label(e));
   for (const e of report.entities.fields) add("entity", "caution", entity(e), e.reason, label(e, e.field));
@@ -574,6 +582,9 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   for (const {dimension, file, reason} of report.savedForceload?.errors ?? []) {
     add("forceload", "action", dimension, reason, file);
+  }
+  for (const entry of report.rewrites ?? []) if (entry.status === "unsupported") {
+    add("rewrite", "action", entry.id, entry.reason, undefined, TIER3_REJECTED);
   }
   return warnings;
 }
@@ -648,7 +659,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
 const SEVERITY: Record<WarningSeverity, string> = { action: "要対応", caution: "注意", info: "情報" };
 export const WARNING_AREAS: Record<WarningArea, string> = {
   command_block: "コマンドブロック", chain: "コマンドブロックのチェーン", datapack: "データパック", entity: "エンティティ", score: "スコア", storage: "storage", sign: "看板", item: "置かれたアイテム", game_rule: "初期ゲームルール",
-  world_setting: "初期ワールド設定", forceload: "保存済み forceload", dimension: "ディメンション", world_file: "ワールド同梱ファイル",
+  world_setting: "初期ワールド設定", forceload: "保存済み forceload", dimension: "ディメンション", world_file: "ワールド同梱ファイル", rewrite: "Tier3 の書き直し",
 };
 
 /** Markdown の表のセルに入れる。入力由来の文字列はコードとして出し、表を壊す文字を逃がす。 */
@@ -715,6 +726,16 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
       const byCode = [...groupBy(kinds(kind).filter(w => w.severity === severity), w => w.code)]
         .sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b));
       for (const [c, group] of byCode) lines.push(`| ${REMEDY_KIND[kind].label} | ${SEVERITY[severity]} | ${c} | ${group.length} | ${cell(summaryMessage(group))} |`);
+    }
+  }
+  if (report.rewrites?.length) {
+    lines.push("", "## Tier3 の書き直し", "");
+    lines.push("| ID | 対象 | 採用結果 | 理由 | Java との差 | 検証記録 |", "| --- | --- | --- | --- | --- | --- |");
+    for (const { id, target, status, reason, differences, verification } of report.rewrites) {
+      const label = target?.kind === "function" ? `${target.pack} の ${target.functions.join("、")}`
+        : target?.kind === "chain" ? reportSite(target.dimension, target.head) : "不明";
+      const checked = verification === null ? "—" : JSON.stringify(verification);
+      lines.push(`| ${cell(id)} | ${cell(label)} | ${status === "adopted" ? "採用" : "不採用"} | ${cell(reason)} | ${cell(differences.join("、") || "なし")} | ${cell(checked)} |`);
     }
   }
   const triggers = report.scores.triggers ?? [];

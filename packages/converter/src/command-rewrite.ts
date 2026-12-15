@@ -95,6 +95,14 @@ function worldRewriteContext(res: RewriteResources, dataVersion: number | undefi
   return { ctx: rewriteContext(loadGrammarTree(grammar), grammar, mappings ?? loadRewriteMappings(res), blocksJsonFor(grammar, res.blocksJson, overrides)), version: grammar.version, textFormat: grammar.textFormat };
 }
 
+/** Read original command blocks with the same defaults used by the converter. */
+export function readWorldCommandBlocks(world: JavaWorld, resources: RewriteResources, dimension: string): CommandBlockInfo[] {
+  const defaults = worldRewriteContext(resources, world.dataVersion())?.ctx.blockDefaults;
+  const blocks: CommandBlockInfo[] = [];
+  for (const chunk of world.chunks(dimension)) blocks.push(...commandBlocksInChunk(chunk, dimension, defaults));
+  return blocks;
+}
+
 export interface CommandBlockRewrite {
   dimension: string;
   pos: [number, number, number];
