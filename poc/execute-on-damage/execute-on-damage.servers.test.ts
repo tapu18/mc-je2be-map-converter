@@ -73,11 +73,16 @@ it("measures Java attacker expiry, attribution, and interaction relations", asyn
     expect(await java.exec("gamerule minecraft:spawn_mobs false")).toContain("false");
     await java.exec("time set midnight");
     expect(await java.exec('summon iron_golem 18 90 12 {Tags:["hunter"]}')).toContain("Summoned");
-    expect(await java.exec('summon zombie 29 90 12 {NoAI:1b,Tags:["prey"]}')).toContain("Summoned");
+    expect(await java.exec('summon zombie 25 90 12 {NoAI:1b,Tags:["prey"]}')).toContain("Summoned");
+    expect(await java.exec("attribute @e[tag=hunter,limit=1] minecraft:movement_speed base set 0")).toContain("set");
     const target = "execute as @e[tag=hunter,limit=1] on target if entity @s[tag=prey]";
     expect(await java.exec(target)).toBe("");
-    await step(20);
-    expect(await java.exec(target)).toContain("Test passed");
+    let targetResult = "";
+    for (let attempt = 0; attempt < 20 && !targetResult.includes("Test passed"); attempt++) {
+      await step(5);
+      targetResult = await java.exec(target);
+    }
+    expect(targetResult).toContain("Test passed");
     expect(await java.exec("data get entity @e[tag=prey,limit=1] Health")).toMatch(/: 20\.0f$/);
   } finally {
     await java.stop();
