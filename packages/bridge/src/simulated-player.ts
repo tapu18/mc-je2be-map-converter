@@ -85,6 +85,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
     else if (request.op === "useOnBlock") result = player.useItemOnBlock(new ItemStack(request.item), request.block, request.face, request.faceLocation);
     else if (request.op === "chat") result = player.chat(request.message) ?? null;
     else if (request.op === "command") result = player.runCommand(request.command).successCount;
+    else if (request.op === "disconnect") player.disconnect();
     else if (request.op === "permission") result = (player.commandPermissionLevel = request.level);
     else throw Error("unknown op " + request.op);
     console.log("JE2BE_SIM_RES " + JSON.stringify({key: request.key, ok: true, result}));
@@ -95,7 +96,8 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
 `;
 
 export type SimulatedInput =
-  | { op: "use" | "stop"; name: string }
+  /** `disconnect` leaves the game. */
+  | { op: "use" | "stop" | "disconnect"; name: string }
   | { op: "select"; name: string; slot: number }
   | { op: "interact" | "attack"; name: string; tag: string }
   /**
