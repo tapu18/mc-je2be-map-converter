@@ -204,7 +204,8 @@ it.each([
     expect(issuesAt(1, 8)).toMatchObject([{ kind: "book_click", container: "minecraft:lectern", item: "minecraft:written_book" }]);
     expect(bedrock.get("2,8")!.item).not.toHaveProperty("tag");
     expect(issuesAt(2, 8)).toMatchObject([{ kind: "custom_data", container: "minecraft:decorated_pot" }]);
-    // 警告の対象外（#952）。書見台の開いていたページは先頭に戻り、容器の鍵と飾り壺のルートテーブルは残らない。
+    // 書見台の開いていたページは先頭に戻り、飾り壺のルートテーブルは残らない。どちらも警告の対象外（#952）。
+    // 容器の鍵もブロックには残らない。1.21.2 以降はランタイムが再現し（#1031）、以前の Lock は警告する（#1089）。
     expect(saved.get("3,8")).toMatchObject({ Page: 1 });
     expect(bedrock.get("3,8")).toMatchObject({ hasBook: 1, page: 0, totalPages: 2 });
     expect(saved.get("4,8")).toHaveProperty(old ? "Lock" : "lock");
@@ -212,8 +213,10 @@ it.each([
     expect(saved.get("5,8")).toHaveProperty("LootTable");
     expect(bedrock.get("5,8")).not.toHaveProperty("LootTable");
 
+    const locks = report.commands?.containerLocks ?? [];
+    expect(locks).toEqual(old ? [{ dimension: "minecraft:overworld", pos: [4, -60, 8], container: expect.any(String), reason: expect.stringContaining("1.21.1 以前の Lock") }] : []);
     const warnings = collectWarnings(report).filter(warning => warning.area === "item");
-    expect(warnings).toHaveLength(report.placedItems!.issues.length + report.entities.frameItems!.issues.length);
+    expect(warnings).toHaveLength(report.placedItems!.issues.length + report.entities.frameItems!.issues.length + locks.length);
     expect(warnings.map(warning => warning.code)).not.toContain("UNCLASSIFIED");
     expect(warnings).toContainEqual(expect.objectContaining({ code: "ITEM_BOOK_CLICK_LOST", severity: "action", where: "minecraft:overworld (1, -60, 8) の minecraft:lectern" }));
   } finally {

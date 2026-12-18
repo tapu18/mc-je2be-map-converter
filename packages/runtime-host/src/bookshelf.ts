@@ -1,5 +1,6 @@
 import { system, world, type Block, type ItemStack, type Vector3 } from "@minecraft/server";
 import { nbt, type NbtCompound, type Position } from "@je2be/core/host";
+import { contains, writesBlocks, writtenBounds } from "./block-writes.ts";
 import { attempt } from "./host-result.ts";
 
 export const bookshelfType = "minecraft:chiseled_bookshelf";
@@ -168,59 +169,15 @@ export function invalidateBookshelfAt(dimension: string, location: Vector3) {
   invalidate(keyAt(dimension, location));
 }
 
-type Bounds = {from: Position; to: Position};
-function position(tokens: string[], origin: Position | undefined): Position | undefined {
-  if (tokens.length < 3) return;
-  const result = tokens.slice(0, 3).map((token, axis) => {
-    return Math.floor(token.startsWith("~") ? (origin?.[axis] ?? NaN) + Number(token.slice(1)) : Number(token));
-  });
-  if (result.every(Number.isFinite)) return result as Position;
-}
-
-function affected(origin: Position | undefined, command: string): Bounds[] | undefined {
-  // Generated template placement from #1047 can have its own positioned origin.
-  const positioned = /^execute positioned (\S+ \S+ \S+) run (structure load .+)$/.exec(command);
-  if (positioned) {
-    const at = position(positioned[1]!.split(" "), origin);
-    return at && affected(at, positioned[2]!);
-  }
-  const tokens: string[] = command.match(/"[^"]*"|\S+/g) ?? [];
-  const [op, mode, id] = tokens;
-  if (op === "structure" && mode === "load" && id) {
-    const from = position(tokens.slice(3), origin);
-    const structure = world.structureManager.get(id.replace(/^"|"$/g, ""));
-    if (!from || !structure) return;
-    const {x, y, z} = structure.size;
-    const size = tokens[6] === "90_degrees" || tokens[6] === "270_degrees" ? [z, y, x] : [x, y, z];
-    return [{from, to: from.map((n, i) => n + size[i]! - 1) as Position}];
-  }
-  const from = position(tokens.slice(1), origin);
-  if (!from) return;
-  if (op === "setblock") return [{from, to: from}];
-  const to = position(tokens.slice(4), origin);
-  if (!to) return;
-  if (op === "fill") return [{from, to}];
-  if (op === "clone") {
-    const destination = position(tokens.slice(7), origin);
-    if (!destination) return;
-    const bounds = [{from: destination, to: destination.map((n, i) => n + Math.abs(from[i]! - to[i]!)) as Position}];
-    if (tokens.includes("move", 10)) bounds.push({from, to});
-    return bounds;
-  }
-}
-
 /** Invalidate writes through the converted runtime, even if the new shelf has the same occupancy. */
 export function invalidateBookshelvesForCommand(dimension: string, origin: Position | undefined, command: string) {
   if (!shelves.size && !pending.size) return;
-  const terminal = command.startsWith("execute ") ? command.split(" run ", 2)[1] : command;
-  if (!terminal || !/^(?:setblock |fill |clone |structure load )/.test(terminal)) return;
-  let bounds: Bounds[] | undefined;
-  try { bounds = affected(origin, command); } catch { /* An unavailable structure asset leaves the extent unknown. */ }
+  if (!writesBlocks(command)) return;
+  const bounds = writtenBounds(origin, command);
   const prefix = dimensionId(dimension) + "/";
   for (const key of new Set([...shelves.keys(), ...pending.keys()])) {
     if (!key.startsWith(prefix)) continue;
     const coords = key.slice(prefix.length).split("/").map(Number);
-    if (!bounds || bounds.some(({from, to}) => coords.every((n, i) =>
-      n >= Math.min(from[i]!, to[i]!) && n <= Math.max(from[i]!, to[i]!)))) invalidate(key);
+    if (!bounds || bounds.some(box => contains(box, coords))) invalidate(key);
   }
 }

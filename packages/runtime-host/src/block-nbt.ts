@@ -5,6 +5,7 @@ import {
 } from "@je2be/core/host";
 import { buildStack } from "./item-command.ts";
 import { stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
+import { containerLock, isComparableLock, setContainerLock } from "./container-locks.ts";
 import { bedrockDimension } from "./native.ts";
 import { bookshelfItems, bookshelfType, invalidateBookshelfAt, writtenBookContent } from "./bookshelf.ts";
 
@@ -77,6 +78,8 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
         items.push(item);
       }
       if (items.length || !omitsEmptyItems(block)) root.value.set("Items", nbt.list("compound", items));
+      const lock = containerLock(block);
+      if (lock) root.value.set("lock", lock);
     }
     return root;
   }
@@ -136,6 +139,8 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     for (const tag of listed?.type === "list" ? listed.value : []) before.set(numeric(child(tag, "Slot"))!, copyNbt(tag));
     const result = change(root);
     if (!result.success) return result;
+    // Checked before the container changes: a lock the pack cannot compare throws here.
+    const saveLock = setContainerLock(block, child(root, "lock"), format === "json", itemIds);
 
     const after = child(root, "Items");
     const next = new Map<number, NbtCompound>();
@@ -162,6 +167,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
       for (const {slot, old} of done.reverse()) slots.set(slot, old);
       throw error;
     }
+    saveLock();
     return result;
   }
 
@@ -171,7 +177,14 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     if (placement.mode === "keep" && !block.isAir) return fail("could not set the block");
     const written = child(placement.nbt, "Items");
     const items = nbt.list("compound", written?.type === "list" ? written.value : []);
-    const fill = (root: NbtCompound): ExecutionResult => { root.value.set("Items", items); return saved; };
+    const lock = child(placement.nbt, "lock");
+    // The converter reports a lock that cannot be compared and the container stays open.
+    const locked = lock && isComparableLock(lock, format === "json", itemIds) ? lock : undefined;
+    const fill = (root: NbtCompound): ExecutionResult => {
+      root.value.set("Items", items);
+      if (locked) root.value.set("lock", locked); else root.value.delete("lock");
+      return saved;
+    };
     if (placement.mode === "replace" && block.matches(placement.id, placement.states)) {
       // Java reloads the block entity of an equal state and succeeds when that changed its data.
       const before = virtual(block), filled = edit(dimension, position, fill, format);

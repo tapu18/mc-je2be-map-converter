@@ -88,6 +88,25 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     ] as const) expect(rejection(line), line).toBe("unsupported block NBT: " + reason);
   });
 
+  it("accepts locks whose condition it can compare and names the others", () => {
+    for (const line of [
+      'data modify block 0 0 0 lock set value {items:"minecraft:barrier"}', "data modify block 0 0 0 lock set from storage a:b lock", "data modify block 0 0 0 lock.items set value stone",
+      'data merge block 0 0 0 {lock:{components:{custom_name:"x"}}}', 'data merge block 0 0 0 {lock:""}', "data remove block 0 0 0 lock", "data get block 0 0 0 lock",
+    ]) {
+      expect(rejection(line), line).toBeUndefined();
+      expect(evaluatesInRuntime(parse(line)), line).toBe(true);
+    }
+    for (const line of [
+      "execute unless data block 0 0 0 lock run say x", 'execute if data block 0 0 0 {lock:{items:"minecraft:barrier"}} run say x', "execute if block 0 0 0 barrel{lock:{count:2}} run say x",
+    ]) expect(rejection(line), line).toBeUndefined();
+    for (const [line, reason] of [
+      ['data modify block 0 0 0 lock set value {items:"#minecraft:planks"}', "unsupported resource ID or tag"],
+      ["data modify block 0 0 0 lock merge value {components:{unbreakable:{}}}", "unsupported component minecraft:unbreakable"],
+      ["data merge block 0 0 0 {lock:{items:not_an_item}}", "inexact item mapping minecraft:not_an_item"],
+      ["data modify block 0 0 0 {}.lock.components set value {lore:[]}", "unsupported component minecraft:lore"],
+    ] as const) expect(rejection(line), line).toBe("unsupported block NBT: lock condition: " + reason);
+  });
+
   it("prepares containers placed with items and reports what it leaves out", () => {
     const prepare = (line: string) => {
       const ir = parse(line);
@@ -96,6 +115,8 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     expect(prepare("setblock 0 0 0 chest{Items:[{Slot:0b,id:\"minecraft:apple\",count:1}],Lock:{}} keep")).toMatchObject({
       runtime: true, result: {kind: "container", placement: {id: "minecraft:chest", mode: "keep"}, warnings: ["容器 NBT の Lock を省略した"]},
     });
+    expect(prepare("setblock 0 0 0 chest{lock:{items:stone}}")).toMatchObject({runtime: true, result: {kind: "container", warnings: []}});
+    expect(prepare("setblock 0 0 0 chest{lock:{components:{unbreakable:{}}}}")).toMatchObject({runtime: true, result: {warnings: ["容器 NBT の lock を省略した"]}});
     expect(prepare("setblock 0 0 0 chest{LootTable:\"a:b\"}")).toMatchObject({runtime: false, result: {reason: expect.stringContaining("LootTable")}});
     expect(prepare("setblock 0 0 0 chest{Items:[{id:\"minecraft:not_an_item\"}]}")).toMatchObject({runtime: false, result: {reason: expect.stringContaining("not_an_item")}});
     // Plain containers, other blocks and strict placement stay with the native rewrite.

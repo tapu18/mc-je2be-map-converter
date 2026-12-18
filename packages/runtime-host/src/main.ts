@@ -21,6 +21,7 @@ import { trackEntityNbt } from "./entity-nbt.ts";
 import { tickEntityAges, trackEntityState } from "./entity-state.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
+import { ContainerLockRegistry, registerContainerLocks, setContainerLockRegistry, storedContainerLocks, sweepContainerLocks } from "./container-locks.ts";
 import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
@@ -46,6 +47,7 @@ registerInteractions();
 trackBookshelves();
 registerAdvancementTriggers(() => session, startup);
 registerSignClicks(() => session, startup);
+registerContainerLocks(new Map(data.itemIds));
 world.afterEvents.worldLoad.subscribe(() => {
   smoke?.phase("startup");
   restoreBookshelves();
@@ -53,6 +55,7 @@ world.afterEvents.worldLoad.subscribe(() => {
   const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
   // Set before the first wait, so that a click on a converted sign during startup is cancelled and queued (#857).
   setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
+  setContainerLockRegistry(new ContainerLockRegistry(data.containerLocks ?? [], storedContainerLocks(), properties.set));
   initialize(data.objectives, data.entities, storage, data.savedForceload).then(state => {
     // Like Java, a tag naming an unloaded function is skipped; the rest of the world still starts (#630).
     const loadStart = Date.now();
@@ -87,6 +90,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       // Java runs command blocks after the tick tag, so what waited for the start follows the first one (#857).
       startup.open();
       tickEntityAges(runtime);
+      sweepContainerLocks();
       commitState(properties, state);
     }, system, message => {
       startup.fail();

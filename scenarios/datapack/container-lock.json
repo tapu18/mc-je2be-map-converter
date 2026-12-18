@@ -1,0 +1,824 @@
+{
+  "description": "容器の lock を data・execute if data・setblock・fill・clone で付け外しし、保存後の値と成否を比べる（#1031）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 3 90 1 barrel{lock:{items:\"minecraft:barrier\"}}",
+    "setblock 1 90 1 chest",
+    "setblock 7 90 1 barrel",
+    "setblock 1 90 4 trapped_chest",
+    "setblock 3 90 4 waxed_copper_chest",
+    "setblock 5 90 4 hopper[enabled=false]",
+    "setblock 7 90 4 dispenser",
+    "setblock 9 90 4 dropper",
+    "setblock 11 90 4 furnace",
+    "setblock 13 90 4 blast_furnace",
+    "setblock 15 90 4 smoker",
+    "setblock 17 90 4 brewing_stand",
+    "setblock 19 90 4 white_shulker_box"
+  ],
+  "datapack": {
+    "functions": {
+      "t:empty": [
+        "scoreboard players set #never t 0"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "scoreboard players set #s01r t -9"
+    },
+    {
+      "run": "execute store success score #s01 t store result score #s01r t run execute if data block 3 90 1 lock"
+    },
+    {
+      "run": "data modify storage t:o s01 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s02r t -9"
+    },
+    {
+      "run": "execute store success score #s02 t store result score #s02r t run execute unless data block 3 90 1 lock"
+    },
+    {
+      "run": "data modify storage t:o s02 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s03r t -9"
+    },
+    {
+      "run": "execute store success score #s03 t store result score #s03r t run execute unless data block 1 90 1 lock"
+    },
+    {
+      "run": "data modify storage t:o s03 set from block 1 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s04r t -9"
+    },
+    {
+      "run": "execute store success score #s04 t store result score #s04r t run data remove block 1 90 1 lock"
+    },
+    {
+      "run": "data modify storage t:o s04 set from block 1 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s05r t -9"
+    },
+    {
+      "run": "execute store success score #s05 t store result score #s05r t run data get block 3 90 1 lock"
+    },
+    {
+      "run": "data modify storage t:o s05 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s06r t -9"
+    },
+    {
+      "run": "execute store success score #s06 t store result score #s06r t run data get block 3 90 1 lock.items"
+    },
+    {
+      "run": "data modify storage t:o s06 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s07r t -9"
+    },
+    {
+      "run": "execute store success score #s07 t store result score #s07r t run data modify block 3 90 1 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s07 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s08r t -9"
+    },
+    {
+      "run": "execute store success score #s08 t store result score #s08r t run data remove block 3 90 1 lock"
+    },
+    {
+      "run": "data modify storage t:o s08 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s09r t -9"
+    },
+    {
+      "run": "execute store success score #s09 t store result score #s09r t run data remove block 3 90 1 lock"
+    },
+    {
+      "run": "data modify storage t:o s09 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s10r t -9"
+    },
+    {
+      "run": "execute store success score #s10 t store result score #s10r t run execute unless data block 3 90 1 lock"
+    },
+    {
+      "run": "data modify storage t:o s10 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s11r t -9"
+    },
+    {
+      "run": "execute store success score #s11 t store result score #s11r t run data modify block 3 90 1 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s11 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s12r t -9"
+    },
+    {
+      "run": "execute store success score #s12 t store result score #s12r t run data modify block 3 90 1 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s12 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s13r t -9"
+    },
+    {
+      "run": "execute store success score #s13 t store result score #s13r t run execute if data block 3 90 1 lock{items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s13 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s14r t -9"
+    },
+    {
+      "run": "execute store success score #s14 t store result score #s14r t run execute if data block 3 90 1 lock{items:\"barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s14 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s15r t -9"
+    },
+    {
+      "run": "execute store success score #s15 t store result score #s15r t run execute if data block 3 90 1 {lock:{items:\"minecraft:barrier\"}}"
+    },
+    {
+      "run": "data modify storage t:o s15 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s16r t -9"
+    },
+    {
+      "run": "execute store success score #s16 t store result score #s16r t run execute if block 3 90 1 barrel{lock:{items:\"minecraft:barrier\"}}"
+    },
+    {
+      "run": "data modify storage t:o s16 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s17r t -9"
+    },
+    {
+      "run": "execute store success score #s17 t store result score #s17r t run data modify block 3 90 1 lock set value {items:stone}"
+    },
+    {
+      "run": "data modify storage t:o s17 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s18r t -9"
+    },
+    {
+      "run": "execute store success score #s18 t store result score #s18r t run data modify block 3 90 1 lock set value {items:stone}"
+    },
+    {
+      "run": "data modify storage t:o s18 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s19r t -9"
+    },
+    {
+      "run": "execute store success score #s19 t store result score #s19r t run data modify block 3 90 1 lock set value {items:[stone]}"
+    },
+    {
+      "run": "data modify storage t:o s19 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s20r t -9"
+    },
+    {
+      "run": "execute store success score #s20 t store result score #s20r t run data modify block 3 90 1 lock set value {items:[stone]}"
+    },
+    {
+      "run": "data modify storage t:o s20 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s21r t -9"
+    },
+    {
+      "run": "execute store success score #s21 t store result score #s21r t run data modify block 3 90 1 lock set value {items:[stone,dirt]}"
+    },
+    {
+      "run": "data modify storage t:o s21 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s22r t -9"
+    },
+    {
+      "run": "execute store success score #s22 t store result score #s22r t run data modify block 3 90 1 lock set value {items:[stone,dirt]}"
+    },
+    {
+      "run": "data modify storage t:o s22 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s23r t -9"
+    },
+    {
+      "run": "execute store success score #s23 t store result score #s23r t run data modify block 3 90 1 lock set value {count:2}"
+    },
+    {
+      "run": "data modify storage t:o s23 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s24r t -9"
+    },
+    {
+      "run": "execute store success score #s24 t store result score #s24r t run data modify block 3 90 1 lock set value {count:2}"
+    },
+    {
+      "run": "data modify storage t:o s24 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s25r t -9"
+    },
+    {
+      "run": "execute store success score #s25 t store result score #s25r t run data modify block 3 90 1 lock set value {count:{min:2}}"
+    },
+    {
+      "run": "data modify storage t:o s25 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s26r t -9"
+    },
+    {
+      "run": "execute store success score #s26 t store result score #s26r t run data modify block 3 90 1 lock set value {count:{min:2}}"
+    },
+    {
+      "run": "data modify storage t:o s26 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s27r t -9"
+    },
+    {
+      "run": "execute store success score #s27 t store result score #s27r t run data modify block 3 90 1 lock set value {count:{min:2,max:2}}"
+    },
+    {
+      "run": "data modify storage t:o s27 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s28r t -9"
+    },
+    {
+      "run": "execute store success score #s28 t store result score #s28r t run data modify block 3 90 1 lock set value {count:{min:2,max:2}}"
+    },
+    {
+      "run": "data modify storage t:o s28 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s29r t -9"
+    },
+    {
+      "run": "execute store success score #s29 t store result score #s29r t run data modify block 3 90 1 lock set value {count:{}}"
+    },
+    {
+      "run": "data modify storage t:o s29 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s30r t -9"
+    },
+    {
+      "run": "execute store success score #s30 t store result score #s30r t run data modify block 3 90 1 lock set value {count:{}}"
+    },
+    {
+      "run": "data modify storage t:o s30 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s31r t -9"
+    },
+    {
+      "run": "execute store success score #s31 t store result score #s31r t run data modify block 3 90 1 lock set value {}"
+    },
+    {
+      "run": "data modify storage t:o s31 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s32r t -9"
+    },
+    {
+      "run": "execute store success score #s32 t store result score #s32r t run data modify block 3 90 1 lock set value {}"
+    },
+    {
+      "run": "data modify storage t:o s32 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s33r t -9"
+    },
+    {
+      "run": "execute store success score #s33 t store result score #s33r t run data modify block 3 90 1 lock set value \"\""
+    },
+    {
+      "run": "data modify storage t:o s33 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s34r t -9"
+    },
+    {
+      "run": "execute store success score #s34 t store result score #s34r t run data modify block 3 90 1 lock set value \"\""
+    },
+    {
+      "run": "data modify storage t:o s34 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s35r t -9"
+    },
+    {
+      "run": "execute store success score #s35 t store result score #s35r t run data modify block 3 90 1 lock set value {items:stone,unknown:1}"
+    },
+    {
+      "run": "data modify storage t:o s35 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s36r t -9"
+    },
+    {
+      "run": "execute store success score #s36 t store result score #s36r t run data modify block 3 90 1 lock set value {items:stone,unknown:1}"
+    },
+    {
+      "run": "data modify storage t:o s36 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s37r t -9"
+    },
+    {
+      "run": "execute store success score #s37 t store result score #s37r t run data modify block 3 90 1 lock set value {components:{custom_name:\"x\"}}"
+    },
+    {
+      "run": "data modify storage t:o s37 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s38r t -9"
+    },
+    {
+      "run": "execute store success score #s38 t store result score #s38r t run data modify block 3 90 1 lock set value {components:{custom_name:\"x\"}}"
+    },
+    {
+      "run": "data modify storage t:o s38 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s39r t -9"
+    },
+    {
+      "run": "execute store success score #s39 t store result score #s39r t run data modify block 3 90 1 lock set value {components:{custom_name:{text:\"x\"}}}"
+    },
+    {
+      "run": "data modify storage t:o s39 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s40r t -9"
+    },
+    {
+      "run": "execute store success score #s40 t store result score #s40r t run data modify block 3 90 1 lock set value {components:{custom_name:{text:\"x\"}}}"
+    },
+    {
+      "run": "data modify storage t:o s40 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s41r t -9"
+    },
+    {
+      "run": "execute store success score #s41 t store result score #s41r t run data modify block 3 90 1 lock set value {components:{custom_data:{a:1}}}"
+    },
+    {
+      "run": "data modify storage t:o s41 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s42r t -9"
+    },
+    {
+      "run": "execute store success score #s42 t store result score #s42r t run data modify block 3 90 1 lock set value {components:{custom_data:{a:1}}}"
+    },
+    {
+      "run": "data modify storage t:o s42 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s43r t -9"
+    },
+    {
+      "run": "execute store success score #s43 t store result score #s43r t run data modify block 3 90 1 lock set value {components:{}}"
+    },
+    {
+      "run": "data modify storage t:o s43 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s44r t -9"
+    },
+    {
+      "run": "execute store success score #s44 t store result score #s44r t run data modify block 3 90 1 lock set value {components:{}}"
+    },
+    {
+      "run": "data modify storage t:o s44 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s45r t -9"
+    },
+    {
+      "run": "execute store success score #s45 t store result score #s45r t run data modify block 3 90 1 lock set value {predicates:{custom_data:{a:1,b:\"c\"}}}"
+    },
+    {
+      "run": "data modify storage t:o s45 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s46r t -9"
+    },
+    {
+      "run": "execute store success score #s46 t store result score #s46r t run data modify block 3 90 1 lock set value {predicates:{custom_data:{a:1,b:\"c\"}}}"
+    },
+    {
+      "run": "data modify storage t:o s46 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s47r t -9"
+    },
+    {
+      "run": "execute store success score #s47 t store result score #s47r t run data modify block 3 90 1 lock set value {predicates:{damage:{damage:{min:1}}}}"
+    },
+    {
+      "run": "data modify storage t:o s47 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s48r t -9"
+    },
+    {
+      "run": "execute store success score #s48 t store result score #s48r t run data modify block 3 90 1 lock set value {predicates:{damage:{damage:{min:1}}}}"
+    },
+    {
+      "run": "data modify storage t:o s48 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s49r t -9"
+    },
+    {
+      "run": "execute store success score #s49 t store result score #s49r t run data modify block 3 90 1 lock set value {components:{custom_model_data:{floats:[1.0f]}}}"
+    },
+    {
+      "run": "data modify storage t:o s49 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s50r t -9"
+    },
+    {
+      "run": "execute store success score #s50 t store result score #s50r t run data modify block 3 90 1 lock set value {components:{custom_model_data:{floats:[1.0f]}}}"
+    },
+    {
+      "run": "data modify storage t:o s50 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s51r t -9"
+    },
+    {
+      "run": "execute store success score #s51 t store result score #s51r t run data merge block 3 90 1 {lock:{items:stone}}"
+    },
+    {
+      "run": "data modify storage t:o s51 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s52r t -9"
+    },
+    {
+      "run": "execute store success score #s52 t store result score #s52r t run data merge block 3 90 1 {lock:{items:stone}}"
+    },
+    {
+      "run": "data modify storage t:o s52 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s53r t -9"
+    },
+    {
+      "run": "execute store success score #s53 t store result score #s53r t run data merge block 3 90 1 {lock:{count:2}}"
+    },
+    {
+      "run": "data modify storage t:o s53 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s54r t -9"
+    },
+    {
+      "run": "execute store success score #s54 t store result score #s54r t run data merge block 3 90 1 {lock:{count:2}}"
+    },
+    {
+      "run": "data modify storage t:o s54 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s55r t -9"
+    },
+    {
+      "run": "execute store success score #s55 t store result score #s55r t run data remove block 3 90 1 lock.count"
+    },
+    {
+      "run": "data modify storage t:o s55 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s56r t -9"
+    },
+    {
+      "run": "execute store success score #s56 t store result score #s56r t run data modify block 3 90 1 lock.items set value \"minecraft:dirt\""
+    },
+    {
+      "run": "data modify storage t:o s56 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s57r t -9"
+    },
+    {
+      "run": "execute store success score #s57 t store result score #s57r t run data remove block 3 90 1 lock.items"
+    },
+    {
+      "run": "data modify storage t:o s57 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s58r t -9"
+    },
+    {
+      "run": "execute store success score #s58 t store result score #s58r t run data merge block 3 90 1 {lock:\"\"}"
+    },
+    {
+      "run": "data modify storage t:o s58 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s59r t -9"
+    },
+    {
+      "run": "execute store success score #s59 t store result score #s59r t run data modify storage t:lock v set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s59 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s60r t -9"
+    },
+    {
+      "run": "execute store success score #s60 t store result score #s60r t run data modify block 3 90 1 lock set from storage t:lock v"
+    },
+    {
+      "run": "data modify storage t:o s60 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s61r t -9"
+    },
+    {
+      "run": "execute store success score #s61 t store result score #s61r t run data modify block 1 90 1 lock set from block 3 90 1 lock"
+    },
+    {
+      "run": "data modify storage t:o s61 set from block 1 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s62r t -9"
+    },
+    {
+      "run": "execute store success score #s62 t store result score #s62r t run data modify block 3 90 1 Items append value {Slot:3b,id:\"minecraft:apple\",count:2}"
+    },
+    {
+      "run": "data modify storage t:o s62 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s63r t -9"
+    },
+    {
+      "run": "execute store success score #s63 t store result score #s63r t run item replace block 3 90 1 container.1 with stone"
+    },
+    {
+      "run": "data modify storage t:o s63 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s64r t -9"
+    },
+    {
+      "run": "execute store success score #s64 t store result score #s64r t run setblock 3 90 1 barrel"
+    },
+    {
+      "run": "data modify storage t:o s64 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s65r t -9"
+    },
+    {
+      "run": "execute store success score #s65 t store result score #s65r t run setblock 3 90 1 barrel[facing=up]"
+    },
+    {
+      "run": "data modify storage t:o s65 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s66r t -9"
+    },
+    {
+      "run": "execute store success score #s66 t store result score #s66r t run fill 3 90 1 3 90 1 barrel[facing=south]"
+    },
+    {
+      "run": "data modify storage t:o s66 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s67r t -9"
+    },
+    {
+      "run": "execute store success score #s67 t store result score #s67r t run clone 3 90 1 3 90 1 5 90 1"
+    },
+    {
+      "run": "data modify storage t:o s67 set from block 5 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s68r t -9"
+    },
+    {
+      "run": "execute store success score #s68 t store result score #s68r t run clone 7 90 1 7 90 1 5 90 1"
+    },
+    {
+      "run": "data modify storage t:o s68 set from block 5 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s69r t -9"
+    },
+    {
+      "run": "execute store success score #s69 t store result score #s69r t run setblock 3 90 1 barrel destroy"
+    },
+    {
+      "run": "data modify storage t:o s69 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s70r t -9"
+    },
+    {
+      "run": "execute store success score #s70 t store result score #s70r t run data modify block 3 90 1 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s70 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s71r t -9"
+    },
+    {
+      "run": "execute store success score #s71 t store result score #s71r t run setblock 3 90 1 barrel[facing=up]{Items:[]}"
+    },
+    {
+      "run": "data modify storage t:o s71 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s72r t -9"
+    },
+    {
+      "run": "execute store success score #s72 t store result score #s72r t run setblock 3 90 1 barrel[facing=up]{lock:{items:\"minecraft:barrier\"}}"
+    },
+    {
+      "run": "data modify storage t:o s72 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s73r t -9"
+    },
+    {
+      "run": "execute store success score #s73 t store result score #s73r t run setblock 3 90 1 barrel[facing=up]{lock:{items:\"minecraft:barrier\"}}"
+    },
+    {
+      "run": "data modify storage t:o s73 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s74r t -9"
+    },
+    {
+      "run": "execute store success score #s74 t store result score #s74r t run setblock 3 90 1 chest"
+    },
+    {
+      "run": "data modify storage t:o s74 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s75r t -9"
+    },
+    {
+      "run": "execute store success score #s75 t store result score #s75r t run setblock 3 90 1 chest{lock:{items:stone}} destroy"
+    },
+    {
+      "run": "data modify storage t:o s75 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s76r t -9"
+    },
+    {
+      "run": "execute store success score #s76 t store result score #s76r t run setblock 3 90 1 air"
+    },
+    {
+      "run": "data modify storage t:o s76 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s77r t -9"
+    },
+    {
+      "run": "execute store success score #s77 t store result score #s77r t run setblock 3 90 1 chest"
+    },
+    {
+      "run": "data modify storage t:o s77 set from block 3 90 1 lock"
+    },
+    {
+      "run": "scoreboard players set #s78r t -9"
+    },
+    {
+      "run": "execute store success score #s78 t store result score #s78r t run data modify block 1 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s78 set from block 1 90 4 lock"
+    },
+    {
+      "run": "scoreboard players set #s79r t -9"
+    },
+    {
+      "run": "execute store success score #s79 t store result score #s79r t run data modify block 3 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s79 set from block 3 90 4 lock"
+    },
+    {
+      "run": "scoreboard players set #s80r t -9"
+    },
+    {
+      "run": "execute store success score #s80 t store result score #s80r t run data modify block 5 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s80 set from block 5 90 4 lock"
+    },
+    {
+      "run": "scoreboard players set #s81r t -9"
+    },
+    {
+      "run": "execute store success score #s81 t store result score #s81r t run data modify block 7 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s81 set from block 7 90 4 lock"
+    },
+    {
+      "run": "scoreboard players set #s82r t -9"
+    },
+    {
+      "run": "execute store success score #s82 t store result score #s82r t run data modify block 9 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s82 set from block 9 90 4 lock"
+    },
+    {
+      "run": "scoreboard players set #s83r t -9"
+    },
+    {
+      "run": "execute store success score #s83 t store result score #s83r t run data modify block 11 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s83 set from block 11 90 4 lock"
+    },
+    {
+      "run": "scoreboard players set #s84r t -9"
+    },
+    {
+      "run": "execute store success score #s84 t store result score #s84r t run data modify block 13 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s84 set from block 13 90 4 lock"
+    },
+    {
+      "run": "scoreboard players set #s85r t -9"
+    },
+    {
+      "run": "execute store success score #s85 t store result score #s85r t run data modify block 15 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s85 set from block 15 90 4 lock"
+    },
+    {
+      "run": "scoreboard players set #s86r t -9"
+    },
+    {
+      "run": "execute store success score #s86 t store result score #s86r t run data modify block 17 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s86 set from block 17 90 4 lock"
+    },
+    {
+      "run": "scoreboard players set #s87r t -9"
+    },
+    {
+      "run": "execute store success score #s87 t store result score #s87r t run data modify block 19 90 4 lock set value {items:\"minecraft:barrier\"}"
+    },
+    {
+      "run": "data modify storage t:o s87 set from block 19 90 4 lock"
+    }
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t",
+    "storage.t:o"
+  ]
+}

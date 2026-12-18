@@ -1,4 +1,4 @@
-// Which block NBT the runtime evaluates: the `Items` of containers the Script API can open (#889).
+// Which block NBT the runtime evaluates: the `Items` (#889) and `lock` (#1031) of containers the Script API can open.
 import type { NbtPathNode } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../../command/parser.ts";
@@ -8,12 +8,15 @@ import { entityTarget } from "../../runtime/context.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
 import { unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
 import { componentStackSpec } from "../item/components.ts";
+import { lockRejection } from "./lock.ts";
 
 /** Item components the host reads back from a Bedrock stack, including the stored Java item_name. */
 const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraft:custom_model_data", "minecraft:item_name"]);
 const writtenBook = "minecraft:written_book_content";
-/** Keys of a container root besides `Items`. `is_waxed` belongs to signs, which share the read path. */
+/** Single values of a container root. `is_waxed` belongs to signs, which share the read path. */
 const rootKeys = new Set(["x", "y", "z", "is_waxed"]);
+/** Keys of a container that commands can write. */
+const writableKeys = new Set(["Items", "lock"]);
 const stackKeys = new Set(["id", "count", "Slot", "components"]);
 const modifications = new Set(["set", "merge", "insert", "prepend", "append"]);
 const prefix = "unsupported block NBT: ";
@@ -58,7 +61,7 @@ function rootFilter(filter: NbtTag, access: Access = "read"): string | undefined
         const reason = stackFilter(entry, access);
         if (reason) return reason;
       }
-    } else if (!rootKeys.has(key)) return `block key ${key} is not exposed`;
+    } else if (key !== "lock" && !rootKeys.has(key)) return `block key ${key} is not exposed`;
   }
 }
 
@@ -75,6 +78,7 @@ export function blockPathRejection(path: readonly NbtPathNode[] | undefined, acc
   }
   const [first, entry, ...parts] = rest;
   if (first?.kind !== "key") return "the path must start with Items";
+  if (first.key === "lock") return;
   if (first.key !== "Items") return rootKeys.has(first.key) && !entry ? undefined : `block key ${first.key} is not exposed`;
   if (entry?.kind === "key") return `Items is a list and has no key ${entry.key}`;
   if (entry?.kind === "filter") {
@@ -156,13 +160,13 @@ export function blockNbtForm(ir: CommandIR): BlockNbtForm | undefined {
   if (operation?.name === "merge") {
     const value = argument?.value?.kind === "nbt" && argument.value.value.type === "compound" ? argument.value.value : undefined;
     if (!value) return unsupported("invalid merge value");
-    const key = [...value.value.keys()].find(name => name !== "Items");
+    const key = [...value.value.keys()].find(name => !writableKeys.has(name));
     if (key !== undefined) return unsupported(`block key ${key} cannot be written`);
     return {status: "runtime", kind: "write", target, operation: "merge"};
   }
   if (operation?.name !== "remove" && operation?.name !== "modify") return unsupported("unknown data operation");
   const first = path?.[0];
-  if (first?.kind === "key" && first.key !== "Items") return unsupported(`block key ${first.key} cannot be written`);
+  if (first?.kind === "key" && !writableKeys.has(first.key)) return unsupported(`block key ${first.key} cannot be written`);
   const reason = blockPathRejection(path, modification?.name === "set" ? "assign" : "write");
   return reason ? unsupported(reason) : {status: "runtime", kind: "write", target, operation: operation.name};
 }
@@ -236,6 +240,18 @@ function literalStack(tag: NbtTag, check: Check): string | undefined {
   return typeof spec === "string" ? spec : undefined;
 }
 
+/** The part of a path after a leading filter of the root. */
+const belowRoot = (path: readonly NbtPathNode[]) => path[0]?.kind === "filter" ? path.slice(1) : path;
+
+/** A lock written whole, merged or by its first key. The runtime checks other writes when it knows the result. */
+function literalLock(path: readonly NbtPathNode[] | undefined, value: NbtTag, {json, mappings}: Check): string | undefined {
+  if (!path) return value.type === "compound" ? lockRejection(value.value.get("lock"), json, mappings) : undefined;
+  const [root, field, ...rest] = belowRoot(path);
+  if (root?.kind !== "key" || root.key !== "lock" || rest.length) return;
+  if (!field) return lockRejection(value, json, mappings);
+  return field.kind === "key" ? lockRejection(nbt.compound({[field.key]: value}), json, mappings) : undefined;
+}
+
 const literalStacks = (tag: NbtTag | undefined, check: Check): string | undefined =>
   (tag?.type === "list" ? tag.value : []).map(entry => literalStack(entry, check)).find(reason => reason);
 
@@ -274,7 +290,10 @@ export function blockItemValueRejection(ir: CommandIR, mappings: MappingLookup):
     if (nodes[1]?.name === "block" && literal?.kind === "nbt") {
       const path = pathOf(nodes[3]), value = literal.value;
       const [, , key, component] = path ?? [];
-      if (!path) reasons.push(value.type === "compound" ? literalStacks(value.value.get("Items"), check) : undefined);
+      reasons.push(literalLock(path, value, check));
+      const first = path && belowRoot(path)[0];
+      if (first?.kind === "key" && first.key === "lock") { /* no stacks */ }
+      else if (!path) reasons.push(value.type === "compound" ? literalStacks(value.value.get("Items"), check) : undefined);
       else if (path.length === 1) reasons.push(nodes[4]?.name === "set" ? literalStacks(value, check) : literalStack(value, check));
       else if (path.length === 2) reasons.push(literalStack(value, check));
       else if (key?.kind === "key" && path.length === 3) reasons.push(literalStack(nbt.compound({[key.key]: value}), check));

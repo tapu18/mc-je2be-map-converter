@@ -1,6 +1,7 @@
 import { BlockPermutation, world, type Vector3 } from "@minecraft/server";
 import { attempt, fail, ok, type HostResult } from "./host-result.ts";
 import { invalidateBookshelfAt, invalidateBookshelvesForCommand } from "./bookshelf.ts";
+import { trackLockedBlocks } from "./container-locks.ts";
 
 // ワールドを直接読み書きする最小の操作（#634 で host.ts から分割）。
 
@@ -37,7 +38,9 @@ export function writeBlock(dimension: string, position: Vector3, state: BlockSta
 }
 /** A caller must explicitly identify commands whose effect can be observed synchronously. */
 export function nativeCommand(dimension: string, command: string, completion: "synchronous" | "deferred"): HostResult<{ status: "known"; successCount: number } | { status: "unknown" }> {
+  const settleLocks = trackLockedBlocks(dimension, undefined, command);
   const result = runNative(() => world.getDimension(dimension), command, completion);
+  settleLocks?.();
   if (result.ok && (result.value.status === "unknown" || result.value.successCount > 0)) {
     invalidateBookshelvesForCommand(dimension, undefined, command);
   }
