@@ -1,0 +1,74 @@
+{
+  "description": "手に持ったアイテムの custom_data から LOAD ストラクチャーブロックの name を決め、マクロ関数で配置する（#1048）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "fill 3 74 3 9 74 9 iron_block",
+    "setblock 6 70 6 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}"
+  ],
+  "datapack": {
+    "structures": {
+      "probe:a": "{DataVersion:5023,size:[3,1,2],palette:[{id:\"minecraft:gold_block\"},{id:\"minecraft:air\"},{id:\"minecraft:emerald_block\"},{id:\"minecraft:glass\"}],blocks:[{pos:[0,0,0],state:2},{pos:[1,0,0],state:1},{pos:[2,0,0],state:0},{pos:[0,0,1],state:3}],entities:[]}",
+      "probe:rooms/b": "{DataVersion:5023,size:[3,1,2],palette:[{id:\"minecraft:gold_block\"},{id:\"minecraft:air\"},{id:\"minecraft:diamond_block\"},{id:\"minecraft:obsidian\"}],blocks:[{pos:[0,0,0],state:2},{pos:[1,0,0],state:1},{pos:[2,0,0],state:0},{pos:[0,0,1],state:3}],entities:[]}",
+      "minecraft:c": "{DataVersion:5023,size:[3,1,2],palette:[{id:\"minecraft:gold_block\"},{id:\"minecraft:air\"},{id:\"minecraft:obsidian\"},{id:\"minecraft:glass\"}],blocks:[{pos:[0,0,0],state:2},{pos:[1,0,0],state:1},{pos:[2,0,0],state:0},{pos:[0,0,1],state:3}],entities:[]}",
+      "probe:power": "{DataVersion:5023,size:[1,1,1],palette:[{id:\"minecraft:redstone_block\"}],blocks:[{pos:[0,0,0],state:0}],entities:[]}"
+    },
+    "functions": {
+      "t:open": [
+        "$execute positioned $(pos) run data modify block ~ ~ ~ name set string entity @s SelectedItem.components.minecraft:custom_data.room",
+        "$execute positioned $(pos) run setblock ~ ~1 ~ redstone_block",
+        "$execute positioned $(pos) run setblock ~ ~1 ~ air"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "item replace entity Probe weapon.mainhand with carrot_on_a_stick[custom_data={room:\"minecraft:c\"}]"
+    },
+    {
+      "run": "execute as Probe run function t:open {pos:\"6 70 6\"}"
+    },
+    {
+      "run": "data modify storage t:o name set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #placed t if block 6 74 6 obsidian"
+    },
+    {
+      "run": "item replace entity Probe weapon.mainhand with air"
+    },
+    {
+      "run": "execute store success score #empty t as Probe run data modify block 6 70 6 name set string entity @s SelectedItem.components.minecraft:custom_data.room"
+    }
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ],
+    "blocks": [
+      {
+        "from": [
+          3,
+          74,
+          3
+        ],
+        "to": [
+          9,
+          74,
+          9
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.t",
+    "storage.t:o",
+    "blocks"
+  ]
+}

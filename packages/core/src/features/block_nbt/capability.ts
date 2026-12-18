@@ -1,5 +1,5 @@
 // Which block NBT the runtime evaluates: the `Items` (#889) and `lock` (#1031) of containers the Script API can open,
-// and `LootTable` when a command sets it (#1032).
+// `LootTable` when a command sets it (#1032), and the name of LOAD structure blocks (#1048).
 import type { NbtPathNode } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../../command/parser.ts";
@@ -9,15 +9,16 @@ import { entityTarget } from "../../runtime/context.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
 import { unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
 import { componentStackSpec } from "../item/components.ts";
+import { loadBlockKeys } from "./load-block.ts";
 import { lockRejection } from "./lock.ts";
 
 /** Item components the host reads back from a Bedrock stack, including the stored Java item_name. */
 const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraft:custom_model_data", "minecraft:item_name"]);
 const writtenBook = "minecraft:written_book_content";
-/** Single values of a container root. `is_waxed` belongs to signs, which share the read path. */
-const rootKeys = new Set(["x", "y", "z", "is_waxed"]);
-/** Keys of a container that commands can write. */
-const writableKeys = new Set(["Items", "lock"]);
+/** Single values of a block root. `is_waxed` belongs to signs and the rest to LOAD structure blocks. */
+const rootKeys = new Set<string>(["x", "y", "z", "is_waxed", ...loadBlockKeys]);
+/** Keys that commands can write: those of a container, and the name of a LOAD structure block. */
+const writableKeys = new Set(["Items", "lock", "name"]);
 const stackKeys = new Set(["id", "count", "Slot", "components"]);
 const modifications = new Set(["set", "merge", "insert", "prepend", "append"]);
 const prefix = "unsupported block NBT: ";

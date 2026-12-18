@@ -1,6 +1,7 @@
 // 作者が読む変換レポート（design.md 5.11、#351）。
 // 変換の JSON（ConvertReport）の reason・issues を安定した警告コードと日本語の文に対応づけ、Markdown にする。
 // 作者は Java 側だけを直せる前提で書く（#117）。英語の内部の理由は Markdown にそのまま出さない。
+import type { LoadBlockIssue } from "./load-blocks.ts";
 import type { ChainHazard, HazardKind, HazardSite } from "./chain-hazards.ts";
 import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "./command-chains.ts";
 import { SAVED_FORCELOAD_LIMITS } from "./saved-forceload.ts";
@@ -143,7 +144,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_EXECUTE_TARGET", pattern: /^unsupported execute on target \(stable Script API\)$/, message: "チェーンに安定版 Script API で再現できない execute on target がある", remedy: "JSON レポートで該当するコマンドブロックを確認する" },
     { code: "CHAIN_EXECUTE_DIMENSION", pattern: /^unsupported dimension: /, message: "BE にないカスタムディメンションを execute in で指定している", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "CHAIN_ENTITY_NBT", pattern: /^unsupported entity NBT: /, message: "エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う" },
-    { code: "CHAIN_BLOCK_NBT", pattern: /^unsupported block NBT: /, message: "ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock だけ" },
+    { code: "CHAIN_BLOCK_NBT", pattern: /^unsupported block NBT: /, message: "ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、LOAD ストラクチャーブロックの name だけ" },
     ...runtimeCommandRules("CHAIN", "BE に任せるとランタイムの状態とずれるため任せない"),
     { code: "CHAIN_RUNTIME_COMMAND", pattern: /^unsupported runtime command: /, message: "ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形を使う。BE に任せるとランタイムの状態とずれるため任せない" },
     { code: "CHAIN_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、チェーンを振り分けていない" },
@@ -188,7 +189,7 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_BLOCK_TAG", pattern: /^block tag condition unsupported$/, message: "関数の行の execute if|unless block が、ランタイムが対応していないブロックタグ（#…）を指定している。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当するタグを確認し、Java 側でタグの代わりに個々のブロックを調べる条件に書き換える" },
     { code: "DP_EXECUTE_STEP", pattern: /^execute step unsupported$/, message: "関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当するサブコマンドを確認する" },
     { code: "DP_ENTITY_NBT", pattern: /^entity NBT unsupported$/, message: "関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パスを確認する" },
-    { code: "DP_BLOCK_NBT", pattern: /^block NBT unsupported$/, message: "関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する" },
+    { code: "DP_BLOCK_NBT", pattern: /^block NBT unsupported$/, message: "関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、LOAD ストラクチャーブロックの name、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する" },
     // error の文に当てる。当たらなければ reason で次の汎用の規則に落とす（runtimeCommandRule）。
     ...runtimeCommandRules("DP", "関数は同梱したが、この行は実行時に失敗する"),
     { code: "DP_RUNTIME_COMMAND", pattern: /^runtime command unsupported$/, message: "関数の行に、ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形がある。BE に任せるとランタイムの状態とずれるため任せない。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で未対応の形を確認する" },
@@ -408,6 +409,23 @@ const GENERATED_STRUCTURE_RULES = {
     message: "構造物を変換できなかった。詳細に記載したファイルと理由を確認する",
   },
 } satisfies Record<NonNullable<ConvertReport["generatedStructureIssues"]>[number]["kind"], FixedRule>;
+const LOAD_BLOCK_RULES: Record<LoadBlockIssue["kind"], FixedRule & { severity: WarningSeverity }> = {
+  template: {
+    code: "LOAD_TEMPLATE_UNAVAILABLE", severity: "action",
+    message: "LOAD ストラクチャーブロックで読み込める構造物のうち、変換後のワールドにないものがある。この ID を読み込んでも何も置かれない",
+    remedy: "詳細の理由を確認し、構造物を保存し直すか、仕掛けが使う ID を変換できた構造物に変える。使っていない構造物なら対処は不要",
+  },
+  settings: {
+    code: "LOAD_BLOCK_UNSUPPORTED", severity: "action",
+    message: "LOAD ストラクチャーブロックの設定をランタイムで再現できない。BE のストラクチャーブロックのまま残し、名前の読み書きと同じ tick 内の赤石の入り切りには反応しない",
+    remedy: "Java 側で整合性（integrity）を 1.0 にする",
+  },
+  trigger: {
+    code: "LOAD_TRIGGER_UNSUPPORTED", severity: "action",
+    message: "LOAD ストラクチャーブロックを赤石で起動し得るコマンドブロックを、ランタイムで実行できない。同じ tick に赤石を消すと構造物が読み込まれず、消さない場合も数 tick 遅れる",
+    remedy: "JSON レポートの reason を確認し、赤石を置く命令と消す命令をデータパックの関数に移す",
+  },
+};
 /** 置かれたアイテムの警告（容器・書見台 #842、額縁 #852）。何が失われるかは Chunker 1.21.0 と BDS の実測による */
 const ITEM_RULES: Record<PlacedItemIssueKind, FixedRule & { severity: WarningSeverity }> = {
   emptied: {
@@ -481,6 +499,7 @@ export function reportCodes(): ReportCode[] {
   for (const [code, message] of Object.entries(GAME_RULE_SUMMARIES)) add("game_rule", { code, message });
   for (const { severity: _severity, ...rule } of Object.values(ITEM_RULES)) add("item", rule);
   add("item", ITEM_CONTAINER_LOCK);
+  for (const { severity: _severity, ...rule } of Object.values(LOAD_BLOCK_RULES)) add("world_file", rule);
   add("world_setting", WORLD_DIFFICULTY_LOCK_UNSUPPORTED);
   add("dimension", WORLD_CUSTOM_DIMENSION);
   for (const rule of [WORLD_RESOURCE_PACK, WORLD_GENERATED_STRUCTURES, ...Object.values(GENERATED_STRUCTURE_RULES)]) add("world_file", rule);
@@ -552,6 +571,10 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   for (const lock of commands?.containerLocks ?? []) {
     add("item", "action", `${reportSite(lock.dimension, lock.pos)} の ${lock.container}`, "", lock.reason, ITEM_CONTAINER_LOCK);
+  }
+  for (const issue of commands?.loadBlocks ?? []) {
+    const { severity, ...rule } = LOAD_BLOCK_RULES[issue.kind];
+    add("world_file", severity, issue.where, issue.reason, issue.subject, rule);
   }
   for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, CMD_DISPLAY_MODEL);
   for (const d of report.datapacks.diagnostics) {

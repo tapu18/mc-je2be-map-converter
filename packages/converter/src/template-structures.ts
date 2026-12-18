@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { buildMcstructure, readNbt, type MappingLookup, type NbtTag, type PlaceTemplate, type StructureSpec } from "@je2be/core";
+import { bedrockTemplate, buildMcstructure, readNbt, type MappingLookup, type NbtTag, type PlaceTemplate, type StructureSpec } from "@je2be/core";
 import type { GeneratedStructures } from "./java-world.ts";
 
 export const templatePath = /^data\/([a-z0-9_.-]+)\/(structures?)\/([a-z0-9_.\/-]+)\.nbt$/;
@@ -97,9 +97,6 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup, issues: Set<strin
   }
   return {size, blocks, fillAir: false};
 }
-
-const rotations = {none: "0_degrees", clockwise_90: "90_degrees", "180": "180_degrees", counterclockwise_90: "270_degrees"} as const;
-const mirrors = {none: "none", front_back: "z", left_right: "x"} as const;
 
 /** Data pack lookup is world-wide. Later enabled packs replace earlier files with the same ID. */
 export class TemplateStructures {
@@ -196,20 +193,31 @@ export class TemplateStructures {
     }
   }
 
-  readonly rewrite = ({id, position, rotation, mirror}: PlaceTemplate): {command: string} | {reason: string} => {
+  private template(id: string): Template {
     let template = this.converted.get(id);
     if (!template) this.converted.set(id, template = this.convert(id));
+    return template;
+  }
+
+  /** Every template that a LOAD block can name, because commands choose the name at run time (#1048). */
+  named(): {templates: [string, string][]; failed: {id: string; path: string; reason: string}[]} {
+    const templates: [string, string][] = [], failed: {id: string; path: string; reason: string}[] = [];
+    for (const id of new Set([...this.generated.keys(), ...this.files.keys()])) {
+      const template = this.template(id);
+      if (!("reason" in template)) templates.push([id, template.id]);
+      // generatedIssues already reports a file of the world that cannot be converted.
+      else if (!this.generated.has(id)) failed.push({id, path: this.files.get(id)!.path, reason: template.reason});
+    }
+    return {templates, failed};
+  }
+
+  readonly rewrite = ({id, position, rotation, mirror}: PlaceTemplate): {command: string} | {reason: string} => {
+    const template = this.template(id);
     if ("reason" in template) return template;
 
-    // Java rotates/mirrors around the supplied block. BE uses the minimum corner of the transformed volume.
-    const [width, , depth] = template.size;
-    const x = (width - 1) * (mirror === "front_back" ? -1 : 1);
-    const z = (depth - 1) * (mirror === "left_right" ? -1 : 1);
-    const [dx, dz] = ({
-      none: [x, z], clockwise_90: [-z, x], "180": [-x, -z], counterclockwise_90: [z, -x],
-    } as const)[rotation];
+    const {dx, dz, ...placed} = bedrockTemplate(template.size, rotation, mirror);
     const offset = (a: number) => a < 0 ? `~${a}` : "~";
     const idArg = template.id.includes("/") ? `"${template.id}"` : template.id;
-    return {command: `execute positioned ${position} run structure load ${idArg} ${offset(dx)} ~ ${offset(dz)} ${rotations[rotation]} ${mirrors[mirror]}`};
+    return {command: `execute positioned ${position} run structure load ${idArg} ${offset(dx)} ~ ${offset(dz)} ${placed.rotation} ${placed.mirror}`};
   };
 }

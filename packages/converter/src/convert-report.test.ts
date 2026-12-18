@@ -635,6 +635,19 @@ it("reports bundled resource packs and generated structures in JSON and Markdown
   expect(markdown).not.toContain("UNCLASSIFIED");
 });
 
+it("reports LOAD structure blocks whose template, settings or trigger cannot be reproduced (#1048)", () => {
+  const loadBlocks = (["template", "settings", "trigger"] as const).map(kind => ({kind, where: `minecraft:overworld 1 2 3`, subject: `probe:${kind}`, reason: `理由 ${kind}`}));
+  const commands = {textFormat: "snbt" as const, counts: {kept: 0, rewritten: 0, unsupported: 0, invalid: 0}, commandBlocks: [], chains: [], hazards: [], loadBlocks};
+  const report = {...empty, commands} as unknown as ConvertReport;
+  const warnings = collectWarnings(report);
+  expect(warnings.map(w => [w.code, w.severity, w.what])).toEqual([
+    ["LOAD_TEMPLATE_UNAVAILABLE", "action", "probe:template"], ["LOAD_BLOCK_UNSUPPORTED", "action", "probe:settings"], ["LOAD_TRIGGER_UNSUPPORTED", "action", "probe:trigger"],
+  ]);
+  const markdown = renderMarkdownReport(report, warnings, ctx);
+  for (const {code} of warnings) expect(markdown).toContain(`| ${code} |`);
+  expect(markdown).not.toContain("UNCLASSIFIED");
+});
+
 it("lists every warning code of the report for the documentation (#744)", () => {
   const listed = new Set(reportCodes().map(one => one.code));
   const written = ["./convert-report.ts", "./initial-game-rules.ts"].flatMap(path => [...source(path).matchAll(/\bcode: "([A-Z_]+)"/g)].map(match => match[1]!));

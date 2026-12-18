@@ -1,6 +1,7 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
 import { containerLocksInChunk, type ContainerLockIssue } from "./container-locks.ts";
+import { loadBlocksInChunk, powersLoadBlock, type LoadBlockIssue } from "./load-blocks.ts";
 import { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemReport } from "./placed-items.ts";
 // Java ワールドのコマンドブロックのコマンドを BE の書き方に書き換える（#62、design.md 5.3・5.10）。
 // Chunker はコマンド文字列を変えずに運ぶ（docs/findings.md）ため、Chunker に渡す前の Java ワールド（のコピー）を書き換える。
@@ -32,6 +33,8 @@ import {
   type MappingTables,
   type BlockDefaults,
   type ContainerLockTable,
+  containerLockKey,
+  type LoadBlockTable,
   type SignClickTable,
   type NbtCompound,
   type ParseOptions,
@@ -131,6 +134,8 @@ export interface CommandRewriteReport {
   signs?: SignClickReport[];
   /** 再現できない保存済みの容器の鍵（#1031） */
   containerLocks?: ContainerLockIssue[];
+  /** ランタイムで再現できない LOAD ストラクチャーブロックと起動（#1048） */
+  loadBlocks?: LoadBlockIssue[];
 }
 
 const num = (t: ReturnType<typeof child>): number => (t && typeof t.value === "number" ? t.value : NaN);
@@ -260,7 +265,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   nativeCommands: [string, string][];
   lecterns?: LecternStructures;
   placeTemplate?: RewriteContext["placeTemplate"];
-}): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; placedItems: PlacedItemReport } {
+}): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
   const grammar = worldRewriteContext(res, dataVersion, mappings);
@@ -293,6 +298,8 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const signReports: SignClickReport[] = [];
   const containerLocks: ContainerLockTable = [];
   const lockIssues: ContainerLockIssue[] = [];
+  const loadBlocks: LoadBlockTable = [];
+  const loadIssues: LoadBlockIssue[] = [];
   const placedItems = emptyPlacedItemReport();
   const dimensions = world.dimensions();
   for (const dimension of dimensions) for (const chunk of world.chunks(dimension)) {
@@ -306,6 +313,11 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       const locks = containerLocksInChunk(chunk, dimension, ctx, dataVersion, ctx?.blockDefaults);
       containerLocks.push(...locks.table);
       lockIssues.push(...locks.issues);
+      if (runtime?.placeTemplate) {
+        const loads = loadBlocksInChunk(chunk, dimension, ctx?.blockDefaults);
+        loadBlocks.push(...loads.table);
+        loadIssues.push(...loads.issues);
+      }
     }
   }
   const results = new Map<string, { entry: CommandBlockRewrite; replacement?: string; disable?: boolean }>();
@@ -342,9 +354,17 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       const status = results.get(key(block.dimension, block.pos))?.entry.status;
       return status === "unsupported" || status === "invalid";
     });
+    // Bedrock would run these, but only the runtime sees a pulse within one tick (#1048).
+    const pulse = !unsupported && !group.reason && loadBlocks.length ? group.blocks.find(block => powersLoadBlock(block.command)) : undefined;
+    const pulsed = pulse && grammar && runtime && runtimeDimensions.includes(first.dimension)
+      ? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns) : undefined;
+    const runsPulse = pulsed && !("reason" in pulsed) && !pulsed.skipped.length;
+    if (pulse && !runsPulse) loadIssues.push({kind: "trigger", where: `${pulse.dimension} ${pulse.pos.join(" ")}`, subject: pulse.command,
+      reason: pulsed && "reason" in pulsed ? pulsed.reason : "チェーンをランタイムで実行できない"});
+    const needsRuntime = unsupported ?? (runsPulse ? pulse : undefined);
     if (group.reason) {
       chains.push({ head, blocks: sites, status: "unsupported", reason: group.reason });
-    } else if (!unsupported) {
+    } else if (!needsRuntime) {
       chains.push({ head, blocks: sites, status: "native", reason: "全コマンドを BE コマンドとして保持できる" });
     } else if (!grammar || !runtime) {
       chains.push({ head, blocks: sites, status: "unsupported", reason: !grammar
@@ -353,16 +373,16 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     } else if (!runtimeDimensions.includes(first.dimension)) {
       chains.push({ head, blocks: sites, status: "unsupported", reason: "ランタイムで未対応のディメンション" });
     } else {
-      const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns);
+      const result = pulsed ?? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns);
       if ("reason" in result) {
         chains.push({ head, blocks: sites, status: "unsupported", reason: result.reason, at: result.at });
         continue;
       }
-      const at = { dimension: unsupported.dimension, pos: unsupported.pos };
+      const at = { dimension: needsRuntime.dimension, pos: needsRuntime.pos };
       compiled.set(index, { chain: result.chain, at });
       if (result.deferred) deferredSeeds.push(index);
       chains.push({ head, blocks: sites, status: "runtime", launcherId: `${chainLaunchPrefix}${index}`, ...(result.deferred ? { deferred: true as const } : {}),
-        reason: result.deferred === "success" ? deferredSuccess : result.deferred === "nbt" ? deferredNbt : result.deferred === "reward" ? deferredReward : result.deferred === "macro" ? deferredMacro : result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
+        reason: result.deferred === "success" ? deferredSuccess : result.deferred === "nbt" ? deferredNbt : result.deferred === "reward" ? deferredReward : result.deferred === "macro" ? deferredMacro : result.deferred ? deferredReads : pulse ? "LOAD ストラクチャーブロックを起動し得る命令があり、チェーン全体をランタイムで実行する" : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
         at, ...(result.skipped.length ? { skipped: result.skipped } : {}) });
     }
   }
@@ -384,6 +404,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       results.set(location, { entry: { ...existing, bedrock: replacement }, replacement, disable: position > 0 });
     }
   }
+  const heldLoads = new Set(loadBlocks.map(([at]) => at));
   for (const dimension of dimensions) {
     const dir = join(world.dimensionDir(dimension), "region");
     if (!existsSync(dir)) continue;
@@ -394,8 +415,13 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
         for (const be of blockEntities(chunk)) {
           const id = child(be, "id");
           const cmd = child(be, "Command");
+          const pos: [number, number, number] = [num(child(be, "x")), num(child(be, "y")), num(child(be, "z"))];
+          if (id?.value === "minecraft:structure_block" && heldLoads.has(containerLockKey(dimension, pos))) {
+            // Bedrock places nothing without a name, so only the runtime loads the template.
+            be.value.set("name", nbt.string(""));
+            changed = true;
+          }
           if (id?.type !== "string" || id.value !== "minecraft:command_block") continue;
-          const pos = [num(child(be, "x")), num(child(be, "y")), num(child(be, "z"))];
           const result = results.get(key(dimension, pos));
           if (!result) continue;
           const { entry, replacement, disable } = result;
@@ -421,5 +447,5 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
   });
   hazards.push(...inputOrder.hazards);
-  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}) }, runtimeChains, signClicks, containerLocks, placedItems };
+  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}), ...(loadIssues.length ? { loadBlocks: loadIssues } : {}) }, runtimeChains, signClicks, containerLocks, loadBlocks, placedItems };
 }

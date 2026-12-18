@@ -6,6 +6,7 @@ import { runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
 import { invalidateBookshelvesForCommand } from "./bookshelf.ts";
 import { trackLockedBlocks } from "./container-locks.ts";
+import { trackLoadBlocks } from "./load-blocks.ts";
 
 // BE のコマンドへの委譲（#634 で host.ts から分割）。
 
@@ -53,12 +54,14 @@ export function executeNative(context: ExecutionContext, native: NonNullable<Ret
   }
   const command = contextFree ? native.command : `${prefix} run ${native.command}`;
   const settleLocks = trackLockedBlocks(dimension, context.position, native.command);
+  const settleLoads = trackLoadBlocks(dimension, context.position, native.command);
   const result = runNative(source, command, native.completion);
   settleLocks?.();
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown" || result.value.successCount > 0) {
     invalidateBookshelvesForCommand(dimension, context.position, native.command);
   }
+  settleLoads?.();
   if (result.value.status === "unknown") return result.value;
   return result.value.successCount > 0
     ? {success: true, result: result.value.successCount}

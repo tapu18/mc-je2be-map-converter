@@ -24,6 +24,15 @@
 
 ワールドの `generated/<名前空間>/structure/` と旧 `structures/` のテンプレートは、元の ID で同梱する。同じ ID は `structure/`、`structures/`、有効なデータパックの順に優先し、衝突を `WORLD_STRUCTURE_COLLISION` に記録する。テンプレート内の明示された空気は配置先を消し、未記録セルは配置先を保持する。水没ブロックは第一層を出力する。水、ブロックエンティティの NBT、エンティティ、対応表にないブロック状態は `WORLD_STRUCTURE_PARTIAL` に記録する。変換できないファイルは `WORLD_STRUCTURE_SKIPPED` に記録する。
 
+### LOAD ストラクチャーブロック
+
+Java のワールドに保存された LOAD ストラクチャーブロックは、`name` の読み書き・条件と、赤石が入ったときの配置をランタイムで再現する（[実測](../findings/04-Script-API/1048-load-structure-blocks.md)）。読み込める構造物は、有効なデータパックと `generated/` のうち変換できたもの。
+
+- 赤石を置く命令がランタイムで動く場合は、Java と同じくその命令の中で配置する。レバー・トーチ・プレイヤーの操作などランタイムの外の赤石では、数 tick 遅れる。
+- 赤石を置き得る命令を含むコマンドブロックのチェーンは、ランタイムで実行する。実行できなければ `LOAD_TRIGGER_UNSUPPORTED` に出す。
+- 変換できない構造物やワールドにない名前は `LOAD_TEMPLATE_UNAVAILABLE`、`integrity` が 1 未満のブロックは `LOAD_BLOCK_UNSUPPORTED` に出す。
+- コマンドで新しく置いた LOAD ブロックと、SAVE・CORNER・DATA は対象外。
+
 ## マクロ
 
 マクロ行（`$…`）は、値を入れる前にコマンドの形を決めておく必要がある。

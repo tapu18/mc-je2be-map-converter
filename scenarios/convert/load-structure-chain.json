@@ -1,0 +1,179 @@
+{
+  "description": "コマンドブロックのチェーンが LOAD ストラクチャーブロックを同じ tick のパルスで起動し、後段の条件が配置結果を読む。ランタイムの外で置いた赤石トーチでも起動する（#1048）",
+  "chainRoute": "runtime",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "fill 3 74 3 9 74 9 iron_block",
+    "setblock 6 70 6 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}",
+    "fill 17 74 3 23 74 9 iron_block",
+    "setblock 20 70 6 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"CLOCKWISE_180\",mirror:\"NONE\",ignoreEntities:0b}",
+    "fill 31 74 3 37 74 9 iron_block",
+    "setblock 34 70 6 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"COUNTERCLOCKWISE_90\",mirror:\"NONE\",ignoreEntities:0b}",
+    "fill 3 74 17 9 74 23 iron_block",
+    "setblock 34 68 6 stone"
+  ],
+  "datapack": {
+    "structures": {
+      "probe:a": "{DataVersion:5023,size:[3,1,2],palette:[{id:\"minecraft:gold_block\"},{id:\"minecraft:air\"},{id:\"minecraft:emerald_block\"},{id:\"minecraft:glass\"}],blocks:[{pos:[0,0,0],state:2},{pos:[1,0,0],state:1},{pos:[2,0,0],state:0},{pos:[0,0,1],state:3}],entities:[]}",
+      "probe:rooms/b": "{DataVersion:5023,size:[3,1,2],palette:[{id:\"minecraft:gold_block\"},{id:\"minecraft:air\"},{id:\"minecraft:diamond_block\"},{id:\"minecraft:obsidian\"}],blocks:[{pos:[0,0,0],state:2},{pos:[1,0,0],state:1},{pos:[2,0,0],state:0},{pos:[0,0,1],state:3}],entities:[]}",
+      "minecraft:c": "{DataVersion:5023,size:[3,1,2],palette:[{id:\"minecraft:gold_block\"},{id:\"minecraft:air\"},{id:\"minecraft:obsidian\"},{id:\"minecraft:glass\"}],blocks:[{pos:[0,0,0],state:2},{pos:[1,0,0],state:1},{pos:[2,0,0],state:0},{pos:[0,0,1],state:3}],entities:[]}",
+      "probe:power": "{DataVersion:5023,size:[1,1,1],palette:[{id:\"minecraft:redstone_block\"}],blocks:[{pos:[0,0,0],state:0}],entities:[]}"
+    },
+    "functions": {
+      "t:noop": [
+        "scoreboard players set #noop t 0"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "setblock 6 71 6 redstone_block",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "setblock 6 71 6 air"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 6 74 6 emerald_block"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "setblock 2 -58 5 gold_block",
+          "conditional": true
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "data modify block 20 70 6 name set value \"c\"",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if data block 20 70 6 {name:\"minecraft:c\"} run setblock 20 71 6 redstone_block"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "setblock 20 71 6 air"
+        }
+      ]
+    }
+  ],
+  "observe": {
+    "blocks": [
+      {
+        "from": [
+          3,
+          74,
+          3
+        ],
+        "to": [
+          9,
+          74,
+          9
+        ]
+      },
+      {
+        "from": [
+          17,
+          74,
+          3
+        ],
+        "to": [
+          23,
+          74,
+          9
+        ]
+      },
+      {
+        "from": [
+          31,
+          74,
+          3
+        ],
+        "to": [
+          37,
+          74,
+          9
+        ]
+      },
+      {
+        "from": [
+          2,
+          -58,
+          5
+        ],
+        "to": [
+          2,
+          -58,
+          5
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "blocks"
+  ],
+  "play": [
+    {
+      "ticks": 40
+    },
+    {
+      "run": "setblock 34 69 6 redstone_torch"
+    },
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 6 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 40
+    }
+  ]
+}
