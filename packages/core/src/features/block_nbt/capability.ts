@@ -1,4 +1,5 @@
-// Which block NBT the runtime evaluates: the `Items` (#889) and `lock` (#1031) of containers the Script API can open.
+// Which block NBT the runtime evaluates: the `Items` (#889) and `lock` (#1031) of containers the Script API can open,
+// and `LootTable` when a command sets it (#1032).
 import type { NbtPathNode } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../../command/parser.ts";
@@ -106,6 +107,8 @@ type Operation = "get" | "merge" | "remove" | "modify";
 export type BlockNbtForm =
   | {status: "runtime"; kind: "read"; target: ParsedNode; path: ParsedNode}
   | {status: "runtime"; kind: "write"; target: ParsedNode; operation: Exclude<Operation, "get">}
+  /** `LootTable set value "<table>"`: the runtime fills the container at once (#1032). */
+  | {status: "runtime"; kind: "loot"; target: ParsedNode; table: string}
   /** A storage modification whose values come from a block. */
   | {status: "runtime"; kind: "storage"}
   | {status: "unsupported"; reason: string};
@@ -121,6 +124,15 @@ export function modificationSource(nodes: readonly ParsedNode[]): {kind: string;
 
 const pathOf = (node: ParsedNode | undefined) => node?.value?.kind === "nbtPath" ? node.value.path : undefined;
 const isPosition = (node: ParsedNode | undefined): node is ParsedNode => node?.value?.kind === "coordinates" && node.value.coordinates.length === 3;
+
+/** The table that `LootTable set value "<table>"` names. Every other use of `LootTable` stays unsupported. */
+function assignedLootTable(nodes: readonly ParsedNode[], path: readonly NbtPathNode[] | undefined): string | undefined {
+  const [key] = path ?? [];
+  if (nodes[0]?.name !== "modify" || path?.length !== 1 || key?.kind !== "key" || key.key !== "LootTable" || nodes[4]?.name !== "set" || nodes[5]?.name !== "value") return;
+  const value = nodes[6]?.value;
+  const id = value?.kind === "nbt" && value.value.type === "string" ? value.value.value : "";
+  return /^(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+$/.test(id) ? id.includes(":") ? id : "minecraft:" + id : undefined;
+}
 
 /** Classify `data` commands that read or write block NBT; undefined when no block is involved. */
 export function blockNbtForm(ir: CommandIR): BlockNbtForm | undefined {
@@ -165,6 +177,8 @@ export function blockNbtForm(ir: CommandIR): BlockNbtForm | undefined {
     return {status: "runtime", kind: "write", target, operation: "merge"};
   }
   if (operation?.name !== "remove" && operation?.name !== "modify") return unsupported("unknown data operation");
+  const table = assignedLootTable(nodes, path);
+  if (table !== undefined) return {status: "runtime", kind: "loot", target, table};
   const first = path?.[0];
   if (first?.kind === "key" && !writableKeys.has(first.key)) return unsupported(`block key ${first.key} cannot be written`);
   const reason = blockPathRejection(path, modification?.name === "set" ? "assign" : "write");

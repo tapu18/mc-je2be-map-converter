@@ -75,6 +75,8 @@ BE：
 
 ## `LootTable`
 
+散らし方、あふれ、条件の `this` と位置、変換後の再現は [#1032 の記録](1032-container-loot-table.md)にある。
+
 Java の規則：
 
 | 操作 | 結果 | 根拠 |

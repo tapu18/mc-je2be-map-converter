@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  blockItemValueRejection, CommandParser, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, MappingLookup, nbt,
+  blockItemValueRejection, CommandParser, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, lootCommandRejection, lootCommandTable, MappingLookup, nbt,
   normalizeCommandIR, prepareBlockPlacement, RuntimeState, runtimeLineRejection, toCommandIR,
   type CommandTreeNode, type ExecutionHost, type RewriteContext,
 } from "@je2be/core";
@@ -105,6 +105,22 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
       ["data merge block 0 0 0 {lock:{items:not_an_item}}", "inexact item mapping minecraft:not_an_item"],
       ["data modify block 0 0 0 {}.lock.components set value {lore:[]}", "unsupported component minecraft:lore"],
     ] as const) expect(rejection(line), line).toBe("unsupported block NBT: lock condition: " + reason);
+  });
+
+  it("accepts a LootTable only when a command assigns a table", () => {
+    for (const line of ['data modify block 0 0 0 LootTable set value "a:b"', "execute positioned 1 2 3 run data modify block ~ ~ ~ LootTable set value \"b/c\""]) {
+      expect(rejection(line), line).toBeUndefined();
+      expect(evaluatesInRuntime(parse(line)), line).toBe(true);
+    }
+    expect(lootCommandTable(parse("data modify block 0 0 0 LootTable set value \"b/c\""))).toBe("minecraft:b/c");
+    expect(lootCommandRejection(parse('data modify block 0 0 0 LootTable set value "a:b"'), new Set())).toBe("ルートテーブル a:b がデータパックにない");
+    for (const line of [
+      'data modify block 0 0 0 LootTable set value ""', "data modify block 0 0 0 LootTable set value 5", "data modify block 0 0 0 LootTable set from storage a:b c",
+      'data modify block 0 0 0 LootTable append value "a:b"', "data remove block 0 0 0 LootTable", 'data modify block 0 0 0 LootTableSeed set value 5L',
+    ]) expect(rejection(line), line).toMatch(/block key LootTable(?:Seed)? cannot be written/);
+    for (const line of ["data get block 0 0 0 LootTable", "execute if data block 0 0 0 LootTable run say x", "data modify storage a:b c set from block 0 0 0 LootTable"]) {
+      expect(rejection(line), line).toBe("unsupported block NBT: block key LootTable is not exposed");
+    }
   });
 
   it("prepares containers placed with items and reports what it leaves out", () => {

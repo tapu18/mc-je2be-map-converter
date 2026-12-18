@@ -168,10 +168,10 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
   }
   if (command.name === "loot") {
     if (nodes[0]?.name !== "spawn") add("items", true);
-    const table = lootCommandTable(ir);
-    if (table !== undefined && lootTables) for (const condition of lootConditions(table, lootTables)) {
-      for (const read of predicates?.stateReads(condition) ?? []) add(read.state, false, read.holder);
-    }
+  }
+  const table = lootCommandTable(ir);
+  if (table !== undefined && lootTables) for (const condition of lootConditions(table, lootTables)) {
+    for (const read of predicates?.stateReads(condition) ?? []) add(read.state, false, read.holder);
   }
   if (command.name === "return" && command.run) return stateAccesses(command.run, add, calls, advancements, predicates, lootTables);
   if (command.name === "function" && nodes[0]?.value?.kind === "resource") return calls(nodes[0].value.id, nodes[0].value.tag);

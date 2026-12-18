@@ -77,9 +77,9 @@
 | `DP_SCORE_DISPLAY` | スコアの別名は表示に反映せず、元の保持者名と数値を使う | 対処は未定（変換器の対応を待つ） |
 | `DP_GAME_RULE` | 関数の gamerule の行が、BE に対応する設定のないルールを変えている。行は Java と同じく成功するが、BE の動作は変わらない | 違いが困る場合は、JSON レポートの error で内容を確認する |
 | `DP_PREDICATE_UNSUPPORTED` | predicate に評価できない条件がある | JSON レポートの理由を確認し、対応する条件へ変更する |
-| `DP_LOOT_TABLE` | ルートテーブルに再現できない部分がある。未対応の修飾子は適用せずにアイテムを渡し、未対応の項目・条件・抽選回数・参照に当たった loot コマンドは失敗する | JSON レポートの error で該当する項目を確認し、Java 側で対応する修飾子（set_count・set_components・set_name・set_lore・set_custom_data）だけの定義に変える |
+| `DP_LOOT_TABLE` | ルートテーブルに再現できない部分がある。未対応の修飾子は適用せずにアイテムを渡し、未対応の項目・条件・抽選回数・参照に当たった loot コマンドと LootTable の設定は失敗する | JSON レポートの error で該当する項目を確認し、Java 側で対応する修飾子（set_count・set_components・set_name・set_lore・set_custom_data）だけの定義に変える |
 | `DP_LOOT_COMMAND` | 関数の loot コマンドを再現できない。この行は実行時に失敗する | Java 側で、データパックのルートテーブルを使う loot … loot <テーブル> の形に変えるか、give・item replace・summon item に置き換える |
-| `DP_LOOT_OVERRIDE` | バニラのルートテーブルの置き換えは loot コマンドからだけ使う。BE のブロックの破壊・モブ・釣り・容器の中身は変わらない | Java 側で、中身を変えたい容器には、あらかじめアイテムを入れておく |
+| `DP_LOOT_OVERRIDE` | バニラのルートテーブルの置き換えは loot コマンドと、関数で容器に LootTable を設定する行からだけ使う。BE のブロックの破壊・モブ・釣り・容器の中身は変わらない | Java 側で、中身を変えたい容器には、あらかじめアイテムを入れておく |
 | `DP_BUILTIN_PACK` | Java 組み込みのデータパック（実験的機能など）は同梱しない | 対処は未定（変換器の対応を待つ） |
 | `DP_OVERLAY` | pack.mcmeta のオーバーレイを選べず、オーバーレイの中身を使っていない | Java 側で overlays の directory と formats を確かめる |
 | `DP_FILTER` | pack.mcmeta の filter.block によるリソースの遮断を再現できない。進捗・クラフト・ドロップなどの動作が Java と異なる場合がある | 対象パターンを確認し、影響を受ける進行条件やクラフト・ドロップの制限を BE で確認し、必要に応じて調整する |
@@ -111,7 +111,7 @@
 | `DP_BLOCK_TAG` | 関数の行の execute if\|unless block が、ランタイムが対応していないブロックタグ（#…）を指定している。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当するタグを確認し、Java 側でタグの代わりに個々のブロックを調べる条件に書き換える |
 | `DP_EXECUTE_STEP` | 関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当するサブコマンドを確認する |
 | `DP_ENTITY_NBT` | 関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パスを確認する |
-| `DP_BLOCK_NBT` | 関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock だけ。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する |
+| `DP_BLOCK_NBT` | 関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する |
 | `DP_RUNTIME_COMMAND_SCORE_WILDCARD` | scoreboard players で、全保持者を表す * を対象か参照元に使っている。ランタイムは * に対応していない。関数は同梱したが、この行は実行時に失敗する | Java 側で * の代わりに対象の保持者名かセレクタを指定する |
 | `DP_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
 | `DP_RUNTIME_COMMAND_SCORE_OBJECTIVE_NAME` | scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で表示名を色・書式のない固定の文字にする |

@@ -4,6 +4,7 @@ import { entityTarget, resolvePosition, selectRuntimeEntities, type ExecutionCon
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { blockPosition } from "../../runtime/world.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
+import { blockNbtForm } from "../block_nbt/capability.ts";
 import { missingLootTable, rollLoot } from "./evaluate.ts";
 
 type Plan = {table: string} & ({kind: "give" | "insert" | "spawn"; target: ParsedNode}
@@ -41,17 +42,20 @@ function plan(ir: CommandIR): Plan | string | undefined {
   return {kind: output, table: table.id, target};
 }
 
-/** Why the runtime cannot run a `loot` line. With `tables`, also when its table is not in the data packs. */
+/** Why the runtime cannot run a `loot` line. With `tables`, also when the table it or `data … LootTable` uses is not in the data packs. */
 export function lootCommandRejection(ir: CommandIR, tables?: {has(id: string): boolean}): string | undefined {
   const result = plan(ir);
-  if (!result || typeof result === "string") return result;
-  return !tables || tables.has(result.table) ? undefined : missingLootTable(result.table);
+  if (typeof result === "string") return result;
+  const table = lootCommandTable(ir);
+  return table === undefined || !tables || tables.has(table) ? undefined : missingLootTable(table);
 }
 
-/** The table a supported `loot` line evaluates. */
+/** The table that a supported `loot` or `data modify block … LootTable` (#1032) line evaluates. */
 export function lootCommandTable(ir: CommandIR): string | undefined {
   const result = plan(ir);
-  return result && typeof result !== "string" ? result.table : undefined;
+  if (result) return typeof result === "string" ? undefined : result.table;
+  const form = blockNbtForm(ir);
+  return form?.status === "runtime" && form.kind === "loot" ? form.table : undefined;
 }
 
 export const lootRuntime = {

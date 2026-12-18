@@ -9,6 +9,7 @@ import { blockPosition } from "../../runtime/world.ts";
 import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
 import { matchVirtualEntityPath } from "../entity_nbt/virtual.ts";
 import { dataGetResult, editNbt, executeStorageCommand, modificationValues, type SourceReader } from "../storage/runtime.ts";
+import { rollLoot } from "../loot/evaluate.ts";
 import { assessBlockNbt, blockNbtForm } from "./capability.ts";
 
 type Failure = Extract<ExecutionResult, {success: false}>;
@@ -57,6 +58,18 @@ function sourceReader(state: RuntimeState, ir: CommandIR, context: ExecutionCont
   };
 }
 
+/**
+ * `LootTable set value`: Java unpacks the table when the container is next opened; Bedrock scripts cannot store it, so the
+ * container is filled now (#1032). Who opens it is not known yet, so `this` is the executor.
+ */
+function fillFromTable(state: RuntimeState, ir: CommandIR, context: ExecutionContext, form: {target: ParsedNode; table: string}): ExecutionResult {
+  const {host} = state, {dimension} = context;
+  if (!host?.itemCommand) return fail("unsupported block NBT: the host cannot fill containers");
+  const position = blockPosition(form.target, ir.source, context, host);
+  const stacks = rollLoot(state, form.table, {...context, position: position.map(n => n + 0.5) as Position});
+  return typeof stacks === "string" ? fail("unsupported: " + stacks) : host.itemCommand({kind: "lootFill", dimension, position, stacks});
+}
+
 /** `data` commands that read or write the `Items` of containers (#889). */
 export const blockNbtRuntime = {
   assess: assessBlockNbt,
@@ -64,6 +77,7 @@ export const blockNbtRuntime = {
     const form = blockNbtForm(ir);
     if (form?.status !== "runtime") return fail(form?.reason ?? "unsupported block NBT: not a block NBT command");
     const {nodes} = ir.command!;
+    if (form.kind === "loot") return fillFromTable(state, ir, context, form);
     const readSource = sourceReader(state, ir, context);
     if (form.kind === "storage") return executeStorageCommand(state.storage, ir.command!, readSource);
     if (form.kind === "read") {
