@@ -161,6 +161,18 @@ it("スコアを変えない BE コマンドだけを score-blind とみなす (
   }
 });
 
+it("実行位置によらない recipe は、人数を返すよう execute で包まない (#1043)", () => {
+  setup();
+  const sent = (command: string) => {
+    const runCommand = vi.fn(() => ({successCount: 2}));
+    fake.getDimension.mockReturnValueOnce({runCommand} as never);
+    expect(executeNative(defaultExecutionContext(), {command, completion: "synchronous"})).toEqual({success: true, result: 2});
+    return (runCommand.mock.calls as unknown as string[][])[0]![0];
+  };
+  for (const command of ["recipe give @a demo:x", "recipe take @a[tag=a] *", "recipe give P1 minecraft:stick"]) expect(sent(command)).toBe(command);
+  for (const command of ["recipe give @s demo:x", "recipe give @a[r=3] demo:x", "recipe give @a[tag=a,c=1] demo:x"]) expect(sent(command)).toMatch(/^execute in overworld .* run recipe give/);
+});
+
 it("BE にないディメンションは、Script API に ID を渡さず、例外にせず失敗を返す (#656)", () => {
   const {session} = setup();
   fake.getDimension.mockClear();

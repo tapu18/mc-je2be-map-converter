@@ -24,6 +24,7 @@ import { assertMappingNotices, writeMappingNotices } from "./license-notices.ts"
 import { JavaWorld, type CustomDimension, type GeneratedStructures, type WorldResourcePack } from "./java-world.ts";
 import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
+import { recipeLockItem, type ConvertedRecipes } from "./recipes.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
 import type { Tier3Result } from "./tier3-rewrites.ts";
@@ -152,21 +153,21 @@ export function triggerObjectives(objectives: readonly ObjectiveScores[], runtim
 }
 
 /** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapacks?: Datapacks, storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = [], templates?: ReadonlyMap<string, Uint8Array>, containerLocks: ContainerLockTable = [], loads?: Pick<InitPackData, "loadBlocks" | "structureTemplates">): DisplayCommandWarning[] {
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapacks?: Datapacks, storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = [], templates?: ReadonlyMap<string, Uint8Array>, containerLocks: ContainerLockTable = [], loads?: Pick<InitPackData, "loadBlocks" | "structureTemplates">, recipes?: ConvertedRecipes): DisplayCommandWarning[] {
   const {catalog, warnings} = collectDisplayModels(entities, chains, datapacks);
   const datapackData = datapacks ? JSON.stringify(datapacks) : "";
   const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog);
   const itemIds = scriptItemMappings(items);
   const scriptData = initPackDataModule({
     objectives: objectives.map(objectiveEntry), entities: inRestoreOrder(entities), nativeCommands, chains, itemIds,
-    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}),
+    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(recipes && {recipes: recipes.known}),
     ...(savedForceload.length && {savedForceload}),
     ...(modelIds.length && {displayModels: modelIds}),
   });
   const script = readFileSync(RUNTIME_HOST_BUNDLE, "utf8") + scriptData;
   const templateIds = templates?.size ? JSON.stringify([...templates].sort(([a], [b]) => a.localeCompare(b))
     .map(([id, bytes]) => [id, createHash("sha256").update(bytes).digest("hex")])) : "";
-  const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, dependency ? `:${dependency.uuid}` : "", templateIds);
+  const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, dependency ? `:${dependency.uuid}` : "", templateIds, recipes?.files.length ? JSON.stringify(recipes.files) : "");
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "entities"), {recursive: true});
@@ -199,6 +200,14 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
       2,
     ),
   );
+  if (recipes?.files.length) {
+    mkdirSync(join(dir, "recipes"));
+    for (const [index, [, definition]] of recipes.files.entries()) writeFileSync(join(dir, "recipes", `${index}.json`), JSON.stringify(definition));
+    mkdirSync(join(dir, "items"));
+    writeFileSync(join(dir, "items", "recipe_lock.json"), JSON.stringify({format_version: "1.21.0", "minecraft:item": {
+      description: {identifier: recipeLockItem, menu_category: {category: "none"}}, components: {},
+    }}));
+  }
   if (lecterns?.assets.size || templates?.size) {
     const structures = join(dir, "structures");
     const assets = [...(lecterns?.assets ?? [])].map(([name, bytes]) => [`je2be:${name}`, bytes] as const);
@@ -308,7 +317,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       if (hasEntitiesToRemove) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
       if (stopSpawners) new JavaWorld(input).stopSpawnersInChunkerCopy();
       if (opts.rewrite) {
-        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns, placeTemplate: datapacks.templates?.rewrite });
+        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns, placeTemplate: datapacks.templates?.rewrite, ...(datapacks.recipes && {recipes: datapacks.recipes.known}) });
         commands = prepared.report;
         runtimeChains = prepared.runtimeChains;
         signClicks = prepared.signClicks;
@@ -339,7 +348,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
       const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
       const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-      displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets, containerLocks, loadBlocks.length ? {loadBlocks, structureTemplates} : undefined);
+      displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets, containerLocks, loadBlocks.length ? {loadBlocks, structureTemplates} : undefined, datapacks.recipes);
       // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
       if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);
       configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));

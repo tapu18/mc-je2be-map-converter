@@ -75,7 +75,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       for (const choice of choices) form.button(choice.label);
       return form.show(player);
     }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
-    ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks})});
+    ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks}), ...(data.recipes && {recipes: data.recipes})});
     if (smoke) {
       smoke.functions(state.functions.keys());
       const report = state.host!.functionFailure!;

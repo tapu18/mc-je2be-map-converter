@@ -8,13 +8,17 @@
 
 <!-- generated:pack-directories -->
 
-- 変換する：`advancement`、`function`、`loot_table`、`predicate`、`structure`、タグは `tags/function`・`tags/entity_type`
-- 変換しない（警告 `DP_OMITTED`）：`banner_pattern`、`block_transformer`、`cat_sound_variant`、`cat_variant`、`chat_type`、`chicken_sound_variant`、`chicken_variant`、`context_float_provider`、`context_int_provider`、`cow_sound_variant`、`cow_variant`、`damage_type`、`decorated_pot_pattern`、`dialog`、`dimension`、`dimension_type`、`enchantment`、`enchantment_provider`、`frog_variant`、`instrument`、`item_modifier`、`jukebox_song`、`painting_variant`、`pig_sound_variant`、`pig_variant`、`recipe`、`slot_source`、`sulfur_cube_archetype`、`test_environment`、`test_instance`、`timeline`、`trade_set`、`trial_spawner`、`trim_material`、`trim_pattern`、`villager_trade`、`wolf_sound_variant`、`wolf_variant`、`world_clock`、`worldgen/biome`、`worldgen/block_state_provider`、`worldgen/carver`、`worldgen/density_function`、`worldgen/feature`、`worldgen/flat_level_generator_preset`、`worldgen/material_condition`、`worldgen/material_rule`、`worldgen/multi_noise_biome_source_parameter_list`、`worldgen/noise`、`worldgen/noise_settings`、`worldgen/placed_feature`、`worldgen/processor_list`、`worldgen/structure`、`worldgen/structure_set`、`worldgen/template_pool`、`worldgen/world_preset`、`zombie_nautilus_variant`、上記以外のタグ
+- 変換する：`advancement`、`function`、`loot_table`、`predicate`、`recipe`、`structure`、タグは `tags/function`・`tags/entity_type`
+- 変換しない（警告 `DP_OMITTED`）：`banner_pattern`、`block_transformer`、`cat_sound_variant`、`cat_variant`、`chat_type`、`chicken_sound_variant`、`chicken_variant`、`context_float_provider`、`context_int_provider`、`cow_sound_variant`、`cow_variant`、`damage_type`、`decorated_pot_pattern`、`dialog`、`dimension`、`dimension_type`、`enchantment`、`enchantment_provider`、`frog_variant`、`instrument`、`item_modifier`、`jukebox_song`、`painting_variant`、`pig_sound_variant`、`pig_variant`、`slot_source`、`sulfur_cube_archetype`、`test_environment`、`test_instance`、`timeline`、`trade_set`、`trial_spawner`、`trim_material`、`trim_pattern`、`villager_trade`、`wolf_sound_variant`、`wolf_variant`、`world_clock`、`worldgen/biome`、`worldgen/block_state_provider`、`worldgen/carver`、`worldgen/density_function`、`worldgen/feature`、`worldgen/flat_level_generator_preset`、`worldgen/material_condition`、`worldgen/material_rule`、`worldgen/multi_noise_biome_source_parameter_list`、`worldgen/noise`、`worldgen/noise_settings`、`worldgen/placed_feature`、`worldgen/processor_list`、`worldgen/structure`、`worldgen/structure_set`、`worldgen/template_pool`、`worldgen/world_preset`、`zombie_nautilus_variant`、上記以外のタグ
 
 <!-- /generated -->
 
 - `pack.mcmeta` のオーバーレイは読む。リソースを遮断する `filter.block` は警告 `DP_FILTER` に出る。
 - 関数の中で受け付けない行は、その行だけが失敗し、後ろの行は続く。行ごとの対応は[コマンド](commands.md)にある。
+
+## レシピ
+
+定形（`crafting_shaped`）と不定形（`crafting_shapeless`）だけを変換する。結果のコンポーネント、1マスに複数の候補がある材料、対応するタグがない材料、空の容器が残る材料、ほかのレシピと重なる材料、`minecraft` 名前空間の定義は変換せず、警告 `DP_RECIPE_UNSUPPORTED` に理由を出す。詳しい範囲は[実測と変換での扱い](../findings/05-コマンドの意味の違い/1043-recipe-conversion.md#変換での扱い)にある。
 
 ## 構造物
 

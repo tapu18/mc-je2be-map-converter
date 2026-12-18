@@ -1,4 +1,4 @@
-import { executeCommand, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionContext, type FunctionLine, type RuntimeBlockTable } from "@je2be/core/host";
+import { executeCommand, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionContext, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
@@ -27,6 +27,8 @@ export type SessionOptions = {
   rewriteNative?: boolean;
   /** Block rows for the block states macro templates name outside their holes (#692). */
   macroBlocks?: RuntimeBlockTable;
+  /** The data packs' recipes (#1043). */
+  recipes?: RecipeTable;
   clickForm?: FormPresenter;
   warn?: (message: string) => void;
   /** Shared with the command that switches its mode (#905); otherwise the session has its own, writing to `warn`. */
@@ -134,7 +136,7 @@ export class RuntimeSession {
       if (native) return this.restricted ? {status: "unknown"} : this.native(context, native);
       // Data pack lines reached from a chain fail or delegate like those of data pack execution (#353, #452, #747).
       if (options.rewriteNative) {
-        const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks);
+        const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks, options.recipes);
         if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
           if (chainRestricted) return this.deferChainCommand(source, rewritten.command, context);
           return this.restricted ? {status: "unknown"} : this.native(context, {command: rewritten.command, completion: "synchronous"});

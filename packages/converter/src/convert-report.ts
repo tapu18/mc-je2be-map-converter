@@ -107,6 +107,7 @@ const runtimeCommandRules = (prefix: "DP" | "CHAIN", effect: string): Rule[] => 
 /** core の rewriteRecipe の、データパックのレシピを指す行（#896）。take はレシピを覚えていない状態が変わらないので、進行には影響しない */
 const RECIPE_TAKE = /^recipe take \S+: データパックのレシピは BE に移していない/;
 const recipeRules = (prefix: "DP" | "CMD"): Rule[] => [
+  { code: `${prefix}_RECIPE_UNCONVERTED`, pattern: /^recipe .*: 定義を BE に変換できなかったレシピを/, message: "recipe がデータパックのレシピを指しているが、その定義を BE に変換できなかった。行は失敗し、プレイヤーはこのレシピで作れない", remedy: "同じレシピの DP_RECIPE_UNSUPPORTED の理由を見て定義を直すか、Java 側で作るアイテムを別の手段（give、loot、村人の取引など）で渡す" },
   { code: `${prefix}_RECIPE_GIVE`, pattern: /^recipe give \S+: データパックのレシピは BE に移していない/, message: "recipe give がデータパック独自のレシピを指しているが、レシピの定義を BE に移していない。行は失敗し、プレイヤーはこのレシピで作れない", remedy: "Java 側で、このレシピで作るアイテムを別の手段（give、loot、村人の取引など）で渡す" },
   { code: `${prefix}_RECIPE_TAKE`, pattern: RECIPE_TAKE, message: "recipe take がデータパック独自のレシピを指しているが、レシピの定義を BE に移していない。行は失敗するが、プレイヤーがレシピを覚えていない状態は Java と同じ", remedy: "行の成否を使っていなければ不要" },
 ];
@@ -200,6 +201,9 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_CUSTOM_DIMENSION_CONDITION", pattern: /^custom dimension condition never matches$/, message: "関数の行が、BE にないカスタムディメンションにいるかを調べている。BE では if dimension は常に不成立、unless dimension は常に成立になる", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "DP_EXECUTE_TARGET", pattern: /^execute on target unsupported$/, message: "安定版 Script API では execute on target を再現できない。この行は実行時に失敗する", remedy: "Java 側で攻撃対象を明示的に管理する" },
     { code: "DP_ITEM_CONDITION", pattern: /^item condition unsupported$/, message: "関数のアイテム条件を再現できない", remedy: "JSON レポートで未対応のアイテム条件を確認する" },
+    { code: "DP_RECIPE_UNSUPPORTED", pattern: /^recipe unsupported$/, message: "データパックのレシピを BE に変換できない。BE ではこのレシピで作れない（素のアイテムへの置き換えもしない）", remedy: "JSON レポートの理由を見て、Java 側で材料や結果を対応範囲の形にするか、作るアイテムを別の手段（give、loot、村人の取引など）で渡す" },
+    { code: "DP_RECIPE_OVERLAP_UNCHECKED", pattern: /^recipe overlap unchecked$/, message: "レシピは変換したが、同じ材料のバニラのレシピがあるかを確認していない。重なると別の結果になり得る", remedy: "npm run setup:converter を実行してから変換し直す" },
+    { code: "DP_RECIPE_REWARD", pattern: /^advancement recipe reward unsupported$/, message: "進捗の報酬によるレシピの解放は、BE では行わない。未解放のレシピを作れない設定（limited_crafting）のマップでは作れないままになる", remedy: "Java 側で、進捗の報酬の関数から recipe give を実行する" },
     ...recipeRules("DP"), // error の文に当てる（recipeRule）
     { code: "DP_NATIVE_UNSUPPORTED", pattern: /^native rewrite unsupported$/, message: "関数の行を BE のコマンドに書き換えられない。関数は同梱したが、この行は実行時に失敗する" },
     { code: "DP_REWRITE_CHANGED", pattern: /^native rewrite changed$/, message: "関数の行を BE のコマンドに書き換えたが、意味や見た目が変わり得る" },
@@ -352,7 +356,7 @@ function skippedBlockRule(reason: string): FixedRule {
 }
 /** ランタイム専用コマンドの未対応は、reason が共通なので error の文で分ける。知らない error は undefined で、reason の汎用文になる（#838） */
 const runtimeCommandRule = (error = ""): FixedRule | undefined => error.startsWith("unsupported runtime command: ") ? classifyReason("datapack", error) : undefined;
-const recipeRule = (error = ""): FixedRule | undefined => /^recipe (?:give|take) /.test(error) ? classifyReason("datapack", error) : undefined;
+const recipeRule = (error = ""): FixedRule | undefined => /^recipe /.test(error) ? classifyReason("datapack", error) : undefined;
 const functionDirectoryRule = (dir: string): FixedRule => ({ code: "DP_FUNCTION_DIRECTORY", message: `パックの版では読まれないディレクトリ名（${dir}）の関数・タグは同梱していない`, remedy: "Java 側で、パックの版に合うディレクトリ名（1.21 以降は function、それより前は functions）か確かめる" });
 const omittedRule = (dir: string): FixedRule => ({ code: "DP_OMITTED", message: `${dir} は移植の対象外で、BE ワールドに入れていない` });
 const SCORE_TRIGGER_INPUT: FixedRule = {
@@ -579,7 +583,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const d of report.displayCommands ?? []) add(d.area, "caution", d.where, d.reason, d.command, CMD_DISPLAY_MODEL);
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
-    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches", "game rule without effect", "native rewrite changed", "vanilla loot table override limited"].includes(d.reason) || RECIPE_TAKE.test(d.error ?? "") ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command,
+    add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches", "game rule without effect", "native rewrite changed", "vanilla loot table override limited", "recipe overlap unchecked", "advancement recipe reward unsupported"].includes(d.reason) || RECIPE_TAKE.test(d.error ?? "") ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command,
       d.reason === "native rewrite changed" && VOLUME_TOUCH.test(d.error ?? "") ? DP_VOLUME_TOUCH_RULE
         : d.reason === "runtime command unsupported" ? runtimeCommandRule(d.error)
         : d.reason === "native rewrite unsupported" ? recipeRule(d.error) : undefined);

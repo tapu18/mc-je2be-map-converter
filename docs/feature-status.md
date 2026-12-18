@@ -65,7 +65,7 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 | `predicate` | 一部対応 | 条件の組み合わせ、乱数、スコア、位置・ブロック、エンティティの種類・装備・効果などの主な項目を評価する。バイオーム・明るさ・構造物・種類ごとの条件は未対応 | 段階1 [#914] | [主要条件](findings/59-predicate-414/README.md)、[装備・効果・スコア](findings/59-predicate-414/582-equipment-effects-scores.md) |
 | `loot_table` | 一部対応 | `loot give`・`insert`・`spawn`・`replace` と、容器への `data modify … LootTable set value` が、データパックのルートテーブルを評価してアイテムを渡す。個数・名前・説明文・独自データ・コンポーネントの修飾子に対応し、ほか（エンチャントの付与、耐久値など）は警告して適用しない。バニラのテーブル、`kill`・`mine`・`fish` は未対応。ブロックの破壊・モブ・釣り・容器の中身は BE のまま | 段階1 [#1012]・[#1013]、段階2 [#185]・[#186]・[#187] | [loot の実測](findings/05-コマンドの意味の違い/894-loot.md) |
 | 関数以外のタグ | 一部対応 | エンティティ種別のタグはセレクタで使える。ブロックのタグ（`#logs` など）は条件にも `fill … replace` にも使えない | 段階2 [#683]、[#607] | [種別タグの実測](findings/05-コマンドの意味の違い/581-runtime-selector-rotation-level-type-tags.md) |
-| `recipe` | 一部対応 | 独自レシピの定義を移さない。`recipe` コマンドは、バニラのレシピと `*` だけ BE のコマンドで動く。独自レシピを指す行は失敗し、`give` は要対応、`take` は注意として警告する | 段階1 [#1023]、段階2 [#718] | [`recipe` の実測](findings/05-コマンドの意味の違い/896-recipe.md) |
+| `recipe` | 一部対応 | 定形・不定形のうち、材料と結果を同じ品・個数・配置で写せるものを BE のレシピにする。結果にコンポーネントがあるもの、候補が複数の材料、ほかのレシピと材料が重なるものなどは作れず、要対応として警告する。`recipe give`・`take` は、バニラと変換したレシピで動く。精錬・鍛冶台・石切台と、進捗の報酬による解放は未対応 | 段階1 [#1043]、段階2 [#718] | [変換の実測](findings/05-コマンドの意味の違い/1043-recipe-conversion.md)、[`recipe` の実測](findings/05-コマンドの意味の違い/896-recipe.md) |
 | `structure`・`item_modifier`・`dimension`・`dimension_type` | 未対応 | 移さない（警告あり）。`place` と `item modify` も失敗する | 段階2 [#718] | [#718] |
 | その他の定義（`enchantment`・`dialog` など） | 未対応 | 移さない。ディレクトリ名を警告する | 段階2 [#718] | [#718] |
 | `pack.mcmeta` | 一部対応 | 版とオーバーレイを読む。バニラの定義を無効にする `filter` は効かず、警告なし | 横断 [#858] | [#858] |
@@ -206,5 +206,5 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#915]: https://github.com/tapu18/mc-je2be-map-converter/issues/915
 [#917]: https://github.com/tapu18/mc-je2be-map-converter/issues/917
 [#938]: https://github.com/tapu18/mc-je2be-map-converter/issues/938
-[#1023]: https://github.com/tapu18/mc-je2be-map-converter/issues/1023
+[#1043]: https://github.com/tapu18/mc-je2be-map-converter/issues/1043
 [#952]: https://github.com/tapu18/mc-je2be-map-converter/issues/952

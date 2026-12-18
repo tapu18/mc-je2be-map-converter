@@ -15,6 +15,7 @@ vi.mock("@je2be/core", async (importOriginal) => {
   const core = await importOriginal<typeof import("@je2be/core")>();
   return { ...core, rewriteNativeCommand: vi.fn(core.rewriteNativeCommand) };
 });
+vi.mock("./vanilla-recipes.ts", () => ({ loadVanillaRecipes: () => ({ recipes: new Map(), itemTags: new Map() }) }));
 vi.mock("./block-defaults.ts", () => ({ loadBlockDefaults: () => () => undefined }));
 vi.mock("./entity-type-tags.ts", async (importOriginal) => ({
   ...await importOriginal<typeof import("./entity-type-tags.ts")>(),
@@ -224,7 +225,7 @@ const compound = (entries: [string, NbtTag][]): NbtTag & { type: "compound" } =>
  */
 function packWorld(packs: [string, number, string, Record<string, string>][], dataVersion: number | null = 1): string {
   const world = mkdtempSync(join(tmpdir(), "je2be-native-"));
-  writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: compound([["Data", compound([...(dataVersion === null ? [] : [["DataVersion", { type: "int", value: dataVersion }] as [string, NbtTag]]), ["DataPacks", compound([["Enabled", strings(packs.map(([name]) => `file/${name}`))], ["Disabled", strings([])]])]])]]) }, "java")));
+  writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: compound([["Data", compound([...(dataVersion === null ? [] : [["DataVersion", { type: "int", value: dataVersion }] as [string, NbtTag]]), ["DataPacks", compound([["Enabled", strings([...new Set(packs.map(([name]) => `file/${name}`))])], ["Disabled", strings([])]])]])]]) }, "java")));
   for (const [name, format, directory, files] of packs) {
     const dir = join(world, "datapacks", name, "data", "demo", directory);
     mkdirSync(dir, { recursive: true });
@@ -548,6 +549,33 @@ it("grades recipe lines by what BE can do with the recipe (#896)", () => {
     expect(graded).toEqual(expect.arrayContaining([
       [lines[0], "DP_RECIPE_GIVE", "action"], [lines[1], "DP_RECIPE_TAKE", "caution"], [lines[2], "DP_RECIPE_GIVE", "action"],
       [lines[3], "DP_REWRITE_CHANGED", "caution"], [lines[4], "DP_REWRITE_CHANGED", "caution"],
+    ]));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("delegates lines for converted recipes and reports lines for the others (#1043)", () => {
+  const recipe = (...ingredients: string[]) => JSON.stringify({type: "minecraft:crafting_shapeless", ingredients, result: {id: "minecraft:stick"}});
+  const lines = ["recipe give @a demo:tools/axe", "recipe take @a demo:plate", "recipe take @a demo:cook", "$recipe give @a demo:$(id)", "$recipe give @a demo:p$(id)", "$recipe give @a demo:c$(id)", "recipe give @a other:gone"];
+  const world = packWorld([
+    ["one", 42, "recipe", {"plate.json": "{}", "cook.json": recipe("minecraft:stick")}],
+    ["two", 42, "function", {"a.mcfunction": `${lines.join("\n")}\n`}],
+    ["two", 42, "recipe", {"plate.json": recipe("minecraft:flint"), "cook.json": JSON.stringify({type: "minecraft:smelting"})}],
+    ["two", 42, "recipe/tools", {"axe.json": recipe("minecraft:stick", "minecraft:flint")}],
+  ]);
+  try {
+    const known = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [],
+      items: ["stick", "flint"].map(id => ({javaId: `minecraft:${id}`, bedrockId: `minecraft:${id}`}))});
+    const result = collectDatapacks(world, {mappings: known, blocksJson: ""});
+    expect(result.recipes?.known).toEqual({"demo:cook": false, "demo:plate": true, "demo:tools/axe": true});
+    expect(result.report.recipes).toEqual({converted: ["demo:plate", "demo:tools/axe"], unsupported: 1});
+    expect(result.report.omitted).not.toContain("recipe");
+    expect(result.nativeCommands).toEqual([[lines[0], 'recipe give @a "demo:tools/axe"'], [lines[1], lines[1]]]);
+    const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
+    const graded = warnings.map(({code, severity, what}) => [what, code, severity]);
+    expect(graded).toHaveLength(5);
+    expect(graded).toEqual(expect.arrayContaining([
+      [undefined, "DP_RECIPE_UNSUPPORTED", "action"], [lines[2], "DP_RECIPE_UNCONVERTED", "action"], [lines[3], "DP_RECIPE_UNCONVERTED", "action"],
+      [lines[5], "DP_RECIPE_UNCONVERTED", "action"], [lines[6], "DP_RECIPE_GIVE", "action"],
     ]));
   } finally { rmSync(world, {recursive: true, force: true}); }
 });

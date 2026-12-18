@@ -2,6 +2,7 @@
 import type { CommandIR, ParsedNode } from "./parser.ts";
 import { MappingLookup, type BlockMapping, type MappingTables } from "../mappings/mappings.ts";
 import { profileText } from "../features/text/components.ts";
+import type { RecipeTable } from "../features/recipe/rewrite.ts";
 import { rewriteIR, type RewriteResult } from "./rewrite-ir.ts";
 
 const independent = new Set([
@@ -56,7 +57,7 @@ function lookup(table: RuntimeBlockTable | undefined): MappingLookup {
 }
 
 /** Execute/return frames have already been evaluated by the runtime. Never pass them to BE again. */
-export function rewriteRuntimeNative(command: NonNullable<CommandIR["command"]>, source: string, blocks?: RuntimeBlockTable): RewriteResult {
+export function rewriteRuntimeNative(command: NonNullable<CommandIR["command"]>, source: string, blocks?: RuntimeBlockTable, recipes?: RecipeTable): RewriteResult {
   const reject = (message: string): RewriteResult => ({status: "unsupported", issues: [{severity: "unsupported", message}]});
   if (command.name === "place" && command.nodes[0]?.name === "template") return reject("place template のマクロ実行は未対応");
   if (mapped.has(command.name) && !(blockCommands.has(command.name) && blocks)) return reject(`${command.name} の実行時書き換えには対応表が必要 (#240)`);
@@ -70,6 +71,6 @@ export function rewriteRuntimeNative(command: NonNullable<CommandIR["command"]>,
   if (!token) return reject("委譲する末尾命令がない");
   const head: ParsedNode = {kind: "literal", name: command.name, start: token.index, end: prefix.length};
   return rewriteIR({source, context: [], command}, head, {
-    parser: {options: {textFormat: "snbt"}}, mappings: lookup(blocks), blockDefaults: (id) => blocks?.defaults[id],
+    parser: {options: {textFormat: "snbt"}}, mappings: lookup(blocks), blockDefaults: (id) => blocks?.defaults[id], ...(recipes && {recipes}),
   }, head.start);
 }

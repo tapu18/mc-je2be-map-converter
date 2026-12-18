@@ -32,7 +32,12 @@ function nativeNumber(value: number): string {
  * BE block writes with only absolute coordinates read nothing from the execution context but its dimension. They run
  * on that dimension without the `execute` prefix, which costs about three times as much per call in BDS (#648).
  */
-const contextFreeCommand = (command: string): boolean => /^(?:setblock|fill|clone) [^@~^]*$/.test(command);
+const contextFreeCommand = (command: string): boolean => /^(?:setblock|fill|clone) [^@~^]*$/.test(command) || contextFreeRecipe(command);
+/**
+ * `execute … run recipe` counts one success however many players changed. Without the prefix the count is Java's result
+ * (#1043). Selectors that depend on the position, and `@s`, keep the prefix.
+ */
+const contextFreeRecipe = (command: string): boolean => /^recipe (?:give|take) (?:@a|[^@])/.test(command) && !/[[,{](?:[xyzrc]|d[xyz]|rm)=/.test(command);
 
 export function executeNative(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
   if (!hasBedrockDimension(context.dimension)) return {success: false, error: `unsupported dimension: ${context.dimension}`};
