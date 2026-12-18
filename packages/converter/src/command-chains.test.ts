@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
+import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode, type NbtTag } from "@je2be/core";
 import { expect, it } from "vitest";
 import { compileRuntimeChain, deferredReads, deferredNbt, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
@@ -17,6 +17,8 @@ type FixtureBlock = {
   redstone?: boolean;
   /** A non-command block instead of a command block. */
   block?: { name: string; properties: Record<string, string> };
+  /** Block entity data of `block`. */
+  entity?: Record<string, NbtTag>;
 };
 
 function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
@@ -37,7 +39,9 @@ function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
     sections: nbt.list("compound", [nbt.compound({ Y: nbt.byte(0), block_states: nbt.compound({
       palette: nbt.list("compound", palette), data: { type: "longArray", value: states },
     }) })]),
-    block_entities: nbt.list("compound", blocks.filter(block => !block.block).map(block => nbt.compound({
+    block_entities: nbt.list("compound", blocks.filter(block => !block.block || block.entity).map(block => nbt.compound(block.entity ? {
+      ...block.entity, x: nbt.int(block.x), y: nbt.int(0), z: nbt.int(block.z),
+    } : {
       id: nbt.string("minecraft:command_block"), x: nbt.int(block.x), y: nbt.int(0), z: nbt.int(block.z),
       Command: nbt.string(block.command), auto: nbt.byte(block.redstone ? 0 : 1), powered: nbt.byte(1), SuccessCount: nbt.int(2),
     }))),
@@ -761,4 +765,44 @@ it("runs loot lines in the writable phase and names unknown tables and other sou
   expect(compile("loot spawn 1 2 3 loot demo:chest", score)).toMatchObject({deferred: "nbt", skipped: []});
   expect(compile(score, "loot spawn 1 2 3 loot demo:none")).toMatchObject({skipped: [{reason: "ルートテーブル demo:none がデータパックにない"}]});
   expect(compile(score, "loot spawn 1 2 3 mine 1 2 3")).toMatchObject({skipped: [{reason: "loot の入力 mine は未対応"}]});
+});
+
+it("runs chains that can power a LOAD block in the runtime and reports those it cannot run (#1048)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({Data: nbt.compound({DataVersion: nbt.int(fixedJavaDataVersion)})}) }, "java")));
+    const position = (name: string, next: CommandTreeNode): CommandTreeNode => ({type: "literal", children: {[name]: next}});
+    const pos = (more: Partial<CommandTreeNode>): CommandTreeNode => ({type: "argument", parser: "minecraft:block_pos", ...more} as CommandTreeNode);
+    const tree: CommandTreeNode = {type: "root", children: {
+      say: {type: "literal", children: {message: {type: "argument", parser: "minecraft:message", executable: true}}},
+      clone: position("begin", pos({children: {end: pos({children: {destination: pos({executable: true})}})}})),
+    }};
+    const commandsJson = join(dir, "commands.json"), blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    const clone = "clone 1 0 1 1 0 1 9 1 511";
+    writeRegion(region, 31, [
+      {x: 0, z: 511, command: clone, facing: "south"},
+      {x: 2, z: 511, command: clone, facing: "south"},
+      {x: 4, z: 511, command: "say native", facing: "south"},
+      {x: 9, z: 511, command: "", facing: "south", block: {name: "minecraft:structure_block", properties: {mode: "load"}},
+        entity: {id: nbt.string("minecraft:structure_block"), mode: nbt.string("LOAD"), name: nbt.string("probe:a")}},
+    ]);
+    // Its back is not the block that ran before it.
+    writeRegion(region, 32, [{x: 2, z: 512, command: "say turned", facing: "east", chain: true, conditional: true}]);
+    const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: []});
+    const {report, loadBlocks} = prepareWorldCommands(dir, {commandsJson, blocksJson, mappingsJson: ""}, mappings, {
+      datapacks: {schemaVersion: 1, packs: []}, nativeCommands: [], placeTemplate: () => ({reason: "unused"}),
+    });
+    expect(report.chains.map(({status}) => status)).toEqual(["runtime", "native", "native"]);
+    expect(report.loadBlocks).toEqual([{kind: "trigger", where: "minecraft:overworld 2 0 511", subject: clone, reason: expect.stringContaining("条件付きブロック")}]);
+    expect(loadBlocks).toEqual([["minecraft:overworld 9 0 511", expect.objectContaining({name: "probe:a"})]]);
+    // Bedrock must not load the template a second time.
+    const saved = blockEntities(new JavaWorld(dir).chunk("minecraft:overworld", 0, 31)!).map(nbtToPlain);
+    expect(saved).toContainEqual(expect.objectContaining({id: "minecraft:structure_block", name: ""}));
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
 });

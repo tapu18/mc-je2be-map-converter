@@ -4,6 +4,8 @@
 export type { NbtPathNode, TextFormat } from "./command/arguments.ts";
 export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./features/block_nbt/lock.ts";
 export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/lock.ts";
+export { bedrockTemplate, loadBlockNbt, structureName } from "./features/block_nbt/load-block.ts";
+export type { LoadBlock, LoadBlockTable } from "./features/block_nbt/load-block.ts";
 export type { ContainerPlacement } from "./features/block_nbt/placement.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";
 export { javaEntityType } from "./command/bedrock-command-ids.ts";

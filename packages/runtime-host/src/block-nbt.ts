@@ -7,6 +7,7 @@ import { buildStack } from "./item-command.ts";
 import { stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
 import { containerLock, isComparableLock, setContainerLock } from "./container-locks.ts";
 import { bedrockDimension } from "./native.ts";
+import { editLoadBlock, loadBlockRoot, loadBlockType } from "./load-blocks.ts";
 import { bookshelfItems, bookshelfType, invalidateBookshelfAt, writtenBookContent } from "./bookshelf.ts";
 
 const fail = (error: string) => ({success: false as const, error});
@@ -53,6 +54,11 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
 
   /** The optional position adds coordinates to Java block entity queries that expose them. */
   function virtual(block: Block, position?: Position, editing = false): NbtCompound | undefined {
+    const load = loadBlockRoot(block);
+    if (load) {
+      if (position) for (const [axis, key] of ["x", "y", "z"].entries()) load.value.set(key, nbt.int(position[axis]!));
+      return load;
+    }
     const shelf = block.typeId === bookshelfType;
     const books = shelf ? bookshelfItems(block) : undefined;
     if (shelf && !books) return;
@@ -131,6 +137,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
 
   function edit(dimension: string, position: Position, change: (root: NbtCompound) => ExecutionResult, format: TextFormat): ExecutionResult {
     const block = at(dimension, position);
+    if (block?.typeId === loadBlockType) return editLoadBlock(block, change);
     const slots = block && javaSlots(block);
     if (!slots) return fail("the target block is not loaded or exposes no single container to the Script API");
     const root = virtual(block, position, true)!;

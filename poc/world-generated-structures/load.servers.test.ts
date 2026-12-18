@@ -350,13 +350,14 @@ it("converts world-generated templates under their saved IDs alongside datapack 
       await checkBlock("10 -48 12", "emerald_block");
       await checkBlock("11 -48 12", "air");
       await checkBlock("12 -48 12", "diamond_block");
+      // The runtime placed the template: the converted block keeps no name of its own (#1048).
       await cmd(`structure save je2be:converted_loader ${loader} ${loader} false disk true`);
     } finally {
       await bds.stop();
     }
     const db = join(paths.bedrockServer, "worlds", "je2be-test", "db");
     expect(nbtToPlain(readNbt(readSavedStructure(db, "je2be:converted_loader"), "bedrock").tag)).toMatchObject({
-      structure: {palette: {default: {block_position_data: {0: {block_entity_data: {structureName: worldId}}}}}},
+      structure: {palette: {default: {block_position_data: {0: {block_entity_data: {structureName: ""}}}}}},
     });
   } finally {
     await java.stop();
