@@ -1,5 +1,5 @@
 // ブリッジ自体の動作確認。両サーバーで同じ操作をし、結果を取り出せることを確かめる。
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BedrockServer, JavaServer, JavaStartError, paths } from "./index.ts";
@@ -140,13 +140,18 @@ describe("java start failure", () => {
     expect(error).toBeInstanceOf(JavaStartError);
     const { reason, logFile } = error as JavaStartError;
     expect(reason).toBe("timeout waiting for java server start");
-    const before = readFileSync(logFile, "utf8");
-    // 止まった場所を調べるためのスレッドダンプ
-    expect(before).toContain("Full thread dump");
+    try {
+      const before = readFileSync(logFile, "utf8");
+      // 止まった場所を調べるためのスレッドダンプ
+      expect(before).toContain("Full thread dump");
 
-    const java = await JavaServer.start();
-    await java.stop();
-    expect(readFileSync(join(paths.servers, "java-last.log"), "utf8")).toContain("RCON running on");
-    expect(readFileSync(logFile, "utf8")).toBe(before);
+      const java = await JavaServer.start();
+      await java.stop();
+      expect(readFileSync(join(paths.servers, "java-last.log"), "utf8")).toContain("RCON running on");
+      expect(readFileSync(logFile, "utf8")).toBe(before);
+    } finally {
+      // CI の成果物で本物の起動失敗と紛れないようにする
+      rmSync(logFile, { force: true });
+    }
   });
 });
