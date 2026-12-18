@@ -9,7 +9,7 @@
 - [環境・サーバー](findings/01-環境-サーバー/)
 - [Java版の保存形式（26.3、DataVersion 5023）](findings/02-Java版の保存形式-26-3-DataVersion-5023/)
 - [地形変換器（Chunker 1.21.0、Java 26.3 → BE 1.26.60 形式）](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/)
-- [Script API](findings/04-Script-API/)（[進捗トリガー #411](findings/04-Script-API/411-advancement-triggers.md)、[容器の `Items` #889](findings/04-Script-API/889-container-nbt.md)、[飾り壺の中身・容器の鍵・`LootTable` #1006](findings/04-Script-API/1006-pot-lock-loot-table.md)、[積み重なるアイテムのデータ #966](findings/04-Script-API/966-stackable-item-data.md)）
+- [Script API](findings/04-Script-API/)（[進捗トリガー #411](findings/04-Script-API/411-advancement-triggers.md)、[容器の `Items` #889](findings/04-Script-API/889-container-nbt.md)、[飾り壺の中身・容器の鍵・`LootTable` #1006](findings/04-Script-API/1006-pot-lock-loot-table.md)、[容器の `lock` #1031](findings/04-Script-API/1031-container-lock.md)、[積み重なるアイテムのデータ #966](findings/04-Script-API/966-stackable-item-data.md)）
 - [コマンドの意味の違い](findings/05-コマンドの意味の違い/)
 - [ブロック・座標](findings/06-ブロック-座標/)
 - [ID 対応表（Geyser 固定版）](findings/07-ID-対応表-Geyser-固定版/)
