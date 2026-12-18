@@ -13,6 +13,7 @@ import { macroRecipes, type RecipeTable } from "../features/recipe/rewrite.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { nbt, type NbtTag } from "../nbt/nbt.ts";
 import { runtimeFamilies, terminalRoute } from "./command.ts";
+import type { ExecutorKinds } from "./executor-kinds.ts";
 import type { HostProfile } from "./host-profile.ts";
 import { runtimeLineRejection, type LineRejection } from "./line-capability.ts";
 import { equalNbt } from "./nbt-mutation.ts";
@@ -166,11 +167,13 @@ export interface MacroLineOptions {
   /** The block rows shipped for this line's static blocks. Native delegation is judged only when given. */
   blocks?: RuntimeBlockTable;
   recipes?: RecipeTable;
+  /** As in {@link runtimeLineRejection}. */
+  executor?: ExecutorKinds | "unchecked";
 }
 
 function lineRejection(ir: CommandIR, profile: HostProfile, options: MacroLineOptions): MacroLineRejection | undefined {
-  const {mappings, blocks, recipes} = options;
-  const rejection = runtimeLineRejection(ir, profile, {...(mappings ? {mappings} : {}), textFormat: irTextFormat(ir)});
+  const {mappings, blocks, recipes, executor} = options;
+  const rejection = runtimeLineRejection(ir, profile, {...(mappings ? {mappings} : {}), ...(executor === undefined ? {} : {executor}), textFormat: irTextFormat(ir)});
   if (rejection) return {kind: rejection.kind, error: rejection.error};
   const line = terminalOf(ir);
   const item = itemCommandRejection(line, mappings);

@@ -378,7 +378,7 @@ export class PredicateState {
       if (!nested) continue;
       if (!host?.relatedEntities) return `entity ${relation} unavailable`;
       let found = false;
-      for (const id of host.relatedEntities(e.id, relation)) {
+      for (const id of host.relatedEntities(e.id, relation) ?? []) {
         const related = findEntity(host, id), r = related ? this.matchesEntity(nested, related, context, host) : false;
         if (typeof r === "string") return r;
         if (found = r) break;

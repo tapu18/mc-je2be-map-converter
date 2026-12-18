@@ -51,6 +51,11 @@ function runtimeRule(chain: Pick<ChainDecision, "deferred" | "reason">): FixedRu
 /** BE で /trigger の代わりに入力するコマンドの案内（#724） */
 export const TRIGGER_GUIDE = "BE には Java の /trigger がないため、プレイヤーはチャットで /je2be:trigger <目的変数> [add|set <値>] と入力する。有効化と 1 回の消費は Java と同じ";
 export const UNDECIDED = "対処は未定（変換器の対応を待つ）";
+// execute on target / attacker の実行者が interaction と確定しない行（#1064）
+const CLICK_TARGET = "execute on target で、対象が interaction だと確認できない。interaction なら最後に右クリックしたプレイヤーを選ぶが、モブの攻撃対象は安定版 Script API で読めず、モブが対象なら命令は失敗する";
+const CLICK_ATTACKER = "execute on attacker で、対象が interaction だと確認できない。interaction なら最後に左クリックしたプレイヤーを選ぶが、モブやプレイヤーを最後に攻撃した相手は安定版 Script API で読めず、それらが対象なら命令は失敗する";
+const CLICK_TARGET_REMEDY = "interaction が対象なら、Java 側でセレクタに type=interaction を付ける。モブが対象なら、攻撃対象を明示的に管理する";
+const CLICK_ATTACKER_REMEDY = "interaction が対象なら、Java 側でセレクタに type=interaction を付ける。それ以外が対象なら、攻撃した相手を明示的に管理する";
 const CUSTOM_DIMENSION_REMEDY = "Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す";
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 export const isJapanese = (text: string): boolean => JAPANESE.test(text);
@@ -142,7 +147,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_DIMENSION", pattern: /^ランタイムで未対応のディメンション/, message: "カスタムディメンションのチェーンはランタイムで実行できない" },
     { code: "CHAIN_CONDITIONAL", pattern: /^条件付きブロックが/, message: "条件付きブロックが、ランタイムで再現できない成否を参照する" },
     { code: "CHAIN_FUNCTION", pattern: /^(呼び出し先の|再帰する関数|関数呼び出しが)/, message: "呼び出す関数を静的に判定できない" },
-    { code: "CHAIN_EXECUTE_TARGET", pattern: /^unsupported execute on target \(stable Script API\)$/, message: "チェーンに安定版 Script API で再現できない execute on target がある", remedy: "JSON レポートで該当するコマンドブロックを確認する" },
+    { code: "CHAIN_EXECUTE_TARGET", pattern: /^unsupported execute on target \(stable Script API\)$/, message: `チェーンの ${CLICK_TARGET}`, remedy: CLICK_TARGET_REMEDY },
+    { code: "CHAIN_EXECUTE_ATTACKER", pattern: /^unsupported execute on attacker \(stable Script API\)$/, message: `チェーンの ${CLICK_ATTACKER}`, remedy: CLICK_ATTACKER_REMEDY },
     { code: "CHAIN_EXECUTE_DIMENSION", pattern: /^unsupported dimension: /, message: "BE にないカスタムディメンションを execute in で指定している", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "CHAIN_ENTITY_NBT", pattern: /^unsupported entity NBT: /, message: "エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う" },
     { code: "CHAIN_BLOCK_NBT", pattern: /^unsupported block NBT: /, message: "ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、LOAD ストラクチャーブロックの name だけ" },
@@ -199,7 +205,8 @@ const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_ITEM_EFFECT", pattern: /^item effect lost$/, message: ITEM_EFFECT, remedy: ITEM_LOSS_REMEDY },
     { code: "DP_CUSTOM_DIMENSION", pattern: /^custom dimension unsupported$/, message: "関数の行が、BE にないカスタムディメンションを execute in で指定している。関数は同梱したが、この行は実行時に失敗する", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "DP_CUSTOM_DIMENSION_CONDITION", pattern: /^custom dimension condition never matches$/, message: "関数の行が、BE にないカスタムディメンションにいるかを調べている。BE では if dimension は常に不成立、unless dimension は常に成立になる", remedy: CUSTOM_DIMENSION_REMEDY },
-    { code: "DP_EXECUTE_TARGET", pattern: /^execute on target unsupported$/, message: "安定版 Script API では execute on target を再現できない。この行は実行時に失敗する", remedy: "Java 側で攻撃対象を明示的に管理する" },
+    { code: "DP_EXECUTE_TARGET", pattern: /^execute on target unsupported$/, message: `関数の行の ${CLICK_TARGET}`, remedy: CLICK_TARGET_REMEDY },
+    { code: "DP_EXECUTE_ATTACKER", pattern: /^execute on attacker unsupported$/, message: `関数の行の ${CLICK_ATTACKER}`, remedy: CLICK_ATTACKER_REMEDY },
     { code: "DP_ITEM_CONDITION", pattern: /^item condition unsupported$/, message: "関数のアイテム条件を再現できない", remedy: "JSON レポートで未対応のアイテム条件を確認する" },
     { code: "DP_RECIPE_UNSUPPORTED", pattern: /^recipe unsupported$/, message: "データパックのレシピを BE に変換できない。BE ではこのレシピで作れない（素のアイテムへの置き換えもしない）", remedy: "JSON レポートの理由を見て、Java 側で材料や結果を対応範囲の形にするか、作るアイテムを別の手段（give、loot、村人の取引など）で渡す" },
     { code: "DP_RECIPE_OVERLAP_UNCHECKED", pattern: /^recipe overlap unchecked$/, message: "レシピは変換したが、同じ材料のバニラのレシピがあるかを確認していない。重なると別の結果になり得る", remedy: "npm run setup:converter を実行してから変換し直す" },
@@ -351,7 +358,7 @@ const CHAIN_BLOCK_SKIPPED: FixedRule = {
 };
 /** 省いたブロックの理由が作者に説明できる形なら、汎用文に理由と対処を足す（#838） */
 function skippedBlockRule(reason: string): FixedRule {
-  const cause = /^unsupported (?:runtime command|block NBT): /.test(reason) ? classifyReason("chain", reason) : undefined;
+  const cause = /^unsupported (?:(?:runtime command|block NBT): |execute on )/.test(reason) ? classifyReason("chain", reason) : undefined;
   return cause ? { ...CHAIN_BLOCK_SKIPPED, message: `${CHAIN_BLOCK_SKIPPED.message}。理由: ${cause.message}`, remedy: cause.remedy } : CHAIN_BLOCK_SKIPPED;
 }
 /** ランタイム専用コマンドの未対応は、reason が共通なので error の文で分ける。知らない error は undefined で、reason の汎用文になる（#838） */
@@ -553,6 +560,10 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       if (chain.status === "runtime") add("chain", "info", where, chain.deferred ? chain.reason : "", javaAt.get(at), runtimeRule(chain));
       else add("chain", "action", where, chain.reason, javaAt.get(at));
       // 実行できないブロックだけを失敗させ、残りのブロックは動かす（#747）
+      for (const open of chain.unresolved ?? []) {
+        const block = reportSite(open.at.dimension, open.at.pos);
+        add("chain", "action", `${head} から ${chain.blocks.length} 個のチェーン（該当: ${block}）`, open.reason, javaAt.get(block));
+      }
       for (const skip of chain.skipped ?? []) {
         const block = reportSite(skip.at.dimension, skip.at.pos);
         add("chain", "action", `${head} から ${chain.blocks.length} 個のチェーン（該当: ${block}）`, skip.reason, javaAt.get(block), skippedBlockRule(skip.reason));

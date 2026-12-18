@@ -1,4 +1,4 @@
-import { world, type Entity } from "@minecraft/server";
+import { world, type Entity, type Player } from "@minecraft/server";
 import { deserializeStorage, serializeStorage, entityUuid, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
 import { javaUuid, javaUuidProperty, writeCustomData } from "./entity-nbt.ts";
 
@@ -75,6 +75,15 @@ export function placeInteraction(dimension: string, position: {x: number; y: num
     entity.setDynamicProperty("je2be:interaction_ready", true);
     return entity;
   } catch (error) { entity.remove(); throw error; }
+}
+
+/** The player of a recorded click, as Java finds it: only while that player is in the interaction's dimension (#1064). */
+export function clickedPlayer(entity: Entity, field: "interaction" | "attack"): Player | undefined {
+  const record = readInteraction(entity).value.get(field);
+  const uuid = record?.type === "compound" ? record.value.get("player") : undefined;
+  if (uuid?.type !== "intArray" || uuid.value.length !== 4) return;
+  const dimension = entity.dimension.id;
+  return world.getAllPlayers().find(player => player.dimension.id === dimension && javaUuid(player)?.every((part, index) => part === uuid.value[index]));
 }
 
 /** The caller supplies an attributed event. Commit before delivering advancement rewards. */

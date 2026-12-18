@@ -196,9 +196,10 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       const [result] = jsonLines<{scores: number[]}>(bds.log, "RELATION_RESULT");
       expect(result).toMatchObject({
         scores: keys.map((key, i) => key === "target" ? 0 : javaScores[i]), nativeSyntaxRejected: true,
-        target: {success: false, error: "unsupported execute on target (stable Script API)"},
+        // Without an executor there is nothing to resolve, as in Java. Mobs have neither relation (#1064).
+        target: {success: false, error: "no execution targets"},
         controller: {success: true, result: 1},
-        attacker: {success: false, error: "unsupported execute step"},
+        attacker: {success: false, error: "unsupported execute on attacker (stable Script API)"},
       });
     } finally {
       await bds.stop();

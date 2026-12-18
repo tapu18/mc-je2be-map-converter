@@ -242,7 +242,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     relatedEntities: (id, relation) => {
       const result = attempt(() => {
         const entity = world.getEntity(id);
-        return entity?.isValid ? relatedEntities(entity, relation).flatMap(target => target?.isValid ? [target.id] : []) : [];
+        return entity?.isValid ? relatedEntities(entity, relation)?.flatMap(target => target?.isValid ? [target.id] : []) : [];
       });
       return result.ok ? result.value : [];
     },
