@@ -22,8 +22,48 @@ export interface JavaStartOptions {
   memory?: string;
   /** 省略時は空きポートを使う */
   rconPort?: number;
+  /** 起動完了（RCON の待ち受け）を待つ上限。既定は 180 秒 */
+  startTimeoutMs?: number;
   /** 常時読み込む範囲（x, z の最小・最大）。既定は 0..63 */
   forceload?: [number, number, number, number];
+}
+
+/** 起動に失敗した Java サーバー。ログは後続の起動で上書きされない専用のファイルに残る（#860）。 */
+export class JavaStartError extends Error {
+  readonly reason: string;
+  readonly logFile: string;
+  readonly lines: readonly string[];
+
+  constructor(cause: unknown, logFile: string, lines: readonly string[]) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    super(`${reason}（起動ログ: ${logFile}）`, { cause });
+    this.name = "JavaStartError";
+    this.reason = reason;
+    this.logFile = logFile;
+    this.lines = lines;
+  }
+}
+
+/** 失敗した起動のプロセスを止め、最後までのログを servers/ 直下に保存する。CI の成果物は servers/*.log を集める。 */
+async function stopFailedStart(proc: ServerProcess, cause: unknown): Promise<JavaStartError> {
+  // まだ動いていれば、どこで止まっているかをスレッドダンプで残す。終了済みならすぐ戻る
+  proc.requestThreadDump();
+  await proc.waitFor((l) => l.startsWith("JNI global refs"), 5_000, "thread dump").catch(() => {});
+  proc.kill();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([proc.exited, new Promise((resolve) => { timer = setTimeout(resolve, 10_000); })]);
+  clearTimeout(timer);
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const logFile = join(paths.servers, `java-start-failure-${stamp}-${process.pid}.log`);
+  const error = new JavaStartError(cause, logFile, [...proc.lines]);
+  try {
+    mkdirSync(paths.servers, { recursive: true });
+    writeFileSync(logFile, [`# ${error.reason}`, ...error.lines, ""].join("\n"));
+  } catch (e) {
+    console.warn(`Java の起動ログを保存できませんでした: ${logFile}: ${String(e)}`);
+  }
+  return error;
 }
 
 const PASSWORD = "je2be-local";
@@ -135,7 +175,7 @@ export class JavaServer {
     });
     lock.track(proc);
     try {
-      await proc.waitFor((l) => l.includes("RCON running on"), 180_000, "java server start");
+      await proc.waitFor((l) => l.includes("RCON running on"), opts.startTimeoutMs ?? 180_000, "java server start");
       const rcon = new Rcon();
       await rcon.connect("127.0.0.1", rconPort, PASSWORD);
 
@@ -145,8 +185,7 @@ export class JavaServer {
       await waitForJavaChunk(rcon, "minecraft:overworld", [x0, 0, z0]);
       return { proc, rcon };
     } catch (e) {
-      proc.kill();
-      throw e;
+      throw await stopFailedStart(proc, e);
     }
   }
 

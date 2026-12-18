@@ -1,6 +1,8 @@
 // ブリッジ自体の動作確認。両サーバーで同じ操作をし、結果を取り出せることを確かめる。
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BedrockServer, JavaServer } from "./index.ts";
+import { BedrockServer, JavaServer, JavaStartError, paths } from "./index.ts";
 
 describe("java bridge", () => {
   let java: JavaServer;
@@ -129,5 +131,22 @@ describe("rcon long requests and responses", () => {
     } finally {
       await java.stop();
     }
+  });
+});
+
+describe("java start failure", () => {
+  it("keeps the failed start's log after another server starts (#860)", async () => {
+    const error = await JavaServer.start({ startTimeoutMs: 3_000 }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(JavaStartError);
+    const { reason, logFile } = error as JavaStartError;
+    expect(reason).toBe("timeout waiting for java server start");
+    const before = readFileSync(logFile, "utf8");
+    // 止まった場所を調べるためのスレッドダンプ
+    expect(before).toContain("Full thread dump");
+
+    const java = await JavaServer.start();
+    await java.stop();
+    expect(readFileSync(join(paths.servers, "java-last.log"), "utf8")).toContain("RCON running on");
+    expect(readFileSync(logFile, "utf8")).toBe(before);
   });
 });

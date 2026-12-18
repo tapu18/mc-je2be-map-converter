@@ -2,13 +2,12 @@
 // コマンド1つを関数1つにしたデータパックを入れて起動し、読み込みに失敗した関数をログから拾う。
 // 関数は読み込み時に全行がパースされ、1行でも失敗すると関数ごと読み込まれない（実測、#13）。
 // 実行はしないので、ワールドの状態には影響しない。
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { JavaServer } from "./java.ts";
+import { JavaServer, JavaStartError } from "./java.ts";
 import { copySyntaxDatapack } from "./syntax-datapacks.ts";
-import { paths } from "./paths.ts";
 
 export interface JavaSyntaxOptions {
   /** 同時に読むディレクトリまたは ZIP。コピーの関数本文は空にする。 */
@@ -91,10 +90,11 @@ export async function inspectJavaSyntax(commands: string[], options: JavaSyntaxO
       });
     } catch (error) {
       // ロック競合やファイル I/O 等を、古いログを根拠にパックの不正と誤判定しない。
-      if (!(error instanceof Error) || !/^process exited .*while waiting for java server start$/.test(error.message)) throw error;
-      const log = readFileSync(join(options.runtime?.serverDirectory ?? paths.servers, "java-last.log"), "utf8");
-      if (!log.includes("Failed to load datapacks")) throw error;
-      return { checked: false, results: [], enabledPacks: "", contextErrors: log.split("\n").filter((line) =>
+      if (!(error instanceof JavaStartError) || !/^process exited .*while waiting for java server start$/.test(error.reason)) throw error;
+      if (!error.lines.some((line) => line.includes("Failed to load datapacks"))) throw error;
+      // 入力のパックの不正は判定結果として返す。起動の不具合ではないのでログを残さない
+      rmSync(error.logFile, { force: true });
+      return { checked: false, results: [], enabledPacks: "", contextErrors: error.lines.filter((line) =>
         /Failed to (load|parse)|Errors in (registry|element)|Caused by:/.test(line),
       ) };
     }

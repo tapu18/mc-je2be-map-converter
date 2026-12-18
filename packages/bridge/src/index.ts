@@ -1,5 +1,5 @@
 export { BedrockServer, bridgeScriptApiVersion, type BedrockResponse, type BedrockStartOptions } from "./bedrock.ts";
-export { JavaServer, type JavaStartOptions } from "./java.ts";
+export { JavaServer, JavaStartError, type JavaStartOptions } from "./java.ts";
 export { dumpJavaWorld, type JavaBlock, type JavaDump, type JavaDumpRequest, type JavaEntity } from "./java-dump.ts";
 export { checkJavaSyntax, inspectJavaSyntax, type JavaSyntaxResult, type JavaSyntaxOptions, type JavaSyntaxInspection, type JavaSyntaxRuntime } from "./java-syntax.ts";
 export { paths } from "./paths.ts";
