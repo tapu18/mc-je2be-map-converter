@@ -32,7 +32,8 @@ it("records how Java names and triggers a LOAD structure block", async () => {
   const results: Record<string, unknown> = {};
   try {
     await loadScenarioDatapack(java, pack, []);
-    const run = async (command: string) => (await java.exec(command)).replace(/^Modified block data.*$/, "ok");
+    const run = async (command: string) => (await java.exec(command)).replace(/^Modified block data.*$/, "ok")
+      .replace(/^The game time is \d+ /, "The game time is N ");
     const read = async (key: string, pos = load) => (await java.exec(`data get block ${pos} ${key}`)).replace(/^.*block data: /, "");
     const is = async (pos: string, block: string) => (await java.exec(`execute if block ${pos} ${block}`)).startsWith("Test passed");
     const found = async (pos = target) => {

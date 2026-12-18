@@ -20,7 +20,7 @@ import { editLoadBlock, LoadBlockRegistry, loadBlockRoot, setLoadBlockRegistry, 
 const blockAt = (x: number, y: number, z: number) => {
   const typeId = fake.blocks.get(`${x} ${y} ${z}`);
   return typeId === undefined ? undefined : {typeId, location: {x, y, z}, dimension: {id: "minecraft:overworld"},
-    permutation: {getState: () => true}, getRedstonePower: () => fake.power};
+    permutation: {getState: (name: string) => name === "torch_facing_direction" ? "top" : true}, getRedstonePower: () => fake.power};
 };
 const block = () => blockAt(0, 0, 0) as unknown as Block;
 const key = containerLockKey("minecraft:overworld", [0, 0, 0]);
@@ -57,6 +57,13 @@ it("loads within the command that turns the power on, once per pulse (#1048)", (
   set("0 2 0", "redstone_block");
   expect(loaded()).toEqual([]);
   set("0 1 0", "redstone_block");
+  expect(loaded()).toHaveLength(1);
+});
+
+it("counts a standing torch, except for the block it stands on", () => {
+  set("0 1 0", "redstone_torch");
+  expect(loaded()).toEqual([]);
+  set("0 -1 0", "redstone_torch");
   expect(loaded()).toHaveLength(1);
 });
 

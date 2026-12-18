@@ -133,7 +133,7 @@
       "\"NONE\""
     ],
     "execute store result block 20 80 20 name int 1 run time query gametime": [
-      "The game time is 17 tick(s)",
+      "The game time is N tick(s)",
       "\"\"",
       "4",
       "\"NONE\""

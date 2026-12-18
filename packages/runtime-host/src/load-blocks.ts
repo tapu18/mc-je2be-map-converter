@@ -97,6 +97,10 @@ const faces: readonly Position[] = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0]
 function directPower(dimension: string, at: Position): number {
   return faces.findIndex(face => {
     const source = blockAt(dimension, at.map((n, i) => n - face[i]!) as Position);
+    if (source?.typeId === "minecraft:redstone_torch") {
+      // A standing torch powers every side but its support. Torches on walls are left to polling.
+      return face[1] !== -1 && ["top", "unknown"].includes(String(source.permutation.getState("torch_facing_direction")));
+    }
     return source?.typeId === "minecraft:redstone_block" || source?.typeId === "minecraft:lever" && source.permutation.getState("open_bit") === true;
   });
 }
