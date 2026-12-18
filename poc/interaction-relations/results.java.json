@@ -1,0 +1,111 @@
+{
+  "no click": {
+    "ClickProbeA": [],
+    "ClickProbeB": []
+  },
+  "A right": {
+    "ClickProbeA": [
+      "fn_target",
+      "fn_nbt",
+      "fn_at",
+      "fn_positioned",
+      "cb_target",
+      "cb_tag"
+    ],
+    "ClickProbeB": []
+  },
+  "A left": {
+    "ClickProbeA": [
+      "fn_target",
+      "fn_attacker",
+      "fn_nbt",
+      "fn_at",
+      "fn_positioned",
+      "cb_target",
+      "cb_attacker",
+      "cb_tag"
+    ],
+    "ClickProbeB": []
+  },
+  "B right": {
+    "ClickProbeA": [
+      "fn_attacker",
+      "cb_attacker"
+    ],
+    "ClickProbeB": [
+      "fn_target",
+      "fn_nbt",
+      "fn_at",
+      "fn_positioned",
+      "cb_target",
+      "cb_tag"
+    ]
+  },
+  "B left": {
+    "ClickProbeA": [],
+    "ClickProbeB": [
+      "fn_target",
+      "fn_attacker",
+      "fn_nbt",
+      "fn_at",
+      "fn_positioned",
+      "cb_target",
+      "cb_attacker",
+      "cb_tag"
+    ]
+  },
+  "interaction removed": {
+    "ClickProbeA": [],
+    "ClickProbeB": [
+      "fn_attacker",
+      "cb_attacker"
+    ]
+  },
+  "B right again": {
+    "ClickProbeA": [],
+    "ClickProbeB": [
+      "fn_target",
+      "fn_attacker",
+      "fn_nbt",
+      "fn_at",
+      "fn_positioned",
+      "cb_target",
+      "cb_attacker",
+      "cb_tag"
+    ]
+  },
+  "B in the nether": {
+    "ClickProbeA": [],
+    "ClickProbeB": []
+  },
+  "B back": {
+    "ClickProbeA": [],
+    "ClickProbeB": [
+      "fn_target",
+      "fn_attacker",
+      "fn_nbt",
+      "fn_at",
+      "fn_positioned",
+      "cb_target",
+      "cb_attacker",
+      "cb_tag"
+    ]
+  },
+  "B left the game": {
+    "ClickProbeA": [],
+    "ClickProbeB": []
+  },
+  "B joined again": {
+    "ClickProbeA": [],
+    "ClickProbeB": [
+      "fn_target",
+      "fn_attacker",
+      "fn_nbt",
+      "fn_at",
+      "fn_positioned",
+      "cb_target",
+      "cb_attacker",
+      "cb_tag"
+    ]
+  }
+}

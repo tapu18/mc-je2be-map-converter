@@ -297,15 +297,6 @@ function reportStoreFailure(host: ExecutionHost, result: ExecutionResult) {
   if (!result.success && result.error !== "nothing changed") host.diagnostic?.(`execute store: ${result.error}`);
 }
 
-/** Stable Script API cannot read a mob's current attack target. */
-export function executeTargetRejection(ir: CommandIR): string | undefined {
-  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
-    if (line.context.some(step => step.kind === "on" && step.nodes[0]?.name === "target")) {
-      return "unsupported execute on target (stable Script API)";
-    }
-  }
-}
-
 /** `execute in` a dimension BE does not have. The line fails before any host call receives the unknown ID (#656). */
 export function executeDimensionRejection(step: ExecuteStep): string | undefined {
   const dimension = step.kind === "in" ? step.nodes[0]?.value : undefined;
@@ -448,7 +439,9 @@ const modifiers = new Map<string, Compile>([
       const {executor} = branch.context;
       const branches: ExecuteBranch[] = [];
       if (executor === undefined) return branches;
-      for (const id of host.relatedEntities!(executor, relation)) {
+      const related = host.relatedEntities!(executor, relation);
+      if (!related) return {success: false, error: `unsupported execute on ${relation} (stable Script API)`};
+      for (const id of related) {
         yield {kind: "branch"};
         branches.push({...branch, context: {...branch.context, executor: id}});
       }

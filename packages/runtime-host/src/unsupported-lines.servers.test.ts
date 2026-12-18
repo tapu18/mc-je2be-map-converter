@@ -16,7 +16,7 @@ it("keeps running load, tick and scheduled functions past unsupported lines, war
       "test:load": [entityNbt, "scoreboard players set #loaded clock 1", "schedule function test:later 1t"],
       "test:tick": [
         "scoreboard players add #before clock 1",
-        "execute on attacker run scoreboard players add #attacker clock 1",
+        "execute summon minecraft:pig run scoreboard players add #summoned clock 1",
         "item modify entity @s weapon.mainhand test:modifier",
         "scoreboard players set #stored clock 5",
         `execute store success score #stored clock run ${entityNbt}`,
@@ -48,7 +48,7 @@ it("keeps running load, tick and scheduled functions past unsupported lines, war
       expect(first).toMatchObject({"#loaded": 1, "#stored": 0});
       expect(first["#before"]).toBe(first["#after"]);
       expect(first["#later"]).toBeGreaterThanOrEqual(1);
-      expect(first["#attacker"]).toBeUndefined();
+      expect(first["#summoned"]).toBeUndefined();
       await expect.poll(async () => (await scores())["#after"] ?? 0, {timeout: 30_000}).toBeGreaterThan(first["#after"]!);
       await expect.poll(async () => (await scores())["#later"] ?? 0, {timeout: 30_000}).toBeGreaterThan(first["#later"]!);
 

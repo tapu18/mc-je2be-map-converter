@@ -532,7 +532,7 @@ describe("対処の区分と大量の警告の要約（#643）", () => {
       expect(kind("datapack", reason), reason).toBe("converter");
     }
     expect(kind("chain", "チェーンの構成が未対応: x")).toBe("java");
-    expect(kind("chain", "unsupported execute on target (stable Script API)")).toBe("converter");
+    for (const relation of ["target", "attacker"]) expect(kind("chain", `unsupported execute on ${relation} (stable Script API)`)).toBe("java");
     for (const rule of Object.values(HAZARD_RULES)) expect(remedyKind(rule), rule.code).toBe("java");
     expect(remedyKind({ severity: "caution", remedy: UNDECIDED })).toBe("converter");
     expect(remedyKind({ severity: "info", remedy: "不要" })).toBe("none");

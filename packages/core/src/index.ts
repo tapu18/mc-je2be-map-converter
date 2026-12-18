@@ -40,10 +40,11 @@ export { entityTarget, resolvePosition, selectEntities } from "./runtime/context
 export * from "./runtime/datapacks.ts";
 export { lineJumps, type LineJumps } from "./runtime/function-table.ts";
 export * from "./runtime/init-pack.ts";
-export { nativeBlockConditionSource, compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection, executeTargetRejection, customDimensions } from "./runtime/execute-steps.ts";
+export { nativeBlockConditionSource, compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection, customDimensions } from "./runtime/execute-steps.ts";
 export * from "./runtime/command-chain.ts";
 export * from "./runtime/host-profile.ts";
 export * from "./runtime/line-capability.ts";
+export { clickRelationError, executorAfter, executorKinds, followExecutor, functionExecutors, type ClickRelation, type ExecutorEntry, type ExecutorKinds } from "./runtime/executor-kinds.ts";
 export { macroLineRejection, macroLineWarnings, type MacroLineRejection } from "./runtime/macro-capability.ts";
 export { runtimeCommandRejection } from "./runtime/runtime-command.ts";
 export * from "./features/lectern/placement.ts";

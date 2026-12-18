@@ -42,7 +42,8 @@
 | `CHAIN_DIMENSION` | カスタムディメンションのチェーンはランタイムで実行できない | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_CONDITIONAL` | 条件付きブロックが、ランタイムで再現できない成否を参照する | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_FUNCTION` | 呼び出す関数を静的に判定できない | 対処は未定（変換器の対応を待つ） |
-| `CHAIN_EXECUTE_TARGET` | チェーンに安定版 Script API で再現できない execute on target がある | JSON レポートで該当するコマンドブロックを確認する |
+| `CHAIN_EXECUTE_TARGET` | チェーンの execute on target で、対象が interaction だと確認できない。interaction なら最後に右クリックしたプレイヤーを選ぶが、モブの攻撃対象は安定版 Script API で読めず、モブが対象なら命令は失敗する | interaction が対象なら、Java 側でセレクタに type=interaction を付ける。モブが対象なら、攻撃対象を明示的に管理する |
+| `CHAIN_EXECUTE_ATTACKER` | チェーンの execute on attacker で、対象が interaction だと確認できない。interaction なら最後に左クリックしたプレイヤーを選ぶが、モブやプレイヤーを最後に攻撃した相手は安定版 Script API で読めず、それらが対象なら命令は失敗する | interaction が対象なら、Java 側でセレクタに type=interaction を付ける。それ以外が対象なら、攻撃した相手を明示的に管理する |
 | `CHAIN_EXECUTE_DIMENSION` | BE にないカスタムディメンションを execute in で指定している | Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す |
 | `CHAIN_ENTITY_NBT` | エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_BLOCK_NBT` | ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、LOAD ストラクチャーブロックの name だけ | 対処は未定（変換器の対応を待つ） |
@@ -127,7 +128,8 @@
 | `DP_ITEM_EFFECT` | アイテムは渡すが、属性・食べ物・最大数などの働きを変えるコンポーネントを再現しない。BE の元のアイテムと同じ働きをする | JSON レポートの詳細で該当するコンポーネントを確認する |
 | `DP_CUSTOM_DIMENSION` | 関数の行が、BE にないカスタムディメンションを execute in で指定している。関数は同梱したが、この行は実行時に失敗する | Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す |
 | `DP_CUSTOM_DIMENSION_CONDITION` | 関数の行が、BE にないカスタムディメンションにいるかを調べている。BE では if dimension は常に不成立、unless dimension は常に成立になる | Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す |
-| `DP_EXECUTE_TARGET` | 安定版 Script API では execute on target を再現できない。この行は実行時に失敗する | Java 側で攻撃対象を明示的に管理する |
+| `DP_EXECUTE_TARGET` | 関数の行の execute on target で、対象が interaction だと確認できない。interaction なら最後に右クリックしたプレイヤーを選ぶが、モブの攻撃対象は安定版 Script API で読めず、モブが対象なら命令は失敗する | interaction が対象なら、Java 側でセレクタに type=interaction を付ける。モブが対象なら、攻撃対象を明示的に管理する |
+| `DP_EXECUTE_ATTACKER` | 関数の行の execute on attacker で、対象が interaction だと確認できない。interaction なら最後に左クリックしたプレイヤーを選ぶが、モブやプレイヤーを最後に攻撃した相手は安定版 Script API で読めず、それらが対象なら命令は失敗する | interaction が対象なら、Java 側でセレクタに type=interaction を付ける。それ以外が対象なら、攻撃した相手を明示的に管理する |
 | `DP_ITEM_CONDITION` | 関数のアイテム条件を再現できない | JSON レポートで未対応のアイテム条件を確認する |
 | `DP_RECIPE_UNSUPPORTED` | データパックのレシピを BE に変換できない。BE ではこのレシピで作れない（素のアイテムへの置き換えもしない） | JSON レポートの理由を見て、Java 側で材料や結果を対応範囲の形にするか、作るアイテムを別の手段（give、loot、村人の取引など）で渡す |
 | `DP_RECIPE_OVERLAP_UNCHECKED` | レシピは変換したが、同じ材料のバニラのレシピがあるかを確認していない。重なると別の結果になり得る | npm run setup:converter を実行してから変換し直す |

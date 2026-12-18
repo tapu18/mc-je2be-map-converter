@@ -91,6 +91,10 @@ function judge(command: string, context: RewriteContext, profile: HostProfile): 
 
 const code = (text: string) => text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``;
 export function verdictOf(path: Path, context: RewriteContext, suffix = ""): FormVerdict | undefined {
+  if (path[0]?.name === "execute" && path[1]?.name === "on" && ["attacker", "target"].includes(path[2]?.name ?? "")) {
+    // Whether it runs depends on the executor, which a single line does not show (#1064).
+    return { state: "some", note: "`interaction` だけ。`target` は最後に右クリック、`attacker` は最後に左クリックしたプレイヤーを選ぶ。モブの攻撃対象・最後の攻撃者は選べず、その行は失敗する", reasons: [] };
+  }
   const template = path[0]?.name === "place" && path[1]?.name === "template";
   if (template) {
     // Probe the command form with a resolved, valid asset. Neither corpus analysis nor these probes read user packs.

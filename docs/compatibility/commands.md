@@ -48,7 +48,7 @@
 | `execute (if\|unless) slots (block\|entity) <source> <slots>` | × | この修飾句・条件をランタイムが実行できない |
 | `execute (if\|unless) stopwatch <id> <range>` | × | この修飾句・条件をランタイムが実行できない |
 | `execute in <dimension>` | △ | 受け付けない値の例: `a:b`。受け付けない理由: BE にないディメンションは指定できない |
-| `execute on (attacker\|target)` | × | この修飾句・条件をランタイムが実行できない |
+| `execute on (attacker\|target)` | △ | `interaction` だけ。`target` は最後に右クリック、`attacker` は最後に左クリックしたプレイヤーを選ぶ。モブの攻撃対象・最後の攻撃者は選べず、その行は失敗する |
 | `execute on (controller\|leasher\|origin\|owner\|passengers\|vehicle)` | ○ |  |
 | `execute positioned as <targets>` | ○ |  |
 | `execute positioned over <heightmap>` | × | ブロックのタグ・高さマップを条件に使えない |

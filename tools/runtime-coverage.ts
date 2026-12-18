@@ -1,6 +1,6 @@
 // Capability inspection only: never execute corpus commands or publish runtime diagnostics.
 import {
-  chainHostProfile, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
+  chainHostProfile, clickRelationRejection, executorKinds, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
   entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareItemBlocks,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareBlockPlacement, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
@@ -110,7 +110,9 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
   const normalized = normalizeCommandIR(ir, ctx.sourceVersion ?? ctx.parser.options.version ?? "26.3");
   if (!normalized.ok) return {verdict: fail("normalization"), shape: irShape(ir, {modifiers: []})};
   setIrTextFormat(normalized.ir, ctx.parser.options.textFormat);
-  const assessed = assess(normalized.ir, ctx, profileHost(profile));
+  // A command block has no executor; the callers of a function line are unknown here (#1064).
+  const relation = clickRelationRejection(normalized.ir, profile === chainHostProfile ? executorKinds.none : executorKinds.unknown);
+  const assessed = relation ? fail(levelReason(relation), undefined, relation.kind) : assess(normalized.ir, ctx, profileHost(profile));
   if (assessed.handled) return {verdict: {handled: true, route: assessed.route}};
   const shape = irShape(normalized.ir, {modifiers: []});
   if (assessed.rejection) shape.rejection = assessed.rejection;
@@ -124,7 +126,7 @@ const blockNbtReason = (error: string): RuntimeReason => /block key|must start w
  */
 const entityNbtReason = (error: string): RuntimeReason => /^unsupported entity NBT: (?:text|transformation)[.:]/.test(error) ? "displayNbt" : "entityNbt";
 const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "blockNbt" | "selectorNbt" | "entityCondition" | "entityStore" | "entityNbt">, RuntimeReason> = {
-  executeTarget: "execute", dimension: "execute", itemCondition: "item",
+  executeTarget: "execute", executeAttacker: "execute", dimension: "execute", itemCondition: "item",
   selectorArgument: "selector", blockTag: "blockRead",
   runtimeCommand: "native", // Terminal only; executeLevelRejection never returns it.
 };

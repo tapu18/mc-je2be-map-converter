@@ -518,7 +518,7 @@ rewrites/
 | 入力 | Java 1.20.4 のワールドとデータパック（#191、#308）、配布 ZIP の直接の入力（#911） |
 | Tier3 | skill の設計と最初の版（#902）、1件での試行（#903） |
 
-汎用の `execute on target`・`on attacker` は変換レポートの未対応箇所から Tier3（#902、5.12）に渡す。`on target` は `CHAIN_EXECUTE_TARGET`・`DP_EXECUTE_TARGET`、関数内の `on attacker` は `DP_EXECUTE_STEP` の詳細で該当箇所を特定する。固定安定版 Script API ではモブが初撃前に選んでいる対象を取得できない。直近の被弾元は `entityHurt` から一部再現できるため、被弾後の反撃やスコア更新を Tier3 で書き直す場合は、帰属・有効期限・対象の消失をマップごとに検証する。コーパスで多い `interaction` は、右クリック・左クリックを記録した仮想 NBT に基づく共通対応を #1064 で検証する。[構造集計と実測](findings/04-Script-API/965-execute-on-target-attacker.md)
+`execute on target`・`on attacker` は、`interaction` についてはランタイムが解決する（#1064）。右クリック・左クリックを記録した仮想 NBT の `interaction.player`・`attack.player` から、同じディメンションにいるプレイヤーを選ぶ。変換器は、行の中の条件と、関数・タグ・`schedule`・進捗の報酬・クリック・コマンドブロックからの呼び出しをたどって実行者の種類を求める（core の `runtime/executor-kinds.ts`）。`interaction` と確定しない行は `on target` なら `CHAIN_EXECUTE_TARGET`・`DP_EXECUTE_TARGET`、`on attacker` なら `CHAIN_EXECUTE_ATTACKER`・`DP_EXECUTE_ATTACKER` で報告し、実行時に個体ごとに判定する。モブなど `interaction` 以外の対象・攻撃者は、この報告から Tier3（#902、5.12）に渡す。固定安定版 Script API ではモブが初撃前に選んでいる対象を取得できない。直近の被弾元は `entityHurt` から一部再現できるため、被弾後の反撃やスコア更新を Tier3 で書き直す場合は、帰属・有効期限・対象の消失をマップごとに検証する。[構造集計と実測](findings/04-Script-API/965-execute-on-target-attacker.md)、[クリック関係の照合](findings/04-Script-API/1064-interaction-click-relations.md)
 
 容器以外のブロック NBT（構造ブロックなど、#607）、コンポーネントの族の網羅（#180）、音と粒子、リソースパック（8章の例外を除く）、村人の取引、見た目の再現は段階2に残す。
 

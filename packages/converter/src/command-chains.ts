@@ -1,7 +1,7 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  chainHostProfile, profileHost, nbtTextRuntime, executeDimensionRejection, executeTargetRejection, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, lootCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, gameRuleSettingResult, isGameRuleQuery, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
-  type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
+  chainHostProfile, profileHost, nbtTextRuntime, executeDimensionRejection, clickRelationError, executorAfter, executorKinds, followExecutor, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, lootCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, gameRuleSettingResult, isGameRuleQuery, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
+  type CommandBlockInfo, type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
 type Site = Pick<CommandBlockInfo, "dimension" | "pos">;
@@ -18,6 +18,8 @@ export type ChainDecision = {
   deferred?: true;
   /** Blocks of a runtime chain that neither the runtime nor BE can run. They fail, and the rest of the chain runs (#747). */
   skipped?: SkippedBlock[];
+  /** Blocks that run, but fail for an executor the converter could not rule out (`execute on target|attacker`, #1064). */
+  unresolved?: SkippedBlock[];
 };
 export type SkippedBlock = { at: Site; reason: string };
 
@@ -131,7 +133,7 @@ export function compileRuntimeChain(
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
   lecterns?: LecternStructures,
-): { chain: RuntimeChain; deferred: false | "reads" | "success" | "nbt" | "reward" | "macro"; skipped: SkippedBlock[] } | { at: Site; reason: string } {
+): { chain: RuntimeChain; deferred: false | "reads" | "success" | "nbt" | "reward" | "macro"; skipped: SkippedBlock[]; unresolved: SkippedBlock[] } | { at: Site; reason: string } {
   const delegates = new Map<string, string>();
   // Set once the chain, in execution order, has deferred a BE command it cannot run on the spot.
   const delegated: Writes = { entities: false, blocks: false };
@@ -146,6 +148,8 @@ export function compileRuntimeChain(
   // Blocks that fail like a Java command failing at run time (#747). Only a chain with other blocks keeps them.
   const skipped: SkippedBlock[] = [];
   let blockSkip: string | undefined;
+  const unresolved: SkippedBlock[] = [];
+  let blockUnresolved: string | undefined;
   /**
    * A line that neither the runtime nor BE can run fails like a Java command that fails at run time, as in data pack
    * execution (#353, #679), unless a later step consumes its outcome. A function line is already in the data pack
@@ -186,6 +190,7 @@ export function compileRuntimeChain(
     consumes: Consumer,
     resolve: (source: string) => string | undefined,
     stack: Set<string>,
+    executor: ExecutorKinds,
   ): string | undefined {
     // A store consumes the line's outcome even when the caller does not.
     const own: Consumer = ir.context.some(step => step.kind === "store") ? "result" : consumes;
@@ -197,7 +202,11 @@ export function compileRuntimeChain(
       delegated.entities = delegated.blocks = true;
       return;
     }
-    const rejection = executeTargetRejection(ir) ?? entitySelectorNbtRejection(ir);
+    // Function lines whose executor stays open are in the data pack report.
+    const relations = followExecutor(ir, executor).sites;
+    const unsupportedRelation = relations.find(site => site.verdict === "unsupported");
+    if (relations[0] && !stack.size) blockUnresolved ??= clickRelationError(relations[0].relation);
+    const rejection = (unsupportedRelation && clickRelationError(unsupportedRelation.relation)) ?? entitySelectorNbtRejection(ir);
     if (rejection) return skip(rejection, own, stack);
     for (const step of ir.context) {
       const items = (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "items";
@@ -229,11 +238,11 @@ export function compileRuntimeChain(
     if (blockItems) return skip(blockItems, own, stack);
     if (entityNbtNeedsWritablePhase(ir) || blockNbtNeedsWritablePhase(ir)) deferred = nbtDeferred = true;
     const before = { ...delegated };
-    const reason = assessLine(ir, 0, consumes, resolve, stack);
+    const reason = assessLine(ir, 0, consumes, resolve, stack, executor);
     if (reason) return reason;
     // The runtime runs the rest of the line per selected entity, so a later fork reads after an earlier fork's delegation.
     const fork = ir.context.findIndex(forks);
-    if (fork >= 0 && (before.entities !== delegated.entities || before.blocks !== delegated.blocks)) return assessLine(ir, fork + 1, consumes, resolve, stack);
+    if (fork >= 0 && (before.entities !== delegated.entities || before.blocks !== delegated.blocks)) return assessLine(ir, fork + 1, consumes, resolve, stack, executor);
   }
 
   function assessLine(
@@ -242,15 +251,17 @@ export function compileRuntimeChain(
     consumes: Consumer,
     resolve: (source: string) => string | undefined,
     stack: Set<string>,
+    executor: ExecutorKinds,
   ): string | undefined {
-    for (const step of ir.context.slice(from)) {
+    for (const [index, step] of ir.context.entries()) {
+      if (index < from) continue;
       if (step.kind === "store" && ["entity", "block"].includes(step.nodes[1]?.name ?? "")) deferred = nbtDeferred = true;
       if (step.kind === "on" && delegated.entities) deferred = true;
       const reason = read(step.nodes, !readsBlockCondition(step) && (step.kind === "if" || step.kind === "unless"));
       if (reason) return reason;
       if (["if", "unless"].includes(step.kind) && step.nodes[0]?.name === "function") {
         // `if function` passes on a nonzero return value, which a delegation gives exactly when it succeeds.
-        const reason = assessFunction(step.nodes[1]?.value, "success", stack);
+        const reason = assessFunction(step.nodes[1]?.value, "success", stack, executorAfter(ir.context.slice(0, index), executor));
         if (reason) return reason;
       }
     }
@@ -259,8 +270,9 @@ export function compileRuntimeChain(
     }
     const command = ir.command;
     if (!command) return;
-    if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack);
-    if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack);
+    const inner = executorAfter(ir.context, executor);
+    if (command.name === "function") return assessFunction(command.nodes[0]?.value, consumes, stack, inner);
+    if (command.name === "return") return command.run && assess(command.run, consumes, resolve, stack, inner);
     const lectern = lecternPlacement(command);
     if (lectern && lecterns) {
       // The runtime has no other way to place the book, and BE rejects the lectern rewrite, so the line fails (#760).
@@ -288,7 +300,7 @@ export function compileRuntimeChain(
       for (const reward of rewards) {
         if (!reward || !functions.functions.has(reward)) continue;
         rewardDepth++;
-        const reason = assessFunction({kind: "resource", id: reward, tag: false}, false, stack);
+        const reason = assessFunction({kind: "resource", id: reward, tag: false}, false, stack, executorKinds.player);
         rewardDepth--;
         if (reason) return reason;
       }
@@ -340,7 +352,7 @@ export function compileRuntimeChain(
     record(command);
   }
 
-  function assessFunction(target: CommandIR["context"][number]["nodes"][number]["value"], consumes: Consumer, stack: Set<string>): string | undefined {
+  function assessFunction(target: CommandIR["context"][number]["nodes"][number]["value"], consumes: Consumer, stack: Set<string>, executor: ExecutorKinds): string | undefined {
     const ids = target?.kind === "resource" ? (target.tag ? functions.functionTags.get(target.id) : [target.id]) : undefined;
     if (!ids) return "呼び出し先の関数・タグが見つからない";
     for (const id of ids) {
@@ -350,7 +362,7 @@ export function compileRuntimeChain(
       if (stack.size >= 128) return "関数呼び出しがランタイムの深さ制限を超える";
       stack.add(id);
       for (const line of lines) {
-        const reason = assess(line, consumes, fromDatapack, stack);
+        const reason = assess(line, consumes, fromDatapack, stack, executor);
         if (reason) return reason;
       }
       stack.delete(id);
@@ -407,10 +419,11 @@ export function compileRuntimeChain(
       }
     }
     if (native === undefined) {
-      blockSkip = undefined;
-      const reason = assess(normalized.ir, consumes, fromBlock, new Set());
+      blockSkip = blockUnresolved = undefined;
+      const reason = assess(normalized.ir, consumes, fromBlock, new Set(), executorKinds.none);
       if (reason) return { at, reason };
       if (blockSkip !== undefined) skipped.push({ at, reason: blockSkip });
+      else if (blockUnresolved !== undefined) unresolved.push({ at, reason: blockUnresolved });
     }
     try {
       const command = serializeCommandIR({ grammarVersion, textFormat, ir: normalized.ir });
@@ -425,5 +438,6 @@ export function compileRuntimeChain(
     chain: { dimension: blocks[0].dimension, blocks: steps, nativeCommands: [...delegates], ...(deferred ? { deferred: true as const } : {}) },
     deferred: successDeferred ? "success" : nbtDeferred ? "nbt" : rewardDeferred ? "reward" : macroDeferred ? "macro" : deferred ? "reads" : false,
     skipped,
+    unresolved,
   };
 }

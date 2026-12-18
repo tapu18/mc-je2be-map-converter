@@ -18,6 +18,7 @@ import type { RewriteContext } from "@je2be/core";
 /** Diagnostic reasons of lines the runtime rejects; the report maps each to a stable code (#624). */
 export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
   executeTarget: "execute on target unsupported",
+  executeAttacker: "execute on attacker unsupported",
   dimension: "custom dimension unsupported",
   selectorNbt: "entity NBT selector unsupported",
   entityCondition: "entity NBT unsupported",
@@ -63,7 +64,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   const worldGrammar = grammars.find(grammar => grammar.dataVersion === context.dataVersion);
   const packs: { name: string; grammar?: string; functions: Record<string, string[]>; functionLines?: Record<string, LineJumps>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate>; lootTables?: Record<string, LootTable> }[] = [];
   const entityTypePacks: {name: string; entityTypeTags: Record<string, unknown>}[] = [];
-  const diagnostics: { pack: string; path: string; reason: string; start?: number; end?: number; command?: string; error?: string }[] = [];
+  const diagnostics: Diagnostic[] = [];
+  const functionSites = new Map<string, {pack: string; path: string}>();
   const diagnoseDimensionConditions = (ir: CommandIR, pack: string, path: string, command: string) => {
     for (const id of customDimensions(ir).conditions) diagnostics.push({pack, path, reason: "custom dimension condition never matches", command, error: id});
   };
@@ -274,7 +276,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                 diagnoseDimensionConditions(template.ir, site.pack, site.path, line);
                 // Report only what fails for every value of the holes (#808).
                 const judge = (recipes?: ConvertedRecipes["known"]) => macroLineRejection(template.ir, functionHostProfile, nativeContext
-                  ? {mappings: nativeContext.mappings, blocks: runtimeBlockTable(blocks, nativeContext.mappings, nativeContext.blockDefaults), ...(recipes && {recipes})} : {});
+                  ? {executor: "unchecked", mappings: nativeContext.mappings, blocks: runtimeBlockTable(blocks, nativeContext.mappings, nativeContext.blockDefaults), ...(recipes && {recipes})} : {executor: "unchecked"});
                 const recipeLine = terminalCommand(template.ir)?.name === "recipe";
                 if (recipeLine) recipeLines.push(recipes => {
                   const rejected = judge(recipes), {unconverted} = macroRecipes(template.ir.macro!, recipes);
@@ -337,8 +339,9 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
             numbers.push(number);
             for (const id of predicateReferences(normalized.ir)) predicateSites.push({pack: name, path: `${key}:${index + 1}`, id});
             diagnoseDimensionConditions(normalized.ir, name, `${key}:${index + 1}`, line);
-            // The same judgement as the runtime's, with the bundled function host's capabilities (#624).
-            const rejection = runtimeLineRejection(normalized.ir, functionHostProfile, {...(rewrite ? {mappings: rewrite.mappings} : {}), textFormat: grammar.textFormat});
+            // The same judgement as the runtime's, with the bundled function host's capabilities (#624). What executes the
+            // line depends on its callers, so `execute on target|attacker` is judged later (click-relations.ts, #1064).
+            const rejection = runtimeLineRejection(normalized.ir, functionHostProfile, {...(rewrite ? {mappings: rewrite.mappings} : {}), textFormat: grammar.textFormat, executor: "unchecked"});
             if (rejection) {
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: lineRejectionReasons[rejection.kind], command: line, error: rejection.error});
               continue;
@@ -384,6 +387,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
           functionStatus.set(id, valid);
           if (valid) {
             pack.functions[id] = lines;
+            functionSites.set(id, {pack: name, path: key});
             const jumps = lineJumps(numbers);
             if (jumps) (pack.functionLines ??= {})[id] = jumps;
             for (const book of lecterns) rewrite?.lecterns?.add(book);
@@ -463,7 +467,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     }
   }
   return {
-    packs, templates, ...(converted && {recipes: converted.recipes}),
+    packs, templates, functionSites, ...(converted && {recipes: converted.recipes}),
     ...(entityTypeTags && {registryTags: {entity_type: entityTypeTags}}),
     nativeCommands: [...nativeCommands].filter((entry): entry is [string, string] => entry[1] !== null),
     ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks.keys(), rewrite.mappings, id => macroBlocks.get(id)?.(id)) } : {}),
@@ -482,7 +486,7 @@ function blocksResource(rule: unknown, namespace: string, path: string): boolean
   return finds("namespace" in rule ? rule.namespace : undefined, namespace) && finds("path" in rule ? rule.path : undefined, path);
 }
 
-type Diagnostic = { pack: string; path: string; reason: string; error?: string };
+export type Diagnostic = { pack: string; path: string; reason: string; start?: number; end?: number; command?: string; error?: string };
 
 /**
  * Keep function tags from stopping the whole runtime (#630). Java loads a tag only when every required entry

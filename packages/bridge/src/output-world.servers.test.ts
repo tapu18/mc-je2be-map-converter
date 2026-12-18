@@ -29,7 +29,7 @@ it("runs the generated pack with Beta APIs disabled and persists state across a 
     ...scenario,
     actions: [...scenario.actions, {commandBlocks: [{
       pos: [10, -60, 2], kind: "impulse", facing: "south", alwaysActive: false,
-      command: "execute as @e on target run scoreboard players set kept t 0",
+      command: "execute as @e[type=cow] on target run scoreboard players set kept t 0",
     }]}],
     datapack: { functions: {
       "stable:run": [
@@ -41,7 +41,7 @@ it("runs the generated pack with Beta APIs disabled and persists state across a 
         "execute if items block 8 -60 8 container.0 minecraft:diamond[count~4] run scoreboard players set #item t 1",
       ],
       "stable:read": ["execute store result score #stored t run data get storage stable:probe value"],
-      "stable:unsupported": ["execute as @e on target run scoreboard players set kept t 0"],
+      "stable:unsupported": ["execute as @e[type=cow] on target run scoreboard players set kept t 0"],
     } },
   }, []);
   try {
@@ -72,6 +72,7 @@ it("runs the generated pack with Beta APIs disabled and persists state across a 
       expect((await bds.exec("setblock 8 -60 8 chest")).ok).toBe(true);
       expect((await run("run")).ok).toBe(true);
       await expect.poll(scores).toMatchObject({ "#item": 1 });
+      expect((await bds.exec("summon cow 9 -60 8")).ok).toBe(true);
       bds.console('je2be:run "stable:unsupported" 8 -60 8 8 -60 9 overworld');
       await bds.waitForLog(l => l.includes("unsupported execute on target"), 5000, "unsupported execute on target diagnostic");
       expect(await scores()).toMatchObject({ kept: 42 });

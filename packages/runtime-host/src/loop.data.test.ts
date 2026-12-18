@@ -261,7 +261,7 @@ it("rewrites concrete native lines and diagnoses unsupported terminals without s
 });
 
 const entityNbt = "data get entity @s foo";
-const executeStep = "execute on attacker run scoreboard players add #attacker clock 1";
+const executeStep = "execute summon minecraft:pig run scoreboard players add #summoned clock 1";
 const item = "item modify entity @s weapon.mainhand test:modifier";
 const storedNbt = `execute store success score #nbt clock run ${entityNbt}`;
 const unsupportedLines = {"test:tick": [

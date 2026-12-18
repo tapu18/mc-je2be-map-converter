@@ -34,6 +34,10 @@ import {
   type BlockDefaults,
   type ContainerLockTable,
   containerLockKey,
+  deserializeCommandIR,
+  executorKinds,
+  prepareBlockPlacement,
+  setIrTextFormat,
   type LoadBlockTable,
   type SignClickTable,
   type NbtCompound,
@@ -49,6 +53,8 @@ import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGramma
 import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "./world-grammar.ts";
 import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
 import { compileRuntimeChain, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { clickRelationDiagnostics, type FunctionSites } from "./click-relations.ts";
+import type { Diagnostic } from "./datapacks.ts";
 import { inputGroups } from "./input-order.ts";
 import { commandMappings } from "./chunker-block-mappings.ts";
 import { accessesConflict, chainStateAccesses, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
@@ -250,7 +256,7 @@ function pullSharedState(
       entry.chain = { ...entry.chain, deferred: true };
       const head = groups[seed]!.blocks[0];
       chains[other] = { head: decision.head, blocks: decision.blocks, status: "runtime", launcherId: `${chainLaunchPrefix}${other}`, deferred: true,
-        reason: sharedStateReason(head, shared.state), ...(entry.at ? { at: entry.at } : {}), ...(decision.skipped ? { skipped: decision.skipped } : {}) };
+        reason: sharedStateReason(head, shared.state), ...(entry.at ? { at: entry.at } : {}), ...(decision.skipped ? { skipped: decision.skipped } : {}), ...(decision.unresolved ? { unresolved: decision.unresolved } : {}) };
       queue.push(other);
     }
   }
@@ -266,7 +272,8 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   lecterns?: LecternStructures;
   placeTemplate?: RewriteContext["placeTemplate"];
   recipes?: RecipeTable;
-}): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport } {
+  functionSites?: FunctionSites;
+}): { report: CommandRewriteReport; clickRelations: Diagnostic[]; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
   const grammar = worldRewriteContext(res, dataVersion, mappings);
@@ -283,10 +290,13 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const chains: ChainDecision[] = [];
   const runtimeChains: Record<string, RuntimeChain> = {};
   const functions = new RuntimeState();
+  const functionSites = runtime?.functionSites;
+  let invalidPack = false;
   let packUnavailable = "ランタイムパックを生成しない呼び出し";
   if (runtime) {
     try { loadDatapacks(functions, runtime.datapacks); functions.functions.decodeAll(); }
     catch (error) {
+      invalidPack = true;
       // Invalid pack data already prevents host initialization. Do not emit launchers for it.
       packUnavailable = `ランタイムパックを初期化できない: ${String(error)}`;
       runtime = undefined;
@@ -344,6 +354,24 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     if (native !== undefined) entry.bedrock = native;
     results.set(key(block.dimension, block.pos), { entry, ...(native === undefined ? {} : { replacement: native }) });
   }
+  const clickRelations = functionSites ? clickRelationDiagnostics(functions, functionSites, () => {
+    if (!ctx || invalidPack) return undefined;
+    const version = ctx.sourceVersion ?? fixedJavaVersion;
+    const commands = blocks.flatMap(({command}) => {
+      const source = command.trim(), parsed = ctx.parser.parse(source);
+      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), version) : undefined;
+      if (!normalized?.ok) return [];
+      setIrTextFormat(normalized.ir, textFormat);
+      prepareClickText(normalized.ir, ctx);
+      prepareBlockPlacement(normalized.ir, ctx);
+      return [{ir: normalized.ir, kinds: executorKinds.none}];
+    });
+    const signs = signClicks.flatMap(([, {front, back}]) => [...front, ...back]).flatMap(({command}) => {
+      const decoded = deserializeCommandIR(command);
+      return decoded.ok ? [{ir: decoded.document.ir, kinds: executorKinds.player}] : [];
+    });
+    return [...commands, ...signs];
+  }) : [];
   const groups = groupCommandChains(blocks);
   /** Groups that compiled to runtime chains, with the block that needed the runtime (absent when pulled in). */
   const compiled = new Map<number, { chain: RuntimeChain; at?: { dimension: string; pos: CommandBlockInfo["pos"] } }>();
@@ -385,7 +413,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       if (result.deferred) deferredSeeds.push(index);
       chains.push({ head, blocks: sites, status: "runtime", launcherId: `${chainLaunchPrefix}${index}`, ...(result.deferred ? { deferred: true as const } : {}),
         reason: result.deferred === "success" ? deferredSuccess : result.deferred === "nbt" ? deferredNbt : result.deferred === "reward" ? deferredReward : result.deferred === "macro" ? deferredMacro : result.deferred ? deferredReads : pulse ? "LOAD ストラクチャーブロックを起動し得る命令があり、チェーン全体をランタイムで実行する" : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
-        at, ...(result.skipped.length ? { skipped: result.skipped } : {}) });
+        at, ...(result.skipped.length ? { skipped: result.skipped } : {}), ...(result.unresolved.length ? { unresolved: result.unresolved } : {}) });
     }
   }
   if (grammar && runtime && deferredSeeds.length) {
@@ -449,5 +477,5 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
   });
   hazards.push(...inputOrder.hazards);
-  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}), ...(loadIssues.length ? { loadBlocks: loadIssues } : {}) }, runtimeChains, signClicks, containerLocks, loadBlocks, placedItems };
+  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}), ...(loadIssues.length ? { loadBlocks: loadIssues } : {}) }, clickRelations, runtimeChains, signClicks, containerLocks, loadBlocks, placedItems };
 }

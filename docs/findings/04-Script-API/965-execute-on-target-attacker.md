@@ -33,4 +33,4 @@
 
 Java 26.3 の同じ PoC で `interaction` を右クリックすると `on target`、左クリックすると `on attacker` がそのプレイヤーを返した。右クリックだけでは `on attacker` は空で、左クリックしても右クリック記録を復元しなかった。`interaction` または `attack` フィールドを消すと対応する関係は空になった。
 
-BE の製品パックは既に [クリックしたプレイヤーを仮想 NBT に記録する](../../../packages/runtime-host/src/interaction.ts)。[既存の実機テスト](../../../packages/runtime-host/src/interaction.servers.test.ts) では、クリックの種別ごとに Java と BDS でプレイヤー UUID が仮想 NBT に入ることを照合している。このテストの擬似プレイヤーは BDS 側で Beta APIs を使う。仮想 NBT からの関係解決と Beta APIs 無効でのクリック照合は #1064 で扱う。
+BE の製品パックは既に [クリックしたプレイヤーを仮想 NBT に記録する](../../../packages/runtime-host/src/interaction.ts)。[既存の実機テスト](../../../packages/runtime-host/src/interaction.servers.test.ts) では、クリックの種別ごとに Java と BDS でプレイヤー UUID が仮想 NBT に入ることを照合している。このテストの擬似プレイヤーは BDS 側で Beta APIs を使う。仮想 NBT からの関係解決と Beta APIs 無効でのクリック照合は [#1064 の実測](1064-interaction-click-relations.md) にある。

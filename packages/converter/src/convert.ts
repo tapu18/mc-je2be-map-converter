@@ -11,11 +11,12 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { initPackDataModule, inRestoreOrder, isSupportedCriterion, objectiveEntry, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type InitPackData, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable } from "@je2be/core";
+import { initPackDataModule, inRestoreOrder, isSupportedCriterion, loadDatapacks, objectiveEntry, RuntimeState, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type InitPackData, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable } from "@je2be/core";
 import { unavailableTemplates } from "./load-blocks.ts";
 import { DEFAULT_CHUNKER_FORMAT, MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 import { terrainCommandMappings, writeChunkerBlockMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
+import { clickRelationDiagnostics } from "./click-relations.ts";
 import { collectDatapacks } from "./datapacks.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
 import { collectInitialGameRules, type InitialGameRulesReport } from "./initial-game-rules.ts";
@@ -317,8 +318,9 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       if (hasEntitiesToRemove) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
       if (stopSpawners) new JavaWorld(input).stopSpawnersInChunkerCopy();
       if (opts.rewrite) {
-        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns, placeTemplate: datapacks.templates?.rewrite, ...(datapacks.recipes && {recipes: datapacks.recipes.known}) });
+        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns, functionSites: datapacks.functionSites, placeTemplate: datapacks.templates?.rewrite, ...(datapacks.recipes && {recipes: datapacks.recipes.known}) });
         commands = prepared.report;
+        datapacks.report.diagnostics.push(...prepared.clickRelations);
         runtimeChains = prepared.runtimeChains;
         signClicks = prepared.signClicks;
         containerLocks = prepared.containerLocks;
@@ -331,6 +333,12 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
           if (issues.length) (commands.loadBlocks ??= []).push(...issues);
         }
       }
+    }
+    if (!commands) {
+      // The world's commands were not read, so every function may have any executor.
+      const state = new RuntimeState();
+      try { loadDatapacks(state, datapackData); } catch { /* Reported as a function tag cycle; the functions are already loaded. */ }
+      datapacks.report.diagnostics.push(...clickRelationDiagnostics(state, datapacks.functionSites, () => undefined));
     }
     let displayCommands: DisplayCommandWarning[] = [];
     // Display model warnings are cautions. All action warnings are available before emitting a BE world.
