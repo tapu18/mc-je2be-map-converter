@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, lineJumps, type LineJumps, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, lootCommandRejection, lootCommandTable, missingLootTable, readLootTable, type LootTable, macroLineRejection, macroLineWarnings, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareItemBlocks, losesItemEffect, itemCommandWarnings, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR, type BlockDefaults } from "@je2be/core";
+import { CommandParser, blockItemValueRejection, testsComponents, lecternJavaVersion, lecternPlacement, lineJumps, type LineJumps, comparePackVersions, compileMacroTemplate, macroStaticBlocks, runtimeBlockTable, customDimensions, itemCommandRejection, lootCommandRejection, lootCommandTable, missingLootTable, readLootTable, type LootTable, macroLineRejection, macroLineWarnings, macroRecipes, type MacroLineRejection, setIrTextFormat, functionHostProfile, runtimeLineRejection, type LineRejection, normalizeCommandIR, prepareBlockPredicates, prepareItemBlocks, losesItemEffect, itemCommandWarnings, prepareClickText, prepareBlockPlacement, textCommandPlan, readAdvancementDefinition, readPackFormatRange, rewriteNativeCommand, runtimeFamilies, selectCommandGrammar, serializeCommandIR, toCommandIR, readPredicate, predicateProblems, predicateReferences, mergeFunctionTags, readFunctionTagEntry, resolveFunctionTags, type FunctionTagEntry, type Predicate, type AdvancementDefinition, type MappingLookup, type CommandIR, type BlockDefaults } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { readFunctionLines } from "./mcfunction-lines.ts";
 import { loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
@@ -9,6 +9,8 @@ import { readJavaValidationContext } from "./validation-context.ts";
 import { readDatapackDirectory, readDatapackZip } from "./zip.ts";
 import { collectEntityTypeTags, entityTypeTagPath, readEntityTypeTag } from "./entity-type-tags.ts";
 
+import { convertRecipes, type ConvertedRecipes, type RecipeSource } from "./recipes.ts";
+import { loadVanillaRecipes } from "./vanilla-recipes.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { TemplateStructures, templatePath } from "./template-structures.ts";
 import type { RewriteContext } from "@je2be/core";
@@ -69,6 +71,11 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   /** Where a loot table is named: by a `loot` line, or by an entry of another table. */
   const lootSites: {pack: string; path: string; id: string; command?: string; /** A `data … LootTable` line (#1032). */ block?: boolean}[] = [];
   const omitted = new Set<string>();
+  /** The adopted definition of each recipe: a higher pack replaces it or removes it with a filter (#1043). */
+  const recipeSources = new Map<string, RecipeSource>();
+  const itemTags = new Set<string>();
+  /** Macro `recipe` lines wait for the recipes of every pack. */
+  const recipeLines: ((recipes: ConvertedRecipes["known"]) => void)[] = [];
   const nativeCommands = new Map<string, string | null>();
   /** Every function line offered for delegation, in reading order. `reason` is set when this site's own rewrite failed. */
   const nativeSites: { line: string; pack: string; path: string; start: number; end: number; reason?: string; error?: string; warnings: string[] }[] = [];
@@ -96,6 +103,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
           pack: name, path: "pack.mcmeta", reason: "pack filter unsupported",
           error: `遮断ルール ${JSON.stringify(filter.block)}`,
         });
+        for (const [id, {file}] of recipeSources) if (filter.block.some(rule => blocksResource(rule, id.split(":")[0]!, file))) recipeSources.delete(id);
       }
     }
     if (metadata && typeof metadata === "object" && "overlays" in metadata) {
@@ -132,7 +140,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
       entityTypePacks.push({ name, entityTypeTags: {} });
       for (const key of entries.keys()) {
         if (templates && templatePath.test(key)) continue;
-        const directory = /^data\/[^/]+\/(?!(?:functions?|predicates?|loot_tables?|advancements?|tags\/(?:functions?|entity_types?))\/)([^/]+)\/./.exec(key)?.[1];
+        const directory = /^data\/[^/]+\/(?!(?:functions?|predicates?|loot_tables?|advancements?|recipes?|tags\/(?:functions?|entity_types?))\/)([^/]+)\/./.exec(key)?.[1];
         if (directory) omitted.add(directory);
       }
       continue;
@@ -155,6 +163,17 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
         const expected = (worldGrammar ?? installed ?? grammar).source.functionDirectory === "functions" ? "structures" : "structure";
         if (directory === expected) templates.register(`${namespace}:${resource}`, bytes, `${name}/${key}`);
         else omitted.add(directory!);
+        continue;
+      }
+      const itemTag = /^data\/([a-z0-9_.-]+)\/tags\/items?\/([a-z0-9_./-]+)\.json$/.exec(key);
+      if (itemTag) itemTags.add(`${itemTag[1]}:${itemTag[2]}`);
+      const recipe = rewrite && /^data\/([a-z0-9_.-]+)\/((recipes?)\/([a-z0-9_./-]+)\.json)$/.exec(key);
+      if (recipe) {
+        const [, namespace, file, directory, path] = recipe;
+        if (directory !== (grammar.source.functionDirectory === "functions" ? "recipes" : "recipe")) { omitted.add(directory!); continue; }
+        let raw: unknown;
+        try { raw = JSON.parse(bytes.toString("utf8")); } catch { /* the converter reports it */ }
+        recipeSources.set(`${namespace}:${path}`, {pack: name, path: key, file: file!, version: grammar.version, raw});
         continue;
       }
       const entityTypeTag = entityTypeTagPath.exec(key);
@@ -216,6 +235,10 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
           if ("reason" in trigger || ![...(trigger.item ? [trigger.item] : []), ...trigger.items ?? []].some(testsComponents)) continue;
           diagnostics.push({pack: name, path: key, reason: "advancement item components approximated", error: `${criterion}: custom item data exists only on stacks the runtime created; Bedrock keeps it on unstackable items only`});
         }
+        const rewards = data && typeof data === "object" && "rewards" in data ? data.rewards as {recipes?: unknown} | null : undefined;
+        // Bedrock unlocks its own recipes by itself.
+        const unlocks = (Array.isArray(rewards?.recipes) ? rewards.recipes : []).filter(one => typeof one === "string" && /^(?!minecraft:).*:/.test(one));
+        if (unlocks.length) diagnostics.push({pack: name, path: key, reason: "advancement recipe reward unsupported", error: unlocks.join(", ")});
         if (definition) (pack.advancements ??= {})[`${namespace}:${path}`] = definition;
         else diagnostics.push({pack: name, path: key, reason: "invalid advancement definition"});
         continue;
@@ -250,8 +273,17 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                 const blocks = macroStaticBlocks(template.ir);
                 diagnoseDimensionConditions(template.ir, site.pack, site.path, line);
                 // Report only what fails for every value of the holes (#808).
-                const rejection = macroLineRejection(template.ir, functionHostProfile, nativeContext
-                  ? {mappings: nativeContext.mappings, blocks: runtimeBlockTable(blocks, nativeContext.mappings, nativeContext.blockDefaults)} : {});
+                const judge = (recipes?: ConvertedRecipes["known"]) => macroLineRejection(template.ir, functionHostProfile, nativeContext
+                  ? {mappings: nativeContext.mappings, blocks: runtimeBlockTable(blocks, nativeContext.mappings, nativeContext.blockDefaults), ...(recipes && {recipes})} : {});
+                const recipeLine = terminalCommand(template.ir)?.name === "recipe";
+                if (recipeLine) recipeLines.push(recipes => {
+                  const rejected = judge(recipes), {unconverted} = macroRecipes(template.ir.macro!, recipes);
+                  // Naming only unconverted recipes is the same problem as the one below.
+                  if (rejected && !(unconverted.length && rejected.error.startsWith("recipe "))) diagnostics.push({...site, reason: macroRejectionReasons[rejected.kind], error: rejected.error});
+                  if (unconverted.length) diagnostics.push({...site, reason: "native rewrite unsupported",
+                    error: `recipe ${unconverted.join(", ")}: 定義を BE に変換できなかったレシピをマクロの値で指し得る`});
+                });
+                const rejection = recipeLine ? undefined : judge();
                 const click = textCommandPlan(template.ir)?.profile.styles.has("click");
                 if (click) diagnostics.push({...site, reason: "click event unsupported", error: "マクロ内のクリック選択肢は変換時に固定できない"});
                 if (rejection && !(click && rejection.kind === "native")) diagnostics.push({...site, reason: macroRejectionReasons[rejection.kind], error: rejection.error});
@@ -366,8 +398,12 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     packs.push(pack);
   }
   templates?.reportPackCollisions();
+  const converted = rewrite && recipeSources.size ? convertRecipes(recipeSources, itemTags, rewrite.mappings, loadVanillaRecipes()) : undefined;
+  for (const problem of converted?.problems ?? []) diagnostics.push(problem);
+  for (const report of recipeLines) report(converted?.recipes.known ?? {});
   // Resolve native delegates after reading all packs, including references to a higher-priority pack.
   for (const {pack, context: nativeContext, sites} of pendingNative) {
+    if (converted) nativeContext.recipes = converted.recipes.known;
     const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();
     for (const site of sites) {
       const { line } = site;
@@ -427,12 +463,23 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     }
   }
   return {
-    packs, templates,
+    packs, templates, ...(converted && {recipes: converted.recipes}),
     ...(entityTypeTags && {registryTags: {entity_type: entityTypeTags}}),
     nativeCommands: [...nativeCommands].filter((entry): entry is [string, string] => entry[1] !== null),
     ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks.keys(), rewrite.mappings, id => macroBlocks.get(id)?.(id)) } : {}),
-    report: { functions: packs.reduce((n, p) => n + Object.keys(p.functions).length, 0), omitted: [...omitted].sort(), nativeLines, diagnostics },
+    report: { functions: packs.reduce((n, p) => n + Object.keys(p.functions).length, 0), omitted: [...omitted].sort(), nativeLines, diagnostics,
+      ...(converted && {recipes: {converted: converted.recipes.files.map(([id]) => id), unsupported: converted.problems.filter(problem => problem.reason === "recipe unsupported").length}}) },
   };
+}
+
+/** Java removes a lower pack's resource when both patterns of a filter rule find a match; a missing pattern matches all. */
+function blocksResource(rule: unknown, namespace: string, path: string): boolean {
+  if (!rule || typeof rule !== "object") return false;
+  const finds = (pattern: unknown, value: string) => {
+    if (pattern === undefined) return true;
+    try { return typeof pattern === "string" && new RegExp(pattern).test(value); } catch { return false; }
+  };
+  return finds("namespace" in rule ? rule.namespace : undefined, namespace) && finds("path" in rule ? rule.path : undefined, path);
 }
 
 type Diagnostic = { pack: string; path: string; reason: string; error?: string };

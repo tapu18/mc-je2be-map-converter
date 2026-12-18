@@ -15,7 +15,7 @@ import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../feat
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
 import { compileContainerPlacement } from "../features/block_nbt/placement.ts";
 import { compileSignPlacement } from "../features/text/sign.ts";
-import { rewriteRecipe } from "../features/recipe/rewrite.ts";
+import { rewriteRecipe, type RecipeTable } from "../features/recipe/rewrite.ts";
 import { rewriteSound } from "../features/sound/rewrite.ts";
 import type { BlockDefaults } from "../java/world.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
@@ -32,6 +32,8 @@ import { CommandSyntaxError, StringReader } from "./reader.ts";
 import { placeTemplate, type PlaceTemplate } from "./place-template.ts";
 
 export interface RewriteIRContext {
+  /** The data packs' recipes (#1043). Without it, `recipe` accepts only the game's own. */
+  recipes?: RecipeTable;
   /** Resolves pack resources during world conversion. */
   placeTemplate?: (request: PlaceTemplate) => {command: string} | {reason: string};
   /** Conversion and runtime share options; the IR engine never parses source text. */
@@ -476,7 +478,7 @@ const COMMANDS: Record<string, CommandHandler> = {
     if (!nodes.length) ed.unsupported("BE の difficulty は難易度を指定する必要がある");
   },
   gamerule: (nodes, _head, _ctx, ed) => rewriteGameRule(nodes, ed),
-  recipe: (nodes, _head, _ctx, ed) => rewriteRecipe(nodes, ed),
+  recipe: (nodes, _head, ctx, ed) => rewriteRecipe(nodes, ed, ctx.recipes),
   scoreboard: (nodes, _head, _ctx, ed) => {
     const [group, sub] = literals(nodes);
     if (group === "objectives") {

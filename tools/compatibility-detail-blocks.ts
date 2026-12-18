@@ -367,7 +367,7 @@ function packDirectories({ context, reports, java }: DetailInput): string {
     const write = (path: string, content: string | Uint8Array) => { const file = join(world, path); mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, content); };
     write("level.dat", gzipSync(writeNbt({ name: "", tag: nbt.compound({ Data: nbt.compound({ DataVersion: nbt.int(java.dataVersion), DataPacks: nbt.compound({ Enabled: nbt.list("string", [nbt.string("file/probe")]), Disabled: nbt.list("string", []) }) }) }) }, "java")));
     write("datapacks/probe/pack.mcmeta", JSON.stringify({ pack: { description: "", min_format: 1, max_format: 9999 } }));
-    const files: Record<string, string> = { function: "say a", advancement: JSON.stringify({ criteria: { a: { trigger: "minecraft:impossible" } } }), predicate: JSON.stringify({ type: "minecraft:random_chance", chance: 1 }) };
+    const files: Record<string, string> = { function: "say a", advancement: JSON.stringify({ criteria: { a: { trigger: "minecraft:impossible" } } }), recipe: JSON.stringify({ type: "minecraft:crafting_shapeless", ingredients: ["minecraft:dirt", "minecraft:feather"], result: { id: "minecraft:diamond" } }), predicate: JSON.stringify({ type: "minecraft:random_chance", chance: 1 }) };
     for (const name of elements) write(`datapacks/probe/data/probe/${name}/a.${name === "function" ? "mcfunction" : name === "structure" ? "nbt" : "json"}`, files[name] ?? "{}");
     const { report } = collectDatapacks(world, { mappings: context.mappings, blocksJson: join(reports, "blocks.json") });
     // Without npm run setup:grammars the pack's contents are not read, but the omitted directories are the same.

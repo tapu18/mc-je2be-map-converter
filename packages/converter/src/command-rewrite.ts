@@ -38,7 +38,7 @@ import {
   type SignClickTable,
   type NbtCompound,
   type ParseOptions,
-  type RewriteContext,
+  type RecipeTable, type RewriteContext,
   type RewriteIssue,
   type RewriteResult,
   type RuntimeChain,
@@ -265,6 +265,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   nativeCommands: [string, string][];
   lecterns?: LecternStructures;
   placeTemplate?: RewriteContext["placeTemplate"];
+  recipes?: RecipeTable;
 }): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
@@ -272,6 +273,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const textFormat = grammar?.textFormat ?? textFormatFor(dataVersion);
   const ctx = grammar?.ctx;
   if (ctx && runtime?.placeTemplate) ctx.placeTemplate = runtime.placeTemplate;
+  if (ctx && runtime?.recipes) ctx.recipes = runtime.recipes;
   const unavailable: RewriteResult = {
     status: "unsupported",
     issues: [{ severity: "unsupported", message: `DataVersion ${dataVersion ?? "不明"} の文法がない。npm run setup:grammars で対象版を生成する` }],
