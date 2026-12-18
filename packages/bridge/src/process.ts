@@ -54,6 +54,11 @@ export class ServerProcess {
     this.proc.stdin.write(line + "\n");
   }
 
+  /** JVM にスレッドダンプを標準出力へ出させる。JVM 以外や起動直後のプロセスは終了し得るため、強制終了の直前だけに使う。 */
+  requestThreadDump(): void {
+    this.proc.kill("SIGQUIT");
+  }
+
   kill(): void {
     this.proc.kill("SIGKILL");
   }
