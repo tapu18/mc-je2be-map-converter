@@ -2,6 +2,7 @@
 // 両方がこの型を参照し、片方だけの変更を型検査で検出する。
 import type { EntityInitialState } from "../features/entity/initial-state.ts";
 import type { RuntimeBlockTable } from "../command/runtime-native.ts";
+import type { ContainerLockTable } from "../features/block_nbt/lock.ts";
 import type { SignClickTable } from "../features/text/sign-click-table.ts";
 import type { BlockReadMappings } from "../mappings/mappings.ts";
 import type { RuntimeChain } from "./command-chain.ts";
@@ -86,6 +87,7 @@ export interface InitPackData {
   itemIds?: [string, string][];
   lecternIds?: [string, string][];
   signClicks?: SignClickTable;
+  containerLocks?: ContainerLockTable;
   blockStates?: BlockReadMappings;
   macroBlocks?: RuntimeBlockTable;
   savedForceload?: SavedForceloadArea[];
@@ -93,7 +95,7 @@ export interface InitPackData {
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "blockStates", "macroBlocks", "savedForceload", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "blockStates", "macroBlocks", "savedForceload", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

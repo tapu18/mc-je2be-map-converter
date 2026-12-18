@@ -44,7 +44,7 @@
 | `CHAIN_EXECUTE_TARGET` | チェーンに安定版 Script API で再現できない execute on target がある | JSON レポートで該当するコマンドブロックを確認する |
 | `CHAIN_EXECUTE_DIMENSION` | BE にないカスタムディメンションを execute in で指定している | Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す |
 | `CHAIN_ENTITY_NBT` | エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う | 対処は未定（変換器の対応を待つ） |
-| `CHAIN_BLOCK_NBT` | ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items だけ | 対処は未定（変換器の対応を待つ） |
+| `CHAIN_BLOCK_NBT` | ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock だけ | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_RUNTIME_COMMAND_SCORE_WILDCARD` | scoreboard players で、全保持者を表す * を対象か参照元に使っている。ランタイムは * に対応していない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で * の代わりに対象の保持者名かセレクタを指定する |
 | `CHAIN_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。BE に任せるとランタイムの状態とずれるため任せない | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
 | `CHAIN_RUNTIME_COMMAND_SCORE_OBJECTIVE_NAME` | scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する。BE に任せるとランタイムの状態とずれるため任せない | Java 側で表示名を色・書式のない固定の文字にする |
@@ -111,7 +111,7 @@
 | `DP_BLOCK_TAG` | 関数の行の execute if\|unless block が、ランタイムが対応していないブロックタグ（#…）を指定している。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当するタグを確認し、Java 側でタグの代わりに個々のブロックを調べる条件に書き換える |
 | `DP_EXECUTE_STEP` | 関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当するサブコマンドを確認する |
 | `DP_ENTITY_NBT` | 関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パスを確認する |
-| `DP_BLOCK_NBT` | 関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items だけ。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する |
+| `DP_BLOCK_NBT` | 関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock だけ。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する |
 | `DP_RUNTIME_COMMAND_SCORE_WILDCARD` | scoreboard players で、全保持者を表す * を対象か参照元に使っている。ランタイムは * に対応していない。関数は同梱したが、この行は実行時に失敗する | Java 側で * の代わりに対象の保持者名かセレクタを指定する |
 | `DP_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
 | `DP_RUNTIME_COMMAND_SCORE_OBJECTIVE_NAME` | scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で表示名を色・書式のない固定の文字にする |
@@ -218,6 +218,7 @@
 | `ITEM_TEXT_CHANGED` | 置かれたアイテムの名前・説明・本の文のうち、固定の文字と 16 色・太字などの書式以外は移らない（翻訳はキーがそのまま表示され、キー割り当て・スコア・セレクタ・NBT は空になる） | 対処は未定（変換器の対応を待つ） |
 | `ITEM_DATA_LOST` | 置かれたアイテムのこのデータは BE に移らない | 対処は未定（変換器の対応を待つ） |
 | `ITEM_DATA_UNVERIFIED` | 置かれたアイテムのこのデータが BE に移るかは確認していない | 対処は未定（変換器の対応を待つ） |
+| `ITEM_CONTAINER_LOCK_UNSUPPORTED` | 容器の鍵（lock）の条件を BE で調べられない。容器は鍵なしで置かれ、誰でも開けられる | Java 側で、鍵の条件をアイテムの ID（items）・名前（custom_name）・custom_data のどれかにする |
 
 ### 初期ゲームルール
 

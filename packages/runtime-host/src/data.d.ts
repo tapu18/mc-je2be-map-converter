@@ -9,5 +9,6 @@ export const lecternIds: InitPackData["lecternIds"];
 export const blockStates: InitPackData["blockStates"];
 export const macroBlocks: InitPackData["macroBlocks"];
 export const signClicks: InitPackData["signClicks"];
+export const containerLocks: InitPackData["containerLocks"];
 export const savedForceload: InitPackData["savedForceload"];
 export const displayModels: InitPackData["displayModels"];

@@ -1,8 +1,9 @@
-// `setblock` of a container with `Items` (#889). The runtime places the block, then fills it.
+// `setblock` of a container with `Items` (#889) or `lock` (#1031). The runtime places the block, then writes them.
 import type { CommandIR } from "../../command/parser.ts";
 import type { RewriteIRContext } from "../../command/rewrite-ir.ts";
 import type { NbtCompound } from "../../nbt/nbt.ts";
 import { literalItemsRejection } from "./capability.ts";
+import { lockRejection } from "./lock.ts";
 
 export interface ContainerState {
   id: string;
@@ -31,8 +32,10 @@ export function compileContainerPlacement(command: CommandIR["command"], ctx: Re
   if (block.nbt.type !== "compound") return reject("容器 NBT は compound が必要");
   const fields = block.nbt.value;
   if (fields.has("LootTable") && !fields.has("Items")) return reject("LootTable の中身を生成できない");
-  const items = literalItemsRejection(fields.get("Items"), ctx.mappings, ctx.parser.options.textFormat === "json");
+  const json = ctx.parser.options.textFormat === "json";
+  const items = literalItemsRejection(fields.get("Items"), ctx.mappings, json);
   if (items) return reject(items);
-  const warnings = [...fields.keys()].filter(key => key !== "Items").map(key => `容器 NBT の ${key} を省略した`);
+  const lock = lockRejection(fields.get("lock"), json, ctx.mappings);
+  const warnings = [...fields.keys()].filter(key => key !== "Items" && (key !== "lock" || lock)).map(key => `容器 NBT の ${key} を省略した`);
   return {placement: {...mapped.target, mode}, warnings};
 }

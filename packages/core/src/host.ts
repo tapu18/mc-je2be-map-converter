@@ -2,6 +2,8 @@
 // ここに載せるのは Node / DOM の API を使わず、パーサや文法表を引き込まないモジュールだけにする
 // （tools/build-runtime-host.ts がバンドルの入力を検査する）。runtime-host は core の内部パスを直接参照しない。
 export type { NbtPathNode, TextFormat } from "./command/arguments.ts";
+export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./features/block_nbt/lock.ts";
+export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/lock.ts";
 export type { ContainerPlacement } from "./features/block_nbt/placement.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";
 export { javaEntityType } from "./command/bedrock-command-ids.ts";
@@ -48,7 +50,8 @@ export { RESTORE_AREA_SIDE } from "./runtime/init-pack.ts";
 export type { CommandResult, ExecutionResult } from "./runtime/index.ts";
 export { copyNbt, equalNbt, mergeNbt, nbtOrigin, setNbtOrigin, removeNbtPath, setNbtPath } from "./runtime/nbt-mutation.ts";
 export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";
-export type { EquippedItem } from "./runtime/item-predicate.ts";
+export { matchesItem } from "./runtime/item-predicate.ts";
+export type { EquippedItem, ItemTest } from "./runtime/item-predicate.ts";
 export { eventCriterion } from "./runtime/scores.ts";
 export { scoreboardView } from "./runtime/scoreboard-view.ts";
 export type { EventCriterion } from "./runtime/scores.ts";
