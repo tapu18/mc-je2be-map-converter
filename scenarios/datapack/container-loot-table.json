@@ -1,0 +1,500 @@
+{
+  "description": "容器への data modify … LootTable set value が元の中身を消し、表の中身を入れることを、開封と同じ展開を起こす if items で Java と照合する。スロットの位置と分け方は乱数なので比べない（#1032）",
+  "setup": [
+    "scoreboard objectives add ok dummy",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add n dummy"
+  ],
+  "datapack": {
+    "lootTables": {
+      "probe:mixed": {
+        "type": "minecraft:chest",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 40
+                }
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:dirt",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 7
+                }
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:iron_sword"
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:sand",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 150
+                }
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:gravel",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "probe:nested": {
+        "type": "minecraft:chest",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:loot_table",
+                "value": "probe:mixed"
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:apple",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "probe:swords": {
+        "type": "minecraft:chest",
+        "pools": [
+          {
+            "rolls": 30,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:iron_sword"
+              }
+            ]
+          }
+        ]
+      },
+      "probe:full": {
+        "type": "minecraft:chest",
+        "pools": [
+          {
+            "rolls": 27,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 64
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "probe:empty": {
+        "type": "minecraft:chest",
+        "pools": []
+      },
+      "probe:here": {
+        "type": "minecraft:chest",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:dirt",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 3
+                },
+                "condition": {
+                  "type": "minecraft:location_check",
+                  "predicate": {
+                    "position": {
+                      "x": {
+                        "min": 10.4,
+                        "max": 10.6
+                      },
+                      "y": {
+                        "min": -58.6,
+                        "max": -58.4
+                      },
+                      "z": {
+                        "min": 8.4,
+                        "max": 8.6
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "functions": {
+      "probe:mixed": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 barrel",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score mixed.before n if items block 10 -59 8 container.* *",
+        "execute store success score mixed ok store result score mixed r run data modify block 10 -59 8 LootTable set value \"probe:mixed\"",
+        "execute store result score mixed.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score mixed.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score mixed.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score mixed.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score mixed.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score mixed.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score mixed.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:nested": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 chest",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score nested.before n if items block 10 -59 8 container.* *",
+        "execute store success score nested ok store result score nested r run data modify block 10 -59 8 LootTable set value \"probe:nested\"",
+        "execute store result score nested.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score nested.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score nested.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score nested.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score nested.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score nested.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score nested.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:swords": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 trapped_chest",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score swords.before n if items block 10 -59 8 container.* *",
+        "execute store success score swords ok store result score swords r run data modify block 10 -59 8 LootTable set value \"probe:swords\"",
+        "execute store result score swords.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score swords.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score swords.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score swords.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score swords.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score swords.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score swords.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:hopper": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 hopper[enabled=false]",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score hopper.before n if items block 10 -59 8 container.* *",
+        "execute store success score hopper ok store result score hopper r run data modify block 10 -59 8 LootTable set value \"probe:swords\"",
+        "execute store result score hopper.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score hopper.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score hopper.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score hopper.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score hopper.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score hopper.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score hopper.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:shulker": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 white_shulker_box",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score shulker.before n if items block 10 -59 8 container.* *",
+        "execute store success score shulker ok store result score shulker r run data modify block 10 -59 8 LootTable set value \"probe:mixed\"",
+        "execute store result score shulker.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score shulker.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score shulker.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score shulker.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score shulker.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score shulker.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score shulker.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:dispenser": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 dispenser",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score dispenser.before n if items block 10 -59 8 container.* *",
+        "execute store success score dispenser ok store result score dispenser r run data modify block 10 -59 8 LootTable set value \"probe:swords\"",
+        "execute store result score dispenser.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score dispenser.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score dispenser.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score dispenser.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score dispenser.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score dispenser.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score dispenser.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:dropper": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 dropper",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score dropper.before n if items block 10 -59 8 container.* *",
+        "execute store success score dropper ok store result score dropper r run data modify block 10 -59 8 LootTable set value \"probe:swords\"",
+        "execute store result score dropper.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score dropper.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score dropper.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score dropper.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score dropper.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score dropper.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score dropper.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:copper": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 copper_chest",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score copper.before n if items block 10 -59 8 container.* *",
+        "execute store success score copper ok store result score copper r run data modify block 10 -59 8 LootTable set value \"probe:full\"",
+        "execute store result score copper.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score copper.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score copper.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score copper.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score copper.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score copper.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score copper.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:empty": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 barrel",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score empty.before n if items block 10 -59 8 container.* *",
+        "execute store success score empty ok store result score empty r run data modify block 10 -59 8 LootTable set value \"probe:empty\"",
+        "execute store result score empty.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score empty.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score empty.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score empty.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score empty.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score empty.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score empty.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:here": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 barrel",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "item replace block 10 -59 8 container.4 with apple 9",
+        "execute store result score here.before n if items block 10 -59 8 container.* *",
+        "execute store success score here ok store result score here r run data modify block 10 -59 8 LootTable set value \"probe:here\"",
+        "execute store result score here.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score here.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score here.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score here.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score here.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score here.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score here.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:again": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 barrel",
+        "data modify block 10 -59 8 LootTable set value \"probe:nested\"",
+        "execute store result score again0.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score again0.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score again0.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score again0.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score again0.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score again0.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score again0.diamond n if items block 10 -59 8 container.* diamond",
+        "data modify block 10 -59 8 LootTable set value \"probe:mixed\"",
+        "execute store result score again1.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score again1.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score again1.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score again1.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score again1.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score again1.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score again1.diamond n if items block 10 -59 8 container.* diamond",
+        "data modify block 10 -59 8 LootTable set value \"probe:mixed\"",
+        "execute store result score again2.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score again2.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score again2.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score again2.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score again2.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score again2.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score again2.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:macro_line": [
+        "$data modify block 10 -59 8 LootTable set value \"$(table)\""
+      ],
+      "probe:macro": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 barrel",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "function probe:macro_line {table:\"probe:mixed\"}",
+        "execute store result score macro.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score macro.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score macro.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score macro.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score macro.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score macro.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score macro.diamond n if items block 10 -59 8 container.* diamond"
+      ],
+      "probe:map": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 barrel",
+        "item replace block 10 -59 8 container.0 with diamond 5",
+        "summon marker 10.5 -58.5 8.5 {Tags:[\"chest\"]}",
+        "execute as @e[tag=chest] at @s run data remove block ~ ~ ~ Items",
+        "execute as @e[tag=chest] at @s run data modify block ~ ~ ~ LootTable set value \"probe:here\"",
+        "execute store result score map.stone n if items block 10 -59 8 container.* stone",
+        "execute store result score map.dirt n if items block 10 -59 8 container.* dirt",
+        "execute store result score map.iron_sword n if items block 10 -59 8 container.* iron_sword",
+        "execute store result score map.sand n if items block 10 -59 8 container.* sand",
+        "execute store result score map.gravel n if items block 10 -59 8 container.* gravel",
+        "execute store result score map.apple n if items block 10 -59 8 container.* apple",
+        "execute store result score map.diamond n if items block 10 -59 8 container.* diamond",
+        "kill @e[tag=chest]"
+      ],
+      "probe:others": [
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 stone",
+        "execute store success score stone ok store result score stone r run data modify block 10 -59 8 LootTable set value \"probe:mixed\"",
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 furnace",
+        "execute store success score furnace ok store result score furnace r run data modify block 10 -59 8 LootTable set value \"probe:mixed\"",
+        "setblock 10 -59 8 air",
+        "setblock 10 -59 8 brewing_stand",
+        "execute store success score brewing_stand ok store result score brewing_stand r run data modify block 10 -59 8 LootTable set value \"probe:mixed\""
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:mixed"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:nested"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:swords"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:hopper"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:shulker"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:dispenser"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:dropper"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:copper"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:empty"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:here"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:again"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:macro"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:map"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:others"
+    },
+    {
+      "ticks": 1
+    }
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "ok",
+      "r",
+      "n"
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "scores.r",
+    "scores.n"
+  ]
+}

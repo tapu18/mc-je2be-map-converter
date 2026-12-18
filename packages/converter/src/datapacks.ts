@@ -67,7 +67,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
   };
   const predicateSites: {pack: string; path: string; id: string}[] = [];
   /** Where a loot table is named: by a `loot` line, or by an entry of another table. */
-  const lootSites: {pack: string; path: string; id: string; command?: string}[] = [];
+  const lootSites: {pack: string; path: string; id: string; command?: string; /** A `data … LootTable` line (#1032). */ block?: boolean}[] = [];
   const omitted = new Set<string>();
   const nativeCommands = new Map<string, string | null>();
   /** Every function line offered for delegation, in reading order. `reason` is set when this site's own rewrite failed. */
@@ -330,7 +330,7 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
               continue;
             }
             const loot = lootCommandTable(terminal);
-            if (loot !== undefined) lootSites.push({pack: name, path: `${key}:${index + 1}`, id: loot, command: line});
+            if (loot !== undefined) lootSites.push({pack: name, path: `${key}:${index + 1}`, id: loot, command: line, ...(terminal.command?.name === "data" && {block: true})});
             for (const error of itemCommandWarnings(terminal)) {
               diagnostics.push({pack: name, path: `${key}:${index + 1}`, reason: approximationReason("item", error), command: line, error});
             }
@@ -398,8 +398,8 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
     diagnostics.push({pack, path, reason: "predicate unsupported", error: `missing predicate ${id}`});
   }
   const lootTables = new Set(packs.flatMap(pack => Object.keys(pack.lootTables ?? {})));
-  for (const {id, command, ...site} of lootSites) if (!lootTables.has(id)) {
-    diagnostics.push({...site, reason: command === undefined ? "loot table unsupported" : "loot command unsupported", error: missingLootTable(id), ...(command !== undefined && {command})});
+  for (const {id, command, block, ...site} of lootSites) if (!lootTables.has(id)) {
+    diagnostics.push({...site, reason: command === undefined ? "loot table unsupported" : block ? lineRejectionReasons.blockNbt : "loot command unsupported", error: missingLootTable(id), ...(command !== undefined && {command})});
   }
   for (const pack of packs) for (const [id, advancement] of Object.entries(pack.advancements ?? {})) {
     for (const [criterion, trigger] of Object.entries(advancement.triggers ?? {})) {

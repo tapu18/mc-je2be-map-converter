@@ -1,5 +1,5 @@
 import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { nbt, equalNbt, matchesNbt, matchesStoredComponent, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult } from "@je2be/core/host";
+import { nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult } from "@je2be/core/host";
 import { storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {
@@ -17,6 +17,8 @@ type LootOperation = Extract<ItemOperation, {stacks: LootStacks}>;
 /** Java's slot numbers that an entity can have. */
 const lootSlots = new Map<number, string>([...Array.from({length: 54}, (_, index): [number, string] => [index, `container.${index}`]),
   [98, "weapon.mainhand"], [99, "weapon.offhand"], [100, "armor.feet"], [101, "armor.legs"], [102, "armor.chest"], [103, "armor.head"]]);
+/** Bedrock blocks whose Java block entity can hold a `LootTable`. */
+const lootContainer = /^minecraft:(?:chest|trapped_chest|barrel|hopper|dispenser|dropper|crafter|(?:[a-z]+_)*shulker_box|(?:[a-z]+_)*copper_chest)$/;
 const customData = "minecraft:custom_data";
 const customModelData = "minecraft:custom_model_data";
 const count = "minecraft:count";
@@ -228,6 +230,20 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
         for (const stack of stacks) if (stack && insert(container, stack)) used++;
         return success(used);
       }
+      case "lootFill": {
+        const [x, y, z] = operation.position;
+        const container = blockContainer(operation);
+        if (!container) return fail("target position is not a container");
+        // Java succeeds without a change on other block entities, such as furnaces.
+        if (!lootContainer.test(dimension(operation.dimension).getBlock({x, y, z})!.typeId)) return success(1);
+        container.clearAll();
+        for (const {from, amount, slot} of scatterStacks(stacks.map(stack => stack?.amount ?? 0), container.size, Math.random)) {
+          const part = stacks[from]!.clone();
+          part.amount = amount;
+          container.setItem(slot, part);
+        }
+        return success(1);
+      }
       case "lootReplace": {
         const {to, slot: first, count = stacks.length} = operation;
         if ("entities" in to) {
@@ -252,7 +268,7 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
 
   return function execute(operation: ItemOperation): ExecutionResult {
     switch (operation.kind) {
-      case "lootGive": case "lootSpawn": case "lootInsert": case "lootReplace": return loot(operation);
+      case "lootGive": case "lootSpawn": case "lootInsert": case "lootFill": case "lootReplace": return loot(operation);
       case "give": {
         const stack = stackFor(operation.stack);
         const amount = operation.stack.amount;

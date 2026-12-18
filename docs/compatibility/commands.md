@@ -108,8 +108,20 @@
 | 個数 | BE の最大数まで。それより多いと失敗する |
 | 読むだけのキー | 座標 `x`・`y`・`z` |
 | `lock`（容器の鍵、1.21.2 以降） | 読み・書き・条件・`setblock` に対応する。条件は `items`（ID）・`count`・`components`（`custom_name`・`item_name`・`custom_data`・`custom_model_data`・`enchantment_glint_override`）・`predicates`（`custom_data`・`damage`・`custom_model_data`）。アイテムタグとほかの成分は不可で、その行は失敗し、容器は開いたままになる。`execute store … lock` は不可 |
-| ほかのキー（`Lock`・`LootTable`・`BurnTime` など） | 読み書きできない。`setblock` では警告して省く。`Items` がなく `LootTable` だけの `setblock` は失敗する |
+| `LootTable`（容器の中身のルートテーブル） | `data modify block … LootTable set value "<表>"` だけ。元の中身を消し、データパックの表の結果をその場で空きスロットへ散らして入れる（[Java との差](#容器の-loottable)）。バニラの表とデータパックにない表は入れられず、行は失敗して元の中身が残る。読み出し・条件・`remove`・`merge`・`set from` は不可 |
+| ほかのキー（`Lock`・`BurnTime` など） | 読み書きできない。`setblock` では警告して省く。`Items` がなく `LootTable` だけの `setblock` は失敗する |
 | 1.20.4 以前の書き方 | `Count` と、`tag` の独自のキーと `CustomModelData` は新しい形に直す。容器から storage に写した値は新しい形（`count`・`components`）になる |
+
+### 容器の `LootTable`
+
+Java は、容器が次に開けられる・ホッパーで抜かれる・壊されるなどの時に中身を作る。BE ではスクリプトから `LootTable` を設定できないので、行を実行した時に作る。入るアイテムの種類と個数、スタックの分け方、あふれた分が消えることは Java と同じ（[実測](../findings/04-Script-API/1032-container-loot-table.md)）。作る時が早いため、次の点が違う。
+
+- 開ける前から中身がある。`data get block … Items` や `if data block … Items` は、Java では何も見えず、BE では中身が見える。
+- `if data block … LootTable` などで、まだ開けていないことを調べられない。その行は未対応として報告する。
+- 設定した後の `data modify … Items` は、Java では捨てられ、BE では中身を変える。`data remove … Items` は、Java では中身が後で作られ、BE では中身が消える。
+- 表の条件は、行を実行した時の状態で決まる。`this` は開けたプレイヤーでなく、行の実行者になる。
+- 開けないまま同じ表をもう一度設定すると、Java は失敗して何も変えず、BE は成功して中身を作り直す。
+- `LootTableSeed` は使わない。中身は毎回変わる。
 
 ## 既知の誤差
 

@@ -20,6 +20,8 @@ export type ItemOperation =
   | {kind: "lootGive"; players: string[]; stacks: LootStacks}
   | {kind: "lootInsert"; dimension: string; position: Position; stacks: LootStacks}
   | {kind: "lootSpawn"; dimension: string; position: Position; stacks: LootStacks}
+  /** Replaces the whole content, scattered over the slots as Java unpacks a `LootTable` (#1032). */
+  | {kind: "lootFill"; dimension: string; position: Position; stacks: LootStacks}
   /** Fills `count` (by default, one per stack) consecutive Java slot numbers from `slot`. */
   | {kind: "lootReplace"; to: {entities: string[]} | {dimension: string; position: Position}; slot: number; count?: number; stacks: LootStacks};
 export type LootStacks = readonly (StackSpec | undefined)[];

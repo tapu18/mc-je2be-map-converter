@@ -9,6 +9,7 @@ import { loadDatapacks } from "../../runtime/datapacks.ts";
 import { lootCommandRejection } from "./command.ts";
 import { rollLoot } from "./evaluate.ts";
 import { readLootTable } from "./read-table.ts";
+import { scatterStacks } from "./scatter.ts";
 import { lootConditions, type LootFunction } from "./table.ts";
 
 const context = defaultExecutionContext();
@@ -168,4 +169,22 @@ it("accepts loot lines only with a data pack table as the source (#894)", () => 
   expect(lootCommandRejection(line("loot"), new Set(["a:main"]))).toBeUndefined();
   expect(lootCommandRejection(line("loot"), new Set())).toBe("ルートテーブル a:main がデータパックにない");
   expect(lootCommandRejection(line("mine"))).toBe("loot の入力 mine は未対応");
+});
+
+it("splits and scatters the stacks of a container table and loses what does not fit (#1032)", () => {
+  let seed = 1;
+  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  let split = false;
+  for (let i = 0; i < 200; i++) {
+    const parts = scatterStacks([40, 0, 1, 7], 27, random);
+    const total = (from: number) => parts.filter(part => part.from === from).reduce((sum, part) => sum + part.amount, 0);
+    expect([0, 1, 2, 3].map(total)).toEqual([40, 0, 1, 7]);
+    expect(new Set(parts.map(part => part.slot)).size).toBe(parts.length);
+    expect(parts.every(part => part.amount > 0 && part.slot >= 0 && part.slot < 27)).toBe(true);
+    split ||= parts.length > 3;
+  }
+  expect(split).toBe(true);
+  expect(scatterStacks(Array(30).fill(1), 5, random).map(part => part.slot).sort()).toEqual([0, 1, 2, 3, 4]);
+  expect(scatterStacks(Array(27).fill(64), 27, random).every(part => part.amount === 64)).toBe(true);
+  expect(scatterStacks([], 27, random)).toEqual([]);
 });

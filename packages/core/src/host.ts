@@ -24,6 +24,7 @@ export type { EntityField, EntityFieldUpdate } from "./features/entity_nbt/field
 export type { ItemOperation, ItemPredicate, ItemTarget, LootStacks } from "./features/item/command.ts";
 export { componentStackSpec, matchesStoredComponent } from "./features/item/components.ts";
 export type { StackSpec } from "./features/item/components.ts";
+export { scatterStacks } from "./features/loot/scatter.ts";
 export { bedrockTriggerCommand, triggerInputIR } from "./features/score/trigger-input.ts";
 export type { TriggerOperation } from "./features/score/trigger-input.ts";
 export { clickText } from "./features/text/click.ts";
