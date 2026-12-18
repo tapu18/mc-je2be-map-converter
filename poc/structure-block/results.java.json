@@ -1,0 +1,371 @@
+{
+  "names": {
+    "5": {
+      "first": "ok",
+      "name": "\"\"",
+      "again": "ok"
+    },
+    "\"probe:b\"": {
+      "first": "ok",
+      "name": "\"probe:b\"",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "\"b\"": {
+      "first": "ok",
+      "name": "\"minecraft:b\"",
+      "again": "ok"
+    },
+    "\"minecraft:b\"": {
+      "first": "ok",
+      "name": "\"minecraft:b\"",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "\"probe:a\"": {
+      "first": "Nothing changed. The specified properties already have these values",
+      "name": "\"probe:a\"",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "\"\"": {
+      "first": "ok",
+      "name": "\"\"",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "\"Bad Name\"": {
+      "first": "ok",
+      "name": "\"\"",
+      "again": "ok"
+    },
+    "\"a:b:c\"": {
+      "first": "ok",
+      "name": "\"\"",
+      "again": "ok"
+    },
+    "\":b\"": {
+      "first": "ok",
+      "name": "\"minecraft:b\"",
+      "again": "ok"
+    },
+    "\"probe:\"": {
+      "first": "ok",
+      "name": "\"probe:\"",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "\"probe:missing\"": {
+      "first": "ok",
+      "name": "\"probe:missing\"",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "{a:1}": {
+      "first": "ok",
+      "name": "\"\"",
+      "again": "ok"
+    },
+    "\"probe:x/y\"": {
+      "first": "ok",
+      "name": "\"probe:x/y\"",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "\"probe:../y\"": {
+      "first": "ok",
+      "name": "\"probe:../y\"",
+      "again": "Nothing changed. The specified properties already have these values"
+    }
+  },
+  "writes": {
+    "data remove block 20 80 20 name": [
+      "ok",
+      "\"\"",
+      "4",
+      "\"NONE\""
+    ],
+    "data merge block 20 80 20 {name:\"b\"}": [
+      "ok",
+      "\"minecraft:b\"",
+      "4",
+      "\"NONE\""
+    ],
+    "data modify block 20 80 20 name set from entity @e[tag=holder,limit=1] equipment.mainhand.components.\"minecraft:custom_data\".room": [
+      "ok",
+      "\"minecraft:b\"",
+      "4",
+      "\"NONE\""
+    ],
+    "data modify block 20 80 20 name set string entity @e[tag=holder,limit=1] equipment.mainhand.components.\"minecraft:custom_data\".room": [
+      "ok",
+      "\"minecraft:b\"",
+      "4",
+      "\"NONE\""
+    ],
+    "data modify block 20 80 20 name set string entity @e[tag=holder,limit=1] equipment.mainhand.components.\"minecraft:custom_data\".room 10": [
+      "ok",
+      "\"minecraft:b\"",
+      "4",
+      "\"NONE\""
+    ],
+    "data modify block 20 80 20 name set string entity @e[tag=holder,limit=1] equipment.mainhand.components.\"minecraft:custom_data\".n": [
+      "ok",
+      "\"minecraft:5\"",
+      "4",
+      "\"NONE\""
+    ],
+    "data modify block 20 80 20 name set string entity @e[tag=holder,limit=1] equipment.mainhand.components.\"minecraft:custom_data\".none": [
+      "Found no elements matching equipment.mainhand.components.\"minecraft:custom_data\".none",
+      "\"probe:a\"",
+      "4",
+      "\"NONE\""
+    ],
+    "data modify block 20 80 20 name append value \"x\"": [
+      "Expected a list: got \"probe:a\"",
+      "\"probe:a\"",
+      "4",
+      "\"NONE\""
+    ],
+    "data modify block 20 80 20 posX set value 100": [
+      "ok",
+      "\"probe:a\"",
+      "48",
+      "\"NONE\""
+    ],
+    "data modify block 20 80 20 rotation set value \"BAD\"": [
+      "ok",
+      "\"probe:a\"",
+      "4",
+      "\"NONE\""
+    ],
+    "execute store result block 20 80 20 name int 1 run time query gametime": [
+      "The game time is 17 tick(s)",
+      "\"\"",
+      "4",
+      "\"NONE\""
+    ]
+  },
+  "saved": {
+    "name": "\"minecraft:b\"",
+    "root": "20, 80, 20 has the following block data: {metadata: \"\", mirror: \"NONE\", components: {}, ignoreEntities: 1b, powered: 0b, seed: 0L, author: \"\", rotation: \"NONE\", posX: 4, mode: \"LOAD\", posY: 0, sizeX: 2, posZ: 0, integrity: 1.0f, showair: 0b, name: \"minecraft:b\", x: 20, y: 80, z: 20, id: \"minecraft:structure_block\", strict: 0b, sizeY: 1, sizeZ: 1, showboundingbox: 1b}"
+  },
+  "filters": {
+    "full": "Test passed. Count: 1",
+    "short": "Test failed",
+    "block": "Test passed",
+    "unless": "Test passed"
+  },
+  "triggers": {
+    "up": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "down": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 79, 20"
+      ]
+    },
+    "west": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 19, 80, 20"
+      ]
+    },
+    "east": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 21, 80, 20"
+      ]
+    },
+    "north": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 80, 19"
+      ]
+    },
+    "south": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 80, 21"
+      ]
+    },
+    "far": {
+      "found": "stone",
+      "powered": "0b",
+      "out": [
+        "Changed the block at 20, 82, 20"
+      ]
+    },
+    "strict": {
+      "found": "stone",
+      "powered": "0b",
+      "out": [
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "fill": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Successfully filled 9 block(s)"
+      ]
+    },
+    "clone": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 84, 20",
+        "Successfully cloned 1 block(s)"
+      ]
+    },
+    "lever": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "stone with lever": {
+      "found": "stone",
+      "powered": "0b",
+      "out": [
+        "Changed the block at 20, 81, 20",
+        "Changed the block at 20, 82, 20"
+      ]
+    },
+    "torch": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 79, 20"
+      ]
+    },
+    "block after power": {
+      "found": "stone",
+      "powered": "0b",
+      "out": [
+        "Changed the block at 20, 80, 20",
+        "Changed the block at 20, 81, 20",
+        "Changed the block at 20, 80, 20"
+      ]
+    },
+    "still powered": {
+      "found": "stone",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20",
+        "Changed the block at 24, 80, 20",
+        "Changed the block at 20, 79, 20"
+      ]
+    },
+    "rename while powered": {
+      "found": "stone",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20",
+        "ok",
+        "Changed the block at 24, 80, 20",
+        "Could not set the block"
+      ]
+    },
+    "swap power": {
+      "found": "stone",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20",
+        "Changed the block at 24, 80, 20",
+        "Changed the block at 20, 79, 20",
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "again": {
+      "found": "gold_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20",
+        "Changed the block at 20, 81, 20",
+        "Changed the block at 24, 80, 20",
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "missing": {
+      "found": "stone",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "invalid": {
+      "found": "stone",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "fix while powered": {
+      "found": "stone",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20",
+        "ok"
+      ]
+    },
+    "save mode": {
+      "found": "stone",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 80, 20",
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "powered flag": {
+      "found": "stone",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "state only": {
+      "found": "stone",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 20, 80, 20",
+        "Changed the block at 20, 81, 20"
+      ]
+    },
+    "pulse": {
+      "found": "gold_block",
+      "powered": "0b",
+      "out": [
+        "Running function probe:pulse"
+      ]
+    },
+    "double": {
+      "found": "emerald_block",
+      "powered": "0b",
+      "out": [
+        "Running function probe:double"
+      ]
+    },
+    "placed power": {
+      "found": "redstone_block",
+      "powered": "1b",
+      "out": [
+        "Changed the block at 25, 80, 20",
+        "Changed the block at 21, 80, 20",
+        "Changed the block at 20, 81, 20"
+      ]
+    }
+  },
+  "inside": "inside has 1 [r]",
+  "placedPower": "gold_block",
+  "unloaded": {
+    "before": "Test failed",
+    "power": "Changed the block at 8, 81, 8",
+    "found": "gold_block",
+    "position": "That position is not loaded"
+  }
+}
