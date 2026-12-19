@@ -1,0 +1,90 @@
+{
+  "description": "データパックの関数がないワールドで、リピートのコマンドブロックが読む time query gametime が tick ごとに 1 進む（#877）。1回目と5回目の差を比べる。起点は Java のゲーム時刻と違うため、値そのものは比べない",
+  "setup": [
+    "scoreboard objectives add g dummy",
+    "scoreboard objectives add r dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "scoreboard players set #on g 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "repeat",
+          "facing": "east",
+          "command": "execute if score #on g matches 1 run scoreboard players add #count g 1"
+        },
+        {
+          "pos": [
+            3,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "east",
+          "command": "execute store result score #now g run time query gametime"
+        },
+        {
+          "pos": [
+            4,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "east",
+          "command": "execute if score #count g matches 1 run scoreboard players operation #start g = #now g"
+        },
+        {
+          "pos": [
+            5,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "east",
+          "command": "execute if score #count g matches 5 run scoreboard players operation #elapsed r = #now g"
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "east",
+          "command": "execute if score #count g matches 5 run scoreboard players operation #elapsed r -= #start g"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

@@ -30,7 +30,8 @@ npm run convert:world -- <配布ZIP>
 同意する場合だけ `--accept-mojang-eula`（または環境変数 `JE2BE_ACCEPT_MOJANG_EULA=1`）を付ける。付けなければ、何も取得せずに終わる。
 開発・検証用の `setup:servers`・`setup:grammars` と実サーバーテストは、所有者の承認に基づいて自動で同意する。
 
-`npm run` の `--` がシェルに取り除かれてオプションが届かない場合は、スクリプトを直接実行する。
+Windows の PowerShell 7・Windows PowerShell 5.1・コマンドプロンプトでも、上の `npm run` の書き方でオプションが届く（[確かめた範囲](#確かめた範囲)）。
+ほかのシェルなどで `--` が取り除かれてオプションが届かない場合は、スクリプトを直接実行する。
 
 ```sh
 node tools/setup-converter.ts --accept-mojang-eula
@@ -58,12 +59,12 @@ node packages/converter/src/cli.ts convert <配布ZIP>
 ## 確かめた範囲
 
 - 実測（Linux x64、2026-12-13、#731）: 空の `servers/` から `setup:converter` だけで Java 26.3 の配布マップ1本を変換した。変換レポートは `setup:servers` で用意した環境と、出力パスと変換器の版を除いて一致した
+- 実測（Windows x64・macOS arm64、2026-12-20、#929）: GitHub Actions の `windows-latest` と `macos-latest` で、空の `servers/` から上の手順どおりに自作の合成ワールド（Java 26.3）を変換し、`.mcworld` と `.report.json`・`.report.md` ができた（[実行](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/50514674276)）。詳細は [findings](findings/01-環境-サーバー/929-windows-macos-converter.md)
+  - Java は Temurin 25 を `JAVA_HOME` から見つけた。Java 17 しかないときは、何も取得せずに入手先と `--java` を案内して終わった
+  - `servers/` に BDS・Fabric・Carpet・JRE は取得されなかった
+  - 空白を含むパスのワールドを変換できた
 - 単体テスト（`java-runtime.test.ts`）: Windows の `java.exe`・`JAVA_HOME`・`Path` と macOS の探し方を、ファイルと版を模擬して確かめた
-- **未確認**: 実際の Windows・macOS での動作（#929 で確かめる）
 
-未確認の環境では、上の手順に続けて次を確かめる。
+確かめていないもの: Intel の Mac、Arm 版 Windows、日本語などを含むパス、Windows・macOS での配布マップの変換。
 
-1. `servers/jre` がなく、`JAVA_HOME` か `PATH` に Java 25 がある状態で `setup:converter` が終了コード 0 で終わり、使った Java のパスが表示される
-2. `servers/` に `bedrock-*`・`java-carpet-*` がない
-3. `convert:world` が `.mcworld` と `.report.json`・`.report.md` を作る
-4. Java 25 を外すと、入手先と `--java` を案内するエラーになる
+同じ確認は、[Converter OS ワークフロー](../.github/workflows/converter-os.yml)が関係するパスを変えた PR で自動的に行う。手動では `gh workflow run converter-os.yml --ref <ブランチ>` で実行する。

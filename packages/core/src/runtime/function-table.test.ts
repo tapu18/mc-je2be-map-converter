@@ -31,7 +31,19 @@ it("reports an undecodable function as a failed call to the host", () => {
   loadDatapacks(state, {schemaVersion: 1, packs: [{functions: {"x:bad": [line(call("x:b")), "{"]}, tags: {}}]});
   expect(executeCommand(state, call("x:bad"))).toMatchObject({success: false, error: expect.stringContaining("invalid function x:bad line 2")});
   expect(diagnostics).toEqual([expect.stringContaining("function x:bad 0: invalid function x:bad line 2")]);
-  expect(() => state.functions.decodeAll()).toThrow("invalid function x:bad line 2");
+  expect(() => state.functions.get("x:bad")).toThrow("invalid function x:bad line 2");
+});
+
+it("searches lines without decoding the ones the filter rejects (#936)", () => {
+  const state = new RuntimeState();
+  loadDatapacks(state, {schemaVersion: 1, packs: [{functions: {"x:a": [line(call("x:b")), "{", line(call("x:c"))], "x:d": [line(call("x:b"))]}, tags: {}}]});
+  const search = (word: string) => [...state.functions.search(text => text.includes(word))].map(([id, ir]) => [id, ir.source]);
+  // The broken line would throw if it were decoded.
+  expect(search("x:b")).toEqual([["x:a", "function x:b"], ["x:d", "function x:b"]]);
+  expect(() => search("")).toThrow("invalid function x:a line 2");
+  // Decoded lines have no serialized form left to test.
+  state.functions.get("x:d");
+  expect(search("x:c")).toEqual([["x:a", "function x:c"], ["x:d", "function x:b"]]);
 });
 
 it("names failing lines by their place in the source file (#905)", () => {

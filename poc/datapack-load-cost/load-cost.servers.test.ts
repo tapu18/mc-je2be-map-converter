@@ -61,7 +61,7 @@ async function measure(lines: number) {
     expect(state.functions.size).toBe(functions);
     // Lines decode on first use since #774; this is what loading cost before, and validates every line.
     const decodeStart = performance.now();
-    state.functions.decodeAll();
+    for (const id of state.functions.keys()) state.functions.get(id);
     const nodeDecodeAllMs = performance.now() - decodeStart;
     const world = join(root, "world");
     writeInitPack(world, [{objective: "bench", scores: []}], [], data, "[]", converted.nativeCommands);

@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { GRAMMAR_NOT_INSTALLED, uninstalledGrammarWarning, VERSION_OUT_OF_RANGE } from "@je2be/converter";
 import { readBedrockLevelDat } from "@je2be/core";
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { ServerProcess } from "../packages/bridge/src/process.ts";
@@ -11,7 +12,7 @@ import { failureCodes, installProbe, phases, repeatEvidence, type Counts, type P
 
 interface WorldResult {
   world: number;
-  conversion: "ok" | "failed" | "missing_grammar";
+  conversion: "ok" | "failed" | "missing_grammar" | "unsupported_version";
   warnings: Counts | null;
   bedrock: {
     loaded: boolean;
@@ -122,8 +123,9 @@ function convert(source: string, output: string): Pick<WorldResult, "conversion"
     for (const {code} of report.warnings) add(warnings, code);
     return {conversion: "ok", warnings};
   } catch (error) {
-    const missing = String((error as {stderr?: Buffer}).stderr ?? "").includes("対象ワールドの版別文法がありません");
-    return {conversion: missing ? "missing_grammar" : "failed", warnings: null};
+    const stderr = String((error as {stderr?: Buffer}).stderr ?? "");
+    const conversion = stderr.includes(GRAMMAR_NOT_INSTALLED) ? "missing_grammar" : stderr.includes(VERSION_OUT_OF_RANGE) ? "unsupported_version" : "failed";
+    return {conversion, warnings: null};
   }
 }
 
@@ -209,6 +211,8 @@ async function main() {
   if (!files.length) throw Error("no inputs");
   const previous = values.previous ? JSON.parse(readFileSync(values.previous, "utf8")) as Report : undefined;
   if (previous && (previous.schemaVersion !== 1 || previous.ticks !== ticks || previous.works.length !== files.length)) throw Error("incompatible previous run");
+  const uninstalled = uninstalledGrammarWarning();
+  if (uninstalled) console.error(uninstalled);
   const bdsLock = new DirLock(paths.bedrockServer);
   bdsLock.acquire();
   const temp = mkdtempSync(join(tmpdir(), "je2be-smoke-"));

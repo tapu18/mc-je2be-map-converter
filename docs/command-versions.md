@@ -22,6 +22,7 @@ npm run setup:grammars -- 1.20.6 1.21.4
 - `grammar.json`: DataVersion・パック形式・テキスト形式・元サーバーの取得元とハッシュ・文法の SHA-256
 
 サーバー配布物中の `version.json` から DataVersion とパック形式を読む。数値を版名から推測しない。
+カタログにも同じ値を固定し、生成時に一致を確かめる。
 データ生成器の出力とサーバーの作業先は別ディレクトリにする。
 ゲーム由来の文法やサーバー本体をリポジトリには含めない。
 
@@ -53,7 +54,8 @@ npm run setup:grammars -- 1.20.6 1.21.4
 2. DataVersion がない単体パックは `pack_format` で選ぶ。同じ形式に複数の文法があれば、
    文法の SHA-256 とテキスト形式が一致する場合だけ共通の代表を選ぶ。
 3. 文法が未生成・版が不明・異なる文法で曖昧な場合は、`unavailable` / `ambiguous` を返す。
-   近い版や最新版に黙って置き換えない。
+   近い版や最新版に黙って置き換えない。変換の案内（`missingGrammarGuidance`）は、`tools/java-grammars.json` と `tools/servers.json` に固定した
+   DataVersion・パック形式と突き合わせ、対応済みだが未導入の版には `setup:converter` の実行を、対象外の版には対象範囲を示す（#944）。
 
 DataVersion とパック形式の両方がある場合はワールドの DataVersion を優先する。
 古い形式を宣言したパックを新しいワールドで使うこともあるため、数値が一致しないだけでは拒否しない。

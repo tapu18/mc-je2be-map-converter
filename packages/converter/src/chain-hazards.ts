@@ -240,6 +240,10 @@ function touchesCommandBlockKeys(nodes: Nodes): boolean {
   });
 }
 
+/** origin のない commandBlockWrite が理由を返す行に必ず含まれる語。含まない行は復元せずに飛ばす（#936） */
+const mayWriteCommandBlock = (serialized: string): boolean =>
+  serialized.includes("command_block") || serialized.includes('"block"') && [...COMMAND_BLOCK_KEYS].some(key => serialized.includes(`"${key}"`));
+
 /**
  * コマンドブロックを書き換える・置く・複製するかを調べ、理由を返す。
  * origin はコマンドブロックの位置。関数の中では undefined にし、座標は解決しない。
@@ -359,11 +363,9 @@ export function detectChainHazards(input: HazardInput): ChainHazard[] {
     const reason = commandBlockWrite(ir, block.pos, b => positions.some(p => p.every((v, i) => v >= b.min[i]! && v <= b.max[i]!)));
     if (reason) hazards.push({ kind: "command_block_write", at: site(block), reason });
   }
-  for (const [id, lines] of input.functions.functions) {
-    for (const ir of lines) {
-      const reason = commandBlockWrite(ir, undefined, () => false);
-      if (reason) hazards.push({ kind: "command_block_write", at: { function: id, command: ir.source }, reason });
-    }
+  for (const [id, ir] of input.functions.functions.search(mayWriteCommandBlock)) {
+    const reason = commandBlockWrite(ir, undefined, () => false);
+    if (reason) hazards.push({ kind: "command_block_write", at: { function: id, command: ir.source }, reason });
   }
 
   // 2・3. 同じ状態を読み書きするチェーン

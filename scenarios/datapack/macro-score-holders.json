@@ -1,0 +1,93 @@
+{
+  "description": "スコア保持者のセレクタの中に穴があるマクロ行（scores の範囲、タグの全体と一部、limit、引数全体）。各関数は先頭の静的な行で実行回数を数え、具体化に失敗すると関数ごと動かない。複数を指せるセレクタを1体だけの引数に入れる呼び出しは、RCON の応答に解析エラーが出ないよう静的な関数から呼ぶ（#941）",
+  "setup": [
+    "scoreboard objectives add ran dummy",
+    "scoreboard objectives add id dummy",
+    "scoreboard objectives add votes dummy",
+    "scoreboard objectives add result dummy",
+    "summon armor_stand 8.5 -60 8.5 {NoGravity:1b,Tags:[\"holder\",\"holder_1\"]}",
+    "summon armor_stand 10.5 -60 8.5 {NoGravity:1b,Tags:[\"holder\",\"holder_2\"]}",
+    "summon armor_stand 12.5 -60 8.5 {NoGravity:1b,Tags:[\"holder\",\"holder_3\"]}",
+    "scoreboard players set @e[tag=holder_1] id 1",
+    "scoreboard players set @e[tag=holder_2] id 2",
+    "scoreboard players set @e[tag=holder_3] id 3",
+    "scoreboard players set @e[tag=holder] votes 0"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:holders/set": [
+        "scoreboard players add #set ran 1",
+        "$scoreboard players set @e[scores={id=$(v)}] votes 10"
+      ],
+      "m2:holders/add": [
+        "scoreboard players add #add ran 1",
+        "$scoreboard players add @e[tag=holder_$(v)] votes $(n)"
+      ],
+      "m2:holders/nearest": [
+        "scoreboard players add #nearest ran 1",
+        "$execute positioned 8.5 -60 8.5 run scoreboard players add @e[tag=holder,sort=nearest,limit=1,scores={id=$(v)}] votes 100"
+      ],
+      "m2:holders/operation": [
+        "scoreboard players add #operation ran 1",
+        "$scoreboard players operation @e[tag=holder,scores={id=$(to)}] votes += @e[tag=$(from),limit=1] votes"
+      ],
+      "m2:holders/get": [
+        "scoreboard players add #get ran 1",
+        "$execute store result score #get_$(v) result run scoreboard players get @e[tag=holder_$(v),limit=1] votes"
+      ],
+      "m2:holders/if": [
+        "scoreboard players add #if ran 1",
+        "$execute if score @e[tag=holder_$(v),limit=1] id matches $(v) run scoreboard players add #if result 1"
+      ],
+      "m2:holders/whole": [
+        "scoreboard players add #whole ran 1",
+        "$scoreboard players add $(t) votes 1000"
+      ],
+      "m2:holders/single": [
+        "scoreboard players add #single ran 1",
+        "$execute store result score #single result run scoreboard players get $(t) id"
+      ],
+      "m2:holders/reset": [
+        "scoreboard players add #reset ran 1",
+        "$scoreboard players reset @e[tag=holder_$(v)] id"
+      ],
+      "m2:holders/call_single_many": [
+        "function m2:holders/single {t:\"@e[tag=holder]\"}"
+      ],
+      "m2:holders/call_single_limit": [
+        "function m2:holders/single {t:\"@n[tag=holder,limit=2]\"}"
+      ],
+      "m2:holders/call_set_invalid": [
+        "function m2:holders/set {v:\"x\"}"
+      ],
+      "m2:holders/snap": [
+        "execute as @e[tag=holder_1] run scoreboard players operation #votes_1 result = @s votes",
+        "execute as @e[tag=holder_2] run scoreboard players operation #votes_2 result = @s votes",
+        "execute as @e[tag=holder_3] run scoreboard players operation #votes_3 result = @s votes",
+        "execute store result score #with_id result if entity @e[tag=holder,scores={id=-2147483648..2147483647}]"
+      ]
+    }
+  },
+  "actions": [
+    { "run": "function m2:holders/set {v:1}" },
+    { "run": "function m2:holders/set {v:\"2..\"}" },
+    { "run": "function m2:holders/set {v:9}" },
+    { "run": "function m2:holders/add {v:2,n:5}" },
+    { "run": "function m2:holders/nearest {v:3}" },
+    { "run": "function m2:holders/operation {to:1,from:\"holder_3\"}" },
+    { "run": "function m2:holders/get {v:1}" },
+    { "run": "function m2:holders/get {v:2}" },
+    { "run": "function m2:holders/if {v:2}" },
+    { "run": "function m2:holders/whole {t:\"@e[tag=holder,scores={id=2..3}]\"}" },
+    { "run": "function m2:holders/whole {t:\"#whole_name\"}" },
+    { "run": "function m2:holders/single {t:\"@e[tag=holder_3,limit=1]\"}" },
+    { "run": "function m2:holders/call_single_many" },
+    { "run": "function m2:holders/call_single_limit" },
+    { "run": "function m2:holders/call_set_invalid" },
+    { "run": "function m2:holders/reset {v:3}" },
+    { "run": "function m2:holders/snap" }
+  ],
+  "observe": { "scores": ["ran", "result"] },
+  "bedrockRuntime": "actions",
+  "requiredObservations": ["scores.ran", "scores.result"]
+}

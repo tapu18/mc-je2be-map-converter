@@ -8,6 +8,7 @@ import { convertWorld, RUNTIME_HOST_BUNDLE, type ConvertReport } from "./convert
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
+import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { overriddenGrammarVersion } from "./world-grammar.ts";
 import { mappingNoticeFiles } from "./license-notices.ts";
 import { resolveJava } from "./java-runtime.ts";
@@ -107,7 +108,7 @@ export function convertOutput(input: string, output: string = defaultOutputPath(
     let commands = flags.commands;
     if (!commands) {
       const selected = selectCommandGrammar(loadJavaGrammars(), { ...(dataVersion === undefined ? {} : { dataVersion }) });
-      if (!selected.ok) throw new Error(`対象ワールドの版別文法がありません（${selected.reason}）。npm run setup:converter -- <ワールドの Java 版> を実行してください`);
+      if (!selected.ok) throw new Error(missingGrammarGuidance({ dataVersion }));
       commands = selected.grammar.commandsPath;
     }
     const java = resolveJava({ explicit: flags.java });
@@ -115,9 +116,9 @@ export function convertOutput(input: string, output: string = defaultOutputPath(
     const blocks = flags.blocks ?? join(root, "servers", `reports-${config.java.version}`, "reports", "blocks.json");
     const mappings = flags.mappings ?? join(root, "servers", "mappings", "mappings.json");
     const licenses = mappingNoticeFiles(mappings).map(file => file.source);
-    for (const file of [chunkerJar, commands, blocks, mappings, ...licenses]) if (!existsSync(file)) throw new Error(`必要な資材がありません: ${file}。npm run setup:converter で用意してください`);
+    for (const file of [chunkerJar, commands, blocks, mappings, ...licenses]) if (!existsSync(file)) throw new Error(`必要な資材がありません: ${file}。npm run setup:converter -- --accept-mojang-eula で用意してください（Minecraft EULA への同意が必要。docs/setup.md）`);
     if (flags.commands && !overriddenGrammarVersion(loadJavaGrammars(), dataVersion, flags.commands)) {
-      throw new Error(`--commands の文法を DataVersion ${dataVersion} のワールドに使えません（対象版の情報がない）。npm run setup:converter -- <ワールドの Java 版> を実行してください`);
+      throw new Error(`--commands の文法を DataVersion ${dataVersion} のワールドに使えません。${missingGrammarGuidance({ dataVersion })}`);
     }
     const overrides = { ...(flags.commands && { commandsJson: flags.commands }), ...(flags.blocks && { blocksJson: flags.blocks }) };
     const mappingData = JSON.parse(readFileSync(mappings, "utf8")) as MappingTables;

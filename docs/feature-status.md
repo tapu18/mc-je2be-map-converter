@@ -24,7 +24,7 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 - **いつ・誰が**：現状の列が変わる機能を追加・変更した PR の担当者が、同じ PR で該当行を直す。段階の区切りでは PM が全行を見直し、冒頭の日付とコミットを更新する。
 - **何を見て直すか**：
   - コマンド：`tools/runtime-coverage.ts`、`packages/core/src/command/rewrite-ir.ts` の `COMMANDS`、`packages/core/src/runtime/command.ts` の `runtimeFamilies`
-  - データパック：`packages/converter/src/datapacks.ts`、`packages/core/src/runtime/predicates.ts` の `runtimeConditions`、`packages/core/src/features/advancement/triggers.ts` の `runtimeTriggers`
+  - データパック：`packages/converter/src/datapacks.ts`（要素ごとの読み取りは `datapack-resources.ts`、関数の行は `datapack-functions.ts`）、`packages/core/src/runtime/predicates.ts` の `runtimeConditions`、`packages/core/src/features/advancement/triggers.ts` の `runtimeTriggers`
   - ワールドとエンティティ：`packages/converter/src/` の `convert.ts`・`placed-entities.ts`・`initial-game-rules.ts`・`initial-world-settings.ts`・`saved-forceload.ts`
   - 警告の有無：`packages/converter/src/convert-report/`
   - 実測と予定：[実測結果の分類](findings.md)と GitHub の Issue

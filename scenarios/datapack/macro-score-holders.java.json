@@ -1,0 +1,28 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ran": {
+        "#single": 1,
+        "#add": 1,
+        "#whole": 2,
+        "#reset": 1,
+        "#operation": 1,
+        "#nearest": 1,
+        "#get": 2,
+        "#if": 1,
+        "#set": 3
+      },
+      "result": {
+        "#votes_1": 120,
+        "#single": 3,
+        "#get_1": 120,
+        "#votes_3": 1110,
+        "#get_2": 15,
+        "#votes_2": 1015,
+        "#with_id": 2,
+        "#if": 1
+      }
+    }
+  }
+}

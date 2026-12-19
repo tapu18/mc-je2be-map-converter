@@ -66,7 +66,13 @@ function complete(definition: AdvancementDefinition, achieved?: ReadonlySet<stri
 
 export class AdvancementState {
   readonly definitions = new Map<string, AdvancementDefinition>();
-  readonly progress = new Map<string, Progress>();
+  // Writes go through change and restorePlayer so that the per-player change marks stay complete (#877).
+  readonly #progress = new Map<string, Progress>();
+  get progress(): ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>> { return this.#progress; }
+  /** Players whose progress changed since the last takeChanged. Not part of the state's value. */
+  #changed = new Set<string>();
+  /** Return the players changed since the previous call and start a new set (#877). */
+  takeChanged(): ReadonlySet<string> { const changed = this.#changed; this.#changed = new Set(); return changed; }
   private readonly children = new Map<string, string[]>();
 
   setDefinitions(definitions: ReadonlyMap<string, AdvancementDefinition>): void {
@@ -124,7 +130,7 @@ export class AdvancementState {
 
   change(player: string, id: string, grant: boolean, criterion?: string): {changed: boolean; completed: boolean} {
     const definition = this.definitions.get(id)!;
-    const playerProgress = this.progress.get(player) ?? new Map();
+    const playerProgress: Progress = this.#progress.get(player) ?? new Map();
     const achieved = playerProgress.get(id) ?? new Set<string>();
     const wasComplete = complete(definition, achieved);
     // Java skips an already complete advancement for a bulk grant, even with unearned alternatives.
@@ -135,12 +141,13 @@ export class AdvancementState {
         if (!achieved.has(name)) { achieved.add(name); changed = true; }
       } else if (achieved.delete(name)) changed = true;
     }
+    if (changed) this.#changed.add(player);
     if (achieved.size) {
       playerProgress.set(id, achieved);
-      this.progress.set(player, playerProgress);
+      this.#progress.set(player, playerProgress);
     } else {
       playerProgress.delete(id);
-      if (!playerProgress.size) this.progress.delete(player);
+      if (!playerProgress.size) this.#progress.delete(player);
     }
     return {changed, completed: grant && !wasComplete && complete(definition, achieved)};
   }
@@ -157,6 +164,8 @@ export class AdvancementState {
       if (criteria.size !== pair[1].length) throw Error("invalid advancement progress");
       progress.set(pair[0], criteria);
     }
-    if (progress.size) this.progress.set(player, progress);
+    if (!progress.size) return;
+    this.#progress.set(player, progress);
+    this.#changed.add(player);
   }
 }

@@ -154,6 +154,7 @@ node tools/macro-template-corpus.ts /tmp/commands.jsonl --bench
 | 形 | 型紙での扱い | 実行時の確認 | Java の正解データ |
 | --- | --- | --- | --- |
 | entity の穴（`data merge entity`・`tag`・`tp`・`execute as` など） | 穴の値をセレクタか名前として読む。1 体だけの引数（`amount: single`）とプレイヤーだけの引数の制約も型紙に残す | 値を entity の引数として読み切れなければ拒む | `macro-shapes` の `entity_as`・`entity_single`・`tag` |
+| スコア保持者のセレクタの穴（`scoreboard players`・`execute if score`、#941） | 穴の値をセレクタか名前として読む | 値を保持者として読み切れないか、1 体だけの引数に複数を指せるセレクタが入れば拒む | `macro-score-holders` |
 | 空白を含む試行値でだけ境界をまたぐ穴（`team add`、`data get storage … <nbt_path>`、`random value`） | 空白のない試行値で境界を決める | 値が穴の引数で読み切れなければ拒む | `team_add`・`storage_path`・`random` |
 | bossbar と storage の ID（resource_location） | 直前の語が `bossbar`（`add`・`remove`・`set`・`get` を挟んでよい）か `storage` のときだけ受ける。ほかの resource_location は従来どおり診断する | ID として読めなければ拒む | `bossbar`・`storage_id` |
 | dimension の穴（`execute in`） | 値をそのまま次元 ID として使う | 同上 | `dimension` |

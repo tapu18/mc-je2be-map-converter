@@ -6,6 +6,7 @@ export { GEYSER_SOURCE } from "./geyser-source.ts";
 export { fetchGeyserSources, generateGeyserMappings, geyserSourceDirectory } from "./geyser.ts";
 export * from "./command-validation.ts";
 export * from "./java-grammars.ts";
+export * from "./grammar-guidance.ts";
 export { bundledJava, javaMajor, REQUIRED_JAVA_MAJOR, resolveJava } from "./java-runtime.ts";
 export * from "./validation-context.ts";
 export { analyzeWorldConversion, convertWorld, collectInitialStorage, selectScores, writeInitPack, DEFAULT_CHUNKER_FORMAT, INIT_LOG_MARK, INIT_PROPERTY, SCRIPT_API_VERSION, type ConvertOptions, type ConvertReport, type SkippedScore, type UnsupportedObjective } from "./convert.ts";

@@ -11,7 +11,7 @@
 
 | コード | 意味 | 対処 |
 | --- | --- | --- |
-| `CMD_GRAMMAR_UNAVAILABLE` | ワールドの版のコマンド文法がなく、コマンドを書き換えていない | 対処は未定（変換器の対応を待つ） |
+| `CMD_GRAMMAR_UNAVAILABLE` | ワールドの版のコマンド文法がなく、コマンドを書き換えていない | 詳細の案内に従って版別文法を導入し、変換し直す。対象外の版は変換できない |
 | `CMD_VERSION_UPGRADE` | 旧版の書き方を新しい版の形に正確に直せない | Java 側で対象の版の書き方に直す |
 | `CMD_SUMMON_NBT` | 召喚の NBT の一部のキーを再現しない | 対処は未定（変換器の対応を待つ） |
 | `CMD_SUMMON_NBT_APPROXIMATED` | 召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する | 対処は未定（変換器の対応を待つ） |
@@ -56,7 +56,7 @@
 | `CHAIN_RUNTIME_COMMAND_DISPLAY_TEXT` | text_display の text に、BE の文字にできない成分（nbt・keybind・object などの動的なテキスト）がある。表示エンティティは召喚されない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で text を固定の文字やスコアの表示だけにする |
 | `CHAIN_RUNTIME_COMMAND_DISPLAY_MATRIX` | 表示エンティティの transformation が 16 個の数の行列で、回転や軸ごとに違う拡大を含む。ランタイムが読める行列は平行移動と均一な拡大だけで、表示エンティティは召喚されない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で transformation を translation・left_rotation・scale・right_rotation に分けて書く |
 | `CHAIN_RUNTIME_COMMAND` | ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形を使う。BE に任せるとランタイムの状態とずれるため任せない | 対処は未定（変換器の対応を待つ） |
-| `CHAIN_GRAMMAR_UNAVAILABLE` | ワールドの版のコマンド文法がなく、チェーンを振り分けていない | 対処は未定（変換器の対応を待つ） |
+| `CHAIN_GRAMMAR_UNAVAILABLE` | ワールドの版のコマンド文法がなく、チェーンを振り分けていない | 詳細の案内に従って版別文法を導入し、変換し直す。対象外の版は変換できない |
 | `CMD_VERSION_UPGRADE` | 旧版の書き方を新しい版の形に正確に直せない | Java 側で対象の版の書き方に直す |
 | `CHAIN_UNSUPPORTED` | チェーンの命令にランタイム・BE のどちらでも実行できないものがある | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_RUNTIME` | BE のコマンド 1 個にできない命令があり、チェーン全体をランタイムで実行する（BE での動作は確認していない） | 不要 |
@@ -86,7 +86,7 @@
 | `DP_OVERLAY` | pack.mcmeta のオーバーレイを選べず、オーバーレイの中身を使っていない | Java 側で overlays の directory と formats を確かめる |
 | `DP_FILTER` | pack.mcmeta の filter.block によるリソースの遮断を再現できない。進捗・クラフト・ドロップなどの動作が Java と異なる場合がある | 対象パターンを確認し、影響を受ける進行条件やクラフト・ドロップの制限を BE で確認し、必要に応じて調整する |
 | `DP_PACK_FORMAT` | pack.mcmeta の pack_format を読み取れず、パックの関数・タグ・進捗・predicate を読んでいない | Java 側で pack.mcmeta の pack_format（または min_format・max_format）を確かめる |
-| `DP_GRAMMAR_UNAVAILABLE` | パックの版に合うコマンド文法がなく、パックの関数・タグ・進捗・predicate を読んでいない | 対処は未定（変換器の対応を待つ） |
+| `DP_GRAMMAR_UNAVAILABLE` | パックの版に合うコマンド文法がなく、パックの関数・タグ・進捗・predicate を読んでいない | 詳細の案内に従って版別文法を導入し、変換し直す。対象外の版は変換できない |
 | `DP_GRAMMAR_AMBIGUOUS` | pack_format だけでは文法の版が一つに決まらず、パックの関数・タグ・進捗・predicate を読んでいない | 対処は未定（変換器の対応を待つ） |
 | `DP_ADVANCEMENT_JSON` | 進捗の定義を読み取れず同梱していない | Java 側で進捗の基準・達成条件・親・報酬関数の書式を確かめる |
 | `DP_CLICK_EVENT` | クリック操作を再現できない | JSON レポートで操作と命令を確認する |

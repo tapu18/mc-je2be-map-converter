@@ -42,7 +42,8 @@ if (entry.id !== config.java.version) {
   writeFileSync(inner, execFileSync("unzip", ["-p", outer, entries[0]!], { maxBuffer: 128 * 1024 * 1024 }));
   const metadata = JSON.parse(execFileSync("unzip", ["-p", inner, "version.json"], { encoding: "utf8" }));
   if (metadata.id !== entry.id || !Number.isSafeInteger(metadata.world_version)) throw new Error("Java version.json mismatch");
-  config.java = { version: entry.id, dataVersion: metadata.world_version, url: javaMeta.downloads.server.url, sha1: javaMeta.downloads.server.sha1 };
+  const pack = metadata.pack_version;
+  config.java = { version: entry.id, dataVersion: metadata.world_version, packFormat: pack.data ?? pack.data_major, packMinor: pack.data_minor ?? 0, url: javaMeta.downloads.server.url, sha1: javaMeta.downloads.server.sha1 };
 }
 const release = await json("https://api.github.com/repos/HiveGamesOSS/Chunker/releases/latest");
 const asset = release.assets.find((x: any) => x.name === `chunker-cli-${release.tag_name}.jar`);
