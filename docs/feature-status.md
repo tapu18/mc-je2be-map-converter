@@ -26,7 +26,7 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
   - コマンド：`tools/runtime-coverage.ts`、`packages/core/src/command/rewrite-ir.ts` の `COMMANDS`、`packages/core/src/runtime/command.ts` の `runtimeFamilies`
   - データパック：`packages/converter/src/datapacks.ts`（要素ごとの読み取りは `datapack-resources.ts`、関数の行は `datapack-functions.ts`）、`packages/core/src/runtime/predicates.ts` の `runtimeConditions`、`packages/core/src/features/advancement/triggers.ts` の `runtimeTriggers`
   - ワールドとエンティティ：`packages/converter/src/` の `convert.ts`・`placed-entities.ts`・`initial-game-rules.ts`・`initial-world-settings.ts`・`saved-forceload.ts`
-  - 警告の有無：`packages/converter/src/convert-report.ts`
+  - 警告の有無：`packages/converter/src/convert-report/`
   - 実測と予定：[実測結果の分類](findings.md)と GitHub の Issue
 - 項目別の件数や方式はここに写さず、[互換性台帳の要約](compatibility-summary.md)を参照する。
 - コマンドの形や NBT のキーごとの細かい非対応は[要素ごとの非対応と既知の誤差](compatibility/README.md)に置く。表は `npm run docs:compatibility` で作り直し、同じ PR に入れる（[手順](compatibility/README.md#再生成)）。
