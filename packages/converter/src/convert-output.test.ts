@@ -6,7 +6,7 @@ import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { checkedOutputPaths, convertOutput, packageMcworld, publishArchive } from "./convert-output.ts";
+import { checkedOutputPaths, convertOutput, defaultOutputPath, packageMcworld, publishArchive } from "./convert-output.ts";
 import { convertWorld, RUNTIME_HOST_BUNDLE } from "./convert.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { copyWorldTree } from "./world-copy.ts";
@@ -298,4 +298,44 @@ it("写しの途中で失敗したら書きかけの出力を残さない（#837
   expect(() => publishArchive(archive, target)).toThrow(expect.objectContaining({ code: "ENOSPC" }));
   expect(existsSync(target)).toBe(false);
   expect(existsSync(archive)).toBe(true);
+});
+
+it("配布 ZIP を受け取り、出力先を省略すると隣に ZIP の名前の .mcworld とレポートを作る（#911）", () => {
+  const { dir } = fixture();
+  const input = join(dir, "配布 v1.0.ZIP");
+  const zip = new AdmZip();
+  zip.addFile("ワールド/level.dat", levelDat());
+  zip.addFile("ワールド/datapacks/pack/pack.mcmeta", Buffer.from("{}"));
+  zip.writeZip(input);
+  const original = readFileSync(input);
+  const flags = assets(dir);
+  stubConversion();
+  const result = convertOutput(input, undefined, flags);
+  expect(result.output).toBe(join(dir, "配布 v1.0.mcworld"));
+  expect(new AdmZip(result.output).readAsText("level.dat")).toBe("bedrock");
+  expect(JSON.parse(readFileSync(result.report, "utf8"))).toMatchObject({ input, dataVersion: 5023 });
+  expect(copyWorldTree).not.toHaveBeenCalled();
+  expect(readFileSync(input)).toEqual(original);
+  expect(readdirSync(dir).sort()).toEqual(["assets", "java", "配布 v1.0.ZIP", "配布 v1.0.mcworld", "配布 v1.0.mcworld.report.json", "配布 v1.0.mcworld.report.md"].sort());
+  // 2回目は既存の出力を上書きしない。
+  expect(() => convertOutput(input, undefined, flags)).toThrow(/出力が既にあります/);
+});
+
+it("ZIP にワールドがなければ、出力も作業ディレクトリも残さない（#911）", () => {
+  const { dir } = fixture();
+  const input = join(dir, "pack.zip");
+  const zip = new AdmZip();
+  zip.addFile("pack.mcmeta", Buffer.from("{}"));
+  zip.writeZip(input);
+  const flags = assets(dir);
+  const before = readdirSync(dir).sort();
+  expect(() => convertOutput(input, undefined, flags)).toThrow(/見つかりません/);
+  expect(readdirSync(dir).sort()).toEqual(before);
+  expect(convertWorld).not.toHaveBeenCalled();
+});
+
+it("ディレクトリの入力では、ディレクトリの名前をそのまま出力の名前にする（#911）", () => {
+  const { dir } = fixture();
+  mkdirSync(join(dir, "World v1.2"));
+  expect(defaultOutputPath(join(dir, "World v1.2") + "/")).toBe(join(dir, "World v1.2.mcworld"));
 });

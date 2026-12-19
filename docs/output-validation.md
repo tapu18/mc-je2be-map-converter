@@ -55,7 +55,7 @@ knownDiffsで説明した差分は許容できても、completeMatchはfalseと�
 取り込める.mcworldは変換CLI（#77）で作る。
 
 ```sh
-npm run convert:world -- <Javaワールド> --out <出力.mcworld>   # ディレクトリ名を渡すとBEワールドのディレクトリを出す
+npm run convert:world -- <配布ZIP|Javaワールド> [--out <出力.mcworld>]   # --out にディレクトリ名を渡すとBEワールドのディレクトリを出す。省略時は入力の隣に作る
 ```
 
 - 入力ワールドは一時領域へコピーしてから変換し、原本は変更しない。既存の出力・レポートは上書きせずエラーにする
@@ -66,7 +66,7 @@ npm run convert:world -- <Javaワールド> --out <出力.mcworld>   # ディレ
 - 標準出力には結果の要約を JSON で出す。データパックの診断は件数と理由ごとの内訳（`datapacks.diagnostics` の `total` と `reasons`）だけで、全件はレポートにある（#784）
 - 作者が読む Markdown（`<出力>.report.md`。`--report x.json` を指定したときは `x.md`）を JSON と並べて出す。概要（入力の DataVersion、変換器のコミット、検査した範囲・していない範囲、要対応・注意・情報の件数）と、「どこが・何が・なぜ・対処・コード」の詳細を載せる。形式と警告コードは [design.md 5.11](design.md#511-変換レポート)
 
-自動検査は `packages/bridge/src/convert-cli.servers.test.ts`。自作の検証ワールドをCLIで変換し、原本が変わらないこと、上書きを拒否すること、アーカイブの構成、
+自動検査は `packages/bridge/src/convert-cli.servers.test.ts`。自作の検証ワールドを、ディレクトリと配布 ZIP（`npm run convert:world -- <ZIP>` だけ）の両方で変換し、原本が変わらないこと、上書きを拒否すること、アーカイブの構成、
 展開したワールドを設定補助・tickingareaなしでBDSで開きスコア42が復元されることを確かめる。
 `JE2BE_ACCEPTANCE_ARTIFACTS=<ディレクトリ>` を付けて実行すると、そのとき作った `fixture.mcworld` とレポートを残す。下表の実クライアント確認にはこれを使う。
 

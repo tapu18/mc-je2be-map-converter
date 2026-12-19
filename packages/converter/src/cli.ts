@@ -20,7 +20,6 @@ if (cmd === "convert" && dir) {
       if (!flags[i]!.startsWith("--") || !supported.has(key) || !value || value.startsWith("--") || options[key] !== undefined) throw new Error("convert のオプションが不正です");
       options[key] = value;
     }
-    if (!options.out) throw new Error("convert <Java-world> --out <BE-directory|file.mcworld> [--report <file.json>] [--rewrites <directory>] が必要です");
     console.log(JSON.stringify(convertOutput(dir, options.out, options), null, 2));
     process.exit(0);
   } catch (error) {
@@ -29,7 +28,7 @@ if (cmd === "convert" && dir) {
   }
 }
 if (cmd !== "extract" || !dir) {
-  console.error("usage: node packages/converter/src/cli.ts extract <world-dir> [--summary] [--no-entities]\n       node packages/converter/src/cli.ts convert <world-dir> --out <directory|file.mcworld> [--rewrites <directory>]");
+  console.error("usage: node packages/converter/src/cli.ts extract <world-dir> [--summary] [--no-entities]\n       node packages/converter/src/cli.ts convert <world-dir|distribution.zip> [--out <directory|file.mcworld>] [--report <file.json>] [--rewrites <directory>]");
   process.exit(2);
 }
 function findBlocksJson(world: string): string | undefined {

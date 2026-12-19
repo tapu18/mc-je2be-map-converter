@@ -318,7 +318,7 @@ describe("Markdown のレポート", () => {
   });
 
   it("出力ワールドのコマンド設定と実験設定の扱いを示す（#639）", () => {
-    const settings = "出力ワールドでコマンドとコマンドブロックを有効にした。Beta APIs などの実験設定は変更していない";
+    const settings = "出力ワールドでコマンドとコマンドブロックを有効にした。生成したパックは安定版の Script API だけを使うため Beta APIs などの実験設定は不要で、変更していない";
     const enabledBetaApis = /Beta APIs[^。\n]*を有効にした/;
     const scope = describeScope(empty, ctx).processed;
     const markdown = renderMarkdownReport(empty, [], ctx);
