@@ -5,6 +5,10 @@ import { planSavedForceload } from "./saved-forceload.ts";
 const overworld = "minecraft:overworld";
 const nether = "minecraft:the_nether";
 
+const room = (x: number, z: number, width: number, depth: number): ChunkPosition[] =>
+  Array.from({length: width * depth}, (_, i) => ({x: x + i % width, z: z + Math.floor(i / width)}));
+const size = ({min, max}: {min: ChunkPosition; max: ChunkPosition}) => (max.x - min.x + 1) * (max.z - min.z + 1);
+
 it("merges adjacent chunks without filling holes or crossing dimensions", () => {
   const chunks = [{x: -2, z: 3}, {x: -1, z: 3}, {x: -2, z: 4}, {x: -1, z: 4}, {x: 0, z: 5}];
   const input = new Map([[overworld, chunks], [nether, [chunks[0]!]]]);
@@ -21,10 +25,11 @@ it("merges adjacent chunks without filling holes or crossing dimensions", () => 
 it("splits filled rectangles at 99 chunks and stops at 300 across dimensions", () => {
   const line = (z: number) => Array.from({length: 200}, (_, x) => ({x, z}));
   const {areas, report} = planSavedForceload(new Map([[overworld, line(1)], [nether, line(2)]]), () => 0);
-  const sizes = areas.map(({min, max}) => (max.x - min.x + 1) * (max.z - min.z + 1));
-  expect(sizes).toEqual([99, 99, 2, 99, 1]);
-  expect(report).toEqual({areas: 5, scheduled: 300, errors: [], omitted: [
-    {dimension: nether, reason: "capacity", count: 100, min: {x: 100, z: 2}, max: {x: 199, z: 2}},
+  const sizes = areas.map(size);
+  expect(sizes).toEqual([99, 99, 99, 3]);
+  expect(report).toEqual({areas: 4, scheduled: 300, errors: [], omitted: [
+    {dimension: overworld, reason: "capacity", count: 2, min: {x: 198, z: 1}, max: {x: 199, z: 1}},
+    {dimension: nether, reason: "capacity", count: 98, min: {x: 102, z: 2}, max: {x: 199, z: 2}},
   ]});
 });
 
@@ -41,7 +46,29 @@ it("prioritizes command blocks then entities when disjoint chunks exceed ten are
 });
 
 it("keeps a filled room together when its priority chunk is in the interior", () => {
-  const room = Array.from({length: 25}, (_, i) => ({x: i % 5 - 2, z: Math.floor(i / 5) - 2}));
-  const {areas} = planSavedForceload(new Map([[overworld, room]]), (_dimension, {x, z}) => x === 0 && z === 0 ? 2 : 0);
+  const {areas} = planSavedForceload(new Map([[overworld, room(-2, -2, 5, 5)]]), (_dimension, {x, z}) => x === 0 && z === 0 ? 2 : 0);
   expect(areas).toEqual([{dimension: "overworld", min: {x: -2, z: -2}, max: {x: 2, z: 2}}]);
+});
+
+it("covers scattered command blocks before empty chunks use up the 300-chunk limit", () => {
+  const chunks = room(0, 0, 25, 20);
+  const isCommand = ({x, z}: ChunkPosition) => [2, 12, 22].includes(x) && [2, 3, 10, 11, 17, 18].includes(z);
+  const {areas, report} = planSavedForceload(new Map([[overworld, chunks]]), (_dimension, pos) => isCommand(pos) ? 2 : 0);
+  const covering = (pos: ChunkPosition) => areas.filter(({min, max}) =>
+    pos.x >= min.x && pos.x <= max.x && pos.z >= min.z && pos.z <= max.z).length;
+  expect(chunks.filter(isCommand).map(covering)).toEqual(Array(18).fill(1));
+  expect(chunks.every(pos => covering(pos) <= 1)).toBe(true);
+  expect(areas.length).toBeLessThanOrEqual(10);
+  expect(Math.max(...areas.map(size))).toBeLessThanOrEqual(99);
+  expect(areas.reduce((sum, area) => sum + size(area), 0)).toBe(report.scheduled);
+  expect(report.scheduled).toBe(300);
+  expect(report.omitted.map(({count}) => count)).toEqual([200]);
+});
+
+it("gives the ten areas to large regions before small northern islands", () => {
+  const islands = Array.from({length: 12}, (_, i) => room(i * 6, 0, i % 4 + 1, 1)).flat();
+  const regions = Array.from({length: 4}, (_, i) => room(i * 6, 10, 5, 5)).flat();
+  const {areas, report} = planSavedForceload(new Map([[overworld, [...islands, ...regions]]]), () => 1);
+  expect(areas.map(size)).toEqual([25, 25, 25, 25, 4, 4, 4, 3, 3, 3]);
+  expect(report).toMatchObject({areas: 10, scheduled: 121, omitted: [{count: 9, reason: "capacity"}]});
 });
