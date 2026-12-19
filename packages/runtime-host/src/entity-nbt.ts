@@ -1,6 +1,6 @@
 import { fallDistance, sleepTimer } from "./entity-motion-nbt.ts";
 import { readDisplay, writeDisplay } from "./display.ts";
-import { isDisplayField, isDisplayType, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
+import { legacyFallDistance, isDisplayField, isDisplayType, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
 import { applyStateFields, isStateField, readStateField, type FieldRead } from "./entity-state.ts";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { system, world, type Entity } from "@minecraft/server";
@@ -179,7 +179,9 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
     case "Fire": return {value: nbt.short(remainingFire(entity))};
     case "OnGround": return {value: nbt.byte(entity.isOnGround ? 1 : 0)};
     case "fall_distance": return {value: nbt.double(fallDistance(entity))};
-    case "FallDistance": return {value: nbt.float(Math.fround(fallDistance(entity)))};
+    // Java 1.21.5 and later have no FallDistance; sources through 1.21.4 read the float through the legacy field (#1084).
+    case "FallDistance": return {};
+    case legacyFallDistance: return {value: nbt.float(Math.fround(fallDistance(entity)))};
     case "SleepTimer": return entity.typeId === "minecraft:player" ? {value: nbt.short(sleepTimer(entity))} : {};
   }
 }
