@@ -131,6 +131,9 @@ export function followExecutor(ir: CommandIR, entry: ExecutorKinds): {sites: Rel
   return {sites, calls, clicked};
 }
 
+/** Necessary words of the lines that `followExecutor` finds a call or a click in. The others are not decoded (#936). */
+const mayCall = (serialized: string): boolean => serialized.includes('"function"') || serialized.includes('"clicks"');
+
 export type ExecutorEntry = {ir: CommandIR; kinds: ExecutorKinds};
 
 /**
@@ -142,6 +145,13 @@ export function functionExecutors(state: RuntimeState, roots: readonly ExecutorE
   const result = new Map<string, ExecutorKinds>();
   const queue: string[] = [];
   const called = new Set<string>();
+  const callers = new Map<string, CommandIR[]>();
+  /** The lines of a function that may call another. Kept, because a function is followed again for each new executor. */
+  const callLines = (id: string): CommandIR[] => {
+    let lines = callers.get(id);
+    if (!lines) callers.set(id, lines = [...state.functions.search(mayCall, [id])].map(([, line]) => line));
+    return lines;
+  };
   const enter = (id: string, kinds: ExecutorKinds) => {
     if (!state.functions.has(id)) return;
     const before = result.get(id);
@@ -165,7 +175,7 @@ export function functionExecutors(state: RuntimeState, roots: readonly ExecutorE
   };
   const drain = () => {
     for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
-      for (const line of state.functions.get(id) ?? []) visit(line, result.get(id)!);
+      for (const line of callLines(id)) visit(line, result.get(id)!);
     }
   };
   for (const tag of ["minecraft:load", "minecraft:tick"]) for (const id of state.functionTags.get(tag) ?? []) enter(id, none);
@@ -175,7 +185,7 @@ export function functionExecutors(state: RuntimeState, roots: readonly ExecutorE
   drain();
   const ids = [...state.functions.keys()];
   // Find the callers among the functions nothing reached before treating the rest as entry points.
-  for (const id of ids) if (!result.has(id)) for (const line of state.functions.get(id)!) visit(line, 0);
+  for (const id of ids) if (!result.has(id)) for (const line of callLines(id)) visit(line, 0);
   for (const id of ids) if (!called.has(id)) enter(id, result.get(id) ?? unknown);
   drain();
   // Cycles that nothing outside them calls.

@@ -25,6 +25,8 @@ function fileLines(count: number, jumps: LineJumps): number[] {
   return numbers;
 }
 
+const invalidLine = (id: string, index: number, diagnostic: string) => `invalid function ${id} line ${index + 1}: ${diagnostic}`;
+
 /**
  * Datapack functions by id. Functions loaded from the runtime pack stay as their serialized lines until
  * a call first needs them (#774): decoding every line at world load stopped BDS by the script watchdog
@@ -69,7 +71,7 @@ export class FunctionTable {
     const lines: CommandIR[] = [];
     for (const [index, line] of (value as readonly string[]).entries()) {
       const decoded = deserializeCommandIR(line);
-      if (!decoded.ok) return {ok: false, error: `invalid function ${id} line ${index + 1}: ${decoded.diagnostic}`};
+      if (!decoded.ok) return {ok: false, error: invalidLine(id, index, decoded.diagnostic)};
       lines.push(decoded.document.ir);
     }
     const jumps = this.jumps.get(id);
@@ -85,9 +87,19 @@ export class FunctionTable {
     return read?.lines;
   }
 
-  /** Decode every function now; throws on the first failure. For the converter, which validates the pack. */
-  decodeAll(): void {
-    for (const id of [...this.encoded]) this.get(id);
+  /**
+   * Every line of the functions `ids` (all by default) that `mayMatch` does not rule out, in order. It sees the serialized line, so the lines it
+   * rejects are never decoded (#936); lines that are already decoded all come back, so callers still check the IR.
+   * Throws when a line it lets through cannot be decoded.
+   */
+  *search(mayMatch: (serialized: string) => boolean, ids: Iterable<string> = this.stored.keys()): IterableIterator<[id: string, line: CommandIR]> {
+    for (const id of ids) for (const [index, line] of (this.stored.get(id) ?? []).entries()) {
+      if (typeof line !== "string") { yield [id, line]; continue; }
+      if (!mayMatch(line)) continue;
+      const decoded = deserializeCommandIR(line);
+      if (!decoded.ok) throw Error(invalidLine(id, index, decoded.diagnostic));
+      yield [id, decoded.document.ir];
+    }
   }
 
   clear(): void {
