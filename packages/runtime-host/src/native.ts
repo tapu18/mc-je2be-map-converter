@@ -1,6 +1,7 @@
-import { dimensionId, hasBedrockDimension, type CommandIR, type CommandResult, type ExecutionContext } from "@je2be/core/host";
+import { dimensionId, hasBedrockDimension, type CommandIR, nativeCommandLines, type CommandResult, type ExecutionContext, type Position } from "@je2be/core/host";
 import { world } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
+import { countFill } from "./fill-count.ts";
 import { attempt } from "./host-result.ts";
 import { runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
@@ -11,7 +12,13 @@ import { trackLoadBlocks } from "./load-blocks.ts";
 // BE のコマンドへの委譲（#634 で host.ts から分割）。
 
 export type NativeCommandResolver = (source: string) =>
-  {command: string; completion: "synchronous" | "deferred"} | undefined;
+  NativeCommand | undefined;
+/** `command` may hold several BE commands (`nativeCommandLines`). */
+export type NativeCommand = {
+  command: string; completion: "synchronous" | "deferred";
+  /** Corners of a fill whose number of changed blocks is read. */
+  count?: readonly [Position, Position];
+};
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
 
@@ -39,7 +46,7 @@ const contextFreeCommand = (command: string): boolean => /^(?:setblock|fill|clon
  */
 const contextFreeRecipe = (command: string): boolean => /^recipe (?:give|take) (?:@a|[^@])/.test(command) && !/[[,{](?:[xyzrc]|d[xyz]|rm)=/.test(command);
 
-export function executeNative(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
+export function executeNative(context: ExecutionContext, native: NativeCommand): CommandResult {
   if (!hasBedrockDimension(context.dimension)) return {success: false, error: `unsupported dimension: ${context.dimension}`};
   const dimension = bedrockDimension(context.dimension);
   const contextFree = contextFreeCommand(native.command);
@@ -57,10 +64,17 @@ export function executeNative(context: ExecutionContext, native: NonNullable<Ret
     if (native.completion === "deferred") return {status: "unknown"};
     return killed.value > 0 ? {success: true, result: killed.value} : {success: false, error: NATIVE_FAILED};
   }
-  const command = contextFree ? native.command : `${prefix} run ${native.command}`;
+  const commands = nativeCommandLines(native.command).map(line => contextFree ? line : `${prefix} run ${line}`);
+  const count = native.count && countFill(dimension, native.count, native.command);
   const settleLocks = trackLockedBlocks(dimension, context.position, native.command);
   const settleLoads = trackLoadBlocks(dimension, context.position, native.command);
-  const result = runNative(source, command, native.completion);
+  let result = runNative(source, commands[0]!, native.completion);
+  for (const command of commands.slice(1)) {
+    if (!result.ok) break;
+    const next = runNative(source, command, native.completion);
+    if (next.ok && next.value.status === "known" && result.value.status === "known") next.value.successCount += result.value.successCount;
+    result = next;
+  }
   settleLocks?.();
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown" || result.value.successCount > 0) {
@@ -69,7 +83,7 @@ export function executeNative(context: ExecutionContext, native: NonNullable<Ret
   settleLoads?.();
   if (result.value.status === "unknown") return result.value;
   return result.value.successCount > 0
-    ? {success: true, result: result.value.successCount}
+    ? {success: true, result: count || result.value.successCount}
     : {success: false, error: NATIVE_FAILED};
 }
 
