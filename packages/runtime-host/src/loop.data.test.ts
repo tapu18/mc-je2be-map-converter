@@ -261,6 +261,44 @@ it("keeps the previous generation when the rest of the tick crosses the deadline
   expect(warnings).toEqual([`[je2be] tick stopped: Error: time budget exceeded before state commit (tick ran ${tickTimeBudgetMs} ms)`]);
 });
 
+/** A property store that counts writes by key. */
+function store() {
+  const values = new Map<string, string>(), written: string[] = [];
+  return {values, written, properties: {get: (key: string) => values.get(key), set: (key: string, value?: string) => {
+    written.push(key);
+    if (value === undefined) values.delete(key); else values.set(key, value);
+  }}};
+}
+const gametime = "execute store result score #now clock run time query gametime";
+
+it("advances gametime every tick in a world without functions and resumes it after a restart (#877)", () => {
+  const {values, properties} = store();
+  const {runtime, commit, tick, running} = start({});
+  commit.mockImplementation(() => { commitState(properties, runtime.state); });
+  const seen: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    expect(runtime.execute(parse(gametime))).toMatchObject({status: "executed", core: {success: true}});
+    seen.push(runtime.state.scores.get("#now", "clock")!);
+    tick(1);
+  }
+  expect(running()).toBe(true);
+  expect(seen).toEqual([0, 1, 2, 3]);
+  expect(values.size).toBeGreaterThan(0);
+  expect(restoreState(properties)!.schedule.tick).toBe(4);
+});
+
+it("writes only the clock on idle ticks of a world with a datapack function (#877)", () => {
+  const {written, properties} = store();
+  const {runtime, commit, tick, running} = start({"test:load": ["scoreboard players set #a clock 1"], "test:tick": ["execute if score #a clock matches 2 run scoreboard players add #n clock 1"]});
+  commit.mockImplementation(() => { commitState(properties, runtime.state); });
+  tick(1);
+  written.length = 0;
+  tick(5);
+  expect(running()).toBe(true);
+  expect(written).toEqual(Array(5).fill("je2be:state:clock"));
+  expect(restoreState(properties)!.schedule.tick).toBe(6);
+});
+
 const manyInLoad = (count: number) => [{"test:load": ["function #test:many", "scoreboard players set #loaded clock 1"], "test:noop": [],
   "test:tick": ["scoreboard players add #tick clock 1"]}, undefined, {"test:many": Array<string>(count).fill("test:noop")}] as const;
 
