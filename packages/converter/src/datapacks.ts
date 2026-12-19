@@ -7,6 +7,7 @@ import { newCollection, type CollectedPack, type DatapackCollection, type Datapa
 import { applyOverlays, applyPackFilter, readPackMetadata, type PackEntries } from "./datapack-metadata.ts";
 import { readPackFile } from "./datapack-resources.ts";
 import { collectEntityTypeTags } from "./entity-type-tags.ts";
+import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
 import { convertRecipes } from "./recipes.ts";
 import { TemplateStructures, templatePath } from "./template-structures.ts";
@@ -85,7 +86,8 @@ function openPack(name: string, metadata: unknown, { context, rewrite, templates
   const installed = selection.ok ? selection.grammar : undefined;
   const grammar = explicit ? explicit.version : installed;
   if (!grammar) {
-    collection.diagnostics.push({ pack: name, path: "pack.mcmeta", reason: context.dataVersion !== undefined || range ? selection.ok ? "" : selection.reason : "invalid pack format" });
+    const reason = context.dataVersion !== undefined || range ? selection.ok ? "" : selection.reason : "invalid pack format";
+    collection.diagnostics.push({ pack: name, path: "pack.mcmeta", reason, ...(reason === "unavailable" && { error: missingGrammarGuidance({ dataVersion: context.dataVersion, packFormatRange: range }) }) });
     return;
   }
   const parser = new CommandParser(explicit?.tree ?? loadGrammarTree(installed!), grammar);

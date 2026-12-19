@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { extractWorld } from "./extract.ts";
 import { JavaWorld } from "./java-world.ts";
+import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { installedBlocksJson } from "./world-grammar.ts";
 import { convertOutput } from "./convert-output.ts";
 
@@ -20,7 +21,6 @@ if (cmd === "convert" && dir) {
       if (!flags[i]!.startsWith("--") || !supported.has(key) || !value || value.startsWith("--") || options[key] !== undefined) throw new Error("convert のオプションが不正です");
       options[key] = value;
     }
-    if (!options.out) throw new Error("convert <Java-world> --out <BE-directory|file.mcworld> [--report <file.json>] [--rewrites <directory>] が必要です");
     console.log(JSON.stringify(convertOutput(dir, options.out, options), null, 2));
     process.exit(0);
   } catch (error) {
@@ -29,7 +29,7 @@ if (cmd === "convert" && dir) {
   }
 }
 if (cmd !== "extract" || !dir) {
-  console.error("usage: node packages/converter/src/cli.ts extract <world-dir> [--summary] [--no-entities]\n       node packages/converter/src/cli.ts convert <world-dir> --out <directory|file.mcworld> [--rewrites <directory>]");
+  console.error("usage: node packages/converter/src/cli.ts extract <world-dir> [--summary] [--no-entities]\n       node packages/converter/src/cli.ts convert <world-dir|distribution.zip> [--out <directory|file.mcworld>] [--report <file.json>] [--rewrites <directory>]");
   process.exit(2);
 }
 function findBlocksJson(world: string): string | undefined {
@@ -38,11 +38,11 @@ function findBlocksJson(world: string): string | undefined {
   const servers = join(dirname(fileURLToPath(import.meta.url)), "../../../servers");
   const dataVersion = new JavaWorld(world).dataVersion();
   const found = installedBlocksJson(dataVersion, servers);
-  if (found && !found.exact) console.error(`warning: DataVersion ${dataVersion ?? "不明"} の blocks.json がないため、固定版の既定状態で代用する（npm run setup:converter -- <ワールドの Java 版> で作る）`);
+  if (found && !found.exact) console.error(`warning: DataVersion ${dataVersion ?? "不明"} の blocks.json がないため、固定版の既定状態で代用する。${missingGrammarGuidance({ dataVersion })}`);
   return found?.path;
 }
 const blocks = findBlocksJson(dir);
-if (!blocks) console.error("warning: blocks.json がない。既定値の状態が省かれたブロックの向きが取れない（npm run setup:converter で作る）");
+if (!blocks) console.error("warning: blocks.json がない。既定値の状態が省かれたブロックの向きが取れない（npm run setup:converter -- --accept-mojang-eula で作る。Minecraft EULA への同意が必要）");
 const x = extractWorld(dir, { entities: !flags.includes("--no-entities"), ...(blocks ? { blockDefaults: loadBlockDefaults(blocks) } : {}) });
 if (flags.includes("--summary")) {
   const kinds: Record<string, number> = {};

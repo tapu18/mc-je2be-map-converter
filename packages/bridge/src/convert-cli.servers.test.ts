@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { expect, it } from "vitest";
-import { javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
+import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
+import { writeWorldZip } from "@je2be/converter/zip";
 import { BedrockServer } from "./bedrock.ts";
 import { JavaServer } from "./java.ts";
 import { paths, repoRoot } from "./paths.ts";
@@ -20,7 +21,7 @@ function digest(dir: string): string {
   walk(dir); return hash.digest("hex");
 }
 
-it("converts through the CLI to a directory and importable archive without changing its source", async () => {
+it("converts a world directory and a distribution ZIP through the CLI without changing its source", async () => {
   await setupJavaGrammar(javaGrammarSources().find(s => s.version === "26.3")!);
   const java = await JavaServer.start();
   try {
@@ -35,7 +36,10 @@ it("converts through the CLI to a directory and importable archive without chang
   cpSync(join(paths.javaServer, "je2be-test"), source, { recursive: true });
   const before = digest(source);
   const cli = join(repoRoot, "packages/converter/src/cli.ts");
-  const invoke = (output: string) => JSON.parse(execFileSync(process.execPath, [cli, "convert", source, "--out", output], { encoding: "utf8", timeout: 600_000 })) as { status: string; report: string; markdown: string; clearConfirmed: boolean; datapacks: unknown };
+  type Result = { status: string; report: string; markdown: string; output: string; clearConfirmed: boolean; datapacks: unknown };
+  const invoke = (output: string) => JSON.parse(execFileSync(process.execPath, [cli, "convert", source, "--out", output], { encoding: "utf8", timeout: 600_000 })) as Result;
+  // 利用者と同じコマンドで、配布 ZIP だけを渡す（#911）。
+  const invokeZip = (input: string) => JSON.parse(execFileSync("npm", ["run", "--silent", "convert:world", "--", input], { cwd: repoRoot, encoding: "utf8", timeout: 600_000 })) as Result;
   try {
     const directory = join(work, "directory");
     const dirResult = invoke(directory);
@@ -46,7 +50,12 @@ it("converts through the CLI to a directory and importable archive without chang
     expect(dirResult.datapacks).toMatchObject({ diagnostics: { total: 0, reasons: {} } });
     expect(JSON.parse(readFileSync(dirResult.report, "utf8"))).toMatchObject({ datapacks: { diagnostics: [] } });
     const archive = join(work, "fixture.mcworld");
-    const zipResult = invoke(archive);
+    const distribution = join(work, "fixture.zip");
+    cpSync(source, join(work, "distribution", "配布ワールド"), { recursive: true });
+    writeWorldZip(join(work, "distribution"), distribution);
+    const distributionHash = createHash("sha256").update(readFileSync(distribution)).digest("hex");
+    const zipResult = invokeZip(distribution);
+    expect(zipResult.output).toBe(archive);
     const names = execFileSync("unzip", ["-Z1", archive], { encoding: "utf8" }).split("\n");
     expect(names).toContain("level.dat");
     expect(names.some(n => n.startsWith("db/"))).toBe(true);
@@ -60,13 +69,17 @@ it("converts through the CLI to a directory and importable archive without chang
     expect(zipResult.markdown).toBe(`${archive}.report.md`);
     expect(readFileSync(zipResult.markdown, "utf8")).toContain("CMD_NOT_NATIVE");
     const archiveHash = createHash("sha256").update(readFileSync(archive)).digest("hex");
-    expect(() => invoke(archive)).toThrow();
+    expect(() => invokeZip(distribution)).toThrow();
     expect(createHash("sha256").update(readFileSync(archive)).digest("hex")).toBe(archiveHash);
+    expect(createHash("sha256").update(readFileSync(distribution)).digest("hex")).toBe(distributionHash);
     expect(digest(source)).toBe(before);
     const loaded = join(work, "loaded"); mkdirSync(loaded);
     execFileSync("unzip", ["-q", archive, "-d", loaded]);
     const bds = await BedrockServer.start({ world: loaded, worldSettings: "preserve", tickingArea: false });
     try {
+      // 実験設定を補わずに、生成したパックが動く（#911）。
+      await bds.waitForLog(l => l.includes(INIT_LOG_MARK), 10_000, "generated init pack without experiments");
+      expect(bds.log.some(l => /Experiment\(s\) active:.*\bgtst\b/.test(l))).toBe(false);
       const scores = await bds.request<{ objective: string; scores: { participant: string; score: number }[] }[]>("scores");
       expect(scores.result?.find(o => o.objective === "t")?.scores.find(s => s.participant === "kept")?.score).toBe(42);
       expect(scores.result?.find(o => o.objective === "t")?.scores.find(s => s.participant === "zero")?.score).toBe(0);

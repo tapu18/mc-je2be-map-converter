@@ -24,13 +24,13 @@ const sources: [WarningArea, string[]][] = [
   ["entity", literals(source("./placed-entities.ts"), /"((?:表示エンティティ|1\.20\.5 より前)[^"]*)"/g)],
   ["chain", literals(source("./command-chains.ts"), /(?:return |reason: |skip\()[`"]([^`"]+)[`"]/g)],
   ["chain", literals(source("./command-rewrite.ts"), /reason: "([^"]+)"/g)],
-  ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。npm run setup:grammars で対象版を生成する",
+  ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。変換の対象外の版です",
     "unsupported entity NBT: writing entity NBT (data merge entity) is not supported", "unsupported runtime command: scoreboard: unsupported score form", "unsupported block NBT: block key Lock cannot be written"]],
   ["chain", ["unsupported dimension: demo:room"]],
   ["command_block", ["カスタムディメンション demo:room は BE にない"]],
   ["command_block", literals(source("../../core/src/features/entity/rewrite.ts"), /unsupported\("([^"]+)"\)/g)],
   ["command_block", ["text_display", "item_display", "block_display"].flatMap(type => displayWarnings(`minecraft:${type}`))],
-  ["command_block", ["DataVersion 不明 の文法がない。npm run setup:grammars で対象版を生成する", "BE にチームはない（team=）", "26.2 → 26.3: x"]],
+  ["command_block", ["DataVersion 不明 の文法がない。変換の対象外の版です", "BE にチームはない（team=）", "26.2 → 26.3: x"]],
   ["score", literals(source("./convert.ts"), /reason: "([^"]+)"/g)],
   ["storage", ["Error: storage value is not a compound"]],
   ["sign", [...literals(source("../../core/src/features/text/sign-click.ts"), /issues\.push\(`([^`]+)`/g), ...literals(source("../../core/src/features/text/sign-click.ts"), /issues\.push\("([^"]+)"/g),
@@ -318,7 +318,7 @@ describe("Markdown のレポート", () => {
   });
 
   it("出力ワールドのコマンド設定と実験設定の扱いを示す（#639）", () => {
-    const settings = "出力ワールドでコマンドとコマンドブロックを有効にした。Beta APIs などの実験設定は変更していない";
+    const settings = "出力ワールドでコマンドとコマンドブロックを有効にした。生成したパックは安定版の Script API だけを使うため Beta APIs などの実験設定は不要で、変更していない";
     const enabledBetaApis = /Beta APIs[^。\n]*を有効にした/;
     const scope = describeScope(empty, ctx).processed;
     const markdown = renderMarkdownReport(empty, [], ctx);

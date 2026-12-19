@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { selectCommandGrammar, type MappingTables } from "@je2be/core";
@@ -8,12 +8,14 @@ import { convertWorld, RUNTIME_HOST_BUNDLE, type ConvertReport } from "./convert
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
+import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { overriddenGrammarVersion } from "./world-grammar.ts";
 import { mappingNoticeFiles } from "./license-notices.ts";
 import { resolveJava } from "./java-runtime.ts";
 import { JavaWorld } from "./java-world.ts";
 import { stageTier3Rewrites } from "./tier3-rewrites.ts";
 import { assertPlainWorldTree, copyOpenFile, copyWorldTree } from "./world-copy.ts";
+import { extractWorldZip } from "./world-zip.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const inside = (parent: string, child: string): boolean => { const r = relative(parent, child); return r === "" || (!r.startsWith(".." + sep) && r !== ".." && !isAbsolute(r)); };
@@ -78,41 +80,50 @@ function summarizeDatapacks({ diagnostics, ...rest }: ConvertReport["datapacks"]
   return { ...rest, diagnostics: { total: diagnostics.length, reasons } };
 }
 
-/** CLI用。原本をコピーして変換し、レポートと新規の出力だけを作る。 */
-export function convertOutput(input: string, output: string, flags: Record<string, string> = {}) {
+/** 出力先を省略したときの .mcworld。入力の隣に、ZIP の名前（拡張子なし）かワールドのディレクトリの名前で作る。 */
+export function defaultOutputPath(input: string): string {
+  const path = resolve(input);
+  return join(dirname(path), `${statSync(path).isFile() ? basename(path).replace(/\.zip$/i, "") : basename(path)}.mcworld`);
+}
+
+/** CLI用。ワールドのディレクトリか配布 ZIP を受け取り、原本をコピーして変換し、レポートと新規の出力だけを作る。 */
+export function convertOutput(input: string, output: string = defaultOutputPath(input), flags: Record<string, string> = {}) {
   const { source, target, reportPath, markdownPath } = checkedOutputPaths(input, output, flags.report);
   // level.dat を読む前に、入力ワールド内のシンボリックリンク・特殊ファイルを辿らずに拒否し、件数・総量の上限も確かめる（#626、#837）。
-  assertPlainWorldTree(source);
+  // 配布 ZIP の中身は、展開するときに同じ上限で確かめる（#911）。
+  const isZip = statSync(source).isFile();
+  if (!isZip) assertPlainWorldTree(source);
   if (!existsSync(RUNTIME_HOST_BUNDLE)) {
     throw new Error("ランタイムが未ビルドです（packages/runtime-host/pack/scripts/main.js）。リポジトリのルートで npm run build:runtime-host を実行してください");
   }
   const config = JSON.parse(readFileSync(join(root, "tools", "servers.json"), "utf8")) as { java: { version: string }; chunker: { version: string } };
-  const dataVersion = new JavaWorld(source).dataVersion();
-  let commands = flags.commands;
-  if (!commands) {
-    const selected = selectCommandGrammar(loadJavaGrammars(), { ...(dataVersion === undefined ? {} : { dataVersion }) });
-    if (!selected.ok) throw new Error(`対象ワールドの版別文法がありません（${selected.reason}）。npm run setup:converter -- <ワールドの Java 版> を実行してください`);
-    commands = selected.grammar.commandsPath;
-  }
-  const java = resolveJava({ explicit: flags.java });
-  const chunkerJar = flags.chunker ?? join(root, "servers", "tools", `chunker-cli-${config.chunker.version}.jar`);
-  const blocks = flags.blocks ?? join(root, "servers", `reports-${config.java.version}`, "reports", "blocks.json");
-  const mappings = flags.mappings ?? join(root, "servers", "mappings", "mappings.json");
-  const licenses = mappingNoticeFiles(mappings).map(file => file.source);
-  for (const file of [chunkerJar, commands, blocks, mappings, ...licenses]) if (!existsSync(file)) throw new Error(`必要な資材がありません: ${file}。npm run setup:converter で用意してください`);
-  if (flags.commands && !overriddenGrammarVersion(loadJavaGrammars(), dataVersion, flags.commands)) {
-    throw new Error(`--commands の文法を DataVersion ${dataVersion} のワールドに使えません（対象版の情報がない）。npm run setup:converter -- <ワールドの Java 版> を実行してください`);
-  }
-  const overrides = { ...(flags.commands && { commandsJson: flags.commands }), ...(flags.blocks && { blocksJson: flags.blocks }) };
-  const mappingData = JSON.parse(readFileSync(mappings, "utf8")) as MappingTables;
-  if (mappingData.source.repository !== GEYSER_SOURCE.repository || mappingData.source.revision !== GEYSER_SOURCE.revision) throw new Error("CLIは承認済み固定Geyser対応表を使用してください");
   const work = mkdtempSync(join(dirname(target), ".je2be-output-"));
   let ownsTarget = false;
   let ownsReport = false;
   let ownsMarkdown = false;
   try {
     const stagedInput = join(work, "java");
-    copyWorldTree(source, stagedInput);
+    if (isZip) extractWorldZip(source, stagedInput);
+    const dataVersion = new JavaWorld(isZip ? stagedInput : source).dataVersion();
+    let commands = flags.commands;
+    if (!commands) {
+      const selected = selectCommandGrammar(loadJavaGrammars(), { ...(dataVersion === undefined ? {} : { dataVersion }) });
+      if (!selected.ok) throw new Error(missingGrammarGuidance({ dataVersion }));
+      commands = selected.grammar.commandsPath;
+    }
+    const java = resolveJava({ explicit: flags.java });
+    const chunkerJar = flags.chunker ?? join(root, "servers", "tools", `chunker-cli-${config.chunker.version}.jar`);
+    const blocks = flags.blocks ?? join(root, "servers", `reports-${config.java.version}`, "reports", "blocks.json");
+    const mappings = flags.mappings ?? join(root, "servers", "mappings", "mappings.json");
+    const licenses = mappingNoticeFiles(mappings).map(file => file.source);
+    for (const file of [chunkerJar, commands, blocks, mappings, ...licenses]) if (!existsSync(file)) throw new Error(`必要な資材がありません: ${file}。npm run setup:converter -- --accept-mojang-eula で用意してください（Minecraft EULA への同意が必要。docs/setup.md）`);
+    if (flags.commands && !overriddenGrammarVersion(loadJavaGrammars(), dataVersion, flags.commands)) {
+      throw new Error(`--commands の文法を DataVersion ${dataVersion} のワールドに使えません。${missingGrammarGuidance({ dataVersion })}`);
+    }
+    const overrides = { ...(flags.commands && { commandsJson: flags.commands }), ...(flags.blocks && { blocksJson: flags.blocks }) };
+    const mappingData = JSON.parse(readFileSync(mappings, "utf8")) as MappingTables;
+    if (mappingData.source.repository !== GEYSER_SOURCE.repository || mappingData.source.revision !== GEYSER_SOURCE.revision) throw new Error("CLIは承認済み固定Geyser対応表を使用してください");
+    if (!isZip) copyWorldTree(source, stagedInput);
     const world = join(work, "bedrock");
     // 作業コピーは使い捨てなので、convertWorld に2回目の全体コピーをさせない。
     const options = { java, chunkerJar, ownedInput: true, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings, overrides } };

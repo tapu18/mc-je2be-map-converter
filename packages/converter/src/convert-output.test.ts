@@ -6,8 +6,9 @@ import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { checkedOutputPaths, convertOutput, packageMcworld, publishArchive } from "./convert-output.ts";
+import { checkedOutputPaths, convertOutput, defaultOutputPath, packageMcworld, publishArchive } from "./convert-output.ts";
 import { convertWorld, RUNTIME_HOST_BUNDLE } from "./convert.ts";
+import { loadJavaGrammars } from "./java-grammars.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { copyWorldTree } from "./world-copy.ts";
 import { writeWorldZip } from "./zip.ts";
@@ -17,6 +18,10 @@ vi.mock("./convert.ts", async (original) => ({
   ...await original<typeof import("./convert.ts")>(),
   convertWorld: vi.fn(() => { throw new Error("convertWorld stub"); }),
 }));
+vi.mock("./java-grammars.ts", async (original) => {
+  const actual = await original<typeof import("./java-grammars.ts")>();
+  return { ...actual, loadJavaGrammars: vi.fn(actual.loadJavaGrammars) };
+});
 vi.mock("node:fs", { spy: true });
 vi.mock("./world-copy.ts", async (original) => {
   const actual = await original<typeof import("./world-copy.ts")>();
@@ -225,6 +230,18 @@ it("版を決められないワールドでは、明示した --commands を黙�
   expect(convertWorld).not.toHaveBeenCalled();
 });
 
+it.each([
+  [3700, /未導入.*DataVersion 3700、Java 1\.20\.4.*npm run setup:converter -- --accept-mojang-eula 1\.20\.4 /],
+  [3465, /対象外の版.*DataVersion 3465.*Java 1\.20\.4〜/],
+])("文法のないワールド（DataVersion %s）は、未導入の対応版と対象外の版を分けて案内する（#944）", (dataVersion, message) => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat(dataVersion));
+  const { commands: _, ...flags } = assets(dir);
+  vi.mocked(loadJavaGrammars).mockReturnValueOnce([]);
+  expect(() => convertOutput(world, join(dir, "converted"), flags)).toThrow(message);
+  expect(convertWorld).not.toHaveBeenCalled();
+});
+
 it("標準出力用の結果は診断を理由ごとの件数にし、全件は JSON レポートに残す（#784）", () => {
   const { dir, world } = fixture();
   writeFileSync(join(world, "level.dat"), levelDat());
@@ -298,4 +315,44 @@ it("写しの途中で失敗したら書きかけの出力を残さない（#837
   expect(() => publishArchive(archive, target)).toThrow(expect.objectContaining({ code: "ENOSPC" }));
   expect(existsSync(target)).toBe(false);
   expect(existsSync(archive)).toBe(true);
+});
+
+it("配布 ZIP を受け取り、出力先を省略すると隣に ZIP の名前の .mcworld とレポートを作る（#911）", () => {
+  const { dir } = fixture();
+  const input = join(dir, "配布 v1.0.ZIP");
+  const zip = new AdmZip();
+  zip.addFile("ワールド/level.dat", levelDat());
+  zip.addFile("ワールド/datapacks/pack/pack.mcmeta", Buffer.from("{}"));
+  zip.writeZip(input);
+  const original = readFileSync(input);
+  const flags = assets(dir);
+  stubConversion();
+  const result = convertOutput(input, undefined, flags);
+  expect(result.output).toBe(join(dir, "配布 v1.0.mcworld"));
+  expect(new AdmZip(result.output).readAsText("level.dat")).toBe("bedrock");
+  expect(JSON.parse(readFileSync(result.report, "utf8"))).toMatchObject({ input, dataVersion: 5023 });
+  expect(copyWorldTree).not.toHaveBeenCalled();
+  expect(readFileSync(input)).toEqual(original);
+  expect(readdirSync(dir).sort()).toEqual(["assets", "java", "配布 v1.0.ZIP", "配布 v1.0.mcworld", "配布 v1.0.mcworld.report.json", "配布 v1.0.mcworld.report.md"].sort());
+  // 2回目は既存の出力を上書きしない。
+  expect(() => convertOutput(input, undefined, flags)).toThrow(/出力が既にあります/);
+});
+
+it("ZIP にワールドがなければ、出力も作業ディレクトリも残さない（#911）", () => {
+  const { dir } = fixture();
+  const input = join(dir, "pack.zip");
+  const zip = new AdmZip();
+  zip.addFile("pack.mcmeta", Buffer.from("{}"));
+  zip.writeZip(input);
+  const flags = assets(dir);
+  const before = readdirSync(dir).sort();
+  expect(() => convertOutput(input, undefined, flags)).toThrow(/見つかりません/);
+  expect(readdirSync(dir).sort()).toEqual(before);
+  expect(convertWorld).not.toHaveBeenCalled();
+});
+
+it("ディレクトリの入力では、ディレクトリの名前をそのまま出力の名前にする（#911）", () => {
+  const { dir } = fixture();
+  mkdirSync(join(dir, "World v1.2"));
+  expect(defaultOutputPath(join(dir, "World v1.2") + "/")).toBe(join(dir, "World v1.2.mcworld"));
 });
