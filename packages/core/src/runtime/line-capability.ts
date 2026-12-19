@@ -23,11 +23,21 @@ export type LineRejection = {
   step?: ExecuteStep;
 };
 
+/** An `execute if|unless items` step. */
+export const isItemCondition = (step: ExecuteStep): boolean =>
+  (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "items";
+
+function itemStepRejection(step: ExecuteStep, mappings: MappingLookup | undefined): LineRejection | undefined {
+  const error = isItemCondition(step) ? itemConditionRejection(step.nodes, mappings) : undefined;
+  return error ? {kind: "itemCondition", error, step} : undefined;
+}
+
 /**
  * The rejections the runtime applies before compiling a line's execute steps: entity NBT
  * selectors anywhere in the line (including `return run`), then unknown dimensions and entity NBT conditions and stores of this level.
+ * `items` also judges each step's item condition, for a caller that words uncompilable steps itself (chains).
  */
-export function staticExecuteRejection(ir: CommandIR): LineRejection | undefined {
+export function staticExecuteRejection(ir: CommandIR, items?: {mappings: MappingLookup | undefined}): LineRejection | undefined {
   const selector = entitySelectorNbtRejection(ir);
   if (selector) return {kind: "selectorNbt", error: selector};
   for (const step of ir.context) {
@@ -39,7 +49,22 @@ export function staticExecuteRejection(ir: CommandIR): LineRejection | undefined
     if (store) return {kind: "entityStore", error: store, step};
     const block = blockStepRejection(step);
     if (block) return {kind: "blockNbt", error: block, step};
+    const item = items && itemStepRejection(step, items.mappings);
+    if (item) return item;
   }
+}
+
+/** The first execute step of this level that the host cannot compile. */
+export function uncompilableStep(ir: CommandIR, host: ExecutionHost, textFormat?: TextFormat): ExecuteStep | undefined {
+  return ir.context.find(step => !compileModifier(step, host, textFormat));
+}
+
+/** Why a terminal no runtime family claims cannot go to BE either: entity NBT and runtime-owned state (#771). */
+export function ownedTerminalRejection(ir: CommandIR): LineRejection | undefined {
+  const entity = entityNbtRejection(ir);
+  if (entity) return {kind: "entityNbt", error: entity};
+  const owned = runtimeCommandRejection(ir);
+  return owned ? {kind: "runtimeCommand", error: owned} : undefined;
 }
 
 /**
@@ -91,10 +116,8 @@ export function executeLevelRejection(ir: CommandIR, host: ExecutionHost, option
   const rejection = staticExecuteRejection(ir);
   if (rejection) return rejection;
   for (const step of ir.context) {
-    if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "items") {
-      const error = itemConditionRejection(step.nodes, options.mappings);
-      if (error) return {kind: "itemCondition", error, step};
-    }
+    const item = itemStepRejection(step, options.mappings);
+    if (item) return item;
     if (!compileModifier(step, host, options.textFormat)) return executeStepRejection(step);
   }
 }
@@ -118,10 +141,7 @@ export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, option
       if (!line.command || ["return", "function"].includes(line.command.name) || terminalRoute(line).kind !== "rejected") return;
       const block = blockNbtForm(line);
       if (block?.status === "unsupported") return {kind: "blockNbt", error: block.reason};
-      const error = entityNbtRejection(line);
-      if (error) return {kind: "entityNbt", error};
-      const owned = runtimeCommandRejection(line);
-      return owned ? {kind: "runtimeCommand", error: owned} : undefined;
+      return ownedTerminalRejection(line);
     }
   }
 }
