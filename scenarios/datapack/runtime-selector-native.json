@@ -311,11 +311,5 @@
       "ok"
     ]
   },
-  "bedrockRuntime": "actions",
-  "knownDiffs": {
-    "scores.r.#effect_give_weaker": "BE は既存より弱い effect give も成功と報告する。効果の状態は一致する（#917）",
-    "scores.ok.#effect_give_weaker": "BE は既存より弱い effect give も成功と報告する。効果の状態は一致する（#917）",
-    "scores.r.#effect_native_weaker": "BE は既存より弱い effect give も成功と報告する。効果の状態は一致する（#917）",
-    "scores.ok.#effect_native_weaker": "BE は既存より弱い effect give も成功と報告する。効果の状態は一致する（#917）"
-  }
+  "bedrockRuntime": "actions"
 }
