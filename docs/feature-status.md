@@ -44,7 +44,7 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 | 保存チーム | 未対応 | 所属・色・味方への攻撃などの設定が失われる（警告あり） | 段階2 [#758] | [設計 5.10](design.md#510-ワールドへの書き戻し) |
 | 保存 storage | 対応済み | 数値の型を保って移す。BE が強制終了すると、直前の保存より前に戻ることがある | 段階2 [#392] | [storage の操作](findings/22-execute-の追加修飾句-134/11-storage-の各操作と文字列化-384.md)、[強制終了後の復元](findings/27-地形とコマンドのブロック状態の対応差-111/15-確定世代の強制終了-部分書き込み-容量-200.md) |
 | 保存エンティティ | 一部対応 | 位置・向き・タグ・名前・装備などを初回起動時に再配置する。乗っているエンティティ、落下アイテム、カスタムディメンションの個体は移らない。拡大率などは警告なしで失われる | 横断 [#856]、段階2 [#668]、[#802] | [再配置の実測](findings/18-変換前に配置したエンティティの復元-89/01-変換前に配置したエンティティの復元-89.md)、[初期状態の台帳](entity-initial-state.md) |
-| 保存済み `forceload` | 一部対応 | 10 領域・合計 300 チャンクまで。超えた分は省く（警告あり） | 横断 [#866] | [forceload の実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/652-保存済み-forceload.md) |
+| 保存済み `forceload` | 一部対応 | 10 領域・合計 300 チャンクまで。超えた分は省く（警告あり）。コマンドブロック、保存エンティティのあるチャンクを優先する | — | [forceload の実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/652-保存済み-forceload.md)、[選定の実測（#866）](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/866-保存済み-forceload-の選定.md) |
 | 初期ゲームルール | 一部対応 | BE に相当するルールを移し、止めてあるスポナーも再現する。`raids`・`max_entity_cramming` などは対応先がなく、Java の既定値から変えた場合に、進行への影響で要対応と注意に分けて理由を出す | 段階1 [#865]、段階2 [#1017] | [ゲームルールの実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/638-初期ゲームルール.md)、[判定](compatibility-ledger.md#ゲームルールの判定318) |
 | 初期ゲームモード・難易度・時刻・天候 | 対応済み | 難易度のロックは移らない（警告あり）。専用サーバーでは `server.properties` の難易度が優先された | — | [ワールド設定の実測](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/654-初期ワールド設定.md) |
 | ワールドボーダー | 未対応 | 設定が失われる。警告なし | 横断 [#867] | [#867] |
@@ -179,7 +179,6 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#856]: https://github.com/tapu18/mc-je2be-map-converter/issues/856
 [#858]: https://github.com/tapu18/mc-je2be-map-converter/issues/858
 [#865]: https://github.com/tapu18/mc-je2be-map-converter/issues/865
-[#866]: https://github.com/tapu18/mc-je2be-map-converter/issues/866
 [#867]: https://github.com/tapu18/mc-je2be-map-converter/issues/867
 [#873]: https://github.com/tapu18/mc-je2be-map-converter/issues/873
 [#874]: https://github.com/tapu18/mc-je2be-map-converter/issues/874
