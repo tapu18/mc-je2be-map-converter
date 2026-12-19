@@ -23,14 +23,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - name: サーバーのダウンロードをキャッシュ
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/je2be
           key: servers-${{ hashFiles('tools/servers.json') }}
@@ -50,7 +50,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       has_jobs: ${{ steps.plan.outputs.has_jobs }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # PR のマージ結果を取得する。イベントの base SHA は別途取得する。
           fetch-depth: 2
@@ -62,7 +62,7 @@ jobs:
           if [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             git fetch --no-tags --depth=1 origin "$PR_BASE_SHA" || echo "Base SHA の取得に失敗しました。差分が取得できなければ全テストを選択します。"
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - id: plan
@@ -82,20 +82,20 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - name: サーバーのダウンロードをキャッシュ
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/je2be
           key: servers-${{ hashFiles('tools/servers.json') }}
       - name: 版別 Java のアーカイブをキャッシュ
         if: matrix.group == 'grammar'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/je2be-grammars
           key: java-grammars-${{ hashFiles('tools/java-grammars.json', 'tools/servers.json') }}
@@ -115,7 +115,7 @@ jobs:
         run: node tools/run-server-test-job.ts
       - name: ログと実測結果を保存
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: server-logs-${{ matrix.name }}
           path: |
@@ -142,9 +142,9 @@ jobs:
           if [[ "$PLAN_RESULT" != success ]]; then exit 1; fi
           if [[ "$HAS_JOBS" == true && "$SERVERS_RESULT" == success ]] || [[ "$HAS_JOBS" == false && "$SERVERS_RESULT" == skipped ]]; then exit 0; fi
           exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: always()
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: always()
         with:
           node-version: 24
