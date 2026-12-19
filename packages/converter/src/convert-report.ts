@@ -391,6 +391,11 @@ const WORLD_DIFFICULTY_LOCK_UNSUPPORTED: FixedRule = {
   code: "WORLD_DIFFICULTY_LOCK_UNSUPPORTED",
   message: "Java の難易度ロックを BE で再現できないため、変換後は難易度を変更できる",
 };
+const WORLD_BORDER_UNSUPPORTED: FixedRule = {
+  code: "WORLD_BORDER_UNSUPPORTED",
+  message: "Java のワールドボーダーを BE で再現できないため、行動範囲の制限と、境界の外で受けるダメージがなくなる",
+  remedy: "プレイヤーが範囲の外に出ると困る場合は、Java 側で、境界の位置をバリアブロックなどの壁で囲む",
+};
 const WORLD_CUSTOM_DIMENSION: FixedRule = {
   code: "WORLD_CUSTOM_DIMENSION",
   message: "BE にないカスタムディメンションのため、地形・ブロック・エンティティを BE ワールドに移していない",
@@ -511,7 +516,7 @@ export function reportCodes(): ReportCode[] {
   for (const { severity: _severity, ...rule } of Object.values(ITEM_RULES)) add("item", rule);
   add("item", ITEM_CONTAINER_LOCK);
   for (const { severity: _severity, ...rule } of Object.values(LOAD_BLOCK_RULES)) add("world_file", rule);
-  add("world_setting", WORLD_DIFFICULTY_LOCK_UNSUPPORTED);
+  for (const rule of [WORLD_DIFFICULTY_LOCK_UNSUPPORTED, WORLD_BORDER_UNSUPPORTED]) add("world_setting", rule);
   add("dimension", WORLD_CUSTOM_DIMENSION);
   for (const rule of [WORLD_RESOURCE_PACK, WORLD_GENERATED_STRUCTURES, ...Object.values(GENERATED_STRUCTURE_RULES)]) add("world_file", rule);
   add("rewrite", TIER3_REJECTED);
@@ -627,6 +632,10 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   if (report.difficultyLock) {
     add("world_setting", "caution", report.difficultyLock.source, "", "難易度ロック", WORLD_DIFFICULTY_LOCK_UNSUPPORTED);
+  }
+  for (const { dimension, source, size, centerX, centerZ, lerpTarget, lerpTime } of report.worldBorders ?? []) {
+    const moving = lerpTime > 0 && lerpTarget !== size ? `、直径 ${lerpTarget} へ変化中` : "";
+    add("world_setting", "action", source, "", `${dimension ?? "全ディメンション"} のワールドボーダー（直径 ${size}、中心 (${centerX}, ${centerZ})${moving}）`, WORLD_BORDER_UNSUPPORTED);
   }
   for (const s of report.storage.errors) add("storage", "action", `storage ${s.source}`, s.reason);
   for (const { dimension, regionFiles, entityFiles } of report.customDimensions ?? []) {
