@@ -18,6 +18,8 @@ const cases = [
   ...sizes.flatMap(size => (size.storageBytes ? [false, true] : [false]).map(changing => ({...size, changing, schedule: false, id: `${size.name}-${changing ? "changing" : "unchanged"}`}))),
   // The schedule clock advances every tick as in the product's tick loop; scores and storage stay unchanged (#573).
   {...sizes[1]!, changing: false, schedule: true, id: "small-schedule"},
+  // A larger index: the cost of an idle tick must not follow the number of objectives (#877).
+  {...sizes[2]!, changing: false, schedule: true, id: "scores-schedule"},
 ];
 const stats = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -36,7 +38,7 @@ it("measures unchanged, single-value and schedule commits in BDS and verifies re
   const results = {
     date: new Date().toISOString(),
     environment: {bedrock: config.bedrock.version, node: process.version, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem()},
-    method: {samples: 100, warmup: 10, timerResolutionMs: 1, scheduleFrozen: "except small-schedule", mutationOutsideTimer: true, initialCommitOutsideTimer: true},
+    method: {samples: 100, warmup: 10, timerResolutionMs: 1, scheduleFrozen: "except *-schedule", mutationOutsideTimer: true, initialCommitOutsideTimer: true},
     runs: [] as Record<string, unknown>[],
   };
   let bds: BedrockServer | undefined;
@@ -55,9 +57,11 @@ it("measures unchanged, single-value and schedule commits in BDS and verifies re
       const metadata = decode("COMMIT_META ")[0];
       expect(samples).toHaveLength(results.method.samples);
       expect(samples.every(s => s.gap === 1 && s.ms >= 0)).toBe(true);
-      // #573: an unchanged commit reads only the marker; a change writes only the changed unit (storage or schedule).
-      expect(samples.every(s => changing || schedule ? s.writes > 0 && s.deletes > 0 && s.units === 1 : s.writes === 0 && s.deletes === 0 && s.reads === 1)).toBe(true);
-      expect(samples.every(s => s.reads === 1 && s.serialized === (changing || schedule ? 1 : 0))).toBe(true);
+      // #573: an unchanged commit reads only the marker; a change writes only the changed unit.
+      // #877: when only the schedule clock moved, one property is written and no unit or index.
+      expect(samples.every(s => changing ? s.writes > 0 && s.deletes > 0 && s.units === 1
+        : s.writes === (schedule ? 1 : 0) && s.deletes === 0 && s.units === 0)).toBe(true);
+      expect(samples.every(s => s.reads === 1 && s.serialized === (changing ? 2 : 1))).toBe(true);
       expect(decode("COMMIT_DONE ")[0]).toEqual({id, scoresEqual: true, storageEqual: true, scheduleEqual: true});
       const series = (field: keyof Sample) => stats(samples.map(s => s[field]));
       results.runs.push({id, ...size, changing, schedule, metadata, startLoad, commitMs: series("ms"), intervalMs: series("intervalMs"), reads: series("reads"), writes: series("writes"), deletes: series("deletes"), units: series("units"),
