@@ -100,7 +100,7 @@ BDS の `successCount` は変更数を表さない。行に `store result` か `
 
 ### `effect give` の結果値（#917）
 
-BDS の `successCount` は、対象の数や、効果が変わったかを表さない。行に `store` か `return run` があるとき、またはチェーンの中では、中核の `watchEffectGive` が委譲の前後で対象の効果を `readEntityEffect` で読み、増幅度か残り時間が変わった対象を数える。0 体なら失敗にする。順序が決まらない `limit` は外して候補を全部比べる。即時効果は読み返さず、生きている対象を数える。対象や効果を読めないときは BE の報告をそのまま使う。実測は `docs/findings/05-コマンドの意味の違い/917-effect-give-result.md`。
+BDS の `successCount` は、対象の数や、効果が変わったかを表さない。行に `store` か `return run` があるとき、またはチェーンの中では、中核の `watchEffectGive` が委譲の前後で対象の効果を `readEntityEffect` で読み、増幅度か残り時間が変わった対象を数える。0 体なら失敗にする。順序が決まらない `limit` は外して候補を全部比べる。即時効果は読み返さず、生きている対象を数える。対象や効果を読めないときと、`execute` の修飾ごと BE に渡すチェーンの行では、BE の報告をそのまま使う。実測は `docs/findings/05-コマンドの意味の違い/917-effect-give-result.md`。
 
 ### ランタイムのブロック・チャンク・バイオーム読み取り（#470）
 

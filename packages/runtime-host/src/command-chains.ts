@@ -1,5 +1,5 @@
 import { world } from "@minecraft/server";
-import { deserializeCommandIR, SKIPPED, watchEffectGive, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
+import { deserializeCommandIR, SKIPPED, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
 import { bedrockDimension, type RuntimeSession } from "./host.ts";
 import { throwOnBudget, tickDeadline } from "./tick-budget.ts";
 
@@ -36,11 +36,7 @@ export function executeChain(session: RuntimeSession, chain: LoadedChain, launch
       throwOnBudget(ir.source, result);
       return result;
     }
-    if (native !== undefined) {
-      const settle = ir.command && watchEffectGive(session.state, ir.command, ir.source, context, true);
-      const reported = session.executeNativeNow(native, context);
-      return settle && !("status" in reported) ? settle(reported) : reported;
-    }
+    if (native !== undefined) return session.executeNativeNow(native, context);
     const result = session.execute(ir, context, chain.commands, {timeExpired});
     if (result.status !== "executed") throw Error(`${ir.source}: ${JSON.stringify(result)}`);
     if (!result.projection.ok) throw Error(`score projection failed for ${result.projection.target}: ${result.projection.error.message}`);

@@ -36,8 +36,8 @@ function candidates(selector: EntitySelector): EntitySelector {
  * behind, so the effects before and after the command tell the count. Undefined when nothing reads the result or the
  * targets cannot be read; Bedrock's report is then used as it is.
  */
-export function watchEffectGive(state: RuntimeState, command: Command, source: string, context: ExecutionContext, force = false): EffectGiveResult | undefined {
-  if (command.name !== "effect" || command.nodes[0]?.name !== "give" || !(force || observed(state, source))) return;
+export function watchEffectGive(state: RuntimeState, command: Command, source: string, context: ExecutionContext): EffectGiveResult | undefined {
+  if (command.name !== "effect" || command.nodes[0]?.name !== "give" || !observed(state, source)) return;
   const read = state.host?.readEntityEffect;
   const target = entityTarget(command.nodes.find(node => node.name === "targets")?.value);
   const effect = command.nodes.find(node => node.name === "effect")?.value;
