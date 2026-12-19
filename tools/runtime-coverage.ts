@@ -8,8 +8,9 @@ import {
   type CommandIR, type ExecuteStep, type ExecutionHost, type HostProfile, type LineRejection, type ParsedNode, type RewriteContext,
 } from "@je2be/core";
 
-// Checked against OPEN issues and their milestones on 2026-12-12 (#582). Do not use compatibility.jsonl's
-// historical owners (some are closed). Unmapped failures explicitly request a new issue. A string owner
+/** When the owner table was last checked against OPEN issues and their milestones (#900). */
+export const ownersCheckedOn = "2026-12-19";
+// Do not use compatibility.jsonl's historical owners (some are closed). Unmapped failures explicitly request a new issue. A string owner
 // marks a reason that is not unsupported work (no issue can own it).
 export const runtimeReasons = {
   grammar: ["文法なし・版の候補で不一致", 0, 0],
@@ -20,33 +21,45 @@ export const runtimeReasons = {
   displayNbt: ["表示エンティティの NBT の値（行列の分解・文字の成分など）が未対応", 2, 659],
   blockArguments: ["function with block の NBT 全体の読み出しが未対応", 2, 607],
   execute: ["execute の中核・ホストが未対応", 2, 179],
+  executeSummon: ["execute summon が未対応", 1, 963],
+  executeBossbar: ["execute store … bossbar が未対応", 1, 949],
+  dimension: ["BE にないディメンション（execute in）が未対応", 2, 718],
   blockRead: ["ワールドの読み取り条件（ブロックタグ・positioned over 等）が未対応", 2, 683],
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 2, 607],
-  containerNbt: ["容器の NBT（data block・execute・setblock の Items）の一部が未対応", 1, 889],
+  containerNbt: ["容器の NBT（data block・execute・setblock の Items）の一部が未対応", 1, 1059],
   item: ["アイテム操作・条件・コンポーネントが未対応", 2, 180],
-  click: ["クリックの変換が未対応", 2, 178],
+  click: ["クリックの変換が未対応", 1, 910],
   sound: ["サウンドの委譲が未対応", 2, 189], particle: ["粒子の委譲が未対応", 2, 188],
   summon: ["summon の状態・NBT の委譲が未対応", 2, 182],
   summonTags: ["summon の Tags・Rotation が未対応", 2, 182],
   summonDisplay: ["summon の表示エンティティの NBT が未対応", 2, 659],
   summonMarker: ["summon の marker が未対応", 2, 182],
   summonInteraction: ["summon の interaction が未対応", 2, 182],
-  summonType: ["summon のエンティティ種別が未対応", 2, 182],
+  summonType: ["summon のエンティティ種別が未対応", 1, 964],
+  summonMannequin: ["summon の mannequin が未対応", 1, 1053],
   scoreDisplay: ["scoreboard の表示名の書式が未対応", 2, 787],
   scoreObjective: ["scoreboard の統計等の基準・numberformat が未対応", 2, 810],
-  scoreWildcard: ["scoreboard の * ワイルドカードが未対応", 2, 786],
+  scoreWildcard: ["scoreboard の * ワイルドカードが未対応", 1, 1060],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
-  native: ["中核の受け手・BE 委譲がない命令", 2, 179],
+  native: ["中核の受け手・BE 委譲がない命令（下の個別の命令を除く）", 2, 179],
+  nativeRandom: ["random が未対応", 1, 947],
+  nativeMove: ["rotate と、tp・tag・tellraw の残りの形が未対応", 1, 948],
+  nativeBossbar: ["bossbar が未対応", 1, 949],
+  nativeAttribute: ["attribute が未対応", 1, 961],
+  nativeDamage: ["damage が未対応", 1, 962],
+  blockVolume: ["fill・clone の範囲が BE の上限（32,768 ブロック）を超える", 1, 1016],
   templateResource: ["place template の参照構造物を確認できない", 0, "構造物ファイルを含むワールドで判定"],
   templateArguments: ["place template の引数に未対応", 0, 0],
-  predicate: ["predicate の条件が未対応", 1, 1021],
-  predicateEquipment: ["predicate の equipment の一部が未対応", 1, 1021],
-  predicateEffects: ["predicate の effects の一部が未対応", 1, 1021],
-  predicateScores: ["predicate の entity_scores の一部が未対応", 1, 1021],
+  predicate: ["predicate の条件が未対応", 2, 1021],
+  predicateEquipment: ["predicate の equipment の一部が未対応", 2, 1021],
+  predicateEffects: ["predicate の effects の一部が未対応", 2, 1021],
+  predicateScores: ["predicate の entity_scores の一部が未対応", 2, 1021],
   advancement: ["進捗の自動達成条件が未対応", 2, 176],
   definitionInvalid: ["定義の形式・JSON が不正", 0, 0],
 } as const satisfies Record<string, readonly [string, 0 | 1 | 2, number | string]>;
 export type RuntimeReason = keyof typeof runtimeReasons;
+/** Whether an open stage 1 issue owns this unsupported reason (#900). */
+export const isStage1 = (reason: RuntimeReason): boolean => runtimeReasons[reason][1] === 1;
 export type RuntimeVerdict = {handled: true; route: "core" | "host"} | {handled: false; reason: RuntimeReason};
 /**
  * Where a row failed, in public grammar vocabulary only (#611): literals, argument parser types and selector
@@ -119,17 +132,44 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
   if (assessed.at !== undefined) shape.at = assessed.at;
   return {verdict: {handled: false, reason: assessed.reason}, shape};
 }
-/** Container items belong to #889; other block entity keys stay with the block-NBT work (#607). */
+/** Container items belong to #1059; other block entity keys stay with the block-NBT work (#607). */
 const blockNbtReason = (error: string): RuntimeReason => /block key|must start with Items|whole block NBT/.test(error) ? "blockNbt" : "containerNbt";
 /**
  * Values no display can hold are named by their field and stay with #659. The rest of entity NBT, including fields with no Bedrock state, is #492's.
  */
 const entityNbtReason = (error: string): RuntimeReason => /^unsupported entity NBT: (?:text|transformation)[.:]/.test(error) ? "displayNbt" : "entityNbt";
 const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "blockNbt" | "selectorNbt" | "entityCondition" | "entityStore" | "entityNbt">, RuntimeReason> = {
-  executeTarget: "execute", executeAttacker: "execute", dimension: "execute", itemCondition: "item",
+  executeTarget: "execute", executeAttacker: "execute", dimension: "dimension", itemCondition: "item",
   selectorArgument: "selector", blockTag: "blockRead",
   runtimeCommand: "native", // Terminal only; executeLevelRejection never returns it.
 };
+/** Commands without a receiver that stage 1 issues own (#900). The other ones stay with #179. */
+const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
+  random: "nativeRandom", bossbar: "nativeBossbar", attribute: "nativeAttribute", damage: "nativeDamage",
+  rotate: "nativeMove", tp: "nativeMove", teleport: "nativeMove", tag: "nativeMove", tellraw: "nativeMove",
+};
+/** The execute steps the bundled host cannot compile. */
+function stepReason(step: ExecuteStep | undefined): RuntimeReason {
+  if (!step) return "execute";
+  if (readsWorldStep(step)) return "blockRead";
+  if (step.kind === "summon") return "executeSummon";
+  return step.kind === "store" && step.nodes[1]?.name === "bossbar" ? "executeBossbar" : "execute";
+}
+const BEDROCK_VOLUME = 32768;
+/** Whether the written corners alone show that a `fill` or `clone` exceeds Bedrock's limit; BE then changes nothing (#1016). */
+function exceedsVolume({name, nodes}: NonNullable<CommandIR["command"]>): boolean {
+  if (name !== "fill" && name !== "clone") return false;
+  const [from, to] = nodes.filter(n => n.parser === "minecraft:block_pos").map(n => n.value);
+  if (from?.kind !== "coordinates" || to?.kind !== "coordinates") return false;
+  let volume = 1;
+  for (const [axis, start] of from.coordinates.entries()) {
+    const end = to.coordinates[axis];
+    // A mix of absolute and relative corners, or local ones, has a size only at run time.
+    if (!end || start.kind !== end.kind || start.kind === "local") return false;
+    volume *= Math.abs(end.value - start.value) + 1;
+  }
+  return volume > BEDROCK_VOLUME;
+}
 function levelReason({kind, error}: LineRejection): RuntimeReason {
   switch (kind) {
     case "executeStep": return "execute";
@@ -153,7 +193,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   }
   if (rejection) {
     const at = rejection.step ? stepForm(rejection.step) : undefined;
-    return fail(rejection.step && readsWorldStep(rejection.step) ? "blockRead" : "execute", at, rejection.kind);
+    return fail(stepReason(rejection.step), at, rejection.kind);
   }
   if (ir.command?.run) return assess(ir.command.run, ctx, host);
   if (prepareClickText(ir, ctx).length) return fail("click", terminal);
@@ -181,6 +221,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
     if (args) return fail(blockNbtReason(args), terminal);
     if (ir.command.nodes[2]?.name === "block" && !ir.command.nodes[4]) return fail("blockArguments", terminal);
   }
+  if (ir.command && exceedsVolume(ir.command)) return fail("blockVolume", terminal);
   if (core || !ir.command) return {handled: true, route: "core"};
   const block = blockNbtForm(ir);
   if (block?.status === "unsupported") return fail(blockNbtReason(block.reason), terminal);
@@ -199,6 +240,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
         if (entity.id === "minecraft:marker") return fail("summonMarker", terminal);
         if (entity.id === "minecraft:interaction") return fail("summonInteraction", terminal);
         if (["minecraft:text_display", "minecraft:item_display", "minecraft:block_display"].includes(entity.id)) return fail("summonDisplay", terminal);
+        if (entity.id === "minecraft:mannequin") return fail("summonMannequin", terminal);
         // A type BE cannot summon fails whatever its NBT is (#680).
         if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id)) return fail("summonType", terminal);
       }
@@ -210,7 +252,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
     }
     case "scoreboard": return fail(scoreReason(ir.command.nodes), terminal);
     case "setblock": case "fill": case "data": return fail("blockNbt", terminal);
-    default: return fail("native", terminal);
+    default: return fail(nativeReasons[ir.command.name] ?? "native", terminal);
   }
 }
 function scoreReason(nodes: NonNullable<CommandIR["command"]>["nodes"]): RuntimeReason {
