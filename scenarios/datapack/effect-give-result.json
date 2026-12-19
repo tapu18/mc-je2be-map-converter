@@ -1,0 +1,196 @@
+{
+  "description": "既にある効果と同じ・強い・弱い増幅度、長い・短い・同じ残り時間、無期限の組で、委譲した effect give の成否・結果値・残る効果を Java と比べる。複数の対象と効果を受けない対象も含む（#917）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "time set midnight",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add ok dummy",
+    "summon cow 4.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"same_longer\"]}",
+    "summon cow 10.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"same_shorter\"]}",
+    "summon cow 16.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"same_equal\"]}",
+    "summon cow 22.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"strong_shorter\"]}",
+    "summon cow 28.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"strong_longer\"]}",
+    "summon cow 34.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"weak_longer\"]}",
+    "summon cow 40.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"weak_shorter\"]}",
+    "summon cow 46.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"weak_equal\"]}",
+    "summon cow 52.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"same_to_infinite\"]}",
+    "summon cow 4.5 -60 14.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"infinite_to_same\"]}",
+    "summon cow 10.5 -60 14.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"infinite_again\"]}",
+    "summon cow 16.5 -60 14.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"weak_infinite\"]}",
+    "summon cow 22.5 -60 14.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"infinite_to_weak\"]}",
+    "summon cow 28.5 -60 14.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"infinite_to_strong\"]}",
+    "summon cow 34.5 -60 14.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"show_equal\"]}",
+    "summon cow 40.5 -60 14.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"hide_equal\"]}",
+    "summon cow 46.5 -60 14.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"show_weak\"]}",
+    "summon cow 52.5 -60 14.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pair\",\"hide_weak\"]}",
+    "summon pig 4.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"multi\",\"m1\"]}",
+    "summon pig 10.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"multi\",\"m2\"]}",
+    "summon pig 16.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"multi\",\"m3\"]}",
+    "summon zombie 22.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"undead\",\"immune\"]}",
+    "summon spider 28.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"arachnid\",\"immune\"]}",
+    "summon sheep 34.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"plain\",\"immune\"]}",
+    "summon marker 40.5 -60 20.5 {Tags:[\"dead\",\"mixed\"]}",
+    "summon chicken 46.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"mixed\",\"bird\"]}",
+    "summon goat 52.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"instant\"]}"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:pairs": [
+        "effect give @e[tag=same_longer] minecraft:speed 60 1 true",
+        "execute store success score #same_longer ok store result score #same_longer r run effect give @e[tag=same_longer] minecraft:speed 120 1 true",
+        "effect give @e[tag=same_shorter] minecraft:speed 120 1 true",
+        "execute store success score #same_shorter ok store result score #same_shorter r run effect give @e[tag=same_shorter] minecraft:speed 60 1 true",
+        "effect give @e[tag=same_equal] minecraft:speed 60 1 true",
+        "execute store success score #same_equal ok store result score #same_equal r run effect give @e[tag=same_equal] minecraft:speed 60 1 true",
+        "effect give @e[tag=strong_shorter] minecraft:speed 120 0 true",
+        "execute store success score #strong_shorter ok store result score #strong_shorter r run effect give @e[tag=strong_shorter] minecraft:speed 30 1 true",
+        "effect give @e[tag=strong_longer] minecraft:speed 60 0 true",
+        "execute store success score #strong_longer ok store result score #strong_longer r run effect give @e[tag=strong_longer] minecraft:speed 120 1 true",
+        "effect give @e[tag=weak_longer] minecraft:speed 60 1 true",
+        "execute store success score #weak_longer ok store result score #weak_longer r run effect give @e[tag=weak_longer] minecraft:speed 120 0 true",
+        "effect give @e[tag=weak_shorter] minecraft:speed 120 1 true",
+        "execute store success score #weak_shorter ok store result score #weak_shorter r run effect give @e[tag=weak_shorter] minecraft:speed 60 0 true",
+        "effect give @e[tag=weak_equal] minecraft:speed 60 1 true",
+        "execute store success score #weak_equal ok store result score #weak_equal r run effect give @e[tag=weak_equal] minecraft:speed 60 0 true",
+        "effect give @e[tag=same_to_infinite] minecraft:speed 60 1 true",
+        "execute store success score #same_to_infinite ok store result score #same_to_infinite r run effect give @e[tag=same_to_infinite] minecraft:speed infinite 1 true",
+        "effect give @e[tag=infinite_to_same] minecraft:speed infinite 1 true",
+        "execute store success score #infinite_to_same ok store result score #infinite_to_same r run effect give @e[tag=infinite_to_same] minecraft:speed 60 1 true",
+        "effect give @e[tag=infinite_again] minecraft:speed infinite 1 true",
+        "execute store success score #infinite_again ok store result score #infinite_again r run effect give @e[tag=infinite_again] minecraft:speed infinite 1 true",
+        "effect give @e[tag=weak_infinite] minecraft:speed 60 1 true",
+        "execute store success score #weak_infinite ok store result score #weak_infinite r run effect give @e[tag=weak_infinite] minecraft:speed infinite 0 true",
+        "effect give @e[tag=infinite_to_weak] minecraft:speed infinite 1 true",
+        "execute store success score #infinite_to_weak ok store result score #infinite_to_weak r run effect give @e[tag=infinite_to_weak] minecraft:speed 60 0 true",
+        "effect give @e[tag=infinite_to_strong] minecraft:speed infinite 0 true",
+        "execute store success score #infinite_to_strong ok store result score #infinite_to_strong r run effect give @e[tag=infinite_to_strong] minecraft:speed 60 1 true",
+        "effect give @e[tag=show_equal] minecraft:speed 60 1 true",
+        "execute store success score #show_equal ok store result score #show_equal r run effect give @e[tag=show_equal] minecraft:speed 60 1 false",
+        "effect give @e[tag=hide_equal] minecraft:speed 60 1 false",
+        "execute store success score #hide_equal ok store result score #hide_equal r run effect give @e[tag=hide_equal] minecraft:speed 60 1 true",
+        "effect give @e[tag=show_weak] minecraft:speed 60 1 true",
+        "execute store success score #show_weak ok store result score #show_weak r run effect give @e[tag=show_weak] minecraft:speed 30 0 false",
+        "effect give @e[tag=hide_weak] minecraft:speed 60 1 false",
+        "execute store success score #hide_weak ok store result score #hide_weak r run effect give @e[tag=hide_weak] minecraft:speed 30 0 true"
+      ],
+      "probe:multi": [
+        "execute store success score #multi_new ok store result score #multi_new r run effect give @e[tag=multi] minecraft:speed 60 1 true",
+        "execute store success score #multi_weak ok store result score #multi_weak r run effect give @e[tag=multi] minecraft:speed 30 0 true",
+        "effect clear @e[tag=m2] minecraft:speed",
+        "execute store success score #multi_part ok store result score #multi_part r run effect give @e[tag=multi] minecraft:speed 30 0 true",
+        "execute store success score #multi_limit ok store result score #multi_limit r run effect give @e[tag=multi,limit=2] minecraft:jump_boost 30 0 true",
+        "execute store success score #multi_other ok store result score #multi_other r run effect give @e[tag=multi] minecraft:strength 30 0 true",
+        "execute store success score #multi_none ok store result score #multi_none r run effect give @e[tag=absent] minecraft:speed 30 0 true",
+        "execute as @e[tag=multi] store success score #self_weak ok store result score #self_weak r run effect give @s minecraft:speed 5 0 true",
+        "execute store result score #as_weak r as @e[tag=multi] run effect give @s minecraft:speed 5 0 true"
+      ],
+      "probe:immune": [
+        "execute store success score #regeneration_undead ok store result score #regeneration_undead r run effect give @e[tag=undead] minecraft:regeneration 60 0 true",
+        "execute store success score #poison_undead ok store result score #poison_undead r run effect give @e[tag=undead] minecraft:poison 60 0 true",
+        "execute store success score #poison_spider ok store result score #poison_spider r run effect give @e[tag=arachnid] minecraft:poison 60 0 true",
+        "execute store success score #regeneration_all ok store result score #regeneration_all r run effect give @e[tag=immune] minecraft:regeneration 60 0 true",
+        "execute store success score #marker ok store result score #marker r run effect give @e[tag=dead] minecraft:speed 60 0 true",
+        "execute store success score #mixed ok store result score #mixed r run effect give @e[tag=mixed] minecraft:speed 60 0 true",
+        "execute store success score #instant ok store result score #instant r run effect give @e[tag=instant] minecraft:instant_health 1 0 true",
+        "execute store success score #instant_again ok store result score #instant_again r run effect give @e[tag=instant] minecraft:instant_health 1 0 true",
+        "execute store success score #zero_level ok store result score #zero_level r run effect give @e[tag=plain] minecraft:speed",
+        "execute store success score #zero_level_again ok store result score #zero_level_again r run effect give @e[tag=plain] minecraft:speed"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:pairs"
+    },
+    {
+      "run": "function probe:multi"
+    },
+    {
+      "run": "function probe:immune"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r",
+      "ok"
+    ],
+    "entityEffects": {
+      "same_longer": [
+        "minecraft:speed"
+      ],
+      "same_shorter": [
+        "minecraft:speed"
+      ],
+      "same_equal": [
+        "minecraft:speed"
+      ],
+      "strong_shorter": [
+        "minecraft:speed"
+      ],
+      "strong_longer": [
+        "minecraft:speed"
+      ],
+      "weak_longer": [
+        "minecraft:speed"
+      ],
+      "weak_shorter": [
+        "minecraft:speed"
+      ],
+      "weak_equal": [
+        "minecraft:speed"
+      ],
+      "same_to_infinite": [
+        "minecraft:speed"
+      ],
+      "infinite_to_same": [
+        "minecraft:speed"
+      ],
+      "infinite_again": [
+        "minecraft:speed"
+      ],
+      "weak_infinite": [
+        "minecraft:speed"
+      ],
+      "infinite_to_weak": [
+        "minecraft:speed"
+      ],
+      "infinite_to_strong": [
+        "minecraft:speed"
+      ],
+      "show_equal": [
+        "minecraft:speed"
+      ],
+      "hide_equal": [
+        "minecraft:speed"
+      ],
+      "show_weak": [
+        "minecraft:speed"
+      ],
+      "hide_weak": [
+        "minecraft:speed"
+      ],
+      "m1": [
+        "minecraft:speed"
+      ],
+      "m2": [
+        "minecraft:speed"
+      ],
+      "m3": [
+        "minecraft:speed"
+      ]
+    }
+  },
+  "bedrockRuntime": "actions",
+  "knownDiffs": {
+    "scores.r.#show_equal": "BE の API は効果の粒子の表示を返さないため、表示だけの変化を数えない。残る効果は一致する（#1119）",
+    "scores.r.#hide_equal": "BE の API は効果の粒子の表示を返さないため、表示だけの変化を数えない。残る効果は一致する（#1119）",
+    "scores.r.#show_weak": "BE の API は効果の粒子の表示を返さないため、表示だけの変化を数えない。残る効果は一致する（#1119）",
+    "scores.r.#hide_weak": "BE の API は効果の粒子の表示を返さないため、表示だけの変化を数えない。残る効果は一致する（#1119）",
+    "scores.r.#instant_again": "即時効果は BE で読み返せず、同じ tick の2回目も成功と数える（#1119）",
+    "scores.ok.#show_equal": "BE の API は効果の粒子の表示を返さないため、表示だけの変化を数えない。残る効果は一致する（#1119）",
+    "scores.ok.#hide_equal": "BE の API は効果の粒子の表示を返さないため、表示だけの変化を数えない。残る効果は一致する（#1119）",
+    "scores.ok.#show_weak": "BE の API は効果の粒子の表示を返さないため、表示だけの変化を数えない。残る効果は一致する（#1119）",
+    "scores.ok.#hide_weak": "BE の API は効果の粒子の表示を返さないため、表示だけの変化を数えない。残る効果は一致する（#1119）",
+    "scores.ok.#instant_again": "即時効果は BE で読み返せず、同じ tick の2回目も成功と数える（#1119）"
+  }
+}
