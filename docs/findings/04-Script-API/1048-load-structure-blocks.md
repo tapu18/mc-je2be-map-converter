@@ -34,7 +34,7 @@ Java 26.3、BDS 1.26.70.3、`@minecraft/server` 2.11.0 で 2026-12-19 に測っ�
 
 ## BDS の前提
 
-- `getRedstonePower()` は、赤石ブロックやレバーを置いてから2 tick 後に変わった。名前のある LOAD ブロックはその1 tick 後に配置した（BDS）。
+- `getRedstonePower()` は、赤石ブロックやレバーを置いてから1 tick 後か2 tick 後に変わった。どちらになるかは置いた tick の偶奇で決まり、1 tick ずらして置くと入れ替わる。名前のある LOAD ブロックは、どちらの場合もその1 tick 後に配置した（BDS の `powerAfter`。#1099）。
 - 同じ tick の中で赤石を置いて消すと、BDS の LOAD ブロックは反応しない（BDS）。
 - 名前のない LOAD ブロックは、電源が入っても何も置かない（BDS）。
 - 読み込まれていないチャンクへの `structure load` は成功し、後で読み込むとブロックがあった（BDS）。
