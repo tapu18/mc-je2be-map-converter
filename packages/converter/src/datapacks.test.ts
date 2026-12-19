@@ -5,6 +5,7 @@ import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { zipSync } from "fflate";
 import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, readNbt, readSnbtCompound, StringReader, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { clickText } from "@je2be/core/host";
 import { describe, expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
 import { classifyReason, collectWarnings } from "./convert-report.ts";
@@ -46,6 +47,7 @@ vi.mock("./java-grammars.ts", () => ({
     }}, objectives: {type: "literal", children: {add: {type: "literal", children: {objective: {type: "argument", parser: "brigadier:string", properties: {type: "word"}, children: {
       criteria: {type: "argument", parser: "minecraft:objective_criteria", executable: true, children: {displayName: {type: "argument", parser: "minecraft:component", executable: true}}},
     }}}}}}}},
+    function: {type: "literal", children: {name: {type: "argument", parser: "minecraft:function", executable: true}}},
     team: {type: "literal", children: {add: {type: "literal", children: {team: {type: "argument", parser: "minecraft:team", executable: true}}}}},
     setblock: {type: "literal", children: {pos: {type: "argument", parser: "minecraft:block_pos", children: {block: {type: "argument", parser: "minecraft:block_state", executable: true}}}}},
     data: {type: "literal", children: {merge: {type: "literal", children: {entity: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
@@ -472,6 +474,31 @@ it("warns at each line that names a dimension BE does not have, including macros
     expect(diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual([
       "DP_CUSTOM_DIMENSION", "DP_CUSTOM_DIMENSION_CONDITION", "DP_CUSTOM_DIMENSION_CONDITION", "DP_CUSTOM_DIMENSION", "DP_CUSTOM_DIMENSION",
     ]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("keeps the click choices of a macro tellraw whose holes are outside the text (#910)", () => {
+  const text = (command: string) => `[{"text":"count: "},{"text":"add","clickEvent":{"action":"run_command","value":"${command}"}},{"nbt":"count","storage":"demo:s"}]`;
+  const lines = [
+    `$execute as @e[tag=$(tag)] run tellraw @s ${text("/function demo:add")}`,
+    `$execute as @e[tag=$(tag)] run tellraw @s ${text("/op @s")}`,
+    `$tellraw @s ${text("/function demo:add {by:$(tag)}")}`,
+  ];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": `${lines.join("\n")}\n`}]]);
+  try {
+    const result = collectDatapacks(world, {mappings: new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: []}), blocksJson: ""});
+    expect(result.report.diagnostics).toEqual([
+      expect.objectContaining({path: "data/demo/function/a.mcfunction:2", reason: "click event unsupported", error: expect.stringContaining("権限")}),
+      expect.objectContaining({path: "data/demo/function/a.mcfunction:3", reason: "click event unsupported", error: expect.stringContaining("マクロの値")}),
+    ]);
+    const choices = result.packs[0]!.functions["demo:a"]!.map(line => {
+      const decoded = deserializeCommandIR(line);
+      if (!decoded.ok) throw Error(decoded.diagnostic);
+      let ir = decoded.document.ir;
+      while (ir.command?.run) ir = ir.command.run;
+      return clickText(ir)?.choices.map(({label, permission}) => [label, permission]);
+    });
+    expect(choices).toEqual([[["add", "operator"]], [], undefined]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

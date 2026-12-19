@@ -85,7 +85,7 @@ export function prepareClickText(ir: CommandIR, ctx: RewriteContext, depth = 0):
       if (action !== "run_command") {
         const hint = source ?? string(event.value.get("url")) ?? string(event.value.get("page"));
         if (hint) hints.add(hint);
-        issues.push(`クリック ${action ?? "不明"} は再現できない${hint ? `: ${hint}` : ""}`);
+        issues.push(`クリック ${action ?? "不明"} は再現できない${hint ? `（チャットに文字で表示する）: ${hint}` : ""}`);
       } else if (!source || depth >= 4) issues.push("クリック命令が空、または入れ子が深すぎる");
       else {
         const compiled = compileClickCommand(source, ctx, depth, name => name === "trigger" || operatorClickCommands.has(name));

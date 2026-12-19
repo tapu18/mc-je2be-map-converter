@@ -28,7 +28,7 @@ export const runtimeReasons = {
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 2, 607],
   containerNbt: ["容器の NBT（data block・execute・setblock の Items）の一部が未対応", 1, 1059],
   item: ["アイテム操作・条件・コンポーネントが未対応", 2, 180],
-  click: ["クリックの変換が未対応", 1, 910],
+  click: ["クリックの変換が未対応", 2, 178],
   sound: ["サウンドの委譲が未対応", 2, 189], particle: ["粒子の委譲が未対応", 2, 188],
   summon: ["summon の状態・NBT の委譲が未対応", 2, 182],
   summonTags: ["summon の Tags・Rotation が未対応", 2, 182],
