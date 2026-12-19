@@ -7,6 +7,7 @@ import { executeChain, loadChains } from "./command-chains.ts";
 import { DETAIL_PROPERTY, type Diagnostics } from "./diagnostics.ts";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
+import { BudgetError } from "./tick-budget.ts";
 
 const positionOf = ({x, y, z}: Vector3): Position => [x, y, z];
 const dimensions = new Set(["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"]);
@@ -41,6 +42,18 @@ export function runTriggerInput(session: RuntimeSession | undefined, source: Ent
   return result.success ? {status: CustomCommandStatus.Success, message: `Triggered [${objective}] (${operation === "set" ? `set value to ${value}` : `added ${value ?? 1} to value`})`} : failure(result.error);
 }
 
+/** Run a chain in the launch callback. The next tick would commit what a budget stop left, so stop the runtime as in a tick (#873). */
+export function runChain(session: RuntimeSession, id: string, chain: Parameters<typeof executeChain>[1], context: ExecutionContext): ReturnType<typeof executeChain> {
+  try { return executeChain(session, chain, context); }
+  catch (error) {
+    if (error instanceof BudgetError) {
+      session.halt();
+      console.warn(`[je2be] runtime stopped: ${id}: ${error.message}`);
+    }
+    throw error;
+  }
+}
+
 export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, startup: StartupQueue, diagnostics: Diagnostics, repeat?: () => void): void {
   /** The last tick each waiting launch of a repeating command block arrived (#857). */
   const repeated = new Map<string, number>();
@@ -57,7 +70,7 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
       // The head's outcome is unknown here. Do not report success to its comparator (#236).
       return failure(`${id} runs after this tick's command blocks`);
     }
-    const result = chain ? executeChain(session, chain, context) : session.executeRestricted(functionCall(id), context);
+    const result = chain ? runChain(session, id, chain, context) : session.executeRestricted(functionCall(id), context);
     if ("status" in result) {
       console.warn(`[je2be] je2be:run ${id}: unknown command outcome`);
       return undefined;
