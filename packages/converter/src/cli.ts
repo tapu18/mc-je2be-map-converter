@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { extractWorld } from "./extract.ts";
 import { JavaWorld } from "./java-world.ts";
+import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { installedBlocksJson } from "./world-grammar.ts";
 import { convertOutput } from "./convert-output.ts";
 
@@ -38,11 +39,11 @@ function findBlocksJson(world: string): string | undefined {
   const servers = join(dirname(fileURLToPath(import.meta.url)), "../../../servers");
   const dataVersion = new JavaWorld(world).dataVersion();
   const found = installedBlocksJson(dataVersion, servers);
-  if (found && !found.exact) console.error(`warning: DataVersion ${dataVersion ?? "不明"} の blocks.json がないため、固定版の既定状態で代用する（npm run setup:converter -- <ワールドの Java 版> で作る）`);
+  if (found && !found.exact) console.error(`warning: DataVersion ${dataVersion ?? "不明"} の blocks.json がないため、固定版の既定状態で代用する。${missingGrammarGuidance({ dataVersion })}`);
   return found?.path;
 }
 const blocks = findBlocksJson(dir);
-if (!blocks) console.error("warning: blocks.json がない。既定値の状態が省かれたブロックの向きが取れない（npm run setup:converter で作る）");
+if (!blocks) console.error("warning: blocks.json がない。既定値の状態が省かれたブロックの向きが取れない（npm run setup:converter -- --accept-mojang-eula で作る。Minecraft EULA への同意が必要）");
 const x = extractWorld(dir, { entities: !flags.includes("--no-entities"), ...(blocks ? { blockDefaults: loadBlockDefaults(blocks) } : {}) });
 if (flags.includes("--summary")) {
   const kinds: Record<string, number> = {};

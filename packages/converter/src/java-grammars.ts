@@ -12,7 +12,7 @@ import { bundledJava, resolveJava } from "./java-runtime.ts";
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 export const grammarRoot = join(root, "servers", "grammars");
 const fixed = JSON.parse(readFileSync(join(root, "tools", "servers.json"), "utf8")) as {
-  java: Omit<JavaGrammarSource, "functionDirectory"> & { dataVersion: number };
+  java: Omit<JavaGrammarRelease, "functionDirectory">;
 };
 export const fixedJavaDataVersion = fixed.java.dataVersion;
 export const fixedJavaVersion = fixed.java.version;
@@ -38,6 +38,13 @@ export interface JavaGrammarSource {
   url: string;
   sha1: string;
   functionDirectory: "function" | "functions";
+}
+
+/** カタログに固定した版。文法が未導入でも、ワールドやパックの版と突き合わせられる。値はサーバー配布物の version.json から取る。 */
+export interface JavaGrammarRelease extends JavaGrammarSource {
+  dataVersion: number;
+  packFormat: number;
+  packMinor: number;
 }
 
 export interface JavaGrammarInstallation extends CommandGrammar {
@@ -75,11 +82,16 @@ function assertSource(source: JavaGrammarSource): void {
   if (!["function", "functions"].includes(source.functionDirectory)) throw new Error("invalid function directory");
 }
 
-export function javaGrammarSources(): JavaGrammarSource[] {
-  const extra = JSON.parse(readFileSync(join(root, "tools", "java-grammars.json"), "utf8")) as { versions: JavaGrammarSource[] };
-  const { version, url, sha1 } = fixed.java;
-  const sources: JavaGrammarSource[] = [...extra.versions, { version, url, sha1, functionDirectory: "function" }];
-  for (const source of sources) assertSource(source);
+const catalogKeys = ["dataVersion", "packFormat", "packMinor"] as const;
+
+export function javaGrammarSources(): JavaGrammarRelease[] {
+  const extra = JSON.parse(readFileSync(join(root, "tools", "java-grammars.json"), "utf8")) as { versions: JavaGrammarRelease[] };
+  const { version, url, sha1, dataVersion, packFormat, packMinor } = fixed.java;
+  const sources: JavaGrammarRelease[] = [...extra.versions, { version, url, sha1, dataVersion, packFormat, packMinor, functionDirectory: "function" }];
+  for (const source of sources) {
+    assertSource(source);
+    for (const key of catalogKeys) if (!Number.isSafeInteger(source[key])) throw new Error(`invalid grammar ${key}: ${source.version}`);
+  }
   if (new Set(sources.map((s) => s.version)).size !== sources.length) throw new Error("duplicate grammar release version");
   return sources;
 }
@@ -144,7 +156,7 @@ export interface SetupJavaGrammarOptions {
   java?: string;
 }
 
-export async function setupJavaGrammar(source: JavaGrammarSource, options: SetupJavaGrammarOptions = {}): Promise<JavaGrammarInstallation> {
+export async function setupJavaGrammar(source: JavaGrammarSource & Partial<JavaGrammarRelease>, options: SetupJavaGrammarOptions = {}): Promise<JavaGrammarInstallation> {
   assertSource(source);
   const output = join(grammarRoot, source.version);
   const serverDirectory = join(output, "server");
@@ -172,8 +184,8 @@ export async function setupJavaGrammar(source: JavaGrammarSource, options: Setup
   writeFileSync(join(serverDirectory, "eula.txt"), "eula=true\n");
   const metadata = versionMetadata(archive);
   if (metadata.id !== source.version) throw new Error(`expected Java ${source.version}, got ${metadata.id}`);
-  if (source.version === fixed.java.version && metadata.dataVersion !== fixedJavaDataVersion) {
-    throw new Error(`expected DataVersion ${fixedJavaDataVersion}, got ${metadata.dataVersion}`);
+  for (const key of catalogKeys) {
+    if (source[key] !== undefined && metadata[key] !== source[key]) throw new Error(`Java ${source.version}: expected ${key} ${source[key]}, got ${metadata[key]}`);
   }
   execFileSync(java, ["-Xmx1G", "-DbundlerMainClass=net.minecraft.data.Main", "-jar", "server.jar", "--reports", "--output", generated], {
     cwd: serverDirectory, stdio: "pipe", timeout: 180_000, maxBuffer: 16 * 1024 * 1024,
