@@ -48,6 +48,10 @@ node packages/converter/src/cli.ts convert <Javaワールド> --out <出力.mcwo
 
 3 と 4 は `java -version` で 25 以上と確かめたものだけを使う。見つからなければ、使えなかった Java とその版を表示する。
 
+## Chunker のメモリ
+
+`convert:world` は Chunker を `-Xmx2G` で動かす。メモリ不足で失敗する大型ワールドでは、環境変数 `JAVA_TOOL_OPTIONS`（または `JDK_JAVA_OPTIONS`・`_JAVA_OPTIONS`）に `-Xmx4G` などを指定する。これらにヒープ上限の指定があれば、既定値は付けない。
+
 ## 確かめた範囲
 
 - 実測（Linux x64、2026-12-13、#731）: 空の `servers/` から `setup:converter` だけで Java 26.3 の配布マップ1本を変換した。変換レポートは `setup:servers` で用意した環境と、出力パスと変換器の版を除いて一致した
