@@ -13,6 +13,27 @@ const DEFAULT_LIMITS: ZipLimits = { files: ZIP_MAX_FILES, bytes: ZIP_MAX_BYTES }
 
 type ZipEntry = { name: string; directory: boolean; data: Buffer };
 
+/** Empty, `.` or `..` path segments, including absolute paths. The name must use `/` separators. */
+export const hasUnsafeSegment = (name: string): boolean => name.split("/").some(p => !p || p === "." || p === "..");
+
+/** Symlinks, devices and entries whose Unix file type contradicts being a directory or a file. */
+export function hasUnsafeType(entry: AdmZip.IZipEntry, directory: boolean): boolean {
+  const type = (entry.header.attr >>> 16) & 0o170000;
+  return type !== 0 && type !== (directory ? 0o040000 : 0o100000);
+}
+
+/** Encrypted, or compressed with anything but store and deflate. */
+export const isUnsupportedEntry = (entry: AdmZip.IZipEntry): boolean => (entry.header.flags & 1) !== 0 || ![0, 8].includes(entry.header.method);
+
+/** Inflate a file entry, bounded by its declared size, and check the size and CRC32. */
+export function readEntryData(entry: AdmZip.IZipEntry): Buffer {
+  const compressed = entry.getCompressedData();
+  // A forged small size cannot make inflation exceed it: the output stops one byte past and fails the size check.
+  const data = entry.header.method === 0 ? compressed : inflateRawSync(compressed, { maxOutputLength: Math.max(1, entry.header.size + 1) });
+  if (data.length !== entry.header.size || crc32(data) !== entry.header.crc) throw new Error("invalid ZIP entry size or checksum");
+  return data;
+}
+
 /**
  * Read every entry of a ZIP data pack into memory after checking the archive as a whole:
  * archive and declared expanded size, entry count, paths, file types, encryption, compression method,
@@ -27,24 +48,18 @@ function readZipEntries(source: string, limits: ZipLimits): ZipEntry[] {
   for (const entry of entries) {
     const name = entry.entryName;
     const parts = name.replace(/\/$/, "").split("/");
-    const mode = entry.header.attr >>> 16;
-    const type = mode & 0o170000;
-    if (!name || name.startsWith("/") || name.includes("\\") || parts.some(p => !p || p === "." || p === "..") || parts[0]!.includes(":") || (type !== 0 && type !== 0o100000 && type !== 0o040000) || (type === 0o040000 && !entry.isDirectory) || (type === 0o100000 && entry.isDirectory)) throw new Error(`unsafe ZIP entry: ${name}`);
+    if (name.includes("\\") || hasUnsafeSegment(parts.join("/")) || parts[0]!.includes(":") || hasUnsafeType(entry, entry.isDirectory)) throw new Error(`unsafe ZIP entry: ${name}`);
     const normalized = parts.join("/");
     if (seen.has(normalized)) throw new Error(`duplicate ZIP entry: ${name}`);
     seen.add(normalized);
     total += entry.header.size;
     if (total > limits.bytes) throw new Error("ZIP expanded size limit exceeded");
-    if ((entry.header.flags & 1) || ![0, 8].includes(entry.header.method)) throw new Error("unsupported ZIP entry");
+    if (isUnsupportedEntry(entry)) throw new Error("unsupported ZIP entry");
   }
   return entries.map(entry => {
     const name = entry.entryName.replace(/\/$/, "");
     if (entry.isDirectory) return { name, directory: true, data: Buffer.alloc(0) };
-    const compressed = entry.getCompressedData();
-    // A forged small size cannot make inflation exceed it: the output stops one byte past and fails the size check.
-    const data = entry.header.method === 0 ? compressed : inflateRawSync(compressed, { maxOutputLength: Math.max(1, entry.header.size + 1) });
-    if (data.length !== entry.header.size || crc32(data) !== entry.header.crc) throw new Error("invalid ZIP entry size or checksum");
-    return { name, directory: false, data };
+    return { name, directory: false, data: readEntryData(entry) };
   });
 }
 

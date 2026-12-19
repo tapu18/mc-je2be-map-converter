@@ -15,8 +15,16 @@ npm install
 npm run setup:converter -- --accept-mojang-eula          # Java 26.3 のワールド用
 npm run setup:converter -- --accept-mojang-eula 1.20.4   # 旧版のワールドは、その版も指定する
 npm run build:runtime-host
-npm run convert:world -- <Javaワールド> --out <出力.mcworld>
+npm run convert:world -- <配布ZIP>
 ```
+
+## 入力と出力
+
+- 入力は配布 ZIP か、`level.dat` のあるワールドのディレクトリ。ZIP は展開しなくてよい。`level.dat` を探し、その中だけを読む。なければ、ZIP の中の ZIP を2段まで探す
+- ZIP にワールドが複数あれば、候補を表示して止まる。変換するものを展開し、そのディレクトリを指定する
+- 出力先は `--out <出力.mcworld|ディレクトリ>` で指定する。省略すると、入力の隣に `<入力の名前>.mcworld` を作る（`map.zip` なら `map.mcworld`）。レポートは `<出力>.report.json` と `<出力>.report.md`。既にある出力は上書きしない
+- ZIP 内の名前は UTF-8 と CP932（日本語版 Windows の ZIP）を読める。リンク、外へ出るパス、暗号化、上限を超える大きさの ZIP は変換しない
+- 生成するパックは安定版の Script API だけを使うため、統合版で Beta APIs などの実験設定を有効にする必要はない
 
 変換には Mojang が配布する `server.jar` から生成したデータを使う。[Minecraft EULA](https://aka.ms/MinecraftEULA) を読み、
 同意する場合だけ `--accept-mojang-eula`（または環境変数 `JE2BE_ACCEPT_MOJANG_EULA=1`）を付ける。付けなければ、何も取得せずに終わる。
@@ -27,7 +35,7 @@ Windows の PowerShell 7・Windows PowerShell 5.1・コマンドプロンプト�
 
 ```sh
 node tools/setup-converter.ts --accept-mojang-eula
-node packages/converter/src/cli.ts convert <Javaワールド> --out <出力.mcworld>
+node packages/converter/src/cli.ts convert <配布ZIP>
 ```
 
 | 用意するもの | 場所 |

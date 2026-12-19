@@ -35,7 +35,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
     notChecked.push("保存済み forceload 領域の起動時の作成結果（失敗はワールドのコンテンツログに出る）");
   }
   processed.push(`スコアの目的 ${report.scores.objectives} 個・値 ${report.scores.participants} 件と storage ${report.storage.entries} 件を初期化パックに入れた`);
-  processed.push("出力ワールドでコマンドとコマンドブロックを有効にした。Beta APIs などの実験設定は変更していない");
+  processed.push("出力ワールドでコマンドとコマンドブロックを有効にした。生成したパックは安定版の Script API だけを使うため Beta APIs などの実験設定は不要で、変更していない");
   if (report.gameRules) {
     processed.push(`Java の保存済みゲームルールを読み、${report.gameRules.applied} 件を BE の level.dat に反映した`);
     for (const { name, value, reason } of report.gameRules.covered) processed.push(`ゲームルール ${name} = ${value}：BE に対応する設定はないが、同じ動作になる（${reason}）`);
