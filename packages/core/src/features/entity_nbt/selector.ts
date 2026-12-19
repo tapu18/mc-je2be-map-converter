@@ -3,12 +3,12 @@ import type { CommandIR } from "../../command/parser.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import type { ExecutionHost, RuntimeEntity } from "../../runtime/context.ts";
 import { matchesNbt } from "../../runtime/nbt-path.ts";
-import { legacyInventory } from "./equipment.ts";
+import { legacyFallDistance, legacyInventory } from "./equipment.ts";
 import { nameTagComponent } from "./source-stacks.ts";
 import { matchVirtualEntityPath } from "./virtual.ts";
 
 /** `PickupDelay` is a field of dropped items, `Age` of dropped items and mobs that grow up, and `XpLevel` of players; Java omits them elsewhere. */
-const scalarFields = ["OnGround", "NoGravity", "PickupDelay", "Age", "XpLevel", "fall_distance", "FallDistance", "SleepTimer"];
+const scalarFields = ["OnGround", "NoGravity", "PickupDelay", "Age", "XpLevel", "fall_distance", "FallDistance", legacyFallDistance, "SleepTimer"];
 const interactionFields = ["interaction", "attack", "width", "height", "response"];
 const inventoryFields = new Set(["Inventory", legacyInventory]);
 const itemFields = new Set(["Item", "SelectedItem", "equipment", ...inventoryFields]);

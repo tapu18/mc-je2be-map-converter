@@ -1,7 +1,7 @@
 import {cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {expect, it} from "vitest";
-import {CommandParser, serializeCommandIR, toCommandIR, type CommandTreeNode} from "@je2be/core";
+import {CommandParser, normalizeCommandIR, serializeCommandIR, toCommandIR, type CommandTreeNode} from "@je2be/core";
 import {BedrockServer, jsonLines, paths} from "@je2be/bridge";
 import {fixedJavaVersion, SCRIPT_API_VERSION} from "@je2be/converter";
 
@@ -15,6 +15,9 @@ const commands = {
   legacyAbsent: "execute unless data entity @a[tag=fall,limit=1] FallDistance",
   zero: "execute if entity @a[tag=fall,nbt={fall_distance:0d}]",
   legacyZero: "execute if entity @a[tag=fall,nbt={FallDistance:0f}]",
+  oldLegacy: "execute as @a[tag=fall] run data get entity @s FallDistance",
+  oldLegacyExists: "execute if data entity @a[tag=fall,limit=1] FallDistance",
+  oldLegacyZero: "execute if entity @a[tag=fall,nbt={FallDistance:0f}]",
   sleepTimer: "execute as @a[tag=sleep] run data get entity @s SleepTimer",
   awakeSelector: "execute if entity @a[tag=sleep,nbt={SleepTimer:0s}]",
   sleepingSelector: "execute if entity @a[tag=sleep,nbt=!{SleepTimer:0s}]",
@@ -24,10 +27,13 @@ const commands = {
   standFall: "data get entity @e[tag=fall_stand,limit=1] fall_distance",
   teleport: "execute as @a[tag=fall] at @s run tp @s ~ ~-2 ~",
 };
+// Commands named old* come from a Java 1.21.4 source, where FallDistance was the float field (#1084).
 const encoded = Object.entries(commands).map(([name, source]) => {
   const parsed = parser.parse(source);
   if (!parsed.ok) throw Error(parsed.error.message);
-  return [name, serializeCommandIR({grammarVersion: fixedJavaVersion, textFormat: "snbt", ir: toCommandIR(source, parsed.nodes)})];
+  const ir = normalizeCommandIR(toCommandIR(source, parsed.nodes), name.startsWith("old") ? "1.21.4" : fixedJavaVersion);
+  if (!ir.ok) throw Error(ir.reason);
+  return [name, serializeCommandIR({grammarVersion: fixedJavaVersion, textFormat: "snbt", ir: ir.ir})];
 });
 
 const observer = String.raw`
@@ -61,11 +67,11 @@ async function probe() {
     const stored = score(p);
     if (i < 4) out({phase:"initial fall", ...sample(p), score:stored});
     if (!high && run("overThreshold") === 1) {
-      high = {phase:"high", ...sample(p), score:stored, legacy:run("legacy"), exists:run("exists"), absent:run("legacyAbsent")};
+      high = {phase:"high", ...sample(p), score:stored, legacy:run("legacy"), exists:run("exists"), absent:run("legacyAbsent"), oldLegacy:run("oldLegacy"), oldExists:run("oldLegacyExists")};
       out(high);
     }
     if (high && p.isOnGround) {
-      out({phase:"ground", ...sample(p), score:stored, zero:run("zero"), legacyZero:run("legacyZero")});
+      out({phase:"ground", ...sample(p), score:stored, zero:run("zero"), legacyZero:run("legacyZero"), oldLegacyZero:run("oldLegacyZero")});
       break;
     }
   }
@@ -183,9 +189,13 @@ it("stores fall distance in the air and reads the bed timer on BDS", async () =>
     const rows = jsonLines<Record<string, unknown>>(bds.log, "MOTION_NBT");
     if (process.env.JE2BE_MOTION_NBT_PROBE === "1") console.log(rows);
     expect(rows.find(row => row.phase === "error")).toBeUndefined();
-    expect(rows.find(row => row.phase === "high")).toMatchObject({onGround:false,exists:1,absent:null,score:expect.any(Number)});
+    expect(rows.find(row => row.phase === "high")).toMatchObject({onGround:false,exists:1,legacy:null,absent:1,oldExists:1,score:expect.any(Number)});
+    // Java 26.3 has no FallDistance; a Java 1.21.4 source reads the float, which floors to the stored score.
+    const high = rows.find(row => row.phase === "high") as {score: number; oldLegacy: number};
+    expect(high.oldLegacy).toBeGreaterThanOrEqual(35);
+    expect(Math.abs(high.oldLegacy - high.score)).toBeLessThanOrEqual(1);
     expect(rows.find(row => row.phase === "stand")).toMatchObject({onGround:false,falling:true});
-    expect(rows.find(row => row.phase === "ground")).toMatchObject({score:0,zero:1,legacyZero:1});
+    expect(rows.find(row => row.phase === "ground")).toMatchObject({score:0,zero:1,legacyZero:null,oldLegacyZero:1});
     const teleport = rows.find(row => row.phase === "teleport");
     expect(teleport).toMatchObject({moved:1,before:10,immediate:10,after:10});
     expect(rows.find(row => row.phase === "water")).toMatchObject({water:true,score:0});

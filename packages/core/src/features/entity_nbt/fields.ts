@@ -1,11 +1,12 @@
 import { displayFields, isDisplayField } from "../entity/display-schema.ts";
+import { legacyFallDistance } from "./equipment.ts";
 import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", "SleepTimer"] as const;
+export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", legacyFallDistance, "SleepTimer"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -55,7 +56,9 @@ const unavailable = new Map([
 
 export function entityFieldRejection(key: string, write: boolean): string | undefined {
   if (key === "OnGround" && write) return "OnGround: the Bedrock API can only observe physical contact with the ground";
-  if (write && (key === "fall_distance" || key === "FallDistance")) return `${key}: physical fall distance is unavailable in the Bedrock Script API for writing`;
+  if (write && (key === "fall_distance" || key === "FallDistance" || key === legacyFallDistance)) {
+    return `${key === legacyFallDistance ? "FallDistance" : key}: physical fall distance is unavailable in the Bedrock Script API for writing`;
+  }
   if (write && key === "SleepTimer") return "SleepTimer: the Bedrock Script API can only observe sleep";
   const reason = unavailable.get(key);
   if (reason) return `${key}: ${reason}`;
