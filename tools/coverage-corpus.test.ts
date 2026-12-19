@@ -48,7 +48,7 @@ it("uses the selected Java version for legacy commands and uncached definitions 
     };
     const input = join(dir, "commands.jsonl"), definitions = join(dir, "defs.jsonl");
     writeFileSync(input, JSON.stringify({map: 1, dataVersion: legacy.dataVersion, source: "fn", cmd: "schedule clear test:example"}));
-    expect(output(input, undefined, undefined, {grammar: legacy, base})).toContain("| map-1 | 1 | 1 | 0 | 100.00% | 0 |");
+    expect(output(input, undefined, undefined, {grammar: legacy, base})).toContain("| map-1 | 1 | 1 | 0 | 100.00% | 0 | 0 | 0.00% |");
 
     // No command rows, so the definitions path must construct its own context.
     writeFileSync(input, "");
@@ -73,9 +73,9 @@ it.skipIf(!existsSync(commandsJson))("reports core, delegates, unsupported argum
     ].map(r => JSON.stringify({...r, dataVersion: fixedJavaDataVersion, source: "predicate"})).join("\n"));
     const out = output(input, definitions);
     expect(out).not.toMatch(/confidential|Private|Confidential/);
-    expect(out).toContain("| map-3 | 8 | 5 | 1 | 75.00% | 2 |");
-    expect(out).toContain("predicate の equipment の一部が未対応 | 段階1 / #1021 | 1 |");
-    expect(out).toContain("| map-4 | 1 | 1 |");
+    expect(out).toContain("| map-3 | 8 | 5 | 1 | 75.00% | 2 | 0 | 0.00% |");
+    expect(out).toContain("predicate の equipment の一部が未対応 | 段階2 / #1021 | 1 |");
+    expect(out).toContain("| map-4 | 1 | 1 | 0 |");
     const withoutDefinitions = output(input);
     expect(withoutDefinitions).toContain("定義は未集計");
   } finally { rmSync(dir, {recursive: true, force: true}); }
@@ -98,6 +98,11 @@ it.skipIf(!existsSync(commandsJson))("breaks unsupported reasons down by grammar
     writeFileSync(input, rows.map(([map, cmd]) => JSON.stringify({map, dataVersion: fixedJavaDataVersion, source: "fn", cmd})).join("\n"));
     const plain = output(input);
     expect(plain).not.toContain("--breakdown");
+    // Both stage 1 rows are in map 3; its macro and syntax errors, and the stage 2 rows elsewhere, do not count (#900).
+    expect(plain).toContain("| map-3 | 4 | 0 | 0 | 0.00% | 4 | 2 | 50.00% |");
+    expect(plain).toContain("段階1が受け持つ型の未対応：2 行（全 9 行の 22.22%）・1 作品（全 3 作品）");
+    expect(plain).toContain("| execute summon が未対応 | 段階1 / #963 | 1 | 1 |");
+    expect(plain).toContain("| クリックの変換が未対応 | 段階1 / #910 | 1 | 1 |");
     const out = output(input, undefined, {breakdown: 2});
     expect(out.startsWith(plain)).toBe(true);
     const breakdown = out.slice(plain.length);
@@ -109,10 +114,10 @@ it.skipIf(!existsSync(commandsJson))("breaks unsupported reasons down by grammar
     expect(breakdown).toMatch(/\| 粒子の委譲が未対応 \| 修飾子 \| `if score` \| 2 \| 2 \|/);
     expect(breakdown).toContain("| 粒子の委譲が未対応 | 修飾子 | 他 2 形 | 2 | - |");
     expect(breakdown).toContain("| 粒子の委譲が未対応 | 拒否箇所 | `particle <minecraft:particle> <minecraft:vec3> <minecraft:vec3> <brigadier:float> <brigadier:integer> force @a` | 1 | 1 |");
-    expect(breakdown).toContain("| execute の中核・ホストが未対応 | 修飾子 | `summon` | 1 | 1 |");
+    expect(breakdown).toContain("| execute summon が未対応 | 修飾子 | `summon` | 1 | 1 |");
     expect(breakdown).toContain("| エンティティ NBT の未対応の投影・操作 | 末尾命令 | `data merge entity` | 2 | 2 |");
     expect(breakdown).toContain("`data merge entity @s <minecraft:nbt_compound_tag>`");
-    expect(breakdown).toContain("| execute の中核・ホストが未対応 | 拒否箇所 | `executeStep: summon <minecraft:resource>` | 1 | 1 |");
+    expect(breakdown).toContain("| execute summon が未対応 | 拒否箇所 | `executeStep: summon <minecraft:resource>` | 1 | 1 |");
     expect(breakdown).toContain("| クリックの変換が未対応 | 拒否箇所 | `tellraw @s <minecraft:component>` | 1 | 1 |");
     expect(breakdown).toContain("| マクロの具体値がなく判定できない | 拒否箇所 | `（パース前に判定、形なし）` | 1 | 1 |");
     expect(breakdown).toContain("| 構文不受理 | 拒否箇所 | `（パース前に判定、形なし）` | 1 | 1 |");
