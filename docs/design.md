@@ -401,7 +401,7 @@ M0 の結論（#11、2026-11-15 確定）：
 
 変換レポートに「要対応」で残った関数・チェーンを、AI エージェントが1件ずつ書き直す流れ（#902）。手順は [skill](../.claude/skills/tier3-rewrite/SKILL.md) に書き、ここには決めたことだけを置く。
 
-データパックの関数とコマンドブロックのチェーンを変換・検証し、`convert --rewrites` で取り込める。
+データパックの関数とコマンドブロックのチェーンを変換・検証し、`convert --rewrites` で取り込める。両方にまたがる書き直しと、レシピなどの定義を関数・チェーンで代替する書き直しは、1件の複合の項目にする（#1068）。
 
 | 段階 | 決めたこと | まだないもの |
 | --- | --- | --- |
@@ -450,9 +450,31 @@ rewrites/
 - 関数の `files` は列挙した関数 ID ごとに1件。パック名は ZIP の場合も拡張子を含め、有効なパックのファイル名に合わせる。Java 版によっては `function/` が `functions/` になる。元と書き直しの SHA-256 はファイルのバイト列から求める。補助関数のように元がないファイルの `originalSha256` は `null` にする。同じファイルを持つオーバーレイや、後から優先される同名関数がある項目は不採用とする。追加する補助関数には有効なパック全体で未使用の名前を使う
 - チェーンの `target` は `{ "kind": "chain", "dimension": "minecraft:overworld", "head": [2, -57, 2] }`。項目直下の `commands` に先頭から順に各ブロックのコマンドを入れ、同じ階層に `originalSha256` と `sha256` を記録する。元のハッシュは `[[dimension, pos, kind, facing, conditional, auto, command], …]`、書き直しのハッシュは `commands` をそれぞれハッシュ化する。座標・ブロック数・種類・向き・条件付き・常時実行を維持する
 - `verification.sha256` は検証した対象と本文を結び付ける。関数は `["function", pack, functions, files.map(f => [f.path, f.originalSha256, f.sha256])]`、チェーンは `["chain", dimension, head, originalSha256, sha256]` をハッシュ化する
+- 関数とチェーンにまたがる書き直しや、定義の代替は、`target` を `{ "kind": "composite", "targets": [<対象>, …] }` とし、項目直下の `parts` に `targets` と同じ順・同じ数で本文を入れる（下の例）。全体を一度に検査して重ね、1つでも合わなければ全体を不採用にする。`targets` には関数・チェーン・定義の対象を並べ、関数かチェーンを1つ以上含める。入れ子と、項目内での対象の重複は受け付けない。`warnings` は全体で1件以上あればよく、警告のない読み手や補助関数も一緒に変更できる
+- 定義の対象は `{ "kind": "definition", "pack": "gate", "paths": ["data/t3/recipe/key.json"] }`。関数・チェーンで置き換えた `recipe`・`advancement`・`predicate`・`loot_table`（Java 1.21 より前の版では複数形）の JSON を、変換の作業用コピーから削除する。`files` は `paths` と同じ順に `{ "path": "packs/gate/data/t3/recipe/key.json", "originalSha256": "…", "sha256": null }` を書き、`packs/` にファイルは置かない。定義ごとに、そのファイルに出た要対応の警告を `warnings` に入れる。同じファイルを持つオーバーレイや、前後を問わず同じ定義を持つ別の有効なパックがあれば不採用とする（削除すると別の定義が有効になる）。`minecraft` 名前空間の定義も、削除でバニラの定義に戻るため受け付けない
+- 複合の `verification.sha256` は `["composite", [<対象ごとのハッシュ>, …]]` をハッシュ化する。対象ごとのハッシュは `targets` の順に並べ、関数・チェーンは単独の項目の `verification.sha256` と同じ式、定義は `["definition", pack, files.map(f => [f.path, f.originalSha256, null])]` をハッシュ化する
 - 上記の配列のハッシュは Node.js の `JSON.stringify` の結果を BOM・末尾改行なしの UTF-8 にした SHA-256。ハッシュは小文字の16進表記。配列要素の順序も検証時の記録に含む
 - `warnings` の `code` と `where` は元のレポートの該当する「要対応」から写す。候補ごとに、対象に要対応が残らず、ほかに要対応が増えないことを調べる。変換器は記録を検査し、サーバーでの照合は検証時に行う
 - `status` は `adopted`（採用を申請）か `unsupported`（未対応のまま）。`unsupported` は試したことと理由を `reason` に書き、`files` は空にする。各項目の採否・理由・Java との差・検証記録は JSON の `rewrites` と Markdown の Tier3 欄に出る。不採用の項目には `TIER3_REWRITE_REJECTED` が出る
+
+複合の項目の `target` と `parts`（ほかの項目は単独の場合と同じ）：
+
+```json
+{
+  "target": { "kind": "composite", "targets": [
+    { "kind": "chain", "dimension": "minecraft:overworld", "head": [2, -57, 2] },
+    { "kind": "function", "pack": "gate", "functions": ["t3:exchange"] },
+    { "kind": "definition", "pack": "gate", "paths": ["data/t3/recipe/key.json"] }
+  ] },
+  "parts": [
+    { "commands": ["function t3:exchange"], "originalSha256": "…", "sha256": "…" },
+    { "files": [{ "path": "packs/gate/data/t3/function/exchange.mcfunction", "originalSha256": null, "sha256": "…" }] },
+    { "files": [{ "path": "packs/gate/data/t3/recipe/key.json", "originalSha256": "…", "sha256": null }] }
+  ]
+}
+```
+
+削除した定義を参照する箇所がすべて警告になるとは限らない。参照（`recipe give`、進捗の `parent`・`advancement` コマンド・セレクタ、`predicate`、`loot`）を書き直す側で調べ、シナリオで確かめる。
 
 **採用の条件**：すべて満たしたものだけを採用し、1つでも欠ければ元の本文のまま未対応と報告する。
 
