@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
@@ -650,7 +650,8 @@ it("reports LOAD structure blocks whose template, settings or trigger cannot be 
 
 it("lists every warning code of the report for the documentation (#744)", () => {
   const listed = new Set(reportCodes().map(one => one.code));
-  const written = ["./convert-report.ts", "./initial-game-rules.ts"].flatMap(path => [...source(path).matchAll(/\bcode: "([A-Z_]+)"/g)].map(match => match[1]!));
+  const modules = readdirSync(new URL("./convert-report/", import.meta.url)).map(name => `./convert-report/${name}`);
+  const written = [...modules, "./initial-game-rules.ts"].flatMap(path => [...source(path).matchAll(/\bcode: "([A-Z_]+)"/g)].map(match => match[1]!));
   expect(written.length).toBeGreaterThan(100);
   expect([...new Set(written)].filter(code => !listed.has(code))).toEqual([]);
   expect(reportCodes().filter(one => !isJapanese(one.message))).toEqual([]);
