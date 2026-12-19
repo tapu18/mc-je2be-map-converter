@@ -98,11 +98,11 @@ it.skipIf(!existsSync(commandsJson))("breaks unsupported reasons down by grammar
     writeFileSync(input, rows.map(([map, cmd]) => JSON.stringify({map, dataVersion: fixedJavaDataVersion, source: "fn", cmd})).join("\n"));
     const plain = output(input);
     expect(plain).not.toContain("--breakdown");
-    // Both stage 1 rows are in map 3; its macro and syntax errors, and the stage 2 rows elsewhere, do not count (#900).
-    expect(plain).toContain("| map-3 | 4 | 0 | 0 | 0.00% | 4 | 2 | 50.00% |");
-    expect(plain).toContain("段階1が受け持つ型の未対応：2 行（全 9 行の 22.22%）・1 作品（全 3 作品）");
+    // The only stage 1 row is in map 3; its macro and syntax errors, and the stage 2 rows elsewhere, do not count (#900).
+    expect(plain).toContain("| map-3 | 4 | 0 | 0 | 0.00% | 4 | 1 | 25.00% |");
+    expect(plain).toContain("段階1が受け持つ型の未対応：1 行（全 9 行の 11.11%）・1 作品（全 3 作品）");
     expect(plain).toContain("| execute summon が未対応 | 段階1 / #963 | 1 | 1 |");
-    expect(plain).toContain("| クリックの変換が未対応 | 段階1 / #910 | 1 | 1 |");
+    expect(plain).toContain("| map-3 | クリックの変換が未対応 | 段階2 / #178 | 1 |");
     const out = output(input, undefined, {breakdown: 2});
     expect(out.startsWith(plain)).toBe(true);
     const breakdown = out.slice(plain.length);
