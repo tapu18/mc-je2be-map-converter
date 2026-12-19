@@ -286,8 +286,14 @@ export function collectDatapacks(world: string, rewrite?: {mappings: MappingLook
                     error: `recipe ${unconverted.join(", ")}: 定義を BE に変換できなかったレシピをマクロの値で指し得る`});
                 });
                 const rejection = recipeLine ? undefined : judge();
-                const click = textCommandPlan(template.ir)?.profile.styles.has("click");
-                if (click) diagnostics.push({...site, reason: "click event unsupported", error: "マクロ内のクリック選択肢は変換時に固定できない"});
+                const text = textCommandPlan(template.ir);
+                const click = text?.profile.styles.has("click");
+                if (click) {
+                  // Holes elsewhere in the line, such as in an execute condition, leave the choices fixed (#910).
+                  const filled = template.ir.macro?.arguments.some(argument => argument.start === text?.text.start);
+                  const problems = filled ? ["クリック付きの文にマクロの値が入るため、選択肢を変換時に固定できない"] : nativeContext ? prepareClickText(template.ir, nativeContext) : [];
+                  for (const error of problems) diagnostics.push({...site, reason: "click event unsupported", error});
+                }
                 if (rejection && !(click && rejection.kind === "native")) diagnostics.push({...site, reason: macroRejectionReasons[rejection.kind], error: rejection.error});
                 else if (!rejection) for (const error of macroLineWarnings(template.ir)) {
                   diagnostics.push({...site, reason: approximationReason(terminalCommand(template.ir)?.name, error), error});
