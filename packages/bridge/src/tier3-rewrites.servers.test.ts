@@ -18,18 +18,18 @@ function write(file: string, body: string) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, body);
 }
+function convertCli(source: string, out: string, bundle?: string) {
+  const cli = join(repoRoot, "packages/converter/src/cli.ts");
+  execFileSync(process.execPath, [cli, "convert", source, "--out", out, ...(bundle ? ["--rewrites", bundle] : [])], { stdio: "pipe", timeout: 180_000 });
+  return { out, report: JSON.parse(read(out + ".report.json")) as ConvertReport & { warnings: ReportWarning[] }, markdown: read(out + ".report.md") };
+}
 
 it("adopts a verified function and chain through the CLI and plays them in BDS", async () => {
   await setupJavaGrammar(javaGrammarSources().find(source => source.version === "26.3")!);
   const work = mkdtempSync(join(paths.servers, "tier3-rewrites-"));
   const source = join(work, "source");
   const rewrites = join(work, "rewrites");
-  const cli = join(repoRoot, "packages/converter/src/cli.ts");
-  const run = (name: string, bundle?: string) => {
-    const out = join(work, name);
-    execFileSync(process.execPath, [cli, "convert", source, "--out", out, ...(bundle ? ["--rewrites", bundle] : [])], { stdio: "pipe", timeout: 180_000 });
-    return { out, report: JSON.parse(read(out + ".report.json")) as ConvertReport & { warnings: ReportWarning[] }, markdown: read(out + ".report.md") };
-  };
+  const run = (name: string, bundle?: string) => convertCli(source, join(work, name), bundle);
   const originalFunction = "execute store success score fixture_function t run team add tierfn";
   const pack = { functions: { "demo:main": [originalFunction] } };
   const blocks: ScenarioCommandBlock[] = [
@@ -145,5 +145,111 @@ it("adopts a verified function and chain through the CLI and plays them in BDS",
     expect(await play(accepted.out)).toEqual(expected);
     expect(hash(readFileSync(originalRegion))).toBe(regionHash);
     expect(read(originalMain)).toBe(originalFunction + "\n");
+  } finally { rmSync(work, { recursive: true, force: true }); }
+});
+
+it("adopts one item that removes a recipe and changes a chain with its reader, and plays it in BDS (#1068)", async () => {
+  await setupJavaGrammar(javaGrammarSources().find(source => source.version === "26.3")!);
+  const work = mkdtempSync(join(paths.servers, "tier3-composite-"));
+  const source = join(work, "source"), rewrites = join(work, "rewrites");
+  const packName = "je2be-scenario", recipePath = "data/demo/recipe/key.json";
+  const functionFile = (name: string) => `data/demo/function/${name}.mcfunction`;
+  const recipe = JSON.stringify({ type: "minecraft:crafting_shapeless", ingredients: ["minecraft:stick"],
+    result: { id: "minecraft:diamond", components: { "minecraft:custom_data": { fixture: 1 } } } });
+  const original = { reader: ["execute if score opened t matches 1 run scoreboard players set read t 1"], trade: ["scoreboard players set traded t 0"] };
+  // The trade stands in for the craft: the material in the container is taken, and the progress it led to is recorded.
+  const replacement = {
+    reader: ["execute if score unlocked t matches 1 run function demo:mark"],
+    mark: ["scoreboard players set read t 1"],
+    trade: [
+      "execute store success score traded t if items block 12 -57 4 container.0 minecraft:stick",
+      "execute if score traded t matches 1 run item replace block 12 -57 4 container.0 with minecraft:diamond",
+    ],
+  };
+  const blocks: ScenarioCommandBlock[] = [
+    { pos: [2, -57, 2], kind: "impulse", facing: "south", alwaysActive: false, command: "team add tiercomposite" },
+    { pos: [2, -57, 3], kind: "chain", facing: "south", alwaysActive: true, conditional: true, command: "scoreboard players set opened t 1" },
+    { pos: [6, -57, 2], kind: "impulse", facing: "south", alwaysActive: false, command: "function demo:reader" },
+    { pos: [10, -57, 2], kind: "impulse", facing: "south", alwaysActive: false, command: "function demo:trade" },
+  ];
+  const commands = ["scoreboard players set opened t 0", "scoreboard players set unlocked t 1"];
+  const steps = [2, 6, 10].map(x => `setblock ${x} -57 1 minecraft:redstone_block`);
+  const picked = (scores: Record<string, Record<string, number>> | undefined) => ({ read: scores?.t?.read, traded: scores?.t?.traded });
+  const pack = (functions: Record<string, string[]>) => ({ functions: Object.fromEntries(Object.entries(functions).map(([name, lines]) => [`demo:${name}`, lines])) });
+  try {
+    const java = await startScenarioJava(pack(original));
+    try {
+      const packDirectory = join(java.worldDirectory, "datapacks", packName);
+      write(join(packDirectory, recipePath), recipe);
+      await loadScenarioDatapack(java, pack(original), []);
+      await java.exec("tick freeze");
+      await java.exec("scoreboard objectives add t dummy");
+      for (const name of ["read", "traded"]) await java.exec(`scoreboard players set ${name} t 0`);
+      await java.exec('setblock 12 -57 4 minecraft:barrel{Items:[{Slot:0b,id:"minecraft:stick",count:1}]}');
+      await javaAction(java, { commandBlocks: blocks }, []);
+      await java.dump({});
+      cpSync(java.worldDirectory, source, { recursive: true });
+      const play = async () => {
+        for (const command of steps) { await javaAction(java, { run: command }, []); await javaTicks(java, 4); }
+        return picked((await observeJava(java, { scores: ["t"] }, [])).scores);
+      };
+      // The original chain opens the way to the reader; crafting itself is not played here.
+      expect(await play()).toEqual({ read: 1, traded: 0 });
+      rmSync(join(packDirectory, recipePath));
+      await loadScenarioDatapack(java, pack(replacement), []);
+      for (const x of [2, 6, 10]) await javaAction(java, { run: `setblock ${x} -57 1 minecraft:air` }, []);
+      await javaTicks(java, 4);
+      await java.exec("scoreboard players set read t 0");
+      for (const [index, command] of commands.entries()) await java.exec(`data merge block ${blocks[index]!.pos.join(" ")} {Command:${JSON.stringify(command)}}`);
+      expect(await play()).toEqual({ read: 1, traded: 1 });
+    } finally { await java.stop(); }
+
+    const dimension = "minecraft:overworld", head = blocks[0]!.pos;
+    const ids = Object.keys(replacement).map(name => `demo:${name}`);
+    const functionFiles = Object.entries(replacement).map(([name, lines]) => {
+      const path = `packs/${packName}/${functionFile(name)}`, body = lines.join("\n") + "\n";
+      write(join(rewrites, path), body);
+      return { path, originalSha256: name in original ? hash(readFileSync(join(source, "datapacks", packName, functionFile(name)))) : null, sha256: hash(body) };
+    });
+    const removed = [{ path: `packs/${packName}/${recipePath}`, originalSha256: hash(recipe), sha256: null }];
+    const originalSha256 = jsonHash(blocks.slice(0, 2).map(b => [dimension, b.pos, b.kind, b.facing, b.conditional ?? false, b.alwaysActive, b.command]));
+    const rows = (files: { path: string; originalSha256: string | null; sha256: string | null }[]) => files.map(f => [f.path, f.originalSha256, f.sha256]);
+    const digests = [
+      jsonHash(["chain", dimension, head, originalSha256, jsonHash(commands)]),
+      jsonHash(["function", packName, ids, rows(functionFiles)]),
+      jsonHash(["definition", packName, rows(removed)]),
+    ];
+    const baseline = convertCli(source, join(work, "baseline"));
+    const warnings = baseline.report.warnings.filter(w => w.severity === "action").map(({ code, where }) => ({ code, where }));
+    expect(warnings).toContainEqual({ code: "DP_RECIPE_UNSUPPORTED", where: `${packName} ${recipePath}` });
+    expect(warnings.some(({ where }) => where.startsWith(`${dimension} (2, -57, 2)`))).toBe(true);
+    const entry = {
+      id: "composite", status: "adopted", differences: ["クラフトを樽での交換に置き換えた"], warnings,
+      target: { kind: "composite", targets: [
+        { kind: "chain", dimension, head }, { kind: "function", pack: packName, functions: ids }, { kind: "definition", pack: packName, paths: [recipePath] },
+      ] },
+      parts: [{ commands, originalSha256, sha256: jsonHash(commands) }, { files: functionFiles }, { files: removed }],
+      verification: { scenario: "tier3-composite", failedBefore: true, java: "passed", bedrock: "passed", runs: 3, converter: "fixture", sha256: jsonHash(["composite", digests]) },
+    };
+    write(join(rewrites, "rewrites.json"), JSON.stringify({ schemaVersion: 1, rewrites: [
+      { ...entry, id: "stale", parts: [...entry.parts.slice(0, 2), { files: [{ ...removed[0], originalSha256: "0".repeat(64) }] }] }, entry,
+    ] }));
+    const converted = convertCli(source, join(work, "converted"), rewrites);
+    expect(converted.report.rewrites).toMatchObject([
+      { id: "stale", status: "unsupported", reason: expect.stringContaining("元のハッシュ") }, { id: "composite", status: "adopted" },
+    ]);
+    expect(converted.report.warnings.filter(w => w.severity === "action").map(w => w.code)).toEqual(["TIER3_REWRITE_REJECTED"]);
+    expect(converted.markdown).toContain(`${recipePath}（無効化）`);
+    expect(read(join(source, "datapacks", packName, recipePath))).toBe(recipe);
+    const play = async (world: string) => {
+      const bds = await BedrockServer.start({ world, worldSettings: "preserve" });
+      try {
+        await bds.waitForLog(line => line.includes(INIT_LOG_MARK), 15_000, "world initialization");
+        for (const command of steps) { expect((await bds.exec(command)).ok).toBe(true); await waitBedrockTicks(bds, 10); }
+        return picked((await observeBedrock(bds, { scores: ["t"] })).scores);
+      } finally { await bds.stop(); }
+    };
+    expect(await play(baseline.out)).toEqual({ read: 0, traded: 0 });
+    expect(await play(converted.out)).toEqual({ read: 1, traded: 1 });
   } finally { rmSync(work, { recursive: true, force: true }); }
 });
