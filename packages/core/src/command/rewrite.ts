@@ -12,7 +12,7 @@ export function rewriteCommand(source: string, ctx: RewriteContext): RewriteResu
   return rewrite(source, ctx, false);
 }
 
-/** Rewrite just the terminal command. The runtime evaluates the Java execute/return frames itself. */
+/** Rewrite just the terminal command. The runtime evaluates the Java execute/return frames itself and runs each of the `nativeCommandLines`. */
 export function rewriteNativeCommand(source: string, ctx: RewriteContext): RewriteResult {
   return rewrite(source, ctx, true);
 }
@@ -44,5 +44,5 @@ function rewrite(source: string, ctx: RewriteContext, terminalOnly: boolean): Re
     }
     ir = {source, context: [], command: ir.command};
   }
-  return rewriteIR(ir, head, ctx, terminalOnly ? head.start : 0);
+  return rewriteIR(ir, head, ctx, terminalOnly ? head.start : 0, terminalOnly);
 }

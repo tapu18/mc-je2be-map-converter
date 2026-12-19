@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  chainHostProfile, profileHost, nbtTextRuntime, executeDimensionRejection, clickRelationError, executorAfter, executorKinds, followExecutor, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, lootCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, gameRuleSettingResult, isGameRuleQuery, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
+  chainHostProfile, profileHost, nbtTextRuntime, executeDimensionRejection, clickRelationError, executorAfter, executorKinds, followExecutor, predicateReferences, nativeBlockConditionSource, commandBlockBehind, commandBlockLinks, compileModifier, countsFilledBlocks, irGrammarVersion, lecternJavaVersion, lecternPlacement, entityConditionRejection, entityNbtNeedsWritablePhase, blockItemValueRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep, itemCommandRejection, lootCommandRejection, itemConditionRejection, setIrTextFormat, itemRuntime, entityNbtRejection, entitySelectorNbtRejection, entityStorePathRejection, normalizeCommandIR, gameRuleSettingResult, isGameRuleQuery, prepareBlockPredicates, prepareClickText, prepareItemBlocks, prepareBlockPlacement, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeCommandRejection, runtimeFamilies, serializeCommandIR, toCommandIR,
   type CommandBlockInfo, type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -341,8 +341,8 @@ export function compileRuntimeChain(
     if (native === undefined) {
       return skip(`ランタイム実行・BE への委譲ともに未対応: ${command.name}`, consumes, stack);
     }
-    // The runtime knows the result of a game rule setting once BE accepts it (#898).
-    if (consumes === "result" && gameRuleSettingResult(command) === undefined) return delegatedResult;
+    // The runtime knows the result of a game rule setting once BE accepts it (#898), and counts filtered fills (#1085).
+    if (consumes === "result" && gameRuleSettingResult(command) === undefined && !countsFilledBlocks(command)) return delegatedResult;
     // A reward can delegate without making the grant's own result unknown.
     if (rewardDepth) deferred = rewardDeferred = true;
     if (consumes) deferred = successDeferred = true;

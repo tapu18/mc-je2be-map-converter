@@ -95,6 +95,9 @@ vi.mock("./java-grammars.ts", () => ({
       }},
     }}}},
     say: { type: "literal", executable: true },
+    fill: {type: "literal", children: {from: {type: "argument", parser: "minecraft:block_pos", children: {to: {type: "argument", parser: "minecraft:block_pos", children: {
+      block: {type: "argument", parser: "minecraft:block_state", children: {replace: {type: "literal", children: {filter: {type: "argument", parser: "minecraft:block_predicate", executable: true}}}}},
+    }}}}}},
     recipe: {type: "literal", children: Object.fromEntries(["give", "take"].map(action => [action, {type: "literal", children: {targets: {type: "argument", parser: "minecraft:entity", properties: {type: "players", amount: "multiple"}, children: {
       "*": {type: "literal", executable: true}, recipe: {type: "argument", parser: "minecraft:resource_key", properties: {registry: "minecraft:recipe"}, executable: true},
     }}}}]))},
@@ -937,4 +940,20 @@ it("compiles loot tables and reports what they and loot lines cannot do (#894)",
     const warnings = collectWarnings({ scores: { skipped: [] }, entities: { skipped: [], fields: [] }, storage: { errors: [] }, datapacks: result.report } as unknown as ConvertReport);
     expect(new Set(warnings.map(w => w.code))).toEqual(new Set(["DP_OMITTED", "DP_LOOT_TABLE", "DP_LOOT_COMMAND", "DP_LOOT_OVERRIDE", "DP_BLOCK_NBT"]));
   } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("delegates a fill whose filter spreads over several Bedrock IDs without a warning (#1085)", () => {
+  const row = (java: string, states: Record<string, string>, bedrock: string) => ({java: {id: `minecraft:${java}`, states}, bedrock: {id: `minecraft:${bedrock}`, states: {}}});
+  const split = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [], blocks: [
+    row("stone", {}, "stone"), ...["water", "lava"].flatMap(id => [row(id, {level: "0"}, id), row(id, {level: "1"}, `flowing_${id}`)]),
+    ...["0", "1"].map(level => row("light", {level}, `light_block_${level}`)),
+  ]});
+  const filters = {water: ["water", "flowing_water"], lava: ["lava", "flowing_lava"], light: ["light_block_0", "light_block_1"]};
+  const line = (filter: string) => `fill 0 0 0 1 1 1 minecraft:stone replace minecraft:${filter}`;
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": Object.keys(filters).map(line).join("\n")}]]);
+  try {
+    const result = collectDatapacks(world, {mappings: split, blocksJson: ""});
+    expect(result.report.diagnostics).toEqual([]);
+    expect(result.nativeCommands).toEqual(Object.entries(filters).map(([java, ids]) => [line(java), ids.map(line).join("\n")]));
+  } finally { rmSync(world, {recursive: true, force: true}); }
 });

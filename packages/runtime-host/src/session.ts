@@ -1,11 +1,11 @@
-import { executeCommand, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
+import { countsFilledBlocks, executeCommand, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
 import { nativeCommand } from "./host-api.ts";
-import { executeNative, scoreBlindTerminal, type NativeCommandResolver } from "./native.ts";
+import { executeNative, scoreBlindTerminal, type NativeCommand, type NativeCommandResolver } from "./native.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
 
 // ランタイムのセッション：スコアの同期、制限付き実行、チェーンの待ち行列（#634 で host.ts から分割）。
@@ -91,6 +91,13 @@ function scoreBlindRun(run: string): boolean {
  */
 const blockConditionSource = (source: string): boolean => /^execute (?:if|unless) blocks? /.test(source);
 
+/** The corners of a fill whose result the line reads, to count the changed blocks (#1085). */
+function fillCorners(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, host?: ExecutionHost): Pick<NativeCommand, "count"> {
+  if (!readsResult(source) || !countsFilledBlocks(command)) return {};
+  const [from, to] = ["from", "to"].map(name => resolvePosition(command.nodes.find(node => node.name === name)!, source, context, host));
+  return {count: [from!, to!]};
+}
+
 /** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`. */
 export interface ExecutionLimits { budget?: ExecutionBudget; timeExpired?: () => boolean }
 
@@ -125,6 +132,7 @@ export class RuntimeSession {
     this.state = state;
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
+      const run = (native: NativeCommand) => this.native(context, {...native, ...fillCorners(terminal, context, source, state.host)});
       // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
       // would leave an unknown result the converter has not accounted for, so only a runtime rewrite runs, in order
       // with the chain's own deferred commands (#747).
@@ -133,16 +141,16 @@ export class RuntimeSession {
         const command = this.chainCommands.get(source);
         if (command !== undefined) return this.restricted
           ? this.deferChainCommand(source, command, context)
-          : this.native(context, {command, completion: "synchronous"});
+          : run({command, completion: "synchronous"});
       }
       const native = chainRestricted ? undefined : resolveNative?.(source);
-      if (native) return this.restricted ? {status: "unknown"} : this.native(context, native);
+      if (native) return this.restricted ? {status: "unknown"} : run(native);
       // Data pack lines reached from a chain fail or delegate like those of data pack execution (#353, #452, #747).
       if (options.rewriteNative) {
         const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks, options.recipes);
         if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
           if (chainRestricted) return this.deferChainCommand(source, rewritten.command, context);
-          return this.restricted ? {status: "unknown"} : this.native(context, {command: rewritten.command, completion: "synchronous"});
+          return this.restricted ? {status: "unknown"} : run({command: rewritten.command, completion: "synchronous"});
         }
         const reason = rewritten.status === "invalid" ? rewritten.message : rewritten.issues.map(issue => issue.message).join("; ");
         return this.undelegated(source, origin, reason);
@@ -188,7 +196,7 @@ export class RuntimeSession {
   checkTickTime(phase: string): void {
     if (this.timeExpired?.()) throw Error(`time budget exceeded at ${phase}`);
   }
-  private native(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
+  private native(context: ExecutionContext, native: NativeCommand): CommandResult {
     if (!scoreBlindNative(native.command)) this.observed = false;
     return executeNative(context, native);
   }

@@ -8,7 +8,7 @@ import { setIrTextFormat } from "./ir-codec.ts";
 //
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
-import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, rewriteClone } from "../features/block/rewrite.ts";
+import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, rewriteClone } from "../features/block/rewrite.ts";
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
@@ -52,7 +52,10 @@ export interface RewriteIssue {
 }
 
 export type RewriteResult =
-  /** BE のコマンド。unchanged は元の文字列のまま（先頭の / を除く） */
+  /**
+   * BE のコマンド。unchanged は元の文字列のまま（先頭の / を除く）。
+   * ランタイムが委譲する末尾の命令に限り、順に実行する複数の BE コマンドを改行で区切って持つことがある（#1085、`nativeCommandLines`）
+   */
   | { status: "rewritten" | "unchanged"; command: string; issues: RewriteIssue[] }
   | { status: "unsupported"; issues: RewriteIssue[] }
   /** Java の文法で読めない（Java でも動かない） */
@@ -561,7 +564,11 @@ function checkExecuteStep(kind: string, nodes: ParsedNode[], ed: Editor): void {
   }
 }
 
-export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext, start: number): RewriteResult {
+/** The BE commands of a delegated terminal, in execution order. */
+export const nativeCommandLines = (command: string): string[] => command.split("\n");
+
+/** `delegated`: the runtime runs the result, so it may hold several commands (`nativeCommandLines`). */
+export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext, start: number, delegated = false): RewriteResult {
   const ed = new Editor(ir.source);
   setIrTextFormat(ir, ctx.parser.options.textFormat);
   prepareItemBlocks(ir, ctx.mappings);
@@ -597,9 +604,13 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
   }
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
   for (const step of ir.context) for (const node of step.nodes) rewriteNode(node, ctx, ed);
+  const filters = delegated && ir.command?.name === "fill" ? fillFilters(ir.command.nodes, ctx) : undefined;
+  // rewriteFill accepts nothing after the filter, so each command ends with its own.
+  if (filters) ed.replace(arg(ir.command!.nodes, "filter")!.start, ed.source.length, "");
   for (const node of ir.command?.nodes ?? []) rewriteNode(node, ctx, ed);
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
   let command = ed.result().slice(start);
   if (command.startsWith("/")) command = command.slice(1);
+  if (filters) command = filters.map(filter => command + filter).join("\n");
   return { status: ed.changed ? "rewritten" : "unchanged", command, issues: ed.issues };
 }
