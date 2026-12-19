@@ -60,19 +60,23 @@ function probes(path: Path): { text: string; changed: string[] }[] {
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 /** Reader-facing text of the coverage reasons that are too terse on their own. */
 const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
-  native: "ランタイムにも BE コマンドにも実装がない",
+  ...Object.fromEntries((["native", "nativeRandom", "nativeMove", "nativeBossbar", "nativeAttribute", "nativeDamage"] as const)
+    .map(reason => [reason, "ランタイムにも BE コマンドにも実装がない"])),
   entityNbt: "エンティティの NBT のこの読み書きに未対応",
   blockNbt: "このブロック NBT に未対応",
   containerNbt: "このブロック NBT に未対応",
   blockRead: "ブロックのタグ・高さマップを条件に使えない",
   blockArguments: "ブロックの NBT 全体はマクロの引数にできない",
   execute: "この修飾句・条件をランタイムが実行できない",
+  executeSummon: "この修飾句・条件をランタイムが実行できない",
+  executeBossbar: "この修飾句・条件をランタイムが実行できない",
   score: "スコアボードのこの形に未対応",
   scoreDisplay: "スコアボードの表示設定のこの形に未対応",
   scoreObjective: "この評価基準・数値書式に未対応",
   scoreWildcard: "`*`（全保持者）に未対応",
   item: "このアイテム・条件・修飾子に未対応",
   summonType: "この種類を召喚できない",
+  summonMannequin: "この種類を召喚できない",
 };
 /** Development wording that does not help a reader. */
 const trim = (message: string) => message.replace(/（仮想 NBT 層 #\d+ の後）$/, "").replace(/(サウンドカテゴリ) .*?を指定/, "$1を指定").replace(/^(BE に対応のないパーティクル) .*/, "$1");
@@ -83,7 +87,7 @@ function judge(command: string, context: RewriteContext, profile: HostProfile): 
   if (!verdict.handled && verdict.reason === "blockNbt" && / compute /.test(command)) return { command, ok: false, reason: "compute（数値プロバイダー）に未対応" };
   if (verdict.handled) return { command, ok: true, route: verdict.route };
   if (verdict.reason === "syntax") return;
-  const specific = ["native", "blockNbt", "containerNbt", "particle", "sound", "click", "templateArguments"].includes(verdict.reason) ? rewriteCommand(command, context) : undefined;
+  const specific = verdict.reason.startsWith("native") || ["blockNbt", "containerNbt", "particle", "sound", "click", "templateArguments"].includes(verdict.reason) ? rewriteCommand(command, context) : undefined;
   if (shape?.rejection === "dimension") return { command, ok: false, reason: "BE にないディメンションは指定できない" };
   const message = specific?.status === "unsupported" ? specific.issues.find(issue => issue.severity === "unsupported" && JAPANESE.test(issue.message) && !/書き換えは未対応|未実装|^execute store は/.test(issue.message))?.message : undefined;
   return { command, ok: false, reason: message ? trim(message) : coverageReason(verdict.reason) };

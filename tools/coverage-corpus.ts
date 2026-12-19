@@ -1,4 +1,4 @@
-import { coverageProfile, runtimeCommandBreakdown, runtimeDefinitionCoverage, runtimeReasons, type RuntimeFailureShape, type RuntimeReason } from "./runtime-coverage.ts";
+import { coverageProfile, runtimeCommandBreakdown, runtimeDefinitionCoverage, runtimeReasons, isStage1, ownersCheckedOn, type RuntimeFailureShape, type RuntimeReason } from "./runtime-coverage.ts";
 import { corpusContext, type CorpusVersion } from "./corpus-grammar.ts";
 // dump_commands.py のJSONLを読む。出力は集計値と文法上の型だけ。
 import { readFileSync } from "node:fs";
@@ -36,6 +36,7 @@ const ownership = (reason: RuntimeReason) => {
   if (typeof owner === "string") return owner;
   return owner ? `段階${stage} / #${owner}` : "受け持ちなし（Issue 化対象）";
 };
+const stage1Count = (reasons: ReadonlyMap<RuntimeReason, number>) => [...reasons].reduce((n, [reason, count]) => n + (isStage1(reason) ? count : 0), 0);
 export type CorpusOptions = {
   /** Print the top N shapes per unsupported reason and axis (#611). */
   breakdown?: number;
@@ -90,17 +91,22 @@ export function reportCorpus(input: string, definitionsInput: string | undefined
   for (const [pattern, count] of [...patterns].sort(([, a], [, b]) => b.cb + b.fn - a.cb - a.fn).slice(0, 25)) console.log(`| \`${pattern.replaceAll("|", "\\|")}\` | ${count.cb} | ${count.fn} | ${count.cb + count.fn} |`);
 
   const maps = [...byMap].sort(([a], [b]) => a - b);
-  console.log("\nランタイムの受け手（全行を分母。実行成功・意味の一致を保証しない。関数の参照先や動的な値は未検証）。受け持ちは 2026-12-08 の open Issue 対応表。\n");
-  console.log("| 作品 | 行数 | 中核 | ホスト委譲 | 扱える割合 | 扱えない行 |\n| --- | ---: | ---: | ---: | ---: | ---: |");
-  for (const [n, t] of maps) console.log(`| map-${n} | ${t.total} | ${t.core} | ${t.host} | ${percent(t.core + t.host, t.total)} | ${t.total - t.core - t.host} |`);
+  console.log(`\nランタイムの受け手（全行を分母。実行成功・意味の一致を保証しない。関数の参照先や動的な値は未検証）。受け持ちは ${ownersCheckedOn} の open Issue 対応表。\n`);
+  console.log("| 作品 | 行数 | 中核 | ホスト委譲 | 扱える割合 | 扱えない行 | うち段階1の受け持ち | 段階1の割合 |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+  for (const [n, t] of maps) console.log(`| map-${n} | ${t.total} | ${t.core} | ${t.host} | ${percent(t.core + t.host, t.total)} | ${t.total - t.core - t.host} | ${stage1Count(t.reasons)} | ${percent(stage1Count(t.reasons), t.total)} |`);
+  // The closing measure of stage 1 (#900): unsupported rows that an open stage 1 issue owns.
+  const stage1 = [...all.reasons].filter(([reason]) => isStage1(reason)).sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  const affected = maps.filter(([, t]) => stage1Count(t.reasons)).length;
+  console.log(`\n段階1が受け持つ型の未対応：${stage1Count(all.reasons)} 行（全 ${all.total} 行の ${percent(stage1Count(all.reasons), all.total)}）・${affected} 作品（全 ${maps.length} 作品）\n\n| 理由 | 受け持ち | 行数 | 作品数 |\n| --- | --- | ---: | ---: |`);
+  for (const [reason, count] of stage1) console.log(`| ${runtimeReasons[reason][0]} | ${ownership(reason)} | ${count} | ${reasonMaps.get(reason)?.size ?? 0} |`);
   console.log("\n扱えない行の主理由（各行1件、判定順の先頭。受け持ちなしは Issue 化対象）\n\n| 作品 | 理由 | 受け持ち | 行数 |\n| --- | --- | --- | ---: |");
   for (const [n, t] of maps) for (const [reason, count] of [...t.reasons].sort(([a], [b]) => a.localeCompare(b))) {
     console.log(`| map-${n} | ${runtimeReasons[reason][0]} | ${ownership(reason)} | ${count} |`);
   }
   if (!definitionsInput) console.log("\n定義は未集計。第2引数に dump_commands.py --definitions の JSONL を指定する（0件とは扱わない）。");
   else {
-    const definitions = new Map<number, {total: number; unsupported: number; reasons: Map<RuntimeReason, number>}>();
-    for (const [n] of maps) definitions.set(n, {total: 0, unsupported: 0, reasons: new Map()});
+    const definitions = new Map<number, {total: number; unsupported: number; stage1: number; reasons: Map<RuntimeReason, number>}>();
+    for (const [n] of maps) definitions.set(n, {total: 0, unsupported: 0, stage1: 0, reasons: new Map()});
     for (const line of readFileSync(definitionsInput, "utf8").split("\n").filter(s => s.trim())) {
       const row = parseRow(line) as {map: number; source: "predicate" | "advancement"; definition: unknown} & CorpusVersion;
       if (!Number.isSafeInteger(row.map) || !["predicate", "advancement"].includes(row.source)) throw Error("invalid definition row");
@@ -115,13 +121,14 @@ export function reportCorpus(input: string, definitionsInput: string | undefined
         contexts.set(selected.grammar.version, context);
       }
       const reasons: RuntimeReason[] = context ? runtimeDefinitionCoverage(row.source, row.definition, context) : ["grammar"];
-      const tally = definitions.get(row.map) ?? {total: 0, unsupported: 0, reasons: new Map<RuntimeReason, number>()};
+      const tally = definitions.get(row.map) ?? {total: 0, unsupported: 0, stage1: 0, reasons: new Map<RuntimeReason, number>()};
       definitions.set(row.map, tally); tally.total++;
       if (reasons.length) tally.unsupported++;
+      if (reasons.some(isStage1)) tally.stage1++;
       for (const reason of new Set(reasons)) tally.reasons.set(reason, (tally.reasons.get(reason) ?? 0) + 1);
     }
-    console.log("\n定義（predicate・進捗、行数とは別の分母。全ファイルを各1件、パック有効化・上書き・参照解決は未検証）\n\n| 作品 | 定義数 | 評価できない定義 |\n| --- | ---: | ---: |");
-    for (const [n, t] of [...definitions].sort(([a], [b]) => a - b)) console.log(`| map-${n} | ${t.total} | ${t.unsupported} |`);
+    console.log("\n定義（predicate・進捗、行数とは別の分母。全ファイルを各1件、パック有効化・上書き・参照解決は未検証）\n\n| 作品 | 定義数 | 評価できない定義 | うち段階1の受け持ち |\n| --- | ---: | ---: | ---: |");
+    for (const [n, t] of [...definitions].sort(([a], [b]) => a - b)) console.log(`| map-${n} | ${t.total} | ${t.unsupported} | ${t.stage1} |`);
     console.log("\n| 作品 | 定義の理由 | 受け持ち | 件数 |\n| --- | --- | --- | ---: |");
     for (const [n, t] of [...definitions].sort(([a], [b]) => a - b)) for (const [reason, count] of [...t.reasons].sort(([a], [b]) => a.localeCompare(b))) console.log(`| map-${n} | ${runtimeReasons[reason][0]} | ${ownership(reason)} | ${count} |`);
   }

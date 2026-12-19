@@ -35,11 +35,10 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     expect(reason("execute unless block ~ ~ ~ #air run say x", ctx)).toBe("blockRead");
     expect(reason("execute positioned over motion_blocking run say x", ctx)).toBe("blockRead");
     expect(reason("execute if data block ~ ~ ~ front_text run say x", ctx)).toBe("blockNbt");
-    // Container items are stage 1 work of their own (#889).
+    // Container items are stage 1 work of their own (#889, #1059).
     expect(reason("execute if data block ~ ~ ~ Items[0] run say x", ctx)).toBe("host");
     expect(reason("execute if data block ~ ~ ~ Items[0].components.\"minecraft:lore\" run say x", ctx)).toBe("containerNbt");
     expect(reason("data merge block ~ ~ ~ {Items:[]}", ctx)).toBe("core");
-    expect(runtimeReasons.containerNbt[2]).toBe(889);
   });
 
   it("evaluates entity lifetimes and carried items in selectors (#892, #893, #970)", () => {
@@ -68,6 +67,29 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     for (const source of ["scoreboard objectives add a dummy", "scoreboard objectives add d deathCount", "scoreboard objectives add t trigger \"x\""]) {
       expect(reason(source, ctx), source).toBe("core");
     }
+  });
+
+  it("gives stage 1 commands and steps reasons of their own (#900)", () => {
+    const ctx = context();
+    for (const [source, expected] of [
+      ["execute store result score @s a run random value 1..3", "nativeRandom"], ["bossbar set a:b value 1", "nativeBossbar"],
+      ["attribute @s max_health get", "nativeAttribute"], ["damage @s 1", "nativeDamage"], ["rotate @s 0 0", "nativeMove"],
+      ["execute summon pig run say x", "executeSummon"], ["execute store result bossbar a:b value run say x", "executeBossbar"],
+      ["execute in a:b run say x", "dimension"], ["summon mannequin ~ ~ ~", "summonMannequin"], ["team add a", "native"],
+    ] as const) {
+      expect(reason(source, ctx), source).toBe(expected);
+      expect(runtimeReasons[expected][1], expected).toBe(expected === "native" || expected === "dimension" ? 2 : 1);
+    }
+  });
+
+  it("counts fills and clones beyond Bedrock's volume limit as unsupported when the corners show it (#1016)", () => {
+    const ctx = {...context(), mappings: new MappingLookup({schemaVersion: 1, source: {repository: "fixture", revision: "fixture", javaVersion: "test", bedrockVersion: "test", sha256: {}},
+      blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}], items: []})};
+    // 32 × 32 × 32 is exactly the limit.
+    expect(reason("fill 0 0 0 31 31 31 stone", ctx)).toBe("host");
+    for (const source of ["fill 0 0 0 31 31 32 stone", "fill 31 31 32 0 0 0 stone", "fill ~-20 ~ ~-20 ~20 ~20 ~20 stone", "clone 0 0 0 31 31 32 100 0 0"]) expect(reason(source, ctx), source).toBe("blockVolume");
+    // The size is known only at run time.
+    expect(reason("fill 0 0 0 ~ ~ ~ stone", ctx)).toBe("host");
   });
 
   it("names an owner for macros instead of an unsupported-work issue", () => {
