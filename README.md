@@ -8,7 +8,15 @@ Minecraft Java 版の配布ワールドを統合版（Bedrock Edition、BE）向
 
 ## 使い方
 
-変換に必要な資材の準備と変換の手順は [docs/setup.md](docs/setup.md) を参照してください。
+配布マップの ZIP を展開せずに渡せます。
+
+```sh
+npm run convert:world -- <配布マップ.zip>
+```
+
+ZIP の隣に、同じ名前の `.mcworld` と変換レポート（`.mcworld.report.md`・`.mcworld.report.json`）ができます。`.mcworld` を統合版で開くとワールドが取り込まれます。Beta APIs などの実験設定を有効にする必要はありません。展開済みのワールドのディレクトリも渡せます。
+
+最初に一度だけ必要な資材の準備と、出力先の指定などの詳細は [docs/setup.md](docs/setup.md) を参照してください。
 
 ## ライセンス
 
