@@ -23,9 +23,11 @@ describe.skipIf(!existsSync(paths.commandsReport))("click relations", () => {
     setIrTextFormat(ir, "snbt");
     return ir;
   };
+  const encode = (ir: CommandIR) => serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir});
+  /** Lines stay serialized, as the converter holds them, so the searches that skip lines are tested too (#936). */
   const load = (functions: Record<string, string[]>, tags: Record<string, string[]> = {}) => {
     const state = new RuntimeState();
-    for (const [id, lines] of Object.entries(functions)) state.functions.set(id, lines.map(parse));
+    for (const [id, lines] of Object.entries(functions)) state.functions.setEncoded(id, lines.map(line => encode(parse(line))));
     for (const [id, ids] of Object.entries(tags)) state.functionTags.set(id, ids);
     return state;
   };
@@ -91,6 +93,8 @@ describe.skipIf(!existsSync(paths.commandsReport))("click relations", () => {
     const show = state.functions.get("t:show")![0]!;
     const text = show.command!.nodes.find(node => node.value?.kind === "text")!.value as {clicks?: unknown};
     text.clicks = {chat: "x", choices: [{label: "x", permission: "operator", command: serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: parse("function t:hit")})}]};
+    expect(functionExecutors(state, []).get("t:hit")).toBe(player);
+    state.functions.setEncoded("t:show", [encode(show)]);
     expect(functionExecutors(state, []).get("t:hit")).toBe(player);
   });
 

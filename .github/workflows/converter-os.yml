@@ -1,0 +1,97 @@
+# 利用者向けの変換の経路（docs/setup.md）を、空の servers/ から Windows と macOS で通す（#929）。
+name: Converter OS
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/converter-os.yml"
+      - "tools/converter-smoke.ts"
+      - "tools/setup-converter.ts"
+      - "tools/setup-assets.ts"
+      - "tools/servers.json"
+      - "tools/build-runtime-host.ts"
+      - "packages/converter/src/cli.ts"
+      - "packages/converter/src/convert-output.ts"
+      - "packages/converter/src/geyser.ts"
+      - "packages/converter/src/geyser-source.ts"
+      - "packages/converter/src/java-grammars.ts"
+      - "packages/converter/src/java-runtime.ts"
+      - "packages/converter/src/java-world.ts"
+      - "packages/converter/src/world-copy.ts"
+      - "packages/converter/src/zip.ts"
+
+concurrency:
+  group: converter-os-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    name: convert / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    env:
+      # 空白を含むパスでも動くことを確かめる
+      WORK: converter smoke
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Java 25 がないときの案内
+        run: node tools/converter-smoke.ts missing-java
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      # EULAへの同意はリポジトリの所有者が承認済み（CLAUDE.md 参照）。
+      # ここから convert:world までは既定のシェル（Windows は PowerShell 7、macOS は bash）で docs/setup.md のとおりに実行する。
+      - run: npm run setup:converter -- --accept-mojang-eula
+      - name: BDS・Carpet などを取得していないことを検査
+        run: node tools/converter-smoke.ts servers
+      - run: npm run build:runtime-host
+      - name: 合成ワールドを作る
+        run: node tools/converter-smoke.ts world "${{ env.WORK }}/java world"
+      - run: npm run convert:world -- "${{ env.WORK }}/java world" --out "${{ env.WORK }}/output.mcworld"
+      - name: 変換結果を検査
+        run: node tools/converter-smoke.ts output "${{ env.WORK }}/output.mcworld"
+      - name: 変換の後も BDS・Carpet がないことを検査
+        run: node tools/converter-smoke.ts servers
+      - name: 引数が届くか（PowerShell 7）
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSVersionTable.PSVersion.ToString()
+          npm run setup:converter -- --accept-mojang-eula --java argument-probe > probe-pwsh.txt 2>&1
+          node tools/converter-smoke.ts arguments probe-pwsh.txt
+      - name: 引数が届くか（Windows PowerShell 5.1）
+        if: always() && runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSVersionTable.PSVersion.ToString()
+          npm run setup:converter -- --accept-mojang-eula --java argument-probe > probe-powershell.txt 2>&1
+          node tools/converter-smoke.ts arguments probe-powershell.txt
+      - name: 引数が届くか（コマンドプロンプト）
+        if: always() && runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call npm run setup:converter -- --accept-mojang-eula --java argument-probe > probe-cmd.txt 2>&1
+          node tools/converter-smoke.ts arguments probe-cmd.txt
+      - name: レポートを保存
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: converter-os-${{ runner.os }}
+          path: ${{ env.WORK }}/output.mcworld.report.*
+          if-no-files-found: warn
