@@ -113,4 +113,29 @@ describe("mapping lookup", () => {
     items.items.push(items.items[0]!);
     expect(() => new MappingLookup(items)).toThrow(/duplicate Java item/);
   });
+
+  it("splits a predicate over several Bedrock IDs into disjoint predicates (#1085)", () => {
+    const row = (java: string, states: Record<string, string>, bedrock: string, be: Record<string, string | number | boolean>) =>
+      ({ java: { id: `minecraft:${java}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: be } });
+    const torch = (lit: string, direction: string) => row("redstone_wall_torch", { facing: direction, lit }, lit === "true" ? "redstone_torch" : "unlit_redstone_torch", { torch_facing_direction: direction });
+    const lookup = new MappingLookup({ ...tables(), blocks: [
+      ...["0", "1"].flatMap(level => ["false", "true"].map(waterlogged => row("light", { level, waterlogged }, `light_block_${level}`, {}))),
+      ...["true", "false"].flatMap(lit => ["east", "west"].map(direction => torch(lit, direction))),
+      ...["true", "false"].map(lit => row("redstone_torch", { lit }, lit === "true" ? "redstone_torch" : "unlit_redstone_torch", { torch_facing_direction: "top" })),
+      row("mixed", { a: "0", b: "0" }, "one", {}), row("mixed", { a: "0", b: "1" }, "two", {}), row("mixed", { a: "1", b: "0" }, "one", {}),
+      row("stone", {}, "stone", {}),
+    ] });
+    const ids = (id: string, states = {}) => {
+      const result = lookup.blockPredicateTargets(`minecraft:${id}`, states);
+      return result.status === "mapped" ? result.targets.map(target => [target.id.slice(10), target.states]) : result;
+    };
+    expect(ids("light")).toEqual([["light_block_0", {}], ["light_block_1", {}]]);
+    expect(ids("light", { level: "1" })).toEqual([["light_block_1", {}]]);
+    expect(ids("stone")).toEqual([["stone", {}]]);
+    // A wall torch must not select the standing torch of the same Bedrock ID.
+    expect(ids("redstone_wall_torch")).toEqual(["redstone_torch", "unlit_redstone_torch"].flatMap(id => ["east", "west"].map(direction => [id, { torch_facing_direction: direction }])));
+    expect(ids("redstone_torch")).toEqual([["redstone_torch", { torch_facing_direction: "top" }], ["unlit_redstone_torch", { torch_facing_direction: "top" }]]);
+    expect(ids("mixed", { a: "0" })).toEqual({ status: "inexact", reason: "collapsed-states" });
+    expect(ids("missing")).toEqual({ status: "unknown-block" });
+  });
 });
