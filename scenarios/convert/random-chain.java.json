@@ -1,0 +1,13 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "value": {
+        "#end": 1,
+        "#after_roll": 1,
+        "#after_value": 1,
+        "#in_range": 1
+      }
+    }
+  }
+}

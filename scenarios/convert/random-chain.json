@@ -1,0 +1,128 @@
+{
+  "description": "コマンドブロックの random：チェーンで引いた値の格納、成功・失敗の後の条件付きブロック、チャットに出す roll（#947）。値は揺れるので範囲だけを比べる",
+  "setup": [
+    "scoreboard objectives add tmp dummy",
+    "scoreboard objectives add value dummy"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "execute store result score #draw tmp run random value 3..4",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if score #draw tmp matches 3..4 run scoreboard players set #in_range value 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "random roll 1..6"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #after_roll value 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "random value 5..5"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #after_failure value 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #end value 1"
+        },
+        {
+          "pos": [
+            4,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "random value 1..6",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            4,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #after_value value 1",
+          "conditional": true
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 4 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "value"
+    ]
+  },
+  "requiredObservations": [
+    "scores.value"
+  ],
+  "chainRoute": "runtime"
+}

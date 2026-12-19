@@ -92,6 +92,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : {success: false, error: result.error.message};
     },
     random: Math.random,
+    broadcast: message => { world.sendMessage(message); },
     worldSpawn: () => {
       const {x, y, z} = world.getDefaultSpawnLocation();
       return [x, y, z];
