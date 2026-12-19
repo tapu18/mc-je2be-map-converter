@@ -6,7 +6,6 @@ import { LecternStructures } from "./lectern-structures.ts";
 // 地形・ブロック・コマンドブロック・額縁・絵画は Chunker に任せ、スコアとほかの対応エンティティは、
 // BE の初回読み込み時に書き込むビヘイビアーパック（初期化パック）として出す。
 // コマンドブロックのコマンドは、Chunker に渡す前の Java ワールドのコピーで BE の書き方に書き換える（#62）。
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +13,7 @@ import { dirname, join } from "node:path";
 import { initPackDataModule, inRestoreOrder, isSupportedCriterion, loadDatapacks, objectiveEntry, RuntimeState, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type InitPackData, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable } from "@je2be/core";
 import { unavailableTemplates } from "./load-blocks.ts";
 import { DEFAULT_CHUNKER_FORMAT, MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
+import { runChunker } from "./chunker-process.ts";
 import { terrainCommandMappings, writeChunkerBlockMappings } from "./chunker-block-mappings.ts";
 import { prepareWorldCommands, type CommandRewriteReport, type RewriteResources } from "./command-rewrite.ts";
 import { clickRelationDiagnostics } from "./click-relations.ts";
@@ -351,10 +351,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
         writeChunkerBlockMappings(input, mappingFile);
         chunkerArgs.push("-m", mappingFile);
       }
-      execFileSync(opts.java, chunkerArgs, {
-        stdio: "pipe",
-        timeout: 600_000,
-      });
+      runChunker(opts.java, chunkerArgs);
       if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
       const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
       const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
