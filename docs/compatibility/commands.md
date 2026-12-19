@@ -145,7 +145,7 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `execute store … block` | 看板のワックス状態と[容器の `Items`](#容器の中身)だけ | [実測](../findings/04-Script-API/889-container-nbt.md) |
 | `setblock`（中身を書かない容器） | 同じ状態の容器に置き直すと、Java は失敗して中身を残し、BE は失敗を返しつつ中身を空にする | [実測](../findings/04-Script-API/889-container-nbt.md) |
 | `trigger`（プレイヤーの入力） | BE では `/je2be:trigger <名前>` と入力する（警告 `SCORE_TRIGGER_INPUT`） | [実測](../findings/04-Script-API/724-player-trigger-input.md) |
-| 大量の分岐 | 1 回の実行で分岐 250、命令 100,000、入れ子 128 を超えた処理は止まる | [実測](../findings/08-性能/682-tick-budget.md) |
+| 大量の分岐 | 1 回の実行で分岐 250（`load` は 10,000）、命令 100,000、入れ子 128 を超えた処理は止まる | [実測](../findings/08-性能/682-tick-budget.md) |
 
 ## スコアの評価基準
 

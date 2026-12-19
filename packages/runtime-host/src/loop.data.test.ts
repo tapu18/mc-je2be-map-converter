@@ -41,8 +41,9 @@ vi.mock("@minecraft/server", () => ({
 }));
 import { defaultExecutionBudget, RuntimeState } from "../../core/src/runtime/command.ts";
 import { RuntimeSession, type SessionOptions } from "./host.ts";
-import { runFunctionTag, startTicking, type Scheduler } from "./loop.ts";
-import { tickTimeBudgetMs } from "./tick-budget.ts";
+import { runFunctionTag, runLoad, startTicking, type Scheduler } from "./loop.ts";
+import { commitState, restoreState } from "./persistence.ts";
+import { loadExecutionBudget, loadTimeBudgetMs, tickTimeBudgetMs } from "./tick-budget.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -54,7 +55,7 @@ const undelegated = "particle minecraft:flame ~ ~ ~";
 const stored = `execute store success score #stored clock run ${undelegated}`;
 
 /** Run load, then start the tick loop on a scheduler the test advances by hand. */
-function start(functions: Record<string, string[]>, options: SessionOptions = {failUndelegated: true}, tags: Record<string, string[]> = {}, now?: () => number) {
+function start(functions: Record<string, string[]>, options: SessionOptions = {failUndelegated: true}, tags: Record<string, string[]> = {}, now?: () => number, finish?: () => void) {
   const state = new RuntimeState();
   for (const [id, lines] of Object.entries(functions)) state.functions.set(id, lines.map(parse));
   for (const [id, names] of Object.entries(tags)) state.functionTags.set(id, names);
@@ -67,8 +68,8 @@ function start(functions: Record<string, string[]>, options: SessionOptions = {f
   let callback: (() => void) | undefined;
   const scheduler: Scheduler = {runInterval: run => { callback = run; return 7; }, clearRun: vi.fn(() => { callback = undefined; })};
   const commit = vi.fn();
-  runFunctionTag(runtime, "minecraft:load");
-  startTicking(runtime, commit, scheduler, warn, now);
+  runLoad(runtime, 0, now ?? (() => 0));
+  startTicking(runtime, commit, scheduler, warn, now, undefined, finish);
   const tick = (count: number) => { for (let i = 0; i < count; i++) callback?.(); };
   const score = (holder: string) => fake.objectives.get("clock")!.scores.get(holder);
   return {runtime, scheduler, warnings, tick, score, commit, running: () => callback !== undefined};
@@ -230,16 +231,59 @@ it("uses the same deadline for queued work and function lines, and skips commit 
   ]);
 });
 
-it("stops subsequent ticks when the state commit itself crosses the deadline", () => {
+it("keeps running with a warning when a completed state commit crosses the deadline (#873)", () => {
   let elapsed = 0;
-  const {commit, tick, warnings, running} = start({}, undefined, {}, () => elapsed);
-  commit.mockImplementation(() => { elapsed = tickTimeBudgetMs; });
+  const {runtime, scheduler, commit, tick, warnings, running} = start({}, undefined, {}, () => elapsed);
+  commit.mockImplementationOnce(() => { elapsed = tickTimeBudgetMs; });
+  tick(2);
+  expect(commit).toHaveBeenCalledTimes(2);
+  expect(running()).toBe(true);
+  expect(runtime.isConsistent).toBe(true);
+  expect(scheduler.clearRun).not.toHaveBeenCalled();
+  expect(warnings).toEqual([`[je2be] slow tick: ${tickTimeBudgetMs} ms including the state commit; the runtime continues`]);
+});
+
+it("keeps the previous generation when the rest of the tick crosses the deadline before the commit (#873)", () => {
+  let elapsed = 0;
+  const values = new Map<string, string>();
+  const properties = {get: (key: string) => values.get(key), set: (key: string, value?: string) => { if (value === undefined) values.delete(key); else values.set(key, value); }};
+  const finish = vi.fn();
+  const {runtime, commit, tick, warnings, running} = start({"test:tick": ["scoreboard players add #n clock 1"]}, undefined, {}, () => elapsed, finish);
+  commit.mockImplementation(() => { commitState(properties, runtime.state); });
+  tick(1);
+  finish.mockImplementation(() => { elapsed = tickTimeBudgetMs; });
   tick(2);
   expect(commit).toHaveBeenCalledTimes(1);
   expect(running()).toBe(false);
-  expect(warnings).toEqual([
-    `[je2be] tick stopped: Error: time budget exceeded at state commit (tick ran ${tickTimeBudgetMs} ms)`,
-  ]);
+  expect(runtime.isConsistent).toBe(false);
+  expect(runtime.state.scores.get("#n", "clock")).toBe(2);
+  expect(restoreState(properties)!.scores.get("#n", "clock")).toBe(1);
+  expect(warnings).toEqual([`[je2be] tick stopped: Error: time budget exceeded before state commit (tick ran ${tickTimeBudgetMs} ms)`]);
+});
+
+const manyInLoad = (count: number) => [{"test:load": ["function #test:many", "scoreboard players set #loaded clock 1"], "test:noop": [],
+  "test:tick": ["scoreboard players add #tick clock 1"]}, undefined, {"test:many": Array<string>(count).fill("test:noop")}] as const;
+
+it("lets load fan out past the per-tick branch limit, up to its own (#873)", () => {
+  expect(loadExecutionBudget.branches).toBeGreaterThan(defaultExecutionBudget.branches);
+  // The tag `#minecraft:load` spends one branch on its function.
+  const {tick, score, running, warnings} = start(...manyInLoad(loadExecutionBudget.branches - 1));
+  tick(2);
+  expect(running()).toBe(true);
+  expect([score("#loaded"), score("#tick")]).toEqual([1, 2]);
+  expect(warnings).toEqual([]);
+  expect(() => start(...manyInLoad(loadExecutionBudget.branches))).toThrow(
+    `branch budget exceeded at test:load line 1 (function #test:many): ${loadExecutionBudget.branches + 1} branches`);
+});
+
+it("stops load at its own deadline below the watchdog's hang threshold (#873)", () => {
+  expect(loadTimeBudgetMs).toBeGreaterThan(tickTimeBudgetMs);
+  expect(loadTimeBudgetMs).toBeLessThan(10000);
+  const [functions, options, tags] = manyInLoad(1);
+  let elapsed = loadTimeBudgetMs - 1;
+  expect(start(functions, options, tags, () => elapsed).score("#loaded")).toBe(1);
+  elapsed = loadTimeBudgetMs;
+  expect(() => start(functions, options, tags, () => elapsed)).toThrow(/^function #minecraft:load: time budget exceeded at /);
 });
 
 it("rewrites concrete native lines and diagnoses unsupported terminals without stopping the function", () => {

@@ -3,6 +3,7 @@ import { system, world, EntityHealCause, EquipmentSlot, type Entity, type Entity
 import { advancementGrants, isConsumableItem, isUsableBlock, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
+import { throwOnBudget, tickDeadline } from "./tick-budget.ts";
 import { predicateComponents } from "./item-nbt.ts";
 
 function entity(e: Entity): RuntimeEntity {
@@ -61,11 +62,16 @@ function wear({player, slot, beforeItemStack: before, itemStack: after}: PlayerI
 const sameStack = (a?: ItemStack, b?: ItemStack) => a?.typeId === b?.typeId && a?.amount === b?.amount
   && a?.getComponent("minecraft:durability")?.damage === b?.getComponent("minecraft:durability")?.damage;
 
-/** Use the same command path as manual grants, including immediate reward context and score projection. */
+/**
+ * Use the same command path as manual grants, including immediate reward context and score projection.
+ * Throws when a reward exceeds a safety budget, so that the caller stops before a commit (#873).
+ */
 export function dispatchAdvancement(runtime: RuntimeSession, event: AdvancementEvent): void {
+  const timeExpired = tickDeadline(Date.now());
   for (const {ir, context} of advancementGrants(runtime.state, event)) {
-    const result = runtime.execute(ir, context);
+    const result = runtime.execute(ir, context, undefined, {timeExpired});
     if (result.status !== "executed" || !result.projection.ok || "status" in result.core) throw Error("advancement grant failed: " + JSON.stringify(result));
+    throwOnBudget(ir.source, result.core);
   }
 }
 /** The attributed input boundary shared by real events and the server fixture. */
