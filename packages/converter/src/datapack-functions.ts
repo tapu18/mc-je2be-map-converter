@@ -1,0 +1,185 @@
+import {
+  blockItemValueRejection, compileMacroTemplate, customDimensions, functionHostProfile, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  type CommandIR,
+} from "@je2be/core";
+import type { NativeLine, PackReader } from "./datapack-collection.ts";
+import { approximationReason, lineRejectionReasons, macroRejectionReasons } from "./datapack-diagnostics.ts";
+import type { LecternStructures } from "./lectern-structures.ts";
+import { readFunctionLines, type FunctionLine } from "./mcfunction-lines.ts";
+import type { ConvertedRecipes } from "./recipes.ts";
+
+/** A function while its lines compile. Its side results count only if Java loads it. */
+type FunctionDraft = {
+  lines: string[];
+  /** The source line number of each entry of `lines`. */
+  numbers: number[];
+  lecterns: Parameters<LecternStructures["add"]>[0][];
+  nativeLines: NativeLine[];
+};
+type LineSite = { pack: string; path: string; command: string };
+type PreparedPlacement = ReturnType<typeof prepareBlockPlacement>;
+
+/** The IR of the command a line runs after its `return run` frames. */
+function terminalOf(ir: CommandIR): CommandIR {
+  let terminal = ir;
+  while (terminal.command?.name === "return" && terminal.command.run) terminal = terminal.command.run;
+  return terminal;
+}
+
+/** Java drops a function with any line it cannot read, so `false` from a line drops the whole function. */
+export function compileFunction(reader: PackReader, key: string, id: string, bytes: Buffer): void {
+  const { name, pack, collection, rewrite } = reader;
+  const draft: FunctionDraft = { lines: [], numbers: [], lecterns: [], nativeLines: [] };
+  const source = readFunctionLines(bytes.toString("utf8"));
+  let valid = source.ok;
+  if (!source.ok) collection.diagnostics.push({ pack: name, path: `${key}:${source.line}`, reason: source.reason });
+  for (const line of source.ok ? source.lines : []) {
+    if (!line.text || line.text.startsWith("#")) continue;
+    const site = { pack: name, path: `${key}:${line.line}`, command: line.text };
+    const compile = line.text.startsWith("$") ? compileMacroLine : compileLine;
+    if (!compile(reader, draft, line, site)) valid = false;
+  }
+  collection.functionStatus.set(id, valid);
+  if (!valid) return;
+  pack.functions[id] = draft.lines;
+  collection.functionSites.set(id, {pack: name, path: key});
+  const jumps = lineJumps(draft.numbers);
+  if (jumps) (pack.functionLines ??= {})[id] = jumps;
+  for (const book of draft.lecterns) rewrite?.lecterns?.add(book);
+  for (const native of draft.nativeLines) reader.nativeLines.push(native);
+}
+
+function addLine({ grammar }: PackReader, draft: FunctionDraft, ir: CommandIR, number: number): void {
+  draft.lines.push(serializeCommandIR({ grammarVersion: grammar.version, textFormat: grammar.textFormat, ir }));
+  draft.numbers.push(number);
+}
+
+function diagnoseDimensionConditions({ collection }: PackReader, ir: CommandIR, site: LineSite): void {
+  for (const id of customDimensions(ir).conditions) collection.diagnostics.push({...site, reason: "custom dimension condition never matches", error: id});
+}
+
+function compileMacroLine(reader: PackReader, draft: FunctionDraft, { text, line: number, indent }: FunctionLine, site: LineSite): boolean {
+  const { parser, grammar, collection, nativeContext } = reader;
+  const template = compileMacroTemplate(parser, text, grammar.version);
+  if (!template.ok) {
+    collection.diagnostics.push({ ...site, reason: template.reason, start: indent + template.start, end: indent + template.end });
+    if (template.reason === "invalid macro placeholder") return false;
+    // Java loads a well-formed template even if its shape cannot be compiled ahead of time.
+    // Keep its source and line number for runtime diagnostics.
+    addLine(reader, draft, {source: text, context: []}, number);
+    return true;
+  }
+  diagnoseDimensionConditions(reader, template.ir, site);
+  const blocks = macroStaticBlocks(template.ir);
+  judgeMacroLine(reader, template.ir, blocks, site);
+  if (nativeContext) for (const id of blocks) collection.macroBlocks.set(id, nativeContext.blockDefaults);
+  addLine(reader, draft, template.ir, number);
+  return true;
+}
+
+/** Report only what fails for every value of the holes (#808). */
+function judgeMacroLine({ collection: { diagnostics, recipeLines }, nativeContext }: PackReader, ir: CommandIR, blocks: ReturnType<typeof macroStaticBlocks>, site: LineSite): void {
+  const judge = (recipes?: ConvertedRecipes["known"]) => macroLineRejection(ir, functionHostProfile, nativeContext
+    ? {executor: "unchecked", mappings: nativeContext.mappings, blocks: runtimeBlockTable(blocks, nativeContext.mappings, nativeContext.blockDefaults), ...(recipes && {recipes})} : {executor: "unchecked"});
+  const terminal = terminalOf(ir).command?.name;
+  const recipeLine = terminal === "recipe";
+  if (recipeLine) recipeLines.push(recipes => {
+    const rejected = judge(recipes), {unconverted} = macroRecipes(ir.macro!, recipes);
+    // Naming only unconverted recipes is the same problem as the one below.
+    if (rejected && !(unconverted.length && rejected.error.startsWith("recipe "))) diagnostics.push({...site, reason: macroRejectionReasons[rejected.kind], error: rejected.error});
+    if (unconverted.length) diagnostics.push({...site, reason: "native rewrite unsupported",
+      error: `recipe ${unconverted.join(", ")}: 定義を BE に変換できなかったレシピをマクロの値で指し得る`});
+  });
+  const rejection = recipeLine ? undefined : judge();
+  const click = textCommandPlan(ir)?.profile.styles.has("click");
+  if (click) diagnostics.push({...site, reason: "click event unsupported", error: "マクロ内のクリック選択肢は変換時に固定できない"});
+  if (rejection && !(click && rejection.kind === "native")) diagnostics.push({...site, reason: macroRejectionReasons[rejection.kind], error: rejection.error});
+  else if (!rejection) for (const error of macroLineWarnings(ir)) {
+    diagnostics.push({...site, reason: approximationReason(terminal, error), error});
+  }
+}
+
+function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLine, site: LineSite): boolean {
+  const { grammar, collection: { diagnostics, predicateSites } } = reader;
+  const ir = parseLine(reader, line, site);
+  if (!ir) return false;
+  setIrTextFormat(ir, grammar.textFormat);
+  const placement = prepareLine(reader, ir, site);
+  addLine(reader, draft, ir, line.line);
+  for (const id of predicateReferences(ir)) predicateSites.push({pack: site.pack, path: site.path, id});
+  diagnoseDimensionConditions(reader, ir, site);
+  const placed = placement !== undefined && "placement" in placement;
+  const rejection = lineRejection(reader, ir, placed);
+  if (rejection) diagnostics.push({...site, ...rejection});
+  else if (!placed) collectTerminal(reader, draft, terminalOf(ir), line, site);
+  return true;
+}
+
+function parseLine({ parser, grammar, collection: { diagnostics } }: PackReader, { text, indent }: FunctionLine, site: LineSite): CommandIR | undefined {
+  const parsed = parser.parse(text);
+  if (!parsed.ok) {
+    diagnostics.push({...site, reason: "command parse failed", error: `${parsed.error.message}（${parsed.error.position + 1}文字目）`});
+    return;
+  }
+  // The shared parser skips trailing blanks; in functions they only come from a continuation
+  // (`a \` then an empty line) and Java rejects them unless an argument consumed them (#623).
+  if ((parsed.nodes.at(-1)?.end ?? text.length) < text.length) {
+    diagnostics.push({...site, reason: "command parse failed", error: `行末の空白はコマンドとして読めない（${(parsed.nodes.at(-1)?.end ?? 0) + 1}文字目）`});
+    return;
+  }
+  const normalized = normalizeCommandIR(toCommandIR(text, parsed.nodes), grammar.version);
+  if (normalized.ok) return normalized.ir;
+  const { reason, start, end } = normalized;
+  diagnostics.push({...site, reason, start: indent + start, end: indent + end});
+}
+
+/** Resolve what the runtime needs from the mappings. Returns the sign or container the line places, if any. */
+function prepareLine({ rewrite, nativeContext, collection: { diagnostics } }: PackReader, ir: CommandIR, site: LineSite): PreparedPlacement {
+  if (nativeContext) for (const error of prepareClickText(ir, nativeContext)) diagnostics.push({...site, reason: "click event unsupported", error});
+  const placement = nativeContext && prepareBlockPlacement(ir, nativeContext);
+  if (rewrite) {
+    prepareBlockPredicates(ir, rewrite.mappings);
+    prepareItemBlocks(ir, rewrite.mappings);
+  }
+  if (placement && "placement" in placement) for (const error of placement.warnings) {
+    diagnostics.push({...site, reason: placement.kind === "sign" ? "sign text approximated" : "container NBT approximated", error});
+  }
+  return placement;
+}
+
+/** Why the runtime fails the line when it runs. The function keeps the line, as Java keeps one that fails (#353). */
+function lineRejection({ rewrite, grammar }: PackReader, ir: CommandIR, placed: boolean): { reason: string; error: string } | undefined {
+  // The same judgement as the runtime's, with the bundled function host's capabilities (#624). What executes the
+  // line depends on its callers, so `execute on target|attacker` is judged later (click-relations.ts, #1064).
+  const rejection = runtimeLineRejection(ir, functionHostProfile, {...(rewrite ? {mappings: rewrite.mappings} : {}), textFormat: grammar.textFormat, executor: "unchecked"});
+  if (rejection) return {reason: lineRejectionReasons[rejection.kind], error: rejection.error};
+  const blockItems = rewrite && blockItemValueRejection(ir, rewrite.mappings);
+  if (blockItems) return {reason: lineRejectionReasons.blockNbt, error: blockItems};
+  if (placed) return;
+  const terminal = terminalOf(ir);
+  const item = itemCommandRejection(terminal, rewrite?.mappings);
+  if (item) return {reason: "item command unsupported", error: item};
+  const loot = lootCommandRejection(terminal);
+  if (loot) return {reason: "loot command unsupported", error: loot};
+}
+
+/** Differences of a supported terminal command, and what it needs from other packs, structures or BE. */
+function collectTerminal({ rewrite, grammar, nativeContext, collection: { diagnostics, lootSites } }: PackReader, draft: FunctionDraft, terminal: CommandIR, { text, indent }: FunctionLine, site: LineSite): void {
+  const { command } = terminal;
+  const loot = lootCommandTable(terminal);
+  if (loot !== undefined) lootSites.push({...site, id: loot, ...(command?.name === "data" && {block: true})});
+  for (const error of itemCommandWarnings(terminal)) diagnostics.push({...site, reason: approximationReason("item", error), error});
+  if (["scoreboard", "summon", "gamerule"].includes(command?.name ?? "")) {
+    const warnings = runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir: terminal}).warnings);
+    for (const error of warnings) diagnostics.push({...site, reason: approximationReason(command?.name, error), error});
+  }
+  const lectern = lecternPlacement(command);
+  if (rewrite?.lecterns && grammar.version === lecternJavaVersion && lectern && !("reason" in lectern)) {
+    draft.lecterns.push(lectern.book);
+    return;
+  }
+  if (nativeContext && command && !["function", "return"].includes(command.name)
+    && !runtimeFamilies.some(family => family.assess({status: "parsed", ir: terminal}).status === "runtime")) {
+    draft.nativeLines.push({ line: text, path: site.path, start: indent + (command.nodes[0]?.start ?? 0), end: indent + (command.nodes.at(-1)?.end ?? text.length) });
+  }
+}
