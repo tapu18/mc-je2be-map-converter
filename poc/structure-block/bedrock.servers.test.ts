@@ -1,4 +1,6 @@
 // #1048: ランタイムが LOAD を受け持つための前提。赤石の読み取り、名前のない LOAD、未読み込み位置への配置。
+// BE の赤石は 2 tick ごとに更新されるため、命令を置く tick の偶奇で反応が 1 tick ずれる（#1099）。位相を測ってそろえ、両方を記録する。
+// JE2BE_LOAD_RESULTS=1 を付けると results.bedrock.json を書き直す。
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -25,26 +27,50 @@ it("records the redstone and structure reads that the runtime relies on", async 
   writeFileSync(join(pack, "scripts/main.js"), `
 import { system, world } from "@minecraft/server";
 const dim = () => world.getDimension("overworld");
-const at = (x, y = -50, z = 8) => dim().getBlock({x, y, z});
+let z = 8;
+const at = (x, y = -50) => dim().getBlock({x, y, z});
 const run = c => { try { return dim().runCommand(c).successCount; } catch (e) { return "error: " + String(e).split("\\n")[0]; } };
 const power = x => { try { return at(x).getRedstonePower() ?? null; } catch (e) { return String(e); } };
 const series = async (x, command, ticks = 8) => { if (command) run(command); const r = []; for (let i = 0; i < ticks; i++) { r.push([power(x), at(x + 4).typeId.slice(10)]); await system.waitTicks(1); } return r; };
-async function probe() {
+// Ticks until a power source placed now is read. The last redstone block is left to settle before each reading.
+async function delay() {
+ run("setblock 24 -49 8 air"); await system.waitTicks(6);
+ if (dim().getBlock({x: 24, y: -50, z: 8}).getRedstonePower() !== 0) throw new Error("the calibration block is powered");
+ const start = system.currentTick;
+ run("setblock 24 -49 8 redstone_block");
+ for (let ticks = 1; ticks <= 8; ticks++) {
+  await system.waitTicks(1);
+  if (dim().getBlock({x: 24, y: -50, z: 8}).getRedstonePower() === 15) return {start, ticks};
+ }
+ throw new Error("the calibration block was not powered");
+}
+async function align(ticks) {
+ const found = await delay();
+ console.warn("LOAD_PHASE wanted " + ticks + ", found " + found.ticks);
+ if ((system.currentTick - found.start + found.ticks - ticks) % 2) await system.waitTicks(1);
+}
+async function blocks() {
  const r = {};
  for (const [label, x, name] of [["named", 4, "named"], ["empty", 14, "empty"]]) {
-  run("structure load je2be:" + name + " " + x + " -50 8");
+  run("structure load je2be:" + name + " " + x + " -50 " + z);
   const s = r[label] = {type: at(x).typeId, idle: await series(x, undefined, 4)};
-  s.on = await series(x, "setblock " + x + " -49 8 redstone_block");
-  s.off = await series(x, "setblock " + x + " -49 8 air");
-  run("setblock " + (x + 4) + " -50 8 air");
-  run("setblock " + x + " -49 8 redstone_block"); s.pulse = await series(x, "setblock " + x + " -49 8 air");
-  run("setblock " + (x + 4) + " -50 8 air");
-  s.lever = await series(x, 'setblock ' + x + ' -49 8 lever ["lever_direction"="up_north_south","open_bit"=true]');
-  run("setblock " + x + " -49 8 air"); await system.waitTicks(6);
-  run("setblock " + (x + 4) + " -50 8 air");
-  run("setblock " + x + " -49 8 stone");
-  s.through = await series(x, 'setblock ' + x + ' -48 8 lever ["lever_direction"="up_north_south","open_bit"=true]');
+  s.on = await series(x, "setblock " + x + " -49 " + z + " redstone_block");
+  s.off = await series(x, "setblock " + x + " -49 " + z + " air");
+  run("setblock " + (x + 4) + " -50 " + z + " air");
+  run("setblock " + x + " -49 " + z + " redstone_block"); s.pulse = await series(x, "setblock " + x + " -49 " + z + " air");
+  run("setblock " + (x + 4) + " -50 " + z + " air");
+  s.lever = await series(x, 'setblock ' + x + ' -49 ' + z + ' lever ["lever_direction"="up_north_south","open_bit"=true]');
+  run("setblock " + x + " -49 " + z + " air"); await system.waitTicks(6);
+  run("setblock " + (x + 4) + " -50 " + z + " air");
+  run("setblock " + x + " -49 " + z + " stone");
+  s.through = await series(x, 'setblock ' + x + ' -48 ' + z + ' lever ["lever_direction"="up_north_south","open_bit"=true]');
  }
+ return r;
+}
+async function probe() {
+ const r = {powerAfter: {}};
+ run("structure load je2be:empty 24 -50 8"); await system.waitTicks(4);
+ for (const [ticks, row] of [[2, 8], [1, 20]]) { await align(ticks); z = row; r.powerAfter[ticks] = await blocks(); }
  const s = world.structureManager.get("je2be:gold"); r.size = s && {...s.size}; r.missing = world.structureManager.get("je2be:none") === undefined;
  const far = {x: 2008, y: -50, z: 2008};
  r.unloaded = {loaded: dim().isChunkLoaded(far), command: run("structure load je2be:gold 2008 -50 2008")};
