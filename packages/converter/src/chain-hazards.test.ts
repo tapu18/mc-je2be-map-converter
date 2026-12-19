@@ -1,4 +1,4 @@
-import { CommandParser, readLootTable, readPredicate, RuntimeState, toCommandIR, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
+import { CommandParser, readLootTable, readPredicate, RuntimeState, serializeCommandIR, toCommandIR, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { detectChainHazards, type Comparator, type HazardInput } from "./chain-hazards.ts";
 import type { ChainDecision } from "./command-chains.ts";
@@ -25,6 +25,8 @@ const tree: CommandTreeNode = { type: "root", children: {
   fill: lit({ children: { from: arg("minecraft:block_pos", { children: { to: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_state", { executable: true }) } }) } }) } }),
   data: lit({ children: {
     get: lit({ children: { storage: lit({ children: { target: arg("minecraft:resource_location", { executable: true }) } }) } }),
+    modify: lit({ children: { block: lit({ children: { targetPos: arg("minecraft:block_pos", { children: { targetPath: arg("minecraft:nbt_path", { children: {
+      set: lit({ children: { value: lit({ children: { value: arg("minecraft:nbt_tag", { executable: true }) } }) } }) } }) } }) } }) } }),
     merge: lit({ children: {
       block: lit({ children: { target: arg("minecraft:block_pos", { children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }) } }),
       storage: lit({ children: { target: arg("minecraft:resource_location", { children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }) } }),
@@ -36,8 +38,11 @@ const tree: CommandTreeNode = { type: "root", children: {
     as: lit({ children: { targets: arg("minecraft:entity", { properties: entities, ...tail }) } }),
     positioned: lit({ children: { pos: arg("minecraft:vec3", tail) } }),
     if: lit({ children: { score: lit({ children: { target: holder({ targetObjective: ifScore }) } }) } }),
+    store: lit({ children: { result: lit({ children: { block: lit({ children: { targetPos: arg("minecraft:block_pos", { children: { path: arg("minecraft:nbt_path", { children: {
+      int: lit({ children: { scale: arg("brigadier:double", tail) } }) } }) } }) } }) } }) } }),
     run: lit(),
   } }),
+  return: lit({ children: { run: lit() } }),
 } };
 const parser = new CommandParser(tree, { textFormat: "json" });
 
@@ -179,6 +184,18 @@ describe("コマンドブロックを書き換えるコマンド", () => {
     const source = "data merge block 1 2 3 {Command:\"say hi\"}";
     functions.functions.set("demo:edit", [toCommandIR(source, (parser.parse(source) as { ok: true; nodes: never }).nodes)]);
     expect(detect([], [], functions)).toMatchObject([{ kind: "command_block_write", at: { function: "demo:edit", command: source } }]);
+  });
+
+  it("復元前の行でも、書き換える行を飛ばさない（#936）", () => {
+    const sources = [
+      "data merge block 1 2 3 {Command:\"say hi\"}", "data merge block 1 2 3 {auto:1b}", "data modify block 1 2 3 powered set value 1b",
+      "setblock 1 2 3 minecraft:chain_command_block", "fill 1 2 3 4 5 6 minecraft:command_block",
+      "execute store result block 1 2 3 SuccessCount int 1 run say hi", "return run setblock 1 2 3 minecraft:repeating_command_block",
+    ];
+    const encode = (source: string) => serializeCommandIR({ grammarVersion: "26.3", textFormat: "snbt", ir: toCommandIR(source, (parser.parse(source) as { ok: true; nodes: never }).nodes) });
+    const functions = new RuntimeState();
+    functions.functions.setEncoded("demo:edit", ["say hi", "data merge block 1 2 3 {Text:1b}", ...sources].map(encode));
+    expect(detect([], [], functions).map(h => h.at)).toEqual(sources.map(command => ({ function: "demo:edit", command })));
   });
 
   it("コマンドブロックでないブロックや、位置が決まらないものは検出しない", () => {

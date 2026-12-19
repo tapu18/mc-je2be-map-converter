@@ -15,7 +15,7 @@ export type EntityTypeTags = {
 
 /**
  * Load ordered pack overrides and resolve function tags before any function runs. Tags Java would not load are skipped and returned.
- * Function lines are not decoded here; call `state.functions.decodeAll()` to validate them.
+ * Function lines are not decoded here, so an undecodable line only shows when something reads it.
  */
 export function loadDatapacks(state: RuntimeState, data: Datapacks): { skippedTags: SkippedFunctionTag[] } {
   if (data.schemaVersion !== 1) throw Error("unsupported datapack schema");

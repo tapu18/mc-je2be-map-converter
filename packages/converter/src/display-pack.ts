@@ -33,6 +33,13 @@ function displayWrites(ir: CommandIR): [string, NbtCompound][] {
   });
 }
 
+/**
+ * Necessary words of the commands read below, as `serializeCommandIR` writes them: `summon`, and `data` writing an item
+ * or block state. Decoding the other lines took seconds on the largest map (#936).
+ */
+const mayShowModel = (serialized: string): boolean => serialized.includes('"summon"')
+  || serialized.includes('"data"') && (serialized.includes('"item"') || serialized.includes('"block_state"'));
+
 /** Use the same normalized NBT and model definition as the host, including inside execute ... run. */
 export function collectDisplayModels(entities: PlacedEntity[], chains: Record<string, RuntimeChain>, datapacks?: Datapacks) {
   const models = new Map<Kind, Map<string, DisplayModel>>(modelDisplayKinds.map(kind => [kind, new Map()]));
@@ -83,7 +90,7 @@ export function collectDisplayModels(entities: PlacedEntity[], chains: Record<st
     }
   }
 
-  for (const chain of Object.values(chains)) for (const block of chain.blocks) if (block.command) {
+  for (const chain of Object.values(chains)) for (const block of chain.blocks) if (block.command && mayShowModel(block.command)) {
     const decoded = deserializeCommandIR(block.command);
     if (decoded.ok) visit(decoded.document.ir, "command_block", `${chain.dimension} (${block.pos.join(", ")})`);
   }
@@ -91,7 +98,7 @@ export function collectDisplayModels(entities: PlacedEntity[], chains: Record<st
   // Runtime uses the highest priority definition of each function.
   const functions = new Map<string, string[]>();
   for (const pack of datapacks?.packs ?? []) for (const [id, lines] of Object.entries(pack.functions)) functions.set(id, lines);
-  for (const [id, lines] of functions) for (const line of lines) {
+  for (const [id, lines] of functions) for (const line of lines) if (mayShowModel(line)) {
     const decoded = deserializeCommandIR(line);
     if (decoded.ok) visit(decoded.document.ir, "datapack", `function ${id}`);
   }

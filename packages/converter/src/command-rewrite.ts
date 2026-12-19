@@ -294,7 +294,9 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   let invalidPack = false;
   let packUnavailable = "ランタイムパックを生成しない呼び出し";
   if (runtime) {
-    try { loadDatapacks(functions, runtime.datapacks); functions.functions.decodeAll(); }
+    // The lines stay encoded: `serializeCommandIR` already checked each one, and decoding all of them again took
+    // seconds on the largest map (#936). Later steps decode the functions and lines they need.
+    try { loadDatapacks(functions, runtime.datapacks); }
     catch (error) {
       invalidPack = true;
       // Invalid pack data already prevents host initialization. Do not emit launchers for it.
