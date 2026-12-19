@@ -50,6 +50,7 @@ import {
 } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
+import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "./world-grammar.ts";
 import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
 import { compileRuntimeChain, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
@@ -283,7 +284,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   if (ctx && runtime?.recipes) ctx.recipes = runtime.recipes;
   const unavailable: RewriteResult = {
     status: "unsupported",
-    issues: [{ severity: "unsupported", message: `DataVersion ${dataVersion ?? "不明"} の文法がない。npm run setup:grammars で対象版を生成する` }],
+    issues: [{ severity: "unsupported", message: `DataVersion ${dataVersion ?? "不明"} の文法がない。${missingGrammarGuidance({ dataVersion })}` }],
   };
   const counts: CommandRewriteReport["counts"] = { rewritten: 0, unchanged: 0, unsupported: 0, invalid: 0 };
   const commandBlocks: CommandBlockRewrite[] = [];

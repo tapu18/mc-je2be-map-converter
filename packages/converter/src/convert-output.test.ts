@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { checkedOutputPaths, convertOutput, packageMcworld, publishArchive } from "./convert-output.ts";
 import { convertWorld, RUNTIME_HOST_BUNDLE } from "./convert.ts";
+import { loadJavaGrammars } from "./java-grammars.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { copyWorldTree } from "./world-copy.ts";
 import { writeWorldZip } from "./zip.ts";
@@ -17,6 +18,10 @@ vi.mock("./convert.ts", async (original) => ({
   ...await original<typeof import("./convert.ts")>(),
   convertWorld: vi.fn(() => { throw new Error("convertWorld stub"); }),
 }));
+vi.mock("./java-grammars.ts", async (original) => {
+  const actual = await original<typeof import("./java-grammars.ts")>();
+  return { ...actual, loadJavaGrammars: vi.fn(actual.loadJavaGrammars) };
+});
 vi.mock("node:fs", { spy: true });
 vi.mock("./world-copy.ts", async (original) => {
   const actual = await original<typeof import("./world-copy.ts")>();
@@ -222,6 +227,18 @@ it("版を決められないワールドでは、明示した --commands を黙�
   const { dir, world } = fixture();
   writeFileSync(join(world, "level.dat"), levelDat(1));
   expect(() => convertOutput(world, join(dir, "converted"), assets(dir))).toThrow(/--commands の文法を DataVersion 1 /);
+  expect(convertWorld).not.toHaveBeenCalled();
+});
+
+it.each([
+  [3700, /未導入.*DataVersion 3700、Java 1\.20\.4.*npm run setup:converter -- --accept-mojang-eula 1\.20\.4 /],
+  [3465, /対象外の版.*DataVersion 3465.*Java 1\.20\.4〜/],
+])("文法のないワールド（DataVersion %s）は、未導入の対応版と対象外の版を分けて案内する（#944）", (dataVersion, message) => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat(dataVersion));
+  const { commands: _, ...flags } = assets(dir);
+  vi.mocked(loadJavaGrammars).mockReturnValueOnce([]);
+  expect(() => convertOutput(world, join(dir, "converted"), flags)).toThrow(message);
   expect(convertWorld).not.toHaveBeenCalled();
 });
 

@@ -22,7 +22,7 @@ npm run smoke:corpus -- --input sample-map --out /tmp/smoke-2 --previous /tmp/sm
 
 | 項目 | 集計の根拠 |
 | --- | --- |
-| 変換 | CLI の終了状態と変換レポートの警告コード。版別文法が選べないときは `missing_grammar` |
+| 変換 | CLI の終了状態と変換レポートの警告コード。対応済みの版の文法が未導入なら `missing_grammar`、対象外の版なら `unsupported_version`。未導入の版があれば開始時にも警告する |
 | BDS とパック | BDS の起動ログと、生成パック内のプローブが受け取る初期化開始。別の検証パックや観測用 ticking area は追加しない |
 | コンテンツエラー | 起動から観測終了までの BDS コンテンツログのエラー行数。ログ本文は破棄する |
 | load と tick | パックの初期化、`minecraft:load` と最初の N tick の区間別に、ランタイムの停止と診断を集計する。ランタイムが停止した場合は停止件数を記録し、BDS の観測窓は継続する |

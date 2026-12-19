@@ -22,7 +22,8 @@ vi.mock("./entity-type-tags.ts", async (importOriginal) => ({
   ...await importOriginal<typeof import("./entity-type-tags.ts")>(),
   collectEntityTypeTags: () => undefined,
 }));
-vi.mock("./java-grammars.ts", () => ({
+vi.mock("./java-grammars.ts", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./java-grammars.ts")>(),
   fixedJavaDataVersion: 1,
   loadJavaGrammars: () => [
     { version: "test", dataVersion: 1, packFormat: 42, textFormat: "json", source: { functionDirectory: "function" } },
@@ -757,7 +758,7 @@ it("falls back to the pack's own range only when the world has no DataVersion", 
     const result = collectDatapacks(world);
     expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual([["ranged", "1.21.4", ["demo:a"]], ["unknown", undefined, []]]);
     expect(result.report.diagnostics).toEqual([
-      expect.objectContaining({ pack: "unknown", path: "pack.mcmeta", reason: "unavailable" }),
+      expect.objectContaining({ pack: "unknown", path: "pack.mcmeta", reason: "unavailable", error: expect.stringMatching(/対象外の版.*pack_format 999/) }),
     ]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
@@ -768,7 +769,17 @@ it("reports a world DataVersion without a grammar for each pack instead of using
     const result = collectDatapacks(world);
     expect(result.packs[0]!.functions).toEqual({});
     expect(result.report.diagnostics).toEqual([
-      expect.objectContaining({ pack: "own", path: "pack.mcmeta", reason: "unavailable" }),
+      expect.objectContaining({ pack: "own", path: "pack.mcmeta", reason: "unavailable", error: expect.stringMatching(/対象外の版.*DataVersion 9999/) }),
+    ]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("tells an uninstalled supported version from an unsupported one (#944)", () => {
+  // 3839 (1.20.6) is catalogued but not in the mocked installation.
+  const world = packWorld([["own", 61, "function", { "a.mcfunction": "say\n" }]], 3839);
+  try {
+    expect(collectDatapacks(world).report.diagnostics).toEqual([
+      expect.objectContaining({ reason: "unavailable", error: expect.stringMatching(/未導入.*setup:converter -- --accept-mojang-eula 1\.20\.6 /) }),
     ]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
@@ -791,7 +802,7 @@ it("reports a pack without a grammar once and reads none of its contents (#772)"
     write("demo/predicates/check.json", { condition: "minecraft:unsupported" });
     write("demo/loot_tables/chest.json", {});
     const result = collectDatapacks(world);
-    expect(result.report.diagnostics).toEqual(["one", "two"].map(pack => ({ pack, path: "pack.mcmeta", reason: "unavailable" })));
+    expect(result.report.diagnostics).toEqual(["one", "two"].map(pack => ({ pack, path: "pack.mcmeta", reason: "unavailable", error: expect.stringContaining("対象外の版") })));
     expect(result.packs).toEqual(["one", "two"].map(name => ({ name, functions: {}, tags: {} })));
     expect(result.report).toMatchObject({ functions: 0, omitted: [] });
   } finally { rmSync(world, { recursive: true, force: true }); }

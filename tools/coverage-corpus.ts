@@ -4,7 +4,7 @@ import { corpusContext, type CorpusVersion } from "./corpus-grammar.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CommandParser, selectCommandGrammar, type RewriteContext } from "@je2be/core";
-import { loadJavaGrammars, loadGrammarTree, loadRewriteContext, staticCommandCoverage, type StaticStatus, type PlannedRoute, type JavaGrammarInstallation } from "@je2be/converter";
+import { loadJavaGrammars, loadGrammarTree, uninstalledGrammarWarning, loadRewriteContext, staticCommandCoverage, type StaticStatus, type PlannedRoute, type JavaGrammarInstallation } from "@je2be/converter";
 
 const parseRow = (line: string): unknown => {
   try { return JSON.parse(line); } catch { throw Error("invalid corpus JSON (details withheld)"); }
@@ -163,6 +163,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   if (!input) throw new Error(usage);
   const grammars = loadJavaGrammars();
+  const uninstalled = uninstalledGrammarWarning(grammars);
+  if (uninstalled) console.error(uninstalled);
   if (!grammars.length) throw new Error("npm run setup:grammars を実行する");
   // ID対応表は固定JEのレポートと一組。文法と版別の変換判定には各入力の版を使う。
   const fixed = JSON.parse(readFileSync(new URL("./servers.json", import.meta.url), "utf8")) as { java: { version: string } };
