@@ -1,0 +1,142 @@
+{
+  "description": "コマンドブロックのチェーンで、既にある効果より弱い・短い effect give の後の条件付きブロックが Java と同じく動かないことを確かめる（#917）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "scoreboard players set #new_ok r -1",
+    "scoreboard players set #weak_ok r -1",
+    "scoreboard players set #longer_ok r -1",
+    "scoreboard players set #self_ok r -1",
+    "scoreboard players set #cows r -1",
+    "summon cow 14.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"m\",\"cow1\"]}",
+    "summon cow 20.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"m\",\"cow2\"]}"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "effect give @e[tag=m] minecraft:speed 600 1 true"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #new_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "effect give @e[tag=m] minecraft:speed 30 0 true"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #weak_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "effect give @e[tag=m] minecraft:speed 900 1 true"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #longer_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[tag=cow1] run effect give @s minecraft:speed 30 1 true"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #self_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #cows r if entity @e[tag=m]"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "entityEffects": {
+      "cow1": [
+        "minecraft:speed"
+      ],
+      "cow2": [
+        "minecraft:speed"
+      ]
+    }
+  },
+  "requiredObservations": [
+    "scores.r",
+    "entityEffects.cow1",
+    "entityEffects.cow2"
+  ]
+}

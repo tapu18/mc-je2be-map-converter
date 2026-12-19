@@ -92,7 +92,7 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | `data`（ブロック） | 一部対応 | [容器の `Items`](compatibility/commands.md#容器の中身) を読み書きし、`execute if data block`・`execute store … block` にも使える。つながった大きいチェスト、名前や説明の読み取り、容器以外の NBT は未対応 | 段階2 [#607] | [容器の実測](findings/04-Script-API/889-container-nbt.md)、[ブロックエンティティの調査](research/block-entity-nbt.md) |
 | アイテム操作（`give`・`clear`・`item`） | 一部対応 | 名前・説明・エンチャント・署名済みの本・独自データ・損傷・`unbreakable`・`can_break`・`can_place_on` は使える。`custom_model_data`・光沢の指定は見た目を変えず、条件で比べる値だけ残す。属性・食べ物などの働きは失われるが、アイテムは渡る（警告あり）。積み重なるアイテムに独自データは付けられない（#981）。`item modify` は失敗する | 段階1 [#981]、[#1014]、段階2 [#180] | [アイテム命令](findings/04-Script-API/417-item-commands.md)、[コンポーネント](findings/04-Script-API/895-item-components.md) |
 | ブロック操作（`setblock`・`fill`・`clone`） | 一部対応 | 文のある看板、本を載せた書見台、中身入りの容器は置ける。ほかの NBT 付きの設置は未対応。`strict` も未対応 | 段階2 [#574]、[#607] | [3コマンドの調査](findings/05-コマンドの意味の違い/clone-fill-setblock-387.md)、[看板](findings/51-コマンドで設置した看板の文-494/01-コマンドで設置した看板の文-494.md)、[書見台](findings/50-コマンドで置く書見台-495/01-コマンドで置く書見台-495.md) |
-| `tp`・`kill`・`tag`・`effect`・`gamemode`・`time`・`weather`・`difficulty`・`experience add`・`spawnpoint` | 一部対応 | 基本の形は動く。`experience set`・`query`、リスポーン時の向き、一部の効果は未対応。弱い効果を重ねたときの成否が Java と違う | 段階1 [#917]、段階2 [#550] | [`kill`・`tag`・`tp`](findings/27-地形とコマンドのブロック状態の対応差-111/17-kill-tag-teleport-をコマンドブロックに残す経路-346.md)、[`effect`](findings/27-地形とコマンドのブロック状態の対応差-111/07-ステータス効果の付与-解除-319.md) |
+| `tp`・`kill`・`tag`・`effect`・`gamemode`・`time`・`weather`・`difficulty`・`experience add`・`spawnpoint` | 一部対応 | 基本の形は動く。`experience set`・`query`、リスポーン時の向き、一部の効果は未対応。粒子の表示だけが変わる `effect give` や、コマンドブロックに残る `effect give` の成否が Java と違う | 段階1 [#1119]、[#1120]、段階2 [#550] | [`kill`・`tag`・`tp`](findings/27-地形とコマンドのブロック状態の対応差-111/17-kill-tag-teleport-をコマンドブロックに残す経路-346.md)、[`effect`](findings/27-地形とコマンドのブロック状態の対応差-111/07-ステータス効果の付与-解除-319.md) |
 | `gamerule`・`forceload` | 一部対応 | BE に相当するルールを変更・照会できる（`locator_bar` の照会を除く）。相当するルールがなく影響の小さい設定は成功だけさせる。`forceload` は絶対座標で 100 チャンク未満、最大 10 領域 | 段階2 [#684]・[#1017] | [判定](compatibility-ledger.md#ゲームルールの判定318)、[`forceload`](findings/05-コマンドの意味の違い/462-forceload.md) |
 | `attribute`・`damage` | 未対応 | 実行すると失敗する | 段階1 [#907]、段階2 [#177] | [BE の受け皿の調査](findings/27-地形とコマンドのブロック状態の対応差-111/20-random-team-bossbar-damage-rotate-forceload-recipe-ride-spectate-の-BE-の受け皿-359.md) |
 | `random`・`bossbar`・`rotate` | 未対応 | 実行すると失敗する | 段階1 [#908] | [BE の受け皿の調査](findings/27-地形とコマンドのブロック状態の対応差-111/20-random-team-bossbar-damage-rotate-forceload-recipe-ride-spectate-の-BE-の受け皿-359.md) |
@@ -182,7 +182,6 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#908]: https://github.com/tapu18/mc-je2be-map-converter/issues/908
 [#909]: https://github.com/tapu18/mc-je2be-map-converter/issues/909
 [#915]: https://github.com/tapu18/mc-je2be-map-converter/issues/915
-[#917]: https://github.com/tapu18/mc-je2be-map-converter/issues/917
 [#938]: https://github.com/tapu18/mc-je2be-map-converter/issues/938
 [#942]: https://github.com/tapu18/mc-je2be-map-converter/issues/942
 [#949]: https://github.com/tapu18/mc-je2be-map-converter/issues/949
@@ -198,3 +197,5 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#1060]: https://github.com/tapu18/mc-je2be-map-converter/issues/1060
 [#1067]: https://github.com/tapu18/mc-je2be-map-converter/issues/1067
 [#1071]: https://github.com/tapu18/mc-je2be-map-converter/issues/1071
+[#1119]: https://github.com/tapu18/mc-je2be-map-converter/issues/1119
+[#1120]: https://github.com/tapu18/mc-je2be-map-converter/issues/1120
