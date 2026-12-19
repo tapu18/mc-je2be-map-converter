@@ -22,7 +22,7 @@ import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } fr
 import { collectInitialGameRules, type InitialGameRulesReport } from "./initial-game-rules.ts";
 import { collectInitialWorldSettings, type DifficultyLockWarning } from "./initial-world-settings.ts";
 import { assertMappingNotices, writeMappingNotices } from "./license-notices.ts";
-import { JavaWorld, type CustomDimension, type GeneratedStructures, type WorldResourcePack } from "./java-world.ts";
+import { JavaWorld, type CustomDimension, type GeneratedStructures, type SavedWorldBorder, type WorldResourcePack } from "./java-world.ts";
 import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 import { recipeLockItem, type ConvertedRecipes } from "./recipes.ts";
@@ -82,6 +82,8 @@ export interface ConvertReport {
   storage: { entries: number; errors: { source: string; reason: string }[] };
   gameRules?: InitialGameRulesReport;
   difficultyLock?: DifficultyLockWarning;
+  /** 既定から変えられたワールドボーダー。BE には移さない（#867） */
+  worldBorders?: SavedWorldBorder[];
   entities: PlacedEntityReport;
   savedForceload?: SavedForceloadReport;
   /** 入力ワールドにある、BE にないディメンション。地形もエンティティも移さない（#656） */
@@ -365,6 +367,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
     return {
       ...(gameRules && { gameRules }),
       ...(initial.difficultyLock && { difficultyLock: initial.difficultyLock }),
+      ...(initial.worldBorders.length ? { worldBorders: initial.worldBorders } : {}),
       storage: { entries: storageEntries.length, errors: storageErrors },
       scores: { objectives: objectives.length, participants: objectives.reduce((n, o) => n + o.scores.length, 0)
         + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(unsupported.length ? { unsupported } : {}), ...(triggers.length ? { triggers } : {}), ...(teams.length ? { teams } : {}) },
