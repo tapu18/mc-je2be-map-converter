@@ -96,12 +96,12 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
 });
 `;
 
-const TICK_BODY = /(runTick\(runtime, timeExpired, tickTag\);)\s*(commit\(\);)/g;
+const TICK_BODY = /(runTick\(runtime, timeExpired, tickTag\);)([^}]*?)(commit\(\);)/g;
 /** Keep the newest samples only, so an uncollected run cannot grow without bound. */
 const TICK_SAMPLE_LIMIT = 100_000;
 
 /**
- * Switch the pack entry to a probe that imports the runtime, and time each tick's runTick and commitState.
+ * Switch the pack entry to a probe that imports the runtime, and time each tick's runTick and the rest up to the state commit.
  * The timing wraps the two calls of startTicking in this copy of the bundle without changing what they do;
  * a changed loop body fails here instead of silently losing the measurement (#733).
  */
@@ -112,7 +112,7 @@ export function addRuntimeProbe(packDir: string): void {
   if (matches !== 1) throw Error(`runtime tick loop not found once in the bundle (${matches})`);
   writeFileSync(bundle, source.replace(TICK_BODY, `const tickStart = Date.now(); globalThis.__je2beInTick = true;
       try { $1 } finally { globalThis.__je2beInTick = false; }
-      const tickRun = Date.now(); $2
+      const tickRun = Date.now(); $2$3
       const tickCost = globalThis.__je2beTickCost ??= []; tickCost.push([tickStart, tickRun - tickStart, Date.now() - tickRun]);
       if (tickCost.length > ${TICK_SAMPLE_LIMIT}) tickCost.shift();`));
   writeFileSync(join(packDir, "scripts", "probe.js"), PROBE);

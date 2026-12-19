@@ -1,7 +1,8 @@
-import { describeBudget, scheduledFunctionCalls, type CommandIR } from "@je2be/core/host";
+import { scheduledFunctionCalls, type CommandIR } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
+import type { ExecutionLimits } from "./session.ts";
 import { runAdvancementTick } from "./advancement-triggers.ts";
-import { tickDeadline } from "./tick-budget.ts";
+import { loadDeadline, loadExecutionBudget, throwOnBudget, tickDeadline } from "./tick-budget.ts";
 
 export interface Scheduler {
   runInterval(callback: () => void, ticks: number): number;
@@ -14,25 +15,27 @@ export interface Scheduler {
  * failure when the session fails undelegated lines (#353), and so is a function line with an unsupported construct when
  * the session continues on unsupported lines (#679); neither reaches here.
  */
-export function executeOrThrow(runtime: RuntimeSession, ir: CommandIR): void {
-  const result = runtime.execute(ir);
+export function executeOrThrow(runtime: RuntimeSession, ir: CommandIR, limits?: ExecutionLimits): void {
+  const result = runtime.execute(ir, undefined, undefined, limits);
   if (result.status !== "executed" || !result.projection.ok || "status" in result.core) {
     throw Error(`${ir.source}: ${JSON.stringify(result)}`);
   }
-  if (!result.core.success && "budget" in result.core) {
-    // Name the function line, the counts and the line that stopped it (#681).
-    throw Error(`${ir.source}: ${result.core.error} at ${describeBudget(result.core.budget)}`);
-  }
+  throwOnBudget(ir.source, result.core);
   if (!result.core.success && result.core.error.startsWith("unsupported")) throw Error(`${ir.source}: ${result.core.error}`);
 }
 
 /** Run `function #<id>` when the tag exists. */
-export function runFunctionTag(runtime: RuntimeSession, id: string): void {
+export function runFunctionTag(runtime: RuntimeSession, id: string, limits?: ExecutionLimits): void {
   if (!runtime.state.functionTags.has(id)) return;
   const source = `function #${id}`;
   executeOrThrow(runtime, {source, context: [], command: {name: "function", nodes: [
     {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id, tag: true}},
-  ]}});
+  ]}}, limits);
+}
+
+/** Run `#minecraft:load` within the startup limits. `start` is when the script turn began, which the watchdog measures. */
+export function runLoad(runtime: RuntimeSession, start: number, now: () => number = Date.now): void {
+  runFunctionTag(runtime, "minecraft:load", {budget: loadExecutionBudget, timeExpired: loadDeadline(start, now)});
 }
 
 /** Run one game tick of the runtime: pending scores, queued chains, tick tag, then schedule. */
@@ -58,15 +61,23 @@ export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean, ti
 
 /** Run every tick until a tick throws, then halt the session and stop the interval.
  * The warning gives the milliseconds the stopping tick had run, so a budget stop shows how long its work took (#681).
+ *
+ * `finish` is the rest of the tick's work. Until it ends, an exceeded deadline or a halted session stops the runtime
+ * without a commit, and the previous generation stays. A commit that completed is never followed by a stop: the new
+ * generation is whole, so a slow one only warns (#873).
  */
-export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void, now: () => number = Date.now, tickTag?: () => void): number {
+export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void, now: () => number = Date.now, tickTag?: () => void, finish?: () => void): number {
   const interval = scheduler.runInterval(() => {
     const start = now();
     const timeExpired = tickDeadline(start, now);
     try {
       runTick(runtime, timeExpired, tickTag);
+      finish?.();
+      // Work of `finish` reports its own failure and halts the session instead of throwing.
+      if (!runtime.isConsistent) throw Error("session halted before state commit");
+      if (timeExpired()) throw Error("time budget exceeded before state commit");
       commit();
-      if (timeExpired()) throw Error("time budget exceeded at state commit");
+      if (timeExpired()) warn(`[je2be] slow tick: ${now() - start} ms including the state commit; the runtime continues`);
     } catch (error) {
       const elapsed = now() - start;
       runtime.halt();

@@ -26,7 +26,7 @@ import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./s
 import { StartupQueue } from "./startup-queue.ts";
 
 let session: RuntimeSession | undefined, queue: StartupQueue;
-const recordScoreEvent = vi.fn(), halt = vi.fn(), execute = vi.fn(() => ({status: "executed"}));
+const recordScoreEvent = vi.fn(), halt = vi.fn(), execute = vi.fn(() => ({status: "executed", projection: {ok: true}, core: {success: true, result: 1}}));
 const fire = (name: string, event: unknown) => { for (const listener of fake.listeners.get(name) as Listener[]) listener(event); };
 const runLater = () => { for (const callback of fake.later.splice(0)) callback(); };
 const start = () => { session = {state: {}, recordScoreEvent, halt, execute, isConsistent: true} as unknown as RuntimeSession; queue.open(); };
@@ -106,6 +106,6 @@ it("cancels a click on a converted sign and runs it when the session starts", ()
   runLater();
   expect(execute).not.toHaveBeenCalled();
   start();
-  expect(execute).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({source: "say clicked"}), expect.objectContaining({executor: "Alice"}), undefined);
+  expect(execute).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({source: "say clicked"}), expect.objectContaining({executor: "Alice"}), undefined, {timeExpired: expect.any(Function)});
   setSignClickRegistry(undefined);
 });
