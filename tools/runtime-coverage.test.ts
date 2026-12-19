@@ -75,7 +75,7 @@ describe("runtime corpus coverage", () => {
     }
     expect(runtimeCommandCoverage("tag @e[tag=private] add private", context)).toEqual({handled: true, route: "host"});
     // Still without a receiver: one result over all targets, an effect BE lacks, and unreadable NBT.
-    expect(runtimeCommandCoverage("tag @e[nbt={OnGround:1b}] list", context)).toEqual({handled: false, reason: "native"});
+    expect(runtimeCommandCoverage("tag @e[nbt={OnGround:1b}] list", context)).toEqual({handled: false, reason: "nativeMove"});
     expect(runtimeCommandCoverage("effect give @e[predicate=private:p] minecraft:luck", context)).toEqual({handled: false, reason: "native"});
     expect(runtimeCommandCoverage("tag @e[nbt={PrivateSecret:1b}] add private", context)).toEqual({handled: false, reason: "entityNbt"});
   });
