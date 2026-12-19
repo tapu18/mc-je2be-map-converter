@@ -40,11 +40,12 @@ import { advancementRuntime, readAdvancementCommand } from "../features/advancem
 import { summonRuntime } from "../features/entity/summon.ts";
 import { markerRuntime } from "../features/entity/marker.ts";
 import { killRuntime } from "../features/entity/kill.ts";
+import { rotateRuntime } from "../features/entity/rotate.ts";
 import { nativeTargetsRuntime } from "../features/entity/native-targets.ts";
 import { timeQueryRuntime } from "../features/time/query.ts";
 import { gameRuleRuntime, gameRuleSetting } from "../features/game_rule/command.ts";
 
-const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, timeQueryRuntime, gameRuleRuntime] as const;
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, rotateRuntime, timeQueryRuntime, gameRuleRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime, nbtTextRuntime] as const;
 
 /**

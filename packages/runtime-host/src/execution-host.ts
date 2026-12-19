@@ -92,6 +92,12 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : {success: false, error: result.error.message};
     },
     random: Math.random,
+    shuffle: entities => {
+      for (let i = entities.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [entities[i], entities[j]] = [entities[j]!, entities[i]!];
+      }
+    },
     worldSpawn: () => {
       const {x, y, z} = world.getDefaultSpawnLocation();
       return [x, y, z];

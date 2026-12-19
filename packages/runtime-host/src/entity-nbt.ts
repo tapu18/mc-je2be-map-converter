@@ -85,7 +85,10 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
     throw Error("entity teleport failed");
   }
   if (angles) {
-    if (!position) entity.setRotation(angles);
+    // Turn a player as `tp` does. BDS rejects keepVelocity for players (#948).
+    if (!position && entity.typeId === "minecraft:player") {
+      if (!entity.tryTeleport(entity.location, {rotation: angles})) throw Error("player rotation failed");
+    } else if (!position) entity.setRotation(angles);
     if (isDisplayType(entity.typeId)) entity.setDynamicProperty(displayPitchProperty, angles.x || undefined);
     holdStandPitch(entity, angles.x);
   }

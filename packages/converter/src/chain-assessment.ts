@@ -305,7 +305,7 @@ export class ChainAssessment {
     // A game rule set earlier in the chain takes effect at the delegation, so read it in the writable phase (#898).
     if (isGameRuleQuery(command)) this.deferred = true;
     // Script API spawns and kills, and commands delegated per selected entity (#608), need the writable phase.
-    if (["summon", "kill", "tag", "effect", "tp", "teleport"].includes(command.name)) this.deferForNbt();
+    if (["summon", "kill", "tag", "effect", "tp", "teleport", "rotate", "tellraw"].includes(command.name)) this.deferForNbt();
     const terminal = { ...ir, context: [] };
     // These reads use Script API in the writable phase, after the preceding delegate.
     if (entityNbtNeedsWritablePhase(terminal) || blockNbtNeedsWritablePhase(terminal)) return;

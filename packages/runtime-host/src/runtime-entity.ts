@@ -48,6 +48,9 @@ export function relatedEntities(entity: Entity, relation: EntityRelation): reado
   }
 }
 
+/** Java's eye height where Bedrock's head location differs: 1.679 for an armor stand (#948). Other types: #801. */
+const javaEyeHeights: Readonly<Record<string, number>> = {"minecraft:armor_stand": 1.7775};
+
 /**
  * Each attribute is read from BE when a selector or modifier first uses it, then kept for the object (#675). Reading every
  * attribute up front cost about 13 µs per enumerated candidate and 20 µs per @s lookup (#663). The core uses an object only
@@ -93,7 +96,7 @@ class LazyEntity implements RuntimeEntity {
     }
     return this.#rotation;
   }
-  get eyeHeight() { return this.#eyeHeight ??= this.#entity.getHeadLocation().y - this.position[1]; }
+  get eyeHeight() { return this.#eyeHeight ??= javaEyeHeights[this.type] ?? this.#entity.getHeadLocation().y - this.position[1]; }
   get boundingBox() {
     if (!this.#boundingBox) {
       const {center, extent} = this.#entity.getAABB();
