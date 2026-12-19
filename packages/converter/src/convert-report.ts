@@ -7,6 +7,7 @@ import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStat
 import { SAVED_FORCELOAD_LIMITS } from "./saved-forceload.ts";
 import type { ConvertReport, UnsupportedObjective } from "./convert.ts";
 import { isAcceptedGameRule, type initialEntityKeys } from "@je2be/core";
+import type { PartTarget } from "./tier3-rewrites.ts";
 import type { PlacedItemIssue, PlacedItemIssueKind } from "./placed-items.ts";
 
 /** action：変換できず省いた・動かない恐れ。caution：変換したが変わり得る。info：処理の記録 */
@@ -284,6 +285,9 @@ export function classifyReason(area: WarningArea, reason: string): { code: strin
 const FUNCTION_DIRECTORY = /^(tags\/)?functions?$/;
 const fmt = (n: number): string => Number.isInteger(n) ? String(n) : n.toFixed(2);
 export const reportSite = (dimension: string, pos: readonly number[]): string => `${dimension} (${pos.map(fmt).join(", ")})`;
+
+const rewriteTargetLabel = (target: PartTarget): string => target.kind === "function" ? `${target.pack} の ${target.functions.join("、")}`
+  : target.kind === "chain" ? reportSite(target.dimension, target.head) : `${target.pack} の ${target.paths.join("、")}（無効化）`;
 
 /** design.md 5.5 の静的な警告（#371）のコードと対処 */
 export const HAZARD_RULES: Record<HazardKind, { code: string; severity: WarningSeverity; message: string; remedy: string }> = {
@@ -799,8 +803,7 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
     lines.push("", "## Tier3 の書き直し", "");
     lines.push("| ID | 対象 | 採用結果 | 理由 | Java との差 | 検証記録 |", "| --- | --- | --- | --- | --- | --- |");
     for (const { id, target, status, reason, differences, verification } of report.rewrites) {
-      const label = target?.kind === "function" ? `${target.pack} の ${target.functions.join("、")}`
-        : target?.kind === "chain" ? reportSite(target.dimension, target.head) : "不明";
+      const label = !target ? "不明" : (target.kind === "composite" ? target.targets : [target]).map(rewriteTargetLabel).join("／");
       const checked = verification === null ? "—" : JSON.stringify(verification);
       lines.push(`| ${cell(id)} | ${cell(label)} | ${status === "adopted" ? "採用" : "不採用"} | ${cell(reason)} | ${cell(differences.join("、") || "なし")} | ${cell(checked)} |`);
     }
