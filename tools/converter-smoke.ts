@@ -104,7 +104,8 @@ function checkServers(): void {
   console.log(`servers/: ${entries.join(", ")}`);
   assert.deepEqual(entries, ["geyser-source", "grammars", "mappings", `reports-${config.java.version}`, "tools"]);
   assert.deepEqual(readdirSync(join(serversDir, "tools")), [`chunker-cli-${config.chunker.version}.jar`]);
-  const unwanted = readdirSync(serversDir, { recursive: true, encoding: "utf8" }).filter(path => /bedrock[-_]server|carpet|fabric/i.test(path));
+  // データ生成の結果には red_carpet.json などもあるので、carpet・fabric は JAR だけを見る
+  const unwanted = readdirSync(serversDir, { recursive: true, encoding: "utf8" }).filter(path => /bedrock[-_]server|(carpet|fabric)[^/\\]*\.jar$/i.test(path));
   assert.deepEqual(unwanted, []);
 }
 
