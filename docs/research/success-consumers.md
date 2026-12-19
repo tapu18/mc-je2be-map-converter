@@ -19,7 +19,7 @@
 | `schedule` | `packages/core/src/features/schedule/registration.ts` |
 | `function`、`return`（`return run` は中の命令による） | `packages/core/src/runtime/command.ts` の `execute` / `executeTerminal` |
 | 位置・ブロックだけの `setblock`（NBT・タグ・`replace` 以外のモードを除く） | `packages/core/src/runtime/world.ts` |
-| `execute` の修飾句と条件（`if block` / `blocks` は変換器が未対応とする） | `compileModifier`（`packages/core/src/runtime/execute-steps.ts`）、`unsupportedStep`（`packages/converter/src/command-chains.ts`） |
+| `execute` の修飾句と条件（`if block` / `blocks` は変換器が未対応とする） | `compileModifier`（`packages/core/src/runtime/execute-steps.ts`）、`unsupportedChainStep`（`packages/converter/src/chain-assessment.ts`） |
 
 上記以外の末尾命令（`kill`・`fill`・`tp`・`tellraw` など）は、BE コマンドに書き換えられれば委譲し、書き換えられなければ未対応になる。
 
