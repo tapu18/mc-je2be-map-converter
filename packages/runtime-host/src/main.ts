@@ -14,7 +14,7 @@ import { DETAIL_PROPERTY, Diagnostics, failureCode, type FailureCode } from "./d
 import { registerLauncher } from "./launcher.ts";
 import { StartupQueue } from "./startup-queue.ts";
 import { loadChains } from "./command-chains.ts";
-import { runFunctionTag, startTicking } from "./loop.ts";
+import { runLoad, startTicking } from "./loop.ts";
 import { trackEntityMotionNbt } from "./entity-motion-nbt.ts";
 import { dimensions } from "./runtime-entity.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
@@ -85,21 +85,20 @@ world.afterEvents.worldLoad.subscribe(() => {
       };
     }
     smoke?.phase("load");
-    runFunctionTag(runtime, "minecraft:load");
+    runLoad(runtime, loadStart);
     commitState(properties, state);
     session = runtime;
-    startTicking(runtime, () => {
+    startTicking(runtime, () => commitState(properties, state), system, message => {
+      startup.fail();
+      smoke?.phase("tick_stopped");
+      console.warn(message);
+    }, Date.now, smoke?.tickTag, () => {
       // Java runs command blocks after the tick tag, so what waited for the start follows the first one (#857).
       startup.open();
       tickEntityAges(runtime);
       sweepContainerLocks();
       sweepLoadBlocks();
-      commitState(properties, state);
-    }, system, message => {
-      startup.fail();
-      smoke?.phase("tick_stopped");
-      console.warn(message);
-    }, Date.now, smoke?.tickTag);
+    });
     smoke?.phase("tick");
   }).catch((error: unknown) => {
     smoke?.phase("init_failed");

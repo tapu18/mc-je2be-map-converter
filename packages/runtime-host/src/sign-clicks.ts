@@ -3,6 +3,7 @@ import { deserializeCommandIR, dimensionId, signClickKey, signSideFacing, type E
 import type { Properties } from "./persistence.ts";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
+import { budgetFailure, tickDeadline } from "./tick-budget.ts";
 
 const prefix = "je2be:sign_click:";
 
@@ -42,19 +43,23 @@ export function placedSignClicks(dimension: string, position: readonly [number, 
 /**
  * Java (#589): the facing side's root click commands run in line order as the player, at the sign center with rotation
  * 0 0 and gamemaster permission. A failed line does not stop the next one. Commands were fixed by the converter.
+ * A line stopped by a safety budget is reported and fails; the lines of one click share a deadline (#873).
  */
 export function runSignClick(session: RuntimeSession, player: Player, dimension: string, position: readonly [number, number, number], lines: SignClicks["front"]): number {
   const context: ExecutionContext = {
     executor: player.id, position: [position[0] + 0.5, position[1] + 0.5, position[2] + 0.5], rotation: [0, 0],
     dimension, anchor: "feet",
   };
+  const timeExpired = tickDeadline(Date.now());
   let ran = 0;
   for (const line of lines) {
     const decoded = deserializeCommandIR(line.command);
     if (!decoded.ok) continue;
     const ir = decoded.document.ir;
-    const result = session.execute(ir, context, line.native === undefined ? undefined : new Map([[ir.source, line.native]]));
+    const result = session.execute(ir, context, line.native === undefined ? undefined : new Map([[ir.source, line.native]]), {timeExpired});
     if (result.status === "inconsistent" || result.status === "unknown-native") break;
+    const failure = budgetFailure(result.core);
+    if (failure !== undefined) console.warn(`[je2be] sign click ${dimension} ${position.join(" ")}: ${ir.source}: ${failure}`);
     ran++;
   }
   return ran;

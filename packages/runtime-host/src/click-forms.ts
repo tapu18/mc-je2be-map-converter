@@ -1,6 +1,7 @@
 import { CommandPermissionLevel, system, world, type Player } from "@minecraft/server";
 import { clickText, deserializeCommandIR, isNoResult, entityTarget, selectRuntimeEntities, dimensionId, type ClickChoice, type CommandIR, type ExecutionContext } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
+import { budgetFailure, tickDeadline } from "./tick-budget.ts";
 
 export type FormPresenter = (player: Player, choices: readonly ClickChoice[]) => Promise<{canceled: boolean; selection?: number; cancelationReason?: string}>;
 
@@ -52,7 +53,9 @@ export class ClickForms {
         }
         const rotation = player.getRotation(), {x, y, z} = player.location;
         const context: ExecutionContext = {executor: player.id, position: [x, y, z], rotation: [rotation.y, rotation.x], dimension: dimensionId(player.dimension.id), anchor: "feet"};
-        const result = this.runtime.execute(ir, context, choice.native ? new Map([[ir.source, choice.native]]) : undefined);
+        const result = this.runtime.execute(ir, context, choice.native ? new Map([[ir.source, choice.native]]) : undefined, {timeExpired: tickDeadline(Date.now())});
+        const failure = result.status === "executed" ? budgetFailure(result.core) : undefined;
+        if (failure !== undefined) console.warn(`[je2be] click form: ${ir.source}: ${failure}`);
         if (result.status !== "executed" || !result.core || ("success" in result.core && !result.core.success && !isNoResult(result.core))) {
           player.sendMessage("選択した操作を実行できませんでした。");
         }
