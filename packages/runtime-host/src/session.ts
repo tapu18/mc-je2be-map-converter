@@ -1,4 +1,4 @@
-import { countsFilledBlocks, executeCommand, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionContext, type ExecutionHost, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
+import { countsFilledBlocks, executeCommand, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
@@ -97,6 +97,9 @@ function fillCorners(command: NonNullable<CommandIR["command"]>, context: Execut
   const [from, to] = ["from", "to"].map(name => resolvePosition(command.nodes.find(node => node.name === name)!, source, context, host));
   return {count: [from!, to!]};
 }
+
+/** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`. */
+export interface ExecutionLimits { budget?: ExecutionBudget; timeExpired?: () => boolean }
 
 /** One instance tracks whether a failed projection makes subsequent execution unsafe. */
 export class RuntimeSession {
@@ -334,13 +337,13 @@ export class RuntimeSession {
   }
 
   /** Evaluate during a custom command, leaving score projection for the next writable tick. */
-  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>): CommandResult {
+  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, timeExpired?: () => boolean): CommandResult {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
     this.restricted = true;
     this.chainCommands = chainCommands;
-    try { return executeCommand(this.state, ir, undefined, context, undefined, chainCommands !== undefined); }
+    try { return executeCommand(this.state, ir, undefined, context, undefined, chainCommands !== undefined, timeExpired); }
     finally { this.restricted = false; this.chainCommands = undefined; }
   }
   runNative(dimension: string, command: string, completion: "synchronous" | "deferred") {
@@ -352,15 +355,15 @@ export class RuntimeSession {
     return { status: "executed" as const, result };
   }
   /** `chainCommands` delegates command-block terminals synchronously, as in a queued chain. */
-  execute(ir: CommandIR, context?: ExecutionContext, chainCommands?: ReadonlyMap<string, string>) {
+  execute(ir: CommandIR, context?: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, limits?: ExecutionLimits) {
     if (!this.consistent) return { status: "inconsistent" as const };
     if (this.unknownNative) return { status: "unknown-native" as const };
     try { this.syncScores(); } catch (error) { return { status: "inconsistent" as const, error: String(error) }; }
     this.chainCommands = chainCommands;
-    try { return this.executeWritable(ir, context); }
+    try { return this.executeWritable(ir, context, limits); }
     finally { this.chainCommands = undefined; }
   }
-  private executeWritable(ir: CommandIR, context?: ExecutionContext) {
+  private executeWritable(ir: CommandIR, context?: ExecutionContext, limits?: ExecutionLimits) {
     const scores = this.state.scores;
     let before = snapshot(this.state);
     let revision = scores.revision;
@@ -376,9 +379,9 @@ export class RuntimeSession {
       else this.consistent = false;
       return projection;
     };
-    const core = executeCommand(this.state, ir, undefined, context, request =>
+    const core = executeCommand(this.state, ir, limits?.budget, context, request =>
       request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
-        : {success: false, error: "score projection failed before native command"}, false, this.timeExpired);
+        : {success: false, error: "score projection failed before native command"}, false, this.timeExpired ?? limits?.timeExpired);
     projection = flush();
     if ("status" in core) this.unknownNative = true;
     return { status: "executed" as const, core, projection };
