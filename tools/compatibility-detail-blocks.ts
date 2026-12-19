@@ -158,13 +158,14 @@ const nbtKeys: Record<string, [value: string, note?: string]> = {
   equipment: ["{}", "装備枠を Script API で扱える種類と、防具立て・ゾンビ・スケルトン・ピグリン・村人だけ。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ"], HandItems: ["[{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
   ArmorItems: ["[{},{},{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
   Inventory: ["[]", "プレイヤー（書き込み不可）・村人・ピグリンだけ"], SelectedItem: ["{}", "プレイヤーだけ"], EnderItems: ["[]", "プレイヤーだけ。BDS で中身を読めるかは未確認"], Item: ["{}", "落下アイテムだけ。消せるのは `Item` 全体"],
-  Health: ["1f", "体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可"], active_effects: ["[]", "`effect` コマンドは使える"], fall_distance: ["0d", "BE で 1 tick ごとの落下距離を積算する"], FallDistance: ["0f", "旧名の float として同じ値を返す"], SleepTimer: ["0s", "プレイヤーだけ。BE の就寝状態から tick を数える"], XpLevel: ["1", "セレクタの `level=` は使える"], Passengers: ["[]"],
+  Health: ["1f", "体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可"], active_effects: ["[]", "`effect` コマンドは使える"], fall_distance: ["0d", "BE で 1 tick ごとの落下距離を積算する"], FallDistance: ["0f", "Java 1.21.5 以降と同じく存在しない（読むと失敗し、`unless data` が成功する）。旧版（1.21.4 以前）のワールド・パックでは float の落下距離として読める"], SleepTimer: ["0s", "プレイヤーだけ。BE の就寝状態から tick を数える"], XpLevel: ["1", "セレクタの `level=` は使える"], Passengers: ["[]"],
   Glowing: ["1b"], Invulnerable: ["1b", "mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可"], Silent: ["1b"], NoAI: ["1b"], PersistenceRequired: ["1b", "召喚・再配置のときだけ反映する"], CanPickUpLoot: ["1b"], DeathLootTable: ['"a:b"'], Fixed: ["1b"], FromBucket: ["1b"],
   IsImmuneToZombification: ["1b"], CanBreakDoors: ["1b"], Sitting: ["1b"], Small: ["1b"], ShowArms: ["1b"], Pose: ["{}", "防具立ての関節の角度"], pose: ['"standing"', "BE に `mannequin` がない"], Age: ["0", "落下アイテムと、幼体のある mob だけ。幼体と成体を切り替えられない種類（`skeleton_horse`・`zombie_horse`・`wandering_trader`）と、書く前から幼体だった個体の読み出しは不可"], Marker: ["1b"], Offers: ["{}"], Owner: ["[I;0,0,0,0]", "投射物・落下アイテム・オオカミ・ネコ・オウムだけ。飼い慣らした後の変更と解除は不可"], Thrower: ["[I;0,0,0,0]", "落下アイテムだけ。`execute on origin` に反映する"],
   PickupDelay: ["0", "落下アイテムだけ。読めるのは書いた後。BE 固有の拾得遅延が残っている間は、短くしても拾えない"],
 };
 const displayKeys = new Set<string>();
-for (const key of virtualEntityKeys) if (!nbtKeys[key]) displayKeys.add(key);
+// Internal keys (je2be:*) are reached only through the normalization of older sources.
+for (const key of virtualEntityKeys) if (!nbtKeys[key] && !key.startsWith("je2be:")) displayKeys.add(key);
 
 function nbtTable(context: RewriteContext): string {
   const ok = (line: string) => {

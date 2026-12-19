@@ -3,7 +3,7 @@ import { deserialize, serialize } from "node:v8";
 import { expect, it } from "vitest";
 import {
   advanceScheduledTick, CommandParser, copyNbt, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand, isNoResult,
-  MappingLookup, nbt, nbtToPlain, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
+  MappingLookup, nbt, nbtToPlain, normalizeCommandIR, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity,
 } from "@je2be/core";
 import { paths } from "./paths.ts";
@@ -62,7 +62,8 @@ class FakeHost implements ExecutionHost {
   readEntityField(id: string, key: Parameters<NonNullable<ExecutionHost["readEntityField"]>>[1]) {
     if (!this.candidates.some(entity => entity.id === id)) return;
     if (key === "fall_distance") return {value: nbt.double(0)};
-    if (key === "FallDistance") return {value: nbt.float(0)};
+    if (key === "FallDistance") return {};
+    if (key === "je2be:legacy_fall_distance") return {value: nbt.float(0)};
   }
 
   writeEntityTransform(id: string, transform: Parameters<NonNullable<ExecutionHost["writeEntityTransform"]>>[1]) {
@@ -541,8 +542,11 @@ it("entity-nbt-write matches Java's command results before physics ticks", () =>
     const result = run(action.run);
     if (/data merge entity .*\{(?:FallDistance|fall_distance):/.test(action.run)) {
       expect(result).toMatchObject({success: false, error: expect.stringContaining("physical fall distance")});
-    } else if (/data get entity .* (?:FallDistance|fall_distance) /.test(action.run)) {
+    } else if (/data get entity .* fall_distance /.test(action.run)) {
       expect(result).toEqual({success: true, result: 0});
+    } else if (/data get entity .* FallDistance /.test(action.run)) {
+      // Java 26.3 has no FallDistance (#1084).
+      expect(result).toMatchObject({success: false});
     }
   }
   const expected = readGolden(scenario)!.state;
@@ -565,4 +569,32 @@ it("reads Java Dimension IDs for players and keeps this field absent on other en
   expect(run("data modify storage test:nbt dimension set from entity Probe Dimension")).toEqual({success: true, result: 1});
   expect(nbtToPlain(host.state.storage.get("test:nbt"))).toEqual({dimension: "minecraft:the_nether"});
   expect(run("data modify entity Probe Pos[1] set value 50d")).toEqual({success: false, error: "player NBT cannot be modified"});
+});
+
+it("keeps FallDistance absent for Java 26.3 sources and reads the float through 1.21.4 normalization (#1084)", () => {
+  const host = new FakeHost([
+    {id: "stand", type: "minecraft:armor_stand", tags: ["probe"], dimension: overworld, position: [0, 90, 0], rotation: [0, 0], eyeHeight: 1.7},
+  ]);
+  const run = (line: string, version = "26.3") => {
+    const ir = normalizeCommandIR(parse(line), version);
+    if (!ir.ok) throw Error(ir.reason);
+    return executeCommand(host.state, ir.ir);
+  };
+  const lines = {
+    get: "data get entity @e[tag=probe,limit=1] FallDistance",
+    exists: "execute if data entity @e[tag=probe,limit=1] FallDistance",
+    absent: "execute unless data entity @e[tag=probe,limit=1] FallDistance",
+    zero: "execute if entity @e[tag=probe,nbt={FallDistance:0f}]",
+    write: "data merge entity @e[tag=probe,limit=1] {FallDistance:1f}",
+  };
+  expect(run(lines.get)).toMatchObject({success: false});
+  expect(run(lines.exists)).toMatchObject({success: false});
+  expect(run(lines.absent)).toEqual({success: true, result: 1});
+  expect(run(lines.zero)).toMatchObject({success: false});
+  expect(run(lines.get, "1.21.4")).toEqual({success: true, result: 0});
+  expect(run(lines.exists, "1.21.4")).toEqual({success: true, result: 1});
+  expect(run(lines.absent, "1.21.4")).toMatchObject({success: false});
+  expect(run(lines.zero, "1.21.4")).toEqual({success: true, result: 1});
+  expect(run(lines.write, "1.21.4")).toEqual({success: false, error: "unsupported entity NBT: FallDistance: physical fall distance is unavailable in the Bedrock Script API for writing"});
+  expect(run("data get entity @e[tag=probe,limit=1] fall_distance", "1.21.4")).toEqual({success: true, result: 0});
 });
