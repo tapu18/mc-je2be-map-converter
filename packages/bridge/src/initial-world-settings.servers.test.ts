@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { child, nbt, readBedrockLevelDat, writeNbt } from "@je2be/core";
-import { collectWarnings, convertWorld, DEFAULT_CHUNKER_FORMAT, javaGrammarSources, readGzipNbt, renderMarkdownReport, setupJavaGrammar } from "@je2be/converter";
+import { analyzeWorldConversion, collectWarnings, convertWorld, DEFAULT_CHUNKER_FORMAT, javaGrammarSources, readGzipNbt, renderMarkdownReport, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer } from "./bedrock.ts";
 import { JavaServer } from "./java.ts";
 import { paths } from "./paths.ts";
@@ -167,4 +167,30 @@ it.each([
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+});
+
+// 26.x・1.21.9 以降・1.21.8 以前で保存場所が違う（#867）
+it.each(["26.3", "1.21.11", "1.21.8"])("reports a changed world border of Java %s, but not the default one", async version => {
+  const runtime = version === "26.3" ? undefined : await setupJavaGrammar(javaGrammarSources().find(entry => entry.version === version)!);
+  const borderWarnings = async (commands: string[]) => {
+    const java = await JavaServer.start({ ...(runtime && { runtime }), forceload: [0, 0, 0, 0] });
+    try {
+      for (const command of commands) expect(await java.exec(command)).toMatch(/^Set the /);
+    } finally {
+      await java.stop();
+    }
+    const report = analyzeWorldConversion(java.worldDirectory, { java: paths.java, chunkerJar });
+    return collectWarnings(report).filter(warning => warning.code === "WORLD_BORDER_UNSUPPORTED").map(({ where, what }) => ({ where, what }));
+  };
+  expect(await borderWarnings([])).toEqual([]);
+  const perDimension = version !== "1.21.8";
+  const file = (modern: string, legacy: string) => version === "26.3" ? `dimensions/minecraft/${modern}/data/minecraft/world_border.dat` : legacy;
+  expect(await borderWarnings([
+    "worldborder center 12 -34", "worldborder set 10000",
+    ...(perDimension ? ["execute in minecraft:the_nether run worldborder set 130"] : []),
+  ])).toEqual([
+    { where: perDimension ? file("overworld", "data/world_border.dat") : "level.dat Data.BorderSize",
+      what: `${perDimension ? "minecraft:overworld" : "全ディメンション"} のワールドボーダー（直径 10000、中心 (12.5, -33.5)）` },
+    ...(perDimension ? [{ where: file("the_nether", "DIM-1/data/world_border.dat"), what: "minecraft:the_nether のワールドボーダー（直径 130、中心 (0, 0)）" }] : []),
+  ]);
 });

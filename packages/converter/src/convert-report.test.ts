@@ -655,3 +655,23 @@ it("lists every warning code of the report for the documentation (#744)", () => 
   expect([...new Set(written)].filter(code => !listed.has(code))).toEqual([]);
   expect(reportCodes().filter(one => !isJapanese(one.message))).toEqual([]);
 });
+
+it("既定から変えられたワールドボーダーを、ディメンションごとに JSON と Markdown へ出す (#867)", () => {
+  const report: ConvertReport = { ...empty, worldBorders: [
+    { dimension: "minecraft:overworld", source: "data/world_border.dat", size: 10000, centerX: 12.5, centerZ: -33.5, lerpTarget: 500, lerpTime: 1000 },
+    { dimension: "minecraft:the_nether", source: "DIM-1/data/world_border.dat", size: 130, centerX: 0, centerZ: 0, lerpTarget: 130, lerpTime: 0 },
+    { source: "level.dat Data.BorderSize", size: 200, centerX: 0, centerZ: 0, lerpTarget: 200, lerpTime: 0 },
+  ] };
+  const warnings = collectWarnings(report);
+  expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([
+    { code: "WORLD_BORDER_UNSUPPORTED", area: "world_setting", severity: "action", where: "data/world_border.dat",
+      what: "minecraft:overworld のワールドボーダー（直径 10000、中心 (12.5, -33.5)、直径 500 へ変化中）" },
+    { code: "WORLD_BORDER_UNSUPPORTED", area: "world_setting", severity: "action", where: "DIM-1/data/world_border.dat",
+      what: "minecraft:the_nether のワールドボーダー（直径 130、中心 (0, 0)）" },
+    { code: "WORLD_BORDER_UNSUPPORTED", where: "level.dat Data.BorderSize", what: "全ディメンション のワールドボーダー（直径 200、中心 (0, 0)）" },
+  ]);
+  const markdown = renderMarkdownReport(report, warnings, ctx);
+  expect(markdown).toContain("WORLD_BORDER_UNSUPPORTED");
+  expect(markdown).toContain("DIM-1/data/world_border.dat");
+  expect(collectWarnings(empty)).toEqual([]);
+});

@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event_name == 'pull_request' && 20 || 180 }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Detect and select candidates
@@ -91,7 +91,7 @@ jobs:
           git diff -- scenarios/ > servers/version-canary/scenarios.diff
           printf 'detect=%s\napi=%s\nsetup=%s\nservers=%s\nrecord=%s\nledger=%s\n' "$DETECT" "$API" "$SETUP" "$SERVERS" "$RECORD" "$LEDGER" | tee servers/version-canary/outcomes.txt
           cat servers/version-canary/outcomes.txt >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: version-canary
