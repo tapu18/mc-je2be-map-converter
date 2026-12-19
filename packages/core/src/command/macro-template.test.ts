@@ -41,3 +41,25 @@ it("rejects substitutions that change fixed keys or tests even when the result p
   expect(expand('a",extra:"b', "12")).toMatchObject({ok: false, reason: expect.stringContaining("stay inside one custom_data value")});
   expect(expand("a", "12},!custom_data|custom_data~{room:13")).toMatchObject({ok: false, reason: expect.stringContaining("stay inside one custom_data value")});
 });
+
+it("expands holes inside score holder selectors and keeps single holders single like Java (#941)", () => {
+  const objective: CommandTreeNode = {type: "argument", parser: "minecraft:objective", executable: true};
+  const holder = (amount: string, children: Record<string, CommandTreeNode>): CommandTreeNode =>
+    ({type: "argument", parser: "minecraft:score_holder", properties: {amount}, children});
+  const scores = new CommandParser({type: "root", children: {
+    set: {type: "literal", children: {targets: holder("multiple", {objective})}},
+    get: {type: "literal", children: {target: holder("single", {objective})}},
+  }}, {version: "26.3", textFormat: "snbt"});
+  const expand = (line: string, value: string) => {
+    const result = compileMacroTemplate(scores, line, "26.3");
+    if (!result.ok) throw Error(result.reason);
+    return expandMacro(result.ir, nbt.compound({v: nbt.string(value)}));
+  };
+  expect(expand("$set @a[scores={ID=$(v)}] votes", "2..")).toMatchObject({ok: true, ir: {source: "set @a[scores={ID=2..}] votes"}});
+  expect(expand("$set $(v) votes", "@e[tag=a]").ok).toBe(true);
+  expect(expand("$set @a[scores={ID=$(v)}] votes", "x").ok).toBe(false);
+  for (const value of ["@s", "@p", "@e[limit=1]", "#name"]) expect(expand("$get $(v) votes", value), value).toMatchObject({ok: true});
+  for (const value of ["@a", "@e[tag=a]", "@n[limit=2]"]) {
+    expect(expand("$get $(v) votes", value), value).toMatchObject({ok: false, reason: expect.stringContaining("only one score holder")});
+  }
+});
