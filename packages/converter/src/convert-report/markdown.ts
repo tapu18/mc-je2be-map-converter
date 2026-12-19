@@ -1,5 +1,6 @@
 // 変換レポートの Markdown の描画。
 import type { ConvertReport } from "../convert.ts";
+import type { PartTarget } from "../tier3-rewrites.ts";
 import { describeScope } from "./scope.ts";
 import { isJapanese, reportSite, UNDECIDED } from "./text.ts";
 import type { ReportContext, ReportWarning, WarningArea, WarningSeverity } from "./types.ts";
@@ -14,6 +15,9 @@ export const WARNING_AREAS: Record<WarningArea, string> = {
 const flat = (text: string): string => text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 const cell = (text: string): string => flat(text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const code = (text: string): string => { const body = flat(text); return body.includes("`") ? `\`\` ${body} \`\`` : `\`${body}\``; };
+
+const rewriteTargetLabel = (target: PartTarget): string => target.kind === "function" ? `${target.pack} の ${target.functions.join("、")}`
+  : target.kind === "chain" ? reportSite(target.dimension, target.head) : `${target.pack} の ${target.paths.join("、")}（無効化）`;
 
 /** 対処の区分。java：作者が Java 側の変更や案内で対処できる。converter：変換器の対応を待つ。none：対処は不要 */
 export type RemedyKind = "java" | "converter" | "none";
@@ -80,8 +84,7 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
     lines.push("", "## Tier3 の書き直し", "");
     lines.push("| ID | 対象 | 採用結果 | 理由 | Java との差 | 検証記録 |", "| --- | --- | --- | --- | --- | --- |");
     for (const { id, target, status, reason, differences, verification } of report.rewrites) {
-      const label = target?.kind === "function" ? `${target.pack} の ${target.functions.join("、")}`
-        : target?.kind === "chain" ? reportSite(target.dimension, target.head) : "不明";
+      const label = !target ? "不明" : (target.kind === "composite" ? target.targets : [target]).map(rewriteTargetLabel).join("／");
       const checked = verification === null ? "—" : JSON.stringify(verification);
       lines.push(`| ${cell(id)} | ${cell(label)} | ${status === "adopted" ? "採用" : "不採用"} | ${cell(reason)} | ${cell(differences.join("、") || "なし")} | ${cell(checked)} |`);
     }

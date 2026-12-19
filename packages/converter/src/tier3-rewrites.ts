@@ -18,7 +18,12 @@ import { readDatapackDirectory, readDatapackZip } from "./zip.ts";
 type Position = CommandBlockInfo["pos"];
 type FunctionTarget = { kind: "function"; pack: string; functions: string[] };
 type ChainTarget = { kind: "chain"; dimension: string; head: Position };
-type Target = FunctionTarget | ChainTarget;
+/** JSON definitions the rewrite removes from a data pack, because functions or chains of the same item replace them. */
+type DefinitionTarget = { kind: "definition"; pack: string; paths: string[] };
+export type PartTarget = FunctionTarget | ChainTarget | DefinitionTarget;
+/** Parts that are verified together and adopted all or none (#1068). */
+type CompositeTarget = { kind: "composite"; targets: PartTarget[] };
+type Target = FunctionTarget | ChainTarget | CompositeTarget;
 type FileEntry = { path: string; originalSha256: string | null; sha256: string };
 type Verification = { scenario: string; failedBefore: true; java: "passed"; bedrock: "passed"; runs: number; converter: string; sha256: string };
 export type Tier3Result = {
@@ -41,14 +46,33 @@ const hash = (value: unknown): value is string => typeof value === "string" && /
 const segment = (name: string): boolean => !!name && name !== "." && name !== ".." && !/[\\/:\0]/.test(name);
 const position = (value: unknown): value is Position => Array.isArray(value) && value.length === 3 && value.every(Number.isSafeInteger);
 
-function targetOf(value: unknown): Target | null {
-  const { kind, pack, functions, dimension, head } = record(value);
+/** Definitions whose action warnings name the file. The plural directories are those of packs before Java 1.21. */
+const definitionPath = /^data\/([a-z0-9_.-]+)\/(recipe|advancement|predicate|loot_table)(s?)\/[a-z0-9_./-]+\.json$/;
+
+function partOf(value: unknown): PartTarget | null {
+  const { kind, pack, functions, paths, dimension, head } = record(value);
   if (kind === "function" && string(pack) && segment(pack) && strings(functions) && functions.length
     && new Set(functions).size === functions.length && functions.every(id => /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id))) {
     return { kind, pack, functions };
   }
   if (kind === "chain" && string(dimension) && BEDROCK_DIMENSIONS.has(dimension) && position(head)) return { kind, dimension, head };
+  if (kind === "definition" && string(pack) && segment(pack) && strings(paths) && paths.length
+    && new Set(paths).size === paths.length && paths.every(path => definitionPath.test(path) && path.split("/").every(segment))) {
+    return { kind, pack, paths };
+  }
   return null;
+}
+
+function targetOf(value: unknown): Target | null {
+  const { kind, targets } = record(value);
+  if (kind !== "composite") {
+    const part = partOf(value);
+    // Removing a definition alone would only hide its warning.
+    return part?.kind === "definition" ? null : part;
+  }
+  if (!Array.isArray(targets)) return null;
+  const parts = targets.map(partOf);
+  return parts.every(part => part !== null) && parts.some(part => part.kind !== "definition") ? { kind, targets: parts } : null;
 }
 
 function verified(value: unknown): value is Verification {
@@ -85,11 +109,15 @@ type Patch = {
   digest: string;
   matches: (warning: ReportWarning) => boolean;
   apply: (copy: string) => void;
+  /** Removed definitions: each must be the site of an action warning the item lists. */
+  removed?: ((where: string) => boolean)[];
 };
 
-function functionPatch(source: string, root: string, opts: ConvertOptions, target: FunctionTarget, raw: unknown): Patch {
-  const { pack, functions } = target;
-  if (!Array.isArray(raw) || raw.length !== functions.length) throw new Error("対象関数ごとに files の項目が必要です");
+/** Whether a data pack diagnostic is at this file, with or without a line or a character range. */
+const atFile = (where: string, file: string): boolean => where === file || where.startsWith(file + ":") || where.startsWith(file + "（");
+
+/** The pack a part changes, and the checks that its files are the ones Java uses. */
+function openPack(source: string, opts: ConvertOptions, pack: string) {
   const { datapacks, dataVersion } = readJavaValidationContext(source);
   const packPath = join(source, "datapacks", pack);
   const packIndex = datapacks.indexOf(packPath);
@@ -98,14 +126,49 @@ function functionPatch(source: string, root: string, opts: ConvertOptions, targe
   const override = opts.rewrite?.overrides?.commandsJson;
   const grammar = override ? overriddenGrammarVersion(grammars, dataVersion, override) : grammars.find(g => g.dataVersion === dataVersion);
   if (!grammar) throw new Error("関数のディレクトリを決める Java 文法がありません");
-  const zipped = lstatSync(packPath).isFile();
-  const entries = zipped ? readDatapackZip(packPath) : readDatapackDirectory(packPath);
+  const read = (path: string) => lstatSync(path).isFile() ? readDatapackZip(path) : readDatapackDirectory(path);
+  const entries = read(packPath);
+  const otherFiles = datapacks.map((path, index) => index === packIndex ? [] : [...read(path).keys()]);
+  return {
+    functionDirectory: grammar.source.functionDirectory,
+    /** `exclusive`: no other pack may have the file, below this one either. */
+    check(path: string, relative: string, originalSha256: string | null, exclusive: boolean, label: string): void {
+      const contains = (key: string) => key.endsWith(`/${relative}`);
+      if ([...entries.keys()].some(contains)) throw new Error(`オーバーレイに同じ${label}ファイルがあります: ${path}`);
+      if (otherFiles.some((paths, index) => (exclusive || index > packIndex) && paths.some(key => key === relative || contains(key)))) {
+        throw new Error(`別の有効なデータパックに同じ${label}があります: ${path}`);
+      }
+      const original = entries.get(relative);
+      if ((original ? sha256(original) : null) !== originalSha256) throw new Error(`元のハッシュが一致しません: ${path}`);
+    },
+  };
+}
+
+/** Write or, for null, remove files of a folder or ZIP pack in the disposable copy. */
+function changePack(copy: string, pack: string, changes: ReadonlyMap<string, Buffer | null>): void {
+  const destination = join(copy, "datapacks", pack);
+  if (lstatSync(destination).isFile()) {
+    const archive = new AdmZip(destination);
+    for (const [path, bytes] of changes) {
+      if (bytes) archive.addFile(path, bytes);
+      else archive.deleteEntry(path);
+    }
+    archive.writeZip(destination);
+    return;
+  }
+  for (const [path, bytes] of changes) {
+    const file = join(destination, path);
+    if (!bytes) { rmSync(file); continue; }
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+  }
+}
+
+function functionPatch(source: string, root: string, opts: ConvertOptions, target: FunctionTarget, raw: unknown): Patch {
+  const { pack, functions } = target;
+  if (!Array.isArray(raw) || raw.length !== functions.length) throw new Error("対象関数ごとに files の項目が必要です");
+  const { functionDirectory, check } = openPack(source, opts, pack);
   const remaining = new Set(functions);
-  const layers = [...entries.keys()];
-  const otherFiles = datapacks.map((path, index) => index === packIndex ? [] :
-    [...(lstatSync(path).isFile() ? readDatapackZip(path) : readDatapackDirectory(path)).keys()]);
-  const containsFunction = (paths: string[], relative: string): boolean =>
-    paths.some(path => path === relative || path.endsWith(`/${relative}`));
   const files: FileEntry[] = [];
   const replacements = new Map<string, Buffer>();
   for (const value of raw) {
@@ -115,13 +178,8 @@ function functionPatch(source: string, root: string, opts: ConvertOptions, targe
     const relative = parts.slice(2).join("/");
     const match = /^data\/([a-z0-9_.-]+)\/(functions?)\/([a-z0-9_./-]+)\.mcfunction$/.exec(relative);
     if (parts[0] !== "packs" || parts[1] !== pack || !parts.every(segment)
-      || !match || match[2] !== grammar.source.functionDirectory || !remaining.delete(`${match[1]}:${match[3]}`)) throw new Error(`対象外の関数パスです: ${path}`);
-    if (layers.some(key => key.endsWith(`/${relative}`))) throw new Error(`オーバーレイに同じ関数ファイルがあります: ${path}`);
-    if (otherFiles.some((paths, index) => (originalSha256 === null || index > packIndex) && containsFunction(paths, relative))) {
-      throw new Error(`別の有効なデータパックに同じ関数があります: ${path}`);
-    }
-    const original = entries.get(relative);
-    if ((original ? sha256(original) : null) !== originalSha256) throw new Error(`元のハッシュが一致しません: ${path}`);
+      || !match || match[2] !== functionDirectory || !remaining.delete(`${match[1]}:${match[3]}`)) throw new Error(`対象外の関数パスです: ${path}`);
+    check(path, relative, originalSha256, originalSha256 === null, "関数");
     const bytes = readBundleFile(root, parts, 16 * 1024 * 1024);
     if (sha256(bytes) !== replacementHash) throw new Error(`書き直しのハッシュが一致しません: ${path}`);
     files.push({ path, originalSha256, sha256: replacementHash });
@@ -130,24 +188,35 @@ function functionPatch(source: string, root: string, opts: ConvertOptions, targe
   return {
     keys: files.map(({ path }) => path),
     digest: jsonHash([target.kind, pack, functions, files.map(f => [f.path, f.originalSha256, f.sha256])]),
-    matches: w => (w.area === "datapack" && [...replacements.keys()].some(path => {
-      const prefix = `${pack} ${path}`;
-      return w.where === prefix || w.where.startsWith(prefix + ":") || w.where.startsWith(prefix + "（");
-    })) || (w.area === "chain" && functions.some(id => w.where === `関数 ${id}` || w.where.startsWith(`関数 ${id}（`) || w.where.startsWith(`関数 ${id}／`))),
-    apply(copy) {
-      const destination = join(copy, "datapacks", pack);
-      if (zipped) {
-        const archive = new AdmZip(destination);
-        for (const [path, bytes] of replacements) archive.addFile(path, bytes);
-        archive.writeZip(destination);
-      } else {
-        for (const [path, bytes] of replacements) {
-          const file = join(destination, path);
-          mkdirSync(dirname(file), { recursive: true });
-          writeFileSync(file, bytes);
-        }
-      }
-    },
+    matches: w => (w.area === "datapack" && [...replacements.keys()].some(path => atFile(w.where, `${pack} ${path}`)))
+      || (w.area === "chain" && functions.some(id => w.where === `関数 ${id}` || w.where.startsWith(`関数 ${id}（`) || w.where.startsWith(`関数 ${id}／`))),
+    apply: copy => changePack(copy, pack, replacements),
+  };
+}
+
+function definitionPatch(source: string, opts: ConvertOptions, target: DefinitionTarget, raw: unknown): Patch {
+  const { pack, paths } = target;
+  if (!Array.isArray(raw) || raw.length !== paths.length) throw new Error("無効化する定義ごとに files の項目が必要です");
+  const { functionDirectory, check } = openPack(source, opts, pack);
+  const files = raw.map((value, index) => {
+    const { path, originalSha256, sha256: replacementHash } = record(value);
+    const relative = paths[index]!;
+    if (path !== `packs/${pack}/${relative}`) throw new Error(`対象外の定義パスです: ${String(path)}`);
+    if (!hash(originalSha256) || replacementHash !== null) throw new Error(`無効化する定義には元のハッシュと null の sha256 が必要です: ${path}`);
+    const [, namespace, , plural] = definitionPath.exec(relative)!;
+    if ((plural === "s") !== (functionDirectory === "functions")) throw new Error(`この Java 版が読まない定義パスです: ${path}`);
+    // Without the override, Java would use its own definition again.
+    if (namespace === "minecraft") throw new Error(`minecraft 名前空間の定義は無効化できません: ${path}`);
+    check(path, relative, originalSha256, true, "定義");
+    return { path, originalSha256 };
+  });
+  const sites = paths.map(path => (where: string) => atFile(where, `${pack} ${path}`));
+  return {
+    keys: files.map(({ path }) => path),
+    digest: jsonHash([target.kind, pack, files.map(f => [f.path, f.originalSha256, null])]),
+    matches: w => w.area === "datapack" && sites.some(site => site(w.where)),
+    apply: copy => changePack(copy, pack, new Map(paths.map(path => [path, null]))),
+    removed: sites,
   };
 }
 
@@ -203,6 +272,28 @@ function chainPatch(source: string, opts: ConvertOptions, target: ChainTarget, e
         writeFileSync(file, rewritten);
       }
     },
+  };
+}
+
+function partPatch(source: string, root: string, opts: ConvertOptions, target: PartTarget, entry: Record<string, unknown>): Patch {
+  if (target.kind === "function") return functionPatch(source, root, opts, target, entry.files);
+  return target.kind === "chain" ? chainPatch(source, opts, target, entry) : definitionPatch(source, opts, target, entry.files);
+}
+
+/** Every part is checked against the same source before any of them is applied to the copy. */
+function compositePatch(source: string, root: string, opts: ConvertOptions, { targets }: CompositeTarget, raw: unknown): Patch {
+  if (!Array.isArray(raw) || raw.length !== targets.length) throw new Error("対象ごとに parts の項目が必要です");
+  const functions = targets.flatMap(target => target.kind === "function" ? target.functions : []);
+  if (new Set(functions).size !== functions.length) throw new Error("1つの書き直しの中で対象が重なります");
+  const patches = targets.map((target, index) => partPatch(source, root, opts, target, record(raw[index])));
+  const keys = patches.flatMap(patch => patch.keys);
+  if (new Set(keys).size !== keys.length) throw new Error("1つの書き直しの中で対象が重なります");
+  return {
+    keys,
+    digest: jsonHash(["composite", patches.map(patch => patch.digest)]),
+    matches: w => patches.some(patch => patch.matches(w)),
+    apply: copy => { for (const patch of patches) patch.apply(copy); },
+    removed: patches.flatMap(patch => patch.removed ?? []),
   };
 }
 
@@ -263,7 +354,7 @@ export function stageTier3Rewrites(input: string, work: string, root: string, op
       }
       if (status !== "adopted") throw new Error("書き直しの status が不正です");
       if (!verified(verification)) throw new Error("検証の記録がないか、採用条件を満たしていません");
-      const patch = target.kind === "function" ? functionPatch(source, root, opts, target, entry.files) : chainPatch(source, opts, target, entry);
+      const patch = target.kind === "composite" ? compositePatch(source, root, opts, target, entry.parts) : partPatch(source, root, opts, target, entry);
       if (patch.digest !== verification.sha256) throw new Error("検証の記録と書き直しのハッシュが一致しません");
       if (patch.keys.some(key => adopted.has(key))) throw new Error("すでに採用した書き直しと対象が重なります");
       const refs = Array.isArray(entry.warnings) ? entry.warnings.map(record) : [];
@@ -272,6 +363,7 @@ export function stageTier3Rewrites(input: string, work: string, root: string, op
       if (!refs.every(ref => before!.some(w => patch.matches(w) && w.code === ref.code && w.where === ref.where))) {
         throw new Error("対象の要対応の警告が元の変換にありません");
       }
+      if (patch.removed?.some(site => !refs.some(ref => site(ref.where as string)))) throw new Error("無効化する定義ごとに、解消する要対応の警告が必要です");
       candidate = mkdtempSync(join(work, "rewrite-"));
       const copy = join(candidate, "java");
       copyWorldTree(source, copy);
