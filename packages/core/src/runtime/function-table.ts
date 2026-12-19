@@ -88,8 +88,9 @@ export class FunctionTable {
   }
 
   /**
-   * Every line of the functions `ids` (all by default) that `mayMatch` does not rule out, in order. It sees the serialized line, so the lines it
-   * rejects are never decoded (#936); lines that are already decoded all come back, so callers still check the IR.
+   * Every line of the functions `ids` (all by default) that `mayMatch` does not rule out, in order. It sees the
+   * serialized line, so the lines it rejects are never decoded (#936); lines that are already decoded all come back,
+   * so callers still check the IR.
    * Throws when a line it lets through cannot be decoded.
    */
   *search(mayMatch: (serialized: string) => boolean, ids: Iterable<string> = this.stored.keys()): IterableIterator<[id: string, line: CommandIR]> {
