@@ -1,0 +1,28 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#self_ok": -1,
+        "#longer_ok": 1,
+        "#new_ok": 1,
+        "#weak_ok": -1,
+        "#cows": 2
+      }
+    },
+    "entityEffects": {
+      "cow1": {
+        "minecraft:speed": {
+          "amplifier": 1,
+          "duration": 17990
+        }
+      },
+      "cow2": {
+        "minecraft:speed": {
+          "amplifier": 1,
+          "duration": 17990
+        }
+      }
+    }
+  }
+}
