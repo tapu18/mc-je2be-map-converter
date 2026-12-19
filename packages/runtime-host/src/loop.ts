@@ -52,7 +52,8 @@ export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean, ti
     if (runtime.state.functionTags.get("minecraft:tick")?.length) tickTag?.();
     runFunctionTag(runtime, "minecraft:tick");
     runtime.checkTickTime("minecraft:tick");
-    if (runtime.state.functions.size) for (const {ir} of scheduledFunctionCalls(runtime.state)) executeOrThrow(runtime, ir);
+    // The logical clock also answers `time query gametime`, so it advances in worlds without functions too (#877).
+    for (const {ir} of scheduledFunctionCalls(runtime.state)) executeOrThrow(runtime, ir);
     runtime.checkTickTime("scheduled functions");
     runAdvancementTick(runtime);
     runtime.checkTickTime("advancement processing");
