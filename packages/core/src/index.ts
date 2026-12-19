@@ -65,6 +65,8 @@ export { lootConditions, type LootTable } from "./features/loot/table.ts";
 export { losesItemEffect, prepareItemBlocks } from "./features/item/components.ts";
 export { parseJsonText } from "./features/item/name.ts";
 
+export { countsFilledBlocks } from "./features/block/fill-count.ts";
+export { nativeCommandLines } from "./command/rewrite-ir.ts";
 export { macroStaticBlocks, rewriteRuntimeNative, runtimeBlockTable, type RuntimeBlockTable } from "./command/runtime-native.ts";
 
 export { interactionSizeEvent, interactionNbtFields } from "./features/entity/interaction.ts";

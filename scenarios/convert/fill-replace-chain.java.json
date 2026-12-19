@@ -1,0 +1,42 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "n": {
+        "fn": 5,
+        "none": 0,
+        "water": 4,
+        "lava": 4
+      },
+      "ok": {
+        "after_water": 1,
+        "none": 0,
+        "water": 1,
+        "lava": 1,
+        "after_light": 1
+      }
+    },
+    "blocks": {
+      "12,-58,2": "minecraft:diamond_block",
+      "13,-58,2": "minecraft:diamond_block",
+      "14,-58,2": "minecraft:diamond_block",
+      "15,-58,2": "minecraft:iron_block",
+      "16,-58,2": "minecraft:diamond_block",
+      "12,-58,4": "minecraft:obsidian",
+      "13,-58,4": "minecraft:obsidian",
+      "14,-58,4": "minecraft:obsidian",
+      "15,-58,4": "minecraft:iron_block",
+      "16,-58,4": "minecraft:obsidian",
+      "12,-58,6": "minecraft:emerald_block",
+      "13,-58,6": "minecraft:emerald_block",
+      "14,-58,6": "minecraft:emerald_block",
+      "15,-58,6": "minecraft:iron_block",
+      "16,-58,6": "minecraft:emerald_block",
+      "12,-58,8": "minecraft:gold_block",
+      "13,-58,8": "minecraft:gold_block",
+      "14,-58,8": "minecraft:gold_block",
+      "15,-58,8": "minecraft:gold_block",
+      "16,-58,8": "minecraft:gold_block"
+    }
+  }
+}

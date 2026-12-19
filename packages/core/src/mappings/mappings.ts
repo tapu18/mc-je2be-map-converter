@@ -73,6 +73,11 @@ export type BlockPredicateMappingResult =
   | { status: "unknown-block" | "unknown-state" }
   | { status: "inexact"; reason: "multiple-ids" | "overlap" | "collapsed-states" | "waterlogged" };
 
+/** `blockPredicate` と同じ条件を、互いに重ならない 1 つ以上の BE の条件で表したもの */
+export type BlockPredicateTargets =
+  | { status: "mapped"; targets: BedrockBlockState[] }
+  | Exclude<BlockPredicateMappingResult, { status: "mapped" }>;
+
 export type ItemMappingResult =
   | { status: "mapped"; target: ItemMapping; sharedBy: number; verification: "unverified" }
   | { status: "unknown-item" };
@@ -198,6 +203,34 @@ export class MappingLookup {
       return { status: "inexact", reason: waterlogged ? "waterlogged" : collapsed.length ? "collapsed-states" : "overlap" };
     }
     return { status: "mapped", target: { id: first.id, states: common }, verification: "unverified" };
+  }
+
+  /**
+   * 1 つの BE の条件に書けないときも含め、Java の条件に一致する状態だけを選ぶ BE の条件の一覧（#1085）。
+   * 同じブロックに二つの条件が一致することはない。対応先が複数の BE の ID に分かれるとき、ID だけ、または共通する状態だけを書く。
+   * それが一致しない状態まで拾う ID では、一致する状態を一つずつ書く。見分けられない状態が残れば一つも返さない。
+   */
+  blockPredicateTargets(id: string, states: Record<string, string> = {}): BlockPredicateTargets {
+    const single = this.blockPredicate(id, states);
+    if (single.status === "mapped") return { status: "mapped", targets: [single.target] };
+    if (single.status !== "inexact" || single.reason !== "multiple-ids") return single;
+    const matches = this.rowsByJava.get(id)!.filter((r) => Object.entries(states).every(([k, v]) => r.java.states[k] === v));
+    const wanted = new Set(matches);
+    const exact = new Set(matches.map((r) => blockStateKey(r.bedrock)));
+    const targets: BedrockBlockState[] = [];
+    for (const bedrockId of new Set(matches.map((r) => r.bedrock.id))) {
+      const rows = matches.filter((r) => r.bedrock.id === bedrockId).map((r) => r.bedrock);
+      const common = Object.fromEntries(Object.entries(rows[0]!.states).filter(([k, v]) => rows.every((r) => r.states[k] === v)));
+      const others = this.rowsByBedrock.get(bedrockId)!.filter((r) => !wanted.has(r));
+      if (others.some((r) => r.java.id === id && exact.has(blockStateKey(r.bedrock)))) return { status: "inexact", reason: "collapsed-states" };
+      // 別の Java のブロックが同じ BE の状態になるものは、blockPredicate と同じく変換後の BE では見分けられないため問わない
+      const separable = others.filter((r) => !exact.has(blockStateKey(r.bedrock)));
+      const condition = [{}, common].find((states: BedrockBlockState["states"]) =>
+        !separable.some((r) => Object.entries(states).every(([k, v]) => r.bedrock.states[k] === v)));
+      if (condition) targets.push({ id: bedrockId, states: condition });
+      else targets.push(...new Map(rows.map((r) => [blockStateKey(r), r])).values());
+    }
+    return { status: "mapped", targets };
   }
 
   /**
