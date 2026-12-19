@@ -73,7 +73,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Health` | ○ | ○ | ○ | × | 体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可 |
 | `active_effects` | × | × | × | × | `effect` コマンドは使える |
 | `fall_distance` | ○ | × | × | ○ | BE で 1 tick ごとの落下距離を積算する |
-| `FallDistance` | ○ | × | × | ○ | 旧名の float として同じ値を返す |
+| `FallDistance` | ○ | × | × | ○ | Java 1.21.5 以降と同じく存在しない（読むと失敗し、`unless data` が成功する）。旧版（1.21.4 以前）のワールド・パックでは float の落下距離として読める |
 | `SleepTimer` | ○ | × | × | ○ | プレイヤーだけ。BE の就寝状態から tick を数える |
 | `XpLevel` | × | × | × | ○ | セレクタの `level=` は使える |
 | `Passengers` | × | × | × | × |  |

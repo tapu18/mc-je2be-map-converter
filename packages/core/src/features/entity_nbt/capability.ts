@@ -7,7 +7,7 @@ import { invalidCapability } from "../capability.ts";
 import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
-import { legacyEquipmentSlots } from "./equipment.ts";
+import { legacyEquipmentSlots, legacyFallDistance } from "./equipment.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
 export interface EntityNbtRead { kind: "get" | "storage"; target: ParsedNode; path?: ParsedNode }
@@ -27,7 +27,8 @@ export function rootMergeRejection(value: NbtCompound): string | undefined {
   if (keys.length > 1 && keys.some(key => itemPathKey([{kind: "key", key}]))) return "mixed-field item merges cannot be applied atomically";
   for (const key of keys) {
     const reason = unsupportedEntityWrite([{kind: "key", key}]);
-    if (reason) return reason.startsWith(`${key}:`) ? reason : `${key}: ${reason}`;
+    const name = key === legacyFallDistance ? "FallDistance" : key;
+    if (reason) return reason.startsWith(`${name}:`) ? reason : `${name}: ${reason}`;
   }
 }
 
