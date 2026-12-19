@@ -109,7 +109,7 @@ function directPower(dimension: string, at: Position): number {
 const isClear = (dimension: string, at: Position): boolean =>
   faces.every(face => blockAt(dimension, at.map((n, i) => n - face[i]!) as Position)) && directPower(dimension, at) < 0;
 
-/** Ticks until `getRedstonePower` follows a block change. It took 2 on BDS 1.26.70.3 (poc/structure-block). */
+/** Ticks until `getRedstonePower` follows a block change. It took 1 or 2, depending on the tick, on BDS 1.26.70.3 (poc/structure-block). */
 const settleTicks = 4;
 /** Circuits of a chunk that was just loaded start unpowered. */
 const loadTicks = 20;
