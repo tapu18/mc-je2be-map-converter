@@ -1,0 +1,233 @@
+// 分野ごとの規則と、変換の JSON の reason・issues の分類。
+import type { initialEntityKeys } from "@je2be/core";
+import { SAVED_FORCELOAD_LIMITS } from "../saved-forceload.ts";
+import { JAPANESE, UNDECIDED } from "./text.ts";
+import type { Rule, WarningArea } from "./types.ts";
+
+// execute on target / attacker の実行者が interaction と確定しない行（#1064）
+const CLICK_TARGET = "execute on target で、対象が interaction だと確認できない。interaction なら最後に右クリックしたプレイヤーを選ぶが、モブの攻撃対象は安定版 Script API で読めず、モブが対象なら命令は失敗する";
+const CLICK_ATTACKER = "execute on attacker で、対象が interaction だと確認できない。interaction なら最後に左クリックしたプレイヤーを選ぶが、モブやプレイヤーを最後に攻撃した相手は安定版 Script API で読めず、それらが対象なら命令は失敗する";
+const CLICK_TARGET_REMEDY = "interaction が対象なら、Java 側でセレクタに type=interaction を付ける。モブが対象なら、攻撃対象を明示的に管理する";
+const CLICK_ATTACKER_REMEDY = "interaction が対象なら、Java 側でセレクタに type=interaction を付ける。それ以外が対象なら、攻撃した相手を明示的に管理する";
+export const CUSTOM_DIMENSION_REMEDY = "Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す";
+
+const versionUpgrade: Rule = {
+  code: "CMD_VERSION_UPGRADE", pattern: /^\d[\d.]* → \d[\d.]*: /,
+  message: "旧版の書き方を新しい版の形に正確に直せない", remedy: "Java 側で対象の版の書き方に直す",
+};
+
+type UnsupportedInitialKey = { [K in keyof typeof initialEntityKeys]: typeof initialEntityKeys[K] extends "unsupported" ? K : never }[keyof typeof initialEntityKeys];
+/** 保存エンティティ・召喚の初期状態（core の initialEntityKeys）で再現しないキーの日本語名。キーを足すと型で落ちる。 */
+const UNSUPPORTED_INITIAL_KEYS: Record<UnsupportedInitialKey, string> = {
+  Invulnerable: "ダメージを受けない設定", DeathLootTable: "倒したときのドロップ（ルートテーブル）", Marker: "防具立てのマーカー化（当たり判定なし）",
+  Silent: "音を出さない設定", NoAI: "AI の停止", active_effects: "ステータス効果", Small: "防具立ての小型化", ShowArms: "防具立ての腕の表示",
+  NoBasePlate: "防具立ての台座の非表示", CustomNameVisible: "名前の常時表示", Pose: "防具立てのポーズ",
+};
+/** prepareEntityInitialState（core の features/entity/initial-state.ts）が返す英語の理由。保存エンティティと召喚 NBT で共通 */
+const initialStateRules: Rule[] = [
+  { code: "ENTITY_HEALTH_APPROXIMATED", pattern: /^Health: clamped to the native Bedrock health range/, message: "満タンでない体力（Health）を BE の体力の範囲に収めて設定した。最大体力が Java と違う種類では割合が変わり、体力を持たない種類には設定しない" },
+  { code: "ENTITY_HEALTH_INVALID", pattern: /^Health: expected a finite positive health/, message: "体力（Health）が 0 以下か数でなく、BE では初期化できない" },
+  { code: "ENTITY_ARMOR_STAND_ONLY", pattern: /^(Invisible|NoGravity): implemented for armor stands only$/, summary: "透明化（Invisible）・重力の無効化（NoGravity）は防具立てでだけ再現し、ほかの種類では再現しない", message: (m) => `${m[1] === "Invisible" ? "透明化" : "重力の無効化"}（${m[1]}）は防具立てでだけ再現し、この種類では再現しない` },
+  { code: "ENTITY_STATE_INVALID", pattern: /^(\w+): expected an integer boolean$/, summary: "真偽値のキーの値が整数でなく、再現しない", message: (m) => `${m[1]} の値が整数の真偽値でなく、再現しない`, remedy: "Java 側で値を 0b または 1b にする" },
+  { code: "ENTITY_NAME", pattern: /^(CustomName: |unsupported entity NBT: CustomName )/, message: "名前（CustomName）の一部を再現できない" },
+  {
+    code: "ENTITY_STATE_UNSUPPORTED", pattern: new RegExp(`^(${Object.keys(UNSUPPORTED_INITIAL_KEYS).join("|")}): `),
+    summary: `BE で設定する汎用の方法がない初期状態（${Object.keys(UNSUPPORTED_INITIAL_KEYS).join("・")}）は再現しない`,
+    message: (m) => `${UNSUPPORTED_INITIAL_KEYS[m[1] as UnsupportedInitialKey]}（${m[1]}）は BE で設定する汎用の方法がなく、再現しない`,
+  },
+];
+
+// give・item replace は動くが、渡したアイテムに残る差（core の features/item/components.ts、#895）
+const ITEM_APPEARANCE = "アイテムは渡すが、名前・説明・ツールチップ・モデル・光沢などの見た目の一部を再現しない";
+const ITEM_LOSS_REMEDY = "JSON レポートの詳細で該当するコンポーネントを確認する";
+const ITEM_EFFECT = "アイテムは渡すが、属性・食べ物・最大数などの働きを変えるコンポーネントを再現しない。BE の元のアイテムと同じ働きをする";
+
+/**
+ * ランタイム専用コマンドの未対応の形（core の runtimeCommandRejection、#838）。ここに当たらない形は *_RUNTIME_COMMAND の汎用文で受ける。
+ * pattern は「unsupported runtime command: 」に続く理由に当てる。
+ */
+const RUNTIME_COMMAND_FORMS: { suffix: string; pattern: string; message: string; remedy: string }[] = [
+  { suffix: "SCORE_WILDCARD", pattern: "scoreboard: unsupported score form: holder \\*", message: "scoreboard players で、全保持者を表す * を対象か参照元に使っている。ランタイムは * に対応していない", remedy: "Java 側で * の代わりに対象の保持者名かセレクタを指定する" },
+  { suffix: "SCORE_CRITERION", pattern: "scoreboard: unsupported score form: criterion ", message: "scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する", remedy: "Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる" },
+  { suffix: "SCORE_OBJECTIVE_NAME", pattern: "scoreboard: unsupported score form: display name", message: "scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する", remedy: "Java 側で表示名を色・書式のない固定の文字にする" },
+  { suffix: "SCORE_DISPLAY", pattern: "scoreboard: BE keeps numeric scores", message: "スコアボードの表示設定（表示名の書式、数値の書式 numberformat、ハート表示、チーム色のサイドバーなど）は BE のスコアボードで再現できない。スコアの値には影響しない", remedy: "Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する" },
+  { suffix: "STORAGE", pattern: "data: unsupported storage form", message: "data … storage に、ランタイムが対応していない値の取得元（from block など）か書き方がある", remedy: "JSON レポートで未対応の形を確認する" },
+  { suffix: "TEXT_NBT", pattern: "(?:tellraw|title): nbt text component: ", message: "tellraw・title の nbt 成分が、ランタイムで読めない値（未対応のエンティティ・ブロックの NBT など）を参照している。文は表示されない", remedy: "JSON レポートで読めないパスを確認し、Java 側で値を storage かスコアに移してから表示する" },
+  { suffix: "DISPLAY_TEXT", pattern: "summon: (?:Error: )?text: ", message: "text_display の text に、BE の文字にできない成分（nbt・keybind・object などの動的なテキスト）がある。表示エンティティは召喚されない", remedy: "Java 側で text を固定の文字やスコアの表示だけにする" },
+  { suffix: "DISPLAY_MATRIX", pattern: "summon: (?:Error: )?transformation: matrix decomposition", message: "表示エンティティの transformation が 16 個の数の行列で、回転や軸ごとに違う拡大を含む。ランタイムが読める行列は平行移動と均一な拡大だけで、表示エンティティは召喚されない", remedy: "Java 側で transformation を translation・left_rotation・scale・right_rotation に分けて書く" },
+];
+const runtimeCommandRules = (prefix: "DP" | "CHAIN", effect: string): Rule[] => RUNTIME_COMMAND_FORMS.map(form => ({
+  code: `${prefix}_RUNTIME_COMMAND_${form.suffix}`, pattern: new RegExp(`^unsupported runtime command: ${form.pattern}`), message: `${form.message}。${effect}`, remedy: form.remedy,
+}));
+
+/** core の rewriteRecipe の、データパックのレシピを指す行（#896）。take はレシピを覚えていない状態が変わらないので、進行には影響しない */
+export const RECIPE_TAKE = /^recipe take \S+: データパックのレシピは BE に移していない/;
+const recipeRules = (prefix: "DP" | "CMD"): Rule[] => [
+  { code: `${prefix}_RECIPE_UNCONVERTED`, pattern: /^recipe .*: 定義を BE に変換できなかったレシピを/, message: "recipe がデータパックのレシピを指しているが、その定義を BE に変換できなかった。行は失敗し、プレイヤーはこのレシピで作れない", remedy: "同じレシピの DP_RECIPE_UNSUPPORTED の理由を見て定義を直すか、Java 側で作るアイテムを別の手段（give、loot、村人の取引など）で渡す" },
+  { code: `${prefix}_RECIPE_GIVE`, pattern: /^recipe give \S+: データパックのレシピは BE に移していない/, message: "recipe give がデータパック独自のレシピを指しているが、レシピの定義を BE に移していない。行は失敗し、プレイヤーはこのレシピで作れない", remedy: "Java 側で、このレシピで作るアイテムを別の手段（give、loot、村人の取引など）で渡す" },
+  { code: `${prefix}_RECIPE_TAKE`, pattern: RECIPE_TAKE, message: "recipe take がデータパック独自のレシピを指しているが、レシピの定義を BE に移していない。行は失敗するが、プレイヤーがレシピを覚えていない状態は Java と同じ", remedy: "行の成否を使っていなければ不要" },
+];
+
+/** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
+export const RULES: Record<WarningArea, Rule[]> = {
+  rewrite: [],
+  item: [],
+  game_rule: [], // ゲームルールの問題には変換時にコードを付ける。
+  world_setting: [],
+  dimension: [], world_file: [], // コードは警告を作るときに付ける。
+  command_block: [
+    { code: "CMD_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、コマンドを書き換えていない" },
+    versionUpgrade,
+    { code: "CMD_SUMMON_NBT", pattern: /^summon NBT 未対応キー:/, message: "召喚の NBT の一部のキーを再現しない" },
+    { code: "CMD_SUMMON_NBT_APPROXIMATED", pattern: /^summon NBT 近似キー:/, message: "召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する" },
+    // 表示エンティティの召喚（core の features/entity/rewrite.ts と display.ts の displayWarnings、#461・#714）
+    { code: "CMD_DISPLAY_RUNTIME", pattern: /^display summon uses runtime initialization$/, message: "表示エンティティの召喚は BE のコマンド 1 個に書き換えず、ランタイムで初期化する", remedy: "チェーンの警告を確認し、チェーンをランタイムで実行できる形にする" },
+    { code: "CMD_DISPLAY_TEXT_APPROXIMATED", pattern: /^display: TextPrimitive approximates /, message: "text_display の見た目は BE の文字表示で近似する（静的な文字・背景・奥行き・回転・均一な拡大）。不透明度・文字揃え・折り返し・四元数の回転・不均一な拡大・向き付きのビルボードは異なり、表示数の上限で描画されないことがある" },
+    { code: "CMD_DISPLAY_APPROXIMATED", pattern: /^display: /, message: "表示エンティティの NBT は型を保って保持するが、補間・明るさ・影・カリング・Java の文字の配置は再現しない" },
+    { code: "CMD_ITEM_APPEARANCE", pattern: /^アイテムの見た目: /, message: ITEM_APPEARANCE, remedy: ITEM_LOSS_REMEDY },
+    { code: "CMD_ITEM_EFFECT", pattern: /^アイテムの効果: /, message: ITEM_EFFECT, remedy: ITEM_LOSS_REMEDY },
+    { code: "CMD_GAME_RULE", pattern: /^gamerule \S+: .*値は受け取るが、BE の動作は変わらない$/, message: "gamerule が、BE に対応する設定のないルールを変えている。コマンドは Java と同じく成功するが、BE の動作は変わらない", remedy: "違いが困る場合は、詳細の理由を確認する" },
+    { code: "CMD_SIGN_UNSUPPORTED", pattern: /^看板の配置を変換できない/, message: "看板の配置を変換できない" },
+    ...recipeRules("CMD"),
+    { code: "CMD_NOT_NATIVE", pattern: JAPANESE, message: "BE のコマンド 1 個に書き換えられない" },
+  ],
+  chain: [
+    { code: "CHAIN_SHAPE", pattern: /^チェーンの構成が未対応/, message: "チェーンのつながり方（分岐・合流・ループなど）に未対応のものがある", remedy: "Java 側でチェーンを一本道につなぎ直せるか確かめる" },
+    { code: "CHAIN_DELEGATED_RESULT", pattern: /^BE に任せた命令の結果の値/, message: "BE に任せた命令の結果の値を後ろの命令が使う。BE では成否の数しか得られない", remedy: "Java 側で、命令の結果の値ではなく成否（execute store success や条件付きブロック）を使う形にする" },
+    { code: "CHAIN_RUNTIME_PACK", pattern: /^ランタイムパック/, message: "ランタイムパックを作れず、チェーンをランタイムで実行できない" },
+    { code: "CHAIN_DIMENSION", pattern: /^ランタイムで未対応のディメンション/, message: "カスタムディメンションのチェーンはランタイムで実行できない" },
+    { code: "CHAIN_CONDITIONAL", pattern: /^条件付きブロックが/, message: "条件付きブロックが、ランタイムで再現できない成否を参照する" },
+    { code: "CHAIN_FUNCTION", pattern: /^(呼び出し先の|再帰する関数|関数呼び出しが)/, message: "呼び出す関数を静的に判定できない" },
+    { code: "CHAIN_EXECUTE_TARGET", pattern: /^unsupported execute on target \(stable Script API\)$/, message: `チェーンの ${CLICK_TARGET}`, remedy: CLICK_TARGET_REMEDY },
+    { code: "CHAIN_EXECUTE_ATTACKER", pattern: /^unsupported execute on attacker \(stable Script API\)$/, message: `チェーンの ${CLICK_ATTACKER}`, remedy: CLICK_ATTACKER_REMEDY },
+    { code: "CHAIN_EXECUTE_DIMENSION", pattern: /^unsupported dimension: /, message: "BE にないカスタムディメンションを execute in で指定している", remedy: CUSTOM_DIMENSION_REMEDY },
+    { code: "CHAIN_ENTITY_NBT", pattern: /^unsupported entity NBT: /, message: "エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う" },
+    { code: "CHAIN_BLOCK_NBT", pattern: /^unsupported block NBT: /, message: "ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、LOAD ストラクチャーブロックの name だけ" },
+    ...runtimeCommandRules("CHAIN", "BE に任せるとランタイムの状態とずれるため任せない"),
+    { code: "CHAIN_RUNTIME_COMMAND", pattern: /^unsupported runtime command: /, message: "ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形を使う。BE に任せるとランタイムの状態とずれるため任せない" },
+    { code: "CHAIN_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、チェーンを振り分けていない" },
+    versionUpgrade,
+    { code: "CHAIN_UNSUPPORTED", pattern: JAPANESE, message: "チェーンの命令にランタイム・BE のどちらでも実行できないものがある" },
+  ],
+  datapack: [
+    { code: "DP_SCORE_DISPLAY", pattern: /^score display approximated$/, message: "スコアの別名は表示に反映せず、元の保持者名と数値を使う" },
+    { code: "DP_GAME_RULE", pattern: /^game rule without effect$/, message: "関数の gamerule の行が、BE に対応する設定のないルールを変えている。行は Java と同じく成功するが、BE の動作は変わらない", remedy: "違いが困る場合は、JSON レポートの error で内容を確認する" },
+    { code: "DP_PREDICATE_UNSUPPORTED", pattern: /^predicate unsupported$/, message: "predicate に評価できない条件がある", remedy: "JSON レポートの理由を確認し、対応する条件へ変更する" },
+    { code: "DP_LOOT_TABLE", pattern: /^loot table unsupported$/, message: "ルートテーブルに再現できない部分がある。未対応の修飾子は適用せずにアイテムを渡し、未対応の項目・条件・抽選回数・参照に当たった loot コマンドと LootTable の設定は失敗する", remedy: "JSON レポートの error で該当する項目を確認し、Java 側で対応する修飾子（set_count・set_components・set_name・set_lore・set_custom_data）だけの定義に変える" },
+    { code: "DP_LOOT_COMMAND", pattern: /^loot command unsupported$/, message: "関数の loot コマンドを再現できない。この行は実行時に失敗する", remedy: "Java 側で、データパックのルートテーブルを使う loot … loot <テーブル> の形に変えるか、give・item replace・summon item に置き換える" },
+    { code: "DP_LOOT_OVERRIDE", pattern: /^vanilla loot table override limited$/, message: "バニラのルートテーブルの置き換えは loot コマンドと、関数で容器に LootTable を設定する行からだけ使う。BE のブロックの破壊・モブ・釣り・容器の中身は変わらない", remedy: "Java 側で、中身を変えたい容器には、あらかじめアイテムを入れておく" },
+    { code: "DP_BUILTIN_PACK", pattern: /^builtin pack not bundled$/, message: "Java 組み込みのデータパック（実験的機能など）は同梱しない" },
+    { code: "DP_OVERLAY", pattern: /^(overlay selection unavailable|invalid overlay)$/, message: "pack.mcmeta のオーバーレイを選べず、オーバーレイの中身を使っていない", remedy: "Java 側で overlays の directory と formats を確かめる" },
+    { code: "DP_FILTER", pattern: /^pack filter unsupported$/, message: "pack.mcmeta の filter.block によるリソースの遮断を再現できない。進捗・クラフト・ドロップなどの動作が Java と異なる場合がある", remedy: "対象パターンを確認し、影響を受ける進行条件やクラフト・ドロップの制限を BE で確認し、必要に応じて調整する" },
+    { code: "DP_PACK_FORMAT", pattern: /^invalid pack format$/, message: "pack.mcmeta の pack_format を読み取れず、パックの関数・タグ・進捗・predicate を読んでいない", remedy: "Java 側で pack.mcmeta の pack_format（または min_format・max_format）を確かめる" },
+    { code: "DP_GRAMMAR_UNAVAILABLE", pattern: /^unavailable$/, message: "パックの版に合うコマンド文法がなく、パックの関数・タグ・進捗・predicate を読んでいない" },
+    { code: "DP_GRAMMAR_AMBIGUOUS", pattern: /^ambiguous$/, message: "pack_format だけでは文法の版が一つに決まらず、パックの関数・タグ・進捗・predicate を読んでいない" },
+    { code: "DP_ADVANCEMENT_JSON", pattern: /^invalid advancement definition$/, message: "進捗の定義を読み取れず同梱していない", remedy: "Java 側で進捗の基準・達成条件・親・報酬関数の書式を確かめる" },
+    { code: "DP_CLICK_EVENT", pattern: /^click event unsupported$/, message: "クリック操作を再現できない", remedy: "JSON レポートで操作と命令を確認する" },
+    { code: "DP_ADVANCEMENT_TRIGGER", pattern: /^advancement trigger unsupported$/, message: "進捗の自動達成条件に未対応の項目があり、この基準は自動達成しない", remedy: "JSON レポートで基準名と未対応条件を確認する" },
+    { code: "DP_ADVANCEMENT_TRIGGER_APPROXIMATED", pattern: /^advancement trigger approximated$/, message: "在庫の進捗は装備だけの変更を検知せず、装備とプレイヤー条件は後の在庫イベント処理時に取得する", remedy: "装備だけの変更や同 tick 中の位置変更に依存する場合は動作を確認する" },
+    { code: "DP_ADVANCEMENT_ITEM_COMPONENTS", pattern: /^advancement item components approximated$/, message: "進捗のアイテム成分の条件は、ランタイムが成分を保存できたアイテムだけが満たす", remedy: "JSON レポートで基準名を確認し、対象のアイテムを渡す命令の警告も確認する。積み重なるアイテムには独自データを保存できない" },
+    { code: "DP_TAG_JSON", pattern: /^invalid tag JSON$/, message: "関数タグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
+    { code: "DP_ENTITY_TYPE_TAG_JSON", pattern: /^invalid entity type tag JSON$/, message: "エンティティ種別タグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
+    { code: "DP_ENTITY_TYPE_TAG_UNAVAILABLE", pattern: /^entity type tags unavailable$/, message: "変換元の Java 版のエンティティ種別タグを読み取れない", remedy: "変換元と同じ Java 版のサーバーとレポートを準備する" },
+    { code: "DP_ENTITY_TYPE_TAG_UNLOADED", pattern: /^entity type tag (?:not loaded|cycle)$/, message: "エンティティ種別タグに読み込めない参照がある", remedy: "Java 側でタグの必須参照と入れ子を確認する" },
+    { code: "DP_TAG_ENTRY_OMITTED", pattern: /^function tag entry omitted$/, message: "関数タグが変換から除外した関数を含む。変換後はその関数を除いたタグの残りだけを呼ぶ", remedy: "同じパックの除外理由（関数の行の警告）を解消する" },
+    { code: "DP_TAG_NOT_LOADED", pattern: /^function tag not loaded$/, message: "関数タグが存在しない関数・タグを必須で参照しており、Java と同じくこのタグを読み込まない", remedy: "Java 側で参照先の関数を用意するか、参照を {\"id\": …, \"required\": false} にする" },
+    { code: "DP_TAG_CYCLE", pattern: /^function tag cycle$/, message: "関数タグが循環して参照しており、ランタイムを初期化できない", remedy: "Java 側でタグの循環を解く" },
+    { code: "DP_PARSE_FAILED", pattern: /^command parse failed$/, message: "パックの版のコマンドとして読めない行があり、この関数を同梱していない", remedy: "Java 側でこの行が対象の版で動くか確かめる" },
+    { code: "DP_LINE_CONTINUATION_EOF", pattern: /^line continuation at end of file$/, message: "最終行が行末の \\ で終わり、Java でもこの関数は読み込まれない", remedy: "Java 側で最終行の行末の \\ を消す" },
+    { code: "DP_MACRO_PLACEHOLDER", pattern: /^invalid macro placeholder$/, message: "マクロ行の $(…) の書き方が正しくない", remedy: "Java 側で $(名前) の書き方を直す" },
+    { code: "DP_MACRO_SHAPE", pattern: /^(macro hole can change command shape|macro values produce different command shapes|cannot determine fixed command shape)/, message: "マクロの値によってコマンドの形が変わり得るため、事前に変換できない", remedy: "Java 側でマクロの値がコマンド名やサブコマンドを変えないようにする" },
+    { code: "DP_MACRO_BOUNDARY", pattern: /^(macro hole crosses an argument boundary|macro values produce different argument boundaries|macro value changes argument boundaries)/, message: "マクロの値が引数の区切りをまたぐため、事前に変換できない", remedy: "Java 側でマクロの値を引数 1 個の中に収める" },
+    { code: "DP_SUMMON_NBT", pattern: /^summon NBT approximated$/, message: "召喚の NBT の一部のキーを再現しない" },
+    { code: "DP_SIGN_APPROXIMATED", pattern: /^sign text approximated$/, message: "看板の文の一部を近似または省略した" },
+    { code: "DP_CONTAINER_APPROXIMATED", pattern: /^container NBT approximated$/, message: "容器の中身の一部を近似または省略した", remedy: "JSON レポートの error で該当する項目を確認する" },
+    { code: "DP_ENTITY_NBT_SELECTOR", pattern: /^entity NBT selector unsupported$/, message: "関数の行に未対応のエンティティ NBT セレクタがある。この行は実行時に失敗する" },
+    { code: "DP_SELECTOR_ARGUMENT", pattern: /^selector argument unsupported$/, message: "関数の行の execute に、ランタイムが対応していないセレクタ引数がある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する引数名を確認し、Java 側で別の引数に書き換える" },
+    { code: "DP_BLOCK_TAG", pattern: /^block tag condition unsupported$/, message: "関数の行の execute if|unless block が、ランタイムが対応していないブロックタグ（#…）を指定している。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当するタグを確認し、Java 側でタグの代わりに個々のブロックを調べる条件に書き換える" },
+    { code: "DP_EXECUTE_STEP", pattern: /^execute step unsupported$/, message: "関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当するサブコマンドを確認する" },
+    { code: "DP_ENTITY_NBT", pattern: /^entity NBT unsupported$/, message: "関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パスを確認する" },
+    { code: "DP_BLOCK_NBT", pattern: /^block NBT unsupported$/, message: "関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、LOAD ストラクチャーブロックの name、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する" },
+    // error の文に当てる。当たらなければ reason で次の汎用の規則に落とす（runtimeCommandRule）。
+    ...runtimeCommandRules("DP", "関数は同梱したが、この行は実行時に失敗する"),
+    { code: "DP_RUNTIME_COMMAND", pattern: /^runtime command unsupported$/, message: "関数の行に、ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形がある。BE に任せるとランタイムの状態とずれるため任せない。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で未対応の形を確認する" },
+    { code: "DP_ITEM_COMMAND", pattern: /^item command unsupported$/, message: "関数のアイテム操作を再現できない", remedy: "JSON レポートで対象スロットやコンポーネントを確認する" },
+    { code: "DP_ITEM_APPEARANCE", pattern: /^item appearance approximated$/, message: ITEM_APPEARANCE, remedy: ITEM_LOSS_REMEDY },
+    { code: "DP_ITEM_EFFECT", pattern: /^item effect lost$/, message: ITEM_EFFECT, remedy: ITEM_LOSS_REMEDY },
+    { code: "DP_CUSTOM_DIMENSION", pattern: /^custom dimension unsupported$/, message: "関数の行が、BE にないカスタムディメンションを execute in で指定している。関数は同梱したが、この行は実行時に失敗する", remedy: CUSTOM_DIMENSION_REMEDY },
+    { code: "DP_CUSTOM_DIMENSION_CONDITION", pattern: /^custom dimension condition never matches$/, message: "関数の行が、BE にないカスタムディメンションにいるかを調べている。BE では if dimension は常に不成立、unless dimension は常に成立になる", remedy: CUSTOM_DIMENSION_REMEDY },
+    { code: "DP_EXECUTE_TARGET", pattern: /^execute on target unsupported$/, message: `関数の行の ${CLICK_TARGET}`, remedy: CLICK_TARGET_REMEDY },
+    { code: "DP_EXECUTE_ATTACKER", pattern: /^execute on attacker unsupported$/, message: `関数の行の ${CLICK_ATTACKER}`, remedy: CLICK_ATTACKER_REMEDY },
+    { code: "DP_ITEM_CONDITION", pattern: /^item condition unsupported$/, message: "関数のアイテム条件を再現できない", remedy: "JSON レポートで未対応のアイテム条件を確認する" },
+    { code: "DP_RECIPE_UNSUPPORTED", pattern: /^recipe unsupported$/, message: "データパックのレシピを BE に変換できない。BE ではこのレシピで作れない（素のアイテムへの置き換えもしない）", remedy: "JSON レポートの理由を見て、Java 側で材料や結果を対応範囲の形にするか、作るアイテムを別の手段（give、loot、村人の取引など）で渡す" },
+    { code: "DP_RECIPE_OVERLAP_UNCHECKED", pattern: /^recipe overlap unchecked$/, message: "レシピは変換したが、同じ材料のバニラのレシピがあるかを確認していない。重なると別の結果になり得る", remedy: "npm run setup:converter を実行してから変換し直す" },
+    { code: "DP_RECIPE_REWARD", pattern: /^advancement recipe reward unsupported$/, message: "進捗の報酬によるレシピの解放は、BE では行わない。未解放のレシピを作れない設定（limited_crafting）のマップでは作れないままになる", remedy: "Java 側で、進捗の報酬の関数から recipe give を実行する" },
+    ...recipeRules("DP"), // error の文に当てる（recipeRule）
+    { code: "DP_NATIVE_UNSUPPORTED", pattern: /^native rewrite unsupported$/, message: "関数の行を BE のコマンドに書き換えられない。関数は同梱したが、この行は実行時に失敗する" },
+    { code: "DP_REWRITE_CHANGED", pattern: /^native rewrite changed$/, message: "関数の行を BE のコマンドに書き換えたが、意味や見た目が変わり得る" },
+    { code: "DP_NATIVE_VERSION_CONFLICT", pattern: /^native rewrite differs across grammar versions$/, message: "同じ関数の行が、パックの版ごとに違う BE のコマンドになるため委譲しない。関数は同梱したが、この行は実行時に失敗する" },
+    { code: "DP_MACRO_ARGUMENT_TYPE", pattern: /^macro argument type (\S+) is unsupported or requires an ID mapping/, summary: "マクロの値が入る引数の型が、ID の対応表での変換を必要とするか未対応", message: (m) => `マクロの値が入る引数の型（${m[1]}）は、値を ID の対応表で変換する必要があるか未対応` },
+    versionUpgrade,
+    { code: "DP_UNSUPPORTED", pattern: JAPANESE, message: "関数の行を変換できず、この関数を同梱していない" },
+  ],
+  entity: [
+    { code: "ENTITY_PASSENGER", pattern: /^乗客の再配置は未対応$/, message: "乗り物に乗ったエンティティは再配置しない" },
+    { code: "ENTITY_DIMENSION", pattern: /^カスタムディメンション/, message: "カスタムディメンションのエンティティは再配置しない" },
+    { code: "ENTITY_DISPLAY_UNREADABLE", pattern: /^表示エンティティの NBT/, message: "表示エンティティの保存値を読み取れない、または大きすぎるため再配置しない" },
+    { code: "ENTITY_DISPLAY_APPEARANCE", pattern: /^表示エンティティの見た目/, message: "表示エンティティは位置・タグ・NBT を保持し、対応する見た目を近似する" },
+    { code: "ENTITY_DISPLAY_FIELD", pattern: /^表示エンティティでは保存値の復元は未対応$/, message: "表示エンティティのこの保存値は再現しない" },
+    { code: "ENTITY_DISPLAY_ITEM", pattern: /^1\.20\.5 より前のアイテム NBT/, message: "表示エンティティの旧形式のアイテムを components に変換しない" },
+    { code: "ENTITY_JAVA_ONLY", pattern: /^Java 専用/, message: "Java 専用のエンティティで、BE に同じものがない" },
+    { code: "ENTITY_UNSUMMONABLE", pattern: /^BE で召喚できない種類 /, message: "BE では召喚できない種類で、再配置しない" },
+    { code: "ENTITY_NO_BEDROCK_TYPE", pattern: /^BE に対応する種類がない /, message: "BE に対応する種類がなく、再配置しない" },
+    { code: "ENTITY_SPECIAL_TYPE", pattern: /^種類専用の再配置が必要$/, message: "この種類は専用の再配置が必要で、まだ再配置しない" },
+    { code: "ENTITY_CHUNKER_FRAME_FIELD", pattern: /^Chunker の額縁変換では/, message: "Chunker は額縁を BE のブロックへ変換し、この保存値は引き継がない" },
+    { code: "ENTITY_CHUNKER_TAGS", pattern: /^Chunker に渡した額縁・絵画のタグ/, message: "保存された額縁・絵画のタグは BE に移らず、tag= で選ぶコマンドの対象にならない" },
+    { code: "ENTITY_CHUNKER_PAINTING_NAME", pattern: /^Chunker に渡した絵画の名前/, message: "保存された絵画の名前（CustomName）は BE に移らない" },
+    { code: "ENTITY_NO_POSITION", pattern: /^位置を読み取れない$/, message: "保存データから位置を読み取れない" },
+    { code: "ENTITY_DUPLICATE_UUID", pattern: /^同じ UUID/, message: "同じ UUID のエンティティが複数保存されている", remedy: "Java 側で重複したエンティティを 1 体にする" },
+    { code: "ENTITY_NAME", pattern: /^(旧版の名前|名前の|翻訳・スコア等の動的テキスト|テキストの|score の対象)/, message: "名前（CustomName）の一部を再現できない" },
+    { code: "ENTITY_TAG", pattern: /^空または長すぎるタグ/, message: "空または 256 文字以上のタグを省いた" },
+    { code: "ENTITY_INVISIBLE", pattern: /^この種類の透明化は未対応$/, message: "この種類の透明化（Invisible）は再現しない" },
+    { code: "ENTITY_VILLAGER", pattern: /^(職業に対応する|取引レベル|.+ の服装を)/, message: "村人の職業・レベル・服装の一部を再現しない" },
+    { code: "ENTITY_EQUIPMENT", pattern: /のスロットまたはデータ値は未対応$|アイテム ID がない$|の追加データを省略$|^equipment: expected a compound$/, message: "装備の一部（スロット、アイテム ID、データ値、追加データ）を再現しない" },
+    ...initialStateRules,
+    { code: "ENTITY_SCALE", pattern: /^大きさ（scale 属性）の復元は未対応/, message: "保存された大きさ（scale 属性）を引き継がず、BE の標準の大きさで再配置する" },
+    { code: "ENTITY_LOOT_TABLE", pattern: /^中身のルートテーブルの復元は未対応/, message: "チェスト付きトロッコなどの中身のルートテーブル（LootTable）を引き継がず、開けたときに入るはずの中身は入らない" },
+    { code: "ENTITY_CUSHION", pattern: /^クッションの(?:色|設置座標)の復元は未対応/, message: "クッションの色（color）・設置座標（block_pos）を引き継がない" },
+    { code: "ENTITY_BOAT_TYPE", pattern: /^ボートの木材の復元は未対応/, message: "ボートの木材の種類（Type）を引き継がず、BE の既定のボートで再配置する" },
+    { code: "ENTITY_FIELD_NOT_RESTORED", pattern: /^保存値の復元は未対応$/, message: "この保存値は再現しない" },
+    { code: "ENTITY_FIELD", pattern: JAPANESE, message: "エンティティの属性の一部を再現しない" },
+  ],
+  score: [
+    { code: "SCORE_DISPLAY", pattern: /表示名|表示スロット/, message: "保存されたスコア表示の一部を再現しない" },
+    { code: "SCORE_ENTITY_CHUNKER", pattern: /^Chunker に渡した額縁・絵画のスコア/, message: "保存された額縁・絵画が持つスコアは、地形変換器が変換した BE の額縁・絵画に結び付けられず、移さない" },
+    { code: "SCORE_ENTITY_MISSING", pattern: /^UUID に対応する再配置対象がない$/, message: "スコアを持つエンティティを再配置しないため、このスコアは移さない" },
+  ],
+  forceload: [
+    { code: "FORCELOAD_CUSTOM_DIMENSION", pattern: /^custom_dimension$/, message: "カスタムディメンションのため常時読み込みを復元できない" },
+    { code: "FORCELOAD_CAPACITY", pattern: /^capacity$/, message: `BE の領域上限（${SAVED_FORCELOAD_LIMITS.areas} 領域、1 領域 ${SAVED_FORCELOAD_LIMITS.areaChunks} チャンク、合計 ${SAVED_FORCELOAD_LIMITS.totalChunks} チャンク）の範囲内にまとめられず、常時読み込みを復元できない` },
+    { code: "FORCELOAD_UNREADABLE", pattern: /./, message: "保存済み forceload を読み取れない" },
+  ],
+  storage: [
+    { code: "STORAGE_UNREADABLE", pattern: /./, message: "storage を読み取れない、または初期化パックに入れられない" },
+  ],
+  sign: [
+    { code: "SIGN_CLICK_DISABLED", pattern: /^allow_op_features のない看板/, message: "Java でも実行されない看板のクリック命令は登録していない", remedy: "不要" },
+    { code: "SIGN_CLICK_PERMISSION", pattern: /権限レベル2を超える命令/, message: "Java でも権限不足で失敗する看板のクリック命令は登録していない", remedy: "不要" },
+    { code: "SIGN_CLICK_ACTION", pattern: /クリック \S+ は再現できない$/, message: "コマンド実行以外の看板のクリック操作は BE で再現しない" },
+    { code: "SIGN_CLICK_GRAMMAR", pattern: /文法がない/, message: "ワールドの版のコマンド文法がなく、看板のクリック命令を変換していない" },
+    { code: "SIGN_CLICK_FACING", pattern: /向き/, message: "看板の向きまたは BE のブロックを特定できず、クリック命令を登録していない" },
+    { code: "SIGN_CLICK_COMMAND", pattern: /クリック命令/, message: "看板のクリック命令の一部を BE で実行できない" },
+  ],
+};
+
+/** 理由に警告コードと日本語の文を付ける。どの規則にも当たらなければ undefined。 */
+export function classifyReason(area: WarningArea, reason: string): { code: string; message: string; remedy: string } | undefined {
+  for (const rule of RULES[area]) {
+    const match = rule.pattern.exec(reason);
+    if (!match) continue;
+    return { code: rule.code, message: typeof rule.message === "string" ? rule.message : rule.message(match), remedy: rule.remedy ?? UNDECIDED };
+  }
+  return undefined;
+}
