@@ -72,5 +72,5 @@ export function rewriteRuntimeNative(command: NonNullable<CommandIR["command"]>,
   const head: ParsedNode = {kind: "literal", name: command.name, start: token.index, end: prefix.length};
   return rewriteIR({source, context: [], command}, head, {
     parser: {options: {textFormat: "snbt"}}, mappings: lookup(blocks), blockDefaults: (id) => blocks?.defaults[id], ...(recipes && {recipes}),
-  }, head.start);
+  }, head.start, true);
 }

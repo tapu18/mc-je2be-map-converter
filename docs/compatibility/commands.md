@@ -131,7 +131,8 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | コマンド | Java との差 | 根拠 |
 | --- | --- | --- |
 | `clone … move` | 移動元と移動先が重なると、BE は何も動かさず失敗する。重なりが変換時にわかれば受け付けず、わからなければ警告する | [実測](../findings/05-コマンドの意味の違い/clone-fill-setblock-387.md) |
-| `clone`・`fill`・`setblock` | ブロックの ID は 28 通りの配置で一致した。`destroy` で落ちるもの・更新の順序・コマンドの結果値は比べていない | 同上 |
+| `clone`・`fill`・`setblock` | ブロックの ID は 28 通りの配置で一致した。`destroy` で落ちるもの・更新の順序・`clone`・`setblock` の結果値は比べていない | 同上 |
+| `fill`（結果の値） | Java の結果は変えたブロックの数、BE は成功すると 1。ランタイムは `fill … replace <条件>` だけ数え直して Java に合わせる。ほかの形は、関数では 1 になり、チェーンでは結果の値を使う行を受け付けない | [実測](../findings/05-コマンドの意味の違い/1085-fill-replace-split.md) |
 | `effect give` | すでにある効果より弱く短い効果を付けると、Java は失敗（結果 0）、BE は成功を返す。効果はどちらも元のまま残る | [実測](../findings/52-落下アイテムと接地の-NBT-セレクタ-482/608-runtime-selector-native.md) |
 | `kill`（防具立て） | BE のコマンドブロックに残る `kill` で装備が落ちるかは未確認。ランタイムの `kill` では Java と同じく落ちない | [実測](../findings/05-コマンドの意味の違い/709-armor-stand-kill-drops.md) |
 | `tp`（向き） | BE は、ランタイムが管理しない個体の縦の向きを数 tick で 0 に戻す。ランタイムが向きを設定した個体は保つ | [実測](../findings/05-コマンドの意味の違い/427-entity-pitch.md) |
@@ -386,7 +387,7 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `fill <from> <to> <block>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
 | `fill <from> <to> <block> (destroy\|hollow\|keep\|outline)` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
 | `fill <from> <to> <block> replace` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
-| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`、`#minecraft:logs`。受け付けない理由: このブロック NBT に未対応 |
+| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`、`#minecraft:logs`。受け付けない理由: このブロック NBT に未対応。条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ（ほかの形の `fill` は、成功すると 1 になる） |
 | `fill <from> <to> <block> replace <filter> destroy` | × | fill の replace と destroy の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> hollow` | × | fill の replace と hollow の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> outline` | × | fill の replace と outline の組み合わせは BE にない |

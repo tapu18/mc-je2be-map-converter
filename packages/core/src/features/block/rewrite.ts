@@ -47,6 +47,23 @@ export function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed
   return m.target.id + beStates(m.target.states);
 }
 
+/**
+ * The BE predicates of a `fill … replace <filter>` whose Java block spreads over several BE block IDs (#1085), or
+ * undefined when one predicate is enough or none is exact. The one that matches the placed state comes first:
+ * a later fill would otherwise match the blocks placed by an earlier one.
+ */
+export function fillFilters(nodes: ParsedNode[], ctx: RewriteContext): string[] | undefined {
+  const filter = arg(nodes, "filter")?.value, block = arg(nodes, "block")?.value;
+  if (filter?.kind !== "block" || block?.kind !== "block" || filter.tag || filter.nbt) return;
+  const split = ctx.mappings.blockPredicateTargets(filter.id, filter.states);
+  if (split.status !== "mapped" || split.targets.length < 2) return;
+  const placed = ctx.mappings.block(block.id, { ...(ctx.blockDefaults(block.id) ?? {}), ...block.states });
+  const matchesPlaced = ({ id, states }: typeof split.targets[number]) => placed.status === "mapped" && placed.target.id === id
+    && Object.entries(states).every(([key, value]) => placed.target.states[key] === value);
+  return [...split.targets.filter(matchesPlaced), ...split.targets.filter(target => !matchesPlaced(target))]
+    .map(target => target.id + beStates(target.states));
+}
+
 /** Compare bounds only when coordinates share a world-axis origin. Local coordinates rotate. */
 function cloneOverlap(nodes: ParsedNode[]): boolean | undefined {
   const points = ["begin", "end", "destination"].map(name => arg(nodes, name)?.value);

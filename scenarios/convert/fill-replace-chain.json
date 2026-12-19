@@ -1,0 +1,212 @@
+{
+  "description": "対応先が複数の BE ブロック ID に分かれる fill … replace をコマンドブロックのチェーンで実行し、変更数・条件付きブロック・配置を比べる（#1085）。チェーンから呼ぶ関数の fill も含む",
+  "setup": [
+    "scoreboard objectives add n dummy",
+    "scoreboard objectives add ok dummy",
+    "fill 11 -59 1 17 -57 8 glass",
+    "setblock 12 -58 2 water",
+    "setblock 13 -58 2 water[level=1]",
+    "setblock 14 -58 2 water[level=2]",
+    "setblock 15 -58 2 iron_block",
+    "setblock 16 -58 2 water",
+    "setblock 12 -58 4 lava",
+    "setblock 13 -58 4 lava[level=2]",
+    "setblock 14 -58 4 lava[level=4]",
+    "setblock 15 -58 4 iron_block",
+    "setblock 16 -58 4 lava",
+    "setblock 12 -58 6 light[level=0]",
+    "setblock 13 -58 6 light[level=5]",
+    "setblock 14 -58 6 light[level=15]",
+    "setblock 15 -58 6 iron_block",
+    "setblock 16 -58 6 light[level=7,waterlogged=true]",
+    "fill 12 -58 8 16 -58 8 light[level=6]"
+  ],
+  "datapack": {
+    "functions": {
+      "t:fill": [
+        "return run fill 12 -58 8 16 -58 8 gold_block replace light"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute store result score water n store success score water ok run fill 12 -58 2 16 -58 2 diamond_block replace water"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set after_water ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score lava n store success score lava ok run fill 12 -58 4 16 -58 4 obsidian replace lava"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score none n store success score none ok run fill 12 -58 4 16 -58 4 obsidian replace lava"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set after_none ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "fill 12 -58 6 16 -58 6 emerald_block replace light"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set after_light ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "fill 12 -58 6 16 -58 6 emerald_block replace light"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set after_light_again ok 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score fn n run function t:fill"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "n",
+      "ok"
+    ],
+    "blocks": [
+      {
+        "from": [
+          12,
+          -58,
+          2
+        ],
+        "to": [
+          16,
+          -58,
+          2
+        ]
+      },
+      {
+        "from": [
+          12,
+          -58,
+          4
+        ],
+        "to": [
+          16,
+          -58,
+          4
+        ]
+      },
+      {
+        "from": [
+          12,
+          -58,
+          6
+        ],
+        "to": [
+          16,
+          -58,
+          6
+        ]
+      },
+      {
+        "from": [
+          12,
+          -58,
+          8
+        ],
+        "to": [
+          16,
+          -58,
+          8
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.n",
+    "scores.ok",
+    "blocks"
+  ]
+}
