@@ -106,15 +106,15 @@ jobs:
           restore-keys: java-grammars-
       # EULAへの同意はリポジトリの所有者が承認済み（CLAUDE.md 参照）
       - run: npm run setup:servers
-      - name: 対応表の生成（bridge・playtest・runtime-load PoC）
-        if: matrix.group == 'misc' || matrix.group == 'bridge' || matrix.group == 'playtest'
+      - name: 対応表の生成
+        if: matrix.group != 'grammar'
         run: npm run setup:mappings
       - run: npm run build:pack
       - name: 実機テスト
         env:
           SERVER_TEST_FILES: ${{ toJSON(matrix.files) }}
-          JE2BE_SCENARIO_IDS: ${{ matrix.group == 'scenarios' && toJSON(matrix.scenarios) || '' }}
-          JE2BE_PLAYTEST_IDS: ${{ matrix.group == 'playtest' && toJSON(matrix.scenarios) || '' }}
+          JE2BE_SCENARIO_IDS: ${{ matrix.scenarios[0] && toJSON(matrix.scenarios) || '' }}
+          JE2BE_PLAYTEST_IDS: ${{ matrix.playtests[0] && toJSON(matrix.playtests) || '' }}
           JE2BE_RETRY_REPORT: servers/test-retries.jsonl
         run: node tools/run-server-test-job.ts
       - name: ログと実測結果を保存

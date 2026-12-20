@@ -4,11 +4,11 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { loadPlaytestScenarios, loadScenarios } from "../packages/bridge/src/scenario/load.ts";
 import { repoRoot } from "../packages/bridge/src/paths.ts";
 import { inertBaseChange } from "./agent-runner/policy.ts";
-import { assign } from "./server-test-groups.ts";
+import { assign, GROUPS } from "./server-test-groups.ts";
 
 /** 通常の実機ジョブの上限。GitHub Actions の同時実行枠 20 から、並行する check の 1 本を引く（#958） */
 export const maxServerJobs = 19;
-/** シナリオ ID で分割するグループ。ほかのグループはファイルの所要時間で分割する */
+/** シナリオ ID で分割するグループ。ほかのグループはファイル単位で分割する */
 export const idGroups = ["scenarios", "playtest"] as const;
 type IdGroup = typeof idGroups[number];
 export type DurationTable = {
@@ -21,46 +21,48 @@ export type DurationTable = {
 };
 const durations = JSON.parse(readFileSync(new URL("./server-test-durations.json", import.meta.url), "utf8")) as DurationTable;
 
+/** ジョブへ割り当てる単位。ids の 1 件か、ファイル 1 本 */
+type Item = { group: string; path: string; id?: string };
+
+const itemSeconds = ({ group, path }: Item, table: DurationTable) => {
+  const suite = idGroups.find((id) => id === group);
+  return suite ? table.idSeconds[suite] : table.files[path]?.seconds ?? table.defaultSeconds;
+};
+
 // 長い順に、合計見積もりが最小のジョブに入れる。長大なファイルは独立させる。
-export function balanceFiles(files: string[], table: DurationTable): string[][] {
+// 同じ見積もりの ID は順に 1 件ずつ配られるので、隣り合う遅いシナリオも分かれる。
+export function balance(items: Item[], table: DurationTable): Item[][] {
   const positive = (n: number) => Number.isFinite(n) && n > 0;
   if (!positive(table.defaultSeconds) || !positive(table.targetSeconds)
     || idGroups.some((group) => !positive(table.idSeconds[group]))
     || Object.values(table.files).some(({ seconds }) => !positive(seconds))) {
     throw new Error("Invalid server test duration estimate");
   }
-  const seconds = (path: string) => table.files[path]?.seconds ?? table.defaultSeconds;
-  const ordered = [...files].sort((a, b) => seconds(b) - seconds(a) || a.localeCompare(b));
-  const solo = ordered.filter(path => table.files[path]?.solo || seconds(path) >= table.targetSeconds);
-  const shared = ordered.filter(path => !solo.includes(path));
-  const count = Math.ceil(shared.reduce((sum, path) => sum + seconds(path), 0) / table.targetSeconds);
-  const bins = Array.from({ length: count }, () => ({ files: [] as string[], seconds: 0 }));
-  for (const path of shared) {
+  const key = ({ path, id }: Item) => `${path}\0${id ?? ""}`;
+  const ordered = items.map((item) => ({ item, seconds: itemSeconds(item, table) }))
+    .sort((a, b) => b.seconds - a.seconds || key(a.item).localeCompare(key(b.item)));
+  const isSolo = ({ item, seconds }: typeof ordered[number]) => !item.id && (table.files[item.path]?.solo || seconds >= table.targetSeconds);
+  const shared = ordered.filter((entry) => !isSolo(entry));
+  const count = Math.ceil(shared.reduce((sum, { seconds }) => sum + seconds, 0) / table.targetSeconds);
+  const bins = Array.from({ length: count }, () => ({ items: [] as Item[], seconds: 0 }));
+  for (const { item, seconds } of shared) {
     const bin = bins.reduce((best, next) => next.seconds < best.seconds ? next : best);
-    bin.files.push(path);
-    bin.seconds += seconds(path);
+    bin.items.push(item);
+    bin.seconds += seconds;
   }
-  return [...solo.map(path => [path]), ...bins.map(bin => bin.files.sort())];
+  return [...ordered.filter(isSolo).map(({ item }) => [item]), ...bins.map((bin) => bin.items)];
 }
 type Quarantine = { files: Record<string, number>; scenarios: Record<string, number> };
-export type ServerJob = { name: string; group: string; files: string[]; scenarios: string[]; quarantine: boolean };
+export type ServerJob = { name: string; group: string; files: string[]; scenarios: string[]; playtests: string[]; quarantine: boolean };
 
 const scenarioId = (path: string) => /^scenarios\/(.+?)(?:\.java(?:\.\d+\.\d+(?:\.\d+)?)?)?\.json$/.exec(path)?.[1];
 const pocFamily = (path: string) => /^poc\/([^/]+)\//.exec(path)?.[1];
 
-// 1 ファイルのテストを、見積もりが目標秒数に収まる数のジョブへ分ける。
-// ID 順では遅いシナリオが隣り合うため、順に 1 件ずつ配って偏りを減らす。
-function shardIds(prefix: string, group: IdGroup, files: string[], ids: string[], table: DurationTable, quarantine: boolean): ServerJob[] {
-  const count = Math.ceil(ids.length * table.idSeconds[group] / table.targetSeconds);
-  return Array.from({ length: count }, (_, i) => (
-    { name: `${prefix}-${i + 1}`, group, files, scenarios: ids.filter((_, index) => index % count === i), quarantine }));
-}
-
 /** ジョブのテスト部分の見積もり秒数（準備は含まない） */
 export function estimateSeconds(job: ServerJob, table: DurationTable = durations): number {
-  const group = idGroups.find((id) => id === job.group);
-  return group ? job.scenarios.length * table.idSeconds[group]
-    : job.files.reduce((sum, path) => sum + (table.files[path]?.seconds ?? table.defaultSeconds), 0);
+  const suites = idGroups.flatMap((group) => GROUPS[group]!);
+  return job.scenarios.length * table.idSeconds.scenarios + job.playtests.length * table.idSeconds.playtest
+    + job.files.filter((path) => !suites.includes(path)).reduce((sum, path) => sum + (table.files[path]?.seconds ?? table.defaultSeconds), 0);
 }
 
 export function planServerTests(
@@ -95,25 +97,24 @@ export function planServerTests(
     return !inertBaseChange(path) && !scenarioId(path) && !(family && families.has(family));
   });
   const build = (isolated: boolean, table: DurationTable): ServerJob[] => {
-    const jobs: ServerJob[] = [];
-    for (const [group, paths] of files) {
-      const selected = paths.filter((path) => Object.hasOwn(quarantine.files, path) === isolated
-        && (all || changed?.some((edit) => pocFamily(edit) !== undefined && pocFamily(edit) === pocFamily(path))));
-      const prefix = isolated ? `quarantine-${group}` : group;
-      if (group === "playtest") {
-        if (selected.length) jobs.push(...shardIds(prefix, group, selected, playtests, table, isolated));
-        continue;
-      }
-      for (const [index, shard] of balanceFiles(selected, table).entries()) {
-        jobs.push({ name: `${prefix}-${index + 1}`, group, files: shard, scenarios: [], quarantine: isolated });
-      }
-    }
-    const selected = scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated
-      && (all || changed?.some((path) => scenarioId(path) === id)));
-    jobs.push(...shardIds(`${isolated ? "quarantine-" : ""}scenarios`, "scenarios", scenarioFiles, selected, table, isolated));
-    return jobs;
+    const items: Item[] = files.flatMap(([group, paths]) => paths
+      .filter((path) => Object.hasOwn(quarantine.files, path) === isolated
+        && (all || changed?.some((edit) => pocFamily(edit) !== undefined && pocFamily(edit) === pocFamily(path))))
+      .flatMap((path) => group === "playtest" ? playtests.map((id) => ({ group, path, id })) : [{ group, path }]));
+    items.push(...scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated
+      && (all || changed?.some((path) => scenarioId(path) === id)))
+      .map((id) => ({ group: "scenarios", path: scenarioFiles[0]!, id })));
+    // 版別文法は専用のキャッシュを使うため分ける。複数のジョブに散らすと、一部の版だけのキャッシュが保存される。
+    return ["mixed", "grammar"].flatMap((group) =>
+      balance(items.filter((item) => (item.group === "grammar") === (group === "grammar")), table).map((shard, index) => {
+        const idsOf = (suite: IdGroup) => shard.flatMap((item) => item.group === suite ? item.id! : []).sort();
+        return {
+          name: `${isolated ? "quarantine-" : ""}${group}-${index + 1}`, group, files: [...new Set(shard.map(({ path }) => path))].sort(),
+          scenarios: idsOf("scenarios"), playtests: idsOf("playtest"), quarantine: isolated,
+        };
+      }));
   };
-  // 上限に収まる最小の目標秒数を探す。グループごとに 1 本まで減っても収まらなければ、そのまま実行する。
+  // 上限に収まる最小の目標秒数を探す。単独のファイルだけで上限を超えるなら、そのまま実行する。
   let table = estimates;
   let jobs = build(false, table);
   const total = jobs.reduce((sum, job) => sum + estimateSeconds(job, estimates), 0);

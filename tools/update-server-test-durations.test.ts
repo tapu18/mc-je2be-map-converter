@@ -18,12 +18,12 @@ describe("server test duration table", () => {
       "2026-12-20T00:10:01.4Z    \x1b[32m✓\x1b[39m scenario convert/effects \x1b[2m(2)\x1b[22m",
       "2026-12-20T00:10:01.4Z      ✓ java matches the golden data 11013ms",
       "2026-12-20T00:10:01.4Z    ✓ scenario scores/a (1)",
-    ].join("\n"))).toBe(2);
+    ].join("\n"))).toEqual({ scenarios: 2, playtest: 0 });
     expect(countIds([
       "2026-12-20T00:08:01.1Z    ✓ playtest maps (13)",
       "2026-12-20T00:08:01.1Z      ✓ execute-conditions comparison fixtures survive random ticks 8819ms",
       "2026-12-20T00:08:01.1Z      \x1b[33m\x1b[2m✓\x1b[22m\x1b[39m convert/effects: buttons survive conversion and pressing them matches Java\x1b[33m 12270\x1b[2mms",
-    ].join("\n"))).toBe(1);
+    ].join("\n"))).toEqual({ scenarios: 0, playtest: 1 });
   });
 
   it("takes the median, keeps settings, drops removed files and rejects unmeasured ones", () => {

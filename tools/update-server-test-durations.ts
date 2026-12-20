@@ -16,14 +16,15 @@ export function parseDurations(log: string): Map<string, number> {
   return out;
 }
 
-/** ID で分割した 1 ジョブのログから、実行したシナリオの件数を数える */
-export function countIds(log: string): number {
-  const ids = new Set<string>();
+/** 1 ジョブのログから、ID で分割したテストごとに実行した ID の件数を数える */
+export function countIds(log: string): Record<typeof idGroups[number], number> {
+  const ids = { scenarios: new Set<string>(), playtest: new Set<string>() };
   for (const line of log.replace(/\x1b\[[0-9;]*m/g, "").split("\n")) {
     const match = /\s[✓❯]\s+(?:scenario (\S+)|(\S+): buttons survive)\s/.exec(line);
-    if (match) ids.add((match[1] ?? match[2])!);
+    if (match?.[1]) ids.scenarios.add(match[1]);
+    if (match?.[2]) ids.playtest.add(match[2]);
   }
-  return ids.size;
+  return { scenarios: ids.scenarios.size, playtest: ids.playtest.size };
 }
 
 const medianOf = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
@@ -60,7 +61,7 @@ if (import.meta.main) {
         const suite = idGroups.find((group) => groups[group]!.includes(path));
         if (suite) {
           suites[suite].seconds += seconds;
-          suites[suite].ids += countIds(log);
+          suites[suite].ids += countIds(log)[suite];
         }
       }
     }

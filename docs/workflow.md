@@ -105,8 +105,9 @@ PR の実機テストはマージ結果と base SHA の差分から `tools/serve
 
 実機ファイルのグループは `tools/server-test-groups.ts` が割り当て、`tools/server-test-plan.ts` が `tools/server-test-durations.json` の見積もりで独立したランナーに分ける。
 
-- 正解データのシナリオ（`JE2BE_SCENARIO_IDS`）とボタン操作の検証（`playtest.servers.test.ts`、`JE2BE_PLAYTEST_IDS`）は、1 件あたりの平均秒数 `idSeconds` から本数を決め、ID を順に 1 件ずつ各ジョブへ配る。
-- bridge・misc（`poc/**`）・版別文法は、ファイル別の秒数 `files` を使い、長いファイルから見積もり合計が最小のジョブへ入れる。同じ見積もりではパス順にし、計画を再現できるようにする。未登録のファイルは `defaultSeconds`（60 秒）と見積もる。目標秒数以上のファイルと、`solo: true` を付けたファイルは単独ジョブにする。
+- 割り当ての単位は、正解データのシナリオ（`JE2BE_SCENARIO_IDS`）とボタン操作の検証（`playtest.servers.test.ts`、`JE2BE_PLAYTEST_IDS`）が ID 1 件、ほかはファイル 1 本。秒数は、ID が平均の `idSeconds`、ファイルが `files`、未登録のファイルが `defaultSeconds`（60 秒）を使う。
+- 種類を分けずに、長いものから見積もり合計が最小の `mixed-*` ジョブへ入れる。種類ごとに分けると端数が偏り、最長のジョブが延びる。同じ見積もりではパスと ID の順にし、計画を再現できるようにする。目標秒数以上のファイルと、`solo: true` を付けたファイルは単独ジョブにする。
+- 版別文法だけは専用のアーカイブのキャッシュを使うため、`grammar-*` ジョブに分ける。
 - 1 ジョブの目標は `targetSeconds`（300 秒）。通常の実機ジョブが 19 本（`maxServerJobs`。GitHub Actions の同時実行枠 20 から `check` の 1 本を引いた数）を超えるときは、19 本に収まるまで目標を引き上げる（#958）。隔離中のテストは同じ方式で別枠に分け、19 本には数えない。
 - 全件実行が 19 本以下で、各ジョブが準備込み 12 分の目安に収まる見積もりであることは `tools/server-test-plan.test.ts` が確かめる。このテストが落ちたら、所要時間表を更新し、それでも超えるならテストの短縮や枠の見直しを Issue で相談する。
 

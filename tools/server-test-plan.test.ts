@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { loadPlaytestScenarios, loadScenarios } from "../packages/bridge/src/scenario/load.ts";
 import { assign } from "./server-test-groups.ts";
 import {
-  balanceFiles, changedPaths, estimateSeconds, includesQuarantine, maxServerJobs, planServerTests, previousPushVerified, selectableChanges, type DurationTable,
+  balance, changedPaths, estimateSeconds, includesQuarantine, maxServerJobs, planServerTests, previousPushVerified, selectableChanges, type DurationTable,
 } from "./server-test-plan.ts";
 
 const scenarioSuite = "packages/bridge/src/scenario/scenarios.servers.test.ts";
@@ -67,7 +67,7 @@ describe("server-test matrix", () => {
     const jobs = planServerTests(groups, ["scores/a", "scores/ab"], [
       "scenarios/scores/a.java.1.20.6.json", "poc/launcher/pack/manifest.json", "docs/workflow.md",
     ], false, empty);
-    expect(jobs.flatMap(({ files }) => files)).toEqual([dimension, launcher, scenarioSuite]);
+    expect(jobs.flatMap(({ files }) => files)).toEqual([scenarioSuite, dimension, launcher]);
     expect(jobs.flatMap(({ scenarios }) => scenarios)).toEqual(["scores/a"]);
   });
 
@@ -75,7 +75,7 @@ describe("server-test matrix", () => {
     expect(planServerTests(groups, ["scores/a"], ["docs/workflow.md", "README.md"], false, empty)).toEqual([]);
     for (const changed of [undefined, ["packages/core/src/index.ts"], [".github/workflows/ci.yml"], ["poc/shared/new.ts"]]) {
       const jobs = planServerTests(groups, ["scores/a"], changed, false, empty);
-      expect(jobs.flatMap(({ files }) => files)).toEqual([bridge, dimension, launcher, performance, scenarioSuite]);
+      expect(jobs.flatMap(({ files }) => files)).toEqual([bridge, scenarioSuite, dimension, launcher, performance]);
     }
   });
 
@@ -90,10 +90,10 @@ describe("server-test matrix", () => {
 
   it("shards 150 scenarios without omitting or duplicating any IDs", () => {
     const ids = Array.from({ length: 150 }, (_, i) => `scores/${i}`);
-    const jobs = planServerTests(groups, ids, undefined, false, empty, [], estimates).filter(({ group }) => group === "scenarios");
-    expect(jobs).toHaveLength(15);
-    expect(Math.max(...jobs.map(({ scenarios }) => scenarios.length))).toBe(10);
-    expect(jobs[0]!.scenarios.slice(0, 2)).toEqual(["scores/0", "scores/15"]);
+    const jobs = planServerTests(groups, ids, undefined, false, empty, [], estimates);
+    expect(Math.max(...jobs.map((job) => estimateSeconds(job, estimates)))).toBeLessThanOrEqual(330);
+    // ID 順で隣り合うシナリオは別のジョブに入る
+    expect(jobs.filter(({ scenarios }) => scenarios.includes("scores/0") && scenarios.includes("scores/1"))).toEqual([]);
     expect(jobs.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
   });
 
@@ -104,11 +104,13 @@ describe("server-test matrix", () => {
     const jobs = planServerTests({ ...groups, bridge: files }, ids, undefined, false, quarantine, [], estimates);
     expect(jobs).toHaveLength(maxServerJobs);
     expect(jobs.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
-    expect(jobs.filter(({ group }) => group === "bridge").flatMap((job) => job.files).sort()).toEqual(files.slice(1));
+    expect(jobs.flatMap((job) => job.files).filter((path) => files.includes(path)).sort()).toEqual(files.slice(1));
+    const loads = jobs.map((job) => estimateSeconds(job, estimates));
+    expect(Math.max(...loads) - Math.min(...loads)).toBeLessThanOrEqual(60);
     // 夜間の隔離ジョブは上限の外で、通常のジョブの分け方を変えない
     const nightly = planServerTests({ ...groups, bridge: files }, ids, undefined, true, quarantine, [], estimates);
     expect(nightly.slice(0, maxServerJobs)).toEqual(jobs);
-    expect(nightly.slice(maxServerJobs).map(({ name }) => name)).toEqual(["quarantine-bridge-1"]);
+    expect(nightly.slice(maxServerJobs).map(({ name }) => name)).toEqual(["quarantine-mixed-1"]);
   });
 
   it("stops when solo files alone exceed the limit", () => {
@@ -122,21 +124,19 @@ describe("server-test matrix", () => {
     const grammar = "packages/bridge/src/versioned-grammar.servers.test.ts";
     const testGroups = { ...groups, grammar: [grammar], bridge: files };
     const changed = ["packages/core/src/index.ts"];
-    const jobs = planServerTests(testGroups, ["scores/a"], changed, false, empty);
-    const shards = jobs.filter(({ group }) => group === "bridge");
-    expect(shards).toHaveLength(9);
-    expect(shards.flatMap(({ files }) => files).sort()).toEqual(files);
-    expect(jobs.find(({ name }) => name === "grammar-1")?.files).toEqual([grammar]);
+    const jobs = planServerTests(testGroups, ["scores/a"], changed, false, empty, [], estimates);
+    expect(jobs.flatMap((job) => job.files).filter((path) => files.includes(path)).sort()).toEqual(files);
+    expect(jobs.filter((job) => job.files.includes(grammar)).map(({ name, group, files }) => [name, group, files])).toEqual([["grammar-1", "grammar", [grammar]]]);
   });
 
   it("balances quarantined jobs separately", () => {
     const files = Array.from({ length: 26 }, (_, i) => `packages/bridge/src/test-${String(i).padStart(2, "0")}.servers.test.ts`);
-    const testGroups = { ...groups, bridge: files };
+    const testGroups = { scenarios: [scenarioSuite], bridge: files };
     const quarantine = { files: Object.fromEntries(files.slice(0, 13).map((path) => [path, 108])), scenarios: {} };
-    const jobs = planServerTests(testGroups, [], undefined, true, quarantine).filter(({ group }) => group === "bridge");
+    const jobs = planServerTests(testGroups, [], undefined, true, quarantine, [], estimates);
     expect(jobs.map(({ name, files, quarantine }) => [name, files.length, quarantine])).toEqual([
-      ["bridge-1", 5, false], ["bridge-2", 4, false], ["bridge-3", 4, false],
-      ["quarantine-bridge-1", 5, true], ["quarantine-bridge-2", 4, true], ["quarantine-bridge-3", 4, true],
+      ["mixed-1", 5, false], ["mixed-2", 4, false], ["mixed-3", 4, false],
+      ["quarantine-mixed-1", 5, true], ["quarantine-mixed-2", 4, true], ["quarantine-mixed-3", 4, true],
     ]);
     expect(jobs.filter(({ quarantine }) => !quarantine).flatMap(({ files }) => files).sort()).toEqual(files.slice(13));
     expect(jobs.filter(({ quarantine }) => quarantine).flatMap(({ files }) => files).sort()).toEqual(files.slice(0, 13));
@@ -144,20 +144,21 @@ describe("server-test matrix", () => {
 
   it("splits playtest by scenario ID without omissions and isolates its quarantined shards", () => {
     const playtest = "packages/bridge/src/playtest.servers.test.ts";
-    const testGroups = { ...groups, playtest: [playtest] };
+    const testGroups = { scenarios: [scenarioSuite], playtest: [playtest] };
     const ids = Array.from({ length: 31 }, (_, i) => `convert/${i}`);
     const plan = (changed: string[] | undefined, nightly = false, quarantine = empty) =>
-      planServerTests(testGroups, ["scores/a"], changed, nightly, quarantine, ids, estimates).filter(({ group }) => group === "playtest");
+      planServerTests(testGroups, ["scores/a"], changed, nightly, quarantine, ids, estimates);
     const jobs = plan(undefined);
-    expect(jobs.map(({ name, files, scenarios }) => [name, files, scenarios.length])).toEqual([
-      ["playtest-1", [playtest], 11], ["playtest-2", [playtest], 10], ["playtest-3", [playtest], 10],
-    ]);
-    expect(jobs.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
+    expect(jobs.map(({ playtests }) => playtests.length)).toEqual([9, 11, 11]);
+    expect(jobs.flatMap(({ playtests }) => playtests).sort()).toEqual([...ids].sort());
+    // シナリオ ID と playtest ID は別々に渡し、ファイルは 1 ジョブに 1 回だけ並べる
+    expect(jobs[0]).toMatchObject({ files: [playtest, scenarioSuite], scenarios: ["scores/a"] });
+    expect(jobs[1]).toMatchObject({ files: [playtest], scenarios: [] });
     expect(plan(["docs/workflow.md"])).toEqual([]);
     const isolated = { files: { [playtest]: 655 }, scenarios: {} };
-    expect(plan(undefined, false, isolated)).toEqual([]);
-    expect(plan(undefined, true, isolated).map(({ name, quarantine }) => [name, quarantine])).toEqual([
-      ["quarantine-playtest-1", true], ["quarantine-playtest-2", true], ["quarantine-playtest-3", true],
+    expect(plan(undefined, false, isolated).flatMap(({ playtests }) => playtests)).toEqual([]);
+    expect(plan(undefined, true, isolated).map(({ name, playtests, quarantine }) => [name, playtests.length, quarantine])).toEqual([
+      ["mixed-1", 0, false], ["quarantine-mixed-1", 11, true], ["quarantine-mixed-2", 10, true], ["quarantine-mixed-3", 10, true],
     ]);
     expect(() => planServerTests(testGroups, ["scores/a"], undefined, false, empty)).toThrow(/playtest scenario IDs/);
   });
@@ -167,8 +168,8 @@ describe("server-test matrix", () => {
     const table = { ...estimates, files: {
       [files[0]!]: { seconds: 200 }, [files[1]!]: { seconds: 130 }, [files[2]!]: { seconds: 100 },
     } };
-    const jobs = planServerTests({ ...groups, misc: files }, [], undefined, false, empty, [], table).filter(({ group }) => group === "misc");
-    expect(jobs.map(({ name, files }) => [name, files])).toEqual([["misc-1", [files[0], files[3]]], ["misc-2", [files[1], files[2]]]]);
+    const jobs = planServerTests({ scenarios: [scenarioSuite], misc: files }, [], undefined, false, empty, [], table);
+    expect(jobs.map(({ name, files }) => [name, files])).toEqual([["mixed-1", [files[0], files[3]]], ["mixed-2", [files[1], files[2]]]]);
   });
 
   it("fits the repository's full run into one wave, each job within the 12-minute target", () => {
@@ -180,16 +181,20 @@ describe("server-test matrix", () => {
     // ジョブの準備は CI の実測で 22〜46 秒。余裕を見て 60 秒とする（docs/workflow.md の「CI の時間予算」）
     const over = jobs.filter((job) => estimateSeconds(job) + 60 > 12 * 60).map((job) => `${job.name}: ${estimateSeconds(job)}s`);
     expect(over, "見積もりが 12 分目安を超えた。所要時間表を更新し、テストの短縮か枠の見直しを Issue で相談する").toEqual([]);
-    const of = (name: string) => jobs.filter(({ group }) => group === name);
-    expect(of("scenarios").flatMap((job) => job.scenarios).sort()).toEqual([...scenarios].sort());
-    expect(of("playtest").flatMap((job) => job.scenarios).sort()).toEqual([...ids].sort());
-    for (const group of ["bridge", "grammar", "misc"]) expect(of(group).flatMap((job) => job.files).sort()).toEqual(real[group]);
+    expect(jobs.flatMap((job) => job.scenarios).sort()).toEqual([...scenarios].sort());
+    expect(jobs.flatMap((job) => job.playtests).sort()).toEqual([...ids].sort());
+    expect([...new Set(jobs.flatMap((job) => job.files))].sort()).toEqual(Object.values(real).flat().sort());
+    // ID を渡さずにスイートを走らせると全件が動くため、ファイルと ID は必ず組にする
+    for (const job of jobs) {
+      expect(job.files.includes(real.scenarios![0]!)).toBe(job.scenarios.length > 0);
+      expect(job.files.includes(real.playtest![0]!)).toBe(job.playtests.length > 0);
+    }
   });
 
   it("skips server tests on push only for docs-only changes after a verified push", () => {
     const plan = (event: string, diff: string[] | undefined, verified: boolean) =>
       planServerTests(groups, ["scores/a"], selectableChanges(event, diff, verified), false, empty).flatMap(({ files }) => files);
-    const full = [bridge, dimension, launcher, performance, scenarioSuite];
+    const full = [bridge, scenarioSuite, dimension, launcher, performance];
     const docs = ["docs/workflow.md", "README.md"];
     expect(plan("push", docs, true)).toEqual([]);
     expect(plan("push", docs, false)).toEqual(full);
@@ -221,11 +226,12 @@ describe("server-test matrix", () => {
       a: { seconds: 120 }, b: { seconds: 100 }, c: { seconds: 80 },
     } };
     const files = ["a", "b", "c", "new", "long", "solo"];
-    expect(balanceFiles(files, table)).toEqual([["long"], ["solo"], ["a", "new"], ["b", "c"]]);
-    expect(balanceFiles([...files].reverse(), table)).toEqual(balanceFiles(files, table));
-    expect(balanceFiles([], table)).toEqual([]);
-    expect(() => balanceFiles(files, { ...table, defaultSeconds: 0 })).toThrow(/Invalid/);
-    expect(() => balanceFiles(files, { ...table, files: { a: { seconds: -1 } } })).toThrow(/Invalid/);
+    const shards = (paths: string[], of: DurationTable) => balance(paths.map((path) => ({ group: "misc", path })), of).map((shard) => shard.map(({ path }) => path).sort());
+    expect(shards(files, table)).toEqual([["long"], ["solo"], ["a", "new"], ["b", "c"]]);
+    expect(shards([...files].reverse(), table)).toEqual(shards(files, table));
+    expect(shards([], table)).toEqual([]);
+    expect(() => shards(files, { ...table, defaultSeconds: 0 })).toThrow(/Invalid/);
+    expect(() => shards(files, { ...table, files: { a: { seconds: -1 } } })).toThrow(/Invalid/);
   });
 
   it("runs quarantined files and scenarios only in isolated nightly jobs", () => {
