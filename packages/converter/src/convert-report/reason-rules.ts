@@ -48,18 +48,19 @@ const ITEM_EFFECT = "アイテムは渡すが、属性・食べ物・最大数�
  * ランタイム専用コマンドの未対応の形（core の runtimeCommandRejection、#838）。ここに当たらない形は *_RUNTIME_COMMAND の汎用文で受ける。
  * pattern は「unsupported runtime command: 」に続く理由に当てる。
  */
-const RUNTIME_COMMAND_FORMS: { suffix: string; pattern: string; message: string; remedy: string }[] = [
+const RUNTIME_COMMAND_FORMS: { suffix: string; pattern: string; message: string; remedy: string; chainEffect?: string }[] = [
   { suffix: "SCORE_WILDCARD", pattern: "scoreboard: unsupported score form: holder \\*", message: "scoreboard players で、全保持者を表す * を対象か参照元に使っている。ランタイムは * に対応していない", remedy: "Java 側で * の代わりに対象の保持者名かセレクタを指定する" },
   { suffix: "SCORE_CRITERION", pattern: "scoreboard: unsupported score form: criterion ", message: "scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する", remedy: "Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる" },
   { suffix: "SCORE_OBJECTIVE_NAME", pattern: "scoreboard: unsupported score form: display name", message: "scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する", remedy: "Java 側で表示名を色・書式のない固定の文字にする" },
   { suffix: "SCORE_DISPLAY", pattern: "scoreboard: BE keeps numeric scores", message: "スコアボードの表示設定（表示名の書式、数値の書式 numberformat、ハート表示、チーム色のサイドバーなど）は BE のスコアボードで再現できない。スコアの値には影響しない", remedy: "Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する" },
   { suffix: "STORAGE", pattern: "data: unsupported storage form", message: "data … storage に、ランタイムが対応していない値の取得元（from block など）か書き方がある", remedy: "JSON レポートで未対応の形を確認する" },
+  { suffix: "RANDOM_SEQUENCE", pattern: "random: (?:named sequence|sequence seed)", message: "random に乱数列の名前かシードを指定している。BE では Java と同じ順の値を再現できない", remedy: "Java 側で乱数列の名前・シードを外して random value <範囲> の形にする。決まった順の値が必要なら、値を storage やスコアに並べて順に読む", chainEffect: "この命令は失敗する" },
   { suffix: "TEXT_NBT", pattern: "(?:tellraw|title): nbt text component: ", message: "tellraw・title の nbt 成分が、ランタイムで読めない値（未対応のエンティティ・ブロックの NBT など）を参照している。文は表示されない", remedy: "JSON レポートで読めないパスを確認し、Java 側で値を storage かスコアに移してから表示する" },
   { suffix: "DISPLAY_TEXT", pattern: "summon: (?:Error: )?text: ", message: "text_display の text に、BE の文字にできない成分（nbt・keybind・object などの動的なテキスト）がある。表示エンティティは召喚されない", remedy: "Java 側で text を固定の文字やスコアの表示だけにする" },
   { suffix: "DISPLAY_MATRIX", pattern: "summon: (?:Error: )?transformation: matrix decomposition", message: "表示エンティティの transformation が 16 個の数の行列で、回転や軸ごとに違う拡大を含む。ランタイムが読める行列は平行移動と均一な拡大だけで、表示エンティティは召喚されない", remedy: "Java 側で transformation を translation・left_rotation・scale・right_rotation に分けて書く" },
 ];
 const runtimeCommandRules = (prefix: "DP" | "CHAIN", effect: string): Rule[] => RUNTIME_COMMAND_FORMS.map(form => ({
-  code: `${prefix}_RUNTIME_COMMAND_${form.suffix}`, pattern: new RegExp(`^unsupported runtime command: ${form.pattern}`), message: `${form.message}。${effect}`, remedy: form.remedy,
+  code: `${prefix}_RUNTIME_COMMAND_${form.suffix}`, pattern: new RegExp(`^unsupported runtime command: ${form.pattern}`), message: `${form.message}。${prefix === "CHAIN" && form.chainEffect || effect}`, remedy: form.remedy,
 }));
 
 /** core の rewriteRecipe の、データパックのレシピを指す行（#896）。take はレシピを覚えていない状態が変わらないので、進行には影響しない */

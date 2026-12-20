@@ -42,7 +42,6 @@ export const runtimeReasons = {
   scoreWildcard: ["scoreboard の * ワイルドカードが未対応", 1, 1060],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
   native: ["中核の受け手・BE 委譲がない命令（下の個別の命令を除く）", 2, 179],
-  nativeRandom: ["random が未対応", 1, 947],
   nativeTeam: ["team= で絞る tp・tag・tellraw が未対応", 2, 758],
   nativeNoForm: ["BE に表す手段がない tp・tag・tellraw（額縁・keybind など）", 0, "BE に受け皿なし。変換レポートが行ごとに理由を示す"],
   nativeBossbar: ["bossbar が未対応", 1, 949],
@@ -146,7 +145,7 @@ const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "block
 };
 /** Commands without a receiver that stage 1 issues own (#900). The other ones stay with #179. */
 const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
-  random: "nativeRandom", bossbar: "nativeBossbar", attribute: "nativeAttribute", damage: "nativeDamage",
+  bossbar: "nativeBossbar", attribute: "nativeAttribute", damage: "nativeDamage",
 };
 /** `tp`, `tag` and `tellraw` run natively or through the runtime's selection (#948); these lines have neither. */
 const entityCommandReason = ({nodes}: NonNullable<CommandIR["command"]>): RuntimeReason =>

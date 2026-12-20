@@ -98,6 +98,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         [entities[i], entities[j]] = [entities[j]!, entities[i]!];
       }
     },
+    broadcast: message => { world.sendMessage(message); },
     worldSpawn: () => {
       const {x, y, z} = world.getDefaultSpawnLocation();
       return [x, y, z];

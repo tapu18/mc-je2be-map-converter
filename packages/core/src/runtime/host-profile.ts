@@ -7,7 +7,7 @@ import type { ExecutionHost } from "./context.ts";
  * checks this list against the members the host actually has (including `showClickText`, which the session adds).
  */
 export const bundledHostMembers = [
-  "placeSign", "itemCommand", "random", "shuffle", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "matchBlock",
+  "placeSign", "itemCommand", "random", "shuffle", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "matchBlock",
   "summonEntity", "summonDisplay", "summonInteraction", "summonMarker", "killEntity", "worldTime", "gameRule",
   "entities", "entityById", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readDisplayNbt", "writeEntityFields", "writeEntityTransform", "readEntityItemNbt", "writeEntityItemNbt",

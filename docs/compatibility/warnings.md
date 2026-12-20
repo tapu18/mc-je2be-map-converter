@@ -52,6 +52,7 @@
 | `CHAIN_RUNTIME_COMMAND_SCORE_OBJECTIVE_NAME` | scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する。BE に任せるとランタイムの状態とずれるため任せない | Java 側で表示名を色・書式のない固定の文字にする |
 | `CHAIN_RUNTIME_COMMAND_SCORE_DISPLAY` | スコアボードの表示設定（表示名の書式、数値の書式 numberformat、ハート表示、チーム色のサイドバーなど）は BE のスコアボードで再現できない。スコアの値には影響しない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する |
 | `CHAIN_RUNTIME_COMMAND_STORAGE` | data … storage に、ランタイムが対応していない値の取得元（from block など）か書き方がある。BE に任せるとランタイムの状態とずれるため任せない | JSON レポートで未対応の形を確認する |
+| `CHAIN_RUNTIME_COMMAND_RANDOM_SEQUENCE` | random に乱数列の名前かシードを指定している。BE では Java と同じ順の値を再現できない。この命令は失敗する | Java 側で乱数列の名前・シードを外して random value <範囲> の形にする。決まった順の値が必要なら、値を storage やスコアに並べて順に読む |
 | `CHAIN_RUNTIME_COMMAND_TEXT_NBT` | tellraw・title の nbt 成分が、ランタイムで読めない値（未対応のエンティティ・ブロックの NBT など）を参照している。文は表示されない。BE に任せるとランタイムの状態とずれるため任せない | JSON レポートで読めないパスを確認し、Java 側で値を storage かスコアに移してから表示する |
 | `CHAIN_RUNTIME_COMMAND_DISPLAY_TEXT` | text_display の text に、BE の文字にできない成分（nbt・keybind・object などの動的なテキスト）がある。表示エンティティは召喚されない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で text を固定の文字やスコアの表示だけにする |
 | `CHAIN_RUNTIME_COMMAND_DISPLAY_MATRIX` | 表示エンティティの transformation が 16 個の数の行列で、回転や軸ごとに違う拡大を含む。ランタイムが読める行列は平行移動と均一な拡大だけで、表示エンティティは召喚されない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で transformation を translation・left_rotation・scale・right_rotation に分けて書く |
@@ -119,6 +120,7 @@
 | `DP_RUNTIME_COMMAND_SCORE_OBJECTIVE_NAME` | scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で表示名を色・書式のない固定の文字にする |
 | `DP_RUNTIME_COMMAND_SCORE_DISPLAY` | スコアボードの表示設定（表示名の書式、数値の書式 numberformat、ハート表示、チーム色のサイドバーなど）は BE のスコアボードで再現できない。スコアの値には影響しない。関数は同梱したが、この行は実行時に失敗する | Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する |
 | `DP_RUNTIME_COMMAND_STORAGE` | data … storage に、ランタイムが対応していない値の取得元（from block など）か書き方がある。関数は同梱したが、この行は実行時に失敗する | JSON レポートで未対応の形を確認する |
+| `DP_RUNTIME_COMMAND_RANDOM_SEQUENCE` | random に乱数列の名前かシードを指定している。BE では Java と同じ順の値を再現できない。関数は同梱したが、この行は実行時に失敗する | Java 側で乱数列の名前・シードを外して random value <範囲> の形にする。決まった順の値が必要なら、値を storage やスコアに並べて順に読む |
 | `DP_RUNTIME_COMMAND_TEXT_NBT` | tellraw・title の nbt 成分が、ランタイムで読めない値（未対応のエンティティ・ブロックの NBT など）を参照している。文は表示されない。関数は同梱したが、この行は実行時に失敗する | JSON レポートで読めないパスを確認し、Java 側で値を storage かスコアに移してから表示する |
 | `DP_RUNTIME_COMMAND_DISPLAY_TEXT` | text_display の text に、BE の文字にできない成分（nbt・keybind・object などの動的なテキスト）がある。表示エンティティは召喚されない。関数は同梱したが、この行は実行時に失敗する | Java 側で text を固定の文字やスコアの表示だけにする |
 | `DP_RUNTIME_COMMAND_DISPLAY_MATRIX` | 表示エンティティの transformation が 16 個の数の行列で、回転や軸ごとに違う拡大を含む。ランタイムが読める行列は平行移動と均一な拡大だけで、表示エンティティは召喚されない。関数は同梱したが、この行は実行時に失敗する | Java 側で transformation を translation・left_rotation・scale・right_rotation に分けて書く |

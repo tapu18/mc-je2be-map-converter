@@ -15,8 +15,8 @@
 <!-- generated:command-overview -->
 
 - **全部の形を受け付ける**：[`advancement`](#advancement)、[`gamemode`](#gamemode)、[`kill`](#kill)、[`playsound`](#playsound)、[`return`](#return)、[`rotate`](#rotate)、[`say`](#say)、[`schedule`](#schedule)、[`setworldspawn`](#setworldspawn)、[`spawnpoint`](#spawnpoint)、[`tag`](#tag)、[`teleport`](#teleport)（別名 `tp`）、[`tellraw`](#tellraw)、[`title`](#title)、[`trigger`](#trigger)、[`weather`](#weather)
-- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`loot`](#loot)、[`particle`](#particle)、[`place`](#place)、[`recipe`](#recipe)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`time`](#time)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
-- **どの形も受け付けない**（実行すると失敗する）：`attribute`、`ban`、`ban-ip`、`banlist`、`bossbar`、`compute`、`damage`、`datapack`、`debug`、`defaultgamemode`、`deop`、`dialog`、`enchant`、`fetchprofile`、`fillbiome`、`help`、`jfr`、`kick`、`list`、`locate`、`me`、`msg`・`tell`・`w`、`op`、`pardon`、`pardon-ip`、`perf`、`posteffect`、`publish`、`random`、`reload`、`ride`、`save-all`、`save-off`、`save-on`、`seed`、`setidletimeout`、`spectate`、`spreadplayers`、`stop`、`stopsound`、`stopwatch`、`swing`、`team`、`teammsg`・`tm`、`test`、`tick`、`transfer`、`unpublish`、`version`、`waypoint`、`whitelist`、`worldborder`
+- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`loot`](#loot)、[`particle`](#particle)、[`place`](#place)、[`random`](#random)、[`recipe`](#recipe)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`time`](#time)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
+- **どの形も受け付けない**（実行すると失敗する）：`attribute`、`ban`、`ban-ip`、`banlist`、`bossbar`、`compute`、`damage`、`datapack`、`debug`、`defaultgamemode`、`deop`、`dialog`、`enchant`、`fetchprofile`、`fillbiome`、`help`、`jfr`、`kick`、`list`、`locate`、`me`、`msg`・`tell`・`w`、`op`、`pardon`、`pardon-ip`、`perf`、`posteffect`、`publish`、`reload`、`ride`、`save-all`、`save-off`、`save-on`、`seed`、`setidletimeout`、`spectate`、`spreadplayers`、`stop`、`stopsound`、`stopwatch`、`swing`、`team`、`teammsg`・`tm`、`test`、`tick`、`transfer`、`unpublish`、`version`、`waypoint`、`whitelist`、`worldborder`
 
 <!-- /generated -->
 
@@ -514,6 +514,16 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
 | `playsound <sound> …` | ○ | BE コマンド。BE の playsound では Java のサウンドカテゴリを指定できない。対応する音や、音量・ピッチ・距離による聞こえ方は版によって変わり得る |
+
+### random
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `random reset *` | ○ | ランタイム。何もせず成功し、結果は常に 0（Java は消した乱数列の数） |
+| `random reset * <seed> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `random reset <sequence> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `random (roll\|value) <range>` | ○ | ランタイム。値の並びは Java と違う。`roll` は英語の文を全員のチャットに出す。`value` は実行者への表示を出さない |
+| `random (roll\|value) <range> <sequence>` | × | ランタイムにも BE コマンドにも実装がない |
 
 ### recipe
 

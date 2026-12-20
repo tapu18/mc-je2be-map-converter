@@ -71,6 +71,8 @@ export interface ExecutionHost {
   /** Resolve a fresh snapshot by ID, restricted to the same loaded entities as entities(). */
   entityById?(id: string): RuntimeEntity | undefined;
   random?(): number;
+  /** Show a chat message to every player (`random roll`, #947). */
+  broadcast?(message: string): void;
   summonEntity?(dimension: string, position: Position, initial: SummonInitial): ExecutionResult;
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): ExecutionResult;
