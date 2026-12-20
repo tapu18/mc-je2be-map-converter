@@ -398,6 +398,9 @@
     "poc/crafting-recipes/crafting-recipes.servers.test.ts": {
       "seconds": 9
     },
+    "poc/crafting-recipes/tier3-craft-list.servers.test.ts": {
+      "seconds": 140
+    },
     "poc/datapack-load-cost/load-cost.servers.test.ts": {
       "seconds": 3
     },
