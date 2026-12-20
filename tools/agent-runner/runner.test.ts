@@ -1,4 +1,4 @@
-import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, mkdir, writeFile, readFile, rm, access } from 'node:fs/promises';
@@ -14,8 +14,6 @@ vi.setConfig({ testTimeout: 20_000 });
 const exec = promisify(execFile);
 const runner = fileURLToPath(new URL('../agent-runner.ts', import.meta.url));
 const supervisor = fileURLToPath(new URL('./supervisor.ts', import.meta.url));
-const temporary: string[] = [];
-afterEach(async () => { await Promise.all(temporary.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
 
 const issueComment = (body: string, login: string | null = 'collaborator') => ({
   body, author: login === null ? null : { login }, viewerDidAuthor: login === 'runner',
@@ -24,7 +22,9 @@ const issueComment = (body: string, login: string | null = 'collaborator') => ({
 // Real CLI entrypoint and state files; executable test doubles never contact GitHub or an AI service.
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'je2be-runner-'));
-  temporary.push(root);
+  // onTestFinished callbacks run one by one in reverse order, after afterEach. Registering the removal here makes it
+  // wait for the runner that loop() starts later; an afterEach would delete files the runner still writes (#1150).
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
@@ -34,7 +34,7 @@ async function fixture() {
   };
   await writeFile(dataPath, JSON.stringify(initial));
   const script = String.raw`
-import { existsSync, readFileSync, writeFileSync, mkdirSync, rmdirSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync, mkdirSync, rmdirSync } from 'node:fs';
 import { basename } from 'node:path';
 const file = process.env.RUNNER_FIXTURE;
 // Multiple mocked commands can run concurrently. Serialize their read-modify-write
@@ -48,7 +48,8 @@ const take = () => {
   }
 };
 take();
-const save = d => { writeFileSync(file, JSON.stringify(d)); rmdirSync(lock); };
+// The test reads the file without the lock, so replace it in one step (#1150).
+const save = d => { writeFileSync(file + '.tmp', JSON.stringify(d)); renameSync(file + '.tmp', file); rmdirSync(lock); };
 let d = JSON.parse(readFileSync(file, 'utf8'));
 const args = process.argv.slice(2);
 const tool = basename(process.argv[1]);
@@ -218,7 +219,7 @@ if ((tool === 'codex' || tool === 'claude' || tool === 'agy') && d.workerFails) 
       for (;;) { try { await mkdir(`${dataPath}.lock`); break; } catch { await new Promise(resolve => setTimeout(resolve, 5)); } }
       try { await update(fn); } finally { await rm(`${dataPath}.lock`, { recursive: true }); }
     };
-    /** Polls the fixture, tolerating a read in the middle of a write. */
+    /** Polls the fixture, tolerating a check that reads data which does not exist yet. */
     const until = (check: (d: typeof initial) => unknown) =>
       expect.poll(async () => { try { return Boolean(check(await load())); } catch { return false; } }, { timeout: 20_000, message: `${check}` }).toBe(true)
         .catch((error: Error) => { throw new Error(`${error.message}\n${output}`); });
