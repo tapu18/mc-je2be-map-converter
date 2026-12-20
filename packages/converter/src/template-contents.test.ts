@@ -1,6 +1,11 @@
-import { deserializeStorage, MappingLookup, nbtToPlain, parseSnbt, type MappingTables, type NbtCompound } from "@je2be/core";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+import { deserializeStorage, MappingLookup, nbtToPlain, parseSnbt, readSnbtCompound, StringReader, writeNbt, type MappingTables, type NbtCompound } from "@je2be/core";
 import { expect, it } from "vitest";
 import { TemplateContentReader } from "./template-contents.ts";
+import { TemplateStructures } from "./template-structures.ts";
 
 const states = (id: string, values: Record<string, string> = {}) => ({java: {id, states: values}, bedrock: {id, states: values}});
 const tables: MappingTables = {
@@ -83,4 +88,22 @@ it("takes an empty compound for a container that has no saved data", () => {
   const contents = reader();
   contents.block({pos: [0, 0, 0], name: "minecraft:barrel", states: {}});
   expect(contents.result().contents.containers).toHaveLength(1);
+});
+
+it("reports what a template of the world loses, unless only LOAD blocks place it (#1067)", () => {
+  const world = mkdtempSync(join(tmpdir(), "je2be-template-contents-")), path = "generated/probe/structure/room.nbt";
+  try {
+    mkdirSync(join(world, "generated/probe/structure"), {recursive: true});
+    const room = '{DataVersion:5023,size:[1,1,1],palette:[{id:"minecraft:barrel"}],blocks:[{pos:[0,0,0],state:0,nbt:{id:"minecraft:barrel",Items:[{Slot:0b,id:"minecraft:apple",count:1}]}}],entities:[]}';
+    writeFileSync(join(world, path), gzipSync(writeNbt({name: "", tag: readSnbtCompound(new StringReader(room))}, "java")));
+    const templates = new TemplateStructures(new MappingLookup(tables), tables.items);
+    templates.addGenerated(world, [{namespace: "probe", directory: "generated/probe/structure", files: ["room.nbt"]}]);
+    const partial = [{path, id: "probe:room", kind: "partial", reason: expect.stringContaining("minecraft:barrel 1 件")}];
+    const contents = (restores: boolean) => templates.contents({restores, withEntities: true, tables: new Set()}).contents.map(([id]) => id);
+    expect(templates.generatedIssues).toEqual(partial);
+    expect([contents(false), templates.generatedIssues]).toEqual([[], partial]);
+    expect([contents(true), templates.generatedIssues]).toEqual([["probe:room"], []]);
+    expect(templates.rewrite({id: "probe:room", position: "~ ~ ~", rotation: "none", mirror: "none"})).toHaveProperty("command");
+    expect(templates.generatedIssues).toEqual(partial);
+  } finally { rmSync(world, {recursive: true, force: true}); }
 });

@@ -111,7 +111,7 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly I
 /** Data pack lookup is world-wide. Later enabled packs replace earlier files with the same ID. */
 export class TemplateStructures {
   readonly assets = new Map<string, Uint8Array>();
-  readonly generatedIssues: GeneratedStructureIssue[] = [];
+  private readonly issues: GeneratedStructureIssue[] = [];
   private readonly generated = new Map<string, {path: string; template: Template}>();
   private readonly generatedDirectories = new Map<string, string>();
   private readonly files = new Map<string, {bytes: Buffer; path: string}>();
@@ -120,10 +120,18 @@ export class TemplateStructures {
   private readonly items: readonly ItemMapping[];
   /** Templates that a converted `place template` names. */
   private readonly placed = new Set<string>();
+  /** LOAD blocks restore the contents of the templates, so only `place template` leaves anything out. */
+  private restored = false;
 
   constructor(mappings: MappingLookup, items: readonly ItemMapping[] = []) {
     this.mappings = mappings;
     this.items = items;
+  }
+
+  get generatedIssues(): GeneratedStructureIssue[] {
+    const partial = [...this.generated].flatMap(([id, {path, template}]) => "reason" in template || this.restored && !this.placed.has(id) ? []
+      : template.losses.map(reason => ({path, id, kind: "partial" as const, reason})));
+    return [...this.issues, ...partial];
   }
 
   register(id: string, bytes: Buffer, path: string): void {
@@ -141,12 +149,12 @@ export class TemplateStructures {
       const path = `${directory}/${file}`;
       const parts = [namespace, ...resource.split("/")];
       if (parts.some(part => !part || /[^a-z0-9_.-]/.test(part) || part === "." || part === "..")) {
-        this.generatedIssues.push({path, id, kind: "skipped", reason: "構造物の名前空間・パスが不正"});
+        this.issues.push({path, id, kind: "skipped", reason: "構造物の名前空間・パスが不正"});
         continue;
       }
       const kept = this.generated.get(id);
       if (kept) {
-        this.generatedIssues.push({path, id, kind: "collision", reason: `同じ ID の ${kept.path} を優先`});
+        this.issues.push({path, id, kind: "collision", reason: `同じ ID の ${kept.path} を優先`});
         continue;
       }
       // A Java resource path can contain a directory ending in .mcstructure.
@@ -157,7 +165,7 @@ export class TemplateStructures {
         ?? (parentAsset && this.generated.get(parentAsset.slice(0, -bedrockExtension.length))?.path);
       if (conflict) {
         const reason = `BE の出力先が重複するため ${conflict} を優先`;
-        this.generatedIssues.push({path, id, kind: "collision", reason});
+        this.issues.push({path, id, kind: "collision", reason});
         this.generated.set(id, {path, template: {reason}});
         continue;
       }
@@ -175,7 +183,7 @@ export class TemplateStructures {
         issues.add(error instanceof Error ? error.message : String(error));
         template = {reason: `構造物 ${id}: ${[...issues].join(" / ")}`};
       }
-      for (const reason of issues) this.generatedIssues.push({path, id, kind: "reason" in template ? "skipped" : "partial", reason});
+      for (const reason of issues) this.issues.push({path, id, kind: "reason" in template ? "skipped" : "partial", reason});
       this.generated.set(id, {path, template});
     }
   }
@@ -183,7 +191,7 @@ export class TemplateStructures {
   reportPackCollisions(): void {
     for (const [id, {path}] of this.generated) {
       const pack = this.files.get(id);
-      if (pack) this.generatedIssues.push({path, id, kind: "collision", reason: `同じ ID のデータパック構造物 ${pack.path} よりワールドの構造物を優先`});
+      if (pack) this.issues.push({path, id, kind: "collision", reason: `同じ ID のデータパック構造物 ${pack.path} よりワールドの構造物を優先`});
     }
   }
 
@@ -231,10 +239,7 @@ export class TemplateStructures {
    */
   contents({restores, withEntities, tables}: {restores: boolean; withEntities: boolean; tables: ReadonlySet<string>}): {contents: [string, TemplateContents][]; issues: LoadBlockIssue[]} {
     const found: [string, TemplateContents][] = [], issues: LoadBlockIssue[] = [];
-    for (const [id, {path, template}] of this.generated) {
-      // `place template` and the Bedrock command place only the blocks.
-      if (!("reason" in template) && (!restores || this.placed.has(id))) for (const reason of template.losses) this.generatedIssues.push({path, id, kind: "partial", reason});
-    }
+    this.restored = restores;
     if (restores) for (const id of new Set([...this.generated.keys(), ...this.files.keys()])) {
       const template = this.template(id);
       if ("reason" in template) continue;
