@@ -1,0 +1,314 @@
+{
+  "description": "動いている銅ゴーレムの NoAI（停止）と weather_state（酸化）を data・execute store・execute if/unless data で読み書きし、同じ tick の読み直し、停止と再開、召喚時の NoAI を確かめる（#1179）。像になるまでの時間は個体ごとに違うため、期待値にしない",
+  "setup": [
+    "scoreboard objectives add nbt dummy",
+    "gamerule spawn_mobs false",
+    "fill 0 87 0 40 87 15 stone",
+    "fill 1 88 1 5 90 5 glass",
+    "fill 2 88 2 4 89 4 air",
+    "fill 8 88 1 16 90 14 glass",
+    "fill 9 88 2 15 89 13 air",
+    "fill 19 88 7 21 90 9 glass",
+    "fill 20 88 8 20 89 8 air",
+    "fill 24 88 7 26 90 9 glass",
+    "fill 25 88 8 25 89 8 air",
+    "summon copper_golem 3.5 88 3.5 {Tags:[\"golem\"]}",
+    "summon copper_golem 12.5 88 7.5 {Tags:[\"walker\"]}",
+    "summon cow 25.5 88 8.5 {PersistenceRequired:1b}"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:start": [
+        "scoreboard players set #calls nbt 0",
+        "scoreboard players set #left nbt 0"
+      ],
+      "m2:hold": [
+        "execute as @e[tag=walker] at @s unless data entity @s NoAI run function m2:stop",
+        "execute as @e[tag=walker] at @s unless data entity @s NoAI run function m2:stop"
+      ],
+      "m2:stop": [
+        "scoreboard players add #calls nbt 1",
+        "data modify entity @s NoAI set value true"
+      ],
+      "m2:mark": [
+        "kill @e[tag=held_at]",
+        "execute at @e[tag=walker] run summon marker ~ ~ ~ {Tags:[\"held_at\"]}"
+      ],
+      "m2:release": [
+        "execute as @e[tag=walker] run data modify entity @s NoAI set value false"
+      ],
+      "m2:watch": [
+        "execute as @e[tag=walker] at @s if entity @e[tag=held_at] unless entity @e[tag=held_at,distance=..0.3] run scoreboard players set #left nbt 1"
+      ]
+    },
+    "functionTags": {
+      "minecraft:tick": {
+        "values": [
+          "m2:watch"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "execute store success score #noai_absent nbt run execute unless data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_remove_absent nbt run data remove entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_false_first nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] NoAI set value false"
+    },
+    {
+      "run": "execute store success score #noai_after_false nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_set nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] NoAI set value true"
+    },
+    {
+      "run": "data modify storage m2:golem noai set from entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store result score #noai_get nbt run data get entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_match nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] {NoAI:1b}"
+    },
+    {
+      "run": "execute store success score #noai_same nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] NoAI set value 1b"
+    },
+    {
+      "run": "execute store success score #noai_int nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] NoAI set value 2"
+    },
+    {
+      "run": "data modify storage m2:golem noai_from_int set from entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_zero nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] NoAI set value 0b"
+    },
+    {
+      "run": "execute store success score #noai_after_zero nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_fraction nbt run data merge entity @e[type=copper_golem,tag=golem,limit=1] {NoAI:0.5d}"
+    },
+    {
+      "run": "execute store success score #noai_after_fraction nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_byte_wrap nbt run data merge entity @e[type=copper_golem,tag=golem,limit=1] {NoAI:256}"
+    },
+    {
+      "run": "execute store success score #noai_after_byte_wrap nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_string nbt run data merge entity @e[type=copper_golem,tag=golem,limit=1] {NoAI:\"true\"}"
+    },
+    {
+      "run": "execute store success score #noai_after_string nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_merge nbt run data merge entity @e[type=copper_golem,tag=golem,limit=1] {NoAI:1b}"
+    },
+    {
+      "run": "execute store success score #noai_after_merge nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_remove nbt run data remove entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #noai_after_remove nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "scoreboard players set #one nbt 1"
+    },
+    {
+      "run": "execute store result entity @e[type=copper_golem,tag=golem,limit=1] NoAI byte 1 run scoreboard players get #one nbt"
+    },
+    {
+      "run": "execute store success score #noai_stored nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "data remove entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "data modify storage m2:golem weather_default set from entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "execute store success score #weather_exposed nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] weather_state set value \"exposed\""
+    },
+    {
+      "run": "data modify storage m2:golem read_exposed set from entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "execute store success score #weather_weathered nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] weather_state set value \"weathered\""
+    },
+    {
+      "run": "data modify storage m2:golem read_weathered set from entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "execute store success score #weather_same nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] weather_state set value \"weathered\""
+    },
+    {
+      "run": "execute store success score #weather_match nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] {weather_state:\"weathered\"}"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "data modify storage m2:golem read_later set from entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "execute store success score #weather_unknown nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] weather_state set value \"rusty\""
+    },
+    {
+      "run": "data modify storage m2:golem read_unknown set from entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "data modify entity @e[type=copper_golem,tag=golem,limit=1] weather_state set value \"exposed\""
+    },
+    {
+      "run": "execute store success score #weather_number nbt run data modify entity @e[type=copper_golem,tag=golem,limit=1] weather_state set value 2"
+    },
+    {
+      "run": "data modify storage m2:golem read_number set from entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "data modify entity @e[type=copper_golem,tag=golem,limit=1] weather_state set value \"exposed\""
+    },
+    {
+      "run": "execute store success score #weather_remove nbt run data remove entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "data modify storage m2:golem read_removed set from entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "execute store success score #weather_back nbt run data merge entity @e[type=copper_golem,tag=golem,limit=1] {weather_state:\"oxidized\",NoAI:1b}"
+    },
+    {
+      "run": "data modify storage m2:golem read_oxidized set from entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "data merge entity @e[type=copper_golem,tag=golem,limit=1] {weather_state:\"exposed\",NoAI:0b}"
+    },
+    {
+      "run": "data modify storage m2:golem read_back set from entity @e[type=copper_golem,tag=golem,limit=1] weather_state"
+    },
+    {
+      "run": "execute store success score #noai_both nbt run execute if data entity @e[type=copper_golem,tag=golem,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #cow_weather_absent nbt run execute unless data entity @e[type=cow,limit=1] weather_state"
+    },
+    {
+      "run": "execute store success score #cow_weather_set nbt run data modify entity @e[type=cow,limit=1] weather_state set value \"exposed\""
+    },
+    {
+      "run": "execute store success score #cow_weather_still_absent nbt run execute unless data entity @e[type=cow,limit=1] weather_state"
+    },
+    {
+      "run": "summon copper_golem 20.5 88 8.5 {NoAI:1b,Tags:[\"summoned\"]}"
+    },
+    {
+      "run": "execute store success score #summoned nbt run execute if data entity @e[tag=summoned,limit=1] NoAI"
+    },
+    {
+      "run": "function m2:start"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function m2:hold"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "function m2:mark"
+    },
+    {
+      "ticks": 200
+    },
+    {
+      "run": "execute store success score #held_still nbt run execute as @e[tag=walker] at @s if entity @e[tag=held_at,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #summoned_still nbt run execute positioned 20.5 88 8.5 if entity @e[tag=summoned,distance=..0.05]"
+    },
+    {
+      "run": "function m2:release"
+    },
+    {
+      "run": "execute store success score #released nbt run execute if data entity @e[tag=walker,limit=1] NoAI"
+    },
+    {
+      "ticks": 600
+    },
+    {
+      "run": "execute store success score #walks_again nbt run execute if score #left nbt matches 1"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "nbt"
+    ],
+    "storage": [
+      "m2:golem"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.nbt.#calls",
+    "scores.nbt.#cow_weather_absent",
+    "scores.nbt.#cow_weather_set",
+    "scores.nbt.#cow_weather_still_absent",
+    "scores.nbt.#held_still",
+    "scores.nbt.#noai_absent",
+    "scores.nbt.#noai_after_byte_wrap",
+    "scores.nbt.#noai_after_false",
+    "scores.nbt.#noai_after_fraction",
+    "scores.nbt.#noai_after_merge",
+    "scores.nbt.#noai_after_remove",
+    "scores.nbt.#noai_after_string",
+    "scores.nbt.#noai_after_zero",
+    "scores.nbt.#noai_both",
+    "scores.nbt.#noai_byte_wrap",
+    "scores.nbt.#noai_false_first",
+    "scores.nbt.#noai_fraction",
+    "scores.nbt.#noai_get",
+    "scores.nbt.#noai_int",
+    "scores.nbt.#noai_match",
+    "scores.nbt.#noai_merge",
+    "scores.nbt.#noai_remove",
+    "scores.nbt.#noai_remove_absent",
+    "scores.nbt.#noai_same",
+    "scores.nbt.#noai_set",
+    "scores.nbt.#noai_stored",
+    "scores.nbt.#noai_string",
+    "scores.nbt.#noai_zero",
+    "scores.nbt.#released",
+    "scores.nbt.#summoned",
+    "scores.nbt.#summoned_still",
+    "scores.nbt.#walks_again",
+    "scores.nbt.#weather_back",
+    "scores.nbt.#weather_exposed",
+    "scores.nbt.#weather_match",
+    "scores.nbt.#weather_number",
+    "scores.nbt.#weather_remove",
+    "scores.nbt.#weather_same",
+    "scores.nbt.#weather_unknown",
+    "scores.nbt.#weather_weathered",
+    "storage.m2:golem.noai",
+    "storage.m2:golem.noai_from_int",
+    "storage.m2:golem.read_back",
+    "storage.m2:golem.read_exposed",
+    "storage.m2:golem.read_later",
+    "storage.m2:golem.read_number",
+    "storage.m2:golem.read_oxidized",
+    "storage.m2:golem.read_removed",
+    "storage.m2:golem.read_unknown",
+    "storage.m2:golem.read_weathered",
+    "storage.m2:golem.weather_default"
+  ]
+}

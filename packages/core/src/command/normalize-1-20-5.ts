@@ -217,6 +217,18 @@ function normalizeText(tag: NbtTag): NbtTag | string {
   return converted;
 }
 
+/**
+ * The stack of an `item` particle. It is only displayed, so a tag without a conversion stays as written instead of
+ * rejecting the line, which would drop the whole function (#1158). 1.20.5 ignores that field.
+ */
+function normalizeParticleItem(value: Extract<ArgumentValue, { kind: "particle" }>): ArgumentValue | undefined {
+  const options = value.options?.type === "compound" ? value.options : undefined;
+  const item = value.id === "minecraft:item" ? options?.value.get("item") : undefined;
+  const converted = item && normalizeBlockStacks(item);
+  return converted && converted !== item
+    ? { ...value, options: { type: "compound", value: new Map([...options!.value, ["item", converted]]) } } : undefined;
+}
+
 function normalizeValue(nodes: ParsedNode[], index: number, owner: string): ArgumentValue | string | undefined {
   const node = nodes[index]!;
   const value = node.value;
@@ -229,6 +241,7 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
       : { kind, id, tag, alternatives: [components.map(({ key, value }) =>
         ({ key, value, negated: false, op: key === CUSTOM_DATA ? "~" : "=" }))] };
   }
+  if (value?.kind === "particle") return normalizeParticleItem(value);
   if (value?.kind === "selector") return mapSelectorNbt(value, normalizeSelectorStacks);
   if (value?.kind === "nbtPath") {
     // The source literal precedes the single block position, entity or storage ID argument.
