@@ -135,7 +135,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_CLICK_EVENT", pattern: /^click event unsupported$/, message: "クリック操作を再現できない", remedy: "JSON レポートで操作と命令を確認する" },
     { code: "DP_ADVANCEMENT_TRIGGER", pattern: /^advancement trigger unsupported$/, message: "進捗の自動達成条件に未対応の項目があり、この基準は自動達成しない", remedy: "JSON レポートで基準名と未対応条件を確認する" },
     { code: "DP_ADVANCEMENT_TRIGGER_APPROXIMATED", pattern: /^advancement trigger approximated$/, message: "在庫の進捗は装備だけの変更を検知せず、装備とプレイヤー条件は後の在庫イベント処理時に取得する", remedy: "装備だけの変更や同 tick 中の位置変更に依存する場合は動作を確認する" },
-    { code: "DP_ADVANCEMENT_ITEM_COMPONENTS", pattern: /^advancement item components approximated$/, message: "進捗のアイテム成分の条件は、ランタイムが成分を保存できたアイテムだけが満たす", remedy: "JSON レポートで基準名を確認し、対象のアイテムを渡す命令の警告も確認する。変換前から置かれていたアイテムの独自データは移らない" },
+    { code: "DP_ADVANCEMENT_ITEM_COMPONENTS", pattern: /^advancement item components approximated$/, message: "進捗のアイテム成分の条件は、ランタイムが成分を保存できたアイテムだけが満たす", remedy: "JSON レポートで基準名を確認し、対象のアイテムを渡す命令の警告も確認する。変換前から容器・書見台・額縁に入っていたアイテムのデータは移る。移せなかったものは ITEM_CUSTOM_DATA_LOST に出る" },
     { code: "DP_TAG_JSON", pattern: /^invalid tag JSON$/, message: "関数タグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
     { code: "DP_ENTITY_TYPE_TAG_JSON", pattern: /^invalid entity type tag JSON$/, message: "エンティティ種別タグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
     { code: "DP_ENTITY_TYPE_TAG_UNAVAILABLE", pattern: /^entity type tags unavailable$/, message: "変換元の Java 版のエンティティ種別タグを読み取れない", remedy: "変換元と同じ Java 版のサーバーとレポートを準備する" },

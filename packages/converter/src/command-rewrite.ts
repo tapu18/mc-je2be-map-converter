@@ -3,7 +3,8 @@ import { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
 import { containerLocksInChunk, type ContainerLockIssue } from "./container-locks.ts";
 import { loadBlocksInChunk, powersLoadBlock, type LoadBlockIssue } from "./load-blocks.ts";
 import { savedBlocksInChunk, upgradePotSherds, type SavedBlocks } from "./saved-blocks.ts";
-import { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemReport } from "./placed-items.ts";
+import { stripEmptyingPredicates } from "./item-restore.ts";
+import { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemReport, type PlacedItemRestore } from "./placed-items.ts";
 // Java ワールドのコマンドブロックのコマンドを BE の書き方に書き換える（#62、design.md 5.3・5.10）。
 // Chunker はコマンド文字列を変えずに運ぶ（docs/findings.md）ため、Chunker に渡す前の Java ワールド（のコピー）を書き換える。
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -275,7 +276,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   placeTemplate?: RewriteContext["placeTemplate"];
   recipes?: RecipeTable;
   functionSites?: FunctionSites;
-}): { report: CommandRewriteReport; clickRelations: Diagnostic[]; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport; savedBlocks: SavedBlocks } {
+}): { report: CommandRewriteReport; clickRelations: Diagnostic[]; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport; itemRestores: PlacedItemRestore[]; savedBlocks: SavedBlocks } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
   const grammar = worldRewriteContext(res, dataVersion, mappings);
@@ -317,6 +318,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const loadBlocks: LoadBlockTable = [];
   const loadIssues: LoadBlockIssue[] = [];
   const placedItems = emptyPlacedItemReport();
+  const itemRestores: PlacedItemRestore[] = [];
   const savedBlocks: SavedBlocks = {issues: [], pots: []};
   const dimensions = world.dimensions();
   for (const dimension of dimensions) for (const chunk of world.chunks(dimension)) {
@@ -326,7 +328,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     signClicks.push(...signs.table);
     signReports.push(...signs.report);
     if (BEDROCK_DIMENSIONS.has(dimension)) {
-      placedItemsInChunk(chunk, dimension, dataVersion, placedItems);
+      itemRestores.push(...placedItemsInChunk(chunk, dimension, dataVersion, placedItems, mappings ?? ctx?.mappings));
       savedBlocksInChunk(chunk, dimension, savedBlocks);
       const locks = containerLocksInChunk(chunk, dimension, ctx, dataVersion, ctx?.blockDefaults);
       containerLocks.push(...locks.table);
@@ -450,6 +452,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
         let changed = false;
         for (const be of blockEntities(chunk)) {
           if (upgradePotSherds(be, dataVersion)) changed = true;
+          if (stripEmptyingPredicates(be)) changed = true;
           const id = child(be, "id");
           const cmd = child(be, "Command");
           const pos: [number, number, number] = [num(child(be, "x")), num(child(be, "y")), num(child(be, "z"))];
@@ -484,5 +487,5 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
   });
   hazards.push(...inputOrder.hazards);
-  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}), ...(loadIssues.length ? { loadBlocks: loadIssues } : {}) }, clickRelations, runtimeChains, signClicks, containerLocks, loadBlocks, placedItems, savedBlocks };
+  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}), ...(loadIssues.length ? { loadBlocks: loadIssues } : {}) }, clickRelations, runtimeChains, signClicks, containerLocks, loadBlocks, placedItems, itemRestores, savedBlocks };
 }

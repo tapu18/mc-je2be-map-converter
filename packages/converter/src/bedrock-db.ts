@@ -14,8 +14,8 @@ const dimensionIds = new Map([["minecraft:overworld", 0], ["minecraft:the_nether
 export interface BlockEntityEdit {
   dimension: string;
   pos: [number, number, number];
-  /** Bedrock block entity ID. Another block at the position is left alone. */
-  id: string;
+  /** Bedrock block entity ID. Another block at the position is left alone. Any block entity fits without it. */
+  id?: string;
   /** Returns false to leave the block entity alone. */
   apply: (blockEntity: NbtCompound) => boolean | void;
 }
@@ -207,7 +207,7 @@ export function editBlockEntities<T extends BlockEntityEdit>(db: string, edits: 
     const bytes = stored.get(hex)?.value, roots = bytes ? readNbtSequence(bytes, "bedrock") : [];
     let changed = false;
     for (const edit of here) {
-      const root = roots.find(({tag}) => child(tag, "id")?.value === edit.id && ["x", "y", "z"].every((axis, i) => child(tag, axis)?.value === edit.pos[i]));
+      const root = roots.find(({tag}) => (edit.id === undefined || child(tag, "id")?.value === edit.id) && ["x", "y", "z"].every((axis, i) => child(tag, axis)?.value === edit.pos[i]));
       if (!root || edit.apply(root.tag) === false) missing.add(edit); else changed = true;
     }
     if (!changed) continue;

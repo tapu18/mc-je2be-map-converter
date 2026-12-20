@@ -1,20 +1,26 @@
-import type { RawMessage } from "@minecraft/server";
-import { deserializeStorage, nbt, serializeStorage, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { deserializeStorage, serializeStorage } from "../../command/ir-codec.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 
 // Java components of a stackable item, kept in its lore (#981). Bedrock refuses dynamic properties on stackable items
 // and stacks only items with equal lore. Saved in worlds: docs/runtime-architecture.md. Measured in
 // docs/findings/04-Script-API/966-stackable-item-data.md.
+
+/** The dynamic property with the Java components of an item that does not stack. */
+export const itemComponentsProperty = "je2be:item_components";
+
+/** The parts of a Script API `RawMessage` that lore can have. */
+export interface RawLore { rawtext?: RawLore[]; text?: string; translate?: string; with?: string[] | RawLore }
 
 /** A translation key without placeholders, so that the client does not print the arguments, which hold the data. */
 const carrier = "§r";
 /** Bedrock measures a raw line by its JSON text with a line end, and refuses more than 1,000 characters or 100 lines. */
 const lineLimit = 1000, lineCount = 100;
 
-const length = (parts: RawMessage[]) => JSON.stringify({rawtext: parts}).length + 1;
-const hidden = (data: string): RawMessage => ({translate: carrier, with: [data]});
-const parts = (line: RawMessage): RawMessage[] => line.rawtext ?? [line];
+const length = (parts: RawLore[]) => JSON.stringify({rawtext: parts}).length + 1;
+const hidden = (data: string): RawLore => ({translate: carrier, with: [data]});
+const parts = (line: RawLore): RawLore[] => line.rawtext ?? [line];
 
-function hiddenText(part: RawMessage): string | undefined {
+function hiddenText(part: RawLore): string | undefined {
   if (part.translate !== carrier || !part.with) return;
   return Array.isArray(part.with) ? part.with.join("") : (part.with.rawtext ?? []).map(({text}) => text ?? "").join("");
 }
@@ -28,8 +34,8 @@ function sorted(tag: NbtTag): NbtTag {
 }
 
 /** Splits the lore into the lines the map wrote and the stored components. */
-export function splitLore(lore: readonly RawMessage[]): {lines: (RawMessage | string)[]; components: NbtCompound} {
-  const lines: (RawMessage | string)[] = [];
+export function splitLore(lore: readonly RawLore[]): {lines: (RawLore | string)[]; components: NbtCompound} {
+  const lines: (RawLore | string)[] = [];
   let data = "";
   for (const line of lore) {
     const all = parts(line), visible = all.filter(part => hiddenText(part) === undefined);
@@ -43,7 +49,7 @@ export function splitLore(lore: readonly RawMessage[]): {lines: (RawMessage | st
 }
 
 /** The lore with the components behind its last line. What does not fit there goes to further lines. */
-export function joinLore(lines: readonly (RawMessage | string)[], components: NbtCompound): (RawMessage | string)[] {
+export function joinLore(lines: readonly (RawLore | string)[], components: NbtCompound): (RawLore | string)[] {
   if (!components.value.size) return [...lines];
   const result = [...lines], last = result.at(-1);
   let line = last === undefined ? [] : typeof last === "string" ? [{text: last}] : parts(last);
@@ -70,3 +76,6 @@ export function joinLore(lines: readonly (RawMessage | string)[], components: Nb
   }
   return result;
 }
+
+/** A lore line as the item NBT of a world holds it (poc/terrain-converter/container-items.servers.test.ts). */
+export const savedLoreLine = (line: RawLore | string): string => typeof line === "string" ? line : JSON.stringify({rawtext: [line]}) + "\n";
