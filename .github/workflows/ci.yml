@@ -46,6 +46,9 @@ jobs:
     name: 実機テストの選択
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # 直前の push の CI の結果を確かめる
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       has_jobs: ${{ steps.plan.outputs.has_jobs }}
@@ -54,20 +57,21 @@ jobs:
         with:
           # PR のマージ結果を取得する。イベントの base SHA は別途取得する。
           fetch-depth: 2
-      - name: PR の base SHA を取得
-        if: github.event_name == 'pull_request'
+      - name: 比較元の SHA を取得（PR の base、push の直前の head）
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            git fetch --no-tags --depth=1 origin "$PR_BASE_SHA" || echo "Base SHA の取得に失敗しました。差分が取得できなければ全テストを選択します。"
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA" || echo "Base SHA の取得に失敗しました。差分が取得できなければ全テストを選択します。"
           fi
       - uses: actions/setup-node@v7
         with:
           node-version: 24
       - id: plan
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GITHUB_TOKEN: ${{ github.token }}
           INCLUDE_QUARANTINE: ${{ inputs.include_quarantine }}
         run: node tools/server-test-plan.ts
 
@@ -102,15 +106,15 @@ jobs:
           restore-keys: java-grammars-
       # EULAへの同意はリポジトリの所有者が承認済み（CLAUDE.md 参照）
       - run: npm run setup:servers
-      - name: 対応表の生成（bridge・playtest・runtime-load PoC）
-        if: matrix.group == 'misc' || matrix.group == 'bridge' || matrix.group == 'playtest'
+      - name: 対応表の生成
+        if: matrix.group != 'grammar'
         run: npm run setup:mappings
       - run: npm run build:pack
       - name: 実機テスト
         env:
           SERVER_TEST_FILES: ${{ toJSON(matrix.files) }}
-          JE2BE_SCENARIO_IDS: ${{ matrix.group == 'scenarios' && toJSON(matrix.scenarios) || '' }}
-          JE2BE_PLAYTEST_IDS: ${{ matrix.group == 'playtest' && toJSON(matrix.scenarios) || '' }}
+          JE2BE_SCENARIO_IDS: ${{ matrix.scenarios[0] && toJSON(matrix.scenarios) || '' }}
+          JE2BE_PLAYTEST_IDS: ${{ matrix.playtests[0] && toJSON(matrix.playtests) || '' }}
           JE2BE_RETRY_REPORT: servers/test-retries.jsonl
         run: node tools/run-server-test-job.ts
       - name: ログと実測結果を保存
@@ -148,7 +152,7 @@ jobs:
         if: always()
         with:
           node-version: 24
-      - name: 実機ジョブの12分目安を監視
+      - name: 実機ジョブの所要時間とランナー待ちを監視
         if: always()
         env:
           GITHUB_TOKEN: ${{ github.token }}

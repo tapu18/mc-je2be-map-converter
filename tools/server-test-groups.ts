@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** グループ名 → 対象のパス（先頭一致、上が優先）。bridge・misc・grammar は server-test-plan.ts が所要時間でさらに分割する */
+/** グループ名 → 対象のパス（先頭一致、上が優先）。ジョブへの割り当ては server-test-plan.ts が所要時間で決め、grammar だけ別のジョブに分ける */
 export const GROUPS: Record<string, string[]> = {
   // 正解データのシナリオ。CI ではこのファイルだけシナリオ ID で分割する。
   scenarios: ["packages/bridge/src/scenario/scenarios.servers.test.ts"],
@@ -18,9 +18,7 @@ export const GROUPS: Record<string, string[]> = {
   playtest: ["packages/bridge/src/playtest.servers.test.ts"],
   grammar: ["packages/bridge/src/versioned-grammar"],
   bridge: ["packages/"],
-  "poc-a": ["poc/tick-order/", "poc/launcher/dimension", "poc/coordinates/"],
-  performance: ["poc/repeat-performance/"],
-  // 上のどれにも当てはまらないもの
+  // 上のどれにも当てはまらないもの（poc/ など）
   misc: [],
 };
 
