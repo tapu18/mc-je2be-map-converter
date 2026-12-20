@@ -10,6 +10,9 @@ export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "On
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
+/** Fields holding lists or compounds that `data modify entity … append|prepend|insert|merge` can edit in place. */
+export const isListEditable = (key: string): boolean => isDisplayField(key) || key === "data" || key === "Tags";
+
 /** A path edit can change several matching tags, or report why it failed. */
 export interface EntityWrite {
   path: readonly NbtPathNode[];
@@ -81,6 +84,9 @@ export function entityFieldValue(key: EntityField, value: NbtTag | undefined, te
 const numericTag = (tag: NbtTag | undefined): number | undefined =>
   typeof tag?.value === "number" ? tag.value : typeof tag?.value === "bigint" ? Number(BigInt.asIntN(32, tag.value)) : undefined;
 
+/** SNBT represents mixed-type list elements as anonymous wrappers. */
+const unwrapElement = (tag: NbtTag): NbtTag => tag.type === "compound" && tag.value.size === 1 ? tag.value.get("") ?? tag : tag;
+
 /** Java reads a UUID from an int array or a list of four numbers and ignores anything else. */
 function uuidParts(tag: NbtTag | undefined): readonly number[] | null {
   const parts = tag?.type === "intArray" ? [...tag.value] : tag?.type === "list" ? tag.value.map(part => numericTag(part) ?? NaN) : [];
@@ -93,7 +99,7 @@ export function updateEntityField(
   const rejection = entityFieldRejection(key, true);
   if (rejection) return rejection;
   const interactionData = key === "data" && entityType === "minecraft:interaction";
-  if (edit && !interactionData) return `unsupported entity NBT: ${key} supports only set, merge and remove`;
+  if (edit && !isListEditable(key)) return `unsupported entity NBT: ${key} supports only set, merge and remove`;
   const old = entityFieldValue(key, before, textFormat);
   const root = nbt.compound(old ? {[key]: copyNbt(old)} : {});
   const current = root.value.get(key);
@@ -133,11 +139,12 @@ export function updateEntityField(
     }
     update.name = {component, display: converted.rawtext.rawtext.map(part => part.text).join("")};
   } else if (key === "Tags") {
-    if (next && (next.type !== "list" || next.value.some(tag => tag.type !== "string" || !tag.value.length || tag.value.length >= 256))) {
-      return "Tags: expected a list of nonempty strings shorter than 256 characters";
-    }
-    const tags = next?.value as Extract<NbtTag, {type: "string"}>[] | undefined;
-    update.tags = [...new Set(tags?.map(tag => tag.value))];
+    if (next && next.type !== "list") return "Tags: expected a list of strings";
+    // Java 26.3 skips the elements that are not strings (scenarios/datapack/entity-nbt-modify).
+    const tags = (next?.value ?? []).map(unwrapElement).flatMap(tag => tag.type === "string" ? [tag.value] : []);
+    // Java also accepts empty and longer tags, which Bedrock cannot hold.
+    if (tags.some(tag => !tag.length || tag.length >= 256)) return "unsupported entity NBT: Bedrock tags must be nonempty and shorter than 256 characters";
+    update.tags = [...new Set(tags)];
     if (update.tags.length > 1024) return "Tags: Java supports at most 1024 distinct tags";
   } else if (key === "Health") {
     const health = numericTag(next);
