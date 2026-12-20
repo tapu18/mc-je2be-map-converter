@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 import type { Issue, PullRequest, WorkflowRun } from './policy.ts';
 import { SUPERVISED_ENV } from './self-update.ts';
 
+// Most tests start the runner several times, which can exceed Vitest's 5-second default on a busy CI machine (#1092).
+vi.setConfig({ testTimeout: 20_000 });
+
 const exec = promisify(execFile);
 const runner = fileURLToPath(new URL('../agent-runner.ts', import.meta.url));
 const supervisor = fileURLToPath(new URL('./supervisor.ts', import.meta.url));
