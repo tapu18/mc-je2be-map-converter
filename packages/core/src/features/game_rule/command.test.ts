@@ -50,6 +50,17 @@ it("accepts settings without a BE rule only when they do not affect progress", (
   for (const name of ["spawner_blocks_work", "allow_entering_nether_using_portals", "spawn_monsters"]) expect(evaluatesInRuntime(parse(name, false)), name).toBe(false);
 });
 
+it("keeps the block limit, which BE lacks, for the runtime's fills (#1016)", () => {
+  const rules: Record<string, number> = { max_block_modifications: 32768 };
+  const state = new RuntimeState({ entities: () => [], gameRule: (name: string) => rules[name], keepGameRule: (name: string, value: number) => { rules[name] = value; } } as unknown as ExecutionHost);
+  const run = (...args: Parameters<typeof parse>) => executeCommand(state, parse(...args));
+  for (const name of ["max_block_modifications", "minecraft:max_block_modifications"]) expect(run(name)).toEqual({ success: true, result: 32768 });
+  expect(run("max_block_modifications", 100)).toEqual({ success: true, result: 100 });
+  expect(run("max_block_modifications", 100)).toMatchObject({ success: false });
+  expect(run("commandModificationBlockLimit", 100, "1.21.4")).toEqual({ success: true, result: 100 });
+  expect(rules).toEqual({ max_block_modifications: 100 });
+});
+
 /** The BE command, or the reported difference. */
 function rewrite(name: string, value?: number): string {
   const ir = parse(name, value);

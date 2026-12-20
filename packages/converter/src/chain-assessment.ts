@@ -1,6 +1,7 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
   blockItemValueRejection, blockNbtNeedsWritablePhase, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, staticExecuteRejection, uncompilableStep,
+  volumeIssue,
   type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeState,
 } from "@je2be/core";
 
@@ -319,6 +320,8 @@ export class ChainAssessment {
     const rejection = ownedTerminalRejection(ir);
     if (rejection) return this.skip(rejection.error, frame);
     const native = this.nativeCommand(ir.source, frame.origin);
+    const volume = volumeIssue(command, true);
+    if (volume?.severity === "unsupported") return this.skip(volume.message, frame);
     if (native === undefined) return this.skip(`ランタイム実行・BE への委譲ともに未対応: ${command.name}`, frame);
     // The runtime knows the result of a game rule setting once BE accepts it (#898), and counts filtered fills (#1085).
     if (frame.consumes === "result" && gameRuleSettingResult(command) === undefined && !countsFilledBlocks(command)) return delegatedResult;

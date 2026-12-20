@@ -31,7 +31,7 @@ export function executeChain(session: RuntimeSession, chain: LoadedChain, launch
   const timeExpired = tickDeadline(Date.now());
   const run = (ir: CommandIR, native: string | undefined, context: ExecutionContext): CommandResult => {
     if (mode === "restricted") {
-      if (native !== undefined) return session.deferChainCommand(ir.source, native, context);
+      if (native !== undefined) return session.deferChainCommand(ir.source, {command: native, completion: "synchronous"}, context);
       const result = session.executeRestricted(ir, context, chain.commands, timeExpired);
       throwOnBudget(ir.source, result);
       return result;

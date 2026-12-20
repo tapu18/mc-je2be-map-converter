@@ -8,6 +8,7 @@ import { setIrTextFormat } from "./ir-codec.ts";
 //
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
+import { volumeIssue } from "../features/block/volume.ts";
 import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, rewriteClone } from "../features/block/rewrite.ts";
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
@@ -600,6 +601,8 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
     if (!handler) ed.unsupported(`${ir.command.name} の書き換えは未対応`);
     else {
       if (!ed.failed) handler(ir.command.nodes, head, ctx, ed, ir);
+      const volume = volumeIssue(ir.command, delegated);
+      if (volume) ed[volume.severity === "warning" ? "warn" : "unsupported"](volume.message);
       // The runtime runs these commands; what it loses is reported with the block.
       for (const warning of itemCommandWarnings(ir)) ed.unsupported(warning);
     }

@@ -1,4 +1,5 @@
-import { bedrockEffect, javaEntityType, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
+import { BLOCK_LIMIT_RULE, bedrockEffect, javaEntityType, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
+import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type Player } from "@minecraft/server";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
@@ -222,10 +223,12 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     worldTime: () => ({timeOfDay: world.getTimeOfDay(), day: world.getDay()}),
     gameRule: name => {
+      if (name === BLOCK_LIMIT_RULE) return blockLimit();
       // The Script API spells this one rule differently from the command.
       const property = name === "doDaylightCycle" ? "doDayLightCycle" : name;
       return (world.gameRules as unknown as Record<string, boolean | number | undefined>)[property];
     },
+    keepGameRule: (id, value) => { if (id === BLOCK_LIMIT_RULE) changeBlockLimit(value); },
     // Java lists @e in the order entities joined the world; getEntities() does not (#736).
     entities: () => dimensions.flatMap(dimension => sortBySpawnOrder(world.getDimension(dimension).getEntities()
       .filter(entity => !isDying(entity.id)).map(entity => runtimeEntity(entity, dimension)), entity => entity.id)),

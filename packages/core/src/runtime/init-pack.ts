@@ -98,11 +98,13 @@ export interface InitPackData {
   /** Recipe IDs the data packs define, and whether this pack has them (#1043). */
   recipes?: RecipeTable;
   savedForceload?: SavedForceloadArea[];
+  /** The saved `max_block_modifications`, unless it is Java's default (#1016). */
+  maxBlockModifications?: number;
   /** モデルの種類と内容から、リソースパック内の選択番号を引く。 */
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "loadBlocks", "structureTemplates", "blockStates", "macroBlocks", "recipes", "savedForceload", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "loadBlocks", "structureTemplates", "blockStates", "macroBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

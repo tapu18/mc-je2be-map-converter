@@ -14,6 +14,8 @@ export { javaEntityType } from "./command/bedrock-command-ids.ts";
 export { deserializeCommandIR, deserializeStorage, serializeStorage } from "./command/ir-codec.ts";
 export type { CommandIR } from "./command/parser.ts";
 export { countsFilledBlocks, readsResult } from "./features/block/fill-count.ts";
+export { BEDROCK_BLOCK_LIMIT } from "./features/block/volume.ts";
+export { BLOCK_LIMIT_RULE } from "./features/game_rule/rules.ts";
 export { nativeCommandLines } from "./command/rewrite-ir.ts";
 export { rewriteRuntimeNative } from "./command/runtime-native.ts";
 export type { RuntimeBlockTable } from "./command/runtime-native.ts";

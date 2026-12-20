@@ -132,7 +132,8 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | --- | --- | --- |
 | `clone … move` | 移動元と移動先が重なると、BE は何も動かさず失敗する。重なりが変換時にわかれば受け付けず、わからなければ警告する | [実測](../findings/05-コマンドの意味の違い/clone-fill-setblock-387.md) |
 | `clone`・`fill`・`setblock` | ブロックの ID は 28 通りの配置で一致した。`destroy` で落ちるもの・更新の順序・`clone`・`setblock` の結果値は比べていない | 同上 |
-| `fill`（結果の値） | Java の結果は変えたブロックの数、BE は成功すると 1。ランタイムは `fill … replace <条件>` だけ数え直して Java に合わせる。ほかの形は、関数では 1 になり、チェーンでは結果の値を使う行を受け付けない | [実測](../findings/05-コマンドの意味の違い/1085-fill-replace-split.md) |
+| `fill`（結果の値） | Java の結果は変えたブロックの数、BE は成功すると 1。ランタイムは数え直して Java に合わせる。`hollow` と `outline` は数えず、関数では 1 になり、チェーンでは結果の値を使う行を受け付けない | [実測](../findings/05-コマンドの意味の違い/1016-fill-volume.md) |
+| `fill`・`clone`（32,768 ブロックを超える範囲） | BE は何も変えずに失敗する。`fill` は `max_block_modifications` の値まで、ランタイムが分割して実行する。`clone` と、`fill` の `hollow`・`outline` は実行できず、変換レポートが行ごとに知らせる | 同上 |
 | `effect give`（成否と結果の値） | ランタイムは変わった対象を数えて Java に合わせる。粒子の表示だけが変わる場合は Java が成功、変換後は失敗になる。同じ tick に即時効果を重ねた2回目は Java が失敗、変換後は成功になる（#1119）。コマンドブロックのまま残るチェーンは合わせず、効果が変わらなくても後ろの条件付きブロックが動く（#1120）。残る効果は一致する | [実測](../findings/05-コマンドの意味の違い/917-effect-give-result.md) |
 | `kill`（防具立て） | BE のコマンドブロックに残る `kill` で装備が落ちるかは未確認。ランタイムの `kill` では Java と同じく落ちない | [実測](../findings/05-コマンドの意味の違い/709-armor-stand-kill-drops.md) |
 | `tp`（向き） | BE は、ランタイムが管理しない個体の縦の向きを数 tick で 0 に戻す。ランタイムが向きを設定した個体は保つ | [実測](../findings/05-コマンドの意味の違い/427-entity-pitch.md) |
@@ -220,7 +221,7 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `global_sound_events` | `globalSoundEvents` | `true` | ボスの出現音などを全員に聞かせるかの設定が BE にない |
 | `lava_source_conversion` | `lavaSourceConversion` | `false` | 流れる溶岩を溶岩源にする設定が BE にない |
 | `log_admin_commands` | `logAdminCommands` | `true` | 管理者のコマンドを Java サーバーのログに書くかの設定で、BE に対応する設定がない。遊びには影響しない |
-| `max_block_modifications` | `commandModificationBlockLimit` | `32768` | BE の fill・clone が一度に変えられる数は 32768 ブロックまでで変えられない。それを超える fill・clone は BE で失敗する |
+| `max_block_modifications` | `commandModificationBlockLimit` | `32768` | BE の上限は 32768 ブロックで変えられない。ランタイムはこの値を保持し、それ以下の fill を分割して実行する。32768 を超える clone と、fill の hollow・outline は実行できない。32768 より小さい値は、BE のコマンドブロックに残る fill・clone に効かない |
 | `max_command_forks` | `maxCommandForkCount` | `65536` | execute の分岐数の上限に対応する設定が BE にない。ランタイムは別に 1 回の実行の分岐数を制限する |
 | `max_command_sequence_length` | `maxCommandChainLength` | `65536` | Java はコマンド実行系列ごとの処理数を制限するが、BE の maxCommandChainLength は tick ごとの連鎖コマンド数を制限する。ランタイムは別に 1 回の実行の命令数を制限する |
 | `max_entity_cramming` | `maxEntityCramming` | `24` | BE にエンティティの詰め込みによるダメージがなく、上限を設定できない |
@@ -275,12 +276,12 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `clone <begin> <end> <destination>` | ○ | BE コマンド |
+| `clone <begin> <end> <destination>` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
 | `clone <begin> <end> <destination> filtered <filter>` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ランタイムにも BE コマンドにも実装がない |
 | `clone <begin> <end> <destination> filtered <filter> (force\|normal)` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ランタイムにも BE コマンドにも実装がない |
 | `clone <begin> <end> <destination> filtered <filter> move` | △ | 受け付ける値の例: `~ ~ ~`。受け付けない理由: BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない |
-| `clone <begin> <end> <destination> (masked\|replace)` | ○ | BE コマンド |
-| `clone <begin> <end> <destination> (masked\|replace) (force\|normal)` | ○ | BE コマンド |
+| `clone <begin> <end> <destination> (masked\|replace)` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
+| `clone <begin> <end> <destination> (masked\|replace) (force\|normal)` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
 | `clone <begin> <end> <destination> (masked\|replace) move` | △ | 受け付ける値の例: `~ ~ ~`。受け付けない理由: BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない |
 | `clone <begin> <end> <destination> strict …` | × | clone の strict（隣接ブロックの更新抑止）は BE にない。通常配置への置換は更新を起こすため変換できない |
 | `clone <begin> <end> to <targetDimension> <destination> …` | × | clone のディメンション指定は BE にない。execute in ではコピー元とコピー先を別々のディメンションにできない |
@@ -401,9 +402,9 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
 | `fill <from> <to> <block>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
-| `fill <from> <to> <block> (destroy\|hollow\|keep\|outline)` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
+| `fill <from> <to> <block> (destroy\|hollow\|keep\|outline)` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応。`hollow` と `outline` は 32,768 ブロックまでで、変更数を読むと 1 になる。`destroy` と `keep` は 32,768 ブロックを超えるとランタイムが分割して実行する |
 | `fill <from> <to> <block> replace` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
-| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`、`#minecraft:logs`。受け付けない理由: このブロック NBT に未対応。条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ（ほかの形の `fill` は、成功すると 1 になる） |
+| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`、`#minecraft:logs`。受け付けない理由: このブロック NBT に未対応。条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ |
 | `fill <from> <to> <block> replace <filter> destroy` | × | fill の replace と destroy の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> hollow` | × | fill の replace と hollow の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> outline` | × | fill の replace と outline の組み合わせは BE にない |

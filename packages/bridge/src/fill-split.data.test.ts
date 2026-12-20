@@ -37,19 +37,33 @@ it("fills once per Bedrock ID, with the placed block's own filter first", () => 
   expect(rewriteCommand("fill 0 0 0 1 0 0 stone replace light", ctx)).toMatchObject({status: "unsupported"});
 });
 
+const chain = (command: string) => compileRuntimeChain([{
+  dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south", conditional: false, auto: true, trackOutput: false, command,
+}], ctx, "26.3", "snbt", new RuntimeState(), new Map());
+
 it("runs the split fill in a chain, also when a store reads its result", () => {
   for (const fluid of ["water", "lava", "light"]) {
     const fill = `fill 0 0 0 1 0 0 stone replace ${fluid}`;
     for (const command of [fill, `execute store result score a b run ${fill}`]) {
-      const result = compileRuntimeChain([{
-        dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south", conditional: false, auto: true, trackOutput: false, command,
-      }], ctx, "26.3", "snbt", new RuntimeState(), new Map());
-      expect(result, command).toMatchObject({skipped: [], unresolved: [], chain: {nativeCommands: [[command, lines(fill).join("\n")]]}});
+      expect(chain(command), command).toMatchObject({skipped: [], unresolved: [], chain: {nativeCommands: [[command, lines(fill).join("\n")]]}});
     }
   }
+  for (const mode of ["", " replace", " keep", " destroy"]) expect(chain(`execute store result score a b run fill 0 0 0 1 0 0 stone${mode}`), mode).toHaveProperty("chain");
   // Bedrock's count is wrong for the forms the runtime does not count.
-  expect(compileRuntimeChain([{
-    dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south", conditional: false, auto: true, trackOutput: false,
-    command: "execute store result score a b run fill 0 0 0 1 0 0 stone",
-  }], ctx, "26.3", "snbt", new RuntimeState(), new Map())).toHaveProperty("reason");
+  for (const mode of ["hollow", "outline"]) expect(chain(`execute store result score a b run fill 0 0 0 1 0 0 stone ${mode}`), mode).toHaveProperty("reason");
+});
+
+it("gives a fill beyond Bedrock's limit to the runtime, and names the forms that cannot be split (#1016)", () => {
+  for (const fill of ["fill 84 -29 100 112 -1 144 ice replace water", "fill ~ ~ ~ ~28 ~28 ~44 stone", "fill 84 -29 100 112 -1 144 stone keep"]) {
+    expect(rewriteCommand(fill, ctx), fill).toMatchObject({status: "unsupported", issues: [{message: expect.stringContaining("37845 ブロック")}]});
+    expect(chain(fill), fill).toMatchObject({skipped: [], chain: {nativeCommands: [[fill, expect.stringMatching(/^fill /)]]}});
+  }
+  // The size of the box is known only at run time.
+  expect(rewriteCommand("fill 0 0 0 ~ ~ ~ stone", ctx)).toMatchObject({issues: [{severity: "warning", message: expect.stringContaining("実行時に決まり")}]});
+  for (const command of ["clone 0 0 0 31 31 32 100 0 0", "fill 0 0 0 31 31 32 stone hollow", "fill 0 0 0 31 31 32 stone outline"]) {
+    const message = expect.stringMatching(/33792 ブロック.*分割に未対応/);
+    expect(chain(command), command).toEqual({at: expect.anything(), reason: message});
+    // Function lines: see tools/block-volume-report.data.test.ts.
+    expect(rewriteNativeCommand(command, ctx), command).toMatchObject({status: "unsupported", issues: [{message}]});
+  }
 });

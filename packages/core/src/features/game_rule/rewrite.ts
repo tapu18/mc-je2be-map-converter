@@ -16,6 +16,7 @@ export function rewriteGameRule(nodes: ParsedNode[], ed: GameRuleEditor): void {
   if (!rule) return ed.unsupported(`${command}: BE の対応を確認できていないゲームルール。Java 側でこのルールに依存する処理を見直す`);
   const mapped = bedrockGameRule(rule, gameRuleValue(value));
   if (!mapped) {
+    if (rule.kept) return ed.unsupported(`${command}: 値の保持にはランタイムが必要`);
     const { effect, reason } = unsupportedGameRuleEffect(rule, gameRuleValue(value))!;
     // 値を返す照会と、進行に影響する設定は実行できない。ほかの設定はランタイムが受け取る（command.ts）。
     if (!value || effect === "action") return ed.unsupported(`${command}: ${reason}。Java 側でこのルールに依存する処理を見直す`);
