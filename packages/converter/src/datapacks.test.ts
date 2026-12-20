@@ -103,6 +103,7 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
       }},
     }}}},
     say: { type: "literal", executable: true },
+    particle: {type: "literal", children: {name: {type: "argument", parser: "minecraft:particle", executable: true, children: {pos: {type: "argument", parser: "minecraft:vec3", executable: true}}}}},
     fill: {type: "literal", children: {from: {type: "argument", parser: "minecraft:block_pos", children: {to: {type: "argument", parser: "minecraft:block_pos", children: {
       block: {type: "argument", parser: "minecraft:block_state", children: {replace: {type: "literal", children: {filter: {type: "argument", parser: "minecraft:block_predicate", executable: true}}}}},
     }}}}}},
@@ -555,6 +556,38 @@ it("reports what items written to containers lose like give (#1059)", () => {
     expect(report.diagnostics.map(({path, reason}) => [Number(path.split(":").at(-1)), classifyReason("datapack", reason)?.code]).sort()).toEqual([
       [1, "DP_ITEM_APPEARANCE"], [2, "DP_ITEM_EFFECT"], [3, "DP_ITEM_APPEARANCE"], [4, "DP_BLOCK_NBT"],
     ]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("keeps 1.20.4 functions with particle options and runs their other lines (#1158)", () => {
+  const particles = ["dust 1 0 0 1", "block oak_log[axis=x]", "item stick{HideFlags:1}", "vibration 1 2 3 20"].map(particle => `particle ${particle} ~ ~ ~`);
+  const macro = "$particle dust $(r) 0 0 1 ~ ~ ~";
+  const world = packWorld([["old", 26, "functions", {
+    "a.mcfunction": ["say", ...particles, macro, "say"].join("\n"),
+    "invalid.mcfunction": "say\nparticle dust 1 0 0 ~ ~ ~\n",
+  }]], 3700);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(Object.keys(result.packs[0]!.functions)).toEqual(["demo:a"]);
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(particles.length + 3);
+    // Every particle line is still reported as unsupported on its own.
+    expect(result.report.diagnostics.filter(d => d.path.includes("/a.mcfunction")).map(d => [d.command, d.reason === "command parse failed"]))
+      .toEqual(expect.arrayContaining([...particles, macro].map(command => [command, false])));
+    expect(result.report.diagnostics.filter(d => d.path.includes("/invalid.mcfunction"))).toMatchObject([{reason: "command parse failed"}]);
+
+    const ran: string[] = [];
+    const unsupportedLine = vi.fn();
+    const state = new RuntimeState({entities: () => [], readBlock: () => undefined, unsupportedLine, runNative(command) {
+      ran.push(command.name);
+      return command.name === "particle" ? {success: false, error: "unsupported"} : {success: true, result: 1};
+    }});
+    loadDatapacks(state, {schemaVersion: 1, packs: result.packs});
+    const source = "function demo:a";
+    executeCommand(state, {source, context: [], command: {name: "function", nodes: [
+      {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id: "demo:a", tag: false}},
+    ]}});
+    expect(unsupportedLine).toHaveBeenCalledTimes(particles.length + 1);
+    expect(ran).toEqual(["say", ...particles.map(() => "particle"), "say"]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
