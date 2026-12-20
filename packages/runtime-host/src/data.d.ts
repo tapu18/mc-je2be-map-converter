@@ -13,5 +13,6 @@ export const containerLocks: InitPackData["containerLocks"];
 export const loadBlocks: InitPackData["loadBlocks"];
 export const structureTemplates: InitPackData["structureTemplates"];
 export const savedForceload: InitPackData["savedForceload"];
+export const maxBlockModifications: InitPackData["maxBlockModifications"];
 export const displayModels: InitPackData["displayModels"];
 export const recipes: InitPackData["recipes"];

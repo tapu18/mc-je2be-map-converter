@@ -3,7 +3,7 @@ import {
   chainHostProfile, clickRelationRejection, executorKinds, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
   entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareItemBlocks,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
-  prepareBlockPlacement, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
+  prepareBlockPlacement, volumeIssue, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
   placeTemplate, readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, isSupportedCriterion,
   type CommandIR, type ExecuteStep, type ExecutionHost, type HostProfile, type LineRejection, type ParsedNode, type RewriteContext,
 } from "@je2be/core";
@@ -45,7 +45,7 @@ export const runtimeReasons = {
   nativeNoForm: ["BE に表す手段がない tp・tag・tellraw（額縁・keybind など）", 0, "BE に受け皿なし。変換レポートが行ごとに理由を示す"],
   nativeAttribute: ["attribute が未対応", 1, 961],
   nativeDamage: ["damage が未対応", 1, 962],
-  blockVolume: ["fill・clone の範囲が BE の上限（32,768 ブロック）を超える", 1, 1016],
+  blockVolume: ["分割できない fill・clone の範囲が BE の上限（32,768 ブロック）を超える", 0, "コーパスに該当なし。変換レポートが行ごとに理由を示す"],
   templateResource: ["place template の参照構造物を確認できない", 0, "構造物ファイルを含むワールドで判定"],
   templateArguments: ["place template の引数に未対応", 0, 0],
   predicate: ["predicate の条件が未対応", 2, 1021],
@@ -154,21 +154,6 @@ function stepReason(step: ExecuteStep | undefined): RuntimeReason {
   if (readsWorldStep(step)) return "blockRead";
   return step.kind === "summon" ? "executeSummon" : "execute";
 }
-const BEDROCK_VOLUME = 32768;
-/** Whether the written corners alone show that a `fill` or `clone` exceeds Bedrock's limit; BE then changes nothing (#1016). */
-function exceedsVolume({name, nodes}: NonNullable<CommandIR["command"]>): boolean {
-  if (name !== "fill" && name !== "clone") return false;
-  const [from, to] = nodes.filter(n => n.parser === "minecraft:block_pos").map(n => n.value);
-  if (from?.kind !== "coordinates" || to?.kind !== "coordinates") return false;
-  let volume = 1;
-  for (const [axis, start] of from.coordinates.entries()) {
-    const end = to.coordinates[axis];
-    // A mix of absolute and relative corners, or local ones, has a size only at run time.
-    if (!end || start.kind !== end.kind || start.kind === "local") return false;
-    volume *= Math.abs(end.value - start.value) + 1;
-  }
-  return volume > BEDROCK_VOLUME;
-}
 function levelReason({kind, error}: LineRejection): RuntimeReason {
   switch (kind) {
     case "executeStep": return "execute";
@@ -220,7 +205,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
     if (args) return fail(blockNbtReason(args), terminal);
     if (ir.command.nodes[2]?.name === "block" && !ir.command.nodes[4]) return fail("blockArguments", terminal);
   }
-  if (ir.command && exceedsVolume(ir.command)) return fail("blockVolume", terminal);
+  if (ir.command && volumeIssue(ir.command, true)?.severity === "unsupported") return fail("blockVolume", terminal);
   if (core || !ir.command) return {handled: true, route: "core"};
   const block = blockNbtForm(ir);
   if (block?.status === "unsupported") return fail(blockNbtReason(block.reason), terminal);

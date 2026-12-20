@@ -2,6 +2,7 @@ import { dimensionId, hasBedrockDimension, type CommandIR, nativeCommandLines, t
 import { world } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
 import { countFill } from "./fill-count.ts";
+import { blockBox, fillBox, splitBox, volume, writable } from "./fill-split.ts";
 import { attempt } from "./host-result.ts";
 import { runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
@@ -17,8 +18,8 @@ export type NativeCommandResolver = (source: string) =>
 /** `command` may hold several BE commands (`nativeCommandLines`). */
 export type NativeCommand = {
   command: string; completion: "synchronous" | "deferred";
-  /** Corners of a fill whose number of changed blocks is read. */
-  count?: readonly [Position, Position];
+  /** A `fill`: its corners, Java's limit when the command runs, and whether the number of changed blocks is read. */
+  fill?: {corners: readonly [Position, Position]; limit: number; count: boolean};
 };
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
@@ -50,7 +51,19 @@ const contextFreeRecipe = (command: string): boolean => /^recipe (?:give|take) (
 export function executeNative(context: ExecutionContext, native: NativeCommand): CommandResult {
   if (!hasBedrockDimension(context.dimension)) return {success: false, error: `unsupported dimension: ${context.dimension}`};
   const dimension = bedrockDimension(context.dimension);
-  const contextFree = contextFreeCommand(native.command);
+  let lines = nativeCommandLines(native.command);
+  const box = native.fill && blockBox(native.fill.corners);
+  const boxes = box ? splitBox(box) : [];
+  if (box) {
+    const blocks = volume(box), {limit} = native.fill!;
+    if (blocks > limit) return {success: false, error: `too many blocks in the specified area (maximum ${limit}, specified ${blocks})`};
+    if (boxes.length > 1) {
+      const ready = attempt(() => writable(dimension, box));
+      if (!ready.ok || !ready.value) return {success: false, error: "the fill area is not loaded or is outside the world"};
+      lines = boxes.flatMap(part => lines.map(line => fillBox(line, part)));
+    }
+  }
+  const contextFree = lines.every(contextFreeCommand);
   const source = () => {
     if (context.executor === undefined) return world.getDimension(dimension);
     const executor = world.getEntity(context.executor);
@@ -65,8 +78,8 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
     if (native.completion === "deferred") return {status: "unknown"};
     return killed.value > 0 ? {success: true, result: killed.value} : {success: false, error: NATIVE_FAILED};
   }
-  const commands = nativeCommandLines(native.command).map(line => contextFree ? line : `${prefix} run ${line}`);
-  const count = native.count && countFill(dimension, native.count, native.command);
+  const commands = lines.map(line => contextFree ? line : `${prefix} run ${line}`);
+  const count = native.fill?.count ? countFill(dimension, boxes, native.command) : undefined;
   const settleLocks = trackLockedBlocks(dimension, context.position, native.command);
   const settleLoads = trackLoadBlocks(dimension, context.position, native.command);
   let result = runNative(source, commands[0]!, native.completion);

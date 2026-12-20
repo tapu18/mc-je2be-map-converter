@@ -106,7 +106,15 @@ Tier3 の書き直し（[設計 5.12](design.md#512-tier3-の書き直し)）は
 
 条件のブロックが BE の複数の ID に分かれるとき（`light` など）、変換器は `nativeCommands` の値に、ID ごとの `fill` を改行で区切って入れる。ホストは `nativeCommandLines` で分け、同じ実行コンテキストで順に同期実行し、どれかが 1 ブロックでも変えれば成功とする。条件は互いに重ならない。置くブロックに一致する条件は先頭に置き、先の `fill` が置いたブロックを後の `fill` が置き換えないようにする。BE のコマンドブロックには 1 つの命令しか書けないので、この形を含むチェーンはランタイムで実行する。
 
-BDS の `successCount` は変更数を表さない。行に `store result` か `return run` があるときだけ、ホストは `fill … replace <条件>` の実行前に `Dimension.getBlocks` で、条件に一致し、置く状態と異なるブロックを数え、それを結果にする。条件が 1 つの ID で済む `fill` も同じ。実測は `docs/findings/05-コマンドの意味の違い/1085-fill-replace-split.md`。
+BDS の `successCount` は変更数を表さない。行に `store result` か `return run` があるときだけ、ホストは `fill` の実行前に `Dimension.getBlocks` で、条件に一致し、置く状態と異なるブロックを数え、それを結果にする。`keep` は空気を数え、`destroy` は範囲の全ブロックを数える。`hollow` と `outline` は数えない。実測は `docs/findings/05-コマンドの意味の違い/1085-fill-replace-split.md`。
+
+### BE の上限を超える `fill`（#1016）
+
+BE の `fill` は 32,768 ブロックを超えると何も変えない。ホストは実行位置から両端の座標を求め、超えるときは最も長い辺を半分にすることを繰り返し、上限以下の重ならない直方体に分けて、同じ tick に同期実行する。ID ごとの `fill` との併用では、直方体ごとに全 ID を実行する。変更数は、最初の `fill` の前に全部の直方体で数える。一部だけ変わることを避けるため、高さの範囲と全チャンクの読み込みを先に確かめ、欠けていれば何も変えずに失敗させる。
+
+Java の上限は `max_block_modifications`（旧名 `commandModificationBlockLimit`、既定 32,768）で、超えると Java でも失敗する。変換器は既定値と違う保存値を初期化パックの `maxBlockModifications` に入れる。ランタイムは `gamerule` による変更と照会を扱い、変更した値をワールドの動的プロパティ `je2be:max_block_modifications` に保存する。後の段階まで保留する `fill` には、命令の時点の上限を使う。
+
+`clone` と `fill` の `hollow`・`outline` は分割しない。座標から超過がわかる行は変換レポートに要対応として出し、大きさが実行時に決まる行には警告を出す。コマンドブロックの `fill` は、座標から超過がわかるときにチェーンごとランタイムで実行する。
 
 ### `effect give` の結果値（#917）
 
