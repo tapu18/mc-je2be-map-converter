@@ -134,6 +134,12 @@ describe("Chunker に渡した額縁・絵画 (#852)", () => {
     expect(collect([`{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Item:{id:"minecraft:stick",Count:1b,tag:{key:1b,CustomPotionColor:1}}}`], 3700).codes).toEqual(["ITEM_DATA_LOST"]);
   });
 
+  it("同じブロックに額縁が複数あるときは、どの中身が残るか分からないのでデータを補わない", () => {
+    const key = `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],${stick(`"minecraft:custom_data":{a:1}`)}}`;
+    expect(collect([key])).toMatchObject({ frameRestores: [{ pos: [1, 2, 3] }], codes: [] });
+    expect(collect([key, `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.96875d]}`])).toMatchObject({ frameRestores: [], codes: ["ITEM_CUSTOM_DATA_LOST"] });
+  });
+
   it("額縁・絵画の UUID のスコアは、Chunker に渡したためと分かる理由で省く", () => {
     const { entities, chunkerUuids } = collect([`{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],UUID:[I;1,2,3,4]}`]);
     const participants = ["00000001-0000-0002-0000-000300000004", "00000001-0000-0002-0000-000300000005"];

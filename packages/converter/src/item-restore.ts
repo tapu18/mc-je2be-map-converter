@@ -122,23 +122,25 @@ const strings = (values: readonly string[]): NbtTag => nbt.list("string", values
 /** Where Bedrock keeps the items of an item: in shulker boxes, and in bundles. */
 const contents = ["Items", "storage_item_component_content"];
 
-/** Put the data on a Bedrock stack. False when the stack or its place for the data is missing; then nothing changes. */
+/** Put the data on a Bedrock stack. False when some of it has no place there; the rest is still written. */
 export function restoreItem(item: NbtTag | undefined, data: ItemRestore, scriptModule: string): boolean {
   const id = child(item, "Name")?.value;
   if (item?.type !== "compound" || typeof id !== "string" || !id) return false;
-  const nested = (data.nested ?? []).map(([slot, inner]) =>
-    [contents.flatMap(key => list(child(child(item, "tag"), key))).find(entry => child(entry, "Slot")?.value === slot), inner] as const);
+  let complete = true;
+  for (const [slot, inner] of data.nested ?? []) {
+    const entry = contents.flatMap(key => list(child(child(item, "tag"), key))).find(entry => child(entry, "Slot")?.value === slot);
+    if (!restoreItem(entry, inner, scriptModule)) complete = false;
+  }
   let lore: readonly Parameters<typeof savedLoreLine>[0][] | undefined = data.lore, property: string | undefined;
   if (data.components) {
     if (isSingleStack(id)) {
       property = serializeStorage(data.components);
-      if (Buffer.byteLength(property) > PROPERTY_BYTES) return false;
+      if (Buffer.byteLength(property) > PROPERTY_BYTES) { property = undefined; complete = false; }
     } else {
       const lines = lore ?? list(child(child(child(item, "tag"), "display"), "Lore")).flatMap(line => line.type === "string" ? [line.value] : []);
-      try { lore = joinLore(lines, data.components); } catch { return false; }
+      try { lore = joinLore(lines, data.components); } catch { complete = false; }
     }
   }
-  if (!nested.every(([entry, inner]) => restoreItem(entry, inner, scriptModule))) return false;
   if (data.canBreak) item.value.set("CanDestroy", strings(data.canBreak));
   if (data.canPlaceOn) item.value.set("CanPlaceOn", strings(data.canPlaceOn));
   const tag = () => compoundIn(item, "tag");
@@ -147,7 +149,7 @@ export function restoreItem(item: NbtTag | undefined, data: ItemRestore, scriptM
   // Chunker writes the damage of every item that has durability.
   if (data.unbreakable && child(child(item, "tag"), "Damage")) tag().value.set("Unbreakable", nbt.byte(1));
   if (property !== undefined) compoundIn(compoundIn(tag(), "DynamicProperties"), scriptModule).value.set(itemComponentsProperty, nbt.string(property));
-  return true;
+  return complete;
 }
 
 /** Bedrock's slot for each Java slot of a brewing stand (#889). */

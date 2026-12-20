@@ -117,13 +117,13 @@ describe("data put back on converted items (#906)", () => {
     expect(at(`{id:"Lectern",book:{Name:"b"}}`)).toBe("b");
   });
 
-  it("changes nothing on a stack that cannot hold the data", () => {
+  it("writes what has a place on the stack and tells when some data has none", () => {
     const components = (size: number) => snbt(`{"minecraft:custom_data":{a:"${"x".repeat(size)}"}}`);
     for (const name of ["minecraft:stick", "minecraft:iron_sword"]) {
       const item = snbt(`{Name:"${name}"}`);
       expect(restoreItem(item, { unbreakable: true, name: "N", components: components(200_000) }, module)).toBe(false);
-      expect(restoreItem(item, { name: "N", nested: [[0, { name: "I" }]] }, module)).toBe(false);
-      expect(item).toEqual(snbt(`{Name:"${name}"}`));
+      expect(restoreItem(item, { canBreak: ["a"], nested: [[0, { name: "I" }]] }, module)).toBe(false);
+      expect(item).toEqual(snbt(`{Name:"${name}",CanDestroy:["a"],tag:{display:{Name:"N"}}}`));
       expect(restoreItem(item, { components: components(10) }, module)).toBe(true);
       expect(child(child(item, "tag"), "DynamicProperties") !== undefined).toBe(isSingleStack(name));
     }

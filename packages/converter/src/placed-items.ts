@@ -46,7 +46,7 @@ export interface PlacedItemRestore {
   pos: [number, number, number];
   slot?: number;
   item: ItemRestore;
-  /** Report the data as lost, when the converted world has no such stack. */
+  /** Report the data as lost, when the converted world has no place for it. */
   lost: () => void;
 }
 
@@ -252,7 +252,8 @@ const nothing: ItemPlan = { restore: {}, covered: new Set(), looks: new Set() };
 function innerStacks(stack: NbtCompound): [number, NbtCompound][] {
   const components = child(stack, "components"), tag = child(stack, "tag");
   const inner = (name: string) => child(components, "minecraft:" + name) ?? child(components, name);
-  return [inner("container"), inner("bundle_contents"), child(inner("block_entity_data"), "Items"), child(child(tag, "BlockEntityTag"), "Items"), child(tag, "Items")]
+  const bundle = /(^|_)bundle$/.test(string(child(stack, "id"))!) ? child(tag, "Items") : undefined;
+  return [inner("container"), inner("bundle_contents"), child(inner("block_entity_data"), "Items"), child(child(tag, "BlockEntityTag"), "Items"), bundle]
     .flatMap(items => list(items).flatMap((entry, index): [number, NbtCompound][] => {
       const found = stackOf(entry);
       return found ? [[slotOf(entry) ?? index, found]] : [];
@@ -308,13 +309,11 @@ function addStacks(report: PlacedItemReport, stacks: readonly NbtCompound[], tex
   return restores;
 }
 
-/** Put the data back into the world that Chunker wrote, and report the data of stacks that are not there. */
+/** Put the data back into the world that Chunker wrote, and report the data that has no place there. */
 export function restorePlacedItems(db: string, restores: readonly PlacedItemRestore[], scriptModule: string): void {
-  const places = new Map<string, number>();
-  const placeOf = ({ dimension, pos, slot }: PlacedItemRestore) => JSON.stringify([dimension, pos, slot]);
-  for (const restore of restores) places.set(placeOf(restore), (places.get(placeOf(restore)) ?? 0) + 1);
-  // Java allows several frames in one block and Bedrock one, so the stack there may be another one.
-  const [unique, shared] = [restores.filter(entry => places.get(placeOf(entry)) === 1), restores.filter(entry => places.get(placeOf(entry)) !== 1)];
-  const missing = editBlockEntities(db, unique.map(restore => ({ ...restore, apply: (be: NbtCompound) => restoreItem(blockEntityItem(be, restore.slot), restore.item, scriptModule) })));
-  for (const { lost } of [...shared, ...missing]) lost();
+  const incomplete: PlacedItemRestore[] = [];
+  const missing = editBlockEntities(db, restores.map(restore => ({ ...restore, apply: (be: NbtCompound) => {
+    if (!restoreItem(blockEntityItem(be, restore.slot), restore.item, scriptModule)) incomplete.push(restore);
+  } })));
+  for (const { lost } of [...missing, ...incomplete]) lost();
 }
