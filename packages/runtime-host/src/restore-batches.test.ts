@@ -38,7 +38,7 @@ it("converter が書く順では、(cx, cz) の辞書順より矩形が少ない
     entity(16 * (i % 24 - 8), 16 * (Math.floor(i / 24) - 8), dimension)));
   const dir = mkdtempSync(join(tmpdir(), "je2be-restore-order-"));
   try {
-    writeInitPack(dir, [], entities);
+    writeInitPack(dir, {entities});
     const data = readFileSync(join(dir, "behavior_packs/je2be_init/scripts/data.js"), "utf8");
     const written = JSON.parse(/^export const entities = (.*);$/m.exec(data)![1]!) as PlacedEntity[];
     const key = (e: PlacedEntity) => JSON.stringify([e.dimension, e.pos]);

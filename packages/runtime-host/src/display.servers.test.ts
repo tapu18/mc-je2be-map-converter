@@ -3,14 +3,14 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
 import { CommandParser, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
-import { writeInitPack } from "../../converter/src/convert.ts";
+import { writeInitPack } from "../../converter/src/init-pack-writer.ts";
 import { probe } from "../../bridge/src/runtime-probe.ts";
 
 it("retains display identity and typed NBT across restart and reconstructs stable-API text primitives", async () => {
   const dir = mkdtempSync(join(paths.servers, "display-runtime-"));
   let bds: BedrockServer | undefined;
   try {
-    writeInitPack(dir, []);
+    writeInitPack(dir);
     const pack = join(dir, "behavior_packs", "je2be_init");
     const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat:"snbt"});
     const commands = Object.fromEntries([

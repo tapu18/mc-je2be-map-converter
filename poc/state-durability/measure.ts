@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BedrockServer, paths } from "@je2be/bridge";
 import { CommandParser, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
-import { writeInitPack } from "../../packages/converter/src/convert.ts";
+import { writeInitPack } from "../../packages/converter/src/init-pack-writer.ts";
 import { addRuntimeProbe, probe } from "../../packages/bridge/src/runtime-probe.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
@@ -23,9 +23,9 @@ async function withServer<T>(run: (start: () => Promise<BedrockServer>) => Promi
     "test:load": ["scoreboard players add #loads clock 1", "scoreboard players operation #restored clock = #tick clock"].map(ir),
     "test:tick": ["scoreboard players add #tick clock 1"].map(ir),
   };
-  writeInitPack(dir, [{objective: "clock", scores: [{participant: "#tick", score: 0}]}], [], {schemaVersion: 1, packs: [{
+  writeInitPack(dir, {objectives: [{objective: "clock", scores: [{participant: "#tick", score: 0}]}], datapacks: {schemaVersion: 1, packs: [{
     functions, tags: {"minecraft:load": {values: ["test:load"]}, "minecraft:tick": {values: ["test:tick"]}},
-  }]});
+  }]}});
   const pack = join(dir, "behavior_packs", "je2be_init");
   addRuntimeProbe(pack);
   try { return await run(() => BedrockServer.start({behaviorPacks: [pack], tickingArea: false})); }

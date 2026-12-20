@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
 import { CommandParser, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
-import { writeInitPack } from "../../converter/src/convert.ts";
+import { writeInitPack } from "../../converter/src/init-pack-writer.ts";
 
 // #679: a function line the core does not support fails like a Java command; load, tick and schedule keep running.
 it("keeps running load, tick and scheduled functions past unsupported lines, warning once per line", async () => {
@@ -33,7 +33,7 @@ it("keeps running load, tick and scheduled functions past unsupported lines, war
       "minecraft:load": {values: ["test:load"]},
       "minecraft:tick": {values: ["test:tick"]},
     }}]};
-    writeInitPack(dir, [{objective: "clock", scores: [{participant: "#after", score: 0}]}], [], datapacks);
+    writeInitPack(dir, {objectives: [{objective: "clock", scores: [{participant: "#after", score: 0}]}], datapacks});
 
     const bds = await BedrockServer.start({behaviorPacks: [join(dir, "behavior_packs", "je2be_init")], tickingArea: false});
     try {

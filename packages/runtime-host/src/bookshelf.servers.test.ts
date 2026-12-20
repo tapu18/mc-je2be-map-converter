@@ -102,9 +102,9 @@ it("matches Java bookshelf author checks, saved books, and generated room placem
 
   const root = mkdtempSync(join(tmpdir(), "je2be-shelf-runtime-"));
   try {
-    writeInitPack(root, [{objective: "probe", scores: [{participant: "length", score: 0}]}], [],
-      {schemaVersion: 1, packs: converted.packs}, "[]", converted.nativeCommands, {}, (JSON.parse(readFileSync(resources.mappingsJson, "utf8")) as MappingTables).items,
-      undefined, undefined, undefined, [], [], templates.assets);
+    writeInitPack(root, {objectives: [{objective: "probe", scores: [{participant: "length", score: 0}]}],
+      datapacks: {schemaVersion: 1, packs: converted.packs}, nativeCommands: converted.nativeCommands,
+      items: (JSON.parse(readFileSync(resources.mappingsJson, "utf8")) as MappingTables).items, templates: templates.assets});
     const pack = join(root, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

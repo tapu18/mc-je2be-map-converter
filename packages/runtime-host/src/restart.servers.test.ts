@@ -7,7 +7,7 @@ import { BedrockServer, paths } from "@je2be/bridge";
 import {
   CommandParser, compileMacroTemplate, parseSnbt, serializeCommandIR, serializeStorage, toCommandIR, type CommandTreeNode,
 } from "@je2be/core";
-import { writeInitPack } from "../../converter/src/convert.ts";
+import { writeInitPack } from "../../converter/src/init-pack-writer.ts";
 import { addRuntimeProbe, probe } from "../../bridge/src/runtime-probe.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
@@ -40,9 +40,8 @@ function writePack(scripts: Record<string, string[]>, objectives: string[] = ["c
     .map(tag => [`minecraft:${tag}`, {values: [`test:${tag}`]}]));
   const big = parseSnbt(`{v:"${"x".repeat(BIG)}"}`);
   if (big.type !== "compound") throw Error("storage must be a compound");
-  writeInitPack(dir, objectives.map(objective => ({objective, scores: [{participant: "#tick", score: 0}]})), [],
-    {schemaVersion: 1, packs: [{functions, tags}]},
-    JSON.stringify([{id: "test:big", chunks: [serializeStorage(big)]}]));
+  writeInitPack(dir, {objectives: objectives.map(objective => ({objective, scores: [{participant: "#tick", score: 0}]})),
+    datapacks: {schemaVersion: 1, packs: [{functions, tags}]}, storageData: JSON.stringify([{id: "test:big", chunks: [serializeStorage(big)]}])});
   const pack = join(dir, "behavior_packs", "je2be_init");
   addRuntimeProbe(pack);
   return pack;
