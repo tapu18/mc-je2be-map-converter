@@ -19,8 +19,8 @@ const versionUpgrade: Rule = {
 };
 
 type UnsupportedInitialKey = { [K in keyof typeof initialEntityKeys]: typeof initialEntityKeys[K] extends "unsupported" ? K : never }[keyof typeof initialEntityKeys];
-/** 保存エンティティ・召喚の初期状態（core の initialEntityKeys）で再現しないキーの日本語名。キーを足すと型で落ちる。 */
-const UNSUPPORTED_INITIAL_KEYS: Record<UnsupportedInitialKey, string> = {
+/** 保存エンティティ・召喚の初期状態（core の initialEntityKeys）で再現しないキーの日本語名。NoAI は銅ゴーレムだけ再現する（#1179）。キーを足すと型で落ちる。 */
+const UNSUPPORTED_INITIAL_KEYS: Record<UnsupportedInitialKey | "NoAI", string> = {
   Invulnerable: "ダメージを受けない設定", DeathLootTable: "倒したときのドロップ（ルートテーブル）", Marker: "防具立てのマーカー化（当たり判定なし）",
   Silent: "音を出さない設定", NoAI: "AI の停止", active_effects: "ステータス効果", Small: "防具立ての小型化", ShowArms: "防具立ての腕の表示",
   NoBasePlate: "防具立ての台座の非表示", CustomNameVisible: "名前の常時表示", Pose: "防具立てのポーズ",
@@ -35,7 +35,7 @@ const initialStateRules: Rule[] = [
   {
     code: "ENTITY_STATE_UNSUPPORTED", pattern: new RegExp(`^(${Object.keys(UNSUPPORTED_INITIAL_KEYS).join("|")}): `),
     summary: `BE で設定する汎用の方法がない初期状態（${Object.keys(UNSUPPORTED_INITIAL_KEYS).join("・")}）は再現しない`,
-    message: (m) => `${UNSUPPORTED_INITIAL_KEYS[m[1] as UnsupportedInitialKey]}（${m[1]}）は BE で設定する汎用の方法がなく、再現しない`,
+    message: (m) => `${UNSUPPORTED_INITIAL_KEYS[m[1] as keyof typeof UNSUPPORTED_INITIAL_KEYS]}（${m[1]}）は BE で設定する汎用の方法がなく、再現しない`,
   },
 ];
 

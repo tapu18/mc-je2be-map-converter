@@ -6,9 +6,16 @@ import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", legacyFallDistance, "SleepTimer"] as const;
+export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", legacyFallDistance, "SleepTimer", "NoAI", "weather_state"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
+
+/** Java oxidation states of a copper golem. Java loads any other value as `unaffected`. */
+export const golemWeathers = ["unaffected", "exposed", "weathered", "oxidized"] as const;
+export type GolemWeather = typeof golemWeathers[number];
+
+/** Why `NoAI` of anything but a copper golem is refused: by the converter when the target may be one, and by the host (#1179). */
+export const noAiRejection = "NoAI: there is no generic setter to disable mob AI";
 
 /** Fields holding lists or compounds that `data modify entity … append|prepend|insert|merge` can edit in place. */
 export const isListEditable = (key: string): boolean => isDisplayField(key) || key === "data" || key === "Tags";
@@ -38,13 +45,16 @@ export interface EntityFieldUpdate {
   pickupDelay?: number;
   /** A 32-bit integer. Dropped items keep its low 16 bits. */
   age?: number;
+  /** Copper golems only. */
+  noAi?: boolean;
+  /** Copper golems only. */
+  weatherState?: GolemWeather;
   interactionFields?: Partial<Record<"interaction" | "attack" | "width" | "height" | "response", NbtTag | null>>;
 }
 
 const unavailable = new Map([
   ["Glowing", "the Java outline flag has no Bedrock equivalent"],
   ["Silent", "there is no generic setter for entity sounds"],
-  ["NoAI", "there is no generic setter to disable mob AI"],
   ["Pose", "the joint angles of a Bedrock armor stand are not exposed to scripts"],
   ["pose", "Bedrock has no mannequin entity"],
   ["PersistenceRequired", "Script API persistence is an initial spawn option"],
@@ -152,6 +162,10 @@ export function updateEntityField(
     update.health = health === undefined ? null : Math.fround(health);
   } else if (key === "Invulnerable") {
     update.invulnerable = Boolean(Math.trunc(numericTag(next) ?? 0) << 24);
+  } else if (key === "NoAI") {
+    update.noAi = Boolean(Math.trunc(numericTag(next) ?? 0) << 24);
+  } else if (key === "weather_state") {
+    update.weatherState = golemWeathers.find(state => next?.type === "string" && next.value === state) ?? "unaffected";
   } else if (key === "Owner") {
     update.owner = uuidParts(next);
   } else if (key === "Thrower") {

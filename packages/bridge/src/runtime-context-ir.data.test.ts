@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { deserialize, serialize } from "node:v8";
 import { expect, it } from "vitest";
 import {
-  advanceScheduledTick, CommandParser, copyNbt, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand, isNoResult,
+  advanceScheduledTick, CommandParser, copyNbt, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand, isNoResult, noAiRejection,
   MappingLookup, nbt, nbtToPlain, normalizeCommandIR, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity,
 } from "@je2be/core";
@@ -64,6 +64,7 @@ class FakeHost implements ExecutionHost {
     if (key === "fall_distance") return {value: nbt.double(0)};
     if (key === "FallDistance") return {};
     if (key === "je2be:legacy_fall_distance") return {value: nbt.float(0)};
+    if (key === "NoAI") return {error: `unsupported entity NBT: ${noAiRejection}`};
   }
 
   writeEntityTransform(id: string, transform: Parameters<NonNullable<ExecutionHost["writeEntityTransform"]>>[1]) {
@@ -488,9 +489,8 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1] {Pos:[0d]}": "entity NBT path {Pos:[0d]} is not supported",
     "data get entity @e[tag=probe,limit=1]": "reading an entity's whole NBT is not supported",
     "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components; only custom_data, custom_model_data, damage, enchantment_glint_override and item_name are supported under components",
-    "data merge entity @e[tag=probe,limit=1] {NoAI:1b}": "NoAI: there is no generic setter to disable mob AI",
     "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API for writing",
-    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",
+    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, copper golem NoAI and weather_state, supported inventory entries and dropped Item",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Brain": "entity NBT path Brain is not supported",
   };
   for (const [line, reason] of Object.entries(rejected)) {
@@ -498,6 +498,11 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     expect(result, line).toMatchObject({success: false});
     expect("error" in result && result.error, line).toEqual(reason.startsWith("entity NBT path") ? expect.stringContaining(`unsupported entity NBT: ${reason}; readable keys are `) : `unsupported entity NBT: ${reason}`);
     expect(evaluatesInRuntime(parse(line)), line).toBe(false);
+  }
+  // Only copper golems have `NoAI` (#1179), so the host judges the entity when the line runs.
+  for (const line of ["data get entity @e[tag=probe,limit=1] NoAI", "execute if data entity @e[tag=probe,limit=1] NoAI"]) {
+    expect(run(line), line).toEqual({success: false, error: `unsupported entity NBT: ${noAiRejection}`});
+    expect(evaluatesInRuntime(parse(line)), line).toBe(true);
   }
   // A rejected line stops its function like other unsupported commands.
   state.functions.set("test:entity", [parse("data get entity @e[tag=probe,limit=1] Health"), parse("data modify storage test:nbt after set value 1")]);

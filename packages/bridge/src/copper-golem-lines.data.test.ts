@@ -1,0 +1,102 @@
+// `NoAI` works on copper golems only (#1179): which lines the converter knows to address one, and which keep their warning.
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  CommandParser, compileMacroTemplate, executorKinds, executorRejections, MappingLookup, RuntimeState, serializeCommandIR, setIrTextFormat, toCommandIR, type CommandBlockInfo, type CommandIR, type CommandTreeNode,
+} from "@je2be/core";
+import { classifyReason, compileRuntimeChain, executorDiagnostics } from "@je2be/converter";
+import { paths } from "./paths.ts";
+
+describe.skipIf(!existsSync(paths.commandsReport))("NoAI of copper golems", () => {
+  const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt", version: "26.3"});
+  const parse = (line: string): CommandIR => {
+    if (line.startsWith("$")) {
+      const template = compileMacroTemplate(parser, line, "26.3");
+      if (!template.ok) throw Error(`${line}: ${template.reason}`);
+      return template.ir;
+    }
+    const parsed = parser.parse(line);
+    if (!parsed.ok) throw Error(`${line}: ${parsed.error.message}`);
+    const ir = toCommandIR(line, parsed.nodes);
+    setIrTextFormat(ir, "snbt");
+    return ir;
+  };
+  const load = (functions: Record<string, string[]>) => {
+    const state = new RuntimeState();
+    for (const [id, lines] of Object.entries(functions)) state.functions.setEncoded(id, lines.map(line => serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: parse(line)})));
+    return state;
+  };
+  type Saved = {type: string; tags: string[]}[];
+  const diagnose = (functions: Record<string, string[]>, {commands = [], saved = []}: {commands?: string[] | undefined; saved?: Saved} = {}) => {
+    const state = load(functions);
+    return executorDiagnostics(state, new Map(Object.keys(functions).map(id => [id, {pack: "p", path: id}])), () => commands.map(line => ({ir: parse(line), kinds: executorKinds.none})), () => saved);
+  };
+  const reported = (...args: Parameters<typeof diagnose>) => diagnose(...args).map(({path}) => path);
+
+  it("settles the target within a line", () => {
+    const open = (line: string) => executorRejections(parse(line)).length;
+    for (const line of [
+      "data modify entity @e[type=copper_golem,limit=1] NoAI set value 1b", "execute as @e[type=minecraft:copper_golem] run data merge entity @s {NoAI:1b}",
+      "execute as @e[type=copper_golem] unless data entity @s NoAI run say a", "execute as @e if entity @s[type=copper_golem] run data remove entity @s NoAI",
+      "execute as @e unless entity @s[type=!copper_golem] run data remove entity @s NoAI", "execute summon copper_golem run data modify entity @s NoAI set value 1b",
+      "execute as @e[type=copper_golem] store result entity @s NoAI byte 1 run time query gametime", "data modify entity @s weather_state set value \"exposed\"",
+      "$execute as @e[type=copper_golem] run data modify entity @s NoAI set value $(x)",
+    ]) expect(open(line), line).toBe(0);
+    for (const line of [
+      "data modify entity @s NoAI set value 1b", "execute as @e[type=zombie] run data merge entity @s {NoAI:1b}", "execute as @e[tag=a] unless data entity @s NoAI run say a",
+      "execute if entity @e[type=copper_golem] run data modify entity @s NoAI set value 1b", "data modify entity @s {} merge value {NoAI:1b}", "execute if data entity @s {NoAI:1b} run say a",
+      "data modify storage a:b c set from entity @n[type=!copper_golem] NoAI", "execute store result entity @s NoAI byte 1 run time query gametime",
+      "$execute as @e[type=$(type)] run data modify entity @s NoAI set value 1b", "execute as @e[type=copper_golem] run data modify entity @n[type=pig] NoAI set value 1b",
+    ]) expect(open(line), line).toBe(1);
+  });
+
+  /** The shape of the map of #901: the golem is summoned by one function and only its tag is used by the others. */
+  const golem = {
+    "t:make": ["execute at @e[tag=spot] run summon copper_golem ~ ~ ~ {Tags:[room,moon.golem],Invulnerable:true}", "schedule function t:rust 20s"],
+    "t:rust": ["execute as @e[tag=moon.golem] at @s run data modify entity @s weather_state set value \"oxidized\""],
+    "t:check": ["execute as @e[tag=moon.golem] at @s unless data entity @s NoAI run function t:moon.golem/held"],
+    "t:moon.golem/held": ["execute if entity @s[distance=5..] run data modify entity @s NoAI set value true"],
+  };
+
+  it("knows a golem by a tag that only golems are given", () => {
+    expect(diagnose(golem)).toEqual([]);
+    expect(diagnose(golem, {commands: ["kill @e[tag=moon.golem]", "tag @e[tag=moon.golem] remove moon.golem"], saved: [{type: "minecraft:cow", tags: ["room"]}, {type: "minecraft:copper_golem", tags: ["moon.golem"]}]})).toEqual([]);
+  });
+
+  it("keeps the warning when anything else may hold the tag or run the line", () => {
+    const both = ["t:check:1", "t:moon.golem/held:1"];
+    const others: Parameters<typeof diagnose>[1][] = [
+      {saved: [{type: "minecraft:cow", tags: ["moon.golem"]}]},
+      ...["summon cow ~ ~ ~ {Tags:[\"moon.golem\"]}", "summon copper_golem ~ ~ ~ {Tags:[moon.golem],Passengers:[{id:cow,Tags:[moon.golem]}]}", "tag @p add moon.golem",
+        "data modify entity @n[type=cow] Tags append value \"moon.golem\"", "data modify entity @n[type=cow] Tags set from storage a:b c",
+        "give @p cow_spawn_egg[entity_data={id:\"cow\",Tags:[moon.golem]}]"].map(line => ({commands: [line]})),
+    ];
+    for (const other of others) expect(reported(golem, other), JSON.stringify(other)).toEqual(both);
+    for (const line of ["$tag @s add $(tag)", "$tag @s add moon.$(tag)", "$summon cow ~ ~ ~ {Tags:[\"$(tag)\"]}"]) expect(reported({...golem, "t:macro": [line]}), line).toEqual(both);
+    for (const line of ["$tag @s add sun.$(tag)", "$summon cow ~ ~ ~ {Tags:[a],Rotation:[$(yaw)f,0f]}"]) expect(reported({...golem, "t:macro": [line]}), line).toEqual([]);
+    // Called for another entity too.
+    expect(reported(golem, {commands: ["execute as @e[type=zombie] run function t:moon.golem/held"]})).toEqual(["t:moon.golem/held:1"]);
+    // Without the world's commands nothing is known about the tag.
+    const state = load(golem);
+    expect(executorDiagnostics(state, new Map(Object.keys(golem).map(id => [id, {pack: "p", path: id}])), () => undefined).map(({path}) => path)).toEqual(both);
+  });
+
+  it("reports the remaining lines as DP_ENTITY_NBT", () => {
+    const diagnostics = diagnose({"t:a": ["say a", "execute as @e[type=guardian,tag=race] run data modify entity @s NoAI set value 1b"]});
+    expect(diagnostics).toEqual([expect.objectContaining({path: "t:a:2", reason: "entity NBT unsupported", error: expect.stringContaining("NoAI: ")})]);
+    expect(classifyReason("datapack", diagnostics[0]!.reason)).toMatchObject({code: "DP_ENTITY_NBT"});
+  });
+
+  it("runs a chain that stops a golem, and reports one that stops another mob", () => {
+    const mappings = new MappingLookup(JSON.parse(readFileSync(paths.mappings, "utf8")));
+    const compile = (command: string) => {
+      const block = {dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south", conditional: false, auto: true, command} as CommandBlockInfo;
+      const result = compileRuntimeChain([block], {parser, mappings, blockDefaults: () => undefined}, "26.3", "snbt", load({}), new Map());
+      return "reason" in result ? result.reason : {skipped: result.skipped.map(s => s.reason), unresolved: result.unresolved.map(s => s.reason)};
+    };
+    const error = "unsupported entity NBT: NoAI: there is no generic setter to disable mob AI";
+    expect(compile("execute as @e[type=copper_golem] run data modify entity @s NoAI set value 1b")).toEqual({skipped: [], unresolved: []});
+    expect(compile("execute as @e[tag=a] run data modify entity @s NoAI set value 1b")).toEqual({skipped: [], unresolved: [error]});
+    expect(compile("execute as @e[type=zombie] run data modify entity @s NoAI set value 1b")).toBe(error);
+  });
+});

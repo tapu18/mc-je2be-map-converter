@@ -1,6 +1,6 @@
 // Capability inspection only: never execute corpus commands or publish runtime diagnostics.
 import {
-  chainHostProfile, clickRelationRejection, executorKinds, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
+  chainHostProfile, executorRejections, executorKinds, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
   entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareItemBlocks,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareBlockPlacement, volumeIssue, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
@@ -120,8 +120,8 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
   const normalized = normalizeCommandIR(ir, ctx.sourceVersion ?? ctx.parser.options.version ?? "26.3");
   if (!normalized.ok) return {verdict: fail("normalization"), shape: irShape(ir, {modifiers: []})};
   setIrTextFormat(normalized.ir, ctx.parser.options.textFormat);
-  // A command block has no executor; the callers of a function line are unknown here (#1064).
-  const relation = clickRelationRejection(normalized.ir, profile === chainHostProfile ? executorKinds.none : executorKinds.unknown);
+  // A command block has no executor; the callers of a function line are unknown here (#1064, #1179).
+  const [relation] = executorRejections(normalized.ir, profile === chainHostProfile ? executorKinds.none : executorKinds.unknown);
   const assessed = relation ? fail(levelReason(relation), undefined, relation.kind) : assess(normalized.ir, ctx, profileHost(profile));
   if (assessed.handled) return {verdict: {handled: true, route: assessed.route}};
   const shape = irShape(normalized.ir, {modifiers: []});
