@@ -1,7 +1,7 @@
 // 引数の型（commands.json の parser）ごとの読み取り。
 // 文法の木（どの引数がどこに来るか）は Java 版サーバーのデータ生成の commands.json から取り、
 // 個々の引数の中身の書き方はここで実装する。レジストリ（ID が実在するか）は確かめない。
-import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
 import { StringReader } from "./reader.ts";
 import { readSnbtCompound, readSnbtValue, uuidToInts } from "./snbt.ts";
 
@@ -96,6 +96,7 @@ export type ArgumentValue =
       /** How Java shows values without `interpret`: compact SNBT before 26.1. Absent for the colored text since then (#840). */
       nbtText?: "compact" }
   | { kind: "resource"; id: string; tag: boolean }
+  /** `options` takes the 1.20.5 form. Until normalization, the `item` of a 1.20.4 particle holds its NBT as `tag` (#1158). */
   | { kind: "particle"; id: string; options?: NbtTag }
   | { kind: "range"; range: Range }
   | { kind: "time"; ticks: number }
@@ -472,6 +473,63 @@ const readItemPredicate: ArgumentParser = (r, _properties, options) => {
   return { kind: "itemPredicate", id, tag, alternatives };
 };
 
+// ---- 粒子 ----
+
+/** Java 1.20.4 writes particle options as words after the ID; each word follows exactly one space (measured, #1158). */
+const LEGACY_PARTICLE_OPTIONS: Readonly<Record<string, (r: StringReader) => Record<string, NbtTag>>> = {
+  "minecraft:dust": (r) => ({ color: legacyColor(r), scale: legacyScale(r) }),
+  "minecraft:dust_color_transition": (r) => ({ from_color: legacyColor(r), scale: legacyScale(r), to_color: legacyColor(r) }),
+  "minecraft:block": legacyBlockState,
+  "minecraft:block_marker": legacyBlockState,
+  "minecraft:falling_dust": legacyBlockState,
+  "minecraft:item": (r) => {
+    r.expect(" ");
+    const id = nbt.string(readResourceLocation(r));
+    return { item: nbt.compound(r.peek() === "{" ? { id, tag: readSnbtCompound(r) } : { id }) };
+  },
+  "minecraft:sculk_charge": (r) => ({ roll: nbt.float(legacyFloat(r)) }),
+  "minecraft:shriek": (r) => ({ delay: legacyInt(r) }),
+  "minecraft:vibration": (r) => {
+    const pos = Int32Array.from([0, 1, 2], () => {
+      r.expect(" ");
+      return Math.floor(r.readDouble());
+    });
+    return { destination: nbt.compound({ type: nbt.string("minecraft:block"), pos: { type: "intArray", value: pos } }), arrival_in_ticks: legacyInt(r) };
+  },
+};
+
+function legacyFloat(r: StringReader): number {
+  r.expect(" ");
+  return Math.fround(r.readDouble());
+}
+
+function legacyInt(r: StringReader): NbtTag {
+  r.expect(" ");
+  return nbt.int(r.readInt());
+}
+
+const legacyColor = (r: StringReader): NbtTag => nbt.list("float", [0, 1, 2].map(() => nbt.float(legacyFloat(r))));
+
+/** 1.20.4 clamps the scale; 1.20.5 rejects one out of the range. */
+const legacyScale = (r: StringReader): NbtTag => nbt.float(Math.fround(Math.min(4, Math.max(0.01, legacyFloat(r)))));
+
+function legacyBlockState(r: StringReader): Record<string, NbtTag> {
+  r.expect(" ");
+  const Name = nbt.string(readResourceLocation(r));
+  const states = Object.entries(r.peek() === "[" ? readBlockStates(r) : {});
+  return { block_state: nbt.compound(states.length
+    ? { Name, Properties: nbt.compound(new Map(states.map(([key, value]) => [key, nbt.string(value)]))) } : { Name }) };
+}
+
+const readParticle: ArgumentParser = (r, _properties, options) => {
+  const id = readResourceLocation(r);
+  if (options.version === "1.20.4") {
+    const read = Object.hasOwn(LEGACY_PARTICLE_OPTIONS, id) ? LEGACY_PARTICLE_OPTIONS[id] : undefined;
+    return { kind: "particle", id, ...(read && { options: nbt.compound(read(r)) }) };
+  }
+  return { kind: "particle", id, ...(r.peek() === "{" && { options: readSnbtCompound(r) }) };
+};
+
 // ---- 引数の型の一覧 ----
 
 const word = (r: StringReader, allowed?: ReadonlySet<string>): ArgumentValue => {
@@ -674,12 +732,7 @@ export const ARGUMENT_PARSERS: Record<string, ArgumentParser> = {
   "minecraft:loot_predicate": resourceOrInline,
   "minecraft:loot_modifier": resourceOrInline,
   "minecraft:dialog": resourceOrInline,
-  "minecraft:particle": (r) => {
-    const id = readResourceLocation(r);
-    const value: ArgumentValue = { kind: "particle", id };
-    if (r.peek() === "{") value.options = readSnbtCompound(r);
-    return value;
-  },
+  "minecraft:particle": readParticle,
   "minecraft:objective": (r) => word(r),
   "minecraft:team": (r) => word(r),
   "minecraft:objective_criteria": (r) => {
