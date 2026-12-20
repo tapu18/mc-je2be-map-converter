@@ -88,6 +88,7 @@ function readReference(state: RuntimeState, context: ExecutionContext, component
     if (!state.host?.readBlockNbt) throw new Unreadable("no block entity data exposed by the host");
     // Java shows nothing for a position without block entity data.
     const root = state.host.readBlockNbt(context.dimension, blockPosition(source.position, source.text, context, state.host));
+    if (root && "success" in root) throw new Unreadable(root.error);
     return root ? getNbtPath(root, path) : [];
   }
   const entities = selectRuntimeEntities(state, context, entityTarget(source.target)!);

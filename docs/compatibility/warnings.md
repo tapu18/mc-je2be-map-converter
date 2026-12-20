@@ -47,7 +47,7 @@
 | `CHAIN_EXECUTE_ATTACKER` | チェーンの execute on attacker で、対象が interaction だと確認できない。interaction なら最後に左クリックしたプレイヤーを選ぶが、モブやプレイヤーを最後に攻撃した相手は安定版 Script API で読めず、それらが対象なら命令は失敗する | interaction が対象なら、Java 側でセレクタに type=interaction を付ける。それ以外が対象なら、攻撃した相手を明示的に管理する |
 | `CHAIN_EXECUTE_DIMENSION` | BE にないカスタムディメンションを execute in で指定している | Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す |
 | `CHAIN_ENTITY_NBT` | エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う | 対処は未定（変換器の対応を待つ） |
-| `CHAIN_BLOCK_NBT` | ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、LOAD ストラクチャーブロックの name だけ | 対処は未定（変換器の対応を待つ） |
+| `CHAIN_BLOCK_NBT` | ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、LOAD ストラクチャーブロックの name だけ | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。BE に任せるとランタイムの状態とずれるため任せない | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
 | `CHAIN_RUNTIME_COMMAND_SCORE_OBJECTIVE_NAME` | scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する。BE に任せるとランタイムの状態とずれるため任せない | Java 側で表示名を色・書式のない固定の文字にする |
 | `CHAIN_RUNTIME_COMMAND_SCORE_DISPLAY` | スコアボードの表示設定（表示名の書式、数値の書式 numberformat、ハート表示、チーム色のサイドバーなど）は BE のスコアボードで再現できない。スコアの値には影響しない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する |
@@ -117,7 +117,7 @@
 | `DP_BLOCK_TAG` | 関数の行の execute if\|unless block が、ランタイムが対応していないブロックタグ（#…）を指定している。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当するタグを確認し、Java 側でタグの代わりに個々のブロックを調べる条件に書き換える |
 | `DP_EXECUTE_STEP` | 関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当するサブコマンドを確認する |
 | `DP_ENTITY_NBT` | 関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パスを確認する |
-| `DP_BLOCK_NBT` | 関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、LOAD ストラクチャーブロックの name、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する |
+| `DP_BLOCK_NBT` | 関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、LOAD ストラクチャーブロックの name、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する |
 | `DP_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
 | `DP_RUNTIME_COMMAND_SCORE_OBJECTIVE_NAME` | scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で表示名を色・書式のない固定の文字にする |
 | `DP_RUNTIME_COMMAND_SCORE_DISPLAY` | スコアボードの表示設定（表示名の書式、数値の書式 numberformat、ハート表示、チーム色のサイドバーなど）は BE のスコアボードで再現できない。スコアの値には影響しない。関数は同梱したが、この行は実行時に失敗する | Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する |

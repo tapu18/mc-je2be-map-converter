@@ -1,0 +1,355 @@
+{
+  "description": "飾り壺の item を data get・if/unless data・from block・if block で読む。空・1個・64個・損傷・名前付きの壺を読んだ後に中身が変わらず、アイテムも壺の複製も残らない。壺を置き換えると BE だけ中身が落ちるので、t:swap の後は数える前に消す（#1167）（#1033）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 4 -60 12 decorated_pot",
+    "setblock 6 -60 12 decorated_pot{item:{id:\"minecraft:apple\",count:1}}",
+    "setblock 8 -60 12 decorated_pot{item:{id:\"minecraft:stick\",count:64}}",
+    "setblock 10 -60 12 decorated_pot{item:{id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:damage\":7}}}",
+    "setblock 20 -60 12 chest"
+  ],
+  "datapack": {
+    "functions": {
+      "t:swap": [
+        "setblock 18 -60 12 decorated_pot",
+        "execute store success score swap_before t if data block 18 -60 12 item",
+        "clone 6 -60 12 6 -60 12 18 -60 12",
+        "execute store result score swap_cloned t run data get block 18 -60 12 item.count",
+        "setblock 18 -60 12 air",
+        "execute store success score swap_air t unless data block 18 -60 12 item",
+        "setblock 18 -60 12 decorated_pot",
+        "execute store success score swap_after t if data block 18 -60 12 item"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "setblock 14 -60 12 decorated_pot"
+    },
+    {
+      "run": "setblock 14 -59 12 hopper"
+    },
+    {
+      "run": "setblock 16 -60 12 decorated_pot"
+    },
+    {
+      "run": "setblock 16 -59 12 hopper"
+    },
+    {
+      "run": "item replace block 14 -59 12 container.0 with iron_ingot[item_name=\"狩人の石板\"] 3"
+    },
+    {
+      "run": "item replace block 16 -59 12 container.0 with iron_ingot[item_name=\"農夫の石板\"]"
+    },
+    {
+      "ticks": 60
+    },
+    {
+      "run": "setblock 14 -59 12 air"
+    },
+    {
+      "run": "setblock 16 -59 12 air"
+    },
+    {
+      "run": "summon marker 4.5 -60 12.5 {Tags:[\"pot.empty\"]}"
+    },
+    {
+      "run": "summon marker 6.5 -60 12.5 {Tags:[\"pot.one\"]}"
+    },
+    {
+      "run": "summon marker 8.5 -60 12.5 {Tags:[\"pot.many\"]}"
+    },
+    {
+      "run": "summon marker 10.5 -60 12.5 {Tags:[\"pot.sword\"]}"
+    },
+    {
+      "run": "summon marker 14.5 -60 12.5 {Tags:[\"pot.a\"]}"
+    },
+    {
+      "run": "summon marker 16.5 -60 12.5 {Tags:[\"pot.b\"]}"
+    },
+    {
+      "run": "execute store success score empty1_has t if data block 4 -60 12 item"
+    },
+    {
+      "run": "execute store success score empty1_none t unless data block 4 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set empty1_count t -1"
+    },
+    {
+      "run": "execute store result score empty1_count t run data get block 4 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o empty1 set from block 4 -60 12 item"
+    },
+    {
+      "run": "execute store success score one1_has t if data block 6 -60 12 item"
+    },
+    {
+      "run": "execute store success score one1_none t unless data block 6 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set one1_count t -1"
+    },
+    {
+      "run": "execute store result score one1_count t run data get block 6 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o one1 set from block 6 -60 12 item"
+    },
+    {
+      "run": "execute store success score many1_has t if data block 8 -60 12 item"
+    },
+    {
+      "run": "execute store success score many1_none t unless data block 8 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set many1_count t -1"
+    },
+    {
+      "run": "execute store result score many1_count t run data get block 8 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o many1 set from block 8 -60 12 item"
+    },
+    {
+      "run": "execute store success score sword1_has t if data block 10 -60 12 item"
+    },
+    {
+      "run": "execute store success score sword1_none t unless data block 10 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set sword1_count t -1"
+    },
+    {
+      "run": "execute store result score sword1_count t run data get block 10 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o sword1 set from block 10 -60 12 item"
+    },
+    {
+      "run": "execute store success score a1_has t if data block 14 -60 12 item"
+    },
+    {
+      "run": "execute store success score a1_none t unless data block 14 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set a1_count t -1"
+    },
+    {
+      "run": "execute store result score a1_count t run data get block 14 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o a1 set from block 14 -60 12 item"
+    },
+    {
+      "run": "execute store success score b1_has t if data block 16 -60 12 item"
+    },
+    {
+      "run": "execute store success score b1_none t unless data block 16 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set b1_count t -1"
+    },
+    {
+      "run": "execute store result score b1_count t run data get block 16 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o b1 set from block 16 -60 12 item"
+    },
+    {
+      "run": "execute as @e[tag=pot.a] at @s if data block ~ ~ ~ item.components{\"minecraft:item_name\":\"狩人の石板\"} run scoreboard players add a_is_a t 1"
+    },
+    {
+      "run": "execute as @e[tag=pot.a] at @s unless data block ~ ~ ~ item.components{\"minecraft:item_name\":\"狩人の石板\"} run scoreboard players add a_not_a t 1"
+    },
+    {
+      "run": "execute as @e[tag=pot.a] at @s if data block ~ ~ ~ item.components{\"minecraft:item_name\":\"農夫の石板\"} run scoreboard players add a_is_b t 1"
+    },
+    {
+      "run": "execute as @e[tag=pot.a] at @s unless data block ~ ~ ~ item.components{\"minecraft:item_name\":\"農夫の石板\"} run scoreboard players add a_not_b t 1"
+    },
+    {
+      "run": "execute as @e[tag=pot.b] at @s if data block ~ ~ ~ item.components{\"minecraft:item_name\":\"狩人の石板\"} run scoreboard players add b_is_a t 1"
+    },
+    {
+      "run": "execute as @e[tag=pot.b] at @s unless data block ~ ~ ~ item.components{\"minecraft:item_name\":\"狩人の石板\"} run scoreboard players add b_not_a t 1"
+    },
+    {
+      "run": "execute as @e[tag=pot.b] at @s if data block ~ ~ ~ item.components{\"minecraft:item_name\":\"農夫の石板\"} run scoreboard players add b_is_b t 1"
+    },
+    {
+      "run": "execute as @e[tag=pot.b] at @s unless data block ~ ~ ~ item.components{\"minecraft:item_name\":\"農夫の石板\"} run scoreboard players add b_not_b t 1"
+    },
+    {
+      "run": "execute as @e[tag=pot.empty] at @s if data block ~ ~ ~ item.components{\"minecraft:item_name\":\"狩人の石板\"} run scoreboard players add empty_is_a t 1"
+    },
+    {
+      "run": "execute as @e[tag=pot.one] at @s if data block ~ ~ ~ item.components{\"minecraft:item_name\":\"狩人の石板\"} run scoreboard players add one_is_a t 1"
+    },
+    {
+      "run": "execute store success score one_apple t if data block 6 -60 12 item{id:\"minecraft:apple\",count:1}"
+    },
+    {
+      "run": "execute store success score one_stick t if data block 6 -60 12 item{id:\"minecraft:stick\"}"
+    },
+    {
+      "run": "execute store success score root_filter t if data block 6 -60 12 {item:{id:\"minecraft:apple\"}}"
+    },
+    {
+      "run": "execute store success score block_apple t if block 6 -60 12 decorated_pot{item:{id:\"minecraft:apple\"}}"
+    },
+    {
+      "run": "execute store success score block_stick t unless block 6 -60 12 decorated_pot{item:{id:\"minecraft:stick\"}}"
+    },
+    {
+      "run": "execute store result score name_length t run data get block 14 -60 12 item.components.\"minecraft:item_name\""
+    },
+    {
+      "run": "execute store success score to_chest t run data modify block 20 -60 12 Items append from block 14 -60 12 item"
+    },
+    {
+      "run": "data modify storage t:o chest set from block 20 -60 12 Items"
+    },
+    {
+      "run": "execute store result score item_entities t if entity @e[type=item]"
+    },
+    {
+      "run": "execute store result score copies t run fill 0 312 0 63 319 63 air replace decorated_pot"
+    },
+    {
+      "run": "execute store result score copies_near t run fill 0 -52 0 63 -45 63 air replace decorated_pot"
+    },
+    {
+      "run": "function t:swap"
+    },
+    {
+      "run": "kill @e[type=item]"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score empty2_has t if data block 4 -60 12 item"
+    },
+    {
+      "run": "execute store success score empty2_none t unless data block 4 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set empty2_count t -1"
+    },
+    {
+      "run": "execute store result score empty2_count t run data get block 4 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o empty2 set from block 4 -60 12 item"
+    },
+    {
+      "run": "execute store success score one2_has t if data block 6 -60 12 item"
+    },
+    {
+      "run": "execute store success score one2_none t unless data block 6 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set one2_count t -1"
+    },
+    {
+      "run": "execute store result score one2_count t run data get block 6 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o one2 set from block 6 -60 12 item"
+    },
+    {
+      "run": "execute store success score many2_has t if data block 8 -60 12 item"
+    },
+    {
+      "run": "execute store success score many2_none t unless data block 8 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set many2_count t -1"
+    },
+    {
+      "run": "execute store result score many2_count t run data get block 8 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o many2 set from block 8 -60 12 item"
+    },
+    {
+      "run": "execute store success score sword2_has t if data block 10 -60 12 item"
+    },
+    {
+      "run": "execute store success score sword2_none t unless data block 10 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set sword2_count t -1"
+    },
+    {
+      "run": "execute store result score sword2_count t run data get block 10 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o sword2 set from block 10 -60 12 item"
+    },
+    {
+      "run": "execute store success score a2_has t if data block 14 -60 12 item"
+    },
+    {
+      "run": "execute store success score a2_none t unless data block 14 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set a2_count t -1"
+    },
+    {
+      "run": "execute store result score a2_count t run data get block 14 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o a2 set from block 14 -60 12 item"
+    },
+    {
+      "run": "execute store success score b2_has t if data block 16 -60 12 item"
+    },
+    {
+      "run": "execute store success score b2_none t unless data block 16 -60 12 item"
+    },
+    {
+      "run": "scoreboard players set b2_count t -1"
+    },
+    {
+      "run": "execute store result score b2_count t run data get block 16 -60 12 item.count"
+    },
+    {
+      "run": "data modify storage t:o b2 set from block 16 -60 12 item"
+    },
+    {
+      "run": "execute store result score item_entities2 t if entity @e[type=item]"
+    },
+    {
+      "run": "execute store result score copies2 t run fill 0 312 0 63 319 63 air replace decorated_pot"
+    },
+    {
+      "run": "execute store result score copies_near2 t run fill 0 -52 0 63 -45 63 air replace decorated_pot"
+    },
+    {
+      "run": "setblock 14 -60 12 air destroy"
+    },
+    {
+      "run": "execute store result score dropped t run data get entity @e[type=item,nbt={Item:{id:\"minecraft:iron_ingot\"}},limit=1] Item.count"
+    },
+    {
+      "run": "execute store success score dropped_name t if entity @e[type=item,nbt={Item:{components:{\"minecraft:item_name\":\"狩人の石板\"}}}]"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.t",
+    "storage.t:o"
+  ]
+}

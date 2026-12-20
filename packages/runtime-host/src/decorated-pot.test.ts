@@ -1,0 +1,117 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+type Stack = {typeId: string; amount: number; nameTag?: string};
+type Item = {id: string; stack: Stack; at: [number, number, number]};
+// A world where a cloned pot drops its contents when it is broken, as measured in poc/block-nbt-keys.
+const fake = vi.hoisted(() => ({
+  tick: 0, tileDrops: true, cloneWorks: true, breakWorks: true, solid: false, nextId: 0,
+  blocks: new Map<string, {typeId: string; stack?: unknown}>(), items: [] as unknown[], commands: [] as string[],
+}));
+vi.mock("@minecraft/server", () => ({
+  system: {get currentTick() { return fake.tick; }},
+  world: {gameRules: {get doTileDrops() { return fake.tileDrops; }}, structureManager: {get: () => undefined}},
+}));
+import type { Block } from "@minecraft/server";
+import { forgetPots, forgetPotsForCommand, potItem } from "./decorated-pot.ts";
+
+const items = fake.items as Item[], warnings: string[] = [];
+const entity = (item: Item) => ({id: item.id, getComponent: () => ({itemStack: {...item.stack, getRawLore: () => []}}), remove: () => { items.splice(items.indexOf(item), 1); }});
+const dimension = {
+  id: "minecraft:overworld", heightRange: {min: -64, max: 320},
+  getBlock({x, y, z}: {x: number; y: number; z: number}) {
+    if (y < -64 || y >= 320) throw Error("out of bounds");
+    // Only the chunk of the pots is loaded.
+    if (x < 0 || x > 15 || z < 0 || z > 15) return undefined;
+    const typeId = fake.blocks.get(`${x} ${y} ${z}`)?.typeId ?? (fake.solid ? "minecraft:stone" : "minecraft:air");
+    return {typeId, isAir: typeId === "minecraft:air"};
+  },
+  setBlockType({x, y, z}: {x: number; y: number; z: number}) { fake.blocks.delete(`${x} ${y} ${z}`); },
+  getEntities: () => items.map(entity),
+  runCommand(command: string) {
+    fake.commands.push(command);
+    const tokens = command.split(" ");
+    if (tokens[0] === "clone") {
+      if (fake.cloneWorks) fake.blocks.set(tokens.slice(7).join(" "), fake.blocks.get(tokens.slice(1, 4).join(" "))!);
+      return {successCount: Number(fake.cloneWorks)};
+    }
+    if (!fake.breakWorks) return {successCount: 0};
+    const at = tokens.slice(1, 4).join(" "), stack = fake.blocks.get(at)!.stack as Stack | undefined;
+    fake.blocks.delete(at);
+    const drop = (stack: Stack) => items.push({id: `i${fake.nextId++}`, stack, at: at.split(" ").map(Number) as Item["at"]});
+    if (fake.tileDrops) drop({typeId: "minecraft:decorated_pot", amount: 1});
+    if (stack) drop(stack);
+    return {successCount: 1};
+  },
+};
+const put = (x: number, stack?: Stack) => { fake.blocks.set(`${x} 0 1`, {typeId: "minecraft:decorated_pot", ...(stack && {stack})}); };
+const pot = (x: number) => ({typeId: "minecraft:decorated_pot", x, y: 0, z: 1, location: {x, y: 0, z: 1}, dimension}) as unknown as Block;
+const read = (x: number) => { const stack = potItem(pot(x)); return stack && [stack.typeId, stack.amount, ...(stack.nameTag ? [stack.nameTag] : [])]; };
+const copies = () => fake.commands.splice(0).filter(command => command.startsWith("clone")).length;
+const iron: Stack = {typeId: "minecraft:iron_ingot", amount: 3, nameTag: "Tablet"};
+
+beforeEach(() => {
+  Object.assign(fake, {tick: fake.tick + 1, tileDrops: true, cloneWorks: true, breakWorks: true, solid: false});
+  fake.blocks.clear();
+  items.length = fake.commands.length = warnings.length = 0;
+  vi.spyOn(console, "warn").mockImplementation(message => { warnings.push(String(message)); });
+});
+
+it("reads the contents from a broken copy and leaves only the pots behind (#1033)", () => {
+  items.push({id: "other", stack: {typeId: "minecraft:apple", amount: 1}, at: [8, 318, 8]});
+  put(1); put(2, iron); put(3, {typeId: "minecraft:decorated_pot", amount: 1, nameTag: "Pot"});
+  for (const tileDrops of [true, false]) {
+    fake.tileDrops = tileDrops;
+    fake.tick++;
+    expect([read(1), read(2), read(3)]).toEqual([undefined, ["minecraft:iron_ingot", 3, "Tablet"], ["minecraft:decorated_pot", 1, "Pot"]]);
+  }
+  expect(items.map(item => item.id)).toEqual(["other"]);
+  expect([...fake.blocks.keys()]).toEqual(["1 0 1", "2 0 1", "3 0 1"]);
+});
+
+it("copies a pot once per tick until a command may have replaced it", () => {
+  put(1); put(2, iron);
+  for (let i = 0; i < 3; i++) { read(1); read(2); }
+  expect(copies()).toBe(2);
+  for (const command of ["setblock 5 0 1 air", "say setblock 2 0 1 air"]) forgetPotsForCommand("overworld", [0, 0, 0], command);
+  forgetPotsForCommand("nether", [0, 0, 0], "setblock 2 0 1 air");
+  read(2);
+  expect(copies()).toBe(0);
+  put(2, {...iron, amount: 5});
+  forgetPotsForCommand("overworld", [2, 0, 1], "setblock ~ ~ ~ decorated_pot");
+  expect([read(2), read(1), copies()]).toEqual([["minecraft:iron_ingot", 5, "Tablet"], undefined, 1]);
+  forgetPots();
+  read(1);
+  fake.tick++;
+  read(1);
+  expect(copies()).toBe(2);
+});
+
+it("copies only to air that touches nothing but air", () => {
+  put(1, iron);
+  for (let y = 319; y > 250; y--) for (const at of ["8 8", "3 3", "12 3", "3 12"]) fake.blocks.set(`${at.replace(" ", ` ${y} `)}`, {typeId: "minecraft:stone"});
+  read(1);
+  expect(fake.commands[0]).toBe("clone 1 0 1 1 0 1 8 249 8");
+  // An observer next to the place used last would see the copy.
+  fake.blocks.set("9 249 8", {typeId: "minecraft:observer"});
+  fake.commands.length = 0;
+  fake.tick++;
+  expect(read(1)).toEqual(["minecraft:iron_ingot", 3, "Tablet"]);
+  expect(fake.commands[0]).toBe("clone 1 0 1 1 0 1 8 248 8");
+});
+
+it("fails and reports once when the pot cannot be copied or broken", () => {
+  put(4, iron);
+  fake.solid = true;
+  expect(() => read(4)).toThrow("no empty loaded place in the chunk");
+  expect(() => read(4)).toThrow("no empty loaded place in the chunk");
+  expect(fake.commands).toEqual([]);
+  expect(warnings).toEqual(["[je2be] decorated pot at overworld 4 0 1: cannot read the item: no empty loaded place in the chunk to copy the pot to"]);
+  fake.solid = fake.cloneWorks = false;
+  expect(() => read(4)).toThrow("did not copy");
+  fake.cloneWorks = true;
+  fake.breakWorks = false;
+  expect(() => read(4)).toThrow("did not break");
+  expect([...fake.blocks.keys()]).toEqual(["4 0 1"]);
+  fake.breakWorks = true;
+  expect(read(4)).toEqual(["minecraft:iron_ingot", 3, "Tablet"]);
+});

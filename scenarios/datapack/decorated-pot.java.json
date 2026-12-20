@@ -1,0 +1,140 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "b2_none": 0,
+        "many2_has": 1,
+        "empty1_has": 0,
+        "item_entities": 0,
+        "one2_has": 1,
+        "a2_has": 1,
+        "swap_before": 0,
+        "one2_none": 0,
+        "swap_air": 0,
+        "name_length": 5,
+        "b1_count": 1,
+        "dropped_name": 1,
+        "many1_none": 0,
+        "a2_none": 0,
+        "one_apple": 1,
+        "one1_none": 0,
+        "b_not_a": 1,
+        "sword1_has": 1,
+        "sword1_none": 0,
+        "block_apple": 1,
+        "swap_cloned": 1,
+        "root_filter": 1,
+        "b2_count": 1,
+        "one1_count": 1,
+        "empty1_count": 0,
+        "sword2_count": 1,
+        "b1_has": 1,
+        "empty2_none": 1,
+        "many1_count": 64,
+        "empty2_has": 0,
+        "copies_near": 0,
+        "sword2_none": 0,
+        "a2_count": 3,
+        "a_not_b": 1,
+        "empty2_count": 0,
+        "a_is_a": 1,
+        "one1_has": 1,
+        "copies2": 0,
+        "a1_has": 1,
+        "a1_none": 0,
+        "dropped": 3,
+        "many2_count": 64,
+        "block_stick": 1,
+        "empty1_none": 1,
+        "a1_count": 3,
+        "to_chest": 1,
+        "sword1_count": 1,
+        "one_stick": 0,
+        "copies": 0,
+        "b2_has": 1,
+        "one2_count": 1,
+        "b_is_b": 1,
+        "item_entities2": 0,
+        "sword2_has": 1,
+        "b1_none": 0,
+        "many2_none": 0,
+        "swap_after": 0,
+        "many1_has": 1,
+        "copies_near2": 0
+      }
+    },
+    "storage": {
+      "t:o": {
+        "a1": {
+          "components": {
+            "minecraft:item_name": "狩人の石板"
+          },
+          "count": 3,
+          "id": "minecraft:iron_ingot"
+        },
+        "b2": {
+          "components": {
+            "minecraft:item_name": "農夫の石板"
+          },
+          "count": 1,
+          "id": "minecraft:iron_ingot"
+        },
+        "a2": {
+          "components": {
+            "minecraft:item_name": "狩人の石板"
+          },
+          "count": 3,
+          "id": "minecraft:iron_ingot"
+        },
+        "chest": [
+          {
+            "components": {
+              "minecraft:item_name": "狩人の石板"
+            },
+            "count": 3,
+            "Slot": 0,
+            "id": "minecraft:iron_ingot"
+          }
+        ],
+        "one2": {
+          "count": 1,
+          "id": "minecraft:apple"
+        },
+        "sword1": {
+          "components": {
+            "minecraft:damage": 7
+          },
+          "count": 1,
+          "id": "minecraft:iron_sword"
+        },
+        "sword2": {
+          "components": {
+            "minecraft:damage": 7
+          },
+          "count": 1,
+          "id": "minecraft:iron_sword"
+        },
+        "many2": {
+          "count": 64,
+          "id": "minecraft:stick"
+        },
+        "one1": {
+          "count": 1,
+          "id": "minecraft:apple"
+        },
+        "many1": {
+          "count": 64,
+          "id": "minecraft:stick"
+        },
+        "b1": {
+          "components": {
+            "minecraft:item_name": "農夫の石板"
+          },
+          "count": 1,
+          "id": "minecraft:iron_ingot"
+        }
+      }
+    }
+  }
+}

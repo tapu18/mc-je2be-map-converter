@@ -6,6 +6,7 @@ import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
 import { nativeCommand } from "./host-api.ts";
 import { executeNative, scoreBlindTerminal, type NativeCommand, type NativeCommandResolver } from "./native.ts";
+import { forgetPots } from "./decorated-pot.ts";
 import { runRewrite, type RewriteHost } from "./rewrites.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
 
@@ -181,11 +182,13 @@ export class RuntimeSession {
         return edit();
       },
       runCommand: (command, context) => {
+        forgetPots();
         if (!this.writing) return known(this.executeNativeNow(command, context));
         if (!this.writing.flush().ok) return {success: false, error: "score projection failed before native command"};
         return known(this.native(context, {command, completion: "synchronous"}));
       },
       runFunction: (id, context) => {
+        forgetPots();
         if (this.rewriteDepth >= REWRITE_DEPTH) throw Error(`more than ${REWRITE_DEPTH} nested calls between Bedrock implementations and functions`);
         this.rewriteDepth++;
         try {
@@ -195,8 +198,11 @@ export class RuntimeSession {
         } finally { this.rewriteDepth--; }
       },
     };
-    state.host.bedrockFunction = (id, context, args) => this.writing ? runRewrite(this.rewriteHost, id, context, args)
-      : {success: false, error: "unsupported Bedrock implementation in a command callback"};
+    state.host.bedrockFunction = (id, context, args) => {
+      if (!this.writing) return {success: false, error: "unsupported Bedrock implementation in a command callback"};
+      // It can change blocks without a command.
+      try { return runRewrite(this.rewriteHost, id, context, args); } finally { forgetPots(); }
+    };
     if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
       this.unsupportedLines.add(`${origin.function}:${origin.line}`);
       this.diagnostics.report("UNSUPPORTED", origin, source, error);
@@ -222,8 +228,10 @@ export class RuntimeSession {
     this.ticking = true;
     this.observed = false;
     this.timeExpired = timeExpired;
+    forgetPots();
   }
   endTick(): void {
+    forgetPots();
     this.ticking = false;
     this.observed = false;
     this.timeExpired = undefined;

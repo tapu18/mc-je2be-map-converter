@@ -64,6 +64,8 @@ export type Heightmap = "world_surface" | "motion_blocking" | "motion_blocking_n
 export const entityRelations = ["attacker", "controller", "leasher", "origin", "owner", "passengers", "target", "vehicle"] as const;
 export type EntityRelation = typeof entityRelations[number];
 
+export type BlockNbtRead = NbtCompound | Extract<ExecutionResult, {success: false}> | undefined;
+
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
 export interface ExecutionHost {
   /** Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). */
@@ -134,8 +136,11 @@ export interface ExecutionHost {
   matchBlock?(dimension: string, position: Position, predicate: BedrockBlockState): boolean | undefined;
   placeSign?(dimension: string, position: Position, sign: SignPlacement): ExecutionResult;
   writeBlock?(dimension: string, position: Position, block: Block): ExecutionResult;
-  /** Java-format block entity data exposed by the host, including coordinates when available. */
-  readBlockNbt?(dimension: string, position: Position): NbtCompound | undefined;
+  /**
+   * Java-format block entity data exposed by the host, including coordinates when available. Undefined without such data;
+   * a failure when the block has data that could not be read now, so that no condition on it may hold (#1033).
+   */
+  readBlockNbt?(dimension: string, position: Position): BlockNbtRead;
   /**
    * Let `edit` change the NBT of a container, then write the changed slots. A failed edit or an item the host cannot
    * represent leaves the container as it was. `blocks` are those that `can_break` and `can_place_on` of written items name.
