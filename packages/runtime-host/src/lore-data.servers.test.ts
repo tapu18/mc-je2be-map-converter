@@ -1,13 +1,16 @@
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { expect, it } from "vitest";
-import { BedrockServer } from "@je2be/bridge";
+import { BedrockServer, paths } from "@je2be/bridge";
+import type { MappingTables } from "@je2be/core";
 import { jsonLines } from "../../bridge/src/poc-kit.ts";
+import { isSingleStack } from "../../converter/src/item-restore.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const itemTypes = [...new Set((JSON.parse(readFileSync(paths.mappings, "utf8")) as MappingTables).items.map(({bedrockId}) => bedrockId))].sort();
 const probe = `
 import { ItemStack, system, world } from "@minecraft/server";
 import { parseSnbt } from "@je2be/core";
@@ -36,6 +39,7 @@ const operations = {
     return read();
   },
   read,
+  single: () => ${JSON.stringify(itemTypes)}.filter(id => !new ItemStack(id).isStackable),
   stacking() {
     return types.map(id => {
       const a = make(id, ["L"]), lines = a.getRawLore().length;
@@ -97,6 +101,8 @@ it("keeps data on sticks, paper and apples over a restart without changing the l
       bds = await bds.restart();
       expect(await call("read")).toEqual(expected);
       const stacking = {lines: 1, stackable: true, sameData: true, otherData: false, plain: false, cleared: true, relored: [["M"], ["key", "short", 7]]};
+      // The converter chooses the place for the data by this (#906).
+      expect(await call("single")).toEqual(itemTypes.filter(isSingleStack));
       expect(await call("stacking")).toEqual([stacking, stacking, stacking]);
       const kept = [["L"], ["key", "short", 7], ["minecraft:custom_data", "minecraft:enchantment_glint_override", "minecraft:item_name"]];
       expect(await call("retype")).toEqual(["paper", "iron_sword", "apple"].map(id => [true, "minecraft:" + id, ...kept]));

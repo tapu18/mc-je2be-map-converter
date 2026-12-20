@@ -119,17 +119,19 @@ describe("Chunker に渡した額縁・絵画 (#852)", () => {
   });
 
   it("額縁の中のアイテムで失われるデータを、額縁のブロックの座標で警告する", () => {
-    const { report, codes, warnings } = collect([
+    const { report, frameRestores, codes, warnings } = collect([
       `{id:"minecraft:item_frame",Pos:[-1.5d,2.5d,-3.03125d],${stick(`"minecraft:custom_data":{a:1},"minecraft:custom_model_data":{floats:[1f]}`)}}`,
       `{id:"minecraft:glow_item_frame",Pos:[1.5d,2.5d,3.03125d],${stick(`"minecraft:can_break":[{blocks:"minecraft:dirt"},{blocks:"minecraft:stone"}]`)}}`,
       `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Item:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{pages:[{raw:{text:"a",click_event:{action:"run_command",command:"x"}}}]}}}}`,
     ]);
     expect(report.fields).toEqual([]);
-    expect(report.frameItems?.issues[0]).toEqual({ kind: "custom_data", dimension: "minecraft:overworld", pos: [-2, 2, -4], container: "minecraft:item_frame",
-      item: "minecraft:stick", fields: ["minecraft:custom_data", "minecraft:custom_model_data"] });
-    expect(codes).toEqual(["ITEM_CUSTOM_DATA_LOST", "ITEM_FRAME_LOST", "ITEM_BOOK_CLICK_LOST"]);
-    expect(warnings[0]).toMatchObject({ severity: "action", where: "minecraft:overworld (-2, 2, -4) の minecraft:item_frame" });
-    expect(collect([`{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Item:{id:"minecraft:stick",Count:1b,tag:{key:1b}}}`], 3700).codes).toEqual(["ITEM_CUSTOM_DATA_LOST"]);
+    expect(report.frameItems?.issues[0]).toEqual({ kind: "appearance", dimension: "minecraft:overworld", pos: [-2, 2, -4], container: "minecraft:item_frame",
+      item: "minecraft:stick", fields: ["minecraft:custom_model_data"] });
+    // The table without blocks restores no permission.
+    expect(frameRestores.map(({ pos, slot, item }) => [pos, slot, [...item.components!.value.keys()]])).toEqual([[[-2, 2, -4], undefined, ["minecraft:custom_data", "minecraft:custom_model_data"]]]);
+    expect(codes).toEqual(["ITEM_APPEARANCE_LOST", "ITEM_ADVENTURE_LOST", "ITEM_BOOK_CLICK_LOST"]);
+    expect(warnings[0]).toMatchObject({ severity: "caution", where: "minecraft:overworld (-2, 2, -4) の minecraft:item_frame" });
+    expect(collect([`{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Item:{id:"minecraft:stick",Count:1b,tag:{key:1b,CustomPotionColor:1}}}`], 3700).codes).toEqual(["ITEM_DATA_LOST"]);
   });
 
   it("額縁・絵画の UUID のスコアは、Chunker に渡したためと分かる理由で省く", () => {

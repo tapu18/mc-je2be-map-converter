@@ -158,19 +158,9 @@ export const LOAD_BLOCK_RULES: Record<LoadBlockIssue["kind"], FixedRule & { seve
 };
 /** 置かれたアイテムの警告（容器・書見台 #842、額縁 #852）。何が失われるかは Chunker 1.21.0 と BDS の実測による */
 export const ITEM_RULES: Record<PlacedItemIssueKind, FixedRule & { severity: WarningSeverity }> = {
-  emptied: {
-    code: "ITEM_CONTAINER_EMPTIED", severity: "action",
-    message: "このアイテムの can_break・can_place_on の書き方を地形変換器が読めず、同じ容器の中身がすべて失われる（1.21.4 以前は 1 つの条件に複数のブロック、1.21.5 以降は複数の条件）",
-    remedy: "Java 側で、1.21.4 以前なら条件を 1 ブロックずつに分け、1.21.5 以降なら条件を 1 つにまとめて blocks に並べる（1.21.5 以降は、容器の中身は残るが破壊・設置の許可は失われる）",
-  },
-  frame_lost: {
-    code: "ITEM_FRAME_LOST", severity: "action",
-    message: "額縁の中のアイテムの can_break・can_place_on の書き方を地形変換器が読めず、額縁ごと失われる（1.21.4 以前は 1 つの条件に複数のブロック、1.21.5 以降は複数の条件）",
-    remedy: "Java 側で、1.21.4 以前なら条件を 1 ブロックずつに分け、1.21.5 以降なら条件を 1 つにまとめて blocks に並べる。飾るだけのアイテムなら、この成分を外す",
-  },
   custom_data: {
     code: "ITEM_CUSTOM_DATA_LOST", severity: "action",
-    message: "置かれたアイテムの独自データ（custom_data・custom_model_data・旧 tag の独自キー）は BE に移らず、このデータを調べるコマンドの条件に一致しない",
+    message: "置かれたアイテムの独自データ（custom_data・custom_model_data・旧 tag の独自キー）を BE に移せず、このデータを調べるコマンドの条件に一致しない",
   },
   book_click: {
     code: "ITEM_BOOK_CLICK_LOST", severity: "action",
@@ -180,10 +170,16 @@ export const ITEM_RULES: Record<PlacedItemIssueKind, FixedRule & { severity: War
   adventure: {
     code: "ITEM_ADVENTURE_LOST", severity: "action",
     message: "置かれたアイテムの can_break・can_place_on の全部または一部が失われ、アドベンチャーモードで Java と同じブロックを壊す・置くことができない",
+    remedy: "Java 側で、ブロックタグや状態の条件を使わず、ブロックの ID だけを並べる",
+  },
+  appearance: {
+    code: "ITEM_APPEARANCE_LOST", severity: "caution",
+    message: "置かれたアイテムのこのデータは、コマンドの条件で比べる値だけを移した。モデルや光沢の見た目は BE の元のアイテムのまま",
+    remedy: "見た目の違いが遊ぶうえで問題になるときは、名前か説明で見分けられるようにする",
   },
   text: {
     code: "ITEM_TEXT_CHANGED", severity: "caution",
-    message: "置かれたアイテムの名前・説明・本の文のうち、固定の文字と 16 色・太字などの書式以外は移らない（翻訳はキーがそのまま表示され、キー割り当て・スコア・セレクタ・NBT は空になる）",
+    message: "置かれたアイテムの名前・説明・本の文のうち、固定の文字と 16 色・太字などの書式以外は移らない（16 進の色は近い色になり、翻訳はキーがそのまま表示され、キー割り当て・スコア・セレクタ・NBT は空になる）",
   },
   dropped: { code: "ITEM_DATA_LOST", severity: "caution", message: "置かれたアイテムのこのデータは BE に移らない" },
   unverified: { code: "ITEM_DATA_UNVERIFIED", severity: "caution", message: "置かれたアイテムのこのデータが BE に移るかは確認していない" },
