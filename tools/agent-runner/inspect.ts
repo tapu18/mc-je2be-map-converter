@@ -22,7 +22,7 @@ export async function printReport({ config, stateDir }: Context, { prs }: GitHub
 export async function dryRun(context: Context, github: GitHub): Promise<void> {
   const { config, log, stateDir } = context;
   const { eligible, ready } = github;
-  log(`dry-run: ${config.repo}, ${config.agent}, base=${config.base}, autoMerge=${config.autoMerge}`);
+  log(`dry-run: ${config.repo}, ${config.agent}, base=${config.base}, autoMerge=${config.autoMerge}, maxParallel=${config.maxParallel}`);
   log(`milestones: ${config.milestones ? config.milestones.join(', ') : '(all)'}`);
   log(`PM: ${config.manager.enabled ? `${config.manager.agent}, interval=${config.manager.intervalSeconds}s, idle=${config.manager.runWhenIdle}, urgent=${config.manager.runWhenUrgent}, min interval=${config.manager.minIntervalSeconds}s, daily limit=${config.manager.maxRunsPerDay}` : 'disabled'}`);
   let idle = true;
