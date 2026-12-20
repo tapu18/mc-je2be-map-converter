@@ -99,13 +99,18 @@ export function stripEmptyingPredicates(tag: NbtTag): boolean {
   return changed;
 }
 
-/** Bedrock items that do not stack, among the targets of the item table. The server test compares them with BDS. */
-const single = new RegExp(`^minecraft:(?:${[
-  "(?:.+_)?(?:boat|raft|bundle|harness|shulker_box|minecart|potion|stew|soup)", ".+_(?:bucket|banner_pattern|on_a_stick)", "music_disc_.+",
-  ".+_(?:helmet|chestplate|leggings|boots|horse_armor|nautilus_armor|sword|spear|axe|pickaxe|shovel|hoe)", "wolf_armor",
-  "bed|bow|brush|crossbow|elytra|enchanted_book|fishing_rod|flint_and_steel|goat_horn|mace|saddle|shears|shield|spyglass|totem_of_undying|trident|writable_book",
-].join("|")})$`);
-export const isSingleStack = (bedrockId: string): boolean => single.test(bedrockId);
+// Kinds of Bedrock items among the targets of the item table. The server test compares both with BDS.
+const ids = (...patterns: string[]) => new RegExp(`^minecraft:(?:${patterns.join("|")})$`);
+const durable = ids(
+  ".+_(?:helmet|chestplate|leggings|boots|sword|spear|axe|pickaxe|shovel|hoe|on_a_stick)", "wolf_armor",
+  "bow|brush|crossbow|elytra|fishing_rod|flint_and_steel|mace|shears|shield|trident",
+);
+const single = ids(
+  "(?:.+_)?(?:boat|raft|bundle|harness|shulker_box|minecart|potion|stew|soup)", ".+_(?:bucket|banner_pattern|horse_armor|nautilus_armor)", "music_disc_.+",
+  "bed|enchanted_book|goat_horn|saddle|spyglass|totem_of_undying|writable_book",
+);
+export const isDurable = (bedrockId: string): boolean => durable.test(bedrockId);
+export const isSingleStack = (bedrockId: string): boolean => single.test(bedrockId) || isDurable(bedrockId);
 
 /** A dynamic property holds at most this many bytes. */
 const PROPERTY_BYTES = 32767;
@@ -146,8 +151,7 @@ export function restoreItem(item: NbtTag | undefined, data: ItemRestore, scriptM
   const tag = () => compoundIn(item, "tag");
   if (data.name !== undefined) compoundIn(tag(), "display").value.set("Name", nbt.string(data.name));
   if (lore) compoundIn(tag(), "display").value.set("Lore", strings(lore.map(savedLoreLine)));
-  // Chunker writes the damage of every item that has durability.
-  if (data.unbreakable && child(child(item, "tag"), "Damage")) tag().value.set("Unbreakable", nbt.byte(1));
+  if (data.unbreakable && isDurable(id)) tag().value.set("Unbreakable", nbt.byte(1));
   if (property !== undefined) compoundIn(compoundIn(tag(), "DynamicProperties"), scriptModule).value.set(itemComponentsProperty, nbt.string(property));
   return complete;
 }

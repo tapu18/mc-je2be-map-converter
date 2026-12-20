@@ -123,7 +123,7 @@ describe("data put back on converted items (#906)", () => {
       const item = snbt(`{Name:"${name}"}`);
       expect(restoreItem(item, { unbreakable: true, name: "N", components: components(200_000) }, module)).toBe(false);
       expect(restoreItem(item, { canBreak: ["a"], nested: [[0, { name: "I" }]] }, module)).toBe(false);
-      expect(item).toEqual(snbt(`{Name:"${name}",CanDestroy:["a"],tag:{display:{Name:"N"}}}`));
+      expect(item).toEqual(snbt(`{Name:"${name}",CanDestroy:["a"],tag:{display:{Name:"N"}${name === "minecraft:iron_sword" ? ",Unbreakable:1b" : ""}}}`));
       expect(restoreItem(item, { components: components(10) }, module)).toBe(true);
       expect(child(child(item, "tag"), "DynamicProperties") !== undefined).toBe(isSingleStack(name));
     }

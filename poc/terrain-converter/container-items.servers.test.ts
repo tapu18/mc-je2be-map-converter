@@ -32,7 +32,7 @@ const components = (snbt: string) => parseSnbt(snbt) as NbtCompound;
 const inLore = (snbt: string, lines: string[] = []) => ({ Lore: joinLore(lines, components(snbt)).map(savedLoreLine) });
 const inProperty = (snbt: string) => ({ DynamicProperties: { module: { "je2be:item_components": serializeStorage(components(snbt)) } } });
 const customData = (snbt: string) => `{"minecraft:custom_data":${snbt}}`;
-/** BDS は石と土の旧 ID が持つ種類もまとめて保存する。`setCanDestroy` でも同じ */
+/** BDS は石と土の旧 ID が持つ種類もまとめて保存する。`setCanDestroy` でも同じ。シュルカーボックスの中身は読み込まず、書いたまま残す */
 const dirt = ["minecraft:coarse_dirt", "minecraft:dirt"];
 const dirtAndStone = [...dirt, ...["andesite", "diorite", "granite", "polished_andesite", "polished_diorite", "polished_granite", "stone"].map(id => `minecraft:${id}`)].sort();
 
@@ -78,7 +78,7 @@ const jsonComponents: Case[] = [
   { name: "can_break with a block tag", item: "iron_pickaxe", data: `"minecraft:can_break":{predicates:[{blocks:"#minecraft:logs"}]}`, bedrock: sword, issues: ["adventure"] },
   { name: "can_break with two blocks in a predicate", item: "iron_pickaxe", data: `"minecraft:can_break":{predicates:[{blocks:["minecraft:dirt","minecraft:stone"]}]}`, bedrock: { CanDestroy: dirtAndStone, ...sword } },
   { name: "nested can_place_on with two blocks", item: "shulker_box", data: `"minecraft:container":[{slot:0,item:{id:"minecraft:stone",count:1,components:{"minecraft:can_place_on":{predicates:[{blocks:["minecraft:dirt","minecraft:stone"]}]}}}}]`,
-    bedrock: { Name: "minecraft:undyed_shulker_box", tag: { Items: [{ CanPlaceOn: dirtAndStone, Count: 1, Damage: 0, Name: "minecraft:stone", Slot: 0 }] } } },
+    bedrock: { Name: "minecraft:undyed_shulker_box", tag: { Items: [{ CanPlaceOn: ["minecraft:dirt", "minecraft:stone"], Count: 1, Damage: 0, Name: "minecraft:stone", Slot: 0 }] } } },
   { name: "enchantments", item: "iron_sword", data: `"minecraft:enchantments":{levels:{"minecraft:sharpness":3}}`, bedrock: { tag: { Damage: 0, ench: [{ id: 9, lvl: 3 }] } } },
   { name: "unbreakable", item: "iron_sword", data: `"minecraft:unbreakable":{}`, bedrock: { tag: { Damage: 0, Unbreakable: 1 } } },
   { name: "book with a click", item: "written_book", data: `"minecraft:written_book_content":{title:{raw:"T"},author:"A",pages:[{raw:'{"text":"go","clickEvent":{"action":"run_command","value":"/say hi"}}'}]}`, bedrock: book("go"), issues: ["book_click"] },
@@ -140,7 +140,8 @@ it.each([
       await set(4, 8, `barrel{${old ? 'Lock:"key"' : 'lock:{items:"minecraft:stick"}'}}`);
       expect(await java.exec(`summon minecraft:item_frame 7 -60 8 {${latest ? "block_pos:[I;7,-60,8]," : ""}Facing:1b}`)).toMatch(/Summoned/);
       await set(8, 8, `jukebox[has_record=true]{RecordItem:${stack("music_disc_cat", key.data)}}`);
-      await set(9, 8, `campfire{Items:[${stack("beef", key.data, 1)}]}`);
+      // 火がついていると、焼けた肉が落ちてなくなる。
+      await set(9, 8, `campfire[lit=false]{Items:[${stack("beef", key.data, 1)}]}`);
       await set(10, 8, `chiseled_bookshelf[slot_1_occupied=true]{Items:[${stack("book", key.data, 1)}]}`);
       await set(5, 8, `decorated_pot{LootTable:"minecraft:chests/simple_dungeon"}`);
     } finally {
