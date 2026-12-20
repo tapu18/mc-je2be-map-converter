@@ -20,7 +20,7 @@ export function holderTarget(holder: string, players = onlinePlayers()): HolderT
   return int32(holder) ? {kind: "fake", name: holder} : {kind: "unavailable"};
 }
 export function onlinePlayers(): Map<string, Player> { return new Map(world.getPlayers().map(player => [player.name, player])); }
-const identityHolder = (entity: Entity) => entity.typeId === "minecraft:player" ? (entity as Player).name : entity.id;
+export const identityHolder = (entity: Entity) => entity.typeId === "minecraft:player" ? (entity as Player).name : entity.id;
 
 export const displaySlots = {sidebar: DisplaySlotId.Sidebar, list: DisplaySlotId.List, below_name: DisplaySlotId.BelowName} as const;
 

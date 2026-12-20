@@ -2,7 +2,7 @@ import {
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, system, world,
   type Entity, type Player, type Vector3,
 } from "@minecraft/server";
-import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, facingRotation, type CommandIR, type ExecutionContext, type TriggerOperation, type Position } from "@je2be/core/host";
+import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, facingRotation, functionCall, type ExecutionContext, type TriggerOperation, type Position } from "@je2be/core/host";
 import { executeChain, loadChains } from "./command-chains.ts";
 import { DETAIL_PROPERTY, type Diagnostics } from "./diagnostics.ts";
 import type { RuntimeSession } from "./host.ts";
@@ -12,12 +12,6 @@ import { BudgetError } from "./tick-budget.ts";
 const positionOf = ({x, y, z}: Vector3): Position => [x, y, z];
 const dimensions = new Set(["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"]);
 const failure = (message: string) => ({status: CustomCommandStatus.Failure, message});
-
-function functionCall(id: string): CommandIR {
-  return {source: `function ${id}`, context: [], command: {name: "function", nodes: [
-    {kind: "argument", name: "name", start: 9, end: 9 + id.length, value: {kind: "resource", id, tag: false}},
-  ]}};
-}
 
 const diagnosticsModes = "je2be:diagnostics_mode";
 const triggerOperations = `${bedrockTriggerCommand}_operation`;
@@ -69,6 +63,11 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
       if (queued) return "status" in queued ? failure("runtime has an unknown native outcome") : failure(queued.error);
       // The head's outcome is unknown here. Do not report success to its comparator (#236).
       return failure(`${id} runs after this tick's command blocks`);
+    }
+    if (!chain && session.state.bedrockFunctions.has(id)) {
+      // A Bedrock implementation may change the world, which a command callback cannot (#1152).
+      const queued = session.queueChain(() => { session.execute(functionCall(id), context); });
+      return failure(queued ? "runtime cannot run the function now" : `${id} runs after this tick's command blocks`);
     }
     const result = chain ? runChain(session, id, chain, context) : session.executeRestricted(functionCall(id), context);
     if ("status" in result) {

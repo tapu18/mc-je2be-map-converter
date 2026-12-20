@@ -1,4 +1,4 @@
-import { countsFilledBlocks, executeCommand, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
+import { countsFilledBlocks, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
@@ -6,6 +6,7 @@ import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
 import { nativeCommand } from "./host-api.ts";
 import { executeNative, scoreBlindTerminal, type NativeCommand, type NativeCommandResolver } from "./native.ts";
+import { runRewrite, type RewriteHost } from "./rewrites.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
 
 // ランタイムのセッション：スコアの同期、制限付き実行、チェーンの待ち行列（#634 で host.ts から分割）。
@@ -101,6 +102,10 @@ function fillCorners(command: NonNullable<CommandIR["command"]>, context: Execut
 /** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`. */
 export interface ExecutionLimits { budget?: ExecutionBudget; timeExpired?: () => boolean }
 
+const known = (result: CommandResult): ExecutionResult => "status" in result ? {success: false, error: "unknown native result"} : result;
+/** Calls from a Bedrock implementation back into converted functions, each of which needs native stack (#1152). */
+const REWRITE_DEPTH = 16;
+
 /** One instance tracks whether a failed projection makes subsequent execution unsafe. */
 export class RuntimeSession {
   readonly state: RuntimeState;
@@ -123,6 +128,9 @@ export class RuntimeSession {
   private online: Set<string> | undefined;
   private chainCommands: ReadonlyMap<string, string> | undefined;
   private pendingNative: { before: Scores; run: () => CommandResult; source: string }[] = [];
+  /** Inside `executeWritable`: what projects the scores changed so far before a native command. */
+  private writing: { flush: () => Projection; beforeNative: Parameters<typeof executeCommand>[4]; timeExpired: (() => boolean) | undefined } | undefined;
+  private rewriteDepth = 0;
   /** Chains moved to the writable phase (#93 decision 2), in launch order. */
   private queuedChains: { run: () => void; order?: ChainOrder }[] = [];
   readonly diagnostics: Diagnostics;
@@ -162,6 +170,30 @@ export class RuntimeSession {
       if (typeof operation !== "function" || name === "runNative" || scoreBlindHost.has(name)) continue;
       host[name] = (...args: unknown[]) => { this.observed = false; return (operation as (...args: unknown[]) => unknown).apply(host, args); };
     }
+    this.rewriteHost = {
+      state,
+      change: edit => {
+        if (!this.consistent) throw Error("inconsistent session");
+        if (!this.writing) this.beginRestricted();
+        return edit();
+      },
+      runCommand: (command, context) => {
+        if (!this.writing) return known(this.executeNativeNow(command, context));
+        if (!this.writing.flush().ok) return {success: false, error: "score projection failed before native command"};
+        return known(this.native(context, {command, completion: "synchronous"}));
+      },
+      runFunction: (id, context) => {
+        if (this.rewriteDepth >= REWRITE_DEPTH) throw Error(`more than ${REWRITE_DEPTH} nested calls between Bedrock implementations and functions`);
+        this.rewriteDepth++;
+        try {
+          if (this.writing) return known(executeCommand(this.state, functionCall(id), undefined, context, this.writing.beforeNative, false, this.writing.timeExpired));
+          const run = this.execute(functionCall(id), context);
+          return run.status === "executed" ? known(run.core) : {success: false, error: `runtime is ${run.status}`};
+        } finally { this.rewriteDepth--; }
+      },
+    };
+    state.host.bedrockFunction = (id, context, args) => this.writing ? runRewrite(this.rewriteHost, id, context, args)
+      : {success: false, error: "unsupported Bedrock implementation in a command callback"};
     if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
       this.unsupportedLines.add(`${origin.function}:${origin.line}`);
       this.diagnostics.report("UNSUPPORTED", origin, source, error);
@@ -354,6 +386,8 @@ export class RuntimeSession {
     if (result.ok && result.value.status === "unknown") this.unknownNative = true;
     return { status: "executed" as const, result };
   }
+  /** The session as Bedrock implementations see it, inside a function call or from an event (#1152). */
+  readonly rewriteHost: RewriteHost;
   /** `chainCommands` delegates command-block terminals synchronously, as in a queued chain. */
   execute(ir: CommandIR, context?: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, limits?: ExecutionLimits) {
     if (!this.consistent) return { status: "inconsistent" as const };
@@ -379,9 +413,15 @@ export class RuntimeSession {
       else this.consistent = false;
       return projection;
     };
-    const core = executeCommand(this.state, ir, limits?.budget, context, request =>
-      request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
-        : {success: false, error: "score projection failed before native command"}, false, this.timeExpired ?? limits?.timeExpired);
+    const outer = this.writing;
+    const writing = this.writing = {
+      flush, timeExpired: this.timeExpired ?? limits?.timeExpired,
+      beforeNative: request => request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
+        : {success: false, error: "score projection failed before native command"},
+    } satisfies NonNullable<RuntimeSession["writing"]>;
+    let core: ReturnType<typeof executeCommand>;
+    try { core = executeCommand(this.state, ir, limits?.budget, context, writing.beforeNative, false, writing.timeExpired); }
+    finally { this.writing = outer; }
     projection = flush();
     if ("status" in core) this.unknownNative = true;
     return { status: "executed" as const, core, projection };

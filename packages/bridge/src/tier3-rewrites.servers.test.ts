@@ -24,20 +24,22 @@ function convertCli(source: string, out: string, bundle?: string) {
   return { out, report: JSON.parse(read(out + ".report.json")) as ConvertReport & { warnings: ReportWarning[] }, markdown: read(out + ".report.md") };
 }
 
-it("adopts a verified function and chain through the CLI and plays them in BDS", async () => {
+it("adopts a verified function, chain and Bedrock implementation through the CLI and plays them in BDS", async () => {
   await setupJavaGrammar(javaGrammarSources().find(source => source.version === "26.3")!);
   const work = mkdtempSync(join(paths.servers, "tier3-rewrites-"));
   const source = join(work, "source");
   const rewrites = join(work, "rewrites");
   const run = (name: string, bundle?: string) => convertCli(source, join(work, name), bundle);
   const originalFunction = "execute store success score fixture_function t run team add tierfn";
-  const pack = { functions: { "demo:main": [originalFunction] } };
+  const originalBedrock = "execute store success score fixture_bedrock t run team add tierbedrock";
+  const pack = { functions: { "demo:main": [originalFunction], "demo:bedrock": [originalBedrock] } };
   const blocks: ScenarioCommandBlock[] = [
     { pos: [2, -57, 2], kind: "impulse", facing: "south", alwaysActive: false, command: "team add tierchain" },
     { pos: [2, -57, 3], kind: "chain", facing: "south", alwaysActive: true, conditional: true, command: "scoreboard players set fixture_chain t 1" },
     { pos: [8, -57, 2], kind: "impulse", facing: "south", alwaysActive: false, command: "function demo:main" },
+    { pos: [12, -57, 2], kind: "impulse", facing: "south", alwaysActive: false, command: "function demo:bedrock" },
   ];
-  const triggers = [2, 8].map(x => `setblock ${x} -57 1 minecraft:redstone_block`);
+  const triggers = [2, 8, 12].map(x => `setblock ${x} -57 1 minecraft:redstone_block`);
   const observe = { scores: ["t"] };
   const replacementFunction = "function demo:helper\n";
   const replacementHelper = "scoreboard players set fixture_function t 1\n";
@@ -49,19 +51,19 @@ it("adopts a verified function and chain through the CLI and plays them in BDS",
       await loadScenarioDatapack(java, pack, []);
       await java.exec("tick freeze");
       await java.exec("scoreboard objectives add t dummy");
-      for (const name of ["fixture_function", "fixture_chain"]) await java.exec(`scoreboard players set ${name} t 0`);
+      for (const name of ["fixture_function", "fixture_chain", "fixture_bedrock"]) await java.exec(`scoreboard players set ${name} t 0`);
       await javaAction(java, { commandBlocks: blocks }, []);
       await java.dump({});
       cpSync(java.worldDirectory, source, { recursive: true });
       for (const command of triggers) await javaAction(java, { run: command }, []);
       await javaTicks(java, 10);
       expected = (await observeJava(java, observe, [])).scores;
-      expect(expected).toEqual({ t: { fixture_chain: 1, fixture_function: 1 } });
-      const rewrittenPack = { functions: { "demo:main": [replacementFunction.trim()], "demo:helper": [replacementHelper.trim()] } };
+      expect(expected).toEqual({ t: { fixture_chain: 1, fixture_function: 1, fixture_bedrock: 1 } });
+      const rewrittenPack = { functions: { "demo:main": [replacementFunction.trim()], "demo:helper": [replacementHelper.trim()], "demo:bedrock": ["scoreboard players set fixture_bedrock t 1"] } };
       await loadScenarioDatapack(java, rewrittenPack, []);
-      for (const x of [2, 8]) await javaAction(java, { run: `setblock ${x} -57 1 minecraft:air` }, []);
+      for (const x of [2, 8, 12]) await javaAction(java, { run: `setblock ${x} -57 1 minecraft:air` }, []);
       await javaTicks(java, 4);
-      for (const name of ["fixture_function", "fixture_chain"]) await java.exec(`scoreboard players set ${name} t 0`);
+      for (const name of ["fixture_function", "fixture_chain", "fixture_bedrock"]) await java.exec(`scoreboard players set ${name} t 0`);
       await java.exec(`data merge block ${blocks[0]!.pos.join(" ")} {Command:${JSON.stringify(replacementChain[0])}}`);
       for (const command of triggers) await javaAction(java, { run: command }, []);
       await javaTicks(java, 10);
@@ -102,6 +104,20 @@ it("adopts a verified function and chain through the CLI and plays them in BDS",
       warnings: refs(w => w.where.startsWith("minecraft:overworld (2, -57, 2)")),
       verification: { ...proof, sha256: jsonHash(["chain", dimension, head, chainOriginal, chainHash]) },
     };
+    const bedrockPath = "data/demo/function/bedrock.mcfunction";
+    const script = `import type { Rewrite } from "silkport";
+export default { functions: { "demo:bedrock"(call) { call.scores.set("fixture_bedrock", "t", 1); } } } satisfies Rewrite;
+`;
+    const replaced = [{ path: `packs/${packName}/${bedrockPath}`, originalSha256: hash(originalBedrock + "\n"), sha256: null }];
+    write(join(rewrites, "bedrock/fixture.ts"), script);
+    const bedrockItem = {
+      id: "bedrock", status: "adopted", differences: ["チーム作成を Script API の実装に置き換えた"],
+      target: { kind: "bedrock", pack: packName, functions: ["demo:bedrock"], script: "bedrock/fixture.ts" }, files: replaced,
+      script: { path: "bedrock/fixture.ts", sha256: hash(script) },
+      warnings: refs(w => w.where.startsWith(`${packName} ${bedrockPath}:`)),
+      verification: { ...proof, java: "reference", sha256: jsonHash(["bedrock", packName, ["demo:bedrock"], replaced.map(f => [f.path, f.originalSha256]), "bedrock/fixture.ts", hash(script)]) },
+    };
+    expect(bedrockItem.warnings.length).toBeGreaterThan(0);
     expect(functionItem.warnings.length).toBeGreaterThan(0);
     expect(chainItem.warnings.length).toBeGreaterThan(0);
     const apply = (entries: unknown[]) => write(join(rewrites, "rewrites.json"), JSON.stringify({ schemaVersion: 1, rewrites: entries }));
@@ -130,15 +146,15 @@ it("adopts a verified function and chain through the CLI and plays them in BDS",
         for (const command of triggers) expect((await bds.exec(command)).ok).toBe(true);
         await waitBedrockTicks(bds, 10);
         const { scores } = await observeBedrock(bds, observe);
-        return { t: { fixture_chain: scores?.t?.fixture_chain, fixture_function: scores?.t?.fixture_function } };
+        return { t: { fixture_chain: scores?.t?.fixture_chain, fixture_function: scores?.t?.fixture_function, fixture_bedrock: scores?.t?.fixture_bedrock } };
       } finally { await bds.stop(); }
     };
     expect(await play(rejected.out)).not.toEqual(expected);
 
     write(join(rewrites, files[1]!.path), replacementHelper);
-    apply([functionItem, chainItem]);
+    apply([functionItem, chainItem, bedrockItem]);
     const accepted = run("accepted", rewrites);
-    expect(accepted.report.rewrites?.map(({ id, status }) => [id, status])).toEqual([["function", "adopted"], ["chain", "adopted"]]);
+    expect(accepted.report.rewrites?.map(({ id, status }) => [id, status])).toEqual([["function", "adopted"], ["chain", "adopted"], ["bedrock", "adopted"]]);
     expect(accepted.report.warnings.filter(w => w.severity === "action")).toEqual([]);
     expect(accepted.markdown).toContain("Tier3 の書き直し");
     expect(accepted.markdown).toContain("tier3-fixture");

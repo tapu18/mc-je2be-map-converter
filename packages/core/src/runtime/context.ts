@@ -159,6 +159,11 @@ export interface ExecutionHost {
    */
   showClickText?(ir: CommandIR, context: ExecutionContext): ExecutionResult;
   runNative?(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, origin?: FunctionLine): CommandResult | undefined;
+  /**
+   * Run the Bedrock implementation of a function (#1152). Without a return value it gives `noResult()`, like a Java
+   * function that ends without `return`.
+   */
+  bedrockFunction?(id: string, context: ExecutionContext, args: NbtCompound | undefined): ExecutionResult;
   /** Report a failure that the command result does not show (a failed `execute store` target). */
   diagnostic?(message: string): void;
   /**

@@ -5,7 +5,7 @@ description: Java 版ワールドを統合版へ変換し、変換レポート�
 
 # 未対応の仕掛けを1件書き直す（Tier3）
 
-変換器が決定的に扱えなかった仕掛けを、意味を保ったまま、変換器が扱える Java のコマンドに書き直す。決めたことの根拠は `docs/design.md` 5.12 にある。
+変換器が決定的に扱えなかった仕掛けを、意味と遊びを保ったまま書き直す。書き直しは Java のコマンドでも、BE 側の実装（Script API と BE のコマンド）でも書ける。決めたことの根拠は `docs/design.md` 5.12 にある。
 
 コマンドは bash で、リポジトリのルートから実行する。シェルの変数と関数（`WORK`・`WORLD`・`JE2BE_*`・`scenario`）が呼び出しごとに消える環境では、毎回定義し直す。1回に扱うのは1件。検証を通らない書き直しは採用しない。「書き直せない」と理由を付けて報告するのも正しい結果である。
 
@@ -15,8 +15,9 @@ description: Java 版ワールドを統合版へ変換し、変換レポート�
 | --- | --- |
 | データパックの関数（Java 26.3 のワールド） | この手順で扱う |
 | コマンドブロックのチェーン | 先頭の次元・座標を指定し、実行順に各ブロックのコマンドを書き直す |
+| BE 側で直接書く実装 | 関数の中身を TypeScript に置き換える。追加した関数、イベント、タイマーも使える |
 | 関数とチェーンにまたがる仕掛け | 複合の項目（`composite`）1件にまとめ、一緒に検証して取り込む |
-| 要対応の独自レシピ・進捗・述語・ルートテーブル | 関数かチェーンで代替し、元の JSON の無効化と一緒に複合の項目にする。無効化だけの項目は作れない |
+| 要対応の独自レシピ・進捗・述語・ルートテーブル | 関数・チェーン・BE 側の実装で代替し、元の JSON の無効化と一緒に複合の項目にする。無効化だけの項目は作れない |
 | 26.3 以外の版のワールド | 検証のシナリオは 26.3 で動く。書き直しと元の関数が、どちらも 26.3 でも同じ文で読めるときだけ扱う |
 | プレイヤーの画面・音・見た目 | 検証で確かめられない。未対応のまま報告する |
 
@@ -39,7 +40,7 @@ description: Java 版ワールドを統合版へ変換し、変換レポート�
 ```sh
 export WORK=<リポジトリの外の空のディレクトリ>
 export WORLD=<Java ワールドのディレクトリ>
-mkdir -p "$WORK/scenarios" "$WORK/rewrites/packs"
+mkdir -p "$WORK/scenarios/bedrock" "$WORK/rewrites/bedrock" "$WORK/rewrites/packs"
 npm install
 npm run setup:servers && npm run setup:mappings && npm run setup:grammars -- 26.3
 npm run build:pack
@@ -122,13 +123,68 @@ cp "$WORK/scenarios/<ID>.json" "$WORK/<ID>.original.json"
 
 ## 6. 書き直す
 
-- Java のコマンドだけで書く。BE のコマンドや Script API のコードは書かない
-- 対応している形は `docs/feature-status.md` と `docs/compatibility/README.md` で確かめる。記憶で決めない
-- 4 で挙げた状態の書き手と読み手を、漏れなく一緒に直す
-- 変更は要る行だけにする。関数の ID と呼び出し方は変えない
+### どちらで書くかを決める
+
+先に、元の仕掛けがプレイヤーに何を見せ、何を進めるかを1〜2文で書く。それを保てる書き方を選ぶ。
+
+| 書き方 | 選ぶとき |
+| --- | --- |
+| Java のコマンド | 変換器が扱える別の書き方で、意味も遊びも変わらない。Java でも照合できる |
+| BE 側の実装（Script API と BE のコマンド） | Java のコマンドでは変換器が扱えない。または、扱える形に収めると動き・見た目・操作が削られる。BE の機能（イベント、フォーム、カスタムコンポーネント）のほうが元の遊びに近い |
+
+- 変換器が扱える形に合わせるために、仕掛けを単純にしない。そうなるなら BE 側で書く
+- 1件の中で両方を使ってよい。条件とスコアは Java のまま残し、未対応の部分だけを BE 側の関数にすることが多い
+- どちらでも、4 で挙げた状態の書き手と読み手を漏れなく一緒に直す。変更は要る箇所だけにし、関数の ID と呼び出し方は変えない
 - 新しいスコア・タグ・storage・関数には、パック内で使われていない名前を付ける
+- `.mcworld` と生成パックは、BE 側で直すときも編集しない
+
+### Java のコマンドで書く
+
+対応している形は `docs/feature-status.md` と `docs/compatibility/README.md` で確かめる。記憶で決めない。
 
 シナリオの対象関数は `datapack.functions`、対象チェーンは `actions[].commandBlocks` の `command` を書き直した本文に替える。ブロックの配置・数・種類・向き・条件付き・常時実行と、`setup`・`play`・`observe`・`requiredObservations` を維持する。`knownDiffs` で差分を通さない。
+
+### BE 側の実装で書く
+
+`$WORK/scenarios/bedrock/<名前>.ts` に書く。例は `scenarios/tier3/bedrock-rewrite.ts`、使えるものの一覧は `packages/runtime-host/src/rewrite-api.ts`。
+
+```ts
+import type { Rewrite } from "silkport";
+
+export default {
+  functions: {
+    // 元の関数の代わりに呼ばれる。call は実行者・位置・向き・次元・マクロの引数を持つ
+    "t3:join"(call) {
+      const stands = call.dimension.getEntities({ type: "minecraft:armor_stand", tags: ["p1"] });
+      call.scores.set("#red", "t", stands.length);
+      call.runCommand("playsound random.orb @a");
+      return stands.length; // Java の return の値。返さなければ結果なし
+    },
+  },
+} satisfies Rewrite;
+```
+
+- Script API の仕様は `node_modules/@minecraft/server/index.d.ts`（固定した安定版）で確かめる。記憶で書かない。import できるのは `@minecraft/server`・`@minecraft/server-ui` と、型だけの `silkport`
+- スコアと storage は `call.scores`・`call.storage` で読み書きする。`world.scoreboard` や `scoreboard` コマンドで変えた値は、後ろの処理から見えないことがある
+- 関数は同期で終える。時間のかかる処理やイベントの購読は `start(runtime)` に置き、`runtime` を使って読み書きする。`world.beforeEvents` の中ではワールドを変えられない
+- Java のまま残した関数は `call.runFunction("t3:count")` で呼べる
+- イベントやタイマーで動かすときは、元の tick の前後関係が崩れないかを確かめる。稼働中の tick のずれは、関係する処理を丸ごと後ろにずらす場合だけ許される
+- チェーンは、コマンドを `function <追加した関数>` に替えて実装を呼ぶ。データパックのないワールドでも使える。実装を呼ぶチェーンは丸ごとその tick のコマンドブロックの後に動く
+
+シナリオは**元の仕掛けのまま残し**、次の項目を足す。Java は元のまま動き、BE だけが差し替わる。
+
+```json
+"bedrockRewrite": {
+  "script": "bedrock/join.ts",
+  "functions": ["t3:join"],
+  "javaFunctions": { "t3:count": ["一緒に直す関数の Java の行"] },
+  "commands": [{ "pos": [6, -58, 2], "command": "一緒に直すコマンドブロックの本文" }]
+}
+```
+
+`javaFunctions` と `commands` は要るときだけ書く。書き直しを Java で確かめられない分、仕掛けが働かない側の分岐（条件を満たさない、対象がいない）も `play` と `observe` に入れる。
+
+### レシピなどの定義の代替
 
 レシピの代替では、クラフトの操作そのものは BE と共通の `play` に書けない。同じ材料から同じ進行（スコア・アイテムの読み取り側の結果）に至るかを観測にし、操作の違いは `differences` に書く。材料が足りないときに進まないことも確かめる。結果を照合できない代替は採用しない。
 
@@ -138,13 +194,15 @@ cp "$WORK/scenarios/<ID>.json" "$WORK/<ID>.original.json"
 for i in 1 2 3; do scenario || break; done   # 途中で止まれば不合格
 ```
 
-`java matches`（書き直しが Java でも元と同じ結果になる）と `bedrock matches`（変換後に BE でも同じ結果になる）が、3回とも通れば合格とする。シナリオが飛ばされて通った場合は合格にしない。
+`java matches`（Java のコマンドで書いた場合は、書き直しが Java でも元と同じ結果になる。BE 側の実装では、元の仕掛けの記録が変わっていないことの確認）と `bedrock matches`（変換後に BE でも同じ結果になる）が、3回とも通れば合格とする。シナリオが飛ばされて通った場合は合格にしない。
 
-通らなければ差分から原因を調べ、6 に戻る。3通り試しても通らなければ 9 の「書き直せなかったとき」に進む。シナリオの観測を減らして通すことはしない。
+通らなければ差分から原因を調べ、6 に戻る。3通り試しても通らなければ（Java のコマンドだけで試していたなら、BE 側の実装も試してから）9 の「書き直せなかったとき」に進む。シナリオの観測を減らして通すことはしない。
 
 ## 8. 取り込む
 
 関数を `$WORK/rewrites/packs/<パック名>/data/<名前空間>/function/<パス>.mcfunction` に置く。シナリオと同じ本文にし、変えていない行とコメントは元のまま残す。パック名はワールドの `datapacks/` にある名前を使う（ZIP なら `.zip` まで）。旧版では元のパックと同じ `functions/` を使う。
+
+BE 側の実装は `$WORK/scenarios/bedrock/<名前>.ts` を `$WORK/rewrites/bedrock/` に写す。対象は `{ "kind": "bedrock", "pack": …, "functions": […], "script": "bedrock/<名前>.ts" }` とし、置き換えた関数は `files` に元の SHA-256 と `"sha256": null` を書く。`verification.java` は、BE 側の実装を含む項目では `"reference"`、Java のコマンドだけなら `"passed"`。
 
 `$WORK/rewrites/rewrites.json` に対象・元の警告・書き直し・検証記録を記入する。項目とハッシュの配列形式は [設計 5.12](../../../docs/design.md#512-tier3-の書き直し) を参照する。関数のハッシュは `sha256sum` を使う。チェーンの元の構成とコマンドは `node packages/converter/src/cli.ts extract "$WORLD" --no-entities` の `chains` から取り出す。配列の SHA-256 は `createHash("sha256").update(JSON.stringify(配列)).digest("hex")` で計算する。検証に使った版は `git rev-parse HEAD` で取得する。
 
@@ -163,10 +221,10 @@ jq -r '.warnings[] | select(.severity == "action") | [.code, .where] | @tsv' "$W
 利用者には次を伝える。
 
 - 出力（`after.mcworld`）とレポートの場所
-- どの仕掛けを、どう直したか。Java と違う点（`differences`）
+- どの仕掛けを、Java のコマンドと BE 側の実装のどちらで、どう直したか。Java と違う点（`differences`）
 - 確かめた範囲。BDS でシナリオに書いた操作と観測だけで、実クライアントでは確かめていない
 - 残っている要対応の件数
 
 JSON と Markdown のレポートに採否・理由・Java との差・検証記録が出る。再変換に使う `rewrites/` を出力と一緒に残す。
 
-**書き直せなかったとき**：`status` を `unsupported`、`files` を空にし、試した案と通らなかった差分を `reason` に書く。手順8の変換を実行し、未対応の理由を結果のレポートに残す。変換器に足りない機能が原因なら、その機能の名前を伝える。作品の本文は Issue に書かない。
+**書き直せなかったとき**：`status` を `unsupported`、`files` を空にし、試した案と通らなかった差分を `reason` に書く。手順8の変換を実行し、未対応の理由を結果のレポートに残す。Java のコマンドで書けなかっただけで打ち切らず、BE 側の実装も試してから未対応とする。変換器に足りない機能が原因なら、その機能の名前を伝える。作品の本文は Issue に書かない。
