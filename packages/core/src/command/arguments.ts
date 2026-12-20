@@ -59,6 +59,9 @@ export interface ItemComponent {
   bedrockBlocks?: string[];
 }
 
+/** Bedrock block IDs by Java block ID. */
+export type ItemBlocks = Readonly<Record<string, string[]>>;
+
 export interface ItemPredicateTest {
   key: string;
   negated: boolean;
@@ -86,7 +89,8 @@ export type ArgumentValue =
   | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag; sign?: SignPlacement; container?: ContainerState; bedrockPredicate?: BedrockBlockState }
   | { kind: "item"; id: string; tag: boolean; components: ItemComponent[]; legacyTag?: NbtCompound }
   | { kind: "itemPredicate"; id: string; tag: boolean; alternatives: ItemPredicateTest[][]; legacyTag?: NbtCompound }
-  | { kind: "nbt"; value: NbtTag }
+  /** `bedrockBlocks` is set by conversion only: the blocks that `can_break` and `can_place_on` in a block's items name (#1059). */
+  | { kind: "nbt"; value: NbtTag; bedrockBlocks?: ItemBlocks }
   | { kind: "nbtPath"; path: NbtPathNode[] }
   | { kind: "text"; format: TextFormat; value: NbtTag; clicks?: import("../features/text/click.ts").ClickText;
       /** How Java shows values without `interpret`: compact SNBT before 26.1. Absent for the colored text since then (#840). */

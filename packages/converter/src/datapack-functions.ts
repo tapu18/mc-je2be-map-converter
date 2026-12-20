@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, compileMacroTemplate, customDimensions, functionHostProfile, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, compileMacroTemplate, customDimensions, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type CommandIR,
 } from "@je2be/core";
 import type { NativeLine, PackReader } from "./datapack-collection.ts";
@@ -148,7 +148,7 @@ function prepareLine({ rewrite, nativeContext, collection: { diagnostics } }: Pa
     prepareItemBlocks(ir, rewrite.mappings);
   }
   if (placement && "placement" in placement) for (const error of placement.warnings) {
-    diagnostics.push({...site, reason: placement.kind === "sign" ? "sign text approximated" : "container NBT approximated", error});
+    diagnostics.push({...site, reason: placement.kind === "sign" ? "sign text approximated" : isItemLoss(error) ? approximationReason("item", error) : "container NBT approximated", error});
   }
   return placement;
 }
@@ -174,7 +174,7 @@ function collectTerminal({ rewrite, grammar, nativeContext, collection: { diagno
   const { command } = terminal;
   const loot = lootCommandTable(terminal);
   if (loot !== undefined) lootSites.push({...site, id: loot, ...(command?.name === "data" && {block: true})});
-  for (const error of itemCommandWarnings(terminal)) diagnostics.push({...site, reason: approximationReason("item", error), error});
+  for (const error of [...itemCommandWarnings(terminal), ...blockItemWarnings(terminal)]) diagnostics.push({...site, reason: approximationReason("item", error), error});
   if (["scoreboard", "summon", "gamerule", "bossbar"].includes(command?.name ?? "")) {
     const warnings = runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir: terminal}).warnings);
     for (const error of warnings) diagnostics.push({...site, reason: approximationReason(command?.name, error), error});
