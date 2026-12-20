@@ -31,7 +31,7 @@ const conditionLoss: Record<Condition, string[]> = {
 };
 const player = "player and entity conditions only as far as predicates support them";
 const item = "item fields other than items, count, exact custom_data, custom_model_data, static custom_name, plain item_name and enchantment_glint_override, partial custom_data, damage.damage and the presence of custom_model_data; item tags";
-const itemData = "custom item data only on unstackable items the runtime created; item commands deliver stackable items without custom_model_data, item_name and enchantment_glint_override and fail for custom_data (#966)";
+const itemData = "custom item data only on items the runtime created";
 const triggerLoss: Record<Trigger, string[]> = {
   impossible: [],
   tick: [player],
@@ -138,13 +138,13 @@ const entryLoss: Record<LootEntryName, string[]> = {
 const functionLoss: Record<LootFunctionName, string[]> = {
   set_count: ["number providers other than constant, uniform and binomial"],
   set_components: [itemValues, "removing components the item has by default"],
-  set_custom_data: ["stackable items cannot hold custom data yet and fail the command (#980)"],
+  set_custom_data: [],
   set_name: [itemValues], set_lore: [itemValues],
   set_nbt: [itemValues, "unmapped vanilla keys are left out with a warning"],
   set_written_book_pages: [itemValues, "long pages may be split to fit Bedrock"],
   set_enchantments: ["Java enchantments outside Bedrock's item, level and combination limits are approximated with a warning"],
   set_damage: ["only constant and uniform providers; uses Bedrock maximum durability"],
-  set_custom_model_data: ["comparison data on nonstackable items; resource-pack appearance is not transferred"],
+  set_custom_model_data: ["comparison data only; resource-pack appearance is not transferred"],
   apply_bonus: [], explosion_decay: [], enchanted_count_increase: [],
 };
 const lootSource = "only the loot source of /loot; blocks, mobs, fishing and chests keep Bedrock's own tables";

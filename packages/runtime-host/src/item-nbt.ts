@@ -1,15 +1,26 @@
-import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
+import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
 import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { joinLore, splitLore } from "./lore-data.ts";
 
 const custom = "je2be:item_components";
+/** Java components that Bedrock has no place for: in a dynamic property, or in the lore of a stackable item (#981). */
 export function storedItemComponents(stack: ItemStack): NbtCompound {
+  if (stack.isStackable) return splitLore(stack.getRawLore()).components;
   const stored = stack.getDynamicProperty(custom);
   return typeof stored === "string" ? deserializeStorage(stored) : nbt.compound({});
 }
 
 export function storeItemComponents(stack: ItemStack, components: NbtCompound): void {
-  if (stack.isStackable) return unsupported("Bedrock cannot store custom item data on stackable items");
-  stack.setDynamicProperty(custom, components.value.size ? serializeStorage(components) : undefined);
+  if (stack.isStackable) stack.setLore(joinLore(itemLore(stack), components));
+  else stack.setDynamicProperty(custom, components.value.size ? serializeStorage(components) : undefined);
+}
+
+/** The lore without the stored components. `getLore` would show them. */
+export const itemLore = (stack: ItemStack): (RawMessage | string)[] => splitLore(stack.getRawLore()).lines;
+
+/** Replaces the lore and keeps the stored components. */
+export function setItemLore(stack: ItemStack, lines: (RawMessage | string)[]): void {
+  stack.setLore(stack.isStackable ? joinLore(lines, storedItemComponents(stack)) : lines);
 }
 
 const damageKey = "minecraft:damage", glintKey = "minecraft:enchantment_glint_override";
@@ -180,7 +191,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
       const durability = stack.getComponent("minecraft:durability");
       if (durability) durability.damage = 0;
     }
-    if (retained.value.size || typeof stack.getDynamicProperty(custom) === "string") storeItemComponents(stack, retained);
+    if (retained.value.size || storedItemComponents(stack).value.size) storeItemComponents(stack, retained);
     return stack;
   }
 

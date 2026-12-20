@@ -7,7 +7,7 @@ import type { Scenario } from "./types.ts";
 
 const name = '{"text":"Diary(0/9)","italic":false,"color":"white"}';
 const named = (text: string) => `{display:{Name:'${text}'}}`;
-/** Each stack as Java 1.20.4 writes it and as the Bedrock runtime holds it. Stackable items cannot hold custom data there (#966). */
+/** Each stack as Java 1.20.4 writes it and as the Bedrock runtime holds it. */
 export const legacyStacks = {
   sword: {java: '{id:"minecraft:diamond_sword",Count:1b,tag:{boss:1b,z:2}}', id: "minecraft:diamond_sword", components: '{"minecraft:custom_data":{boss:1b,z:2}}'},
   rod: {java: '{id:"minecraft:carrot_on_a_stick",Count:1b,tag:{CustomModelData:101,k:1b}}', id: "minecraft:carrot_on_a_stick", components: '{"minecraft:custom_model_data":{floats:[101f]},"minecraft:custom_data":{k:1b}}'},

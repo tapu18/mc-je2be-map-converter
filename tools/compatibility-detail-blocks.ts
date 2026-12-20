@@ -209,12 +209,12 @@ function initialTable(): string {
 const componentValues = ["{}", "1", "1b", '"a"', "[]", '["a"]', '{levels:{"minecraft:sharpness":1}}', '{"minecraft:sharpness":1}', '{title:"a",author:"b",pages:["c"]}', '{blocks:"stone"}'];
 /** The limits of supported components. A newly supported component must be described here. */
 const blockListNote = "ブロック ID の列挙だけ。タグ・状態・NBT の条件とマクロ行では失敗する。BE で同じ ID になるブロック（色違いのベッドなど）は区別しない";
-const comparedNote = "条件で比べる値は、積み重ならないアイテムにだけ残る。条件は有無と完全一致（`=`）だけ";
+const comparedNote = "条件で比べる値は残る。条件は有無と完全一致（`=`）だけ";
 const lookNote = "アイテムは渡すが、この見た目は再現しない（警告は注意）", effectNote = "アイテムは渡すが、この働きは再現しない（警告は要対応）";
 const componentNotes: Record<string, string> = {
   "minecraft:custom_name": "書式つきの固定の文字だけ。255 バイトで切る。16 進の色は 16 色のうち近い色にし、取り消し線・下線は落とす（警告あり）",
   "minecraft:lore": "固定の文字だけ。書式は `custom_name` と同じ。20 行・1 行 50 文字を超えると、BE での表示は未確認（警告あり）",
-  "minecraft:item_name": "`custom_name` がなければ BE の名前として付ける。容器・エンティティの NBT 読み出し、`nbt=`、進捗の条件に使う値は積み重ならないアイテムにだけ残る（警告あり）",
+  "minecraft:item_name": "`custom_name` がなければ BE の名前として付ける。容器・エンティティの NBT 読み出し、`nbt=`、進捗の条件に使う値も残る",
   "minecraft:damage": "BE の耐久値に収まる値だけ。それ以外は実行時に失敗する", "minecraft:unbreakable": "耐久値のないアイテムでは何もしない",
   "minecraft:can_break": blockListNote, "minecraft:can_place_on": blockListNote,
   "minecraft:custom_model_data": `見た目は変わらない。${comparedNote}`, "minecraft:enchantment_glint_override": `光沢は変わらない。${comparedNote}`,
@@ -223,7 +223,7 @@ const componentNotes: Record<string, string> = {
   "minecraft:attribute_modifiers": effectNote, "minecraft:consumable": effectNote, "minecraft:food": effectNote, "minecraft:max_damage": effectNote,
   "minecraft:max_stack_size": effectNote, "minecraft:use_cooldown": effectNote,
   "minecraft:enchantments": "BE で付かない種類・組み合わせは省き、上限を超えるレベルは下げる（警告あり）",
-  "minecraft:stored_enchantments": "エンチャント済みの本だけ。BE の組み合わせとレベルの制限は enchantments と同じ", "minecraft:custom_data": "型を保つ。積み重なるアイテムには保存できず、実行時に失敗する",
+  "minecraft:stored_enchantments": "エンチャント済みの本だけ。BE の組み合わせとレベルの制限は enchantments と同じ", "minecraft:custom_data": "型を保つ。積み重なるアイテムでは説明の見えない部分に入れ、説明がなければ1行増える（[方式](../runtime-architecture.md#積み重なるアイテムの独自データ981)）",
   "minecraft:written_book_content": "署名済みの本の初版だけ。256 バイトを超えるページは分割し、全体で 50 ページまで。題は 16 バイトまで。ページのクリック操作は落とす（警告あり）",
   "minecraft:count": "個数の完全一致と範囲（`count~{min:1}`）",
 };

@@ -4,7 +4,7 @@ import {
   type ContainerPlacement, type ExecutionHost, type ExecutionResult, type NbtCompound, type NbtTag, type Position, type TextFormat,
 } from "@je2be/core/host";
 import { buildStack } from "./item-command.ts";
-import { stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
+import { itemLore, setItemLore, stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
 import { containerLock, isComparableLock, setContainerLock } from "./container-locks.ts";
 import { bedrockDimension } from "./native.ts";
 import { editLoadBlock, loadBlockRoot, loadBlockType } from "./load-blocks.ts";
@@ -107,11 +107,22 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     let stack: ItemStack;
     const previous = before && child(before, "components");
     if (!origin || beforeId !== javaId || previous && !components) {
-      stack = buildStack(spec(written), bedrockId);
+      const kept = nbt.compound({}), fresh = nbt.compound({});
+      const held = origin && beforeId !== javaId ? storedItemComponents(origin).value : undefined;
+      for (const [name, value] of written.value) {
+        const known = held?.get(name);
+        (known && equalNbt(known, value) ? kept : fresh).value.set(name, value);
+      }
+      stack = buildStack(spec(fresh), bedrockId);
       // Java keeps the components when only the ID changes; the projection does not list names and lore.
       if (origin && beforeId !== javaId) {
         if (stack.nameTag === undefined && origin.nameTag !== undefined) stack.nameTag = origin.nameTag;
-        if (!stack.getLore().length) stack.setLore(origin.getLore());
+        if (!itemLore(stack).length) setItemLore(stack, itemLore(origin));
+      }
+      if (kept.value.size) {
+        const stored = storedItemComponents(stack);
+        for (const [name, value] of kept.value) stored.value.set(name, value);
+        storeItemComponents(stack, stored);
       }
     } else {
       stack = origin.clone();

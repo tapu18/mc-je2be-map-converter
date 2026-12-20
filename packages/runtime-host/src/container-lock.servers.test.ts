@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, paths, rewriteResources } from "@je2be/bridge";
-import { convertWorld, collectWarnings } from "@je2be/converter";
+import { convertWorld, collectWarnings, fixedJavaVersion, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { loadScenarioDatapack, startScenarioJava } from "../../bridge/src/scenario/datapack.ts";
 
 // #1031: saved locks and locks changed by functions decide which held item opens a converted container. Java's side of the
@@ -24,6 +24,8 @@ const datapack = {functions: {
 }};
 
 it("opens locked containers of a converted world only with the key", async () => {
+  // Without it the converter leaves out the functions. Which other tests run before this one differs in CI.
+  await setupJavaGrammar(javaGrammarSources().find(source => source.version === fixedJavaVersion)!);
   const work = mkdtempSync(join(tmpdir(), "je2be-container-lock-"));
   try {
     const server = await startScenarioJava(datapack);
