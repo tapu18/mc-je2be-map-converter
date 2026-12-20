@@ -5,7 +5,7 @@ import type { EquippedItem, EquipmentSlotName } from "./item-predicate.ts";
 import type { AdvancementState } from "../features/advancement/state.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
-import type { ArgumentValue, Coordinate, TextFormat, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
+import type { ArgumentValue, Coordinate, ItemBlocks, TextFormat, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
 import type { BedrockBlockState } from "../mappings/mappings.ts";
@@ -138,9 +138,9 @@ export interface ExecutionHost {
   readBlockNbt?(dimension: string, position: Position): NbtCompound | undefined;
   /**
    * Let `edit` change the NBT of a container, then write the changed slots. A failed edit or an item the host cannot
-   * represent leaves the container as it was.
+   * represent leaves the container as it was. `blocks` are those that `can_break` and `can_place_on` of written items name.
    */
-  editBlockNbt?(dimension: string, position: Position, edit: (root: NbtCompound) => ExecutionResult, textFormat: TextFormat): ExecutionResult;
+  editBlockNbt?(dimension: string, position: Position, edit: (root: NbtCompound) => ExecutionResult, textFormat: TextFormat, blocks?: ItemBlocks): ExecutionResult;
   placeContainer?(dimension: string, position: Position, container: ContainerPlacement, textFormat: TextFormat): ExecutionResult;
   /** Bind the block entity before running the command that supplies the value. */
   blockNbtStore?(dimension: string, position: Position, path: readonly NbtPathNode[]):

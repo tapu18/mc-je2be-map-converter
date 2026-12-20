@@ -539,6 +539,24 @@ it("warns at macro lines that fail for every value of their holes, and not at th
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports what items written to containers lose like give (#1059)", () => {
+  const item = (components: string) => `{Slot:0b,id:"minecraft:iron_sword",components:{${components}}}`;
+  const looks = item('"minecraft:custom_data":{key:1b},"minecraft:enchantment_glint_override":1b,"minecraft:unbreakable":{}');
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": [
+    `data modify block 0 0 0 Items set value [${looks}]`,
+    `data modify block 0 0 0 Items set value [${item('"minecraft:food":{nutrition:1,saturation:1f}')}]`,
+    `$data modify block $(x) 0 0 Items set value [${looks}]`,
+    `data modify block 0 0 0 Items set value [${item('"minecraft:entity_data":{id:"pig"}')}]`,
+  ].join("\n")}]]);
+  try {
+    const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [{javaId: "minecraft:iron_sword", bedrockId: "minecraft:iron_sword"}]});
+    const {report} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(report.diagnostics.map(({path, reason}) => [Number(path.split(":").at(-1)), classifyReason("datapack", reason)?.code]).sort()).toEqual([
+      [1, "DP_ITEM_APPEARANCE"], [2, "DP_ITEM_EFFECT"], [3, "DP_ITEM_APPEARANCE"], [4, "DP_BLOCK_NBT"],
+    ]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("bundles functions with unsupported macro lines and keeps their diagnostics (#1027, #1057)", () => {
   const supported = '$clear @s book[custom_data~{id:"$(id)"}]';
   const unsupported = '$clear @s $(item)[custom_data~{id:"$(id)"}]';

@@ -20,7 +20,6 @@ const lootSlots = new Map<number, string>([...Array.from({length: 54}, (_, index
 /** Bedrock blocks whose Java block entity can hold a `LootTable`. */
 const lootContainer = /^minecraft:(?:chest|trapped_chest|barrel|hopper|dispenser|dropper|crafter|(?:[a-z]+_)*shulker_box|(?:[a-z]+_)*copper_chest)$/;
 const customData = "minecraft:custom_data";
-const customModelData = "minecraft:custom_model_data";
 const count = "minecraft:count";
 const air = "minecraft:air";
 
@@ -106,11 +105,10 @@ export function buildStack(spec: StackSpec, mapped: (id: string) => string, base
   }
   if (spec.canBreak) stack.setCanDestroy(spec.canBreak);
   if (spec.canPlaceOn) stack.setCanPlaceOn(spec.canPlaceOn);
-  if (spec.customData || spec.customModelData || spec.compared) {
+  if (spec.customData || spec.compared) {
     const stored = storedItemComponents(stack);
     for (const [name, value] of spec.compared?.value ?? []) stored.value.set(name, value);
     if (spec.customData) stored.value.set(customData, spec.customData);
-    if (spec.customModelData) stored.value.set(customModelData, spec.customModelData);
     storeItemComponents(stack, stored);
   }
   return stack;

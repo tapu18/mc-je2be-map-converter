@@ -3,8 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  blockItemValueRejection, CommandParser, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, lootCommandRejection, lootCommandTable, MappingLookup, nbt,
-  normalizeCommandIR, prepareBlockPlacement, RuntimeState, runtimeLineRejection, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, CommandParser, compileMacroTemplate, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, lootCommandRejection, lootCommandTable, macroLineWarnings, MappingLookup, nbt,
+  normalizeCommandIR, prepareBlockPlacement, prepareItemBlocks, RuntimeState, runtimeLineRejection, toCommandIR,
   type CommandTreeNode, type ExecutionHost, type RewriteContext,
 } from "@je2be/core";
 import { paths } from "./paths.ts";
@@ -52,6 +52,33 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
       expect(rejection(line), line).toBeUndefined();
       expect(itemCommandWarnings(ir), line).toEqual([]);
     }
+  });
+
+  it("writes items whose look or use differs and reports it like give (#1059)", () => {
+    const warnings = (line: string) => {
+      const ir = parse(line);
+      prepareItemBlocks(ir, mappings);
+      expect(rejection(line), line).toBeUndefined();
+      return blockItemWarnings(ir);
+    };
+    const glint = "アイテムの見た目: minecraft:enchantment_glint_override の見た目は変わらず、条件で比べる値だけ残る";
+    const item = '{Slot:0b,id:"minecraft:iron_sword",components:{"minecraft:enchantment_glint_override":1b,"minecraft:food":{nutrition:1,saturation:1f},"minecraft:can_break":{blocks:"stone"}}}';
+    for (const line of [`data merge block 0 0 0 {Items:[${item},${item}]}`, `data modify block 0 0 0 Items append value ${item}`, `data modify block 0 0 0 Items set value [${item}]`]) {
+      expect(warnings(line), line).toEqual([glint, "アイテムの効果: minecraft:food は BE で再現しない"]);
+    }
+    expect(warnings('data modify block 0 0 0 Items[0].components."minecraft:enchantment_glint_override" set value 1b')).toEqual([glint]);
+    expect(warnings('data modify block 0 0 0 Items[0].components."minecraft:can_break" set value {blocks:"stone"}')).toEqual([]);
+    expect(warnings('data modify block 0 0 0 Items[0].components."minecraft:enchantments" set value {"minecraft:sharpness":1}')).toEqual([]);
+    expect(rejection('data merge block 0 0 0 {Items:[{id:"stone",components:{entity_data:{id:"pig"}}}]}')).toContain("minecraft:entity_data");
+
+    const prepared = parse(`data modify block 0 0 0 Items append value ${item}`);
+    prepareItemBlocks(prepared, mappings);
+    expect(prepared.command!.nodes.at(-1)!.value).toMatchObject({bedrockBlocks: {"minecraft:stone": ["minecraft:stone"]}});
+    const placed = parse(`setblock 0 0 0 chest{Items:[${item}]}`);
+    expect(prepareBlockPlacement(placed, ctx)).toMatchObject({placement: {bedrockBlocks: {"minecraft:stone": ["minecraft:stone"]}}, warnings: [glint, expect.stringContaining("minecraft:food")]});
+    const macro = compileMacroTemplate(parser, '$data modify block $(x) 0 0 Items append value {Slot:0b,id:"minecraft:iron_sword",components:{"minecraft:enchantment_glint_override":1b}}', "26.3");
+    if (!macro.ok) throw Error(macro.reason);
+    expect(macroLineWarnings(macro.ir)).toEqual([glint]);
   });
 
   it("reads the item_name projected by a container and matches it in a path filter", () => {
