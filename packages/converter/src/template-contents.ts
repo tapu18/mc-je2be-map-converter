@@ -50,7 +50,7 @@ export class TemplateContentReader {
   constructor(mappings: MappingLookup, items: readonly ItemMapping[], dataVersion: number | undefined) {
     this.mappings = mappings;
     this.json = textFormatFor(dataVersion) === "json";
-    this.entities = entityCollector(dataVersion, items, true);
+    this.entities = entityCollector(dataVersion, items, mappings, true);
   }
 
   private report(kind: ContentIssue["kind"], reason: string, entity?: true): void {

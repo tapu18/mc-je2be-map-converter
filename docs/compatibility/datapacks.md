@@ -94,7 +94,7 @@ Java のワールドに保存された LOAD ストラクチャーブロックは
 
 - 報酬のうち経験値・レシピ・ルートテーブルは移らない。画面の通知と進捗の一覧も出ない。
 - 受け付けない条件を持つ基準は自動で達成しない（警告 `DP_ADVANCEMENT_TRIGGER`）。同じ進捗のほかの基準は動く。
-- アイテムの条件は、ランタイムがデータを保存できたアイテムだけが満たす。変換前から置かれていたアイテムの独自データは移らない（警告 `DP_ADVANCEMENT_ITEM_COMPONENTS`）。
+- アイテムの条件は、ランタイムがデータを保存できたアイテムだけが満たす。変換前から容器・書見台・額縁に入っていたアイテムのデータは移る（警告 `DP_ADVANCEMENT_ITEM_COMPONENTS`。移せなかったものは `ITEM_CUSTOM_DATA_LOST`）。
 - 撃破の手柄が続く時間は 100 tick とみなす。Java の境は 95〜105 tick の間としか確かめていない（推定）。
 - 根拠：[自動達成](../findings/04-Script-API/413-advancement-evaluation.md)、[消費](../findings/04-Script-API/666-consume-item.md)、[撃破・被弾とアイテムの条件](../findings/04-Script-API/667-combat-triggers-and-item-components.md)、[トーテム・耐久・ブロック使用](../findings/04-Script-API/897-totem-durability-and-block-use.md)
 

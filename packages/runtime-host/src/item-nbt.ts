@@ -1,18 +1,16 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
-import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
-import { joinLore, splitLore } from "./lore-data.ts";
+import { itemComponentsProperty, joinLore, splitLore, legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
 
-const custom = "je2be:item_components";
 /** Java components that Bedrock has no place for: in a dynamic property, or in the lore of a stackable item (#981). */
 export function storedItemComponents(stack: ItemStack): NbtCompound {
   if (stack.isStackable) return splitLore(stack.getRawLore()).components;
-  const stored = stack.getDynamicProperty(custom);
+  const stored = stack.getDynamicProperty(itemComponentsProperty);
   return typeof stored === "string" ? deserializeStorage(stored) : nbt.compound({});
 }
 
 export function storeItemComponents(stack: ItemStack, components: NbtCompound): void {
   if (stack.isStackable) stack.setLore(joinLore(itemLore(stack), components));
-  else stack.setDynamicProperty(custom, components.value.size ? serializeStorage(components) : undefined);
+  else stack.setDynamicProperty(itemComponentsProperty, components.value.size ? serializeStorage(components) : undefined);
 }
 
 /** The lore without the stored components. `getLore` would show them. */

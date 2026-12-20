@@ -1,0 +1,30 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#cleared": 5,
+        "#chain_none": 1,
+        "#items": 3,
+        "#chain_items": 1,
+        "#inventory_wrong": 0,
+        "#selected": 1,
+        "#merged": 5,
+        "#exact": 3,
+        "#model": 2,
+        "#data": 1,
+        "#sword": 1,
+        "#damage": 4,
+        "#left": 4,
+        "#chain_data": 1,
+        "#type": 0,
+        "#chain_used": 1,
+        "#data_wrong": 0,
+        "#inventory": 1,
+        "#value": 10,
+        "#name": 1,
+        "#pick": 1
+      }
+    }
+  }
+}

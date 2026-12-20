@@ -2,6 +2,7 @@
 import { existsSync, globSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { deflateSync, gunzipSync, inflateSync } from "node:zlib";
+import { stripEmptyingPredicates } from "./item-restore.ts";
 import {
   blockEntities,
   child,
@@ -389,7 +390,7 @@ function filterChunkEntities(root: NbtTag | undefined, dimension: string): boole
   const kept = entities.value.filter(entity => entity.type === "compound").filter(entity => chunkerHangingEntity(entity, dimension));
   let changed = kept.length !== entities.value.length;
   // collectPlacedEntities は乗客を委譲せず、個別にスキップとして報告する。
-  for (const entity of kept) changed = entity.value.delete("Passengers") || changed;
+  for (const entity of kept) changed = [entity.value.delete("Passengers"), stripEmptyingPredicates(entity)].includes(true) || changed;
   if (changed) root.value.set("Entities", { ...entities, value: kept });
   return changed;
 }

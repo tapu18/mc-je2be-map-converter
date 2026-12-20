@@ -30,7 +30,7 @@ import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
 import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import type { Tier3Result } from "./tier3-rewrites.ts";
-import type { PlacedItemReport } from "./placed-items.ts";
+import { restorePlacedItems, type PlacedItemReport, type PlacedItemRestore } from "./placed-items.ts";
 import { restorePotLootTables, type SavedBlockIssue, type SavedBlocks } from "./saved-blocks.ts";
 import { TemplateStructures, type GeneratedStructureIssue } from "./template-structures.ts";
 
@@ -247,6 +247,12 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   return warnings;
 }
 
+/** The UUID of the init pack's script module, under which Bedrock saves the dynamic properties of items. */
+function initScriptModule(worldDir: string): string {
+  const manifest = JSON.parse(readFileSync(join(worldDir, "behavior_packs", "je2be_init", "manifest.json"), "utf8")) as { modules: { type: string; uuid: string }[] };
+  return manifest.modules.find(({ type }) => type === "script")!.uuid;
+}
+
 /** 出力ワールドのコマンド設定と保存済みの初期設定を反映する。 */
 export function configureOutputWorld(worldDir: string, settings?: ReadonlyMap<string, NbtTag>): void {
   const file = join(worldDir, "level.dat");
@@ -322,8 +328,9 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
   const customDimensions = source.customDimensions();
   const resourcePacks = source.resourcePacks();
   const forceload = collectSavedForceload(source);
-  const placed = collectPlacedEntities(source, legacy, version, items);
-  const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0;
+  const placed = collectPlacedEntities(source, legacy, version, items, mappings);
+  // Frames stay in the copy, but without the data that makes Chunker drop them.
+  const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0 || placed.report.frameItems !== undefined;
   const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities, placed.chunkerUuids);
   const unsupported = unsupportedObjectives(objectives);
   const teams = source.teams();
@@ -339,6 +346,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
     let structureTemplates: [string, string][] = [];
     let templateContents: [string, TemplateContents][] = [];
     let placedItems: PlacedItemReport | undefined;
+    const itemRestores: PlacedItemRestore[] = [...placed.frameRestores];
     let savedBlocks: SavedBlocks | undefined;
     if (work || opts.ownedInput) {
       if (work) {
@@ -355,6 +363,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
         signClicks = prepared.signClicks;
         containerLocks = prepared.containerLocks;
         placedItems = prepared.placedItems;
+        itemRestores.push(...prepared.itemRestores);
         savedBlocks = prepared.savedBlocks;
         loadBlocks = prepared.loadBlocks;
         if (loadBlocks.length && datapacks.templates) {
@@ -392,6 +401,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       const hasRuntime = datapackData.packs.length > 0 || rewrites.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
       const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
       displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets, containerLocks, loadBlocks.length ? {loadBlocks, structureTemplates, ...(templateContents.length && {templateContents})} : undefined, datapacks.recipes, rewrites, maxBlockModifications);
+      restorePlacedItems(join(outDir, "db"), itemRestores, initScriptModule(outDir));
       // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
       if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);
       configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));

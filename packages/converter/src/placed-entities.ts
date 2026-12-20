@@ -1,8 +1,8 @@
-import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PlacedEntity, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 import { BEDROCK_DIMENSIONS, chunkerHangingEntity } from "./java-world.ts";
-import { emptyPlacedItemReport, placedItemInFrame } from "./placed-items.ts";
+import { emptyPlacedItemReport, placedItemInFrame, type PlacedItemRestore } from "./placed-items.ts";
 
 export type { PlacedEntity } from "@je2be/core";
 
@@ -88,9 +88,9 @@ function hasNonDefault(tag: NbtTag | undefined): boolean {
 
 /**
  * Java の保存エンティティを初期化パック用の値に変換する。`template` は構造物内のエンティティ（#1067）で、
- * Chunker を通らないため額縁・絵画も省いたものとして数える。
+ * Chunker を通らないため額縁・絵画も省いたものとして数える。`result` は集め終えてから1回だけ呼ぶ。
  */
-export function entityCollector(dataVersion: number | undefined, items: readonly ItemMapping[], template = false) {
+export function entityCollector(dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup, template = false) {
   const mappings = new Map(scriptItemMappings(items));
   const entities: PlacedEntity[] = [];
   const skipped: EntityIssue[] = [];
@@ -99,6 +99,8 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
   let chunker = 0;
   const chunkerUuids = new Set<string>();
   const frameItems = emptyPlacedItemReport();
+  const frameRestores: PlacedItemRestore[] = [];
+  const framePlaces = new Map<string, number>();
 
   function collect(entity: NbtCompound, sourceDimension: string, passenger = false): void {
     const rawType = string(child(entity, "id")) ?? "(id なし)";
@@ -126,7 +128,11 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
           if (hasNonDefault(child(entity, field))) omit(field, "Chunker の額縁変換ではこの保存値を再現しない");
         }
         // 額縁の位置は、支えのブロックとの境目から少し離れた、額縁自身のブロックの中にある。
-        if (pos) placedItemInFrame(entity, { dimension: sourceDimension, pos: [Math.floor(pos.x), Math.floor(pos.y), Math.floor(pos.z)], container: type }, dataVersion, frameItems);
+        if (pos) {
+          const at = { dimension: sourceDimension, pos: [Math.floor(pos.x), Math.floor(pos.y), Math.floor(pos.z)] as [number, number, number], container: type }, place = JSON.stringify([at.dimension, at.pos]);
+          framePlaces.set(place, (framePlaces.get(place) ?? 0) + 1);
+          frameRestores.push(...placedItemInFrame(entity, at, dataVersion, frameItems, blocks));
+        }
       }
       return;
     }
@@ -213,12 +219,18 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
     }
     entities.push(next);
   }
-  return { collect, result: () => ({ entities, chunkerUuids, report: { scheduled: entities.length, skipped, fields, ...(chunker ? { chunker } : {}), ...(frameItems.items ? { frameItems } : {}) } }) };
+  function result() {
+    // Java allows several frames in one block and Bedrock one, so the stack there may be that of another frame.
+    const alone = ({ dimension, pos }: PlacedItemRestore) => framePlaces.get(JSON.stringify([dimension, pos])) === 1;
+    for (const restore of frameRestores) if (!alone(restore)) restore.lost();
+    return { entities, chunkerUuids, frameRestores: frameRestores.filter(alone), report: { scheduled: entities.length, skipped, fields, ...(chunker ? { chunker } : {}), ...(frameItems.items ? { frameItems } : {}) } };
+  }
+  return { collect, result };
 }
 
 /** ワールドに保存されたエンティティを集める。 */
-export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVersion: number | undefined, items: readonly ItemMapping[]) {
-  const { collect, result } = entityCollector(dataVersion, items);
+export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup) {
+  const { collect, result } = entityCollector(dataVersion, items, blocks);
   for (const dimension of world.dimensions()) for (const entity of world.entities(dimension, legacy)) collect(entity, dimension);
   return result();
 }

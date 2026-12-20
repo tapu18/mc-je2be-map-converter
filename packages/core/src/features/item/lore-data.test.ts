@@ -1,13 +1,13 @@
 import { expect, it } from "vitest";
-import { parseSnbt, type NbtCompound } from "@je2be/core";
-import { equalNbt } from "@je2be/core/host";
-import type { RawMessage } from "@minecraft/server";
-import { joinLore, splitLore } from "./lore-data.ts";
+import { parseSnbt } from "../../command/snbt.ts";
+import type { NbtCompound } from "../../nbt/nbt.ts";
+import { equalNbt } from "../../runtime/nbt-mutation.ts";
+import { joinLore, splitLore, type RawLore } from "./lore-data.ts";
 
 const data = (snbt: string) => parseSnbt(snbt) as NbtCompound;
 /** Bedrock returns every line as a raw message. */
-const saved = (lines: (RawMessage | string)[]): RawMessage[] => lines.map(line => typeof line === "string" ? {text: line} : line);
-const size = (line: RawMessage | string) => JSON.stringify(line).length + 1;
+const saved = (lines: (RawLore | string)[]): RawLore[] => lines.map(line => typeof line === "string" ? {text: line} : line);
+const size = (line: RawLore | string) => JSON.stringify(line).length + 1;
 
 it.each([[[]], [["Opens the gate"]], [["first", "last"]], [[""]], [["x".repeat(1000)]], [["x".repeat(900)]], [[{rawtext: [{text: "a"}, {translate: "item.apple.name"}]}]]])(
   "keeps data beside the lore %# and gives the lore back", lines => {

@@ -1,16 +1,19 @@
-// Items stored in placed containers, lecterns (#842) and item frames (#852). Chunker converts them; this only reports what
-// does not reach BE. What Chunker 1.21.0 keeps and drops was measured with BDS (poc/terrain-converter/container-items.servers.test.ts).
+// Items stored in placed containers, lecterns (#842) and item frames (#852). Chunker converts them; this plans what to put back
+// (#906) and reports what does not reach BE. What Chunker 1.21.0 keeps and drops was measured with BDS
+// (poc/terrain-converter/container-items.servers.test.ts).
 import {
   blockEntities, child, parseJsonText, profileText, textFormatFor,
-  type NbtCompound, type NbtTag, type TextFormat,
+  type MappingLookup, type NbtCompound, type NbtTag, type TextFormat,
 } from "@je2be/core";
+import { editBlockEntities } from "./bedrock-db.ts";
+import { blockEntityItem, planItem, restoreItem, type ItemPlan, type ItemRestore } from "./item-restore.ts";
 
 /**
- * emptied: the whole container arrives empty. frame_lost: the item frame itself disappears with its item. custom_data: data that the runtime's item conditions compare.
- * book_click: click actions in a written book. adventure: can_break / can_place_on. text: names, lore and pages that change.
+ * custom_data: data that the runtime's item conditions compare. book_click: click actions in a written book.
+ * adventure: can_break / can_place_on. text: names, lore and pages that change. appearance: data that only conditions still see.
  * dropped: other data known to be lost. unverified: data whose result has not been measured.
  */
-export type PlacedItemIssueKind = "emptied" | "frame_lost" | "custom_data" | "book_click" | "adventure" | "text" | "dropped" | "unverified";
+export type PlacedItemIssueKind = "custom_data" | "book_click" | "adventure" | "text" | "appearance" | "dropped" | "unverified";
 
 export interface PlacedItemIssue {
   kind: PlacedItemIssueKind;
@@ -37,9 +40,19 @@ export interface PlacedItemReport {
 
 export const emptyPlacedItemReport = (): PlacedItemReport => ({ containers: 0, items: 0, issues: [] });
 
+/** Data for one stack of the converted world. */
+export interface PlacedItemRestore {
+  dimension: string;
+  pos: [number, number, number];
+  slot?: number;
+  item: ItemRestore;
+  /** Report the data as lost, when the converted world has no place for it. */
+  lost: () => void;
+}
+
 type Found = Map<PlacedItemIssueKind, Set<string>>;
 type Visit = (item: NbtTag, within: string[]) => void;
-interface Scope { text: TextFormat; add: (kind: PlacedItemIssueKind, field: string) => void; nested: (items: NbtTag | undefined) => void }
+interface Scope { text: TextFormat; restored: (field: string) => boolean; add: (kind: PlacedItemIssueKind, field: string) => void; nested: (items: NbtTag | undefined) => void }
 
 const list = (tag: NbtTag | undefined): NbtTag[] => tag?.type === "list" ? tag.value : [];
 const string = (tag: NbtTag | undefined): string | undefined => tag?.type === "string" ? tag.value : undefined;
@@ -68,24 +81,20 @@ function text(tag: NbtTag | undefined, field: string, scope: Scope): void {
   const value = scope.text === "json" && tag.type === "string" ? parseJsonText(tag.value) : tag;
   if (!value) { scope.add("unverified", `${field}（読み取れない JSON）`); return; }
   const { kinds, styles } = profileText(value);
-  const changed = [...[...kinds].map(kind => CHANGED_KINDS.get(kind)), ...[...styles].map(style => CHANGED_STYLES.get(style))].filter(label => label !== undefined);
+  // A restored text has no such parts, except `translate` used as a format, which is filled in.
+  const changed = [...(scope.restored(field) ? [] : [...kinds]).map(kind => CHANGED_KINDS.get(kind)), ...[...styles].map(style => CHANGED_STYLES.get(style))].filter(label => label !== undefined);
   if (changed.length) scope.add("text", `${field}（${changed.join("・")}）`);
   if (kinds.has("object")) scope.add("unverified", `${field}（object）`);
   if (styles.has("click") && field.includes("page")) scope.add("book_click", field);
 }
 
-/**
- * can_break / can_place_on. Up to 1.21.4 a predicate naming several blocks, and from 1.21.5 a list of predicates, makes
- * Chunker drop every item of the container. Otherwise the old form keeps plain block IDs and the new form is lost.
- */
+/** can_break / can_place_on that is not restored. Chunker keeps the plain block IDs of the form up to 1.21.4. */
 function adventure(tag: NbtTag, field: string, { add }: Scope): void {
-  if (tag.type === "list") { add("emptied", field); return; }
   const predicates = child(tag, "predicates");
   if (!predicates) { add("adventure", field); return; }
   for (const predicate of list(predicates)) {
     const blocks = child(predicate, "blocks");
-    if (blocks?.type === "list") add("emptied", field);
-    else if (blocks?.type !== "string" || blocks.value.startsWith("#")) add("adventure", field);
+    if (blocks?.type !== "string" || blocks.value.startsWith("#")) add("adventure", field);
     else if (child(predicate, "state") || child(predicate, "nbt")) add("adventure", `${field}（ブロック ID 以外の条件）`);
   }
 }
@@ -174,21 +183,29 @@ function stackOf(tag: NbtTag): NbtCompound | undefined {
   return stack.type === "compound" && string(child(stack, "id")) ? stack : undefined;
 }
 
-function inspect(stack: NbtCompound, textFormat: TextFormat, visit: Visit, within: string[]): Found {
+/** Texts are restored with the differences that `text` names. */
+const texts = new Set(["custom_name", "item_name", "lore"]);
+
+function inspect(stack: NbtCompound, textFormat: TextFormat, { covered, looks }: ItemPlan, visit: Visit, within: string[]): Found {
   const found: Found = new Map();
   const id = string(child(stack, "id"))!;
   const scope: Scope = {
     text: textFormat,
+    restored: field => covered.has(field),
     add: (kind, field) => { const fields = found.get(kind); if (fields) fields.add(field); else found.set(kind, new Set([field])); },
     nested: items => { for (const item of list(items)) visit(item, [...within, id]); },
   };
   const components = child(stack, "components");
   if (components?.type === "compound") for (const [key, value] of components.value) {
     const name = key.replace(/^(!?)minecraft:/, "$1");
-    (COMPONENTS.get(name) ?? ((_tag, field) => scope.add("unverified", field)))(value, key, scope);
+    if (looks.has(key)) scope.add("appearance", key);
+    if (covered.has(key)) { if (texts.has(name)) for (const part of name === "lore" ? list(value) : [value]) text(part, key, scope); }
+    else (COMPONENTS.get(name) ?? ((_tag, field) => scope.add("unverified", field)))(value, key, scope);
   }
   const tag = child(stack, "tag");
   if (tag?.type === "compound") for (const [key, value] of tag.value) {
+    if (looks.has(key)) scope.add("appearance", key);
+    if (covered.has(key)) continue;
     if (key === "pages") {
       // The pages of a book and quill are plain strings.
       if (plain(id) === "written_book") for (const page of list(value)) text(page, "pages", scope);
@@ -202,32 +219,59 @@ function inspect(stack: NbtCompound, textFormat: TextFormat, visit: Visit, withi
 const ITEM_LISTS = ["Items"];
 const SINGLE_ITEMS = ["Book", "item", "RecordItem"];
 
-/** Add the items of one chunk's containers and lecterns to the report. */
-export function placedItemsInChunk(chunk: NbtCompound, dimension: string, worldDataVersion: number | undefined, report: PlacedItemReport): void {
+/** Add the items of one chunk's containers and lecterns to the report. Returns the data to put back after Chunker ran. */
+export function placedItemsInChunk(chunk: NbtCompound, dimension: string, worldDataVersion: number | undefined, report: PlacedItemReport, mappings?: MappingLookup): PlacedItemRestore[] {
   const version = num(child(chunk, "DataVersion"));
   const textFormat = textFormatFor(Number.isFinite(version) ? version : worldDataVersion);
-  for (const be of blockEntities(chunk)) {
+  return blockEntities(chunk).flatMap(be => {
     const container = string(child(be, "id"));
-    if (!container) continue;
+    if (!container) return [];
     const stacks = [...ITEM_LISTS.flatMap(key => list(child(be, key))), ...SINGLE_ITEMS.flatMap(key => child(be, key) ?? [])]
       .flatMap(tag => stackOf(tag) ?? []);
-    if (!stacks.length) continue;
-    addStacks(report, stacks, textFormat, { dimension, pos: [num(child(be, "x")), num(child(be, "y")), num(child(be, "z"))], container });
-  }
+    if (!stacks.length) return [];
+    return addStacks(report, stacks, textFormat, { dimension, pos: [num(child(be, "x")), num(child(be, "y")), num(child(be, "z"))], container }, mappings);
+  });
 }
 
 type Place = Pick<PlacedItemIssue, "dimension" | "pos" | "container">;
 
 /** Add the item of one item frame entity to the report. `at.pos` is the block that holds the frame. */
-export function placedItemInFrame(frame: NbtCompound, at: Place, worldDataVersion: number | undefined, report: PlacedItemReport): void {
+export function placedItemInFrame(frame: NbtCompound, at: Place, worldDataVersion: number | undefined, report: PlacedItemReport, mappings?: MappingLookup): PlacedItemRestore[] {
   const item = child(frame, "Item");
   const stack = item && stackOf(item);
-  if (stack) addStacks(report, [stack], textFormatFor(worldDataVersion), at, kind => kind === "emptied" ? "frame_lost" : kind);
+  return stack ? addStacks(report, [stack], textFormatFor(worldDataVersion), at, mappings) : [];
 }
 
-function addStacks(report: PlacedItemReport, stacks: readonly NbtCompound[], textFormat: TextFormat, at: Place, kindOf = (kind: PlacedItemIssueKind) => kind): void {
-  report.containers++;
-  report.items += stacks.length;
+const slotOf = (tag: NbtTag): number | undefined => {
+  const slot = num(child(tag, "Slot") ?? child(tag, "slot"));
+  return Number.isFinite(slot) ? slot : undefined;
+};
+const nothing: ItemPlan = { restore: {}, covered: new Set(), looks: new Set() };
+
+/** The stacks inside a stack by slot. A bundle keeps its stacks in order. */
+function innerStacks(stack: NbtCompound): [number, NbtCompound][] {
+  const components = child(stack, "components"), tag = child(stack, "tag");
+  const inner = (name: string) => child(components, "minecraft:" + name) ?? child(components, name);
+  const bundle = /(^|_)bundle$/.test(string(child(stack, "id"))!) ? child(tag, "Items") : undefined;
+  return [inner("container"), inner("bundle_contents"), child(inner("block_entity_data"), "Items"), child(child(tag, "BlockEntityTag"), "Items"), bundle]
+    .flatMap(items => list(items).flatMap((entry, index): [number, NbtCompound][] => {
+      const found = stackOf(entry);
+      return found ? [[slotOf(entry) ?? index, found]] : [];
+    }));
+}
+
+function planStack(stack: NbtCompound, json: boolean, mappings: MappingLookup | undefined, plans: Map<NbtCompound, ItemPlan>): ItemRestore | undefined {
+  const plan = planItem(stack, string(child(stack, "id"))!, json, mappings);
+  plans.set(stack, plan);
+  const nested = innerStacks(stack).flatMap(([slot, inner]): [number, ItemRestore][] => {
+    const item = planStack(inner, json, mappings, plans);
+    return item ? [[slot, item]] : [];
+  });
+  const restore = nested.length ? { ...plan.restore, nested } : plan.restore;
+  return Object.keys(restore).length ? restore : undefined;
+}
+
+function stackIssues(stacks: readonly NbtCompound[], textFormat: TextFormat, at: Place, plans: ReadonlyMap<NbtCompound, ItemPlan>): PlacedItemIssue[] {
   // The same stack in several slots is one entry.
   const issues = new Map<string, PlacedItemIssue>();
   for (const stack of stacks) {
@@ -236,8 +280,7 @@ function addStacks(report: PlacedItemReport, stacks: readonly NbtCompound[], tex
       const current = stackOf(tag);
       if (!current) return;
       const item = string(child(current, "id"))!;
-      for (const [found, names] of inspect(current, textFormat, visit, within)) {
-        const kind = kindOf(found);
+      for (const [kind, names] of inspect(current, textFormat, plans.get(current) ?? nothing, visit, within)) {
         const fields = [...names];
         const key = JSON.stringify([kind, item, within, fields]);
         const known = issues.get(key);
@@ -247,5 +290,30 @@ function addStacks(report: PlacedItemReport, stacks: readonly NbtCompound[], tex
     };
     visit(stack, []);
   }
-  report.issues.push(...issues.values());
+  return [...issues.values()];
+}
+
+function addStacks(report: PlacedItemReport, stacks: readonly NbtCompound[], textFormat: TextFormat, at: Place, mappings: MappingLookup | undefined): PlacedItemRestore[] {
+  report.containers++;
+  report.items += stacks.length;
+  const plans = new Map<NbtCompound, ItemPlan>();
+  const restores = stacks.flatMap((stack): PlacedItemRestore[] => {
+    const item = planStack(stack, textFormat === "json", mappings, plans), slot = slotOf(stack);
+    if (!item) return [];
+    return [{ dimension: at.dimension, pos: at.pos, ...(slot !== undefined && { slot }), item, lost: () => {
+      const reported = new Set(stackIssues([stack], textFormat, at, plans).map(issue => JSON.stringify(issue)));
+      report.issues.push(...stackIssues([stack], textFormat, at, new Map()).filter(issue => !reported.has(JSON.stringify(issue))));
+    } }];
+  });
+  report.issues.push(...stackIssues(stacks, textFormat, at, plans));
+  return restores;
+}
+
+/** Put the data back into the world that Chunker wrote, and report the data that has no place there. */
+export function restorePlacedItems(db: string, restores: readonly PlacedItemRestore[], scriptModule: string): void {
+  const incomplete: PlacedItemRestore[] = [];
+  const missing = editBlockEntities(db, restores.map(restore => ({ ...restore, apply: (be: NbtCompound) => {
+    if (!restoreItem(blockEntityItem(be, restore.slot), restore.item, scriptModule)) incomplete.push(restore);
+  } })));
+  for (const { lost } of [...missing, ...incomplete]) lost();
 }
