@@ -1,12 +1,14 @@
 import type { TextFormat } from "../command/arguments.ts";
-import type { CommandIR, ExecuteStep } from "../command/parser.ts";
+import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import { blockNbtForm, blockStepRejection, functionBlockArgumentRejection } from "../features/block_nbt/capability.ts";
+import { entityNbtForm } from "../features/entity_nbt/capability.ts";
 import { entityNbtRejection } from "../features/entity_nbt/registration.ts";
+import { equipmentReadProblem, targetEntityType } from "../features/entity_nbt/virtual.ts";
 import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { itemConditionRejection } from "../features/item/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { unsupportedSelectorArgument, type ExecutionHost } from "./context.ts";
-import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection } from "./execute-steps.ts";
+import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection, selfTypeAfter } from "./execute-steps.ts";
 import { clickRelationError, executorKinds, followExecutor, type ExecutorKinds } from "./executor-kinds.ts";
 import { profileHost, type HostProfile } from "./host-profile.ts";
 import { terminalRoute } from "./command.ts";
@@ -40,10 +42,14 @@ function itemStepRejection(step: ExecuteStep, mappings: MappingLookup | undefine
 export function staticExecuteRejection(ir: CommandIR, items?: {mappings: MappingLookup | undefined}): LineRejection | undefined {
   const selector = entitySelectorNbtRejection(ir);
   if (selector) return {kind: "selectorNbt", error: selector};
+  const holes = ir.macro?.arguments ?? [];
+  const open = (node: ParsedNode) => holes.some(hole => hole.start < node.end && hole.end > node.start);
+  let self: string | undefined;
   for (const step of ir.context) {
     const dimension = executeDimensionRejection(step);
     if (dimension) return {kind: "dimension", error: dimension, step};
-    const condition = entityConditionRejection(step);
+    const condition = entityConditionRejection(step, self, open);
+    self = selfTypeAfter(step, self, open);
     if (condition) return {kind: "entityCondition", error: condition, step};
     const store = entityStorePathRejection(step);
     if (store) return {kind: "entityStore", error: store, step};
@@ -144,4 +150,38 @@ export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, option
       return ownedTerminalRejection(line);
     }
   }
+}
+
+/**
+ * Equipment reads whose target type the line does not name, so that the runtime may fail them (#1180): conditions,
+ * `data get entity`, storage copies from an entity and `function … with entity`, through `return run` nesting.
+ * Reads the runtime rejects for a named type are {@link staticExecuteRejection}'s and the terminal checks'.
+ * `executorless`: the line starts without an executor (a command block), so `@s` selects nothing until `as` or `summon`.
+ */
+export function equipmentReadWarnings(ir: CommandIR, {executorless = false}: {executorless?: boolean} = {}): string[] {
+  const holes = ir.macro?.arguments ?? [];
+  const open = (node: ParsedNode) => holes.some(hole => hole.start < node.end && hole.end > node.start);
+  const warnings: string[] = [];
+  const check = (target: ParsedNode | undefined, path: ParsedNode | undefined, self: string | undefined) => {
+    if (!target || path?.value?.kind !== "nbtPath" || open(target)) return;
+    if (!entered && target.value?.kind === "selector" && target.value.selector.variable === "s") return;
+    const problem = equipmentReadProblem(path.value.path, targetEntityType(target.value, self));
+    if (problem && "warning" in problem && !warnings.includes(problem.warning)) warnings.push(problem.warning);
+  };
+  let self: string | undefined, entered = !executorless;
+  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
+    for (const step of line.context) {
+      if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "data" && step.nodes[1]?.name === "entity") {
+        check(step.nodes[2], step.nodes[3], self);
+      }
+      self = selfTypeAfter(step, self, open);
+      entered ||= ["as", "summon", "on"].includes(step.kind);
+    }
+    if (line.command?.run) continue;
+    const form = line.command && entityNbtForm(line);
+    if (form?.status === "runtime" && "read" in form) check(form.read.target, form.read.path, self);
+    const nodes = line.command?.name === "function" ? line.command.nodes : [];
+    if (nodes[1]?.name === "with" && nodes[2]?.name === "entity") check(nodes[3], nodes[4], self);
+  }
+  return warnings;
 }

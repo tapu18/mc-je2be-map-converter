@@ -29,7 +29,7 @@ export { displayModel, displayModelProperty } from "./features/entity/display-mo
 export { prepareDisplay } from "./features/entity/display.ts";
 export type { EntityInitialState, EquipmentItem } from "./features/entity/initial-state.ts";
 export { interactionSizeEvent } from "./features/entity/interaction.ts";
-export { legacyEquipmentSlots, legacyFallDistance, legacyInventory } from "./features/entity_nbt/equipment.ts";
+export { isProbedEquipmentPath, legacyEquipmentSlots, legacyFallDistance, legacyInventory, probedEquipmentTypes } from "./features/entity_nbt/equipment.ts";
 export { nameTagComponent } from "./features/entity_nbt/source-stacks.ts";
 export type { EntityField, EntityFieldUpdate } from "./features/entity_nbt/fields.ts";
 export type { ItemOperation, ItemPredicate, ItemTarget, LootStacks } from "./features/item/command.ts";

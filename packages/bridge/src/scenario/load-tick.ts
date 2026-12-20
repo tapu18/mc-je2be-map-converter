@@ -22,7 +22,7 @@ type Snapshot = { scores: NonNullable<NormalizedState["scores"]>; storage: Recor
 const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite changed", "native rewrite differs across grammar versions", "entity NBT selector unsupported", "summon NBT approximated",
   "advancement trigger approximated", "advancement item components approximated", "item appearance approximated", "item effect lost", "game rule without effect",
   // Lines the runtime rejects stay bundled and fail at run time (#624).
-  "entity NBT unsupported", "execute step unsupported", "runtime command unsupported",
+  "entity NBT unsupported", "entity equipment target unchecked", "execute step unsupported", "runtime command unsupported",
   "loot command unsupported", "bossbar display approximated", "spectator view approximated"]);
 const bundlingErrors = (diagnostics: { reason: string }[]) => diagnostics.filter(d => !BUNDLED_LINE_REASONS.has(d.reason));
 

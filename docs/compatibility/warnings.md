@@ -47,6 +47,7 @@
 | `CHAIN_EXECUTE_TARGET` | チェーンの execute on target で、対象が interaction だと確認できない。interaction なら最後に右クリックしたプレイヤーを選ぶが、モブの攻撃対象は安定版 Script API で読めず、モブが対象なら命令は失敗する | interaction が対象なら、Java 側でセレクタに type=interaction を付ける。モブが対象なら、攻撃対象を明示的に管理する |
 | `CHAIN_EXECUTE_ATTACKER` | チェーンの execute on attacker で、対象が interaction だと確認できない。interaction なら最後に左クリックしたプレイヤーを選ぶが、モブやプレイヤーを最後に攻撃した相手は安定版 Script API で読めず、それらが対象なら命令は失敗する | interaction が対象なら、Java 側でセレクタに type=interaction を付ける。それ以外が対象なら、攻撃した相手を明示的に管理する |
 | `CHAIN_EXECUTE_DIMENSION` | BE にないカスタムディメンションを execute in で指定している | Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す |
+| `CHAIN_ENTITY_EQUIPMENT_TARGET` | チェーンの equipment（旧版の HandItems・ArmorItems を含む）の読み取りで、対象の種類を確認できない。BE ではプレイヤーの装備はすべて読めるが、モブは防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけが、スロットのアイテムの種類と個数を読める。ほかの形やほかのモブでは命令が失敗する | JSON レポートの詳細で読める対象を確認する。対象がプレイヤーなら、Java 側でセレクタに type=player を付けるか @a・@p で選ぶ。モブが対象なら、手持ちの成分を読む代わりにタグやスコアで状態を記録する |
 | `CHAIN_ENTITY_NBT` | エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_BLOCK_NBT` | ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、LOAD ストラクチャーブロックの name だけ | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。BE に任せるとランタイムの状態とずれるため任せない | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
@@ -118,6 +119,7 @@
 | `DP_SELECTOR_ARGUMENT` | 関数の行の execute に、ランタイムが対応していないセレクタ引数がある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する引数名を確認し、Java 側で別の引数に書き換える |
 | `DP_BLOCK_TAG` | 関数の行の execute if\|unless block が、ランタイムが対応していないブロックタグ（#…）を指定している。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当するタグを確認し、Java 側でタグの代わりに個々のブロックを調べる条件に書き換える |
 | `DP_EXECUTE_STEP` | 関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当するサブコマンドを確認する |
+| `DP_ENTITY_EQUIPMENT_TARGET` | 関数の行の equipment（旧版の HandItems・ArmorItems を含む）の読み取りで、対象の種類を確認できない。BE ではプレイヤーの装備はすべて読めるが、モブは防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけが、スロットのアイテムの種類と個数を読める。ほかの形やほかのモブでは命令が失敗する | JSON レポートの詳細で読める対象を確認する。対象がプレイヤーなら、Java 側でセレクタに type=player を付けるか @a・@p で選ぶ。モブが対象なら、手持ちの成分を読む代わりにタグやスコアで状態を記録する |
 | `DP_ENTITY_NBT` | 関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パスを確認する |
 | `DP_BLOCK_NBT` | 関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、LOAD ストラクチャーブロックの name、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する |
 | `DP_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |

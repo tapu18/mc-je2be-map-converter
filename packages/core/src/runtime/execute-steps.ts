@@ -14,7 +14,7 @@ import { setNbtPath } from "./nbt-mutation.ts";
 import { isNoResult, type Frame, type Outcome, type RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
-import { matchVirtualEntityPath, unsupportedEntityCondition, unsupportedEntityWrite, unsupportedItemTarget, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
+import { equipmentTargetRejection, matchVirtualEntityPath, targetEntityType, unsupportedEntityCondition, unsupportedEntityWrite, unsupportedItemTarget, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
 
 type Store = (outcome: ExecutionResult) => void;
 export interface ExecuteBranch {
@@ -323,12 +323,30 @@ export function customDimensions(ir: CommandIR): {targets: string[]; conditions:
   return {targets: [...targets], conditions: [...conditions]};
 }
 
-export function entityConditionRejection(step: ExecuteStep): string | undefined {
+/**
+ * `self` is the executor's Java type when the line names it (see {@link selfTypeAfter}). `open` marks nodes a macro value
+ * can change; the target's type is not judged through them.
+ */
+export function entityConditionRejection(step: ExecuteStep, self?: string, open: (node: ParsedNode) => boolean = () => false): string | undefined {
   if ((step.kind !== "if" && step.kind !== "unless") || step.nodes[0]?.name !== "data" || step.nodes[1]?.name !== "entity") return;
   const path = step.nodes[3]?.value;
   if (path?.kind !== "nbtPath") return;
-  const reason = unsupportedItemTarget(path.path, step.nodes[2]?.value) ?? unsupportedEntityCondition(path.path);
+  const reason = unsupportedItemTarget(path.path, step.nodes[2]?.value) ?? unsupportedEntityCondition(path.path)
+    ?? (step.nodes[2] && open(step.nodes[2]) ? undefined : equipmentTargetRejection(path.path, step.nodes[2]?.value, self));
   if (reason) return `unsupported entity NBT: ${reason}`;
+}
+
+/**
+ * The executor's Java type after a step, as far as the line says (#1180): `as` and `if entity @s` with a type, `summon`.
+ * `open` marks nodes a macro value can change.
+ */
+export function selfTypeAfter(step: ExecuteStep, self: string | undefined, open: (node: ParsedNode) => boolean = () => false): string | undefined {
+  const [first, second] = step.nodes;
+  if (step.kind === "as") return first && !open(first) ? targetEntityType(first.value, self) : undefined;
+  if (step.kind === "summon") return first?.value?.kind === "resource" && !open(first) ? first.value.id : undefined;
+  if (step.kind === "on") return undefined;
+  const narrows = step.kind === "if" && first?.name === "entity" && second?.value?.kind === "selector" && second.value.selector.variable === "s" && !open(second);
+  return narrows ? targetEntityType(second.value, self) : self;
 }
 
 const scalarFields = new Set(["Age", "Fire", "Health", "Invisible", "Invulnerable", "NoGravity", "PickupDelay"]);

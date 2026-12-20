@@ -12,7 +12,7 @@ import { blockPosition } from "../../runtime/world.ts";
 import { blockPathRejection } from "../block_nbt/capability.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
-import { matchVirtualEntityPath, unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
+import { equipmentTargetRejection, matchVirtualEntityPath, unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
 import { componentChildren, normalizeComponent, unwrapElement, withChildren } from "./component.ts";
 import { profileText } from "./components.ts";
 import { interpretNbt } from "./nbt-decode.ts";
@@ -69,7 +69,7 @@ function reference(component: NbtCompound): Reference | string {
 function referenceRejection({source, path, pathText}: Reference): string | undefined {
   if (source.kind === "entity") {
     if (!entityTarget(source.target)) return "the entity selector is not supported";
-    return unsupportedItemTarget(path, source.target) ?? unsupportedEntityPath(path, pathText);
+    return unsupportedItemTarget(path, source.target) ?? unsupportedEntityPath(path, pathText) ?? equipmentTargetRejection(path, source.target);
   }
   return source.kind === "block" ? blockPathRejection(path) : undefined;
 }

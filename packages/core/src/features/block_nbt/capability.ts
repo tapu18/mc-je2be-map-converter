@@ -7,7 +7,7 @@ import type { MappingLookup } from "../../mappings/mappings.ts";
 import { nbt, type NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
-import { unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
+import { equipmentTargetRejection, unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
 import { componentStackSpec, lossWarnings, type Losses } from "../item/components.ts";
 import { loadBlockKeys } from "./load-block.ts";
 import { lockRejection } from "./lock.ts";
@@ -168,7 +168,7 @@ export function blockNbtForm(ir: CommandIR): BlockNbtForm | undefined {
     } else if (source.kind === "entity") {
       if (!entityTarget(source.from?.value)) return unsupported("the source entity selector is not supported");
       const path = pathOf(source.path);
-      const reason = unsupportedItemTarget(path, source.from!.value) ?? unsupportedEntityPath(path);
+      const reason = unsupportedItemTarget(path, source.from!.value) ?? unsupportedEntityPath(path) ?? equipmentTargetRejection(path, source.from!.value);
       if (reason) return unsupported(reason);
     }
   }
