@@ -10,17 +10,21 @@ export async function codeAt(ref: string, { root, signal }: Pick<Context, 'root'
   return (await command('git', ['rev-parse', `${ref}:tools/agent-runner.ts`, `${ref}:tools/agent-runner`], { cwd: root, signal })).trim().split('\n');
 }
 
-/** Returns true when the checkout was fast-forwarded and this process must exit for a restart. */
+/**
+ * 'restart': the checkout was fast-forwarded and this process must exit. 'waiting': only running CLIs are in
+ * the way, so holding new launches lets the update through. 'blocked': someone has to act first.
+ */
 export function createSelfUpdate(context: Context, { git }: GitHub, { state, save }: Store, startupCode: string[], lockPath: string) {
   const { config, log } = context;
-  return async (): Promise<boolean> => {
+  /** `busy` counts this process's workers, including those only recording their result after the CLI exited. */
+  return async (busy = 0): Promise<'restart' | 'waiting' | 'blocked'> => {
     const blocked: string[] = [];
     if (!config.selfUpdate) blocked.push('設定 selfUpdate が false');
     if (!process.env[SUPERVISED_ENV]) blocked.push('npm run agents（監視プロセス）を通さずに起動している');
     const holder = JSON.parse(await readFile(lockPath, 'utf8').catch(() => '{}')) as { pid?: number };
     if (holder.pid !== process.pid) blocked.push(`ロックの持ち主が自分ではない（pid ${holder.pid ?? '不明'}）`);
     const running = runningClis(state);
-    if (running.length) blocked.push(`CLI が実行中: ${running.join('、')}`);
+    if (running.length || busy) blocked.push(`CLI が実行中: ${running.join('、') || 'worker の結果を記録中'}`);
     blocked.push(...await checkoutBlockers(git, config.base));
     if (!blocked.length) {
       try {
@@ -33,7 +37,7 @@ export function createSelfUpdate(context: Context, { git }: GitHub, { state, sav
           delete state.codeWarning;
           await save();
           log(`管理プログラムのコードを origin/${config.base} に進めました。新しいコードで起動し直すため終了します`);
-          return true;
+          return 'restart';
         }
       } catch (error) { blocked.push(`fast-forward に失敗: ${String(error).split('\n')[0]}`); }
     }
@@ -41,6 +45,6 @@ export function createSelfUpdate(context: Context, { git }: GitHub, { state, sav
     state.codeWarning = codeWarning(config.base, blocked);
     log(`管理プログラムのコードが origin/${config.base} で更新されたが、入れ替えを見送ります: ${blocked.join('、')}` +
       `。復旧手順: ${formatSteps(recoverySteps(config.base, blocked).steps)}`);
-    return false;
+    return blocked.every(reason => reason.startsWith('CLI が実行中')) ? 'waiting' : 'blocked';
   };
 }
