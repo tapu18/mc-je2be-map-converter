@@ -36,6 +36,9 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
       if (inputs || s.play?.some((a) => "input" in a && !s.players?.includes(a.input.player)) || (s.observe.inputs && !s.play?.some((a) => "input" in a))) {
         throw new Error(`${s.id}: input は play 専用で、players に書いたプレイヤーの入力。observe.inputs には input が必要`);
       }
+      if (s.bedrockRewrite && (!s.play || typeof s.bedrockRewrite.script !== "string" || !Array.isArray(s.bedrockRewrite.functions))) {
+        throw new Error(`${s.id}: bedrockRewrite は play と一緒に、script と functions を書く`);
+      }
       if (s.chainRoute !== undefined && (!s.play || !["native", "runtime"].includes(s.chainRoute))) {
         throw new Error(`${s.id}: chainRoute は play と一緒に native か runtime で書く`);
       }
@@ -67,10 +70,11 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
 
 /**
  * ボタンで操作する検証用マップ（playtest.servers.test.ts）にするシナリオ。
+ * BE 側だけを書き直すシナリオ（bedrockRewrite）も、元のまま変換するマップには入れない（#1152）。
  * プレイヤーが入力するコマンド（input）はボタンにできないので、そのシナリオ自体の照合だけで確かめる（#724）。
  */
 export function loadPlaytestScenarios(dir = scenariosDir): (Scenario & { id: string })[] {
-  return loadScenarios(dir).filter((s) => s.play?.length && !s.play.some((a) => "input" in a));
+  return loadScenarios(dir).filter((s) => s.play?.length && !s.bedrockRewrite && !s.play.some((a) => "input" in a));
 }
 
 export function goldenPath(s: Scenario, dir = scenariosDir, version?: string): string {

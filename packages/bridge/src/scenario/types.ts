@@ -97,6 +97,20 @@ export interface Scenario {
   play?: Action[];
   /** play で、変換器が全コマンドブロックのチェーンをこの方式に振り分けたことを確かめる（native は BE コマンドのまま、runtime はランタイムで実行） */
   chainRoute?: "native" | "runtime";
+  /**
+   * Tier3 の BE 側の実装（#1152）。play 専用。Java は元の仕掛けのまま動かし、BE に変換するワールドだけを書き直す。
+   * 正解は元の仕掛けの Java の記録なので、この項目を足しても記録し直さない
+   */
+  bedrockRewrite?: {
+    /** シナリオのディレクトリからの相対パス（TypeScript） */
+    script: string;
+    /** 実装が置き換えるか追加する関数 */
+    functions: string[];
+    /** 一緒に直す関数の Java の行 */
+    javaFunctions?: Record<string, string[]>;
+    /** 一緒に直すコマンドブロック（オーバーワールド） */
+    commands?: { pos: Vec3; command: string }[];
+  };
   /** BE で実行する内容を変える場合（変換器ができるまでの手書きの対応）。省略時は同じものを実行する */
   bedrock?: EditionSteps;
   /** Extra observer chunk areas (0..63) in runtime-actions tests; never changes the product world. */

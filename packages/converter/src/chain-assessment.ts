@@ -16,7 +16,7 @@ export const readAfterDelegation = "委譲したブロックの書き込みの�
 /** How a later step uses an outcome. `result` needs the value; `success` only whether it succeeded. */
 export type Consumer = false | "success" | "result";
 /** Why a chain moves whole to the writable phase, or false when it runs in place. */
-export type ChainDeferral = false | "reads" | "success" | "nbt" | "reward" | "macro";
+export type ChainDeferral = false | "reads" | "success" | "nbt" | "reward" | "macro" | "bedrock";
 type ExecuteStep = CommandIR["context"][number];
 /** How a line is reached: who consumes its outcome, whose rewrites delegate it, the functions it is in, and what executes it. */
 type Frame = { consumes: Consumer; origin: "block" | "datapack"; stack: Set<string>; executor: ExecutorKinds };
@@ -80,6 +80,7 @@ export class ChainAssessment {
   private nbtDeferred = false;
   private rewardDeferred = false;
   private macroDeferred = false;
+  private bedrockDeferred = false;
   private rewardDepth = 0;
   /** Why the current block fails like a Java command failing at run time (#747). */
   private blockSkip: string | undefined;
@@ -94,6 +95,7 @@ export class ChainAssessment {
     if (this.nbtDeferred) return "nbt";
     if (this.rewardDeferred) return "reward";
     if (this.macroDeferred) return "macro";
+    if (this.bedrockDeferred) return "bedrock";
     return this.deferred ? "reads" : false;
   }
 
@@ -332,12 +334,17 @@ export class ChainAssessment {
   }
 
   private assessFunction(target: Nodes[number]["value"], consumes: Consumer, stack: Set<string>, executor: ExecutorKinds): string | undefined {
-    const { functions, functionTags } = this.options.functions;
+    const { functions, functionTags, bedrockFunctions } = this.options.functions;
     const ids = target?.kind === "resource" ? (target.tag ? functionTags.get(target.id) : [target.id]) : undefined;
     if (!ids) return "呼び出し先の関数・タグが見つからない";
     for (const id of ids) {
       const lines = functions.get(id);
       if (!lines) return `呼び出し先の関数が見つからない: ${id}`;
+      if (bedrockFunctions.has(id)) {
+        // The implementation runs synchronously in the writable phase, so later reads see its writes (#1152).
+        this.deferred = this.bedrockDeferred = true;
+        continue;
+      }
       if (stack.has(id)) return `再帰する関数の成否は静的に判定できない: ${id}`;
       if (stack.size >= 128) return "関数呼び出しがランタイムの深さ制限を超える";
       stack.add(id);

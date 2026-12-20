@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { deflateSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { blockEntities, child, nbt, rewriteRegion, type CommandBlockInfo } from "@je2be/core";
+import { compileBedrockRewrite, type BedrockRewrite } from "./bedrock-rewrites.ts";
 import { groupCommandChains } from "./command-chains.ts";
 import { readWorldCommandBlocks } from "./command-rewrite.ts";
 import { collectWarnings, reportSite, type ReportWarning } from "./convert-report.ts";
@@ -20,12 +21,17 @@ type FunctionTarget = { kind: "function"; pack: string; functions: string[] };
 type ChainTarget = { kind: "chain"; dimension: string; head: Position };
 /** JSON definitions the rewrite removes from a data pack, because functions or chains of the same item replace them. */
 type DefinitionTarget = { kind: "definition"; pack: string; paths: string[] };
-export type PartTarget = FunctionTarget | ChainTarget | DefinitionTarget;
+/**
+ * Functions run by a Bedrock implementation (#1152). `pack` holds the Java functions it replaces; it may be left out
+ * when the implementation only adds functions or handles events.
+ */
+type BedrockTarget = { kind: "bedrock"; pack?: string; functions: string[]; script: string };
+export type PartTarget = FunctionTarget | ChainTarget | DefinitionTarget | BedrockTarget;
 /** Parts that are verified together and adopted all or none (#1068). */
 type CompositeTarget = { kind: "composite"; targets: PartTarget[] };
-type Target = FunctionTarget | ChainTarget | CompositeTarget;
+type Target = Exclude<PartTarget, DefinitionTarget> | CompositeTarget;
 type FileEntry = { path: string; originalSha256: string | null; sha256: string };
-type Verification = { scenario: string; failedBefore: true; java: "passed"; bedrock: "passed"; runs: number; converter: string; sha256: string };
+type Verification = { scenario: string; failedBefore: true; java: "passed" | "reference"; bedrock: "passed"; runs: number; converter: string; sha256: string };
 export type Tier3Result = {
   id: string;
   target: Target | null;
@@ -49,16 +55,21 @@ const position = (value: unknown): value is Position => Array.isArray(value) && 
 /** Definitions whose action warnings name the file. The plural directories are those of packs before Java 1.21. */
 const definitionPath = /^data\/([a-z0-9_.-]+)\/(recipe|advancement|predicate|loot_table)(s?)\/[a-z0-9_./-]+\.json$/;
 
+const functionIds = (value: unknown): value is string[] => strings(value) && new Set(value).size === value.length && value.every(id => /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id));
+
 function partOf(value: unknown): PartTarget | null {
-  const { kind, pack, functions, paths, dimension, head } = record(value);
-  if (kind === "function" && string(pack) && segment(pack) && strings(functions) && functions.length
-    && new Set(functions).size === functions.length && functions.every(id => /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id))) {
+  const { kind, pack, functions, paths, dimension, head, script } = record(value);
+  if (kind === "function" && string(pack) && segment(pack) && functionIds(functions) && functions.length) {
     return { kind, pack, functions };
   }
   if (kind === "chain" && string(dimension) && BEDROCK_DIMENSIONS.has(dimension) && position(head)) return { kind, dimension, head };
   if (kind === "definition" && string(pack) && segment(pack) && strings(paths) && paths.length
     && new Set(paths).size === paths.length && paths.every(path => definitionPath.test(path) && path.split("/").every(segment))) {
     return { kind, pack, paths };
+  }
+  if (kind === "bedrock" && (pack === undefined || string(pack) && segment(pack)) && functionIds(functions)
+    && string(script) && /^bedrock\/[a-z0-9_-]+\.ts$/.test(script)) {
+    return { kind, ...(pack !== undefined && { pack }), functions, script };
   }
   return null;
 }
@@ -75,9 +86,11 @@ function targetOf(value: unknown): Target | null {
   return parts.every(part => part !== null) && parts.some(part => part.kind !== "definition") ? { kind, targets: parts } : null;
 }
 
-function verified(value: unknown): value is Verification {
+/** A Bedrock implementation cannot run in Java, so its record only says that Java gave the reference result. */
+function verified(value: unknown, target: Target): value is Verification {
+  const bedrockSide = (target.kind === "composite" ? target.targets : [target]).some(part => part.kind === "bedrock");
   const { scenario, failedBefore, java, bedrock, runs, converter, sha256 } = record(value);
-  return string(scenario) && failedBefore === true && java === "passed" && bedrock === "passed"
+  return string(scenario) && failedBefore === true && java === (bedrockSide ? "reference" : "passed") && bedrock === "passed"
     && typeof runs === "number" && Number.isSafeInteger(runs) && runs >= 3 && string(converter) && hash(sha256);
 }
 
@@ -109,6 +122,8 @@ type Patch = {
   digest: string;
   matches: (warning: ReportWarning) => boolean;
   apply: (copy: string) => void;
+  /** The compiled Bedrock implementation, without the item's ID. */
+  bedrock?: Omit<BedrockRewrite, "id">[];
   /** Removed definitions: each must be the site of an action warning the item lists. */
   removed?: ((where: string) => boolean)[];
 };
@@ -164,6 +179,11 @@ function changePack(copy: string, pack: string, changes: ReadonlyMap<string, Buf
   }
 }
 
+/** Warnings at the functions' files, or in chains that reached them. */
+const matchesFunctions = (pack: string, paths: readonly string[], ids: readonly string[]): Patch["matches"] => w =>
+  (w.area === "datapack" && paths.some(path => atFile(w.where, `${pack} ${path}`)))
+  || (w.area === "chain" && ids.some(id => w.where === `関数 ${id}` || w.where.startsWith(`関数 ${id}（`) || w.where.startsWith(`関数 ${id}／`)));
+
 function functionPatch(source: string, root: string, opts: ConvertOptions, target: FunctionTarget, raw: unknown): Patch {
   const { pack, functions } = target;
   if (!Array.isArray(raw) || raw.length !== functions.length) throw new Error("対象関数ごとに files の項目が必要です");
@@ -188,10 +208,55 @@ function functionPatch(source: string, root: string, opts: ConvertOptions, targe
   return {
     keys: files.map(({ path }) => path),
     digest: jsonHash([target.kind, pack, functions, files.map(f => [f.path, f.originalSha256, f.sha256])]),
-    matches: w => (w.area === "datapack" && [...replacements.keys()].some(path => atFile(w.where, `${pack} ${path}`)))
-      || (w.area === "chain" && functions.some(id => w.where === `関数 ${id}` || w.where.startsWith(`関数 ${id}（`) || w.where.startsWith(`関数 ${id}／`))),
+    matches: matchesFunctions(pack, [...replacements.keys()], functions),
     apply: copy => changePack(copy, pack, replacements),
   };
+}
+
+/**
+ * Empty the replaced functions in the copy, so the analysis reads no Java lines of them, and compile the implementation.
+ * The runtime calls the implementation instead of the empty function.
+ */
+function bedrockPatch(source: string, root: string, opts: ConvertOptions, target: BedrockTarget, { files: raw, script }: Record<string, unknown>): Patch {
+  const { pack, functions, script: scriptPath } = target;
+  if (!Array.isArray(raw) || raw.length && pack === undefined) throw new Error("置き換える関数のパックと files の項目が必要です");
+  const added = new Set(functions);
+  const opened = pack !== undefined && raw.length ? openPack(source, opts, pack) : undefined;
+  const files = raw.map(value => {
+    const { path, originalSha256, sha256: replacementHash } = record(value);
+    const match = string(path) ? /^packs\/([^/]+)\/(data\/([a-z0-9_.-]+)\/(functions?)\/([a-z0-9_./-]+)\.mcfunction)$/.exec(path) : null;
+    if (!match || match[1] !== pack || match[4] !== opened!.functionDirectory || !added.delete(`${match[3]}:${match[5]}`)) throw new Error(`対象外の関数パスです: ${String(path)}`);
+    if (!hash(originalSha256) || replacementHash !== null) throw new Error(`BE 側で置き換える関数には元のハッシュと null の sha256 が必要です: ${match[0]}`);
+    opened!.check(match[0], match[2]!, originalSha256, false, "関数");
+    return { path: match[0], relative: match[2]!, originalSha256 };
+  });
+  if (added.size) {
+    const existing = packFunctions(source);
+    for (const id of added) if (existing.has(id)) throw new Error(`既存の関数を置き換えるには files の項目が必要です: ${id}`);
+  }
+  const { path, sha256: scriptHash } = record(script);
+  if (path !== scriptPath || !hash(scriptHash)) throw new Error("script のパスまたはハッシュが不正です");
+  const bytes = readBundleFile(root, scriptPath.split("/"), 1024 * 1024);
+  if (sha256(bytes) !== scriptHash) throw new Error(`書き直しのハッシュが一致しません: ${scriptPath}`);
+  return {
+    keys: [scriptPath, ...files.map(file => file.path), ...[...added].map(id => `関数 ${id}`)],
+    digest: jsonHash([target.kind, pack ?? null, functions, files.map(f => [f.path, f.originalSha256]), scriptPath, scriptHash]),
+    matches: matchesFunctions(pack ?? "", files.map(file => file.relative), functions),
+    apply: copy => { if (files.length) changePack(copy, pack!, new Map(files.map(file => [file.relative, Buffer.alloc(0)]))); },
+    bedrock: [{ functions, code: compileBedrockRewrite(bytes.toString("utf8"), functions) }],
+  };
+}
+
+/** Every function ID of the enabled packs, overlays included. */
+function packFunctions(source: string): Set<string> {
+  const ids = new Set<string>();
+  for (const path of readJavaValidationContext(source).datapacks) {
+    for (const key of (lstatSync(path).isFile() ? readDatapackZip(path) : readDatapackDirectory(path)).keys()) {
+      const match = /(?:^|\/)data\/([^/]+)\/functions?\/(.+)\.mcfunction$/.exec(key);
+      if (match) ids.add(`${match[1]}:${match[2]}`);
+    }
+  }
+  return ids;
 }
 
 function definitionPatch(source: string, opts: ConvertOptions, target: DefinitionTarget, raw: unknown): Patch {
@@ -225,6 +290,36 @@ function originalChainHash(blocks: readonly CommandBlockInfo[]): string {
   return jsonHash(blocks.map(b => [b.dimension, b.pos, b.kind, b.facing, b.conditional, b.auto, b.command]));
 }
 
+/** Replace the commands of command blocks in a disposable world. */
+export function writeBlockCommands(copy: string, dimension: string, commands: readonly (readonly [Position, string])[]): void {
+  const byRegion = new Map<string, Map<string, string>>();
+  for (const [pos, command] of commands) {
+    const region = `r.${Math.floor(pos[0] / 512)}.${Math.floor(pos[2] / 512)}.mca`;
+    if (!byRegion.has(region)) byRegion.set(region, new Map());
+    byRegion.get(region)!.set(pos.join(), command);
+  }
+  const regionDir = join(new JavaWorld(copy).dimensionDir(dimension), "region");
+  for (const [region, replacements] of byRegion) {
+    const file = join(regionDir, region);
+    const rewritten = rewriteRegion(readFileSync(file), decompress, deflateSync, chunk => {
+      let changed = false;
+      for (const entity of blockEntities(chunk)) {
+        const id = child(entity, "id");
+        if (id?.type !== "string" || id.value !== "minecraft:command_block") continue;
+        const key = ["x", "y", "z"].map(axis => child(entity, axis)?.value).join();
+        const command = replacements.get(key);
+        if (command === undefined) continue;
+        entity.value.set("Command", nbt.string(command));
+        replacements.delete(key);
+        changed = true;
+      }
+      return changed ? chunk : undefined;
+    });
+    if (!rewritten || replacements.size) throw new Error("チェーンのコマンドブロックを書き換えられません");
+    writeFileSync(file, rewritten);
+  }
+}
+
 function chainPatch(source: string, opts: ConvertOptions, target: ChainTarget, entry: Record<string, unknown>): Patch {
   const { dimension, head } = target;
   const world = new JavaWorld(source);
@@ -244,46 +339,20 @@ function chainPatch(source: string, opts: ConvertOptions, target: ChainTarget, e
     digest: jsonHash([target.kind, dimension, head, originalSha256, replacementHash]),
     matches: w => (w.area === "chain" || w.area === "command_block") && locations.some(site =>
       w.where === site || [" から ", "（", "／", " の "].some(suffix => w.where.startsWith(site + suffix))),
-    apply(copy) {
-      const byRegion = new Map<string, Map<string, string>>();
-      for (const [index, { pos }] of blocks.entries()) {
-        const region = `r.${Math.floor(pos[0] / 512)}.${Math.floor(pos[2] / 512)}.mca`;
-        if (!byRegion.has(region)) byRegion.set(region, new Map());
-        byRegion.get(region)!.set(pos.join(), commands[index]!);
-      }
-      const regionDir = join(new JavaWorld(copy).dimensionDir(dimension), "region");
-      for (const [region, replacements] of byRegion) {
-        const file = join(regionDir, region);
-        const rewritten = rewriteRegion(readFileSync(file), decompress, deflateSync, chunk => {
-          let changed = false;
-          for (const entity of blockEntities(chunk)) {
-            const id = child(entity, "id");
-            if (id?.type !== "string" || id.value !== "minecraft:command_block") continue;
-            const key = ["x", "y", "z"].map(axis => child(entity, axis)?.value).join();
-            const command = replacements.get(key);
-            if (command === undefined) continue;
-            entity.value.set("Command", nbt.string(command));
-            replacements.delete(key);
-            changed = true;
-          }
-          return changed ? chunk : undefined;
-        });
-        if (!rewritten || replacements.size) throw new Error("チェーンのコマンドブロックを書き換えられません");
-        writeFileSync(file, rewritten);
-      }
-    },
+    apply: copy => writeBlockCommands(copy, dimension, blocks.map(({ pos }, index) => [pos, commands[index]!])),
   };
 }
 
 function partPatch(source: string, root: string, opts: ConvertOptions, target: PartTarget, entry: Record<string, unknown>): Patch {
   if (target.kind === "function") return functionPatch(source, root, opts, target, entry.files);
+  if (target.kind === "bedrock") return bedrockPatch(source, root, opts, target, entry);
   return target.kind === "chain" ? chainPatch(source, opts, target, entry) : definitionPatch(source, opts, target, entry.files);
 }
 
 /** Every part is checked against the same source before any of them is applied to the copy. */
 function compositePatch(source: string, root: string, opts: ConvertOptions, { targets }: CompositeTarget, raw: unknown): Patch {
   if (!Array.isArray(raw) || raw.length !== targets.length) throw new Error("対象ごとに parts の項目が必要です");
-  const functions = targets.flatMap(target => target.kind === "function" ? target.functions : []);
+  const functions = targets.flatMap(target => target.kind === "function" || target.kind === "bedrock" ? target.functions : []);
   if (new Set(functions).size !== functions.length) throw new Error("1つの書き直しの中で対象が重なります");
   const patches = targets.map((target, index) => partPatch(source, root, opts, target, record(raw[index])));
   const keys = patches.flatMap(patch => patch.keys);
@@ -294,6 +363,7 @@ function compositePatch(source: string, root: string, opts: ConvertOptions, { ta
     matches: w => patches.some(patch => patch.matches(w)),
     apply: copy => { for (const patch of patches) patch.apply(copy); },
     removed: patches.flatMap(patch => patch.removed ?? []),
+    bedrock: patches.flatMap(patch => patch.bedrock ?? []),
   };
 }
 
@@ -334,6 +404,7 @@ export function stageTier3Rewrites(input: string, work: string, root: string, op
     ids.set(id, (ids.get(id) ?? 0) + 1);
   }
   const adopted = new Set<string>();
+  let bedrock: BedrockRewrite[] = [];
   let source = input;
   let before: ReportWarning[] | undefined;
   for (const [index, raw] of manifest.rewrites.entries()) {
@@ -353,13 +424,13 @@ export function stageTier3Rewrites(input: string, work: string, root: string, op
         continue;
       }
       if (status !== "adopted") throw new Error("書き直しの status が不正です");
-      if (!verified(verification)) throw new Error("検証の記録がないか、採用条件を満たしていません");
+      if (!verified(verification, target)) throw new Error("検証の記録がないか、採用条件を満たしていません");
       const patch = target.kind === "composite" ? compositePatch(source, root, opts, target, entry.parts) : partPatch(source, root, opts, target, entry);
       if (patch.digest !== verification.sha256) throw new Error("検証の記録と書き直しのハッシュが一致しません");
       if (patch.keys.some(key => adopted.has(key))) throw new Error("すでに採用した書き直しと対象が重なります");
       const refs = Array.isArray(entry.warnings) ? entry.warnings.map(record) : [];
       if (!refs.length || refs.some(ref => !string(ref.code) || !string(ref.where))) throw new Error("対象の警告コードと場所が必要です");
-      before ??= actionWarnings(source, opts);
+      before ??= actionWarnings(source, { ...opts, bedrockRewrites: bedrock });
       if (!refs.every(ref => before!.some(w => patch.matches(w) && w.code === ref.code && w.where === ref.where))) {
         throw new Error("対象の要対応の警告が元の変換にありません");
       }
@@ -368,12 +439,14 @@ export function stageTier3Rewrites(input: string, work: string, root: string, op
       const copy = join(candidate, "java");
       copyWorldTree(source, copy);
       patch.apply(copy);
-      const after = actionWarnings(copy, opts);
+      const implementations = [...bedrock, ...(patch.bedrock ?? []).map(part => ({ id, ...part }))];
+      const after = actionWarnings(copy, { ...opts, bedrockRewrites: implementations });
       checkWarnings(before, after, patch.matches);
       if (source !== input) rmSync(dirname(source), { recursive: true, force: true });
       source = copy;
       candidate = undefined;
       before = after;
+      bedrock = implementations;
       for (const key of patch.keys) adopted.add(key);
       result.status = "adopted";
       result.reason = "検証記録とハッシュが一致し、対象の要対応が解消しました";
@@ -384,5 +457,5 @@ export function stageTier3Rewrites(input: string, work: string, root: string, op
       rewrites.push(result);
     }
   }
-  return { source, rewrites };
+  return { source, rewrites, bedrock };
 }

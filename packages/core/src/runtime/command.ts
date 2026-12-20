@@ -82,6 +82,8 @@ export class RuntimeState {
   readonly lootTables = new Map<string, LootTable>();
   readonly functions = new FunctionTable();
   readonly functionTags = new Map<string, string[]>();
+  /** Functions the host runs with a Bedrock implementation (#1152). `functions` also has them, without lines. */
+  readonly bedrockFunctions = new Set<string>();
   entityTypeTags: EntityTypeTags | undefined;
   /** Compiled execute modifiers of executed lines (#648). Not saved. */
   readonly preparedLines: PreparedLines = new WeakMap();
@@ -105,7 +107,7 @@ export function* scheduledFunctionCalls(state: RuntimeState): IterableIterator<{
   }
 }
 
-function functionCall(id: string): CommandIR {
+export function functionCall(id: string): CommandIR {
   const source = `function ${id}`;
   return {source, context: [], command: {name: "function", nodes: [
     {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id, tag: false}},
@@ -283,7 +285,7 @@ const fail = (error: string): ExecutionResult => ({success: false, error});
 export const SKIPPED = "skipped: ";
 const NO_RESULT = "no result";
 /** A command that never reported a result, such as a function that ended without `return`. Stores are not written. */
-const noResult = (): ExecutionResult => fail(NO_RESULT);
+export const noResult = (): ExecutionResult => fail(NO_RESULT);
 export const isNoResult = (outcome: CommandResult): boolean => outcome.success === false && outcome.error === NO_RESULT;
 
 type Modifier = NonNullable<ReturnType<typeof compileModifier>>;
@@ -373,6 +375,13 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
         for (const name of names) {
           // A tag fans out to each of its functions; a plain call continues the caller's branch (#681).
           if (target.tag) yield {kind: "branch"};
+          if (state.bedrockFunctions.has(name)) {
+            single = state.host?.bedrockFunction?.(name, context, input.value) ?? fail("no Bedrock implementation");
+            if (single.success) single = {...single, explicitReturn: true};
+            else if (!isNoResult(single)) state.host?.functionFailure?.(name, 0, single.error);
+            if (!isNoResult(single)) { results++; if (single.success) total += single.result; }
+            continue;
+          }
           // Lines are decoded on the first call (#774); a pack the converter did not write could still fail here.
           const stored = state.functions.read(name)!;
           const expanded = stored.ok ? instantiateFunction(stored.lines, input.value) : {success: false as const, error: stored.error};

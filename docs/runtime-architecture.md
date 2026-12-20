@@ -65,6 +65,7 @@ load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換
 | `NATIVE_SYNTAX` | 委譲したコマンドを BE が構文エラーとして拒否した（変換器の誤りの疑い） | 常に |
 | `FUNCTION_PREPARATION` | マクロの展開か復号に失敗し、関数のどの行も実行されなかった | 常に（1関数につき理由 5 種類まで） |
 | `STORE_FAILED` | `execute store` の書き込みに失敗した | 常に |
+| `BEDROCK_FAILED` | Tier3 の BE 側の実装が例外を投げた、整数以外を返した、または登録されていない | 常に |
 | `NATIVE_FAILED` | 委譲したコマンドの成功件数が 0 だった | 診断モード |
 | `UNKNOWN_FUNCTION` | 呼び出し先の関数がない | 診断モード |
 | `BUDGET_EXCEEDED` | 実行の予算を超えた（tick の停止は別に常に出る） | 診断モード |
@@ -75,6 +76,15 @@ load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換
 診断モードは `/je2be:diagnostics on`・`off` で切り替える（権限は GameDirectors）。`on` にすると、出力済みの記録を消して最初から出し直す。設定はワールドの動的プロパティ `je2be:diagnostics` に残り、再起動後の `#minecraft:load` から効く。調べるときは `on` にしてワールドを開き直し、コンテンツログを `[je2be]` で絞る。
 
 コマンドブロックのチェーンの行（`[je2be] chain block <次元> <座標>: <理由>`）と保留した委譲（`[je2be] deferred ...`）は従来の書式のままで、毎回の出力の抑制は #959 で扱う。クライアントの設定でコンテンツログを画面に出している場合、この出力も画面に見えるかは未確認（実クライアントの確認は #901）。
+
+### BE 側の実装の呼び出し（#1152）
+
+Tier3 の書き直し（[設計 5.12](design.md#512-tier3-の書き直し)）は、関数の中身を TypeScript の実装に置き換えられる。`Datapacks.bedrock` に載った関数を呼ぶと、中核は行の代わりにホストの `bedrockFunction` を呼ぶ。関数タグ・`schedule`・`execute if function`・`return run`・マクロの引数の扱いは Java の関数と同じで、整数を返せば `return` の値、返さなければ結果なしになる。
+
+- 実装はパックの `scripts/rewrites/<番号>.js` に置き、入口の `scripts/rewrites.js` が `registerRewrite` でワールドの読み込み前に登録する。書き直しがないパックの構成は変わらない
+- 実装が動くのは書き込み可能な段階だけ。実装に届くチェーンは丸ごとその tick の後に回し（`CHAIN_RUNTIME_DEFERRED_BEDROCK`）、`je2be:run <関数>` の直接の起動も同じ列に積む
+- スコアと storage はランタイムが正本。実装は渡された `scores`・`storage` で読み書きし、`runCommand` と Java の関数の呼び出しの前に、変えたスコアを BE へ投影する。`start` で登録したイベントやタイマーからの書き込みは、次の tick の先頭で投影する
+- 例外はその呼び出しだけの失敗とし、`BEDROCK_FAILED` を出してランタイムは続ける。実装の中の無限ループは止められない（BDS の watchdog の対象）。呼び出しの前後の時間は tick の期限に数える
 
 ### 起動口の保留書き込み（#369）
 
