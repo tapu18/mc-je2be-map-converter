@@ -7,6 +7,8 @@ export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/loc
 export { bedrockTemplate, loadBlockNbt, structureName } from "./features/block_nbt/load-block.ts";
 export type { LoadBlock, LoadBlockTable } from "./features/block_nbt/load-block.ts";
 export type { ContainerPlacement } from "./features/block_nbt/placement.ts";
+export { bossbarText } from "./features/bossbar/display.ts";
+export { bossbarNbt, readBossbarNbt } from "./features/bossbar/state.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";
 export { javaEntityType } from "./command/bedrock-command-ids.ts";
 export { deserializeCommandIR, deserializeStorage, serializeStorage } from "./command/ir-codec.ts";

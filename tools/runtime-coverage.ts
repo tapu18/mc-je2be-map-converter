@@ -22,7 +22,6 @@ export const runtimeReasons = {
   blockArguments: ["function with block の NBT 全体の読み出しが未対応", 2, 607],
   execute: ["execute の中核・ホストが未対応", 2, 179],
   executeSummon: ["execute summon が未対応", 1, 963],
-  executeBossbar: ["execute store … bossbar が未対応", 1, 949],
   dimension: ["BE にないディメンション（execute in）が未対応", 2, 718],
   blockRead: ["ワールドの読み取り条件（ブロックタグ・positioned over 等）が未対応", 2, 683],
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 2, 607],
@@ -44,7 +43,6 @@ export const runtimeReasons = {
   native: ["中核の受け手・BE 委譲がない命令（下の個別の命令を除く）", 2, 179],
   nativeRandom: ["random が未対応", 1, 947],
   nativeMove: ["rotate と、tp・tag・tellraw の残りの形が未対応", 1, 948],
-  nativeBossbar: ["bossbar が未対応", 1, 949],
   nativeAttribute: ["attribute が未対応", 1, 961],
   nativeDamage: ["damage が未対応", 1, 962],
   blockVolume: ["fill・clone の範囲が BE の上限（32,768 ブロック）を超える", 1, 1016],
@@ -145,15 +143,14 @@ const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "block
 };
 /** Commands without a receiver that stage 1 issues own (#900). The other ones stay with #179. */
 const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
-  random: "nativeRandom", bossbar: "nativeBossbar", attribute: "nativeAttribute", damage: "nativeDamage",
+  random: "nativeRandom", attribute: "nativeAttribute", damage: "nativeDamage",
   rotate: "nativeMove", tp: "nativeMove", teleport: "nativeMove", tag: "nativeMove", tellraw: "nativeMove",
 };
 /** The execute steps the bundled host cannot compile. */
 function stepReason(step: ExecuteStep | undefined): RuntimeReason {
   if (!step) return "execute";
   if (readsWorldStep(step)) return "blockRead";
-  if (step.kind === "summon") return "executeSummon";
-  return step.kind === "store" && step.nodes[1]?.name === "bossbar" ? "executeBossbar" : "execute";
+  return step.kind === "summon" ? "executeSummon" : "execute";
 }
 const BEDROCK_VOLUME = 32768;
 /** Whether the written corners alone show that a `fill` or `clone` exceeds Bedrock's limit; BE then changes nothing (#1016). */

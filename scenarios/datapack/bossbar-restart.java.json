@@ -1,0 +1,40 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#visible_ok": 1,
+        "#defaults_visible_ok": 0,
+        "#max": 20,
+        "#add": 3,
+        "#hidden_ok": 0,
+        "#defaults_max_ok": 1,
+        "#defaults_visible": 0,
+        "#gone_ok": 0,
+        "#macro_source": 42,
+        "#max_ok": 1,
+        "#macro_max": 42,
+        "#value_ok": 1,
+        "#style": 0,
+        "#hidden": 0,
+        "#q": 11,
+        "#defaults_color": 0,
+        "#color": 0,
+        "#defaults_max": 100,
+        "#visible": 0,
+        "#list": 2,
+        "#color_ok": 0,
+        "#list_ok": 1,
+        "#defaults_color_ok": 0,
+        "#macro_again": 0,
+        "#style_ok": 0,
+        "#gone": 0,
+        "#value": 11,
+        "#add_ok": 1,
+        "#macro": 6,
+        "#name_ok": 0,
+        "#name": 0
+      }
+    }
+  }
+}

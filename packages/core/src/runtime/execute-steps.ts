@@ -357,6 +357,18 @@ const stores = new Map<string, Compile>([
       return [{...branch, stores: [...branch.stores, store]}];
     };
   }],
+  ["bossbar", step => {
+    const [mode, , target, field] = step.nodes;
+    if (target?.value?.kind !== "resource" || field?.name !== "value" && field?.name !== "max") return;
+    const {id} = target.value, key = field.name;
+    return function* (state, branch) {
+      const bar = state.bossbars.get(id);
+      if (!bar) return {success: false, error: "unknown bossbar"};
+      // Unlike `bossbar set`, a store writes any number, also a maximum below 1.
+      const store: Store = outcome => state.bossbars.update(id, bar, {[key]: storeValue(mode?.name === "success", outcome)});
+      return [{...branch, stores: [...branch.stores, store]}];
+    };
+  }],
   ["storage", step => {
     const id = step.nodes[2]?.value;
     const store = numericStore(step);

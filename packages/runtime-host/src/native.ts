@@ -5,6 +5,7 @@ import { countFill } from "./fill-count.ts";
 import { attempt } from "./host-result.ts";
 import { runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
+import { yieldActionBar } from "./bossbars.ts";
 import { invalidateBookshelvesForCommand } from "./bookshelf.ts";
 import { trackLockedBlocks } from "./container-locks.ts";
 import { trackLoadBlocks } from "./load-blocks.ts";
@@ -76,6 +77,7 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
     result = next;
   }
   settleLocks?.();
+  yieldActionBar(native.command);
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown" || result.value.successCount > 0) {
     invalidateBookshelvesForCommand(dimension, context.position, native.command);

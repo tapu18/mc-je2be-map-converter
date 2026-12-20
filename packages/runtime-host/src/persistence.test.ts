@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scoreboardView } from "@je2be/core/host";
+import { scoreboardView, type NbtTag } from "@je2be/core/host";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
 import { commitState, restoreOrInitialize, restoreState, splitUtf8, type Properties } from "./persistence.ts";
 
@@ -25,6 +25,23 @@ describe("committed runtime state", () => {
     expect(chunks.length).toBeGreaterThan(2);
     expect(chunks.every(([, value]) => Buffer.byteLength(value) <= 32767)).toBe(true);
     expect(splitUtf8("🌍".repeat(10000)).length).toBe(2);
+  });
+  it("round trips boss bars, rewrites only changed ones and drops removed ones (#949)", () => {
+    const fake = new Fake(), state = sample(), {bossbars} = state;
+    const name: NbtTag = {type: "compound", value: new Map([["text", {type: "string", value: "x"}], ["color", {type: "string", value: "red"}]])};
+    bossbars.add("m2:a", name);
+    bossbars.update("m2:a", bossbars.get("m2:a")!, {value: 150, max: -5, visible: false, color: "blue", style: "notched_20", players: new Set(["Probe", "Left"])});
+    bossbars.add("m2:b", {type: "string", value: "b"});
+    commitState(fake, state);
+    expect(restoreState(fake)?.bossbars.bars).toEqual(bossbars.bars);
+
+    const stored = new Map(fake.values);
+    commitState(fake, state);
+    expect(fake.values).toEqual(stored);
+    bossbars.update("m2:b", bossbars.get("m2:b")!, {value: 3});
+    bossbars.remove("m2:a");
+    commitState(fake, state);
+    expect([...restoreState(fake)!.bossbars.bars]).toEqual([["m2:b", expect.objectContaining({value: 3, max: 100, visible: true})]]);
   });
   it("ignores an uncommitted partial generation", () => {
     const fake = new Fake(), state = sample(); commitState(fake, state);
