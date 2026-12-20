@@ -14,7 +14,7 @@ const number = (nodes: ParsedNode[], name: string): number | undefined => {
   return v?.kind === "number" ? v.value : undefined;
 };
 
-/** Execute the single-holder scoreboard forms. Selector holders are expanded by the registration. Other forms fail explicitly. */
+/** Execute the single-holder scoreboard forms. Selector holders and `*` are expanded by the registration. Other forms fail explicitly. */
 export function executeScoreCommand(scores: Scoreboard, command: NonNullable<CommandIR["command"]>): ExecutionResult {
   if (command.name !== "scoreboard") return fail("unsupported command");
   const nodes = command.nodes;
@@ -43,7 +43,7 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
   if (group !== "players") return fail("unsupported scoreboard operation");
   const holder = text(nodes, "targets") ?? text(nodes, "target");
   const objective = text(nodes, "objective") ?? text(nodes, "targetObjective");
-  if (!holder || holder === "*") return fail("unsupported score holder");
+  if (!holder) return fail("unsupported score holder");
   // Java succeeds with 1 per holder even when nothing was set, and fails only for an unknown objective.
   if (op === "reset") {
     if (objective !== undefined && !scores.objectives.has(objective)) return fail("unknown objective");
@@ -68,7 +68,7 @@ export function executeScoreCommand(scores: Scoreboard, command: NonNullable<Com
   if (op === "get") { const value = scores.get(holder, objective); return value === undefined ? fail("score missing") : ok(value); }
   if (op === "operation") {
     const source = text(nodes, "source"), sourceObjective = text(nodes, "sourceObjective"), operator = text(nodes, "operation");
-    if (!source || source === "*" || !sourceObjective || !operator || !["=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"].includes(operator)) return fail("unsupported score operation");
+    if (!source || !sourceObjective || !operator || !["=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"].includes(operator)) return fail("unsupported score operation");
     const result = scores.operation(holder, objective, operator as ScoreOperation, source, sourceObjective);
     return result === undefined ? fail("score operation failed") : ok(result);
   }

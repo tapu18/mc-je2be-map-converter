@@ -72,7 +72,6 @@ const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
   score: "スコアボードのこの形に未対応",
   scoreDisplay: "スコアボードの表示設定のこの形に未対応",
   scoreObjective: "この評価基準・数値書式に未対応",
-  scoreWildcard: "`*`（全保持者）に未対応",
   item: "このアイテム・条件・修飾子に未対応",
   summonType: "この種類を召喚できない",
   summonMannequin: "この種類を召喚できない",

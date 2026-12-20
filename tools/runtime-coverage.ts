@@ -38,7 +38,6 @@ export const runtimeReasons = {
   summonMannequin: ["summon の mannequin が未対応", 1, 1053],
   scoreDisplay: ["scoreboard の表示名の書式が未対応", 2, 787],
   scoreObjective: ["scoreboard の統計等の基準・numberformat が未対応", 2, 810],
-  scoreWildcard: ["scoreboard の * ワイルドカードが未対応", 1, 1060],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
   native: ["中核の受け手・BE 委譲がない命令（下の個別の命令を除く）", 2, 179],
   nativeTeam: ["team= で絞る tp・tag・tellraw が未対応", 2, 758],
@@ -253,7 +252,6 @@ function scoreReason(nodes: NonNullable<CommandIR["command"]>["nodes"]): Runtime
     return "scoreDisplay";
   }
   if (op === "display") return "scoreDisplay";
-  if (["targets", "target", "source"].some(name => word(name) === "*")) return "scoreWildcard";
   return "score";
 }
 export function runtimeDefinitionCoverage(kind: "predicate" | "advancement", raw: unknown, ctx: RewriteContext): RuntimeReason[] {
