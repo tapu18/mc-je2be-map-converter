@@ -120,7 +120,8 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
     spawnpoint: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:entity", properties: { type: "players", amount: "multiple" }, children: {
       pos: { type: "argument", parser: "minecraft:block_pos", executable: true, children: { rotation: { type: "argument", parser: "minecraft:rotation", executable: true } } },
     } } } },
-    spectate: { type: "literal", executable: true },
+    spectate: { type: "literal", executable: true, children: { target: { type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "single" }, executable: true } } },
+    swing: { type: "literal", executable: true },
     tellraw: { type: "literal", children: { targets: {
       type: "argument", parser: "minecraft:entity", children: { message: { type: "argument", parser: "minecraft:component", executable: true } },
     } } },
@@ -314,13 +315,13 @@ it.each([
 });
 
 it("reports function lines whose terminal command has no BE rewrite, per site, and keeps the function", () => {
-  const world = packWorld([["one", 42, "function", { "a.mcfunction": "say\n  spectate\n", "b.mcfunction": "spectate\n" }]]);
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": "say\n  swing\n", "b.mcfunction": "swing\n" }]]);
   try {
     const result = collectDatapacks(world, { mappings, blocksJson: "" });
     expect(Object.keys(result.packs[0]!.functions)).toEqual(["demo:a", "demo:b"]);
     expect(result.packs[0]!.functions["demo:a"]).toHaveLength(2);
     expect(result.nativeCommands).toEqual([["say", "say"]]);
-    const site = (path: string, start: number) => ({ pack: "one", path, reason: "native rewrite unsupported", start, end: start + 8, command: "spectate", error: "spectate の書き換えは未対応" });
+    const site = (path: string, start: number) => ({ pack: "one", path, reason: "native rewrite unsupported", start, end: start + 5, command: "swing", error: "swing の書き換えは未対応" });
     expect(result.report.diagnostics).toEqual([site("data/demo/function/a.mcfunction:2", 2), site("data/demo/function/b.mcfunction:1", 0)]);
     expect(result.report.nativeLines).toEqual({ delegated: 1, undelegated: 2 });
   } finally { rmSync(world, { recursive: true, force: true }); }
@@ -732,6 +733,18 @@ it("reports where a boss bar is added as an approximated display, in fixed and m
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports where a player starts spectating as an approximated view, in fixed and macro lines (#1137)", () => {
+  const lines = ["spectate @e[tag=cam,limit=1]", "spectate", "$spectate @e[tag=$(tag),limit=1]"];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
+  try {
+    const {packs, nativeCommands, report: {diagnostics}} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(packs[0]!.functions["demo:a"]).toHaveLength(3);
+    expect(nativeCommands).toEqual([]);
+    expect(diagnostics.map(d => [d.path, d.reason])).toEqual([1, 3].map(n => [`data/demo/function/a.mcfunction:${n}`, "spectator view approximated"]));
+    expect(classifyReason("datapack", diagnostics[0]!.reason)).toMatchObject({code: "DP_SPECTATE_VIEW"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("reports every unsupported summon NBT key while retaining the runtime function (#459)", () => {
   const command = 'summon armor_stand ~ ~ ~ {Tags:["probe"],Rotation:[90f,0f],Silent:1b,Passengers:[]}';
   const world = packWorld([["one", 42, "function", {"a.mcfunction": command + "\n"}]]);
@@ -751,7 +764,7 @@ it("joins backslash continuations and reports diagnostics at the logical line's 
   const world = packWorld([["one", 42, "function", {
     "a.mcfunction": 'tellraw @a \\\n  {"text":"a"}\n# c\ntellraw @a[nbt=!{Brain:{}}] \\\r\n\t{"text":"b"}\n',
     "b.mcfunction": "say\n  say\\\n",
-    "c.mcfunction": "say \\\n\nspec\\\n  tate x\n",
+    "c.mcfunction": "say \\\n\nsw\\\n  ing x\n",
   }]]);
   try {
     const result = collectDatapacks(world, {mappings, blocksJson: ""});
@@ -762,7 +775,7 @@ it("joins backslash continuations and reports diagnostics at the logical line's 
       expect.objectContaining({pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT selector unsupported", command: 'tellraw @a[nbt=!{Brain:{}}] {"text":"b"}'}),
       {pack: "one", path: "data/demo/function/b.mcfunction:2", reason: "line continuation at end of file"},
       {pack: "one", path: "data/demo/function/c.mcfunction:1", reason: "command parse failed", command: "say ", error: "行末の空白はコマンドとして読めない（4文字目）"},
-      expect.objectContaining({pack: "one", path: "data/demo/function/c.mcfunction:3", reason: "command parse failed", command: "spectate x"}),
+      expect.objectContaining({pack: "one", path: "data/demo/function/c.mcfunction:3", reason: "command parse failed", command: "swing x"}),
     ]);
     expect(classifyReason("datapack", "line continuation at end of file")).toMatchObject({code: "DP_LINE_CONTINUATION_EOF"});
   } finally { rmSync(world, {recursive: true, force: true}); }

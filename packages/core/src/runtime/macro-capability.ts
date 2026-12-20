@@ -209,10 +209,10 @@ function sharedWarnings(lines: CommandIR[] | undefined): string[] {
   return first.filter(warning => rest.every(warnings => warnings.includes(warning)));
 }
 
-/** What the runtime approximates in a macro `summon`, `scoreboard`, `bossbar`, `give`, `item` or `data` line whatever values its holes take. */
+/** What the runtime approximates in a macro `summon`, `scoreboard`, `bossbar`, `spectate`, `give`, `item` or `data` line whatever values its holes take. */
 export function macroLineWarnings(ir: CommandIR): string[] {
   const name = terminalOf(ir).command?.name;
-  if (!["summon", "scoreboard", "bossbar", "give", "item", "data"].includes(name ?? "")) return [];
+  if (!["summon", "scoreboard", "bossbar", "spectate", "give", "item", "data"].includes(name ?? "")) return [];
   const warnings = new Set(sharedWarnings(standInLines(ir)));
   if (name === "summon") {
     // A key outside the holes can be unsupported whatever its value is: try it alone with values of different types.

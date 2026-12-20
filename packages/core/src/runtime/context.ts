@@ -119,6 +119,11 @@ export interface ExecutionHost {
   writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;
   /** Apply validated virtual NBT fields to one entity. Players only take a rotation (`rotate`); Java rejects their NBT writes. */
   writeEntityTransform?(id: string, transform: EntityTransform): ExecutionResult;
+  /**
+   * Let a player in spectator mode look through `target`, or stop without one (#1137). The player follows the target until
+   * it is gone, or the player is moved, changes game mode or sneaks. Spectating the same target again changes nothing.
+   */
+  spectate?(player: string, target: string | undefined): ExecutionResult;
   /** Resolve paths against live item state, including all matching list elements. */
   readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};
   /** Apply one item field update. An absent value denotes data remove. */
