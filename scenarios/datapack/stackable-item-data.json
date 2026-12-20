@@ -1,0 +1,135 @@
+{
+  "description": "棒・紙・リンゴの custom_data を give・clear・execute if items・data … block で使い、Java と照合する（#981）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:prepare": [
+        "clear Probe",
+        "setblock 12 -60 12 chest",
+        "give Probe stick[custom_data={key:\"stick\",n:{b:2,a:1s}},custom_name=\"Key\",lore=[\"first\",\"last\"]] 3",
+        "give Probe stick[custom_name=\"Key\",lore=[\"first\",\"last\"],custom_data={n:{a:1s,b:2},key:\"stick\"}] 2",
+        "give Probe stick[custom_data={key:\"other\"}] 4",
+        "give Probe stick 5",
+        "give Probe paper[custom_data={key:\"paper\",n:{b:2,a:1s}},custom_name=\"Key\",lore=[\"first\",\"last\"]] 3",
+        "give Probe paper[custom_name=\"Key\",lore=[\"first\",\"last\"],custom_data={n:{a:1s,b:2},key:\"paper\"}] 2",
+        "give Probe paper[custom_data={key:\"other\"}] 4",
+        "give Probe paper 5",
+        "give Probe apple[custom_data={key:\"apple\",n:{b:2,a:1s}},custom_name=\"Key\",lore=[\"first\",\"last\"]] 3",
+        "give Probe apple[custom_name=\"Key\",lore=[\"first\",\"last\"],custom_data={n:{a:1s,b:2},key:\"apple\"}] 2",
+        "give Probe apple[custom_data={key:\"other\"}] 4",
+        "give Probe apple 5",
+        "item replace block 12 -60 12 container.0 with stick[custom_data={key:\"stick\",n:{a:1s}},lore=[\"first\"]] 2",
+        "item replace block 12 -60 12 container.1 with paper[custom_data={key:\"paper\",n:{a:1s}},lore=[\"first\"]] 3",
+        "item replace block 12 -60 12 container.2 with apple[custom_data={key:\"apple\",n:{a:1s}},lore=[\"first\"]] 4",
+        "item replace block 12 -60 12 container.5 with stick[custom_data={key:\"model\"},custom_model_data={floats:[2],strings:[\"a\"]},enchantment_glint_override=true,item_name=\"Shown\"] 7"
+      ],
+      "probe:check": [
+        "execute store result score stick_items r run execute if items entity Probe container.* stick[custom_data~{key:\"stick\"}]",
+        "execute store result score stick_exact r run execute if items entity Probe container.* *[custom_data={n:{b:2,a:1s},key:\"stick\"}]",
+        "execute store result score stick_type r run execute if items entity Probe container.* stick[custom_data~{n:{a:1}}]",
+        "execute store result score stick_not r run execute if items entity Probe container.* stick[!custom_data~{key:\"stick\"}]",
+        "execute store result score stick_query r run clear Probe stick[custom_data~{key:\"stick\"}] 0",
+        "execute store result score stick_merged r run data get entity Probe Inventory[{components:{\"minecraft:custom_data\":{key:\"stick\"}}}].count",
+        "execute store result score stick_nbt r run execute if entity @a[nbt={Inventory:[{id:\"minecraft:stick\",components:{\"minecraft:custom_data\":{key:\"stick\"}}}]}]",
+        "execute store result score stick_cleared r run clear Probe stick[custom_data~{key:\"stick\"}] 2",
+        "execute store result score stick_left r run execute if items entity Probe container.* stick[custom_data~{key:\"stick\"}]",
+        "execute store result score stick_cleared_all r run clear Probe stick[custom_data~{key:\"other\"}]",
+        "execute store result score stick_total r if items entity Probe container.* stick",
+        "execute store result score paper_items r run execute if items entity Probe container.* paper[custom_data~{key:\"paper\"}]",
+        "execute store result score paper_exact r run execute if items entity Probe container.* *[custom_data={n:{b:2,a:1s},key:\"paper\"}]",
+        "execute store result score paper_type r run execute if items entity Probe container.* paper[custom_data~{n:{a:1}}]",
+        "execute store result score paper_not r run execute if items entity Probe container.* paper[!custom_data~{key:\"paper\"}]",
+        "execute store result score paper_query r run clear Probe paper[custom_data~{key:\"paper\"}] 0",
+        "execute store result score paper_merged r run data get entity Probe Inventory[{components:{\"minecraft:custom_data\":{key:\"paper\"}}}].count",
+        "execute store result score paper_nbt r run execute if entity @a[nbt={Inventory:[{id:\"minecraft:paper\",components:{\"minecraft:custom_data\":{key:\"paper\"}}}]}]",
+        "execute store result score paper_cleared r run clear Probe paper[custom_data~{key:\"paper\"}] 2",
+        "execute store result score paper_left r run execute if items entity Probe container.* paper[custom_data~{key:\"paper\"}]",
+        "execute store result score paper_cleared_all r run clear Probe paper[custom_data~{key:\"other\"}]",
+        "execute store result score paper_total r if items entity Probe container.* paper",
+        "execute store result score apple_items r run execute if items entity Probe container.* apple[custom_data~{key:\"apple\"}]",
+        "execute store result score apple_exact r run execute if items entity Probe container.* *[custom_data={n:{b:2,a:1s},key:\"apple\"}]",
+        "execute store result score apple_type r run execute if items entity Probe container.* apple[custom_data~{n:{a:1}}]",
+        "execute store result score apple_not r run execute if items entity Probe container.* apple[!custom_data~{key:\"apple\"}]",
+        "execute store result score apple_query r run clear Probe apple[custom_data~{key:\"apple\"}] 0",
+        "execute store result score apple_merged r run data get entity Probe Inventory[{components:{\"minecraft:custom_data\":{key:\"apple\"}}}].count",
+        "execute store result score apple_nbt r run execute if entity @a[nbt={Inventory:[{id:\"minecraft:apple\",components:{\"minecraft:custom_data\":{key:\"apple\"}}}]}]",
+        "execute store result score apple_cleared r run clear Probe apple[custom_data~{key:\"apple\"}] 2",
+        "execute store result score apple_left r run execute if items entity Probe container.* apple[custom_data~{key:\"apple\"}]",
+        "execute store result score apple_cleared_all r run clear Probe apple[custom_data~{key:\"other\"}]",
+        "execute store result score apple_total r if items entity Probe container.* apple"
+      ],
+      "probe:block": [
+        "data modify storage probe:items stick set from block 12 -60 12 Items[{Slot:0b}].components.\"minecraft:custom_data\"",
+        "execute store result score stick_block r if items block 12 -60 12 container.* stick[custom_data~{key:\"stick\"}]",
+        "execute store success score stick_if_data r if data block 12 -60 12 Items[{id:\"minecraft:stick\",components:{\"minecraft:custom_data\":{n:{a:1s}}}}]",
+        "execute store success score stick_if_wrong r if data block 12 -60 12 Items[{id:\"minecraft:stick\",components:{\"minecraft:custom_data\":{n:{a:2s}}}}]",
+        "execute store success score stick_modify r run data modify block 12 -60 12 Items[{Slot:0b}].components.\"minecraft:custom_data\".n.a set value 9s",
+        "data modify storage probe:items stick_modified set from block 12 -60 12 Items[{Slot:0b}].components.\"minecraft:custom_data\"",
+        "item replace entity Probe inventory.0 from block 12 -60 12 container.0",
+        "execute store result score stick_copied r if items entity Probe inventory.0 stick[custom_data~{n:{a:9s}}]",
+        "execute store success score stick_remove r run data remove block 12 -60 12 Items[{Slot:0b}].components.\"minecraft:custom_data\"",
+        "execute store result score stick_after_remove r if items block 12 -60 12 container.0 *[custom_data]",
+        "data modify storage probe:items paper set from block 12 -60 12 Items[{Slot:1b}].components.\"minecraft:custom_data\"",
+        "execute store result score paper_block r if items block 12 -60 12 container.* paper[custom_data~{key:\"paper\"}]",
+        "execute store success score paper_if_data r if data block 12 -60 12 Items[{id:\"minecraft:paper\",components:{\"minecraft:custom_data\":{n:{a:1s}}}}]",
+        "execute store success score paper_if_wrong r if data block 12 -60 12 Items[{id:\"minecraft:paper\",components:{\"minecraft:custom_data\":{n:{a:2s}}}}]",
+        "execute store success score paper_modify r run data modify block 12 -60 12 Items[{Slot:1b}].components.\"minecraft:custom_data\".n.a set value 9s",
+        "data modify storage probe:items paper_modified set from block 12 -60 12 Items[{Slot:1b}].components.\"minecraft:custom_data\"",
+        "item replace entity Probe inventory.1 from block 12 -60 12 container.1",
+        "execute store result score paper_copied r if items entity Probe inventory.1 paper[custom_data~{n:{a:9s}}]",
+        "execute store success score paper_remove r run data remove block 12 -60 12 Items[{Slot:1b}].components.\"minecraft:custom_data\"",
+        "execute store result score paper_after_remove r if items block 12 -60 12 container.1 *[custom_data]",
+        "data modify storage probe:items apple set from block 12 -60 12 Items[{Slot:2b}].components.\"minecraft:custom_data\"",
+        "execute store result score apple_block r if items block 12 -60 12 container.* apple[custom_data~{key:\"apple\"}]",
+        "execute store success score apple_if_data r if data block 12 -60 12 Items[{id:\"minecraft:apple\",components:{\"minecraft:custom_data\":{n:{a:1s}}}}]",
+        "execute store success score apple_if_wrong r if data block 12 -60 12 Items[{id:\"minecraft:apple\",components:{\"minecraft:custom_data\":{n:{a:2s}}}}]",
+        "execute store success score apple_modify r run data modify block 12 -60 12 Items[{Slot:2b}].components.\"minecraft:custom_data\".n.a set value 9s",
+        "data modify storage probe:items apple_modified set from block 12 -60 12 Items[{Slot:2b}].components.\"minecraft:custom_data\"",
+        "item replace entity Probe inventory.2 from block 12 -60 12 container.2",
+        "execute store result score apple_copied r if items entity Probe inventory.2 apple[custom_data~{n:{a:9s}}]",
+        "execute store success score apple_remove r run data remove block 12 -60 12 Items[{Slot:2b}].components.\"minecraft:custom_data\"",
+        "execute store result score apple_after_remove r if items block 12 -60 12 container.2 *[custom_data]",
+        "execute store result score model r if items block 12 -60 12 container.5 stick[custom_model_data={floats:[2],strings:[\"a\"]},enchantment_glint_override=true]",
+        "data modify storage probe:items model set from block 12 -60 12 Items[{Slot:5b}].components.\"minecraft:custom_model_data\"",
+        "data modify storage probe:items name set from block 12 -60 12 Items[{Slot:5b}].components.\"minecraft:item_name\"",
+        "execute store success score rename r run data modify block 12 -60 12 Items[{Slot:5b}].id set value \"minecraft:paper\"",
+        "execute store result score renamed r if items block 12 -60 12 container.5 paper[custom_data~{key:\"model\"},custom_model_data={floats:[2],strings:[\"a\"]},enchantment_glint_override=true]",
+        "data modify storage probe:items renamed set from block 12 -60 12 Items[{Slot:5b}].components.\"minecraft:item_name\"",
+        "execute store success score to_sword r run data modify block 12 -60 12 Items[{Slot:1b}] merge value {id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:custom_data\":{key:\"sword\"}}}",
+        "execute store result score sword r if items block 12 -60 12 container.1 iron_sword[custom_data~{key:\"sword\"}]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:prepare"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:check"
+    },
+    {
+      "run": "function probe:block"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "storage": [
+      "probe:items"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "storage.probe:items"
+  ]
+}
