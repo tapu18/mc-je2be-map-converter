@@ -175,7 +175,7 @@ function collectTerminal({ rewrite, grammar, nativeContext, collection: { diagno
   const loot = lootCommandTable(terminal);
   if (loot !== undefined) lootSites.push({...site, id: loot, ...(command?.name === "data" && {block: true})});
   for (const error of itemCommandWarnings(terminal)) diagnostics.push({...site, reason: approximationReason("item", error), error});
-  if (["scoreboard", "summon", "gamerule"].includes(command?.name ?? "")) {
+  if (["scoreboard", "summon", "gamerule", "bossbar"].includes(command?.name ?? "")) {
     const warnings = runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir: terminal}).warnings);
     for (const error of warnings) diagnostics.push({...site, reason: approximationReason(command?.name, error), error});
   }

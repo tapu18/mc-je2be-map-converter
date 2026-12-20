@@ -20,6 +20,7 @@
 | `CMD_DISPLAY_APPROXIMATED` | 表示エンティティの NBT は型を保って保持するが、補間・明るさ・影・カリング・Java の文字の配置は再現しない | 対処は未定（変換器の対応を待つ） |
 | `CMD_ITEM_APPEARANCE` | アイテムは渡すが、名前・説明・ツールチップ・モデル・光沢などの見た目の一部を再現しない | JSON レポートの詳細で該当するコンポーネントを確認する |
 | `CMD_ITEM_EFFECT` | アイテムは渡すが、属性・食べ物・最大数などの働きを変えるコンポーネントを再現しない。BE の元のアイテムと同じ働きをする | JSON レポートの詳細で該当するコンポーネントを確認する |
+| `CMD_BOSSBAR_DISPLAY` | bossbar のボスバーは、名前と █ を並べた文字でアクションバーに表示する。値・最大値・表示の有無・対象のプレイヤーは Java と同じに扱う。位置と見た目は異なり、title … actionbar の文を出している間はボスバーを表示しない | アクションバーを常に使うマップでは、どちらかの情報をサイドバーやチャットに移す |
 | `CMD_GAME_RULE` | gamerule が、BE に対応する設定のないルールを変えている。コマンドは Java と同じく成功するが、BE の動作は変わらない | 違いが困る場合は、詳細の理由を確認する |
 | `CMD_SIGN_UNSUPPORTED` | 看板の配置を変換できない | 対処は未定（変換器の対応を待つ） |
 | `CMD_RECIPE_UNCONVERTED` | recipe がデータパックのレシピを指しているが、その定義を BE に変換できなかった。行は失敗し、プレイヤーはこのレシピで作れない | 同じレシピの DP_RECIPE_UNSUPPORTED の理由を見て定義を直すか、Java 側で作るアイテムを別の手段（give、loot、村人の取引など）で渡す |
@@ -51,6 +52,7 @@
 | `CHAIN_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。BE に任せるとランタイムの状態とずれるため任せない | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
 | `CHAIN_RUNTIME_COMMAND_SCORE_OBJECTIVE_NAME` | scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する。BE に任せるとランタイムの状態とずれるため任せない | Java 側で表示名を色・書式のない固定の文字にする |
 | `CHAIN_RUNTIME_COMMAND_SCORE_DISPLAY` | スコアボードの表示設定（表示名の書式、数値の書式 numberformat、ハート表示、チーム色のサイドバーなど）は BE のスコアボードで再現できない。スコアの値には影響しない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する |
+| `CHAIN_RUNTIME_COMMAND_BOSSBAR_NAME` | bossbar の名前の nbt 成分が、ランタイムで読めない値を参照している。名前は変わらず、add ではボスバーが作られない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で名前を固定の文字・スコア・storage の値にする |
 | `CHAIN_RUNTIME_COMMAND_STORAGE` | data … storage に、ランタイムが対応していない値の取得元（from block など）か書き方がある。BE に任せるとランタイムの状態とずれるため任せない | JSON レポートで未対応の形を確認する |
 | `CHAIN_RUNTIME_COMMAND_RANDOM_SEQUENCE` | random に乱数列の名前かシードを指定している。BE では Java と同じ順の値を再現できない。この命令は失敗する | Java 側で乱数列の名前・シードを外して random value <範囲> の形にする。決まった順の値が必要なら、値を storage やスコアに並べて順に読む |
 | `CHAIN_RUNTIME_COMMAND_TEXT_NBT` | tellraw・title の nbt 成分が、ランタイムで読めない値（未対応のエンティティ・ブロックの NBT など）を参照している。文は表示されない。BE に任せるとランタイムの状態とずれるため任せない | JSON レポートで読めないパスを確認し、Java 側で値を storage かスコアに移してから表示する |
@@ -78,6 +80,7 @@
 | コード | 意味 | 対処 |
 | --- | --- | --- |
 | `DP_SCORE_DISPLAY` | スコアの別名は表示に反映せず、元の保持者名と数値を使う | 対処は未定（変換器の対応を待つ） |
+| `DP_BOSSBAR_DISPLAY` | 関数の bossbar のボスバーは、名前と █ を並べた文字でアクションバーに表示する。値・最大値・表示の有無・対象のプレイヤーは Java と同じに扱う。位置と見た目は異なり、title … actionbar の文を出している間はボスバーを表示しない | アクションバーを常に使うマップでは、どちらかの情報をサイドバーやチャットに移す |
 | `DP_GAME_RULE` | 関数の gamerule の行が、BE に対応する設定のないルールを変えている。行は Java と同じく成功するが、BE の動作は変わらない | 違いが困る場合は、JSON レポートの error で内容を確認する |
 | `DP_PREDICATE_UNSUPPORTED` | predicate に評価できない条件がある | JSON レポートの理由を確認し、対応する条件へ変更する |
 | `DP_LOOT_TABLE` | ルートテーブルに再現できない部分がある。未対応の修飾子は適用せずにアイテムを渡し、未対応の項目・条件・抽選回数・参照に当たった loot コマンドと LootTable の設定は失敗する | JSON レポートの error で該当する項目を確認し、Java 側で対応する修飾子（set_count・set_components・set_name・set_lore・set_custom_data）だけの定義に変える |
@@ -119,6 +122,7 @@
 | `DP_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
 | `DP_RUNTIME_COMMAND_SCORE_OBJECTIVE_NAME` | scoreboard objectives add の表示名に、色・書式や動的な値（セレクタなど）がある。目的変数が作られないため、これを使う後の命令も失敗する。関数は同梱したが、この行は実行時に失敗する | Java 側で表示名を色・書式のない固定の文字にする |
 | `DP_RUNTIME_COMMAND_SCORE_DISPLAY` | スコアボードの表示設定（表示名の書式、数値の書式 numberformat、ハート表示、チーム色のサイドバーなど）は BE のスコアボードで再現できない。スコアの値には影響しない。関数は同梱したが、この行は実行時に失敗する | Java 側で、見せたい文字を tellraw や title などスコアボード以外で表示する |
+| `DP_RUNTIME_COMMAND_BOSSBAR_NAME` | bossbar の名前の nbt 成分が、ランタイムで読めない値を参照している。名前は変わらず、add ではボスバーが作られない。関数は同梱したが、この行は実行時に失敗する | Java 側で名前を固定の文字・スコア・storage の値にする |
 | `DP_RUNTIME_COMMAND_STORAGE` | data … storage に、ランタイムが対応していない値の取得元（from block など）か書き方がある。関数は同梱したが、この行は実行時に失敗する | JSON レポートで未対応の形を確認する |
 | `DP_RUNTIME_COMMAND_RANDOM_SEQUENCE` | random に乱数列の名前かシードを指定している。BE では Java と同じ順の値を再現できない。関数は同梱したが、この行は実行時に失敗する | Java 側で乱数列の名前・シードを外して random value <範囲> の形にする。決まった順の値が必要なら、値を storage やスコアに並べて順に読む |
 | `DP_RUNTIME_COMMAND_TEXT_NBT` | tellraw・title の nbt 成分が、ランタイムで読めない値（未対応のエンティティ・ブロックの NBT など）を参照している。文は表示されない。関数は同梱したが、この行は実行時に失敗する | JSON レポートで読めないパスを確認し、Java 側で値を storage かスコアに移してから表示する |

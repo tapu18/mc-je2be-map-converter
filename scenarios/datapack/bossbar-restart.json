@@ -1,0 +1,107 @@
+{
+  "description": "保存と再起動をまたぐ bossbar の状態（#949）。名前・値・最大値・表示・色・区切りが残り、削除したものは戻らない。再起動の後に、ID と値をマクロで渡す形も確かめる",
+  "setup": [
+    "scoreboard objectives add r dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:bossbar/before": [
+        "bossbar add m2:bar {\"text\":\"x\",\"color\":\"red\"}",
+        "bossbar set m2:bar value 9",
+        "bossbar set m2:bar max 20",
+        "bossbar set m2:bar visible false",
+        "bossbar set m2:bar color blue",
+        "bossbar set m2:bar style notched_20",
+        "bossbar add m2:plain \"p\"",
+        "bossbar add m2:gone \"g\""
+      ],
+      "m2:bossbar/after": [
+        "scoreboard players set #list r -99",
+        "scoreboard players set #list_ok r -99",
+        "execute store result score #list r store success score #list_ok r run bossbar list",
+        "scoreboard players set #value r -99",
+        "scoreboard players set #value_ok r -99",
+        "execute store result score #value r store success score #value_ok r run bossbar get m2:bar value",
+        "scoreboard players set #max r -99",
+        "scoreboard players set #max_ok r -99",
+        "execute store result score #max r store success score #max_ok r run bossbar get m2:bar max",
+        "scoreboard players set #visible r -99",
+        "scoreboard players set #visible_ok r -99",
+        "execute store result score #visible r store success score #visible_ok r run bossbar get m2:bar visible",
+        "scoreboard players set #color r -99",
+        "scoreboard players set #color_ok r -99",
+        "execute store result score #color r store success score #color_ok r run bossbar set m2:bar color blue",
+        "scoreboard players set #style r -99",
+        "scoreboard players set #style_ok r -99",
+        "execute store result score #style r store success score #style_ok r run bossbar set m2:bar style notched_20",
+        "scoreboard players set #name r -99",
+        "scoreboard players set #name_ok r -99",
+        "execute store result score #name r store success score #name_ok r run bossbar set m2:bar name {\"text\":\"x\",\"color\":\"red\"}",
+        "scoreboard players set #hidden r -99",
+        "scoreboard players set #hidden_ok r -99",
+        "execute store result score #hidden r store success score #hidden_ok r run bossbar set m2:bar visible false",
+        "scoreboard players set #defaults_max r -99",
+        "scoreboard players set #defaults_max_ok r -99",
+        "execute store result score #defaults_max r store success score #defaults_max_ok r run bossbar get m2:plain max",
+        "scoreboard players set #defaults_visible r -99",
+        "scoreboard players set #defaults_visible_ok r -99",
+        "execute store result score #defaults_visible r store success score #defaults_visible_ok r run bossbar set m2:plain visible true",
+        "scoreboard players set #defaults_color r -99",
+        "scoreboard players set #defaults_color_ok r -99",
+        "execute store result score #defaults_color r store success score #defaults_color_ok r run bossbar set m2:plain color white",
+        "scoreboard players set #gone r -99",
+        "scoreboard players set #gone_ok r -99",
+        "execute store result score #gone r store success score #gone_ok r run bossbar get m2:gone value",
+        "scoreboard players set #add r -99",
+        "scoreboard players set #add_ok r -99",
+        "execute store result score #add r store success score #add_ok r run bossbar add m2:third \"3\""
+      ],
+      "m2:bossbar/macro": [
+        "$bossbar add $(id) {\"text\":\"macro\"}",
+        "$bossbar set $(id) value $(value)",
+        "$execute store result score #macro r run bossbar get $(id) value",
+        "$execute store success score #macro_again r run bossbar set $(id) value $(value)",
+        "$execute store result bossbar $(id) max run scoreboard players get #macro_source r",
+        "$execute store result score #macro_max r run bossbar get $(id) max"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function m2:bossbar/before"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "bossbar remove m2:gone"
+    },
+    {
+      "run": "execute store result bossbar m2:bar value run scoreboard players set #q r 11"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "restart": true
+    },
+    {
+      "run": "function m2:bossbar/after"
+    },
+    {
+      "run": "scoreboard players set #macro_source r 42"
+    },
+    {
+      "run": "function m2:bossbar/macro {id:\"m2:macro\",value:6}"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

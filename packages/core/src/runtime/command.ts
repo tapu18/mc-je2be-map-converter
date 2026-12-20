@@ -43,10 +43,12 @@ import { killRuntime } from "../features/entity/kill.ts";
 import { rotateRuntime } from "../features/entity/rotate.ts";
 import { nativeTargetsRuntime } from "../features/entity/native-targets.ts";
 import { timeQueryRuntime } from "../features/time/query.ts";
+import { bossbarRuntime } from "../features/bossbar/command.ts";
+import { BossbarState } from "../features/bossbar/state.ts";
 import { gameRuleRuntime, gameRuleSetting } from "../features/game_rule/command.ts";
 import { randomRuntime } from "../features/random/command.ts";
 
-const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, rotateRuntime, timeQueryRuntime, gameRuleRuntime, randomRuntime] as const;
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, rotateRuntime, timeQueryRuntime, gameRuleRuntime, randomRuntime, bossbarRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime, nbtTextRuntime] as const;
 
 /**
@@ -75,6 +77,7 @@ export class RuntimeState {
   readonly storage = new StorageState();
   readonly schedule = new ScheduleState();
   readonly advancements = new AdvancementState();
+  readonly bossbars = new BossbarState();
   readonly predicates = new PredicateState(this.scores);
   readonly lootTables = new Map<string, LootTable>();
   readonly functions = new FunctionTable();

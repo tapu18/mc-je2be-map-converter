@@ -60,7 +60,7 @@ function probes(path: Path): { text: string; changed: string[] }[] {
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 /** Reader-facing text of the coverage reasons that are too terse on their own. */
 const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
-  ...Object.fromEntries((["native", "nativeBossbar", "nativeAttribute", "nativeDamage"] as const)
+  ...Object.fromEntries((["native", "nativeAttribute", "nativeDamage"] as const)
     .map(reason => [reason, "ランタイムにも BE コマンドにも実装がない"])),
   entityNbt: "エンティティの NBT のこの読み書きに未対応",
   blockNbt: "このブロック NBT に未対応",
@@ -69,7 +69,6 @@ const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
   blockArguments: "ブロックの NBT 全体はマクロの引数にできない",
   execute: "この修飾句・条件をランタイムが実行できない",
   executeSummon: "この修飾句・条件をランタイムが実行できない",
-  executeBossbar: "この修飾句・条件をランタイムが実行できない",
   score: "スコアボードのこの形に未対応",
   scoreDisplay: "スコアボードの表示設定のこの形に未対応",
   scoreObjective: "この評価基準・数値書式に未対応",

@@ -26,6 +26,7 @@ export { nbtTextRuntime } from "./features/text/nbt-text.ts";
 export { assessText, textCommandPlan, type TextCommandPlan } from "./features/text/capability.ts";
 export { profileText, textKind, textKinds, textStyles, type TextKind, type TextProfile, type TextStyle } from "./features/text/components.ts";
 export { bedrockGameRule, gameRuleByJavaName, gameRules, unsupportedGameRuleEffect, type GameRuleImpact } from "./features/game_rule/rules.ts";
+export { bossbarDisplayLoss } from "./features/bossbar/command.ts";
 export { gameRuleSettingResult, isAcceptedGameRule, isGameRuleQuery } from "./features/game_rule/command.ts";
 export * from "./features/score/runtime.ts";
 export * from "./features/score/trigger-input.ts";

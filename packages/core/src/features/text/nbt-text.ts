@@ -18,7 +18,7 @@ import { profileText } from "./components.ts";
 import { interpretNbt } from "./nbt-decode.ts";
 import { compactText, prettyRuns } from "./nbt-format.ts";
 import { toRawText } from "./rawtext.ts";
-import { mapComponent } from "./resolve.ts";
+import { mapComponent, resolveComponent, runtimeTextSource, UnresolvableText } from "./resolve.ts";
 
 type TextValue = Extract<ArgumentValue, {kind: "text"}>;
 /** Java resolves components nested in interpreted values up to this depth. */
@@ -194,6 +194,21 @@ export function resolveNbtText(state: RuntimeState, ir: CommandIR, context: Exec
     return "reason" in chat ? {error: chat.reason} : replaceText(ir, node, {...node.value, value, clicks: {...clicks, ...chat}});
   } catch (error) {
     if (error instanceof Unreadable) return {error: error.message};
+    throw error;
+  }
+}
+
+/** Why the runtime cannot resolve a text that a command stores, judged from the line alone. */
+export const commandTextRejection = (value: TextValue): string | undefined => referenceProblem(value.value);
+
+/** A text with its nbt components, scores and selectors replaced by what they show now, as Java stores it. */
+export function commandText(state: RuntimeState, value: TextValue, context: ExecutionContext): {text: NbtTag} | {error: string} {
+  try {
+    const text = resolveText(value, component => readReference(state, context, component, value.format));
+    return {text: normalizeComponent(resolveComponent(text, {...runtimeTextSource(state, context), summoning: false}))};
+  } catch (error) {
+    if (error instanceof Unreadable) return {error: `unsupported nbt text component: ${error.message}`};
+    if (error instanceof UnresolvableText) return {error: error.message};
     throw error;
   }
 }

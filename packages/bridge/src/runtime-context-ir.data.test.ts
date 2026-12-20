@@ -261,7 +261,7 @@ it("propagates an unknown native result through function and store without writi
   expect(host.state.scores.get("outcome", "t")).toBeUndefined();
 });
 
-const scenarioIds = ["score-multiple-sources", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions", "function-no-return"];
+const scenarioIds = ["bossbar", "score-multiple-sources", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions", "function-no-return"];
 const scenarios = loadScenarios();
 
 const knownDiffs = {
@@ -271,7 +271,9 @@ const knownDiffs = {
 
 it.each(scenarioIds)("%s matches the recorded Java state through CommandIR", id => {
   const scenario = scenarios.find(scenario => scenario.id === `datapack/${id}`)!;
-  let host = new FakeHost();
+  let host = new FakeHost((scenario.players ?? []).map((name, index): FakeEntity => ({
+    id: `entity-${index + 1}`, type: "minecraft:player", name, tags: [], position: [8.5, -59, 8.5], rotation: [0, 0], dimension: overworld, eyeHeight: 1.62, uuid: [0, 0, 0, index + 1],
+  })));
   let state = host.state;
   const source = defaultExecutionContext();
   if (id === "execute-extra") source.position = [0, -60, 0]; // Java fixture's RCON source at spawn.

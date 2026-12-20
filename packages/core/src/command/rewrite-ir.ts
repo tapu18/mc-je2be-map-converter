@@ -12,6 +12,7 @@ import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill,
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
+import { bossbarDisplayLoss } from "../features/bossbar/command.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
 import { compileContainerPlacement } from "../features/block_nbt/placement.ts";
 import { compileSignPlacement } from "../features/text/sign.ts";
@@ -480,6 +481,7 @@ const COMMANDS: Record<string, CommandHandler> = {
   difficulty: (nodes, _head, _ctx, ed) => {
     if (!nodes.length) ed.unsupported("BE の difficulty は難易度を指定する必要がある");
   },
+  bossbar: (nodes, _head, _ctx, ed) => ed.unsupported(nodes[0]?.name === "add" ? bossbarDisplayLoss : "bossbar の実行にはランタイムが必要"),
   gamerule: (nodes, _head, _ctx, ed) => rewriteGameRule(nodes, ed),
   recipe: (nodes, _head, ctx, ed) => rewriteRecipe(nodes, ed, ctx.recipes),
   scoreboard: (nodes, _head, _ctx, ed) => {

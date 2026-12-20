@@ -28,6 +28,7 @@ export const macroRejectionReasons: Record<MacroLineRejection["kind"], string> =
 export function approximationReason(command: string | undefined, warning: string): string {
   if (command === "summon") return "summon NBT approximated";
   if (command === "scoreboard") return "score display approximated";
+  if (command === "bossbar") return "bossbar display approximated";
   if (command === "gamerule") return "game rule without effect";
   return losesItemEffect(warning) ? "item effect lost" : "item appearance approximated";
 }

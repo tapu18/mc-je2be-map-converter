@@ -72,14 +72,22 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
   it("gives stage 1 commands and steps reasons of their own (#900)", () => {
     const ctx = context();
     for (const [source, expected] of [
-      ["random value 1..3 a:b", "native"], ["bossbar set a:b value 1", "nativeBossbar"],
+      ["random value 1..3 a:b", "native"],
       ["attribute @s max_health get", "nativeAttribute"], ["damage @s 1", "nativeDamage"],
-      ["execute summon pig run say x", "executeSummon"], ["execute store result bossbar a:b value run say x", "executeBossbar"],
+      ["execute summon pig run say x", "executeSummon"],
       ["execute in a:b run say x", "dimension"], ["summon mannequin ~ ~ ~", "summonMannequin"], ["team add a", "native"],
     ] as const) {
       expect(reason(source, ctx), source).toBe(expected);
       expect(runtimeReasons[expected][1], expected).toBe(expected === "native" || expected === "dimension" ? 2 : 1);
     }
+  });
+
+  it("runs bossbar and its stores in the runtime (#949)", () => {
+    const ctx = context();
+    for (const source of ["bossbar list", "bossbar add a:b \"x\"", "bossbar set a:b players @a", "bossbar get a:b max", "execute store result bossbar a:b value run bossbar list"]) {
+      expect(reason(source, ctx), source).toBe("core");
+    }
+    expect(reason('bossbar add a:b {"nbt":"Brain","entity":"@s"}', ctx)).toBe("native");
   });
 
   it("handles rotate, random selection and eyes, and tells teams from lines BE has no form for (#948)", () => {
