@@ -3,7 +3,7 @@ import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStat
 import {
   CHAIN_BLOCK_SKIPPED, CMD_DISPLAY_MODEL, CMD_INVALID, CMD_REWRITE_CHANGED, DP_VOLUME_TOUCH_RULE,
   functionDirectoryRule, GAME_RULE_SUMMARIES, GENERATED_STRUCTURE_RULES, HAZARD_RULES, ITEM_CONTAINER_LOCK,
-  ITEM_RULES, LOAD_BLOCK_RULES, omittedRule, runtimeRule, SCORE_OBJECTIVE_RULES, SCORE_TEAM_UNSUPPORTED,
+  ITEM_RULES, LOAD_BLOCK_RULES, omittedRule, runtimeRule, SAVED_BLOCK_RULES, SCORE_OBJECTIVE_RULES, SCORE_TEAM_UNSUPPORTED,
   SCORE_TRIGGER_INPUT, TIER3_REJECTED, VOLUME_TOUCH_RULE, WORLD_BORDER_UNSUPPORTED, WORLD_CUSTOM_DIMENSION,
   WORLD_DIFFICULTY_LOCK_UNSUPPORTED, WORLD_GENERATED_STRUCTURES, WORLD_RESOURCE_PACK,
 } from "./fixed-rules.ts";
@@ -33,6 +33,7 @@ export function reportCodes(): ReportCode[] {
   for (const [code, message] of Object.entries(GAME_RULE_SUMMARIES)) add("game_rule", { code, message });
   for (const { severity: _severity, ...rule } of Object.values(ITEM_RULES)) add("item", rule);
   add("item", ITEM_CONTAINER_LOCK);
+  for (const { severity: _severity, ...rule } of Object.values(SAVED_BLOCK_RULES)) add("item", rule);
   for (const { severity: _severity, ...rule } of Object.values(LOAD_BLOCK_RULES)) add("world_file", rule);
   for (const rule of [WORLD_DIFFICULTY_LOCK_UNSUPPORTED, WORLD_BORDER_UNSUPPORTED]) add("world_setting", rule);
   add("dimension", WORLD_CUSTOM_DIMENSION);

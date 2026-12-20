@@ -24,6 +24,8 @@ export { readFunctionLines, type FunctionLine } from "./mcfunction-lines.ts";
 export { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
 export { loadBlocksInChunk, type LoadBlockIssue } from "./load-blocks.ts";
 export { containerLocksInChunk, type ContainerLockIssue } from "./container-locks.ts";
+export { editBlockEntities, type BlockEntityEdit } from "./bedrock-db.ts";
+export { bedrockContainerTables, savedBlocksInChunk, type SavedBlockIssue, type SavedBlocks } from "./saved-blocks.ts";
 export { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemIssue, type PlacedItemIssueKind, type PlacedItemReport } from "./placed-items.ts";
 export { clickRelationDiagnostics, type FunctionSites } from "./click-relations.ts";
 export { compileRuntimeChain } from "./command-chains.ts";
