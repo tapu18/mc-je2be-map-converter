@@ -6,6 +6,7 @@ import { javaBiomeId } from "./biome.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
+import { settlePainting } from "./paintings.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
 import { isBaby } from "./mob-age.ts";
 import { attempt } from "./host-result.ts";
@@ -294,6 +295,10 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         applyTransform(entity, transform);
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    settleTeleport: id => {
+      const result = attempt(() => { const entity = world.getEntity(id); if (entity?.isValid) settlePainting(entity); });
+      if (!result.ok) console.warn(`[je2be] painting after tp: ${result.error.message}`);
     },
     spectate: (player, target) => {
       const result = attempt(() => spectate(player, target));

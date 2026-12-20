@@ -19,6 +19,8 @@ export interface StructureSpec {
   fillAir?: boolean;
   /** ブロックパレットの version。BEが古い値を見ると移行処理をかけるため、出力先に合わせる */
   blockVersion?: number;
+  /** BE の保存形式のエンティティ。`Pos` は構造物の最初の角からの位置（structure_world_origin は 0 0 0） */
+  entities?: NbtCompound[];
 }
 
 // BDS 1.26.63.1〜1.26.70.3 が保存した値。製品バージョンから計算しない（poc/mcstructure-version/）。
@@ -78,7 +80,7 @@ export function buildMcstructure(spec: StructureSpec): Uint8Array {
     size: ints([sx, sy, sz]),
     structure: nbt.compound({
       block_indices: nbt.list("list", [ints(layer0), ints(layer1)]),
-      entities: nbt.list("compound", []),
+      entities: nbt.list("compound", spec.entities ?? []),
       palette: nbt.compound({
         default: nbt.compound({
           block_palette: nbt.list("compound", palette),

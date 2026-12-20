@@ -99,6 +99,8 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Owner` | ○ | ○ | ○ | × | 投射物・落下アイテム・オオカミ・ネコ・オウムだけ。飼い慣らした後の変更と解除は不可 |
 | `Thrower` | ○ | ○ | ○ | × | 落下アイテムだけ。`execute on origin` に反映する |
 | `PickupDelay` | ○ | ○ | ○ | ○ | 落下アイテムだけ。読めるのは書いた後。BE 固有の拾得遅延が残っている間は、短くしても拾えない |
+| `variant` | ○ | ○ | × | × | LOAD ストラクチャーブロックが置いた絵画だけ。書くと同じ基準のブロックに新しい絵画を置き直し、タグを引き継ぐ。ほかの種類の `variant` は実行時に失敗する |
+| `facing` | ○ | × | × | × | LOAD ストラクチャーブロックが置いた絵画だけ。書き込みは不可 |
 | 表示エンティティのキー（`transformation`、`billboard`、`interpolation_duration`、`teleport_duration`、`start_interpolation`、`brightness`、`view_range`、`shadow_radius`、`shadow_strength`、`glow_color_override`、`text`、`background`、`shadow`、`line_width`、`text_opacity`、`alignment`、`see_through`、`default_background`、`item`、`item_display`、`block_state`） | ○ | ○ | ○ | × | `data`・`execute store` で読み書きできる。`text` のスコアとセレクタは書いた時点の値に固定する（Java と同じ）。回転・せん断・不均一な拡大を含む 16 成分の行列、`keybind`・`nbt`・`object` の文字は書けない |
 | NBT 全体（パスなし） | × | — | — | — |  |
 

@@ -18,7 +18,8 @@ export { prepareBlockPredicates } from "./features/block/predicate.ts";
 export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./features/text/sign-click.ts";
 export { containerLockKey, lockFamily, lockRejection, lockTest, normalizeLock, type ContainerLock, type ContainerLockTable } from "./features/block_nbt/lock.ts";
 export { bedrockTemplate, structureName, templateMirror, templateRotation, type LoadBlock, type LoadBlockTable } from "./features/block_nbt/load-block.ts";
-export { templatePosition, templateYaw, type TemplateContainer, type TemplateContents, type TemplateEntity } from "./features/block_nbt/template-contents.ts";
+export { templatePosition, templateYaw, type TemplateContainer, type TemplateContents, type TemplateEntity, type TemplatePainting } from "./features/block_nbt/template-contents.ts";
+export { bedrockMotif, paintingSize, paintingStructures, paintingVariantIds, type PaintingFacing } from "./features/entity/painting.ts";
 export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "./features/text/sign-click-table.ts";
 
 export * from "./runtime/scores.ts";

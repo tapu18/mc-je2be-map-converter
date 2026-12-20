@@ -245,7 +245,8 @@ export class TemplateStructures {
       if ("reason" in template) continue;
       const where = this.generated.get(id)?.path ?? this.files.get(id)!.path;
       const entities = withEntities ? template.contents.entities : [], {containers} = template.contents;
-      if (entities.length || containers.length) found.push([id, {entities, containers}]);
+      const paintings = withEntities ? template.contents.paintings ?? [] : [];
+      if (entities.length || containers.length || paintings.length) found.push([id, {entities, containers, ...(paintings.length && {paintings})}]);
       for (const {kind, entity, reason} of template.issues) if (withEntities || !entity) issues.push({kind, where, subject: id, reason});
       for (const table of new Set(containers.flatMap(({table}) => table ?? []))) if (!tables.has(table) && !bedrockContainerTables.has(table)) {
         issues.push({kind: "lost", where, subject: id, reason: `容器のルートテーブル ${table} が変換後のワールドにない`});

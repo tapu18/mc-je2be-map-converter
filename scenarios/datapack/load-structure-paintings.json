@@ -1,0 +1,198 @@
+{
+  "description": "LOAD ストラクチャーブロックが置く構造物の絵画の位置・向き・絵柄・タグと、variant の書き換え・tp の後の位置を、回転・反転で Java と照合する（#1181）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 8 -60 8 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:gallery\",posX:0,posY:2,posZ:0,sizeX:9,sizeY:4,sizeZ:3,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 40 -60 24 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:gallery\",posX:0,posY:2,posZ:0,sizeX:9,sizeY:4,sizeZ:3,rotation:\"CLOCKWISE_180\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 48 -60 40 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:gallery\",posX:0,posY:2,posZ:0,sizeX:9,sizeY:4,sizeZ:3,rotation:\"CLOCKWISE_90\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 8 -60 40 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:gallery\",posX:0,posY:2,posZ:0,sizeX:9,sizeY:4,sizeZ:3,rotation:\"COUNTERCLOCKWISE_90\",mirror:\"FRONT_BACK\",ignoreEntities:0b}"
+  ],
+  "datapack": {
+    "structures": {
+      "probe:gallery": "{DataVersion:5023,size:[9,4,3],palette:[{id:\"minecraft:stone\"},{id:\"minecraft:oak_wall_sign\",properties:{facing:\"south\",waterlogged:\"false\"}}],blocks:[{pos:[0,0,0],state:0},{pos:[0,0,2],state:0},{pos:[0,1,0],state:0},{pos:[0,1,2],state:0},{pos:[0,2,0],state:0},{pos:[0,2,2],state:0},{pos:[0,3,0],state:0},{pos:[0,3,2],state:0},{pos:[1,0,0],state:0},{pos:[1,0,2],state:0},{pos:[1,1,0],state:0},{pos:[1,1,2],state:0},{pos:[1,2,0],state:0},{pos:[1,2,2],state:0},{pos:[1,3,0],state:0},{pos:[1,3,2],state:0},{pos:[2,0,0],state:0},{pos:[2,0,2],state:0},{pos:[2,1,0],state:0},{pos:[2,1,2],state:0},{pos:[2,2,0],state:0},{pos:[2,2,2],state:0},{pos:[2,3,0],state:0},{pos:[2,3,2],state:0},{pos:[3,0,0],state:0},{pos:[3,0,2],state:0},{pos:[3,1,0],state:0},{pos:[3,1,2],state:0},{pos:[3,2,0],state:0},{pos:[3,2,2],state:0},{pos:[3,3,0],state:0},{pos:[3,3,2],state:0},{pos:[4,0,0],state:0},{pos:[4,0,2],state:0},{pos:[4,1,0],state:0},{pos:[4,1,2],state:0},{pos:[4,2,0],state:0},{pos:[4,2,2],state:0},{pos:[4,3,0],state:0},{pos:[4,3,2],state:0},{pos:[5,0,0],state:0},{pos:[5,0,2],state:0},{pos:[5,1,0],state:0},{pos:[5,1,2],state:0},{pos:[5,2,0],state:0},{pos:[5,2,2],state:0},{pos:[5,3,0],state:0},{pos:[5,3,2],state:0},{pos:[6,0,0],state:0},{pos:[6,0,2],state:0},{pos:[6,1,0],state:0},{pos:[6,1,2],state:0},{pos:[6,2,0],state:0},{pos:[6,2,2],state:0},{pos:[6,3,0],state:0},{pos:[6,3,2],state:0},{pos:[7,0,0],state:0},{pos:[7,0,2],state:0},{pos:[7,1,0],state:0},{pos:[7,1,2],state:0},{pos:[7,2,0],state:0},{pos:[7,2,2],state:0},{pos:[7,3,0],state:0},{pos:[7,3,2],state:0},{pos:[8,0,0],state:0},{pos:[8,0,2],state:0},{pos:[8,1,0],state:0},{pos:[8,1,2],state:0},{pos:[8,2,0],state:0},{pos:[8,2,2],state:0},{pos:[8,3,0],state:0},{pos:[8,3,2],state:0},{pos:[7,0,1],state:1,nbt:{id:\"minecraft:sign\"}},{pos:[7,1,1],state:1,nbt:{id:\"minecraft:sign\"}}],entities:[{pos:[0.5d,1.5d,1.03125d],blockPos:[0,1,1],nbt:{id:\"minecraft:painting\",variant:\"minecraft:alban\",facing:0b,block_pos:[I;1000,-49,1001],Pos:[1000.5d,-48.5d,1001.03125d],Rotation:[0f,0f],Tags:[\"art\",\"k.a\"],Invulnerable:1b}},{pos:[3.0d,1.5d,1.03125d],blockPos:[3,1,1],nbt:{id:\"minecraft:painting\",variant:\"minecraft:pool\",facing:0b,block_pos:[I;1003,-49,1001],Pos:[1003.0d,-48.5d,1001.03125d],Rotation:[0f,0f],Tags:[\"art\",\"k.p\"]}},{pos:[5.5d,2.0d,1.03125d],blockPos:[5,2,1],nbt:{id:\"minecraft:painting\",variant:\"minecraft:graham\",facing:0b,block_pos:[I;1005,-48,1001],Pos:[1005.5d,-48.0d,1001.03125d],Rotation:[0f,0f],Tags:[\"art\",\"k.g\"]}},{pos:[7.5d,2.5d,1.03125d],blockPos:[7,2,1],nbt:{id:\"minecraft:painting\",variant:\"minecraft:alban\",facing:0b,block_pos:[I;1007,-48,1001],Pos:[1007.5d,-47.5d,1001.03125d],Rotation:[0f,0f],Tags:[\"art\",\"k.r\",\"art.replace\"]}}]}"
+    },
+    "functions": {
+      "t:load_a": [
+        "setblock 8 -59 8 redstone_block",
+        "execute store result score #a.now t if entity @e[type=painting,tag=art,tag=!seen]",
+        "setblock 8 -59 8 air",
+        "tag @e[type=painting,tag=!seen,tag=k.a] add a.a",
+        "tag @e[type=painting,tag=!seen,tag=k.p] add a.p",
+        "tag @e[type=painting,tag=!seen,tag=k.g] add a.g",
+        "tag @e[type=painting,tag=!seen,tag=k.r] add a.r",
+        "tag @e[type=painting,tag=!seen] add seen"
+      ],
+      "t:read_a": [
+        "data modify storage t:o a_a set from entity @e[tag=a.a,limit=1] variant",
+        "data modify storage t:o a_p set from entity @e[tag=a.p,limit=1] variant",
+        "data modify storage t:o a_g set from entity @e[tag=a.g,limit=1] variant",
+        "data modify storage t:o a_r set from entity @e[tag=a.r,limit=1] variant",
+        "execute store result score #a.a.facing t run data get entity @e[tag=a.a,limit=1] facing",
+        "execute store result score #a.p.facing t run data get entity @e[tag=a.p,limit=1] facing",
+        "execute store result score #a.g.facing t run data get entity @e[tag=a.g,limit=1] facing",
+        "execute store result score #a.r.facing t run data get entity @e[tag=a.r,limit=1] facing"
+      ],
+      "t:load_b": [
+        "setblock 40 -59 24 redstone_block",
+        "execute store result score #b.now t if entity @e[type=painting,tag=art,tag=!seen]",
+        "setblock 40 -59 24 air",
+        "tag @e[type=painting,tag=!seen,tag=k.a] add b.a",
+        "tag @e[type=painting,tag=!seen,tag=k.p] add b.p",
+        "tag @e[type=painting,tag=!seen,tag=k.g] add b.g",
+        "tag @e[type=painting,tag=!seen,tag=k.r] add b.r",
+        "tag @e[type=painting,tag=!seen] add seen"
+      ],
+      "t:read_b": [
+        "data modify storage t:o b_a set from entity @e[tag=b.a,limit=1] variant",
+        "data modify storage t:o b_p set from entity @e[tag=b.p,limit=1] variant",
+        "data modify storage t:o b_g set from entity @e[tag=b.g,limit=1] variant",
+        "data modify storage t:o b_r set from entity @e[tag=b.r,limit=1] variant",
+        "execute store result score #b.a.facing t run data get entity @e[tag=b.a,limit=1] facing",
+        "execute store result score #b.p.facing t run data get entity @e[tag=b.p,limit=1] facing",
+        "execute store result score #b.g.facing t run data get entity @e[tag=b.g,limit=1] facing",
+        "execute store result score #b.r.facing t run data get entity @e[tag=b.r,limit=1] facing"
+      ],
+      "t:load_c": [
+        "setblock 48 -59 40 redstone_block",
+        "execute store result score #c.now t if entity @e[type=painting,tag=art,tag=!seen]",
+        "setblock 48 -59 40 air",
+        "tag @e[type=painting,tag=!seen,tag=k.a] add c.a",
+        "tag @e[type=painting,tag=!seen,tag=k.p] add c.p",
+        "tag @e[type=painting,tag=!seen,tag=k.g] add c.g",
+        "tag @e[type=painting,tag=!seen,tag=k.r] add c.r",
+        "tag @e[type=painting,tag=!seen] add seen"
+      ],
+      "t:read_c": [
+        "data modify storage t:o c_a set from entity @e[tag=c.a,limit=1] variant",
+        "data modify storage t:o c_p set from entity @e[tag=c.p,limit=1] variant",
+        "data modify storage t:o c_g set from entity @e[tag=c.g,limit=1] variant",
+        "data modify storage t:o c_r set from entity @e[tag=c.r,limit=1] variant",
+        "execute store result score #c.a.facing t run data get entity @e[tag=c.a,limit=1] facing",
+        "execute store result score #c.p.facing t run data get entity @e[tag=c.p,limit=1] facing",
+        "execute store result score #c.g.facing t run data get entity @e[tag=c.g,limit=1] facing",
+        "execute store result score #c.r.facing t run data get entity @e[tag=c.r,limit=1] facing"
+      ],
+      "t:load_d": [
+        "setblock 8 -59 40 redstone_block",
+        "execute store result score #d.now t if entity @e[type=painting,tag=art,tag=!seen]",
+        "setblock 8 -59 40 air",
+        "tag @e[type=painting,tag=!seen,tag=k.a] add d.a",
+        "tag @e[type=painting,tag=!seen,tag=k.p] add d.p",
+        "tag @e[type=painting,tag=!seen,tag=k.g] add d.g",
+        "tag @e[type=painting,tag=!seen,tag=k.r] add d.r",
+        "tag @e[type=painting,tag=!seen] add seen"
+      ],
+      "t:read_d": [
+        "data modify storage t:o d_a set from entity @e[tag=d.a,limit=1] variant",
+        "data modify storage t:o d_p set from entity @e[tag=d.p,limit=1] variant",
+        "data modify storage t:o d_g set from entity @e[tag=d.g,limit=1] variant",
+        "data modify storage t:o d_r set from entity @e[tag=d.r,limit=1] variant",
+        "execute store result score #d.a.facing t run data get entity @e[tag=d.a,limit=1] facing",
+        "execute store result score #d.p.facing t run data get entity @e[tag=d.p,limit=1] facing",
+        "execute store result score #d.g.facing t run data get entity @e[tag=d.g,limit=1] facing",
+        "execute store result score #d.r.facing t run data get entity @e[tag=d.r,limit=1] facing"
+      ],
+      "t:gallery": [
+        "execute as @e[tag=a.r] at @s run data modify entity @s variant set value \"minecraft:prairie_ride\"",
+        "execute as @e[tag=art.replace,tag=a.r] at @s run tp @s ~ ~-2 ~",
+        "tag @e[tag=a.r] remove art.replace",
+        "execute store result score #a.inv t as @e[type=painting,tag=a.a] run data modify entity @s Invulnerable set value true",
+        "execute store result score #a.inv2 t as @e[type=painting,tag=a.g] run data modify entity @s Invulnerable set value true",
+        "scoreboard players set #a.after t 1"
+      ],
+      "t:change": [
+        "data modify entity @e[tag=b.a,limit=1] variant set value \"minecraft:pool\"",
+        "data modify entity @e[tag=b.p,limit=1] variant set value \"minecraft:kebab\"",
+        "execute as @e[tag=b.g] at @s run tp @s ~ ~-1 ~",
+        "data modify entity @e[tag=c.a,limit=1] variant set value \"minecraft:wanderer\"",
+        "execute as @e[tag=c.p] at @s run tp @s ~ ~-1 ~",
+        "data modify entity @e[tag=d.r,limit=1] variant set value \"minecraft:skull_and_roses\"",
+        "execute store success score #d.same t run data modify entity @e[tag=d.g,limit=1] variant set value \"minecraft:graham\"",
+        "execute if entity @e[tag=c.a,type=painting,tag=art] run scoreboard players set #c.found t 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:load_a"
+    },
+    {
+      "run": "function t:read_a"
+    },
+    {
+      "run": "function t:load_b"
+    },
+    {
+      "run": "function t:read_b"
+    },
+    {
+      "run": "function t:load_c"
+    },
+    {
+      "run": "function t:read_c"
+    },
+    {
+      "run": "function t:load_d"
+    },
+    {
+      "run": "function t:read_d"
+    },
+    {
+      "run": "function t:gallery"
+    },
+    {
+      "run": "function t:change"
+    },
+    {
+      "run": "function t:read_a"
+    },
+    {
+      "run": "function t:read_b"
+    },
+    {
+      "run": "function t:read_c"
+    },
+    {
+      "run": "function t:read_d"
+    },
+    {
+      "ticks": 120
+    },
+    {
+      "run": "execute store result score #total t if entity @e[type=painting,tag=art]"
+    }
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ],
+    "entityTags": [
+      "art"
+    ],
+    "entityPoses": [
+      "a.a",
+      "a.p",
+      "a.g",
+      "a.r",
+      "b.a",
+      "b.p",
+      "b.g",
+      "b.r",
+      "c.a",
+      "c.p",
+      "c.g",
+      "c.r",
+      "d.a",
+      "d.p",
+      "d.g",
+      "d.r"
+    ]
+  },
+  "knownDiffs": {
+    "scores.t.#a.inv2": "BE の絵画は体力を持たず、ランタイムは Invulnerable を読み書きしない。書く命令は失敗し、関数の後続の行は続く（#a.after）。#1181"
+  }
+}

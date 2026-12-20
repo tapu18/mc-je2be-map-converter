@@ -3,6 +3,7 @@
 import type { ItemBlocks } from "../../command/arguments.ts";
 import type { PlacedEntity } from "../../runtime/init-pack.ts";
 import type { TemplateMirror, TemplateRotation } from "./load-block.ts";
+import type { PaintingFacing } from "../entity/painting.ts";
 import type { ContainerLock } from "./lock.ts";
 
 type Point = [number, number, number];
@@ -25,7 +26,15 @@ export interface TemplateContainer {
   lock?: ContainerLock;
 }
 
-export interface TemplateContents { entities: TemplateEntity[]; containers: TemplateContainer[] }
+/** A painting of a template (#1181). `pos` is Java's center relative to the template; the load moves it to a base block. */
+export interface TemplatePainting {
+  pos: Point;
+  variant: string;
+  facing: PaintingFacing;
+  tags: string[];
+}
+
+export interface TemplateContents { entities: TemplateEntity[]; containers: TemplateContainer[]; paintings?: TemplatePainting[] }
 
 /**
  * Where Java puts a position of a template, relative to the template's origin. `extent` is 1 for a point inside blocks

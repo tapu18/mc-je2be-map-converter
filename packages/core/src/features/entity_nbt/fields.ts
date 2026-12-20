@@ -6,7 +6,7 @@ import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", legacyFallDistance, "SleepTimer"] as const;
+export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", legacyFallDistance, "SleepTimer", "variant", "facing"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -39,6 +39,8 @@ export interface EntityFieldUpdate {
   /** A 32-bit integer. Dropped items keep its low 16 bits. */
   age?: number;
   interactionFields?: Partial<Record<"interaction" | "attack" | "width" | "height" | "response", NbtTag | null>>;
+  /** The namespaced variant of a painting. The host places a new painting in its place (#1181). */
+  variant?: string;
 }
 
 const unavailable = new Map([
@@ -63,6 +65,7 @@ export function entityFieldRejection(key: string, write: boolean): string | unde
     return `${key === legacyFallDistance ? "FallDistance" : key}: physical fall distance is unavailable in the Bedrock Script API for writing`;
   }
   if (write && key === "SleepTimer") return "SleepTimer: the Bedrock Script API can only observe sleep";
+  if (write && key === "facing") return "facing: the runtime cannot turn a painting to another wall";
   const reason = unavailable.get(key);
   if (reason) return `${key}: ${reason}`;
 }
@@ -160,6 +163,9 @@ export function updateEntityField(
     update.pickupDelay = (numericTag(next) ?? 0) << 16 >> 16;
   } else if (key === "Age") {
     update.age = Math.max(-2147483648, Math.min(2147483647, Math.floor(numericTag(next) ?? 0))) | 0;
+  } else if (key === "variant") {
+    if (next?.type !== "string") return "variant: expected a namespaced painting variant";
+    update.variant = next.value.includes(":") ? next.value : "minecraft:" + next.value;
   } else if (key === "Invisible" || key === "NoGravity") {
     if (next && (next.type !== "byte" && next.type !== "short" && next.type !== "int")) return `${key}: expected an integer boolean`;
     if (key === "Invisible") update.invisible = Boolean(next?.value);
