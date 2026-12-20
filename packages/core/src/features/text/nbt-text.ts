@@ -12,6 +12,7 @@ import { blockPosition } from "../../runtime/world.ts";
 import { blockPathRejection } from "../block_nbt/capability.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
+import { noAiRejection } from "../entity_nbt/fields.ts";
 import { matchVirtualEntityPath, unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
 import { componentChildren, normalizeComponent, unwrapElement, withChildren } from "./component.ts";
 import { profileText } from "./components.ts";
@@ -69,6 +70,10 @@ function reference(component: NbtCompound): Reference | string {
 function referenceRejection({source, path, pathText}: Reference): string | undefined {
   if (source.kind === "entity") {
     if (!entityTarget(source.target)) return "the entity selector is not supported";
+    // What runs the command is not followed here, so only `type=` tells a copper golem (#1179).
+    const {target} = source, first = path[0];
+    if (first?.kind === "key" && first.key === "NoAI" && !(target.kind === "selector" && target.selector.arguments.some(({key, negated, value}) =>
+      key === "type" && !negated && value.kind === "resource" && value.id === "minecraft:copper_golem"))) return noAiRejection;
     return unsupportedItemTarget(path, source.target) ?? unsupportedEntityPath(path, pathText);
   }
   return source.kind === "block" ? blockPathRejection(path) : undefined;

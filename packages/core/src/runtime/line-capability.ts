@@ -3,11 +3,12 @@ import type { CommandIR, ExecuteStep } from "../command/parser.ts";
 import { blockNbtForm, blockStepRejection, functionBlockArgumentRejection } from "../features/block_nbt/capability.ts";
 import { entityNbtRejection } from "../features/entity_nbt/registration.ts";
 import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
+import { noAiRejection } from "../features/entity_nbt/fields.ts";
 import { itemConditionRejection } from "../features/item/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { unsupportedSelectorArgument, type ExecutionHost } from "./context.ts";
 import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection } from "./execute-steps.ts";
-import { clickRelationError, executorKinds, followExecutor, type ExecutorKinds } from "./executor-kinds.ts";
+import { clickRelationError, executorKinds, followExecutor, type ExecutorKinds, type GolemTags } from "./executor-kinds.ts";
 import { profileHost, type HostProfile } from "./host-profile.ts";
 import { terminalRoute } from "./command.ts";
 import { runtimeCommandRejection } from "./runtime-command.ts";
@@ -67,13 +68,17 @@ export function ownedTerminalRejection(ir: CommandIR): LineRejection | undefined
   return owned ? {kind: "runtimeCommand", error: owned} : undefined;
 }
 
+/** A line that names the `NoAI` of an entity not known to be a copper golem (#1179). */
+export const noAiLineRejection: LineRejection = {kind: "entityNbt", error: `unsupported entity NBT: ${noAiRejection}`};
+
 /**
- * `execute on target|attacker` whose executor is not known to be an interaction, given what can execute the line (#1064).
- * The runtime decides when the line runs: it resolves interactions and fails the line for mobs.
+ * What depends on the entity, given what can execute the line: `execute on target|attacker` of an entity not known to be
+ * an interaction (#1064), and `NoAI` of one not known to be a copper golem (#1179). The runtime decides when the line
+ * runs, and fails it for the other entities.
  */
-export function clickRelationRejection(ir: CommandIR, executor: ExecutorKinds = executorKinds.unknown): LineRejection | undefined {
-  const [site] = followExecutor(ir, executor).sites;
-  return site && {kind: site.relation === "target" ? "executeTarget" : "executeAttacker", error: clickRelationError(site.relation)};
+export function executorRejections(ir: CommandIR, executor: ExecutorKinds = executorKinds.unknown, golemTags?: GolemTags): LineRejection[] {
+  const {sites, noAi} = followExecutor(ir, executor, golemTags), [site] = sites;
+  return [...site ? [{kind: site.relation === "target" ? "executeTarget" : "executeAttacker", error: clickRelationError(site.relation)} as const] : [], ...noAi.length ? [noAiLineRejection] : []];
 }
 
 /** The step text as written, e.g. `execute positioned over`, for diagnostics. Arguments are omitted. */
@@ -124,12 +129,12 @@ export function executeLevelRejection(ir: CommandIR, host: ExecutionHost, option
 
 /**
  * Whether a host with this profile can run the line's execute steps and its entity NBT or runtime-owned terminal (#771), through `return run`
- * nesting. `executor` is what can execute the line, for `execute on target|attacker`; "unchecked" leaves those to a caller
+ * nesting. `executor` is what can execute the line, for `execute on target|attacker` and `NoAI`; "unchecked" leaves those to a caller
  * that follows the whole pack. Terminal commands that the runtime delegates to BE are judged separately (native rewriting).
  */
 export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, options: {mappings?: MappingLookup; textFormat?: TextFormat; executor?: ExecutorKinds | "unchecked"} = {}): LineRejection | undefined {
   const host = profileHost(profile);
-  const relation = options.executor === "unchecked" ? undefined : clickRelationRejection(ir, options.executor);
+  const [relation] = options.executor === "unchecked" ? [] : executorRejections(ir, options.executor);
   if (relation) return relation;
   for (let line: CommandIR = ir; ; line = line.command!.run!) {
     const rejection = executeLevelRejection(line, host, options);

@@ -28,7 +28,7 @@ export { editBlockEntities, type BlockEntityEdit } from "./bedrock-db.ts";
 export { bedrockContainerTables, savedBlocksInChunk, type SavedBlockIssue, type SavedBlocks } from "./saved-blocks.ts";
 export { bedrockPotTable } from "./saved-loot.ts";
 export { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemIssue, type PlacedItemIssueKind, type PlacedItemReport } from "./placed-items.ts";
-export { clickRelationDiagnostics, type FunctionSites } from "./click-relations.ts";
+export { executorDiagnostics, type FunctionSites } from "./executor-lines.ts";
 export { compileRuntimeChain } from "./command-chains.ts";
 export { compileBedrockRewrite, type BedrockRewrite } from "./bedrock-rewrites.ts";
 export { writeBlockCommands } from "./tier3-rewrites.ts";

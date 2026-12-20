@@ -6,7 +6,7 @@ import {
   CommandParser, compileMacroTemplate, executeCommand, executorKinds, followExecutor, functionExecutors, MappingLookup, RuntimeState, serializeCommandIR, setIrTextFormat, toCommandIR,
   type CommandBlockInfo, type CommandIR, type CommandTreeNode, type ExecutionHost, type RuntimeEntity,
 } from "@je2be/core";
-import { clickRelationDiagnostics, compileRuntimeChain } from "@je2be/converter";
+import { executorDiagnostics, compileRuntimeChain } from "@je2be/converter";
 import { paths } from "./paths.ts";
 
 describe.skipIf(!existsSync(paths.commandsReport))("click relations", () => {
@@ -80,7 +80,7 @@ describe.skipIf(!existsSync(paths.commandsReport))("click relations", () => {
         "t:orphan": unknown, "t:block": interaction, "t:reward": player, "t:loop_b": unknown});
 
     const where = new Map([...state.functions.keys()].map(id => [id, {pack: "p", path: id}]));
-    const reported = (given: typeof roots | undefined) => clickRelationDiagnostics(state, where, () => given).map(({path, reason}) => `${path} ${reason}`).sort();
+    const reported = (given: typeof roots | undefined) => executorDiagnostics(state, where, () => given).map(({path, reason}) => `${path} ${reason}`).sort();
     const open = ["t:loop_b:2 execute on target unsupported", "t:mixed:1 execute on target unsupported", "t:orphan:1 execute on target unsupported"];
     expect(reported(roots)).toEqual(open);
     // Without the world's commands, any function might be called by one.

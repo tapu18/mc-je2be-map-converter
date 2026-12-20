@@ -23,7 +23,7 @@ const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewr
   "advancement trigger approximated", "advancement item components approximated", "item appearance approximated", "item effect lost", "game rule without effect",
   // Lines the runtime rejects stay bundled and fail at run time (#624).
   "entity NBT unsupported", "execute step unsupported", "runtime command unsupported",
-  "loot command unsupported", "bossbar display approximated", "spectator view approximated"]);
+  "loot command unsupported", "bossbar display approximated", "spectator view approximated", "copper golem stop approximated"]);
 const bundlingErrors = (diagnostics: { reason: string }[]) => diagnostics.filter(d => !BUNDLED_LINE_REASONS.has(d.reason));
 
 /** BDS keeps ticking between bridge requests. Sample the committed state in the server at the requested tick. */
