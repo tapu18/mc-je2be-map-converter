@@ -76,6 +76,12 @@ Camera.prototype.clear = function () {
       expect((await calls(() => run("t:stop"), 25)).filter(({call}) => call === "clear")).toHaveLength(1);
       expect(await calls(async () => {}, 25)).toEqual([]);
 
+      // The console moves the player outside the runtime, like a command block that BE keeps.
+      await calls(() => run("t:once"), 10);
+      const sent = await calls(() => exec(`tp ${player} 40.5 -55 40.5`), 25);
+      expect(sent.filter(({call}) => call === "clear")).toHaveLength(1);
+      expect(await bds.exec(`execute positioned 40.5 -55 40.5 run testfor @a[name=${player},r=3]`)).toMatchObject({ok: true, result: {successCount: 1}});
+
       await calls(() => run("t:once"), 5);
       const adventure = await calls(() => exec(`gamemode adventure ${player}`), 25);
       expect(adventure.at(-1)).toEqual({call: "clear"});

@@ -69,6 +69,8 @@ it.each<[string, () => void]>([
   ["a target that plays its death", () => { guide.health = 0; }],
   ["a dead player", () => { player.health = 0; }],
   ["a command that moves the player", () => { const settle = watchSpectators()!; player.location = {x: 9, y: 9, z: 9}; settle(); }],
+  ["a command block of BE that moves the player far", () => { player.location = {x: 5, y: 10, z: 20}; }],
+  ["a command block of BE that moves the player to another dimension", () => { player.dimension = {id: "minecraft:nether"}; }],
   ["a command that changes the game mode and back within a tick", () => {
     for (const mode of ["Adventure", "Spectator"]) { const settle = watchSpectators(); player.mode = mode; settle?.(); }
   }],
@@ -89,6 +91,18 @@ it("keeps spectating through commands that leave the player alone", () => {
   settle();
   tickSpectators();
   expect(player.location).toEqual(guide.location);
+});
+
+it("puts a player back who drifts by their own input, and follows a target that jumps", () => {
+  spectate("p", "g");
+  player.location = {x: 6, y: 10.5, z: 5};
+  tickSpectators();
+  expect(player.location).toEqual(guide.location);
+  guide.location = {x: 500, y: 10, z: 5};
+  tickSpectators();
+  tickSpectators();
+  expect(player.location).toEqual(guide.location);
+  expect(take().filter(([name]) => name === "clear")).toEqual([]);
 });
 
 it("forgets a player who left, without touching the camera", () => {
