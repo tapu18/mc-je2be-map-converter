@@ -4,7 +4,7 @@
 Usage:
     python3 scripts/scan_command_blocks.py
     python3 scripts/scan_command_blocks.py sample-map
-    python3 scripts/scan_command_blocks.py "sample-map/1000mwr_v1.0.zip"
+    python3 scripts/scan_command_blocks.py "sample-map/map-07.zip"
 
 Requires only Python 3 standard library. Does not extract or modify input files.
 Nested world ZIPs are supported; resource-pack ZIPs are skipped.

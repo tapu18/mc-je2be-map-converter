@@ -4,10 +4,10 @@
 
 | 作品 | 目的変数 | 未対応の `CriteriaName` | `RenderType` |
 | --- | --- | --- | --- |
-| Lock_in_pumpkin | 8 | `minecraft.used:minecraft.egg` | — |
-| エンドレス・コア | 25 | `health` | `hearts`（同じ目的変数） |
-| 秘海館 | 4 | `minecraft.custom:minecraft.damage_taken` | — |
-| 深海からの脱出 | 10 | `minecraft.custom:minecraft.` の `walk_one_cm`・`jump`・`sprint_one_cm`、`minecraft.mined:minecraft.` の `red_concrete_powder`・`black_concrete_powder`・`blue_concrete_powder` | — |
-| 勇者と魔王 | 40 | `minecraft.used:minecraft.oak_sign`、`minecraft.custom:minecraft.damage_taken` | — |
+| map-05 | 8 | `minecraft.used:minecraft.egg` | — |
+| map-11 | 25 | `health` | `hearts`（同じ目的変数） |
+| map-15 | 4 | `minecraft.custom:minecraft.damage_taken` | — |
+| map-09 | 10 | `minecraft.custom:minecraft.` の `walk_one_cm`・`jump`・`sprint_one_cm`、`minecraft.mined:minecraft.` の `red_concrete_powder`・`black_concrete_powder`・`blue_concrete_powder` | — |
+| map-12 | 40 | `minecraft.used:minecraft.oak_sign`、`minecraft.custom:minecraft.damage_taken` | — |
 
 - Java 26.3 で `scoreboard objectives add hp health` を実行して保存すると、`RenderType` は指定しなくても `hearts` になる。`deathCount`・`trigger`・`dummy` と `minecraft.custom:minecraft.walk_one_cm` では `integer` 以外の値は保存されない。根拠は [変換レポートの実サーバーテスト](../../../packages/bridge/src/convert-report.servers.test.ts)。
