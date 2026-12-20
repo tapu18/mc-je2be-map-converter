@@ -6,6 +6,7 @@ import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
 import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget } from "../../runtime/context.ts";
+import { isListEditable } from "./fields.ts";
 import { itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
 import { legacyEquipmentSlots, legacyFallDistance } from "./equipment.ts";
 
@@ -73,7 +74,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
         const reason = unsupportedItemTarget(path, target.value) ?? unsupportedEntityWrite(path);
         if (reason) return unsupported(reason);
       }
-      if (root || operation === "set" || first?.kind === "key" && (isDisplayField(first.key) || first.key === "data")) {
+      if (root || operation === "set" || first?.kind === "key" && isListEditable(first.key)) {
         const source = nodes[operation === "insert" ? 6 : 5]?.name, at = operation === "insert" ? 7 : 6;
         if (source === "value" && literal) return {status: "runtime", write: "modify", target};
         if (source === "from" || source === "string") {
