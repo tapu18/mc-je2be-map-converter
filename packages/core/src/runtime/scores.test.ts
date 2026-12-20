@@ -17,6 +17,17 @@ it("スコアボードの変更だけが revision を進める (#770)", () => {
   expect(step(() => scores.removeObjective("a"))).toBe(1);
 });
 
+it("どれかの objective にスコアを持つ保持者だけを * の対象にする (#1060)", () => {
+  const scores = new Scoreboard();
+  expect(scores.trackedHolders()).toEqual([]);
+  scores.addObjective("a"); scores.addObjective("b");
+  scores.set("x", "a", 1); scores.set("y", "b", 2); scores.set("x", "b", 3);
+  expect(scores.trackedHolders().sort()).toEqual(["x", "y"]);
+  scores.reset("x", "a"); expect(scores.trackedHolders().sort()).toEqual(["x", "y"]);
+  scores.reset("x", "b"); expect(scores.trackedHolders()).toEqual(["y"]);
+  scores.removeObjective("b"); expect(scores.trackedHolders()).toEqual([]);
+});
+
 it("変更した objective だけに印を付ける (#573)", () => {
   const scores = new Scoreboard();
   const take = () => [...scores.takeChanged()].sort();

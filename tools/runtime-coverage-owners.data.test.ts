@@ -54,17 +54,16 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     ]) expect(["core", "host"], source).toContain(reason(source, ctx));
   });
 
-  it("separates scoreboard criteria, numberformat, display text and wildcards", () => {
+  it("separates scoreboard criteria, numberformat, and display text", () => {
     const ctx = context();
     expect(reason("scoreboard objectives add walk minecraft.custom:minecraft.walk_one_cm", ctx)).toBe("scoreObjective");
     expect(reason("scoreboard objectives add hp health", ctx)).toBe("scoreObjective");
     expect(reason("scoreboard objectives modify side numberformat blank", ctx)).toBe("scoreObjective");
     expect(reason("scoreboard objectives add side dummy {\"text\":\"x\",\"color\":\"gold\"}", ctx)).toBe("scoreDisplay");
     expect(reason("scoreboard objectives modify side displayname {\"text\":\"x\",\"color\":\"gold\",\"bold\":true}", ctx)).toBe("scoreDisplay");
-    expect(reason("scoreboard players reset * obj", ctx)).toBe("scoreWildcard");
-    expect(reason("scoreboard players operation * obj += #a obj", ctx)).toBe("scoreWildcard");
     // Forms #385/#386 implemented stay handled.
-    for (const source of ["scoreboard objectives add a dummy", "scoreboard objectives add d deathCount", "scoreboard objectives add t trigger \"x\""]) {
+    for (const source of ["scoreboard objectives add a dummy", "scoreboard objectives add d deathCount", "scoreboard objectives add t trigger \"x\"",
+      "scoreboard players reset * obj", "scoreboard players operation * obj += #a obj", "scoreboard players operation #a obj > * obj"]) {
       expect(reason(source, ctx), source).toBe("core");
     }
   });

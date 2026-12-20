@@ -8,7 +8,6 @@ import { invalidCapability } from "../capability.ts";
 function unsupportedForm(group: string | undefined, op: string | undefined, text: (name: string) => string | undefined, displayName: boolean): string {
   if (op === "modify" || op === "display" || op === "setdisplay") return scoreDisplayLoss;
   const form = "unsupported score form";
-  if (group === "players" && ["targets", "target", "source"].some(name => text(name) === "*")) return `${form}: holder * in players ${op}`;
   if (group === "objectives" && op === "add") {
     const criterion = text("criteria");
     if (criterion !== undefined && !isSupportedCriterion(criterion)) return `${form}: criterion ${criterion}`;
@@ -37,7 +36,7 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
     const objective = text("objective") ?? text("targetObjective");
     const selection = nodes.find(n => n.name === "target" || n.name === "targets")?.value;
     const selected = selection?.kind === "selector" && !!entityTarget(selection);
-    if (selected || (holder && holder !== "*")) {
+    if (selected || holder) {
       if (op === "display" && objective) supported = nodes.some(n => n.name === "name" && n.kind === "literal") && (!nodes.some(n => n.kind === "argument" && n.name === "name") || scoreDisplayText(nodes, "name") !== undefined);
       else if (op === "reset" || (op === "enable" && objective)) supported = true;
       else if (objective && op === "get") supported = true;
@@ -45,7 +44,7 @@ export function assessScore(input: CapabilityInput): CapabilityResult {
         const source = text("source"), operator = text("operation");
         const sourceTarget = entityTarget(nodes.find(n => n.name === "source")?.value);
         const selectedSource = sourceTarget?.kind === "selector";
-        supported = ((!!source && source !== "*") || selectedSource) && !!text("sourceObjective") && !!operator && ["=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"].includes(operator);
+        supported = (!!source || selectedSource) && !!text("sourceObjective") && !!operator && ["=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"].includes(operator);
       } else if (objective && ["set", "add", "remove"].includes(op ?? "")) {
         supported = nodes.some(n => n.name === "score" && n.value?.kind === "number");
       }

@@ -586,15 +586,15 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `scoreboard objectives modify <objective> rendertype (hearts\|integer)` | × | スコアボードの表示設定のこの形に未対応 |
 | `scoreboard objectives remove <objective>` | ○ | ランタイム |
 | `scoreboard objectives setdisplay <slot> …` | △ | 受け付けない値の例: `sidebar.team.red`。受け付けない理由: スコアボードの表示設定のこの形に未対応 |
-| `scoreboard players (add\|remove\|set) <targets> <objective> <score>` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
-| `scoreboard players display name <targets> <objective>` | △ | 受け付けない値の例: `*`。受け付けない理由: スコアボードの表示設定のこの形に未対応 |
-| `scoreboard players display name <targets> <objective> <name>` | △ | 受け付けない値の例: `*`、`{storage:"a:b",nbt:"c"}`。受け付けない理由: スコアボードの表示設定のこの形に未対応 |
+| `scoreboard players (add\|remove\|set) <targets> <objective> <score>` | ○ | ランタイム |
+| `scoreboard players display name <targets> <objective>` | ○ | ランタイム |
+| `scoreboard players display name <targets> <objective> <name>` | △ | 受け付けない値の例: `{storage:"a:b",nbt:"c"}`。受け付けない理由: スコアボードの表示設定のこの形に未対応 |
 | `scoreboard players display numberformat <targets> <objective> …` | × | スコアボードの表示設定のこの形に未対応 |
-| `scoreboard players enable <targets> <objective>` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
-| `scoreboard players get <target> <objective>` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
-| `scoreboard players list …` | × | スコアボードのこの形に未対応／`*`（全保持者）に未対応 |
-| `scoreboard players operation <targets> <targetObjective> <operation> <source> <sourceObjective>` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
-| `scoreboard players reset <targets> …` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
+| `scoreboard players enable <targets> <objective>` | ○ | ランタイム |
+| `scoreboard players get <target> <objective>` | ○ | ランタイム |
+| `scoreboard players list …` | × | スコアボードのこの形に未対応 |
+| `scoreboard players operation <targets> <targetObjective> <operation> <source> <sourceObjective>` | ○ | ランタイム |
+| `scoreboard players reset <targets> …` | ○ | ランタイム |
 
 ### setblock
 

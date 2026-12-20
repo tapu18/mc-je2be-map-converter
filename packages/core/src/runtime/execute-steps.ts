@@ -105,7 +105,7 @@ const unknownObjective = {success: false, error: "unknown objective"} as const;
 
 /** Resolve at the modifier, before a store's command can change its selection. */
 function scoreHolders(value: ArgumentValue, state: RuntimeState, context: ExecutionContext): string[] | Extract<ExecutionResult, {success: false}> {
-  if (value.kind === "name") return [value.value];
+  if (value.kind === "name") return value.value === "*" ? state.scores.trackedHolders() : [value.value];
   const target = entityTarget(value);
   if (!target || !state.host) return {success: false, error: "unsupported entity selection"};
   const entities = selectRuntimeEntities(state, context, target);
@@ -119,6 +119,8 @@ function scoreHolderArgument(value: ArgumentValue | undefined, single = false): 
   return limit?.kind === "number" ? limit.value === 1 : ["p", "r", "n"].includes(value.selector.variable);
 }
 function singleScoreHolder(value: ArgumentValue, state: RuntimeState, context: ExecutionContext): string | Extract<ExecutionResult, {success: false}> {
+  // Java parses `*` here but expands it only where several holders are allowed.
+  if (value.kind === "name" && value.value === "*") return {success: false, error: "no execution targets"};
   const holders = scoreHolders(value, state, context);
   if (!Array.isArray(holders)) return holders;
   if (holders.length !== 1) return {success: false, error: holders.length ? "expected one score holder" : "no execution targets"};
