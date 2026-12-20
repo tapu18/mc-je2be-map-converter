@@ -1,0 +1,297 @@
+{
+ "components": [
+  "minecraft:can_climb",
+  "minecraft:health",
+  "minecraft:is_hidden_when_invisible",
+  "minecraft:lava_movement",
+  "minecraft:leashable",
+  "minecraft:movement",
+  "minecraft:movement.basic",
+  "minecraft:navigation.walk",
+  "minecraft:type_family",
+  "minecraft:underwater_movement"
+ ],
+ "missing": {
+  "minecraft:equippable": true,
+  "minecraft:inventory": true,
+  "minecraft:item": true
+ },
+ "weather": {
+  "initial": "unoxidized",
+  "exposed": {
+   "set": null,
+   "read": "exposed",
+   "sameTick": "unoxidized"
+  },
+  "weathered": {
+   "set": null,
+   "read": "weathered",
+   "sameTick": "exposed"
+  },
+  "oxidized": {
+   "set": null,
+   "read": "oxidized",
+   "sameTick": "weathered"
+  },
+  "rusty": {
+   "set": "error: InvalidArgumentError: Invalid type passed to argument [1]. Expected type: enum property",
+   "read": null
+  }
+ },
+ "pickup": {
+  "property": 0,
+  "held": 59,
+  "source": 59,
+  "idle": 60
+ },
+ "held": {
+  "source": [],
+  "hasitem": true,
+  "wrong": false,
+  "loot": 1,
+  "lootDrops": [
+   "minecraft:copper_ingot"
+  ]
+ },
+ "delivered": {
+  "held": false,
+  "target": [
+   {
+    "id": "minecraft:paper",
+    "count": 1,
+    "lore": [
+     {
+      "rawtext": [
+       {
+        "text": "hint"
+       },
+       {
+        "with": [
+         "{\"id\":\"note\"}"
+        ],
+        "translate": "§r"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "stopFar": {
+  "movement": {
+   "movedUnder": 0.01,
+   "held": true,
+   "target": [],
+   "click": {
+    "held": false,
+    "item": [
+     {
+      "id": "minecraft:paper",
+      "count": 1,
+      "lore": [
+       {
+        "rawtext": [
+         {
+          "text": "hint"
+         },
+         {
+          "with": [
+           "{\"id\":\"note\"}"
+          ],
+          "translate": "§r"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "slowness": {
+   "movedUnder": 0.01,
+   "held": true,
+   "target": [],
+   "click": {
+    "held": false,
+    "item": [
+     {
+      "id": "minecraft:paper",
+      "count": 1,
+      "lore": [
+       {
+        "rawtext": [
+         {
+          "text": "hint"
+         },
+         {
+          "with": [
+           "{\"id\":\"note\"}"
+          ],
+          "translate": "§r"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "teleport": {
+   "movedUnder": 0.01,
+   "held": true,
+   "target": [],
+   "click": {
+    "held": false,
+    "item": [
+     {
+      "id": "minecraft:paper",
+      "count": 1,
+      "lore": [
+       {
+        "rawtext": [
+         {
+          "text": "hint"
+         },
+         {
+          "with": [
+           "{\"id\":\"note\"}"
+          ],
+          "translate": "§r"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "stopNextToTarget": {
+  "movement": {
+   "movedUnder": 0.01,
+   "held": false,
+   "target": [
+    {
+     "id": "minecraft:paper",
+     "count": 1,
+     "lore": [
+      {
+       "rawtext": [
+        {
+         "text": "hint"
+        },
+        {
+         "with": [
+          "{\"id\":\"note\"}"
+         ],
+         "translate": "§r"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "distanceUnder2": true
+  },
+  "slowness": {
+   "movedUnder": 0.01,
+   "held": false,
+   "target": [
+    {
+     "id": "minecraft:paper",
+     "count": 1,
+     "lore": [
+      {
+       "rawtext": [
+        {
+         "text": "hint"
+        },
+        {
+         "with": [
+          "{\"id\":\"note\"}"
+         ],
+         "translate": "§r"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "distanceUnder2": true
+  },
+  "teleport": {
+   "movedUnder": 0.01,
+   "held": false,
+   "target": [
+    {
+     "id": "minecraft:paper",
+     "count": 1,
+     "lore": [
+      {
+       "rawtext": [
+        {
+         "text": "hint"
+        },
+        {
+         "with": [
+          "{\"id\":\"note\"}"
+         ],
+         "translate": "§r"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "distanceUnder2": true
+  }
+ },
+ "statue": {
+  "propertyOnly": {
+   "none": true,
+   "most": false,
+   "goneLeaveStatueAndPaper": true
+  },
+  "withEvent": {
+   "none": false,
+   "most": true,
+   "goneLeaveStatueAndPaper": true
+  }
+ },
+ "restart": {
+  "before": {
+   "movement": {
+    "moved": false,
+    "held": true,
+    "oxidation": "weathered"
+   },
+   "slowness": {
+    "moved": false,
+    "held": true,
+    "oxidation": "weathered"
+   },
+   "free": {
+    "moved": true,
+    "held": true,
+    "oxidation": "weathered"
+   }
+  },
+  "after": {
+   "movement": {
+    "moved": false,
+    "held": true,
+    "oxidation": "weathered"
+   },
+   "slowness": {
+    "moved": false,
+    "held": true,
+    "oxidation": "weathered"
+   },
+   "free": {
+    "moved": true,
+    "held": true,
+    "oxidation": "weathered"
+   }
+  }
+ }
+}
