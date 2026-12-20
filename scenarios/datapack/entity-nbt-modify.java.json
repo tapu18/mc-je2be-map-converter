@@ -1,0 +1,2464 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#append_nested": 1,
+        "#tag_set_number_first": 1,
+        "#tag_prepend_t2": 1,
+        "#bad_limit_kept": 1,
+        "#append_not_list": 0,
+        "#tag_number_first": 1,
+        "#tag_insert_count": 4,
+        "#prepend_value": 1,
+        "#bad_number_kept": 1,
+        "#tag_number_first_t1": 1,
+        "#append_storage_missing": 0,
+        "#tag_append_t1": 1,
+        "#merge_same": 0,
+        "#tag_append": 1,
+        "#prepend_entity": 1,
+        "#tag_created": 1,
+        "#insert_out_of_range": 0,
+        "#tag_number_first_base": 1,
+        "#bad_empty_count": 2,
+        "#tag_storage_s2": 1,
+        "#merge_created": 1,
+        "#tag_merge": 0,
+        "#tag_duplicate_count": 4,
+        "#prepend_storage_many": 1,
+        "#bad_compound_count": 1,
+        "#tag_merge_base": 1,
+        "#tag_storage_count": 6,
+        "#append_partly_list": 0,
+        "#append_entity": 1,
+        "#tag_prepend_base": 1,
+        "#merge_partly_compound": 0,
+        "#bad_long_kept": 1,
+        "#tag_duplicate": 1,
+        "#append_string": 1,
+        "#tag_append_count": 2,
+        "#append_value": 1,
+        "#bad_long_count": 2,
+        "#tag_duplicate_t1": 1,
+        "#bad_empty_kept": 1,
+        "#tag_storage": 1,
+        "#merge_value": 1,
+        "#bad_long": 1,
+        "#tag_insert_base": 1,
+        "#insert_storage_many": 1,
+        "#append_mixed": 1,
+        "#insert_entity": 1,
+        "#merge_entity": 1,
+        "#tag_entity_count": 7,
+        "#tag_number_first_count": 7,
+        "#tag_prepend_t1": 1,
+        "#vector_append": 1,
+        "#tag_insert": 1,
+        "#tag_merge_count": 7,
+        "#tag_entity_source": 1,
+        "#tag_entity": 1,
+        "#append_storage": 1,
+        "#tag_duplicate_base": 1,
+        "#tag_insert_range_count": 4,
+        "#append_self": 1,
+        "#merge_storage": 1,
+        "#bad_compound": 1,
+        "#tag_storage_s1": 1,
+        "#tag_insert_range": 0,
+        "#tag_set_number_first_count": 2,
+        "#insert_negative": 1,
+        "#bad_compound_kept": 1,
+        "#merge_not_compound": 0,
+        "#insert_value": 1,
+        "#bad_number_count": 1,
+        "#bad_number": 1,
+        "#tag_insert_range_t4": 0,
+        "#merge_root": 1,
+        "#bad_limit": 1,
+        "#append_storage_many": 1,
+        "#tag_prepend_count": 3,
+        "#bad_empty": 1,
+        "#tag_set_number_first_u1": 1,
+        "#append_multiple": 2,
+        "#tag_insert_t3": 1,
+        "#merge_rows": 2,
+        "#tag_prepend": 1,
+        "#append_created": 1,
+        "#bad_limit_count": 2,
+        "#tag_append_base": 1
+      }
+    },
+    "storage": {
+      "m2:edit": {
+        "append_self": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12,
+            11
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "c": 3,
+            "id": "c",
+            "inner": {
+              "x": 1,
+              "y": 2
+            },
+            "items": [
+              {
+                "n": 3
+              }
+            ]
+          }
+        },
+        "prepend_value": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": []
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "mixed": [
+            1
+          ],
+          "list": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "merge_created": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "insert_out_of_range": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": []
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "mixed": [
+            1
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "merge_not_compound": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "append_storage": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "append_nested": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": []
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "insert_storage_many": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "insert_negative": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": []
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "mixed": [
+            1
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "append_partly_list": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n",
+            "el"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12,
+            11
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "c": 3,
+            "id": "c",
+            "inner": {
+              "x": 1,
+              "y": 2
+            },
+            "items": [
+              {
+                "n": 3
+              }
+            ]
+          }
+        },
+        "tag_created": [
+          "first"
+        ],
+        "prepend_entity": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "c": 3,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "append_string": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n",
+            "el"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12,
+            11
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "c": 3,
+            "id": "c",
+            "inner": {
+              "x": 1,
+              "y": 2
+            },
+            "items": [
+              {
+                "n": 3
+              }
+            ]
+          }
+        },
+        "merge_value": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "prepend_storage_many": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "insert_value": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": []
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "mixed": [
+            1
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "append_mixed": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "append_not_list": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "append_storage_many": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "merge_partly_compound": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n",
+            "el"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12,
+            11
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "c": 3,
+            "id": "c",
+            "inner": {
+              "x": 1,
+              "y": 2
+            },
+            "items": [
+              {
+                "n": 3
+              }
+            ]
+          }
+        },
+        "insert_entity": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "c": 3,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "append_multiple": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "append_value": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": []
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "mixed": [
+            1
+          ],
+          "list": [
+            1,
+            2,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "append_created": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": []
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "inner": {
+              "x": 1
+            }
+          }
+        },
+        "merge_entity": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "c": 3,
+            "id": "c",
+            "inner": {
+              "x": 1,
+              "y": 2
+            },
+            "items": [
+              {
+                "n": 3
+              }
+            ]
+          }
+        },
+        "merge_rows": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "merge_storage": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "c": 3,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "append_entity": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "c",
+                "items": [
+                  {
+                    "n": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "c": 3,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "merge_same": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "append_storage_missing": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ],
+                "seen": 1
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            11,
+            11,
+            12,
+            12,
+            0,
+            1,
+            9,
+            2,
+            8,
+            3,
+            10,
+            11,
+            12
+          ],
+          "fresh": {
+            "a": 1
+          },
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        },
+        "merge_root": {
+          "deep": {
+            "partly": [
+              {
+                "v": [
+                  1
+                ]
+              },
+              {
+                "v": {
+                  "w": 1
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "a",
+                "items": [
+                  {
+                    "n": 1
+                  },
+                  {
+                    "n": 2
+                  },
+                  {
+                    "n": 5
+                  }
+                ]
+              },
+              {
+                "id": "b",
+                "items": [
+                  {
+                    "n": 5
+                  }
+                ]
+              }
+            ]
+          },
+          "names": [
+            "n"
+          ],
+          "top": 1,
+          "made": {
+            "here": [
+              {
+                "id": "new"
+              }
+            ]
+          },
+          "mixed": [
+            1,
+            "text"
+          ],
+          "list": [
+            0,
+            1,
+            9,
+            2,
+            8,
+            3
+          ],
+          "object": {
+            "a": 1,
+            "b": 2,
+            "inner": {
+              "x": 1,
+              "y": 2
+            }
+          }
+        }
+      }
+    }
+  }
+}

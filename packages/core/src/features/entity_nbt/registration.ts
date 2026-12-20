@@ -4,11 +4,12 @@ import type { RuntimeState } from "../../runtime/command.ts";
 import { entityTarget, selectRuntimeEntities, type ExecutionContext, type RuntimeEntity } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { dataGetResult, editNbt, executeStorageCommand, modificationValues, type SourceReader } from "../storage/runtime.ts";
+import { isDisplayField } from "../entity/display-schema.ts";
 import { displayTextSource } from "../text/resolve.ts";
 import { mergeNbt } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { blockPosition } from "../../runtime/world.ts";
-import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { assessEntityNbt, entityNbtForm, entityNbtProblem, rootMergeRejection } from "./capability.ts";
 import { matchVirtualEntityPath, writeVirtualEntity } from "./virtual.ts";
 import type { EntityWrite } from "./fields.ts";
@@ -40,6 +41,17 @@ function sourceReader(state: RuntimeState, ir: CommandIR, context: ExecutionCont
   };
 }
 
+/** Java fails the whole command when any selected tag cannot take the edit, leaving the entity as it was. */
+function targetProblem(nodes: ParsedNode[], targets: readonly NbtTag[]): string | undefined {
+  const operation = nodes[4]!.name;
+  if (operation === "merge") return targets.every(tag => tag.type === "compound") ? undefined : "expected a compound at the target path";
+  if (targets.some(tag => ["byteArray", "intArray", "longArray"].includes(tag.type))) return "unsupported entity NBT: inserting into typed arrays is not supported";
+  if (targets.some(tag => tag.type !== "list")) return "expected a list at the target path";
+  const index = operation === "insert" && nodes[5]?.value?.kind === "number" ? nodes[5].value.value : 0;
+  // A negative index counts from the end, where -1 appends.
+  if (targets.some(tag => tag.type === "list" && (index < 0 ? -index - 1 : index) > tag.value.length)) return `invalid list index: ${index}`;
+}
+
 function executeWrite(state: RuntimeState, ir: CommandIR, context: ExecutionContext, entity: RuntimeEntity, write: "modify" | "merge" | "remove"): ExecutionResult {
   const nodes = ir.command!.nodes;
   const textFormat = irTextFormat(ir);
@@ -55,8 +67,13 @@ function executeWrite(state: RuntimeState, ir: CommandIR, context: ExecutionCont
   if (!last) return fail("source path missing");
   if (nodes[4]!.name === "set") return apply([{path: target.path, value: last}]);
   if (target.path[0]?.kind !== "filter") {
+    const first = target.path[0];
+    // Lists of mixed types came with the SNBT text format in 1.21.5. Display NBT is normalized afterwards.
+    const mixed = textFormat !== "json" || first?.kind === "key" && isDisplayField(first.key);
     return apply([{path: target.path, value: last, edit: root => {
-      const result = editNbt(nodes, () => root, values, {mixed: true});
+      const problem = targetProblem(nodes, getNbtPath(root, target.path));
+      if (problem) return problem;
+      const result = editNbt(nodes, () => root, values, {mixed});
       return result.success ? result.result : result.error === "nothing changed" ? 0 : result.error;
     }}]);
   }

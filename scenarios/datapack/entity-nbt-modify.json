@@ -1,0 +1,444 @@
+{
+  "description": "marker の data と Tags への data modify entity append・prepend・insert・merge（#946）",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "summon marker 1.5 -59 1.5 {Tags:[\"edit\"],data:{list:[1,2],mixed:[1],names:[\"n\"],object:{a:1,inner:{x:1}},deep:{rows:[{id:\"a\",items:[{n:1}]},{id:\"b\",items:[]}],partly:[{v:[1]},{v:{w:1}}]}}}",
+    "summon marker 2.5 -59 1.5 {Tags:[\"source\"],data:{row:{id:\"c\",items:[{n:3}]}}}",
+    "summon armor_stand 3.5 -59 1.5 {Tags:[\"base\"],NoGravity:1b}",
+    "summon pig 8.5 -59 12.5 {NoAI:1b}",
+    "summon armor_stand 4.5 -59 4.5 {Tags:[\"bad_number\"],NoGravity:1b}",
+    "summon armor_stand 6.5 -59 4.5 {Tags:[\"bad_compound\"],NoGravity:1b}",
+    "summon armor_stand 8.5 -59 4.5 {Tags:[\"bad_empty\"],NoGravity:1b}",
+    "summon armor_stand 10.5 -59 4.5 {Tags:[\"bad_long\"],NoGravity:1b}",
+    "summon armor_stand 12.5 -59 4.5 {Tags:[\"bad_limit\"],NoGravity:1b}",
+    "data modify storage m2:src one set value 10",
+    "data modify storage m2:src many set value [11,12]",
+    "data modify storage m2:src object set value {c:3}",
+    "data modify storage m2:src word set value \"hello\"",
+    "data modify storage m2:src tags set value [\"s1\",\"s2\"]"
+  ],
+  "actions": [
+    {
+      "run": "execute store result score #append_value r run data modify entity @e[type=marker,tag=edit,limit=1] data.list append value 3"
+    },
+    {
+      "run": "data modify storage m2:edit append_value set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #prepend_value r run data modify entity @e[type=marker,tag=edit,limit=1] data.list prepend value 0"
+    },
+    {
+      "run": "data modify storage m2:edit prepend_value set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #insert_value r run data modify entity @e[type=marker,tag=edit,limit=1] data.list insert 2 value 9"
+    },
+    {
+      "run": "data modify storage m2:edit insert_value set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #insert_negative r run data modify entity @e[type=marker,tag=edit,limit=1] data.list insert -2 value 8"
+    },
+    {
+      "run": "data modify storage m2:edit insert_negative set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "function m2:insert_out_of_range"
+    },
+    {
+      "run": "data modify storage m2:edit insert_out_of_range set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_created r run data modify entity @e[type=marker,tag=edit,limit=1] data.made.here append value {id:\"new\"}"
+    },
+    {
+      "run": "data modify storage m2:edit append_created set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_nested r run data modify entity @e[type=marker,tag=edit,limit=1] data.deep.rows[{id:\"a\"}].items append value {n:2}"
+    },
+    {
+      "run": "data modify storage m2:edit append_nested set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_multiple r run data modify entity @e[type=marker,tag=edit,limit=1] data.deep.rows[].items append value {n:5}"
+    },
+    {
+      "run": "data modify storage m2:edit append_multiple set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "function m2:append_not_list"
+    },
+    {
+      "run": "data modify storage m2:edit append_not_list set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_mixed r run data modify entity @e[type=marker,tag=edit,limit=1] data.mixed append value \"text\""
+    },
+    {
+      "run": "data modify storage m2:edit append_mixed set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #merge_value r run data modify entity @e[type=marker,tag=edit,limit=1] data.object merge value {b:2,inner:{y:2}}"
+    },
+    {
+      "run": "data modify storage m2:edit merge_value set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #merge_same r run data modify entity @e[type=marker,tag=edit,limit=1] data.object merge value {b:2}"
+    },
+    {
+      "run": "data modify storage m2:edit merge_same set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #merge_root r run data modify entity @e[type=marker,tag=edit,limit=1] data merge value {top:1b}"
+    },
+    {
+      "run": "data modify storage m2:edit merge_root set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #merge_created r run data modify entity @e[type=marker,tag=edit,limit=1] data.fresh merge value {a:1}"
+    },
+    {
+      "run": "data modify storage m2:edit merge_created set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #merge_rows r run data modify entity @e[type=marker,tag=edit,limit=1] data.deep.rows[] merge value {seen:1b}"
+    },
+    {
+      "run": "data modify storage m2:edit merge_rows set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "function m2:merge_not_compound"
+    },
+    {
+      "run": "data modify storage m2:edit merge_not_compound set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_storage r run data modify entity @e[type=marker,tag=edit,limit=1] data.list append from storage m2:src one"
+    },
+    {
+      "run": "data modify storage m2:edit append_storage set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_storage_many r run data modify entity @e[type=marker,tag=edit,limit=1] data.list append from storage m2:src many[]"
+    },
+    {
+      "run": "data modify storage m2:edit append_storage_many set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #prepend_storage_many r run data modify entity @e[type=marker,tag=edit,limit=1] data.list prepend from storage m2:src many[]"
+    },
+    {
+      "run": "data modify storage m2:edit prepend_storage_many set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #insert_storage_many r run data modify entity @e[type=marker,tag=edit,limit=1] data.list insert 1 from storage m2:src many[]"
+    },
+    {
+      "run": "data modify storage m2:edit insert_storage_many set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_storage_missing r run data modify entity @e[type=marker,tag=edit,limit=1] data.list append from storage m2:src missing"
+    },
+    {
+      "run": "data modify storage m2:edit append_storage_missing set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #merge_storage r run data modify entity @e[type=marker,tag=edit,limit=1] data.object merge from storage m2:src object"
+    },
+    {
+      "run": "data modify storage m2:edit merge_storage set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_entity r run data modify entity @e[type=marker,tag=edit,limit=1] data.deep.rows append from entity @e[type=marker,tag=source,limit=1] data.row"
+    },
+    {
+      "run": "data modify storage m2:edit append_entity set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #prepend_entity r run data modify entity @e[type=marker,tag=edit,limit=1] data.deep.rows prepend from entity @e[type=marker,tag=source,limit=1] data.row"
+    },
+    {
+      "run": "data modify storage m2:edit prepend_entity set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #insert_entity r run data modify entity @e[type=marker,tag=edit,limit=1] data.deep.rows insert 1 from entity @e[type=marker,tag=source,limit=1] data.row"
+    },
+    {
+      "run": "data modify storage m2:edit insert_entity set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #merge_entity r run data modify entity @e[type=marker,tag=edit,limit=1] data.object merge from entity @e[type=marker,tag=source,limit=1] data.row"
+    },
+    {
+      "run": "data modify storage m2:edit merge_entity set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_self r run data modify entity @e[type=marker,tag=edit,limit=1] data.list append from entity @e[type=marker,tag=edit,limit=1] data.list[0]"
+    },
+    {
+      "run": "data modify storage m2:edit append_self set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #append_string r run data modify entity @e[type=marker,tag=edit,limit=1] data.names append string storage m2:src word 1 3"
+    },
+    {
+      "run": "data modify storage m2:edit append_string set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #tag_append r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags append value \"t1\""
+    },
+    {
+      "run": "execute store result score #tag_append_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_append_base r if entity @e[type=armor_stand,tag=base]"
+    },
+    {
+      "run": "execute store success score #tag_append_t1 r if entity @e[type=armor_stand,tag=t1]"
+    },
+    {
+      "run": "execute store result score #tag_prepend r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags prepend value \"t2\""
+    },
+    {
+      "run": "execute store result score #tag_prepend_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_prepend_base r if entity @e[type=armor_stand,tag=base]"
+    },
+    {
+      "run": "execute store success score #tag_prepend_t1 r if entity @e[type=armor_stand,tag=t1]"
+    },
+    {
+      "run": "execute store success score #tag_prepend_t2 r if entity @e[type=armor_stand,tag=t2]"
+    },
+    {
+      "run": "execute store result score #tag_insert r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags insert 1 value \"t3\""
+    },
+    {
+      "run": "execute store result score #tag_insert_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_insert_base r if entity @e[type=armor_stand,tag=base]"
+    },
+    {
+      "run": "execute store success score #tag_insert_t3 r if entity @e[type=armor_stand,tag=t3]"
+    },
+    {
+      "run": "function m2:tag_insert_range"
+    },
+    {
+      "run": "execute store result score #tag_insert_range_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_insert_range_t4 r if entity @e[type=armor_stand,tag=t4]"
+    },
+    {
+      "run": "execute store result score #tag_duplicate r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags append value \"t1\""
+    },
+    {
+      "run": "execute store result score #tag_duplicate_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_duplicate_base r if entity @e[type=armor_stand,tag=base]"
+    },
+    {
+      "run": "execute store success score #tag_duplicate_t1 r if entity @e[type=armor_stand,tag=t1]"
+    },
+    {
+      "run": "execute store result score #tag_storage r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags append from storage m2:src tags[]"
+    },
+    {
+      "run": "execute store result score #tag_storage_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_storage_s1 r if entity @e[type=armor_stand,tag=s1]"
+    },
+    {
+      "run": "execute store success score #tag_storage_s2 r if entity @e[type=armor_stand,tag=s2]"
+    },
+    {
+      "run": "execute store result score #tag_entity r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags append from entity @e[type=marker,tag=source,limit=1] Tags[0]"
+    },
+    {
+      "run": "execute store result score #tag_entity_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_entity_source r if entity @e[type=armor_stand,tag=source]"
+    },
+    {
+      "run": "function m2:tag_merge"
+    },
+    {
+      "run": "execute store result score #tag_merge_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_merge_base r if entity @e[type=armor_stand,tag=base]"
+    },
+    {
+      "run": "execute store result score #bad_number r run data modify entity @e[type=armor_stand,x=4.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags append value 5"
+    },
+    {
+      "run": "execute store result score #bad_number_kept r if entity @e[type=armor_stand,tag=bad_number]"
+    },
+    {
+      "run": "execute store result score #bad_number_count r run data get entity @e[type=armor_stand,x=4.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags"
+    },
+    {
+      "run": "execute store result score #bad_compound r run data modify entity @e[type=armor_stand,x=6.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags append value {a:1}"
+    },
+    {
+      "run": "execute store result score #bad_compound_kept r if entity @e[type=armor_stand,tag=bad_compound]"
+    },
+    {
+      "run": "execute store result score #bad_compound_count r run data get entity @e[type=armor_stand,x=6.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags"
+    },
+    {
+      "run": "execute store result score #bad_empty r run data modify entity @e[type=armor_stand,x=8.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags append value \"\""
+    },
+    {
+      "run": "execute store result score #bad_empty_kept r if entity @e[type=armor_stand,tag=bad_empty]"
+    },
+    {
+      "run": "execute store result score #bad_empty_count r run data get entity @e[type=armor_stand,x=8.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags"
+    },
+    {
+      "run": "execute store result score #bad_long r run data modify entity @e[type=armor_stand,x=10.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags append value \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""
+    },
+    {
+      "run": "execute store result score #bad_long_kept r if entity @e[type=armor_stand,tag=bad_long]"
+    },
+    {
+      "run": "execute store result score #bad_long_count r run data get entity @e[type=armor_stand,x=10.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags"
+    },
+    {
+      "run": "execute store result score #bad_limit r run data modify entity @e[type=armor_stand,x=12.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags append value \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""
+    },
+    {
+      "run": "execute store result score #bad_limit_kept r if entity @e[type=armor_stand,tag=bad_limit]"
+    },
+    {
+      "run": "execute store result score #bad_limit_count r run data get entity @e[type=armor_stand,x=12.5,y=-59,z=4.5,distance=..0.5,limit=1] Tags"
+    },
+    {
+      "run": "function m2:append_partly_list"
+    },
+    {
+      "run": "data modify storage m2:edit append_partly_list set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "function m2:merge_partly_compound"
+    },
+    {
+      "run": "data modify storage m2:edit merge_partly_compound set from entity @e[type=marker,tag=edit,limit=1] data"
+    },
+    {
+      "run": "execute store result score #tag_number_first r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags prepend value 5"
+    },
+    {
+      "run": "execute store result score #tag_number_first_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_number_first_base r if entity @e[type=armor_stand,tag=base]"
+    },
+    {
+      "run": "execute store success score #tag_number_first_t1 r if entity @e[type=armor_stand,tag=t1]"
+    },
+    {
+      "run": "execute store result score #tag_set_number_first r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags set value [5,\"base\",\"u1\"]"
+    },
+    {
+      "run": "execute store result score #tag_set_number_first_count r run data get entity @e[type=armor_stand,tag=base,limit=1] Tags"
+    },
+    {
+      "run": "execute store success score #tag_set_number_first_u1 r if entity @e[type=armor_stand,tag=u1]"
+    },
+    {
+      "run": "execute store result score #tag_created r run data modify entity @e[type=pig,limit=1] Tags append value \"first\""
+    },
+    {
+      "run": "data modify storage m2:edit tag_created set from entity @e[type=pig,limit=1] Tags"
+    },
+    {
+      "run": "function m2:vector_append"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "storage": [
+      "m2:edit"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "datapack": {
+    "functions": {
+      "m2:insert_out_of_range": [
+        "execute store result score #insert_out_of_range r run data modify entity @e[type=marker,tag=edit,limit=1] data.list insert 99 value 7"
+      ],
+      "m2:append_not_list": [
+        "execute store result score #append_not_list r run data modify entity @e[type=marker,tag=edit,limit=1] data.object append value 1"
+      ],
+      "m2:merge_not_compound": [
+        "execute store result score #merge_not_compound r run data modify entity @e[type=marker,tag=edit,limit=1] data.object merge value 1"
+      ],
+      "m2:tag_insert_range": [
+        "execute store result score #tag_insert_range r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags insert 99 value \"t4\""
+      ],
+      "m2:tag_merge": [
+        "execute store result score #tag_merge r run data modify entity @e[type=armor_stand,tag=base,limit=1] Tags merge value {a:1}"
+      ],
+      "m2:append_partly_list": [
+        "execute store result score #append_partly_list r run data modify entity @e[type=marker,tag=edit,limit=1] data.deep.partly[].v append value 2"
+      ],
+      "m2:merge_partly_compound": [
+        "execute store result score #merge_partly_compound r run data modify entity @e[type=marker,tag=edit,limit=1] data.deep.partly[].v merge value {z:1}"
+      ],
+      "m2:vector_append": [
+        "execute store result score #vector_append r run data modify entity @e[type=marker,tag=edit,limit=1] Rotation append value 1f"
+      ]
+    }
+  },
+  "requiredObservations": [
+    "storage.m2:edit.append_value",
+    "storage.m2:edit.prepend_value",
+    "storage.m2:edit.insert_value",
+    "storage.m2:edit.insert_negative",
+    "storage.m2:edit.insert_out_of_range",
+    "storage.m2:edit.append_created",
+    "storage.m2:edit.append_nested",
+    "storage.m2:edit.append_multiple",
+    "storage.m2:edit.append_not_list",
+    "storage.m2:edit.append_mixed",
+    "storage.m2:edit.merge_value",
+    "storage.m2:edit.merge_same",
+    "storage.m2:edit.merge_root",
+    "storage.m2:edit.merge_created",
+    "storage.m2:edit.merge_rows",
+    "storage.m2:edit.merge_not_compound",
+    "storage.m2:edit.append_storage",
+    "storage.m2:edit.append_storage_many",
+    "storage.m2:edit.prepend_storage_many",
+    "storage.m2:edit.insert_storage_many",
+    "storage.m2:edit.append_storage_missing",
+    "storage.m2:edit.merge_storage",
+    "storage.m2:edit.append_entity",
+    "storage.m2:edit.prepend_entity",
+    "storage.m2:edit.insert_entity",
+    "storage.m2:edit.merge_entity",
+    "storage.m2:edit.append_self",
+    "storage.m2:edit.append_string",
+    "storage.m2:edit.append_partly_list",
+    "storage.m2:edit.merge_partly_compound",
+    "storage.m2:edit.tag_created"
+  ],
+  "knownDiffs": {
+    "scores.r.#bad_empty": "Java は空と256文字以上のタグを受理する。BE のタグには保持できないため、理由を付けて拒否する（#946）。",
+    "scores.r.#bad_empty_count": "Java は空と256文字以上のタグを受理する。BE のタグには保持できないため、理由を付けて拒否する（#946）。",
+    "scores.r.#bad_long": "Java は空と256文字以上のタグを受理する。BE のタグには保持できないため、理由を付けて拒否する（#946）。",
+    "scores.r.#bad_long_count": "Java は空と256文字以上のタグを受理する。BE のタグには保持できないため、理由を付けて拒否する（#946）。",
+    "scores.r.#vector_append": "ベクトルへの append は Java では成功する。座標・向きの要素数を変える操作として、理由を付けて拒否する（#946）。"
+  }
+}
