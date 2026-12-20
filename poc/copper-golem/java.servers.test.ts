@@ -119,8 +119,11 @@ it("records how Java handles the item, NoAI and weather_state of a copper golem"
       // Nowhere to deliver, so the moving golem keeps the paper.
       await run("setblock 20 -60 8 air");
       await run(`data modify entity ${golem} weather_state set value "oxidized"`);
-      await run("tick sprint 6000");
-      await until("sprint", async () => !/sprinting/i.test(await run("tick query")));
+      // Read soon after the golem is gone: the dropped paper despawns 6000 ticks after the drop.
+      for (let n = 0; n < 60 && await passes(`if entity ${golem}`); n++) {
+        await run("tick sprint 100");
+        await until("sprint", async () => !/sprinting/i.test(await run("tick query")));
+      }
       turns[label] = {alive: await passes(`if entity ${golem}`), weather: await data("weather_state").catch(() => "gone"), block: await statue(),
         ground: await passes(`as @e[type=item] if data entity @s Item.components."minecraft:custom_data"{id:"note"}`)};
     }
