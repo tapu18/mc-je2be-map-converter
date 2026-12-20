@@ -111,7 +111,9 @@ function namesNoAi(nodes: readonly ParsedNode[], index: number): boolean {
 /** The verdicts on each entity whose `NoAI` a step or command names, except those known to be copper golems. */
 function noAiVerdicts(nodes: readonly ParsedNode[], kinds: ExecutorKinds, open: (node: ParsedNode) => boolean, golemTags: GolemTags): Verdict[] {
   return nodes.flatMap((node, index): Verdict[] => {
-    if (node.kind !== "argument" || nodes[index - 1]?.name !== "entity" || !namesNoAi(nodes, index + 1)) return [];
+    // Only the literal `entity`: the entity type argument of `summon` is also named `entity`.
+    const before = nodes[index - 1];
+    if (node.kind !== "argument" || before?.kind !== "literal" || before.name !== "entity" || !namesNoAi(nodes, index + 1)) return [];
     const target = open(node) ? unknown : entityKinds(node, kinds, golemTags);
     if (!(target & ~(copperGolem | none))) return [];
     return [target & (copperGolem | unknown) ? "unresolved" : "unsupported"];

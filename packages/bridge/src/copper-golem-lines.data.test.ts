@@ -41,6 +41,8 @@ describe.skipIf(!existsSync(paths.commandsReport))("NoAI of copper golems", () =
       "execute as @e unless entity @s[type=!copper_golem] run data remove entity @s NoAI", "execute summon copper_golem run data modify entity @s NoAI set value 1b",
       "execute as @e[type=copper_golem] store result entity @s NoAI byte 1 run time query gametime", "data modify entity @s weather_state set value \"exposed\"",
       "$execute as @e[type=copper_golem] run data modify entity @s NoAI set value $(x)",
+      // `summon` reports its own NBT; its entity type argument is named `entity` too.
+      "summon chicken ~ ~ ~ {NoAI:1b}", "execute as @e run summon zombie ~ ~ ~ {NoAI:1b}",
     ]) expect(open(line), line).toBe(0);
     for (const line of [
       "data modify entity @s NoAI set value 1b", "execute as @e[type=zombie] run data merge entity @s {NoAI:1b}", "execute as @e[tag=a] unless data entity @s NoAI run say a",
