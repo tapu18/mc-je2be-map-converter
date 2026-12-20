@@ -72,8 +72,8 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
   it("gives stage 1 commands and steps reasons of their own (#900)", () => {
     const ctx = context();
     for (const [source, expected] of [
-      ["execute store result score @s a run random value 1..3", "nativeRandom"],
-      ["attribute @s max_health get", "nativeAttribute"], ["damage @s 1", "nativeDamage"], ["rotate @s 0 0", "nativeMove"],
+      ["random value 1..3 a:b", "native"],
+      ["attribute @s max_health get", "nativeAttribute"], ["damage @s 1", "nativeDamage"],
       ["execute summon pig run say x", "executeSummon"],
       ["execute in a:b run say x", "dimension"], ["summon mannequin ~ ~ ~", "summonMannequin"], ["team add a", "native"],
     ] as const) {
@@ -88,6 +88,16 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
       expect(reason(source, ctx), source).toBe("core");
     }
     expect(reason('bossbar add a:b {"nbt":"Brain","entity":"@s"}', ctx)).toBe("native");
+  });
+
+  it("handles rotate, random selection and eyes, and tells teams from lines BE has no form for (#948)", () => {
+    const ctx = context();
+    for (const source of [
+      "rotate @s 0 -90", "rotate @s facing entity @p eyes", "tp @s ~ ~ ~ facing entity @p eyes", "tp @s ~ ~ ~ facing entity @p[nbt={OnGround:1b}] feet",
+      "tag @e[sort=random,limit=1] add a", "tp @s @e[sort=random,limit=1]", "tellraw @a[sort=random,limit=1] \"a\"",
+    ]) expect(reason(source, ctx), source).toBe("core");
+    for (const source of ["tag @s[team=a] add b", "tp @a[team=!a] ~ ~ ~", "tellraw @a[team=a] \"a\""]) expect(reason(source, ctx), source).toBe("nativeTeam");
+    for (const source of ["tp @e[type=item_frame] ~ ~ ~", "tellraw @s {\"keybind\":\"key.chat\"}"]) expect(reason(source, ctx), source).toBe("nativeNoForm");
   });
 
   it("counts fills and clones beyond Bedrock's volume limit as unsupported when the corners show it (#1016)", () => {

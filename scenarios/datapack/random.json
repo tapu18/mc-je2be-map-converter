@@ -1,0 +1,155 @@
+{
+  "description": "random value・roll の範囲、成否、結果の格納（#947）。値は揺れるので、範囲を外れた回数（bad、0 のまま）と、各値が一度は出たこと（ok の #seen・#rolled）を比べる。1 つの値が 60 回で一度も出ない確率は 1e-10 未満。roll は 2 つの値なので 1e-17 未満",
+  "setup": [
+    "scoreboard objectives add tmp dummy",
+    "scoreboard objectives add ok dummy",
+    "scoreboard objectives add bad dummy",
+    "scoreboard objectives add result dummy",
+    "scoreboard players set #draw bad 0",
+    "scoreboard players set #roll bad 0",
+    "scoreboard players set #to_max bad 0",
+    "scoreboard players set #open_max bad 0",
+    "scoreboard players set #open_min bad 0",
+    "scoreboard players set #negative bad 0",
+    "scoreboard players set #return bad 0",
+    "scoreboard players set #macro bad 0",
+    "scoreboard players set #storage bad 0"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:random/draw": [
+        "execute store success score #draw ok store result score #draw tmp run random value 1..3",
+        "execute unless score #draw ok matches 1 run scoreboard players add #draw bad 1",
+        "execute unless score #draw tmp matches 1..3 run scoreboard players add #draw bad 1",
+        "execute if score #draw tmp matches 1 run scoreboard players set #seen_1 ok 1",
+        "execute if score #draw tmp matches 2 run scoreboard players set #seen_2 ok 1",
+        "execute if score #draw tmp matches 3 run scoreboard players set #seen_3 ok 1"
+      ],
+      "m2:random/roll": [
+        "execute store success score #roll ok store result score #roll tmp run random roll -2..-1",
+        "execute unless score #roll ok matches 1 run scoreboard players add #roll bad 1",
+        "execute unless score #roll tmp matches -2..-1 run scoreboard players add #roll bad 1",
+        "execute if score #roll tmp matches -1 run scoreboard players set #rolled_1 ok 1",
+        "execute if score #roll tmp matches -2 run scoreboard players set #rolled_2 ok 1"
+      ],
+      "m2:random/draws": [
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/draw",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll",
+        "function m2:random/roll"
+      ],
+      "m2:random/return": [
+        "return run random value 7..8"
+      ],
+      "m2:random/macro": [
+        "$execute store success score #macro ok store result storage m2:random macro int 1 run random value 10..$(max)",
+        "execute store result score #macro tmp run data get storage m2:random macro",
+        "execute unless score #macro tmp matches 10..12 run scoreboard players add #macro bad 1"
+      ],
+      "m2:random/ranges": [
+        "execute store success score #to_max ok store result score #to_max tmp run random value 1..2147483647",
+        "execute unless score #to_max tmp matches 1.. run scoreboard players add #to_max bad 1",
+        "execute store success score #open_max ok store result score #open_max tmp run random value 1..",
+        "execute unless score #open_max tmp matches 1.. run scoreboard players add #open_max bad 1",
+        "execute store success score #open_min ok store result score #open_min tmp run random value ..-2",
+        "execute unless score #open_min tmp matches ..-2 run scoreboard players add #open_min bad 1",
+        "execute store success score #negative ok store result score #negative tmp run random value -5000..5000",
+        "execute unless score #negative tmp matches -5000..5000 run scoreboard players add #negative bad 1",
+        "execute store success score #return ok store result score #return tmp run function m2:random/return",
+        "execute unless score #return tmp matches 7..8 run scoreboard players add #return bad 1"
+      ],
+      "m2:random/failures": [
+        "scoreboard players set #single result 9",
+        "execute store success score #single ok store result score #single result run random value 5..5",
+        "scoreboard players set #exact result 9",
+        "execute store success score #exact ok store result score #exact result run random value 5",
+        "scoreboard players set #from_zero result 9",
+        "execute store success score #from_zero ok store result score #from_zero result run random value 0..",
+        "scoreboard players set #full result 9",
+        "execute store success score #full ok store result score #full result run random value -2147483648..2147483647",
+        "scoreboard players set #roll_single result 9",
+        "execute store success score #roll_single ok store result score #roll_single result run random roll 5..5"
+      ],
+      "m2:random/stores": [
+        "execute store result storage m2:random value int 1 run random value 5..6",
+        "execute store result score #storage tmp run data get storage m2:random value",
+        "execute unless score #storage tmp matches 5..6 run scoreboard players add #storage bad 1",
+        "execute store result storage m2:random fixed int 0 run random value 5..6",
+        "execute store success score #plain ok run random value 1..6",
+        "execute store success score #reset_all ok run random reset *"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function m2:random/draws"
+    },
+    {
+      "run": "function m2:random/draws"
+    },
+    {
+      "run": "function m2:random/draws"
+    },
+    {
+      "run": "function m2:random/ranges"
+    },
+    {
+      "run": "function m2:random/failures"
+    },
+    {
+      "run": "function m2:random/stores"
+    },
+    {
+      "run": "function m2:random/macro {max:12}"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok",
+      "bad",
+      "result"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.ok",
+    "scores.bad",
+    "scores.result"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#as_random": 2,
+        "#untag": 1,
+        "#tellraw_absent": 0,
+        "#if_r": 1,
+        "#as_r": 1,
+        "#chosen": 1,
+        "#tp": 1,
+        "#tag_player": 1,
+        "#hit": 2,
+        "#at_goal": 1,
+        "#tellraw_random": 1,
+        "#kill": 1,
+        "#after_kill": 2,
+        "#tag_none": 0,
+        "#if_random": 3,
+        "#tellraw_all": 1,
+        "#rest": 3,
+        "#hit_left": 1,
+        "#tag_rest": 3,
+        "#tag": 2
+      },
+      "ok": {
+        "#untag": 1,
+        "#tellraw_absent": 0,
+        "#tp": 1,
+        "#tag_player": 1,
+        "#tellraw_random": 1,
+        "#kill": 1,
+        "#tag_none": 0,
+        "#tellraw_all": 1,
+        "#tag_rest": 1,
+        "#tag": 1
+      }
+    }
+  }
+}

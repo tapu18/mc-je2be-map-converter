@@ -60,7 +60,7 @@ function probes(path: Path): { text: string; changed: string[] }[] {
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 /** Reader-facing text of the coverage reasons that are too terse on their own. */
 const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
-  ...Object.fromEntries((["native", "nativeRandom", "nativeMove", "nativeAttribute", "nativeDamage"] as const)
+  ...Object.fromEntries((["native", "nativeAttribute", "nativeDamage"] as const)
     .map(reason => [reason, "ランタイムにも BE コマンドにも実装がない"])),
   entityNbt: "エンティティの NBT のこの読み書きに未対応",
   blockNbt: "このブロック NBT に未対応",

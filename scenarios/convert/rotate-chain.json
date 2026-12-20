@@ -1,0 +1,183 @@
+{
+  "description": "rotate・tp の facing entity eyes・sort=random の tag をコマンドブロックのチェーンで動かし、条件付きブロックの成否、後ろの読み取り、40 tick 後の向きを Java と比べる（#948）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "summon armor_stand 8.5 -60 12.5 {NoGravity:1b,Tags:[\"s\",\"a\"]}",
+    "summon armor_stand 12.5 -60 12.5 {NoGravity:1b,Tags:[\"s\",\"b\"]}",
+    "summon armor_stand 20.5 -57 20.5 {NoGravity:1b,Tags:[\"goal\"]}"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "rotate @e[tag=a,limit=1] 30 0",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #rotate_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #yaw r run data get entity @e[tag=a,limit=1] Rotation[0] 10"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "rotate @e[tag=absent,limit=1] 30 0"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #rotate_none r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[tag=a] at @s run rotate @s facing entity @e[tag=goal,limit=1]"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #yaw_goal r run data get entity @e[tag=a,limit=1] Rotation[0] 10"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #pitch_goal r run data get entity @e[tag=a,limit=1] Rotation[1] 10"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tp @e[tag=b,limit=1] 10.5 -60 16.5 facing entity @e[tag=goal,limit=1] eyes"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #tp_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #tp_pitch r run data get entity @e[tag=b,limit=1] Rotation[1] 10"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "tag @e[tag=s,sort=random,limit=1] add hit"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #tag_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #hit r if entity @e[tag=hit]"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 40
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "entityPoses": [
+      "a",
+      "b"
+    ]
+  },
+  "requiredObservations": [
+    "scores.r",
+    "entityPoses"
+  ]
+}

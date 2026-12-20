@@ -1,0 +1,101 @@
+{
+  "description": "sort=random,limit=N の tag・tp・kill・tellraw と、ランタイムが選ぶ @r を、選ばれた数・結果値・移動先の条件で Java と比べる。どれが選ばれるかは実行ごとに変わるため比べない（#948）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add ok dummy",
+    "summon armor_stand 8.5 -60 8.5 {NoGravity:1b,Tags:[\"s\"]}",
+    "summon armor_stand 10.5 -60 8.5 {NoGravity:1b,Tags:[\"s\"]}",
+    "summon armor_stand 12.5 -60 8.5 {NoGravity:1b,Tags:[\"s\"]}",
+    "summon armor_stand 14.5 -60 8.5 {NoGravity:1b,Tags:[\"s\"]}",
+    "summon armor_stand 16.5 -60 8.5 {NoGravity:1b,Tags:[\"s\"]}",
+    "summon marker 20.5 -60 30.5 {Tags:[\"goal\"]}",
+    "summon marker 30.5 -60 30.5 {Tags:[\"goal\"]}",
+    "summon marker 40.5 -60 30.5 {Tags:[\"goal\"]}"
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "actions": [
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score #tag ok store result score #tag r run tag @e[tag=s,sort=random,limit=2] add hit"
+    },
+    {
+      "run": "execute store result score #hit r if entity @e[tag=hit]"
+    },
+    {
+      "run": "execute store success score #tag_rest ok store result score #tag_rest r run tag @e[tag=s,tag=!hit,sort=random,limit=9] add rest"
+    },
+    {
+      "run": "execute store result score #rest r if entity @e[tag=rest]"
+    },
+    {
+      "run": "execute store success score #untag ok store result score #untag r run tag @e[tag=hit,sort=random,limit=1] remove hit"
+    },
+    {
+      "run": "execute store result score #hit_left r if entity @e[tag=hit]"
+    },
+    {
+      "run": "execute store success score #tag_player ok store result score #tag_player r run tag @a[sort=random,limit=1] add chosen"
+    },
+    {
+      "run": "execute store result score #chosen r if entity @a[tag=chosen]"
+    },
+    {
+      "run": "execute store success score #tag_none ok store result score #tag_none r run tag @e[tag=absent,sort=random,limit=1] add hit"
+    },
+    {
+      "run": "execute store success score #tp ok store result score #tp r run tp @e[tag=hit,limit=1] @e[tag=goal,sort=random,limit=1]"
+    },
+    {
+      "run": "execute as @e[tag=hit] at @s store result score #at_goal r if entity @e[tag=goal,distance=..0.1]"
+    },
+    {
+      "run": "execute store success score #kill ok store result score #kill r run kill @e[tag=rest,sort=random,limit=1]"
+    },
+    {
+      "ticks": 40
+    },
+    {
+      "run": "execute store result score #after_kill r if entity @e[tag=rest]"
+    },
+    {
+      "run": "execute as @e[tag=s,sort=random,limit=2] run scoreboard players add #as_random r 1"
+    },
+    {
+      "run": "execute as @r run scoreboard players add #as_r r 1"
+    },
+    {
+      "run": "execute store result score #if_r r if entity @r"
+    },
+    {
+      "run": "execute store result score #if_random r if entity @e[tag=s,sort=random,limit=3]"
+    },
+    {
+      "run": "execute store success score #tellraw_all ok store result score #tellraw_all r run tellraw @a[nbt=!{OnGround:3b}] [\"\",{\"text\":\"a\",\"color\":\"red\"},{\"text\":\"b\"}]"
+    },
+    {
+      "run": "execute store success score #tellraw_random ok store result score #tellraw_random r run tellraw @a[sort=random,limit=1] [\"\",{\"text\":\"a\",\"color\":\"red\"},{\"text\":\"b\"}]"
+    },
+    {
+      "run": "execute store success score #tellraw_absent ok store result score #tellraw_absent r run tellraw @a[tag=absent,sort=random,limit=1] [\"\",{\"text\":\"a\",\"color\":\"red\"},{\"text\":\"b\"}]"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r",
+      "ok"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "scores.ok"
+  ]
+}

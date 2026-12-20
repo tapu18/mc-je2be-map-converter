@@ -71,6 +71,8 @@ export interface ExecutionHost {
   /** Resolve a fresh snapshot by ID, restricted to the same loaded entities as entities(). */
   entityById?(id: string): RuntimeEntity | undefined;
   random?(): number;
+  /** Show a chat message to every player (`random roll`, #947). */
+  broadcast?(message: string): void;
   summonEntity?(dimension: string, position: Position, initial: SummonInitial): ExecutionResult;
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
   summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): ExecutionResult;
@@ -111,7 +113,7 @@ export interface ExecutionHost {
   /** The whole virtual NBT of a display entity (#890). Callers must not change it. */
   readDisplayNbt?(id: string): NbtCompound | undefined;
   writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;
-  /** Apply validated virtual NBT fields to one non-player entity. */
+  /** Apply validated virtual NBT fields to one entity. Players only take a rotation (`rotate`); Java rejects their NBT writes. */
   writeEntityTransform?(id: string, transform: EntityTransform): ExecutionResult;
   /** Resolve paths against live item state, including all matching list elements. */
   readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};
