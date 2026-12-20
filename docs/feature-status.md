@@ -96,7 +96,8 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | `gamerule`・`forceload` | 一部対応 | BE に相当するルールを変更・照会できる（`locator_bar` の照会を除く）。相当するルールがなく影響の小さい設定は成功だけさせる。`forceload` は絶対座標で 100 チャンク未満、最大 10 領域 | 段階2 [#684]・[#1017] | [判定](compatibility-ledger.md#ゲームルールの判定318)、[`forceload`](findings/05-コマンドの意味の違い/462-forceload.md) |
 | `attribute`・`damage` | 未対応 | 実行すると失敗する | 段階1 [#907]、段階2 [#177] | [BE の受け皿の調査](findings/27-地形とコマンドのブロック状態の対応差-111/20-random-team-bossbar-damage-rotate-forceload-recipe-ride-spectate-の-BE-の受け皿-359.md) |
 | `random` | 一部対応 | `random value`・`roll`（範囲だけを指定する形）と `random reset *` が動く。値の並びは Java と違う。乱数列の名前・シードを指定した形は失敗し、レポートに出る | — | [範囲・成否・出力](findings/05-コマンドの意味の違い/947-random.md) |
-| `bossbar`・`rotate` | 未対応 | 実行すると失敗する | 段階1 [#908] | [BE の受け皿の調査](findings/27-地形とコマンドのブロック状態の対応差-111/20-random-team-bossbar-damage-rotate-forceload-recipe-ride-spectate-の-BE-の受け皿-359.md) |
+| `rotate` | 対応済み | 角度・`facing <位置>`・`facing entity` が動く。mob と marker のピッチは保てない。防具立ては、後から `tp` で向きを変えるとピッチが戻る | 段階2 [#603]、[#604] | [実測](findings/05-コマンドの意味の違い/948-rotate-and-random-selection.md) |
+| `bossbar` | 未対応 | 実行すると失敗する | 段階1 [#908] | [BE の受け皿の調査](findings/27-地形とコマンドのブロック状態の対応差-111/20-random-team-bossbar-damage-rotate-forceload-recipe-ride-spectate-の-BE-の受け皿-359.md) |
 | `team`・`ride`・`spectate`・`spreadplayers`・`worldborder`・`enchant`・`msg` など | 未対応 | 実行すると失敗する | 段階2 [#388]、[#179] | [台帳](compatibility-ledger.md) |
 | サーバー管理用のコマンド（`ban`・`op` など） | 未対応 | 実行すると失敗する | 段階2 [#389] | [#389] |
 | 実行量の上限 | 一部対応 | 1 回の実行で分岐 250（`load` は 10,000）を超えた処理は止まる。大量のエンティティを毎 tick 回すマップは遅くなるか止まる | 横断 [#877] | [上限の実測](findings/08-性能/682-tick-budget.md) |
@@ -156,6 +157,7 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#552]: https://github.com/tapu18/mc-je2be-map-converter/issues/552
 [#574]: https://github.com/tapu18/mc-je2be-map-converter/issues/574
 [#603]: https://github.com/tapu18/mc-je2be-map-converter/issues/603
+[#604]: https://github.com/tapu18/mc-je2be-map-converter/issues/604
 [#607]: https://github.com/tapu18/mc-je2be-map-converter/issues/607
 [#615]: https://github.com/tapu18/mc-je2be-map-converter/issues/615
 [#657]: https://github.com/tapu18/mc-je2be-map-converter/issues/657

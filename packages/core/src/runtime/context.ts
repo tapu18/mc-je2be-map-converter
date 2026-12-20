@@ -113,7 +113,7 @@ export interface ExecutionHost {
   /** The whole virtual NBT of a display entity (#890). Callers must not change it. */
   readDisplayNbt?(id: string): NbtCompound | undefined;
   writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;
-  /** Apply validated virtual NBT fields to one non-player entity. */
+  /** Apply validated virtual NBT fields to one entity. Players only take a rotation (`rotate`); Java rejects their NBT writes. */
   writeEntityTransform?(id: string, transform: EntityTransform): ExecutionResult;
   /** Resolve paths against live item state, including all matching list elements. */
   readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};

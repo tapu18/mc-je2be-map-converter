@@ -42,7 +42,8 @@ export const runtimeReasons = {
   scoreWildcard: ["scoreboard の * ワイルドカードが未対応", 1, 1060],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
   native: ["中核の受け手・BE 委譲がない命令（下の個別の命令を除く）", 2, 179],
-  nativeMove: ["rotate と、tp・tag・tellraw の残りの形が未対応", 1, 948],
+  nativeTeam: ["team= で絞る tp・tag・tellraw が未対応", 2, 758],
+  nativeNoForm: ["BE に表す手段がない tp・tag・tellraw（額縁・keybind など）", 0, "BE に受け皿なし。変換レポートが行ごとに理由を示す"],
   nativeBossbar: ["bossbar が未対応", 1, 949],
   nativeAttribute: ["attribute が未対応", 1, 961],
   nativeDamage: ["damage が未対応", 1, 962],
@@ -145,8 +146,10 @@ const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "block
 /** Commands without a receiver that stage 1 issues own (#900). The other ones stay with #179. */
 const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
   bossbar: "nativeBossbar", attribute: "nativeAttribute", damage: "nativeDamage",
-  rotate: "nativeMove", tp: "nativeMove", teleport: "nativeMove", tag: "nativeMove", tellraw: "nativeMove",
 };
+/** `tp`, `tag` and `tellraw` run natively or through the runtime's selection (#948); these lines have neither. */
+const entityCommandReason = ({nodes}: NonNullable<CommandIR["command"]>): RuntimeReason =>
+  nodes.some(({value}) => value?.kind === "selector" && value.selector.arguments.some(({key}) => key === "team")) ? "nativeTeam" : "nativeNoForm";
 /** The execute steps the bundled host cannot compile. */
 function stepReason(step: ExecuteStep | undefined): RuntimeReason {
   if (!step) return "execute";
@@ -251,6 +254,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
     }
     case "scoreboard": return fail(scoreReason(ir.command.nodes), terminal);
     case "setblock": case "fill": case "data": return fail("blockNbt", terminal);
+    case "tp": case "teleport": case "tag": case "tellraw": return fail(entityCommandReason(ir.command), terminal);
     default: return fail(nativeReasons[ir.command.name] ?? "native", terminal);
   }
 }

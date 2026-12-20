@@ -199,6 +199,12 @@ predicate が読むタグ・スコア・アイテムは参照先まで走査し�
 
 実行時の対象は `say`、`tellraw`、`title`、`kill`、`tag`、`tp` / `teleport`、NBTなしの `summon`、`effect`、`xp` / `experience`、`spawnpoint`、`setworldspawn`、`gamemode`、`weather`、`difficulty`、`gamerule`。各命令の引数とセレクタにも既存の書き換え制約を適用する。対応表が必要な命令と対象外の命令は理由付きで失敗させ、関数・行番号と具体化した文面を一度ずつ警告する。これは通常のコマンド失敗として扱い、後続行は実行する。コマンドブロックのチェーンは従来の対応表と経路を使う。
 
+### 対象をランタイムが選ぶ命令（#608・#948）
+
+BE に書けないセレクタ（`nbt=`・`predicate=`・`advancements=`・種別タグ・`@r` 以外の `sort=random,limit=N`）を持つ `tag`・`effect`・`tp`・`tellraw` は、中核（`features/entity/native-targets.ts`）が対象を選び、1体ずつ `@s` の命令として委譲する。`tp … facing entity` は `eyes` の形も含めて中核が角度を求める。角度を付けた `tp` の後は、BE が保てないピッチをホスト（`writeEntityTransform`）に書く。スコア・セレクタ・`nbt` 成分を含む `tellraw` は、`@s` の意味が変わるため展開しない。
+
+BE にない `rotate` は `features/entity/rotate.ts` が向きを計算し、同じホストの操作で書く。向きを変えるホストの操作は書き込み可能な時点が必要なので、チェーンでは後の時点に回す。
+
 ### テキストの nbt 成分（#840）
 
 `tellraw`・`title` の `nbt` 成分は、中核（`features/text/nbt-text.ts`）が storage・エンティティ（仮想 NBT）・ブロックの値を読み、文字と色の成分に置き換えてから、同じ末尾命令として委譲する。スコアとセレクタの成分は BE の rawtext に残す。表示の形は IR のテキスト値が持つ（`nbtText: "compact"` は 26.1 より前の形。版の正規化が付ける）。読めないパスや BE にない成分を含む行は `runtimeCommandRejection` が理由を返し、変換時に `*_RUNTIME_COMMAND_TEXT_NBT` などで報告する。`interpret` で読んだ値に BE にない成分（`keybind` など）があるときは、実行時にその行が失敗する。クリック付きの `tellraw` は選択肢を変換時に固定し、本文だけを実行時に作る。
