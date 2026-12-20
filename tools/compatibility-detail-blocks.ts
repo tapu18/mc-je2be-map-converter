@@ -41,6 +41,8 @@ const formNotes: Record<string, string> = {
   "execute (if|unless) predicate <predicate>": "条件の JSON をコマンドに直接書く形は未対応。データパックの ID で指定する",
   "fill <from> <to> <block> replace <filter>": "条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ（ほかの形の `fill` は、成功すると 1 になる）",
   "forceload add <from> …": "1 回 100 チャンク未満、全体で 10 領域まで",
+  "random (roll|value) <range>": "値の並びは Java と違う。`roll` は英語の文を全員のチャットに出す。`value` は実行者への表示を出さない",
+  "random reset *": "何もせず成功し、結果は常に 0（Java は消した乱数列の数）",
   "setblock <pos> <block>": "NBT 付きで置けるのは、文のある看板、本を載せた書見台、`Items` を持つ容器だけ",
   "time set <timemarker>": "`day`・`noon`・`night`・`midnight` だけ",
   "summon <entity> …": "NBT のキーごとの扱いは[エンティティと NBT](entities.md#召喚と保存エンティティの初期状態)",

@@ -72,7 +72,7 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
   it("gives stage 1 commands and steps reasons of their own (#900)", () => {
     const ctx = context();
     for (const [source, expected] of [
-      ["execute store result score @s a run random value 1..3", "nativeRandom"], ["bossbar set a:b value 1", "nativeBossbar"],
+      ["random value 1..3 a:b", "native"], ["bossbar set a:b value 1", "nativeBossbar"],
       ["attribute @s max_health get", "nativeAttribute"], ["damage @s 1", "nativeDamage"], ["rotate @s 0 0", "nativeMove"],
       ["execute summon pig run say x", "executeSummon"], ["execute store result bossbar a:b value run say x", "executeBossbar"],
       ["execute in a:b run say x", "dimension"], ["summon mannequin ~ ~ ~", "summonMannequin"], ["team add a", "native"],

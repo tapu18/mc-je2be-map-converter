@@ -42,7 +42,6 @@ export const runtimeReasons = {
   scoreWildcard: ["scoreboard の * ワイルドカードが未対応", 1, 1060],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
   native: ["中核の受け手・BE 委譲がない命令（下の個別の命令を除く）", 2, 179],
-  nativeRandom: ["random が未対応", 1, 947],
   nativeMove: ["rotate と、tp・tag・tellraw の残りの形が未対応", 1, 948],
   nativeBossbar: ["bossbar が未対応", 1, 949],
   nativeAttribute: ["attribute が未対応", 1, 961],
@@ -145,7 +144,7 @@ const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "block
 };
 /** Commands without a receiver that stage 1 issues own (#900). The other ones stay with #179. */
 const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
-  random: "nativeRandom", bossbar: "nativeBossbar", attribute: "nativeAttribute", damage: "nativeDamage",
+  bossbar: "nativeBossbar", attribute: "nativeAttribute", damage: "nativeDamage",
   rotate: "nativeMove", tp: "nativeMove", teleport: "nativeMove", tag: "nativeMove", tellraw: "nativeMove",
 };
 /** The execute steps the bundled host cannot compile. */

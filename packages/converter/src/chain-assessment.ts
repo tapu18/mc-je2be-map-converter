@@ -24,7 +24,7 @@ type Frame = { consumes: Consumer; origin: "block" | "datapack"; stack: Set<stri
 type Nodes = CommandIR["context"][number]["nodes"];
 type Writes = { entities: boolean; blocks: boolean };
 /** Delegated commands that change neither entities nor blocks. */
-const inert = new Set(["say", "tellraw", "title", "tell", "msg", "w", "me", "playsound", "stopsound", "particle", "gamerule", "difficulty", "time", "weather", "bossbar"]);
+const inert = new Set(["say", "tellraw", "title", "tell", "msg", "w", "me", "playsound", "stopsound", "particle", "gamerule", "difficulty", "time", "weather", "bossbar", "random"]);
 /** What a delegated command may change. Unknown commands may change both. `destroy` drops item entities. */
 function writes(command: CommandIR["command"]): Writes {
   if (command && inert.has(command.name)) return { entities: false, blocks: false };
