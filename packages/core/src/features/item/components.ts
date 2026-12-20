@@ -26,10 +26,7 @@ export interface StackSpec {
   /** Bedrock block IDs. */
   canBreak?: string[];
   canPlaceOn?: string[];
-  /**
-   * Original Java components for item conditions. A stack that cannot store custom data is delivered without them;
-   * the conversion warns about each one.
-   */
+  /** Original Java components for item conditions and NBT reads. */
   compared?: NbtCompound;
   book?: {title: string; author: string; pages: string[]};
 }
@@ -193,21 +190,18 @@ export function prepareItemBlocks(ir: CommandIR, mappings: Pick<MappingLookup, "
   if (ir.command?.run) prepareItemBlocks(ir.command.run, mappings);
 }
 
-const comparedOnly = "は見えず、条件で比べる値も積み重ならないアイテムにだけ残る";
+const unseen = "の見た目は変わらず、条件で比べる値だけ残る";
 /** Fills `spec` from one component. False when this value cannot be represented. */
 function applyComponent(spec: StackSpec, {key, value, bedrockBlocks}: ItemComponent & {value: NbtTag}, json: boolean, losses: Losses): boolean {
   const look = (note: string) => { losses.looks.push(`${key} ${note}`); };
   const tooltip = () => { if (value.type === "compound" && hidesTooltip(value)) look("のツールチップの非表示は再現しない"); };
-  const compare = (tag: NbtTag, note = comparedOnly) => {
-    (spec.compared ??= nbt.compound({})).value.set(key, tag);
-    look(note);
-  };
+  const compare = (tag: NbtTag) => { (spec.compared ??= nbt.compound({})).value.set(key, tag); };
   switch (key) {
     case "minecraft:custom_name": case "minecraft:item_name": {
       const name = styledText(value, json);
       if (!name) return false;
       const text = cutName(name.text);
-      if (key === "minecraft:item_name") compare(parseText(value, json)!, "の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る");
+      if (key === "minecraft:item_name") compare(parseText(value, json)!);
       // Java shows item_name only without a custom_name.
       if (key === "minecraft:custom_name" || spec.name === undefined) spec.name = text;
       for (const note of name.notes) look(`の${note}`);
@@ -258,11 +252,13 @@ function applyComponent(spec: StackSpec, {key, value, bedrockBlocks}: ItemCompon
       const data = canonicalModelData(value);
       if (!data) return false;
       compare(data);
+      look(unseen);
       return true;
     }
     case glint:
       if (value.type !== "byte") return false;
       compare(value);
+      look(unseen);
       return true;
     case "minecraft:written_book_content": {
       const read = spec.id === "minecraft:written_book" ? bookSpec(value, json) : undefined;
@@ -306,7 +302,7 @@ export function componentStackSpec(id: string, components: NbtCompound, json: bo
     if (key === model && value.type === "int") {
       // Java before 1.21.4 stores one number, which block NBT keeps as written.
       (stack.compared ??= nbt.compound({})).value.set(key, value);
-      losses.looks.push(`${key} ${comparedOnly}`);
+      losses.looks.push(`${key} ${unseen}`);
       continue;
     }
     const bedrockBlocks = Object.hasOwn(adventure, key) ? bedrockBlockIds(value, blocks) : undefined;

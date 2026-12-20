@@ -126,7 +126,7 @@ function diagnoseAdvancement(definition: AdvancementDefinition | undefined, data
   }
   for (const [criterion, trigger] of Object.entries(definition?.triggers ?? {})) {
     if ("reason" in trigger || ![...(trigger.item ? [trigger.item] : []), ...trigger.items ?? []].some(testsComponents)) continue;
-    diagnostics.push({pack: name, path: key, reason: "advancement item components approximated", error: `${criterion}: custom item data exists only on stacks the runtime created; Bedrock keeps it on unstackable items only`});
+    diagnostics.push({pack: name, path: key, reason: "advancement item components approximated", error: `${criterion}: custom item data exists only on stacks the runtime created`});
   }
   const rewards = data && typeof data === "object" && "rewards" in data ? data.rewards as {recipes?: unknown} | null : undefined;
   // Bedrock unlocks its own recipes by itself.

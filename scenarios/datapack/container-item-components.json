@@ -13,7 +13,7 @@
   },
   "actions": [
     {
-      "run": "execute store success score merge r run data merge block 1 90 1 {Items:[{Slot:0b,id:\"minecraft:netherite_nautilus_armor\",count:1,components:{\"minecraft:custom_data\":{timeskip:0},\"minecraft:custom_name\":{text:\"Time capsule\",color:\"#12ab9f\",italic:0b},\"minecraft:lore\":[{text:\"Keep it\",color:\"gray\"}],\"minecraft:enchantment_glint_override\":1b,\"minecraft:tooltip_display\":{hidden_components:[\"minecraft:attribute_modifiers\"]},\"minecraft:unbreakable\":{},\"minecraft:item_model\":\"probe:capsule\"}},{Slot:1b,id:\"minecraft:iron_pickaxe\",count:1,components:{\"minecraft:item_name\":\"Gate pick\",\"minecraft:can_break\":{blocks:\"stone\"},\"minecraft:can_place_on\":[{blocks:[\"dirt\",\"oak_planks\"]}],\"minecraft:unbreakable\":{},\"minecraft:custom_data\":{pick:1b},\"minecraft:damage\":4}},{Slot:2b,id:\"minecraft:stick\",count:3,components:{\"minecraft:enchantment_glint_override\":1b,\"minecraft:item_name\":\"Wand\",\"minecraft:custom_model_data\":{floats:[1f]},\"minecraft:rarity\":\"epic\"}}]}"
+      "run": "execute store success score merge r run data merge block 1 90 1 {Items:[{Slot:0b,id:\"minecraft:netherite_nautilus_armor\",count:1,components:{\"minecraft:custom_data\":{timeskip:0},\"minecraft:custom_name\":{text:\"Time capsule\",color:\"#12ab9f\",italic:0b},\"minecraft:lore\":[{text:\"Keep it\",color:\"gray\"}],\"minecraft:enchantment_glint_override\":1b,\"minecraft:tooltip_display\":{hidden_components:[\"minecraft:attribute_modifiers\"]},\"minecraft:unbreakable\":{},\"minecraft:item_model\":\"probe:capsule\"}},{Slot:1b,id:\"minecraft:iron_pickaxe\",count:1,components:{\"minecraft:item_name\":\"Gate pick\",\"minecraft:can_break\":{blocks:\"stone\"},\"minecraft:can_place_on\":[{blocks:[\"dirt\",\"oak_planks\"]}],\"minecraft:unbreakable\":{},\"minecraft:custom_data\":{pick:1b},\"minecraft:damage\":4}},{Slot:2b,id:\"minecraft:stick\",count:3,components:{\"minecraft:enchantment_glint_override\":1b,\"minecraft:item_name\":\"Wand\",\"minecraft:custom_model_data\":{floats:[1f]},\"minecraft:rarity\":\"epic\",\"minecraft:custom_data\":{wand:1b}}}]}"
     },
     {
       "run": "execute store success score append r run data modify block 1 90 1 Items append value {Slot:3b,id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:custom_model_data\":{strings:[\"a\"]},\"minecraft:attribute_modifiers\":[],\"minecraft:custom_data\":{sword:2}}}"
@@ -35,6 +35,15 @@
     },
     {
       "run": "execute store result score stick_count r run data get block 1 90 1 Items[{Slot:2b}].count"
+    },
+    {
+      "run": "execute store result score stick_glint r if items block 1 90 1 container.2 stick[enchantment_glint_override=true,custom_data={wand:1b}]"
+    },
+    {
+      "run": "execute store result score stick_model r if items block 1 90 1 container.2 *[custom_model_data={floats:[1f]}]"
+    },
+    {
+      "run": "data modify storage t:o stick_name set from block 1 90 1 Items[{Slot:2b}].components.\"minecraft:item_name\""
     },
     {
       "run": "execute store result score pick_damage r run data get block 1 90 1 Items[{Slot:1b}].components.\"minecraft:damage\""

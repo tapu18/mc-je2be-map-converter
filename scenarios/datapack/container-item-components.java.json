@@ -4,8 +4,8 @@
     "scores": {
       "r": {
         "held_glint": 1,
-        "copy": 1,
         "glint_wrong": 0,
+        "copy": 1,
         "sword_model": 1,
         "pick_damage": 4,
         "stick_count": 3,
@@ -14,12 +14,14 @@
         "placed": 1,
         "append": 1,
         "held_pick": 1,
+        "stick_glint": 3,
         "glint": 1,
         "from_storage": 1,
-        "from_storage_data": 1,
         "place": 1,
+        "from_storage_data": 1,
         "held_items": 1,
         "has_capsule": 1,
+        "stick_model": 3,
         "held_wrong": 0,
         "merge": 1,
         "wrong_capsule": 0,
@@ -61,6 +63,7 @@
           "Slot": 0,
           "id": "minecraft:netherite_nautilus_armor"
         },
+        "stick_name": "Wand",
         "data": {
           "timeskip": 0
         },

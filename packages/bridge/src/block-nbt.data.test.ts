@@ -46,13 +46,11 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     ]) expect(rejection(line), line).toBeUndefined();
   });
 
-  it("warns when give and item replace can lose item_name from stackable items", () => {
+  it("gives no warning for item_name, which every stack keeps (#981)", () => {
     for (const line of ['give @s paper[item_name="Key"]', 'item replace block 0 0 0 container.0 with paper[item_name="Key"]']) {
       const ir = parse(line);
       expect(rejection(line), line).toBeUndefined();
-      expect(itemCommandWarnings(ir), line).toEqual([
-        "アイテムの見た目: minecraft:item_name の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る",
-      ]);
+      expect(itemCommandWarnings(ir), line).toEqual([]);
     }
   });
 
@@ -63,7 +61,7 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
       expect(rejection(line), line).toBeUndefined();
       return blockItemWarnings(ir);
     };
-    const glint = "アイテムの見た目: minecraft:enchantment_glint_override は見えず、条件で比べる値も積み重ならないアイテムにだけ残る";
+    const glint = "アイテムの見た目: minecraft:enchantment_glint_override の見た目は変わらず、条件で比べる値だけ残る";
     const item = '{Slot:0b,id:"minecraft:iron_sword",components:{"minecraft:enchantment_glint_override":1b,"minecraft:food":{nutrition:1,saturation:1f},"minecraft:can_break":{blocks:"stone"}}}';
     for (const line of [`data merge block 0 0 0 {Items:[${item},${item}]}`, `data modify block 0 0 0 Items append value ${item}`, `data modify block 0 0 0 Items set value [${item}]`]) {
       expect(warnings(line), line).toEqual([glint, "アイテムの効果: minecraft:food は BE で再現しない"]);

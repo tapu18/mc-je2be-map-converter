@@ -1,6 +1,6 @@
 import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
 import { nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult } from "@je2be/core/host";
-import { storeItemComponents, storedItemComponents } from "./item-nbt.ts";
+import { setItemLore, storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {
   read(): ItemStack | undefined;
@@ -88,7 +88,7 @@ export function buildStack(spec: StackSpec, mapped: (id: string) => string, base
     if (!stack.getComponent("minecraft:book")?.isSigned) return unsupported("Bedrock rejected signing a book");
   }
   if (spec.name !== undefined) stack.nameTag = spec.name;
-  if (spec.lore !== undefined) stack.setLore(spec.lore);
+  if (spec.lore !== undefined) setItemLore(stack, spec.lore);
   const durability = stack.getComponent("minecraft:durability");
   if (spec.damage !== undefined) {
     if (!durability || spec.damage >= durability.maxDurability) return unsupported("damage does not fit the Bedrock durability component");
@@ -105,10 +105,9 @@ export function buildStack(spec: StackSpec, mapped: (id: string) => string, base
   }
   if (spec.canBreak) stack.setCanDestroy(spec.canBreak);
   if (spec.canPlaceOn) stack.setCanPlaceOn(spec.canPlaceOn);
-  const compared = stack.isStackable ? undefined : spec.compared;
-  if (spec.customData || compared) {
+  if (spec.customData || spec.compared) {
     const stored = storedItemComponents(stack);
-    for (const [name, value] of compared?.value ?? []) stored.value.set(name, value);
+    for (const [name, value] of spec.compared?.value ?? []) stored.value.set(name, value);
     if (spec.customData) stored.value.set(customData, spec.customData);
     storeItemComponents(stack, stored);
   }

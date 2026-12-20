@@ -173,6 +173,17 @@ Node のフェイクホストでは Java の正解データ（#96）と意味論
 
 時計だけが進んだ tick の確定（#877）：予定とほかの単位が変わらなければ、索引・marker・単位を書かず、動的プロパティ `je2be:state:clock` に `{"generation", "tick"}` だけを書く。復元では、この `generation` が確定世代と同じときだけ `tick` を論理時刻に使い、違えば schedule の単位にある時刻を使う。予定かほかの単位が変わった tick は、現在の時刻を入れた schedule の単位を含む新しい世代を従来どおり marker で確定する。そのため、途中で失敗しても前の世代とその時計が残る。schedule の単位は時刻 0 でも常に保存する。このプロパティのない以前の保存データはそのまま読める。BDS の実測は `docs/findings/08-性能/877-idle-clock-commit.md`。
 
+## 積み重なるアイテムの独自データ（#981）
+
+BE に置き場のない Java の成分（`custom_data`・`custom_model_data`・`item_name`・`enchantment_glint_override`）は、アイテムごとに `serializeStorage` の JSON 1 つで持つ。積み重ならないアイテムは動的プロパティ `je2be:item_components` に入れる。BE は積み重なるアイテムに動的プロパティを許さないので、説明の `{"translate":"§r","with":["<JSON>"]}` に入れる（#980 で承認、[実測](findings/04-Script-API/966-stackable-item-data.md)）。読み書きは `lore-data.ts`。
+
+- 説明があれば最後の行の末尾につなぎ、なければ 1 行足す。データを消すと元の説明に戻る。
+- BE の上限は 1 行が JSON で 1,000 文字、全体で 100 行。1 行に入らない分は次の行に続け、100 行を超えたら理由を付けて失敗する。読むときは、見つけた順につなぐ。
+- BE は説明の文字列が同じものだけを重ねる。compound のキーは並べ替えてから書く。
+- `getLore()` はこの行も返す。説明を読み書きするコードは `itemLore`・`setItemLore`・`storeItemComponents` を使う。
+- 遊んだ後のワールドにこの形が残る。形を変えるときは、この形も読めるようにする。JSON の `schemaVersion` で見分けられる。
+- 実クライアントでの見え方は未確認（#901）。
+
 ## predicate（#414）
 
 `registryTags.entity_type` は、変換元の Java 版で解決したエンティティ種別タグを、タグ ID から種別 ID の配列への対応として持つ。変換器が有効順にバニラと `data/<namespace>/tags/entity_type(s)/` を読み、`replace`、任意参照、入れ子を解決する。種別タグの表を作れなかった出力や、このフィールドがない旧出力で `type=#タグ` を評価すると失敗する。表に存在しないタグは空集合として照合する。複数の Java 種別が同じ BE ID になる場合は、その候補間でセレクタの結果が一致する場合に選択を確定する。

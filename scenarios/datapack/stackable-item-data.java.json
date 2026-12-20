@@ -1,0 +1,118 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "paper_nbt": 1,
+        "apple_cleared": 2,
+        "apple_query": 5,
+        "paper_if_wrong": 0,
+        "apple_block": 4,
+        "rename": 1,
+        "paper_if_data": 1,
+        "stick_nbt": 1,
+        "apple_items": 5,
+        "apple_not": 9,
+        "stick_total": 8,
+        "apple_exact": 5,
+        "paper_not": 9,
+        "stick_modify": 1,
+        "apple_merged": 5,
+        "paper_total": 8,
+        "apple_after_remove": 0,
+        "stick_type": 0,
+        "apple_if_data": 1,
+        "stick_not": 9,
+        "paper_query": 5,
+        "apple_left": 3,
+        "stick_after_remove": 0,
+        "stick_if_wrong": 0,
+        "paper_items": 5,
+        "model": 7,
+        "paper_cleared_all": 4,
+        "stick_block": 2,
+        "sword": 1,
+        "paper_exact": 5,
+        "to_sword": 1,
+        "renamed": 7,
+        "stick_merged": 5,
+        "paper_copied": 3,
+        "stick_cleared": 2,
+        "apple_nbt": 1,
+        "apple_if_wrong": 0,
+        "paper_left": 3,
+        "apple_remove": 1,
+        "paper_merged": 5,
+        "apple_type": 0,
+        "paper_type": 0,
+        "paper_remove": 1,
+        "stick_cleared_all": 4,
+        "apple_cleared_all": 4,
+        "stick_copied": 2,
+        "stick_if_data": 1,
+        "stick_exact": 5,
+        "paper_block": 3,
+        "apple_copied": 4,
+        "stick_left": 3,
+        "apple_modify": 1,
+        "stick_remove": 1,
+        "apple_total": 8,
+        "paper_cleared": 2,
+        "paper_modify": 1,
+        "paper_after_remove": 0,
+        "stick_items": 5,
+        "stick_query": 5
+      }
+    },
+    "storage": {
+      "probe:items": {
+        "apple_modified": {
+          "key": "apple",
+          "n": {
+            "a": 9
+          }
+        },
+        "apple": {
+          "key": "apple",
+          "n": {
+            "a": 1
+          }
+        },
+        "paper": {
+          "key": "paper",
+          "n": {
+            "a": 1
+          }
+        },
+        "paper_modified": {
+          "key": "paper",
+          "n": {
+            "a": 9
+          }
+        },
+        "name": "Shown",
+        "stick": {
+          "key": "stick",
+          "n": {
+            "a": 1
+          }
+        },
+        "model": {
+          "floats": [
+            2
+          ],
+          "strings": [
+            "a"
+          ]
+        },
+        "stick_modified": {
+          "key": "stick",
+          "n": {
+            "a": 9
+          }
+        },
+        "renamed": "Shown"
+      }
+    }
+  }
+}
