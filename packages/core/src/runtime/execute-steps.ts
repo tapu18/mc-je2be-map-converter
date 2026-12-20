@@ -245,6 +245,7 @@ const conditions = new Map<string, Compile>([
       if (matches.length !== candidates.length) return ambiguousBlock;
       if (!block.nbt) return true;
       const data = host.readBlockNbt?.(context.dimension, at) ?? matches[0]?.nbt;
+      if (data && "success" in data) return data;
       return !!data && matchesNbt(data, block.nbt);
     }, true));
   }],
