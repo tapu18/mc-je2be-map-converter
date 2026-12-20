@@ -1,7 +1,7 @@
 // Entities and block entity data of a structure template, for LOAD structure blocks (#1067).
 import {
-  child, componentStackSpec, containerId, isItemLoss, lecternBlockEntity, legacyDisplayItem, literalItemsRejection, nbt, nbtItemBlocks, serializeStorage, textFormatFor,
-  type ItemMapping, type Losses, type MappingLookup, type NbtCompound, type NbtTag, type StackSpec, type TemplateContainer, type TemplateContents,
+  child, componentStackSpec, paintingSize, containerId, isItemLoss, lecternBlockEntity, legacyDisplayItem, literalItemsRejection, nbt, nbtItemBlocks, serializeStorage, textFormatFor,
+  type ItemMapping, type Losses, type MappingLookup, type NbtCompound, type NbtTag, type PaintingFacing, type StackSpec, type TemplateContainer, type TemplateContents, type TemplatePainting,
 } from "@je2be/core";
 import { savedLock } from "./container-locks.ts";
 import { entityCollector } from "./placed-entities.ts";
@@ -39,10 +39,15 @@ function signHasText(side: NbtTag | undefined): boolean {
   });
 }
 
+/** Keys of a painting that the load sets again or that have no effect on a painting at rest. */
+const paintingKeys = new Set(["id", "Pos", "Rotation", "Motion", "UUID", "block_pos", "TileX", "TileY", "TileZ", "facing", "Facing", "variant", "Motive", "Tags",
+  "Air", "Fire", "fall_distance", "FallDistance", "OnGround", "PortalCooldown"]);
+
 /** Collects the contents of one template. Every reason is listed once with the number of places. */
 export class TemplateContentReader {
   private readonly counts = new Map<string, {issue: ContentIssue; count: number}>();
   private readonly containers: TemplateContainer[] = [];
+  private readonly paintings: TemplatePainting[] = [];
   private readonly entities: ReturnType<typeof entityCollector>;
   private readonly json: boolean;
   private readonly mappings: MappingLookup;
@@ -62,10 +67,31 @@ export class TemplateContentReader {
   entity(entry: NbtTag): void {
     const payload = child(entry, "nbt"), pos = child(entry, "pos");
     if (payload?.type !== "compound" || pos?.type !== "list") { this.report("lost", "読み取れないエンティティ", true); return; }
+    if (string(child(payload, "id"))?.replace(/^minecraft:/, "") === "painting") { this.painting(payload, pos); return; }
     // Java gives every loaded entity a new UUID and takes the position from the template.
     const value = new Map([...payload.value, ["Pos", pos] as const]);
     for (const key of ["UUID", "UUIDMost", "UUIDLeast"]) value.delete(key);
     this.entities.collect(nbt.compound(value), "minecraft:overworld");
+  }
+
+  /** Java moves the painting to the template's position and keeps its variant, facing and tags (#1181). */
+  private painting(payload: NbtCompound, pos: NbtTag): void {
+    const [x, y, z] = list(pos).map(tag => Number(tag.value));
+    // Java 1.21 renamed Motive and Facing. A variant of a data pack is a compound or a name outside the vanilla table.
+    const variant = string(child(payload, "variant") ?? child(payload, "Motive")), facing = Number(child(payload, "facing")?.value ?? child(payload, "Facing")?.value ?? 0);
+    if (x === undefined || y === undefined || z === undefined || ![x, y, z].every(Number.isFinite)) { this.report("lost", "minecraft:painting: 位置を読み取れない", true); return; }
+    if (!variant || !paintingSize(variant)) { this.report("lost", `minecraft:painting: BE にない絵柄 ${variant ?? "(データパックの定義)"}`, true); return; }
+    if (![0, 1, 2, 3].includes(facing)) { this.report("lost", "minecraft:painting: 壁の向きを読み取れない", true); return; }
+    const tags = list(child(payload, "Tags")).flatMap(tag => tag.type === "string" && tag.value.length > 0 && tag.value.length < 256 ? [tag.value] : []);
+    if (tags.length !== list(child(payload, "Tags")).length) this.report("approximated", "minecraft:painting の Tags: 空または長すぎるタグを省略", true);
+    for (const [key, value] of payload.value) {
+      if (paintingKeys.has(key) || !hasValue(value)) continue;
+      // The runtime keeps Invulnerable only for entities with health, whose damage it can cancel.
+      if (key === "Invulnerable") this.report("approximated", "minecraft:painting の Invulnerable: BE の絵画は体力を持たず、壊されるのを止められない", true);
+      else this.report(key === "CustomName" ? "approximated" : "lost", `minecraft:painting の ${key}`, true);
+    }
+    const namespaced = variant.includes(":") ? variant : "minecraft:" + variant;
+    this.paintings.push({pos: [x, y, z], variant: namespaced, facing: facing as PaintingFacing, tags});
   }
 
   /** The Bedrock block entity to put in the `.mcstructure`. The rest of the data is kept for the runtime. */
@@ -179,7 +205,10 @@ export class TemplateContentReader {
     for (const {type, field, reason} of report.skipped) this.report("lost", field === "type" ? `${type}: ${reason}` : `${type} の ${field}: ${reason}`, true);
     for (const {type, field, reason} of report.fields) this.report("approximated", `${type} の ${field}: ${reason}`, true);
     return {
-      contents: {entities: entities.map(({dimension: _dimension, uuid: _uuid, scores: _scores, ...entity}) => entity), containers: this.containers},
+      contents: {
+        entities: entities.map(({dimension: _dimension, uuid: _uuid, scores: _scores, ...entity}) => entity), containers: this.containers,
+        ...(this.paintings.length && {paintings: this.paintings}),
+      },
       issues: [...this.counts.values()].map(({issue, count}) => ({...issue, reason: `${issue.reason}（${count} 件）`})),
     };
   }

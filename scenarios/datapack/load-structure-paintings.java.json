@@ -1,0 +1,251 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#b.a.facing": 2,
+        "#d.same": 0,
+        "#d.g.facing": 1,
+        "#b.r.facing": 2,
+        "#c.r.facing": 1,
+        "#d.p.facing": 1,
+        "#a.a.facing": 0,
+        "#a.now": 4,
+        "#c.g.facing": 1,
+        "#a.r.facing": 0,
+        "#b.now": 4,
+        "#c.a.facing": 1,
+        "#c.now": 4,
+        "#a.p.facing": 0,
+        "#d.now": 4,
+        "#a.after": 1,
+        "#c.found": 1,
+        "#b.g.facing": 2,
+        "#b.p.facing": 2,
+        "#c.p.facing": 1,
+        "#a.g.facing": 0,
+        "#d.r.facing": 1,
+        "#a.inv2": 1,
+        "#a.inv": 0,
+        "#total": 16,
+        "#d.a.facing": 1
+      }
+    },
+    "storage": {
+      "t:o": {
+        "a_a": "minecraft:alban",
+        "c_a": "minecraft:wanderer",
+        "b_a": "minecraft:pool",
+        "d_a": "minecraft:alban",
+        "a_g": "minecraft:graham",
+        "c_g": "minecraft:graham",
+        "b_g": "minecraft:graham",
+        "d_g": "minecraft:graham",
+        "b_p": "minecraft:kebab",
+        "a_p": "minecraft:pool",
+        "b_r": "minecraft:alban",
+        "d_p": "minecraft:pool",
+        "a_r": "minecraft:prairie_ride",
+        "c_p": "minecraft:pool",
+        "d_r": "minecraft:skull_and_roses",
+        "c_r": "minecraft:alban"
+      }
+    },
+    "entities": {
+      "minecraft:painting a.a,art,k.a,seen": 1,
+      "minecraft:painting a.p,art,k.p,seen": 1,
+      "minecraft:painting a.g,art,k.g,seen": 1,
+      "minecraft:painting a.r,art,k.r,seen": 1,
+      "minecraft:painting art,b.a,k.a,seen": 1,
+      "minecraft:painting art,b.p,k.p,seen": 1,
+      "minecraft:painting art,b.g,k.g,seen": 1,
+      "minecraft:painting art,art.replace,b.r,k.r,seen": 1,
+      "minecraft:painting art,d.a,k.a,seen": 1,
+      "minecraft:painting art,d.p,k.p,seen": 1,
+      "minecraft:painting art,d.g,k.g,seen": 1,
+      "minecraft:painting art,c.a,k.a,seen": 1,
+      "minecraft:painting art,c.p,k.p,seen": 1,
+      "minecraft:painting art,c.g,k.g,seen": 1,
+      "minecraft:painting art,art.replace,c.r,k.r,seen": 1,
+      "minecraft:painting art,art.replace,d.r,k.r,seen": 1
+    },
+    "entityPoses": {
+      "a.a": {
+        "pos": [
+          8.5,
+          -56.5,
+          9.031
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "a.p": {
+        "pos": [
+          12,
+          -56.5,
+          9.031
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "a.g": {
+        "pos": [
+          13.5,
+          -55,
+          9.031
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "a.r": {
+        "pos": [
+          15.5,
+          -56,
+          9.031
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "b.a": {
+        "pos": [
+          40,
+          -56.5,
+          23.969
+        ],
+        "rot": [
+          0,
+          -180
+        ]
+      },
+      "b.p": {
+        "pos": [
+          38.5,
+          -56.5,
+          23.969
+        ],
+        "rot": [
+          0,
+          -180
+        ]
+      },
+      "b.g": {
+        "pos": [
+          35.5,
+          -55,
+          23.969
+        ],
+        "rot": [
+          0,
+          -180
+        ]
+      },
+      "b.r": {
+        "pos": [
+          33.5,
+          -55.5,
+          23.969
+        ],
+        "rot": [
+          0,
+          -180
+        ]
+      },
+      "c.a": {
+        "pos": [
+          47.969,
+          -56,
+          40.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "c.p": {
+        "pos": [
+          47.969,
+          -57.5,
+          45
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "c.g": {
+        "pos": [
+          47.969,
+          -55,
+          45.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "c.r": {
+        "pos": [
+          47.969,
+          -55.5,
+          47.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "d.a": {
+        "pos": [
+          9.969,
+          -56.5,
+          40.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "d.p": {
+        "pos": [
+          9.969,
+          -56.5,
+          44
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "d.g": {
+        "pos": [
+          9.969,
+          -55,
+          45.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "d.r": {
+        "pos": [
+          9.969,
+          -55,
+          48
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      }
+    }
+  }
+}

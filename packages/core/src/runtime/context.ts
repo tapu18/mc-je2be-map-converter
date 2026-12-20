@@ -119,6 +119,8 @@ export interface ExecutionHost {
   writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;
   /** Apply validated virtual NBT fields to one entity. Players only take a rotation (`rotate`); Java rejects their NBT writes. */
   writeEntityTransform?(id: string, transform: EntityTransform): ExecutionResult;
+  /** After a native `tp` that ran as the entity: a painting moves to Java's place on its wall (#1181). */
+  settleTeleport?(id: string): void;
   /**
    * Let a player in spectator mode look through `target`, or stop without one (#1137). The player follows the target until
    * it is gone, or the player is moved, changes game mode or sneaks. Spectating the same target again changes nothing.

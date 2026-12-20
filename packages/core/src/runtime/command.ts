@@ -204,6 +204,9 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
         unknown = true;
         value = fail("native command queued");
       } else value = native ?? fail("unsupported command");
+      // A native `tp` runs as the entity it moves. Settling an entity that did not move changes nothing.
+      const executor = request.kind === "native" && value.success && ["tp", "teleport"].includes(request.command.name) ? request.context.executor : undefined;
+      if (executor !== undefined) state.host?.settleTeleport?.(executor);
     } else if (++branches > budget.branches) return exceeded("branches", origins[origins.length - 1], lines[lines.length - 1]!);
     while (frames.length) {
       state.executing = origins[origins.length - 1];
