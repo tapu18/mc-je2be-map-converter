@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDurations, updateTable } from "./update-server-test-durations.ts";
+import { countIds, parseDurations, updateTable } from "./update-server-test-durations.ts";
 
 describe("server test duration table", () => {
   it("reads per-file results from a CI log, including skipped files", () => {
@@ -13,8 +13,21 @@ describe("server test duration table", () => {
     expect([...parseDurations(log)]).toEqual([["poc/a/a.servers.test.ts", 83], ["poc/b/b.servers.test.ts", 1], ["poc/c/c.servers.test.ts", 1]]);
   });
 
+  it("counts the scenario IDs a sharded suite ran", () => {
+    expect(countIds([
+      "2026-12-20T00:10:01.4Z    \x1b[32m✓\x1b[39m scenario convert/effects \x1b[2m(2)\x1b[22m",
+      "2026-12-20T00:10:01.4Z      ✓ java matches the golden data 11013ms",
+      "2026-12-20T00:10:01.4Z    ✓ scenario scores/a (1)",
+    ].join("\n"))).toBe(2);
+    expect(countIds([
+      "2026-12-20T00:08:01.1Z    ✓ playtest maps (13)",
+      "2026-12-20T00:08:01.1Z      ✓ execute-conditions comparison fixtures survive random ticks 8819ms",
+      "2026-12-20T00:08:01.1Z      \x1b[33m\x1b[2m✓\x1b[22m\x1b[39m convert/effects: buttons survive conversion and pressing them matches Java\x1b[33m 12270\x1b[2mms",
+    ].join("\n"))).toBe(1);
+  });
+
   it("takes the median, keeps settings, drops removed files and rejects unmeasured ones", () => {
-    const table = { defaultSeconds: 60, targetSeconds: 300, files: { a: { seconds: 5, solo: true }, removed: { seconds: 9 } } };
+    const table = { defaultSeconds: 60, targetSeconds: 300, idSeconds: { scenarios: 30, playtest: 20 }, files: { a: { seconds: 5, solo: true }, removed: { seconds: 9 } } };
     const runs = [new Map([["a", 10]]), new Map([["a", 90], ["b", 7]]), new Map([["a", 20]])];
     expect(updateTable(table, ["b", "a"], runs)).toEqual({ ...table, files: { a: { seconds: 20, solo: true }, b: { seconds: 7 } } });
     expect(() => updateTable(table, ["a", "new"], runs)).toThrow("No measured duration: new");

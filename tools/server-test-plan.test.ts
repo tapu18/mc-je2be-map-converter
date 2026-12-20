@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadPlaytestScenarios, loadScenarios } from "../packages/bridge/src/scenario/load.ts";
 import { assign } from "./server-test-groups.ts";
-import { balanceFiles, changedPaths, includesQuarantine, planServerTests } from "./server-test-plan.ts";
+import {
+  balanceFiles, changedPaths, estimateSeconds, includesQuarantine, maxServerJobs, planServerTests, previousPushVerified, selectableChanges, type DurationTable,
+} from "./server-test-plan.ts";
 
 const scenarioSuite = "packages/bridge/src/scenario/scenarios.servers.test.ts";
 const bridge = "packages/bridge/src/bridge.servers.test.ts";
@@ -14,6 +16,9 @@ const dimension = "poc/launcher/dimension.servers.test.ts";
 const performance = "poc/repeat-performance/performance.servers.test.ts";
 const groups = { scenarios: [scenarioSuite], bridge: [bridge], "poc-a": [dimension], misc: [launcher], performance: [performance] };
 const empty = { files: {}, scenarios: {} };
+const idSeconds = { scenarios: 30, playtest: 25 };
+const estimates: DurationTable = { defaultSeconds: 60, targetSeconds: 300, idSeconds, files: {} };
+afterEach(() => vi.unstubAllGlobals());
 
 describe("server-test matrix", () => {
   it("selects from an explicitly fetched event base even when it is outside the shallow checkout", () => {
@@ -85,10 +90,31 @@ describe("server-test matrix", () => {
 
   it("shards 150 scenarios without omitting or duplicating any IDs", () => {
     const ids = Array.from({ length: 150 }, (_, i) => `scores/${i}`);
-    const jobs = planServerTests(groups, ids, undefined, false, empty).filter(({ group }) => group === "scenarios");
+    const jobs = planServerTests(groups, ids, undefined, false, empty, [], estimates).filter(({ group }) => group === "scenarios");
     expect(jobs).toHaveLength(15);
     expect(Math.max(...jobs.map(({ scenarios }) => scenarios.length))).toBe(10);
-    expect(jobs.flatMap(({ scenarios }) => scenarios)).toEqual(ids);
+    expect(jobs[0]!.scenarios.slice(0, 2)).toEqual(["scores/0", "scores/15"]);
+    expect(jobs.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
+  });
+
+  it("raises the target only as far as needed to keep the matrix within the runner limit", () => {
+    const files = Array.from({ length: 60 }, (_, i) => `packages/bridge/src/test-${String(i).padStart(2, "0")}.servers.test.ts`);
+    const ids = Array.from({ length: 200 }, (_, i) => `scores/${i}`);
+    const quarantine = { files: { [files[0]!]: 108 }, scenarios: {} };
+    const jobs = planServerTests({ ...groups, bridge: files }, ids, undefined, false, quarantine, [], estimates);
+    expect(jobs).toHaveLength(maxServerJobs);
+    expect(jobs.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
+    expect(jobs.filter(({ group }) => group === "bridge").flatMap((job) => job.files).sort()).toEqual(files.slice(1));
+    // 夜間の隔離ジョブは上限の外で、通常のジョブの分け方を変えない
+    const nightly = planServerTests({ ...groups, bridge: files }, ids, undefined, true, quarantine, [], estimates);
+    expect(nightly.slice(0, maxServerJobs)).toEqual(jobs);
+    expect(nightly.slice(maxServerJobs).map(({ name }) => name)).toEqual(["quarantine-bridge-1"]);
+  });
+
+  it("stops when solo files alone exceed the limit", () => {
+    const files = Array.from({ length: 25 }, (_, i) => `poc/solo-${i}/a.servers.test.ts`);
+    const table = { ...estimates, files: Object.fromEntries(files.map((path) => [path, { seconds: 10, solo: true }])) };
+    expect(planServerTests({ ...groups, misc: files }, [], undefined, false, empty, [], table).flatMap((job) => job.files)).toEqual(expect.arrayContaining(files));
   });
 
   it("plans unknown bridge files using the default estimate without omissions", () => {
@@ -121,12 +147,12 @@ describe("server-test matrix", () => {
     const testGroups = { ...groups, playtest: [playtest] };
     const ids = Array.from({ length: 31 }, (_, i) => `convert/${i}`);
     const plan = (changed: string[] | undefined, nightly = false, quarantine = empty) =>
-      planServerTests(testGroups, ["scores/a"], changed, nightly, quarantine, ids).filter(({ group }) => group === "playtest");
+      planServerTests(testGroups, ["scores/a"], changed, nightly, quarantine, ids, estimates).filter(({ group }) => group === "playtest");
     const jobs = plan(undefined);
     expect(jobs.map(({ name, files, scenarios }) => [name, files, scenarios.length])).toEqual([
-      ["playtest-1", [playtest], 12], ["playtest-2", [playtest], 12], ["playtest-3", [playtest], 7],
+      ["playtest-1", [playtest], 11], ["playtest-2", [playtest], 10], ["playtest-3", [playtest], 10],
     ]);
-    expect(jobs.flatMap(({ scenarios }) => scenarios)).toEqual(ids);
+    expect(jobs.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
     expect(plan(["docs/workflow.md"])).toEqual([]);
     const isolated = { files: { [playtest]: 655 }, scenarios: {} };
     expect(plan(undefined, false, isolated)).toEqual([]);
@@ -138,27 +164,59 @@ describe("server-test matrix", () => {
 
   it("balances misc files by duration without omissions", () => {
     const files = ["a", "b", "c", "d"].map((name) => `poc/${name}/${name}.servers.test.ts`);
-    const table = { defaultSeconds: 60, targetSeconds: 300, files: {
+    const table = { ...estimates, files: {
       [files[0]!]: { seconds: 200 }, [files[1]!]: { seconds: 130 }, [files[2]!]: { seconds: 100 },
     } };
     const jobs = planServerTests({ ...groups, misc: files }, [], undefined, false, empty, [], table).filter(({ group }) => group === "misc");
     expect(jobs.map(({ name, files }) => [name, files])).toEqual([["misc-1", [files[0], files[3]]], ["misc-2", [files[1], files[2]]]]);
   });
 
-  it("splits the repository's playtest and misc suites into several jobs", () => {
+  it("fits the repository's full run into one wave, each job within the 12-minute target", () => {
     const real = assign();
     const ids = loadPlaytestScenarios().map(({ id }) => id);
-    const jobs = planServerTests(real, loadScenarios().map(({ id }) => id), undefined, false, empty, ids);
-    const playtest = jobs.filter(({ group }) => group === "playtest");
-    const misc = jobs.filter(({ group }) => group === "misc");
-    expect(playtest.length).toBeGreaterThan(1);
-    expect(playtest.flatMap(({ scenarios }) => scenarios)).toEqual(ids);
-    expect(misc.length).toBeGreaterThan(1);
-    expect(misc.flatMap(({ files }) => files).sort()).toEqual(real.misc);
+    const scenarios = loadScenarios().map(({ id }) => id);
+    const jobs = planServerTests(real, scenarios, undefined, false, empty, ids);
+    expect(jobs.length).toBeLessThanOrEqual(maxServerJobs);
+    // ジョブの準備は CI の実測で 22〜46 秒。余裕を見て 60 秒とする（docs/workflow.md の「CI の時間予算」）
+    const over = jobs.filter((job) => estimateSeconds(job) + 60 > 12 * 60).map((job) => `${job.name}: ${estimateSeconds(job)}s`);
+    expect(over, "見積もりが 12 分目安を超えた。所要時間表を更新し、テストの短縮か枠の見直しを Issue で相談する").toEqual([]);
+    const of = (name: string) => jobs.filter(({ group }) => group === name);
+    expect(of("scenarios").flatMap((job) => job.scenarios).sort()).toEqual([...scenarios].sort());
+    expect(of("playtest").flatMap((job) => job.scenarios).sort()).toEqual([...ids].sort());
+    for (const group of ["bridge", "grammar", "misc"]) expect(of(group).flatMap((job) => job.files).sort()).toEqual(real[group]);
+  });
+
+  it("skips server tests on push only for docs-only changes after a verified push", () => {
+    const plan = (event: string, diff: string[] | undefined, verified: boolean) =>
+      planServerTests(groups, ["scores/a"], selectableChanges(event, diff, verified), false, empty).flatMap(({ files }) => files);
+    const full = [bridge, dimension, launcher, performance, scenarioSuite];
+    const docs = ["docs/workflow.md", "README.md"];
+    expect(plan("push", docs, true)).toEqual([]);
+    expect(plan("push", docs, false)).toEqual(full);
+    expect(plan("push", undefined, true)).toEqual(full);
+    for (const path of ["packages/core/src/index.ts", "docs/compatibility.jsonl", "scenarios/scores/a.json", "poc/launcher/a.txt"]) {
+      expect(plan("push", [...docs, path], true)).toEqual(full);
+    }
+    for (const event of ["schedule", "workflow_dispatch"]) expect(plan(event, docs, true)).toEqual(full);
+    expect(plan("pull_request", docs, false)).toEqual([]);
+    expect(plan("pull_request", ["scenarios/scores/a.json"], false)).toEqual([scenarioSuite]);
+  });
+
+  it("treats the previous push as verified only when its CI succeeded", async () => {
+    const env = { GITHUB_API_URL: "https://api.github.com", GITHUB_REPOSITORY: "owner/repo", GITHUB_TOKEN: "token" };
+    const base = "a".repeat(40);
+    const answer = (...conclusions: (string | null)[]) => ({ ok: true, json: async () => ({ workflow_runs: conclusions.map((conclusion) => ({ conclusion })) }) });
+    const fetcher = vi.fn().mockResolvedValueOnce(answer("success")).mockResolvedValueOnce(answer("cancelled"))
+      .mockResolvedValueOnce(answer(null)).mockResolvedValueOnce(answer()).mockResolvedValueOnce({ ok: false, status: 403 });
+    vi.stubGlobal("fetch", fetcher);
+    const results: boolean[] = [];
+    for (let i = 0; i < 5; i++) results.push(await previousPushVerified(base, env));
+    expect(results).toEqual([true, false, false, false, false]);
+    expect(fetcher.mock.calls[0]![0]).toContain(`event=push&branch=main&head_sha=${base}`);
   });
 
   it("balances durations deterministically and isolates long or explicitly solo files", () => {
-    const table = { defaultSeconds: 60, targetSeconds: 180, files: {
+    const table = { ...estimates, targetSeconds: 180, files: {
       long: { seconds: 200 }, solo: { seconds: 30, solo: true },
       a: { seconds: 120 }, b: { seconds: 100 }, c: { seconds: 80 },
     } };

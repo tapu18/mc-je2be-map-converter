@@ -6,14 +6,17 @@ import { repoRoot } from "../packages/bridge/src/paths.ts";
 import { inertBaseChange } from "./agent-runner/policy.ts";
 import { assign } from "./server-test-groups.ts";
 
-/** シナリオ ID で分割するグループの 1 ジョブあたりの最大件数。準備込みで 7 分以内を目安にする（#655） */
-const scenariosPerJob = 10;
-const playtestsPerJob = 12;
-/** 所要時間の見積もりで分割するグループ */
-export const balancedGroups = ["bridge", "misc", "grammar"];
+/** 通常の実機ジョブの上限。GitHub Actions の同時実行枠 20 から、並行する check の 1 本を引く（#958） */
+export const maxServerJobs = 19;
+/** シナリオ ID で分割するグループ。ほかのグループはファイルの所要時間で分割する */
+export const idGroups = ["scenarios", "playtest"] as const;
+type IdGroup = typeof idGroups[number];
 export type DurationTable = {
   defaultSeconds: number;
+  /** 1 ジョブの見積もりの目標。上限本数に収まらないときは、収まるまで引き上げる */
   targetSeconds: number;
+  /** シナリオ ID 1 件あたりの平均秒数 */
+  idSeconds: Record<IdGroup, number>;
   files: Record<string, { seconds: number; solo?: boolean }>;
 };
 const durations = JSON.parse(readFileSync(new URL("./server-test-durations.json", import.meta.url), "utf8")) as DurationTable;
@@ -22,6 +25,7 @@ const durations = JSON.parse(readFileSync(new URL("./server-test-durations.json"
 export function balanceFiles(files: string[], table: DurationTable): string[][] {
   const positive = (n: number) => Number.isFinite(n) && n > 0;
   if (!positive(table.defaultSeconds) || !positive(table.targetSeconds)
+    || idGroups.some((group) => !positive(table.idSeconds[group]))
     || Object.values(table.files).some(({ seconds }) => !positive(seconds))) {
     throw new Error("Invalid server test duration estimate");
   }
@@ -39,15 +43,24 @@ export function balanceFiles(files: string[], table: DurationTable): string[][] 
   return [...solo.map(path => [path]), ...bins.map(bin => bin.files.sort())];
 }
 type Quarantine = { files: Record<string, number>; scenarios: Record<string, number> };
-type ServerJob = { name: string; group: string; files: string[]; scenarios: string[]; quarantine: boolean };
+export type ServerJob = { name: string; group: string; files: string[]; scenarios: string[]; quarantine: boolean };
 
 const scenarioId = (path: string) => /^scenarios\/(.+?)(?:\.java(?:\.\d+\.\d+(?:\.\d+)?)?)?\.json$/.exec(path)?.[1];
 const pocFamily = (path: string) => /^poc\/([^/]+)\//.exec(path)?.[1];
 
-// 1 ファイルのテストを、シナリオ ID の順に最大 perJob 件ずつのジョブへ分ける。
-function shardIds(prefix: string, group: string, files: string[], ids: string[], perJob: number, quarantine: boolean): ServerJob[] {
-  return Array.from({ length: Math.ceil(ids.length / perJob) }, (_, i) => (
-    { name: `${prefix}-${i + 1}`, group, files, scenarios: ids.slice(i * perJob, (i + 1) * perJob), quarantine }));
+// 1 ファイルのテストを、見積もりが目標秒数に収まる数のジョブへ分ける。
+// ID 順では遅いシナリオが隣り合うため、順に 1 件ずつ配って偏りを減らす。
+function shardIds(prefix: string, group: IdGroup, files: string[], ids: string[], table: DurationTable, quarantine: boolean): ServerJob[] {
+  const count = Math.ceil(ids.length * table.idSeconds[group] / table.targetSeconds);
+  return Array.from({ length: count }, (_, i) => (
+    { name: `${prefix}-${i + 1}`, group, files, scenarios: ids.filter((_, index) => index % count === i), quarantine }));
+}
+
+/** ジョブのテスト部分の見積もり秒数（準備は含まない） */
+export function estimateSeconds(job: ServerJob, table: DurationTable = durations): number {
+  const group = idGroups.find((id) => id === job.group);
+  return group ? job.scenarios.length * table.idSeconds[group]
+    : job.files.reduce((sum, path) => sum + (table.files[path]?.seconds ?? table.defaultSeconds), 0);
 }
 
 export function planServerTests(
@@ -81,28 +94,34 @@ export function planServerTests(
     // docs/ のデータ（compatibility.jsonl など）は実機テストが読むため、省くのは Markdown だけ（#822）。
     return !inertBaseChange(path) && !scenarioId(path) && !(family && families.has(family));
   });
-  const jobs: ServerJob[] = [];
-  for (const isolated of nightly ? [false, true] : [false]) {
+  const build = (isolated: boolean, table: DurationTable): ServerJob[] => {
+    const jobs: ServerJob[] = [];
     for (const [group, paths] of files) {
       const selected = paths.filter((path) => Object.hasOwn(quarantine.files, path) === isolated
         && (all || changed?.some((edit) => pocFamily(edit) !== undefined && pocFamily(edit) === pocFamily(path))));
       const prefix = isolated ? `quarantine-${group}` : group;
       if (group === "playtest") {
-        if (selected.length) jobs.push(...shardIds(prefix, group, selected, playtests, playtestsPerJob, isolated));
+        if (selected.length) jobs.push(...shardIds(prefix, group, selected, playtests, table, isolated));
         continue;
       }
-      const balanced = balancedGroups.includes(group);
-      const shards = balanced ? balanceFiles(selected, estimates) : selected.length ? [selected] : [];
-      for (const [index, shard] of shards.entries()) {
-        const name = balanced ? `${prefix}-${index + 1}` : prefix;
-        jobs.push({ name, group, files: shard, scenarios: [], quarantine: isolated });
+      for (const [index, shard] of balanceFiles(selected, table).entries()) {
+        jobs.push({ name: `${prefix}-${index + 1}`, group, files: shard, scenarios: [], quarantine: isolated });
       }
     }
     const selected = scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated
       && (all || changed?.some((path) => scenarioId(path) === id)));
-    jobs.push(...shardIds(`${isolated ? "quarantine-" : ""}scenarios`, "scenarios", scenarioFiles, selected, scenariosPerJob, isolated));
+    jobs.push(...shardIds(`${isolated ? "quarantine-" : ""}scenarios`, "scenarios", scenarioFiles, selected, table, isolated));
+    return jobs;
+  };
+  // 上限に収まる最小の目標秒数を探す。グループごとに 1 本まで減っても収まらなければ、そのまま実行する。
+  let table = estimates;
+  let jobs = build(false, table);
+  const total = jobs.reduce((sum, job) => sum + estimateSeconds(job, estimates), 0);
+  while (jobs.length > maxServerJobs && table.targetSeconds <= total) {
+    table = { ...table, targetSeconds: table.targetSeconds + 5 };
+    jobs = build(false, table);
   }
-  return jobs;
+  return nightly ? [...jobs, ...build(true, estimates)] : jobs;
 }
 
 export function changedPaths(base: string | undefined, cwd = repoRoot): string[] | undefined {
@@ -112,7 +131,7 @@ export function changedPaths(base: string | undefined, cwd = repoRoot): string[]
     return execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", base, "HEAD"], { cwd, encoding: "utf8" })
       .split("\0").filter(Boolean);
   } catch {
-    console.warn("PR の差分を取得できなかったため、実機テストをすべて選択します。");
+    console.warn("差分を取得できなかったため、実機テストをすべて選択します。");
     return undefined;
   }
 }
@@ -121,12 +140,46 @@ export function includesQuarantine(event: string | undefined, input: string | un
   return event === "schedule" || (event === "workflow_dispatch" && input === "true");
 }
 
+/**
+ * 実機テストの選択に使う変更。undefined は全件。
+ * push は文書だけのときに限り省く。直前の push の CI が成功していなければ、取り消された未検証の変更が
+ * 残り得るので全件にする（新しい push は実行中の push CI を取り消す）。
+ */
+export function selectableChanges(event: string | undefined, diff: string[] | undefined, previousVerified: boolean): string[] | undefined {
+  if (event === "pull_request") return diff;
+  return event === "push" && previousVerified && diff?.every(inertBaseChange) ? diff : undefined;
+}
+
+/** base を head とする push の CI が成功しているか。確かめられなければ false */
+export async function previousPushVerified(base: string, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  try {
+    const url = `${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${base}`;
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json" } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { workflow_runs: runs } = await response.json() as { workflow_runs: { conclusion: string | null }[] };
+    return runs.some(({ conclusion }) => conclusion === "success");
+  } catch (error) {
+    console.warn(`直前の push の CI を確認できなかったため、実機テストをすべて選択します。${error}`);
+    return false;
+  }
+}
+
 if (import.meta.main) {
   const event = process.env.GITHUB_EVENT_NAME;
-  const changed = event === "pull_request" ? changedPaths(process.env.PR_BASE_SHA) : undefined;
+  const base = process.env.BASE_SHA;
+  const diff = event === "pull_request" || event === "push" ? changedPaths(base) : undefined;
+  const verified = event === "push" && !!diff?.every(inertBaseChange) && await previousPushVerified(base!);
+  const changed = selectableChanges(event, diff, verified);
   const quarantine = JSON.parse(readFileSync(new URL("./server-test-quarantine.json", import.meta.url), "utf8")) as Quarantine;
   const includeQuarantine = includesQuarantine(event, process.env.INCLUDE_QUARANTINE);
-  const jobs = planServerTests(assign(), loadScenarios().map(({ id }) => id), changed, includeQuarantine, quarantine,
+  const groups = assign();
+  const unmeasured = Object.entries(groups).filter(([group]) => !idGroups.some((id) => id === group))
+    .flatMap(([, paths]) => paths).filter((path) => !durations.files[path]);
+  if (unmeasured.length) {
+    // 標準出力は matrix の JSON だけにする。Actions は標準エラーの注釈も読む。
+    console.error(`::notice::${unmeasured.length} server test files use the default estimate. Update with: node tools/update-server-test-durations.ts <main run ID>... (${unmeasured.join(", ")})`);
+  }
+  const jobs = planServerTests(groups, loadScenarios().map(({ id }) => id), changed, includeQuarantine, quarantine,
     loadPlaytestScenarios().map(({ id }) => id));
   const matrix = JSON.stringify({ include: jobs });
   console.log(matrix);

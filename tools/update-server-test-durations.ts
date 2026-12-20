@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { assign } from "./server-test-groups.ts";
-import { balancedGroups, type DurationTable } from "./server-test-plan.ts";
+import { idGroups, type DurationTable } from "./server-test-plan.ts";
 
 /** Vitest のファイル別の結果行から秒数（1 以上に丸める）を読む。全件 skip のファイルは時間が出ないので 1 秒とする */
 export function parseDurations(log: string): Map<string, number> {
@@ -16,14 +16,23 @@ export function parseDurations(log: string): Map<string, number> {
   return out;
 }
 
+/** ID で分割した 1 ジョブのログから、実行したシナリオの件数を数える */
+export function countIds(log: string): number {
+  const ids = new Set<string>();
+  for (const line of log.replace(/\x1b\[[0-9;]*m/g, "").split("\n")) {
+    const match = /\s[✓❯]\s+(?:scenario (\S+)|(\S+): buttons survive)\s/.exec(line);
+    if (match) ids.add((match[1] ?? match[2])!);
+  }
+  return ids.size;
+}
+
+const medianOf = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
+
 /** 対象ファイルだけの表を作る。どの run にも実測がないファイルがあればエラーにする。solo などの指定は引き継ぐ */
 export function updateTable<T extends DurationTable>(table: T, files: string[], runs: Map<string, number>[]): T {
   const missing = files.filter((path) => !runs.some((run) => run.has(path)));
   if (missing.length) throw new Error(`No measured duration: ${missing.join(", ")}`);
-  const median = (path: string) => {
-    const values = runs.flatMap((run) => run.get(path) ?? []).sort((a, b) => a - b);
-    return values[Math.floor(values.length / 2)]!;
-  };
+  const median = (path: string) => medianOf(runs.flatMap((run) => run.get(path) ?? []));
   return { ...table, files: Object.fromEntries([...files].sort().map((path) => [path, { ...table.files[path], seconds: median(path) }])) };
 }
 
@@ -36,22 +45,37 @@ if (import.meta.main) {
   const gh = (...args: string[]) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   const runs: Map<string, number>[] = [];
   const source: string[] = [];
+  const groups = assign();
+  const perId = { scenarios: [] as number[], playtest: [] as number[] };
   for (const id of ids) {
     const run = JSON.parse(gh("run", "view", id, "--json", "url,conclusion,jobs")) as
       { url: string; conclusion: string; jobs: { name: string; databaseId: number }[] };
     if (run.conclusion !== "success") throw new Error(`Run ${id} is not successful: ${run.conclusion}`);
     const measured = new Map<string, number>();
+    const suites = { scenarios: { seconds: 0, ids: 0 }, playtest: { seconds: 0, ids: 0 } };
     for (const job of run.jobs.filter(({ name }) => /^servers \/ (?!result$)/.test(name))) {
       const log = gh("api", `repos/{owner}/{repo}/actions/jobs/${job.databaseId}/logs`);
-      for (const [path, seconds] of parseDurations(log)) measured.set(path, seconds);
+      for (const [path, seconds] of parseDurations(log)) {
+        measured.set(path, seconds);
+        const suite = idGroups.find((group) => groups[group]!.includes(path));
+        if (suite) {
+          suites[suite].seconds += seconds;
+          suites[suite].ids += countIds(log);
+        }
+      }
+    }
+    for (const group of idGroups) {
+      if (!suites[group].ids) throw new Error(`Run ${id} has no measured ${group} IDs`);
+      perId[group].push(suites[group].seconds / suites[group].ids);
     }
     runs.push(measured);
     source.push(run.url);
   }
   const path = new URL("./server-test-durations.json", import.meta.url);
-  const groups = assign();
   const table = JSON.parse(readFileSync(path, "utf8")) as DurationTable & { source: string[] };
-  const next = updateTable({ ...table, source }, balancedGroups.flatMap((group) => groups[group]!), runs);
+  const idSeconds = { scenarios: Math.ceil(medianOf(perId.scenarios)), playtest: Math.ceil(medianOf(perId.playtest)) };
+  const files = Object.entries(groups).filter(([group]) => !idGroups.some((id) => id === group)).flatMap(([, paths]) => paths);
+  const next = updateTable({ ...table, source, idSeconds }, files, runs);
   writeFileSync(path, JSON.stringify(next, null, 2) + "\n");
   console.log(`${Object.keys(next.files).length} files from ${ids.length} run(s)`);
 }
