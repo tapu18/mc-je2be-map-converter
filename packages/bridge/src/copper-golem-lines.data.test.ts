@@ -31,7 +31,7 @@ describe.skipIf(!existsSync(paths.commandsReport))("NoAI of copper golems", () =
     const state = load(functions);
     return executorDiagnostics(state, new Map(Object.keys(functions).map(id => [id, {pack: "p", path: id}])), () => commands.map(line => ({ir: parse(line), kinds: executorKinds.none})), () => saved);
   };
-  const reported = (...args: Parameters<typeof diagnose>) => diagnose(...args).map(({path}) => path);
+  const reported = (...args: Parameters<typeof diagnose>) => diagnose(...args).filter(({reason}) => reason !== "copper golem stop approximated").map(({path}) => path);
 
   it("settles the target within a line", () => {
     const open = (line: string) => executorRejections(parse(line)).length;
@@ -59,8 +59,11 @@ describe.skipIf(!existsSync(paths.commandsReport))("NoAI of copper golems", () =
   };
 
   it("knows a golem by a tag that only golems are given", () => {
-    expect(diagnose(golem)).toEqual([]);
-    expect(diagnose(golem, {commands: ["kill @e[tag=moon.golem]", "tag @e[tag=moon.golem] remove moon.golem"], saved: [{type: "minecraft:cow", tags: ["room"]}, {type: "minecraft:copper_golem", tags: ["moon.golem"]}]})).toEqual([]);
+    const stops = (diagnostics: ReturnType<typeof diagnose>) => diagnostics.map(({path, reason}) => `${path} ${reason}`);
+    // Bedrock differs only in a delivery that has begun (#1136).
+    expect(stops(diagnose(golem))).toEqual(["t:moon.golem/held:1 copper golem stop approximated"]);
+    expect(classifyReason("datapack", "copper golem stop approximated")).toMatchObject({code: "DP_COPPER_GOLEM_STOP"});
+    expect(reported(golem, {commands: ["kill @e[tag=moon.golem]", "tag @e[tag=moon.golem] remove moon.golem"], saved: [{type: "minecraft:cow", tags: ["room"]}, {type: "minecraft:copper_golem", tags: ["moon.golem"]}]})).toEqual([]);
   });
 
   it("keeps the warning when anything else may hold the tag or run the line", () => {

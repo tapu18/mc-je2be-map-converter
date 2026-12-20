@@ -29,9 +29,10 @@
 | `PersistenceRequired` | ○ | 生成時に渡す。後から `data` で変える操作は未対応 |
 | `Invisible`、`NoGravity` | △ | 防具立てだけ反映する |
 | `Health` | △ | BE の体力の範囲に収める。最大体力が Java と違う種類では割合が変わる |
+| `NoAI` | △ | `copper_golem` だけ反映する。ほかの種類では省く（警告あり） |
 | `CustomName` | △ | 固定の文字だけ。翻訳・スコア・セレクタを含む名前は省く |
 | `equipment` | △ | 手・頭・胴・脚・足の ID・個数・耐久値だけ。`body`・`saddle` と、耐久値以外のコンポーネントは省く |
-| `Invulnerable`、`DeathLootTable`、`Marker`、`Silent`、`NoAI`、`active_effects`、`Small`、`ShowArms`、`NoBasePlate`、`CustomNameVisible`、`Pose` | × | 省いて召喚・再配置する（警告あり） |
+| `Invulnerable`、`DeathLootTable`、`Marker`、`Silent`、`active_effects`、`Small`、`ShowArms`、`NoBasePlate`、`CustomNameVisible`、`Pose` | × | 省いて召喚・再配置する（警告あり） |
 | 上記以外（`Passengers` など） | × | 省いて召喚・再配置する（警告あり） |
 
 <!-- /generated -->
@@ -80,7 +81,8 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Glowing` | × | × | × | × |  |
 | `Invulnerable` | ○ | ○ | ○ | × | mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可 |
 | `Silent` | × | × | × | × |  |
-| `NoAI` | × | × | × | × |  |
+| `NoAI` | ○ | ○ | ○ | × | `copper_golem` だけ。その場に止め、消すか 0 にすると元の速さに戻す。種類は `type=` と、銅ゴーレムだけが持つタグから判断し、確かめられない行には警告を出す。納品を始めた後に止めると、BE は納品を終える |
+| `weather_state` | ○ | ○ | ○ | × | `copper_golem` だけに効く（Java と同じ）。`oxidized` にすると像になり、ほかの段階に戻すと止まる。像になるまでの時間は個体ごとに違う |
 | `PersistenceRequired` | × | × | × | × | 召喚・再配置のときだけ反映する |
 | `CanPickUpLoot` | × | × | × | × |  |
 | `DeathLootTable` | × | × | × | × |  |

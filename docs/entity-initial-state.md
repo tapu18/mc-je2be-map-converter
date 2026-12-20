@@ -16,7 +16,7 @@ Tags・Rotation は #459、Java 専用種類・Passengers は対象外。
 | `Marker` | 未対応 | 防具立ての Java Marker フラグに相当する当たり判定変更口がない。Java の `marker` 種類とは別のキー。 |
 | `Health` | 近似 | 実際の `minecraft:health.setCurrentValue`。BE の effectiveMin / effectiveMax の範囲に収める。体力コンポーネントがない個体は実行時に失敗を報告。最大体力・ダメージ閾値の版間差があり得るため、変換時にも必ず近似理由を報告する。死亡個体（0以下）の初期化は未対応。 |
 | `Silent` | 未対応 | 汎用の個体別発音無効化 setter がない。既存個体の差は #381 のシナリオに記録。 |
-| `NoAI` | 未対応 | 汎用の AI 無効化 setter がない。定義固有のイベントが存在するとは仮定しない。既存個体の差は #381 のシナリオに記録。 |
+| `NoAI` | 反映（銅ゴーレムのみ） | `minecraft:movement` の速さを 0 にし、元の速さを動的プロパティに残す（#1179）。既存個体への `data` も同じ関数を使う。ほかの種類は汎用の AI 無効化 setter がなく、理由付きで省略する。 |
 | `CustomName` | 反映（静的テキスト） | #381 と同じ正規化・旧版 JSON 解析を使用。nameTag と型付き名前成分の両方を保持。動的 selector / 翻訳 / score 等は省略理由を報告。描画・装飾の差は既存のテキスト変換の制約に従う。 |
 
 追加の `active_effects`、`Small`、`ShowArms`、`NoBasePlate`、`CustomNameVisible`、`Pose` は

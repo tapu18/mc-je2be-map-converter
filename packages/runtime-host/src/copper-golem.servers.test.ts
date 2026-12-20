@@ -4,11 +4,11 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, jsonLines, paths } from "@je2be/bridge";
-import { CommandParser, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import { CommandParser, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { buildConvertedWorld } from "../../bridge/src/scenario/run.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
-const ir = (line: string) => { const parsed = parser.parse(line); if (!parsed.ok) throw Error(parsed.error.message); return toCommandIR(line, parsed.nodes); };
+const ir = (line: string) => { const parsed = parser.parse(line); if (!parsed.ok) throw Error(parsed.error.message); return serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: toCommandIR(line, parsed.nodes)}); };
 const read = (tag: string) => [`data modify storage t:golem ${tag}.ai set from entity @e[tag=${tag},limit=1] NoAI`, `data modify storage t:golem ${tag}.weather set from entity @e[tag=${tag},limit=1] weather_state`];
 const lines = {
   stop: ["data merge entity @e[tag=live,limit=1] {NoAI:1b,weather_state:\"weathered\"}"],
@@ -22,11 +22,11 @@ const lines = {
 
 const observer = `
 import {system, world} from "@minecraft/server";
-import {session} from "./main.js";
+import {session, deserializeCommandIR} from "./main.js";
 const lines = ${JSON.stringify(Object.fromEntries(Object.entries(lines).map(([name, list]) => [name, list.map(ir)])))};
 const dim = () => world.getDimension("overworld");
 const out = (kind, row) => console.warn("GOLEM_TEST " + JSON.stringify({kind, ...row}));
-const run = name => lines[name].map(line => { const {core} = session.execute(line); return core?.success ? core.result : core?.error ?? "not executed"; });
+const run = name => lines[name].map(line => { const {core} = session.execute(deserializeCommandIR(line).document.ir); return core?.success ? core.result : core?.error ?? "not executed"; });
 const one = tag => dim().getEntities({tags: [tag]})[0];
 const movement = tag => one(tag).getComponent("minecraft:movement").currentValue;
 async function strolls(tags, ticks) {
