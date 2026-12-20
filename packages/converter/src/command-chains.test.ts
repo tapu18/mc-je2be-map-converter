@@ -204,6 +204,37 @@ it("runs native equipment probes and Item removal in the writable phase", () => 
   expect(compile("data get entity @s Item.count")).toMatchObject({deferred: false});
 });
 
+it("fails mob equipment reads the runtime cannot make and marks open targets in chains (#1180)", () => {
+  const path: CommandTreeNode = {type: "argument", parser: "minecraft:nbt_path", executable: true, redirect: ["execute"]};
+  const parser = new CommandParser({type: "root", children: {
+    say: {type: "literal", executable: true},
+    execute: {type: "literal", children: {
+      as: {type: "literal", children: {targets: {...entities("multiple"), redirect: ["execute"]}}},
+      if: {type: "literal", children: {data: {type: "literal", children: {entity: {type: "literal", children: {target: {...entities("single"), children: {path}}}}}}}},
+      run: {type: "literal"},
+    }},
+  }}, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, index) => ({
+    command, dimension: "minecraft:overworld", pos: [0, 0, index] as [number, number, number], kind: index ? "chain" as const : "impulse" as const, facing: "south" as const,
+    auto: true, conditional: false, trackOutput: false,
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", new RuntimeState(), new Map());
+  const components = `equipment.mainhand.components."minecraft:custom_data"{id:"memo"}`;
+  // The block itself has no executor, so @s selects nothing as in Java.
+  expect(compile(`execute if data entity @s ${components} run say`)).toMatchObject({unresolved: [], skipped: []});
+  expect(compile(`execute as @a if data entity @s ${components} run say`)).toMatchObject({unresolved: [], skipped: []});
+  expect(compile("say", `execute as @e[tag=golem] if data entity @s ${components} run say`)).toMatchObject({skipped: [], unresolved: [{
+    at: {dimension: "minecraft:overworld", pos: [0, 0, 1]},
+    reason: "equipment: the runtime reads this path only when the target is a player; the line fails for other entities",
+  }]});
+  expect(compile("say", `execute as @e[type=copper_golem] if data entity @s ${components} run say`)).toMatchObject({unresolved: [], skipped: [{
+    at: {dimension: "minecraft:overworld", pos: [0, 0, 1]},
+    reason: expect.stringMatching(/^unsupported entity NBT: equipment of minecraft:copper_golem is read with hasitem/),
+  }]});
+});
+
 const readTree: CommandTreeNode = { type: "root", children: {
   function: { type: "literal", children: { name: { type: "argument", parser: "minecraft:function", executable: true } } },
   kill: { type: "literal", children: { targets: { ...entities("multiple"), executable: true } } },

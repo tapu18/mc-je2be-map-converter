@@ -441,6 +441,37 @@ it("keeps functions with execute steps the function host cannot run and warns at
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("judges equipment conditions by the target's type and warns when the type is open (#1180)", () => {
+  const components = 'equipment.mainhand.components."minecraft:custom_data"{id:"memo"}', probe = 'equipment.mainhand{id:"minecraft:paper"}.count';
+  const lines = [
+    `execute as @e[type=copper_golem] if data entity @s ${components} run say`,
+    `execute if data entity @e[type=zombie,limit=1] ${components} run say`,
+    `execute as @a if data entity @s ${components} run say`,
+    `execute if data entity @e[type=copper_golem,limit=1] ${probe} run say`,
+    `execute if data entity @s ${components} run say`,
+    `execute if data entity @s ${probe} run say`,
+  ];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(lines.length);
+    const {diagnostics} = result.report;
+    const at = (line: number, reason: string, error: string) => ({pack: "one", path: `data/demo/function/a.mcfunction:${line}`, reason, command: lines[line - 1], error});
+    expect(diagnostics).toEqual([
+      at(1, "entity NBT unsupported", "unsupported entity NBT: equipment of minecraft:copper_golem is read with hasitem, which needs a slot filter with a known id (and an int count) followed by id or count"),
+      at(2, "entity NBT unsupported", "unsupported entity NBT: equipment of minecraft:zombie is read with hasitem, which needs a slot filter with a known id (and an int count) followed by id or count"),
+      at(5, "entity equipment target unchecked", "equipment: the runtime reads this path only when the target is a player; the line fails for other entities"),
+      at(6, "entity equipment target unchecked", "equipment: the runtime reads this path only when the target is a player or one of armor_stand, zombie, skeleton, piglin, villager, copper_golem; the line fails for other entities"),
+    ]);
+    const warnings = collectWarnings({datapacks: result.report, entities: {skipped: [], fields: []}, scores: {skipped: []}, storage: {errors: []}} as unknown as ConvertReport);
+    expect(warnings.map(w => [w.code, w.severity])).toEqual([
+      ["DP_ENTITY_NBT", "action"], ["DP_ENTITY_NBT", "action"], ["DP_ENTITY_EQUIPMENT_TARGET", "action"], ["DP_ENTITY_EQUIPMENT_TARGET", "action"],
+    ]);
+    // Command blocks report the same sentence as the chain's unresolved block.
+    expect(classifyReason("chain", diagnostics[2]!.error!)).toMatchObject({code: "CHAIN_ENTITY_EQUIPMENT_TARGET"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("warns about the selector argument or block tag at fault, not the execute subcommand (#783)", () => {
   const lines = [
     "execute as @e[gamemode=hardcore] run say", "execute if entity @e[sort=sideways] run say", "execute unless block ~ ~ ~ #minecraft:logs run say",
