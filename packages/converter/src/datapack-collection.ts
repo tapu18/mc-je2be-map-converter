@@ -22,6 +22,8 @@ export function newCollection() {
     predicateSites: [] as {pack: string; path: string; id: string}[],
     /** Where a loot table is named: by a `loot` line, or by an entry of another table. */
     lootSites: [] as {pack: string; path: string; id: string; command?: string; /** A `data … LootTable` line (#1032). */ block?: boolean}[],
+    /** What the runtime leaves out of each adopted loot table (#1132). */
+    lootProblems: new Map<string, string[]>(),
     omitted: new Set<string>(),
     /** The adopted definition of each recipe: a higher pack replaces it or removes it with a filter (#1043). */
     recipeSources: new Map<string, RecipeSource>(),

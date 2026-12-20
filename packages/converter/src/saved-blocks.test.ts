@@ -3,12 +3,12 @@ import { expect, it } from "vitest";
 import { savedBlocksInChunk, upgradePotSherds, type SavedBlocks } from "./saved-blocks.ts";
 
 const inspect = (...blockEntities: string[]): SavedBlocks => {
-  const found: SavedBlocks = {issues: [], pots: []};
+  const found: SavedBlocks = {issues: [], loot: []};
   savedBlocksInChunk(nbt.compound({block_entities: nbt.list("compound", blockEntities.map(source => parseSnbt(source) as NbtCompound))}), "minecraft:overworld", found);
   return found;
 };
 
-it("reports open lectern pages and loot tables that Bedrock does not have (#952)", () => {
+it("finds open lectern pages (#952) and containers that were not opened yet (#1132)", () => {
   expect(inspect(
     '{id:"minecraft:lectern",x:1,y:2,z:3,Page:4,Book:{id:"minecraft:written_book"}}',
     '{id:"minecraft:lectern",x:2,y:2,z:3,Page:0,Book:{id:"minecraft:written_book"}}',
@@ -22,11 +22,11 @@ it("reports open lectern pages and loot tables that Bedrock does not have (#952)
   )).toEqual({
     issues: [
       {kind: "lectern_page", dimension: "minecraft:overworld", pos: [1, 2, 3], block: "minecraft:lectern", detail: "5 ページ目"},
-      {kind: "loot_table", dimension: "minecraft:overworld", pos: [4, 2, 3], block: "minecraft:chest", detail: "item:garage（BE にないルートテーブル）"},
-      {kind: "loot_table", dimension: "minecraft:overworld", pos: [6, 2, 3], block: "minecraft:barrel", detail: "minecraft:chests/village/village_fisher（BE にないルートテーブル）"},
-      {kind: "loot_table", dimension: "minecraft:overworld", pos: [7, 2, 3], block: "minecraft:decorated_pot", detail: "item:garage（BE にないルートテーブル）"},
     ],
-    pots: [{dimension: "minecraft:overworld", pos: [8, 2, 3], table: "minecraft:pots/trial_chambers/corridor"}],
+    loot: [
+      [4, "chest", "item:garage"], [5, "chest", "minecraft:chests/simple_dungeon"], [6, "barrel", "minecraft:chests/village/village_fisher"],
+      [7, "decorated_pot", "item:garage"], [8, "decorated_pot", "minecraft:pots/trial_chambers/corridor"],
+    ].map(([x, block, table]) => ({dimension: "minecraft:overworld", pos: [x, 2, 3], block: `minecraft:${block}`, table, large: false})),
   });
 });
 

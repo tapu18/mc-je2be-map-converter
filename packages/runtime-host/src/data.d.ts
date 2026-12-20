@@ -10,6 +10,7 @@ export const blockStates: InitPackData["blockStates"];
 export const macroBlocks: InitPackData["macroBlocks"];
 export const signClicks: InitPackData["signClicks"];
 export const containerLocks: InitPackData["containerLocks"];
+export const savedLoot: InitPackData["savedLoot"];
 export const loadBlocks: InitPackData["loadBlocks"];
 export const structureTemplates: InitPackData["structureTemplates"];
 export const templateContents: InitPackData["templateContents"];

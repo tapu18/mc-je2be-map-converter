@@ -319,7 +319,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const loadIssues: LoadBlockIssue[] = [];
   const placedItems = emptyPlacedItemReport();
   const itemRestores: PlacedItemRestore[] = [];
-  const savedBlocks: SavedBlocks = {issues: [], pots: []};
+  const savedBlocks: SavedBlocks = {issues: [], loot: []};
   const dimensions = world.dimensions();
   for (const dimension of dimensions) for (const chunk of world.chunks(dimension)) {
     blocks.push(...commandBlocksInChunk(chunk, dimension, ctx?.blockDefaults));
@@ -329,7 +329,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     signReports.push(...signs.report);
     if (BEDROCK_DIMENSIONS.has(dimension)) {
       itemRestores.push(...placedItemsInChunk(chunk, dimension, dataVersion, placedItems, mappings ?? ctx?.mappings));
-      savedBlocksInChunk(chunk, dimension, savedBlocks);
+      savedBlocksInChunk(chunk, dimension, savedBlocks, ctx?.blockDefaults);
       const locks = containerLocksInChunk(chunk, dimension, ctx, dataVersion, ctx?.blockDefaults);
       containerLocks.push(...locks.table);
       lockIssues.push(...locks.issues);
