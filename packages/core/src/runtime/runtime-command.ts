@@ -3,6 +3,7 @@ import type { CapabilityResult } from "../features/capability.ts";
 import { advancementRuntime } from "../features/advancement/command.ts";
 import { blockNbtForm } from "../features/block_nbt/capability.ts";
 import { blockNbtRuntime } from "../features/block_nbt/registration.ts";
+import { bossbarRuntime } from "../features/bossbar/command.ts";
 import { displayRuntime } from "../features/entity/display.ts";
 import { isDisplayType } from "../features/entity/display-schema.ts";
 import { randomRuntime } from "../features/random/command.ts";
@@ -13,7 +14,7 @@ import { nbtTextRuntime } from "../features/text/nbt-text.ts";
 
 /**
  * The family that owns a terminal command whose state lives only in the runtime (scores, storage, schedule,
- * advancements, display entities, values shown by nbt text components). Delegating such a command to BE would change BE alone and desync the runtime state
+ * advancements, boss bars, display entities, values shown by nbt text components). Delegating such a command to BE would change BE alone and desync the runtime state
  * (#771). `random` has no BE command at all, so its family names the form it cannot run (#947). Commands that the runtime delegates on purpose (other `tellraw`, `kill`, `summon` of other types) have no owner.
  */
 function owner(ir: CommandIR): {assess: (input: {status: "parsed"; ir: CommandIR}) => CapabilityResult} | undefined {
@@ -22,6 +23,7 @@ function owner(ir: CommandIR): {assess: (input: {status: "parsed"; ir: CommandIR
     case "scoreboard": case "trigger": return scoreRuntime;
     case "schedule": return scheduleRuntime;
     case "advancement": return advancementRuntime;
+    case "bossbar": return bossbarRuntime;
     case "random": return randomRuntime;
     case "data": return blockNbtForm(ir) ? blockNbtRuntime : command.nodes[1]?.name === "storage" ? storageRuntime : undefined;
     case "tellraw": case "title": return nbtTextRuntime.owns(ir) ? nbtTextRuntime : undefined;

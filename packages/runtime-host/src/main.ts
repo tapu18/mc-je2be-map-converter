@@ -23,6 +23,7 @@ import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
 import { ContainerLockRegistry, registerContainerLocks, setContainerLockRegistry, storedContainerLocks, sweepContainerLocks } from "./container-locks.ts";
 import { LoadBlockRegistry, setLoadBlockRegistry, storedLoadBlocks, sweepLoadBlocks } from "./load-blocks.ts";
+import { BossbarDisplay } from "./bossbars.ts";
 import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
@@ -88,6 +89,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     runLoad(runtime, loadStart);
     commitState(properties, state);
     session = runtime;
+    const bossbars = new BossbarDisplay();
     startTicking(runtime, () => commitState(properties, state), system, message => {
       startup.fail();
       smoke?.phase("tick_stopped");
@@ -98,6 +100,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       tickEntityAges(runtime);
       sweepContainerLocks();
       sweepLoadBlocks();
+      bossbars.tick(state);
     });
     smoke?.phase("tick");
   }).catch((error: unknown) => {

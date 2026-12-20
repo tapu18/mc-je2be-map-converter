@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  blockItemValueRejection, blockNbtNeedsWritablePhase, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, staticExecuteRejection, uncompilableStep,
+  blockItemValueRejection, blockNbtNeedsWritablePhase, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, staticExecuteRejection, uncompilableStep,
   type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeState,
 } from "@je2be/core";
 
@@ -306,6 +306,8 @@ export class ChainAssessment {
     if (isGameRuleQuery(command)) this.deferred = true;
     // Script API spawns and kills, and commands delegated per selected entity (#608), need the writable phase.
     if (["summon", "kill", "tag", "effect", "tp", "teleport", "rotate", "tellraw"].includes(command.name)) this.deferForNbt();
+    // The name of a boss bar is resolved when it is set, like the text of a tellraw with nbt components (#949).
+    if (command.name === "bossbar" && command.nodes.some(({ value }) => value?.kind === "text" && profileText(value.value).kinds.has("nbt"))) this.deferForNbt();
     const terminal = { ...ir, context: [] };
     // These reads use Script API in the writable phase, after the preceding delegate.
     if (entityNbtNeedsWritablePhase(terminal) || blockNbtNeedsWritablePhase(terminal)) return;

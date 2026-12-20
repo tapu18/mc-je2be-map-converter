@@ -62,7 +62,7 @@ JE 26.3 → Chunker 1.21.0 → BDS 1.26.63.1で同シナリオのJava・BEテス
 繰り返しの予約の5ギミックに分けた。JE 26.3 → BDS 1.26.66.1 のランタイムで3回連続同じ結果（2026-11-28）。
 当初、繰り返しの予約は、同じ tick の `schedule` と `tick` 関数の順序が Java と逆なため不成立で、変換レポートは事前に警告していなかった（自動成立率 4/5、警告捕捉率 0/1）。
 #440 で順序を Java に合わせた後、5ギミックとも knownDiffs なしで成立した（2026-12-13、3回連続）。
-委譲先のない行は、当初の `advancement revoke` をランタイムが扱うようになった（#412）ため、`bossbar` に替えた（#104）。変換レポートの `DP_NATIVE_UNSUPPORTED` が2行とも事前に警告する。
+委譲先のない行は、当初の `advancement revoke` をランタイムが扱うようになった（#412）ため、`bossbar` に替えた（#104）。`bossbar` もランタイムが扱うようになった（#949）ため、今は `team modify` を使う。変換レポートの `DP_NATIVE_UNSUPPORTED` が2行とも事前に警告する。
 
 `evaluations/gimmick-quest.observed.json` は自作の `scenarios/datapack/gimmick-quest.json`（#374）に対応する。
 マクロの上位の型で作った依頼板の仕掛けを、直接指定の引数・storage からの判定・穴を埋めた報酬・エンティティからの引数の4ギミックに分けた。

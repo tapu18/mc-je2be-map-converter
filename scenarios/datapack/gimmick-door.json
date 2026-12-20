@@ -10,7 +10,7 @@
         "scoreboard players set #limit door 3",
         "data modify storage m2:door log set value []",
         "data modify storage m2:door config set value {open:{delay:2},name:\"door\"}",
-        "bossbar set m2:door/none visible false",
+        "team modify m2_none color red",
         "scoreboard players set #loaded door 1",
         "schedule function m2:door/pulse 2t",
         "schedule function m2:door/never 6t"
@@ -19,7 +19,7 @@
         "scoreboard players add #timer door 1",
         "execute if score #phase door matches 0 if score #timer door >= #limit door run function m2:door/open",
         "execute store result storage m2:door timer int 1 run scoreboard players get #timer door",
-        "bossbar set m2:door/none visible false",
+        "team modify m2_none color red",
         "scoreboard players add #after door 1"
       ],
       "m2:door/open": [

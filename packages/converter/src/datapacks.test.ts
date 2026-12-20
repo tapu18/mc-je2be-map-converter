@@ -49,6 +49,10 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
       criteria: {type: "argument", parser: "minecraft:objective_criteria", executable: true, children: {displayName: {type: "argument", parser: "minecraft:component", executable: true}}},
     }}}}}}}},
     function: {type: "literal", children: {name: {type: "argument", parser: "minecraft:function", executable: true}}},
+    bossbar: {type: "literal", children: {
+      add: {type: "literal", children: {id: {type: "argument", parser: "minecraft:resource_location", children: {name: {type: "argument", parser: "minecraft:component", executable: true}}}}},
+      set: {type: "literal", children: {id: {type: "argument", parser: "minecraft:resource_location", children: {value: {type: "literal", children: {value: {type: "argument", parser: "brigadier:integer", executable: true}}}}}}},
+    }},
     team: {type: "literal", children: {add: {type: "literal", children: {team: {type: "argument", parser: "minecraft:team", executable: true}}}}},
     setblock: {type: "literal", children: {pos: {type: "argument", parser: "minecraft:block_pos", children: {block: {type: "argument", parser: "minecraft:block_state", executable: true}}}}},
     data: {type: "literal", children: {merge: {type: "literal", children: {entity: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
@@ -692,6 +696,20 @@ it("reports runtime scoreboard alias loss at its function line without omitting 
       error: expect.stringContaining("per-score display names"),
     }]);
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_SCORE_DISPLAY"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports where a boss bar is added as an approximated display, in fixed and macro lines (#949)", () => {
+  const lines = ['bossbar add demo:bar "bar"', "bossbar set demo:bar value 3", '$bossbar add demo:$(id) "bar"'];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(3);
+    expect(result.nativeCommands).toEqual([]);
+    const reported = result.report.diagnostics.filter(d => d.reason === "bossbar display approximated");
+    expect(reported.map(d => d.path)).toEqual(["data/demo/function/a.mcfunction:1", "data/demo/function/a.mcfunction:3"]);
+    expect(result.report.diagnostics).toHaveLength(2);
+    expect(classifyReason("datapack", reported[0]!.reason)).toMatchObject({code: "DP_BOSSBAR_DISPLAY"});
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
