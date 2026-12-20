@@ -13,6 +13,8 @@ export interface Config {
   /** Normalized from a string or a non-empty string array. Recovery issues go to the first one. */
   milestones?: string[];
   pollSeconds: number;
+  /** Worker CLIs that may run at once. 1 keeps the poll waiting for its worker. */
+  maxParallel: number;
   timeoutSeconds: number;
   maxAttempts: number;
   maxTotalAttempts: number;
@@ -57,7 +59,7 @@ export function workerFor(config: Config, item: Pick<Issue, 'number' | 'labels'>
 export function validateConfig(input: unknown): Config {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Config must be an object');
   const raw = input as Record<string, unknown>;
-  const defaults = { agent: 'codex', base: 'main', pollSeconds: 60, timeoutSeconds: 3600, maxAttempts: 3, maxTotalAttempts: 10, maxRunsPerDay: 12, limitWaitSeconds: 3600, autoMerge: true, selfUpdate: true, agentArgs: [], workerOverrides: {} };
+  const defaults = { agent: 'codex', base: 'main', pollSeconds: 60, maxParallel: 1, timeoutSeconds: 3600, maxAttempts: 3, maxTotalAttempts: 10, maxRunsPerDay: 12, limitWaitSeconds: 3600, autoMerge: true, selfUpdate: true, agentArgs: [], workerOverrides: {} };
   const config = { ...defaults, ...raw } as unknown as Config;
   for (const key of Object.keys(raw)) if (![...Object.keys(defaults), 'repo', 'milestone', 'manager'].includes(key)) throw new Error(`Unknown config key: ${key}`);
   config.manager = managerConfig(raw.manager);
@@ -78,7 +80,7 @@ export function validateConfig(input: unknown): Config {
     config.milestones = list as string[];
   }
   delete (config as { milestone?: unknown }).milestone;
-  for (const key of ['pollSeconds', 'timeoutSeconds', 'maxAttempts', 'maxTotalAttempts', 'maxRunsPerDay', 'limitWaitSeconds'] as const) {
+  for (const key of ['pollSeconds', 'maxParallel', 'timeoutSeconds', 'maxAttempts', 'maxTotalAttempts', 'maxRunsPerDay', 'limitWaitSeconds'] as const) {
     if (!Number.isSafeInteger(config[key]) || config[key] < 1) throw new Error(`${key} must be a positive integer`);
   }
   if (typeof config.selfUpdate !== 'boolean') throw new Error('selfUpdate must be a boolean');

@@ -4,6 +4,7 @@
   "base": "main",
   "milestone": ["段階1 1〜3時間規模のマップ", "横断: テスト・構成・配布"],
   "pollSeconds": 60,
+  "maxParallel": 1,
   "timeoutSeconds": 3600,
   "maxAttempts": 3,
   "maxRunsPerDay": 12,
