@@ -54,7 +54,6 @@
         "#facing_entity_pitch": -69,
         "#tp_player_pitch": 126,
         "#tp_camera_pitch": 41,
-        "#cow_kept_yaw": 330,
         "#tp_nbt_feet": 1,
         "#display_abs_pitch": 250,
         "#facing_eyes_from_yaw": -362,

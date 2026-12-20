@@ -68,9 +68,6 @@
       "run": "execute store result score #stand_kept_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
     },
     {
-      "run": "execute store result score #cow_kept_yaw r run data get entity @e[tag=cow,limit=1] Rotation[0] 10"
-    },
-    {
       "run": "execute store result score #cow_kept_pitch r run data get entity @e[tag=cow,limit=1] Rotation[1] 10"
     },
     {
