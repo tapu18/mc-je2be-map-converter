@@ -25,6 +25,7 @@ import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
 import { ContainerLockRegistry, registerContainerLocks, setContainerLockRegistry, storedContainerLocks, sweepContainerLocks } from "./container-locks.ts";
 import { LoadBlockRegistry, setLoadBlockRegistry, storedLoadBlocks, sweepLoadBlocks } from "./load-blocks.ts";
+import { setTemplateContents, setTemplateState, storedTemplateLoads, sweepTemplateContents } from "./template-contents.ts";
 import { BossbarDisplay } from "./bossbars.ts";
 import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
 
@@ -62,6 +63,7 @@ world.afterEvents.worldLoad.subscribe(() => {
   restoreBlockLimit(properties, data.maxBlockModifications);
   setContainerLockRegistry(new ContainerLockRegistry(data.containerLocks ?? [], storedContainerLocks(), properties.set));
   setLoadBlockRegistry(new LoadBlockRegistry(data.loadBlocks ?? [], data.structureTemplates ?? [], storedLoadBlocks(), properties.set));
+  setTemplateContents(data.templateContents ?? [], storedTemplateLoads(), properties.set);
   initialize(data.objectives, data.entities, storage, data.savedForceload).then(state => {
     // Like Java, a tag naming an unloaded function is skipped; the rest of the world still starts (#630).
     const loadStart = Date.now();
@@ -80,6 +82,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       return form.show(player);
     }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
     ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks}), ...(data.recipes && {recipes: data.recipes})});
+    setTemplateState(state);
     if (smoke) {
       smoke.functions(state.functions.keys());
       const report = state.host!.functionFailure!;
@@ -105,6 +108,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       tickEntityAges(runtime);
       sweepContainerLocks();
       sweepLoadBlocks();
+      sweepTemplateContents();
       bossbars.tick(state);
     });
     smoke?.phase("tick");

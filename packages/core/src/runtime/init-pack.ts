@@ -5,6 +5,7 @@ import type { EntityInitialState } from "../features/entity/initial-state.ts";
 import type { RuntimeBlockTable } from "../command/runtime-native.ts";
 import type { ContainerLockTable } from "../features/block_nbt/lock.ts";
 import type { LoadBlockTable } from "../features/block_nbt/load-block.ts";
+import type { TemplateContents } from "../features/block_nbt/template-contents.ts";
 import type { SignClickTable } from "../features/text/sign-click-table.ts";
 import type { BlockReadMappings } from "../mappings/mappings.ts";
 import type { RuntimeChain } from "./command-chain.ts";
@@ -93,6 +94,8 @@ export interface InitPackData {
   loadBlocks?: LoadBlockTable;
   /** Structure ID in the pack for each Java template ID that a LOAD block can name (#1048). */
   structureTemplates?: [string, string][];
+  /** Entities and containers per Java template ID, for the templates that have any (#1067). */
+  templateContents?: [string, TemplateContents][];
   blockStates?: BlockReadMappings;
   macroBlocks?: RuntimeBlockTable;
   /** Recipe IDs the data packs define, and whether this pack has them (#1043). */
@@ -104,7 +107,7 @@ export interface InitPackData {
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "loadBlocks", "structureTemplates", "blockStates", "macroBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

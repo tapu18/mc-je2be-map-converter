@@ -113,6 +113,11 @@ export function setContainerLock(block: Block, tag: NbtTag | undefined, json: bo
   return () => registry?.set(key, entry);
 }
 
+/** The lock of a container that a template brought (#1067). `structure load` has removed the one before. */
+export function placeContainerLock(dimension: string, at: Vector3, lock: ContainerLock): void {
+  registry?.set(keyAt(dimension, at), parse(lock));
+}
+
 /**
  * Follow the locks through a delegated block write. Call the result after the command. Java keeps the lock when the
  * block type stays, except in `destroy` mode, and `clone` copies the lock of the source block.

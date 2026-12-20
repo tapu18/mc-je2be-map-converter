@@ -7,6 +7,7 @@ import { contains, writesBlocks, writtenBounds } from "./block-writes.ts";
 import { nativeCommand } from "./host-api.ts";
 import { attempt } from "./host-result.ts";
 import { bedrockDimension } from "./native.ts";
+import { loadTemplateContents } from "./template-contents.ts";
 
 // LOAD structure blocks (#1048). The converted blocks have no name, so Bedrock places nothing itself. The pack loads the
 // template right after the command that powers the block, as Java does, and polls for levers and other circuits.
@@ -129,10 +130,12 @@ function load(key: string, entry: Entry): void {
   if (!structure.ok || !structure.value) return warn(entry.name, `the pack has no structure ${id}`);
   const {x, y, z} = structure.value.size, {dimension, at} = parseKey(key);
   const {dx, dz, rotation, mirror} = bedrockTemplate([x, y, z], entry.rotation, entry.mirror);
-  const to = [at[0] + entry.offset[0] + dx, at[1] + entry.offset[1], at[2] + entry.offset[2] + dz];
+  const origin = at.map((n, i) => n + entry.offset[i]!) as Position;
+  const to = [origin[0] + dx, origin[1], origin[2] + dz];
   const result = nativeCommand(dimension, `structure load "${id}" ${to.join(" ")} ${rotation} ${mirror} ${!entry.ignoreEntities} true`, "synchronous");
-  if (!result.ok) warn(entry.name, result.error.message);
-  else if (result.value.status === "known" && !result.value.successCount) warn(entry.name, "structure load failed");
+  if (!result.ok) return warn(entry.name, result.error.message);
+  if (result.value.status === "known" && !result.value.successCount) return warn(entry.name, "structure load failed");
+  loadTemplateContents(key, {name: entry.name, dimension, origin, rotation: entry.rotation, mirror: entry.mirror, ignoreEntities: entry.ignoreEntities});
 }
 
 /** Follow the power of LOAD blocks through a delegated block write. Call the result after the command. */

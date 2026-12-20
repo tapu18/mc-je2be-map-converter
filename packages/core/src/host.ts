@@ -5,7 +5,10 @@ export type { ItemBlocks, NbtPathNode, TextFormat } from "./command/arguments.ts
 export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./features/block_nbt/lock.ts";
 export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/lock.ts";
 export { bedrockTemplate, loadBlockNbt, structureName } from "./features/block_nbt/load-block.ts";
-export type { LoadBlock, LoadBlockTable } from "./features/block_nbt/load-block.ts";
+export type { LoadBlock, LoadBlockTable, TemplateMirror, TemplateRotation } from "./features/block_nbt/load-block.ts";
+export { templatePosition, templateYaw } from "./features/block_nbt/template-contents.ts";
+export type { TemplateContainer, TemplateContents, TemplateEntity } from "./features/block_nbt/template-contents.ts";
+export { rollLoot } from "./features/loot/evaluate.ts";
 export type { ContainerPlacement } from "./features/block_nbt/placement.ts";
 export { bossbarText } from "./features/bossbar/display.ts";
 export { bossbarNbt, readBossbarNbt } from "./features/bossbar/state.ts";

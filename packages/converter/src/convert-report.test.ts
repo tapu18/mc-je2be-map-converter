@@ -645,13 +645,14 @@ it("reports bundled resource packs and generated structures in JSON and Markdown
   expect(markdown).not.toContain("UNCLASSIFIED");
 });
 
-it("reports LOAD structure blocks whose template, settings or trigger cannot be reproduced (#1048)", () => {
-  const loadBlocks = (["template", "settings", "trigger"] as const).map(kind => ({kind, where: `minecraft:overworld 1 2 3`, subject: `probe:${kind}`, reason: `理由 ${kind}`}));
+it("reports LOAD structure blocks whose template, settings, trigger or contents cannot be reproduced (#1048, #1067)", () => {
+  const loadBlocks = (["template", "settings", "trigger", "lost", "approximated"] as const).map(kind => ({kind, where: `minecraft:overworld 1 2 3`, subject: `probe:${kind}`, reason: `理由 ${kind}`}));
   const commands = {textFormat: "snbt" as const, counts: {kept: 0, rewritten: 0, unsupported: 0, invalid: 0}, commandBlocks: [], chains: [], hazards: [], loadBlocks};
   const report = {...empty, commands} as unknown as ConvertReport;
   const warnings = collectWarnings(report);
   expect(warnings.map(w => [w.code, w.severity, w.what])).toEqual([
     ["LOAD_TEMPLATE_UNAVAILABLE", "action", "probe:template"], ["LOAD_BLOCK_UNSUPPORTED", "action", "probe:settings"], ["LOAD_TRIGGER_UNSUPPORTED", "action", "probe:trigger"],
+    ["LOAD_CONTENTS_UNSUPPORTED", "action", "probe:lost"], ["LOAD_CONTENTS_APPROXIMATED", "caution", "probe:approximated"],
   ]);
   const markdown = renderMarkdownReport(report, warnings, ctx);
   for (const {code} of warnings) expect(markdown).toContain(`| ${code} |`);

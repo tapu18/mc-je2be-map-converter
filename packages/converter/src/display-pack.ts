@@ -41,7 +41,7 @@ const mayShowModel = (serialized: string): boolean => serialized.includes('"summ
   || serialized.includes('"data"') && (serialized.includes('"item"') || serialized.includes('"block_state"'));
 
 /** Use the same normalized NBT and model definition as the host, including inside execute ... run. */
-export function collectDisplayModels(entities: PlacedEntity[], chains: Record<string, RuntimeChain>, datapacks?: Datapacks) {
+export function collectDisplayModels(entities: readonly Pick<PlacedEntity, "type" | "displayNbt">[], chains: Record<string, RuntimeChain>, datapacks?: Datapacks) {
   const models = new Map<Kind, Map<string, DisplayModel>>(modelDisplayKinds.map(kind => [kind, new Map()]));
   const warnings: DisplayCommandWarning[] = [];
   function add(type: string, display: NbtCompound) {
