@@ -94,7 +94,10 @@ export function recordInteraction(target: Entity, player: Entity, field: "intera
 }
 
 export function registerInteractions(): void {
-  world.beforeEvents.entityHurt.subscribe(e => { if (e.hurtEntity.typeId === "je2be:interaction") e.cancel = true; });
+  // As in Java, only `kill` removes an interaction. Bedrock delivers it as `selfDestruct` damage (#1067).
+  world.beforeEvents.entityHurt.subscribe(e => {
+    if (e.hurtEntity.typeId === "je2be:interaction" && e.damageSource.cause !== "selfDestruct") e.cancel = true;
+  });
   world.afterEvents.entityHitEntity.subscribe(e => {
     if (e.hitEntity.typeId !== "je2be:interaction") return;
     try { recordInteraction(e.hitEntity, e.damagingEntity, "attack"); }
