@@ -4,6 +4,7 @@ import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStat
 import type { ConvertReport, UnsupportedObjective } from "../convert.ts";
 import type { LoadBlockIssue } from "../load-blocks.ts";
 import type { PlacedItemIssueKind } from "../placed-items.ts";
+import type { SavedBlockIssue } from "../saved-blocks.ts";
 import { classifyReason, CUSTOM_DIMENSION_REMEDY } from "./reason-rules.ts";
 import type { FixedRule, WarningSeverity } from "./types.ts";
 
@@ -190,6 +191,19 @@ export const ITEM_CONTAINER_LOCK: FixedRule = {
   code: "ITEM_CONTAINER_LOCK_UNSUPPORTED",
   message: "容器の鍵（lock）の条件を BE で調べられない。容器は鍵なしで置かれ、誰でも開けられる",
   remedy: "Java 側で、鍵の条件をアイテムの ID（items）・名前（custom_name）・custom_data のどれかにする",
+};
+/** 書見台の開いたページと容器のルートテーブル（#952） */
+export const SAVED_BLOCK_RULES: Record<SavedBlockIssue["kind"], FixedRule & { severity: WarningSeverity }> = {
+  lectern_page: {
+    code: "ITEM_LECTERN_PAGE", severity: "caution",
+    message: "書見台の開いたページは、そのページを含む見開きとして移る。BE は見開き単位でページを持つため、比較器の出力が Java と異なることがある",
+    remedy: "比較器でページを読む仕掛けがあれば、BE での出力に合わせて赤石の回路を直す",
+  },
+  loot_table: {
+    code: "ITEM_CONTAINER_LOOT_TABLE", severity: "action",
+    message: "容器の中身を決めるルートテーブル（LootTable）を BE に移せない。開けても壊しても中身が出ない",
+    remedy: "Java 側で容器を一度開けて中身を確定させるか、アイテムを直接入れる",
+  },
 };
 /** 初期ゲームルールの警告文はルールごとに initial-game-rules.ts が作る。ここは一覧に載せる要約。 */
 export const GAME_RULE_SUMMARIES: Record<NonNullable<ConvertReport["gameRules"]>["issues"][number]["code"], string> = {

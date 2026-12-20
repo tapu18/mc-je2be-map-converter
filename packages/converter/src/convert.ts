@@ -30,6 +30,7 @@ import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
 import type { Tier3Result } from "./tier3-rewrites.ts";
 import type { PlacedItemReport } from "./placed-items.ts";
+import { restorePotLootTables, type SavedBlockIssue, type SavedBlocks } from "./saved-blocks.ts";
 import { TemplateStructures, type GeneratedStructureIssue } from "./template-structures.ts";
 
 export { DEFAULT_CHUNKER_FORMAT, SCRIPT_API_VERSION };
@@ -98,6 +99,8 @@ export interface ConvertReport {
   displayCommands?: DisplayCommandWarning[];
   /** 容器・書見台に置かれたアイテムのうち、Chunker の変換で失われるデータ（#842。rewrite を渡したときだけ） */
   placedItems?: PlacedItemReport;
+  /** 書見台の開いたページと容器のルートテーブルのうち、Java と同じにならないもの（#952。rewrite を渡したときだけ） */
+  savedBlocks?: SavedBlockIssue[];
   /** コマンドブロックの書き換え（rewrite を渡したときだけ） */
   commands?: CommandRewriteReport;
 }
@@ -312,6 +315,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
     let loadBlocks: LoadBlockTable = [];
     let structureTemplates: [string, string][] = [];
     let placedItems: PlacedItemReport | undefined;
+    let savedBlocks: SavedBlocks | undefined;
     if (work || opts.ownedInput) {
       if (work) {
         input = join(work, "java");
@@ -327,6 +331,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
         signClicks = prepared.signClicks;
         containerLocks = prepared.containerLocks;
         placedItems = prepared.placedItems;
+        savedBlocks = prepared.savedBlocks;
         loadBlocks = prepared.loadBlocks;
         if (loadBlocks.length && datapacks.templates) {
           const named = datapacks.templates.named();
@@ -353,6 +358,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       }
       runChunker(opts.java, chunkerArgs);
       if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
+      if (savedBlocks) restorePotLootTables(join(outDir, "db"), savedBlocks);
       const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
       const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
       displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets, containerLocks, loadBlocks.length ? {loadBlocks, structureTemplates} : undefined, datapacks.recipes);
@@ -377,6 +383,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       datapacks: datapacks.report,
       ...(displayCommands.length ? {displayCommands} : {}),
       ...(placedItems ? { placedItems } : {}),
+      ...(savedBlocks?.issues.length ? { savedBlocks: savedBlocks.issues } : {}),
       ...(commands ? { commands } : {}),
     };
   } finally {
