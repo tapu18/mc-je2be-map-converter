@@ -4,6 +4,7 @@ import type { RuntimeState } from "./command.ts";
 import { entityTarget, selectRuntimeEntities, type ExecutionContext } from "./context.ts";
 import { getNbtPath } from "./nbt-path.ts";
 import { matchVirtualEntityPath, unsupportedEntityPath } from "../features/entity_nbt/virtual.ts";
+import type { ExecutionResult } from "./index.ts";
 import { irTextFormat } from "../command/ir-codec.ts";
 import { blockPosition } from "./world.ts";
 
@@ -33,14 +34,16 @@ function entityValues(ir: CommandIR, state: RuntimeState, node: ParsedNode, path
   return matches.ok ? {values: matches.values} : {error: matches.error};
 }
 
-function sourceNbt(state: RuntimeState, type: string, node: ParsedNode, source: string, context: ExecutionContext): NbtTag | undefined {
+function sourceNbt(state: RuntimeState, type: string, node: ParsedNode, source: string, context: ExecutionContext): NbtTag | Extract<ExecutionResult, {success: false}> | undefined {
   const value = node.value;
   if (type === "storage" && value?.kind === "resource") return state.storage.get(value.id);
   if (type === "block" && value?.kind === "coordinates" && value.coordinates.length === 3) {
     const position = blockPosition(node, source, context, state.host);
     // The BDS host exposes block entity data only through readBlockNbt, like `execute if block` (#555).
     const nbt = state.host?.readBlockNbt?.(context.dimension, position) ?? state.host?.readBlock(context.dimension, position)?.nbt;
-    if (nbt?.type !== "compound") return;
+    if (!nbt) return;
+    if ("success" in nbt) return nbt;
+    if (nbt.type !== "compound") return;
     const data = new Map(nbt.value);
     for (const [index, key] of ["x", "y", "z"].entries()) data.set(key, {type: "int", value: position[index]!});
     return {type: "compound", value: data};
@@ -62,6 +65,7 @@ export function readFunctionArguments(ir: CommandIR, state: RuntimeState, contex
   } else {
     const root = sourceNbt(state, type.name, target, ir.source, context);
     if (!root) return {ok: false, reason: `function ${type.name} arguments unavailable`};
+    if ("success" in root) return {ok: false, reason: root.error};
     values = path?.value?.kind === "nbtPath" ? getNbtPath(root, path.value.path) : [root];
   }
   const value = values[0];

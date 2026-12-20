@@ -94,6 +94,41 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     expect(run('execute if data block 0 0 0 Items[0].components{"minecraft:item_name":"Other"}')).toMatchObject({success: false});
   });
 
+  it("reads the item of a decorated pot but does not write it (#1033)", () => {
+    const name = 'item.components{"minecraft:item_name":"Key"}';
+    for (const line of [
+      "data get block 0 0 0 item", "data get block 0 0 0 item.count 2", 'data get block 0 0 0 item.components."minecraft:item_name"', "data get block 0 0 0 {item:{count:1}}.item.id",
+      "data modify storage a:b c set from block 0 0 0 item", "data modify block 1 0 0 Items append from block 0 0 0 item",
+      `execute if data block 0 0 0 ${name} run say x`, 'execute unless data block 0 0 0 item{id:"minecraft:apple"} run say x', "function a:b with block 0 0 0 item",
+      'execute if block 0 0 0 decorated_pot{item:{id:"minecraft:apple"}} run say x',
+    ]) expect(rejection(line), line).toBeUndefined();
+    for (const [line, reason] of [
+      ['data modify block 0 0 0 item set value {id:"minecraft:apple"}', "block key item cannot be written"],
+      ["data modify block 0 0 0 {}.item.count set value 2", "block key item cannot be written"],
+      ["data remove block 0 0 0 item", "block key item cannot be written"],
+      ['data merge block 0 0 0 {item:{id:"minecraft:apple"}}', "block key item cannot be written"],
+      ["execute store result block 0 0 0 item.count int 1 run say x", "block key item cannot be written"],
+      ["data get block 0 0 0 item.tag", "item key tag is not exposed"],
+      ['data get block 0 0 0 item.components."minecraft:lore"', "item component minecraft:lore cannot be read from a Bedrock container"],
+      ['execute if data block 0 0 0 item{components:{"minecraft:lore":[]}} run say x', "item component minecraft:lore cannot be read from a Bedrock container"],
+      ['execute if data block 0 0 0 {item:{id:"minecraft:not_an_item"}} run say x', "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
+      ['execute if block 0 0 0 decorated_pot{item:{id:"minecraft:not_an_item"}} run say x', "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
+    ] as const) expect(rejection(line), line).toBe("unsupported block NBT: " + reason);
+
+    const root = nbt.compound({item: nbt.compound({id: nbt.string("minecraft:iron_ingot"), count: nbt.int(1), components: nbt.compound({"minecraft:item_name": nbt.string("Key")})})});
+    const stone = {kind: "block" as const, id: "minecraft:decorated_pot", states: {}, tag: false};
+    const run = (line: string, read: NonNullable<ExecutionHost["readBlockNbt"]>) => executeCommand(new RuntimeState({entities: () => [], readBlock: () => stone, readBlockNbt: read}), parse(line));
+    const conditions = [`if data block 0 0 0 ${name}`, "if block 0 0 0 decorated_pot{item:{count:1}}"];
+    for (const condition of conditions) {
+      expect(run(`execute ${condition}`, () => root), condition).toMatchObject({success: true});
+      expect(run(`execute ${condition}`, () => nbt.compound({})), condition).toMatchObject({success: false});
+      // Neither the condition nor its opposite holds for a pot that could not be read.
+      const unread = () => ({success: false as const, error: "unread pot"});
+      for (const line of [condition, condition.replace("if", "unless")]) expect(run(`execute ${line}`, unread), line).toMatchObject({success: false, error: "unread pot"});
+    }
+    expect(run("data modify storage a:b c set from block 0 0 0 item", () => ({success: false, error: "unread pot"}))).toMatchObject({success: false, error: "unread pot"});
+  });
+
   it("names the path, item or component it cannot hold", () => {
     for (const [line, reason] of [
       ["data get block 0 0 0", "reading the whole block NBT is not supported"],

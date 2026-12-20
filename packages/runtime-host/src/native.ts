@@ -8,6 +8,7 @@ import { runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
 import { yieldActionBar } from "./bossbars.ts";
 import { invalidateBookshelvesForCommand } from "./bookshelf.ts";
+import { forgetPotsForCommand } from "./decorated-pot.ts";
 import { trackLockedBlocks } from "./container-locks.ts";
 import { trackLoadBlocks } from "./load-blocks.ts";
 
@@ -90,6 +91,7 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
     result = next;
   }
   settleLocks?.();
+  forgetPotsForCommand(dimension, context.position, native.command);
   yieldActionBar(native.command);
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown" || result.value.successCount > 0) {

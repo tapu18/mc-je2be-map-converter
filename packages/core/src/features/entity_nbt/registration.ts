@@ -37,7 +37,7 @@ function sourceReader(state: RuntimeState, ir: CommandIR, context: ExecutionCont
     }
     const root = kind === "block" ? state.host?.readBlockNbt?.(context.dimension, blockPosition(node, ir.source, context, state.host)) : undefined;
     if (!root) return fail("unsupported block NBT source: no block entity data exposed by the host");
-    return getNbtPath(root, path ?? []);
+    return "success" in root ? root : getNbtPath(root, path ?? []);
   };
 }
 

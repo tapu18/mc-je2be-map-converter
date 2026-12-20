@@ -1,5 +1,5 @@
 // Which block NBT the runtime evaluates: the `Items` (#889) and `lock` (#1031) of containers the Script API can open,
-// `LootTable` when a command sets it (#1032), and the name of LOAD structure blocks (#1048).
+// the `item` of decorated pots for reading (#1033), `LootTable` when a command sets it (#1032), and the name of LOAD structure blocks (#1048).
 import type { NbtPathNode } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../../command/parser.ts";
@@ -63,7 +63,30 @@ function rootFilter(filter: NbtTag, access: Access = "read"): string | undefined
         const reason = stackFilter(entry, access);
         if (reason) return reason;
       }
+    } else if (key === "item") {
+      const reason = stackFilter(value, access);
+      if (reason) return reason;
     } else if (key !== "lock" && !rootKeys.has(key)) return `block key ${key} is not exposed`;
+  }
+}
+
+/** The part of a path inside one stack. */
+function stackPathRejection(parts: readonly NbtPathNode[], access: Access): string | undefined {
+  const [key, component] = parts;
+  if (key?.kind === "filter") return stackFilter(key.filter, access);
+  if (key?.kind !== "key") return;
+  if (!stackKeys.has(key.key)) return `item key ${key.key} is not exposed`;
+  if (key.key !== "components") return;
+  if (component?.kind === "filter") return componentsFilter(component.filter, access);
+  // A whole component can be assigned without reading the old one.
+  if (component?.kind !== "key" || access === "assign" && parts.length === 2) return;
+  if (component.key !== writtenBook || access !== "read") return componentReason(component.key, access);
+  const [, , field, child] = parts;
+  if (field?.kind === "filter") return bookFilter(field.filter);
+  if (field?.kind === "key" && field.key !== "author" && field.key !== "title") return `written book field ${field.key} is not exposed`;
+  if (field?.kind === "key" && field.key === "title") {
+    if (child?.kind === "filter") return bookFilter(child.filter, true);
+    if (child?.kind === "key" && child.key !== "raw") return `written book field title.${child.key} is not exposed`;
   }
 }
 
@@ -81,27 +104,14 @@ export function blockPathRejection(path: readonly NbtPathNode[] | undefined, acc
   const [first, entry, ...parts] = rest;
   if (first?.kind !== "key") return "the path must start with Items";
   if (first.key === "lock") return;
+  if (first.key === "item") return access === "read" ? stackPathRejection(rest.slice(1), access) : "block key item cannot be written";
   if (first.key !== "Items") return rootKeys.has(first.key) && !entry ? undefined : `block key ${first.key} is not exposed`;
   if (entry?.kind === "key") return `Items is a list and has no key ${entry.key}`;
   if (entry?.kind === "filter") {
     const reason = stackFilter(entry.filter, access);
     if (reason) return reason;
   }
-  const [key, component] = parts;
-  if (key?.kind !== "key") return;
-  if (!stackKeys.has(key.key)) return `item key ${key.key} is not exposed`;
-  if (key.key !== "components") return;
-  if (component?.kind === "filter") return componentsFilter(component.filter, access);
-  // A whole component can be assigned without reading the old one.
-  if (component?.kind !== "key" || access === "assign" && parts.length === 2) return;
-  if (component.key !== writtenBook || access !== "read") return componentReason(component.key, access);
-  const [, , field, child] = parts;
-  if (field?.kind === "filter") return bookFilter(field.filter);
-  if (field?.kind === "key" && field.key !== "author" && field.key !== "title") return `written book field ${field.key} is not exposed`;
-  if (field?.kind === "key" && field.key === "title") {
-    if (child?.kind === "filter") return bookFilter(child.filter, true);
-    if (child?.kind === "key" && child.key !== "raw") return `written book field title.${child.key} is not exposed`;
-  }
+  return stackPathRejection(parts, access);
 }
 
 type Operation = "get" | "merge" | "remove" | "modify";
@@ -281,8 +291,8 @@ const literalStacks = (tag: NbtTag | undefined, check: Check): string | undefine
 function pathIds(path: readonly NbtPathNode[] | undefined, check: Check): string | undefined {
   for (const node of path ?? []) {
     if (node.kind !== "filter" || node.filter.type !== "compound") continue;
-    const items = node.filter.value.get("Items");
-    const reason = literalId(node.filter.value.get("id"), check) ?? literalStacks(items, check);
+    const items = node.filter.value.get("Items"), item = node.filter.value.get("item");
+    const reason = literalId(node.filter.value.get("id"), check) ?? literalStacks(items, check) ?? (item && literalStack(item, check));
     if (reason) return reason;
   }
 }
@@ -328,7 +338,9 @@ export function blockItemValueRejection(ir: CommandIR, mappings: MappingLookup):
   const reasons = ir.context.filter(isBlockDataStep).map(step => pathIds(pathOf(step.nodes[3]), check));
   for (const step of ir.context) {
     const pattern = blockPredicateNbt(step);
-    if (pattern?.type === "compound") reasons.push(literalStacks(pattern.value.get("Items"), check));
+    if (pattern?.type !== "compound") continue;
+    const item = pattern.value.get("item");
+    reasons.push(literalStacks(pattern.value.get("Items"), check), item && literalStack(item, check));
   }
   const command = ir.command;
   if (command?.run) reasons.push(blockItemValueRejection(command.run, mappings)?.slice(prefix.length));
