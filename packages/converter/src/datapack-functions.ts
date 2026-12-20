@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, compileMacroTemplate, customDimensions, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type CommandIR,
 } from "@je2be/core";
 import type { NativeLine, PackReader } from "./datapack-collection.ts";
@@ -117,7 +117,10 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   const placed = placement !== undefined && "placement" in placement;
   const rejection = lineRejection(reader, ir, placed);
   if (rejection) diagnostics.push({...site, ...rejection});
-  else if (!placed) collectTerminal(reader, draft, terminalOf(ir), line, site);
+  else {
+    for (const error of equipmentReadWarnings(ir)) diagnostics.push({...site, reason: "entity equipment target unchecked", error});
+    if (!placed) collectTerminal(reader, draft, terminalOf(ir), line, site);
+  }
   return true;
 }
 
