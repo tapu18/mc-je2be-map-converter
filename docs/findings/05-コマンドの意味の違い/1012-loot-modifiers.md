@@ -5,7 +5,7 @@ Java 26.3 および 1.20.4 と BDS 1.26.70.3 で確認した。対象は `loot �
 - `scenarios/datapack/loot.json` の Java 26.3 の記録では、本のページの追記・挿入後も署名済みの本が渡り、`set_enchantments` は普通の本をエンチャント済みの本にした。鉄の剣に `set_damage` で残り耐久率 0.5 を指定すると、損傷値が 125 になった。モデルの文字列リストへ 2 回追記した結果も条件で確認した。BDS のシナリオは同じスコアに一致した。
 - `packages/runtime-host/src/item-command.servers.test.ts` の「matches Java … loot book pages and item components in BDS」は、Java のチェストの保存データと変換後の BDS 上のアイテムを照合する。Java 1.20.4 では別々の `set_nbt` でページと題・著者を書き込んだ。剣では `Enchantments`、`Damage`、`display.Name`、`display.Lore` を書き込んだ。
 - `apply_bonus`、`explosion_decay`、`enchanted_count_increase` を個数 3 の石炭にかけても、同じシナリオの `loot … loot` では個数 3 のままだった。
-- BDS の署名済みの本は、題が UTF-8 で 16 バイト、ページが 256 バイトまで。長い日本語のページはそのままでは収まらない。変換器で同じ配布ワールドを変換すると、`この家には玄関がない` の `DP_LOOT_TABLE` は変更前（`4437feb`）の 7 件から 0 件に減った。ページ分割、色、クリック操作などの差は `DP_ITEM_APPEARANCE` と `DP_ITEM_EFFECT` に出る。
+- BDS の署名済みの本は、題が UTF-8 で 16 バイト、ページが 256 バイトまで。長い日本語のページはそのままでは収まらない。変換器で同じ配布ワールドを変換すると、`map-03` の `DP_LOOT_TABLE` は変更前（`4437feb`）の 7 件から 0 件に減った。ページ分割、色、クリック操作などの差は `DP_ITEM_APPEARANCE` と `DP_ITEM_EFFECT` に出る。
 
 ## BE の付与上限
 

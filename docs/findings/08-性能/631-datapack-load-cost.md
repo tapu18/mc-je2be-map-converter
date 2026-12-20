@@ -6,7 +6,7 @@
 
 - CPU: 11th Gen Intel(R) Core(TM) i5-11400 @ 2.60GHz、論理CPU 12、メモリ 8,243,036,160 bytes。OS: linux 5.15.167.4-microsoft-standard-WSL2、Node v24.13.1。
 - 配布マップの文面を使わない合成 JE データパックを製品の `collectDatapacks` で変換し、製品の `writeInitPack` で初期化パックを作った。`scripts/datapacks.js`・`data.js`・`main.js` は製品が出すものと同じ。
-- 行は6種類（score の operation、`execute as @a[scores=…] at @s if block … run`、storage の SNBT 代入、JSON 文の `tellraw`、`execute if score … run function`、ネイティブの `setblock`）の繰り返し。変換後の IR は1行あたり約1.6 KB（`datapacks.js` の大きさ÷行数）。配布マップの実測は約2.1 KB/行（`競MOB` 21.25 MB / 10,244 行、Issue 本文）。
+- 行は6種類（score の operation、`execute as @a[scores=…] at @s if block … run`、storage の SNBT 代入、JSON 文の `tellraw`、`execute if score … run function`、ネイティブの `setblock`）の繰り返し。変換後の IR は1行あたり約1.6 KB（`datapacks.js` の大きさ÷行数）。配布マップの実測は約2.1 KB/行（`map-17` 21.25 MB / 10,244 行、Issue 本文）。
 - 1関数12行（配布マップの比率に近い値）。13万行だけは変換器のパック内ファイル数の上限（10,000）を避けるため1関数15行。実行するのは `minecraft:load` と `minecraft:tick` の1行関数だけで、残りは読み込むだけ。
 - 規模ごと・回ごとに新しい平坦ワールドとBDSプロセスを使った。プレイヤー0人。watchdog・メモリの設定は既定のまま（hang 10,000 ms、メモリ警告 100 MB、メモリ上限 250 MB）。
 - 計時：パックの入口だけを計測用モジュールに替え、製品のモジュールを `datapacks.js` → `main.js` の順に import して間に印を置いた（各モジュールの評価前後）。`loadDatapacks` の時間は製品が出すログ `[je2be] datapacks loaded: N functions in X ms`。初回 tick は、tick 関数が加算した偽プレイヤーのスコアを別のインターバルが見つけた時刻。`Date.now()` で分解能 1 ms。「起動→スクリプト開始」はNode側でBDSを起動する直前（ワールドの複製を含む）から、最初のモジュール評価までで、全モジュールのコンパイルを含む。

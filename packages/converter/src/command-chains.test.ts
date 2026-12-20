@@ -243,7 +243,7 @@ it("defers chains whose runtime reads entities after a delegation to the writabl
     const summon = "summon minecraft:armor_stand 1270.5 -1.0 78.5";
     const score = "scoreboard players set @e[type=armor_stand,tag=g] flag 0";
     const lines: Record<string, string[]> = {
-      // nup01:system/area08/gimmick_1/2/reset と同じ形
+      // map_13:system/area08/gimmick_1/2/reset と同じ形
       "t:reset": [kill, summon, score],
       "t:read_first": [score, kill, summon],
       "t:delegate_only": [kill, summon],
