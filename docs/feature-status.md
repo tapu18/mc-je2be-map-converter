@@ -98,7 +98,8 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | `random` | 一部対応 | `random value`・`roll`（範囲だけを指定する形）と `random reset *` が動く。値の並びは Java と違う。乱数列の名前・シードを指定した形は失敗し、レポートに出る | — | [範囲・成否・出力](findings/05-コマンドの意味の違い/947-random.md) |
 | `rotate` | 対応済み | 角度・`facing <位置>`・`facing entity` が動く。mob と marker のピッチは保てない。防具立ては、後から `tp` で向きを変えるとピッチが戻る | 段階2 [#603]、[#604] | [実測](findings/05-コマンドの意味の違い/948-rotate-and-random-selection.md) |
 | `bossbar` | 一部対応 | 全部の形と `execute store … bossbar` の成否・結果値・保存は Java と同じ。表示は、名前と █ を並べた文字をアクションバーに出す近似。`title … actionbar` の文を出している間は見えない | — | [成否・結果値・保存・表示](findings/05-コマンドの意味の違い/949-bossbar.md) |
-| `team`・`ride`・`spectate`・`spreadplayers`・`worldborder`・`enchant`・`msg` など | 未対応 | 実行すると失敗する | 段階2 [#388]、[#179] | [台帳](compatibility-ledger.md) |
+| `spectate` | 一部対応 | 成否・追従・解除とプレイヤーの位置は Java と同じ。視点は、対象の目の位置に置いたカメラで近似する。モブ固有の画面効果と、操作による対象の切り替えは再現しない。実クライアントでの見え方は #901 で確認 | — | [成否・追従・解除・カメラ](findings/05-コマンドの意味の違い/1137-spectate.md) |
+| `team`・`ride`・`spreadplayers`・`worldborder`・`enchant`・`msg` など | 未対応 | 実行すると失敗する | 段階2 [#388]、[#179] | [台帳](compatibility-ledger.md) |
 | サーバー管理用のコマンド（`ban`・`op` など） | 未対応 | 実行すると失敗する | 段階2 [#389] | [#389] |
 | 実行量の上限 | 一部対応 | 1 回の実行で分岐 250（`load` は 10,000）を超えた処理は止まる。大量のエンティティを毎 tick 回すマップは遅くなるか止まる | 横断 [#877] | [上限の実測](findings/08-性能/682-tick-budget.md) |
 

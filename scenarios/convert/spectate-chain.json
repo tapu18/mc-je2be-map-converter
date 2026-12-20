@@ -1,0 +1,154 @@
+{
+  "description": "spectate をコマンドブロックのチェーンで動かし、条件付きブロックの成否、同じチェーンでの位置の読み取り、その後の追従を Java と比べる（#1137）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "summon armor_stand 20.5 -50 20.5 {NoGravity:1b,Tags:[\"a\"]}"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "spectate @e[tag=a,limit=1] Probe",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #survival_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "gamemode spectator Probe"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "spectate @e[tag=a,limit=1] Probe"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #start_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #once_x r run data get entity Probe Pos[0] 10"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as Probe run spectate @s"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #self_ok r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            4,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "tp @e[tag=a,limit=1] 24.5 -50 20.5",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "execute store result score #later_x r run data get entity Probe Pos[0] 10",
+          "alwaysActive": false
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "gamemode survival Probe"
+    },
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "setblock 4 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "setblock 6 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

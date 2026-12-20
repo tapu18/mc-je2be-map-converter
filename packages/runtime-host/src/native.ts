@@ -7,6 +7,7 @@ import { attempt } from "./host-result.ts";
 import { runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
 import { yieldActionBar } from "./bossbars.ts";
+import { watchSpectators } from "./spectators.ts";
 import { invalidateBookshelvesForCommand } from "./bookshelf.ts";
 import { forgetPotsForCommand } from "./decorated-pot.ts";
 import { trackLockedBlocks } from "./container-locks.ts";
@@ -83,6 +84,7 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   const count = native.fill?.count ? countFill(dimension, boxes, native.command) : undefined;
   const settleLocks = trackLockedBlocks(dimension, context.position, native.command);
   const settleLoads = trackLoadBlocks(dimension, context.position, native.command);
+  const settleSpectators = watchSpectators();
   let result = runNative(source, commands[0]!, native.completion);
   for (const command of commands.slice(1)) {
     if (!result.ok) break;
@@ -90,6 +92,7 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
     if (next.ok && next.value.status === "known" && result.value.status === "known") next.value.successCount += result.value.successCount;
     result = next;
   }
+  settleSpectators?.();
   settleLocks?.();
   forgetPotsForCommand(dimension, context.position, native.command);
   yieldActionBar(native.command);

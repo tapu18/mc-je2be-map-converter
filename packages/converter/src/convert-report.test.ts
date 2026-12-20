@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { bossbarDisplayLoss, CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag } from "@je2be/core";
+import { bossbarDisplayLoss, CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag, spectateViewLoss } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -353,15 +353,18 @@ it("classifies the dx/dy/dz touch warning from the selector rewrite (#580)", () 
   expect(collectWarnings(input).filter(w => w.what === java)).toEqual([expect.objectContaining({code: "CMD_SELECTOR_VOLUME_TOUCH", severity: "caution", what: java})]);
 });
 
-it("keeps the boss bar's approximated display as a caution when its chain runs in the runtime (#949)", () => {
+it.each([
+  ["boss bar's approximated display (#949)", 'bossbar add a:b "x"', bossbarDisplayLoss, "CMD_BOSSBAR_DISPLAY"],
+  ["approximated view of spectate (#1137)", "spectate @e[limit=1] @p", spectateViewLoss, "CMD_SPECTATE_VIEW"],
+])("keeps the %s as a caution when its chain runs in the runtime", (_label, java, message, code) => {
   const input = (status: "runtime" | "unsupported"): ConvertReport => ({...empty, commands: {
     ...report.commands!,
-    commandBlocks: [{dimension: "minecraft:overworld", pos: [2, -60, 2], java: 'bossbar add a:b "x"', status: "unsupported", issues: [{severity: "unsupported" as const, message: bossbarDisplayLoss}]}],
+    commandBlocks: [{dimension: "minecraft:overworld", pos: [2, -60, 2], java, status: "unsupported", issues: [{severity: "unsupported" as const, message}]}],
     chains: [{head: {dimension: "minecraft:overworld", pos: [2, -60, 2]}, blocks: [[2, -60, 2]], status, reason: "test"}],
   }});
-  const codes = (status: "runtime" | "unsupported") => collectWarnings(input(status)).filter(w => w.code.startsWith("CMD_BOSSBAR")).map(w => [w.code, w.severity]);
-  expect(codes("runtime")).toEqual([["CMD_BOSSBAR_DISPLAY", "caution"]]);
-  expect(codes("unsupported")).toEqual([["CMD_BOSSBAR_DISPLAY", "action"]]);
+  const codes = (status: "runtime" | "unsupported") => collectWarnings(input(status)).filter(w => w.code === code).map(w => w.severity);
+  expect(codes("runtime")).toEqual(["caution"]);
+  expect(codes("unsupported")).toEqual(["action"]);
 });
 
 it("classifies the rewrite warnings of data pack lines as cautions with their detail in Markdown (#835)", () => {
