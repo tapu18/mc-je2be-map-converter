@@ -100,12 +100,13 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     for (const source of ["tp @e[type=item_frame] ~ ~ ~", "tellraw @s {\"keybind\":\"key.chat\"}"]) expect(reason(source, ctx), source).toBe("nativeNoForm");
   });
 
-  it("counts fills and clones beyond Bedrock's volume limit as unsupported when the corners show it (#1016)", () => {
+  it("counts clones and hollow fills beyond Bedrock's volume limit as unsupported when the corners show it (#1016)", () => {
     const ctx = {...context(), mappings: new MappingLookup({schemaVersion: 1, source: {repository: "fixture", revision: "fixture", javaVersion: "test", bedrockVersion: "test", sha256: {}},
       blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}], items: []})};
     // 32 × 32 × 32 is exactly the limit.
     expect(reason("fill 0 0 0 31 31 31 stone", ctx)).toBe("host");
-    for (const source of ["fill 0 0 0 31 31 32 stone", "fill 31 31 32 0 0 0 stone", "fill ~-20 ~ ~-20 ~20 ~20 ~20 stone", "clone 0 0 0 31 31 32 100 0 0"]) expect(reason(source, ctx), source).toBe("blockVolume");
+    for (const source of ["fill 0 0 0 31 31 32 stone", "fill ~-20 ~ ~-20 ~20 ~20 ~20 stone"]) expect(reason(source, ctx), source).toBe("host");
+    for (const source of ["fill 0 0 0 31 31 32 stone hollow", "fill 31 31 32 0 0 0 stone outline", "clone 0 0 0 31 31 32 100 0 0"]) expect(reason(source, ctx), source).toBe("blockVolume");
     // The size is known only at run time.
     expect(reason("fill 0 0 0 ~ ~ ~ stone", ctx)).toBe("host");
   });

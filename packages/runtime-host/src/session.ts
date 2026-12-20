@@ -1,4 +1,4 @@
-import { countsFilledBlocks, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
+import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
@@ -67,7 +67,7 @@ export function orderQueuedChains(queue: readonly { run: () => void; order?: Cha
 const scoreBlindHost: ReadonlySet<string> = new Set([
   "entities", "entityById", "random", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock",
-  "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "shuffle", "diagnostic", "unsupportedLine",
+  "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "keepGameRule", "shuffle", "diagnostic", "unsupportedLine",
 ]);
 
 /**
@@ -92,11 +92,12 @@ function scoreBlindRun(run: string): boolean {
  */
 const blockConditionSource = (source: string): boolean => /^execute (?:if|unless) blocks? /.test(source);
 
-/** The corners of a fill whose result the line reads, to count the changed blocks (#1085). */
-function fillCorners(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, host?: ExecutionHost): Pick<NativeCommand, "count"> {
-  if (!readsResult(source) || !countsFilledBlocks(command)) return {};
+/** What the host needs to split a large fill (#1016) and to count the changed blocks when the line reads them (#1085). */
+function fillArea(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, host?: ExecutionHost): Pick<NativeCommand, "fill"> {
+  if (command.name !== "fill") return {};
   const [from, to] = ["from", "to"].map(name => resolvePosition(command.nodes.find(node => node.name === name)!, source, context, host));
-  return {count: [from!, to!]};
+  const limit = host?.gameRule?.(BLOCK_LIMIT_RULE);
+  return {fill: {corners: [from!, to!], limit: typeof limit === "number" ? limit : BEDROCK_BLOCK_LIMIT, count: readsResult(source) && countsFilledBlocks(command)}};
 }
 
 /** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`. */
@@ -140,7 +141,9 @@ export class RuntimeSession {
     this.state = state;
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
-      const run = (native: NativeCommand) => this.native(context, {...native, ...fillCorners(terminal, context, source, state.host)});
+      const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host)});
+      const run = (native: NativeCommand) => this.native(context, withArea(native));
+      const defer = (command: string) => this.deferChainCommand(source, withArea({command, completion: "synchronous"}), context);
       // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
       // would leave an unknown result the converter has not accounted for, so only a runtime rewrite runs, in order
       // with the chain's own deferred commands (#747).
@@ -148,7 +151,7 @@ export class RuntimeSession {
       if (this.chainCommands) {
         const command = this.chainCommands.get(source);
         if (command !== undefined) return this.restricted
-          ? this.deferChainCommand(source, command, context)
+          ? defer(command)
           : run({command, completion: "synchronous"});
       }
       const native = chainRestricted ? undefined : resolveNative?.(source);
@@ -157,7 +160,7 @@ export class RuntimeSession {
       if (options.rewriteNative) {
         const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks, options.recipes);
         if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
-          if (chainRestricted) return this.deferChainCommand(source, rewritten.command, context);
+          if (chainRestricted) return defer(rewritten.command);
           return this.restricted ? {status: "unknown"} : run({command: rewritten.command, completion: "synchronous"});
         }
         const reason = rewritten.status === "invalid" ? rewritten.message : rewritten.issues.map(issue => issue.message).join("; ");
@@ -298,11 +301,11 @@ export class RuntimeSession {
     return {success: false, error: reason ? `${UNDELEGATED}: ${reason}` : UNDELEGATED};
   }
 
-  deferChainCommand(source: string, command: string, context: ExecutionContext): CommandResult {
+  deferChainCommand(source: string, native: NativeCommand, context: ExecutionContext): CommandResult {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
-    this.pendingNative.push({before: snapshot(this.state), source, run: () => executeNative(context, {command, completion: "synchronous"})});
+    this.pendingNative.push({before: snapshot(this.state), source, run: () => executeNative(context, native)});
     return {status: "unknown"};
   }
 

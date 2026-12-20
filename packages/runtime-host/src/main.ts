@@ -8,6 +8,7 @@ import { RuntimeSession } from "./host.ts";
 import { registerScoreCriteria } from "./score-criteria.ts";
 import { loadDatapacks } from "@je2be/core/host";
 import { commitState, type Properties } from "./persistence.ts";
+import { restoreBlockLimit, saveBlockLimit } from "./block-limit.ts";
 import { storage } from "./storage.js";
 import * as data from "./data.js";
 import { DETAIL_PROPERTY, Diagnostics, failureCode, type FailureCode } from "./diagnostics.ts";
@@ -58,6 +59,7 @@ world.afterEvents.worldLoad.subscribe(() => {
   const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
   // Set before the first wait, so that a click on a converted sign during startup is cancelled and queued (#857).
   setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
+  restoreBlockLimit(properties, data.maxBlockModifications);
   setContainerLockRegistry(new ContainerLockRegistry(data.containerLocks ?? [], storedContainerLocks(), properties.set));
   setLoadBlockRegistry(new LoadBlockRegistry(data.loadBlocks ?? [], data.structureTemplates ?? [], storedLoadBlocks(), properties.set));
   initialize(data.objectives, data.entities, storage, data.savedForceload).then(state => {
@@ -87,12 +89,13 @@ world.afterEvents.worldLoad.subscribe(() => {
       };
     }
     smoke?.phase("load");
+    const commit = () => { commitState(properties, state); saveBlockLimit(properties); };
     runLoad(runtime, loadStart);
-    commitState(properties, state);
+    commit();
     session = runtime;
     startRewrites(runtime.rewriteHost);
     const bossbars = new BossbarDisplay();
-    startTicking(runtime, () => commitState(properties, state), system, message => {
+    startTicking(runtime, commit, system, message => {
       startup.fail();
       smoke?.phase("tick_stopped");
       console.warn(message);

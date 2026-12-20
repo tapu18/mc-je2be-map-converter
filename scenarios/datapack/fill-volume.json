@@ -1,0 +1,186 @@
+{
+  "description": "BE の上限 32768 ブロックを超える fill（60×11×60 = 39600）を関数で実行し、変更数・成否・配置を比べる（#1016）。max_block_modifications による失敗と変更、無指定・replace・keep・destroy、複数の BE ブロック ID に分かれる条件、相対・ローカル座標、マクロ、return run、読み込み外と高さの外を含む",
+  "setup": [
+    "scoreboard objectives add n dummy",
+    "scoreboard objectives add ok dummy",
+    "gamerule block_drops false"
+  ],
+  "datapack": {
+    "functions": {
+      "t:limit": [
+        "execute store result score over n store success score over ok run fill 2 -50 2 61 -40 61 stone",
+        "execute store result score rule n store success score rule ok run gamerule max_block_modifications 1200000",
+        "execute store result score rule_again n store success score rule_again ok run gamerule max_block_modifications 1200000",
+        "execute store result score rule_query n store success score rule_query ok run gamerule max_block_modifications",
+        "execute store result score plain n store success score plain ok run fill 2 -50 2 61 -40 61 stone",
+        "execute store result score plain_again n store success score plain_again ok run fill 2 -50 2 61 -40 61 stone",
+        "setblock 2 -50 2 glass",
+        "setblock 31 -45 31 glass",
+        "setblock 32 -45 31 glass",
+        "setblock 61 -40 61 glass",
+        "execute store result score some n store success score some ok run fill 2 -50 2 61 -40 61 stone replace",
+        "execute store result score none n store success score none ok run fill 2 -50 2 61 -40 61 glass replace gold_block",
+        "execute store result score unloaded n store success score unloaded ok run fill 2 -50 2 30000 -50 5 gold_block",
+        "execute store result score outside n store success score outside ok run fill 2 300 2 61 330 61 gold_block"
+      ],
+      "t:ice": [
+        "execute store result score water n store success score water ok run fill 2 -50 2 61 -40 61 water",
+        "execute store result score freeze n store success score freeze ok run fill 2 -50 2 61 -40 61 ice replace water",
+        "fill 10 -48 10 20 -46 20 iron_block",
+        "execute store result score thaw n store success score thaw ok run fill 2 -50 2 61 -40 61 water replace ice",
+        "execute store result score freeze_again n store success score freeze_again ok run fill 2 -50 2 61 -40 61 ice replace water",
+        "execute store result score thaw_none n store success score thaw_none ok run fill 2 -50 2 61 -40 61 water replace water"
+      ],
+      "t:light": [
+        "fill 2 -50 2 61 -50 61 light[level=3]",
+        "fill 2 -49 2 61 -49 61 light[level=5]",
+        "fill 2 -40 2 61 -40 61 light[level=15]",
+        "execute store result score light n store success score light ok run fill 2 -50 2 61 -40 61 light[level=5] replace light",
+        "execute store result score light_glass n store success score light_glass ok run fill 2 -50 2 61 -40 61 glass replace light",
+        "execute store result score state n store success score state ok run fill 2 -50 2 61 -40 61 oak_log[axis=x] replace glass",
+        "execute store result score state_filter n store success score state_filter ok run fill 2 -50 2 61 -40 61 oak_log[axis=z] replace oak_log[axis=x]"
+      ],
+      "t:modes": [
+        "execute store result score cleared n store success score cleared ok run fill 2 -50 2 61 -40 61 air replace",
+        "fill 2 -50 2 61 -46 61 glass",
+        "execute store result score keep n store success score keep ok run fill 2 -50 2 61 -40 61 stone keep",
+        "execute store result score keep_again n store success score keep_again ok run fill 2 -50 2 61 -40 61 stone keep",
+        "execute store result score destroy n store success score destroy ok run fill 2 -50 2 61 -40 61 glass destroy"
+      ],
+      "t:context": [
+        "execute positioned 2 -50 2 run execute store result score relative n store success score relative ok run fill ~ ~ ~ ~59 ~10 ~59 stone",
+        "execute positioned 2.5 -50 2.5 rotated 0 0 run execute store result score local n store success score local ok run fill ^ ^ ^ ^59 ^10 ^59 glass replace stone",
+        "function t:macro {x:2,block:\"glass\"}",
+        "execute store result score returned n run function t:returned",
+        "gamerule max_block_modifications 40",
+        "execute store result score low_over n store success score low_over ok run fill 20 -45 20 60 -45 20 gold_block",
+        "execute store result score low n store success score low ok run fill 20 -45 20 59 -45 20 gold_block",
+        "execute store result score rule_low n store success score rule_low ok run gamerule max_block_modifications"
+      ],
+      "t:macro": [
+        "$execute store result score macro n store success score macro ok run fill $(x) -50 2 61 -40 61 minecraft:emerald_block replace"
+      ],
+      "t:returned": [
+        "return run fill 61 -40 2 2 -50 61 diamond_block replace emerald_block"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:limit"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function t:ice"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function t:light"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function t:modes"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function t:context"
+    },
+    {
+      "ticks": 1
+    }
+  ],
+  "observe": {
+    "scores": [
+      "n",
+      "ok"
+    ],
+    "blocks": [
+      {
+        "from": [
+          1,
+          -45,
+          20
+        ],
+        "to": [
+          62,
+          -45,
+          20
+        ]
+      },
+      {
+        "from": [
+          31,
+          -51,
+          20
+        ],
+        "to": [
+          31,
+          -39,
+          20
+        ]
+      },
+      {
+        "from": [
+          31,
+          -45,
+          1
+        ],
+        "to": [
+          31,
+          -45,
+          62
+        ]
+      },
+      {
+        "from": [
+          1,
+          -50,
+          2
+        ],
+        "to": [
+          62,
+          -50,
+          2
+        ]
+      },
+      {
+        "from": [
+          2,
+          -51,
+          2
+        ],
+        "to": [
+          2,
+          -39,
+          2
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          1
+        ],
+        "to": [
+          2,
+          -50,
+          62
+        ]
+      }
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.n",
+    "scores.ok",
+    "blocks"
+  ]
+}

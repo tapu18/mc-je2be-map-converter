@@ -16,6 +16,7 @@ import { readSavedStructure } from "../../packages/bridge/src/saved-structure.ts
 import servers from "../../tools/servers.json" with { type: "json" };
 
 type Plain = Record<string, unknown> & { x: number; y: number; z: number };
+type Levels = Record<string, { java: number[]; bedrock: number[]; spread: number[] }>;
 const y = -60;
 /** 本のページ数。z = 4 × 行、x = 1 + 2 × ページ番号に書見台を置き、南に比較器と粉を並べる */
 const books = [1, 2, 3, 4, 5, 9];
@@ -51,7 +52,8 @@ it("matches saved lectern pages and loot tables with BDS", async () => {
   const work = mkdtempSync(join(tmpdir(), "je2be-saved-blocks-"));
   try {
     const java = await JavaServer.start({ forceload: [-16, 0, 31, 31] });
-    const levels: Record<string, { java: number[]; bedrock: number[]; spread: number[] }> = {};
+    const levels: Levels = {};
+    const expected = JSON.parse(readFileSync(new URL("results.lectern-pages.json", import.meta.url), "utf8")) as Levels;
     try {
       const set = async (at: string, block: string, dimension = "overworld") => {
         const command = `execute in ${dimension} run setblock ${at} minecraft:${block}`;
@@ -96,9 +98,15 @@ it("matches saved lectern pages and loot tables with BDS", async () => {
     try {
       const save = async (name: string, from: string, to: string, dimension = "overworld") =>
         (await bds.exec(`execute in ${dimension} run structure save je2be:${name} ${from} ${to} false disk true`)).result?.successCount;
-      const wires = await bds.request<{ pos: number[]; type: string; states?: Record<string, number> }[]>("blocks", { from: [1, y, 0], to: [17, y, 22] });
-      for (const { pos: [x, , z], type, states } of wires.result!) {
-        if (type === "minecraft:redstone_wire") levels[books[(z! - 2) / 4]!]!.bedrock[(x! - 1) / 2] = states!.redstone_signal!;
+      // 読み込んだ直後の粉は Java の保存値のままで、BDS は比較器をチャンクごとに遅れて計算し直す。記録した値に落ち着くまで読み直す。
+      const settled = () => Object.entries(levels).every(([count, { bedrock }]) => JSON.stringify(bedrock) === JSON.stringify(expected[count]?.bedrock));
+      for (const deadline = Date.now() + 30_000; ;) {
+        const wires = await bds.request<{ pos: number[]; type: string; states?: Record<string, number> }[]>("blocks", { from: [1, y, 0], to: [17, y, 22] });
+        for (const { pos: [x, , z], type, states } of wires.result ?? []) {
+          if (type === "minecraft:redstone_wire") levels[books[(z! - 2) / 4]!]!.bedrock[(x! - 1) / 2] = states!.redstone_signal!;
+        }
+        if (settled() || Date.now() > deadline) break;
+        await waitBedrockTicks(bds, 5);
       }
       expect(await save("saved", `-3 ${y} 0`, `17 ${y} ${lootZ}`)).toBe(1);
       await bds.exec("execute in nether run tickingarea add 0 0 0 15 0 15 saved_blocks true");
@@ -126,7 +134,7 @@ it("matches saved lectern pages and loot tables with BDS", async () => {
 
     const results = process.env.JE2BE_SAVED_BLOCKS_RESULTS;
     if (results) writeFileSync(results, `{\n${Object.entries(levels).map(([count, entry]) => `  "${count}": ${JSON.stringify(entry)}`).join(",\n")}\n}\n`);
-    expect(levels).toEqual(JSON.parse(readFileSync(new URL("results.lectern-pages.json", import.meta.url), "utf8")));
+    expect(levels).toEqual(expected);
 
     const warnings = collectWarnings(report).filter(({ area }) => area === "item").map(({ code, severity, where }) => `${code} ${severity} ${where}`);
     expect(warnings.sort()).toEqual([
