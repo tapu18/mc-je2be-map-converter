@@ -13,6 +13,7 @@ import { storage } from "./storage.js";
 import * as data from "./data.js";
 import { DETAIL_PROPERTY, Diagnostics, failureCode, type FailureCode } from "./diagnostics.ts";
 import { registerLauncher } from "./launcher.ts";
+import { startRewrites } from "./rewrites.ts";
 import { StartupQueue } from "./startup-queue.ts";
 import { loadChains } from "./command-chains.ts";
 import { runLoad, startTicking } from "./loop.ts";
@@ -92,6 +93,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     runLoad(runtime, loadStart);
     commit();
     session = runtime;
+    startRewrites(runtime.rewriteHost);
     const bossbars = new BossbarDisplay();
     startTicking(runtime, commit, system, message => {
       startup.fail();
@@ -117,6 +119,7 @@ world.afterEvents.worldLoad.subscribe(() => {
 export { executeInstruction } from "@je2be/core/runtime";
 export { RuntimeSession, candidates, entity, readBlock, writeBlock, nativeCommand, readProperty, writeProperty } from "./host.ts";
 export { RuntimeState, deserializeCommandIR } from "@je2be/core/host";
+export { registerRewrite } from "./rewrites.ts";
 export { recordInteraction } from "./interaction.ts";
 export { SignClickRegistry, setSignClickRegistry, runSignClick } from "./sign-clicks.ts";
 export { dispatchAdvancement, dispatchEntityInteraction } from "./advancement-triggers.ts";

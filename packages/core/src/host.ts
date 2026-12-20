@@ -48,7 +48,7 @@ export { bundledHostMembers } from "./runtime/host-profile.ts";
 export type { NbtCompound, NbtTag } from "./nbt/nbt.ts";
 export { chainLaunchPrefix } from "./runtime/command-chain.ts";
 export type { ChainOrder, RuntimeChain, RuntimeChainBlock } from "./runtime/command-chain.ts";
-export { RuntimeState, SKIPPED, defaultExecutionBudget, describeBudget, executeCommand, isNoResult, scheduledFunctionCalls } from "./runtime/command.ts";
+export { RuntimeState, SKIPPED, defaultExecutionBudget, describeBudget, executeCommand, functionCall, isNoResult, noResult, scheduledFunctionCalls } from "./runtime/command.ts";
 export type { BudgetDiagnostic, BudgetExceeded, ExecutionBudget } from "./runtime/command.ts";
 export { dimensionId, entityTarget, facingRotation, hasBedrockDimension, selectEntities, selectRuntimeEntities, resolvePosition } from "./runtime/context.ts";
 export type { Block, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";

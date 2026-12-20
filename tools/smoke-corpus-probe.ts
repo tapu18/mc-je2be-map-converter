@@ -8,7 +8,7 @@ export const phases = ["startup", "load", "tick"] as const;
 export type Phase = typeof phases[number];
 export type Counts = Record<string, number>;
 
-export const failureCodes = ["UNSUPPORTED", "NO_BE_COMMAND", "NATIVE_SYNTAX", "NATIVE_FAILED", "UNKNOWN_FUNCTION", "FUNCTION_PREPARATION", "BUDGET_EXCEEDED", "COMMAND_FAILED"] as const;
+export const failureCodes = ["UNSUPPORTED", "NO_BE_COMMAND", "NATIVE_SYNTAX", "NATIVE_FAILED", "UNKNOWN_FUNCTION", "FUNCTION_PREPARATION", "BUDGET_EXCEEDED", "COMMAND_FAILED", "BEDROCK_FAILED"] as const;
 
 /** The runtime bundle imports this private probe only in the temporary smoke world. */
 export function installProbe(world: string, ticks: number): string {

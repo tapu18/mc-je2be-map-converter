@@ -1,10 +1,10 @@
 // 変換レポートに出し得る警告コードの一覧。
-import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix } from "../command-chains.ts";
+import { deferredBedrock, deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix } from "../command-chains.ts";
 import {
   CHAIN_BLOCK_SKIPPED, CMD_DISPLAY_MODEL, CMD_INVALID, CMD_REWRITE_CHANGED, DP_VOLUME_TOUCH_RULE,
   functionDirectoryRule, GAME_RULE_SUMMARIES, GENERATED_STRUCTURE_RULES, HAZARD_RULES, ITEM_CONTAINER_LOCK,
   ITEM_RULES, LOAD_BLOCK_RULES, omittedRule, runtimeRule, SAVED_BLOCK_RULES, SCORE_OBJECTIVE_RULES, SCORE_TEAM_UNSUPPORTED,
-  SCORE_TRIGGER_INPUT, TIER3_REJECTED, VOLUME_TOUCH_RULE, WORLD_BORDER_UNSUPPORTED, WORLD_CUSTOM_DIMENSION,
+  SCORE_TRIGGER_INPUT, TIER3_BEDROCK, TIER3_REJECTED, VOLUME_TOUCH_RULE, WORLD_BORDER_UNSUPPORTED, WORLD_CUSTOM_DIMENSION,
   WORLD_DIFFICULTY_LOCK_UNSUPPORTED, WORLD_GENERATED_STRUCTURES, WORLD_RESOURCE_PACK,
 } from "./fixed-rules.ts";
 import { RULES } from "./reason-rules.ts";
@@ -22,7 +22,7 @@ export function reportCodes(): ReportCode[] {
     add(area, { code: rule.code, message: "summary" in rule ? rule.summary : rule.message, ...(rule.remedy === undefined ? {} : { remedy: rule.remedy }) });
   }
   for (const rule of [CMD_INVALID, CMD_REWRITE_CHANGED, VOLUME_TOUCH_RULE, CMD_DISPLAY_MODEL, HAZARD_RULES.command_block_write]) add("command_block", rule);
-  for (const reason of [undefined, deferredSuccess, deferredNbt, deferredMacro, deferredReward, sharedStatePrefix, ""]) {
+  for (const reason of [undefined, deferredSuccess, deferredNbt, deferredMacro, deferredBedrock, deferredReward, sharedStatePrefix, ""]) {
     add("chain", { ...runtimeRule({ ...(reason === undefined ? {} : { deferred: true }), reason: reason ?? "" }), remedy: "不要" });
   }
   for (const [kind, rule] of Object.entries(HAZARD_RULES)) if (kind !== "command_block_write") add("chain", rule);
@@ -39,5 +39,6 @@ export function reportCodes(): ReportCode[] {
   add("dimension", WORLD_CUSTOM_DIMENSION);
   for (const rule of [WORLD_RESOURCE_PACK, WORLD_GENERATED_STRUCTURES, ...Object.values(GENERATED_STRUCTURE_RULES)]) add("world_file", rule);
   add("rewrite", TIER3_REJECTED);
+  add("rewrite", TIER3_BEDROCK);
   return codes;
 }

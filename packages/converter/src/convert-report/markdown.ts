@@ -16,7 +16,8 @@ const flat = (text: string): string => text.replace(/\|/g, "\\|").replace(/\r?\n
 const cell = (text: string): string => flat(text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const code = (text: string): string => { const body = flat(text); return body.includes("`") ? `\`\` ${body} \`\`` : `\`${body}\``; };
 
-const rewriteTargetLabel = (target: PartTarget): string => target.kind === "function" ? `${target.pack} の ${target.functions.join("、")}`
+const rewriteTargetLabel = (target: PartTarget): string => target.kind === "bedrock" ? `BE 側の実装 ${target.script}（${target.functions.join("、") || "イベントのみ"}）`
+  : target.kind === "function" ? `${target.pack} の ${target.functions.join("、")}`
   : target.kind === "chain" ? reportSite(target.dimension, target.head) : `${target.pack} の ${target.paths.join("、")}（無効化）`;
 
 /** 対処の区分。java：作者が Java 側の変更や案内で対処できる。converter：変換器の対応を待つ。none：対処は不要 */

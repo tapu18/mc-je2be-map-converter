@@ -28,6 +28,7 @@ import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
 import { recipeLockItem, type ConvertedRecipes } from "./recipes.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
 import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
+import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import type { Tier3Result } from "./tier3-rewrites.ts";
 import type { PlacedItemReport } from "./placed-items.ts";
 import { restorePotLootTables, type SavedBlockIssue, type SavedBlocks } from "./saved-blocks.ts";
@@ -54,6 +55,8 @@ export interface ConvertOptions {
    * ワールド全体の2回目のコピーを省く。省略時は原本を汚さないよう作業コピーを作る。
    */
   ownedInput?: boolean;
+  /** Tier3 の BE 側の実装（#1152）。置き換える関数の Java の本文は、入力のコピーで空にしておく */
+  bedrockRewrites?: readonly BedrockRewrite[];
 }
 
 export interface SkippedScore {
@@ -159,7 +162,7 @@ export function triggerObjectives(objectives: readonly ObjectiveScores[], runtim
 }
 
 /** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapacks?: Datapacks, storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = [], templates?: ReadonlyMap<string, Uint8Array>, containerLocks: ContainerLockTable = [], loads?: Pick<InitPackData, "loadBlocks" | "structureTemplates">, recipes?: ConvertedRecipes, maxBlockModifications?: number): DisplayCommandWarning[] {
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapacks?: Datapacks, storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = [], templates?: ReadonlyMap<string, Uint8Array>, containerLocks: ContainerLockTable = [], loads?: Pick<InitPackData, "loadBlocks" | "structureTemplates">, recipes?: ConvertedRecipes, rewrites: readonly BedrockRewrite[] = [], maxBlockModifications?: number): DisplayCommandWarning[] {
   const {catalog, warnings} = collectDisplayModels(entities, chains, datapacks);
   const datapackData = datapacks ? JSON.stringify(datapacks) : "";
   const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog);
@@ -174,7 +177,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   const script = readFileSync(RUNTIME_HOST_BUNDLE, "utf8") + scriptData;
   const templateIds = templates?.size ? JSON.stringify([...templates].sort(([a], [b]) => a.localeCompare(b))
     .map(([id, bytes]) => [id, createHash("sha256").update(bytes).digest("hex")])) : "";
-  const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, dependency ? `:${dependency.uuid}` : "", templateIds, recipes?.files.length ? JSON.stringify(recipes.files) : "");
+  const uuid = stableUuid("pack:", script, ":", datapackData, ":", storageData, dependency ? `:${dependency.uuid}` : "", templateIds, recipes?.files.length ? JSON.stringify(recipes.files) : "", rewrites.length ? JSON.stringify(rewrites) : "");
   const dir = join(worldDir, "behavior_packs", "je2be_init");
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "entities"), {recursive: true});
@@ -198,7 +201,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
         format_version: 2,
         header: { name: "Silkport init", description: "Java ワールドのエンティティとスコアを復元する（Silkport が生成）", uuid, version, min_engine_version: MIN_ENGINE_VERSION },
         modules: [
-          { type: "script", language: "javascript", uuid: stableUuid("module:", script, ":", datapackData, ":", storageData), version, entry: "scripts/main.js" },
+          { type: "script", language: "javascript", uuid: stableUuid("module:", script, ":", datapackData, ":", storageData, rewrites.length ? JSON.stringify(rewrites) : ""), version, entry: rewrites.length ? "scripts/rewrites.js" : "scripts/main.js" },
           { type: "data", uuid: stableUuid(`entities:${uuid}`), version },
         ],
         dependencies: [{ module_name: "@minecraft/server", version: SCRIPT_API_VERSION }, { module_name: "@minecraft/server-ui", version: SCRIPT_UI_VERSION }, ...(dependency ? [dependency] : [])],
@@ -229,6 +232,15 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   writeFileSync(join(dir, "scripts", "data.js"), scriptData);
   writeFileSync(join(dir, "scripts", "datapacks.js"), `export const datapacks = ${datapackData || '{"schemaVersion":1,"packs":[]}'};\n`);
   writeFileSync(join(dir, "scripts", "storage.js"), `export const storage = ${storageData};\n`);
+  if (rewrites.length) {
+    // The entry registers the implementations before the world loads; the runtime bundle stays the same (#1152).
+    mkdirSync(join(dir, "scripts", "rewrites"));
+    const lines = rewrites.map(({id, functions, code}, index) => {
+      writeFileSync(join(dir, "scripts", "rewrites", `${index}.js`), code);
+      return [`import rewrite${index} from "./rewrites/${index}.js";`, `registerRewrite(${JSON.stringify(id)}, ${JSON.stringify(functions)}, rewrite${index});`] as const;
+    });
+    writeFileSync(join(dir, "scripts", "rewrites.js"), ['import { registerRewrite } from "./main.js";', ...lines.map(([load]) => load), ...lines.map(([, register]) => register), ""].join("\n"));
+  }
   registerWorldPack(worldDir, "behavior", {pack_id: uuid, version});
   return warnings;
 }
@@ -290,6 +302,14 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
   const lecterns = new LecternStructures(templates?.reservesAssetId);
   const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, ...(opts.rewrite.overrides && {overrides: opts.rewrite.overrides}), lecterns, ...(templates && {templates})} : undefined);
   const datapackData: Datapacks = { schemaVersion: 1, packs: datapacks.packs, ...(datapacks.registryTags && {registryTags: datapacks.registryTags}) };
+  const rewrites = opts.bedrockRewrites ?? [];
+  if (rewrites.length) {
+    const bedrock = [...new Set(rewrites.flatMap(({functions}) => functions))];
+    datapackData.bedrock = bedrock;
+    // Functions that only the implementations add have no file in any pack.
+    const added = bedrock.filter(id => !datapacks.packs.some(pack => Object.hasOwn(pack.functions, id)));
+    if (added.length) datapackData.packs = [{functions: Object.fromEntries(added.map(id => [id, []])), tags: {}}, ...datapackData.packs];
+  }
   const { settings: rules, report: gameRules, stopSpawners, maxBlockModifications } = collectInitialGameRules(source);
   const initial = collectInitialWorldSettings(source.dir);
   const { storageEntries, storageErrors } = collectInitialStorage(source);
@@ -360,9 +380,9 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       runChunker(opts.java, chunkerArgs);
       if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
       if (savedBlocks) restorePotLootTables(join(outDir, "db"), savedBlocks);
-      const hasRuntime = datapacks.packs.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
+      const hasRuntime = datapackData.packs.length > 0 || rewrites.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
       const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-      displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets, containerLocks, loadBlocks.length ? {loadBlocks, structureTemplates} : undefined, datapacks.recipes, maxBlockModifications);
+      displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets, containerLocks, loadBlocks.length ? {loadBlocks, structureTemplates} : undefined, datapacks.recipes, rewrites, maxBlockModifications);
       // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
       if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);
       configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));

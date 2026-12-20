@@ -128,7 +128,7 @@ export function convertOutput(input: string, output: string = defaultOutputPath(
     // 作業コピーは使い捨てなので、convertWorld に2回目の全体コピーをさせない。
     const options = { java, chunkerJar, ownedInput: true, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings, overrides } };
     const staged = flags.rewrites ? stageTier3Rewrites(stagedInput, work, realpathSync(flags.rewrites), options) : undefined;
-    const report = convertWorld(staged?.source ?? stagedInput, world, options);
+    const report = convertWorld(staged?.source ?? stagedInput, world, staged ? { ...options, bedrockRewrites: staged.bedrock } : options);
     if (staged) report.rewrites = staged.rewrites;
     const context: ReportContext = { ...(dataVersion === undefined ? {} : { dataVersion }), converterVersion: converterVersion(),
       chunkerVersion: config.chunker.version, mappingJavaVersion: config.java.version, mappingDataVersion: fixedJavaDataVersion };

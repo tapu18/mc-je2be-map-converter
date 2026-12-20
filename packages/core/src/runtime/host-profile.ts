@@ -13,7 +13,7 @@ export const bundledHostMembers = [
   "readEntityField", "readDisplayNbt", "writeEntityFields", "writeEntityTransform", "readEntityItemNbt", "writeEntityItemNbt",
   "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "isBlockLoaded", "isLoaded", "readBiome", "worldSpawn",
   "nativeBlockConditions", "hasNativeBlockCondition", "readBlockCandidates", "readBlock", "placeLectern",
-  "runNative", "diagnostic", "showClickText",
+  "runNative", "diagnostic", "showClickText", "bedrockFunction",
 ] as const satisfies readonly (keyof ExecutionHost)[];
 
 export type HostMember = Exclude<keyof ExecutionHost, "nativeBlockConditions">;

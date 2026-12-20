@@ -402,22 +402,31 @@ M0 の結論（#11、2026-11-15 確定）：
 
 変換レポートに「要対応」で残った関数・チェーンを、AI エージェントが1件ずつ書き直す流れ（#902）。手順は [skill](../.claude/skills/tier3-rewrite/SKILL.md) に書き、ここには決めたことだけを置く。
 
-データパックの関数とコマンドブロックのチェーンを変換・検証し、`convert --rewrites` で取り込める。両方にまたがる書き直しと、レシピなどの定義を関数・チェーンで代替する書き直しは、1件の複合の項目にする（#1068）。
+データパックの関数とコマンドブロックのチェーンを、Java のコマンドか BE 側の実装で書き直して変換・検証し、`convert --rewrites` で取り込める。両方にまたがる書き直しと、レシピなどの定義を関数・チェーンで代替する書き直しは、1件の複合の項目にする（#1068）。
 
 | 段階 | 決めたこと | まだないもの |
 | --- | --- | --- |
 | 入力 | 変換レポート（JSON）の `warnings` のうち `severity` が `action` の項目と、`datapacks.diagnostics`・`commands.chains` の同じ箇所。加えて対象の本文と、呼び出し元・呼び出し先、同じ状態を読み書きする箇所 | 本文・IR・依存を1件分だけ取り出すコマンド（#977）。今はエージェントがパックを検索する |
-| 出力 | 書き直しのディレクトリ（下記）。中身は Java のコマンドで書く。`.mcworld` や生成パックは手で書き換えない | — |
-| 検証 | 元の仕掛けの Java の記録を正解とし、書き直しを変換して BDS で照合する | 検証して記録を書くコマンド（#978）。今はシナリオの照合を呼び、エージェントが記録を書く |
+| 出力 | 書き直しのディレクトリ（下記）。中身は Java のコマンドか BE 側の実装で書く。`.mcworld` や生成パックは手で書き換えない | — |
+| 検証 | 元の仕掛けの Java の記録を正解とし、書き直しを変換して BDS で照合する。BE 側の実装はシナリオの `bedrockRewrite` で差し替える | 検証して記録を書くコマンド（#978）。今はシナリオの照合を呼び、エージェントが記録を書く |
 | 取り込み | `convert --rewrites <ディレクトリ>` が作業用コピーに重ね、JSON と Markdown のレポートに採否を記録する（#976） | — |
 
 **skill の置き場所**：`.claude/skills/<名前>/SKILL.md`。`name` と `description` の前書きを持つ Markdown だけで書き、特定のエージェントの道具の名前に依存しない。Claude Code 以外は [AGENTS.md](../AGENTS.md) の案内からこのファイルを読む。写しは作らない。
 
-**書き直しを Java のコマンドで書く理由**：
+**Java のコマンドと BE 側の実装のどちらで書くか**（2026-12-20 所有者の判断、#1152）：書き直しは、Java のコマンドでも、BE 側の実装（TypeScript。Script API と BE のコマンド）でも書ける。仕掛けごとに、元の意味と遊びを保てるほうを選ぶ。変換器が今扱える形に収めるために、仕掛けを削ったり単純にしたりしない。1件の中で両方を組み合わせてよい。
 
-- 変換器の既存の経路（パーサ、IR、Tier1・2、診断）をそのまま通るので、生成物の形式を知る必要がなく、未対応の形は変換時に見つかる
-- 元と書き直しの両方を Java 版サーバーで動かせるので、意味の違いを BE の実装の差と分けて調べられる
-- Script API のコードは受け付けない。型の検査・権限・ランタイムの状態との整合を別に設計する必要がある。Java のコマンドでは書けない仕掛けが #903 以降で見つかったら、その件数を根拠に見直す
+| | Java のコマンド | BE 側の実装 |
+| --- | --- | --- |
+| 向くもの | 変換器が扱える別の書き方で、意味が変わらないもの（`team` をタグに替えるなど） | Java のコマンドでは変換器が扱えないもの、書けても差が残るもの、BE の機能（イベント、フォーム、カスタムコンポーネントなど）のほうが元の遊びに近いもの |
+| 変換時の検査 | 変換器の診断が、未対応の形を見つける | 型の検査だけ。読み書きする状態は変換器から見えない（`TIER3_BEDROCK_IMPLEMENTATION` を出す） |
+| Java での照合 | 書き直しも Java で動かせる | 動かせない。元の仕掛けの Java の記録だけを正解にする |
+
+2026-12-13 の #902 では、型の検査・権限・ランタイムの状態との整合が未設計だったため、Script API のコードを受け付けず、Java のコマンドに限っていた。#1152 で次のように決め、この制限をなくした。
+
+- **形**：`bedrock/<名前>.ts` の既定の export を `satisfies Rewrite` で書く。`functions` に関数 ID ごとの実装、`start` にワールドの開始時に1回動く処理（イベントの購読、タイマー）を置く。型は [rewrite-api.ts](../packages/runtime-host/src/rewrite-api.ts) にあり、`import type { Rewrite } from "silkport"` で読む
+- **検査**：変換器が取り込みのたびに、固定した安定版 Script API の型で検査し、JavaScript に直す。import できるのは `@minecraft/server` と `@minecraft/server-ui` だけ（ベータ API、Node の API、動的な import は不採用）。`functions` に挙げた関数の実装が欠けていても不採用にする。変換器は実装を実行しない
+- **状態**：スコアと storage はランタイムが正本なので、渡された `scores`・`storage` で読み書きする。実行の段階と失敗の扱いは [ランタイムの構成](runtime-architecture.md#be-側の実装の呼び出し1152) に置く
+- **生成物は手で直さない**：BE 側で直す場合も `.mcworld` や生成パックを編集せず、書き直しのディレクトリに置いて変換で取り込む。再変換しても残り、採否と検証記録がレポートに出る
 
 **書き直しのディレクトリ**（版 1）：
 
@@ -425,6 +434,7 @@ M0 の結論（#11、2026-11-15 確定）：
 rewrites/
   rewrites.json
   packs/<パックのファイル名>/data/<名前空間>/function/<パス>.mcfunction
+  bedrock/<名前>.ts
 ```
 
 `packs/` の下は、ワールドの `datapacks/` と同じ並びにする。`rewrites.json` は1件ごとに次を持つ。
@@ -450,8 +460,9 @@ rewrites/
 
 - 関数の `files` は列挙した関数 ID ごとに1件。パック名は ZIP の場合も拡張子を含め、有効なパックのファイル名に合わせる。Java 版によっては `function/` が `functions/` になる。元と書き直しの SHA-256 はファイルのバイト列から求める。補助関数のように元がないファイルの `originalSha256` は `null` にする。同じファイルを持つオーバーレイや、後から優先される同名関数がある項目は不採用とする。追加する補助関数には有効なパック全体で未使用の名前を使う
 - チェーンの `target` は `{ "kind": "chain", "dimension": "minecraft:overworld", "head": [2, -57, 2] }`。項目直下の `commands` に先頭から順に各ブロックのコマンドを入れ、同じ階層に `originalSha256` と `sha256` を記録する。元のハッシュは `[[dimension, pos, kind, facing, conditional, auto, command], …]`、書き直しのハッシュは `commands` をそれぞれハッシュ化する。座標・ブロック数・種類・向き・条件付き・常時実行を維持する
-- `verification.sha256` は検証した対象と本文を結び付ける。関数は `["function", pack, functions, files.map(f => [f.path, f.originalSha256, f.sha256])]`、チェーンは `["chain", dimension, head, originalSha256, sha256]` をハッシュ化する
-- 関数とチェーンにまたがる書き直しや、定義の代替は、`target` を `{ "kind": "composite", "targets": [<対象>, …] }` とし、項目直下の `parts` に `targets` と同じ順・同じ数で本文を入れる（下の例）。全体を一度に検査して重ね、1つでも合わなければ全体を不採用にする。`targets` には関数・チェーン・定義の対象を並べ、関数かチェーンを1つ以上含める。入れ子と、項目内での対象の重複は受け付けない。`warnings` は全体で1件以上あればよく、警告のない読み手や補助関数も一緒に変更できる
+- BE 側の実装の `target` は `{ "kind": "bedrock", "pack": "gate", "functions": ["t3:join", "t3:new"], "script": "bedrock/join.ts" }`（下の例）。`files` には、置き換える Java の関数ごとに元の SHA-256 と `"sha256": null` を書く。`files` にない ID は実装が追加する関数で、有効なパック全体で未使用の名前を使う。追加だけなら `pack` は要らないので、データパックのないワールドのチェーンも、複合の項目で `function <追加した関数>` に直して実装を呼べる。イベントだけの実装は `functions` を空にし、複合の項目に入れる
+- `verification.sha256` は検証した対象と本文を結び付ける。関数は `["function", pack, functions, files.map(f => [f.path, f.originalSha256, f.sha256])]`、チェーンは `["chain", dimension, head, originalSha256, sha256]`、BE 側の実装は `["bedrock", pack（なければ null）, functions, files.map(f => [f.path, f.originalSha256]), script.path, script.sha256]` をハッシュ化する
+- 関数とチェーンにまたがる書き直しや、定義の代替は、`target` を `{ "kind": "composite", "targets": [<対象>, …] }` とし、項目直下の `parts` に `targets` と同じ順・同じ数で本文を入れる（下の例）。全体を一度に検査して重ね、1つでも合わなければ全体を不採用にする。`targets` には関数・チェーン・定義・BE 側の実装の対象を並べ、定義以外を1つ以上含める。入れ子と、項目内での対象の重複は受け付けない。`warnings` は全体で1件以上あればよく、警告のない読み手や補助関数も一緒に変更できる
 - 定義の対象は `{ "kind": "definition", "pack": "gate", "paths": ["data/t3/recipe/key.json"] }`。関数・チェーンで置き換えた `recipe`・`advancement`・`predicate`・`loot_table`（Java 1.21 より前の版では複数形）の JSON を、変換の作業用コピーから削除する。`files` は `paths` と同じ順に `{ "path": "packs/gate/data/t3/recipe/key.json", "originalSha256": "…", "sha256": null }` を書き、`packs/` にファイルは置かない。定義ごとに、そのファイルに出た要対応の警告を `warnings` に入れる。同じファイルを持つオーバーレイや、前後を問わず同じ定義を持つ別の有効なパックがあれば不採用とする（削除すると別の定義が有効になる）。`minecraft` 名前空間の定義も、削除でバニラの定義に戻るため受け付けない
 - 複合の `verification.sha256` は `["composite", [<対象ごとのハッシュ>, …]]` をハッシュ化する。対象ごとのハッシュは `targets` の順に並べ、関数・チェーンは単独の項目の `verification.sha256` と同じ式、定義は `["definition", pack, files.map(f => [f.path, f.originalSha256, null])]` をハッシュ化する
 - 上記の配列のハッシュは Node.js の `JSON.stringify` の結果を BOM・末尾改行なしの UTF-8 にした SHA-256。ハッシュは小文字の16進表記。配列要素の順序も検証時の記録に含む
@@ -475,6 +486,17 @@ rewrites/
 }
 ```
 
+BE 側の実装の項目（`warnings`・`summary`・`differences`・`status` は関数の場合と同じ）：
+
+```json
+{
+  "target": { "kind": "bedrock", "pack": "gate", "functions": ["t3:join"], "script": "bedrock/join.ts" },
+  "files": [{ "path": "packs/gate/data/t3/function/join.mcfunction", "originalSha256": "…", "sha256": null }],
+  "script": { "path": "bedrock/join.ts", "sha256": "…" },
+  "verification": { "scenario": "join", "failedBefore": true, "java": "reference", "bedrock": "passed", "runs": 3, "converter": "<コミット>", "sha256": "…" }
+}
+```
+
 削除した定義を参照する箇所がすべて警告になるとは限らない。参照（`recipe give`、進捗の `parent`・`advancement` コマンド・セレクタ、`predicate`、`loot`）を書き直す側で調べ、シナリオで確かめる。
 
 **採用の条件**：すべて満たしたものだけを採用し、1つでも欠ければ元の本文のまま未対応と報告する。
@@ -482,7 +504,7 @@ rewrites/
 1. 元の仕掛けを Java 版サーバーで動かした結果を正解として記録してある。正解を手で書かない
 2. 同じシナリオで、元の仕掛けは BE の照合に失敗する。失敗しないシナリオは、直すべき問題を捉えていない
 3. 書き直した仕掛けが BDS の照合に3回続けて通る。必須の観測に不足・比較不能がない
-4. Java でも書き直しが正解と一致する。意図して変えた点は `differences` に書く。進行（スコア・ブロック・到達できる状態）が変わる差は採用しない
+4. Java のコマンドだけの書き直しは、Java でも正解と一致する（`"java": "passed"`）。BE 側の実装を含む項目は Java で動かせないので、3 の照合だけで判断し、`"java": "reference"` と書く。その分、同じ状態に触れる読み手と書き手、失敗する側の分岐も観測に入れる。意図して変えた点は `differences` に書く。進行（スコア・ブロック・到達できる状態）が変わる差は採用しない
 5. 取り込んで変換し直したレポートで、対象の警告が消え、要対応の警告がほかに増えていない
 6. 検証した本文と取り込む本文が同じ（ハッシュで確かめる）
 

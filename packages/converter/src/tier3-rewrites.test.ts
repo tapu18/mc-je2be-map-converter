@@ -7,7 +7,9 @@ import { deflateSync, gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { nbt, writeNbt, type CommandTreeNode } from "@je2be/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { deferredBedrock } from "./command-chains.ts";
 import { collectWarnings } from "./convert-report.ts";
+import { compileBedrockRewrite } from "./bedrock-rewrites.ts";
 import { analyzeWorldConversion, type ConvertOptions } from "./convert.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
 import { stageTier3Rewrites } from "./tier3-rewrites.ts";
@@ -20,6 +22,7 @@ vi.mock("./entity-type-tags.ts", async (original) => ({ ...await original<typeof
 const word = (next: Partial<CommandTreeNode>): CommandTreeNode => ({ type: "argument", parser: "minecraft:objective", ...next });
 const literal = (children: Record<string, CommandTreeNode>): CommandTreeNode => ({ type: "literal", children });
 const tree: CommandTreeNode = { type: "root", children: {
+  function: literal({ name: { type: "argument", parser: "minecraft:function", executable: true } }),
   team: literal({ add: literal({ team: { type: "argument", parser: "minecraft:team", executable: true } }) }),
   scoreboard: literal({ players: literal({ set: literal({ targets: { type: "argument", parser: "minecraft:score_holder", children: {
     objective: word({ children: { score: { type: "argument", parser: "brigadier:integer", executable: true } } }),
@@ -108,6 +111,19 @@ const item = (target: unknown, body: object, digest: string, warnings = actions(
 const single = ({ target, body, digest }: Part) => item(target, body, digest);
 const composite = (...parts: Part[]) => item({ kind: "composite", targets: parts.map(part => part.target) }, { parts: parts.map(part => part.body) },
   jsonHash(["composite", parts.map(part => part.digest)]));
+const script = `import type { Rewrite } from "silkport";
+import { world } from "@minecraft/server";
+export default { functions: { "demo:main"(call) { call.scores.set("a", "t", world.getPlayers().length); return 1; } } } satisfies Rewrite;
+`;
+/** A Bedrock implementation of `replaced` (original bodies) and `added` functions. */
+function bedrock(pack: string | undefined, replaced: Record<string, string>, source = script, added: string[] = []): Part {
+  const path = "bedrock/main.ts", ids = [...Object.keys(replaced).map(name => `demo:${name}`), ...added];
+  write(join(rewrites, path), source);
+  const files = Object.entries(replaced).map(([name, body]) => ({ path: `packs/${pack}/${functionPath(name)}`, originalSha256: hash(body), sha256: null }));
+  return { target: { kind: "bedrock", ...(pack && { pack }), functions: ids, script: path }, body: { files, script: { path, sha256: hash(source) } },
+    digest: jsonHash(["bedrock", pack ?? null, ids, files.map(f => [f.path, f.originalSha256]), path, hash(source)]) };
+}
+const inBedrock = <T extends { verification: object }>(entry: T) => ({ ...entry, verification: { ...entry.verification, java: "reference" } });
 function stage(...items: unknown[]) {
   write(join(rewrites, "rewrites.json"), JSON.stringify({ schemaVersion: 1, rewrites: items }));
   const work = mkdtempSync(join(dir, "work-"));
@@ -224,4 +240,54 @@ it("rejects the removal of a definition another layer, pack or the game also has
   expectRejected(entry(legacy), "この Java 版が読まない");
   makeWorld({ pack: main });
   expectRejected(entry("data/demo/tags/item/key.json"), "ID、対象");
+});
+
+it("adopts a Bedrock implementation of a function and leaves the source unchanged (#1152)", () => {
+  makeWorld({ pack: { [functionPath("main")]: unsupported } });
+  const { source, rewrites: [result], bedrock: compiled } = stage(inBedrock(single(bedrock("pack", { main: unsupported }))));
+  expect(result).toMatchObject({ status: "adopted" });
+  expect(compiled).toEqual([{ id: "item", functions: ["demo:main"], code: expect.stringContaining("export {") }]);
+  expect(compiled[0]!.code).not.toContain("silkport");
+  expect(readFileSync(join(source, "datapacks/pack", functionPath("main")), "utf8")).toBe("");
+  expect(readFileSync(join(world, "datapacks/pack", functionPath("main")), "utf8")).toBe(unsupported);
+});
+
+it("runs a chain that reaches an added Bedrock function after the tick's command blocks (#1152)", () => {
+  const commands: [string, string] = [unsupported, set("b")];
+  makeWorld({}, commands);
+  const source = script.replace("demo:main", "demo:added");
+  const { source: staged, rewrites: [result], bedrock: compiled } = stage(inBedrock(composite(chain(commands, ["function demo:added", set("b")]), bedrock(undefined, {}, source, ["demo:added"]))));
+  expect(result).toMatchObject({ status: "adopted" });
+  const report = analyzeWorldConversion(staged, { ...options, bedrockRewrites: compiled });
+  expect(report.commands?.chains).toMatchObject([{ status: "runtime", deferred: true, reason: deferredBedrock }]);
+  const warnings = collectWarnings({ ...report, rewrites: [result!] });
+  expect(warnings.filter(w => w.severity === "action")).toEqual([]);
+  expect(warnings.map(w => w.code)).toContain("TIER3_BEDROCK_IMPLEMENTATION");
+});
+
+it.each([
+  ["a type error", script.replace("return 1", 'return "1"'), "型検査"],
+  ["a missing implementation", script.replace("demo:main", "demo:other"), "型検査"],
+  ["a beta API", script.replace("world.getPlayers().length", "world.beforeEvents.chatSend ? 1 : 0"), "型検査"],
+  ["a Node module", `import "node:fs";\n${script}`, "import できるのは"],
+  ["a dynamic import", script.replace("return 1", 'void import("@minecraft/server"); return 1'), "動的な import"],
+])("rejects a Bedrock implementation with %s (#1152)", (_name, source, reason) => {
+  makeWorld({ pack: { [functionPath("main")]: unsupported } });
+  expectRejected(inBedrock(single(bedrock("pack", { main: unsupported }, source))), reason);
+});
+
+it("rejects Bedrock implementations whose record, hash or target does not match (#1152)", () => {
+  makeWorld({ pack: { [functionPath("main")]: unsupported } });
+  const part = bedrock("pack", { main: unsupported });
+  expectRejected(single(part), "検証の記録");
+  expectRejected(inBedrock(single({ ...part, digest: hash("other") })), "検証の記録と書き直し");
+  const undeclared = bedrock("pack", {}, script, ["demo:main"]);
+  expectRejected(inBedrock(single(undeclared)), "files の項目が必要");
+  write(join(rewrites, "bedrock/main.ts"), script + "// changed\n");
+  expectRejected(inBedrock(single(part)), "書き直しのハッシュ");
+});
+
+it("compiles the example the skill refers to (#1152)", () => {
+  const example = readFileSync(new URL("../../../scenarios/tier3/bedrock-rewrite.ts", import.meta.url), "utf8");
+  expect(compileBedrockRewrite(example, ["t3:inspect"])).toContain("@minecraft/server");
 });
