@@ -20,6 +20,7 @@ import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts"
 import type { SessionOptions } from "./session.ts";
 import { placeSign } from "./sign-placement.ts";
 import { sortBySpawnOrder } from "./spawn-order.ts";
+import { spectate } from "./spectators.ts";
 import { lookedAtEntity } from "./view.ts";
 
 // コアの ExecutionHost を Script API で組み立てる（#634 で host.ts から分割）。
@@ -292,6 +293,10 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         if (!entity?.isValid) throw Error("entity is unavailable");
         applyTransform(entity, transform);
       });
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    spectate: (player, target) => {
+      const result = attempt(() => spectate(player, target));
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
     readEntityItemNbt: (id, path) => {

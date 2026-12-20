@@ -23,7 +23,7 @@ const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewr
   "advancement trigger approximated", "advancement item components approximated", "item appearance approximated", "item effect lost", "game rule without effect",
   // Lines the runtime rejects stay bundled and fail at run time (#624).
   "entity NBT unsupported", "execute step unsupported", "runtime command unsupported",
-  "loot command unsupported", "bossbar display approximated"]);
+  "loot command unsupported", "bossbar display approximated", "spectator view approximated"]);
 const bundlingErrors = (diagnostics: { reason: string }[]) => diagnostics.filter(d => !BUNDLED_LINE_REASONS.has(d.reason));
 
 /** BDS keeps ticking between bridge requests. Sample the committed state in the server at the requested tick. */
@@ -131,12 +131,15 @@ const ACTIONS_RESTART = "JE2BE_ACTIONS_RESTART ";
 const STEP_PROPERTY = "je2be_scenario:step";
 type RuntimeStep = { run: string } | { ticks: number } | { restart: true };
 
+/** Brings the scenario's players into a BDS without Beta APIs, which GameTest's simulated players need. Returns how they leave. */
+export type JoinPlayers = (bds: BedrockServer, names: readonly string[]) => Promise<() => void>;
+
 /**
  * BE has no RCON-equivalent way to run Java commands through the runtime. Each `run` action becomes a
  * function in a scenario-only namespace, so the converter rewrites it like any datapack function.
  * The probe calls those functions from a writable tick at the same schedule tick as Java's frozen gap.
  */
-export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: string): Promise<{ state: NormalizedState; log: string[] }> {
+export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: string, joinPlayers?: JoinPlayers): Promise<{ state: NormalizedState; log: string[] }> {
   const log: string[] = [];
   const steps: RuntimeStep[] = scenario.actions.map((action, index) => {
     if ("run" in action) return {run: `${ACTION_NAMESPACE}:action/${index}`};
@@ -159,7 +162,7 @@ export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: 
     ...scenario, actions: [],
     datapack: {...scenario.datapack, functions: {...scenario.datapack?.functions, ...functions}},
   }, log);
-  const playerPack = scenario.players?.length ? createSimulatedPlayerPack(scenario.players, true) : undefined;
+  const playerPack = scenario.players?.length && !joinPlayers ? createSimulatedPlayerPack(scenario.players, true) : undefined;
   try {
     if (bundlingErrors(converted.report.datapacks.diagnostics).length) throw Error(log.join("\n"));
     const scripts = join(converted.world, "behavior_packs", "je2be_init", "scripts");
@@ -252,7 +255,9 @@ const probe = system.runInterval(() => {
       world: converted.world,
       worldSettings: "preserve",
       ...(playerPack && {behaviorPacks: [playerPack], betaApis: true}),
+      ...(joinPlayers && {betaApis: false}),
     });
+    let leave: (() => void) | undefined;
     try {
       // Observer loading only: simulated players do not make other dimensions tick.
       for (const dimension of scenario.loadedDimensions ?? []) {
@@ -265,7 +270,8 @@ const probe = system.runInterval(() => {
         }
       }
       if (scenario.players?.length) {
-        await spawnSimulatedPlayers(bds, scenario.players, true);
+        if (joinPlayers) leave = await joinPlayers(bds, scenario.players);
+        else await spawnSimulatedPlayers(bds, scenario.players, true);
       }
       if (scenario.players?.length || scenario.loadedDimensions?.length) {
         const ready = await bds.exec("scriptevent je2be_scenario:players_ready ready");
@@ -293,6 +299,7 @@ const probe = system.runInterval(() => {
       if (snapshot.unsupported.length) console.log(`${scenario.id}: BE ランタイムが未対応として失敗した操作\n  ${snapshot.unsupported.map(id => `${id}: ${functions[id]![0]}`).join("\n  ")}`);
       return {state, log: [...log, ...earlierLogs, ...bds.log, line]};
     } finally {
+      leave?.();
       await bds.stop();
     }
   } finally {

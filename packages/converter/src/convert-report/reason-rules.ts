@@ -1,5 +1,5 @@
 // 分野ごとの規則と、変換の JSON の reason・issues の分類。
-import { bossbarDisplayLoss, type initialEntityKeys } from "@je2be/core";
+import { bossbarDisplayLoss, spectateViewLoss, type initialEntityKeys } from "@je2be/core";
 import { SAVED_FORCELOAD_LIMITS } from "../saved-forceload.ts";
 import { JAPANESE, UNDECIDED } from "./text.ts";
 import type { Rule, WarningArea } from "./types.ts";
@@ -48,6 +48,10 @@ const ITEM_EFFECT = "アイテムは渡すが、属性・食べ物・最大数�
 const BOSSBAR_DISPLAY = "bossbar のボスバーは、名前と █ を並べた文字でアクションバーに表示する。値・最大値・表示の有無・対象のプレイヤーは Java と同じに扱う。位置と見た目は異なり、title … actionbar の文を出している間はボスバーを表示しない";
 const BOSSBAR_REMEDY = "アクションバーを常に使うマップでは、どちらかの情報をサイドバーやチャットに移す";
 
+// spectate は、プレイヤーとカメラを対象に合わせ続けて近似する（core の features/spectate、#1137）
+const SPECTATE_VIEW = "spectate は、カメラを対象の目の位置と向きに毎 tick 合わせて近似する。成否・解除の条件とプレイヤーの位置は Java と同じに扱う。モブ固有の見え方（クリーパーなどの画面効果）と、プレイヤーの操作による観戦対象の切り替えは再現しない";
+const SPECTATE_REMEDY = "演出の場面を実際に見て、カメラの動きと、終わった後に視点が戻ることを確かめる";
+
 /**
  * ランタイム専用コマンドの未対応の形（core の runtimeCommandRejection、#838）。ここに当たらない形は *_RUNTIME_COMMAND の汎用文で受ける。
  * pattern は「unsupported runtime command: 」に続く理由に当てる。
@@ -94,6 +98,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "CMD_ITEM_APPEARANCE", pattern: /^アイテムの見た目: /, message: ITEM_APPEARANCE, remedy: ITEM_LOSS_REMEDY },
     { code: "CMD_ITEM_EFFECT", pattern: /^アイテムの効果: /, message: ITEM_EFFECT, remedy: ITEM_LOSS_REMEDY },
     { code: "CMD_BOSSBAR_DISPLAY", pattern: new RegExp(`^${bossbarDisplayLoss}$`), message: BOSSBAR_DISPLAY, remedy: BOSSBAR_REMEDY },
+    { code: "CMD_SPECTATE_VIEW", pattern: new RegExp(`^${spectateViewLoss}$`), message: SPECTATE_VIEW, remedy: SPECTATE_REMEDY },
     { code: "CMD_GAME_RULE", pattern: /^gamerule \S+: .*値は受け取るが、BE の動作は変わらない$/, message: "gamerule が、BE に対応する設定のないルールを変えている。コマンドは Java と同じく成功するが、BE の動作は変わらない", remedy: "違いが困る場合は、詳細の理由を確認する" },
     { code: "CMD_SIGN_UNSUPPORTED", pattern: /^看板の配置を変換できない/, message: "看板の配置を変換できない" },
     ...recipeRules("CMD"),
@@ -120,6 +125,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
   datapack: [
     { code: "DP_SCORE_DISPLAY", pattern: /^score display approximated$/, message: "スコアの別名は表示に反映せず、元の保持者名と数値を使う" },
     { code: "DP_BOSSBAR_DISPLAY", pattern: /^bossbar display approximated$/, message: `関数の ${BOSSBAR_DISPLAY}`, remedy: BOSSBAR_REMEDY },
+    { code: "DP_SPECTATE_VIEW", pattern: /^spectator view approximated$/, message: `関数の ${SPECTATE_VIEW}`, remedy: SPECTATE_REMEDY },
     { code: "DP_GAME_RULE", pattern: /^game rule without effect$/, message: "関数の gamerule の行が、BE に対応する設定のないルールを変えている。行は Java と同じく成功するが、BE の動作は変わらない", remedy: "違いが困る場合は、JSON レポートの error で内容を確認する" },
     { code: "DP_PREDICATE_UNSUPPORTED", pattern: /^predicate unsupported$/, message: "predicate に評価できない条件がある", remedy: "JSON レポートの理由を確認し、対応する条件へ変更する" },
     { code: "DP_LOOT_TABLE", pattern: /^loot table unsupported$/, message: "ルートテーブルに再現できない部分がある。未対応の修飾子は適用せずにアイテムを渡し、未対応の項目・条件・抽選回数・参照に当たった loot コマンドと LootTable の設定は失敗する", remedy: "JSON レポートの error で該当する項目を確認し、Java 側で対応する修飾子（set_count・set_components・set_name・set_lore・set_custom_data）だけの定義に変える" },

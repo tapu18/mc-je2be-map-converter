@@ -89,6 +89,13 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     expect(reason('bossbar add a:b {"nbt":"Brain","entity":"@s"}', ctx)).toBe("native");
   });
 
+  it("runs spectate in the runtime (#1137)", () => {
+    const ctx = context();
+    for (const source of ["spectate", "spectate @e[tag=cam,limit=1]", "execute as @a run spectate @n[tag=end] @s", "execute if entity @s[gamemode=spectator] run spectate"]) {
+      expect(reason(source, ctx), source).toBe("core");
+    }
+  });
+
   it("handles rotate, random selection and eyes, and tells teams from lines BE has no form for (#948)", () => {
     const ctx = context();
     for (const source of [

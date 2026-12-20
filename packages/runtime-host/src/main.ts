@@ -28,6 +28,7 @@ import { LoadBlockRegistry, setLoadBlockRegistry, storedLoadBlocks, sweepLoadBlo
 import { fillSavedLoot, registerSavedLoot, releaseSavedLoot, setSavedLoot, storedSavedLoot } from "./saved-loot.ts";
 import { setTemplateContents, setTemplateState, storedTemplateLoads, sweepTemplateContents } from "./template-contents.ts";
 import { BossbarDisplay } from "./bossbars.ts";
+import { tickSpectators } from "./spectators.ts";
 import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
@@ -115,6 +116,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       sweepLoadBlocks();
       sweepTemplateContents();
       bossbars.tick(state);
+      tickSpectators();
     }, () => fillSavedLoot(state));
     smoke?.phase("tick");
   }).catch((error: unknown) => {
