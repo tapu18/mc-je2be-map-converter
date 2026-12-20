@@ -91,6 +91,8 @@ export interface InitPackData {
   lecternIds?: [string, string][];
   signClicks?: SignClickTable;
   containerLocks?: ContainerLockTable;
+  /** Data pack loot table per container that Java had not opened yet, by `containerLockKey` (#1132). */
+  savedLoot?: [string, string][];
   loadBlocks?: LoadBlockTable;
   /** Structure ID in the pack for each Java template ID that a LOAD block can name (#1048). */
   structureTemplates?: [string, string][];
@@ -107,7 +109,7 @@ export interface InitPackData {
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

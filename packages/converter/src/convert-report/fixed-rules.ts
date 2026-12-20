@@ -207,7 +207,7 @@ export const SAVED_BLOCK_RULES: Record<SavedBlockIssue["kind"], FixedRule & { se
   },
   loot_table: {
     code: "ITEM_CONTAINER_LOOT_TABLE", severity: "action",
-    message: "容器の中身を決めるルートテーブル（LootTable）を BE に移せない。開けても壊しても中身が出ない",
+    message: "容器の中身を決めるルートテーブル（LootTable）を BE で同じように再現できない。中身が出ないか、Java と違う中身になる",
     remedy: "Java 側で容器を一度開けて中身を確定させるか、アイテムを直接入れる",
   },
 };
