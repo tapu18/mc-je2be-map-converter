@@ -6,7 +6,7 @@ import type { PlacedItemIssue } from "../placed-items.ts";
 import {
   CMD_DISPLAY_MODEL, CMD_INVALID, CMD_REWRITE_CHANGED, DP_VOLUME_TOUCH_RULE, functionDirectoryRule,
   GENERATED_STRUCTURE_RULES, HAZARD_RULES, ITEM_CONTAINER_LOCK, ITEM_RULES, LOAD_BLOCK_RULES, omittedRule,
-  recipeRule, runtimeCommandRule, runtimeRule, SCORE_OBJECTIVE_RULES, SCORE_TEAM_UNSUPPORTED,
+  recipeRule, runtimeCommandRule, runtimeRule, SAVED_BLOCK_RULES, SCORE_OBJECTIVE_RULES, SCORE_TEAM_UNSUPPORTED,
   SCORE_TRIGGER_INPUT, skippedBlockRule, TIER3_REJECTED, VOLUME_TOUCH, VOLUME_TOUCH_RULE,
   WORLD_BORDER_UNSUPPORTED, WORLD_CUSTOM_DIMENSION, WORLD_DIFFICULTY_LOCK_UNSUPPORTED,
   WORLD_GENERATED_STRUCTURES, WORLD_RESOURCE_PACK,
@@ -110,6 +110,10 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   for (const lock of commands?.containerLocks ?? []) {
     add("item", "action", `${reportSite(lock.dimension, lock.pos)} の ${lock.container}`, "", lock.reason, ITEM_CONTAINER_LOCK);
+  }
+  for (const { kind, dimension, pos, block, detail } of report.savedBlocks ?? []) {
+    const { severity, ...rule } = SAVED_BLOCK_RULES[kind];
+    add("item", severity, `${reportSite(dimension, pos)} の ${block}`, "", detail, rule);
   }
   for (const issue of commands?.loadBlocks ?? []) {
     const { severity, ...rule } = LOAD_BLOCK_RULES[issue.kind];
