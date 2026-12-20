@@ -37,6 +37,7 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
         name: {type: "argument", parser: "minecraft:component", executable: true},
       }}}},
     }}}},
+    list: {type: "literal", children: {target: {type: "argument", parser: "minecraft:score_holder", executable: true}}},
     reset: {type: "literal", children: {targets: {type: "argument", parser: "minecraft:score_holder", executable: true, children: {
       objective: {type: "argument", parser: "minecraft:objective", executable: true},
     }}}},
@@ -516,12 +517,13 @@ it("warns at macro lines that fail for every value of their holes, and not at th
     ["$data modify entity @s HandItems[$(i)] set value {}", "entity NBT unsupported", "DP_ENTITY_NBT"],
     ["$team add $(team)", "native rewrite unsupported", "DP_NATIVE_UNSUPPORTED"],
     ["$setblock $(x) $(y) $(z) demo:unknown", "native rewrite unsupported", "DP_NATIVE_UNSUPPORTED"],
-    ["$scoreboard players reset * $(objective)", "runtime command unsupported", "DP_RUNTIME_COMMAND"],
+    ["$scoreboard players list $(holder)", "runtime command unsupported", "DP_RUNTIME_COMMAND"],
     ["$summon pig ~ ~ ~ {Silent:$(silent)b,Tags:['$(tag)']}", "summon NBT approximated", "DP_SUMMON_NBT"],
   ];
   const silent = [
     "$setblock $(x) $(y) $(z) stone", "$data modify storage demo:a k set value $(v)", "$data modify entity @s $(path) set value 1",
     "$data merge entity @s $(nbt)", "$execute in $(dimension) run say", "$kill @e[type=$(type)]", "$summon pig ~ ~ ~ $(nbt)",
+    "$scoreboard players reset * $(objective)",
   ];
   const lines = [...reported.map(([line]) => line), ...silent];
   const stone = {java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}};
@@ -630,8 +632,7 @@ it("separates item components that only look different from those that work diff
 
 it("keeps unsupported runtime-owned lines out of native delegation and reports their reasons (#771)", () => {
   const rejected = [
-    "scoreboard players reset * obj",
-    "scoreboard players operation * obj = @s obj",
+    "scoreboard players list *",
     "scoreboard objectives add obj health",
     "summon minecraft:block_display ~ ~ ~ {transformation:[1f,0f,0f,0f,0f,2f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f]}",
   ];
@@ -643,14 +644,14 @@ it("keeps unsupported runtime-owned lines out of native delegation and reports t
     expect(result.packs[0]!.functions["demo:a"]).toHaveLength(rejected.length + 1 + delegated.length);
     expect(result.nativeCommands.map(([line]) => line)).toEqual(delegated);
     expect(result.report.nativeLines).toEqual({delegated: delegated.length, undelegated: 0});
-    const errors = ["unsupported runtime command: scoreboard: unsupported score form: holder * in players reset", "unsupported runtime command: scoreboard: unsupported score form: holder * in players operation",
+    const errors = ["unsupported runtime command: scoreboard: unsupported score form",
       "unsupported runtime command: scoreboard: unsupported score form: criterion health", "unsupported runtime command: summon: Error: transformation: matrix decomposition supports positive uniform scale and translation only"];
     expect(result.report.diagnostics).toEqual([
       ...rejected.map((command, i) => ({pack: "one", path: `data/demo/function/a.mcfunction:${i + 1}`, reason: "runtime command unsupported", command, error: errors[i]})),
       {pack: "one", path: `data/demo/function/a.mcfunction:${rejected.length + 1}`, reason: "entity NBT unsupported", command: nbtLine, error: expect.stringMatching(/^unsupported entity NBT: /)},
     ]);
     const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
-    expect(warnings.map(w => w.code)).toEqual(["DP_RUNTIME_COMMAND_SCORE_WILDCARD", "DP_RUNTIME_COMMAND_SCORE_WILDCARD", "DP_RUNTIME_COMMAND_SCORE_CRITERION", "DP_RUNTIME_COMMAND_DISPLAY_MATRIX", "DP_ENTITY_NBT"]);
+    expect(warnings.map(w => w.code)).toEqual(["DP_RUNTIME_COMMAND", "DP_RUNTIME_COMMAND_SCORE_CRITERION", "DP_RUNTIME_COMMAND_DISPLAY_MATRIX", "DP_ENTITY_NBT"]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

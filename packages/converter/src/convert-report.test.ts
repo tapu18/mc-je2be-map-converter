@@ -84,9 +84,6 @@ describe("警告コード", () => {
     return runtimeCommandRejection(toCommandIR(line, parsed.nodes))!;
   };
   it.each([
-    ["scoreboard players reset * obj", "SCORE_WILDCARD", "全保持者を表す *"],
-    ["scoreboard players operation * obj = a obj", "SCORE_WILDCARD", "全保持者を表す *"],
-    ["scoreboard players operation a obj = * obj", "SCORE_WILDCARD", "全保持者を表す *"],
     ["scoreboard objectives modify obj numberformat blank", "SCORE_DISPLAY", "numberformat"],
     ["scoreboard objectives add obj minecraft.custom:minecraft.crouch_one_cm", "SCORE_CRITERION", "判定基準"],
     ["scoreboard objectives add obj dummy {text:\"x\",color:\"gold\"}", "SCORE_OBJECTIVE_NAME", "表示名"],
