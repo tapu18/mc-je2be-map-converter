@@ -48,7 +48,7 @@
         "変換先を BDS で開き、ランタイムの load と tick 1〜8 を動かす"
       ],
       "successCriteria": [
-        "BE に委譲先のない bossbar の行の後も、load の後続行（#loaded=1）と毎 tick の後続行（#after=8）が動く",
+        "BE に委譲先のない team の行の後も、load の後続行（#loaded=1）と毎 tick の後続行（#after=8）が動く",
         "BE では行ごとに警告が1回だけ出る"
       ],
       "requiredFeatures": [
@@ -70,12 +70,12 @@
         {
           "id": "native-unsupported-load",
           "location": "変換レポート datapacks.diagnostics（DP_NATIVE_UNSUPPORTED、data/m2/function/door/load.mcfunction:7）",
-          "message": "native rewrite unsupported（bossbar の書き換えは未対応）。関数は同梱したが、この行は実行時に失敗する"
+          "message": "native rewrite unsupported（team の書き換えは未対応）。関数は同梱したが、この行は実行時に失敗する"
         },
         {
           "id": "native-unsupported-tick",
           "location": "変換レポート datapacks.diagnostics（DP_NATIVE_UNSUPPORTED、data/m2/function/door/tick.mcfunction:4）",
-          "message": "native rewrite unsupported（bossbar の書き換えは未対応）。関数は同梱したが、この行は実行時に失敗する"
+          "message": "native rewrite unsupported（team の書き換えは未対応）。関数は同梱したが、この行は実行時に失敗する"
         }
       ],
       "failures": []
