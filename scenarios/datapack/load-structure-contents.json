@@ -1,0 +1,388 @@
+{
+  "description": "LOAD ストラクチャーブロックが置く構造物のエンティティ（位置・向き・タグ・大きさ）と、容器・鍵・ルートテーブル・書見台・飾り壺のデータを、回転・反転・ignoreEntities・再ロードで Java と照合する（#1067）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 8 -60 8 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:room\",posX:0,posY:2,posZ:0,sizeX:5,sizeY:3,sizeZ:3,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 24 -60 8 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:room\",posX:0,posY:2,posZ:0,sizeX:5,sizeY:3,sizeZ:3,rotation:\"CLOCKWISE_180\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 40 -60 8 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:room\",posX:0,posY:2,posZ:0,sizeX:5,sizeY:3,sizeZ:3,rotation:\"COUNTERCLOCKWISE_90\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 56 -60 8 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:room\",posX:0,posY:2,posZ:0,sizeX:5,sizeY:3,sizeZ:3,rotation:\"CLOCKWISE_90\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 8 -60 40 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:room\",posX:0,posY:2,posZ:0,sizeX:5,sizeY:3,sizeZ:3,rotation:\"NONE\",mirror:\"FRONT_BACK\",ignoreEntities:0b}",
+    "setblock 24 -60 40 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:room\",posX:0,posY:2,posZ:0,sizeX:5,sizeY:3,sizeZ:3,rotation:\"COUNTERCLOCKWISE_90\",mirror:\"LEFT_RIGHT\",ignoreEntities:0b}",
+    "setblock 40 -60 40 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:room\",posX:0,posY:2,posZ:0,sizeX:5,sizeY:3,sizeZ:3,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:1b}"
+  ],
+  "datapack": {
+    "structures": {
+      "probe:room": "{DataVersion:5023,size:[5,3,3],palette:[{id:\"minecraft:chest\",properties:{facing:\"north\",type:\"single\",waterlogged:\"false\"}},{id:\"minecraft:barrel\",properties:{facing:\"up\",open:\"false\"}},{id:\"minecraft:lectern\",properties:{facing:\"north\",has_book:\"true\",powered:\"false\"}},{id:\"minecraft:decorated_pot\",properties:{cracked:\"false\",facing:\"north\",waterlogged:\"false\"}},{id:\"minecraft:dropper\",properties:{facing:\"up\",triggered:\"false\"}},{id:\"minecraft:air\"}],blocks:[{pos:[0,0,0],state:0,nbt:{id:\"minecraft:chest\",Items:[{Slot:13b,id:\"minecraft:apple\",count:3},{Slot:0b,id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:damage\":7,\"minecraft:custom_data\":{id:\"key5\",n:2}}}]}},{pos:[2,0,0],state:1,nbt:{id:\"minecraft:barrel\"}},{pos:[4,0,0],state:1,nbt:{id:\"minecraft:barrel\",lock:{items:\"minecraft:barrier\"},Items:[{Slot:1b,id:\"minecraft:bone\",count:2}]}},{pos:[0,0,2],state:0,nbt:{id:\"minecraft:chest\",LootTable:\"probe:supply\"}},{pos:[2,0,2],state:2,nbt:{id:\"minecraft:lectern\",Page:1,Book:{id:\"minecraft:written_book\",count:1,components:{\"minecraft:written_book_content\":{title:{raw:\"T\"},author:\"A\",pages:[{raw:\"one\"},{raw:{translate:\"%s / %s\",with:[\"two\",\"three\"]}},{raw:\"four\"}]}}}}},{pos:[4,0,2],state:3,nbt:{id:\"minecraft:decorated_pot\",item:{id:\"minecraft:stone\",count:5}}},{pos:[4,1,1],state:4,nbt:{id:\"minecraft:dropper\",Items:[{Slot:4b,id:\"minecraft:stick\",count:2}]}}],entities:[{pos:[1.25d,1.0d,0.75d],blockPos:[1,1,0],nbt:{id:\"minecraft:marker\",Rotation:[30f,0f],data:{k:1,s:\"x\"},Tags:[\"room\",\"k.m\"],UUID:[I;1,2,3,0]}},{pos:[2.5d,1.0d,1.5d],blockPos:[2,1,1],nbt:{id:\"minecraft:interaction\",Rotation:[0f,0f],width:0.6f,height:2.0f,response:0b,Tags:[\"room\",\"k.i\"],UUID:[I;1,2,3,1]}},{pos:[3.0d,1.5d,1.25d],blockPos:[3,1,1],nbt:{id:\"minecraft:block_display\",Rotation:[90f,0f],block_state:{id:\"minecraft:gold_block\"},Tags:[\"room\",\"k.bd\"],UUID:[I;1,2,3,2]}},{pos:[3.5d,2.0d,0.5d],blockPos:[3,2,0],nbt:{id:\"minecraft:item_display\",Rotation:[-45f,0f],item:{id:\"minecraft:diamond\",count:1},Tags:[\"room\",\"k.id\"],UUID:[I;1,2,3,3]}},{pos:[0.5d,2.25d,1.5d],blockPos:[0,2,1],nbt:{id:\"minecraft:text_display\",Rotation:[180f,0f],text:\"Hi\",Tags:[\"room\",\"k.td\"],UUID:[I;1,2,3,4]}},{pos:[1.5d,1.0d,2.25d],blockPos:[1,1,2],nbt:{id:\"minecraft:armor_stand\",Rotation:[60f,0f],NoGravity:1b,Invisible:1b,Tags:[\"room\",\"k.st\"],UUID:[I;1,2,3,5]}}]}"
+    },
+    "lootTables": {
+      "probe:supply": {
+        "type": "minecraft:chest",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:emerald",
+                "modifier": {
+                  "type": "minecraft:set_count",
+                  "count": 6
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "functions": {
+      "t:load_a": [
+        "setblock 8 -59 8 redstone_block",
+        "execute store result score #a.now t if entity @e[tag=room,tag=!seen]",
+        "execute store result score #a.apples t if items block 8 -58 8 container.* apple",
+        "setblock 8 -59 8 air",
+        "tag @e[tag=room,tag=!seen] add a",
+        "tag @e[tag=a,tag=k.m] add a.m",
+        "tag @e[tag=a,tag=k.i] add a.i",
+        "tag @e[tag=a,tag=k.bd] add a.bd",
+        "tag @e[tag=a,tag=k.id] add a.id",
+        "tag @e[tag=a,tag=k.td] add a.td",
+        "tag @e[tag=a,tag=k.st] add a.st",
+        "tag @e[tag=a] add seen"
+      ],
+      "t:read_a": [
+        "data modify storage t:o a_chest set from block 8 -58 8 Items",
+        "data modify storage t:o a_empty set from block 10 -58 8 Items",
+        "data modify storage t:o a_lockitems set from block 12 -58 8 Items",
+        "data modify storage t:o a_lock set from block 12 -58 8 lock",
+        "data modify storage t:o a_dropper set from block 12 -57 9 Items",
+        "data modify storage t:o a_pot set from block 12 -58 10 item",
+        "execute store result score #a.emerald t if items block 8 -58 10 container.* emerald",
+        "execute store result score #a.loot t if items block 8 -58 10 container.* *",
+        "execute store success score #a.book t if block 10 -58 10 lectern[has_book=true]"
+      ],
+      "t:load_b": [
+        "setblock 24 -59 8 redstone_block",
+        "execute store result score #b.now t if entity @e[tag=room,tag=!seen]",
+        "execute store result score #b.apples t if items block 24 -58 8 container.* apple",
+        "setblock 24 -59 8 air",
+        "tag @e[tag=room,tag=!seen] add b",
+        "tag @e[tag=b,tag=k.m] add b.m",
+        "tag @e[tag=b,tag=k.i] add b.i",
+        "tag @e[tag=b,tag=k.bd] add b.bd",
+        "tag @e[tag=b,tag=k.id] add b.id",
+        "tag @e[tag=b,tag=k.td] add b.td",
+        "tag @e[tag=b,tag=k.st] add b.st",
+        "tag @e[tag=b] add seen"
+      ],
+      "t:read_b": [
+        "data modify storage t:o b_chest set from block 24 -58 8 Items",
+        "data modify storage t:o b_empty set from block 22 -58 8 Items",
+        "data modify storage t:o b_lockitems set from block 20 -58 8 Items",
+        "data modify storage t:o b_lock set from block 20 -58 8 lock",
+        "data modify storage t:o b_dropper set from block 20 -57 7 Items",
+        "data modify storage t:o b_pot set from block 20 -58 6 item",
+        "execute store result score #b.emerald t if items block 24 -58 6 container.* emerald",
+        "execute store result score #b.loot t if items block 24 -58 6 container.* *",
+        "execute store success score #b.book t if block 22 -58 6 lectern[has_book=true]"
+      ],
+      "t:load_c": [
+        "setblock 40 -59 8 redstone_block",
+        "execute store result score #c.now t if entity @e[tag=room,tag=!seen]",
+        "execute store result score #c.apples t if items block 40 -58 8 container.* apple",
+        "setblock 40 -59 8 air",
+        "tag @e[tag=room,tag=!seen] add c",
+        "tag @e[tag=c,tag=k.m] add c.m",
+        "tag @e[tag=c,tag=k.i] add c.i",
+        "tag @e[tag=c,tag=k.bd] add c.bd",
+        "tag @e[tag=c,tag=k.id] add c.id",
+        "tag @e[tag=c,tag=k.td] add c.td",
+        "tag @e[tag=c,tag=k.st] add c.st",
+        "tag @e[tag=c] add seen"
+      ],
+      "t:read_c": [
+        "data modify storage t:o c_chest set from block 40 -58 8 Items",
+        "data modify storage t:o c_empty set from block 40 -58 6 Items",
+        "data modify storage t:o c_lockitems set from block 40 -58 4 Items",
+        "data modify storage t:o c_lock set from block 40 -58 4 lock",
+        "data modify storage t:o c_dropper set from block 41 -57 4 Items",
+        "data modify storage t:o c_pot set from block 42 -58 4 item",
+        "execute store result score #c.emerald t if items block 42 -58 8 container.* emerald",
+        "execute store result score #c.loot t if items block 42 -58 8 container.* *",
+        "execute store success score #c.book t if block 42 -58 6 lectern[has_book=true]"
+      ],
+      "t:use_c": [
+        "item replace block 40 -58 8 container.13 with stone 9",
+        "item replace block 40 -58 8 container.20 with dirt",
+        "item replace block 40 -58 6 container.5 with dirt 4",
+        "item replace block 42 -58 8 container.1 with dirt 4",
+        "data remove block 40 -58 4 lock",
+        "tag @e[tag=c] remove seen",
+        "execute store result score #c.killed t run kill @e[tag=c]",
+        "execute store result score #c.left t if entity @e[tag=c]"
+      ],
+      "t:load_d": [
+        "setblock 56 -59 8 redstone_block",
+        "execute store result score #d.now t if entity @e[tag=room,tag=!seen]",
+        "execute store result score #d.apples t if items block 56 -58 8 container.* apple",
+        "setblock 56 -59 8 air",
+        "tag @e[tag=room,tag=!seen] add d",
+        "tag @e[tag=d,tag=k.m] add d.m",
+        "tag @e[tag=d,tag=k.i] add d.i",
+        "tag @e[tag=d,tag=k.bd] add d.bd",
+        "tag @e[tag=d,tag=k.id] add d.id",
+        "tag @e[tag=d,tag=k.td] add d.td",
+        "tag @e[tag=d,tag=k.st] add d.st",
+        "tag @e[tag=d] add seen"
+      ],
+      "t:read_d": [
+        "data modify storage t:o d_chest set from block 56 -58 8 Items",
+        "data modify storage t:o d_empty set from block 56 -58 10 Items",
+        "data modify storage t:o d_lockitems set from block 56 -58 12 Items",
+        "data modify storage t:o d_lock set from block 56 -58 12 lock",
+        "data modify storage t:o d_dropper set from block 55 -57 12 Items",
+        "data modify storage t:o d_pot set from block 54 -58 12 item",
+        "execute store result score #d.emerald t if items block 54 -58 8 container.* emerald",
+        "execute store result score #d.loot t if items block 54 -58 8 container.* *",
+        "execute store success score #d.book t if block 54 -58 10 lectern[has_book=true]"
+      ],
+      "t:load_e": [
+        "setblock 8 -59 40 redstone_block",
+        "execute store result score #e.now t if entity @e[tag=room,tag=!seen]",
+        "execute store result score #e.apples t if items block 8 -58 40 container.* apple",
+        "setblock 8 -59 40 air",
+        "tag @e[tag=room,tag=!seen] add e",
+        "tag @e[tag=e,tag=k.m] add e.m",
+        "tag @e[tag=e,tag=k.i] add e.i",
+        "tag @e[tag=e,tag=k.bd] add e.bd",
+        "tag @e[tag=e,tag=k.id] add e.id",
+        "tag @e[tag=e,tag=k.td] add e.td",
+        "tag @e[tag=e,tag=k.st] add e.st",
+        "tag @e[tag=e] add seen"
+      ],
+      "t:read_e": [
+        "data modify storage t:o e_chest set from block 8 -58 40 Items",
+        "data modify storage t:o e_empty set from block 6 -58 40 Items",
+        "data modify storage t:o e_lockitems set from block 4 -58 40 Items",
+        "data modify storage t:o e_lock set from block 4 -58 40 lock",
+        "data modify storage t:o e_dropper set from block 4 -57 41 Items",
+        "data modify storage t:o e_pot set from block 4 -58 42 item",
+        "execute store result score #e.emerald t if items block 8 -58 42 container.* emerald",
+        "execute store result score #e.loot t if items block 8 -58 42 container.* *",
+        "execute store success score #e.book t if block 6 -58 42 lectern[has_book=true]"
+      ],
+      "t:load_f": [
+        "setblock 24 -59 40 redstone_block",
+        "execute store result score #f.now t if entity @e[tag=room,tag=!seen]",
+        "execute store result score #f.apples t if items block 24 -58 40 container.* apple",
+        "setblock 24 -59 40 air",
+        "tag @e[tag=room,tag=!seen] add f",
+        "tag @e[tag=f,tag=k.m] add f.m",
+        "tag @e[tag=f,tag=k.i] add f.i",
+        "tag @e[tag=f,tag=k.bd] add f.bd",
+        "tag @e[tag=f,tag=k.id] add f.id",
+        "tag @e[tag=f,tag=k.td] add f.td",
+        "tag @e[tag=f,tag=k.st] add f.st",
+        "tag @e[tag=f] add seen"
+      ],
+      "t:read_f": [
+        "data modify storage t:o f_chest set from block 24 -58 40 Items",
+        "data modify storage t:o f_empty set from block 24 -58 38 Items",
+        "data modify storage t:o f_lockitems set from block 24 -58 36 Items",
+        "data modify storage t:o f_lock set from block 24 -58 36 lock",
+        "data modify storage t:o f_dropper set from block 23 -57 36 Items",
+        "data modify storage t:o f_pot set from block 22 -58 36 item",
+        "execute store result score #f.emerald t if items block 22 -58 40 container.* emerald",
+        "execute store result score #f.loot t if items block 22 -58 40 container.* *",
+        "execute store success score #f.book t if block 22 -58 38 lectern[has_book=true]"
+      ],
+      "t:load_g": [
+        "setblock 40 -59 40 redstone_block",
+        "execute store result score #g.now t if entity @e[tag=room,tag=!seen]",
+        "execute store result score #g.apples t if items block 40 -58 40 container.* apple",
+        "setblock 40 -59 40 air",
+        "tag @e[tag=room,tag=!seen] add g",
+        "tag @e[tag=g,tag=k.m] add g.m",
+        "tag @e[tag=g,tag=k.i] add g.i",
+        "tag @e[tag=g,tag=k.bd] add g.bd",
+        "tag @e[tag=g,tag=k.id] add g.id",
+        "tag @e[tag=g,tag=k.td] add g.td",
+        "tag @e[tag=g,tag=k.st] add g.st",
+        "tag @e[tag=g] add seen"
+      ],
+      "t:read_g": [
+        "data modify storage t:o g_chest set from block 40 -58 40 Items",
+        "data modify storage t:o g_empty set from block 42 -58 40 Items",
+        "data modify storage t:o g_lockitems set from block 44 -58 40 Items",
+        "data modify storage t:o g_lock set from block 44 -58 40 lock",
+        "data modify storage t:o g_dropper set from block 44 -57 41 Items",
+        "data modify storage t:o g_pot set from block 44 -58 42 item",
+        "execute store result score #g.emerald t if items block 40 -58 42 container.* emerald",
+        "execute store result score #g.loot t if items block 40 -58 42 container.* *",
+        "execute store success score #g.book t if block 42 -58 42 lectern[has_book=true]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:load_a"
+    },
+    {
+      "run": "function t:read_a"
+    },
+    {
+      "run": "execute store result score #a.width t run data get entity @e[tag=a.i,limit=1] width 100"
+    },
+    {
+      "run": "execute store result score #a.height t run data get entity @e[tag=a.i,limit=1] height 100"
+    },
+    {
+      "run": "data modify storage t:o a_marker set from entity @e[tag=a.m,limit=1] data"
+    },
+    {
+      "run": "function t:load_b"
+    },
+    {
+      "run": "function t:read_b"
+    },
+    {
+      "run": "execute store result score #b.width t run data get entity @e[tag=b.i,limit=1] width 100"
+    },
+    {
+      "run": "execute store result score #b.height t run data get entity @e[tag=b.i,limit=1] height 100"
+    },
+    {
+      "run": "data modify storage t:o b_marker set from entity @e[tag=b.m,limit=1] data"
+    },
+    {
+      "run": "function t:load_c"
+    },
+    {
+      "run": "function t:read_c"
+    },
+    {
+      "run": "execute store result score #c.width t run data get entity @e[tag=c.i,limit=1] width 100"
+    },
+    {
+      "run": "execute store result score #c.height t run data get entity @e[tag=c.i,limit=1] height 100"
+    },
+    {
+      "run": "data modify storage t:o c_marker set from entity @e[tag=c.m,limit=1] data"
+    },
+    {
+      "run": "function t:use_c"
+    },
+    {
+      "run": "function t:load_c"
+    },
+    {
+      "run": "function t:read_c"
+    },
+    {
+      "run": "function t:load_d"
+    },
+    {
+      "run": "function t:read_d"
+    },
+    {
+      "run": "execute store result score #d.width t run data get entity @e[tag=d.i,limit=1] width 100"
+    },
+    {
+      "run": "execute store result score #d.height t run data get entity @e[tag=d.i,limit=1] height 100"
+    },
+    {
+      "run": "data modify storage t:o d_marker set from entity @e[tag=d.m,limit=1] data"
+    },
+    {
+      "run": "function t:load_e"
+    },
+    {
+      "run": "function t:read_e"
+    },
+    {
+      "run": "execute store result score #e.width t run data get entity @e[tag=e.i,limit=1] width 100"
+    },
+    {
+      "run": "execute store result score #e.height t run data get entity @e[tag=e.i,limit=1] height 100"
+    },
+    {
+      "run": "data modify storage t:o e_marker set from entity @e[tag=e.m,limit=1] data"
+    },
+    {
+      "run": "function t:load_f"
+    },
+    {
+      "run": "function t:read_f"
+    },
+    {
+      "run": "execute store result score #f.width t run data get entity @e[tag=f.i,limit=1] width 100"
+    },
+    {
+      "run": "execute store result score #f.height t run data get entity @e[tag=f.i,limit=1] height 100"
+    },
+    {
+      "run": "data modify storage t:o f_marker set from entity @e[tag=f.m,limit=1] data"
+    },
+    {
+      "run": "function t:load_g"
+    },
+    {
+      "run": "function t:read_g"
+    },
+    {
+      "run": "function t:load_a"
+    },
+    {
+      "run": "execute store result score #total t if entity @e[tag=room]"
+    },
+    {
+      "run": "execute store result score #twice t if entity @e[tag=a]"
+    },
+    {
+      "ticks": 40
+    }
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ],
+    "entityTags": [
+      "room"
+    ],
+    "entityPoses": [
+      "b.m",
+      "b.i",
+      "b.bd",
+      "b.id",
+      "b.td",
+      "b.st",
+      "c.m",
+      "c.i",
+      "c.bd",
+      "c.id",
+      "c.td",
+      "c.st",
+      "d.m",
+      "d.i",
+      "d.bd",
+      "d.id",
+      "d.td",
+      "d.st",
+      "e.m",
+      "e.i",
+      "e.bd",
+      "e.id",
+      "e.td",
+      "e.st",
+      "f.m",
+      "f.i",
+      "f.bd",
+      "f.id",
+      "f.td",
+      "f.st"
+    ]
+  }
+}

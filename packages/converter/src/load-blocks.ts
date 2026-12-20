@@ -5,8 +5,11 @@ import {
 } from "@je2be/core";
 
 export interface LoadBlockIssue {
-  /** `template`: not in the converted world; `settings`: the block stays with Bedrock; `trigger`: Bedrock powers it. */
-  kind: "template" | "settings" | "trigger";
+  /**
+   * `template`: not in the converted world; `settings`: the block stays with Bedrock; `trigger`: Bedrock powers it;
+   * `lost` and `approximated`: entities and block data of a template that a load does not restore as in Java (#1067).
+   */
+  kind: "template" | "settings" | "trigger" | "lost" | "approximated";
   where: string;
   /** Template ID or command. */
   subject: string;

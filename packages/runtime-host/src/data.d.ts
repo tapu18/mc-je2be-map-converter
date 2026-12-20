@@ -12,6 +12,7 @@ export const signClicks: InitPackData["signClicks"];
 export const containerLocks: InitPackData["containerLocks"];
 export const loadBlocks: InitPackData["loadBlocks"];
 export const structureTemplates: InitPackData["structureTemplates"];
+export const templateContents: InitPackData["templateContents"];
 export const savedForceload: InitPackData["savedForceload"];
 export const maxBlockModifications: InitPackData["maxBlockModifications"];
 export const displayModels: InitPackData["displayModels"];

@@ -26,7 +26,7 @@
 
 データパックの参照先がない場合や、変換できないブロック状態・水没状態、ブロックエンティティの NBT、エンティティ、複数パレットがある場合は、その配置を見送り理由をレポートに出す。integrity が 1 未満の配置、`strict`、マクロからの配置は対象外。
 
-ワールドの `generated/<名前空間>/structure/` と旧 `structures/` のテンプレートは、元の ID で同梱する。同じ ID は `structure/`、`structures/`、有効なデータパックの順に優先し、衝突を `WORLD_STRUCTURE_COLLISION` に記録する。テンプレート内の明示された空気は配置先を消し、未記録セルは配置先を保持する。水没ブロックは第一層を出力する。水、ブロックエンティティの NBT、エンティティ、対応表にないブロック状態は `WORLD_STRUCTURE_PARTIAL` に記録する。変換できないファイルは `WORLD_STRUCTURE_SKIPPED` に記録する。
+ワールドの `generated/<名前空間>/structure/` と旧 `structures/` のテンプレートは、元の ID で同梱する。同じ ID は `structure/`、`structures/`、有効なデータパックの順に優先し、衝突を `WORLD_STRUCTURE_COLLISION` に記録する。テンプレート内の明示された空気は配置先を消し、未記録セルは配置先を保持する。水没ブロックは第一層を出力する。水、ブロックエンティティの NBT、エンティティ、対応表にないブロック状態は `WORLD_STRUCTURE_PARTIAL` に記録する。ただし LOAD ストラクチャーブロックだけが読み込む構造物のエンティティとブロックエンティティは、次の節のとおり復元する。変換できないファイルは `WORLD_STRUCTURE_SKIPPED` に記録する。
 
 ### LOAD ストラクチャーブロック
 
@@ -34,6 +34,12 @@ Java のワールドに保存された LOAD ストラクチャーブロックは
 
 - 赤石を置く命令がランタイムで動く場合は、Java と同じくその命令の中で配置する。プレイヤーの操作や回路などランタイムの外の赤石と、壁のトーチでは、数 tick 遅れる。
 - 赤石を置き得る命令を含むコマンドブロックのチェーンは、ランタイムで実行する。実行できなければ `LOAD_TRIGGER_UNSUPPORTED` に出す。
+- 構造物の中の次の要素は、配置のたびに復元する（[実測](../findings/04-Script-API/1067-load-structure-contents.md)）。回転・反転に合わせて位置と向きを直す。
+  - エンティティ: 保存個体の再配置と同じ種類と項目（`marker`・`interaction`・表示エンティティ・通常の個体）。`ignoreEntities` が 1 なら置かない。読み込むたびに新しい個体になる。
+  - 容器: `Items`、`LootTable`、`lock`。データパックの表は配置のときに引き、バニラの表は BE が開けたときに引く。
+  - 書見台の本と開いたページ、飾り壺の `item`。
+- 復元しない要素は `LOAD_CONTENTS_UNSUPPORTED`、見た目や細部が変わる要素は `LOAD_CONTENTS_APPROXIMATED` に、構造物ごとに出す。額縁・絵画、看板の文字、大きなチェストの中身は復元しない。
+- 配置先のチャンクが読み込まれていなければ、エンティティと容器の中身は読み込まれた後に復元する。待つ間に再起動しても失わない。
 - 変換できない構造物やワールドにない名前は `LOAD_TEMPLATE_UNAVAILABLE`、`integrity` が 1 未満のブロックは `LOAD_BLOCK_UNSUPPORTED` に出す。
 - コマンドで新しく置いた LOAD ブロックと、SAVE・CORNER・DATA は対象外。
 

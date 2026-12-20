@@ -1,5 +1,5 @@
 import type { CommandIR } from "../../command/parser.ts";
-import { nbt, type NbtTag } from "../../nbt/nbt.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { buildMcstructure } from "../../bedrock/mcstructure.ts";
 
 export const lecternJavaVersion = "26.3";
@@ -60,25 +60,27 @@ export function lecternPlacement(command: CommandIR["command"]): Placement | und
   return { book: { facing, title, author, generation, pages: text, page }, keep: mode?.name === "keep" };
 }
 
+/** The block entity of a lectern that holds a signed book. */
+export const lecternBlockEntity = ({title, author, generation, pages, page}: Omit<LecternBook, "facing">): NbtCompound => nbt.compound({
+  id: nbt.string("Lectern"), hasBook: nbt.byte(1), page: nbt.int(page), totalPages: nbt.int(pages.length),
+  book: nbt.compound({
+    Name: nbt.string("minecraft:written_book"), Count: nbt.byte(1), Damage: nbt.short(0),
+    tag: nbt.compound({
+      title: nbt.string(title), author: nbt.string(author), generation: nbt.int(generation),
+      pages: nbt.list("compound", pages.map(text => nbt.compound({
+        text: nbt.string(JSON.stringify({ rawtext: [{ text }] })), photoname: nbt.string(""),
+      }))),
+    }),
+  }),
+});
+
 export function buildLecternStructure(book: LecternBook): Uint8Array {
-  const { facing, title, author, generation, pages, page } = book;
   return buildMcstructure({
     size: [1, 1, 1],
     blocks: [{
       pos: [0, 0, 0], name: "minecraft:lectern",
-      states: { "minecraft:cardinal_direction": facing, powered_bit: false },
-      blockEntity: nbt.compound({
-        id: nbt.string("Lectern"), hasBook: nbt.byte(1), page: nbt.int(page), totalPages: nbt.int(pages.length),
-        book: nbt.compound({
-          Name: nbt.string("minecraft:written_book"), Count: nbt.byte(1), Damage: nbt.short(0),
-          tag: nbt.compound({
-            title: nbt.string(title), author: nbt.string(author), generation: nbt.int(generation),
-            pages: nbt.list("compound", pages.map(text => nbt.compound({
-              text: nbt.string(JSON.stringify({ rawtext: [{ text }] })), photoname: nbt.string(""),
-            }))),
-          }),
-        }),
-      }),
+      states: { "minecraft:cardinal_direction": book.facing, powered_bit: false },
+      blockEntity: lecternBlockEntity(book),
     }],
   });
 }

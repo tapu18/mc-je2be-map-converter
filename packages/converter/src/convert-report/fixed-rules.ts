@@ -155,6 +155,15 @@ export const LOAD_BLOCK_RULES: Record<LoadBlockIssue["kind"], FixedRule & { seve
     message: "LOAD ストラクチャーブロックを赤石で起動し得るコマンドブロックを、ランタイムで実行できない。同じ tick に赤石を消すと構造物が読み込まれず、消さない場合も数 tick 遅れる",
     remedy: "JSON レポートの reason を確認し、赤石を置く命令と消す命令をデータパックの関数に移す",
   },
+  lost: {
+    code: "LOAD_CONTENTS_UNSUPPORTED", severity: "action",
+    message: "LOAD ストラクチャーブロックが置く構造物のうち、BE では復元しないエンティティかブロックのデータがある。ブロックと、そのほかの対応するデータは置かれる",
+    remedy: "詳細の要素を仕掛けが使うかを確認する。使う場合は、対応する種類（marker・interaction・容器のアイテムなど）に置き換えるか、読み込みの後に関数で置く。飾りだけなら対処は不要",
+  },
+  approximated: {
+    code: "LOAD_CONTENTS_APPROXIMATED", severity: "caution",
+    message: "LOAD ストラクチャーブロックが置く構造物のうち、見た目や細部が Java と異なるエンティティかブロックのデータがある",
+  },
 };
 /** 置かれたアイテムの警告（容器・書見台 #842、額縁 #852）。何が失われるかは Chunker 1.21.0 と BDS の実測による */
 export const ITEM_RULES: Record<PlacedItemIssueKind, FixedRule & { severity: WarningSeverity }> = {

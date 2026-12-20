@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { initPackDataModule, inRestoreOrder, isSupportedCriterion, loadDatapacks, objectiveEntry, RuntimeState, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type InitPackData, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable } from "@je2be/core";
+import { initPackDataModule, inRestoreOrder, isSupportedCriterion, loadDatapacks, objectiveEntry, RuntimeState, scriptItemMappings, nbt, serializeStorage, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type Datapacks, type InitPackData, type RuntimeBlockTable, type ItemMapping, type MappingTables, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedForceloadArea, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable, type TemplateContents } from "@je2be/core";
 import { unavailableTemplates } from "./load-blocks.ts";
 import { DEFAULT_CHUNKER_FORMAT, MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 import { runChunker } from "./chunker-process.ts";
@@ -162,8 +162,10 @@ export function triggerObjectives(objectives: readonly ObjectiveScores[], runtim
 }
 
 /** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
-export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapacks?: Datapacks, storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = [], templates?: ReadonlyMap<string, Uint8Array>, containerLocks: ContainerLockTable = [], loads?: Pick<InitPackData, "loadBlocks" | "structureTemplates">, recipes?: ConvertedRecipes, rewrites: readonly BedrockRewrite[] = [], maxBlockModifications?: number): DisplayCommandWarning[] {
-  const {catalog, warnings} = collectDisplayModels(entities, chains, datapacks);
+export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], entities: PlacedEntity[] = [], datapacks?: Datapacks, storageData = "[]", nativeCommands: [string, string][] = [], chains: Record<string, RuntimeChain> = {}, items: readonly ItemMapping[] = [], lecterns?: LecternStructures, blockStates?: BlockReadMappings, macroBlocks?: RuntimeBlockTable, signClicks: SignClickTable = [], savedForceload: SavedForceloadArea[] = [], templates?: ReadonlyMap<string, Uint8Array>, containerLocks: ContainerLockTable = [], loads?: Pick<InitPackData, "loadBlocks" | "structureTemplates" | "templateContents">, recipes?: ConvertedRecipes, rewrites: readonly BedrockRewrite[] = [], maxBlockModifications?: number): DisplayCommandWarning[] {
+  // LOAD blocks bring their own entities, with other models and sizes (#1067).
+  const templateEntities = (loads?.templateContents ?? []).flatMap(([, contents]) => contents.entities);
+  const {catalog, warnings} = collectDisplayModels([...entities, ...templateEntities], chains, datapacks);
   const datapackData = datapacks ? JSON.stringify(datapacks) : "";
   const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog);
   const itemIds = scriptItemMappings(items);
@@ -183,7 +185,7 @@ export function writeInitPack(worldDir: string, objectives: ObjectiveScores[], e
   mkdirSync(join(dir, "entities"), {recursive: true});
   cpSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), join(dir, "entities", "marker.json"));
   cpSync(new URL("../../runtime-host/pack/entities/armor_stand.json", import.meta.url), join(dir, "entities", "armor_stand.json"));
-  writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition({placed: entities.map(e => e.interactionNbt), commands: [chains, datapacks]})));
+  writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition({placed: [...entities, ...templateEntities].map(e => e.interactionNbt), commands: [chains, datapacks]})));
   for (const kind of displayTypes) {
     const definition = JSON.parse(readFileSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), "utf8"));
     const description = definition["minecraft:entity"].description;
@@ -303,7 +305,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
   const mappings = tables && terrainCommandMappings(tables, opts.chunkerJar, format);
   const source = new JavaWorld(javaDir);
   const generatedStructures = source.generatedStructures();
-  const templates = mappings && new TemplateStructures(mappings);
+  const templates = mappings && new TemplateStructures(mappings, tables?.items);
   templates?.addGenerated(javaDir, generatedStructures);
   const lecterns = new LecternStructures(templates?.reservesAssetId);
   const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, ...(opts.rewrite.overrides && {overrides: opts.rewrite.overrides}), lecterns, ...(templates && {templates})} : undefined);
@@ -342,6 +344,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
     let containerLocks: ContainerLockTable = [];
     let loadBlocks: LoadBlockTable = [];
     let structureTemplates: [string, string][] = [];
+    let templateContents: [string, TemplateContents][] = [];
     let placedItems: PlacedItemReport | undefined;
     const itemRestores: PlacedItemRestore[] = [...placed.frameRestores];
     let savedBlocks: SavedBlocks | undefined;
@@ -369,6 +372,12 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
           const issues = unavailableTemplates(loadBlocks, named);
           if (issues.length) (commands.loadBlocks ??= []).push(...issues);
         }
+        const restored = datapacks.templates?.contents({
+          restores: loadBlocks.length > 0, withEntities: loadBlocks.some(([, block]) => !block.ignoreEntities),
+          tables: new Set(datapackData.packs.flatMap(pack => Object.keys(pack.lootTables ?? {}))),
+        });
+        if (restored?.issues.length) (commands.loadBlocks ??= []).push(...restored.issues);
+        templateContents = restored?.contents ?? [];
       }
     }
     if (!commands) {
@@ -391,7 +400,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       if (savedBlocks) restorePotLootTables(join(outDir, "db"), savedBlocks);
       const hasRuntime = datapackData.packs.length > 0 || rewrites.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
       const blockStates = hasRuntime ? mappings?.blockReadMappings() : undefined;
-      displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets, containerLocks, loadBlocks.length ? {loadBlocks, structureTemplates} : undefined, datapacks.recipes, rewrites, maxBlockModifications);
+      displayCommands = writeInitPack(outDir, objectives, placed.entities, datapackData, JSON.stringify(storageEntries), datapacks.nativeCommands, runtimeChains, items, lecterns, blockStates, datapacks.macroBlocks, signClicks, forceload.areas, datapacks.templates?.assets, containerLocks, loadBlocks.length ? {loadBlocks, structureTemplates, ...(templateContents.length && {templateContents})} : undefined, datapacks.recipes, rewrites, maxBlockModifications);
       restorePlacedItems(join(outDir, "db"), itemRestores, initScriptModule(outDir));
       // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
       if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);

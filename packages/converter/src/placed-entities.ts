@@ -86,8 +86,11 @@ function hasNonDefault(tag: NbtTag | undefined): boolean {
   return tag.value !== 0;
 }
 
-/** Java の保存エンティティを初期化パック用の値に変換する。 */
-export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup) {
+/**
+ * Java の保存エンティティを初期化パック用の値に変換する。`template` は構造物内のエンティティ（#1067）で、
+ * Chunker を通らないため額縁・絵画も省いたものとして数える。`result` は集め終えてから1回だけ呼ぶ。
+ */
+export function entityCollector(dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup, template = false) {
   const mappings = new Map(scriptItemMappings(items));
   const entities: PlacedEntity[] = [];
   const skipped: EntityIssue[] = [];
@@ -114,6 +117,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     if (passenger) { skip("乗客の再配置は未対応"); return; }
     if (!dimension) { skip("カスタムディメンションは未対応"); return; }
     if (chunkerHangingEntity(entity, sourceDimension)) {
+      if (template) { skip("額縁・絵画は構造物の読み込みでは生成しない"); return; }
       chunker++;
       if (uuid) chunkerUuids.add(uuid);
       if (hasNonDefault(child(entity, "Tags"))) omit("Tags", "Chunker に渡した額縁・絵画のタグは引き継がれない");
@@ -215,11 +219,20 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
     }
     entities.push(next);
   }
+  function result() {
+    // Java allows several frames in one block and Bedrock one, so the stack there may be that of another frame.
+    const alone = ({ dimension, pos }: PlacedItemRestore) => framePlaces.get(JSON.stringify([dimension, pos])) === 1;
+    for (const restore of frameRestores) if (!alone(restore)) restore.lost();
+    return { entities, chunkerUuids, frameRestores: frameRestores.filter(alone), report: { scheduled: entities.length, skipped, fields, ...(chunker ? { chunker } : {}), ...(frameItems.items ? { frameItems } : {}) } };
+  }
+  return { collect, result };
+}
+
+/** ワールドに保存されたエンティティを集める。 */
+export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup) {
+  const { collect, result } = entityCollector(dataVersion, items, blocks);
   for (const dimension of world.dimensions()) for (const entity of world.entities(dimension, legacy)) collect(entity, dimension);
-  // Java allows several frames in one block and Bedrock one, so the stack there may be that of another frame.
-  const alone = ({ dimension, pos }: PlacedItemRestore) => framePlaces.get(JSON.stringify([dimension, pos])) === 1;
-  for (const restore of frameRestores) if (!alone(restore)) restore.lost();
-  return { entities, chunkerUuids, frameRestores: frameRestores.filter(alone), report: { scheduled: entities.length, skipped, fields, ...(chunker ? { chunker } : {}), ...(frameItems.items ? { frameItems } : {}) } };
+  return result();
 }
 
 /**

@@ -12,11 +12,13 @@ export { prepareClickText } from "./features/text/prepare-click.ts";
 export { copyNbt } from "./runtime/nbt-mutation.ts";
 export { prepareSignPlacement } from "./features/text/prepare-sign.ts";
 export { prepareBlockPlacement } from "./features/block_nbt/prepare-placement.ts";
-export { blockItemValueRejection, blockItemWarnings, blockNbtForm, functionBlockArgumentRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep } from "./features/block_nbt/capability.ts";
+export { containerId } from "./features/block_nbt/placement.ts";
+export { literalItemsRejection, blockItemValueRejection, blockItemWarnings, blockNbtForm, functionBlockArgumentRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep } from "./features/block_nbt/capability.ts";
 export { prepareBlockPredicates } from "./features/block/predicate.ts";
 export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./features/text/sign-click.ts";
 export { containerLockKey, lockFamily, lockRejection, lockTest, normalizeLock, type ContainerLock, type ContainerLockTable } from "./features/block_nbt/lock.ts";
 export { bedrockTemplate, structureName, templateMirror, templateRotation, type LoadBlock, type LoadBlockTable } from "./features/block_nbt/load-block.ts";
+export { templatePosition, templateYaw, type TemplateContainer, type TemplateContents, type TemplateEntity } from "./features/block_nbt/template-contents.ts";
 export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "./features/text/sign-click-table.ts";
 
 export * from "./runtime/scores.ts";
@@ -63,7 +65,7 @@ export { lootCommandRejection, lootCommandTable, lootRuntime } from "./features/
 export { missingLootTable, rollLoot } from "./features/loot/evaluate.ts";
 export { readLootTable, runtimeLootEntries, runtimeLootFunctions } from "./features/loot/read-table.ts";
 export { lootConditions, type LootTable } from "./features/loot/table.ts";
-export { componentBlocks, isItemLoss, losesItemEffect, prepareItemBlocks, stackSpec, type StackSpec } from "./features/item/components.ts";
+export { componentBlocks, componentStackSpec, isItemLoss, losesItemEffect, nbtItemBlocks, prepareItemBlocks, stackSpec, type Losses, type StackSpec } from "./features/item/components.ts";
 export { itemComponentsProperty, joinLore, savedLoreLine, splitLore } from "./features/item/lore-data.ts";
 export { VANILLA_ITEM_KEYS } from "./command/legacy-item-keys.ts";
 export { parseJsonText } from "./features/item/name.ts";

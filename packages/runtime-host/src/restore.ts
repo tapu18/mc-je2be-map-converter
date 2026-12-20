@@ -123,7 +123,8 @@ function restoredIn(dimension: Dimension) {
   };
 }
 
-function placeEntity(entry: PlacedEntity, dimension: Dimension, findRestored: ReturnType<typeof restoredIn>, attempt: (field: string, run: () => void) => void): void {
+/** Place one saved entity. Shared with the templates of LOAD blocks, whose entities have no UUID of their own (#1067). */
+export function placeEntity(entry: PlacedEntity, dimension: Dimension, findRestored: ReturnType<typeof restoredIn>, attempt: (field: string, run: () => void) => void): void {
   attempt("spawn", () => {
     if (entry.displayNbt !== undefined) {
       // Resume after an interrupted restore: only this chunk is searched, keeping the batch linear (#640).

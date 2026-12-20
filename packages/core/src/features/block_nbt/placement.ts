@@ -19,7 +19,7 @@ export interface ContainerPlacement extends ContainerState { nbt: NbtCompound }
 export type Compiled<T> = {placement: T; warnings: string[]} | {reason: string};
 
 /** Java containers whose Bedrock block has an inventory component (measured on BDS 1.26.66.1, #889). */
-const containerId = /^minecraft:(?:chest|trapped_chest|barrel|hopper|dispenser|dropper|furnace|smoker|blast_furnace|brewing_stand|(?:[a-z]+_)*shulker_box|(?:waxed_)?(?:exposed_|weathered_|oxidized_)?copper_chest)$/;
+export const containerId = /^minecraft:(?:chest|trapped_chest|barrel|hopper|dispenser|dropper|furnace|smoker|blast_furnace|brewing_stand|(?:[a-z]+_)*shulker_box|(?:waxed_)?(?:exposed_|weathered_|oxidized_)?copper_chest)$/;
 
 export function compileContainerPlacement(command: CommandIR["command"], ctx: RewriteIRContext): Compiled<ContainerState> | undefined {
   if (command?.name !== "setblock") return;
