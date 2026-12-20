@@ -1,7 +1,7 @@
 // 引数の型（commands.json の parser）ごとの読み取り。
 // 文法の木（どの引数がどこに来るか）は Java 版サーバーのデータ生成の commands.json から取り、
 // 個々の引数の中身の書き方はここで実装する。レジストリ（ID が実在するか）は確かめない。
-import { nbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
+import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { StringReader } from "./reader.ts";
 import { readSnbtCompound, readSnbtValue, uuidToInts } from "./snbt.ts";
 
@@ -475,6 +475,11 @@ const readItemPredicate: ArgumentParser = (r, _properties, options) => {
 
 // ---- 粒子 ----
 
+// Tags are written as literals: the runtime-load PoC copies only the parser's own modules (#1158).
+const compound = (entries: Record<string, NbtTag>): NbtCompound => ({ type: "compound", value: new Map(Object.entries(entries)) });
+const string = (value: string): NbtTag => ({ type: "string", value });
+const float = (value: number): NbtTag => ({ type: "float", value });
+
 /** Java 1.20.4 writes particle options as words after the ID; each word follows exactly one space (measured, #1158). */
 const LEGACY_PARTICLE_OPTIONS: Readonly<Record<string, (r: StringReader) => Record<string, NbtTag>>> = {
   "minecraft:dust": (r) => ({ color: legacyColor(r), scale: legacyScale(r) }),
@@ -484,17 +489,17 @@ const LEGACY_PARTICLE_OPTIONS: Readonly<Record<string, (r: StringReader) => Reco
   "minecraft:falling_dust": legacyBlockState,
   "minecraft:item": (r) => {
     r.expect(" ");
-    const id = nbt.string(readResourceLocation(r));
-    return { item: nbt.compound(r.peek() === "{" ? { id, tag: readSnbtCompound(r) } : { id }) };
+    const id = string(readResourceLocation(r));
+    return { item: compound(r.peek() === "{" ? { id, tag: readSnbtCompound(r) } : { id }) };
   },
-  "minecraft:sculk_charge": (r) => ({ roll: nbt.float(legacyFloat(r)) }),
+  "minecraft:sculk_charge": (r) => ({ roll: float(legacyFloat(r)) }),
   "minecraft:shriek": (r) => ({ delay: legacyInt(r) }),
   "minecraft:vibration": (r) => {
     const pos = Int32Array.from([0, 1, 2], () => {
       r.expect(" ");
       return Math.floor(r.readDouble());
     });
-    return { destination: nbt.compound({ type: nbt.string("minecraft:block"), pos: { type: "intArray", value: pos } }), arrival_in_ticks: legacyInt(r) };
+    return { destination: compound({ type: string("minecraft:block"), pos: { type: "intArray", value: pos } }), arrival_in_ticks: legacyInt(r) };
   },
 };
 
@@ -505,27 +510,27 @@ function legacyFloat(r: StringReader): number {
 
 function legacyInt(r: StringReader): NbtTag {
   r.expect(" ");
-  return nbt.int(r.readInt());
+  return { type: "int", value: r.readInt() };
 }
 
-const legacyColor = (r: StringReader): NbtTag => nbt.list("float", [0, 1, 2].map(() => nbt.float(legacyFloat(r))));
+const legacyColor = (r: StringReader): NbtTag => ({ type: "list", elementType: "float", value: [0, 1, 2].map(() => float(legacyFloat(r))) });
 
 /** 1.20.4 clamps the scale; 1.20.5 rejects one out of the range. */
-const legacyScale = (r: StringReader): NbtTag => nbt.float(Math.fround(Math.min(4, Math.max(0.01, legacyFloat(r)))));
+const legacyScale = (r: StringReader): NbtTag => float(Math.fround(Math.min(4, Math.max(0.01, legacyFloat(r)))));
 
 function legacyBlockState(r: StringReader): Record<string, NbtTag> {
   r.expect(" ");
-  const Name = nbt.string(readResourceLocation(r));
+  const Name = string(readResourceLocation(r));
   const states = Object.entries(r.peek() === "[" ? readBlockStates(r) : {});
-  return { block_state: nbt.compound(states.length
-    ? { Name, Properties: nbt.compound(new Map(states.map(([key, value]) => [key, nbt.string(value)]))) } : { Name }) };
+  return { block_state: compound(states.length
+    ? { Name, Properties: compound(Object.fromEntries(states.map(([key, value]) => [key, string(value)]))) } : { Name }) };
 }
 
 const readParticle: ArgumentParser = (r, _properties, options) => {
   const id = readResourceLocation(r);
   if (options.version === "1.20.4") {
     const read = Object.hasOwn(LEGACY_PARTICLE_OPTIONS, id) ? LEGACY_PARTICLE_OPTIONS[id] : undefined;
-    return { kind: "particle", id, ...(read && { options: nbt.compound(read(r)) }) };
+    return { kind: "particle", id, ...(read && { options: compound(read(r)) }) };
   }
   return { kind: "particle", id, ...(r.peek() === "{" && { options: readSnbtCompound(r) }) };
 };
