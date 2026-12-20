@@ -1,6 +1,6 @@
 # AI 管理プログラム
 
-`npm run agents` で GitHub Issue を巡回し、Codex・Claude Code・Antigravity CLI (`agy`) を1件ずつ起動する。既存の `docs/workflow.md` を使い、管理プログラムが着手権・実行上限・CI・マージを管理する。
+`npm run agents` で GitHub Issue を巡回し、Codex・Claude Code・Antigravity CLI (`agy`) を起動する。既定では1件ずつで、`maxParallel` で並列にできる。既存の `docs/workflow.md` を使い、管理プログラムが着手権・実行上限・CI・マージを管理する。
 
 ## 起動
 
@@ -35,6 +35,7 @@ Ctrl+C / SIGTERM で停止する。実行中の CLI とその子プロセスを�
 | `base` | `main`。worktree の起点と自動マージの対象 base |
 | `milestone` | 省略時は全マイルストーン。文字列（例 `"段階1 1〜3時間規模のマップ"`）か文字列の配列（例 `["段階1 1〜3時間規模のマップ", "横断: テスト・構成・配布"]`）で指定し、含まれるマイルストーンの ready Issue のみ新規着手する。候補の順はマイルストーンをまたいで `priority:high` 優先・Issue 番号昇順で、配列の順は使わない。base CI の復旧 Issue は先頭のマイルストーンに作る。空文字・空配列・重複・文字列以外は起動前にエラー。`--dry-run` は対象マイルストーン一覧を表示する |
 | `pollSeconds` | `60`。巡回終了から次の巡回までの秒数 |
+| `maxParallel` | `1`。同時に動かす worker の上限。`1` では worker の終了を待ってから次の巡回に進む。下記「worker の並列実行」参照 |
 | `timeoutSeconds` | `3600`。1回の AI 実行の上限秒数 |
 | `maxAttempts` | `3`。Issue ごとの進捗のない AI 起動回数の上限。CI 修正も数える |
 | `maxTotalAttempts` | `10`。進捗の有無を問わない Issue ごとの AI 起動回数上限 |
@@ -73,6 +74,19 @@ Claude を worker や PM にするときは、`agentArgs` に `--permission-mode
 
 設定を変更したら管理プログラムを再起動する。起動時の CLI と実際の引数を状態ファイルと各起動ログに記録するため、引数に秘密情報を入れない。
 
+### worker の並列実行
+
+`maxParallel` を 2 以上にすると、worker の終了を待たずに巡回を続け、異なる Issue の worker をその数まで同時に動かす（#1146）。
+
+- worker の実行中も、ほかの Issue の claim・CI 確認・マージを進める。マージは1件ずつ。実行中の worker の Issue には、その worker が終わるまで触れない。
+- 空きが出ると次の巡回で埋める。`maxRunsPerDay` は全 worker の合計で、使用量の上限は CLI ごとに共有する。並列にするほど上限に早く達する。
+- PM は worker と同時に動かさない。PM の起動時刻が来るか、自分のコードの更新を入れ替えられる状態になると、新しい worker の起動と claim を止め、実行中の worker が終わるのを待つ。待ちは最長で `timeoutSeconds` 程度になる。
+- CLI の起動エラーでは、ほかの worker も止めて終了する。Ctrl+C / SIGTERM は全 worker を止める。`--once` は起動した worker の終了を待つ。
+
+実サーバーのテスト（`npm run test:servers` など `vitest.servers.config.ts` を使うもの）は、メモリが足りなくなるおそれがあるため、`maxParallel` に関係なく同じマシンで1組ずつ実行する。後から始めたテストは持ち主を表示して待つ。ロックは `~/.cache/je2be/server-tests.lock`（`JE2BE_SERVER_TEST_LOCK` で変更できる）で、持ち主が強制終了されても OS が解放するため、手動の削除は不要。vitest を通さずにサーバーを起動するスクリプトは対象外。
+
+待ち時間も worker の `timeoutSeconds` に含む。待っている間に時間切れになると通常の時間切れと同じ扱いになり、push 済みの変更があれば `maxAttempts` の回数を戻して同じ worktree で再開する。並列にするときは `timeoutSeconds` に待ち時間の余裕を持たせる。
+
 ### 使用量の上限
 
 CLI が使用量の上限（codex の `You’ve hit your usage limit`、Claude の `You've hit your 5-hour limit` や `result` の `api_error: "usage_limit_reached"`、`agy` の `RESOURCE_EXHAUSTED` や `quota exceeded` など）で失敗した場合、管理プログラムは終了しない。その起動は回数に数えず（起動記録は `counted: false`、`limited: true`）、状態ファイルの `limits` にその CLI の再開時刻を `kind: "quota"` で記録する。Claude の `rate_limit_event`（`status: "rejected"`）に `resetsAt` があればそれを再開時刻とする。なければメッセージ（`try again at 2:21 PM`、`try again at Nov 30th, 2026 9:53 PM`、`resets 3pm`、`|<epoch秒>`、ISO 8601 時刻、`reset after 4h59m` などの相対時間）から読み、読めなければ `limitWaitSeconds` 後とする。時刻帯の付かないメッセージの時刻はこのマシンの時刻帯で読む。
@@ -89,7 +103,7 @@ npm run agents -- --report
 
 ## PM 巡回
 
-実装担当（worker）とは別に、マイルストーン全体の進捗・依存・重複・停滞を確認し、次の作業を整える PM を起動できる。PM と worker の役割の定義は [roles.md](roles.md)。`npm run agents` の同じループ・ロックを使い、実装担当との同時実行はしない。実装中の作業を中断せず、終了後の次の巡回で PM の起動時刻を判定する。
+実装担当（worker）とは別に、マイルストーン全体の進捗・依存・重複・停滞を確認し、次の作業を整える PM を起動できる。PM と worker の役割の定義は [roles.md](roles.md)。`npm run agents` の同じループ・ロックを使い、実装担当との同時実行はしない。実装中の作業を中断せず、すべての worker の終了後に PM を起動する（[worker の並列実行](#worker-の並列実行)）。
 
 `manager` が省略された既存設定は従来どおり PM 無効。設定サンプルでは有効。PM を有効にした最初の巡回では PM を先に1回起動し、その次の巡回から実装作業を進める。以後は既定6時間ごと、または着手できる仕事がなく、前回から1時間以上経った場合に起動する。間隔は終了時刻から数える。起動時刻も保存するため、強制終了・再起動で連続起動しない。所有者の回答や PM の分類を待つ Issue があるときも、前回から1時間以上経てば前倒しで起動する（下記「前倒し起動」）。
 
@@ -237,6 +251,7 @@ worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on
 | `manager.ts`・`manager-run.ts` | PM 巡回の判定と起動 |
 | `unblock.ts` | 未着手 Issue の依存解除 |
 | `worker.ts`・`review.ts` | worker の起動と保留、PR の CI 待ちとマージ |
+| `pool.ts` | 並列に動く worker の管理（同時数、起動エラー、終了待ち） |
 | `self-update.ts`・`self-update-run.ts` | 入れ替わりの条件と復旧手順、入れ替わりの実行 |
 | `inspect.ts` | `--report` と `--dry-run` |
 

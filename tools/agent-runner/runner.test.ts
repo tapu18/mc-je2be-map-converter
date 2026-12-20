@@ -25,27 +25,28 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseDiff?: string[]; workerLog?: string[]; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
   await writeFile(dataPath, JSON.stringify(initial));
   const script = String.raw`
-import { readFileSync, writeFileSync, mkdirSync, rmdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmdirSync } from 'node:fs';
 import { basename } from 'node:path';
 const file = process.env.RUNNER_FIXTURE;
 // Multiple mocked commands can run concurrently. Serialize their read-modify-write
 // transactions so no command reads a truncated file or loses another command's update.
 const lock = file + '.lock';
-for (;;) {
-  try { mkdirSync(lock); break; }
-  catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+const sleep = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+const take = () => {
+  for (;;) {
+    try { mkdirSync(lock); return; }
+    catch (error) { if (error.code !== 'EEXIST') throw error; sleep(); }
   }
-}
+};
+take();
 const save = d => { writeFileSync(file, JSON.stringify(d)); rmdirSync(lock); };
-const d = JSON.parse(readFileSync(file, 'utf8'));
+let d = JSON.parse(readFileSync(file, 'utf8'));
 const args = process.argv.slice(2);
 const tool = basename(process.argv[1]);
 d.calls.push([tool, ...args]);
@@ -69,7 +70,7 @@ if (tool === 'git') {
   else if (args[0] === 'rev-parse' && (args[1] === '--verify' || args[1] === 'HEAD')) out('base');
   else if (args[0] === 'worktree' && args[1] === 'remove') delete d.tree;
   else if (args[0] === 'update-ref') {}
-  else if (args[0] === 'worktree' && args[1] === 'add') { d.branch = args[3]; d.tree = args[4]; mkdirSync(d.tree, {recursive:true}); }
+  else if (args[0] === 'worktree' && args[1] === 'add') { d.branch = args[3]; d.tree = args[4]; (d.branches ??= {})[basename(d.tree)] = d.branch; mkdirSync(d.tree, {recursive:true}); }
   else if (args[0] !== 'fetch') throw Error('Unexpected git ' + args);
 } else if (tool === 'gh') {
   if (args[0] === 'repo') out({nameWithOwner: 'owner/repo'});
@@ -145,8 +146,21 @@ if (tool === 'git') {
     else out({type:'item.completed', item:{type:'agent_message',text:'PM報告: 次は #7。承認待ちを確認しました。'}});
     if (d.managerFails) process.exitCode = 1;
   } else {
-    if (!prompt.includes('Issue #7')) throw Error('No prompt supplied via stdin');
+    const number = Number(/Issue #(\d+)/.exec(prompt)?.[1]);
+    if (!number) throw Error('No prompt supplied via stdin');
     (d.workerPrompts ??= []).push(prompt);
+    const behavior = d.workers?.[number] ?? {};
+    if (behavior.hold) {
+      (d.running ??= []).push(number);
+      save(d); // Other commands and workers continue while this one runs.
+      while (!existsSync(file + '.release-' + number)) sleep();
+      take();
+      d = JSON.parse(readFileSync(file, 'utf8'));
+      d.running = d.running.filter(n => n !== number);
+    }
+    if (behavior.launchFails) { save(d); console.error('error: invalid CLI arguments'); process.exit(2); }
+    if (behavior.log) { for (const line of behavior.log) out(line); save(d); process.exit(1); }
+    const branch = d.branches?.[number] ?? d.branch;
     if (d.pushHead) d.remoteHead = d.pushHead;
     if (d.workerLog) { for (const line of d.workerLog) out(line); save(d); process.exit(1); }
     if (tool === 'agy') {
@@ -155,7 +169,7 @@ if (tool === 'git') {
       out({event:'step_update', step_update:{step_index:1, state:'DONE', step_type:'agent_response', text_delta:'進めています\n'}});
       out({event:'result', result:{status:'SUCCESS', response:'テストとPR作成を進めています\n'}});
     } else out({type:'item.completed', item:{type:'agent_message', text:'テストとPR作成を進めています'}});
-    if (!d.workerFails) d.prs = [{number:9,state:'OPEN',isDraft:false,baseRefName:'main',headRefName:d.branch,headRefOid:'abc',mergeStateStatus:'CLEAN',reviewDecision:'',labels:[],closingIssuesReferences:[{number:7}],statusCheckRollup:[]}];
+    if (!d.workerFails) d.prs = [...d.prs.filter(pr => pr.headRefName !== branch), {number:number === 7 ? 9 : 100 + number,state:'OPEN',isDraft:false,baseRefName:'main',headRefName:branch,headRefOid:'abc',mergeStateStatus:'CLEAN',reviewDecision:'',labels:[],closingIssuesReferences:[{number}],statusCheckRollup:d.workers ? [{name:'check',status:'COMPLETED',conclusion:'SUCCESS'}] : []}];
   }
 } else throw Error('Unexpected executable ' + tool);
 save(d);
@@ -186,7 +200,28 @@ if ((tool === 'codex' || tool === 'claude' || tool === 'agy') && d.workerFails) 
   const runCode = (...args: string[]) => run(...args).then(result => ({ ...result, code: 0 }),
     (error: Error) => ({ stdout: error.message, stderr: '', code: Number(/code: (\d+)/.exec(error.message)?.[1]) }));
   const supervise = (...args: string[]) => execEntry(supervisor, ...args);
-  return { root, config, env, run, runCode, supervise, load, update, state, updateState };
+  const release = (issue: number) => writeFile(`${dataPath}.release-${issue}`, '');
+  /** Starts the polling loop. `edit` changes the fixture without racing the mocked commands. */
+  const loop = () => {
+    const child = spawn(process.execPath, [runner, '--config', config], {
+      cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, PATH: bin + delimiter + process.env.PATH, RUNNER_ROOT: root, RUNNER_FIXTURE: dataPath, ...env },
+    });
+    let output = '';
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { output += String(chunk); });
+    const exited = new Promise<number | null>(resolve => child.once('close', resolve));
+    onTestFinished(async () => { child.kill('SIGTERM'); await exited; });
+    const edit = async (fn: (d: typeof initial) => void) => {
+      for (;;) { try { await mkdir(`${dataPath}.lock`); break; } catch { await new Promise(resolve => setTimeout(resolve, 5)); } }
+      try { await update(fn); } finally { await rm(`${dataPath}.lock`, { recursive: true }); }
+    };
+    /** Polls the fixture, tolerating a read in the middle of a write. */
+    const until = (check: (d: typeof initial) => unknown) =>
+      expect.poll(async () => { try { return Boolean(check(await load())); } catch { return false; } }, { timeout: 20_000, message: `${check}` }).toBe(true)
+        .catch((error: Error) => { throw new Error(`${error.message}\n${output}`); });
+    return { child, exited, edit, until, output: () => output };
+  };
+  return { root, config, env, release, loop, run, runCode, supervise, load, update, state, updateState };
 }
 
 it('refunds pushed progress but counts idle runs and enforces the total limit', async () => {
@@ -1231,3 +1266,132 @@ it('runs agy for worker, PM, and quota/pre-work failure handling', async () => {
   expect(ok.stdout).toContain('テストとPR作成を進めています');
   expect((await f.load()).prs).toHaveLength(1);
 });
+
+const running = (d: { running?: number[] }, ...issues: number[]) => JSON.stringify([...(d.running ?? [])].sort()) === JSON.stringify(issues);
+/** Issues 7, 8, ... are ready; their workers run until released. */
+async function parallelFixture(count: number, settings: object = {}) {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', maxParallel: 2, pollSeconds: 1, ...settings }));
+  await f.update(d => {
+    d.issues = Array.from({ length: count }, (_, i) => ({ ...d.issues[0]!, number: 7 + i, comments: [] }));
+    d.workers = Object.fromEntries(d.issues.map(item => [item.number, { hold: true }]));
+  });
+  return f;
+}
+
+it('runs two workers at once, merges meanwhile, and starts the third only when a slot is free (#1146)', async () => {
+  const f = await parallelFixture(3);
+  const loop = f.loop();
+  await loop.until(d => running(d, 7, 8));
+  // #8 finishes: its PR merges and #9 starts although #7 is still running.
+  expect((await f.load()).issues[2]!.comments).toEqual([]); // Not claimed while both slots were in use.
+  await f.release(8);
+  await loop.until(d => d.issues[1]!.state === 'CLOSED' && running(d, 7, 9));
+  const data = await f.load();
+  expect(data.workerPrompts).toHaveLength(3);
+  expect(data.calls.filter(call => call[1] === 'pr' && call[2] === 'merge')).toHaveLength(1);
+  expect((await f.state()).runs).toBe(3);
+  // Stopping kills both CLIs, then releases the lock.
+  const { tasks } = await f.state();
+  const pids = [7, 9].map(issue => tasks.find((t: { issue: number }) => t.issue === issue).launches[0].pid as number);
+  loop.child.kill('SIGTERM');
+  expect(await loop.exited).toBe(0);
+  for (const pid of pids) expect(() => process.kill(-pid, 0)).toThrow();
+  await expect(access(join(f.root, '.git', 'agent-runner', 'lock'))).rejects.toThrow();
+}, 60_000);
+
+it('keeps one worker and one claim at a time by default, and --once waits for parallel workers (#1146)', async () => {
+  const serial = await parallelFixture(2, { maxParallel: 1 });
+  await serial.update(d => { delete d.workers; });
+  await serial.run();
+  expect((await serial.state()).tasks).toHaveLength(1);
+  await serial.run();
+  expect((await serial.load()).workerPrompts).toHaveLength(1);
+
+  const f = await parallelFixture(3);
+  await f.update(d => { delete d.workers; });
+  await f.run();
+  expect((await f.state()).tasks.map((t: { issue: number }) => t.issue)).toEqual([7, 8]);
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(2);
+  // A fast worker may free its slot within the poll, so #9 may already be claimed but not started.
+  expect((await f.state()).tasks.slice(0, 2).every((t: { launches: { finishedAt?: number }[] }) => t.launches[0]!.finishedAt)).toBe(true);
+}, 60_000);
+
+it('never exceeds the daily run limit with parallel workers (#1146)', async () => {
+  const f = await parallelFixture(3, { maxRunsPerDay: 1 });
+  await f.update(d => { delete d.workers; });
+  await f.run();
+  expect((await f.state()).tasks).toHaveLength(1);
+  await f.run();
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(1);
+  expect((await f.state()).runs).toBe(1);
+}, 60_000);
+
+it('keeps the other worker when one hits a quota, and holds new launches of that CLI (#1146)', async () => {
+  const f = await parallelFixture(3);
+  await f.update(d => { d.workers![8] = { hold: true, log: [JSON.stringify({ type: 'error', message: "You've hit your usage limit." })] }; });
+  const loop = f.loop();
+  await loop.until(d => running(d, 7, 8));
+  await f.release(8);
+  await expect.poll(loop.output, { timeout: 20_000 }).toContain('codex は使用量の上限で見送り中');
+  expect((await f.load()).running).toEqual([7]);
+  let state = await f.state();
+  expect(state.runs).toBe(1);
+  expect(state.tasks[1]).toMatchObject({ issue: 8, attempts: 0, totalAttempts: 0, launches: [{ counted: false, limited: true }] });
+  await f.release(7);
+  await loop.until(d => d.issues[0]!.state === 'CLOSED');
+  state = await f.state();
+  expect(state.tasks).toHaveLength(2); // #9 is not claimed for a waiting CLI.
+  expect((await f.load()).workerPrompts).toHaveLength(2);
+}, 60_000);
+
+it('stops the other worker and exits with the error when a parallel CLI cannot start (#1146)', async () => {
+  const f = await parallelFixture(2);
+  await f.update(d => { d.workers![8] = { hold: true, launchFails: true }; });
+  const loop = f.loop();
+  await loop.until(d => running(d, 7, 8));
+  const pid = (await f.state()).tasks[0].launches[0].pid as number;
+  await f.release(8);
+  expect(await loop.exited).toBe(1);
+  expect(loop.output()).toContain('AI CLI could not start');
+  expect(loop.output()).not.toContain('UnhandledPromiseRejection');
+  expect(() => process.kill(-pid, 0)).toThrow();
+  expect((await f.state()).tasks[1]).toMatchObject({ attempts: 0, launches: [{ counted: false }] });
+  await expect(access(join(f.root, '.git', 'agent-runner', 'lock'))).rejects.toThrow();
+}, 60_000);
+
+it('lets running workers drain before a due PM, without starting more (#1146)', async () => {
+  const f = await parallelFixture(3, { manager: { enabled: true, intervalSeconds: 5, minIntervalSeconds: 5, runWhenIdle: false, runWhenUrgent: false } });
+  const loop = f.loop();
+  await loop.until(d => running(d, 7, 8) && d.managerPrompts?.length === 1);
+  await expect.poll(loop.output, { timeout: 20_000 }).toContain('[PM] 起動時刻です。実行中の worker 2 件');
+  await f.release(8);
+  await loop.until(d => d.issues[1]!.state === 'CLOSED'); // Merging goes on.
+  const draining = await f.load();
+  expect(draining.running).toEqual([7]);
+  expect(draining.managerPrompts).toHaveLength(1);
+  expect(draining.workerPrompts).toHaveLength(2); // #9 waits although a slot is free.
+  await f.release(7);
+  await loop.until(d => d.managerPrompts!.length >= 2);
+}, 60_000);
+
+it('lets running workers drain before swapping itself in, unless something else blocks the swap (#1146)', async () => {
+  const f = await parallelFixture(3);
+  f.env[SUPERVISED_ENV] = '1';
+  const loop = f.loop();
+  await loop.until(d => running(d, 7, 8));
+  await loop.edit(d => { d.baseCode = 'new-file\ntree'; });
+  await expect.poll(loop.output, { timeout: 20_000 }).toContain('CLI が実行中');
+  await f.release(8);
+  await loop.until(d => d.issues[1]!.state === 'CLOSED');
+  expect((await f.load()).workerPrompts).toHaveLength(2);
+  // A dirty checkout needs the owner, so waiting would only stall the work.
+  await loop.edit(d => { d.dirty = true; });
+  await loop.until(d => running(d, 7, 9));
+  await loop.edit(d => { delete d.dirty; });
+  await f.release(7);
+  await f.release(9);
+  expect(await loop.exited).toBe(75);
+}, 60_000);

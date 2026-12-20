@@ -36,11 +36,14 @@ export async function urgencyReasons({ config }: Pick<Context, 'config'>, { api,
   return managerUrgency(items, since, config.milestones);
 }
 
-/** Returns a function that runs PM when it is due; it resolves to whether PM ran. */
+/**
+ * Returns a function that runs PM when it is due; it resolves to whether PM ran.
+ * With `busy` workers PM never starts; 'waiting' tells the caller to let them finish first.
+ */
 export function createManagerRun(context: Context, github: GitHub, { state, save }: Store, { holdReason, limited, recordLimit }: Limits) {
   const { config, log, root, signal, stateDir } = context;
   const managerArgs = managerArguments(config);
-  return async (idle: boolean): Promise<boolean> => {
+  return async (idle: boolean, busy = 0): Promise<boolean | 'waiting'> => {
     let reasons: string[] = [];
     if (!managerDue(config.manager, state.manager, Date.now(), idle)) {
       // Fetch only when urgency alone would decide: past minIntervalSeconds and under the daily cap.
@@ -50,6 +53,7 @@ export function createManagerRun(context: Context, github: GitHub, { state, save
       if (!reasons.length) return false;
     }
     if (limited(config.manager.agent)) { log(`[PM] ${config.manager.agent} は${holdReason(config.manager.agent)}見送り中`); return false; }
+    if (busy) { log(`[PM] 起動時刻です。実行中の worker ${busy} 件の終了を待ちます（新しい worker は起動しません）`); return 'waiting'; }
     const previous = state.manager;
     const day = new Date().toISOString().slice(0, 10);
     const manager: ManagerState = {

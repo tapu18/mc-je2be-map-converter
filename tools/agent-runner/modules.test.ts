@@ -1,15 +1,16 @@
-import { afterEach, expect, it } from 'vitest';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { afterEach, expect, it, vi } from 'vitest';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { createBaseCi } from './base-ci.ts';
 import { validateConfig, workerFor } from './config.ts';
 import type { GitHub } from './github.ts';
 import { createLimits } from './limits.ts';
-import type { WorkflowRun } from './policy.ts';
+import type { Issue, WorkflowRun } from './policy.ts';
 import { CommandError } from './process.ts';
 import { openStore, readSavedState } from './state.ts';
-import type { State } from './state.ts';
+import type { State, Task } from './state.ts';
+import { createWorker } from './worker.ts';
 
 const temporary: string[] = [];
 afterEach(async () => { await Promise.all(temporary.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
@@ -87,4 +88,48 @@ it('reruns a red base once, then lets only the repair issue through until reset'
   lookupFails = true;
   await baseCi.refresh();
   expect([baseCi.blocks(7), baseCi.blocks(8)]).toEqual([true, true]);
+});
+
+it('validates maxParallel and defaults to one worker', () => {
+  expect(config.maxParallel).toBe(1);
+  expect(validateConfig({ repo: 'owner/repo', maxParallel: 2 }).maxParallel).toBe(2);
+  for (const maxParallel of [0, -1, 1.5, '2', null]) expect(() => validateConfig({ repo: 'owner/repo', maxParallel })).toThrow('maxParallel must be a positive integer');
+});
+
+it('does not let a vaguer failure of a parallel worker shorten a known hold', async () => {
+  const dir = await directory();
+  const logfile = join(dir, 'worker.log');
+  const reset = Math.floor(Date.now() / 1000) + 7200;
+  await writeFile(logfile, JSON.stringify({ type: 'error', message: `You've hit your usage limit. |${reset}` }) + '\n');
+  const limits = createLimits({ config, log: () => {} }, { state: emptyState(), save: async () => {} });
+  expect(await limits.recordLimit('codex', logfile, new CommandError('failed', 1))).toBe(true);
+  const until = limits.limited('codex')!.until;
+  expect(until).toBeGreaterThan(Date.now() + 3600_000);
+  await limits.holdAfterFailure('codex', 'failed');
+  expect(limits.limited('codex')).toMatchObject({ until, kind: 'quota' });
+});
+
+it.each([[true, 0], [false, 4]])('refunds a launch only on the day it was counted (day changed: %s)', async (dayChanged, runs) => {
+  const root = await directory();
+  const worktree = join(root, 'tree');
+  await mkdir(worktree);
+  const go = join(root, 'go');
+  await writeFile(join(root, 'git'), `#!/bin/sh\nprintf 'worktree ${worktree}\\nbranch refs/heads/b\\n'\n`, { mode: 0o755 });
+  await writeFile(join(root, 'codex'), `#!/bin/sh\nwhile [ ! -e '${go}' ]; do sleep 0.02; done\necho '{"type":"error","message":"You have hit your usage limit."}' | sed "s/You have/You've/"\nexit 1\n`, { mode: 0o755 });
+  vi.stubEnv('PATH', root + delimiter + process.env.PATH);
+  try {
+    const state: State = { ...emptyState(), day: '2026-01-01', runs: 4 };
+    const store = { state, save: async () => {}, statePath: '' };
+    const context = { config, root, stateDir: root, signal: new AbortController().signal, log: () => {} };
+    const task: Task = { issue: 7, branch: 'b', worktree, claim: 'c', attempts: 0, phase: 'working' };
+    const item: Issue = { number: 7, title: '', body: '', state: 'OPEN', labels: [], comments: [] };
+    const github = { git: async () => 'base', comment: async () => '', status: async () => {} } as unknown as GitHub;
+    const started = await createWorker(context, github, store, createLimits(context, store)).start(task, item);
+    expect(state.runs).toBe(5);
+    if (dayChanged) { state.day = '2026-01-02'; state.runs = 0; }
+    await writeFile(go, '');
+    await (started as { finished: Promise<void> }).finished;
+    expect(state.runs).toBe(runs);
+    expect(task).toMatchObject({ attempts: 0, totalAttempts: 0, launches: [{ counted: false, limited: true }] });
+  } finally { vi.unstubAllEnvs(); }
 });
