@@ -8,7 +8,7 @@ import { nbt, type NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
 import { unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
-import { componentStackSpec } from "../item/components.ts";
+import { componentStackSpec, lossWarnings, type Losses } from "../item/components.ts";
 import { loadBlockKeys } from "./load-block.ts";
 import { lockRejection } from "./lock.ts";
 
@@ -232,7 +232,17 @@ export function blockNbtNeedsWritablePhase(ir: CommandIR): boolean {
   return blockNbtForm(ir)?.status === "runtime" || ir.context.some(isBlockDataStep);
 }
 
-type Check = {mappings: MappingLookup; json: boolean};
+type Check = {mappings: MappingLookup; json: boolean; losses?: Losses};
+
+/** The components of one stack. A component written on its own does not say which item receives it. */
+function literalSpec(tag: NbtTag, json: boolean, blocks: (id: string) => readonly string[] | undefined, losses?: Losses): ReturnType<typeof componentStackSpec> | undefined {
+  const id = tag.type === "compound" ? tag.value.get("id") : undefined, components = tag.type === "compound" ? tag.value.get("components") : undefined;
+  if (components?.type !== "compound") return;
+  // Signed books need their own item. Enchanted books take every enchantment.
+  const book = [...components.value.keys()].some(name => name === writtenBook || "minecraft:" + name === writtenBook);
+  const item = id?.type === "string" ? id.value : book ? writtenBook.replace("_content", "") : "minecraft:enchanted_book";
+  return componentStackSpec(item.includes(":") ? item : "minecraft:" + item, components, json, blocks, losses);
+}
 
 function literalId(tag: NbtTag | undefined, {mappings}: Check): string | undefined {
   if (tag?.type !== "string") return;
@@ -242,16 +252,14 @@ function literalId(tag: NbtTag | undefined, {mappings}: Check): string | undefin
 
 function literalStack(tag: NbtTag, check: Check): string | undefined {
   if (tag.type !== "compound") return;
-  const id = tag.value.get("id"), components = tag.value.get("components");
+  const id = tag.value.get("id");
   // The 1.20.5 normalization leaves stacks it cannot convert in the old form.
   const legacyCount = tag.value.get("Count")?.value;
   if (legacyCount !== undefined && tag.value.has("tag")) return "the legacy item tag needs a conversion to item components";
   if (typeof legacyCount === "number" && legacyCount <= 0) return "a legacy stack without items is not supported";
   const reason = literalId(id, check);
-  if (reason || components?.type !== "compound") return reason;
-  // A component written on its own does not say which item receives it.
-  const item = id?.type === "string" ? id.value : "minecraft:written_book";
-  const spec = componentStackSpec(item.includes(":") ? item : "minecraft:" + item, 1, components, check.json);
+  if (reason) return reason;
+  const spec = literalSpec(tag, check.json, block => check.mappings.placementRows(block).map(row => row.bedrock.id), check.losses);
   return typeof spec === "string" ? spec : undefined;
 }
 
@@ -280,8 +288,36 @@ function pathIds(path: readonly NbtPathNode[] | undefined, check: Check): string
 }
 
 /** Why an `Items` list written in a command cannot be represented. */
-export const literalItemsRejection = (items: NbtTag | undefined, mappings: MappingLookup, json: boolean): string | undefined =>
-  literalStacks(items, {mappings, json});
+export const literalItemsRejection = (items: NbtTag | undefined, mappings: MappingLookup, json: boolean, losses?: Losses): string | undefined =>
+  literalStacks(items, {mappings, json, ...(losses && {losses})});
+
+/** The stacks, or the parts of one stack, that a `data merge|modify block` writes as a literal. */
+function writtenStacks(command: CommandIR["command"]): NbtTag[] {
+  const {nodes} = command!, literal = nodes.find(node => node.value?.kind === "nbt")?.value;
+  if (nodes[1]?.name !== "block" || literal?.kind !== "nbt") return [];
+  const path = pathOf(nodes[3]), value = literal.value;
+  const entries = (tag: NbtTag | undefined) => tag?.type === "list" ? tag.value : [];
+  if (!path) return value.type === "compound" ? entries(value.value.get("Items")) : [];
+  const first = belowRoot(path)[0], [, , key, component] = path;
+  if (first?.kind === "key" && first.key === "lock") return [];
+  if (path.length === 1) return nodes[4]?.name === "set" ? entries(value) : [value];
+  if (path.length === 2) return [value];
+  if (key?.kind !== "key") return [];
+  if (path.length === 3) return [nbt.compound({[key.key]: value})];
+  return key.key === "components" && component?.kind === "key" && path.length === 4
+    ? [nbt.compound({components: nbt.compound({[component.key]: value})})] : [];
+}
+
+/** What a supported `data merge|modify block` loses of the items written in it, as `itemCommandWarnings` (#1059). */
+export function blockItemWarnings(ir: CommandIR): string[] {
+  const form = blockNbtForm(ir);
+  if (form?.status !== "runtime" || form.kind !== "write") return [];
+  const losses: Losses = {looks: [], effects: []};
+  const literal = ir.command!.nodes.find(node => node.value?.kind === "nbt")?.value;
+  const blocks = literal?.kind === "nbt" ? literal.bedrockBlocks : undefined;
+  for (const stack of writtenStacks(ir.command)) literalSpec(stack, irTextFormat(ir) === "json", id => blocks?.[id], losses);
+  return lossWarnings(losses);
+}
 
 /**
  * Why the item IDs and components written in a line cannot be represented. Only for lines without macro holes, whose
@@ -303,18 +339,7 @@ export function blockItemValueRejection(ir: CommandIR, mappings: MappingLookup):
     if (source?.kind === "block") reasons.push(pathIds(pathOf(source.path), check));
     const literal = nodes.find(node => node.value?.kind === "nbt")?.value;
     if (nodes[1]?.name === "block" && literal?.kind === "nbt") {
-      const path = pathOf(nodes[3]), value = literal.value;
-      const [, , key, component] = path ?? [];
-      reasons.push(literalLock(path, value, check));
-      const first = path && belowRoot(path)[0];
-      if (first?.kind === "key" && first.key === "lock") { /* no stacks */ }
-      else if (!path) reasons.push(value.type === "compound" ? literalStacks(value.value.get("Items"), check) : undefined);
-      else if (path.length === 1) reasons.push(nodes[4]?.name === "set" ? literalStacks(value, check) : literalStack(value, check));
-      else if (path.length === 2) reasons.push(literalStack(value, check));
-      else if (key?.kind === "key" && path.length === 3) reasons.push(literalStack(nbt.compound({[key.key]: value}), check));
-      else if (key?.kind === "key" && key.key === "components" && component?.kind === "key" && path.length === 4) {
-        reasons.push(literalStack(nbt.compound({components: nbt.compound({[component.key]: value})}), check));
-      }
+      reasons.push(literalLock(pathOf(nodes[3]), literal.value, check), ...writtenStacks(command).map(stack => literalStack(stack, check)));
     }
   }
   const reason = reasons.find(value => value);

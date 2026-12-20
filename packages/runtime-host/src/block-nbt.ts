@@ -1,7 +1,7 @@
 import { world, type Block, type Container, type ItemStack } from "@minecraft/server";
 import {
   child, componentStackSpec, copyNbt, equalNbt, nbt, nbtOrigin,
-  type ContainerPlacement, type ExecutionHost, type ExecutionResult, type NbtCompound, type NbtTag, type Position, type TextFormat,
+  type ContainerPlacement, type ExecutionHost, type ExecutionResult, type ItemBlocks, type NbtCompound, type NbtTag, type Position, type TextFormat,
 } from "@je2be/core/host";
 import { buildStack } from "./item-command.ts";
 import { stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
@@ -91,7 +91,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
   }
 
   /** The stack for one entry of an edited list, or undefined for an entry Java drops. */
-  function stackFor(tag: NbtCompound, json: boolean): ItemStack | undefined {
+  function stackFor(tag: NbtCompound, json: boolean, blocks?: ItemBlocks): ItemStack | undefined {
     const id = child(tag, "id");
     if (id?.type !== "string") return;
     const components = child(tag, "components");
@@ -101,7 +101,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     const beforeId = before && child(before, "id")!.value;
     const javaId = id.value.includes(":") ? id.value : "minecraft:" + id.value;
     const spec = (value: NbtCompound) => {
-      const result = componentStackSpec(javaId, 1, value, json);
+      const result = componentStackSpec(javaId, value, json, id => blocks?.[id]);
       return typeof result === "string" ? unsupported(result) : result;
     };
     let stack: ItemStack;
@@ -123,7 +123,13 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
       }
       const removed = [...old.keys()].filter(name => !written.value.has(name));
       if (removed.includes("minecraft:damage")) changed.value.set("minecraft:damage", nbt.int(0));
-      if (changed.value.size) stack = buildStack(spec(changed), bedrockId, stack);
+      if (changed.value.size) {
+        const edits = spec(changed), itemName = old.get("minecraft:item_name");
+        // Java shows item_name only without a custom_name. The stack's name is a custom one unless item_name gave it.
+        const custom = stack.nameTag !== undefined && stack.nameTag !== (itemName && spec(nbt.compound({"minecraft:item_name": itemName})).name);
+        if (custom && !child(changed, "minecraft:custom_name") && !child(changed, "custom_name")) delete edits.name;
+        stack = buildStack(edits, bedrockId, stack);
+      }
       const stored = storedItemComponents(stack);
       if (removed.filter(name => stored.value.delete(name)).length) storeItemComponents(stack, stored);
     }
@@ -135,7 +141,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     return stack;
   }
 
-  function edit(dimension: string, position: Position, change: (root: NbtCompound) => ExecutionResult, format: TextFormat): ExecutionResult {
+  function edit(dimension: string, position: Position, change: (root: NbtCompound) => ExecutionResult, format: TextFormat, blocks?: ItemBlocks): ExecutionResult {
     const block = at(dimension, position);
     if (block?.typeId === loadBlockType) return editLoadBlock(block, change);
     const slots = block && javaSlots(block);
@@ -162,7 +168,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
       const tag = next.get(slot), old = before.get(slot);
       if (!tag && !old) continue;
       if (tag && old && nbtOrigin(tag) === nbtOrigin(old) && equalNbt(tag, old)) continue;
-      changes.push({slot, stack: tag && stackFor(tag, format === "json"), old: old && nbtOrigin(old) as ItemStack});
+      changes.push({slot, stack: tag && stackFor(tag, format === "json", blocks), old: old && nbtOrigin(old) as ItemStack});
     }
     const done: typeof changes = [];
     try {
@@ -194,7 +200,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     };
     if (placement.mode === "replace" && block.matches(placement.id, placement.states)) {
       // Java reloads the block entity of an equal state and succeeds when that changed its data.
-      const before = virtual(block), filled = edit(dimension, position, fill, format);
+      const before = virtual(block), filled = edit(dimension, position, fill, format, placement.bedrockBlocks);
       if (!filled.success) return filled;
       const after = virtual(block);
       return before && after && equalNbt(before, after) ? fail("could not set the block") : saved;
@@ -203,7 +209,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     const command = `setblock ${position.join(" ")} ${placement.id}${states.length ? ` [${states.join(",")}]` : ""} ${placement.mode}`;
     if (world.getDimension(bedrockDimension(dimension)).runCommand(command).successCount === 0) return fail("could not set the block");
     invalidateBookshelfAt(block.dimension.id, block.location);
-    return edit(dimension, position, fill, format);
+    return edit(dimension, position, fill, format, placement.bedrockBlocks);
   }
 
   return {virtual, edit, place, read: (dimension: string, position: Position) => {

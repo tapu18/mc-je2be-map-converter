@@ -1,0 +1,71 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "held_glint": 1,
+        "copy": 1,
+        "glint_wrong": 0,
+        "sword_model": 1,
+        "pick_damage": 4,
+        "stick_count": 3,
+        "copied_glint": 1,
+        "held": 1,
+        "placed": 1,
+        "append": 1,
+        "held_pick": 1,
+        "glint": 1,
+        "from_storage": 1,
+        "from_storage_data": 1,
+        "place": 1,
+        "held_items": 1,
+        "has_capsule": 1,
+        "held_wrong": 0,
+        "merge": 1,
+        "wrong_capsule": 0,
+        "cleared": 1,
+        "set_glint": 1,
+        "timeskip": 0,
+        "sword_glint": 1
+      }
+    },
+    "storage": {
+      "t:o": {
+        "pick_name": "Gate pick",
+        "stack": {
+          "components": {
+            "minecraft:lore": [
+              {
+                "color": "gray",
+                "text": "Keep it"
+              }
+            ],
+            "minecraft:item_model": "probe:capsule",
+            "minecraft:unbreakable": {},
+            "minecraft:tooltip_display": {
+              "hidden_components": [
+                "minecraft:attribute_modifiers"
+              ]
+            },
+            "minecraft:custom_name": {
+              "color": "#12ab9f",
+              "text": "Time capsule",
+              "italic": 0
+            },
+            "minecraft:enchantment_glint_override": 1,
+            "minecraft:custom_data": {
+              "timeskip": 0
+            }
+          },
+          "count": 1,
+          "Slot": 0,
+          "id": "minecraft:netherite_nautilus_armor"
+        },
+        "data": {
+          "timeskip": 0
+        },
+        "ids": "minecraft:iron_sword"
+      }
+    }
+  }
+}

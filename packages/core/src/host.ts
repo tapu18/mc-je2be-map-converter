@@ -1,7 +1,7 @@
 // ゲーム内ランタイム（packages/runtime-host）向けの公開入口。
 // ここに載せるのは Node / DOM の API を使わず、パーサや文法表を引き込まないモジュールだけにする
 // （tools/build-runtime-host.ts がバンドルの入力を検査する）。runtime-host は core の内部パスを直接参照しない。
-export type { NbtPathNode, TextFormat } from "./command/arguments.ts";
+export type { ItemBlocks, NbtPathNode, TextFormat } from "./command/arguments.ts";
 export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./features/block_nbt/lock.ts";
 export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/lock.ts";
 export { bedrockTemplate, loadBlockNbt, structureName } from "./features/block_nbt/load-block.ts";

@@ -12,7 +12,7 @@ export { prepareClickText } from "./features/text/prepare-click.ts";
 export { copyNbt } from "./runtime/nbt-mutation.ts";
 export { prepareSignPlacement } from "./features/text/prepare-sign.ts";
 export { prepareBlockPlacement } from "./features/block_nbt/prepare-placement.ts";
-export { blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep } from "./features/block_nbt/capability.ts";
+export { blockItemValueRejection, blockItemWarnings, blockNbtForm, functionBlockArgumentRejection, blockNbtNeedsWritablePhase, blockStepRejection, isBlockDataStep } from "./features/block_nbt/capability.ts";
 export { prepareBlockPredicates } from "./features/block/predicate.ts";
 export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./features/text/sign-click.ts";
 export { containerLockKey, lockFamily, lockRejection, lockTest, normalizeLock, type ContainerLock, type ContainerLockTable } from "./features/block_nbt/lock.ts";
@@ -63,7 +63,7 @@ export { lootCommandRejection, lootCommandTable, lootRuntime } from "./features/
 export { missingLootTable, rollLoot } from "./features/loot/evaluate.ts";
 export { readLootTable, runtimeLootEntries, runtimeLootFunctions } from "./features/loot/read-table.ts";
 export { lootConditions, type LootTable } from "./features/loot/table.ts";
-export { losesItemEffect, prepareItemBlocks } from "./features/item/components.ts";
+export { isItemLoss, losesItemEffect, prepareItemBlocks } from "./features/item/components.ts";
 export { parseJsonText } from "./features/item/name.ts";
 
 export { countsFilledBlocks } from "./features/block/fill-count.ts";

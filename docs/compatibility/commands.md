@@ -100,11 +100,12 @@
 | 項目 | 範囲 |
 | --- | --- |
 | ブロック | チェスト、トラップチェスト、銅のチェスト、樽、シュルカーボックス、ホッパー、ディスペンサー、ドロッパー、かまど、燻製器、溶鉱炉、醸造台。**つながった大きいチェストは不可**（[#956](https://github.com/tapu18/mc-je2be-map-converter/issues/956)） |
-| 読み書きできるキー | `Slot`、`id`、`count`、`components` の `damage`・`custom_data`・`custom_model_data` |
-| `components."minecraft:item_name"` の読み出し | `give`・`item replace` で積み重ならないアイテムに保存した Java の値を読める |
-| 書くだけのコンポーネント | `custom_name`・`lore`・`enchantments`。書式の近似が要る値は失敗する |
+| 読み書きできるキー | `Slot`、`id`、`count`、`components` の `damage`・`custom_data`・`custom_model_data`・`item_name` |
+| `components."minecraft:item_name"` の読み出し | `give`・`item replace`・容器への書き込みで積み重ならないアイテムに保存した Java の値を読める |
+| 書くだけのコンポーネント | `give` で使えるものはすべて書ける（[一覧](items-and-text.md#アイテムのコンポーネント)）。見た目と働きの差は `give` と同じ警告 `DP_ITEM_APPEARANCE`・`DP_ITEM_EFFECT` で出す（#1059）。storage などから写す値の差は変換時にわからず、警告しない。`can_break`・`can_place_on` は命令に直接書いた値だけで、storage から写すと失敗する |
 | `written_book_content` | 著者 `author` と題 `title.raw` を読み出して条件に使える。空の彫刻された本棚からプレイヤーが入れた本も対象（#1077）。本棚に確認できない本がある場合は `if data block` と `unless data block` が失敗する。容器への既存の書き込みに対応する |
-| `custom_data`・`custom_model_data` | 積み重ならないアイテムにだけ残る |
+| `custom_data` | 積み重ならないアイテムにだけ残る。積み重なるアイテムに書く行は失敗する |
+| `custom_model_data`・`item_name`・`enchantment_glint_override` | 条件で比べる値は、積み重ならないアイテムにだけ残る。積み重なるアイテムは値なしで入れる（警告あり） |
 | 個数 | BE の最大数まで。それより多いと失敗する |
 | 読むだけのキー | 座標 `x`・`y`・`z` |
 | `lock`（容器の鍵、1.21.2 以降） | 読み・書き・条件・`setblock` に対応する。条件は `items`（ID）・`count`・`components`（`custom_name`・`item_name`・`custom_data`・`custom_model_data`・`enchantment_glint_override`）・`predicates`（`custom_data`・`damage`・`custom_model_data`）。アイテムタグとほかの成分は不可で、その行は失敗し、容器は開いたままになる。`execute store … lock` は不可 |

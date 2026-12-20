@@ -14,6 +14,7 @@ import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
 import { bossbarDisplayLoss } from "../features/bossbar/command.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
+import { blockItemWarnings } from "../features/block_nbt/capability.ts";
 import { compileContainerPlacement } from "../features/block_nbt/placement.ts";
 import { compileSignPlacement } from "../features/text/sign.ts";
 import { rewriteRecipe, type RecipeTable } from "../features/recipe/rewrite.ts";
@@ -601,7 +602,7 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
     else {
       if (!ed.failed) handler(ir.command.nodes, head, ctx, ed, ir);
       // The runtime runs these commands; what it loses is reported with the block.
-      for (const warning of itemCommandWarnings(ir)) ed.unsupported(warning);
+      for (const warning of [...itemCommandWarnings(ir), ...blockItemWarnings(ir)]) ed.unsupported(warning);
     }
   }
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
