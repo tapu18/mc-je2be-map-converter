@@ -69,7 +69,7 @@ describe("commands during startup", () => {
   const block = (x: number, typeId = "minecraft:command_block") => ({sourceBlock: {typeId, dimension: {id: "minecraft:overworld"}, location: {x, y: 0, z: 0}}});
   const run = (origin: unknown, name = "test:run", executors?: unknown[]) =>
     (fake.commands.get("je2be:run") as unknown as Handler)(origin, name, {x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 1}, "overworld", executors);
-  const start = () => { session = {executeRestricted} as unknown as RuntimeSession; queue.open(); };
+  const start = () => { session = {executeRestricted, state: {bedrockFunctions: new Set()}} as unknown as RuntimeSession; queue.open(); };
   const sources = () => executeRestricted.mock.calls.map(([ir]) => ir.source);
   beforeEach(() => {
     session = undefined;

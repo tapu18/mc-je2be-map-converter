@@ -29,3 +29,5 @@ export { bedrockContainerTables, savedBlocksInChunk, type SavedBlockIssue, type 
 export { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemIssue, type PlacedItemIssueKind, type PlacedItemReport } from "./placed-items.ts";
 export { clickRelationDiagnostics, type FunctionSites } from "./click-relations.ts";
 export { compileRuntimeChain } from "./command-chains.ts";
+export { compileBedrockRewrite, type BedrockRewrite } from "./bedrock-rewrites.ts";
+export { writeBlockCommands } from "./tier3-rewrites.ts";

@@ -4,15 +4,18 @@ import type { FunctionLine } from "@je2be/core/host";
 
 /** Why a command failed. `docs/runtime-architecture.md` lists them for authors; `tools/smoke-corpus.ts` counts them. */
 export type FailureCode = "UNSUPPORTED" | "NO_BE_COMMAND" | "NATIVE_SYNTAX" | "NATIVE_FAILED" | "UNKNOWN_FUNCTION" | "FUNCTION_PREPARATION"
-  | "BUDGET_EXCEEDED" | "STORE_FAILED" | "COMMAND_FAILED";
+  | "BUDGET_EXCEEDED" | "STORE_FAILED" | "COMMAND_FAILED" | "BEDROCK_FAILED";
 
 /** The failure of a function line that has neither a runtime family nor a BE rewrite (#353). */
 export const UNDELEGATED = "no BE command for this line";
 export const NATIVE_FAILED = "native command failed";
+/** Start of the failure of a Bedrock implementation that replaces a function (#1152). */
+export const BEDROCK_FAILED = "Bedrock implementation failed";
 
 /** Classify a core failure. `line` is 0 when the function could not be decoded or expanded. */
 export function failureCode(line: number, error: string): FailureCode {
-  return line === 0 ? "FUNCTION_PREPARATION"
+  return error.startsWith(BEDROCK_FAILED) ? "BEDROCK_FAILED"
+    : line === 0 ? "FUNCTION_PREPARATION"
     : error.startsWith(UNDELEGATED) ? "NO_BE_COMMAND"
     : /^(?:skipped: )?unsupported/.test(error) ? "UNSUPPORTED"
     : error === NATIVE_FAILED ? "NATIVE_FAILED"

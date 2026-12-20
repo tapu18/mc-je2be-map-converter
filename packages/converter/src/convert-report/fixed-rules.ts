@@ -1,6 +1,6 @@
 // 理由の文字列に頼らず、警告を作る場所で決まるコードの規則。
 import type { HazardKind } from "../chain-hazards.ts";
-import { deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "../command-chains.ts";
+import { deferredBedrock, deferredMacro, deferredNbt, deferredReward, deferredSuccess, sharedStatePrefix, type ChainDecision } from "../command-chains.ts";
 import type { ConvertReport, UnsupportedObjective } from "../convert.ts";
 import type { LoadBlockIssue } from "../load-blocks.ts";
 import type { PlacedItemIssueKind } from "../placed-items.ts";
@@ -15,6 +15,7 @@ export function runtimeRule(chain: Pick<ChainDecision, "deferred" | "reason">): 
   if (chain.reason === deferredSuccess) return { code: "CHAIN_RUNTIME_DEFERRED_SUCCESS", message: `BE に任せた命令の成否を後ろの命令が使うため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。成否は BE の successCount で得る。${DEFERRED_EFFECT}` };
   if (chain.reason === deferredNbt) return { code: "CHAIN_RUNTIME_DEFERRED_NBT", message: `${deferredNbt}。${DEFERRED_EFFECT}` };
   if (chain.reason === deferredMacro) return { code: "CHAIN_RUNTIME_DEFERRED_MACRO", message: `${deferredMacro}。${DEFERRED_EFFECT}` };
+  if (chain.reason === deferredBedrock) return { code: "CHAIN_RUNTIME_DEFERRED_BEDROCK", message: `${deferredBedrock}。${DEFERRED_EFFECT}` };
   if (chain.reason === deferredReward) return { code: "CHAIN_RUNTIME_DEFERRED_REWARD", message: `${deferredReward}。${DEFERRED_EFFECT}` };
   if (chain.reason.startsWith(sharedStatePrefix)) return { code: "CHAIN_RUNTIME_DEFERRED_SHARED", message: `後に回したチェーンと同じ状態（スコア・タグ・storage・進捗・アイテム）を読み書きするため、前後関係を保つようにまとめて、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
   return { code: "CHAIN_RUNTIME_DEFERRED", message: `委譲後のワールド読み取り、またはブロック条件の同期判定に書き込み可能な段階が必要なため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
@@ -217,4 +218,11 @@ export const TIER3_REJECTED: FixedRule = {
   code: "TIER3_REWRITE_REJECTED",
   message: "Tier3 の書き直しを取り込めなかった",
   remedy: "採用結果にある理由を確認し、必要なら元のワールドから書き直しを検証し直す",
+};
+
+/** The analysis of chains and shared state cannot see into an adopted Bedrock implementation (#1152). */
+export const TIER3_BEDROCK: FixedRule = {
+  code: "TIER3_BEDROCK_IMPLEMENTATION",
+  message: "関数の中身を BE 側の実装（Tier3）に置き換えた。変換器は実装が読み書きする状態を検査しないため、同じ状態に触れるほかのチェーンとの前後関係は警告に出ない",
+  remedy: "検証記録のシナリオが、同じスコア・storage・ブロックに触れる仕掛けを含むかを確認する",
 };

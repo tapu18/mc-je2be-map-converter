@@ -38,6 +38,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `play`：変換を通すシナリオ（#61）。書くと、Java で `setup` と `actions` まで行ったワールドを保存して変換器（`convertWorld`：コマンドブロックのコマンドの書き換え＋Chunker＋エンティティとスコアの初期化パック）に通し、BE はその変換後のワールドから `play` を行う。Java は同じセッションのまま `play` を続ける。BE の操作を変えたいときは `bedrock` ではなく変換器を直す（`bedrock` とは併用できない）。例は `scenarios/convert/`
 - `play` は `datapack` と併用できる（#375）。データパックは変換後の BE のランタイムで動く。BE ではワールドを開いた時点から tick 関数が動き、実時間で待つので、tick 関数とコマンドブロックの状態が1回で落ち着くように書く。BE の観測はスコアとブロックだけで、`observe.storage` は使えない。例は `convert/gimmick-vault`
 - `chainRoute`（`native` か `runtime`）を `play` と一緒に書くと、変換器が全コマンドブロックのチェーンをその方式に振り分けたことを変換レポートで確かめ、違えば BE を起動せずに失敗する（#377）。静的な書き換え（BE コマンドのまま）の照合であることを固定するときに使う。例は `convert/execute-conditions`
+- `bedrockRewrite`：Tier3 の BE 側の実装で照合する（#1152）。`play` 専用。Java は元の仕掛けのまま動かし、変換に渡すワールドだけを書き直す。`script`（シナリオのディレクトリからの相対パス）と `functions`（置き換えるか追加する関数）を書く。一緒に直す関数の Java の行は `javaFunctions`、コマンドブロック（オーバーワールド）は `commands: [{pos, command}]` に書く。正解は元の仕掛けの記録なので、足しても記録し直さない。例は `tier3/bedrock-rewrite`。
 - `knownDiffs`：調査済みの差分と理由。ここにない差分はテストの失敗になる。差分がなくなったら消す（残っていると失敗になる）。理由には受け持ちの Issue 番号を添える。storage の入れ子の compound は、その下のキー（`storage.probe:result.values.align_xyz`）を書くとキーごとに分けて比べ、書いていないキーの差分は失敗のまま残る（#584）。
 
 ### データパックと BE 未実行

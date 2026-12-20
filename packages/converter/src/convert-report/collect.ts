@@ -7,7 +7,7 @@ import {
   CMD_DISPLAY_MODEL, CMD_INVALID, CMD_REWRITE_CHANGED, DP_VOLUME_TOUCH_RULE, functionDirectoryRule,
   GENERATED_STRUCTURE_RULES, HAZARD_RULES, ITEM_CONTAINER_LOCK, ITEM_RULES, LOAD_BLOCK_RULES, omittedRule,
   recipeRule, runtimeCommandRule, runtimeRule, SAVED_BLOCK_RULES, SCORE_OBJECTIVE_RULES, SCORE_TEAM_UNSUPPORTED,
-  SCORE_TRIGGER_INPUT, skippedBlockRule, TIER3_REJECTED, VOLUME_TOUCH, VOLUME_TOUCH_RULE,
+  SCORE_TRIGGER_INPUT, skippedBlockRule, TIER3_BEDROCK, TIER3_REJECTED, VOLUME_TOUCH, VOLUME_TOUCH_RULE,
   WORLD_BORDER_UNSUPPORTED, WORLD_CUSTOM_DIMENSION, WORLD_DIFFICULTY_LOCK_UNSUPPORTED,
   WORLD_GENERATED_STRUCTURES, WORLD_RESOURCE_PACK,
 } from "./fixed-rules.ts";
@@ -184,6 +184,8 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   }
   for (const entry of report.rewrites ?? []) if (entry.status === "unsupported") {
     add("rewrite", "action", entry.id, entry.reason, undefined, TIER3_REJECTED);
+  } else for (const target of entry.target?.kind === "composite" ? entry.target.targets : [entry.target]) {
+    if (target?.kind === "bedrock") add("rewrite", "caution", entry.id, "", [target.script, ...target.functions].join(" "), TIER3_BEDROCK);
   }
   return warnings;
 }

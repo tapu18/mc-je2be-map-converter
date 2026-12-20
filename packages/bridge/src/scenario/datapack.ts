@@ -9,6 +9,9 @@ import type { ScenarioDatapack } from "./types.ts";
 const PACK = "je2be-scenario";
 const READY = "je2be_scenario:reload_ready";
 
+/** The scenario's function file in a saved world of the fixed Java version. */
+export const scenarioFunctionPath = (world: string, id: string): string => resourcePath(join(world, "datapacks", PACK), id, "function", ".mcfunction");
+
 function resourcePath(root: string, id: string, directory: string, extension: string): string {
   const [, namespace, path] = /^([a-z0-9_.-]+):([a-z0-9_./-]+)$/.exec(id) ?? [];
   if (!namespace || !path || [namespace, ...path.split("/")].some((part) => part === "" || part === "." || part === "..")) {

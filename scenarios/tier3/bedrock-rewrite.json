@@ -1,0 +1,44 @@
+{
+  "description": "Tier3 の BE 側の実装: 変換器が扱えない team の命令を含む関数を Script API で置き換え、チェーン・Java の関数・タイマーとスコアを受け渡す（#1152）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "scoreboard objectives add guards dummy",
+    "scoreboard players set #opened t 0",
+    "summon armor_stand 8.5 -60 8.5 {Tags:[\"guard\"],NoGravity:1b}",
+    "summon armor_stand 30.5 -60 8.5 {Tags:[\"guard\"],NoGravity:1b}"
+  ],
+  "datapack": {
+    "functions": {
+      "t3:inspect": [
+        "team add t3guard",
+        "team join t3guard @e[type=armor_stand,tag=guard,distance=..8]",
+        "scoreboard players set @e[team=t3guard] guards 5",
+        "execute if entity @e[team=t3guard] run setblock ~ ~2 ~ minecraft:gold_block",
+        "execute store result score #opened t if entity @e[team=t3guard]",
+        "execute store result score #returned t run function t3:double",
+        "scoreboard players set #timer t 3",
+        "schedule function t3:timer 5t",
+        "return run scoreboard players get #opened t"
+      ],
+      "t3:double": [
+        "scoreboard players operation #doubled t = #opened t",
+        "scoreboard players operation #doubled t += #opened t",
+        "return run scoreboard players get #doubled t"
+      ],
+      "t3:timer": ["scoreboard players operation #timed t = #timer t"]
+    }
+  },
+  "actions": [
+    { "commandBlocks": [
+      { "pos": [8, -58, 4], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "execute store result score #chain t run function t3:inspect" },
+      { "pos": [8, -58, 5], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players operation #after t = #opened t" }
+    ] }
+  ],
+  "play": [
+    { "run": "setblock 8 -58 3 minecraft:redstone_block" },
+    { "ticks": 20 }
+  ],
+  "bedrockRewrite": { "script": "tier3/bedrock-rewrite.ts", "functions": ["t3:inspect"] },
+  "observe": { "scores": ["t"], "blocks": [{ "from": [8, -56, 4] }], "entityTags": ["guard"], "entityDetails": true, "entityScores": ["guards"] },
+  "requiredObservations": ["scores.t.#opened", "scores.t.#returned", "scores.t.#doubled", "scores.t.#chain", "scores.t.#after", "scores.t.#timed", "blocks.8,-56,4", "entityDetails"]
+}
