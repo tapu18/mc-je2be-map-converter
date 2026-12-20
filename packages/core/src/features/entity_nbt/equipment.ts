@@ -1,3 +1,4 @@
+import type { NbtPathNode } from "../../command/arguments.ts";
 import type { NbtCompound } from "../../nbt/nbt.ts";
 
 // Internal virtual fields selected by normalization of source grammars through Java 1.21.4.
@@ -25,4 +26,23 @@ const legacySelectorKeys = new Map([["Inventory", legacyInventory], ["FallDistan
 export function legacySelectorNbt(pattern: NbtCompound): NbtCompound {
   return pattern.value.has("Inventory") || pattern.value.has("FallDistance")
     ? {type: "compound", value: new Map([...pattern.value].map(([key, tag]) => [legacySelectorKeys.get(key) ?? key, tag]))} : pattern;
+}
+
+/**
+ * Java types whose equipment Bedrock exposes only through commands: `hasitem` reads a slot's id and count and `replaceitem`
+ * writes a component-free stack (#382). Bedrock gives none of them the equippable component; copper golems were measured in #1180.
+ */
+export const probedEquipmentTypes: ReadonlySet<string> = new Set([
+  "minecraft:armor_stand", "minecraft:zombie", "minecraft:skeleton", "minecraft:piglin", "minecraft:villager", "minecraft:copper_golem",
+]);
+export const equipmentSlotNames: ReadonlySet<string> = new Set(["mainhand", "offhand", "head", "chest", "legs", "feet"]);
+
+/** A slot probe below `equipment`: one slot, a filter of a known id and an optional positive int count, then id or count. */
+export function isProbedEquipmentPath(parts: readonly NbtPathNode[]): boolean {
+  const [slot, predicate, leaf] = parts;
+  if (parts.length !== 3 || slot?.kind !== "key" || !equipmentSlotNames.has(slot.key)) return false;
+  if (predicate?.kind !== "filter" || predicate.filter.type !== "compound" || leaf?.kind !== "key" || !["id", "count"].includes(leaf.key)) return false;
+  const filter = predicate.filter.value, count = filter.get("count");
+  return filter.get("id")?.type === "string" && [...filter.keys()].every(name => name === "id" || name === "count")
+    && (count === undefined || count.type === "int" && count.value >= 1);
 }

@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  blockItemValueRejection, blockNbtNeedsWritablePhase, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, staticExecuteRejection, uncompilableStep,
+  blockItemValueRejection, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, staticExecuteRejection, uncompilableStep,
   volumeIssue,
   type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeState,
 } from "@je2be/core";
@@ -169,6 +169,8 @@ export class ChainAssessment {
     }
     const rejection = this.staticRejection(ir, frame);
     if (rejection) return this.skip(rejection, own);
+    // As for click relations, a function line's open target is in the data pack report (#1180).
+    if (!frame.stack.size) this.blockUnresolved ??= equipmentReadWarnings(ir, { executorless: frame.executor === executorKinds.none })[0];
     const condition = this.delegateBlockConditions(ir);
     if (condition) return condition;
     const unsupported = unsupportedChainStep(ir);
@@ -189,9 +191,11 @@ export class ChainAssessment {
 
   /** The line's executor and the rejections shared with data pack lines (`line-capability.ts`). */
   private staticRejection(ir: CommandIR, { stack, executor }: Frame): string | undefined {
-    const relations = followExecutor(ir, executor).sites;
+    const { sites: relations, noAi } = followExecutor(ir, executor);
     // Function lines whose executor stays open are in the data pack report.
     if (relations[0] && !stack.size) this.blockUnresolved ??= clickRelationError(relations[0].relation);
+    if (noAi.length && !stack.size) this.blockUnresolved ??= noAiLineRejection.error;
+    if (noAi.includes("unsupported")) return noAiLineRejection.error;
     const relation = relations.find(site => site.verdict === "unsupported");
     if (relation) return clickRelationError(relation.relation);
     const rejection = staticExecuteRejection(ir, { mappings: this.options.ctx.mappings });

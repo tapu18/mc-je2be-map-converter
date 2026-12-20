@@ -233,6 +233,17 @@ export class TemplateStructures {
     return {templates, failed};
   }
 
+  /** The entities that any template can place. Reading them does not add a structure to the output. */
+  entities(): TemplateContents["entities"] {
+    const kept = new Set(this.assets.keys());
+    const entities = [...new Set([...this.generated.keys(), ...this.files.keys()])].flatMap(id => {
+      const template = this.converted.get(id) ?? this.convert(id);
+      return "reason" in template ? [] : template.contents.entities;
+    });
+    for (const id of this.assets.keys()) if (!kept.has(id)) this.assets.delete(id);
+    return entities;
+  }
+
   /**
    * What a LOAD block restores after it placed a template (#1067). `restores` is false without a LOAD block, and
    * `withEntities` is false when every one ignores entities. Call after the commands are rewritten.

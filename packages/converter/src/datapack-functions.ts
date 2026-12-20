@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, compileMacroTemplate, customDimensions, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type CommandIR,
 } from "@je2be/core";
 import type { NativeLine, PackReader } from "./datapack-collection.ts";
@@ -117,7 +117,10 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   const placed = placement !== undefined && "placement" in placement;
   const rejection = lineRejection(reader, ir, placed);
   if (rejection) diagnostics.push({...site, ...rejection});
-  else if (!placed) collectTerminal(reader, draft, terminalOf(ir), line, site);
+  else {
+    for (const error of equipmentReadWarnings(ir)) diagnostics.push({...site, reason: "entity equipment target unchecked", error});
+    if (!placed) collectTerminal(reader, draft, terminalOf(ir), line, site);
+  }
   return true;
 }
 
@@ -156,7 +159,7 @@ function prepareLine({ rewrite, nativeContext, collection: { diagnostics } }: Pa
 /** Why the runtime fails the line when it runs. The function keeps the line, as Java keeps one that fails (#353). */
 function lineRejection({ rewrite, grammar }: PackReader, ir: CommandIR, placed: boolean): { reason: string; error: string } | undefined {
   // The same judgement as the runtime's, with the bundled function host's capabilities (#624). What executes the
-  // line depends on its callers, so `execute on target|attacker` is judged later (click-relations.ts, #1064).
+  // line depends on its callers, so `execute on target|attacker` and `NoAI` are judged later (executor-lines.ts, #1064, #1179).
   const rejection = runtimeLineRejection(ir, functionHostProfile, {...(rewrite ? {mappings: rewrite.mappings} : {}), textFormat: grammar.textFormat, executor: "unchecked"});
   if (rejection) return {reason: lineRejectionReasons[rejection.kind], error: rejection.error};
   const blockItems = rewrite && blockItemValueRejection(ir, rewrite.mappings);

@@ -1,13 +1,16 @@
 import type { TextFormat } from "../command/arguments.ts";
-import type { CommandIR, ExecuteStep } from "../command/parser.ts";
+import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import { blockNbtForm, blockStepRejection, functionBlockArgumentRejection } from "../features/block_nbt/capability.ts";
+import { entityNbtForm } from "../features/entity_nbt/capability.ts";
 import { entityNbtRejection } from "../features/entity_nbt/registration.ts";
+import { equipmentReadProblem, targetEntityType } from "../features/entity_nbt/virtual.ts";
 import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
+import { noAiRejection } from "../features/entity_nbt/fields.ts";
 import { itemConditionRejection } from "../features/item/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { unsupportedSelectorArgument, type ExecutionHost } from "./context.ts";
-import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection } from "./execute-steps.ts";
-import { clickRelationError, executorKinds, followExecutor, type ExecutorKinds } from "./executor-kinds.ts";
+import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection, selfTypeAfter } from "./execute-steps.ts";
+import { clickRelationError, executorKinds, followExecutor, type ExecutorKinds, type GolemTags } from "./executor-kinds.ts";
 import { profileHost, type HostProfile } from "./host-profile.ts";
 import { terminalRoute } from "./command.ts";
 import { runtimeCommandRejection } from "./runtime-command.ts";
@@ -40,10 +43,14 @@ function itemStepRejection(step: ExecuteStep, mappings: MappingLookup | undefine
 export function staticExecuteRejection(ir: CommandIR, items?: {mappings: MappingLookup | undefined}): LineRejection | undefined {
   const selector = entitySelectorNbtRejection(ir);
   if (selector) return {kind: "selectorNbt", error: selector};
+  const holes = ir.macro?.arguments ?? [];
+  const open = (node: ParsedNode) => holes.some(hole => hole.start < node.end && hole.end > node.start);
+  let self: string | undefined;
   for (const step of ir.context) {
     const dimension = executeDimensionRejection(step);
     if (dimension) return {kind: "dimension", error: dimension, step};
-    const condition = entityConditionRejection(step);
+    const condition = entityConditionRejection(step, self, open);
+    self = selfTypeAfter(step, self, open);
     if (condition) return {kind: "entityCondition", error: condition, step};
     const store = entityStorePathRejection(step);
     if (store) return {kind: "entityStore", error: store, step};
@@ -67,13 +74,17 @@ export function ownedTerminalRejection(ir: CommandIR): LineRejection | undefined
   return owned ? {kind: "runtimeCommand", error: owned} : undefined;
 }
 
+/** A line that names the `NoAI` of an entity not known to be a copper golem (#1179). */
+export const noAiLineRejection: LineRejection = {kind: "entityNbt", error: `unsupported entity NBT: ${noAiRejection}`};
+
 /**
- * `execute on target|attacker` whose executor is not known to be an interaction, given what can execute the line (#1064).
- * The runtime decides when the line runs: it resolves interactions and fails the line for mobs.
+ * What depends on the entity, given what can execute the line: `execute on target|attacker` of an entity not known to be
+ * an interaction (#1064), and `NoAI` of one not known to be a copper golem (#1179). The runtime decides when the line
+ * runs, and fails it for the other entities.
  */
-export function clickRelationRejection(ir: CommandIR, executor: ExecutorKinds = executorKinds.unknown): LineRejection | undefined {
-  const [site] = followExecutor(ir, executor).sites;
-  return site && {kind: site.relation === "target" ? "executeTarget" : "executeAttacker", error: clickRelationError(site.relation)};
+export function executorRejections(ir: CommandIR, executor: ExecutorKinds = executorKinds.unknown, golemTags?: GolemTags): LineRejection[] {
+  const {sites, noAi} = followExecutor(ir, executor, golemTags), [site] = sites;
+  return [...site ? [{kind: site.relation === "target" ? "executeTarget" : "executeAttacker", error: clickRelationError(site.relation)} as const] : [], ...noAi.length ? [noAiLineRejection] : []];
 }
 
 /** The step text as written, e.g. `execute positioned over`, for diagnostics. Arguments are omitted. */
@@ -124,12 +135,12 @@ export function executeLevelRejection(ir: CommandIR, host: ExecutionHost, option
 
 /**
  * Whether a host with this profile can run the line's execute steps and its entity NBT or runtime-owned terminal (#771), through `return run`
- * nesting. `executor` is what can execute the line, for `execute on target|attacker`; "unchecked" leaves those to a caller
+ * nesting. `executor` is what can execute the line, for `execute on target|attacker` and `NoAI`; "unchecked" leaves those to a caller
  * that follows the whole pack. Terminal commands that the runtime delegates to BE are judged separately (native rewriting).
  */
 export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, options: {mappings?: MappingLookup; textFormat?: TextFormat; executor?: ExecutorKinds | "unchecked"} = {}): LineRejection | undefined {
   const host = profileHost(profile);
-  const relation = options.executor === "unchecked" ? undefined : clickRelationRejection(ir, options.executor);
+  const [relation] = options.executor === "unchecked" ? [] : executorRejections(ir, options.executor);
   if (relation) return relation;
   for (let line: CommandIR = ir; ; line = line.command!.run!) {
     const rejection = executeLevelRejection(line, host, options);
@@ -144,4 +155,38 @@ export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, option
       return ownedTerminalRejection(line);
     }
   }
+}
+
+/**
+ * Equipment reads whose target type the line does not name, so that the runtime may fail them (#1180): conditions,
+ * `data get entity`, storage copies from an entity and `function … with entity`, through `return run` nesting.
+ * Reads the runtime rejects for a named type are {@link staticExecuteRejection}'s and the terminal checks'.
+ * `executorless`: the line starts without an executor (a command block), so `@s` selects nothing until `as` or `summon`.
+ */
+export function equipmentReadWarnings(ir: CommandIR, {executorless = false}: {executorless?: boolean} = {}): string[] {
+  const holes = ir.macro?.arguments ?? [];
+  const open = (node: ParsedNode) => holes.some(hole => hole.start < node.end && hole.end > node.start);
+  const warnings: string[] = [];
+  const check = (target: ParsedNode | undefined, path: ParsedNode | undefined, self: string | undefined) => {
+    if (!target || path?.value?.kind !== "nbtPath" || open(target)) return;
+    if (!entered && target.value?.kind === "selector" && target.value.selector.variable === "s") return;
+    const problem = equipmentReadProblem(path.value.path, targetEntityType(target.value, self));
+    if (problem && "warning" in problem && !warnings.includes(problem.warning)) warnings.push(problem.warning);
+  };
+  let self: string | undefined, entered = !executorless;
+  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
+    for (const step of line.context) {
+      if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "data" && step.nodes[1]?.name === "entity") {
+        check(step.nodes[2], step.nodes[3], self);
+      }
+      self = selfTypeAfter(step, self, open);
+      entered ||= ["as", "summon", "on"].includes(step.kind);
+    }
+    if (line.command?.run) continue;
+    const form = line.command && entityNbtForm(line);
+    if (form?.status === "runtime" && "read" in form) check(form.read.target, form.read.path, self);
+    const nodes = line.command?.name === "function" ? line.command.nodes : [];
+    if (nodes[1]?.name === "with" && nodes[2]?.name === "entity") check(nodes[3], nodes[4], self);
+  }
+  return warnings;
 }

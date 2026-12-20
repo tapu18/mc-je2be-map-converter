@@ -56,7 +56,8 @@ import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "./world-grammar.ts";
 import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
 import { compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
-import { clickRelationDiagnostics, type FunctionSites } from "./click-relations.ts";
+import { executorDiagnostics, type FunctionSites } from "./executor-lines.ts";
+import type { TaggedEntity } from "./golem-tags.ts";
 import type { Diagnostic } from "./datapacks.ts";
 import { inputGroups } from "./input-order.ts";
 import { commandMappings } from "./chunker-block-mappings.ts";
@@ -276,7 +277,9 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   placeTemplate?: RewriteContext["placeTemplate"];
   recipes?: RecipeTable;
   functionSites?: FunctionSites;
-}): { report: CommandRewriteReport; clickRelations: Diagnostic[]; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport; itemRestores: PlacedItemRestore[]; savedBlocks: SavedBlocks } {
+  /** The entities of the world and its structures, with their tags. */
+  savedEntities?: () => Iterable<TaggedEntity>;
+}): { report: CommandRewriteReport; executorLines: Diagnostic[]; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport; itemRestores: PlacedItemRestore[]; savedBlocks: SavedBlocks } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
   const grammar = worldRewriteContext(res, dataVersion, mappings);
@@ -293,7 +296,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const chains: ChainDecision[] = [];
   const runtimeChains: Record<string, RuntimeChain> = {};
   const functions = new RuntimeState();
-  const functionSites = runtime?.functionSites;
+  const functionSites = runtime?.functionSites, savedEntities = runtime?.savedEntities;
   let invalidPack = false;
   let packUnavailable = "ランタイムパックを生成しない呼び出し";
   if (runtime) {
@@ -362,7 +365,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     if (native !== undefined) entry.bedrock = native;
     results.set(key(block.dimension, block.pos), { entry, ...(native === undefined ? {} : { replacement: native }) });
   }
-  const clickRelations = functionSites ? clickRelationDiagnostics(functions, functionSites, () => {
+  const executorLines = functionSites ? executorDiagnostics(functions, functionSites, () => {
     if (!ctx || invalidPack) return undefined;
     const version = ctx.sourceVersion ?? fixedJavaVersion;
     const commands = blocks.flatMap(({command}) => {
@@ -379,7 +382,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       return decoded.ok ? [{ir: decoded.document.ir, kinds: executorKinds.player}] : [];
     });
     return [...commands, ...signs];
-  }) : [];
+  }, savedEntities) : [];
   const groups = groupCommandChains(blocks);
   /** Groups that compiled to runtime chains, with the block that needed the runtime (absent when pulled in). */
   const compiled = new Map<number, { chain: RuntimeChain; at?: { dimension: string; pos: CommandBlockInfo["pos"] } }>();
@@ -487,5 +490,5 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
   });
   hazards.push(...inputOrder.hazards);
-  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}), ...(loadIssues.length ? { loadBlocks: loadIssues } : {}) }, clickRelations, runtimeChains, signClicks, containerLocks, loadBlocks, placedItems, itemRestores, savedBlocks };
+  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}), ...(loadIssues.length ? { loadBlocks: loadIssues } : {}) }, executorLines, runtimeChains, signClicks, containerLocks, loadBlocks, placedItems, itemRestores, savedBlocks };
 }

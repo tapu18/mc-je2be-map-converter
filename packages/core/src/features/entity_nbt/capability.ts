@@ -7,7 +7,7 @@ import { invalidCapability } from "../capability.ts";
 import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { isListEditable } from "./fields.ts";
-import { itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
+import { equipmentTargetRejection, itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
 import { legacyEquipmentSlots, legacyFallDistance } from "./equipment.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
@@ -44,7 +44,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   const readable = (kind: EntityNbtRead["kind"], target: ParsedNode | undefined, path: ParsedNode | undefined): EntityNbtForm => {
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
     const nbtPath = path?.value?.kind === "nbtPath" ? path.value.path : undefined;
-    const reason = unsupportedItemTarget(nbtPath, target.value) ?? unsupportedEntityPath(nbtPath, text(ir, path));
+    const reason = unsupportedItemTarget(nbtPath, target.value) ?? unsupportedEntityPath(nbtPath, text(ir, path)) ?? equipmentTargetRejection(nbtPath, target.value);
     return reason ? unsupported(reason) : {status: "runtime", read: {kind, target, ...(path ? {path} : {})}};
   };
   if (nodes[1]?.name === "entity") {

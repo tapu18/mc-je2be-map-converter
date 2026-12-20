@@ -148,7 +148,7 @@ Java で一度も開けていない容器は、中身の代わりにルートテ
 | `distance` |  |
 | `effects` | 強さと残り時間だけ。`ambient`・`visible` と、BE にない効果は未対応 |
 | `entity_type` | 種類のタグ（`#…`）も使える |
-| `equipment` | `body`・`saddle` は未対応。防具立て・ゾンビ・スケルトン・ピグリン・村人以外の Mob の装備は読めないことがある |
+| `equipment` | `body`・`saddle` は未対応。防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレム以外の Mob の装備は読めないことがある |
 | `flags` | `is_on_ground`・`is_on_fire`・`is_sneaking`・`is_sprinting`・`is_swimming`・`is_baby`。`is_flying`・`is_fall_flying`・`is_in_water` は未対応 |
 | `location` | `location_check` と同じ項目だけ |
 | `nbt` | `Tags`、セレクタの `nbt=` で使えるキー、種類を `text_display` に決めたときの `text` だけ。1.20.4 以前の `tag` は独自のキー・`CustomModelData`・`display.Name` だけ |

@@ -7,7 +7,7 @@ import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
 import type { TextSource } from "../text/resolve.ts";
-import { legacyEquipmentSlots, legacyInventory } from "./equipment.ts";
+import { isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, legacyItemFields, probedEquipmentTypes } from "./equipment.ts";
 import { entityFieldPath, entityFieldRejection, entityFields, entityFieldValue, isEntityField, updateEntityField, type EntityField, type EntityFieldUpdate, type EntityWrite } from "./fields.ts";
 
 /**
@@ -41,6 +41,63 @@ export function unsupportedItemTarget(path: readonly NbtPathNode[] | undefined, 
     && /^(?:minecraft:)?(?:glow_)?item_frame$/.test(value.id))) {
     return "Bedrock represents item frames as blocks and exposes no frame Item component";
   }
+}
+
+const uuidName = /^[0-9a-f]{1,8}-[0-9a-f]{1,4}-[0-9a-f]{1,4}-[0-9a-f]{1,4}-[0-9a-f]{1,12}$/i;
+const playerVariables = new Set(["a", "p", "r"]);
+
+/**
+ * The Java entity type a target names: `minecraft:player` for players, the `type=` of a selector, or `self` for `@s`.
+ * Undefined when the command does not say.
+ */
+export function targetEntityType(target: ArgumentValue | undefined, self?: string): string | undefined {
+  if (target?.kind === "name") return uuidName.test(target.value) ? undefined : "minecraft:player";
+  if (target?.kind !== "selector") return;
+  const {variable, arguments: args} = target.selector;
+  let type = playerVariables.has(variable) ? "minecraft:player" : variable === "s" ? self : undefined;
+  for (const {key, negated, value} of args) {
+    if (key === "type" && !negated && value.kind === "resource" && !value.tag) type = value.id.includes(":") ? value.id : `minecraft:${value.id}`;
+  }
+  return type;
+}
+
+/** Which entities the runtime reads an equipment path on (`readEquipment` in the host). Undefined for other paths. */
+function equipmentReaders(path: readonly NbtPathNode[]): {field: string; player: boolean; probed: boolean} | undefined {
+  const key = itemPathKey(path);
+  if (key === "equipment") return {field: key, player: true, probed: isProbedEquipmentPath(path.slice(1))};
+  if (!key || !legacyEquipmentSlots.has(key)) return;
+  const field = [...legacyItemFields].find(([, internal]) => internal === key)?.[0] ?? key;
+  const [selection, ...rest] = path.slice(1);
+  // An id filter probes each slot; an index or the whole list reads empty slots (#382).
+  const byId = selection?.kind === "filter" && selection.filter.type === "compound" && selection.filter.value.has("id");
+  return {field, player: false, probed: !byId || isProbedEquipmentPath([{kind: "key", key: "mainhand"}, selection, ...rest])};
+}
+
+const probedTypeList = [...probedEquipmentTypes].map(type => type.replace("minecraft:", "")).join(", ");
+const probeShape = "a slot filter with a known id (and an int count) followed by id or count";
+
+/**
+ * Whether the runtime reads this equipment path on an entity of `type` (#1180). Players have the equippable component and
+ * read any path; the probed types read only what `hasitem` answers; other types have neither. A `rejection` fails on the
+ * named type. A `warning` is for an unknown type: the line runs, and fails when the target is not one that reads it.
+ */
+export function equipmentReadProblem(path: readonly NbtPathNode[] | undefined, type: string | undefined): {rejection: string} | {warning: string} | undefined {
+  const readers = path && equipmentReaders(path);
+  if (!readers) return;
+  const {field, player, probed} = readers;
+  if (type === "minecraft:player") return player ? undefined : {rejection: `${field} of a player cannot be read; Java players keep their items in Inventory`};
+  if (type && probedEquipmentTypes.has(type)) {
+    return probed ? undefined : {rejection: `${field} of ${type} is read with hasitem, which needs ${probeShape}`};
+  }
+  if (type) return {rejection: `${field} of ${type} cannot be read: Bedrock gives it no equippable component, and slot probes are verified only on ${probedTypeList}`};
+  const readable = [player && "a player", probed && `one of ${probedTypeList}`].filter(Boolean).join(" or ");
+  return {warning: `${field}: the runtime reads this path only when the target is ${readable}; the line fails for other entities`};
+}
+
+/** The rejection of {@link equipmentReadProblem} for a read through a target. */
+export function equipmentTargetRejection(path: readonly NbtPathNode[] | undefined, target: ArgumentValue | undefined, self?: string): string | undefined {
+  const problem = equipmentReadProblem(path, targetEntityType(target, self));
+  return problem && "rejection" in problem ? problem.rejection : undefined;
 }
 
 export type VirtualRead = {ok: true; value: NbtTag} | {ok: false; error: string};
@@ -102,9 +159,9 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
     if (remove && first.key === "variant") return "variant: removing a painting's variant is unsupported";
     if (isEntityField(first.key) && entityFieldPath(first.key, path!.slice(1), true)) return;
   }
-  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, supported inventory entries and dropped Item";
+  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, copper golem NoAI and weather_state, supported inventory entries and dropped Item";
   if (first?.kind !== "key" || !isTransformKey(first.key) || rest.length || (second && second.kind !== "index" && second.kind !== "all")) {
-    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, painting variant, and supported equipment and inventory paths";
+    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, copper golem NoAI and weather_state, painting variant, and supported equipment and inventory paths";
   }
 }
 

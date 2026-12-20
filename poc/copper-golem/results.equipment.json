@@ -1,0 +1,35 @@
+{
+ "equippable": false,
+ "empty": {
+  "keepAir": 1,
+  "anyPaper": 0
+ },
+ "set": {
+  "replace": 1,
+  "paper": 1,
+  "stick": 0,
+  "exact3": 1,
+  "atLeast4": 0
+ },
+ "filled": {
+  "keepAir": 0,
+  "keepStick": 0,
+  "stillPaper3": 1
+ },
+ "offhand": {
+  "replace": 1,
+  "paper": 1
+ },
+ "head": {
+  "replace": 1,
+  "pumpkin": 1
+ },
+ "clear": {
+  "replace": 1,
+  "paper": 0,
+  "keepAir": 1
+ },
+ "after20Ticks": {
+  "paper": 1
+ }
+}

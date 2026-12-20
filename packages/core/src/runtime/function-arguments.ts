@@ -3,7 +3,7 @@ import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import type { RuntimeState } from "./command.ts";
 import { entityTarget, selectRuntimeEntities, type ExecutionContext } from "./context.ts";
 import { getNbtPath } from "./nbt-path.ts";
-import { matchVirtualEntityPath, unsupportedEntityPath } from "../features/entity_nbt/virtual.ts";
+import { equipmentTargetRejection, matchVirtualEntityPath, unsupportedEntityPath } from "../features/entity_nbt/virtual.ts";
 import type { ExecutionResult } from "./index.ts";
 import { irTextFormat } from "../command/ir-codec.ts";
 import { blockPosition } from "./world.ts";
@@ -13,7 +13,7 @@ export function functionEntityArgumentRejection(ir: CommandIR): string | undefin
   const [, mode, type, , path] = ir.command?.name === "function" ? ir.command.nodes : [];
   if (mode?.name !== "with" || type?.name !== "entity") return;
   const nbtPath = path?.value?.kind === "nbtPath" ? path.value.path : undefined;
-  const reason = unsupportedEntityPath(nbtPath, path ? ir.source.slice(path.start, path.end) : "");
+  const reason = unsupportedEntityPath(nbtPath, path ? ir.source.slice(path.start, path.end) : "") ?? equipmentTargetRejection(nbtPath, ir.command!.nodes[3]?.value);
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
 
