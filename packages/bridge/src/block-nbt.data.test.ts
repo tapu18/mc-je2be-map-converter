@@ -46,13 +46,11 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     ]) expect(rejection(line), line).toBeUndefined();
   });
 
-  it("warns when give and item replace can lose item_name from stackable items", () => {
+  it("gives no warning for item_name, which every stack keeps (#981)", () => {
     for (const line of ['give @s paper[item_name="Key"]', 'item replace block 0 0 0 container.0 with paper[item_name="Key"]']) {
       const ir = parse(line);
       expect(rejection(line), line).toBeUndefined();
-      expect(itemCommandWarnings(ir), line).toEqual([
-        "アイテムの見た目: minecraft:item_name の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る",
-      ]);
+      expect(itemCommandWarnings(ir), line).toEqual([]);
     }
   });
 
