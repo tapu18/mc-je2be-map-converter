@@ -1,0 +1,256 @@
+{
+  "description": "#1060: scoreboard players の全保持者 *。対象はどれかの目的にスコアを持つ保持者の全員で、0件なら失敗する。set・add・remove・enable・operation（targets 側・source 側・両方）・reset・execute store score の成否と戻り値、get と execute if/unless score での失敗、書き込みと削除の投影を比べる。* の並び順に依存する式は入れない",
+  "setup": [
+    "scoreboard objectives add v dummy",
+    "scoreboard objectives add w dummy",
+    "scoreboard objectives add u dummy",
+    "scoreboard objectives add k dummy",
+    "scoreboard objectives add n dummy",
+    "scoreboard objectives add trig trigger",
+    "summon minecraft:armor_stand 9.5 -60 8.5 {Tags:[\"wild\"],NoGravity:1b,Invulnerable:1b}"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:wild/empty": [
+        "execute store result storage m2:wild empty.set.r int 1 store success storage m2:wild empty.set.s byte 1 run scoreboard players set * v 1",
+        "execute store result storage m2:wild empty.add.r int 1 store success storage m2:wild empty.add.s byte 1 run scoreboard players add * v 1",
+        "execute store result storage m2:wild empty.remove.r int 1 store success storage m2:wild empty.remove.s byte 1 run scoreboard players remove * v 1",
+        "execute store result storage m2:wild empty.reset.r int 1 store success storage m2:wild empty.reset.s byte 1 run scoreboard players reset *",
+        "execute store result storage m2:wild empty.reset_v.r int 1 store success storage m2:wild empty.reset_v.s byte 1 run scoreboard players reset * v",
+        "execute store result storage m2:wild empty.enable.r int 1 store success storage m2:wild empty.enable.s byte 1 run scoreboard players enable * trig",
+        "execute store result storage m2:wild empty.op_target.r int 1 store success storage m2:wild empty.op_target.s byte 1 run scoreboard players operation * v = #x v",
+        "execute store result storage m2:wild empty.op_source.r int 1 store success storage m2:wild empty.op_source.s byte 1 run scoreboard players operation #x v = * v",
+        "execute store result storage m2:wild empty.get.r int 1 store success storage m2:wild empty.get.s byte 1 run scoreboard players get * v",
+        "execute store result storage m2:wild empty.store.r int 1 store success storage m2:wild empty.store.s byte 1 run execute store result score * v run scoreboard objectives add probe dummy",
+        "execute store result storage m2:wild empty.probe.r int 1 store success storage m2:wild empty.probe.s byte 1 run scoreboard objectives remove probe",
+        "execute store result storage m2:wild empty.x.r int 1 store success storage m2:wild empty.x.s byte 1 run scoreboard players get #x v"
+      ],
+      "m2:wild/fill": [
+        "scoreboard players set #a v 1",
+        "scoreboard players set #b v 2",
+        "scoreboard players set #c w 5",
+        "scoreboard players set Offline v 3",
+        "scoreboard players set @e[tag=wild,limit=1] v 4"
+      ],
+      "m2:wild/write": [
+        "execute store result storage m2:wild set.r int 1 store success storage m2:wild set.s byte 1 run scoreboard players set * u 7",
+        "execute store result storage m2:wild set_u.a.r int 1 store success storage m2:wild set_u.a.s byte 1 run scoreboard players get #a u",
+        "execute store result storage m2:wild set_u.b.r int 1 store success storage m2:wild set_u.b.s byte 1 run scoreboard players get #b u",
+        "execute store result storage m2:wild set_u.c.r int 1 store success storage m2:wild set_u.c.s byte 1 run scoreboard players get #c u",
+        "execute store result storage m2:wild set_u.off.r int 1 store success storage m2:wild set_u.off.s byte 1 run scoreboard players get Offline u",
+        "execute store result storage m2:wild set_u.e.r int 1 store success storage m2:wild set_u.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] u",
+        "execute store result storage m2:wild add.r int 1 store success storage m2:wild add.s byte 1 run scoreboard players add * v 10",
+        "execute store result storage m2:wild add_v.a.r int 1 store success storage m2:wild add_v.a.s byte 1 run scoreboard players get #a v",
+        "execute store result storage m2:wild add_v.b.r int 1 store success storage m2:wild add_v.b.s byte 1 run scoreboard players get #b v",
+        "execute store result storage m2:wild add_v.c.r int 1 store success storage m2:wild add_v.c.s byte 1 run scoreboard players get #c v",
+        "execute store result storage m2:wild add_v.off.r int 1 store success storage m2:wild add_v.off.s byte 1 run scoreboard players get Offline v",
+        "execute store result storage m2:wild add_v.e.r int 1 store success storage m2:wild add_v.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] v",
+        "execute store result storage m2:wild remove.r int 1 store success storage m2:wild remove.s byte 1 run scoreboard players remove * v 3",
+        "execute store result storage m2:wild remove_v.a.r int 1 store success storage m2:wild remove_v.a.s byte 1 run scoreboard players get #a v",
+        "execute store result storage m2:wild remove_v.b.r int 1 store success storage m2:wild remove_v.b.s byte 1 run scoreboard players get #b v",
+        "execute store result storage m2:wild remove_v.c.r int 1 store success storage m2:wild remove_v.c.s byte 1 run scoreboard players get #c v",
+        "execute store result storage m2:wild remove_v.off.r int 1 store success storage m2:wild remove_v.off.s byte 1 run scoreboard players get Offline v",
+        "execute store result storage m2:wild remove_v.e.r int 1 store success storage m2:wild remove_v.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] v",
+        "execute store result storage m2:wild enable.r int 1 store success storage m2:wild enable.s byte 1 run scoreboard players enable * trig",
+        "execute store result storage m2:wild enable_trig.a.r int 1 store success storage m2:wild enable_trig.a.s byte 1 run scoreboard players get #a trig",
+        "execute store result storage m2:wild enable_trig.b.r int 1 store success storage m2:wild enable_trig.b.s byte 1 run scoreboard players get #b trig",
+        "execute store result storage m2:wild enable_trig.c.r int 1 store success storage m2:wild enable_trig.c.s byte 1 run scoreboard players get #c trig",
+        "execute store result storage m2:wild enable_trig.off.r int 1 store success storage m2:wild enable_trig.off.s byte 1 run scoreboard players get Offline trig",
+        "execute store result storage m2:wild enable_trig.e.r int 1 store success storage m2:wild enable_trig.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] trig",
+        "execute store result storage m2:wild enable_again.r int 1 store success storage m2:wild enable_again.s byte 1 run scoreboard players enable * trig",
+        "scoreboard players reset #a trig",
+        "execute store result storage m2:wild enable_one.r int 1 store success storage m2:wild enable_one.s byte 1 run scoreboard players enable * trig",
+        "execute store result storage m2:wild enable_dummy.r int 1 store success storage m2:wild enable_dummy.s byte 1 run scoreboard players enable * v"
+      ],
+      "m2:wild/operation": [
+        "execute store result storage m2:wild op_unset_source.r int 1 store success storage m2:wild op_unset_source.s byte 1 run scoreboard players operation * u += #new w",
+        "execute store result storage m2:wild new_u.r int 1 store success storage m2:wild new_u.s byte 1 run scoreboard players get #new u",
+        "execute store result storage m2:wild new_w.r int 1 store success storage m2:wild new_w.s byte 1 run scoreboard players get #new w",
+        "scoreboard players reset #new",
+        "execute store result storage m2:wild op_max.r int 1 store success storage m2:wild op_max.s byte 1 run scoreboard players operation #m v > * v",
+        "scoreboard players reset #m",
+        "execute store result storage m2:wild op_unset_holders.r int 1 store success storage m2:wild op_unset_holders.s byte 1 run scoreboard players operation #m v += * w",
+        "execute store result storage m2:wild op_unset_w.a.r int 1 store success storage m2:wild op_unset_w.a.s byte 1 run scoreboard players get #a w",
+        "execute store result storage m2:wild op_unset_w.b.r int 1 store success storage m2:wild op_unset_w.b.s byte 1 run scoreboard players get #b w",
+        "execute store result storage m2:wild op_unset_w.c.r int 1 store success storage m2:wild op_unset_w.c.s byte 1 run scoreboard players get #c w",
+        "execute store result storage m2:wild op_unset_w.off.r int 1 store success storage m2:wild op_unset_w.off.s byte 1 run scoreboard players get Offline w",
+        "execute store result storage m2:wild op_unset_w.e.r int 1 store success storage m2:wild op_unset_w.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] w",
+        "scoreboard players reset #m",
+        "execute store result storage m2:wild op_both.r int 1 store success storage m2:wild op_both.s byte 1 run scoreboard players operation * u += * v",
+        "execute store result storage m2:wild op_both_u.a.r int 1 store success storage m2:wild op_both_u.a.s byte 1 run scoreboard players get #a u",
+        "execute store result storage m2:wild op_both_u.b.r int 1 store success storage m2:wild op_both_u.b.s byte 1 run scoreboard players get #b u",
+        "execute store result storage m2:wild op_both_u.c.r int 1 store success storage m2:wild op_both_u.c.s byte 1 run scoreboard players get #c u",
+        "execute store result storage m2:wild op_both_u.off.r int 1 store success storage m2:wild op_both_u.off.s byte 1 run scoreboard players get Offline u",
+        "execute store result storage m2:wild op_both_u.e.r int 1 store success storage m2:wild op_both_u.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] u",
+        "execute store result storage m2:wild op_subtract.r int 1 store success storage m2:wild op_subtract.s byte 1 run scoreboard players operation * u -= #c w",
+        "execute store result storage m2:wild op_subtract_u.a.r int 1 store success storage m2:wild op_subtract_u.a.s byte 1 run scoreboard players get #a u",
+        "execute store result storage m2:wild op_subtract_u.b.r int 1 store success storage m2:wild op_subtract_u.b.s byte 1 run scoreboard players get #b u",
+        "execute store result storage m2:wild op_subtract_u.c.r int 1 store success storage m2:wild op_subtract_u.c.s byte 1 run scoreboard players get #c u",
+        "execute store result storage m2:wild op_subtract_u.off.r int 1 store success storage m2:wild op_subtract_u.off.s byte 1 run scoreboard players get Offline u",
+        "execute store result storage m2:wild op_subtract_u.e.r int 1 store success storage m2:wild op_subtract_u.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] u",
+        "scoreboard players set #c w 0",
+        "execute store result storage m2:wild op_zero.r int 1 store success storage m2:wild op_zero.s byte 1 run scoreboard players operation * u /= #c w",
+        "execute store result storage m2:wild op_zero_u.a.r int 1 store success storage m2:wild op_zero_u.a.s byte 1 run scoreboard players get #a u",
+        "execute store result storage m2:wild op_zero_u.b.r int 1 store success storage m2:wild op_zero_u.b.s byte 1 run scoreboard players get #b u",
+        "execute store result storage m2:wild op_zero_u.c.r int 1 store success storage m2:wild op_zero_u.c.s byte 1 run scoreboard players get #c u",
+        "execute store result storage m2:wild op_zero_u.off.r int 1 store success storage m2:wild op_zero_u.off.s byte 1 run scoreboard players get Offline u",
+        "execute store result storage m2:wild op_zero_u.e.r int 1 store success storage m2:wild op_zero_u.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] u",
+        "execute store result storage m2:wild missing.set.r int 1 store success storage m2:wild missing.set.s byte 1 run scoreboard players set * missing 1",
+        "execute store result storage m2:wild missing.reset.r int 1 store success storage m2:wild missing.reset.s byte 1 run scoreboard players reset * missing",
+        "execute store result storage m2:wild missing.operation.r int 1 store success storage m2:wild missing.operation.s byte 1 run scoreboard players operation * missing = #a v",
+        "execute store result storage m2:wild missing.operation_source.r int 1 store success storage m2:wild missing.operation_source.s byte 1 run scoreboard players operation #a v = * missing",
+        "execute store result storage m2:wild missing.enable.r int 1 store success storage m2:wild missing.enable.s byte 1 run scoreboard players enable * missing"
+      ],
+      "m2:wild/read": [
+        "execute store result storage m2:wild get.r int 1 store success storage m2:wild get.s byte 1 run scoreboard players get * v",
+        "execute store result storage m2:wild if_matches.r int 1 store success storage m2:wild if_matches.s byte 1 run execute if score * v matches ..100",
+        "execute store result storage m2:wild unless_matches.r int 1 store success storage m2:wild unless_matches.s byte 1 run execute unless score * v matches 100..",
+        "execute store result storage m2:wild if_source.r int 1 store success storage m2:wild if_source.s byte 1 run execute if score #a v = * v",
+        "execute store result storage m2:wild unless_source.r int 1 store success storage m2:wild unless_source.s byte 1 run execute unless score #a v = * v",
+        "execute store result storage m2:wild if_before.r int 1 store success storage m2:wild if_before.s byte 1 run execute if score * v > #a v",
+        "execute store result score * u store success score * k run scoreboard players set #late w 8",
+        "execute store result storage m2:wild store_u.a.r int 1 store success storage m2:wild store_u.a.s byte 1 run scoreboard players get #a u",
+        "execute store result storage m2:wild store_u.b.r int 1 store success storage m2:wild store_u.b.s byte 1 run scoreboard players get #b u",
+        "execute store result storage m2:wild store_u.c.r int 1 store success storage m2:wild store_u.c.s byte 1 run scoreboard players get #c u",
+        "execute store result storage m2:wild store_u.off.r int 1 store success storage m2:wild store_u.off.s byte 1 run scoreboard players get Offline u",
+        "execute store result storage m2:wild store_u.e.r int 1 store success storage m2:wild store_u.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] u",
+        "execute store result storage m2:wild store_k.a.r int 1 store success storage m2:wild store_k.a.s byte 1 run scoreboard players get #a k",
+        "execute store result storage m2:wild store_k.b.r int 1 store success storage m2:wild store_k.b.s byte 1 run scoreboard players get #b k",
+        "execute store result storage m2:wild store_k.c.r int 1 store success storage m2:wild store_k.c.s byte 1 run scoreboard players get #c k",
+        "execute store result storage m2:wild store_k.off.r int 1 store success storage m2:wild store_k.off.s byte 1 run scoreboard players get Offline k",
+        "execute store result storage m2:wild store_k.e.r int 1 store success storage m2:wild store_k.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] k",
+        "execute store result storage m2:wild late_u.r int 1 store success storage m2:wild late_u.s byte 1 run scoreboard players get #late u",
+        "scoreboard players reset #late"
+      ],
+      "m2:wild/reset": [
+        "execute store result storage m2:wild reset_w.r int 1 store success storage m2:wild reset_w.s byte 1 run scoreboard players reset * w",
+        "execute store result storage m2:wild reset_w_w.a.r int 1 store success storage m2:wild reset_w_w.a.s byte 1 run scoreboard players get #a w",
+        "execute store result storage m2:wild reset_w_w.b.r int 1 store success storage m2:wild reset_w_w.b.s byte 1 run scoreboard players get #b w",
+        "execute store result storage m2:wild reset_w_w.c.r int 1 store success storage m2:wild reset_w_w.c.s byte 1 run scoreboard players get #c w",
+        "execute store result storage m2:wild reset_w_w.off.r int 1 store success storage m2:wild reset_w_w.off.s byte 1 run scoreboard players get Offline w",
+        "execute store result storage m2:wild reset_w_w.e.r int 1 store success storage m2:wild reset_w_w.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] w",
+        "execute store result storage m2:wild reset_w_v.a.r int 1 store success storage m2:wild reset_w_v.a.s byte 1 run scoreboard players get #a v",
+        "execute store result storage m2:wild reset_w_v.b.r int 1 store success storage m2:wild reset_w_v.b.s byte 1 run scoreboard players get #b v",
+        "execute store result storage m2:wild reset_w_v.c.r int 1 store success storage m2:wild reset_w_v.c.s byte 1 run scoreboard players get #c v",
+        "execute store result storage m2:wild reset_w_v.off.r int 1 store success storage m2:wild reset_w_v.off.s byte 1 run scoreboard players get Offline v",
+        "execute store result storage m2:wild reset_w_v.e.r int 1 store success storage m2:wild reset_w_v.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] v",
+        "execute store result storage m2:wild reset_trig.r int 1 store success storage m2:wild reset_trig.s byte 1 run scoreboard players reset * trig",
+        "execute store result storage m2:wild enable_after_reset.r int 1 store success storage m2:wild enable_after_reset.s byte 1 run scoreboard players enable * trig",
+        "execute store result storage m2:wild reset_v.r int 1 store success storage m2:wild reset_v.s byte 1 run scoreboard players reset * v",
+        "execute store result storage m2:wild reset_v_v.a.r int 1 store success storage m2:wild reset_v_v.a.s byte 1 run scoreboard players get #a v",
+        "execute store result storage m2:wild reset_v_v.b.r int 1 store success storage m2:wild reset_v_v.b.s byte 1 run scoreboard players get #b v",
+        "execute store result storage m2:wild reset_v_v.c.r int 1 store success storage m2:wild reset_v_v.c.s byte 1 run scoreboard players get #c v",
+        "execute store result storage m2:wild reset_v_v.off.r int 1 store success storage m2:wild reset_v_v.off.s byte 1 run scoreboard players get Offline v",
+        "execute store result storage m2:wild reset_v_v.e.r int 1 store success storage m2:wild reset_v_v.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] v",
+        "execute store result storage m2:wild reset_v_u.a.r int 1 store success storage m2:wild reset_v_u.a.s byte 1 run scoreboard players get #a u",
+        "execute store result storage m2:wild reset_v_u.b.r int 1 store success storage m2:wild reset_v_u.b.s byte 1 run scoreboard players get #b u",
+        "execute store result storage m2:wild reset_v_u.c.r int 1 store success storage m2:wild reset_v_u.c.s byte 1 run scoreboard players get #c u",
+        "execute store result storage m2:wild reset_v_u.off.r int 1 store success storage m2:wild reset_v_u.off.s byte 1 run scoreboard players get Offline u",
+        "execute store result storage m2:wild reset_v_u.e.r int 1 store success storage m2:wild reset_v_u.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] u"
+      ],
+      "m2:wild/shrink": [
+        "scoreboard players set #b v 20",
+        "execute store result storage m2:wild count.r int 1 store success storage m2:wild count.s byte 1 run scoreboard players set * n 1",
+        "execute store result storage m2:wild reset_n.r int 1 store success storage m2:wild reset_n.s byte 1 run scoreboard players reset * n",
+        "execute store result storage m2:wild reset_k.r int 1 store success storage m2:wild reset_k.s byte 1 run scoreboard players reset * k",
+        "execute store result storage m2:wild reset_trig.r int 1 store success storage m2:wild reset_trig.s byte 1 run scoreboard players reset * trig",
+        "execute store result storage m2:wild reset_u.r int 1 store success storage m2:wild reset_u.s byte 1 run scoreboard players reset * u",
+        "execute store result storage m2:wild only_b.r int 1 store success storage m2:wild only_b.s byte 1 run scoreboard players set * n 1"
+      ],
+      "m2:wild/all": [
+        "scoreboard players set #c w 6",
+        "execute store result storage m2:wild reset_all.r int 1 store success storage m2:wild reset_all.s byte 1 run scoreboard players reset *",
+        "execute store result storage m2:wild reset_all_v.a.r int 1 store success storage m2:wild reset_all_v.a.s byte 1 run scoreboard players get #a v",
+        "execute store result storage m2:wild reset_all_v.b.r int 1 store success storage m2:wild reset_all_v.b.s byte 1 run scoreboard players get #b v",
+        "execute store result storage m2:wild reset_all_v.c.r int 1 store success storage m2:wild reset_all_v.c.s byte 1 run scoreboard players get #c v",
+        "execute store result storage m2:wild reset_all_v.off.r int 1 store success storage m2:wild reset_all_v.off.s byte 1 run scoreboard players get Offline v",
+        "execute store result storage m2:wild reset_all_v.e.r int 1 store success storage m2:wild reset_all_v.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] v",
+        "execute store result storage m2:wild reset_all_w.a.r int 1 store success storage m2:wild reset_all_w.a.s byte 1 run scoreboard players get #a w",
+        "execute store result storage m2:wild reset_all_w.b.r int 1 store success storage m2:wild reset_all_w.b.s byte 1 run scoreboard players get #b w",
+        "execute store result storage m2:wild reset_all_w.c.r int 1 store success storage m2:wild reset_all_w.c.s byte 1 run scoreboard players get #c w",
+        "execute store result storage m2:wild reset_all_w.off.r int 1 store success storage m2:wild reset_all_w.off.s byte 1 run scoreboard players get Offline w",
+        "execute store result storage m2:wild reset_all_w.e.r int 1 store success storage m2:wild reset_all_w.e.s byte 1 run scoreboard players get @e[tag=wild,limit=1] w",
+        "execute store result storage m2:wild reset_all_again.r int 1 store success storage m2:wild reset_all_again.s byte 1 run scoreboard players reset *",
+        "execute store result storage m2:wild enable_reset.r int 1 store success storage m2:wild enable_reset.s byte 1 run scoreboard players enable #a trig",
+        "scoreboard players reset #a",
+        "scoreboard players set #b v 21",
+        "scoreboard players set Offline v 22",
+        "scoreboard players add * u 4",
+        "scoreboard players operation * u *= #b v"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function m2:wild/empty"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function m2:wild/fill"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function m2:wild/write"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function m2:wild/operation"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function m2:wild/read"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function m2:wild/reset"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function m2:wild/shrink"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function m2:wild/all"
+    },
+    {
+      "ticks": 2
+    }
+  ],
+  "observe": {
+    "scores": [
+      "v",
+      "w",
+      "u",
+      "k",
+      "n",
+      "trig"
+    ],
+    "storage": [
+      "m2:wild"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.v",
+    "scores.w",
+    "scores.u",
+    "scores.k",
+    "scores.n",
+    "scores.trig",
+    "storage.m2:wild"
+  ]
+}

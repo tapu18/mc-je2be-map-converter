@@ -619,16 +619,15 @@ it("fails what neither the runtime nor BE can run instead of rejecting the chain
 
 it("skips unsupported runtime-owned commands instead of delegating them to BE (#771)", () => {
   const tree = structuredClone(readTree);
-  tree.children!.scoreboard!.children!.players!.children!.reset = {type: "literal", children: {targets: {
-    type: "argument", parser: "minecraft:score_holder", properties: {amount: "multiple"}, executable: true,
-    children: {objective: {type: "argument", parser: "minecraft:objective", executable: true}},
+  tree.children!.scoreboard!.children!.players!.children!.list = {type: "literal", children: {target: {
+    type: "argument", parser: "minecraft:score_holder", properties: {amount: "single"}, executable: true,
   }}};
   tree.children!.execute!.children!.in = {type: "literal", children: {dimension: {type: "argument", parser: "minecraft:dimension", redirect: ["execute"]}}};
   const parser = new CommandParser(tree, {textFormat: "snbt"});
   const mappings = new MappingLookup({
     schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
   });
-  const reset = "scoreboard players reset * obj", summon = "summon minecraft:pig";
+  const list = "scoreboard players list *", summon = "summon minecraft:pig";
   const at = (z: number) => ({dimension: "minecraft:overworld", pos: [0, 0, z] as [number, number, number]});
   const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
     ...at(z), kind: z ? "chain" as const : "impulse" as const, facing: "south" as const,
@@ -636,10 +635,10 @@ it("skips unsupported runtime-owned commands instead of delegating them to BE (#
   })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt",
   new RuntimeState(), new Map(), new LecternStructures());
 
-  // BE could run the reset, but the runtime owns scores and must not delegate it.
-  const result = compile("scoreboard players set #a flag 1", reset, "say after");
-  expect(result).toMatchObject({skipped: [{at: at(1), reason: "unsupported runtime command: scoreboard: unsupported score form: holder * in players reset"}], chain: {nativeCommands: [["say after", "say after"]]}});
-  expect(compile(reset)).toEqual({at: at(0), reason: "unsupported runtime command: scoreboard: unsupported score form: holder * in players reset"});
+  // BE could run the list, but the runtime owns scores and must not delegate it.
+  const result = compile("scoreboard players set #a flag 1", list, "say after");
+  expect(result).toMatchObject({skipped: [{at: at(1), reason: "unsupported runtime command: scoreboard: unsupported score form"}], chain: {nativeCommands: [["say after", "say after"]]}});
+  expect(compile(list)).toEqual({at: at(0), reason: "unsupported runtime command: scoreboard: unsupported score form"});
   // BE would reject the delegated line when it runs (#656).
   expect(compile("execute in demo:room run say x", "say after")).toMatchObject({skipped: [{at: at(0), reason: "unsupported dimension: demo:room"}], chain: {nativeCommands: [["say after", "say after"]]}});
   // Commands the runtime delegates on purpose still reach BE.
