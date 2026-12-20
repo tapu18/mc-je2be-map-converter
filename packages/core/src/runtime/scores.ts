@@ -57,7 +57,7 @@ export class Scoreboard {
   takeChanged(): ReadonlySet<string> { const changed = this.#changed; this.#changed = new Set(); return changed; }
   #mark(objective: string): void { this.#revision++; this.#changed.add(objective); }
 
-  /** The holders Java's `*` names: everyone with a score in any objective (datapack/score-wildcard). Java's order is its hash order, not this one. */
+  /** The holders Java's `*` names: everyone with a score in any objective (datapack/score-wildcard). Java iterates in another order, which is not reproduced. */
   trackedHolders(): string[] {
     const holders = new Set<string>();
     for (const scores of this.#objectives.values()) for (const holder of scores.keys()) holders.add(holder);
