@@ -1,0 +1,607 @@
+{
+ "tags": [
+  [
+   "case"
+  ]
+ ],
+ "sameTick": {
+  "glass": 1,
+  "air": 1,
+  "overlap": 1
+ },
+ "kept": {
+  "glass": 1,
+  "air": 0,
+  "overlap": 0
+ },
+ "replaced": [
+  [
+   12.5,
+   -59,
+   1.03125
+  ]
+ ],
+ "teleported": [
+  12.5,
+  -60,
+  1.03125
+ ],
+ "later": {
+  "teleported": [
+   12.5,
+   -60,
+   1.03125
+  ],
+  "cases": 63,
+  "items": 2
+ },
+ "saved": [
+  {
+   "Motif": "changing",
+   "Direction": 0,
+   "Pos": [
+    4,
+    -44,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "finding",
+   "Direction": 0,
+   "Pos": [
+    4,
+    -38,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "passage",
+   "Direction": 0,
+   "Pos": [
+    4,
+    -32,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Stage",
+   "Direction": 0,
+   "Pos": [
+    4,
+    -26,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Wither",
+   "Direction": 0,
+   "Pos": [
+    4,
+    -20,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Alban",
+   "Direction": 0,
+   "Pos": [
+    4.5,
+    -49.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Graham",
+   "Direction": 3,
+   "Pos": [
+    5.03125,
+    -58,
+    41.5
+   ]
+  },
+  {
+   "Motif": "Alban",
+   "Direction": 3,
+   "Pos": [
+    5.03125,
+    -57.5,
+    35.5
+   ]
+  },
+  {
+   "Motif": "Pool",
+   "Direction": 3,
+   "Pos": [
+    5.03125,
+    -57.5,
+    38
+   ]
+  },
+  {
+   "Motif": "Alban",
+   "Direction": 0,
+   "Pos": [
+    8.5,
+    -57.5,
+    33.03125
+   ]
+  },
+  {
+   "Motif": "Alban",
+   "Direction": 2,
+   "Pos": [
+    8.5,
+    -57.5,
+    43.96875
+   ]
+  },
+  {
+   "Motif": "Fire",
+   "Direction": 0,
+   "Pos": [
+    10,
+    -38,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Pigscene",
+   "Direction": 0,
+   "Pos": [
+    10,
+    -32,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Aztec",
+   "Direction": 0,
+   "Pos": [
+    10.5,
+    -49.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "cotan",
+   "Direction": 0,
+   "Pos": [
+    10.5,
+    -43.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "sunflowers",
+   "Direction": 0,
+   "Pos": [
+    10.5,
+    -25.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Pool",
+   "Direction": 0,
+   "Pos": [
+    14,
+    -57.5,
+    33.03125
+   ]
+  },
+  {
+   "Motif": "Pool",
+   "Direction": 2,
+   "Pos": [
+    14,
+    -57.5,
+    43.96875
+   ]
+  },
+  {
+   "Motif": "Courbet",
+   "Direction": 0,
+   "Pos": [
+    16,
+    -43.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Sunset",
+   "Direction": 0,
+   "Pos": [
+    16,
+    -25.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Aztec2",
+   "Direction": 0,
+   "Pos": [
+    16.5,
+    -49.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Graham",
+   "Direction": 0,
+   "Pos": [
+    16.5,
+    -38,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Plant",
+   "Direction": 0,
+   "Pos": [
+    16.5,
+    -31.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Graham",
+   "Direction": 0,
+   "Pos": [
+    20.5,
+    -58,
+    33.03125
+   ]
+  },
+  {
+   "Motif": "Graham",
+   "Direction": 2,
+   "Pos": [
+    20.5,
+    -58,
+    43.96875
+   ]
+  },
+  {
+   "Motif": "Creebet",
+   "Direction": 0,
+   "Pos": [
+    22,
+    -43.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "humble",
+   "Direction": 0,
+   "Pos": [
+    22,
+    -38,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Pointer",
+   "Direction": 0,
+   "Pos": [
+    22,
+    -32,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "backyard",
+   "Direction": 0,
+   "Pos": [
+    22.5,
+    -50,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "tides",
+   "Direction": 0,
+   "Pos": [
+    22.5,
+    -25.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "baroque",
+   "Direction": 0,
+   "Pos": [
+    28,
+    -50,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "unpacked",
+   "Direction": 0,
+   "Pos": [
+    28,
+    -26,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "dennis",
+   "Direction": 0,
+   "Pos": [
+    28.5,
+    -43.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Kebab",
+   "Direction": 0,
+   "Pos": [
+    28.5,
+    -37.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "pond",
+   "Direction": 0,
+   "Pos": [
+    28.5,
+    -32,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Graham",
+   "Direction": 1,
+   "Pos": [
+    29.96875,
+    -58,
+    41.5
+   ]
+  },
+  {
+   "Motif": "Alban",
+   "Direction": 1,
+   "Pos": [
+    29.96875,
+    -57.5,
+    35.5
+   ]
+  },
+  {
+   "Motif": "Pool",
+   "Direction": 1,
+   "Pos": [
+    29.96875,
+    -57.5,
+    38
+   ]
+  },
+  {
+   "Motif": "DonkeyKong",
+   "Direction": 0,
+   "Pos": [
+    34,
+    -43.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "lowmist",
+   "Direction": 0,
+   "Pos": [
+    34,
+    -38,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Pool",
+   "Direction": 0,
+   "Pos": [
+    34,
+    -31.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Void",
+   "Direction": 0,
+   "Pos": [
+    34,
+    -26,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Bomb",
+   "Direction": 0,
+   "Pos": [
+    34.5,
+    -49.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Earth",
+   "Direction": 0,
+   "Pos": [
+    40,
+    -44,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Match",
+   "Direction": 0,
+   "Pos": [
+    40,
+    -38,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "bouquet",
+   "Direction": 0,
+   "Pos": [
+    40.5,
+    -49.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "prairie_ride",
+   "Direction": 0,
+   "Pos": [
+    40.5,
+    -32,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Wanderer",
+   "Direction": 0,
+   "Pos": [
+    40.5,
+    -26,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "BurningSkull",
+   "Direction": 0,
+   "Pos": [
+    46,
+    -50,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Sea",
+   "Direction": 0,
+   "Pos": [
+    46,
+    -31.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "endboss",
+   "Direction": 0,
+   "Pos": [
+    46.5,
+    -43.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "meditative",
+   "Direction": 0,
+   "Pos": [
+    46.5,
+    -37.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Wasteland",
+   "Direction": 0,
+   "Pos": [
+    46.5,
+    -25.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Bust",
+   "Direction": 0,
+   "Pos": [
+    52,
+    -50,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "orb",
+   "Direction": 0,
+   "Pos": [
+    52,
+    -38,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Skeleton",
+   "Direction": 0,
+   "Pos": [
+    52,
+    -31.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Water",
+   "Direction": 0,
+   "Pos": [
+    52,
+    -26,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "fern",
+   "Direction": 0,
+   "Pos": [
+    52.5,
+    -43.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Fighters",
+   "Direction": 0,
+   "Pos": [
+    58,
+    -44,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "SkullAndRoses",
+   "Direction": 0,
+   "Pos": [
+    58,
+    -32,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "Wind",
+   "Direction": 0,
+   "Pos": [
+    58,
+    -26,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "cavebird",
+   "Direction": 0,
+   "Pos": [
+    58.5,
+    -49.5,
+    1.03125
+   ]
+  },
+  {
+   "Motif": "owlemons",
+   "Direction": 0,
+   "Pos": [
+    58.5,
+    -37.5,
+    1.03125
+   ]
+  }
+ ]
+}

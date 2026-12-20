@@ -146,7 +146,11 @@ export function normalizeJava(
 }
 
 // BE の型 ID（代替の je2be:marker や別名の ender_crystal など）を Java の ID にそろえる（#694）。
-const javaTyped = (e: RawEntity): RawEntity => ({ ...e, type: javaEntityType(e.type) });
+// BE の絵画のヨーは 180° から Java のヨーを引いた値（南向きが 180°、西向きが 90°。poc/painting、#1181）。
+const javaTyped = (e: RawEntity): RawEntity => ({
+  ...e, type: javaEntityType(e.type),
+  ...(e.type === "minecraft:painting" && e.rot?.length === 2 && { rot: [e.rot[0]!, 180 - e.rot[1]!] }),
+});
 
 export function normalizeBedrock(
   observe: Observe,

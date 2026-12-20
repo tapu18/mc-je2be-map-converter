@@ -107,3 +107,24 @@ it("reports what a template of the world loses, unless only LOAD blocks place it
     expect(templates.generatedIssues).toEqual(partial);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
+
+it("keeps the variant, facing and tags of paintings and reports what Bedrock cannot keep (#1181)", () => {
+  const contents = reader();
+  const painting = (pos: string, nbt: string) => contents.entity(tag(`{pos:[${pos}],blockPos:[0,0,0],nbt:{id:"minecraft:painting",block_pos:[I;100,-50,100],Pos:[100.5d,-49.5d,100.03125d],${nbt}}}`));
+  painting("0.5d,1.5d,1.03125d", 'variant:"minecraft:alban",facing:0b,Tags:["art","k.a"],Invulnerable:1b');
+  painting("1.96875d,2.0d,4.5d", 'variant:"minecraft:graham",facing:1b');
+  painting("0.5d,1.5d,1.03125d", 'variant:"probe:custom",facing:0b');
+  painting("0.5d,1.5d,1.03125d", 'Motive:"minecraft:kebab",Facing:2b,CustomName:\'"x"\'');
+  const {contents: {paintings, entities}, issues} = contents.result();
+  expect(entities).toEqual([]);
+  expect(paintings).toEqual([
+    {pos: [0.5, 1.5, 1.03125], variant: "minecraft:alban", facing: 0, tags: ["art", "k.a"]},
+    {pos: [1.96875, 2, 4.5], variant: "minecraft:graham", facing: 1, tags: []},
+    {pos: [0.5, 1.5, 1.03125], variant: "minecraft:kebab", facing: 2, tags: []},
+  ]);
+  expect(issues.map(({kind, reason}) => [kind, reason]).sort()).toEqual([
+    ["approximated", "minecraft:painting の CustomName（1 件）"],
+    ["approximated", "minecraft:painting の Invulnerable: BE の絵画は体力を持たず、壊されるのを止められない（1 件）"],
+    ["lost", "minecraft:painting: BE にない絵柄 probe:custom（1 件）"],
+  ]);
+});
