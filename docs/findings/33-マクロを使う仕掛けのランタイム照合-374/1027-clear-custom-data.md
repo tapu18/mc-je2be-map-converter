@@ -4,4 +4,4 @@ Java 26.3（Carpet の擬似プレイヤー）と BDS 1.26.70.3 で、固定 ID 
 
 根拠は `packages/runtime-host/src/item-command.servers.test.ts` の `matches Java 26.3 clear macros with string and numeric custom_data values in BDS (#1027)`。ローカルでは `npx vitest run --config vitest.servers.config.ts packages/runtime-host/src/item-command.servers.test.ts -t '#1027'` を3回実行した。
 
-配布マップ「この家には玄関がない」のコピーを Java 1.21.11 の文法で `convert:world` に通した。出力の `datapacks.js` に `item:find/recipe_check` の4行と `room:open/setup` の2行があり、どちらにも `clear` のマクロ IR が1行あった。レシピ解放には既存の未対応警告が出た。配布マップでは変換出力を確認し、サーバーでの比較には独自データを保持できる鉄の剣と鉄の斧を使った。
+配布マップ「map-03」のコピーを Java 1.21.11 の文法で `convert:world` に通した。出力の `datapacks.js` に `item:find/recipe_check` の4行と `room:open/setup` の2行があり、どちらにも `clear` のマクロ IR が1行あった。レシピ解放には既存の未対応警告が出た。配布マップでは変換出力を確認し、サーバーでの比較には独自データを保持できる鉄の剣と鉄の斧を使った。

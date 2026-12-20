@@ -2,7 +2,7 @@
 
 ## 原本の保存データ
 
-`この家には玄関がない (1).zip` 内の `NoEntrance/`（Java 1.21.11、DataVersion 4671）を読み取り専用で調査した。ZIP の SHA-256 は `8305a5227f4672055704266e209c33627a45537778129c059e9363509028ebdd`。ZIP にある `generated/minecraft/structures/*.nbt` の gzip NBT を読み、各 `blocks[].state` を `palette` で引いてブロック ID と件数を集計した。ブロックエンティティは `blocks[].nbt.id`、エンティティは `entities[].nbt.id` で集計した。座標と LOAD 設定は、全ディメンションの地形リージョンのチャンク NBT の `block_entities` から取得した。表の ID は共通の `minecraft:` を省略した。
+`map-03.zip` 内の `map-03/`（Java 1.21.11、DataVersion 4671）を読み取り専用で調査した。ZIP の SHA-256 は `8305a5227f4672055704266e209c33627a45537778129c059e9363509028ebdd`。ZIP にある `generated/minecraft/structures/*.nbt` の gzip NBT を読み、各 `blocks[].state` を `palette` で引いてブロック ID と件数を集計した。ブロックエンティティは `blocks[].nbt.id`、エンティティは `entities[].nbt.id` で集計した。座標と LOAD 設定は、全ディメンションの地形リージョンのチャンク NBT の `block_entities` から取得した。表の ID は共通の `minecraft:` を省略した。
 
 ### テンプレート 14 個
 
