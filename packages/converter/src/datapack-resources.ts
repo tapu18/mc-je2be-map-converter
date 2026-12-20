@@ -94,10 +94,11 @@ function readPredicateFile({ name, pack, grammar, rewrite, collection }: PackRea
   for (const reason of predicateProblems(definition)) collection.diagnostics.push({pack: name, path: key, reason: "predicate unsupported", error: reason});
 }
 
-function readLootTableFile({ name, pack, grammar, rewrite, collection: { diagnostics, lootSites } }: PackReader, { key, namespace, id, bytes }: ResourceFile): void {
+function readLootTableFile({ name, pack, grammar, rewrite, collection: { diagnostics, lootSites, lootProblems } }: PackReader, { key, namespace, id, bytes }: ResourceFile): void {
   // The reader reports invalid JSON.
   const reading = readLootTable(parseJson(bytes), rewrite?.mappings, grammar.version);
   if (reading.table) (pack.lootTables ??= {})[id] = reading.table;
+  lootProblems.set(id, reading.problems);
   if (reading.problems.length) diagnostics.push({pack: name, path: key, reason: "loot table unsupported", error: reading.problems.join(" / ")});
   for (const error of reading.warnings) diagnostics.push({pack: name, path: key, reason: approximationReason(undefined, error), error});
   for (const reference of reading.references) lootSites.push({pack: name, path: key, id: reference});

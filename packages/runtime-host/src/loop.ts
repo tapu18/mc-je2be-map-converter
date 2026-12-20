@@ -66,12 +66,14 @@ export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean, ti
  * `finish` is the rest of the tick's work. Until it ends, an exceeded deadline or a halted session stops the runtime
  * without a commit, and the previous generation stays. A commit that completed is never followed by a stop: the new
  * generation is whole, so a slow one only warns (#873).
+ * `prepare` runs before any command of the tick.
  */
-export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void, now: () => number = Date.now, tickTag?: () => void, finish?: () => void): number {
+export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void, now: () => number = Date.now, tickTag?: () => void, finish?: () => void, prepare?: () => void): number {
   const interval = scheduler.runInterval(() => {
     const start = now();
     const timeExpired = tickDeadline(start, now);
     try {
+      prepare?.();
       runTick(runtime, timeExpired, tickTag);
       finish?.();
       // Work of `finish` reports its own failure and halts the session instead of throwing.

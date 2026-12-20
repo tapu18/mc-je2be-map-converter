@@ -64,7 +64,7 @@ export { itemCommandRejection, itemCommandWarnings, itemConditionRejection, item
 export { lootCommandRejection, lootCommandTable, lootRuntime } from "./features/loot/command.ts";
 export { missingLootTable, rollLoot } from "./features/loot/evaluate.ts";
 export { readLootTable, runtimeLootEntries, runtimeLootFunctions } from "./features/loot/read-table.ts";
-export { lootConditions, type LootTable } from "./features/loot/table.ts";
+export { earlyLootProblems, lootConditions, type LootFunction, type LootTable } from "./features/loot/table.ts";
 export { componentBlocks, componentStackSpec, isItemLoss, losesItemEffect, nbtItemBlocks, prepareItemBlocks, stackSpec, type Losses, type StackSpec } from "./features/item/components.ts";
 export { itemComponentsProperty, joinLore, savedLoreLine, splitLore } from "./features/item/lore-data.ts";
 export { VANILLA_ITEM_KEYS } from "./command/legacy-item-keys.ts";

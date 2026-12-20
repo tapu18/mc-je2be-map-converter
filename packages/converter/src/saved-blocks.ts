@@ -1,10 +1,9 @@
 // Block entity data that Chunker 1.21.0 does not carry over as it is (#952): the open page of lecterns and the loot tables of containers.
 // Measured with BDS in poc/terrain-converter/saved-blocks.servers.test.ts.
-import { blockEntities, child, nbt, type NbtCompound } from "@je2be/core";
-import { editBlockEntities, type BlockEntityEdit } from "./bedrock-db.ts";
+import { blockAt, blockEntities, child, nbt, type BlockDefaults, type NbtCompound } from "@je2be/core";
 
 export interface SavedBlockIssue {
-  /** lectern_page: the comparator output may differ. loot_table: the container arrives without its loot. */
+  /** lectern_page: the comparator output may differ. loot_table: the container arrives without its loot, or with other loot. */
   kind: "lectern_page" | "loot_table";
   dimension: string;
   pos: [number, number, number];
@@ -12,9 +11,16 @@ export interface SavedBlockIssue {
   detail: string;
 }
 
-/** A decorated pot whose table Bedrock also has. */
-export interface PotLootTable { dimension: string; pos: [number, number, number]; table: string }
-export interface SavedBlocks { issues: SavedBlockIssue[]; pots: PotLootTable[] }
+/** A container that Java had not opened yet. `saved-loot.ts` decides what fills it. */
+export interface SavedLootContainer {
+  dimension: string;
+  pos: [number, number, number];
+  block: string;
+  table: string;
+  /** Half of a large chest. */
+  large: boolean;
+}
+export interface SavedBlocks { issues: SavedBlockIssue[]; loot: SavedLootContainer[] }
 
 /** Java 26.3 container tables that BDS 1.26.70.3 has too, after Chunker renames some of them. The server test compares both. */
 const VANILLA_TABLES: Record<string, readonly string[]> = {
@@ -43,7 +49,7 @@ export const bedrockContainerTables: ReadonlySet<string> = new Set(Object.entrie
 /** Block entities whose items come from `LootTable`. */
 const lootable = /^minecraft:(?:chest|trapped_chest|copper_chest|barrel|hopper|dispenser|dropper|shulker_box|crafter|decorated_pot)$/;
 
-export function savedBlocksInChunk(chunk: NbtCompound, dimension: string, found: SavedBlocks): void {
+export function savedBlocksInChunk(chunk: NbtCompound, dimension: string, found: SavedBlocks, defaults?: BlockDefaults): void {
   for (const be of blockEntities(chunk)) {
     const block = child(be, "id")?.value;
     if (typeof block !== "string") continue;
@@ -54,9 +60,8 @@ export function savedBlocksInChunk(chunk: NbtCompound, dimension: string, found:
     }
     const table = child(be, "LootTable")?.value;
     if (!lootable.test(block) || typeof table !== "string" || !table) continue;
-    const id = table.includes(":") ? table : `minecraft:${table}`;
-    if (!bedrockContainerTables.has(id)) found.issues.push({kind: "loot_table", dimension, pos, block, detail: `${id}（BE にないルートテーブル）`});
-    else if (block === "minecraft:decorated_pot") found.pots.push({dimension, pos, table: id});
+    const type = blockAt(chunk, ...pos, defaults)?.properties?.type;
+    found.loot.push({dimension, pos, block, table: table.includes(":") ? table : `minecraft:${table}`, large: type === "left" || type === "right"});
   }
 }
 
@@ -73,18 +78,4 @@ export function upgradePotSherds(be: NbtCompound, worldDataVersion: number | und
   if (worldDataVersion === undefined || worldDataVersion < SIDES_VERSION || child(be, "id")?.value !== "minecraft:decorated_pot" || sherds?.type !== "list") return false;
   be.value.set("sherds", nbt.compound(new Map(sherds.value.slice(0, SIDES.length).map((id, i) => [SIDES[i]!, nbt.compound({id})]))));
   return true;
-}
-
-/** Chunker keeps the table of every container except pots. Write theirs into its output, and report those that are not there. */
-export function restorePotLootTables(db: string, {pots, issues}: SavedBlocks): void {
-  const missing = editBlockEntities(db, pots.map(pot => ({
-    ...pot, id: "DecoratedPot",
-    apply: (be: NbtCompound) => {
-      be.value.set("LootTable", nbt.string(`loot_tables/${pot.table.slice("minecraft:".length)}.json`));
-      be.value.set("LootTableSeed", nbt.int(0));
-    },
-  } satisfies BlockEntityEdit & PotLootTable)));
-  for (const {dimension, pos, table} of missing) {
-    issues.push({kind: "loot_table", dimension, pos, block: "minecraft:decorated_pot", detail: `${table}（変換後のワールドに飾り壺がない）`});
-  }
 }

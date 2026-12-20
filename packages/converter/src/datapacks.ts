@@ -39,7 +39,7 @@ export function collectDatapacks(world: string, rewrite?: DatapackRewrite) {
 
   const { macroBlocks } = collection;
   return {
-    packs, templates, functionSites: collection.functionSites, ...(converted && {recipes: converted.recipes}),
+    packs, templates, functionSites: collection.functionSites, lootProblems: collection.lootProblems, ...(converted && {recipes: converted.recipes}),
     ...(entityTypeTags && {registryTags: {entity_type: entityTypeTags}}),
     nativeCommands: [...native.commands].filter((entry): entry is [string, string] => entry[1] !== null),
     ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks.keys(), rewrite.mappings, id => macroBlocks.get(id)?.(id)) } : {}),

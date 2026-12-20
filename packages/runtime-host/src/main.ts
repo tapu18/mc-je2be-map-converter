@@ -25,6 +25,7 @@ import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
 import { ContainerLockRegistry, registerContainerLocks, setContainerLockRegistry, storedContainerLocks, sweepContainerLocks } from "./container-locks.ts";
 import { LoadBlockRegistry, setLoadBlockRegistry, storedLoadBlocks, sweepLoadBlocks } from "./load-blocks.ts";
+import { fillSavedLoot, registerSavedLoot, releaseSavedLoot, setSavedLoot, storedSavedLoot } from "./saved-loot.ts";
 import { setTemplateContents, setTemplateState, storedTemplateLoads, sweepTemplateContents } from "./template-contents.ts";
 import { BossbarDisplay } from "./bossbars.ts";
 import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
@@ -53,6 +54,7 @@ trackBookshelves();
 registerAdvancementTriggers(() => session, startup);
 registerSignClicks(() => session, startup);
 registerContainerLocks(new Map(data.itemIds));
+registerSavedLoot();
 world.afterEvents.worldLoad.subscribe(() => {
   smoke?.phase("startup");
   restoreBookshelves();
@@ -62,6 +64,7 @@ world.afterEvents.worldLoad.subscribe(() => {
   setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
   restoreBlockLimit(properties, data.maxBlockModifications);
   setContainerLockRegistry(new ContainerLockRegistry(data.containerLocks ?? [], storedContainerLocks(), properties.set));
+  setSavedLoot(data.savedLoot ?? [], storedSavedLoot(), properties.set);
   setLoadBlockRegistry(new LoadBlockRegistry(data.loadBlocks ?? [], data.structureTemplates ?? [], storedLoadBlocks(), properties.set));
   setTemplateContents(data.templateContents ?? [], storedTemplateLoads(), properties.set);
   initialize(data.objectives, data.entities, storage, data.savedForceload).then(state => {
@@ -83,6 +86,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
     ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks}), ...(data.recipes && {recipes: data.recipes})});
     setTemplateState(state);
+    fillSavedLoot(state);
     if (smoke) {
       smoke.functions(state.functions.keys());
       const report = state.host!.functionFailure!;
@@ -100,6 +104,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     const bossbars = new BossbarDisplay();
     startTicking(runtime, commit, system, message => {
       startup.fail();
+      releaseSavedLoot();
       smoke?.phase("tick_stopped");
       console.warn(message);
     }, Date.now, smoke?.tickTag, () => {
@@ -110,11 +115,12 @@ world.afterEvents.worldLoad.subscribe(() => {
       sweepLoadBlocks();
       sweepTemplateContents();
       bossbars.tick(state);
-    });
+    }, () => fillSavedLoot(state));
     smoke?.phase("tick");
   }).catch((error: unknown) => {
     smoke?.phase("init_failed");
     startup.fail();
+    releaseSavedLoot();
     console.warn("[je2be] initialization failed: " + error);
   });
 });
