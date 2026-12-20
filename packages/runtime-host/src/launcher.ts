@@ -58,7 +58,7 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
     if (chain?.deferred) {
       const queued = session.queueChain(() => {
         const result = executeChain(session, chain, context, "writable");
-        if ("status" in result) console.warn(`[je2be] ${id}: unknown head outcome`);
+        if ("status" in result) diagnostics.once(`${id}: unknown head outcome`, `[je2be] ${id}: unknown head outcome`);
       }, chain.order);
       if (queued) return "status" in queued ? failure("runtime has an unknown native outcome") : failure(queued.error);
       // The head's outcome is unknown here. Do not report success to its comparator (#236).
@@ -71,7 +71,7 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
     }
     const result = chain ? runChain(session, id, chain, context) : session.executeRestricted(functionCall(id), context);
     if ("status" in result) {
-      console.warn(`[je2be] je2be:run ${id}: unknown command outcome`);
+      diagnostics.once(`je2be:run ${id}: unknown command outcome`, `[je2be] je2be:run ${id}: unknown command outcome`);
       return undefined;
     }
     if (result.success) return {status: CustomCommandStatus.Success};
