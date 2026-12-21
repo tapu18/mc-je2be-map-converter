@@ -5,6 +5,7 @@ import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
 import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
+import { blockPathRejection } from "../block_nbt/capability.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { isListEditable } from "./fields.ts";
 import { equipmentTargetRejection, itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
@@ -83,7 +84,10 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
             if (read.status === "unsupported") return read;
           } else {
             if (!["storage", "block"].includes(nodes[at]?.name ?? "")) return unsupported("unsupported entity NBT source");
-            if (nodes[at + 2]?.value?.kind !== "nbtPath") return unsupported("a compound source requires a path selecting the supported entity value");
+            const sourcePath = nodes[at + 2]?.value;
+            if (sourcePath?.kind !== "nbtPath") return unsupported("a compound source requires a path selecting the supported entity value");
+            const reason = nodes[at]!.name === "block" ? blockPathRejection(sourcePath.path) : undefined;
+            if (reason) return unsupported(`block source: ${reason}`);
           }
           return {status: "runtime", write: "modify", target};
         }

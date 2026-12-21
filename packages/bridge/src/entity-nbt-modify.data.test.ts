@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { CommandParser, entityNbtRejection, executeCommand, nbt, RuntimeState, setIrTextFormat, toCommandIR, type CommandTreeNode, type NbtTag } from "@je2be/core";
+import { CommandParser, entityNbtRejection, executeCommand, functionHostProfile, nbt, RuntimeState, runtimeLineRejection, setIrTextFormat, toCommandIR, type CommandTreeNode, type NbtTag } from "@je2be/core";
 import type { EntityField } from "@je2be/core/host";
 import { paths } from "./paths.ts";
 
@@ -100,4 +100,21 @@ it("still rejects the other fields and player NBT with a reason", () => {
     expect(entityNbtRejection(parse(`data modify entity @e[limit=1] ${path} append value 1`)), path).toMatch(/^unsupported entity NBT: ./);
   }
   expect(world("minecraft:player").modify("Tags append value \"c\"")).toEqual({ success: false, error: "player NBT cannot be modified" });
+});
+
+it("accepts only the block source paths that the host exposes (#967)", () => {
+  const rejection = (edit: string) => runtimeLineRejection(parse(`data modify entity @e[limit=1] ${edit}`), functionHostProfile);
+  for (const edit of [
+    "CustomName set from block 0 0 0 Items[0].id", "Motion[2] set from block 0 0 0 Items[0].count", "Pos[0] set from block 0 0 0 is_waxed", "Motion[2] set from block ~ ~ ~ x",
+    "Tags append from block 0 0 0 Items[0].id", "Tags insert 0 from block 0 0 0 Items[0].id", "CustomName set string block 0 0 0 Items[0].id 0 3",
+    "CustomName set from block 0 0 0 Items[0].components.\"minecraft:item_name\"", "data.x set from storage a:b CustomName",
+  ]) expect(rejection(edit), edit).toBeUndefined();
+  const customName = "item component minecraft:custom_name cannot be read from a Bedrock container";
+  for (const [edit, reason] of [
+    ["CustomName set from block 0 0 0 CustomName", "block key CustomName is not exposed"],
+    ["CustomName set string block 0 0 0 CustomName 0 3", "block key CustomName is not exposed"],
+    ["Tags set from block 0 0 0 Items[0].components.\"minecraft:custom_name\"", customName],
+    ["Tags append from block 0 0 0 Items[0].components.\"minecraft:custom_name\"", customName],
+    ["Tags insert 0 from block 0 0 0 Items[0].tag", "item key tag is not exposed"],
+  ] as const) expect(rejection(edit), edit).toEqual({ kind: "entityNbt", error: `unsupported entity NBT: block source: ${reason}` });
 });
