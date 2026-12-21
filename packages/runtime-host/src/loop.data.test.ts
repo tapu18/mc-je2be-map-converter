@@ -343,7 +343,7 @@ it("rewrites concrete native lines and diagnoses unsupported terminals without s
 });
 
 const entityNbt = "data get entity @s foo";
-const executeStep = "execute summon minecraft:pig run scoreboard players add #summoned clock 1";
+const executeStep = "execute summon minecraft:item run scoreboard players add #summoned clock 1";
 const item = "item modify entity @s weapon.mainhand test:modifier";
 const storedNbt = `execute store success score #nbt clock run ${entityNbt}`;
 const unsupportedLines = {"test:tick": [
@@ -367,7 +367,7 @@ it("fails unsupported lines in tick like a Java command and keeps the tick loop 
   expect(score("#nbt")).toBe(0);
   expect(warnings).toEqual([
     expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:tick line 2: data get entity @s foo \(unsupported entity NBT: /),
-    `[je2be] UNSUPPORTED function test:tick line 3: ${executeStep} (unsupported execute step)`,
+    `[je2be] UNSUPPORTED function test:tick line 3: ${executeStep} (unsupported execute step: execute summon minecraft:item (BE で召喚できない種類))`,
     expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:tick line 4: item modify .* \(unsupported: item modify/),
     expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:tick line 6: execute store success .* \(unsupported entity NBT: /),
   ]);
@@ -385,7 +385,7 @@ it("runs the rest of load and starts ticking when load and a called function hav
   expect(score("#loaded")).toBe(1);
   expect(score("#tick")).toBe(2);
   expect(warnings).toEqual([
-    `[je2be] UNSUPPORTED function test:inner line 1: ${executeStep} (unsupported execute step)`,
+    `[je2be] UNSUPPORTED function test:inner line 1: ${executeStep} (unsupported execute step: execute summon minecraft:item (BE で召喚できない種類))`,
     expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:load line 2: data get entity @s foo/),
   ]);
 });
@@ -471,7 +471,7 @@ it.each(["restricted", "writable"] as const)("fails undelegated lines and delega
   expect(score("#after")).toBe(1);
   expect(warnings).toEqual([
     expect.stringMatching(/^\[je2be\] NO_BE_COMMAND function test:fx line 1: particle minecraft:flame/),
-    `[je2be] UNSUPPORTED function test:fx line 2: ${executeStep} (unsupported execute step)`,
+    `[je2be] UNSUPPORTED function test:fx line 2: ${executeStep} (unsupported execute step: execute summon minecraft:item (BE で召喚できない種類))`,
   ]);
 });
 

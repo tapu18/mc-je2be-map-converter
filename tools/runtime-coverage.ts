@@ -21,7 +21,6 @@ export const runtimeReasons = {
   displayNbt: ["表示エンティティの NBT の値（行列の分解・文字の成分など）が未対応", 2, 659],
   blockArguments: ["function with block の NBT 全体の読み出しが未対応", 2, 607],
   execute: ["execute の中核・ホストが未対応", 2, 179],
-  executeSummon: ["execute summon が未対応", 1, 963],
   dimension: ["BE にないディメンション（execute in）が未対応", 2, 718],
   blockRead: ["ワールドの読み取り条件（ブロックタグ・positioned over 等）が未対応", 2, 683],
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 2, 607],
@@ -150,7 +149,10 @@ const entityCommandReason = ({nodes}: NonNullable<CommandIR["command"]>): Runtim
 function stepReason(step: ExecuteStep | undefined): RuntimeReason {
   if (!step) return "execute";
   if (readsWorldStep(step)) return "blockRead";
-  return step.kind === "summon" ? "executeSummon" : "execute";
+  const type = step.kind === "summon" ? step.nodes[0]?.value : undefined;
+  // The step itself runs (#963); a type that BE cannot summon belongs to the owners of `summon`.
+  if (type?.kind === "resource") return type.id === "minecraft:mannequin" ? "summonMannequin" : "summonType";
+  return "execute";
 }
 function levelReason({kind, error}: LineRejection): RuntimeReason {
   switch (kind) {

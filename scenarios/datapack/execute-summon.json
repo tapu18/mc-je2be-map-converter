@@ -1,0 +1,251 @@
+{
+  "description": "execute summon で召喚したエンティティが後続の修飾句と命令の実行者になり、位置・向きは元のまま残ることを、marker・interaction・表示エンティティ・通常のエンティティと store・条件・枝分かれ・マクロ・return run の組み合わせで確かめる（#963）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "difficulty easy",
+    "scoreboard objectives add r dummy",
+    "fill 0 -52 0 40 -52 40 stone",
+    "summon marker 10.5 -50 10.5 {Tags:[\"seat\"],Rotation:[30f,0f]}",
+    "summon marker 12.5 -50 10.5 {Tags:[\"seat\"],Rotation:[60f,0f]}",
+    "summon marker 14.5 -50 10.5 {Tags:[\"seat\"],Rotation:[90f,0f]}",
+    "scoreboard players set #five r 5",
+    "data modify storage es:in args set value {name:\"named\",value:41}"
+  ],
+  "datapack": {
+    "functions": {
+      "es:marker": [
+        "tag @s add m",
+        "data modify entity @s data.value set value 7",
+        "execute store result score #marker_value r run data get entity @s data.value",
+        "execute store success score #marker_here r if entity @s[type=marker,distance=..0.01]",
+        "execute store success score #marker_only r unless entity @s[type=!marker]",
+        "summon marker ^ ^ ^2 {Tags:[\"ahead\"]}",
+        "execute at @s run summon marker ^ ^ ^2 {Tags:[\"ahead_of_entity\"]}",
+        "data modify storage es:out marker_pos set from entity @s Pos",
+        "data modify storage es:out marker_rotation set from entity @s Rotation",
+        "data modify entity @s Rotation set from entity @e[tag=seat,sort=arbitrary,limit=1] Rotation",
+        "data modify storage es:out marker_turned set from entity @s Rotation"
+      ],
+      "es:args": [
+        "$tag @s add $(name)",
+        "$scoreboard players set #args r $(value)",
+        "execute store success score #args_self r if entity @s[tag=named]"
+      ],
+      "es:macro": [
+        "$execute positioned $(x) -50 30.5 summon marker run tag @s add $(tag)"
+      ],
+      "es:returned": [
+        "return run execute positioned 22.5 -50 30.5 summon marker run scoreboard players set #inner r 6"
+      ],
+      "es:unit": [
+        "tag @s add unit",
+        "scoreboard players add #units r 1",
+        "execute store result score @s r run scoreboard players get #units r"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "execute positioned 8.5 -50 8.5 rotated 90 0 summon marker run function es:marker"
+    },
+    {
+      "run": "data modify storage es:out ahead set from entity @e[tag=ahead,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage es:out ahead_of_entity set from entity @e[tag=ahead_of_entity,limit=1] Pos"
+    },
+    {
+      "run": "execute positioned 16.5 -50 8.5 summon minecraft:interaction run data merge entity @s {width:2f,height:3f,response:1b,Tags:[\"click\"]}"
+    },
+    {
+      "run": "execute store result score #width r run data get entity @e[type=interaction,tag=click,limit=1] width"
+    },
+    {
+      "run": "execute store result score #height r run data get entity @e[type=interaction,tag=click,limit=1] height"
+    },
+    {
+      "run": "execute store success score #no_target r positioned 18.5 -50 8.5 summon interaction on target run scoreboard players set #target_ran r 1"
+    },
+    {
+      "run": "execute positioned 20.5 -50 8.5 summon item_display run data modify entity @s item set value {id:\"minecraft:diamond\",count:1}"
+    },
+    {
+      "run": "data modify storage es:out item set from entity @e[type=item_display,limit=1] item.id"
+    },
+    {
+      "run": "execute positioned 22.5 -50 8.5 summon text_display run data modify entity @s text set value \"hi\""
+    },
+    {
+      "run": "data modify storage es:out text set from entity @e[type=text_display,limit=1] text"
+    },
+    {
+      "run": "execute positioned 24.5 -50 8.5 summon block_display run tag @s add block"
+    },
+    {
+      "run": "execute store success score #block r if entity @e[type=block_display,tag=block]"
+    },
+    {
+      "run": "execute store result score #stand r positioned 26.5 -51 8.5 summon armor_stand run tag @s add stand"
+    },
+    {
+      "run": "execute store success score #stand_here r positioned 26.5 -51 8.5 if entity @e[type=armor_stand,tag=stand,distance=..0.01]"
+    },
+    {
+      "run": "execute store success score #cow r positioned 28.5 -51 8.5 summon cow run data modify entity @s CustomName set value \"Bessie\""
+    },
+    {
+      "run": "execute store success score #cow_named r if data entity @e[type=cow,limit=1] {CustomName:\"Bessie\"}"
+    },
+    {
+      "run": "execute positioned 30.5 -51 8.5 summon end_crystal run scoreboard players set @s r 12"
+    },
+    {
+      "run": "execute store result score #crystal r run scoreboard players get @e[type=end_crystal,limit=1] r"
+    },
+    {
+      "run": "execute store result score #fork_result r as @e[tag=seat] at @s summon marker run function es:unit"
+    },
+    {
+      "run": "execute store result score #unit_count r if entity @e[tag=unit]"
+    },
+    {
+      "run": "execute store result score #unit_sum r run scoreboard players get @e[tag=unit,scores={r=3},limit=1] r"
+    },
+    {
+      "run": "execute store success score #unit_third r positioned 14.5 -50 10.5 if entity @e[tag=unit,distance=..0.01,scores={r=3}]"
+    },
+    {
+      "run": "execute positioned 8.5 -50 14.5 summon marker positioned ~1 ~ ~ summon armor_stand run tag @s add second"
+    },
+    {
+      "run": "execute store success score #second r positioned 9.5 -50 14.5 if entity @e[type=armor_stand,tag=second,distance=..1.5]"
+    },
+    {
+      "run": "execute store success score #first_untagged r positioned 8.5 -50 14.5 if entity @e[type=marker,tag=!second,distance=..0.01]"
+    },
+    {
+      "run": "scoreboard players set #failed r 9"
+    },
+    {
+      "run": "execute store result score #failed r positioned 8.5 -50 18.5 summon marker unless entity @s run scoreboard players set #failed_ran r 1"
+    },
+    {
+      "run": "execute store result score #failed_left r positioned 8.5 -50 18.5 if entity @e[type=marker,distance=..0.01]"
+    },
+    {
+      "run": "execute store result score #terminal r positioned 10.5 -50 18.5 summon marker if entity @s"
+    },
+    {
+      "run": "execute positioned 12.5 -50 18.5 summon marker store result entity @s Pos[1] double -9 run scoreboard players get #five r"
+    },
+    {
+      "run": "execute store result score #stored_self r run data get entity @e[type=marker,x=12.4,z=18.4,y=-46,dx=0.2,dy=2,dz=0.2,limit=1] Pos[1]"
+    },
+    {
+      "run": "execute positioned 14.5 -50 18.5 summon marker store result score @s r run data get storage es:in args.value"
+    },
+    {
+      "run": "execute store result score #stored_score r positioned 14.5 -50 18.5 run scoreboard players get @e[type=marker,distance=..0.01,limit=1] r"
+    },
+    {
+      "run": "execute positioned 16.5 -50 18.5 summon marker run function es:args with storage es:in args"
+    },
+    {
+      "run": "function es:macro {x:18.5,tag:\"from_macro\"}"
+    },
+    {
+      "run": "function es:macro {x:20.5,tag:\"from_macro\"}"
+    },
+    {
+      "run": "execute store result score #from_macro r if entity @e[tag=from_macro]"
+    },
+    {
+      "run": "execute store result score #returned r run function es:returned"
+    },
+    {
+      "run": "execute store result score #killed r positioned 24.5 -50 30.5 summon marker run kill @s"
+    },
+    {
+      "run": "execute store result score #kill_left r positioned 24.5 -50 30.5 if entity @e[type=marker,distance=..0.01]"
+    },
+    {
+      "run": "execute positioned 26.5 -50 30.5 summon marker at @s align xyz run summon marker ~ ~ ~ {Tags:[\"aligned\"]}"
+    },
+    {
+      "run": "data modify storage es:out aligned set from entity @e[tag=aligned,limit=1] Pos"
+    },
+    {
+      "run": "execute store result score #markers r if entity @e[type=marker]"
+    },
+    {
+      "run": "difficulty peaceful"
+    },
+    {
+      "run": "scoreboard players set #peaceful r 9"
+    },
+    {
+      "run": "execute store success score #peaceful r positioned 30.5 -51 20.5 summon zombie run scoreboard players set #peaceful_ran r 1"
+    },
+    {
+      "run": "scoreboard players set #peaceful_plain r 9"
+    },
+    {
+      "run": "execute store success score #peaceful_plain r run summon zombie 32.5 -51 20.5"
+    },
+    {
+      "run": "scoreboard players reset @e r"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "storage": [
+      "es:out"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r.#args",
+    "scores.r.#args_self",
+    "scores.r.#block",
+    "scores.r.#cow",
+    "scores.r.#cow_named",
+    "scores.r.#crystal",
+    "scores.r.#failed",
+    "scores.r.#failed_left",
+    "scores.r.#first_untagged",
+    "scores.r.#five",
+    "scores.r.#from_macro",
+    "scores.r.#height",
+    "scores.r.#inner",
+    "scores.r.#kill_left",
+    "scores.r.#killed",
+    "scores.r.#marker_here",
+    "scores.r.#marker_only",
+    "scores.r.#marker_value",
+    "scores.r.#markers",
+    "scores.r.#peaceful",
+    "scores.r.#peaceful_plain",
+    "scores.r.#returned",
+    "scores.r.#second",
+    "scores.r.#stand",
+    "scores.r.#stand_here",
+    "scores.r.#stored_score",
+    "scores.r.#stored_self",
+    "scores.r.#terminal",
+    "scores.r.#unit_count",
+    "scores.r.#unit_sum",
+    "scores.r.#unit_third",
+    "scores.r.#units",
+    "scores.r.#width",
+    "storage.es:out.ahead",
+    "storage.es:out.ahead_of_entity",
+    "storage.es:out.aligned",
+    "storage.es:out.item",
+    "storage.es:out.marker_pos",
+    "storage.es:out.marker_rotation",
+    "storage.es:out.marker_turned",
+    "storage.es:out.text"
+  ]
+}

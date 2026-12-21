@@ -433,7 +433,7 @@ it("keeps functions with unsupported selector NBT and warns at the source line",
 });
 
 it("keeps functions with execute steps the function host cannot run and warns at each line (#624)", () => {
-  const lines = ["execute positioned over world_surface run say", "execute summon minecraft:pig run say", "execute if data entity @s Brain run say"];
+  const lines = ["execute positioned over world_surface run say", "execute summon minecraft:item run say", "execute if data entity @s Brain run say"];
   const world = packWorld([["one", 42, "function", { "a.mcfunction": `say\n${lines.join("\n")}\n` }]]);
   try {
     const result = collectDatapacks(world, {mappings, blocksJson: ""});
@@ -441,10 +441,22 @@ it("keeps functions with execute steps the function host cannot run and warns at
     expect(result.nativeCommands).toEqual([["say", "say"]]);
     expect(result.report.diagnostics).toEqual([
       {pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "execute step unsupported", command: lines[0], error: "unsupported execute step: execute positioned over"},
-      {pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "execute step unsupported", command: lines[1], error: "unsupported execute step: execute summon"},
+      {pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "execute step unsupported", command: lines[1], error: "unsupported execute step: execute summon minecraft:item (BE で召喚できない種類)"},
       {pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT unsupported", command: lines[2], error: expect.stringMatching(/^unsupported entity NBT: /)},
     ]);
     expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(["DP_EXECUTE_STEP", "DP_EXECUTE_STEP", "DP_ENTITY_NBT"]);
+    // A chain reports the same text for its block (#963).
+    expect(classifyReason("chain", result.report.diagnostics[1]!.error!)).toMatchObject({code: "CHAIN_UNSUPPORTED"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports what the substitutes of execute summon do not reproduce (#963)", () => {
+  const lines = ["execute summon minecraft:marker run say", "execute summon minecraft:text_display run say", "execute summon minecraft:interaction run say"];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `say\n${lines.join("\n")}\n` }]]);
+  try {
+    const {diagnostics} = collectDatapacks(world, {mappings, blocksJson: ""}).report;
+    expect(diagnostics.map(d => [d.path.split(":")[1], d.reason])).toEqual([["3", "summon NBT approximated"], ["3", "summon NBT approximated"], ["4", "summon NBT approximated"]]);
+    expect(diagnostics.at(-1)!.error).toMatch(/^summon NBT 未対応キー: response/);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

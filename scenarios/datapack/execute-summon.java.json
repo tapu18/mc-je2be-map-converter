@@ -1,0 +1,76 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#stored_self": -45,
+        "#args": 41,
+        "#marker_only": 1,
+        "#failed": 9,
+        "#height": 3,
+        "#markers": 20,
+        "#stand": 1,
+        "#marker_value": 7,
+        "#first_untagged": 1,
+        "#five": 5,
+        "#unit_sum": 3,
+        "#unit_count": 3,
+        "#returned": 6,
+        "#unit_third": 1,
+        "#crystal": 12,
+        "#stored_score": 41,
+        "#terminal": 1,
+        "#second": 1,
+        "#stand_here": 1,
+        "#width": 2,
+        "#marker_here": 1,
+        "#block": 1,
+        "#cow_named": 1,
+        "#inner": 6,
+        "#killed": 1,
+        "#peaceful_plain": 0,
+        "#cow": 1,
+        "#from_macro": 2,
+        "#args_self": 1,
+        "#peaceful": 9,
+        "#failed_left": 1,
+        "#units": 3,
+        "#kill_left": 0
+      }
+    },
+    "storage": {
+      "es:out": {
+        "marker_turned": [
+          30,
+          0
+        ],
+        "item": "minecraft:diamond",
+        "ahead": [
+          6.5,
+          -50,
+          8.5
+        ],
+        "marker_rotation": [
+          0,
+          0
+        ],
+        "ahead_of_entity": [
+          8.5,
+          -50,
+          10.5
+        ],
+        "text": "hi",
+        "aligned": [
+          26,
+          -50,
+          30
+        ],
+        "marker_pos": [
+          8.5,
+          -50,
+          8.5
+        ]
+      }
+    }
+  }
+}

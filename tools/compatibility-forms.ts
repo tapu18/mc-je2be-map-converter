@@ -68,7 +68,6 @@ const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
   blockRead: "ブロックのタグ・高さマップを条件に使えない",
   blockArguments: "ブロックの NBT 全体はマクロの引数にできない",
   execute: "この修飾句・条件をランタイムが実行できない",
-  executeSummon: "この修飾句・条件をランタイムが実行できない",
   score: "スコアボードのこの形に未対応",
   scoreDisplay: "スコアボードの表示設定のこの形に未対応",
   scoreObjective: "この評価基準・数値書式に未対応",

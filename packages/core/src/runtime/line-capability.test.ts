@@ -45,8 +45,8 @@ describe("runtimeLineRejection (#624)", () => {
   it("names the first step the host cannot compile, through return run", () => {
     expect(runtimeLineRejection(ir("execute positioned over world_surface run say"), functionHostProfile))
       .toMatchObject({kind: "executeStep", error: "unsupported execute step: execute positioned over"});
-    expect(runtimeLineRejection(ir("return run execute summon minecraft:pig run say"), functionHostProfile))
-      .toMatchObject({kind: "executeStep", error: "unsupported execute step: execute summon"});
+    expect(runtimeLineRejection(ir("return run execute summon minecraft:item run say"), functionHostProfile))
+      .toMatchObject({kind: "executeStep", error: "unsupported execute step: execute summon minecraft:item (BE で召喚できない種類)"});
     expect(runtimeLineRejection(ir("execute if loaded ~ ~ ~ run say"), without("isLoaded")))
       .toMatchObject({kind: "executeStep", error: "unsupported execute step: execute if loaded"});
   });
