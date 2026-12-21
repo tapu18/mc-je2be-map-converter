@@ -59,6 +59,14 @@ export async function javaAction(java: JavaServer, a: Action, log: string[], inp
     // A command Java cannot parse never runs, so nothing is stored. The player's input fails the same way.
     if (!ok && !JAVA_ERROR.test(res)) throw new ScenarioError(`java: input ${a.input.command}: ${res} / ${read}`);
     inputs.push(ok?.[1] === "1");
+  } else if ("interact" in a) {
+    if (!inputs) throw new ScenarioError("interact is only supported in play");
+    const { player, tag } = a.interact;
+    const pos = await java.exec(`data get entity @e[tag=${tag},limit=1] Pos`);
+    const at = /\[(-?[\d.E-]+)d, (-?[\d.E-]+)d, (-?[\d.E-]+)d\]/.exec(pos);
+    if (!at) throw new ScenarioError(`java: interact ${tag}: ${pos}`);
+    const res = await java.rightClickFakePlayer(player, [Number(at[1]), Number(at[2]) + 0.5, Number(at[3])]);
+    log.push(`> ${player} use once on ${tag} at ${at.slice(1).join(" ")}\n${res}`);
   } else if ("run" in a) {
     const res = await java.exec(a.run);
     log.push(`> ${a.run}\n${res}`);
@@ -287,6 +295,9 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
         const count = await simulatedInput(bds, { op: "command", name: a.input.player, command });
         log.push(`> ${a.input.player}: /${command}\n${JSON.stringify(count)}`);
         inputs.push(typeof count === "number" && count > 0);
+      } else if ("interact" in a) {
+        const accepted = await simulatedInput(bds, { op: "interact", name: a.interact.player, tag: a.interact.tag });
+        log.push(`> ${a.interact.player} interact with ${a.interact.tag}\n${JSON.stringify(accepted)}`);
       } else if ("run" in a) await run(a.run);
       else if ("ticks" in a) await waitBedrockTicks(bds, a.ticks);
       else if ("restart" in a) throw new ScenarioError("bedrock: restart is not supported");
