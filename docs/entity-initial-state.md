@@ -18,6 +18,7 @@ Tags・Rotation は #459、Java 専用種類・Passengers は対象外。
 | `Silent` | 未対応 | 汎用の個体別発音無効化 setter がない。既存個体の差は #381 のシナリオに記録。 |
 | `NoAI` | 反映（銅ゴーレムのみ） | `minecraft:movement` の速さを 0 にし、元の速さを動的プロパティに残す（#1179）。既存個体への `data` も同じ関数を使う。ほかの種類は汎用の AI 無効化 setter がなく、理由付きで省略する。 |
 | `CustomName` | 反映（静的テキスト） | #381 と同じ正規化・旧版 JSON 解析を使用。nameTag と型付き名前成分の両方を保持。動的 selector / 翻訳 / score 等は省略理由を報告。描画・装飾の差は既存のテキスト変換の制約に従う。 |
+| `Age`・`IsBaby` | 反映 | 幼体か成体かを Java に合わせて出し、0 でない `Age` は以後も数える（#1029、[実測記録](findings/37-名前-タグ-火-接地とフラグの仮想-NBT-381/1029-summoned-babies.md)）。オタマジャクシと行商人の `Age` は理由付きで省略する。 |
 
 追加の `active_effects`、`Small`、`ShowArms`、`NoBasePlate`、`CustomNameVisible`、`Pose` は
 今回の表では未対応と明記し、省略理由を両経路から報告する。定義固有イベントやリソースの生成は行わない。
