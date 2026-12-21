@@ -59,12 +59,12 @@ it("splits per-entity function tick costs in BDS", async () => {
   await build({entryPoints: [new URL("entity-probe.ts", here).pathname], outfile: join(pack, "scripts/main.js"), bundle: true, format: "esm", platform: "neutral", target: "es2022", external: ["@minecraft/server", "@minecraft/server-ui"], plugins: [{name: "poc-profiling", setup(builder) {
     builder.onResolve({filter: /fixture\.js$/}, () => ({path: "fixture", namespace: "fixture"}));
     builder.onLoad({filter: /.*/, namespace: "fixture"}, () => ({contents: fixture, loader: "js"}));
-    builder.onLoad({filter: /packages\/(core\/src\/runtime\/(context|command)|runtime-host\/src\/(native|host-api|score-projection))\.ts$/}, args => {
+    builder.onLoad({filter: /packages\/(core\/src\/runtime\/(entity-selection|command)|runtime-host\/src\/(native|host-api|score-projection))\.ts$/}, args => {
       let contents = readFileSync(args.path, "utf8");
       contents = `import { entityProfile } from ${JSON.stringify(resolve(new URL("entity-profile.ts", here).pathname))};\n` + contents;
       const replace = (from: string, to: string) => { if (!contents.includes(from)) throw Error(`profiling boundary missing: ${from}`); contents = contents.replace(from, to); };
       const wrapper = (exported: boolean, name: string, body: string) => `\n${exported ? "export " : ""}function ${name}(...args: Parameters<typeof measured_${name}>): ReturnType<typeof measured_${name}> { ${body} }`;
-      if (args.path.endsWith("context.ts")) {
+      if (args.path.endsWith("entity-selection.ts")) {
         replace("export function selectEntities(", "function measured_selectEntities(");
         contents += wrapper(true, "selectEntities", 'const self = args[2].kind === "selector" && args[2].selector.variable === "s"; const start = Date.now(); if (self) entityProfile.selectorSelfCalls++; else entityProfile.selectorAllCalls++; try { return measured_selectEntities(...args); } finally { if (self) entityProfile.selectorSelfMs += Date.now() - start; else entityProfile.selectorAllMs += Date.now() - start; }');
       } else if (args.path.endsWith("command.ts")) {
