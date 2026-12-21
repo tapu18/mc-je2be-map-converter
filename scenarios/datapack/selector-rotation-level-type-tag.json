@@ -1,10 +1,14 @@
 {
-  "description": "Java と変換後のランタイムで、回転・経験値レベル・エンティティ種別タグの境界を照合する",
+  "description": "Java と変換後のランタイムで、回転・経験値レベル・エンティティ種別タグの境界を照合する。name= と name=! を、名前あり・なしのエンティティ、落下アイテム、プレイヤーで照合する（#1210）",
   "setup": [
     "scoreboard objectives add selection dummy",
     "summon skeleton_horse 12.5 -60 12.5 {Tags:[\"typetest\"],NoAI:1b}",
     "summon armor_stand 13.5 -60 12.5 {Tags:[\"typetest\"]}",
-    "summon marker 14.5 -60 12.5 {Tags:[\"typetest\"]}"
+    "summon marker 14.5 -60 12.5 {Tags:[\"typetest\"]}",
+    "gamerule spawn_mobs false",
+    "difficulty easy",
+    "scoreboard objectives add names dummy",
+    "fill 0 -52 0 40 -52 40 stone"
   ],
   "players": [
     "Boundary",
@@ -97,14 +101,367 @@
     },
     {
       "run": "function probe:select"
+    },
+    {
+      "run": "summon cow 2.5 -51 8.5 {Tags:[\"all\",\"plain\"],CustomName:\"Bessie\"}"
+    },
+    {
+      "run": "summon pig 5.5 -51 8.5 {Tags:[\"all\",\"styled\"],CustomName:{text:\"Be\",color:\"red\",bold:1b,extra:[{text:\"ss\",color:\"blue\"},\"ie\"]}}"
+    },
+    {
+      "run": "summon sheep 8.5 -51 8.5 {Tags:[\"all\",\"bare\"]}"
+    },
+    {
+      "run": "summon armor_stand 11.5 -51 8.5 {Tags:[\"all\",\"stand\"]}"
+    },
+    {
+      "run": "summon marker 14.5 -51 8.5 {Tags:[\"all\",\"mark\"]}"
+    },
+    {
+      "run": "summon text_display 17.5 -51 8.5 {Tags:[\"all\",\"text\"],text:\"hi\"}"
+    },
+    {
+      "run": "summon armor_stand 20.5 -51 8.5 {Tags:[\"all\",\"empty\"],CustomName:\"\"}"
+    },
+    {
+      "run": "summon item 23.5 -51 8.5 {Tags:[\"all\",\"sword\"],PickupDelay:32767s,Item:{id:\"minecraft:diamond_sword\",count:1}}"
+    },
+    {
+      "run": "summon item 26.5 -51 8.5 {Tags:[\"all\",\"steak\"],PickupDelay:32767s,Item:{id:\"minecraft:cooked_beef\",count:1}}"
+    },
+    {
+      "run": "summon tnt 29.5 -51 8.5 {Tags:[\"all\",\"tnt\"],fuse:2000s}"
+    },
+    {
+      "run": "summon chest_minecart 32.5 -51 8.5 {Tags:[\"all\",\"cart\"]}"
+    },
+    {
+      "run": "execute store result score plain names if entity @e[tag=plain,name=Bessie]"
+    },
+    {
+      "run": "execute store result score plain_not names if entity @e[tag=plain,name=!Bessie]"
+    },
+    {
+      "run": "execute store result score plain_case names if entity @e[tag=plain,name=bessie]"
+    },
+    {
+      "run": "execute store result score plain_case_not names if entity @e[tag=plain,name=!bessie]"
+    },
+    {
+      "run": "execute store result score plain_type names if entity @e[tag=plain,name=Cow]"
+    },
+    {
+      "run": "execute store result score plain_type_not names if entity @e[tag=plain,name=!Cow]"
+    },
+    {
+      "run": "execute store result score styled names if entity @e[tag=styled,name=Bessie]"
+    },
+    {
+      "run": "execute store result score styled_not names if entity @e[tag=styled,name=!Bessie]"
+    },
+    {
+      "run": "execute store result score styled_part names if entity @e[tag=styled,name=Be]"
+    },
+    {
+      "run": "execute store result score styled_part_not names if entity @e[tag=styled,name=!Be]"
+    },
+    {
+      "run": "execute store result score bare names if entity @e[tag=bare,name=Sheep]"
+    },
+    {
+      "run": "execute store result score bare_not names if entity @e[tag=bare,name=!Sheep]"
+    },
+    {
+      "run": "execute store result score bare_id names if entity @e[tag=bare,name=sheep]"
+    },
+    {
+      "run": "execute store result score bare_id_not names if entity @e[tag=bare,name=!sheep]"
+    },
+    {
+      "run": "execute store result score bare_empty names if entity @e[tag=bare,name=\"\"]"
+    },
+    {
+      "run": "execute store result score bare_empty_not names if entity @e[tag=bare,name=!\"\"]"
+    },
+    {
+      "run": "execute store result score stand names if entity @e[tag=stand,name=\"Armor Stand\"]"
+    },
+    {
+      "run": "execute store result score stand_not names if entity @e[tag=stand,name=!\"Armor Stand\"]"
+    },
+    {
+      "run": "execute store result score mark names if entity @e[tag=mark,name=Marker]"
+    },
+    {
+      "run": "execute store result score mark_not names if entity @e[tag=mark,name=!Marker]"
+    },
+    {
+      "run": "execute store result score text names if entity @e[tag=text,name=\"Text Display\"]"
+    },
+    {
+      "run": "execute store result score text_not names if entity @e[tag=text,name=!\"Text Display\"]"
+    },
+    {
+      "run": "execute store result score text_content names if entity @e[tag=text,name=hi]"
+    },
+    {
+      "run": "execute store result score text_content_not names if entity @e[tag=text,name=!hi]"
+    },
+    {
+      "run": "execute store result score empty names if entity @e[tag=empty,name=\"\"]"
+    },
+    {
+      "run": "execute store result score empty_not names if entity @e[tag=empty,name=!\"\"]"
+    },
+    {
+      "run": "execute store result score empty_type names if entity @e[tag=empty,name=\"Armor Stand\"]"
+    },
+    {
+      "run": "execute store result score empty_type_not names if entity @e[tag=empty,name=!\"Armor Stand\"]"
+    },
+    {
+      "run": "execute store result score sword names if entity @e[tag=sword,name=\"Diamond Sword\"]"
+    },
+    {
+      "run": "execute store result score sword_not names if entity @e[tag=sword,name=!\"Diamond Sword\"]"
+    },
+    {
+      "run": "execute store result score sword_type names if entity @e[tag=sword,name=Item]"
+    },
+    {
+      "run": "execute store result score sword_type_not names if entity @e[tag=sword,name=!Item]"
+    },
+    {
+      "run": "execute store result score steak names if entity @e[tag=steak,name=Steak]"
+    },
+    {
+      "run": "execute store result score steak_not names if entity @e[tag=steak,name=!Steak]"
+    },
+    {
+      "run": "execute store result score steak_id names if entity @e[tag=steak,name=\"Cooked Beef\"]"
+    },
+    {
+      "run": "execute store result score steak_id_not names if entity @e[tag=steak,name=!\"Cooked Beef\"]"
+    },
+    {
+      "run": "execute store result score tnt names if entity @e[tag=tnt,name=\"Primed TNT\"]"
+    },
+    {
+      "run": "execute store result score tnt_not names if entity @e[tag=tnt,name=!\"Primed TNT\"]"
+    },
+    {
+      "run": "execute store result score cart names if entity @e[tag=cart,name=\"Minecart with Chest\"]"
+    },
+    {
+      "run": "execute store result score cart_not names if entity @e[tag=cart,name=!\"Minecart with Chest\"]"
+    },
+    {
+      "run": "execute store result score bessies names if entity @e[tag=all,name=Bessie]"
+    },
+    {
+      "run": "execute store result score not_bessies names if entity @e[tag=all,name=!Bessie]"
+    },
+    {
+      "run": "execute store result score neither names if entity @e[tag=all,name=!Bessie,name=!Sheep,name=!Marker]"
+    },
+    {
+      "run": "execute store result score typed names if entity @e[type=cow,name=Bessie]"
+    },
+    {
+      "run": "execute store success score unless names unless entity @e[type=cow,name=Nobody]"
+    },
+    {
+      "run": "execute as @e[tag=bare] store success score self names if entity @s[name=Sheep]"
+    },
+    {
+      "run": "execute as @e[tag=sword] run data modify entity @s CustomName set value \"Excalibur\""
+    },
+    {
+      "run": "execute store result score item_named names if entity @e[tag=sword,name=Excalibur]"
+    },
+    {
+      "run": "execute store result score item_named_not names if entity @e[tag=sword,name=!Excalibur]"
+    },
+    {
+      "run": "execute store result score item_named_id names if entity @e[tag=sword,name=\"Diamond Sword\"]"
+    },
+    {
+      "run": "setblock 36 -51 8 chest"
+    },
+    {
+      "run": "item replace block 36 -51 8 container.0 with stick[item_name={text:\"Wand\",color:\"gold\"}]"
+    },
+    {
+      "run": "item replace block 36 -51 8 container.1 with bone[custom_name=\"Tag\"]"
+    },
+    {
+      "run": "setblock 36 -51 8 air destroy"
+    },
+    {
+      "run": "execute store result score item_name names if entity @e[type=item,name=Wand]"
+    },
+    {
+      "run": "execute store result score item_custom_name names if entity @e[type=item,name=Tag]"
+    },
+    {
+      "run": "execute store result score item_custom_default names if entity @e[type=item,name=Bone]"
+    },
+    {
+      "run": "execute store result score item_name_default names if entity @e[type=item,name=Stick]"
+    },
+    {
+      "run": "data modify entity @e[tag=bare,limit=1] CustomName set value \"Dolly\""
+    },
+    {
+      "run": "execute store result score renamed names if entity @e[tag=bare,name=Dolly]"
+    },
+    {
+      "run": "execute store result score renamed_not names if entity @e[tag=bare,name=!Dolly]"
+    },
+    {
+      "run": "execute store result score renamed_type names if entity @e[tag=bare,name=Sheep]"
+    },
+    {
+      "run": "data remove entity @e[tag=bare,limit=1] CustomName"
+    },
+    {
+      "run": "execute store result score removed names if entity @e[tag=bare,name=Sheep]"
+    },
+    {
+      "run": "execute store result score removed_not names if entity @e[tag=bare,name=!Sheep]"
+    },
+    {
+      "run": "tag @e[tag=all,name=Bessie] add hit"
+    },
+    {
+      "run": "execute store result score tag_hit names if entity @e[tag=hit]"
+    },
+    {
+      "run": "tag @e[tag=all,name=!Bessie] add miss"
+    },
+    {
+      "run": "execute store result score tag_miss names if entity @e[tag=miss]"
+    },
+    {
+      "run": "tag @e[tag=all,name=bessie] add wrong"
+    },
+    {
+      "run": "execute store result score tag_wrong names if entity @e[tag=wrong]"
+    },
+    {
+      "run": "kill @e[name=Sheep]"
+    },
+    {
+      "run": "execute store result score killed names if entity @e[tag=bare]"
+    },
+    {
+      "run": "execute store result score alive names if entity @e[tag=all]"
+    },
+    {
+      "run": "execute store result score player names if entity @a[name=Boundary]"
+    },
+    {
+      "run": "execute store result score player_not names if entity @a[name=!Boundary]"
+    },
+    {
+      "run": "execute store result score player_e names if entity @e[type=player,name=Boundary]"
+    },
+    {
+      "run": "execute store result score player_type names if entity @a[name=Player]"
+    },
+    {
+      "run": "execute store result score player_untyped names if entity @e[name=Boundary]"
+    },
+    {
+      "run": "tag @a[name=Boundary] add me"
+    },
+    {
+      "run": "execute store result score player_tag names if entity @a[tag=me]"
+    },
+    {
+      "run": "tag @a[name=!Boundary] add other"
+    },
+    {
+      "run": "execute store result score player_tag_not names if entity @a[tag=other]"
     }
   ],
   "observe": {
     "scores": [
-      "selection"
+      "selection",
+      "names"
     ]
   },
   "requiredObservations": [
-    "scores.selection"
+    "scores.selection",
+    "scores.names.plain",
+    "scores.names.plain_not",
+    "scores.names.plain_case",
+    "scores.names.plain_case_not",
+    "scores.names.plain_type",
+    "scores.names.plain_type_not",
+    "scores.names.styled",
+    "scores.names.styled_not",
+    "scores.names.styled_part",
+    "scores.names.styled_part_not",
+    "scores.names.bare",
+    "scores.names.bare_not",
+    "scores.names.bare_id",
+    "scores.names.bare_id_not",
+    "scores.names.bare_empty",
+    "scores.names.bare_empty_not",
+    "scores.names.stand",
+    "scores.names.stand_not",
+    "scores.names.mark",
+    "scores.names.mark_not",
+    "scores.names.text",
+    "scores.names.text_not",
+    "scores.names.text_content",
+    "scores.names.text_content_not",
+    "scores.names.empty",
+    "scores.names.empty_not",
+    "scores.names.empty_type",
+    "scores.names.empty_type_not",
+    "scores.names.sword",
+    "scores.names.sword_not",
+    "scores.names.sword_type",
+    "scores.names.sword_type_not",
+    "scores.names.steak",
+    "scores.names.steak_not",
+    "scores.names.steak_id",
+    "scores.names.steak_id_not",
+    "scores.names.tnt",
+    "scores.names.tnt_not",
+    "scores.names.cart",
+    "scores.names.cart_not",
+    "scores.names.bessies",
+    "scores.names.not_bessies",
+    "scores.names.neither",
+    "scores.names.typed",
+    "scores.names.unless",
+    "scores.names.self",
+    "scores.names.item_named",
+    "scores.names.item_named_not",
+    "scores.names.item_named_id",
+    "scores.names.item_name",
+    "scores.names.item_custom_name",
+    "scores.names.item_custom_default",
+    "scores.names.item_name_default",
+    "scores.names.renamed",
+    "scores.names.renamed_not",
+    "scores.names.renamed_type",
+    "scores.names.removed",
+    "scores.names.removed_not",
+    "scores.names.tag_hit",
+    "scores.names.tag_miss",
+    "scores.names.tag_wrong",
+    "scores.names.killed",
+    "scores.names.alive",
+    "scores.names.player",
+    "scores.names.player_not",
+    "scores.names.player_e",
+    "scores.names.player_type",
+    "scores.names.player_untyped",
+    "scores.names.player_tag",
+    "scores.names.player_tag_not"
   ]
 }

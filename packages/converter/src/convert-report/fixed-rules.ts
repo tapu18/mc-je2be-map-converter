@@ -63,6 +63,19 @@ export const VOLUME_TOUCH_RULE = {
 /** 同じ差がデータパックの関数の行にあるとき（#835） */
 export const DP_VOLUME_TOUCH_RULE = { ...VOLUME_TOUCH_RULE, code: "DP_SELECTOR_VOLUME_TOUCH" };
 
+/** core の rewriteSelector の警告（#1210） */
+export const SELECTOR_NAME = /^BE の name= は、プレイヤー以外の名前を/;
+export const SELECTOR_NAME_RULE: FixedRule = {
+  code: "CMD_SELECTOR_NAME",
+  message: "セレクタの name= を BE が比べるとき、プレイヤー以外の名前の扱いが Java と異なる。BE は大文字と小文字を区別せず、色などの書式コードも名前の一部として比べ、名前のないエンティティを種類の名前（Cow など）では選ばない",
+  remedy: "名前に色などの書式がある場合や、種類の名前で選んでいる場合は、Java 側で name= の代わりに tag= や type= を使う",
+};
+export const DP_SELECTOR_NAME_RULE: FixedRule = { ...SELECTOR_NAME_RULE, code: "DP_SELECTOR_NAME" };
+/** core の書き換えの警告のうち、専用のコードを持つもの */
+export const rewriteWarningRule = (message: string, area: "command_block" | "datapack"): FixedRule | undefined =>
+  VOLUME_TOUCH.test(message) ? area === "datapack" ? DP_VOLUME_TOUCH_RULE : VOLUME_TOUCH_RULE
+    : SELECTOR_NAME.test(message) ? area === "datapack" ? DP_SELECTOR_NAME_RULE : SELECTOR_NAME_RULE : undefined;
+
 export const CMD_INVALID: FixedRule = { code: "CMD_INVALID", message: "ワールドの版の Java コマンドとして読めない", remedy: "Java 側でこのコマンドが動くか確かめる" };
 export const CMD_REWRITE_CHANGED: FixedRule = { code: "CMD_REWRITE_CHANGED", message: "BE のコマンドに書き換えたが、意味や見た目が変わり得る" };
 export const CMD_DISPLAY_MODEL: FixedRule = { code: "CMD_DISPLAY_MODEL", message: "表示モデルの描画に近似または省略がある" };

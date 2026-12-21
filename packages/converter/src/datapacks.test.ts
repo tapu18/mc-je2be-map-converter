@@ -1157,3 +1157,16 @@ it("delegates a fill whose filter spreads over several Bedrock IDs without a war
     expect(result.nativeCommands).toEqual(Object.entries(filters).map(([java, ids]) => [line(java), ids.map(line).join("\n")]));
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
+
+it("reports name= whose Java name the runtime cannot read (#1210)", () => {
+  const lines = ["execute as @a[name=Farmer] run say", "execute as @e[name=Bessie] run say", "execute as @e[type=cow,name=Farmer] run say", "execute as @e[name=Farmer] run say", 'execute as @e[type=item,name=!"Water Bottle"] run say', "execute as @e[type=villager,name=Mason] run say"];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const { report } = collectDatapacks(world, { mappings, blocksJson: "" });
+    const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
+    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([
+      [lines[3], "DP_SELECTOR_NAME_TARGET", "action"], [lines[4], "DP_SELECTOR_NAME_TARGET", "action"], [lines[5], "DP_SELECTOR_NAME_TARGET", "action"],
+    ]);
+    expect(classifyReason("chain", report.diagnostics.find(d => d.reason === "selector name unchecked")!.error!)).toMatchObject({ code: "CHAIN_SELECTOR_NAME_TARGET" });
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});

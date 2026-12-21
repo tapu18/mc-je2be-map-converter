@@ -71,7 +71,7 @@
 | 条件なし | ○ | ○ | ○ |  |
 | `type` | ○ | ○ | — |  |
 | `type`（タグ） | ○ | ○ | — |  |
-| `name` | ○ | ○ | ○ |  |
+| `name` | ○ | ○ | ○ | ほかの BE コマンドでは、プレイヤー以外の名前の比べ方が異なる（警告 `CMD_SELECTOR_NAME`・`DP_SELECTOR_NAME`）。村人の職業などデータで変わる種類の名前は読めない（警告 `CHAIN_SELECTOR_NAME_TARGET`・`DP_SELECTOR_NAME_TARGET`） |
 | `tag` | ○ | ○ | ○ |  |
 | `scores` | ○ | ○ | ○ |  |
 | `distance` | ○ | ○ | ○ |  |
