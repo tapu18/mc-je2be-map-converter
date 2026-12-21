@@ -1,6 +1,7 @@
 import { BLOCK_LIMIT_RULE, bedrockEffect, javaEntityType, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type Player } from "@minecraft/server";
+import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
@@ -127,6 +128,8 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         if (!entity?.isValid || !type) return undefined;
         // An armor stand's Java `Invisible` flag is drawn with this effect; Java has no effect then.
         if (type === "invisibility" && hasVirtualInvisibility(entity)) return {};
+        // The boost that carries a changed `max_health` is no effect in Java either (#961).
+        if (type === "health_boost" && ownBoost(entity)) return {};
         const active = entity.getEffect(type);
         return active ? {effect: {amplifier: active.amplifier, duration: active.duration}} : {};
       });
@@ -302,6 +305,14 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     spectate: (player, target) => {
       const result = attempt(() => spectate(player, target));
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    readEntityAttributes: id => {
+      const result = attempt(() => readAttributes(id));
+      return result.ok ? result.value : undefined;
+    },
+    writeEntityAttribute: (id, attribute, record) => {
+      const result = attempt(() => writeAttribute(id, attribute, record));
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
     readEntityItemNbt: (id, path) => {

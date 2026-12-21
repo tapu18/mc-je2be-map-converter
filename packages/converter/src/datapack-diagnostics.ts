@@ -30,6 +30,7 @@ export function approximationReason(command: string | undefined, warning: string
   if (command === "scoreboard") return "score display approximated";
   if (command === "bossbar") return "bossbar display approximated";
   if (command === "spectate") return "spectator view approximated";
+  if (command === "attribute") return "attribute without effect";
   if (command === "gamerule") return "game rule without effect";
   return losesItemEffect(warning) ? "item effect lost" : "item appearance approximated";
 }

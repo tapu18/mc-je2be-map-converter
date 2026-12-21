@@ -11,6 +11,8 @@ export type { TemplateContainer, TemplateContents, TemplateEntity, TemplateFrame
 export { paintingBlock, paintingCenter, paintingSize, paintingStructureId, templateFacing, type PaintingFacing } from "./features/entity/painting.ts";
 export { rollLoot } from "./features/loot/evaluate.ts";
 export type { ContainerPlacement } from "./features/block_nbt/placement.ts";
+export { armorFactor, attributeValue, creativeModifiers, damageBeforeArmor, defaultBase, effectModifiers, spawnBase, sprintingModifier } from "./features/attribute/value.ts";
+export type { AttributeId, AttributeModifiers, AttributeRecord, EntityAttributes } from "./features/attribute/value.ts";
 export { bossbarText } from "./features/bossbar/display.ts";
 export { bossbarNbt, readBossbarNbt } from "./features/bossbar/state.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";

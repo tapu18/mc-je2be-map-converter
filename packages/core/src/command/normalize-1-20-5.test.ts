@@ -143,3 +143,16 @@ it.each(["dust{color:[1f,0f,0f],scale:1f}", "dust 1 0 0", "dust  1 0 0 1", "bloc
 
 it.each(["dust 1 0 0 1", "block stone", "item apple", "sculk_charge 1", "shriek 5", "vibration 1 2 3 20"])(
   "rejects the 1.20.4 particle form %s since 1.20.5", particle => { expect(next.parse(`particle ${particle} ~ ~ ~`).ok).toBe(false); });
+
+it("renames attribute operations and the horse jump strength, but not `modifier add`", () => {
+  const nodes = (id: string, operation: string): ParsedNode[] => [
+    { kind: "argument", name: "attribute", parser: "minecraft:resource", value: { kind: "resource", id, tag: false }, start: 0, end: 1 },
+    { kind: "literal", name: "modifier", start: 0, end: 1 }, { kind: "literal", name: "add", start: 0, end: 1 },
+    { kind: "argument", name: "value", parser: "brigadier:double", value: { kind: "number", value: 1 }, start: 0, end: 1 },
+    { kind: "literal", name: operation, start: 0, end: 1 },
+  ];
+  const line = (id: string, operation: string): CommandIR => ({ source: "", context: [], command: { name: "return", nodes: [], run: { source: "", context: [], command: { name: "attribute", nodes: nodes(id, operation) } } } });
+  for (const [old, current] of [["add", "add_value"], ["multiply_base", "add_multiplied_base"], ["multiply", "add_multiplied_total"]] as const) {
+    expect(normalize1_20_5ItemsAndText(line("minecraft:horse.jump_strength", old))).toEqual({ ok: true, ir: line("minecraft:generic.jump_strength", current) });
+  }
+});

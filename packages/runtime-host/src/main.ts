@@ -1,3 +1,4 @@
+import { tickAttributes, trackAttributes } from "./attributes.ts";
 import { trackDisplays } from "./display.ts";
 import { registerInteractions } from "./interaction.ts";
 import { ActionFormData } from "@minecraft/server-ui";
@@ -48,6 +49,7 @@ registerLauncher(() => session, () => chains, startup, diagnostics, smoke?.repea
 trackEntityNbt();
 trackEntityMotionNbt(dimensions);
 trackEntityState();
+trackAttributes();
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session, startup);
 registerInteractions();
@@ -117,6 +119,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       sweepTemplateContents();
       bossbars.tick(state);
       tickSpectators();
+      tickAttributes();
     }, () => fillSavedLoot(state));
     smoke?.phase("tick");
   }).catch((error: unknown) => {

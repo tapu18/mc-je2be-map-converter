@@ -272,7 +272,23 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
   return undefined;
 }
 
+const ATTRIBUTE_OPERATIONS = new Map([["add", "add_value"], ["multiply_base", "add_multiplied_base"], ["multiply", "add_multiplied_total"]]);
+
+/** `attribute` の演算名と、馬のジャンプ力の属性 ID。`modifier add` の `add` は演算名ではない。 */
+function normalizeAttribute(ir: CommandIR): CommandIR {
+  const command = ir.command;
+  if (!command) return ir;
+  const nodes = command.name !== "attribute" ? command.nodes : command.nodes.map((node, index): ParsedNode => {
+    const operation = node.kind === "literal" && command.nodes[index - 1]?.kind === "argument" && command.nodes[index - 1]!.name === "value"
+      ? ATTRIBUTE_OPERATIONS.get(node.name) : undefined;
+    if (operation) return { ...node, name: operation };
+    return node.name === "attribute" && node.value?.kind === "resource" && node.value.id === "minecraft:horse.jump_strength"
+      ? { ...node, value: { ...node.value, id: "minecraft:generic.jump_strength" } } : node;
+  });
+  return { ...ir, command: { ...command, nodes, ...(command.run ? { run: normalizeAttribute(command.run) } : {}) } };
+}
+
 /** Java 1.20.4 → 1.20.5. 元のコマンド文字列と診断位置を保持する。 */
 export function normalize1_20_5ItemsAndText(ir: CommandIR): CommandNormalization {
-  return normalizeArguments(ir, normalizeValue);
+  return normalizeArguments(normalizeAttribute(ir), normalizeValue);
 }
