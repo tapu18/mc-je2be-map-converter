@@ -44,7 +44,11 @@ export type ProbeRequest = { id: number } & (
   | { op: "fill"; from: number; to: number; char: string; length: number }
   | { op: "check"; from: number; to: number; length: number });
 
-/** [Date.now() at the tick callback, runTick ms, the rest up to the state commit ms] (1 ms resolution). */
-export type TickSample = [start: number, run: number, commit: number];
+/**
+ * [Date.now() at the tick callback, runTick ms, the rest up to the state commit ms] (1 ms resolution), then what the
+ * runtime's executions charged since the previous commit, including launches from command blocks (#1135): instructions,
+ * branches, and the most branches of one execution, which is what the branch budget limits.
+ */
+export type TickSample = [start: number, run: number, commit: number, instructions: number, branches: number, maxBranches: number];
 /** Inclusive ms and calls of timed session methods inside runTick, by call path (#770). */
 export type TickStages = Record<string, [ms: number, calls: number]>;

@@ -263,6 +263,10 @@ export interface TickCost {
   /** 区画の終わりの動的プロパティの合計バイト数とキー数 */
   propertyBytes: number;
   propertyKeys: number;
+  /** tick ごとの消費（コマンドブロックからの起動を含む）と、1回の実行の最大の分岐数（上限 250 と比べる値。#1135） */
+  instructions: Stats;
+  branches: Stats;
+  maxBranches: Stats;
   /** runTick 内のセッションの各段階（呼び出し経路）の tick あたりの時間（ms、内側を含む）と呼び出し回数（#770） */
   stages: Record<string, { ms: number; calls: number }>;
 }
@@ -293,6 +297,7 @@ export function summarizeTickCost(parts: TickCostSamples[]): TickCost {
   return {
     ticks: samples.length,
     runMs: stats(samples.map((s) => s[1])), commitMs: stats(samples.map((s) => s[2])), intervalMs: stats(intervals),
+    instructions: stats(samples.map((s) => s[3])), branches: stats(samples.map((s) => s[4])), maxBranches: stats(samples.map((s) => s[5])),
     propertyBytes: last?.propertyBytes ?? 0, propertyKeys: last?.propertyKeys ?? 0,
     stages: perTickStages(parts, samples.length),
   };
@@ -421,7 +426,7 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
           comparison: assessComparison(java[index]!.checkpoints[i]!.state, state, checkpoints[i]!.required, checkpoints[i]!.known),
         }));
         const status = comparisons.every((c) => c.comparison.passed) ? "一致" : "不一致";
-        compared.push({ id: section.id, status, checkpoints: comparisons, tickCost: summarizeTickCost(tickParts) });
+        compared.push({ id: section.id, status, checkpoints: comparisons, tickCost: summarizeTickCost(tickParts), tickSamples: tickParts.flatMap((p) => p.samples) });
       }
     } catch (error) {
       // Keep the server log beside the outputs to locate a failed step.

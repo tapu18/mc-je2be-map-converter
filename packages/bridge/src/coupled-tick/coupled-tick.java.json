@@ -1,0 +1,995 @@
+[
+  {
+    "id": "coupled-tick",
+    "checkpoints": [
+      {
+        "id": "before",
+        "state": {
+          "scores": {
+            "ct": {
+              "#next": 0,
+              "#red": 0,
+              "#phase": 0,
+              "#run": 0,
+              "#go": 0,
+              "#31": 31,
+              "#shot": 0,
+              "#roll": 0,
+              "#hash": 0,
+              "#beat": 0,
+              "#checks": 0,
+              "#in": 0,
+              "#hot": 0,
+              "#alive": 12,
+              "#mod": 1000003,
+              "#17": 17,
+              "#index": 0,
+              "#damage": 0,
+              "#tap": 0,
+              "#kills": 0,
+              "#5": 5,
+              "#picked": 0
+            },
+            "ct_native": {
+              "#feed": 0,
+              "#count": 0,
+              "#3": 3,
+              "#n": 1,
+              "#m": 9973
+            },
+            "ct_bus": {
+              "#sum": 1,
+              "#3": 3,
+              "#m": 9973
+            },
+            "ct_tap": {
+              "#sum": 1,
+              "#3": 3,
+              "#m": 9973
+            }
+          },
+          "storage": {
+            "ct:state": {
+              "trace": [],
+              "dead": [],
+              "marks": []
+            },
+            "ct:bus": {
+              "args": {
+                "amount": 0,
+                "key": "none"
+              },
+              "total": 0,
+              "log": [],
+              "seen": []
+            },
+            "ct:tap": {
+              "last": 0,
+              "log": []
+            }
+          },
+          "blocks": {
+            "4,-60,14": "minecraft:air",
+            "5,-60,14": "minecraft:air",
+            "6,-60,14": "minecraft:air",
+            "8,-60,12": "minecraft:air",
+            "9,-60,12": "minecraft:air",
+            "10,-60,12": "minecraft:air",
+            "11,-60,12": "minecraft:air",
+            "12,-60,12": "minecraft:air",
+            "13,-60,12": "minecraft:air",
+            "14,-60,12": "minecraft:air",
+            "15,-60,12": "minecraft:air",
+            "16,-60,12": "minecraft:air",
+            "17,-60,12": "minecraft:air",
+            "18,-60,12": "minecraft:air",
+            "19,-60,12": "minecraft:air",
+            "20,-60,12": "minecraft:air",
+            "21,-60,12": "minecraft:air",
+            "22,-60,12": "minecraft:air",
+            "8,-60,16": "minecraft:air"
+          },
+          "entities": {
+            "minecraft:armor_stand ct_unit": 12
+          },
+          "entityDetails": {
+            "minecraft:armor_stand ct_unit": [
+              {
+                "name": "",
+                "block": [
+                  14,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 6
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  15,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 11
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  16,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 7
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  17,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 12
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  18,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 8
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  19,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 13
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  20,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 9
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  21,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 14
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  22,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 10
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  23,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 6
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  24,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 11
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  25,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 7
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "after",
+        "state": {
+          "scores": {
+            "ct": {
+              "#next": 1,
+              "#red": 7,
+              "#phase": 1,
+              "#lit": 1,
+              "#run": 0,
+              "#go": 2,
+              "#bus": 848,
+              "#31": 31,
+              "#shot": 0,
+              "#roll": 3,
+              "#hash": 966253,
+              "#beat": 8,
+              "#checks": 8,
+              "#in": 8,
+              "#hot": 4,
+              "#slot": 9,
+              "#slot0": 9,
+              "#alive": 7,
+              "#slot2": 13,
+              "#mod": 1000003,
+              "#17": 17,
+              "#slot1": 15,
+              "#index": 8,
+              "#damage": 3,
+              "#tap": 7095,
+              "#kills": 11,
+              "#5": 5,
+              "#picked": 4,
+              "#slot3": 10
+            },
+            "ct_native": {
+              "#feed": 11,
+              "#count": 8,
+              "#3": 3,
+              "#n": 4048,
+              "#m": 9973
+            },
+            "ct_bus": {
+              "#sum": 2565,
+              "#3": 3,
+              "#m": 9973
+            },
+            "ct_tap": {
+              "#sum": 1363,
+              "#3": 3,
+              "#m": 9973
+            }
+          },
+          "storage": {
+            "ct:state": {
+              "args": {
+                "phase": 2,
+                "mood": "hot",
+                "x": 9,
+                "slot": 1
+              },
+              "trace": [
+                {
+                  "phase": 0,
+                  "kills": 0,
+                  "bus": 0,
+                  "tap": 0,
+                  "native": 1,
+                  "beat": 1,
+                  "from": "main",
+                  "hash": 29791
+                },
+                {
+                  "alive": 12,
+                  "from": "scan",
+                  "hot": 2,
+                  "hash": 97537
+                },
+                {
+                  "red": 0,
+                  "feed": 8,
+                  "from": "tail",
+                  "slot": 3,
+                  "hash": 97537
+                },
+                {
+                  "beat": 1,
+                  "from": "echo",
+                  "hash": 23650
+                },
+                {
+                  "alive": 12,
+                  "from": "pick",
+                  "hash": 23650
+                },
+                {
+                  "kills": 0,
+                  "from": "tally",
+                  "hash": 727708,
+                  "shot": 0
+                },
+                {
+                  "from": "bus",
+                  "hash": 558921
+                },
+                {
+                  "phase": 0,
+                  "kills": 0,
+                  "bus": 39,
+                  "tap": 6,
+                  "native": 27,
+                  "beat": 2,
+                  "from": "main",
+                  "hash": 574161
+                },
+                {
+                  "alive": 12,
+                  "from": "scan",
+                  "hot": 5,
+                  "hash": 440497
+                },
+                {
+                  "red": 1,
+                  "feed": 10,
+                  "from": "tail",
+                  "slot": 4,
+                  "hash": 440497
+                },
+                {
+                  "checks": 1,
+                  "from": "check",
+                  "hash": 655369
+                },
+                {
+                  "beat": 2,
+                  "from": "echo",
+                  "hash": 316391
+                },
+                {
+                  "alive": 12,
+                  "from": "pick",
+                  "hash": 316391
+                },
+                {
+                  "kills": 1,
+                  "from": "tally",
+                  "hash": 50902,
+                  "shot": 1
+                },
+                {
+                  "from": "bus",
+                  "hash": 578112
+                },
+                {
+                  "phase": 0,
+                  "kills": 1,
+                  "bus": 153,
+                  "tap": 24,
+                  "native": 111,
+                  "beat": 3,
+                  "from": "main",
+                  "hash": 424541
+                },
+                {
+                  "alive": 11,
+                  "from": "scan",
+                  "hot": 7,
+                  "hash": 477020
+                },
+                {
+                  "red": 2,
+                  "feed": 0,
+                  "from": "tail",
+                  "slot": 3,
+                  "hash": 477020
+                },
+                {
+                  "checks": 2,
+                  "from": "check",
+                  "hash": 787580
+                },
+                {
+                  "beat": 3,
+                  "from": "echo",
+                  "hash": 414919
+                },
+                {
+                  "alive": 11,
+                  "from": "pick",
+                  "hash": 414919
+                },
+                {
+                  "kills": 1,
+                  "from": "tally",
+                  "hash": 736213,
+                  "shot": 0
+                },
+                {
+                  "from": "bus",
+                  "hash": 823029
+                },
+                {
+                  "phase": 1,
+                  "kills": 1,
+                  "bus": 492,
+                  "tap": 81,
+                  "native": 333,
+                  "beat": 4,
+                  "from": "main",
+                  "hash": 678160
+                },
+                {
+                  "alive": 8,
+                  "from": "scan",
+                  "hot": 7,
+                  "hash": 661802
+                },
+                {
+                  "red": 3,
+                  "feed": 9,
+                  "from": "tail",
+                  "slot": 6,
+                  "hash": 661802
+                },
+                {
+                  "checks": 3,
+                  "from": "check",
+                  "hash": 515805
+                },
+                {
+                  "beat": 4,
+                  "from": "echo",
+                  "hash": 989918
+                },
+                {
+                  "alive": 8,
+                  "from": "pick",
+                  "hash": 989918
+                },
+                {
+                  "kills": 4,
+                  "from": "tally",
+                  "hash": 308500,
+                  "shot": 0
+                },
+                {
+                  "from": "bus",
+                  "hash": 564973
+                },
+                {
+                  "phase": 1,
+                  "kills": 4,
+                  "bus": 1500,
+                  "tap": 255,
+                  "native": 1026,
+                  "beat": 5,
+                  "from": "main",
+                  "hash": 871996
+                },
+                {
+                  "alive": 6,
+                  "from": "scan",
+                  "hot": 4,
+                  "hash": 322886
+                },
+                {
+                  "red": 4,
+                  "feed": 5,
+                  "from": "tail",
+                  "slot": 6,
+                  "hash": 322886
+                },
+                {
+                  "checks": 4,
+                  "from": "check",
+                  "hash": 9440
+                },
+                {
+                  "beat": 5,
+                  "from": "echo",
+                  "hash": 292646
+                },
+                {
+                  "alive": 6,
+                  "from": "pick",
+                  "hash": 292646
+                },
+                {
+                  "kills": 9,
+                  "from": "tally",
+                  "hash": 232149,
+                  "shot": 0
+                },
+                {
+                  "from": "bus",
+                  "hash": 201116
+                },
+                {
+                  "phase": 2,
+                  "kills": 9,
+                  "bus": 4518,
+                  "tap": 780,
+                  "native": 3093,
+                  "beat": 6,
+                  "from": "main",
+                  "hash": 778366
+                },
+                {
+                  "alive": 6,
+                  "from": "scan",
+                  "hot": 4,
+                  "hash": 695140
+                },
+                {
+                  "red": 5,
+                  "feed": 10,
+                  "from": "tail",
+                  "slot": 6,
+                  "hash": 695140
+                },
+                {
+                  "checks": 5,
+                  "from": "check",
+                  "hash": 549282
+                },
+                {
+                  "beat": 6,
+                  "from": "echo",
+                  "hash": 27697
+                },
+                {
+                  "alive": 6,
+                  "from": "pick",
+                  "hash": 27697
+                },
+                {
+                  "kills": 10,
+                  "from": "tally",
+                  "hash": 616802,
+                  "shot": 1
+                },
+                {
+                  "from": "bus",
+                  "hash": 124404
+                },
+                {
+                  "phase": 1,
+                  "kills": 10,
+                  "bus": 3599,
+                  "tap": 2358,
+                  "native": 9309,
+                  "beat": 7,
+                  "from": "main",
+                  "hash": 146700
+                },
+                {
+                  "alive": 8,
+                  "from": "scan",
+                  "hot": 4,
+                  "hash": 379493
+                },
+                {
+                  "red": 6,
+                  "feed": 2,
+                  "from": "tail",
+                  "slot": 10,
+                  "hash": 379493
+                },
+                {
+                  "checks": 6,
+                  "from": "check",
+                  "hash": 764256
+                },
+                {
+                  "beat": 7,
+                  "from": "echo",
+                  "hash": 691875
+                },
+                {
+                  "alive": 8,
+                  "from": "pick",
+                  "hash": 691875
+                },
+                {
+                  "kills": 10,
+                  "from": "tally",
+                  "hash": 890193,
+                  "shot": 0
+                },
+                {
+                  "from": "bus",
+                  "hash": 596750
+                },
+                {
+                  "phase": 2,
+                  "kills": 10,
+                  "bus": 848,
+                  "tap": 7095,
+                  "native": 7987,
+                  "beat": 8,
+                  "from": "main",
+                  "hash": 265756
+                },
+                {
+                  "alive": 7,
+                  "from": "scan",
+                  "hot": 4,
+                  "hash": 178596
+                },
+                {
+                  "red": 7,
+                  "feed": 11,
+                  "from": "tail",
+                  "slot": 9,
+                  "hash": 178596
+                },
+                {
+                  "checks": 7,
+                  "from": "check",
+                  "hash": 536468
+                },
+                {
+                  "beat": 8,
+                  "from": "echo",
+                  "hash": 630467
+                },
+                {
+                  "alive": 7,
+                  "from": "pick",
+                  "hash": 630467
+                },
+                {
+                  "kills": 11,
+                  "from": "tally",
+                  "hash": 877096,
+                  "shot": 0
+                },
+                {
+                  "from": "bus",
+                  "hash": 192460
+                },
+                {
+                  "alive": 7,
+                  "from": "stop",
+                  "hash": 192460
+                },
+                {
+                  "checks": 8,
+                  "from": "check",
+                  "hash": 966253
+                }
+              ],
+              "dead": [
+                {
+                  "beat": 4,
+                  "index": 4
+                },
+                {
+                  "beat": 4,
+                  "index": 9
+                },
+                {
+                  "beat": 4,
+                  "index": 11
+                },
+                {
+                  "beat": 5,
+                  "index": 1
+                },
+                {
+                  "beat": 5,
+                  "index": 2
+                },
+                {
+                  "beat": 5,
+                  "index": 5
+                },
+                {
+                  "beat": 5,
+                  "index": 7
+                },
+                {
+                  "beat": 5,
+                  "index": 8
+                },
+                {
+                  "beat": 8,
+                  "index": 2
+                }
+              ],
+              "marks": [
+                {
+                  "mood": "cold",
+                  "x": 3,
+                  "slot": 2
+                },
+                {
+                  "mood": "hot",
+                  "x": 4,
+                  "slot": 2
+                },
+                {
+                  "mood": "hot",
+                  "x": 3,
+                  "slot": 0
+                },
+                {
+                  "mood": "hot",
+                  "x": 6,
+                  "slot": 2
+                },
+                {
+                  "mood": "hot",
+                  "x": 6,
+                  "slot": 1
+                },
+                {
+                  "mood": "hot",
+                  "x": 6,
+                  "slot": 0
+                },
+                {
+                  "mood": "hot",
+                  "x": 10,
+                  "slot": 3
+                },
+                {
+                  "mood": "hot",
+                  "x": 9,
+                  "slot": 1
+                }
+              ],
+              "done": 1
+            },
+            "ct:bus": {
+              "args": {
+                "amount": 7,
+                "key": "hot"
+              },
+              "total": 2565,
+              "log": [
+                {
+                  "sum": 39
+                },
+                {
+                  "sum": 153
+                },
+                {
+                  "sum": 492
+                },
+                {
+                  "sum": 1500
+                },
+                {
+                  "sum": 4518
+                },
+                {
+                  "sum": 3599
+                },
+                {
+                  "sum": 848
+                },
+                {
+                  "sum": 2565
+                }
+              ],
+              "seen": [
+                {
+                  "amount": 12,
+                  "key": "cold"
+                },
+                {
+                  "amount": 12,
+                  "key": "hot"
+                },
+                {
+                  "amount": 11,
+                  "key": "hot"
+                },
+                {
+                  "amount": 8,
+                  "key": "hot"
+                },
+                {
+                  "amount": 6,
+                  "key": "hot"
+                },
+                {
+                  "amount": 6,
+                  "key": "hot"
+                },
+                {
+                  "amount": 8,
+                  "key": "hot"
+                },
+                {
+                  "amount": 7,
+                  "key": "hot"
+                }
+              ]
+            },
+            "ct:tap": {
+              "last": 1363,
+              "log": [
+                {
+                  "sum": 6
+                },
+                {
+                  "sum": 24
+                },
+                {
+                  "sum": 81
+                },
+                {
+                  "sum": 255
+                },
+                {
+                  "sum": 780
+                },
+                {
+                  "sum": 2358
+                },
+                {
+                  "sum": 7095
+                },
+                {
+                  "sum": 1363
+                }
+              ]
+            }
+          },
+          "blocks": {
+            "4,-60,14": "minecraft:emerald_block",
+            "5,-60,14": "minecraft:air",
+            "6,-60,14": "minecraft:redstone_block",
+            "8,-60,12": "minecraft:air",
+            "9,-60,12": "minecraft:red_wool",
+            "10,-60,12": "minecraft:red_wool",
+            "11,-60,12": "minecraft:air",
+            "12,-60,12": "minecraft:air",
+            "13,-60,12": "minecraft:air",
+            "14,-60,12": "minecraft:air",
+            "15,-60,12": "minecraft:air",
+            "16,-60,12": "minecraft:air",
+            "17,-60,12": "minecraft:air",
+            "18,-60,12": "minecraft:air",
+            "19,-60,12": "minecraft:air",
+            "20,-60,12": "minecraft:air",
+            "21,-60,12": "minecraft:air",
+            "22,-60,12": "minecraft:air",
+            "8,-60,16": "minecraft:red_wool"
+          },
+          "entities": {
+            "minecraft:armor_stand ct_hot,ct_unit": 4,
+            "minecraft:armor_stand ct_unit": 3
+          },
+          "entityDetails": {
+            "minecraft:armor_stand ct_hot,ct_unit": [
+              {
+                "name": "",
+                "block": [
+                  19,
+                  -60,
+                  13
+                ],
+                "scores": {
+                  "ct_act": 2,
+                  "ct_hp": 2
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  30,
+                  -60,
+                  13
+                ],
+                "scores": {
+                  "ct_act": 2,
+                  "ct_hp": 3
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  31,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 1,
+                  "ct_hp": 10
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  32,
+                  -60,
+                  11
+                ],
+                "scores": {
+                  "ct_act": 2,
+                  "ct_hp": 6
+                }
+              }
+            ],
+            "minecraft:armor_stand ct_unit": [
+              {
+                "name": "",
+                "block": [
+                  30,
+                  -60,
+                  11
+                ],
+                "scores": {
+                  "ct_act": 2,
+                  "ct_hp": 8
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  31,
+                  -60,
+                  13
+                ],
+                "scores": {
+                  "ct_act": 2,
+                  "ct_hp": 4
+                }
+              },
+              {
+                "name": "",
+                "block": [
+                  32,
+                  -60,
+                  10
+                ],
+                "scores": {
+                  "ct_act": 0,
+                  "ct_hp": 11
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
