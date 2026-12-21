@@ -14,7 +14,9 @@
               "#go": 0,
               "#31": 31,
               "#shot": 0,
+              "#weak": 0,
               "#roll": 0,
+              "#-1": -1,
               "#hash": 0,
               "#beat": 0,
               "#checks": 0,
@@ -28,6 +30,7 @@
               "#tap": 0,
               "#kills": 0,
               "#5": 5,
+              "#sign": 1,
               "#picked": 0
             },
             "ct_native": {
@@ -253,39 +256,43 @@
               "#lit": 1,
               "#run": 0,
               "#go": 2,
-              "#bus": 848,
+              "#bus": 440,
               "#31": 31,
               "#shot": 0,
-              "#roll": 3,
-              "#hash": 966253,
+              "#weak": 4,
+              "#roll": 0,
+              "#-1": -1,
+              "#hash": 751631,
               "#beat": 8,
               "#checks": 8,
               "#in": 8,
-              "#hot": 4,
+              "#hot": 3,
               "#slot": 9,
-              "#slot0": 9,
-              "#alive": 7,
+              "#slot0": 1,
+              "#alive": 4,
               "#slot2": 13,
               "#mod": 1000003,
+              "#slot4": 8,
               "#17": 17,
-              "#slot1": 15,
-              "#index": 8,
-              "#damage": 3,
+              "#slot1": 9,
+              "#index": 6,
+              "#damage": 2,
               "#tap": 7095,
-              "#kills": 11,
+              "#kills": 14,
               "#5": 5,
-              "#picked": 4,
-              "#slot3": 10
+              "#sign": 1,
+              "#picked": 8,
+              "#slot3": 23
             },
             "ct_native": {
-              "#feed": 11,
+              "#feed": 2,
               "#count": 8,
               "#3": 3,
-              "#n": 4048,
+              "#n": 9419,
               "#m": 9973
             },
             "ct_bus": {
-              "#sum": 2565,
+              "#sum": 1332,
               "#3": 3,
               "#m": 9973
             },
@@ -318,406 +325,402 @@
                   "alive": 12,
                   "from": "scan",
                   "hot": 2,
-                  "hash": 97537
+                  "hash": 23640,
+                  "weak": 2
                 },
                 {
                   "red": 0,
-                  "feed": 8,
+                  "feed": 10,
                   "from": "tail",
-                  "slot": 3,
-                  "hash": 97537
+                  "slot": 1,
+                  "hash": 23640
                 },
                 {
                   "beat": 1,
                   "from": "echo",
-                  "hash": 23650
+                  "hash": 732852
                 },
                 {
                   "alive": 12,
                   "from": "pick",
-                  "hash": 23650
+                  "hash": 732852
                 },
                 {
                   "kills": 0,
                   "from": "tally",
-                  "hash": 727708,
+                  "hash": 268784,
                   "shot": 0
                 },
                 {
                   "from": "bus",
-                  "hash": 558921
+                  "hash": 332319
                 },
                 {
                   "phase": 0,
                   "kills": 0,
                   "bus": 39,
                   "tap": 6,
-                  "native": 27,
+                  "native": 33,
                   "beat": 2,
                   "from": "main",
-                  "hash": 574161
+                  "hash": 675078
                 },
                 {
-                  "alive": 12,
+                  "alive": 11,
                   "from": "scan",
                   "hot": 5,
-                  "hash": 440497
+                  "hash": 285002,
+                  "weak": 11
                 },
                 {
                   "red": 1,
-                  "feed": 10,
+                  "feed": 14,
                   "from": "tail",
                   "slot": 4,
-                  "hash": 440497
+                  "hash": 285002
                 },
                 {
                   "checks": 1,
                   "from": "check",
-                  "hash": 655369
+                  "hash": 835039
                 },
                 {
                   "beat": 2,
                   "from": "echo",
-                  "hash": 316391
+                  "hash": 886145
                 },
                 {
-                  "alive": 12,
+                  "alive": 11,
                   "from": "pick",
-                  "hash": 316391
+                  "hash": 886145
                 },
                 {
                   "kills": 1,
                   "from": "tally",
-                  "hash": 50902,
-                  "shot": 1
+                  "hash": 583040,
+                  "shot": 0
                 },
                 {
                   "from": "bus",
-                  "hash": 578112
+                  "hash": 74336
                 },
                 {
                   "phase": 0,
                   "kills": 1,
-                  "bus": 153,
+                  "bus": 150,
                   "tap": 24,
-                  "native": 111,
+                  "native": 141,
                   "beat": 3,
                   "from": "main",
-                  "hash": 424541
+                  "hash": 995830
                 },
                 {
                   "alive": 11,
                   "from": "scan",
                   "hot": 7,
-                  "hash": 477020
+                  "hash": 410418,
+                  "weak": 5
                 },
                 {
                   "red": 2,
-                  "feed": 0,
+                  "feed": 4,
                   "from": "tail",
-                  "slot": 3,
-                  "hash": 477020
+                  "slot": 6,
+                  "hash": 410418
                 },
                 {
                   "checks": 2,
                   "from": "check",
-                  "hash": 787580
+                  "hash": 722924
                 },
                 {
                   "beat": 3,
                   "from": "echo",
-                  "hash": 414919
+                  "hash": 410589
                 },
                 {
                   "alive": 11,
                   "from": "pick",
-                  "hash": 414919
+                  "hash": 410589
                 },
                 {
-                  "kills": 1,
+                  "kills": 2,
                   "from": "tally",
-                  "hash": 736213,
-                  "shot": 0
+                  "hash": 574941,
+                  "shot": 1
                 },
                 {
                   "from": "bus",
-                  "hash": 823029
+                  "hash": 823603
                 },
                 {
                   "phase": 1,
-                  "kills": 1,
-                  "bus": 492,
+                  "kills": 2,
+                  "bus": 483,
                   "tap": 81,
-                  "native": 333,
+                  "native": 435,
                   "beat": 4,
                   "from": "main",
-                  "hash": 678160
+                  "hash": 807679
                 },
                 {
-                  "alive": 8,
+                  "alive": 11,
                   "from": "scan",
-                  "hot": 7,
-                  "hash": 661802
+                  "hot": 8,
+                  "hash": 843109,
+                  "weak": 11
                 },
                 {
                   "red": 3,
-                  "feed": 9,
+                  "feed": 11,
                   "from": "tail",
-                  "slot": 6,
-                  "hash": 661802
+                  "slot": 8,
+                  "hash": 843109
                 },
                 {
                   "checks": 3,
                   "from": "check",
-                  "hash": 515805
+                  "hash": 136304
                 },
                 {
                   "beat": 4,
                   "from": "echo",
-                  "hash": 989918
+                  "hash": 225423
                 },
                 {
-                  "alive": 8,
+                  "alive": 11,
                   "from": "pick",
-                  "hash": 989918
+                  "hash": 225423
                 },
                 {
                   "kills": 4,
                   "from": "tally",
-                  "hash": 308500,
+                  "hash": 631072,
                   "shot": 0
                 },
                 {
                   "from": "bus",
-                  "hash": 564973
+                  "hash": 564657
                 },
                 {
-                  "phase": 1,
+                  "phase": 2,
                   "kills": 4,
-                  "bus": 1500,
+                  "bus": 1482,
                   "tap": 255,
-                  "native": 1026,
+                  "native": 1338,
                   "beat": 5,
                   "from": "main",
-                  "hash": 871996
+                  "hash": 317700
                 },
                 {
-                  "alive": 6,
+                  "alive": 9,
                   "from": "scan",
-                  "hot": 4,
-                  "hash": 322886
+                  "hot": 7,
+                  "hash": 678203,
+                  "weak": 3
                 },
                 {
                   "red": 4,
                   "feed": 5,
                   "from": "tail",
-                  "slot": 6,
-                  "hash": 322886
+                  "slot": 8,
+                  "hash": 678203
                 },
                 {
                   "checks": 4,
                   "from": "check",
-                  "hash": 9440
+                  "hash": 24234
                 },
                 {
                   "beat": 5,
                   "from": "echo",
-                  "hash": 292646
+                  "hash": 751263
                 },
                 {
-                  "alive": 6,
+                  "alive": 9,
                   "from": "pick",
-                  "hash": 292646
+                  "hash": 751263
                 },
                 {
-                  "kills": 9,
+                  "kills": 7,
                   "from": "tally",
-                  "hash": 232149,
-                  "shot": 0
+                  "hash": 961674,
+                  "shot": 1
                 },
                 {
                   "from": "bus",
-                  "hash": 201116
+                  "hash": 816280
                 },
                 {
                   "phase": 2,
-                  "kills": 9,
-                  "bus": 4518,
+                  "kills": 7,
+                  "bus": 4473,
                   "tap": 780,
-                  "native": 3093,
+                  "native": 4029,
                   "beat": 6,
                   "from": "main",
-                  "hash": 778366
+                  "hash": 787450
                 },
                 {
                   "alive": 6,
                   "from": "scan",
-                  "hot": 4,
-                  "hash": 695140
+                  "hot": 5,
+                  "hash": 396348,
+                  "weak": 6
                 },
                 {
                   "red": 5,
                   "feed": 10,
                   "from": "tail",
-                  "slot": 6,
-                  "hash": 695140
+                  "slot": 9,
+                  "hash": 396348
                 },
                 {
                   "checks": 5,
                   "from": "check",
-                  "hash": 549282
+                  "hash": 286757
                 },
                 {
                   "beat": 6,
                   "from": "echo",
-                  "hash": 27697
+                  "hash": 889449
                 },
                 {
                   "alive": 6,
                   "from": "pick",
-                  "hash": 27697
+                  "hash": 889449
                 },
                 {
                   "kills": 10,
                   "from": "tally",
-                  "hash": 616802,
+                  "hash": 758021,
                   "shot": 1
                 },
                 {
                   "from": "bus",
-                  "hash": 124404
+                  "hash": 502046
                 },
                 {
                   "phase": 1,
                   "kills": 10,
-                  "bus": 3599,
+                  "bus": 3464,
                   "tap": 2358,
-                  "native": 9309,
+                  "native": 2144,
                   "beat": 7,
                   "from": "main",
-                  "hash": 146700
+                  "hash": 836297
                 },
                 {
-                  "alive": 8,
+                  "alive": 7,
                   "from": "scan",
                   "hot": 4,
-                  "hash": 379493
+                  "hash": 324897,
+                  "weak": 4
                 },
                 {
                   "red": 6,
-                  "feed": 2,
+                  "feed": 10,
                   "from": "tail",
-                  "slot": 10,
-                  "hash": 379493
+                  "slot": 9,
+                  "hash": 324897
                 },
                 {
                   "checks": 6,
                   "from": "check",
-                  "hash": 764256
+                  "hash": 71783
                 },
                 {
                   "beat": 7,
                   "from": "echo",
-                  "hash": 691875
-                },
-                {
-                  "alive": 8,
-                  "from": "pick",
-                  "hash": 691875
-                },
-                {
-                  "kills": 10,
-                  "from": "tally",
-                  "hash": 890193,
-                  "shot": 0
-                },
-                {
-                  "from": "bus",
-                  "hash": 596750
-                },
-                {
-                  "phase": 2,
-                  "kills": 10,
-                  "bus": 848,
-                  "tap": 7095,
-                  "native": 7987,
-                  "beat": 8,
-                  "from": "main",
-                  "hash": 265756
+                  "hash": 225274
                 },
                 {
                   "alive": 7,
+                  "from": "pick",
+                  "hash": 225274
+                },
+                {
+                  "kills": 12,
+                  "from": "tally",
+                  "hash": 487729,
+                  "shot": 1
+                },
+                {
+                  "from": "bus",
+                  "hash": 119994
+                },
+                {
+                  "phase": 2,
+                  "kills": 12,
+                  "bus": 440,
+                  "tap": 7095,
+                  "native": 6462,
+                  "beat": 8,
+                  "from": "main",
+                  "hash": 585596
+                },
+                {
+                  "alive": 4,
                   "from": "scan",
-                  "hot": 4,
-                  "hash": 178596
+                  "hot": 3,
+                  "hash": 608126,
+                  "weak": 4
                 },
                 {
                   "red": 7,
-                  "feed": 11,
+                  "feed": 2,
                   "from": "tail",
                   "slot": 9,
-                  "hash": 178596
+                  "hash": 608126
                 },
                 {
                   "checks": 7,
                   "from": "check",
-                  "hash": 536468
+                  "hash": 851859
                 },
                 {
                   "beat": 8,
                   "from": "echo",
-                  "hash": 630467
+                  "hash": 407555
                 },
                 {
-                  "alive": 7,
+                  "alive": 4,
                   "from": "pick",
-                  "hash": 630467
+                  "hash": 407555
                 },
                 {
-                  "kills": 11,
+                  "kills": 14,
                   "from": "tally",
-                  "hash": 877096,
+                  "hash": 659430,
                   "shot": 0
                 },
                 {
                   "from": "bus",
-                  "hash": 192460
+                  "hash": 443602
                 },
                 {
-                  "alive": 7,
+                  "alive": 4,
                   "from": "stop",
-                  "hash": 192460
+                  "hash": 443602
                 },
                 {
                   "checks": 8,
                   "from": "check",
-                  "hash": 966253
+                  "hash": 751631
                 }
               ],
               "dead": [
                 {
-                  "beat": 4,
-                  "index": 4
-                },
-                {
-                  "beat": 4,
-                  "index": 9
-                },
-                {
-                  "beat": 4,
-                  "index": 11
-                },
-                {
-                  "beat": 5,
+                  "beat": 2,
                   "index": 1
                 },
                 {
-                  "beat": 5,
-                  "index": 2
+                  "beat": 4,
+                  "index": 3
                 },
                 {
-                  "beat": 5,
-                  "index": 5
+                  "beat": 4,
+                  "index": 8
                 },
                 {
                   "beat": 5,
@@ -728,15 +731,31 @@
                   "index": 8
                 },
                 {
-                  "beat": 8,
+                  "beat": 6,
+                  "index": 3
+                },
+                {
+                  "beat": 6,
+                  "index": 5
+                },
+                {
+                  "beat": 7,
                   "index": 2
+                },
+                {
+                  "beat": 8,
+                  "index": 4
+                },
+                {
+                  "beat": 8,
+                  "index": 6
                 }
               ],
               "marks": [
                 {
                   "mood": "cold",
-                  "x": 3,
-                  "slot": 2
+                  "x": 1,
+                  "slot": 0
                 },
                 {
                   "mood": "hot",
@@ -745,28 +764,28 @@
                 },
                 {
                   "mood": "hot",
-                  "x": 3,
-                  "slot": 0
-                },
-                {
-                  "mood": "hot",
                   "x": 6,
-                  "slot": 2
-                },
-                {
-                  "mood": "hot",
-                  "x": 6,
-                  "slot": 1
-                },
-                {
-                  "mood": "hot",
-                  "x": 6,
-                  "slot": 0
-                },
-                {
-                  "mood": "hot",
-                  "x": 10,
                   "slot": 3
+                },
+                {
+                  "mood": "hot",
+                  "x": 8,
+                  "slot": 4
+                },
+                {
+                  "mood": "hot",
+                  "x": 8,
+                  "slot": 3
+                },
+                {
+                  "mood": "hot",
+                  "x": 9,
+                  "slot": 3
+                },
+                {
+                  "mood": "hot",
+                  "x": 9,
+                  "slot": 2
                 },
                 {
                   "mood": "hot",
@@ -778,34 +797,34 @@
             },
             "ct:bus": {
               "args": {
-                "amount": 7,
+                "amount": 4,
                 "key": "hot"
               },
-              "total": 2565,
+              "total": 1332,
               "log": [
                 {
                   "sum": 39
                 },
                 {
-                  "sum": 153
+                  "sum": 150
                 },
                 {
-                  "sum": 492
+                  "sum": 483
                 },
                 {
-                  "sum": 1500
+                  "sum": 1482
                 },
                 {
-                  "sum": 4518
+                  "sum": 4473
                 },
                 {
-                  "sum": 3599
+                  "sum": 3464
                 },
                 {
-                  "sum": 848
+                  "sum": 440
                 },
                 {
-                  "sum": 2565
+                  "sum": 1332
                 }
               ],
               "seen": [
@@ -814,7 +833,7 @@
                   "key": "cold"
                 },
                 {
-                  "amount": 12,
+                  "amount": 11,
                   "key": "hot"
                 },
                 {
@@ -822,23 +841,23 @@
                   "key": "hot"
                 },
                 {
-                  "amount": 8,
+                  "amount": 11,
+                  "key": "hot"
+                },
+                {
+                  "amount": 9,
                   "key": "hot"
                 },
                 {
                   "amount": 6,
-                  "key": "hot"
-                },
-                {
-                  "amount": 6,
-                  "key": "hot"
-                },
-                {
-                  "amount": 8,
                   "key": "hot"
                 },
                 {
                   "amount": 7,
+                  "key": "hot"
+                },
+                {
+                  "amount": 4,
                   "key": "hot"
                 }
               ]
@@ -877,9 +896,9 @@
             "4,-60,14": "minecraft:emerald_block",
             "5,-60,14": "minecraft:air",
             "6,-60,14": "minecraft:redstone_block",
-            "8,-60,12": "minecraft:air",
+            "8,-60,12": "minecraft:red_wool",
             "9,-60,12": "minecraft:red_wool",
-            "10,-60,12": "minecraft:red_wool",
+            "10,-60,12": "minecraft:air",
             "11,-60,12": "minecraft:air",
             "12,-60,12": "minecraft:air",
             "13,-60,12": "minecraft:air",
@@ -895,23 +914,11 @@
             "8,-60,16": "minecraft:red_wool"
           },
           "entities": {
-            "minecraft:armor_stand ct_hot,ct_unit": 4,
-            "minecraft:armor_stand ct_unit": 3
+            "minecraft:armor_stand ct_hot,ct_unit,ct_weak": 3,
+            "minecraft:armor_stand ct_unit,ct_weak": 1
           },
           "entityDetails": {
-            "minecraft:armor_stand ct_hot,ct_unit": [
-              {
-                "name": "",
-                "block": [
-                  19,
-                  -60,
-                  13
-                ],
-                "scores": {
-                  "ct_act": 2,
-                  "ct_hp": 2
-                }
-              },
+            "minecraft:armor_stand ct_hot,ct_unit,ct_weak": [
               {
                 "name": "",
                 "block": [
@@ -921,7 +928,8 @@
                 ],
                 "scores": {
                   "ct_act": 2,
-                  "ct_hp": 3
+                  "ct_hp": 1,
+                  "ct_low": 101
                 }
               },
               {
@@ -933,7 +941,8 @@
                 ],
                 "scores": {
                   "ct_act": 1,
-                  "ct_hp": 10
+                  "ct_hp": 10,
+                  "ct_low": 110
                 }
               },
               {
@@ -945,45 +954,23 @@
                 ],
                 "scores": {
                   "ct_act": 2,
-                  "ct_hp": 6
+                  "ct_hp": 7,
+                  "ct_low": 107
                 }
               }
             ],
-            "minecraft:armor_stand ct_unit": [
+            "minecraft:armor_stand ct_unit,ct_weak": [
               {
                 "name": "",
                 "block": [
                   30,
                   -60,
-                  11
+                  12
                 ],
                 "scores": {
                   "ct_act": 2,
-                  "ct_hp": 8
-                }
-              },
-              {
-                "name": "",
-                "block": [
-                  31,
-                  -60,
-                  13
-                ],
-                "scores": {
-                  "ct_act": 2,
-                  "ct_hp": 4
-                }
-              },
-              {
-                "name": "",
-                "block": [
-                  32,
-                  -60,
-                  10
-                ],
-                "scores": {
-                  "ct_act": 0,
-                  "ct_hp": 11
+                  "ct_hp": 6,
+                  "ct_low": 107
                 }
               }
             ]

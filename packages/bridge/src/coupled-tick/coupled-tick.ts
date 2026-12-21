@@ -98,7 +98,17 @@ const functions: Record<string, string[]> = {
     `execute ${near}] at @s run function ct:unit/step`,
     "execute store result score #alive ct if entity @e[type=minecraft:armor_stand,tag=ct_unit]",
     "execute store result score #hot ct if entity @e[type=minecraft:armor_stand,tag=ct_unit,tag=ct_hot]",
-    ...record("scan", ["hash", "#hash"], ["alive", "#alive"], ["hot", "#hot"]),
+    // 直前に書いたスコアで、委譲した tag が対象を選ぶ。前の拍と符号が変わるため、投影の漏れは次の行の数に出る。
+    "scoreboard players operation #sign ct *= #-1 ct",
+    "execute as @e[type=minecraft:armor_stand,tag=ct_unit] run scoreboard players operation @s ct_low = @s ct_hp",
+    "execute as @e[type=minecraft:armor_stand,tag=ct_unit] run scoreboard players operation @s ct_low *= #sign ct",
+    "tag @e[type=minecraft:armor_stand,tag=ct_unit] remove ct_weak",
+    "tag @e[type=minecraft:armor_stand,tag=ct_unit,scores={ct_low=-5..5}] add ct_weak",
+    "scoreboard players add @e[type=minecraft:armor_stand,tag=ct_unit] ct_low 100",
+    "tag @e[type=minecraft:armor_stand,tag=ct_unit,scores={ct_low=104..}] add ct_weak",
+    "execute store result score #weak ct if entity @e[type=minecraft:armor_stand,tag=ct_unit,tag=ct_weak]",
+    ...mix("#weak"),
+    ...record("scan", ["hash", "#hash"], ["alive", "#alive"], ["hot", "#hot"], ["weak", "#weak"]),
   ],
   "ct:unit/step": [
     "scoreboard players add #index ct 1",
@@ -249,9 +259,9 @@ const commandBlocks: ScenarioCommandBlock[] = [
 ];
 
 const constants: [holder: string, objective: string, value: number][] = [
-  ...[5, 17, 31].map((n): [string, string, number] => [`#${n}`, "ct", n]), ["#mod", "ct", 1_000_003],
+  ...[-1, 5, 17, 31].map((n): [string, string, number] => [`#${n}`, "ct", n]), ["#sign", "ct", 1], ["#mod", "ct", 1_000_003],
   ...["ct_native", "ct_bus", "ct_tap"].flatMap((id): [string, string, number][] => [["#3", id, 3], ["#m", id, 9973]]),
-  ...["#go", "#run", "#beat", "#phase", "#next", "#hash", "#in", "#hot", "#kills", "#shot", "#damage", "#index", "#roll", "#red", "#checks", "#picked", "#tap"]
+  ...["#go", "#run", "#beat", "#phase", "#next", "#hash", "#in", "#hot", "#kills", "#shot", "#damage", "#index", "#roll", "#red", "#checks", "#picked", "#tap", "#weak"]
     .map((holder): [string, string, number] => [holder, "ct", 0]),
   ["#n", "ct_native", 1], ["#feed", "ct_native", 0], ["#count", "ct_native", 0], ["#sum", "ct_bus", 1], ["#sum", "ct_tap", 1],
 ];
@@ -273,7 +283,7 @@ export function coupledTickMap(units = 12): RepresentativeMap {
       { from: [8, walk, 12], to: [22, walk, 12] },
       { from: [8, walk, 16] },
     ],
-    entityTags: ["ct_unit"], entityDetails: true, entityScores: ["ct_hp", "ct_act"],
+    entityTags: ["ct_unit"], entityDetails: true, entityScores: ["ct_hp", "ct_act", "ct_low"],
   };
   const required = ["scores.ct", "scores.ct_native", "scores.ct_bus", "scores.ct_tap", "storage.ct:state", "storage.ct:bus", "storage.ct:tap", "blocks", "entities", "entityDetails"];
   const section: Section = {
@@ -298,7 +308,7 @@ export function coupledTickMap(units = 12): RepresentativeMap {
   return {
     spawn: [6, walk, 8],
     setup: [
-      ...["ct", "ct_native", "ct_bus", "ct_tap", "ct_hp", "ct_act"].map((id) => `scoreboard objectives add ${id} dummy`),
+      ...["ct", "ct_native", "ct_bus", "ct_tap", "ct_hp", "ct_act", "ct_low"].map((id) => `scoreboard objectives add ${id} dummy`),
       ...constants.map(([holder, objective, value]) => `scoreboard players set ${holder} ${objective} ${value}`),
       `scoreboard players set #alive ct ${units}`,
       "data modify storage ct:state trace set value []",
