@@ -1,0 +1,22 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "macro": 1,
+        "empty_success": 0,
+        "after_limited": 3,
+        "left_writable": 1,
+        "left_signed": 0,
+        "after_query": 4,
+        "after_macro": 2,
+        "query_success": 1,
+        "empty_query": 0,
+        "left_book": 3,
+        "limited": 1,
+        "all": 2,
+        "query": 4
+      }
+    }
+  }
+}
