@@ -139,6 +139,34 @@ function structureBlocks(bytes: Uint8Array): Record<string, {name: string; state
   ]]));
 }
 
+it("shows the item of a frame in the place of another block with a display (#1203)", () => {
+  const contents = reader();
+  const frame = (pos: string, nbt: string) => contents.entity(tag(`{pos:[${pos}],blockPos:[0,0,0],nbt:{id:"minecraft:item_frame",Tags:["room"],Fixed:1b,${nbt}}}`));
+  frame("0.5d,0.5d,0.96875d", 'Facing:2b,ItemRotation:1b,Item:{id:"minecraft:gold_block",count:1}');
+  frame("0.5d,0.5d,0.96875d", 'Facing:2b,Item:{id:"minecraft:gold_block",count:1}');
+  frame("0.5d,0.03125d,0.5d", 'Facing:1b,Item:{id:"minecraft:emerald_block",count:1}');
+  frame("1.03125d,0.5d,0.5d", 'Facing:5b,Item:{id:"minecraft:apple",count:1}');
+  frame("1.5d,0.03125d,0.5d", 'Facing:1b,Item:{id:"minecraft:apple",count:1}');
+  frame("1.5d,0.5d,0.96875d", "Facing:2b");
+  expect(contents.frameBlocks([2, 1, 1], new Map([["0 0 0", "minecraft:lever"], ["1 0 0", "minecraft:oak_wall_sign"]]))).toEqual([]);
+  const {contents: {entities}, issues} = contents.result();
+  const scale = (encoded: string) => (nbtToPlain(deserializeStorage(encoded)) as any).transformation.scale;
+  expect(entities.map(({type, pos, rot, tags, frame, displayNbt}) => [type, Object.values(pos), rot.y, tags, frame, scale(displayNbt!)])).toEqual([
+    ["je2be:item_display", [0.5, 0.5, 0.96875], 180, ["room"], true, [0.75, 0.75, 0.125]],
+    ["je2be:item_display", [0.5, 0.03125, 0.5], 0, ["room"], true, [0.75, 0.125, 0.75]],
+    ["je2be:item_display", [1.03125, 0.5, 0.5], -90, ["room"], true, [0.75, 0.75, 1]],
+  ]);
+  expect(issues.map(({kind, reason}) => [kind, reason]).sort()).toEqual([
+    ["approximated", "minecraft:item_frame の ItemRotation: 表示エンティティの板では回さない（1 件）"],
+    ["approximated", expect.stringContaining("minecraft:lever と同じブロックにあり、中の minecraft:emerald_block だけを")],
+    ["approximated", expect.stringContaining("minecraft:lever と同じブロックにあり、中の minecraft:gold_block だけを")],
+    ["approximated", expect.stringContaining("minecraft:oak_wall_sign と同じブロックにあり、中の minecraft:apple だけを")],
+    ["lost", "minecraft:item_frame: 1 ブロックの同じ面に複数の額縁があり、BE では 1 個だけ表示する（1 件）"],
+    ["lost", "minecraft:item_frame: minecraft:oak_wall_sign と同じブロックにあり、BE では置けない。中の minecraft:apple は表示エンティティでも描けない（1 件）"],
+    ["lost", "minecraft:item_frame: minecraft:oak_wall_sign と同じブロックにあり、BE では置けない（1 件）"],
+  ]);
+});
+
 it("puts the frames of a template into its structure as blocks, with structures without them and for mirrored loads (#1196)", () => {
   const world = mkdtempSync(join(tmpdir(), "je2be-template-frames-"));
   try {

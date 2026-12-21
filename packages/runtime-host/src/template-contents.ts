@@ -14,6 +14,8 @@ import { placeEntity } from "./restore.ts";
 const prefix = "je2be:load_contents:";
 /** Ticks from the chunk load until the blocks of a queued `structure load` are there (poc/structure-block). */
 const settleTicks = 20;
+/** Marks the displays that stand for item frames (#1203). */
+const frameProperty = "je2be:template_frame";
 type Save = (key: string, value: string | undefined) => void;
 
 /** One load. `origin` is where Java puts the first block of the unrotated template. */
@@ -110,10 +112,16 @@ function restore(load: TemplateLoad, {entities, containers, paintings = []}: Tem
   for (const entity of entities) {
     const [x, y, z] = pointAt(load, entity.pos);
     const rot = {x: entity.rot.x, y: templateYaw(entity.rot.y, load.rotation, load.mirror)};
-    placeEntity({...entity, dimension, pos: {x, y, z}, rot, scores: []}, target, () => undefined, (field, run) => {
+    const guard = (field: string, run: () => void) => {
       const placed = attempt(run);
       if (!placed.ok) warn(name, `${entity.type} ${field}: ${placed.error.message}`);
+    };
+    // Like the frame blocks (#1196), a frame that is loaded again replaces the one at its place.
+    if (entity.frame) guard("frame", () => {
+      for (const old of target.getEntities({type: entity.type, location: {x, y, z}, maxDistance: 0.01})) if (old.getDynamicProperty(frameProperty)) old.remove();
     });
+    placeEntity({...entity, dimension, pos: {x, y, z}, rot, scores: []}, target, () => undefined, guard,
+      entity.frame && (placed => placed.setDynamicProperty(frameProperty, true)));
   }
   // Java turns the painting, puts it into the block that holds the moved center, and centers it there again (#1181).
   for (const painting of paintings) {

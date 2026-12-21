@@ -1,7 +1,7 @@
 // Entities and block entity data of a structure template, for LOAD structure blocks (#1067).
 import {
-  child, componentStackSpec, paintingSize, containerId, isItemLoss, lecternBlockEntity, legacyDisplayItem, literalItemsRejection, nbt, nbtItemBlocks, serializeStorage, textFormatFor,
-  type ItemMapping, type Losses, type MappingLookup, type NbtCompound, type NbtTag, type PaintingFacing, type StackSpec, type StructureSpec, type TemplateContainer, type TemplateContents, type TemplatePainting,
+  child, componentStackSpec, displayModel, paintingSize, containerId, isItemLoss, lecternBlockEntity, legacyDisplayItem, legacyDisplayModelData, literalItemsRejection, nbt, nbtItemBlocks, prepareDisplay, serializeStorage, textFormatFor,
+  type ItemMapping, type Losses, type MappingLookup, type NbtCompound, type NbtTag, type PaintingFacing, type StackSpec, type StructureSpec, type TemplateContainer, type TemplateContents, type TemplateEntity, type TemplatePainting,
 } from "@je2be/core";
 import { savedLock } from "./container-locks.ts";
 import { isSingleStack, planItem, restoreItem } from "./item-restore.ts";
@@ -54,6 +54,8 @@ const frameLooks: Record<string, string> = {
   Invisible: "BE の額縁は見えなくできない", Fixed: "BE の額縁は固定できず、プレイヤーが壊したりアイテムを回したりできる",
   Tags: "BE の額縁はブロックでタグを持たず、tag= で選べない", CustomName: "BE の額縁は名前を持たない", Invulnerable: "BE の額縁は壊されるのを止められない",
 };
+/** Yaw and pitch of a frame by `Facing`, as Java saves them. */
+const frameAngles: readonly [yaw: number, pitch: number][] = [[0, 90], [0, -90], [180, 0], [0, 0], [90, 0], [-90, 0]];
 const airs = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
 
 /** The frame block of a template. Bedrock saves `ItemRotation` in degrees and turns it the other way when it mirrors. */
@@ -72,7 +74,8 @@ export class TemplateContentReader {
   private readonly counts = new Map<string, {issue: ContentIssue; count: number}>();
   private readonly containers: TemplateContainer[] = [];
   private readonly paintings: TemplatePainting[] = [];
-  private readonly frames: TemplateFrame[] = [];
+  private readonly frames: {frame: TemplateFrame; center: [number, number, number]; payload: NbtCompound}[] = [];
+  private readonly frameDisplays: TemplateEntity[] = [];
   private readonly entities: ReturnType<typeof entityCollector>;
   private readonly json: boolean;
   private readonly mappings: MappingLookup;
@@ -128,14 +131,37 @@ export class TemplateContentReader {
     const facing = Number(child(payload, "Facing")?.value ?? 0), rotation = Number(child(payload, "ItemRotation")?.value ?? 0);
     if (![0, 1, 2, 3, 4, 5].includes(facing)) { this.report("lost", `${label}: 向きを読み取れない`, true); return; }
     for (const [key, value] of payload.value) {
-      if (frameKeys.has(key) || !hasValue(value)) continue;
-      const look = frameLooks[key];
-      this.report(look ? "approximated" : "lost", look ? `${label} の ${key}: ${look}` : `${label} の ${key}`, true);
+      if (!frameKeys.has(key) && !frameLooks[key] && hasValue(value)) this.report("lost", `${label} の ${key}`, true);
     }
-    const tag = child(payload, "Item"), chance = Number(child(payload, "ItemDropChance")?.value ?? 1);
-    const item = tag?.type === "compound" && tag.value.size ? this.frameItem(tag, label) : undefined;
-    this.frames.push({pos: [Math.floor(x), Math.floor(y), Math.floor(z)], glow: type === "glow_item_frame", facing, rotation: (rotation % 8 + 8) % 8,
-      dropChance: Number.isFinite(chance) ? chance : 1, ...(item && {item})});
+    const chance = Number(child(payload, "ItemDropChance")?.value ?? 1);
+    this.frames.push({center: [x, y, z], payload, frame: {pos: [Math.floor(x), Math.floor(y), Math.floor(z)], glow: type === "glow_item_frame", facing,
+      rotation: (rotation % 8 + 8) % 8, dropChance: Number.isFinite(chance) ? chance : 1}});
+  }
+
+  /**
+   * A display that shows the item of a frame whose block holds another block, which stays usable (#1203). It has the place and
+   * the tags of the frame, so that commands select it as in Java. Undefined when no model shows the item.
+   */
+  private frameDisplay({frame: {facing, rotation}, center: [x, y, z], payload}: typeof this.frames[number], item: NbtCompound, label: string): TemplateEntity | undefined {
+    const type = "minecraft:item_display", format = this.json ? "json" : "snbt", old = legacyDisplayModelData(legacyDisplayItem(nbt.compound({item})));
+    const flat = displayModel(type, prepareDisplay(type, old, format)).model?.size[2] === 0;
+    // A sprite stands upright, because the models do not follow the pitch.
+    if (flat && facing < 2) return;
+    // A plate as wide as a frame and thinner than the base of a lever, on the face that holds the frame. It looks the same from
+    // both sides, so it needs no pitch, and the mirrored facing of Java does not matter.
+    const thin = facing < 2 ? 1 : 2, scale = [0, 1, 2].map(axis => nbt.float(axis !== thin ? 0.75 : flat ? 1 : 0.125));
+    const display = prepareDisplay(type, nbt.compound(new Map([...old.value, ["transformation", nbt.compound({
+      translation: nbt.list("float", [0, 0, 0].map(nbt.float)), scale: nbt.list("float", scale),
+      left_rotation: nbt.list("float", [0, 0, 0, 1].map(nbt.float)), right_rotation: nbt.list("float", [0, 0, 0, 1].map(nbt.float)),
+    })]])), format);
+    const {model, warnings} = displayModel(type, display);
+    if (!model) return;
+    for (const warning of warnings) this.report("approximated", `${label} の中のアイテム: ${warning}`, true);
+    if (rotation % (flat ? 8 : 2)) this.report("approximated", `${label} の ItemRotation: 表示エンティティの板では回さない`, true);
+    const tags = list(child(payload, "Tags")).flatMap(tag => tag.type === "string" && tag.value.length > 0 && tag.value.length < 256 ? [tag.value] : []);
+    if (tags.length !== list(child(payload, "Tags")).length) this.report("approximated", `${label} の Tags: 空または長すぎるタグを省略`, true);
+    const [yaw, pitch] = frameAngles[facing]!;
+    return {type: "je2be:item_display", pos: {x, y, z}, rot: {x: pitch, y: yaw}, tags, persistent: true, equipment: [], displayNbt: serializeStorage(display), frame: true};
   }
 
   /** The Bedrock stack of a frame, with what `give` keeps of the components (#906). */
@@ -160,16 +186,32 @@ export class TemplateContentReader {
 
   /**
    * The frame blocks to put into the template at the places that `blocks` leaves empty or fills with air. Bedrock holds one
-   * block in a place, so a frame in the place of another block or of another frame is reported.
+   * block in a place, so a display shows the item of a frame in the place of another block (#1203), and a second frame is reported.
    */
   frameBlocks(size: readonly number[], blocks: ReadonlyMap<string, string>): TemplateFrame[] {
-    const placed = new Map<string, TemplateFrame>();
-    for (const frame of this.frames) {
+    const placed = new Map<string, TemplateFrame>(), shown = new Set<string>();
+    for (const source of this.frames) {
+      const {frame, payload} = source, tag = child(payload, "Item"), item = tag?.type === "compound" && tag.value.size ? tag : undefined;
       const key = frame.pos.join(" "), block = blocks.get(key), label = frame.glow ? "minecraft:glow_item_frame" : "minecraft:item_frame";
       if (frame.pos.some((n, axis) => n < 0 || n >= size[axis]!)) this.report("lost", `${label}: 構造物の範囲の外にある`, true);
       else if (placed.has(key)) this.report("lost", `${label}: 1 ブロックに複数の額縁があり、BE では 1 個だけ置く`, true);
-      else if (block && !airs.has(block)) this.report("lost", `${label}: ${block} と同じブロックにあり、BE では置けない`, true);
-      else placed.set(key, frame);
+      else if (block && !airs.has(block)) {
+        const place = `${key} ${frame.facing}`, display = item && !shown.has(place) ? this.frameDisplay(source, item, label) : undefined;
+        if (shown.has(place)) this.report("lost", `${label}: 1 ブロックの同じ面に複数の額縁があり、BE では 1 個だけ表示する`, true);
+        else if (!display) this.report("lost", `${label}: ${block} と同じブロックにあり、BE では置けない${item ? `。中の ${string(child(item, "id"))} は表示エンティティでも描けない` : ""}`, true);
+        else {
+          shown.add(place);
+          this.frameDisplays.push(display);
+          this.report("approximated", `${label}: ${block} と同じブロックにあり、中の ${string(child(item, "id"))} だけを表示エンティティの板で見せる。枠は出ず、type= で額縁として選べず、プレイヤーは中身を取れない`, true);
+        }
+      } else {
+        for (const [field, look] of Object.entries(frameLooks)) {
+          const value = child(payload, field);
+          if (value && hasValue(value)) this.report("approximated", `${label} の ${field}: ${look}`, true);
+        }
+        const stack = item && this.frameItem(item, label);
+        placed.set(key, stack ? {...frame, item: stack} : frame);
+      }
     }
     return [...placed.values()];
   }
@@ -286,7 +328,7 @@ export class TemplateContentReader {
     for (const {type, field, reason} of report.fields) this.report("approximated", `${type} の ${field}: ${reason}`, true);
     return {
       contents: {
-        entities: entities.map(({dimension: _dimension, uuid: _uuid, scores: _scores, ...entity}) => entity), containers: this.containers,
+        entities: [...entities.map(({dimension: _dimension, uuid: _uuid, scores: _scores, ...entity}) => entity), ...this.frameDisplays], containers: this.containers,
         ...(this.paintings.length && {paintings: this.paintings}),
       },
       issues: [...this.counts.values()].map(({issue, count}) => ({...issue, reason: `${issue.reason}（${count} 件）`})),
