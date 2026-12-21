@@ -1,0 +1,63 @@
+{
+  "description": "ID だけの clear <対象> written_book を実行し、照会（上限 0）・個数の上限・全消去の結果値と、ほかの本が残ることを Java と照合する。BE の clear は written_book を書けない（#974）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:prepare": [
+        "clear Probe",
+        "item replace entity Probe hotbar.0 with written_book[written_book_content={title:\"One\",author:\"Guide\",pages:[\"Turn left\"]}]",
+        "item replace entity Probe hotbar.3 with written_book[written_book_content={title:\"Two\",author:\"Guide\",pages:[\"Turn left\"]}]",
+        "item replace entity Probe inventory.5 with written_book[written_book_content={title:\"Three\",author:\"Guide\",pages:[\"Turn left\"]}]",
+        "item replace entity Probe inventory.6 with written_book[written_book_content={title:\"Four\",author:\"Guide\",pages:[\"Turn left\"]}]",
+        "item replace entity Probe hotbar.1 with writable_book",
+        "item replace entity Probe hotbar.2 with book 3"
+      ],
+      "probe:clear": [
+        "execute as Probe store result score query r run clear @s written_book 0",
+        "execute as Probe store success score query_success r run clear @s minecraft:written_book 0",
+        "execute store result score after_query r if items entity Probe container.* written_book",
+        "execute as Probe store result score limited r run clear @s written_book 1",
+        "execute as Probe store result score after_limited r run clear @s written_book 0",
+        "function probe:macro {max:1}",
+        "execute as Probe store result score after_macro r run clear @s written_book 0",
+        "execute as Probe store result score all r run clear @s written_book",
+        "execute as Probe store result score empty_query r run clear @s written_book 0",
+        "execute as Probe store success score empty_success r run clear @s written_book",
+        "execute store result score left_writable r run clear Probe writable_book[!custom_data] 0",
+        "execute store result score left_book r if items entity Probe container.* book",
+        "execute store result score left_signed r if items entity Probe container.* written_book"
+      ],
+      "probe:macro": [
+        "$execute store result score macro r run clear Probe written_book $(max)"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:prepare"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:clear"
+    },
+    {
+      "ticks": 2
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

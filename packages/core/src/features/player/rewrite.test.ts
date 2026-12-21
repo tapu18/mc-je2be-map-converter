@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
-import { CommandParser, type CommandTreeNode } from "../../command/parser.ts";
+import { CommandParser, toCommandIR, type CommandTreeNode } from "../../command/parser.ts";
 import { MappingLookup } from "../../mappings/mappings.ts";
 import { rewriteCommand } from "../../command/rewrite.ts";
+import { itemRuntime } from "../item/command.ts";
 
 const literal = (children: Record<string, CommandTreeNode> = {}, executable = true): CommandTreeNode => ({type: "literal", executable, children});
 const argument = (parser: string, children: Record<string, CommandTreeNode> = {}, executable = true): CommandTreeNode => ({type: "argument", parser, executable, children});
@@ -20,6 +21,8 @@ const ctx = {
     {javaId: "minecraft:birch_planks", bedrockId: "minecraft:birch_planks", data: 2},
     {javaId: "minecraft:arrow", bedrockId: "minecraft:arrow"},
     {javaId: "minecraft:spectral_arrow", bedrockId: "minecraft:arrow"},
+    {javaId: "minecraft:writable_book", bedrockId: "minecraft:writable_book"},
+    {javaId: "minecraft:written_book", bedrockId: "minecraft:written_book"},
   ]}),
   blockDefaults: () => undefined,
 };
@@ -44,6 +47,16 @@ it("diagnoses component, wildcard, tag and missing-item predicates", () => {
   for (const item of ["diamond_sword[damage=1]", "*", "#minecraft:logs", "unknown", "spectral_arrow"]) {
     expect(rw(`clear @s ${item}`)).toMatchObject({status: "unsupported"});
   }
+});
+
+it("leaves items that Bedrock's clear cannot name to the runtime (#974)", () => {
+  for (const source of ["clear @s written_book", "clear @s minecraft:written_book 0"]) {
+    expect(rw(source)).toMatchObject({status: "unsupported", issues: [{message: expect.stringContaining("ランタイムが必要")}]});
+    const parsed = ctx.parser.parse(source);
+    if (!parsed.ok) throw Error(source);
+    expect(itemRuntime.assess({status: "parsed", ir: toCommandIR(source, parsed.nodes)}).status).toBe("runtime");
+  }
+  expect(rw("clear @s writable_book")).toMatchObject({command: "clear @s minecraft:writable_book -1 -1"});
 });
 
 it("makes spawnpoint defaults explicit and warns when dropping rotation", () => {
