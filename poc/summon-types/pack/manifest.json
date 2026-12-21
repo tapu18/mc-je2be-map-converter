@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc summon types",
+    "description": "BE の summon が拒む種類を、別の方法で出せるかの PoC（#964）",
+    "uuid": "d346e646-9b6c-4ee5-a578-dd1d1815003b",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    { "type": "script", "language": "javascript", "uuid": "f586a46e-0bed-4c78-a39f-f72756facb43", "version": [0, 1, 0], "entry": "scripts/main.js" }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.13.0-beta" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}

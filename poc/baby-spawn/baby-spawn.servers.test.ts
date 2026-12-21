@@ -7,16 +7,17 @@ import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, jsonLines, paths } from "@je2be/bridge";
 import { bedrockEntityType, UNSUMMONABLE } from "@je2be/core";
 
-// #1029. JE2BE_BABY_RECORD=1 rewrites the recorded rates. The rates vary; the test only checks which types have babies.
+// #1029. JE2BE_BABY_RECORD=1 runs the measurement and rewrites the recorded rates; JE2BE_BABY_RECORD=check only compares which
+// types have babies. Skipped otherwise: the scenario datapack/entity-age covers what the product does with the result.
 const here = dirname(fileURLToPath(import.meta.url));
-const record = Boolean(process.env.JE2BE_BABY_RECORD);
+const record = process.env.JE2BE_BABY_RECORD === "1", measure = it.skipIf(!process.env.JE2BE_BABY_RECORD);
 const javaCount = 200, bedrockCount = 200;
 /** Not a mob, or one that breaks the measurement around it. */
 const skipped = new Set(["player", "ender_dragon", "wither", "lightning_bolt"].map(id => `minecraft:${id}`));
 
 interface JavaRow { plain: { babies: number; total: number }; nbt: { babies: number; total: number } }
 
-it("counts the babies Java summons", async () => {
+measure("counts the babies Java summons", async () => {
   const ids = Object.keys(JSON.parse(readFileSync(join(dirname(paths.blocksReport), "registries.json"), "utf8"))["minecraft:entity_type"].entries).filter(id => !skipped.has(id)).sort();
   const pack = mkdtempSync(join(tmpdir(), "je2be-baby-java-"));
   try {
@@ -66,7 +67,7 @@ it("counts the babies Java summons", async () => {
 
 const ages = JSON.parse(readFileSync(join(here, "../entity-age/java-types.json"), "utf8")) as Record<string, string>;
 
-it("counts the babies Bedrock spawns and grows them up", async () => {
+measure("counts the babies Bedrock spawns and grows them up", async () => {
   const ids = Object.keys(JSON.parse(readFileSync(join(dirname(paths.blocksReport), "registries.json"), "utf8"))["minecraft:entity_type"].entries).filter(id => !skipped.has(id) && !UNSUMMONABLE.has(id));
   const types = [...new Set(ids.map(id => bedrockEntityType(id)?.replace(/^minecraft:/, "")).filter((id): id is string => !!id && !id.includes(":")))].sort();
   const pack = mkdtempSync(join(tmpdir(), "je2be-baby-"));

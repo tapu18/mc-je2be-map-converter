@@ -9,6 +9,7 @@ export type { LoadBlock, LoadBlockTable, TemplateMirror, TemplateRotation } from
 export { templatePosition, templateStructure, templateYaw } from "./features/block_nbt/template-contents.ts";
 export type { TemplateContainer, TemplateContents, TemplateEntity, TemplateFrameStructures, TemplatePainting } from "./features/block_nbt/template-contents.ts";
 export { paintingBlock, paintingCenter, paintingSize, paintingStructureId, templateFacing, type PaintingFacing } from "./features/entity/painting.ts";
+export { summonStructureId, type CloudState, type SpecialSummon } from "./features/entity/special-summon.ts";
 export { rollLoot } from "./features/loot/evaluate.ts";
 export type { ContainerPlacement } from "./features/block_nbt/placement.ts";
 export { armorFactor, attributeValue, creativeModifiers, damageBeforeArmor, defaultBase, effectModifiers, spawnBase, sprintingModifier } from "./features/attribute/value.ts";

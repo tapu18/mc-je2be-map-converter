@@ -14,7 +14,7 @@ export function paintingState(entity: Entity): PaintingState | undefined {
   return typeof value === "string" ? JSON.parse(value) as PaintingState : undefined;
 }
 
-const unknown = "painting variant and facing are known only for paintings that LOAD structure blocks placed";
+const unknown = "painting variant and facing are known only for paintings that LOAD structure blocks or summon placed";
 
 /**
  * Place a painting with its base block. Bedrock drops it as an item when no wall holds it or another painting is in the way

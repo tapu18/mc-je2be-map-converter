@@ -1,5 +1,5 @@
 // 分野ごとの規則と、変換の JSON の reason・issues の分類。
-import { bossbarDisplayLoss, damageCauseLoss, damageTypeUnsupported, spectateViewLoss, type initialEntityKeys } from "@je2be/core";
+import { boatWarning, bossbarDisplayLoss, damageCauseLoss, damageTypeUnsupported, spectateViewLoss, type initialEntityKeys } from "@je2be/core";
 import { SAVED_FORCELOAD_LIMITS } from "../saved-forceload.ts";
 import { JAPANESE, UNDECIDED } from "./text.ts";
 import type { Rule, WarningArea } from "./types.ts";
@@ -108,6 +108,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     versionUpgrade,
     { code: "CMD_SUMMON_NBT", pattern: /^summon NBT 未対応キー:/, message: "召喚の NBT の一部のキーを再現しない" },
     { code: "CMD_SUMMON_NBT_APPROXIMATED", pattern: /^summon NBT 近似キー:/, message: "召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する" },
+    { code: "CMD_SUMMON_BOAT", pattern: new RegExp(`^${boatWarning}$`), message: "召喚するボートの木の種類を再現せず、オークのボートにする" },
     // 表示エンティティの召喚（core の features/entity/rewrite.ts と display.ts の displayWarnings、#461・#714）
     { code: "CMD_DISPLAY_RUNTIME", pattern: /^display summon uses runtime initialization$/, message: "表示エンティティの召喚は BE のコマンド 1 個に書き換えず、ランタイムで初期化する", remedy: "チェーンの警告を確認し、チェーンをランタイムで実行できる形にする" },
     { code: "CMD_DISPLAY_TEXT_APPROXIMATED", pattern: /^display: TextPrimitive approximates /, message: "text_display の見た目は BE の文字表示で近似する（静的な文字・背景・奥行き・回転・均一な拡大）。不透明度・文字揃え・折り返し・四元数の回転・不均一な拡大・向き付きのビルボードは異なり、表示数の上限で描画されないことがある" },

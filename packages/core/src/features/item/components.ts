@@ -171,6 +171,10 @@ export function nbtItemBlocks(tag: NbtTag, mappings: Pick<MappingLookup, "placem
 /** Conversion only: attach the Bedrock IDs of the blocks an item can break or be placed on. */
 export function prepareItemBlocks(ir: CommandIR, mappings: Pick<MappingLookup, "placementRows">): void {
   const {name, nodes = []} = ir.command ?? {};
+  if (name === "summon") for (const {value} of nodes) {
+    const blocks = value?.kind === "nbt" ? nbtItemBlocks(value.value, mappings) : undefined;
+    if (value?.kind === "nbt" && blocks) value.bedrockBlocks = blocks;
+  }
   if (name === "data" && nodes[1]?.name === "block") {
     // The value of a path that ends in the component is the predicate itself.
     const path = nodes[3]?.value, last = path?.kind === "nbtPath" ? path.path.at(-1) : undefined;

@@ -3,6 +3,9 @@
   "state": {
     "scores": {
       "r": {
+        "#adults": 7,
+        "#mobs": 7,
+        "#babies": 0,
         "after_success": 1,
         "width": 2,
         "markers": 5,

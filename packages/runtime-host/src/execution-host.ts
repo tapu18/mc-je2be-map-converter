@@ -21,6 +21,7 @@ import { spawnMarker } from "./marker.ts";
 import { bedrockDimension } from "./native.ts";
 import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts";
 import type { SessionOptions } from "./session.ts";
+import { spawnSpecial } from "./special-summon.ts";
 import { placeSign } from "./sign-placement.ts";
 import { sortBySpawnOrder } from "./spawn-order.ts";
 import { spectate } from "./spectators.ts";
@@ -193,7 +194,9 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         const type = javaEntityType(`minecraft:${initial.type}`);
         const natural = initial.natural && naturalBabyState(type, Math.random);
         const state = {...initial.state, ...natural};
-        const entity = spawnAged(type, spawnEvent => {
+        const special = initial.special && spawnSpecial(target, position, initial.type, initial.special, initial.tags, itemIds);
+        if (initial.special && !special) return;
+        const entity = special ?? spawnAged(type, spawnEvent => {
           if (state.persistent !== undefined) {
             return target.spawnEntity(scriptTypes.get(type) ?? `minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
           }
@@ -209,10 +212,11 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         applyEntityInitialState(entity, state);
         applyEquipment(entity, equipment);
         for (const tag of initial.tags) entity.addTag(tag);
-        applyTransform(entity, {rotation: initial.rotation});
+        // Java takes the yaw of a painting from its wall, and a flying projectile turns by itself.
+        if (initial.special?.kind !== "painting" && initial.special?.kind !== "projectile") applyTransform(entity, {rotation: initial.rotation});
         return entity.id;
       });
-      return result.ok ? {success: true, result: 1, entity: result.value} : {success: false, error: result.error.message};
+      return result.ok ? {success: true, result: 1, ...(result.value !== undefined && {entity: result.value})} : {success: false, error: result.error.message};
     },
     summonDisplay: (dimension, [x,y,z], type, initial, textFormat) => {
       const result = attempt(() => spawnDisplay(bedrockDimension(dimension), {x,y,z}, type, initial, textFormat).id);

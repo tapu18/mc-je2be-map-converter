@@ -19,14 +19,20 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
   it("classifies types BE cannot summon by type, whatever their NBT is", () => {
     const ctx = context();
     for (const source of [
-      "summon area_effect_cloud ~ ~ ~ {Tags:[a]}",
       "summon minecraft:fireball ~ ~1 ~ {Tags:[a,b]}",
-      "summon oak_boat 1 2 3 {Rotation:[180f,0f],Tags:[a]}",
-      "summon item ~ ~ ~ {Item:{id:\"minecraft:stone\",count:1}}",
-      "summon painting ~ ~ ~",
+      "summon falling_block ~ ~ ~ {BlockState:{Name:\"minecraft:stone\"}}",
+      "summon item_frame ~ ~ ~ {Facing:1b}",
+      "summon illusioner ~ ~ ~",
+      "summon painting ~ ~ ~ {variant:\"demo:own\"}",
     ]) expect(reason(source, ctx), source).toBe("summonType");
     // A summonable type with Tags and Rotation stays in the runtime (#459).
     expect(reason("summon pig ~ ~ ~ {Tags:[a],Rotation:[90f,0f]}", ctx)).toBe("core");
+    // The runtime creates these another way (#964).
+    for (const source of ["summon area_effect_cloud ~ ~ ~ {Tags:[a]}", "summon painting ~ ~ ~", "summon trident ~ ~ ~ {Motion:[0d,1d,0d]}",
+      "summon shulker_bullet ~ ~ ~", "summon oak_boat 1 2 3 {Rotation:[180f,0f],Tags:[a]}"]) expect(reason(source, ctx), source).toBe("core");
+    expect(reason("summon birch_boat ~ ~ ~", ctx)).toBe("host");
+    // This context maps no item.
+    expect(reason("summon item ~ ~ ~ {Item:{id:\"minecraft:stone\",count:1}}", ctx)).toBe("item");
   });
 
   it("separates block tags and heightmaps from block NBT reads", () => {

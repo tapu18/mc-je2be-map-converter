@@ -1,6 +1,6 @@
 ## 召喚・再配置した mob の幼体（#1029）
 
-Java 26.3 と BDS 1.26.70.3 で、対象の種類を1種 200 体ずつ召喚して幼体を数えた（[baby-spawn の PoC](../../../poc/baby-spawn/baby-spawn.servers.test.ts)、[Java の結果](../../../poc/baby-spawn/java.json)、[BDS の結果](../../../poc/baby-spawn/bedrock.json)）。BDS の割合は `Dimension.spawnEntity` と `summon` コマンドの 200 体ずつを合わせた値。どちらも1回の測定で、実行ごとに揺れる。
+Java 26.3 と BDS 1.26.70.3 で、対象の種類を1種 200 体ずつ召喚して幼体を数えた（[baby-spawn の PoC](../../../poc/baby-spawn/baby-spawn.servers.test.ts)、[Java の結果](../../../poc/baby-spawn/java.json)、[BDS の結果](../../../poc/baby-spawn/bedrock.json)）。BDS の割合は `Dimension.spawnEntity` と `summon` コマンドの 200 体ずつを合わせた値。どちらも1回の測定で、実行ごとに揺れる。PoC は `JE2BE_BABY_RECORD=1` を付けたときだけ動く。
 
 ### 幼体が出る割合
 
@@ -39,4 +39,4 @@ Java 26.3 と BDS 1.26.70.3 で、対象の種類を1種 200 体ずつ召喚し�
 | コマンドブロックのチェーン | BE で割合が違う種類の `summon` を含むと、ランタイムで動かす |
 | オタマジャクシ・行商人の `Age` | 警告を出して省く |
 
-[summon-age](../../../scenarios/datapack/summon-age.json)（関数と再配置）と [summon-adult-chain](../../../scenarios/convert/summon-adult-chain.json)（チェーン）で、Java の記録と BDS が既知の差分なしで一致した（3回）。無作為に出る種類の割合と同乗者は [entity-age.servers.test.ts](../../../packages/runtime-host/src/entity-age.servers.test.ts) で確かめた。
+[entity-age](../../../scenarios/datapack/entity-age.json) の後半（関数と再配置）と [execute-summon-chain](../../../scenarios/convert/execute-summon-chain.json)（チェーン）で、Java の記録と BDS が既知の差分なしで一致した（3回）。無作為に出る種類の割合と同乗者は [entity-age.servers.test.ts](../../../packages/runtime-host/src/entity-age.servers.test.ts) で確かめた。`datapack/predicates` の BE 比較は、変更前に約1割で揺れていたが（#915）、20 回続けて成功した。

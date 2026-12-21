@@ -2,6 +2,7 @@ import { EntityDamageCause, GameMode, world, type Entity, type Player } from "@m
 import { javaEntityType, nbt, type EntityField, type EntityFieldUpdate, type NbtTag } from "@je2be/core/host";
 import { randomUuid } from "./display.ts";
 import { trackCopperGolems } from "./copper-golem.ts";
+import { tickClouds, trackClouds } from "./clouds.ts";
 import { ageClock } from "./age-clock.ts";
 import { pickupDelay, readItemAge, setPickupDelay, tickItems, trackDroppedItems, writeItemAge } from "./dropped-item.ts";
 import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
@@ -183,11 +184,13 @@ export function tickEntityAges(session: RuntimeSession): void {
   ageClock.tick++;
   tickItems(session);
   tickMobs();
+  tickClouds();
 }
 
 export function trackEntityState(): void {
   trackDroppedItems();
   trackMobAge();
+  trackClouds();
   trackCopperGolems();
   world.beforeEvents.entityHurt.subscribe(event => {
     if (event.hurtEntity.getDynamicProperty(invulnerableProperty) !== true) return;

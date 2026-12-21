@@ -110,8 +110,8 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 
 | 要素 | 現状 | 主な制限・誤差 | 予定 | 詳しく |
 | --- | --- | --- | --- | --- |
-| 通常のエンティティの `summon` | 一部対応 | BE にある種類を、タグ・向き・名前・装備・年齢つきで召喚できる。幼体が出る割合も Java に合わせる。落下ブロック・落下アイテム・発射物などと、木の種類別のボートは召喚できない。`Passengers` は省く | 段階1 [#909]、[#915]、段階2 [#668]、[#879] | [NBT なし](findings/57-NBT-のない-summon-449/01-NBT-のない-summon-449.md)、[タグと向き](findings/05-コマンドの意味の違い/459-summon-tags-rotation.md)、[装備](findings/60-summon-の装備-671/01-summon-の装備-671.md)、[幼体](findings/37-名前-タグ-火-接地とフラグの仮想-NBT-381/1029-summoned-babies.md) |
-| 無敵・AI 停止・消音・ポーズなどの状態 | 未対応 | 設定を省いて召喚・再配置する（警告あり）。透明化と重力なしは防具立てだけ再現する | 段階2 [#182] | [初期状態の台帳](entity-initial-state.md) |
+| 通常のエンティティの `summon` | 一部対応 | BE にある種類を、タグ・向き・名前・装備・年齢つきで召喚できる。幼体が出る割合も Java に合わせる。落下アイテム・絵画・効果の雲・三叉槍・シュルカーの弾は別の方法で召喚する。木の種類別のボートはオークになる。落下ブロック・額縁・火の玉などは召喚できない。`Passengers` は省く | 段階1 [#909]、[#915]、[#1212]、段階2 [#668]、[#879]、[#1213] | [BE が拒む種類](findings/05-コマンドの意味の違い/964-summon-types.md)、[NBT なし](findings/57-NBT-のない-summon-449/01-NBT-のない-summon-449.md)、[タグと向き](findings/05-コマンドの意味の違い/459-summon-tags-rotation.md)、[装備](findings/60-summon-の装備-671/01-summon-の装備-671.md)、[幼体](findings/37-名前-タグ-火-接地とフラグの仮想-NBT-381/1029-summoned-babies.md) |
+| 無敵・AI 停止・消音・ポーズなどの状態 | 未対応 | 設定を省いて召喚・再配置する（警告あり）。透明化は防具立てだけ、重力なしは防具立て・落下アイテム・三叉槍・シュルカーの弾だけ再現する | 段階2 [#182] | [初期状態の台帳](entity-initial-state.md) |
 | `marker` | 対応済み | 専用の見えないエンティティに置き換え、`data`・タグ・UUID を保つ。縦の向きに差が残る。クライアントで見えないことは未確認 | 段階2 [#603] | [代替方式](findings/53-marker-の代替と仮想-NBT-484/01-marker-の代替と仮想-NBT-484.md)、[ランタイム](findings/53-marker-の代替と仮想-NBT-484/02-marker-runtime-500.md) |
 | `interaction` | 一部対応 | 当たり判定とクリックの記録を再現する。大きさは変換時にわかる値だけ。実クライアントの右クリックと反応音は未確認 | 段階1 [#421] | [ランタイムの実測](findings/04-Script-API/491-interaction-runtime.md) |
 | `text_display` | 一部対応 | 文字・背景・等倍の拡大を近似し、`data` による書き換えを反映する。スコアとセレクタは書いた時点の値になる（Java と同じ）。不透明度・折り返し・補間は再現しない。見た目は未確認 | 段階2 [#659]、[#825] | [召喚](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/461-summon-initial-nbt.md)、[保存済みの個体](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/640-saved-displays.md)、[書き換え](findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/890-display-nbt-writes.md) |
@@ -186,6 +186,8 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#907]: https://github.com/tapu18/mc-je2be-map-converter/issues/907
 [#908]: https://github.com/tapu18/mc-je2be-map-converter/issues/908
 [#909]: https://github.com/tapu18/mc-je2be-map-converter/issues/909
+[#1212]: https://github.com/tapu18/silkport/issues/1212
+[#1213]: https://github.com/tapu18/silkport/issues/1213
 [#915]: https://github.com/tapu18/mc-je2be-map-converter/issues/915
 [#938]: https://github.com/tapu18/mc-je2be-map-converter/issues/938
 [#942]: https://github.com/tapu18/mc-je2be-map-converter/issues/942

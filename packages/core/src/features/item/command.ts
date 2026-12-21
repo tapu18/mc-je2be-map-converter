@@ -1,3 +1,4 @@
+import { summonItemRejection } from "../entity/special-summon.ts";
 import type { MappingLookup } from "../../mappings/mappings.ts";
 import type { ArgumentValue, ItemPredicateTest } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
@@ -112,6 +113,7 @@ function mappingRejection(id: string, mappings: MappingLookup | undefined): stri
 }
 
 export function itemCommandRejection(ir: CommandIR, mappings?: MappingLookup): string | undefined {
+  if (ir.command?.name === "summon") return summonItemRejection(ir, mappings);
   const result = plan(ir);
   if (typeof result === "string" || !result) return result;
   if (result.kind === "clear") return mappingRejection(result.predicate.id, mappings);
