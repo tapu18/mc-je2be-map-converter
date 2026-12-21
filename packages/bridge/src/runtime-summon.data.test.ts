@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { CommandParser, executeCommand, executeSummonWarnings, MappingLookup, normalizeCommandIR, prepareFallingBlocks, RuntimeState, toCommandIR, runtimeFamilies, summonStructures, type CommandTreeNode, type ExecutionHost, type SummonInitial } from "@je2be/core";
+import { CommandParser, executeCommand, executeSummonWarnings, MappingLookup, normalizeCommandIR, prepareFallingBlocks, RuntimeState, setIrTextFormat, toCommandIR, runtimeFamilies, summonStructures, type CommandTreeNode, type ExecutionHost, type SummonInitial } from "@je2be/core";
 import { paths } from "./paths.ts";
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -141,6 +141,23 @@ it("passes summon equipment to the host without an omitted-key warning (#671)", 
   expect(summonEntity).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({state: {
     equipment: [{slot: "Head", type: "minecraft:diamond_helmet", count: 1}],
   }}));
+});
+
+it("hands the name of a summoned marker to the host, in both text formats (#990)", () => {
+  const summonMarker = vi.fn((..._args: unknown[]) => ({success: true, result: 1} as const));
+  const state = new RuntimeState({entities: () => [], readBlock: () => undefined, summonMarker} as unknown as ExecutionHost);
+  const named = {display: "§bNamed", stored: expect.stringContaining("aqua")};
+  for (const [command, name, format] of [
+    ['summon marker 1 2 3 {CustomName:{text:"Named",color:"aqua"}}', named, "snbt"],
+    [`summon marker 1 2 3 {CustomName:'{"text":"Named","color":"aqua"}'}`, named, "json"],
+    ['summon marker 1 2 3 {CustomName:{selector:"@p"}}', undefined, "snbt"], ["summon marker 1 2 3", undefined, "snbt"],
+  ] as const) {
+    summonMarker.mockClear();
+    const ir = parse(command);
+    setIrTextFormat(ir, format);
+    expect(executeCommand(state, ir)).toMatchObject({success: true});
+    expect(summonMarker.mock.calls[0]![3]).toEqual(name);
+  }
 });
 
 describe("execute summon (#963)", () => {

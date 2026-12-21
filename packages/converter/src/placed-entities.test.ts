@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { JavaWorld } from "./java-world.ts";
 import { collectWarnings } from "./convert-report.ts";
 import { selectScores } from "./convert.ts";
+import { JAVA_DEFAULT_LOOKS, LEGACY_LOOKS } from "./java-entity-looks.ts";
 import { collectPlacedEntities } from "./placed-entities.ts";
 
 const world = (entities: NbtCompound[]) => ({
@@ -69,6 +70,15 @@ describe("collectPlacedEntities: 種類の変換 (#636)", () => {
       ["minecraft:mannequin", "BE に対応する種類がない minecraft:mannequin"],
     ]);
   });
+});
+
+it("marker の名前を引き継ぎ、BE で表せない名前は理由付きで報告する (#990)", () => {
+  const {entities, report} = collectPlacedEntities(world([
+    base("minecraft:marker", {CustomName: nbt.compound({text: nbt.string("Named"), color: nbt.string("aqua")})}),
+    base("minecraft:marker", {CustomName: nbt.compound({selector: nbt.string("@p")})}),
+  ]), false, 5023, []);
+  expect(entities.map(entity => entity.initialState?.name?.display)).toEqual(["§bNamed", undefined]);
+  expect(report.fields).toEqual([expect.objectContaining({type: "minecraft:marker", field: "CustomName", reason: expect.stringContaining("static text component")})]);
 });
 
 it("装備に正規 ID と平坦化済み ID を使い、衝突する派生種と色付きベッドを報告する (#701)", () => {
@@ -152,7 +162,7 @@ describe("Chunker に渡した額縁・絵画 (#852)", () => {
   });
 });
 
-describe("見た目・中身に関わる保存値 (#856)", () => {
+describe("見た目・中身に関わる保存値 (#856・#1002)", () => {
   const collect = (entities: string[]) => {
     const placed = collectPlacedEntities(world(entities.map(entity => parseSnbt(entity) as NbtCompound)), false, 5023, []);
     const warnings = collectWarnings({
@@ -193,6 +203,47 @@ describe("見た目・中身に関わる保存値 (#856)", () => {
       `{id:"minecraft:fox",${at},Type:"red"}`,
     ]);
     expect(report).toMatchObject({ scheduled: 9, skipped: [], fields: [] });
+    expect(warnings).toEqual([]);
+  });
+
+  const looks = [JAVA_DEFAULT_LOOKS, LEGACY_LOOKS].flatMap(table => Object.entries(table).flatMap(([type, keys]) =>
+    Object.entries(keys).map(([field, normal]) => ({ type, field, normal }))));
+  const saved = (type: string, field: string, value: string | number) => `{id:"minecraft:${type}",${at},${field}:${typeof value === "string" ? JSON.stringify(value) : value}}`;
+
+  it("表のすべてのキーは、既定値では警告せず、既定でない値では専用のコードを出す (#1002)", () => {
+    const codes = new Set<string>();
+    for (const { type, field, normal } of looks) {
+      const same = collect([saved(type, field, typeof normal === "string" && field.endsWith("ariant") ? `minecraft:${normal}` : normal)]);
+      expect(same.report, `${type} ${field}`).toMatchObject({ scheduled: 1, fields: [] });
+      expect(same.warnings).toEqual([]);
+      const { report, warnings } = collect([saved(type, field, typeof normal === "string" ? "minecraft:other" : normal + 1)]);
+      expect(report.fields.map(issue => issue.field), `${type} ${field}`).toEqual([field]);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]!.severity).toBe("caution");
+      codes.add(warnings[0]!.code);
+    }
+    expect([...codes].sort()).toEqual(["ENTITY_COLOR", "ENTITY_LOOK_STATE", "ENTITY_SIZE", "ENTITY_SOUND_VARIANT", "ENTITY_VARIANT"]);
+  });
+
+  it.each([
+    ["cat", "variant", '"minecraft:white"', "ENTITY_VARIANT", "white"], ["horse", "Variant", "1027", "ENTITY_VARIANT", "1027"],
+    ["mooshroom", "Type", '"brown"', "ENTITY_VARIANT", "brown"], ["rabbit", "RabbitType", "99", "ENTITY_VARIANT", "99"],
+    ["pig", "sound_variant", '"minecraft:big"', "ENTITY_SOUND_VARIANT", "big"], ["wolf", "CollarColor", "11b", "ENTITY_COLOR", "11"],
+    ["sheep", "Color", "7b", "ENTITY_COLOR", "7"], ["salmon", "type", '"large"', "ENTITY_SIZE", "large"],
+    ["sheep", "Sheared", "1b", "ENTITY_LOOK_STATE", "1"], ["polar_bear", "Glowing", "1b", "ENTITY_LOOK_STATE", "1"],
+    ["polar_bear", "leash", "[I;-36,0,-96]", "ENTITY_FIELD_NOT_RESTORED", ""],
+  ])("%s の %s:%s を %s として報告する (#1002)", (type, field, value, code, detail) => {
+    const { report, warnings } = collect([`{id:"minecraft:${type}",${at},${field}:${value}}`]);
+    expect(report.fields.map(issue => issue.field)).toEqual([field]);
+    expect(warnings).toMatchObject([{ code, severity: "caution", detail: expect.stringContaining(detail) }]);
+  });
+
+  it("描画されない種類の発光・発光していない個体・復元する IsBaby は警告しない (#1002)", () => {
+    const { report, warnings } = collect([
+      `{id:"minecraft:marker",${at},Glowing:1b}`, `{id:"minecraft:pig",${at},Glowing:0b}`,
+      `{id:"minecraft:zombie",${at},IsBaby:1b}`, `{id:"minecraft:zombie",${at},IsBaby:0b}`,
+    ]);
+    expect(report).toMatchObject({ scheduled: 4, fields: [] });
     expect(warnings).toEqual([]);
   });
 });

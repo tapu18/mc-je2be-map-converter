@@ -2,8 +2,8 @@
 // 実際に保存される Health と max_health 属性の組で hasDefaultHealth が満タンを見分けることを確かめる。
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { javaEntityName, javaItemName, nbt, parseSnbt, type NbtTag } from "@je2be/core";
-import { hasDefaultHealth, JAVA_DEFAULT_HEALTH } from "@je2be/converter";
+import { javaEntityName, javaItemName, nbt, parseSnbt, type NbtCompound, type NbtTag } from "@je2be/core";
+import { hasDefaultHealth, JAVA_DEFAULT_HEALTH, JAVA_DEFAULT_LOOKS, LEGACY_LOOKS } from "@je2be/converter";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { JavaServer } from "./index.ts";
 import { repoRoot } from "./paths.ts";
@@ -35,6 +35,30 @@ describe("Java の既定の Health", () => {
     }
     expect(measured).toEqual(JAVA_DEFAULT_HEALTH);
   }, 300_000);
+
+  // 保存エンティティの見た目・状態の既定値（#1002）。サーバーの起動を増やさないためここで測る。
+  it("タグだけを付けた召喚の見た目・状態の表が実測と一致する", async () => {
+    const saved = async (type: string) => {
+      await java.exec("kill @e[type=!player]");
+      await java.exec(`summon minecraft:${type} 8.5 -60 8.5 {Tags:["looks"]}`);
+      const data = DATA.exec(await java.exec("data get entity @e[tag=looks,limit=1]"));
+      return (parseSnbt(data![1]!) as NbtCompound).value;
+    };
+    const measured: Record<string, Record<string, unknown>> = {};
+    for (const [type, looks] of Object.entries(JAVA_DEFAULT_LOOKS)) {
+      const entity = await saved(type);
+      measured[type] = Object.fromEntries(Object.keys(looks).map(key => {
+        const value = entity.get(key)?.value;
+        return [key, typeof value === "string" ? value.replace(/^minecraft:/, "") : value];
+      }));
+    }
+    expect(measured).toEqual(JAVA_DEFAULT_LOOKS);
+    for (const [type, looks] of Object.entries(LEGACY_LOOKS)) {
+      const entity = await saved(type);
+      for (const key of Object.keys(looks)) expect(entity.has(key), `${type} ${key}`).toBe(false);
+    }
+    await java.exec("kill @e[type=!player]");
+  }, 120_000);
 
   it("保存された満タン・減った体力を見分ける", async () => {
     const read = async (tag: string): Promise<NbtTag> => {

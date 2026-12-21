@@ -204,6 +204,11 @@
 | `ENTITY_LOOT_TABLE` | チェスト付きトロッコなどの中身のルートテーブル（LootTable）を引き継がず、開けたときに入るはずの中身は入らない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_CUSHION` | クッションの色（color）・設置座標（block_pos）を引き継がない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_BOAT_TYPE` | ボートの木材の種類（Type）を引き継がず、BE の既定のボートで再配置する | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_VARIANT` | 模様・毛色・品種（variant・Variant・Type・RabbitType・パンダの遺伝子）を引き継がない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_SOUND_VARIANT` | 鳴き声の種類（sound_variant）を引き継がない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_COLOR` | 体や首輪の色（Color・CollarColor）を引き継がない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_SIZE` | スライム・ファントム・サケなどの大きさ（Size・size・type）を引き継がない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_LOOK_STATE` | 見た目や挙動に関わる個体の状態（毛刈り・鞍・発光・お座り・飼いならし・チェスト・帯電など）を引き継がない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_FIELD_NOT_RESTORED` | この保存値は再現しない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_FIELD` | エンティティの属性の一部を再現しない | 対処は未定（変換器の対応を待つ） |
 
