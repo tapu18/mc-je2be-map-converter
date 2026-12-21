@@ -29,9 +29,9 @@ it("sends boss bars to the action bar of their players and yields to a converted
   const dir = mkdtempSync(join(paths.servers, "bossbars-"));
   const players = createSimulatedPlayerPack([player, "Other"], true);
   try {
-    writeInitPack(dir, [], [], {schemaVersion: 1, packs: [{
+    writeInitPack(dir, {datapacks: {schemaVersion: 1, packs: [{
       functions: Object.fromEntries(Object.entries(functions).map(([id, lines]) => [id, lines.map(line)])), tags: {},
-    }]}, "[]", [[title, 'titleraw @a actionbar {"rawtext":[{"text":"map text"}]}']]);
+    }]}, nativeCommands: [[title, 'titleraw @a actionbar {"rawtext":[{"text":"map text"}]}']]});
     const scripts = join(dir, "behavior_packs/je2be_init/scripts");
     writeFileSync(join(scripts, "runtime.js"), readFileSync(join(scripts, "main.js")));
     writeFileSync(join(scripts, "main.js"), `

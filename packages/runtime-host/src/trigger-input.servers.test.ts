@@ -13,11 +13,11 @@ it("accepts /je2be:trigger only from a player source (#724)", async () => {
   const dir = mkdtempSync(join(paths.servers, "trigger-input-"));
   const players = createSimulatedPlayerPack([player], true);
   try {
-    writeInitPack(dir, [
+    writeInitPack(dir, {objectives: [
       {objective: "t", criterion: "trigger", enabled: [player], scores: [{participant: player, score: 0}]},
       {objective: "u", criterion: "trigger", enabled: [player], scores: [{participant: player, score: 0}]},
       {objective: "d", criterion: "dummy", scores: [{participant: player, score: 0}]},
-    ], [], {schemaVersion: 1, packs: []});
+    ], datapacks: {schemaVersion: 1, packs: []}});
     const bds = await BedrockServer.start({behaviorPacks: [join(dir, "behavior_packs/je2be_init"), players], betaApis: true});
     try {
       await spawnSimulatedPlayers(bds, [player], true);

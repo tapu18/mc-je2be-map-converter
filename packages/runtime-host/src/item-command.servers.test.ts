@@ -52,8 +52,8 @@ const unsupportedFunction = [
 async function runInBedrock(converted: ReturnType<typeof collectDatapacks>, items: MappingTables["items"], script: string): Promise<unknown> {
   const folder = mkdtempSync(join(paths.servers, "item-command-"));
   try {
-    writeInitPack(folder, [{objective: "probe", scores: scoreNames.map(participant => ({participant, score: 0}))}], [],
-      {schemaVersion: 1, packs: converted.packs}, "[]", converted.nativeCommands, {}, items);
+    writeInitPack(folder, {objectives: [{objective: "probe", scores: scoreNames.map(participant => ({participant, score: 0}))}],
+      datapacks: {schemaVersion: 1, packs: converted.packs}, nativeCommands: converted.nativeCommands, items});
     const pack = join(folder, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

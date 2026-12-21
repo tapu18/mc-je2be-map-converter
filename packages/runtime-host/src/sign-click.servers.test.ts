@@ -94,12 +94,12 @@ it("matches Java's non-OP sign clicks: player executor, sign center, facing side
 
   const dir = mkdtempSync(join(paths.servers, "sign-click-"));
   try {
-    writeInitPack(dir, [
+    writeInitPack(dir, {objectives: [
       {objective: "seq", scores: [{participant: "#ten", score: 10}, {participant: "#order", score: 0}]},
       {objective: "clicked", scores: []},
       // Java's enable creates the holder's 0 score.
       {objective: "choice", criterion: "trigger", enabled: [bot], scores: [{participant: bot, score: 0}]},
-    ], [], {schemaVersion: 1, packs: converted!.packs}, "[]", converted!.nativeCommands, {}, [], undefined, undefined, undefined, table!);
+    ], datapacks: {schemaVersion: 1, packs: converted!.packs}, nativeCommands: converted!.nativeCommands, signClicks: table!});
     const pack = join(dir, "behavior_packs/je2be_init");
     const manifestPath = join(pack, "manifest.json"), manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     manifest.dependencies.push({module_name: "@minecraft/server-gametest", version: "1.0.0-beta"});
