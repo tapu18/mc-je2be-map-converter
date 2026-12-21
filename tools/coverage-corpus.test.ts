@@ -89,7 +89,7 @@ it.skipIf(!existsSync(commandsJson))("breaks unsupported reasons down by grammar
       [2, "particle minecraft:flame ~ ~ ~ 0 0 0 0 1"],
       [1, "data merge entity @s {ConfidentialNbt:1b}"],
       [2, "data merge entity @e[limit=1,tag=PrivateTag] {ConfidentialNbt:\"ConfidentialText\"}"],
-      [3, "execute summon minecraft:pig run function confidential:secret"],
+      [3, "execute summon minecraft:item run function confidential:secret"],
       [3, "tellraw @s {\"text\":\"ConfidentialText\",\"click_event\":{\"action\":\"run_command\",\"command\":\"/say ConfidentialClick\"}}"],
       [3, "$particle $(ConfidentialMacro) ~ ~ ~"],
       [3, "ConfidentialCommand PrivateArgument"],
@@ -101,12 +101,12 @@ it.skipIf(!existsSync(commandsJson))("breaks unsupported reasons down by grammar
     // The only stage 1 row is in map 3; its macro and syntax errors, and the stage 2 rows elsewhere, do not count (#900).
     expect(plain).toContain("| map-3 | 4 | 0 | 0 | 0.00% | 4 | 1 | 25.00% |");
     expect(plain).toContain("段階1が受け持つ型の未対応：1 行（全 9 行の 11.11%）・1 作品（全 3 作品）");
-    expect(plain).toContain("| execute summon が未対応 | 段階1 / #963 | 1 | 1 |");
+    expect(plain).toContain("| summon のエンティティ種別が未対応 | 段階1 / #1212 | 1 | 1 |");
     expect(plain).toContain("| map-3 | クリックの変換が未対応 | 段階2 / #178 | 1 |");
     const out = output(input, undefined, {breakdown: 2});
     expect(out.startsWith(plain)).toBe(true);
     const breakdown = out.slice(plain.length);
-    expect(breakdown).not.toMatch(/confidential|Private|Confidential|flame|dust|pig|tag=|matches 1/);
+    expect(breakdown).not.toMatch(/confidential|Private|Confidential|flame|dust|minecraft:item|tag=|matches 1/);
     expect(breakdown).toContain("| 粒子の委譲が未対応 | 段階2 / #188 | 3 | 2 |");
     expect(breakdown).toContain("| 粒子の委譲が未対応 | 末尾命令 | `particle` | 3 | 2 |");
     // Forms sort by lines; the remainder beyond the top 2 is folded. Each distinct modifier counts once per row.
@@ -114,10 +114,10 @@ it.skipIf(!existsSync(commandsJson))("breaks unsupported reasons down by grammar
     expect(breakdown).toMatch(/\| 粒子の委譲が未対応 \| 修飾子 \| `if score` \| 2 \| 2 \|/);
     expect(breakdown).toContain("| 粒子の委譲が未対応 | 修飾子 | 他 2 形 | 2 | - |");
     expect(breakdown).toContain("| 粒子の委譲が未対応 | 拒否箇所 | `particle <minecraft:particle> <minecraft:vec3> <minecraft:vec3> <brigadier:float> <brigadier:integer> force @a` | 1 | 1 |");
-    expect(breakdown).toContain("| execute summon が未対応 | 修飾子 | `summon` | 1 | 1 |");
+    expect(breakdown).toContain("| summon のエンティティ種別が未対応 | 修飾子 | `summon` | 1 | 1 |");
     expect(breakdown).toContain("| エンティティ NBT の未対応の投影・操作 | 末尾命令 | `data merge entity` | 2 | 2 |");
     expect(breakdown).toContain("`data merge entity @s <minecraft:nbt_compound_tag>`");
-    expect(breakdown).toContain("| execute summon が未対応 | 拒否箇所 | `executeStep: summon <minecraft:resource>` | 1 | 1 |");
+    expect(breakdown).toContain("| summon のエンティティ種別が未対応 | 拒否箇所 | `executeStep: summon <minecraft:resource>` | 1 | 1 |");
     expect(breakdown).toContain("| クリックの変換が未対応 | 拒否箇所 | `tellraw @s <minecraft:component>` | 1 | 1 |");
     expect(breakdown).toContain("| マクロの具体値がなく判定できない | 拒否箇所 | `（パース前に判定、形なし）` | 1 | 1 |");
     expect(breakdown).toContain("| 構文不受理 | 拒否箇所 | `（パース前に判定、形なし）` | 1 | 1 |");

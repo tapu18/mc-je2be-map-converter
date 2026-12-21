@@ -58,7 +58,7 @@
 | `execute store (result\|success) entity <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | △ | 受け付ける値の例: `Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `execute store (result\|success) score <targets> <objective>` | ○ |  |
 | `execute store (result\|success) storage <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | ○ |  |
-| `execute summon <entity>` | × | この修飾句・条件をランタイムが実行できない |
+| `execute summon <entity>` | △ | 受け付けない値の例: `minecraft:fireball`。受け付けない理由: この種類を召喚できない |
 
 <!-- /generated -->
 

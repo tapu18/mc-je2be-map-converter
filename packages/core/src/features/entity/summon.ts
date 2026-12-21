@@ -20,6 +20,7 @@ export function summonBoat(javaId: string): {type: string; oak: boolean} | undef
   return {type: chest ? "chest_boat" : "boat", oak: wood === "oak"};
 }
 export const boatWarning = "ボートの木の種類は再現せず、オークのボートになる";
+export const boatApproximation = `summon NBT 近似キー: id (${boatWarning})`;
 export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string[]}) | {error: string} | undefined {
   if (ir.command?.name !== "summon") return;
   const nodes = ir.command.nodes;
@@ -49,7 +50,7 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
   return {type, state: prepared.state, tags: tags?.type === "list" ? [...new Set(tags.value.map(tag => String(tag.value)))] : [],
     rotation: rotation?.type === "list" ? rotation.value.map(tag => Number(tag.value)) as Rotation : [0, 0],
     ...(own && {special: own.special}),
-    warnings: [...own?.warnings ?? [], ...(boat && !boat.oak ? [`summon NBT 近似キー: id (${boatWarning})`] : []), ...prepared.issues.map(initialStateWarning), ...[...shared.value.keys()].filter(key => key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key))
+    warnings: [...own?.warnings ?? [], ...(boat && !boat.oak ? [boatApproximation] : []), ...prepared.issues.map(initialStateWarning), ...[...shared.value.keys()].filter(key => key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key))
       .map(key => `summon NBT 未対応キー: ${key} (no initial-state mapping)`)]};
 }
 

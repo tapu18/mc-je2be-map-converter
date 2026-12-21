@@ -66,6 +66,8 @@ export type Heightmap = "world_surface" | "motion_blocking" | "motion_blocking_n
 export const entityRelations = ["attacker", "controller", "leasher", "origin", "owner", "passengers", "target", "vehicle"] as const;
 export type EntityRelation = typeof entityRelations[number];
 
+/** `entity` is the ID of the new entity, which `execute summon` makes the executor (#963). */
+export type SummonResult = ExecutionResult & {entity?: string};
 export type BlockNbtRead = NbtCompound | Extract<ExecutionResult, {success: false}> | undefined;
 
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
@@ -77,10 +79,10 @@ export interface ExecutionHost {
   random?(): number;
   /** Show a chat message to every player (`random roll`, #947). */
   broadcast?(message: string): void;
-  summonEntity?(dimension: string, position: Position, initial: SummonInitial): ExecutionResult;
-  summonInteraction?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
-  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): ExecutionResult;
-  summonMarker?(dimension: string, position: Position, initial: NbtCompound): ExecutionResult;
+  summonEntity?(dimension: string, position: Position, initial: SummonInitial): SummonResult;
+  summonInteraction?(dimension: string, position: Position, initial: NbtCompound): SummonResult;
+  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): SummonResult;
+  summonMarker?(dimension: string, position: Position, initial: NbtCompound): SummonResult;
   /** Kill one entity as Java would: BE's `kill @s`, except types whose BE kill drops items Java's does not (#709). */
   killEntity?(id: string): ExecutionResult;
   /** BE's world time: the time of day in [0, 24000) and the day count (#737). */

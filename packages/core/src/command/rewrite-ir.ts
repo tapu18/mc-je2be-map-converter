@@ -12,6 +12,7 @@ import { volumeIssue } from "../features/block/volume.ts";
 import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, rewriteClone } from "../features/block/rewrite.ts";
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
+import { executeSummonWarnings } from "../features/entity/execute-summon.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
 import { bossbarDisplayLoss } from "../features/bossbar/command.ts";
 import { damageRewriteIssue } from "../features/damage/command.ts";
@@ -605,7 +606,10 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
     }
     return { status: "unsupported", issues: ed.issues };
   }
-  for (const step of ir.context) checkExecuteStep(step.kind, step.nodes, ed);
+  for (const step of ir.context) {
+    checkExecuteStep(step.kind, step.nodes, ed);
+    for (const warning of executeSummonWarnings({source: "", context: [step]})) ed.unsupported(warning);
+  }
   if (ir.command) {
     const handler = Object.hasOwn(COMMANDS, ir.command.name) ? COMMANDS[ir.command.name] : undefined;
     if (!handler) ed.unsupported(`${ir.command.name} の書き換えは未対応`);

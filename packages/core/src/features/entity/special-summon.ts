@@ -92,9 +92,9 @@ const cloudKeys = {Age: "age", Duration: "duration", WaitTime: "wait", Radius: "
   DurationOnUse: "durationOnUse", ReapplicationDelay: "reapply"} as const;
 const itemFields: EntityField[] = ["PickupDelay", "Age", "Owner", "Thrower"];
 
-/** What to create for a type of `isSpecialSummon`, or why Bedrock cannot. */
-export function prepareSpecialSummon(ir: CommandIR, type: string, source: NbtCompound): PreparedSpecial | {error: string} {
-  const json = irTextFormat(ir) === "json", {value} = source, warnings: string[] = [], handled = new Set<string>();
+/** What to create for a type of `isSpecialSummon`, or why Bedrock cannot. `execute summon` has no `ir` of a `summon`. */
+export function prepareSpecialSummon(ir: CommandIR | undefined, type: string, source: NbtCompound): PreparedSpecial | {error: string} {
+  const {value} = source, warnings: string[] = [], handled = new Set<string>();
   const take = (key: string) => { handled.add(key); return value.get(key); };
   const done = (kind: Kind, moves = true): PreparedSpecial => {
     // `Health` would reach the shared table, which these types have no component for.
@@ -105,6 +105,9 @@ export function prepareSpecialSummon(ir: CommandIR, type: string, source: NbtCom
     return {special: {...kind, ...(motion && {motion}), ...(noGravity && {noGravity})}, handled, warnings};
   };
   if (type === item) {
+    // Java runs the command as an item without a stack, which Bedrock cannot hold.
+    if (!ir) return {error: "BE で召喚できない種類"};
+    const json = irTextFormat(ir) === "json";
     const node = ir.command?.nodes.find(node => node.value?.kind === "nbt")?.value;
     const blocks = node?.kind === "nbt" ? node.bedrockBlocks : undefined;
     const stack = itemStack(take("Item"), json, id => blocks?.[id], warnings);

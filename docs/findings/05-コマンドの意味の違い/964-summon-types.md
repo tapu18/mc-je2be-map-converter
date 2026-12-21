@@ -44,3 +44,7 @@ Java 26.3 と BDS 1.26.70.3 で測った。値は [`poc/summon-types`](../../../
 ## ボート
 
 Java は木ごとに種類が分かれるが、BE の `summon` で出るのはオークの `boat`・`chest_boat` だけ。ほかの木は変換レポートに警告を出す。セレクタの `type=oak_boat` などは変えていない（#879）。
+
+## `execute summon`
+
+絵画・雲・三叉槍・ボートは、`execute summon` でも召喚した個体が実行者になる（`summon-structure` で照合）。`execute summon item` は、BE がスタックのない落下アイテムを持てないため失敗にする。

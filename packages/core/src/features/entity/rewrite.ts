@@ -6,7 +6,7 @@ import { interactionLimitations, interactionSummonFields } from "./interaction.t
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import { isSpecialSummon } from "./special-summon.ts";
-import { boatWarning, summonBoat, summonInitial } from "./summon.ts";
+import { boatApproximation, boatWarning, summonBoat, summonInitial } from "./summon.ts";
 
 interface EntityEditor {
   replace(start: number, end: number, text: string): void;
@@ -70,7 +70,7 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor, ir: Command
   }
   const boat = entity?.value?.kind === "resource" ? summonBoat(entity.value.id) : undefined;
   if (initial?.kind === "nbt") {
-    if (boat && !boat.oak) ed.unsupported(`summon NBT 近似キー: id (${boatWarning})`);
+    if (boat && !boat.oak) ed.unsupported(boatApproximation);
     if (initial.value.type === "compound") {
       const type = entity?.value?.kind === "resource" ? entity.value.id : "";
       for (const issue of prepareEntityInitialState(type, initial.value).issues) ed.unsupported(initialStateWarning(issue));
