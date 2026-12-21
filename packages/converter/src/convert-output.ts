@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { selectCommandGrammar, type MappingTables } from "@je2be/core";
 import { writeWorldZip } from "./zip.ts";
 import { convertWorld, type ConvertReport } from "./convert.ts";
-import { RUNTIME_HOST_BUNDLE } from "./init-pack-writer.ts";
+import { runtimeHostBundleProblem } from "./runtime-host-bundle.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
@@ -94,9 +94,8 @@ export function convertOutput(input: string, output: string = defaultOutputPath(
   // 配布 ZIP の中身は、展開するときに同じ上限で確かめる（#911）。
   const isZip = statSync(source).isFile();
   if (!isZip) assertPlainWorldTree(source);
-  if (!existsSync(RUNTIME_HOST_BUNDLE)) {
-    throw new Error("ランタイムが未ビルドです（packages/runtime-host/pack/scripts/main.js）。リポジトリのルートで npm run build:runtime-host を実行してください");
-  }
+  const runtimeProblem = runtimeHostBundleProblem();
+  if (runtimeProblem) throw new Error(runtimeProblem);
   const config = JSON.parse(readFileSync(join(root, "tools", "servers.json"), "utf8")) as { java: { version: string }; chunker: { version: string } };
   const work = mkdtempSync(join(dirname(target), ".je2be-output-"));
   let ownsTarget = false;
@@ -123,7 +122,11 @@ export function convertOutput(input: string, output: string = defaultOutputPath(
     }
     const overrides = { ...(flags.commands && { commandsJson: flags.commands }), ...(flags.blocks && { blocksJson: flags.blocks }) };
     const mappingData = JSON.parse(readFileSync(mappings, "utf8")) as MappingTables;
-    if (mappingData.source.repository !== GEYSER_SOURCE.repository || mappingData.source.revision !== GEYSER_SOURCE.revision) throw new Error("CLIは承認済み固定Geyser対応表を使用してください");
+    if (mappingData.source?.repository !== GEYSER_SOURCE.repository || mappingData.source?.revision !== GEYSER_SOURCE.revision) {
+      const actual = `${mappingData.source?.repository ?? "不明"}@${mappingData.source?.revision ?? "不明"}`;
+      throw new Error(`Geyser の対応表（${mappings}）が変換器の固定版と一致しません（期待 ${GEYSER_SOURCE.repository}@${GEYSER_SOURCE.revision}、実際 ${actual}）。` +
+        "変換器の更新で固定版が変わった可能性があります。npm run setup:converter -- --accept-mojang-eula（開発環境では npm run setup:mappings）を再実行して作り直してください");
+    }
     if (!isZip) copyWorldTree(source, stagedInput);
     const world = join(work, "bedrock");
     // 作業コピーは使い捨てなので、convertWorld に2回目の全体コピーをさせない。
