@@ -31,5 +31,10 @@ describe("server test duration table", () => {
     const runs = [new Map([["a", 10]]), new Map([["a", 90], ["b", 7]]), new Map([["a", 20]])];
     expect(updateTable(table, ["b", "a"], runs)).toEqual({ ...table, files: { a: { seconds: 20, solo: true }, b: { seconds: 7 } } });
     expect(() => updateTable(table, ["a", "new"], runs)).toThrow("No measured duration: new");
+    // 計測専用の PoC は、実測がなければ今の値を残す。表にもなければエラーにする
+    const old = { ...table, files: { ...table.files, poc: { seconds: 40 } } };
+    expect(updateTable(old, ["a", "poc"], runs, ["poc"]).files).toEqual({ a: { seconds: 20, solo: true }, poc: { seconds: 40 } });
+    expect(updateTable(old, ["poc"], [new Map([["poc", 50]])], ["poc"]).files).toEqual({ poc: { seconds: 50 } });
+    expect(() => updateTable(table, ["a", "poc"], runs, ["poc"])).toThrow("No measured duration: poc");
   });
 });
