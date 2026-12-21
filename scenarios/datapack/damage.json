@@ -1,0 +1,256 @@
+{
+  "description": "damage の形（種別の省略・小数・by・from・at・@s・対象なし）、無敵時間、死亡、量 0、Invulnerable、ノックバックの有無（here の kb_*）、防具立て・アイテム・表示エンティティなど生物でない対象を、成否・結果値・体力・存否で Java と比べる（#962）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "gamerule natural_health_regeneration false",
+    "gamerule mob_drops false",
+    "scoreboard objectives add ok dummy",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add hp dummy",
+    "scoreboard objectives add here dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:spawn": [
+        "summon husk 3.5 -60 14.5 {Tags:[\"default\"]}",
+        "summon husk 7.5 -60 14.5 {Tags:[\"fraction\"]}",
+        "summon husk 11.5 -60 14.5 {Tags:[\"cool\"]}",
+        "summon husk 15.5 -60 14.5 {Tags:[\"cooled\"]}",
+        "summon husk 19.5 -60 14.5 {Tags:[\"dead\"]}",
+        "summon husk 23.5 -60 14.5 {Tags:[\"by\"]}",
+        "summon husk 27.5 -60 14.5 {Tags:[\"from\"]}",
+        "summon husk 31.5 -60 14.5 {Tags:[\"at\"]}",
+        "summon husk 35.5 -60 14.5 {Tags:[\"cramp\"]}",
+        "summon husk 39.5 -60 14.5 {Tags:[\"fell\"]}",
+        "summon husk 43.5 -60 14.5 {Tags:[\"zero\"]}",
+        "summon husk 47.5 -60 14.5 {Tags:[\"inv\"]}",
+        "summon cow 3.5 -60 20.5 {Tags:[\"kb_by\"]}",
+        "summon cow 7.5 -60 20.5 {Tags:[\"kb_at\"]}",
+        "summon cow 11.5 -60 20.5 {Tags:[\"kb_none\"]}",
+        "summon cow 15.5 -60 20.5 {Tags:[\"kb_magic\"]}",
+        "summon cow 19.5 -60 20.5 {Tags:[\"kb_boom\"]}",
+        "summon cow 23.5 -60 20.5 {Tags:[\"kb_far\"]}",
+        "summon armor_stand 5.5 -60 20.5 {Tags:[\"src0\"]}",
+        "summon armor_stand 9.5 -60 20.5 {Tags:[\"src1\"]}",
+        "summon armor_stand 13.5 -60 20.5 {Tags:[\"src2\"]}",
+        "summon armor_stand 17.5 -60 20.5 {Tags:[\"src3\"]}",
+        "summon armor_stand 21.5 -60 20.5 {Tags:[\"src4\"]}",
+        "summon armor_stand 25.5 -60 20.5 {Tags:[\"src5\"]}",
+        "summon armor_stand 3.5 -60 30.5 {Tags:[\"stand\",\"s_generic\"]}",
+        "summon armor_stand 7.5 -60 30.5 {Tags:[\"stand\",\"s_void\"]}",
+        "summon armor_stand 11.5 -60 30.5 {Tags:[\"stand\",\"s_boom\"]}",
+        "summon armor_stand 15.5 -60 30.5 {Tags:[\"stand\",\"s_arrow\"]}",
+        "summon armor_stand 19.5 -60 30.5 {Tags:[\"stand\",\"s_hit\"]}",
+        "summon armor_stand 23.5 -60 30.5 {Tags:[\"stand\",\"s_twice\"]}",
+        "summon armor_stand 27.5 -60 30.5 {Tags:[\"stand\",\"s_late\"]}",
+        "summon armor_stand 33.5 -60 30.5 {Tags:[\"s_hidden\"],Invisible:1b}",
+        "summon marker 15.5 -60 36.5 {Tags:[\"marker\"]}",
+        "summon interaction 19.5 -60 36.5 {Tags:[\"click\"]}",
+        "summon block_display 23.5 -60 36.5 {Tags:[\"shown\"]}",
+        "summon end_crystal 60.5 -60 60.5 {Tags:[\"crystal\"]}",
+        "data merge entity @e[tag=inv,limit=1] {Invulnerable:1b}",
+        "loot spawn 3.5 -59 36.5 loot probe:stone",
+        "execute positioned 3.5 -59 36.5 run tag @e[type=item,sort=nearest,limit=1] add i_zero",
+        "loot spawn 7.5 -59 36.5 loot probe:stone",
+        "execute positioned 7.5 -59 36.5 run tag @e[type=item,sort=nearest,limit=1] add i_five",
+        "loot spawn 11.5 -59 36.5 loot probe:stone",
+        "execute positioned 11.5 -59 36.5 run tag @e[type=item,sort=nearest,limit=1] add i_small",
+        "summon minecart 27.5 -60 36.5",
+        "execute positioned 27.5 -60 36.5 run tag @e[type=minecart,sort=nearest,limit=1] add cart",
+        "effect give @e[type=cow] slowness 1000 20"
+      ],
+      "probe:hit": [
+        "scoreboard players set #kb_by here 0",
+        "scoreboard players set #kb_at here 0",
+        "scoreboard players set #kb_none here 0",
+        "scoreboard players set #kb_magic here 0",
+        "scoreboard players set #kb_boom here 0",
+        "scoreboard players set #kb_far here 0",
+        "execute as @e[tag=kb_by,limit=1] store result score #kb_by_x hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_at,limit=1] store result score #kb_at_x hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_none,limit=1] store result score #kb_none_x hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_magic,limit=1] store result score #kb_magic_x hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_boom,limit=1] store result score #kb_boom_x hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_far,limit=1] store result score #kb_far_x hp run data get entity @s Pos[0] 100",
+        "execute store success score #default ok store result score #default r run damage @e[tag=default,limit=1] 4.5",
+        "execute store result score #default hp run data get entity @e[tag=default,limit=1] Health 10",
+        "execute store success score #fraction ok store result score #fraction r run damage @e[tag=fraction,limit=1] 0.4 out_of_world",
+        "execute store result score #fraction hp run data get entity @e[tag=fraction,limit=1] Health 10",
+        "execute store success score #cool1 ok store result score #cool1 r run damage @e[tag=cool,limit=1] 2 magic",
+        "execute store success score #cool2 ok store result score #cool2 r run damage @e[tag=cool,limit=1] 2 mob_attack",
+        "execute store result score #cool2 hp run data get entity @e[tag=cool,limit=1] Health 10",
+        "execute store success score #cool3 ok store result score #cool3 r run damage @e[tag=cool,limit=1] 5 magic",
+        "execute store result score #cool3 hp run data get entity @e[tag=cool,limit=1] Health 10",
+        "execute store success score #cooled1 ok store result score #cooled1 r run damage @e[tag=cooled,limit=1] 2 magic",
+        "execute store success score #dead1 ok store result score #dead1 r run damage @e[tag=dead,limit=1] 100 generic",
+        "execute store success score #dead2 ok store result score #dead2 r run damage @e[tag=dead,limit=1] 1 generic",
+        "execute store success score #dead here if entity @e[tag=dead,limit=1]",
+        "execute store success score #by ok store result score #by r run damage @e[tag=by,limit=1] 3 mob_attack by @e[tag=src0,limit=1]",
+        "execute store result score #by hp run data get entity @e[tag=by,limit=1] Health 10",
+        "execute store success score #from ok store result score #from r run damage @e[tag=from,limit=1] 3 arrow by @e[tag=src0,limit=1] from @e[tag=src1,limit=1]",
+        "execute store result score #from hp run data get entity @e[tag=from,limit=1] Health 10",
+        "execute store success score #at ok store result score #at r run damage @e[tag=at,limit=1] 3 explosion at ~ ~ ~",
+        "execute store result score #at hp run data get entity @e[tag=at,limit=1] Health 10",
+        "execute store success score #no_target ok store result score #no_target r run damage @e[tag=absent,limit=1] 1",
+        "execute store success score #no_by ok store result score #no_by r run damage @e[tag=cramp,limit=1] 1 mob_attack by @e[tag=absent,limit=1]",
+        "execute store success score #no_from ok store result score #no_from r run damage @e[tag=cramp,limit=1] 1 mob_attack by @e[tag=src0,limit=1] from @e[tag=absent,limit=1]",
+        "execute store result score #no_by hp run data get entity @e[tag=cramp,limit=1] Health 10",
+        "execute store success score #zero1 ok store result score #zero1 r run damage @e[tag=zero,limit=1] 0",
+        "execute store success score #zero2 ok store result score #zero2 r run damage @e[tag=zero,limit=1] 0 mob_attack",
+        "execute store result score #zero hp run data get entity @e[tag=zero,limit=1] Health 10",
+        "execute store success score #inv1 ok store result score #inv1 r run damage @e[tag=inv,limit=1] 3 generic",
+        "execute store result score #inv1 hp run data get entity @e[tag=inv,limit=1] Health 10",
+        "execute store success score #inv2 ok store result score #inv2 r run damage @e[tag=inv,limit=1] 3 out_of_world",
+        "execute store result score #inv2 hp run data get entity @e[tag=inv,limit=1] Health 10",
+        "execute as @e[tag=fell,limit=1] run execute store success score #self ok store result score #self r run damage @s 2 fall",
+        "execute store result score #self hp run data get entity @e[tag=fell,limit=1] Health 10",
+        "execute store success score #kb_by ok store result score #kb_by r run damage @e[tag=kb_by,limit=1] 1 mob_attack by @e[tag=src0,limit=1]",
+        "execute store success score #kb_at ok store result score #kb_at r run damage @e[tag=kb_at,limit=1] 1 mob_attack at 9.5 -60 20.5",
+        "execute store success score #kb_none ok store result score #kb_none r run damage @e[tag=kb_none,limit=1] 1 generic by @e[tag=src2,limit=1]",
+        "execute store success score #kb_magic ok store result score #kb_magic r run damage @e[tag=kb_magic,limit=1] 1 magic at 17.5 -60 20.5",
+        "execute store success score #kb_boom ok store result score #kb_boom r run damage @e[tag=kb_boom,limit=1] 1 explosion by @e[tag=src4,limit=1]",
+        "execute store success score #kb_far ok store result score #kb_far r run damage @e[tag=kb_far,limit=1] 1 mob_attack by @e[tag=src5,limit=1] from @e[tag=src0,limit=1]",
+        "execute store success score #s_generic ok store result score #s_generic r run damage @e[tag=s_generic,limit=1] 100 generic",
+        "execute store success score #s_generic here if entity @e[tag=s_generic,limit=1]",
+        "execute store success score #s_void ok store result score #s_void r run damage @e[tag=s_void,limit=1] 1 out_of_world",
+        "execute store success score #s_void here if entity @e[tag=s_void,limit=1]",
+        "execute store success score #s_boom ok store result score #s_boom r run damage @e[tag=s_boom,limit=1] 1 explosion",
+        "execute store success score #s_boom here if entity @e[tag=s_boom,limit=1]",
+        "execute store success score #s_arrow ok store result score #s_arrow r run damage @e[tag=s_arrow,limit=1] 1 arrow",
+        "execute store success score #s_arrow here if entity @e[tag=s_arrow,limit=1]",
+        "execute store success score #s_hit ok store result score #s_hit r run damage @e[tag=s_hit,limit=1] 1 player_attack",
+        "execute store success score #s_hit here if entity @e[tag=s_hit,limit=1]",
+        "execute store success score #s_twice1 ok store result score #s_twice1 r run damage @e[tag=s_twice,limit=1] 1 player_attack",
+        "execute store success score #s_twice2 ok store result score #s_twice2 r run damage @e[tag=s_twice,limit=1] 1 player_attack",
+        "execute store success score #s_twice here if entity @e[tag=s_twice,limit=1]",
+        "execute store success score #s_late1 ok store result score #s_late1 r run damage @e[tag=s_late,limit=1] 1 player_attack",
+        "execute store success score #s_hidden ok store result score #s_hidden r run damage @e[tag=s_hidden,limit=1] 1 arrow",
+        "execute store success score #s_hidden here if entity @e[tag=s_hidden,limit=1]",
+        "execute store success score #i_zero ok store result score #i_zero r run damage @e[tag=i_zero,limit=1] 0.0",
+        "execute store success score #i_zero here if entity @e[tag=i_zero,limit=1]",
+        "execute store success score #i_five1 ok store result score #i_five1 r run damage @e[tag=i_five,limit=1] 1",
+        "execute store success score #i_five1 here if entity @e[tag=i_five,limit=1]",
+        "execute store success score #i_small1 ok store result score #i_small1 r run damage @e[tag=i_small,limit=1] 0.001",
+        "execute store success score #i_small1 here if entity @e[tag=i_small,limit=1]",
+        "execute store success score #i_five2 ok store result score #i_five2 r run damage @e[tag=i_five,limit=1] 1",
+        "execute store success score #i_five2 here if entity @e[tag=i_five,limit=1]",
+        "execute store success score #i_small2 ok store result score #i_small2 r run damage @e[tag=i_small,limit=1] 0.001",
+        "execute store success score #i_small2 here if entity @e[tag=i_small,limit=1]",
+        "execute store success score #i_five3 ok store result score #i_five3 r run damage @e[tag=i_five,limit=1] 1",
+        "execute store success score #i_five3 here if entity @e[tag=i_five,limit=1]",
+        "execute store success score #i_small3 ok store result score #i_small3 r run damage @e[tag=i_small,limit=1] 0.001",
+        "execute store success score #i_small3 here if entity @e[tag=i_small,limit=1]",
+        "execute store success score #i_five4 ok store result score #i_five4 r run damage @e[tag=i_five,limit=1] 1",
+        "execute store success score #i_five4 here if entity @e[tag=i_five,limit=1]",
+        "execute store success score #i_small4 ok store result score #i_small4 r run damage @e[tag=i_small,limit=1] 0.001",
+        "execute store success score #i_small4 here if entity @e[tag=i_small,limit=1]",
+        "execute store success score #i_five5 ok store result score #i_five5 r run damage @e[tag=i_five,limit=1] 1",
+        "execute store success score #i_five5 here if entity @e[tag=i_five,limit=1]",
+        "execute store success score #i_small5 ok store result score #i_small5 r run damage @e[tag=i_small,limit=1] 0.001",
+        "execute store success score #i_small5 here if entity @e[tag=i_small,limit=1]",
+        "execute store success score #marker ok store result score #marker r run damage @e[tag=marker,limit=1] 1",
+        "execute store success score #click ok store result score #click r run damage @e[tag=click,limit=1] 1",
+        "execute store success score #shown ok store result score #shown r run damage @e[tag=shown,limit=1] 1",
+        "execute store success score #crystal ok store result score #crystal r run damage @e[tag=crystal,limit=1] 1 on_fire",
+        "execute store success score #crystal here if entity @e[tag=crystal,limit=1]",
+        "execute store success score #cart ok store result score #cart r run damage @e[tag=cart,limit=1] 1",
+        "execute store success score #cart here if entity @e[tag=cart,limit=1]"
+      ],
+      "probe:moved": [
+        "execute as @e[tag=kb_by,limit=1] store result score #kb_by_y hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_at,limit=1] store result score #kb_at_y hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_none,limit=1] store result score #kb_none_y hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_magic,limit=1] store result score #kb_magic_y hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_boom,limit=1] store result score #kb_boom_y hp run data get entity @s Pos[0] 100",
+        "execute as @e[tag=kb_far,limit=1] store result score #kb_far_y hp run data get entity @s Pos[0] 100",
+        "scoreboard players operation #kb_by_x hp -= #kb_by_y hp",
+        "scoreboard players operation #kb_at_x hp -= #kb_at_y hp",
+        "scoreboard players operation #kb_none_x hp -= #kb_none_y hp",
+        "scoreboard players operation #kb_magic_x hp -= #kb_magic_y hp",
+        "scoreboard players operation #kb_boom_x hp -= #kb_boom_y hp",
+        "scoreboard players operation #kb_far_x hp -= #kb_far_y hp",
+        "execute if score #kb_by_x hp matches 25.. run scoreboard players set #kb_by here 1",
+        "execute if score #kb_at_x hp matches 25.. run scoreboard players set #kb_at here 1",
+        "execute if score #kb_none_x hp matches 25.. run scoreboard players set #kb_none here 1",
+        "execute if score #kb_magic_x hp matches 25.. run scoreboard players set #kb_magic here 1",
+        "execute if score #kb_boom_x hp matches 25.. run scoreboard players set #kb_boom here 1",
+        "execute if score #kb_far_x hp matches 25.. run scoreboard players set #kb_far here 1",
+        "scoreboard players reset #kb_by_x hp",
+        "scoreboard players reset #kb_by_y hp",
+        "scoreboard players reset #kb_at_x hp",
+        "scoreboard players reset #kb_at_y hp",
+        "scoreboard players reset #kb_none_x hp",
+        "scoreboard players reset #kb_none_y hp",
+        "scoreboard players reset #kb_magic_x hp",
+        "scoreboard players reset #kb_magic_y hp",
+        "scoreboard players reset #kb_boom_x hp",
+        "scoreboard players reset #kb_boom_y hp",
+        "scoreboard players reset #kb_far_x hp",
+        "scoreboard players reset #kb_far_y hp"
+      ]
+    },
+    "lootTables": {
+      "probe:stone": {
+        "type": "minecraft:chest",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:spawn"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "function probe:hit"
+    },
+    {
+      "ticks": 4
+    },
+    {
+      "run": "function probe:moved"
+    },
+    {
+      "ticks": 8
+    },
+    {
+      "run": "execute store success score #cooled2 ok store result score #cooled2 r run damage @e[tag=cooled,limit=1] 2 magic"
+    },
+    {
+      "run": "execute store result score #cooled2 hp run data get entity @e[tag=cooled,limit=1] Health 10"
+    },
+    {
+      "run": "execute store success score #s_late2 ok store result score #s_late2 r run damage @e[tag=s_late,limit=1] 1 player_attack"
+    },
+    {
+      "run": "execute store success score #s_late2 here if entity @e[tag=s_late,limit=1]"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok",
+      "r",
+      "hp",
+      "here"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.ok",
+    "scores.r",
+    "scores.hp",
+    "scores.here"
+  ]
+}
