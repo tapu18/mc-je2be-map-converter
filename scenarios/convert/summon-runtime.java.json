@@ -11,6 +11,8 @@
         "integer": 1
       },
       "t": {
+        "#fires": 0,
+        "#fell": 1,
         "#boat": 1
       }
     },

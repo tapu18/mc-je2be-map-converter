@@ -19,17 +19,16 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
   it("classifies types BE cannot summon by type, whatever their NBT is", () => {
     const ctx = context();
     for (const source of [
-      "summon minecraft:fireball ~ ~1 ~ {Tags:[a,b]}",
-      "summon falling_block ~ ~ ~ {BlockState:{Name:\"minecraft:stone\"}}",
-      "summon item_frame ~ ~ ~ {Facing:1b}",
+      "summon small_fireball ~ ~1 ~ {Tags:[a,b]}",
       "summon illusioner ~ ~ ~",
       "summon painting ~ ~ ~ {variant:\"demo:own\"}",
     ]) expect(reason(source, ctx), source).toBe("summonType");
+    for (const source of ["summon item_frame ~ ~ ~ {Facing:1b}", "execute summon glow_item_frame run say x"]) expect(reason(source, ctx), source).toBe("summonItemFrame");
     // A summonable type with Tags and Rotation stays in the runtime (#459).
     expect(reason("summon pig ~ ~ ~ {Tags:[a],Rotation:[90f,0f]}", ctx)).toBe("core");
     // The runtime creates these another way (#964).
     for (const source of ["summon area_effect_cloud ~ ~ ~ {Tags:[a]}", "summon painting ~ ~ ~", "summon trident ~ ~ ~ {Motion:[0d,1d,0d]}",
-      "summon shulker_bullet ~ ~ ~", "summon oak_boat 1 2 3 {Rotation:[180f,0f],Tags:[a]}"]) expect(reason(source, ctx), source).toBe("core");
+      "summon shulker_bullet ~ ~ ~", "summon fireball ~ ~1 ~ {Tags:[a,b]}", "summon falling_block ~ ~ ~ {Time:1}", "summon oak_boat 1 2 3 {Rotation:[180f,0f],Tags:[a]}"]) expect(reason(source, ctx), source).toBe("core");
     expect(reason("summon birch_boat ~ ~ ~", ctx)).toBe("host");
     // This context maps no item.
     expect(reason("summon item ~ ~ ~ {Item:{id:\"minecraft:stone\",count:1}}", ctx)).toBe("item");
@@ -79,7 +78,7 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     for (const [source, expected] of [
       ["random value 1..3 a:b", "native"],
       ["damage @s 1 a:b", "damageType"],
-      ["execute summon item run say x", "summonType"], ["execute summon mannequin run say x", "summonMannequin"],
+      ["execute summon item_frame run say x", "summonItemFrame"], ["execute summon mannequin run say x", "summonMannequin"],
       ["execute in a:b run say x", "dimension"], ["summon mannequin ~ ~ ~", "summonMannequin"], ["team add a", "native"],
     ] as const) {
       expect(reason(source, ctx), source).toBe(expected);

@@ -158,7 +158,7 @@ const nbtKeys: Record<string, [value: string, note?: string]> = {
   Pos: ["[0d,0d,0d]"], Rotation: ["[0f,0f]"], Motion: ["[0d,0d,0d]", "絶対値が 10 を超える成分は 0 にする"], UUID: ["[I;0,0,0,0]", "変換前の個体は Java の UUID。それ以外は最初に読んだときにランタイムが割り当てる"],
   Dimension: ['"minecraft:overworld"', "プレイヤーだけ（Java と同じ）"],
   CustomName: ['"a"', "書けるのは固定の文字だけ。翻訳・スコア・セレクタを含む名前は書けない"], Tags: ['["a"]', "読み返す順序は Java でも一定しない"],
-  Fire: ["20s"], OnGround: ["1b", "物理的に接地しているかを返す"], Invisible: ["1b", "防具立てだけ"], NoGravity: ["1b", "防具立て・落下アイテム・三叉槍・シュルカーの弾だけ"],
+  Fire: ["20s"], OnGround: ["1b", "物理的に接地しているかを返す"], Invisible: ["1b", "防具立てだけ"], NoGravity: ["1b", "防具立て・落下アイテム・落下ブロック・三叉槍・シュルカーの弾だけ"],
   data: ["{}", "`marker` と `interaction`。後者は保存個体・召喚・マクロ引数で使え、空のときはキーが消える"], interaction: ["{}", "`interaction` だけ"], attack: ["{}", "`interaction` だけ"], width: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"],
   height: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"], response: ["1b", "`interaction` だけ。反応音は未確認"],
   equipment: ["{}", "装備枠を Script API で扱える種類（プレイヤー）と、防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけ。後者は1つのスロットを `{id:…}` で絞ってから `id`・`count` を読む形と、成分のない値の書き込みだけで、ほかの形は種類がわかれば変換時に要対応、わからなければ警告になる。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ"], HandItems: ["[{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],

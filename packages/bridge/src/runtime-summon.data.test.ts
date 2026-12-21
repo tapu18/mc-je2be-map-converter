@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { CommandParser, executeCommand, executeSummonWarnings, RuntimeState, toCommandIR, runtimeFamilies, summonStructures, type CommandTreeNode, type ExecutionHost, type SummonInitial } from "@je2be/core";
+import { CommandParser, executeCommand, executeSummonWarnings, MappingLookup, normalizeCommandIR, prepareFallingBlocks, RuntimeState, toCommandIR, runtimeFamilies, summonStructures, type CommandTreeNode, type ExecutionHost, type SummonInitial } from "@je2be/core";
 import { paths } from "./paths.ts";
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -24,7 +24,7 @@ it.each(['{Tags:[1]}', '{Tags:[""]}', `{Tags:["${"a".repeat(256)}"]}`, '{Rotatio
 it("reports omitted keys and leaves unsummonable types outside this implementation", () => {
   const assess = (source: string) => runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)}));
   expect(assess('summon armor_stand ~ ~ ~ {Tags:["a"],Silent:1b,Passengers:[]}')).toContainEqual(expect.objectContaining({status: "runtime", warnings: [expect.stringContaining('Silent: there is no generic setter for entity sounds'), expect.stringContaining('Passengers (no initial-state mapping)')]}));
-  for (const type of ["fireball", "falling_block", "illusioner"]) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
+  for (const type of ["small_fireball", "item_frame", "illusioner"]) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
 });
 
 describe("types that Bedrock's summon refuses (#964)", () => {
@@ -53,6 +53,49 @@ describe("types that Bedrock's summon refuses (#964)", () => {
     const source = 'summon area_effect_cloud ~ ~ ~ {Duration:6,WaitTime:0,Radius:1f,potion_contents:{custom_effects:[{id:"minecraft:levitation",amplifier:3b,duration:7}]}}';
     expect(summoned(source).initial?.special).toMatchObject({cloud: {duration: 6, wait: 0, radius: 1, effects: [{type: "levitation", amplifier: 3, duration: 7, showParticles: true}]}});
     expect(warnings(source)).toEqual([expect.stringMatching(/^summon NBT 近似キー: Radius /)]);
+  });
+  describe("falling blocks (#1212)", () => {
+    const row = (id: string, bedrock: string, states: Record<string, string> = {}, target: Record<string, string | number> = {}) => ({java: {id, states}, bedrock: {id: bedrock, states: target}});
+    const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [], blocks: [
+      row("minecraft:gravel", "minecraft:gravel"), row("minecraft:oak_log", "minecraft:oak_log", {axis: "x"}, {pillar_axis: "x"}), row("minecraft:oak_log", "minecraft:oak_log", {axis: "y"}, {pillar_axis: "y"}),
+      row("minecraft:pointed_dripstone", "minecraft:pointed_dripstone", {vertical_direction: "down"}, {hanging: 1})]});
+    const fall = (source: string, version = "26.3") => {
+      const normalized = normalizeCommandIR(parse(source), version);
+      if (!normalized.ok) throw Error(normalized.reason);
+      prepareFallingBlocks(normalized.ir, {mappings, blockDefaults: id => id === "minecraft:oak_log" ? {axis: "y"} : undefined});
+      const summonEntity = vi.fn(() => ({success: true, result: 1} as const));
+      const outcome = executeCommand(new RuntimeState({entities: () => [], readBlock: () => undefined, summonEntity}), normalized.ir);
+      return outcome.success ? ((summonEntity.mock.calls as unknown[][])[0]?.[2] as SummonInitial).special : outcome;
+    };
+    it.each([
+      ['BlockState:"minecraft:gravel"', "26.3", {id: "minecraft:gravel", states: {}}],
+      ['BlockState:{id:"oak_log"}', "26.3", {id: "minecraft:oak_log", states: {pillar_axis: "y"}}],
+      // 26.3 ignores the older form, and Java makes sand of a block it cannot read (poc/summon-falling).
+      ['BlockState:{Name:"minecraft:gravel"}', "26.3", {id: "minecraft:sand", states: {}}],
+      ['BlockState:{Name:"minecraft:oak_log",Properties:{axis:"x"}}', "1.21.4", {id: "minecraft:oak_log", states: {pillar_axis: "x"}}],
+      ["Time:1", "26.3", {id: "minecraft:sand", states: {}}],
+    ])("reads %s of Java %s", (nbt, version, block) => {
+      expect(fall(`summon falling_block ~ ~ ~ {${nbt}}`, version)).toMatchObject({kind: "falling", fall: {block}});
+    });
+    it("takes the damage and knows a dripstone that never stands", () => {
+      expect(fall('summon falling_block ~ ~ ~ {BlockState:{id:"pointed_dripstone",properties:{vertical_direction:"down"}},HurtEntities:1b,FallHurtAmount:2f}'))
+        .toMatchObject({fall: {hurt: {amount: 2, max: 40, type: "falling_stalactite"}, breaks: true}});
+      expect(fall('summon falling_block ~ ~ ~ {BlockState:"gravel",FallHurtAmount:2f}')).not.toHaveProperty("fall.hurt");
+    });
+    it("fails for a block without a Bedrock state", () => {
+      expect(fall('summon falling_block ~ ~ ~ {BlockState:"minecraft:dirt"}')).toMatchObject({success: false});
+      expect(runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse('summon falling_block ~ ~ ~ {BlockState:"minecraft:dirt"}')}).reason))
+        .toContain("summon falling_block: BE に対応するブロック状態がない: minecraft:dirt");
+    });
+    it("needs one structure per block", () => {
+      expect(summonStructures("summon falling_block ~ ~ ~", [{id: "minecraft:oak_log", states: {pillar_axis: "x"}}]).map(([id]) => id))
+        .toEqual(["je2be:summon_falling_block.sand", "je2be:summon_falling_block.oak_log.pillar_axis-x"]);
+      expect(summonStructures("say falling_block")).toEqual([]);
+    });
+  });
+  it("warns that a moving fireball does not speed up", () => {
+    expect(warnings("summon fireball ~ ~ ~ {Tags:[a]}")).toEqual([]);
+    expect(warnings("summon fireball ~ ~ ~ {Motion:[0.1d,0d,0d]}")).toEqual([expect.stringMatching(/^summon NBT 近似キー: Motion /)]);
   });
   it("warns about the wood of a boat other than oak", () => {
     expect(summoned('summon birch_chest_boat ~ ~ ~ {Tags:["a"]}').initial).toMatchObject({type: "chest_boat"});

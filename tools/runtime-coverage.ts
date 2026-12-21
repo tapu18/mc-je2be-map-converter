@@ -33,7 +33,8 @@ export const runtimeReasons = {
   summonDisplay: ["summon の表示エンティティの NBT が未対応", 2, 659],
   summonMarker: ["summon の marker が未対応", 2, 182],
   summonInteraction: ["summon の interaction が未対応", 2, 182],
-  summonType: ["summon のエンティティ種別が未対応", 1, 1212],
+  summonType: ["summon のエンティティ種別が未対応", 2, 1213],
+  summonItemFrame: ["summon の額縁が未対応", 1, 1222],
   summonMannequin: ["summon の mannequin が未対応", 1, 1053],
   scoreDisplay: ["scoreboard の表示名の書式が未対応", 2, 787],
   scoreObjective: ["scoreboard の統計等の基準・numberformat が未対応", 2, 810],
@@ -145,13 +146,16 @@ const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
 /** `tp`, `tag` and `tellraw` run natively or through the runtime's selection (#948); these lines have neither. */
 const entityCommandReason = ({nodes}: NonNullable<CommandIR["command"]>): RuntimeReason =>
   nodes.some(({value}) => value?.kind === "selector" && value.selector.arguments.some(({key}) => key === "team")) ? "nativeTeam" : "nativeNoForm";
+/** Who owns a type that BE cannot summon. */
+const summonTypeReason = (type: string): RuntimeReason => type === "minecraft:mannequin" ? "summonMannequin"
+  : /^minecraft:(?:glow_)?item_frame$/.test(type) ? "summonItemFrame" : "summonType";
 /** The execute steps the bundled host cannot compile. */
 function stepReason(step: ExecuteStep | undefined): RuntimeReason {
   if (!step) return "execute";
   if (readsWorldStep(step)) return "blockRead";
   const type = step.kind === "summon" ? step.nodes[0]?.value : undefined;
   // The step itself runs (#963); a type that BE cannot summon belongs to the owners of `summon`.
-  if (type?.kind === "resource") return type.id === "minecraft:mannequin" ? "summonMannequin" : "summonType";
+  if (type?.kind === "resource") return summonTypeReason(type.id);
   return "execute";
 }
 function levelReason({kind, error}: LineRejection): RuntimeReason {
@@ -225,9 +229,8 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
         if (entity.id === "minecraft:marker") return fail("summonMarker", terminal);
         if (entity.id === "minecraft:interaction") return fail("summonInteraction", terminal);
         if (["minecraft:text_display", "minecraft:item_display", "minecraft:block_display"].includes(entity.id)) return fail("summonDisplay", terminal);
-        if (entity.id === "minecraft:mannequin") return fail("summonMannequin", terminal);
         // A type BE cannot summon fails whatever its NBT is (#680).
-        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id) && !summonBoat(entity.id)) return fail("summonType", terminal);
+        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id) && !summonBoat(entity.id)) return fail(summonTypeReason(entity.id), terminal);
       }
       const nbt = ir.command.nodes.find(n => n.value?.kind === "nbt")?.value;
       if (nbt?.kind === "nbt" && nbt.value.type === "compound" && nbt.value.value.size) {

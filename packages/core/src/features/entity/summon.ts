@@ -15,10 +15,10 @@ import { nbt } from "../../nbt/nbt.ts";
 /** `natural` is a summon without NBT, for which Java also chooses what NBT leaves at its default. */
 export interface SummonInitial { type: string; tags: string[]; rotation: Rotation; state: EntityInitialState; natural?: true; /** How to create a type that Bedrock's `summon` refuses. */ special?: SpecialSummon }
 
-const frame = /^minecraft:(?:glow_)?item_frame$/;
+export const frameReason = (type: string): string => /^minecraft:(?:glow_)?item_frame$/.test(type) ? "（BE の額縁はブロックで、タグを持てず、セレクタで選べない）" : "";
 /** Why Bedrock has nothing to summon for a type. */
 export const noBedrockSummon = (type: string): string =>
-  `BE に対応のない召喚エンティティ ${type}${frame.test(type) ? "（BE の額縁はブロックで、タグを持てず、セレクタで選べない）" : ""}`;
+  `BE に対応のない召喚エンティティ ${type}${frameReason(type)}`;
 
 /** Java has one type per wood. Bedrock's summon always makes an oak one. */
 export function summonBoat(javaId: string): {type: string; oak: boolean} | undefined {

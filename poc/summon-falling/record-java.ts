@@ -52,5 +52,20 @@ try {
   rows.fire_moving = path.fire_moving!.slice(0, 6);
   rows["fire kill"] = await java.exec("kill @e[tag=fire]");
   rows.free_path = path.free;
+  // An anvil may chip where it lands, with or without somebody below. Which ones do is random, so only the blocks seen are kept.
+  for (const [row, hits] of [["anvils on stone", false], ["anvils on golems", true]] as const) {
+    const spots = Array.from({ length: 24 }, (_, i) => ({ x: 2 + 5 * (i % 12), z: 24 + 5 * Math.floor(i / 12) })), seen = new Set<string>();
+    for (const { x, z } of spots) {
+      if (hits) await java.exec(`summon iron_golem ${x}.5 -59 ${z}.5 {Tags:["anvil"],NoAI:1b}`);
+      await summon("anvil", x, -50, z, '"anvil"', ",HurtEntities:1b,FallHurtAmount:1.5f,FallHurtMax:40");
+    }
+    await step(ticks);
+    for (const { x, z } of spots) {
+      for (const id of ["air", "anvil", "chipped_anvil", "damaged_anvil"]) if (/passed/.test(await java.exec(`execute if block ${x} -59 ${z} ${id}`))) seen.add(id);
+      await java.exec(`setblock ${x} -59 ${z} air`);
+    }
+    await java.exec("kill @e[tag=anvil]");
+    rows[row] = [...seen].sort();
+  }
 } finally { await java.stop(); }
 writeFileSync(new URL("./results.java.json", import.meta.url), "{\n" + Object.entries(rows).map(([key, value]) => ` ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(",\n") + "\n}\n");

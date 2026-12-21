@@ -13,7 +13,7 @@ Java 26.3 と BDS 1.26.70.3 で測った。値は [`poc/summon-types`](../../../
 | 同じ方法で出るが、次の tick に消える | `fishing_hook`、`ominous_item_spawner` |
 | 同じ方法でも出ない | `fireball`、`small_fireball`、`dragon_fireball`、`wither_skull` |
 
-ランタイムが使うのは `item`・`painting`・`area_effect_cloud`・`trident`・`shulker_bullet`。残りは #1212・#1213。
+ランタイムが使うのは `item`・`painting`・`area_effect_cloud`・`trident`・`shulker_bullet`。`falling_block` と `fireball` は[別の記録](1212-falling-block-fireball.md)、残りは #1213。
 
 ## 落下アイテム
 
