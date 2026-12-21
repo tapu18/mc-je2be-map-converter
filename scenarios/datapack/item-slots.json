@@ -1,0 +1,573 @@
+{
+  "description": "防具立て・モブの装備スロットへの item replace・loot replace と、スロットの範囲（container.* など）が書き込む範囲を Java と照合する（#1014）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add ok dummy",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add n dummy",
+    "setblock 10 -59 8 chest"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:summon": [
+        "summon armor_stand 8.5 -59 24.5 {Tags:[\"stand\",\"mob\"],NoGravity:1b}",
+        "summon zombie 14.5 -59 24.5 {Tags:[\"zombie\",\"mob\"]}",
+        "summon villager 20.5 -59 24.5 {Tags:[\"villager\",\"mob\"]}",
+        "summon marker 30.5 -59 24.5 {Tags:[\"marker\"]}"
+      ],
+      "probe:item/stand": [
+        "scoreboard players set stand.head ok -1",
+        "scoreboard players set stand.head r -1",
+        "execute store success score stand.head ok store result score stand.head r run item replace entity @e[tag=stand] armor.head with stone 3",
+        "scoreboard players set stand.head n 0",
+        "execute store result score stand.head n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.head{id:\"minecraft:stone\"}.count",
+        "scoreboard players set stand.again ok -1",
+        "scoreboard players set stand.again r -1",
+        "execute store success score stand.again ok store result score stand.again r run item replace entity @e[tag=stand] armor.head with stone 3",
+        "scoreboard players set stand.again n 0",
+        "execute store result score stand.again n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.head{id:\"minecraft:stone\"}.count",
+        "scoreboard players set stand.boots ok -1",
+        "scoreboard players set stand.boots r -1",
+        "execute store success score stand.boots ok store result score stand.boots r run item replace entity @e[tag=stand] armor.feet with iron_boots",
+        "scoreboard players set stand.boots n 0",
+        "execute store result score stand.boots n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.feet{id:\"minecraft:iron_boots\"}.count",
+        "scoreboard players set stand.refused ok -1",
+        "scoreboard players set stand.refused r -1",
+        "execute store success score stand.refused ok store result score stand.refused r run item replace entity @e[tag=stand] armor.feet with stone",
+        "scoreboard players set stand.refused.stone n 0",
+        "execute store result score stand.refused.stone n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.feet{id:\"minecraft:stone\"}.count",
+        "scoreboard players set stand.refused.kept n 0",
+        "execute store result score stand.refused.kept n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.feet{id:\"minecraft:iron_boots\"}.count",
+        "scoreboard players set stand.chest ok -1",
+        "scoreboard players set stand.chest r -1",
+        "execute store success score stand.chest ok store result score stand.chest r run item replace entity @e[tag=stand] armor.chest with iron_chestplate[damage=5]",
+        "scoreboard players set stand.chest n 0",
+        "execute store result score stand.chest n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.chest{id:\"minecraft:iron_chestplate\"}.count",
+        "scoreboard players set stand.legs ok -1",
+        "scoreboard players set stand.legs r -1",
+        "execute store success score stand.legs ok store result score stand.legs r run item replace entity @e[tag=stand] armor.legs with iron_leggings",
+        "scoreboard players set stand.legs n 0",
+        "execute store result score stand.legs n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.legs{id:\"minecraft:iron_leggings\"}.count",
+        "scoreboard players set stand.weapon ok -1",
+        "scoreboard players set stand.weapon r -1",
+        "execute store success score stand.weapon ok store result score stand.weapon r run item replace entity @e[tag=stand] weapon with diamond 2",
+        "scoreboard players set stand.weapon n 0",
+        "execute store result score stand.weapon n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.mainhand{id:\"minecraft:diamond\"}.count",
+        "scoreboard players set stand.offhand ok -1",
+        "scoreboard players set stand.offhand r -1",
+        "execute store success score stand.offhand ok store result score stand.offhand r run item replace entity @e[tag=stand] weapon.offhand with iron_sword",
+        "scoreboard players set stand.offhand n 0",
+        "execute store result score stand.offhand n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.offhand{id:\"minecraft:iron_sword\"}.count"
+      ],
+      "probe:range/stand": [
+        "scoreboard players set stand.armor_range ok -1",
+        "scoreboard players set stand.armor_range r -1",
+        "execute store success score stand.armor_range ok store result score stand.armor_range r run item replace entity @e[tag=stand] armor.* with dirt 2",
+        "scoreboard players set stand.armor_range.head n 0",
+        "execute store result score stand.armor_range.head n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.head{id:\"minecraft:dirt\"}.count",
+        "scoreboard players set stand.armor_range.legs n 0",
+        "execute store result score stand.armor_range.legs n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.legs{id:\"minecraft:iron_leggings\"}.count",
+        "scoreboard players set stand.weapon_range ok -1",
+        "scoreboard players set stand.weapon_range r -1",
+        "execute store success score stand.weapon_range ok store result score stand.weapon_range r run item replace entity @e[tag=stand] weapon.* with dirt 4",
+        "scoreboard players set stand.weapon_range.mainhand n 0",
+        "execute store result score stand.weapon_range.mainhand n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.mainhand{id:\"minecraft:dirt\"}.count",
+        "scoreboard players set stand.weapon_range.offhand n 0",
+        "execute store result score stand.weapon_range.offhand n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.offhand{id:\"minecraft:iron_sword\"}.count",
+        "scoreboard players set stand.no_container.0 ok -1",
+        "scoreboard players set stand.no_container.0 r -1",
+        "execute store success score stand.no_container.0 ok store result score stand.no_container.0 r run item replace entity @e[tag=stand] container.0 with stone",
+        "scoreboard players set stand.no_container_range ok -1",
+        "scoreboard players set stand.no_container_range r -1",
+        "execute store success score stand.no_container_range ok store result score stand.no_container_range r run item replace entity @e[tag=stand] container.* with stone",
+        "scoreboard players set stand.no_hotbar.0 ok -1",
+        "scoreboard players set stand.no_hotbar.0 r -1",
+        "execute store success score stand.no_hotbar.0 ok store result score stand.no_hotbar.0 r run item replace entity @e[tag=stand] hotbar.0 with stone",
+        "scoreboard players set stand.no_inventory.0 ok -1",
+        "scoreboard players set stand.no_inventory.0 r -1",
+        "execute store success score stand.no_inventory.0 ok store result score stand.no_inventory.0 r run item replace entity @e[tag=stand] inventory.0 with stone",
+        "scoreboard players set stand.clear ok -1",
+        "scoreboard players set stand.clear r -1",
+        "execute store success score stand.clear ok store result score stand.clear r run item replace entity @e[tag=stand] armor.head with air",
+        "scoreboard players set stand.clear n 0",
+        "execute store result score stand.clear n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.head{id:\"minecraft:dirt\"}.count",
+        "scoreboard players set stand.clear_empty ok -1",
+        "scoreboard players set stand.clear_empty r -1",
+        "execute store success score stand.clear_empty ok store result score stand.clear_empty r run item replace entity @e[tag=stand] armor.head with air",
+        "scoreboard players set stand.from ok -1",
+        "scoreboard players set stand.from r -1",
+        "execute store success score stand.from ok store result score stand.from r run item replace entity @e[tag=stand] armor.head from block 10 -59 8 container.3",
+        "scoreboard players set stand.from n 0",
+        "execute store result score stand.from n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.head{id:\"minecraft:clay_ball\"}.count"
+      ],
+      "probe:loot/stand": [
+        "scoreboard players set stand.loot_head ok -1",
+        "scoreboard players set stand.loot_head r -1",
+        "execute store success score stand.loot_head ok store result score stand.loot_head r run loot replace entity @e[tag=stand] armor.head loot probe:helmet",
+        "scoreboard players set stand.loot_head n 0",
+        "execute store result score stand.loot_head n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.head{id:\"minecraft:iron_helmet\"}.count",
+        "scoreboard players set stand.loot_hands ok -1",
+        "scoreboard players set stand.loot_hands r -1",
+        "execute store success score stand.loot_hands ok store result score stand.loot_hands r run loot replace entity @e[tag=stand] weapon.mainhand loot probe:hands",
+        "scoreboard players set stand.loot_hands.mainhand n 0",
+        "execute store result score stand.loot_hands.mainhand n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.mainhand{id:\"minecraft:stone\"}.count",
+        "scoreboard players set stand.loot_hands.offhand n 0",
+        "execute store result score stand.loot_hands.offhand n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.offhand{id:\"minecraft:shield\"}.count",
+        "scoreboard players set stand.loot_fill ok -1",
+        "scoreboard players set stand.loot_fill r -1",
+        "execute store success score stand.loot_fill ok store result score stand.loot_fill r run loot replace entity @e[tag=stand] weapon.mainhand 3 loot probe:helmet",
+        "scoreboard players set stand.loot_fill.mainhand n 0",
+        "execute store result score stand.loot_fill.mainhand n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.mainhand{id:\"minecraft:iron_helmet\"}.count",
+        "scoreboard players set stand.loot_fill.offhand n 0",
+        "execute store result score stand.loot_fill.offhand n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.offhand{id:\"minecraft:shield\"}.count",
+        "scoreboard players set stand.loot_fill.feet n 0",
+        "execute store result score stand.loot_fill.feet n run data get entity @e[type=armor_stand,tag=stand,limit=1] equipment.feet{id:\"minecraft:iron_boots\"}.count",
+        "scoreboard players set stand.loot_container ok -1",
+        "scoreboard players set stand.loot_container r -1",
+        "execute store success score stand.loot_container ok store result score stand.loot_container r run loot replace entity @e[tag=stand] container.0 loot probe:helmet"
+      ],
+      "probe:item/zombie": [
+        "scoreboard players set zombie.head ok -1",
+        "scoreboard players set zombie.head r -1",
+        "execute store success score zombie.head ok store result score zombie.head r run item replace entity @e[tag=zombie] armor.head with stone 3",
+        "scoreboard players set zombie.head n 0",
+        "execute store result score zombie.head n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.head{id:\"minecraft:stone\"}.count",
+        "scoreboard players set zombie.again ok -1",
+        "scoreboard players set zombie.again r -1",
+        "execute store success score zombie.again ok store result score zombie.again r run item replace entity @e[tag=zombie] armor.head with stone 3",
+        "scoreboard players set zombie.again n 0",
+        "execute store result score zombie.again n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.head{id:\"minecraft:stone\"}.count",
+        "scoreboard players set zombie.boots ok -1",
+        "scoreboard players set zombie.boots r -1",
+        "execute store success score zombie.boots ok store result score zombie.boots r run item replace entity @e[tag=zombie] armor.feet with iron_boots",
+        "scoreboard players set zombie.boots n 0",
+        "execute store result score zombie.boots n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.feet{id:\"minecraft:iron_boots\"}.count",
+        "scoreboard players set zombie.refused ok -1",
+        "scoreboard players set zombie.refused r -1",
+        "execute store success score zombie.refused ok store result score zombie.refused r run item replace entity @e[tag=zombie] armor.feet with stone",
+        "scoreboard players set zombie.refused.stone n 0",
+        "execute store result score zombie.refused.stone n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.feet{id:\"minecraft:stone\"}.count",
+        "scoreboard players set zombie.refused.kept n 0",
+        "execute store result score zombie.refused.kept n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.feet{id:\"minecraft:iron_boots\"}.count",
+        "scoreboard players set zombie.chest ok -1",
+        "scoreboard players set zombie.chest r -1",
+        "execute store success score zombie.chest ok store result score zombie.chest r run item replace entity @e[tag=zombie] armor.chest with iron_chestplate[damage=5]",
+        "scoreboard players set zombie.chest n 0",
+        "execute store result score zombie.chest n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.chest{id:\"minecraft:iron_chestplate\"}.count",
+        "scoreboard players set zombie.legs ok -1",
+        "scoreboard players set zombie.legs r -1",
+        "execute store success score zombie.legs ok store result score zombie.legs r run item replace entity @e[tag=zombie] armor.legs with iron_leggings",
+        "scoreboard players set zombie.legs n 0",
+        "execute store result score zombie.legs n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.legs{id:\"minecraft:iron_leggings\"}.count",
+        "scoreboard players set zombie.weapon ok -1",
+        "scoreboard players set zombie.weapon r -1",
+        "execute store success score zombie.weapon ok store result score zombie.weapon r run item replace entity @e[tag=zombie] weapon with diamond 2",
+        "scoreboard players set zombie.weapon n 0",
+        "execute store result score zombie.weapon n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.mainhand{id:\"minecraft:diamond\"}.count",
+        "scoreboard players set zombie.offhand ok -1",
+        "scoreboard players set zombie.offhand r -1",
+        "execute store success score zombie.offhand ok store result score zombie.offhand r run item replace entity @e[tag=zombie] weapon.offhand with iron_sword",
+        "scoreboard players set zombie.offhand n 0",
+        "execute store result score zombie.offhand n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.offhand{id:\"minecraft:iron_sword\"}.count"
+      ],
+      "probe:range/zombie": [
+        "scoreboard players set zombie.armor_range ok -1",
+        "scoreboard players set zombie.armor_range r -1",
+        "execute store success score zombie.armor_range ok store result score zombie.armor_range r run item replace entity @e[tag=zombie] armor.* with dirt 2",
+        "scoreboard players set zombie.armor_range.head n 0",
+        "execute store result score zombie.armor_range.head n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.head{id:\"minecraft:dirt\"}.count",
+        "scoreboard players set zombie.armor_range.legs n 0",
+        "execute store result score zombie.armor_range.legs n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.legs{id:\"minecraft:iron_leggings\"}.count",
+        "scoreboard players set zombie.weapon_range ok -1",
+        "scoreboard players set zombie.weapon_range r -1",
+        "execute store success score zombie.weapon_range ok store result score zombie.weapon_range r run item replace entity @e[tag=zombie] weapon.* with dirt 4",
+        "scoreboard players set zombie.weapon_range.mainhand n 0",
+        "execute store result score zombie.weapon_range.mainhand n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.mainhand{id:\"minecraft:dirt\"}.count",
+        "scoreboard players set zombie.weapon_range.offhand n 0",
+        "execute store result score zombie.weapon_range.offhand n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.offhand{id:\"minecraft:iron_sword\"}.count",
+        "scoreboard players set zombie.no_container.0 ok -1",
+        "scoreboard players set zombie.no_container.0 r -1",
+        "execute store success score zombie.no_container.0 ok store result score zombie.no_container.0 r run item replace entity @e[tag=zombie] container.0 with stone",
+        "scoreboard players set zombie.no_container_range ok -1",
+        "scoreboard players set zombie.no_container_range r -1",
+        "execute store success score zombie.no_container_range ok store result score zombie.no_container_range r run item replace entity @e[tag=zombie] container.* with stone",
+        "scoreboard players set zombie.no_hotbar.0 ok -1",
+        "scoreboard players set zombie.no_hotbar.0 r -1",
+        "execute store success score zombie.no_hotbar.0 ok store result score zombie.no_hotbar.0 r run item replace entity @e[tag=zombie] hotbar.0 with stone",
+        "scoreboard players set zombie.no_inventory.0 ok -1",
+        "scoreboard players set zombie.no_inventory.0 r -1",
+        "execute store success score zombie.no_inventory.0 ok store result score zombie.no_inventory.0 r run item replace entity @e[tag=zombie] inventory.0 with stone",
+        "scoreboard players set zombie.clear ok -1",
+        "scoreboard players set zombie.clear r -1",
+        "execute store success score zombie.clear ok store result score zombie.clear r run item replace entity @e[tag=zombie] armor.head with air",
+        "scoreboard players set zombie.clear n 0",
+        "execute store result score zombie.clear n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.head{id:\"minecraft:dirt\"}.count",
+        "scoreboard players set zombie.clear_empty ok -1",
+        "scoreboard players set zombie.clear_empty r -1",
+        "execute store success score zombie.clear_empty ok store result score zombie.clear_empty r run item replace entity @e[tag=zombie] armor.head with air",
+        "scoreboard players set zombie.from ok -1",
+        "scoreboard players set zombie.from r -1",
+        "execute store success score zombie.from ok store result score zombie.from r run item replace entity @e[tag=zombie] armor.head from block 10 -59 8 container.3",
+        "scoreboard players set zombie.from n 0",
+        "execute store result score zombie.from n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.head{id:\"minecraft:clay_ball\"}.count"
+      ],
+      "probe:loot/zombie": [
+        "scoreboard players set zombie.loot_head ok -1",
+        "scoreboard players set zombie.loot_head r -1",
+        "execute store success score zombie.loot_head ok store result score zombie.loot_head r run loot replace entity @e[tag=zombie] armor.head loot probe:helmet",
+        "scoreboard players set zombie.loot_head n 0",
+        "execute store result score zombie.loot_head n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.head{id:\"minecraft:iron_helmet\"}.count",
+        "scoreboard players set zombie.loot_hands ok -1",
+        "scoreboard players set zombie.loot_hands r -1",
+        "execute store success score zombie.loot_hands ok store result score zombie.loot_hands r run loot replace entity @e[tag=zombie] weapon.mainhand loot probe:hands",
+        "scoreboard players set zombie.loot_hands.mainhand n 0",
+        "execute store result score zombie.loot_hands.mainhand n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.mainhand{id:\"minecraft:stone\"}.count",
+        "scoreboard players set zombie.loot_hands.offhand n 0",
+        "execute store result score zombie.loot_hands.offhand n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.offhand{id:\"minecraft:shield\"}.count",
+        "scoreboard players set zombie.loot_fill ok -1",
+        "scoreboard players set zombie.loot_fill r -1",
+        "execute store success score zombie.loot_fill ok store result score zombie.loot_fill r run loot replace entity @e[tag=zombie] weapon.mainhand 3 loot probe:helmet",
+        "scoreboard players set zombie.loot_fill.mainhand n 0",
+        "execute store result score zombie.loot_fill.mainhand n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.mainhand{id:\"minecraft:iron_helmet\"}.count",
+        "scoreboard players set zombie.loot_fill.offhand n 0",
+        "execute store result score zombie.loot_fill.offhand n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.offhand{id:\"minecraft:shield\"}.count",
+        "scoreboard players set zombie.loot_fill.feet n 0",
+        "execute store result score zombie.loot_fill.feet n run data get entity @e[type=zombie,tag=zombie,limit=1] equipment.feet{id:\"minecraft:iron_boots\"}.count",
+        "scoreboard players set zombie.loot_container ok -1",
+        "scoreboard players set zombie.loot_container r -1",
+        "execute store success score zombie.loot_container ok store result score zombie.loot_container r run loot replace entity @e[tag=zombie] container.0 loot probe:helmet"
+      ],
+      "probe:item/villager": [
+        "scoreboard players set villager.head ok -1",
+        "scoreboard players set villager.head r -1",
+        "execute store success score villager.head ok store result score villager.head r run item replace entity @e[tag=villager] armor.head with stone 3",
+        "scoreboard players set villager.head n 0",
+        "execute store result score villager.head n run data get entity @e[type=villager,tag=villager,limit=1] equipment.head{id:\"minecraft:stone\"}.count",
+        "scoreboard players set villager.again ok -1",
+        "scoreboard players set villager.again r -1",
+        "execute store success score villager.again ok store result score villager.again r run item replace entity @e[tag=villager] armor.head with stone 3",
+        "scoreboard players set villager.again n 0",
+        "execute store result score villager.again n run data get entity @e[type=villager,tag=villager,limit=1] equipment.head{id:\"minecraft:stone\"}.count",
+        "scoreboard players set villager.boots ok -1",
+        "scoreboard players set villager.boots r -1",
+        "execute store success score villager.boots ok store result score villager.boots r run item replace entity @e[tag=villager] armor.feet with iron_boots",
+        "scoreboard players set villager.boots n 0",
+        "execute store result score villager.boots n run data get entity @e[type=villager,tag=villager,limit=1] equipment.feet{id:\"minecraft:iron_boots\"}.count",
+        "scoreboard players set villager.refused ok -1",
+        "scoreboard players set villager.refused r -1",
+        "execute store success score villager.refused ok store result score villager.refused r run item replace entity @e[tag=villager] armor.feet with stone",
+        "scoreboard players set villager.refused.stone n 0",
+        "execute store result score villager.refused.stone n run data get entity @e[type=villager,tag=villager,limit=1] equipment.feet{id:\"minecraft:stone\"}.count",
+        "scoreboard players set villager.refused.kept n 0",
+        "execute store result score villager.refused.kept n run data get entity @e[type=villager,tag=villager,limit=1] equipment.feet{id:\"minecraft:iron_boots\"}.count",
+        "scoreboard players set villager.chest ok -1",
+        "scoreboard players set villager.chest r -1",
+        "execute store success score villager.chest ok store result score villager.chest r run item replace entity @e[tag=villager] armor.chest with iron_chestplate[damage=5]",
+        "scoreboard players set villager.chest n 0",
+        "execute store result score villager.chest n run data get entity @e[type=villager,tag=villager,limit=1] equipment.chest{id:\"minecraft:iron_chestplate\"}.count",
+        "scoreboard players set villager.legs ok -1",
+        "scoreboard players set villager.legs r -1",
+        "execute store success score villager.legs ok store result score villager.legs r run item replace entity @e[tag=villager] armor.legs with iron_leggings",
+        "scoreboard players set villager.legs n 0",
+        "execute store result score villager.legs n run data get entity @e[type=villager,tag=villager,limit=1] equipment.legs{id:\"minecraft:iron_leggings\"}.count",
+        "scoreboard players set villager.weapon ok -1",
+        "scoreboard players set villager.weapon r -1",
+        "execute store success score villager.weapon ok store result score villager.weapon r run item replace entity @e[tag=villager] weapon with diamond 2",
+        "scoreboard players set villager.weapon n 0",
+        "execute store result score villager.weapon n run data get entity @e[type=villager,tag=villager,limit=1] equipment.mainhand{id:\"minecraft:diamond\"}.count",
+        "scoreboard players set villager.offhand ok -1",
+        "scoreboard players set villager.offhand r -1",
+        "execute store success score villager.offhand ok store result score villager.offhand r run item replace entity @e[tag=villager] weapon.offhand with iron_sword",
+        "scoreboard players set villager.offhand n 0",
+        "execute store result score villager.offhand n run data get entity @e[type=villager,tag=villager,limit=1] equipment.offhand{id:\"minecraft:iron_sword\"}.count"
+      ],
+      "probe:range/villager": [
+        "scoreboard players set villager.armor_range ok -1",
+        "scoreboard players set villager.armor_range r -1",
+        "execute store success score villager.armor_range ok store result score villager.armor_range r run item replace entity @e[tag=villager] armor.* with dirt 2",
+        "scoreboard players set villager.armor_range.head n 0",
+        "execute store result score villager.armor_range.head n run data get entity @e[type=villager,tag=villager,limit=1] equipment.head{id:\"minecraft:dirt\"}.count",
+        "scoreboard players set villager.armor_range.legs n 0",
+        "execute store result score villager.armor_range.legs n run data get entity @e[type=villager,tag=villager,limit=1] equipment.legs{id:\"minecraft:iron_leggings\"}.count",
+        "scoreboard players set villager.weapon_range ok -1",
+        "scoreboard players set villager.weapon_range r -1",
+        "execute store success score villager.weapon_range ok store result score villager.weapon_range r run item replace entity @e[tag=villager] weapon.* with dirt 4",
+        "scoreboard players set villager.weapon_range.mainhand n 0",
+        "execute store result score villager.weapon_range.mainhand n run data get entity @e[type=villager,tag=villager,limit=1] equipment.mainhand{id:\"minecraft:dirt\"}.count",
+        "scoreboard players set villager.weapon_range.offhand n 0",
+        "execute store result score villager.weapon_range.offhand n run data get entity @e[type=villager,tag=villager,limit=1] equipment.offhand{id:\"minecraft:iron_sword\"}.count",
+        "scoreboard players set villager.no_container.0 ok -1",
+        "scoreboard players set villager.no_container.0 r -1",
+        "execute store success score villager.no_container.0 ok store result score villager.no_container.0 r run item replace entity @e[tag=villager] container.0 with stone",
+        "scoreboard players set villager.no_container_range ok -1",
+        "scoreboard players set villager.no_container_range r -1",
+        "execute store success score villager.no_container_range ok store result score villager.no_container_range r run item replace entity @e[tag=villager] container.* with stone",
+        "scoreboard players set villager.no_hotbar.0 ok -1",
+        "scoreboard players set villager.no_hotbar.0 r -1",
+        "execute store success score villager.no_hotbar.0 ok store result score villager.no_hotbar.0 r run item replace entity @e[tag=villager] hotbar.0 with stone",
+        "scoreboard players set villager.no_inventory.0 ok -1",
+        "scoreboard players set villager.no_inventory.0 r -1",
+        "execute store success score villager.no_inventory.0 ok store result score villager.no_inventory.0 r run item replace entity @e[tag=villager] inventory.0 with stone",
+        "scoreboard players set villager.clear ok -1",
+        "scoreboard players set villager.clear r -1",
+        "execute store success score villager.clear ok store result score villager.clear r run item replace entity @e[tag=villager] armor.head with air",
+        "scoreboard players set villager.clear n 0",
+        "execute store result score villager.clear n run data get entity @e[type=villager,tag=villager,limit=1] equipment.head{id:\"minecraft:dirt\"}.count",
+        "scoreboard players set villager.clear_empty ok -1",
+        "scoreboard players set villager.clear_empty r -1",
+        "execute store success score villager.clear_empty ok store result score villager.clear_empty r run item replace entity @e[tag=villager] armor.head with air",
+        "scoreboard players set villager.from ok -1",
+        "scoreboard players set villager.from r -1",
+        "execute store success score villager.from ok store result score villager.from r run item replace entity @e[tag=villager] armor.head from block 10 -59 8 container.3",
+        "scoreboard players set villager.from n 0",
+        "execute store result score villager.from n run data get entity @e[type=villager,tag=villager,limit=1] equipment.head{id:\"minecraft:clay_ball\"}.count"
+      ],
+      "probe:loot/villager": [
+        "scoreboard players set villager.loot_head ok -1",
+        "scoreboard players set villager.loot_head r -1",
+        "execute store success score villager.loot_head ok store result score villager.loot_head r run loot replace entity @e[tag=villager] armor.head loot probe:helmet",
+        "scoreboard players set villager.loot_head n 0",
+        "execute store result score villager.loot_head n run data get entity @e[type=villager,tag=villager,limit=1] equipment.head{id:\"minecraft:iron_helmet\"}.count",
+        "scoreboard players set villager.loot_hands ok -1",
+        "scoreboard players set villager.loot_hands r -1",
+        "execute store success score villager.loot_hands ok store result score villager.loot_hands r run loot replace entity @e[tag=villager] weapon.mainhand loot probe:hands",
+        "scoreboard players set villager.loot_hands.mainhand n 0",
+        "execute store result score villager.loot_hands.mainhand n run data get entity @e[type=villager,tag=villager,limit=1] equipment.mainhand{id:\"minecraft:stone\"}.count",
+        "scoreboard players set villager.loot_hands.offhand n 0",
+        "execute store result score villager.loot_hands.offhand n run data get entity @e[type=villager,tag=villager,limit=1] equipment.offhand{id:\"minecraft:shield\"}.count",
+        "scoreboard players set villager.loot_fill ok -1",
+        "scoreboard players set villager.loot_fill r -1",
+        "execute store success score villager.loot_fill ok store result score villager.loot_fill r run loot replace entity @e[tag=villager] weapon.mainhand 3 loot probe:helmet",
+        "scoreboard players set villager.loot_fill.mainhand n 0",
+        "execute store result score villager.loot_fill.mainhand n run data get entity @e[type=villager,tag=villager,limit=1] equipment.mainhand{id:\"minecraft:iron_helmet\"}.count",
+        "scoreboard players set villager.loot_fill.offhand n 0",
+        "execute store result score villager.loot_fill.offhand n run data get entity @e[type=villager,tag=villager,limit=1] equipment.offhand{id:\"minecraft:shield\"}.count",
+        "scoreboard players set villager.loot_fill.feet n 0",
+        "execute store result score villager.loot_fill.feet n run data get entity @e[type=villager,tag=villager,limit=1] equipment.feet{id:\"minecraft:iron_boots\"}.count",
+        "scoreboard players set villager.loot_container ok -1",
+        "scoreboard players set villager.loot_container r -1",
+        "execute store success score villager.loot_container ok store result score villager.loot_container r run loot replace entity @e[tag=villager] container.0 loot probe:helmet"
+      ],
+      "probe:all": [
+        "scoreboard players set all.item ok -1",
+        "scoreboard players set all.item r -1",
+        "execute store success score all.item ok store result score all.item r run item replace entity @e[tag=mob] armor.head with gold_ingot 6",
+        "scoreboard players set all.loot ok -1",
+        "scoreboard players set all.loot r -1",
+        "execute store success score all.loot ok store result score all.loot r run loot replace entity @e[tag=mob] weapon loot probe:helmet",
+        "scoreboard players set all.marker ok -1",
+        "scoreboard players set all.marker r -1",
+        "execute store success score all.marker ok store result score all.marker r run item replace entity @e[tag=marker] armor.head with stone"
+      ],
+      "probe:block": [
+        "item replace block 10 -59 8 container.1 with dirt 2",
+        "item replace block 10 -59 8 container.3 with clay_ball 5",
+        "item replace block 10 -59 8 container.26 with dirt 4",
+        "scoreboard players set block.with ok -1",
+        "scoreboard players set block.with r -1",
+        "execute store success score block.with ok store result score block.with r run item replace block 10 -59 8 container.* with stone 5",
+        "scoreboard players set block.with.first n 0",
+        "execute store result score block.with.first n if items block 10 -59 8 container.0 stone",
+        "scoreboard players set block.with.stone n 0",
+        "execute store result score block.with.stone n if items block 10 -59 8 container.* stone",
+        "scoreboard players set block.with.dirt n 0",
+        "execute store result score block.with.dirt n if items block 10 -59 8 container.* dirt",
+        "scoreboard players set block.from ok -1",
+        "scoreboard players set block.from r -1",
+        "execute store success score block.from ok store result score block.from r run item replace block 10 -59 8 container.* from block 10 -59 8 container.3",
+        "scoreboard players set block.from.first n 0",
+        "execute store result score block.from.first n if items block 10 -59 8 container.0 clay_ball",
+        "scoreboard players set block.from.clay n 0",
+        "execute store result score block.from.clay n if items block 10 -59 8 container.* clay_ball",
+        "scoreboard players set block.air ok -1",
+        "scoreboard players set block.air r -1",
+        "execute store success score block.air ok store result score block.air r run item replace block 10 -59 8 container.* with air",
+        "scoreboard players set block.air.clay n 0",
+        "execute store result score block.air.clay n if items block 10 -59 8 container.* clay_ball",
+        "scoreboard players set block.air.dirt n 0",
+        "execute store result score block.air.dirt n if items block 10 -59 8 container.* dirt"
+      ],
+      "probe:player": [
+        "clear Probe",
+        "scoreboard players set player.hotbar ok -1",
+        "scoreboard players set player.hotbar r -1",
+        "execute store success score player.hotbar ok store result score player.hotbar r run item replace entity Probe hotbar.* with iron_ingot 2",
+        "scoreboard players set player.hotbar.range n 0",
+        "execute store result score player.hotbar.range n if items entity Probe hotbar.* iron_ingot",
+        "scoreboard players set player.hotbar.first n 0",
+        "execute store result score player.hotbar.first n if items entity Probe hotbar.0 iron_ingot",
+        "clear Probe",
+        "scoreboard players set player.inventory ok -1",
+        "scoreboard players set player.inventory r -1",
+        "execute store success score player.inventory ok store result score player.inventory r run item replace entity Probe inventory.* with iron_ingot 2",
+        "scoreboard players set player.inventory.range n 0",
+        "execute store result score player.inventory.range n if items entity Probe inventory.* iron_ingot",
+        "scoreboard players set player.inventory.first n 0",
+        "execute store result score player.inventory.first n if items entity Probe inventory.0 iron_ingot",
+        "clear Probe",
+        "scoreboard players set player.container ok -1",
+        "scoreboard players set player.container r -1",
+        "execute store success score player.container ok store result score player.container r run item replace entity Probe container.* with iron_ingot 2",
+        "scoreboard players set player.container.range n 0",
+        "execute store result score player.container.range n if items entity Probe container.* iron_ingot",
+        "scoreboard players set player.container.first n 0",
+        "execute store result score player.container.first n if items entity Probe container.0 iron_ingot",
+        "clear Probe",
+        "scoreboard players set player.armor ok -1",
+        "scoreboard players set player.armor r -1",
+        "execute store success score player.armor ok store result score player.armor r run item replace entity Probe armor.* with iron_helmet",
+        "scoreboard players set player.armor.range n 0",
+        "execute store result score player.armor.range n if items entity Probe armor.* iron_helmet",
+        "scoreboard players set player.armor.first n 0",
+        "execute store result score player.armor.first n if items entity Probe armor.head iron_helmet",
+        "clear Probe",
+        "scoreboard players set player.weapon ok -1",
+        "scoreboard players set player.weapon r -1",
+        "execute store success score player.weapon ok store result score player.weapon r run item replace entity Probe weapon.* with iron_ingot 2",
+        "scoreboard players set player.weapon.range n 0",
+        "execute store result score player.weapon.range n if items entity Probe weapon.* iron_ingot",
+        "scoreboard players set player.weapon.first n 0",
+        "execute store result score player.weapon.first n if items entity Probe weapon.mainhand iron_ingot",
+        "clear Probe"
+      ]
+    },
+    "lootTables": {
+      "probe:helmet": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:iron_helmet"
+              }
+            ]
+          }
+        ]
+      },
+      "probe:hands": {
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_count",
+                    "count": 3
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:shield"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:summon"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:block"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:player"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:item/stand"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:range/stand"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:loot/stand"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:item/zombie"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:range/zombie"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:loot/zombie"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:item/villager"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:range/villager"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:loot/villager"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "function probe:all"
+    },
+    {
+      "ticks": 1
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok",
+      "r",
+      "n"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.ok",
+    "scores.r",
+    "scores.n"
+  ]
+}

@@ -1,6 +1,6 @@
 import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
 import { nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult } from "@je2be/core/host";
-import { setItemLore, storeItemComponents, storedItemComponents } from "./item-nbt.ts";
+import { commandSlots, setItemLore, storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {
   read(): ItemStack | undefined;
@@ -44,6 +44,12 @@ function entitySlot(entity: Entity, slot: string): Slot | undefined {
     if (slot === "weapon.mainhand") return containerSlot(inventory, player.selectedSlotIndex);
     if (kind === "hotbar") return containerSlot(inventory, Number(index));
     if (kind === "inventory") return containerSlot(inventory, 9 + Number(index));
+  }
+  const commands = commandSlots(entity);
+  if (commands) {
+    // Java gives these types no container, hotbar or inventory slots, not even a villager.
+    if (!equipment[slot]) return;
+    return {read: () => unsupported("cannot read equipment of " + entity.typeId), write: stack => commands.write(slot, stack)};
   }
   if (kind === "container") {
     if (!inventory) return unsupported("entity container is unavailable on " + entity.typeId);
@@ -318,9 +324,8 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
           stack = from[0]!.read();
         }
         let changed = 0;
-        for (const group of slots(operation.to)) {
-          for (const slot of group) if (slot.write(stack?.clone())) changed++;
-        }
+        // Java pairs the slots with the source stacks in order, so one stack fills only the first slot of `container.*`.
+        for (const [slot] of slots(operation.to)) if (slot?.write(stack?.clone())) changed++;
         return changed ? success(changed) : fail("no destination slots were replaced");
       }
       case "count": {
