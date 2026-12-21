@@ -103,6 +103,34 @@ function emptySlot(entity: Entity, slot: string): boolean {
   return !!entity.runCommand(`replaceitem entity @s ${slot} 0 keep air`).successCount;
 }
 
+/** Whether a stack is only an ID, a count and damage, which is all that `replaceitem` can write. */
+function commandWritable(stack: ItemStack): boolean {
+  if (stack.isStackable) return stack.isStackableWith(new ItemStack(stack.typeId));
+  const potion = stack.getComponent("minecraft:potion")?.potionEffectType.id;
+  return stack.nameTag === undefined && !stack.getRawLore().length && !stack.getDynamicPropertyIds().length
+    && !stack.getCanDestroy().length && !stack.getCanPlaceOn().length
+    && !stack.getComponent("minecraft:durability")?.unbreakable && !stack.getComponent("minecraft:enchantable")?.getEnchantments().length
+    && !stack.getComponent("minecraft:book") && !stack.getComponent("minecraft:dyeable")?.color
+    && stack.getComponent("minecraft:inventory")?.container.firstItem() === undefined && (potion === undefined || potion === "None");
+}
+
+/** `item replace` and `loot replace` on the types without the equippable component (#1014). Undefined for other types. */
+export function commandSlots(entity: Entity): {write(slot: string, stack: ItemStack | undefined): boolean} | undefined {
+  if (!commandEquipment.has(entity.typeId)) return;
+  return {write(name, stack) {
+    const slot = "slot." + name;
+    if (!stack) {
+      entity.runCommand(`replaceitem entity @s ${slot} 0 air`);
+      return emptySlot(entity, slot);
+    }
+    if (!commandWritable(stack)) return unsupported("replaceitem cannot write item components to " + entity.typeId);
+    const damage = stack.getComponent("minecraft:durability")?.damage ?? 0;
+    entity.runCommand(`replaceitem entity @s ${slot} 0 ${stack.typeId} ${stack.amount} ${damage}`);
+    // The command also succeeds for an item that the slot refuses, and then keeps the old one, as Java does.
+    return equipmentCount(entity, slot, stack.typeId, String(stack.amount));
+  }};
+}
+
 function stackComponents(stack: ItemStack): NbtCompound {
   const components = storedItemComponents(stack);
   const damage = stack.getComponent("minecraft:durability")?.damage;
