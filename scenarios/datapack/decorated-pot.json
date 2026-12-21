@@ -1,12 +1,38 @@
 {
-  "description": "飾り壺の item を data get・if/unless data・from block・if block で読む。空・1個・64個・損傷・名前付きの壺を読んだ後に中身が変わらず、アイテムも壺の複製も残らない。壺を置き換えると BE だけ中身が落ちるので、t:swap の後は数える前に消す（#1167）（#1033）",
+  "description": "飾り壺の item を data get・if/unless data・from block・if block で読む。空・1個・64個・損傷・名前付きの壺を読んだ後に中身が変わらず、アイテムも壺の複製も残らない（#1033）。中身入りの壺を置き換えた直後と 10 tick 後の、近くのアイテムを数える。setblock・fill・clone では落ちず、destroy では落ちる。place template と LOAD ストラクチャーブロックでは、上書きするブロックがブロックエンティティなら落ちず、空気や石なら落ちる。壺に付いた松明が落ちる tick は比べない（#1167）",
   "setup": [
     "scoreboard objectives add t dummy",
     "setblock 4 -60 12 decorated_pot",
     "setblock 6 -60 12 decorated_pot{item:{id:\"minecraft:apple\",count:1}}",
     "setblock 8 -60 12 decorated_pot{item:{id:\"minecraft:stick\",count:64}}",
     "setblock 10 -60 12 decorated_pot{item:{id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:damage\":7}}}",
-    "setblock 20 -60 12 chest"
+    "setblock 20 -60 12 chest",
+    "setblock 4 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 10 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 16 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 17 -60 35 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 22 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 28 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 34 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 40 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 46 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 52 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 58 -60 34 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 4 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 10 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 16 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 22 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 28 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 34 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 40 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 46 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 52 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 58 -60 44 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 36 -61 44 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:pot\",posX:-2,posY:1,posZ:0,sizeX:1,sizeY:1,sizeZ:1,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 4 -60 54 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 10 -60 54 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 16 -60 54 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 18 -61 54 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:air\",posX:-2,posY:1,posZ:0,sizeX:1,sizeY:1,sizeZ:1,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}"
   ],
   "datapack": {
     "functions": {
@@ -20,6 +46,12 @@
         "setblock 18 -60 12 decorated_pot",
         "execute store success score swap_after t if data block 18 -60 12 item"
       ]
+    },
+    "structures": {
+      "probe:pot": "{DataVersion:5023,size:[1,1,1],palette:[{id:\"minecraft:decorated_pot\",properties:{cracked:\"false\",facing:\"north\",waterlogged:\"false\"}}],blocks:[{pos:[0,0,0],state:0,nbt:{id:\"minecraft:decorated_pot\",item:{id:\"minecraft:stone\",count:5}}}],entities:[]}",
+      "probe:air": "{DataVersion:5023,size:[1,1,1],palette:[{id:\"minecraft:air\"}],blocks:[{pos:[0,0,0],state:0}],entities:[]}",
+      "probe:stone": "{DataVersion:5023,size:[1,1,1],palette:[{id:\"minecraft:stone\"}],blocks:[{pos:[0,0,0],state:0}],entities:[]}",
+      "probe:chest": "{DataVersion:5023,size:[1,1,1],palette:[{id:\"minecraft:chest\",properties:{facing:\"north\",type:\"single\",waterlogged:\"false\"}}],blocks:[{pos:[0,0,0],state:0,nbt:{id:\"minecraft:chest\"}}],entities:[]}"
     }
   },
   "actions": [
@@ -225,9 +257,6 @@
       "run": "function t:swap"
     },
     {
-      "run": "kill @e[type=item]"
-    },
-    {
       "ticks": 2
     },
     {
@@ -337,6 +366,258 @@
     },
     {
       "run": "execute store success score dropped_name t if entity @e[type=item,nbt={Item:{components:{\"minecraft:item_name\":\"狩人の石板\"}}}]"
+    },
+    {
+      "run": "setblock 4 -60 34 air"
+    },
+    {
+      "run": "execute positioned 2 -62 32 store result score air_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "setblock 10 -60 34 stone"
+    },
+    {
+      "run": "execute positioned 8 -62 32 store result score stone_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "fill 15 -60 33 17 -59 35 air"
+    },
+    {
+      "run": "execute positioned 14 -62 32 store result score fill_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "fill 21 -60 33 23 -59 35 stone"
+    },
+    {
+      "run": "execute positioned 20 -62 32 store result score fill_stone_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "fill 27 -60 33 29 -59 35 air replace decorated_pot"
+    },
+    {
+      "run": "execute positioned 26 -62 32 store result score fill_filter_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "clone 34 -61 40 34 -61 40 34 -60 34"
+    },
+    {
+      "run": "execute positioned 32 -62 32 store result score clone_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "setblock 40 -58 34 decorated_pot"
+    },
+    {
+      "run": "clone 40 -58 34 40 -58 34 40 -60 34"
+    },
+    {
+      "run": "execute positioned 38 -62 32 store result score clone_empty_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "clone 46 -60 34 46 -60 34 46 -57 34 replace move"
+    },
+    {
+      "run": "execute positioned 44 -62 32 store result score clone_move_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "setblock 52 -60 34 decorated_pot[facing=east]"
+    },
+    {
+      "run": "execute positioned 50 -62 32 store result score turned_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 58.5 -60.0 32.5 rotated 0 0 run setblock ^ ^ ^2 air"
+    },
+    {
+      "run": "execute positioned 56 -62 32 store result score local_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 4.5 -60.0 42.5 rotated 0 0 run clone ~ ~-1 ~ ~ ~-1 ~ ^ ^ ^2"
+    },
+    {
+      "run": "execute positioned 2 -62 42 store result score clone_local_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "setblock 10 -60 44 oak_sign{front_text:{messages:[\"a\",\"\",\"\",\"\"]}}"
+    },
+    {
+      "run": "execute positioned 8 -62 42 store result score sign_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "setblock 16 -60 44 chest{Items:[{Slot:0b,id:\"minecraft:stick\",count:3}]}"
+    },
+    {
+      "run": "execute positioned 14 -62 42 store result score chest_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "place template probe:pot 22 -60 44"
+    },
+    {
+      "run": "execute positioned 20 -62 42 store result score template_pot_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "place template probe:air 28 -60 44"
+    },
+    {
+      "run": "execute positioned 26 -62 42 store result score template_air_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "setblock 36 -60 44 redstone_block"
+    },
+    {
+      "run": "execute positioned 32 -62 42 store result score load_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "setblock 40 -59 44 torch"
+    },
+    {
+      "run": "setblock 40 -60 44 air"
+    },
+    {
+      "run": "setblock 46 -60 44 air destroy"
+    },
+    {
+      "run": "execute positioned 44 -62 42 store result score destroy_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "fill 51 -60 43 53 -59 45 air destroy"
+    },
+    {
+      "run": "execute positioned 50 -62 42 store result score fill_destroy_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "setblock 58 -60 44 stone keep"
+    },
+    {
+      "run": "execute positioned 56 -62 42 store result score kept_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "place template probe:stone 4 -60 54"
+    },
+    {
+      "run": "execute positioned 2 -62 52 store result score template_stone_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "place template probe:chest 10 -60 54"
+    },
+    {
+      "run": "execute positioned 8 -62 52 store result score template_chest_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "setblock 18 -60 54 redstone_block"
+    },
+    {
+      "run": "execute positioned 14 -62 52 store result score load_air_now t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "execute positioned 2 -62 52 store result score template_stone_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 8 -62 52 store result score template_chest_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 14 -62 52 store result score load_air_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 2 -62 32 store result score air_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 8 -62 32 store result score stone_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 14 -62 32 store result score fill_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 20 -62 32 store result score fill_stone_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 26 -62 32 store result score fill_filter_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 32 -62 32 store result score clone_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 38 -62 32 store result score clone_empty_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 44 -62 32 store result score clone_move_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 50 -62 32 store result score turned_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 56 -62 32 store result score local_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 2 -62 42 store result score clone_local_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 8 -62 42 store result score sign_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 14 -62 42 store result score chest_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 20 -62 42 store result score template_pot_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 26 -62 42 store result score template_air_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 32 -62 42 store result score load_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 38 -62 42 store result score torch_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 44 -62 42 store result score destroy_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 50 -62 42 store result score fill_destroy_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute positioned 56 -62 42 store result score kept_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+    },
+    {
+      "run": "execute store result score apples_later t if entity @e[type=item,nbt={Item:{id:\"minecraft:apple\"}}]"
+    },
+    {
+      "run": "scoreboard players set clone_empty_holds t 0"
+    },
+    {
+      "run": "execute store result score clone_empty_holds t run data get block 40 -60 34 item.count"
+    },
+    {
+      "run": "scoreboard players set clone_moved_holds t 0"
+    },
+    {
+      "run": "execute store result score clone_moved_holds t run data get block 46 -57 34 item.count"
+    },
+    {
+      "run": "scoreboard players set turned_holds t 0"
+    },
+    {
+      "run": "execute store result score turned_holds t run data get block 52 -60 34 item.count"
+    },
+    {
+      "run": "scoreboard players set template_holds t 0"
+    },
+    {
+      "run": "execute store result score template_holds t run data get block 22 -60 44 item.count"
+    },
+    {
+      "run": "scoreboard players set load_holds t 0"
+    },
+    {
+      "run": "execute store result score load_holds t run data get block 34 -60 44 item.count"
+    },
+    {
+      "run": "scoreboard players set kept_holds t 0"
+    },
+    {
+      "run": "execute store result score kept_holds t run data get block 58 -60 44 item.count"
     }
   ],
   "observe": {

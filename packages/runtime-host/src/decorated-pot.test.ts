@@ -9,13 +9,17 @@ const fake = vi.hoisted(() => ({
 }));
 vi.mock("@minecraft/server", () => ({
   system: {get currentTick() { return fake.tick; }},
-  world: {gameRules: {get doTileDrops() { return fake.tileDrops; }}, structureManager: {get: () => undefined}},
+  world: {
+    gameRules: {get doTileDrops() { return fake.tileDrops; }}, getDimension: () => dimension,
+    structureManager: {get: () => ({size: {x: 3, y: 1, z: 1}})},
+  },
+  BlockVolume: class { constructor(readonly from: Vector3, readonly to: Vector3) {} },
 }));
-import type { Block } from "@minecraft/server";
-import { forgetPots, forgetPotsForCommand, potItem } from "./decorated-pot.ts";
+import type { Block, Vector3 } from "@minecraft/server";
+import { forgetPots, forgetPotsForCommand, potItem, replacingPot, watchPotsForCommand } from "./decorated-pot.ts";
 
 const items = fake.items as Item[], warnings: string[] = [];
-const entity = (item: Item) => ({id: item.id, getComponent: () => ({itemStack: {...item.stack, getRawLore: () => []}}), remove: () => { items.splice(items.indexOf(item), 1); }});
+const entity = (item: Item) => ({id: item.id, location: {x: item.at[0] + 0.5, y: item.at[1] + 0.3, z: item.at[2] + 0.5}, getComponent: () => ({itemStack: {...item.stack, getRawLore: () => []}}), remove: () => { items.splice(items.indexOf(item), 1); }});
 const dimension = {
   id: "minecraft:overworld", heightRange: {min: -64, max: 320},
   getBlock({x, y, z}: {x: number; y: number; z: number}) {
@@ -24,6 +28,11 @@ const dimension = {
     if (x < 0 || x > 15 || z < 0 || z > 15) return undefined;
     const typeId = fake.blocks.get(`${x} ${y} ${z}`)?.typeId ?? (fake.solid ? "minecraft:stone" : "minecraft:air");
     return {typeId, isAir: typeId === "minecraft:air"};
+  },
+  getBlocks({from, to}: {from: Vector3; to: Vector3}) {
+    const inside = [...fake.blocks].filter(([, block]) => block.typeId === "minecraft:decorated_pot").map(([key]) => key.split(" ").map(Number) as [number, number, number])
+      .filter(([x, y, z]) => x >= from.x && x <= to.x && y >= from.y && y <= to.y && z >= from.z && z <= to.z);
+    return {getBlockLocationIterator: () => inside.map(([x, y, z]) => ({x, y, z}))};
   },
   setBlockType({x, y, z}: {x: number; y: number; z: number}) { fake.blocks.delete(`${x} ${y} ${z}`); },
   getEntities: () => items.map(entity),
@@ -114,4 +123,44 @@ it("fails and reports once when the pot cannot be copied or broken", () => {
   expect([...fake.blocks.keys()]).toEqual(["4 0 1"]);
   fake.breakWorks = true;
   expect(read(4)).toEqual(["minecraft:iron_ingot", 3, "Tablet"]);
+});
+
+/** Replace the pots as Bedrock does: each drops its item in its own block. */
+function replace(xs: number[], typeId: string) {
+  for (const x of xs) {
+    const stack = fake.blocks.get(`${x} 0 1`)?.stack as Stack | undefined;
+    fake.blocks.set(`${x} 0 1`, {typeId});
+    if (stack) items.push({id: `pot${x}`, stack, at: [x, 0, 1]});
+  }
+}
+
+it("removes only what the replaced pots drop (#1167)", () => {
+  put(1, iron); put(2, iron); put(3);
+  items.push({id: "lying", stack: iron, at: [1, 0, 1]});
+  const settle = watchPotsForCommand("overworld", [0, 0, 0], "fill 0 0 0 2 2 2 air")!;
+  replace([1, 2], "minecraft:air");
+  items.push({id: "neighbor", stack: iron, at: [2, 1, 1]});
+  settle();
+  expect(items.map(item => item.id)).toEqual(["lying", "neighbor"]);
+});
+
+it("leaves the drops of destroy mode and writes without a pot", () => {
+  put(1, iron);
+  for (const command of ["setblock 1 0 1 air destroy", "fill 0 0 0 2 2 2 air destroy", "setblock 4 0 1 air", "setblock 99 0 1 air", "fill 4 0 1 9 0 1 air", "say 1 0 1"]) {
+    expect(watchPotsForCommand("overworld", undefined, command), command).toBeUndefined();
+  }
+  replacingPot("overworld", [1, 0, 1], "destroy", () => replace([1], "minecraft:air"));
+  expect(items.map(item => item.id)).toEqual(["pot1"]);
+  put(2, iron);
+  expect(() => replacingPot("overworld", [2, 0, 1], "replace", () => { replace([2], "minecraft:chest"); throw Error("late"); })).toThrow("late");
+  expect(items.map(item => item.id)).toEqual(["pot1"]);
+});
+
+it("keeps the drop where a template has no block entity, as Java does", () => {
+  const types = ["minecraft:air", "minecraft:decorated_pot", "minecraft:lit_blast_furnace"];
+  types.forEach((_, x) => put(x, iron));
+  const settle = watchPotsForCommand("overworld", [0, 0, 1], 'execute positioned ~ ~ ~ run structure load "a:b" ~ ~ ~')!;
+  types.forEach((type, x) => replace([x], type));
+  settle();
+  expect(items.map(item => item.id)).toEqual(["pot0"]);
 });

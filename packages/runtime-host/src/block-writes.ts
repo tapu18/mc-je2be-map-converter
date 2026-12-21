@@ -51,6 +51,12 @@ export function writesBlocks(command: string): boolean {
   return !!terminal && /^(?:setblock |fill |clone |structure load )/.test(terminal);
 }
 
+/** Whether a `setblock` or `fill` breaks the blocks first, with their drops, as Java's destroy mode does. */
+export const breaksBlocks = (command: string): boolean => /^(?:setblock|fill) /.test(command) && command.split(" ").includes("destroy", 4);
+
+/** Whether the command places a structure template, whose blocks bring their own block entities. */
+export const placesTemplate = (command: string): boolean => /(?:^| run )structure load /.test(command);
+
 /** The boxes a block write covers, or undefined when the extent is unknown. */
 export function writtenBounds(origin: Position | undefined, command: string): Bounds[] | undefined {
   try { return affected(origin, command); } catch { /* An unavailable structure asset leaves the extent unknown. */ }
