@@ -16,5 +16,5 @@
 | `map-03` の `data.js`（逆引きは一部の Java ブロックのみ） | 約 7.88 MB（#1069 本文） | 687,625（`blockStates` 5,487） |
 
 - 全表の大きさと、全 BE ID の行が変更前と同じに戻ることは `packages/bridge/src/block-reads.data.test.ts` の「writes the full table at less than half its object form」で確かめている。変更前の値は、同じ表を `initPackDataModule` で従来の形のまま書いたときの大きさ。
-- 部分表で `execute if|unless block` の結果（一致・不一致・`ambiguous Java block state`）が全表と同じになることは、同ファイルの「answers the conditions as the full table does」で、表の全 BE ID・全行の状態を観測値として確かめている（`air`・`cave_air`・水没・書見台の `has_book` を含む）。
+- 部分表で `execute if|unless block` の結果（一致・不一致・`ambiguous Java block state`）が全表と同じになることは、同ファイルの「answers the conditions as the full table does」で、表の全 BE ID・全行の状態を観測値として確かめている。条件は `air`・`cave_air`・階段の `waterlogged`・書見台の `has_book`。ホストが `isWaterlogged` と書見台の本で候補を絞る段は模していない。
 
