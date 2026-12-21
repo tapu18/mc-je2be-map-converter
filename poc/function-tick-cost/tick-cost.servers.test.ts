@@ -57,12 +57,12 @@ it("measures converted synthetic tick functions and verifies effects and persist
   await build({entryPoints: [new URL("probe.ts", here).pathname], outfile: join(pack, "scripts/main.js"), bundle: true, format: "esm", platform: "neutral", target: "es2022", external: ["@minecraft/server", "@minecraft/server-ui"], plugins: [{name: "poc-profiling", setup(builder) {
     builder.onResolve({filter: /fixture\.js$/}, () => ({path: "fixture", namespace: "fixture"}));
     builder.onLoad({filter: /.*/, namespace: "fixture"}, () => ({contents: fixture, loader: "js"}));
-    builder.onLoad({filter: /packages\/(core\/src\/runtime\/(context|command)|runtime-host\/src\/(native|host-api))\.ts$/}, args => {
+    builder.onLoad({filter: /packages\/(core\/src\/runtime\/(entity-selection|command)|runtime-host\/src\/(native|host-api))\.ts$/}, args => {
       let contents = readFileSync(args.path, "utf8");
       const profile = JSON.stringify(resolve(new URL("profile.ts", here).pathname));
       contents = `import { profile as costProfile, costLimits } from ${profile};\n` + contents;
       const replace = (from: string, to: string) => { if (!contents.includes(from)) throw Error(`profiling boundary missing: ${from}`); contents = contents.replace(from, to); };
-      if (args.path.endsWith("context.ts")) {
+      if (args.path.endsWith("entity-selection.ts")) {
         replace("export function selectEntities(", "function measuredSelectEntities(");
         contents += '\nexport function selectEntities(...args: Parameters<typeof measuredSelectEntities>): ReturnType<typeof measuredSelectEntities> { const start = Date.now(); costProfile.selectorCalls++; try { return measuredSelectEntities(...args); } finally { costProfile.selectorMs += Date.now() - start; } }';
       } else if (args.path.endsWith("command.ts")) {
