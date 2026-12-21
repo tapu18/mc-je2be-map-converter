@@ -1,8 +1,11 @@
 // Types that Bedrock's `summon` and `spawnEntity` refuse, but that the runtime can create another way (#964, poc/summon-types):
-// dropped items with `spawnItem`, paintings and a few others from a structure file with one entity.
+// dropped items with `spawnItem`, paintings and a few others from a structure file with one entity, and fireballs with a
+// summonable copy of their definition (#1212, poc/summon-falling).
 import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR } from "../../command/parser.ts";
-import { buildMcstructure } from "../../bedrock/mcstructure.ts";
+import type { RewriteIRContext } from "../../command/rewrite-ir.ts";
+import type { BedrockBlockState } from "../../mappings/mappings.ts";
+import { DEFAULT_BLOCK_VERSION, buildMcstructure } from "../../bedrock/mcstructure.ts";
 import type { MappingLookup } from "../../mappings/mappings.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import type { Position } from "../../runtime/context.ts";
@@ -17,8 +20,16 @@ export interface CloudState {
   age: number; duration: number; wait: number; radius: number; radiusPerTick: number; radiusOnUse: number; durationOnUse: number; reapply: number;
   effects: CloudEffect[];
 }
+/** What Java does when a falling block lands. */
+export interface FallState {
+  block: BedrockBlockState;
+  /** Java's damage per block of the fall, its limit and its type. Absent when the block hurts nobody. */
+  hurt?: {amount: number; max: number; type: string};
+  /** The block never stands where it lands. */
+  breaks?: true;
+}
 type Kind = {kind: "item"; /** Java accepts an item without a stack, but it never appears. */ stack?: StackSpec; fields: EntityFieldUpdate} | {kind: "painting"; variant: string; facing: PaintingFacing}
-  | {kind: "cloud"; cloud: CloudState} | {kind: "projectile"};
+  | {kind: "cloud"; cloud: CloudState} | {kind: "projectile"} | {kind: "falling"; fall: FallState};
 export type SpecialSummon = Kind & {motion?: Position; noGravity?: boolean};
 export interface PreparedSpecial {
   special: SpecialSummon;
@@ -27,10 +38,11 @@ export interface PreparedSpecial {
   warnings: string[];
 }
 
-const item = "minecraft:item", painting = "minecraft:painting", cloud = "minecraft:area_effect_cloud";
+const item = "minecraft:item", painting = "minecraft:painting", cloud = "minecraft:area_effect_cloud", falling = "minecraft:falling_block";
+export const fireball = "minecraft:fireball";
 /** Bedrock IDs by Java ID of the types placed from the structure of `summonStructureId`. */
 const structureTypes = new Map([[cloud, "area_effect_cloud"], ["minecraft:trident", "thrown_trident"], ["minecraft:shulker_bullet", "shulker_bullet"]]);
-export const isSpecialSummon = (type: string): boolean => type === item || type === painting || structureTypes.has(type);
+export const isSpecialSummon = (type: string): boolean => type === item || type === painting || type === falling || type === fireball || structureTypes.has(type);
 
 const approximated = (key: string, reason: string) => `summon NBT 近似キー: ${key} (${reason})`;
 const omitted = (key: string, reason: string) => `summon NBT 未対応キー: ${key} (${reason})`;
@@ -88,6 +100,27 @@ function cloudEffects(contents: NbtTag | undefined, warnings: string[]): CloudEf
   });
 }
 
+/** The Java block of a falling block's 26.3 NBT: `"id"` or `{id, properties}`. Java makes sand of anything else. */
+function fallingJavaBlock(source: NbtTag | undefined): {id: string; states: Record<string, string>} {
+  const tag = source?.type === "compound" ? source.value.get("BlockState") : undefined, id = tag?.type === "compound" ? tag.value.get("id") : tag;
+  const java = id?.type === "string" ? namespaced(id.value) : "minecraft:air", properties = tag?.type === "compound" ? tag.value.get("properties") : undefined;
+  if (java === "minecraft:air") return {id: "minecraft:sand", states: {}};
+  return {id: java, states: Object.fromEntries([...(properties?.type === "compound" ? properties.value : [])].flatMap(([key, value]) => value.type === "string" ? [[key, value.value]] : []))};
+}
+
+/** Conversion only: attach the Bedrock state of the blocks that `summon falling_block` names. */
+export function prepareFallingBlocks(ir: CommandIR, ctx: Pick<RewriteIRContext, "mappings" | "blockDefaults">): void {
+  const {name, nodes = [], run} = ir.command ?? {}, type = nodes[0]?.value;
+  if (name === "summon" && type?.kind === "resource" && namespaced(type.id) === falling) for (const {value} of nodes) {
+    if (value?.kind !== "nbt") continue;
+    const {id, states} = fallingJavaBlock(value.value), mapped = ctx.mappings.block(id, {...ctx.blockDefaults(id), ...states});
+    if (mapped.status === "mapped") value.fallingBlock = {id: mapped.target.id, states: mapped.target.states};
+  }
+  if (run) prepareFallingBlocks(run, ctx);
+}
+
+const sand: BedrockBlockState = {id: "minecraft:sand", states: {}};
+
 const cloudKeys = {Age: "age", Duration: "duration", WaitTime: "wait", Radius: "radius", RadiusPerTick: "radiusPerTick", RadiusOnUse: "radiusOnUse",
   DurationOnUse: "durationOnUse", ReapplicationDelay: "reapply"} as const;
 const itemFields: EntityField[] = ["PickupDelay", "Age", "Owner", "Thrower"];
@@ -138,6 +171,19 @@ export function prepareSpecialSummon(ir: CommandIR | undefined, type: string, so
     for (const key of ["Motion", "NoGravity"]) handled.add(key);
     return done({kind: "cloud", cloud: state}, false);
   }
+  if (type === falling) {
+    const node = ir?.command?.nodes.find(node => node.value?.kind === "nbt")?.value, java = fallingJavaBlock(source);
+    const block = java.id === sand.id ? sand : node?.kind === "nbt" ? node.fallingBlock : undefined;
+    if (!block) return {error: `summon falling_block: BE に対応するブロック状態がない: ${java.id}`};
+    // Java keeps its own count of the time, which only ends a fall of 30 seconds.
+    for (const key of ["BlockState", "Time"]) handled.add(key);
+    const hurts = numeric(take("HurtEntities")), amount = numeric(take("FallHurtAmount")) ?? 0, max = numeric(take("FallHurtMax")) ?? 40;
+    const dripstone = java.id === "minecraft:pointed_dripstone";
+    const damage = dripstone ? "falling_stalactite" : /^minecraft:(?:chipped_|damaged_)?anvil$/.test(java.id) ? "falling_anvil" : "falling_block";
+    return done({kind: "falling", fall: {block, ...(hurts && amount > 0 && {hurt: {amount, max, type: damage}}),
+      ...(dripstone && java.states.vertical_direction === "down" && {breaks: true as const})}});
+  }
+  if (type === fireball && value.has("Motion")) warnings.push(approximated("Motion", "Java の火の玉は飛ぶ間に加速するが、BE では最初の速さのまま飛ぶ"));
   return done({kind: "projectile"});
 }
 
@@ -154,19 +200,32 @@ export function summonItemRejection(ir: CommandIR, mappings: MappingLookup | und
 // ---- Structure files ----
 
 export const summonStructureId = (bedrockType: string): string => `je2be:summon_${bedrockType}`;
-function summonStructure(type: string): Uint8Array {
+/** One structure per block, because no script can change the block of a falling one. */
+export const fallingStructureId = ({id, states}: BedrockBlockState): string =>
+  summonStructureId("falling_block") + [id.replace(/^minecraft:/, ""), ...Object.entries(states).sort(([a], [b]) => a < b ? -1 : 1).map(([key, value]) => `${key}-${value}`)]
+    .map(part => "." + part.replace(/[^a-z0-9_-]/g, "_")).join("");
+
+function summonStructure(type: string, block?: BedrockBlockState): Uint8Array {
   const floats = (values: number[]) => nbt.list("float", values.map(nbt.float));
   return buildMcstructure({size: [1, 1, 1], blocks: [], fillAir: false, entities: [nbt.compound({
     identifier: nbt.string("minecraft:" + type), Pos: floats([0.5, 0.5, 0.5]), Rotation: floats([0, 0]), Motion: floats([0, 0, 0]),
     Tags: nbt.list("string", []), definitions: nbt.list("string", []), UniqueID: {type: "long", value: -4294967296n}, internalComponents: nbt.compound({}),
     // Without these Bedrock removes a cloud after 2 ticks. The runtime ends it.
     ...(type === "area_effect_cloud" && {InitialRadius: nbt.float(3), Radius: nbt.float(3), Duration: nbt.int(2147483647)}),
+    ...(block && {Time: nbt.byte(1), FallingBlock: nbt.compound({name: nbt.string(block.id), version: nbt.int(DEFAULT_BLOCK_VERSION), states: nbt.compound(Object.fromEntries(
+      Object.entries(block.states).map(([key, value]) => [key, typeof value === "string" ? nbt.string(value) : typeof value === "boolean" ? nbt.byte(value ? 1 : 0) : nbt.int(value)])))})}),
   })]});
 }
 
-/** The structures that the `summon` commands in a text of commands need. A macro hole can name any type. */
-export function summonStructures(text: string): [string, Uint8Array][] {
+/** Whether a `summon` in a text of commands can name a type. A macro hole can name any. */
+export function summonsType(text: string): (id: string) => boolean {
   const names = new Set(Array.from(text.matchAll(/\bsummon\s+(?:minecraft:)?([a-z_]+|\$\()/g), match => match[1]!));
-  const needs = (id: string) => names.has("$(") || names.has(id.slice("minecraft:".length));
-  return [...needs(painting) ? paintingStructures() : [], ...[...structureTypes].flatMap(([java, type]) => needs(java) ? [[summonStructureId(type), summonStructure(type)] as [string, Uint8Array]] : [])];
+  return id => names.has("$(") || names.has(id.slice("minecraft:".length));
+}
+
+/** The structures that the `summon` commands in a text of commands need. `blocks` are those that `prepareFallingBlocks` attached. */
+export function summonStructures(text: string, blocks: Iterable<BedrockBlockState> = []): [string, Uint8Array][] {
+  const needs = summonsType(text);
+  return [...needs(painting) ? paintingStructures() : [], ...[...structureTypes].flatMap(([java, type]) => needs(java) ? [[summonStructureId(type), summonStructure(type)] as [string, Uint8Array]] : []),
+    ...needs(falling) ? [sand, ...blocks].map(block => [fallingStructureId(block), summonStructure("falling_block", block)] as [string, Uint8Array]) : []];
 }

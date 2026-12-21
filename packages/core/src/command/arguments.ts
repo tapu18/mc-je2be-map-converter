@@ -90,7 +90,8 @@ export type ArgumentValue =
   | { kind: "item"; id: string; tag: boolean; components: ItemComponent[]; legacyTag?: NbtCompound }
   | { kind: "itemPredicate"; id: string; tag: boolean; alternatives: ItemPredicateTest[][]; legacyTag?: NbtCompound }
   /** `bedrockBlocks` is set by conversion only: the blocks that `can_break` and `can_place_on` in a block's items name (#1059). */
-  | { kind: "nbt"; value: NbtTag; bedrockBlocks?: ItemBlocks }
+  /** `fallingBlock`, also set by conversion: the Bedrock state of a summoned falling block (#1212). */
+  | { kind: "nbt"; value: NbtTag; bedrockBlocks?: ItemBlocks; fallingBlock?: BedrockBlockState }
   | { kind: "nbtPath"; path: NbtPathNode[] }
   | { kind: "text"; format: TextFormat; value: NbtTag; clicks?: import("../features/text/click.ts").ClickText;
       /** How Java shows values without `interpret`: compact SNBT before 26.1. Absent for the colored text since then (#840). */

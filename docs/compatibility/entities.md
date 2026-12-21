@@ -9,9 +9,9 @@
 | 扱い | 種類 |
 | --- | --- |
 | 専用の代替エンティティで召喚・再配置する | `block_display`、`interaction`、`item_display`、`marker`、`text_display` |
-| BE の `summon` は拒むが、ランタイムが別の方法で召喚する（[制限](#ランタイムが別の方法で召喚する種類)）。保存済みの個体は再配置しない | `area_effect_cloud`、`item`、`painting`、`shulker_bullet`、`trident` |
+| BE の `summon` は拒むが、ランタイムが別の方法で召喚する（[制限](#ランタイムが別の方法で召喚する種類)）。保存済みの個体は再配置しない | `area_effect_cloud`、`falling_block`、`fireball`、`item`、`painting`、`shulker_bullet`、`trident` |
 | オークのボートとして召喚する（オーク以外は警告あり）。セレクタの `type=` には使えず、保存済みの個体は再配置しない | `acacia_boat`、`acacia_chest_boat`、`bamboo_chest_raft`、`bamboo_raft`、`birch_boat`、`birch_chest_boat`、`cherry_boat`、`cherry_chest_boat`、`dark_oak_boat`、`dark_oak_chest_boat`、`jungle_boat`、`jungle_chest_boat`、`mangrove_boat`、`mangrove_chest_boat`、`oak_boat`、`oak_chest_boat`、`pale_oak_boat`、`pale_oak_chest_boat`、`poplar_boat`、`poplar_chest_boat`、`spruce_boat`、`spruce_chest_boat` |
-| BE に種類はあるが、`summon` で召喚できない | `breeze_wind_charge`、`dragon_fireball`、`ender_pearl`、`eye_of_ender`、`falling_block`、`fireball`、`fishing_bobber`、`lingering_potion`、`llama_spit`、`ominous_item_spawner`、`player`、`small_fireball`、`wither_skull` |
+| BE に種類はあるが、`summon` で召喚できない | `breeze_wind_charge`、`dragon_fireball`、`ender_pearl`、`eye_of_ender`、`fishing_bobber`、`lingering_potion`、`llama_spit`、`ominous_item_spawner`、`player`、`small_fireball`、`wither_skull` |
 | BE に対応する種類がない（セレクタの `type=` にも使えない） | `furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`mannequin`、`spawner_minecart`、`spectral_arrow` |
 | 召喚できる | 上記以外 |
 
@@ -21,7 +21,7 @@
 
 ## ランタイムが別の方法で召喚する種類
 
-`summon` のときだけの扱い。根拠は[実測](../findings/05-コマンドの意味の違い/964-summon-types.md)。
+`summon` のときだけの扱い。根拠は実測（[落下アイテムなど](../findings/05-コマンドの意味の違い/964-summon-types.md)、[落下ブロックと火の玉](../findings/05-コマンドの意味の違い/1212-falling-block-fireball.md)）。
 
 | 種類 | 反映するもの | 再現しないもの・差 |
 | --- | --- | --- |
@@ -29,6 +29,10 @@
 | `painting` | `variant`・`facing` | 独自の絵柄は失敗する。壁のない位置では失敗する（Java はしばらく残ってから落ちる） |
 | `area_effect_cloud` | `Duration`・`WaitTime`・`Age`・`Radius`・`custom_effects` など | 雲の見た目の大きさと色は変わらない。`potion_contents.potion` の効果は付かない |
 | `trident`・`shulker_bullet` | `Motion`・`NoGravity` | 三叉槍の `item` と、シュルカーの弾の `Target` は反映しない |
+| `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。`BlockState` をマクロで埋める行と、BE に対応するブロックがない行は失敗する |
+| `fireball` | 位置・タグ・`Motion` | 動く火の玉は加速しない（警告あり）。BE の定義を召喚できる写しに置き換える |
+
+`summon item_frame` は、BE の額縁がブロックでタグもセレクタも使えないため召喚しない（[#1222](https://github.com/tapu18/silkport/issues/1222)）。
 
 ## 召喚と保存エンティティの初期状態
 
@@ -71,7 +75,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Fire` | ○ | ○ | ○ | × |  |
 | `OnGround` | ○ | × | × | ○ | 物理的に接地しているかを返す |
 | `Invisible` | ○ | ○ | ○ | × | 防具立てだけ |
-| `NoGravity` | ○ | ○ | ○ | ○ | 防具立て・落下アイテム・三叉槍・シュルカーの弾だけ |
+| `NoGravity` | ○ | ○ | ○ | ○ | 防具立て・落下アイテム・落下ブロック・三叉槍・シュルカーの弾だけ |
 | `data` | ○ | ○ | ○ | × | `marker` と `interaction`。後者は保存個体・召喚・マクロ引数で使え、空のときはキーが消える |
 | `interaction` | ○ | ○ | ○ | ○ | `interaction` だけ |
 | `attack` | ○ | ○ | ○ | ○ | `interaction` だけ |

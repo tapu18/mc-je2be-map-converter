@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { displayModelProperty, displayTypes, paintingStructures, summonStructures, initPackDataModule, inRestoreOrder, objectiveEntry, scriptItemMappings, nbt, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type ContainerLockTable, type Datapacks, type InitPackData, type ItemMapping, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeBlockTable, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
+import { displayModelProperty, displayTypes, fireball, paintingStructures, summonStructures, summonsType, initPackDataModule, inRestoreOrder, objectiveEntry, scriptItemMappings, nbt, readBedrockLevelDat, writeBedrockLevelDat, type BedrockBlockState, type BlockReadMappings, type ContainerLockTable, type Datapacks, type InitPackData, type ItemMapping, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeBlockTable, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
 import { MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
@@ -11,6 +11,7 @@ import { interactionDefinition } from "./interaction-pack.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { recipeLockItem, type ConvertedRecipes } from "./recipes.ts";
 import type { SavedLoot } from "./saved-loot.ts";
+import { visitSerializedCommands } from "./serialized-commands.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
 
 /** 初期化パックが一度だけ動いたことを記録する動的プロパティ */
@@ -49,6 +50,15 @@ export interface WriteInitPackOptions {
   loot?: Pick<SavedLoot, "runtime" | "files">;
 }
 
+/** The blocks of the converted `summon falling_block` commands. */
+function fallingBlocks(commands: unknown): BedrockBlockState[] {
+  const found: BedrockBlockState[] = [];
+  visitSerializedCommands(commands, serialized => serialized.includes("falling_block"), ({nodes = []}) => {
+    for (const {value} of nodes) if (value?.kind === "nbt" && value.fallingBlock) found.push(value.fallingBlock);
+  });
+  return found;
+}
+
 /** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
 export function writeInitPack(worldDir: string, options: WriteInitPackOptions = {}): DisplayCommandWarning[] {
   const {
@@ -60,6 +70,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   const {catalog, warnings} = collectDisplayModels([...entities, ...templateEntities], chains, datapacks);
   const datapackData = datapacks ? JSON.stringify(datapacks) : "";
   const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog);
+  const commands = datapackData + JSON.stringify([chains, signClicks]);
   const itemIds = scriptItemMappings(items);
   const scriptData = initPackDataModule({
     objectives: objectives.map(objectiveEntry), entities: inRestoreOrder(entities), nativeCommands, chains, itemIds,
@@ -78,6 +89,8 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   cpSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), join(dir, "entities", "marker.json"));
   cpSync(new URL("../../runtime-host/pack/entities/armor_stand.json", import.meta.url), join(dir, "entities", "armor_stand.json"));
   writeFileSync(join(dir, "entities", "interaction.json"), JSON.stringify(interactionDefinition({placed: [...entities, ...templateEntities].map(e => e.interactionNbt), commands: [chains, datapacks]})));
+  // Replaces the vanilla definition, which `summon` refuses, with the same one but summonable (#1212).
+  if (summonsType(commands)(fireball)) cpSync(new URL("../../runtime-host/pack/entities/fireball.json", import.meta.url), join(dir, "entities", "fireball.json"));
   for (const kind of displayTypes) {
     const definition = JSON.parse(readFileSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), "utf8"));
     const description = definition["minecraft:entity"].description;
@@ -119,7 +132,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   // A painting of a template is placed, and a new variant replaces it, from one structure per variant and facing (#1181).
   const paintings = loads?.templateContents?.some(([, contents]) => contents.paintings?.length) ? paintingStructures() : [];
   // The runtime places what BE's summon refuses from structures too (#964).
-  const placed = new Map([...paintings, ...summonStructures(datapackData + JSON.stringify(chains))]);
+  const placed = new Map([...paintings, ...summonStructures(commands, fallingBlocks([chains, datapacks, signClicks]))]);
   if (lecterns?.assets.size || templates?.size || placed.size) {
     const structures = join(dir, "structures");
     const assets = [...(lecterns?.assets ?? [])].map(([name, bytes]) => [`je2be:${name}`, bytes] as const);

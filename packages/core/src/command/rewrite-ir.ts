@@ -1,4 +1,5 @@
 import { itemCommandRejection, itemCommandWarnings, itemConditionRejection } from "../features/item/command.ts";
+import { prepareFallingBlocks } from "../features/entity/special-summon.ts";
 import { prepareItemBlocks } from "../features/item/components.ts";
 import { setIrTextFormat } from "./ir-codec.ts";
 // Java のコマンドを BE のコマンドに書き換える（design.md 5.3・5.4、#62）。
@@ -588,6 +589,7 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
   const ed = new Editor(ir.source);
   setIrTextFormat(ir, ctx.parser.options.textFormat);
   prepareItemBlocks(ir, ctx.mappings);
+  prepareFallingBlocks(ir, ctx);
   const item = itemCommandRejection(ir, ctx.mappings);
   if (item) return {status: "unsupported", issues: [{severity: "unsupported", message: item}]};
   const sign = compileSignPlacement(ir.command, ctx);

@@ -48,16 +48,17 @@ function normalizeData(nodes: ParsedNode[], index: number, owner: string): Argum
     : {...value, value: nbt.compound(new Map([...value.value.value, ["block_state", block]]))};
 }
 
-/** 26.2 → 26.3: block displays hold `block_state` as `{id, properties}` instead of `{Name, Properties}`. */
+/** 26.2 → 26.3: block displays (`block_state`) and falling blocks (`BlockState`, #1212) hold `{id, properties}` instead of `{Name, Properties}`. */
 export function normalize26_3DisplayBlockState(ir: CommandIR): CommandNormalization {
   return normalizeArguments(ir, (nodes, index, owner) => {
     const value = nodes[index]?.value;
     const kind = nodes[0]?.value;
     if (owner !== "summon") return normalizeData(nodes, index, owner);
     if (value?.kind !== "nbt" || value.value.type !== "compound"
-      || kind?.kind !== "resource" || !/^(?:minecraft:)?block_display$/.test(kind.id)) return;
-    const block = value.value.value.get("block_state");
-    if (block?.type !== "compound") return;
-    return {...value, value: nbt.compound(new Map([...value.value.value, ["block_state", legacyDisplayBlockState(block)]]))};
+      || kind?.kind !== "resource") return;
+    const key = /^(?:minecraft:)?block_display$/.test(kind.id) ? "block_state" : /^(?:minecraft:)?falling_block$/.test(kind.id) ? "BlockState" : undefined;
+    const block = key && value.value.value.get(key);
+    if (!key || !block || block.type !== "compound") return;
+    return {...value, value: nbt.compound(new Map([...value.value.value, [key, legacyDisplayBlockState(block)]]))};
   });
 }
