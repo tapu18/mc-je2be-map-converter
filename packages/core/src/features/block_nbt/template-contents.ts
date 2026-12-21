@@ -34,7 +34,24 @@ export interface TemplatePainting {
   tags: string[];
 }
 
-export interface TemplateContents { entities: TemplateEntity[]; containers: TemplateContainer[]; paintings?: TemplatePainting[] }
+/**
+ * Other `.mcstructure` files of a template with item frames, which Bedrock keeps as blocks (#1196). Java does not place them
+ * when the load ignores entities, and Bedrock turns the item of a frame the other way when it mirrors the structure.
+ */
+export interface TemplateFrameStructures {
+  /** The structure without the frames. */
+  withoutFrames: string;
+  /** The structure with the item rotations turned the other way, for mirrored loads. Absent when no item rotation changes. */
+  mirrored?: string;
+}
+
+export interface TemplateContents { entities: TemplateEntity[]; containers: TemplateContainer[]; paintings?: TemplatePainting[]; frames?: TemplateFrameStructures }
+
+/** The structure that Bedrock loads for a template, by what the LOAD block does with entities and mirrors. */
+export function templateStructure(id: string, frames: TemplateFrameStructures | undefined, ignoreEntities: boolean, mirror: TemplateMirror): string {
+  if (!frames) return id;
+  return ignoreEntities ? frames.withoutFrames : mirror !== "none" && frames.mirrored || id;
+}
 
 /**
  * Where Java puts a position of a template, relative to the template's origin. `extent` is 1 for a point inside blocks

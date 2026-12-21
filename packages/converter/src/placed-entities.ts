@@ -88,7 +88,7 @@ function hasNonDefault(tag: NbtTag | undefined): boolean {
 
 /**
  * Java の保存エンティティを初期化パック用の値に変換する。`template` は構造物内のエンティティ（#1067）で、
- * Chunker を通らないため額縁・絵画も省いたものとして数える。`result` は集め終えてから1回だけ呼ぶ。
+ * Chunker を通らない。`result` は集め終えてから1回だけ呼ぶ。
  */
 export function entityCollector(dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup, template = false) {
   const mappings = new Map(scriptItemMappings(items));
@@ -117,8 +117,8 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
     if (passenger) { skip("乗客の再配置は未対応"); return; }
     if (!dimension) { skip("カスタムディメンションは未対応"); return; }
     if (chunkerHangingEntity(entity, sourceDimension)) {
-      // TemplateContentReader takes the paintings of a template (#1181).
-      if (template) { skip("額縁は構造物の読み込みでは生成しない"); return; }
+      // TemplateContentReader takes the paintings (#1181) and the frames (#1196) of a template before they come here.
+      if (template) { skip("構造物の額縁・絵画は読み取れない"); return; }
       chunker++;
       if (uuid) chunkerUuids.add(uuid);
       if (hasNonDefault(child(entity, "Tags"))) omit("Tags", "Chunker に渡した額縁・絵画のタグは引き継がれない");

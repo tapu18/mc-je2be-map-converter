@@ -1,0 +1,578 @@
+{
+ "0_degrees none": 1,
+ "0_degrees x": 1,
+ "0_degrees z": 1,
+ "90_degrees none": 1,
+ "90_degrees x": 1,
+ "90_degrees z": 1,
+ "180_degrees none": 1,
+ "180_degrees x": 1,
+ "180_degrees z": 1,
+ "270_degrees none": 1,
+ "270_degrees x": 1,
+ "270_degrees z": 1,
+ "items": [],
+ "again": 1,
+ "air": 1,
+ "setblock": 1,
+ "fill": 1,
+ "destroy": 1,
+ "later": [
+  "minecraft:diamond",
+  "minecraft:frame"
+ ],
+ "placed": {
+  "0_degrees none": [
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:glow_frame",
+    "facing": 4,
+    "item": "minecraft:gold_block",
+    "rotation": 270
+   },
+   {
+    "pos": "3 1 2",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": 45
+   },
+   {
+    "pos": "3 2 1",
+    "name": "minecraft:frame",
+    "facing": 2,
+    "item": "minecraft:gold_ingot",
+    "rotation": 135
+   },
+   {
+    "pos": "3 2 2",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "3 2 3",
+    "name": "minecraft:frame",
+    "facing": 3,
+    "item": "minecraft:clock",
+    "rotation": 225
+   },
+   {
+    "pos": "3 3 2",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": 90
+   },
+   {
+    "pos": "4 2 2",
+    "name": "minecraft:frame",
+    "facing": 5
+   }
+  ],
+  "0_degrees x": [
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:glow_frame",
+    "facing": 4,
+    "item": "minecraft:gold_block",
+    "rotation": -270
+   },
+   {
+    "pos": "3 1 2",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": -45
+   },
+   {
+    "pos": "3 2 1",
+    "name": "minecraft:frame",
+    "facing": 2,
+    "item": "minecraft:clock",
+    "rotation": -225
+   },
+   {
+    "pos": "3 2 2",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "3 2 3",
+    "name": "minecraft:frame",
+    "facing": 3,
+    "item": "minecraft:gold_ingot",
+    "rotation": -135
+   },
+   {
+    "pos": "3 3 2",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": -90
+   },
+   {
+    "pos": "4 2 2",
+    "name": "minecraft:frame",
+    "facing": 5
+   }
+  ],
+  "0_degrees z": [
+   {
+    "pos": "1 2 2",
+    "name": "minecraft:frame",
+    "facing": 4
+   },
+   {
+    "pos": "2 1 2",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": -45
+   },
+   {
+    "pos": "2 2 1",
+    "name": "minecraft:frame",
+    "facing": 2,
+    "item": "minecraft:gold_ingot",
+    "rotation": -135
+   },
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "2 2 3",
+    "name": "minecraft:frame",
+    "facing": 3,
+    "item": "minecraft:clock",
+    "rotation": -225
+   },
+   {
+    "pos": "2 3 2",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": -90
+   },
+   {
+    "pos": "3 2 2",
+    "name": "minecraft:glow_frame",
+    "facing": 5,
+    "item": "minecraft:gold_block",
+    "rotation": -270
+   }
+  ],
+  "90_degrees none": [
+   {
+    "pos": "1 2 3",
+    "name": "minecraft:frame",
+    "facing": 4,
+    "item": "minecraft:clock",
+    "rotation": 225
+   },
+   {
+    "pos": "2 1 3",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": 45
+   },
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:glow_frame",
+    "facing": 2,
+    "item": "minecraft:gold_block",
+    "rotation": 270
+   },
+   {
+    "pos": "2 2 3",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "2 2 4",
+    "name": "minecraft:frame",
+    "facing": 3
+   },
+   {
+    "pos": "2 3 3",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": 90
+   },
+   {
+    "pos": "3 2 3",
+    "name": "minecraft:frame",
+    "facing": 5,
+    "item": "minecraft:gold_ingot",
+    "rotation": 135
+   }
+  ],
+  "90_degrees x": [
+   {
+    "pos": "1 2 3",
+    "name": "minecraft:frame",
+    "facing": 4,
+    "item": "minecraft:gold_ingot",
+    "rotation": -135
+   },
+   {
+    "pos": "2 1 3",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": -45
+   },
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:glow_frame",
+    "facing": 2,
+    "item": "minecraft:gold_block",
+    "rotation": -270
+   },
+   {
+    "pos": "2 2 3",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "2 2 4",
+    "name": "minecraft:frame",
+    "facing": 3
+   },
+   {
+    "pos": "2 3 3",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": -90
+   },
+   {
+    "pos": "3 2 3",
+    "name": "minecraft:frame",
+    "facing": 5,
+    "item": "minecraft:clock",
+    "rotation": -225
+   }
+  ],
+  "90_degrees z": [
+   {
+    "pos": "1 2 2",
+    "name": "minecraft:frame",
+    "facing": 4,
+    "item": "minecraft:clock",
+    "rotation": -225
+   },
+   {
+    "pos": "2 1 2",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": -45
+   },
+   {
+    "pos": "2 2 1",
+    "name": "minecraft:frame",
+    "facing": 2
+   },
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "2 2 3",
+    "name": "minecraft:glow_frame",
+    "facing": 3,
+    "item": "minecraft:gold_block",
+    "rotation": -270
+   },
+   {
+    "pos": "2 3 2",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": -90
+   },
+   {
+    "pos": "3 2 2",
+    "name": "minecraft:frame",
+    "facing": 5,
+    "item": "minecraft:gold_ingot",
+    "rotation": -135
+   }
+  ],
+  "180_degrees none": [
+   {
+    "pos": "1 2 2",
+    "name": "minecraft:frame",
+    "facing": 4
+   },
+   {
+    "pos": "2 1 2",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": 45
+   },
+   {
+    "pos": "2 2 1",
+    "name": "minecraft:frame",
+    "facing": 2,
+    "item": "minecraft:clock",
+    "rotation": 225
+   },
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "2 2 3",
+    "name": "minecraft:frame",
+    "facing": 3,
+    "item": "minecraft:gold_ingot",
+    "rotation": 135
+   },
+   {
+    "pos": "2 3 2",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": 90
+   },
+   {
+    "pos": "3 2 2",
+    "name": "minecraft:glow_frame",
+    "facing": 5,
+    "item": "minecraft:gold_block",
+    "rotation": 270
+   }
+  ],
+  "180_degrees x": [
+   {
+    "pos": "1 2 2",
+    "name": "minecraft:frame",
+    "facing": 4
+   },
+   {
+    "pos": "2 1 2",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": -45
+   },
+   {
+    "pos": "2 2 1",
+    "name": "minecraft:frame",
+    "facing": 2,
+    "item": "minecraft:gold_ingot",
+    "rotation": -135
+   },
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "2 2 3",
+    "name": "minecraft:frame",
+    "facing": 3,
+    "item": "minecraft:clock",
+    "rotation": -225
+   },
+   {
+    "pos": "2 3 2",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": -90
+   },
+   {
+    "pos": "3 2 2",
+    "name": "minecraft:glow_frame",
+    "facing": 5,
+    "item": "minecraft:gold_block",
+    "rotation": -270
+   }
+  ],
+  "180_degrees z": [
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:glow_frame",
+    "facing": 4,
+    "item": "minecraft:gold_block",
+    "rotation": -270
+   },
+   {
+    "pos": "3 1 2",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": -45
+   },
+   {
+    "pos": "3 2 1",
+    "name": "minecraft:frame",
+    "facing": 2,
+    "item": "minecraft:clock",
+    "rotation": -225
+   },
+   {
+    "pos": "3 2 2",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "3 2 3",
+    "name": "minecraft:frame",
+    "facing": 3,
+    "item": "minecraft:gold_ingot",
+    "rotation": -135
+   },
+   {
+    "pos": "3 3 2",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": -90
+   },
+   {
+    "pos": "4 2 2",
+    "name": "minecraft:frame",
+    "facing": 5
+   }
+  ],
+  "270_degrees none": [
+   {
+    "pos": "1 2 2",
+    "name": "minecraft:frame",
+    "facing": 4,
+    "item": "minecraft:gold_ingot",
+    "rotation": 135
+   },
+   {
+    "pos": "2 1 2",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": 45
+   },
+   {
+    "pos": "2 2 1",
+    "name": "minecraft:frame",
+    "facing": 2
+   },
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "2 2 3",
+    "name": "minecraft:glow_frame",
+    "facing": 3,
+    "item": "minecraft:gold_block",
+    "rotation": 270
+   },
+   {
+    "pos": "2 3 2",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": 90
+   },
+   {
+    "pos": "3 2 2",
+    "name": "minecraft:frame",
+    "facing": 5,
+    "item": "minecraft:clock",
+    "rotation": 225
+   }
+  ],
+  "270_degrees x": [
+   {
+    "pos": "1 2 2",
+    "name": "minecraft:frame",
+    "facing": 4,
+    "item": "minecraft:clock",
+    "rotation": -225
+   },
+   {
+    "pos": "2 1 2",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": -45
+   },
+   {
+    "pos": "2 2 1",
+    "name": "minecraft:frame",
+    "facing": 2
+   },
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "2 2 3",
+    "name": "minecraft:glow_frame",
+    "facing": 3,
+    "item": "minecraft:gold_block",
+    "rotation": -270
+   },
+   {
+    "pos": "2 3 2",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": -90
+   },
+   {
+    "pos": "3 2 2",
+    "name": "minecraft:frame",
+    "facing": 5,
+    "item": "minecraft:gold_ingot",
+    "rotation": -135
+   }
+  ],
+  "270_degrees z": [
+   {
+    "pos": "1 2 3",
+    "name": "minecraft:frame",
+    "facing": 4,
+    "item": "minecraft:gold_ingot",
+    "rotation": -135
+   },
+   {
+    "pos": "2 1 3",
+    "name": "minecraft:frame",
+    "facing": 0,
+    "item": "minecraft:diamond",
+    "rotation": -45
+   },
+   {
+    "pos": "2 2 2",
+    "name": "minecraft:glow_frame",
+    "facing": 2,
+    "item": "minecraft:gold_block",
+    "rotation": -270
+   },
+   {
+    "pos": "2 2 3",
+    "name": "minecraft:stone"
+   },
+   {
+    "pos": "2 2 4",
+    "name": "minecraft:frame",
+    "facing": 3
+   },
+   {
+    "pos": "2 3 3",
+    "name": "minecraft:glow_frame",
+    "facing": 1,
+    "item": "minecraft:emerald",
+    "rotation": -90
+   },
+   {
+    "pos": "3 2 3",
+    "name": "minecraft:frame",
+    "facing": 5,
+    "item": "minecraft:clock",
+    "rotation": -225
+   }
+  ]
+ }
+}
