@@ -127,6 +127,14 @@ describe("警告コード", () => {
     expect(classifyReason("chain", error)).toMatchObject({ code: "CHAIN_BLOCK_NBT", message: expect.stringContaining("from block") });
   });
 
+  it("entity への from block は、エンティティ NBT の未対応として出す (#967)", () => {
+    const command = "data modify entity @s CustomName set from block 0 0 0 CustomName";
+    const error = "unsupported entity NBT: block source: block key CustomName is not exposed";
+    const warnings = collectWarnings({ ...empty, datapacks: { ...empty.datapacks, diagnostics: [{ pack: "p", path: "a:1", reason: lineRejectionReasons.entityNbt, command, error }] } });
+    expect(warnings).toMatchObject([{ code: "DP_ENTITY_NBT", detail: error }]);
+    expect(classifyReason("chain", error)).toMatchObject({ code: "CHAIN_ENTITY_NBT" });
+  });
+
   it.each([undefined, "unsupported runtime command: schedule: unsupported schedule form", "unsupported runtime command: scoreboard: unsupported score form", "unsupported runtime command: brandnew: x", "別の理由"])("知らないランタイム専用コマンドの未対応は汎用文で受ける: %s (#838)", error => {
     const diagnostics = [{ pack: "p", path: "a:1", reason: lineRejectionReasons.runtimeCommand, ...(error === undefined ? {} : { error }) }];
     expect(collectWarnings({ ...empty, datapacks: { ...empty.datapacks, diagnostics } }).map(w => w.code)).toEqual(["DP_RUNTIME_COMMAND"]);
