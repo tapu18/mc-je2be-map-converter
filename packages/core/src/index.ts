@@ -23,6 +23,7 @@ export { bedrockMotif, paintingSize, paintingStructures, paintingVariantIds, typ
 export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "./features/text/sign-click-table.ts";
 
 export * from "./runtime/scores.ts";
+export { JAVA_ATTRIBUTES, JAVA_SPAWN_BASES, javaDefaultAttribute, javaDefaultAttributes, type JavaAttributeRange, type JavaSpawnBase } from "./features/attribute/java-attributes.ts";
 export { bedrockEffect } from "./features/effect/ids.ts";
 export { nbtTextRuntimeReason } from "./features/text/components.ts";
 export { nbtTextRuntime } from "./features/text/nbt-text.ts";
