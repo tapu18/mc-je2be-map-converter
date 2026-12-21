@@ -1,35 +1,1011 @@
-[
-{"kind":"movement","type":"cow","initial":{"current":0.25,"default":0.25,"max":3.4028234663852886e+38,"min":0},"set0":true,"after0":{"current":0,"default":0.25,"max":3.4028234663852886e+38,"min":0},"set2":true,"after2":{"current":2,"default":0.25,"max":3.4028234663852886e+38,"min":0},"speed":{"current":0.35,"default":0.25,"max":3.4028234663852886e+38,"min":0},"cleared":{"current":0.25,"default":0.25,"max":3.4028234663852886e+38,"min":0}},
-{"kind":"movement","type":"zombie","initial":{"current":0.23,"default":0.23,"max":3.4028234663852886e+38,"min":0},"set0":true,"after0":{"current":0,"default":0.23,"max":3.4028234663852886e+38,"min":0},"set2":true,"after2":{"current":2,"default":0.23,"max":3.4028234663852886e+38,"min":0},"speed":{"current":0.322,"default":0.23,"max":3.4028234663852886e+38,"min":0},"cleared":{"current":0.23,"default":0.23,"max":3.4028234663852886e+38,"min":0}},
-{"kind":"movement","type":"villager_v2","initial":{"current":0.5,"default":0.5,"max":3.4028234663852886e+38,"min":0},"set0":true,"after0":{"current":0,"default":0.5,"max":3.4028234663852886e+38,"min":0},"set2":true,"after2":{"current":2,"default":0.5,"max":3.4028234663852886e+38,"min":0},"speed":{"current":0.7,"default":0.5,"max":3.4028234663852886e+38,"min":0},"cleared":{"current":0.5,"default":0.5,"max":3.4028234663852886e+38,"min":0}},
-{"kind":"movement","type":"horse","initial":{"current":0.133,"default":0.133,"max":3.4028234663852886e+38,"min":0},"set0":true,"after0":{"current":0,"default":0.133,"max":3.4028234663852886e+38,"min":0},"set2":true,"after2":{"current":2,"default":0.133,"max":3.4028234663852886e+38,"min":0},"speed":{"current":0.187,"default":0.133,"max":3.4028234663852886e+38,"min":0},"cleared":{"current":0.133,"default":0.133,"max":3.4028234663852886e+38,"min":0}},
-{"kind":"movement","type":"iron_golem","initial":{"current":0.25,"default":0.25,"max":3.4028234663852886e+38,"min":0},"set0":true,"after0":{"current":0,"default":0.25,"max":3.4028234663852886e+38,"min":0},"set2":true,"after2":{"current":2,"default":0.25,"max":3.4028234663852886e+38,"min":0},"speed":{"current":0.35,"default":0.25,"max":3.4028234663852886e+38,"min":0},"cleared":{"current":0.25,"default":0.25,"max":3.4028234663852886e+38,"min":0}},
-{"kind":"movement","type":"bee","initial":{"current":0.3,"default":0.3,"max":3.4028234663852886e+38,"min":0},"set0":true,"after0":{"current":0,"default":0.3,"max":3.4028234663852886e+38,"min":0},"set2":true,"after2":{"current":2,"default":0.3,"max":3.4028234663852886e+38,"min":0},"speed":{"current":0.42,"default":0.3,"max":3.4028234663852886e+38,"min":0},"cleared":{"current":0.3,"default":0.3,"max":3.4028234663852886e+38,"min":0}},
-{"kind":"movement","type":"squid","initial":{"current":0.2,"default":0.2,"max":3.4028234663852886e+38,"min":0},"set0":true,"after0":{"current":0,"default":0.2,"max":3.4028234663852886e+38,"min":0},"set2":true,"after2":{"current":2,"default":0.2,"max":3.4028234663852886e+38,"min":0},"speed":{"current":0.28,"default":0.2,"max":3.4028234663852886e+38,"min":0},"cleared":{"current":0.2,"default":0.2,"max":3.4028234663852886e+38,"min":0}},
-{"kind":"movement","type":"armor_stand","initial":{"current":0.7,"default":0.7,"max":3.4028234663852886e+38,"min":0},"set0":true,"after0":{"current":0,"default":0.7,"max":3.4028234663852886e+38,"min":0},"set2":true,"after2":{"current":2,"default":0.7,"max":3.4028234663852886e+38,"min":0},"speed":{"current":0.98,"default":0.7,"max":3.4028234663852886e+38,"min":0},"cleared":{"current":0.7,"default":0.7,"max":3.4028234663852886e+38,"min":0}},
-{"kind":"movement","type":"player","default":0.10000000149011612,"initial":0.1,"max":3.4028234663852886e+38,"walk":4.317,"set":true,"half":[0.05,2.159,0.05],"zero":[0,0,0],"double":[0.2,8.634,0.2],"speed":0.14,"cleared":0.1,"setDuringEffect":0.3,"afterEffect":0.1,"sprint":0.13,"walkAgain":0.1,"reset":0.1},
-{"kind":"health","type":"minecraft:player","initial":[20,20],"boost 0":{"added":true,"now":[24,20],"later":[24,20]},"boost 4":{"added":true,"now":[40,20],"later":[40,20]},"boost 100":{"added":true,"now":[424,20],"later":[424,20]},"boost 255":{"added":true,"now":[1044,20],"later":[1044,20]},"set":[true,[1044,500.5]],"weaker":[true,[1044,500.5]],"removed":[true,[20,20]],"later":[20,20]},
-{"kind":"health","type":"minecraft:cow","initial":[10,10],"boost 0":{"added":true,"now":[14,10],"later":[14,10]},"boost 4":{"added":true,"now":[30,10],"later":[30,10]},"boost 100":{"added":true,"now":[414,10],"later":[414,10]},"boost 255":{"added":true,"now":[1034,10],"later":[1034,10]},"set":[true,[1034,500.5]],"weaker":[true,[1034,500.5]],"removed":[true,[10,10]],"later":[10,10]},
-{"kind":"health","type":"minecraft:zombie","initial":[20,8.192],"boost 0":{"added":true,"now":[24,8.192],"later":[24,8.192]},"boost 4":{"added":true,"now":[40,8.192],"later":[40,8.192]},"boost 100":{"added":true,"now":[424,8.192],"later":[424,8.192]},"boost 255":{"added":true,"now":[1044,8.192],"later":[1044,8.192]},"set":[true,[1044,500.5]],"weaker":[true,[1044,500.5]],"removed":[true,[20,20]],"later":[20,20]},
-{"kind":"health","type":"minecraft:iron_golem","initial":[100,97],"boost 0":{"added":true,"now":[104,97],"later":[104,97]},"boost 4":{"added":true,"now":[120,97],"later":[120,97]},"boost 100":{"added":true,"now":[504,97],"later":[504,97]},"boost 255":{"added":true,"now":[1124,97],"later":[1124,97]},"set":[true,[1124,500.5]],"weaker":[true,[1124,500.5]],"removed":[true,[100,100]],"later":[100,100]},
-{"kind":"health","type":"minecraft:horse","initial":[26,26],"boost 0":{"added":true,"now":[30,26],"later":[30,26]},"boost 4":{"added":true,"now":[46,26],"later":[46,26]},"boost 100":{"added":true,"now":[430,26],"later":[430,26]},"boost 255":{"added":true,"now":[1050,26],"later":[1050,26]},"set":[true,[1050,500.5]],"weaker":[true,[1050,500.5]],"removed":[true,[26,26]],"later":[26,26]},
-{"kind":"health","type":"minecraft:wither_skeleton","initial":[20,20],"boost 0":{"added":true,"now":[24,20],"later":[24,20]},"boost 4":{"added":true,"now":[40,20],"later":[40,20]},"boost 100":{"added":true,"now":[424,20],"later":[424,20]},"boost 255":{"added":true,"now":[1044,20],"later":[1044,20]},"set":[true,[1044,500.5]],"weaker":[true,[1044,500.5]],"removed":[true,[20,20]],"later":[20,20]},
-{"kind":"health","type":"minecraft:armor_stand","initial":[6,6],"boost 0":{"added":true,"now":[10,6],"later":[10,6]},"boost 4":{"added":true,"now":[26,6],"later":[26,6]},"boost 100":{"added":true,"now":[410,6],"later":[410,6]},"boost 255":{"added":true,"now":[1030,6],"later":[1030,6]},"set":[true,[1030,500.5]],"weaker":[true,[1030,500.5]],"removed":[true,[6,6]],"later":[6,6]},
-{"kind":"attack","name":"hand","events":[{"cause":"entityAttack","damage":1,"by":"minecraft:player","victim":"minecraft:cow"}],"lost":1},
-{"kind":"attack","name":"diamond_sword","events":[{"cause":"entityAttack","damage":8,"by":"minecraft:player","victim":"minecraft:cow"}],"lost":8},
-{"kind":"attack","name":"diamond_sword armor","events":[{"cause":"entityAttack","damage":2.24,"by":"minecraft:player","victim":"minecraft:zombie"}],"lost":2.24},
-{"kind":"attack","name":"hand set to 5","events":[{"cause":"entityAttack","damage":1,"by":"minecraft:player","victim":"minecraft:cow"}],"lost":5},
-{"kind":"attack","name":"hand set to 5 armor","events":[{"cause":"entityAttack","damage":0.21,"by":"minecraft:player","victim":"minecraft:zombie"}],"lost":5},
-{"kind":"attack","name":"hand set to 0","events":[{"cause":"entityAttack","damage":1,"by":"minecraft:player","victim":"minecraft:cow"}],"lost":0},
-{"kind":"take","name":"bare","events":[{"cause":"entityAttack","damage":10,"victim":"minecraft:player"}],"lost":10},
-{"kind":"armor","player":[20,8]},
-{"kind":"take","name":"diamond","events":[{"cause":"entityAttack","damage":3,"victim":"minecraft:player"}],"lost":3},
-{"kind":"take","name":"diamond fall","events":[{"cause":"fall","damage":10,"victim":"minecraft:player"}],"lost":10},
-{"kind":"take","name":"diamond magic","events":[{"cause":"magic","damage":10,"victim":"minecraft:player"}],"lost":10},
-{"kind":"armor","player":[0,0]},
-{"kind":"fall","height":2,"events":[],"health":20},
-{"kind":"fall","height":3.5,"events":[{"cause":"fall","damage":1,"victim":"minecraft:player"}],"health":19},
-{"kind":"fall","height":5,"events":[{"cause":"fall","damage":2,"victim":"minecraft:player"}],"health":18},
-{"kind":"fall","height":10.5,"events":[{"cause":"fall","damage":7,"victim":"minecraft:player"}],"health":13},
-{"kind":"jump","normal":1.252,"disabled":1.252,"enabled":1.252}
-]
+{
+ "mob": {
+  "components": {
+   "zombie": {
+    "health": {
+     "current": 20,
+     "default": 20,
+     "min": 0,
+     "max": 20
+    },
+    "movement": {
+     "current": 0.23,
+     "default": 0.23,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   },
+   "cow": {
+    "health": {
+     "current": 10,
+     "default": 10,
+     "min": 0,
+     "max": 10
+    },
+    "movement": {
+     "current": 0.25,
+     "default": 0.25,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   },
+   "villager_v2": {
+    "health": {
+     "current": 20,
+     "default": 20,
+     "min": 0,
+     "max": 20
+    },
+    "movement": {
+     "current": 0.5,
+     "default": 0.5,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   },
+   "iron_golem": {
+    "health": {
+     "current": 100,
+     "default": 100,
+     "min": 0,
+     "max": 100
+    },
+    "movement": {
+     "current": 0.25,
+     "default": 0.25,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    }
+   },
+   "slime": {
+    "health": {
+     "current": 4,
+     "default": 4,
+     "min": 0,
+     "max": 4
+    },
+    "movement": {
+     "current": 0.4,
+     "default": 0.4,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   },
+   "bee": {
+    "health": {
+     "current": 10,
+     "default": 10,
+     "min": 0,
+     "max": 10
+    },
+    "movement": {
+     "current": 0.3,
+     "default": 0.3,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "flying_speed": {
+     "value": 0.15
+    },
+    "breathable": "present"
+   },
+   "parrot": {
+    "health": {
+     "current": 6,
+     "default": 6,
+     "min": 0,
+     "max": 6
+    },
+    "movement": {
+     "current": 0.4,
+     "default": 0.4,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   },
+   "ghast": {
+    "health": {
+     "current": 10,
+     "default": 10,
+     "min": 0,
+     "max": 10
+    },
+    "movement": {
+     "current": 0.03,
+     "default": 0.03,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   },
+   "horse": {
+    "health": {
+     "current": 15,
+     "default": 15,
+     "min": 0,
+     "max": 15
+    },
+    "movement": {
+     "current": 0.164,
+     "default": 0.164,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   },
+   "strider": {
+    "health": {
+     "current": 20,
+     "default": 20,
+     "min": 0,
+     "max": 20
+    },
+    "movement": {
+     "current": 0.16,
+     "default": 0.16,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.32,
+     "default": 0.32,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "scale": {
+     "value": 0.5
+    }
+   },
+   "drowned": {
+    "health": {
+     "current": 20,
+     "default": 20,
+     "min": 0,
+     "max": 20
+    },
+    "movement": {
+     "current": 0.23,
+     "default": 0.23,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.06,
+     "default": 0.06,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   },
+   "dolphin": {
+    "health": {
+     "current": 10,
+     "default": 10,
+     "min": 0,
+     "max": 10
+    },
+    "movement": {
+     "current": 0.1,
+     "default": 0.1,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.15,
+     "default": 0.15,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   },
+   "armor_stand": {
+    "health": {
+     "current": 6,
+     "default": 6,
+     "min": 0,
+     "max": 6
+    },
+    "movement": {
+     "current": 0.7,
+     "default": 0.7,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    }
+   },
+   "wolf": {
+    "health": {
+     "current": 8,
+     "default": 8,
+     "min": 0,
+     "max": 8
+    },
+    "movement": {
+     "current": 0.3,
+     "default": 0.3,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "underwater_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "lava_movement": {
+     "current": 0.02,
+     "default": 0.02,
+     "min": 0,
+     "max": 3.4028234663852886e+38
+    },
+    "breathable": "present"
+   }
+  },
+  "holders": {
+   "flying_speed": [
+    [
+     "happy_ghast",
+     0.083
+    ],
+    [
+     "bee",
+     0.15
+    ],
+    [
+     "allay",
+     0.1
+    ]
+   ],
+   "scale": [
+    [
+     "zombie_pigman",
+     0.5
+    ],
+    [
+     "wither_skeleton",
+     1.2
+    ],
+    [
+     "happy_ghast",
+     0.237
+    ],
+    [
+     "ocelot",
+     1
+    ],
+    [
+     "fox",
+     0.5
+    ],
+    [
+     "bee",
+     0.5
+    ],
+    [
+     "rabbit",
+     0.6
+    ],
+    [
+     "skeleton_horse",
+     0.5
+    ],
+    [
+     "cat",
+     0.8
+    ],
+    [
+     "panda",
+     1
+    ],
+    [
+     "villager_v2",
+     0.5
+    ],
+    [
+     "dolphin",
+     0.65
+    ],
+    [
+     "salmon",
+     0.5
+    ],
+    [
+     "pufferfish",
+     1.2
+    ],
+    [
+     "cod",
+     1
+    ],
+    [
+     "tropicalfish",
+     1.3
+    ]
+   ],
+   "friction_modifier": [
+    [
+     "sulfur_cube",
+     1
+    ]
+   ],
+   "push_through": [],
+   "knockback_resistance": [],
+   "attack": [],
+   "absorption": []
+  },
+  "ranges": {
+   "movement": {
+    "0": [
+     true,
+     0
+    ],
+    "1024": [
+     true,
+     1024
+    ],
+    "1000000000": [
+     true,
+     1000000000
+    ],
+    "0.5": [
+     true,
+     0.5
+    ],
+    "-1": [
+     "error: ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [0]: value, Value: -1, Argument bounds: [0, 340282346638528859811704183484516925440.00]",
+     1000000000
+    ],
+    "reset": 0.23
+   },
+   "underwater_movement": {
+    "0": [
+     true,
+     0
+    ],
+    "1024": [
+     true,
+     1024
+    ],
+    "1000000000": [
+     true,
+     1000000000
+    ],
+    "0.5": [
+     true,
+     0.5
+    ],
+    "-1": [
+     "error: ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [0]: value, Value: -1, Argument bounds: [0, 340282346638528859811704183484516925440.00]",
+     1000000000
+    ],
+    "reset": 0.02
+   },
+   "lava_movement": {
+    "0": [
+     true,
+     0
+    ],
+    "1024": [
+     true,
+     1024
+    ],
+    "1000000000": [
+     true,
+     1000000000
+    ],
+    "0.5": [
+     true,
+     0.5
+    ],
+    "-1": [
+     "error: ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [0]: value, Value: -1, Argument bounds: [0, 340282346638528859811704183484516925440.00]",
+     1000000000
+    ],
+    "reset": 0.02
+   }
+  },
+  "readonly": {
+   "scale": "missing",
+   "friction": "missing",
+   "totalSupply": "error: TypeError: 'totalSupply' is read-only",
+   "effectiveMax": "error: TypeError: 'effectiveMax' is read-only",
+   "fireTicks": "error: TypeError: 'onFireTicksRemaining' is read-only",
+   "nameplate": {
+    "initial": 64,
+    "set": null,
+    "read": 5
+   }
+  },
+  "burning": {
+   "ten": 199,
+   "shorter": true,
+   "shorterTicks": 198,
+   "extinguish": true,
+   "afterExtinguish": null,
+   "again": true,
+   "againTicks": 39
+  },
+  "scale": {
+   "baby": {
+    "value": 0.5,
+    "height": 0.65,
+    "set": "error: TypeError: 'value' is read-only"
+   },
+   "grow": null,
+   "adult": {
+    "height": 1.3
+   }
+  },
+  "armor": {
+   "plain": {
+    "equippable": false,
+    "event": 7.6,
+    "lost": 7.6
+   },
+   "half": {
+    "equippable": false,
+    "event": 7.6,
+    "lost": 3.8
+   }
+  },
+  "health": {
+   "initial": {
+    "current": 10,
+    "default": 10,
+    "min": 0,
+    "max": 10
+   },
+   "over": "error: ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [0]: value, Value: 11, Argument bounds: [0, 10]",
+   "boost0": {
+    "add": null,
+    "current": 10,
+    "default": 10,
+    "min": 0,
+    "max": 14
+   },
+   "boost1": {
+    "add": null,
+    "current": 10,
+    "default": 10,
+    "min": 0,
+    "max": 18
+   },
+   "boost4": {
+    "add": null,
+    "current": 10,
+    "default": 10,
+    "min": 0,
+    "max": 30
+   },
+   "boost255": {
+    "add": null,
+    "current": 10,
+    "default": 10,
+    "min": 0,
+    "max": 1034
+   },
+   "fill": true,
+   "filled": {
+    "current": 1034,
+    "default": 10,
+    "min": 0,
+    "max": 1034
+   },
+   "removed": {
+    "current": 10,
+    "default": 10,
+    "min": 0,
+    "max": 10
+   }
+  },
+  "gravity": {
+   "plain": 14.554,
+   "impulse004": 7.129,
+   "impulse008": -0.297,
+   "slowFalling": 2.96
+  },
+  "attack": {
+   "plain": {
+    "event": [
+     [
+      "entityAttack",
+      3,
+      true
+     ]
+    ],
+    "lost": 3
+   },
+   "seven": {
+    "event": [
+     [
+      "entityAttack",
+      3,
+      true
+     ]
+    ],
+    "lost": 7
+   },
+   "fraction": {
+    "event": [
+     [
+      "entityAttack",
+      3,
+      true
+     ]
+    ],
+    "lost": 4.5
+   }
+  },
+  "absorption": {
+   "health": {
+    "current": 10,
+    "default": 10,
+    "min": 0,
+    "max": 10
+   },
+   "afterDamage6": 10,
+   "afterDamage12": 6
+  },
+  "fall": {
+   "plain": {
+    "event": [
+     [
+      "fall",
+      7
+     ]
+    ],
+    "lost": 7
+   },
+   "half": {
+    "event": [
+     [
+      "fall",
+      7
+     ]
+    ],
+    "lost": 3.5
+   },
+   "triple": {
+    "event": [
+     [
+      "fall",
+      7
+     ]
+    ],
+    "lost": 21
+   },
+   "cancel": {
+    "event": [
+     [
+      "fall",
+      7
+     ]
+    ],
+    "lost": 0
+   },
+   "short": {
+    "event": [],
+    "lost": 0
+   }
+  },
+  "knockback": {
+   "hit": {
+    "plain": {
+     "velocity": 0,
+     "moved": 2.068
+    },
+    "event": {
+     "velocity": 0,
+     "moved": 0
+    },
+    "nextTick": {
+     "velocity": 0,
+     "moved": 0
+    },
+    "full": {
+     "velocity": 0,
+     "moved": 0.827
+    },
+    "half": {
+     "velocity": 0,
+     "moved": 0.322
+    }
+   },
+   "explosion": {
+    "plain": {
+     "velocity": 0,
+     "moved": 0.872
+    },
+    "event": {
+     "velocity": 0,
+     "moved": 0.066
+    },
+    "nextTick": {
+     "velocity": 0,
+     "moved": 0.066
+    }
+   }
+  },
+  "underwater": {
+   "0": {
+    "reached": 3.5
+   },
+   "default": {
+    "blocksPerTick": 0.068
+   },
+   "initial": 0.06,
+   "0.12": {
+    "blocksPerTick": 0.135
+   }
+  },
+  "walk": {
+   "0": {
+    "reached": 3.5
+   },
+   "default": {
+    "blocksPerTick": 0.114
+   },
+   "initial": 0.23,
+   "0.115": {
+    "blocksPerTick": 0.029
+   },
+   "0.46": {
+    "blocksPerTick": 0.454
+   }
+  },
+  "flying": {
+   "bee": {
+    "0": {
+     "read": 0,
+     "blocksPerTick": 0.074
+    },
+    "1": {
+     "read": 1,
+     "blocksPerTick": 0.088
+    },
+    "default": {
+     "read": 0.15,
+     "blocksPerTick": 0.088
+    }
+   },
+   "allay": {
+    "0": {
+     "read": 0,
+     "blocksPerTick": 0.044
+    },
+    "1": {
+     "read": 1,
+     "blocksPerTick": 0.04
+    },
+    "default": {
+     "read": 0.1,
+     "blocksPerTick": 0.036
+    }
+   }
+  }
+ },
+ "player": {
+  "components": {
+   "movement": {
+    "current": 0.1,
+    "default": 0.1,
+    "min": 0,
+    "max": 3.4028234663852886e+38
+   },
+   "equippable": true,
+   "ender_inventory": true,
+   "cursor_inventory": true,
+   "inventory": true,
+   "player.exhaustion": {
+    "current": 0,
+    "default": 0,
+    "min": 0,
+    "max": 20
+   },
+   "health": {
+    "current": 20,
+    "default": 20,
+    "min": 0,
+    "max": 20
+   },
+   "player.hunger": {
+    "current": 20,
+    "default": 20,
+    "min": 0,
+    "max": 20
+   },
+   "player.saturation": {
+    "current": 5,
+    "default": 5,
+    "min": 0,
+    "max": 20
+   },
+   "rideable": true,
+   "type_family": true,
+   "underwater_movement": {
+    "current": 0.02,
+    "default": 0.02,
+    "min": 0,
+    "max": 3.4028234663852886e+38
+   },
+   "lava_movement": {
+    "current": 0.02,
+    "default": 0.02,
+    "min": 0,
+    "max": 3.4028234663852886e+38
+   },
+   "is_hidden_when_invisible": true,
+   "breathable": true,
+   "can_climb": true
+  },
+  "movement": {
+   "default": {
+    "value": 0.1,
+    "blocksPerTick": 0.216
+   },
+   "half": {
+    "value": 0.05,
+    "blocksPerTick": 0.108
+   },
+   "double": {
+    "value": 0.2,
+    "blocksPerTick": 0.432
+   },
+   "zero": {
+    "value": 0,
+    "blocksPerTick": 0
+   },
+   "sneaking": {
+    "value": 0.1,
+    "blocksPerTick": 0.216
+   },
+   "sneakingDouble": {
+    "value": 0.2,
+    "blocksPerTick": 0.432
+   }
+  },
+  "terrain": {
+   "soulSand": {
+    "default": 0.117,
+    "double": 0.235
+   },
+   "water": {
+    "default": 0.096,
+    "triple": 0.288
+   }
+  },
+  "speedEffect": {
+   "withSpeed": 0.14,
+   "afterSpeed": 0.1,
+   "reset": 0.1
+  },
+  "gravity": {
+   "plain": 13.251,
+   "impulse004": 5.826
+  },
+  "jump": {
+   "plain": 1.252,
+   "boost1": 1.836,
+   "boost2": 2.517,
+   "impulse": 2.343,
+   "knockback": 2.788
+  },
+  "mining": {
+   "cancelled": {
+    "raised": true,
+    "left": "minecraft:oak_planks"
+   },
+   "plain": 15,
+   "haste1": 13,
+   "haste5": 8,
+   "fatigue1": 50
+  },
+  "attack": {
+   "plain": {
+    "event": [
+     [
+      "entityAttack",
+      1,
+      "minecraft:player"
+     ]
+    ],
+    "lost": 1
+   },
+   "five": {
+    "event": [
+     [
+      "entityAttack",
+      1,
+      "minecraft:player"
+     ]
+    ],
+    "lost": 5
+   },
+   "cancel": {
+    "event": [
+     [
+      "entityAttack",
+      1,
+      "minecraft:player"
+     ]
+    ],
+    "lost": 0
+   },
+   "far": {
+    "event": [
+     [
+      "entityAttack",
+      1,
+      "minecraft:player"
+     ]
+    ],
+    "lost": 1
+   }
+  },
+  "health": {
+   "boost5": {
+    "current": 20,
+    "default": 20,
+    "min": 0,
+    "max": 40
+   },
+   "removed": {
+    "current": 20,
+    "default": 20,
+    "min": 0,
+    "max": 20
+   }
+  },
+  "waypoint": {
+   "add": "added",
+   "count": 1,
+   "removed": 0
+  },
+  "nameplate": {
+   "initial": 64,
+   "read": 8
+  }
+ }
+}

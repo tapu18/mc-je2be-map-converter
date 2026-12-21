@@ -3,7 +3,7 @@ import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import { RuntimeState, executeCommand } from "../../runtime/command.ts";
 import type { RuntimeEntity } from "../../runtime/context.ts";
 import { attributeRuntime } from "./command.ts";
-import { attributeRanges } from "./defaults.ts";
+import { JAVA_ATTRIBUTES } from "./java-attributes.ts";
 import { attributeLoss, attributeSupport } from "./loss.ts";
 import { armorFactor, attributeValue, damageBeforeArmor, defaultBase, spawnBase, type AttributeId, type AttributeModifiers, type EntityAttributes } from "./value.ts";
 
@@ -63,7 +63,7 @@ it("adds, then multiplies the base, then the total, within the range", () => {
     a: {amount: 0.5, operation: "add_multiplied_total"}, b: {amount: 0.5, operation: "add_multiplied_base"}, c: {amount: 2, operation: "add_value"},
     d: {amount: 0.25, operation: "add_multiplied_base"}, e: {amount: 0.5, operation: "add_multiplied_total"},
   };
-  // Java 26.3 printed this value for the same modifiers (poc/attribute/results.java.json).
+  // Java 26.3 printed this value for the same modifiers (poc/attribute-command/results.java.json).
   expect(attributeValue("max_health", 12.7, modifiers)).toBeCloseTo(57.88125, 10);
   expect(attributeValue("max_health", -5)).toBe(1);
   expect(attributeValue("max_health", 5000)).toBe(1024);
@@ -76,7 +76,7 @@ it("knows which types have an attribute", () => {
   expect([defaultBase("minecraft:wither_skeleton", "attack_damage"), spawnBase("minecraft:wither_skeleton", "attack_damage")]).toEqual([2, 4]);
 });
 
-it("undoes and applies armor as BDS reduces damage (poc/attribute)", () => {
+it("undoes and applies armor as BDS reduces damage (poc/attribute-command)", () => {
   for (const [damage, reduced] of [[8, 2.24], [10, 3], [1, 0.21]] as const) {
     expect(damage * armorFactor(damage, 20, 8)).toBeCloseTo(reduced, 6);
     expect(damageBeforeArmor(reduced, 20, 8)).toBeCloseTo(damage, 6);
@@ -85,7 +85,7 @@ it("undoes and applies armor as BDS reduces damage (poc/attribute)", () => {
 });
 
 it("classifies all 40 attributes and warns only about what BE does not show", () => {
-  expect(Object.keys(attributeSupport).sort()).toEqual(Object.keys(attributeRanges).sort());
+  expect(Object.keys(attributeSupport).sort()).toEqual(Object.keys(JAVA_ATTRIBUTES).sort());
   expect(Object.keys(attributeSupport)).toHaveLength(40);
   for (const [id, support] of Object.entries(attributeSupport)) {
     const raised = attributeLoss(id as AttributeId, {amount: 1, operation: "add_value"}), lowered = attributeLoss(id as AttributeId, {amount: -1, operation: "add_value"});

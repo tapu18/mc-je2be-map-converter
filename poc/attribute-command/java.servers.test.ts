@@ -1,30 +1,15 @@
-// #961: the attributes Java 26.3 gives each entity type (base values, modifiers of a fresh spawn), their ranges, the
-// exact arithmetic of `attribute`, and what death does to a player's attributes.
+// #961: the arithmetic and messages of `attribute` on Java 26.3, the modifiers of effects and equipment, and what a
+// player killed keeps. The defaults and ranges of every type are measured by packages/bridge/src/java-attributes.servers.test.ts.
 // JE2BE_ATTRIBUTE_RESULTS=1 rewrites results.java.json.
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, it } from "vitest";
-import { JavaServer, paths } from "@je2be/bridge";
+import { JavaServer } from "@je2be/bridge";
 import { loadScenarioDatapack, startScenarioJava } from "../../packages/bridge/src/scenario/datapack.ts";
 
 const resultsFile = new URL("./results.java.json", import.meta.url);
-const registries = JSON.parse(readFileSync(join(paths.servers, "reports-26.3/reports/registries.json"), "utf8")) as Record<string, {entries: object}>;
-const names = (registry: string) => Object.keys(registries[registry]!.entries).map(id => id.replace("minecraft:", "")).sort();
-const attributes = names("minecraft:attribute");
-const types = names("minecraft:entity_type").filter(type => type !== "player");
-const SCALE = 1e6;
-const read = attributes.flatMap(attribute => [
-  `$execute store success storage probe:r has.$(type).${attribute} byte 1 run attribute @s ${attribute} base get`,
-  `$execute store result storage probe:r base.$(type).${attribute} int 1 run attribute @s ${attribute} base get ${SCALE}`,
-]);
-const pack = {functions: {
-  "probe:read": [...read, "$data modify storage probe:r spawned.$(type) append from entity @s attributes"],
-  "probe:spawn": ["$execute positioned 8.5 -50 8.5 summon $(type) run function probe:read {type:\"$(type)\"}", "kill @e[type=!player]"],
-  "probe:player": ["execute as Probe run function probe:read {type:\"player\"}"],
-}};
-const value = (text: string) => Number(/is (-?[\d.E-]+)$/.exec(text)?.[1] ?? NaN);
+const pack = {functions: {"probe:none": ["say none"]}};
 
-it("records the attributes of every entity type, their ranges and arithmetic", async () => {
+it("records the arithmetic of attribute and what the game adds to it", async () => {
   const java = await startScenarioJava(pack, undefined, options => JavaServer.startCarpet(options));
   const results: Record<string, any> = {};
   try {
@@ -32,45 +17,6 @@ it("records the attributes of every entity type, their ranges and arithmetic", a
     const run = async (command: string) => (await java.exec(command)).trim();
     await run("gamerule spawn_mobs false");
     await java.spawnFakePlayer("Probe", [20.5, -59, 20.5]);
-    await run("function probe:player");
-    for (let i = 0; i < 5; i++) for (const type of types) await run(`function probe:spawn {type:"${type}"}`);
-    const saved = (await java.dump({storage: ["probe:r"]})).storage!["probe:r"] as any;
-    const plain = JSON.parse(JSON.stringify(saved)) as {has: Record<string, Record<string, number>>; base: Record<string, Record<string, number>>; spawned: Record<string, any[][]>};
-    // The base of a fresh spawn, truncated to six decimals.
-    results.spawned = Object.fromEntries(Object.entries(plain.has).filter(([, has]) => Object.values(has).some(Boolean)).sort(([a], [b]) => a.localeCompare(b))
-      .map(([type, has]) => [type, Object.fromEntries(attributes.filter(id => has[id]).map(id => [id, plain.base[type]![id]! / SCALE]))]));
-    // The defaults that `base reset` restores, as exact doubles.
-    results.types = {};
-    for (const [type, bases] of Object.entries(results.spawned as Record<string, object>)) {
-      const target = type === "player" ? "Probe" : "@e[tag=r,limit=1]";
-      if (type !== "player") await run(`summon ${type} 8.5 -50 8.5 {Tags:["r"],NoAI:1b}`);
-      const defaults: Record<string, number> = {};
-      for (const id of Object.keys(bases)) defaults[id] = Number(/reset to default (.+)$/.exec(await run(`attribute ${target} ${id} base reset`))?.[1]);
-      results.types[type] = defaults;
-      if (type !== "player") await run("kill @e[type=!player]");
-    }
-    // Modifiers and bases that a fresh spawn draws at random differ between the spawns.
-    results.random = Object.fromEntries(Object.entries(plain.spawned).flatMap(([type, spawns]) => {
-      const ids = new Set(spawns.flatMap(list => (list ?? []).filter(a => new Set(spawns.map(s => (s ?? []).find(b => b.id === a.id)?.base)).size > 1).map(a => a.id)));
-      const modifiers = new Set(spawns.flatMap(list => (list ?? []).flatMap(a => (a.modifiers ?? []).map((m: any) => `${a.id} ${m.id}`))));
-      return ids.size || modifiers.size ? [[type, {bases: [...ids].sort(), modifiers: [...modifiers].sort()}]] : [];
-    }).sort(([a], [b]) => (a as string).localeCompare(b as string)));
-
-    results.ranges = {};
-    for (const id of attributes) {
-      const type = results.types.player[id] !== undefined ? "player" : Object.keys(results.types).find(type => results.types[type][id] !== undefined);
-      if (!type) { results.ranges[id] = null; continue; }
-      const target = type === "player" ? "Probe" : "@e[tag=r,limit=1]";
-      if (type !== "player") await run(`summon ${type} 8.5 -59 8.5 {Tags:["r"],NoAI:1b}`);
-      const range: number[] = [];
-      for (const extreme of ["-1000000000", "1000000000"]) {
-        await run(`attribute ${target} ${id} base set ${extreme}`);
-        range.push(value(await run(`attribute ${target} ${id} get`)));
-        if (extreme[0] === "1") expect(value(await run(`attribute ${target} ${id} base get`))).toBe(1e9);
-      }
-      results.ranges[id] = {of: type, range, reset: await run(`attribute ${target} ${id} base reset`)};
-      if (type !== "player") await run("kill @e[tag=r]");
-    }
     // Every message as RCON shows it.
     const log = async (...commands: string[]) => { const rows: string[] = []; for (const command of commands) rows.push(`${command} => ${await run(command)}`); return rows; };
     await run("summon cow 8.5 -59 8.5 {Tags:[\"c\"],NoAI:1b,PersistenceRequired:1b}");
@@ -101,5 +47,5 @@ it("records the attributes of every entity type, their ranges and arithmetic", a
   } finally { await java.stop(); }
   if (process.env.JE2BE_ATTRIBUTE_RESULTS) writeFileSync(resultsFile, JSON.stringify(results, null, 1) + "\n");
   const recorded = JSON.parse(readFileSync(resultsFile, "utf8"));
-  for (const key of ["types", "ranges", "messages", "effects", "equipment"]) expect(results[key], key).toEqual(recorded[key]);
+  for (const key of ["messages", "effects", "equipment"]) expect(results[key], key).toEqual(recorded[key]);
 }, 600_000);

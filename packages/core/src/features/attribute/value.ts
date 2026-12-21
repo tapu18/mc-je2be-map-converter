@@ -1,6 +1,6 @@
-import { attributeRanges, typeDefaults } from "./defaults.ts";
+import { JAVA_ATTRIBUTES, JAVA_SPAWN_BASES, javaDefaultAttribute, javaDefaultAttributes } from "./java-attributes.ts";
 
-export type AttributeId = keyof typeof attributeRanges;
+export type AttributeId = keyof typeof JAVA_ATTRIBUTES;
 export const attributeOperations = ["add_value", "add_multiplied_base", "add_multiplied_total"] as const;
 export type AttributeOperation = typeof attributeOperations[number];
 export interface AttributeModifier { amount: number; operation: AttributeOperation }
@@ -14,33 +14,21 @@ export type AttributeModifiers = Readonly<Record<string, AttributeModifier>>;
 const plain = (id: string) => id.replace(/^minecraft:/, "");
 export function attributeId(id: string): AttributeId | undefined {
   const name = plain(id);
-  return Object.hasOwn(attributeRanges, name) ? name as AttributeId : undefined;
+  return Object.hasOwn(JAVA_ATTRIBUTES, name) ? name as AttributeId : undefined;
 }
 
 /** The base `attribute … base reset` restores for a Java entity type; undefined when the type has no such attribute. */
-export function defaultBase(type: string, id: AttributeId): number | undefined {
-  const name = plain(type);
-  if (!Object.hasOwn(typeDefaults, name)) return;
-  const own = typeDefaults[name]![id];
-  if (own !== undefined) return own ?? undefined;
-  const range = attributeRanges[id];
-  return "common" in range ? range.base : undefined;
-}
-export const hasAttributes = (type: string): boolean => Object.hasOwn(typeDefaults, plain(type));
+export const defaultBase = (type: string, id: AttributeId): number | undefined => javaDefaultAttribute(type, id);
+export const hasAttributes = (type: string): boolean => javaDefaultAttributes(type) !== undefined;
 
-/** Types whose spawned base always differs from the default that `base reset` restores. */
-const spawnBases: Readonly<Record<string, Partial<Record<AttributeId, number>>>> = {
-  sulfur_cube: {max_health: 8, movement_speed: 0.4000000059604645},
-  wither_skeleton: {attack_damage: 4},
-};
-/** Types that draw their maximum health, or take it from their size. Their Bedrock entity's own maximum stands for it. */
-const drawnHealth = new Set(["horse", "donkey", "mule", "llama", "trader_llama", "slime", "magma_cube"]);
-
-/** The base of an entity no command changed. `nativeMaxHealth` is the Bedrock entity's own maximum. */
+/**
+ * The base of an entity no command changed. `nativeMaxHealth` is the Bedrock entity's own maximum; it stands for a
+ * maximum health that Java draws or takes from the size. Other values Java draws count as the default.
+ */
 export function spawnBase(type: string, id: AttributeId, nativeMaxHealth?: number): number | undefined {
-  const name = plain(type);
-  if (id === "max_health" && nativeMaxHealth !== undefined && drawnHealth.has(name)) return nativeMaxHealth;
-  return spawnBases[name]?.[id] ?? defaultBase(name, id);
+  const natural = JAVA_SPAWN_BASES[plain(type)]?.[id]?.natural;
+  if (typeof natural === "number") return natural;
+  return natural && id === "max_health" && nativeMaxHealth !== undefined ? nativeMaxHealth : defaultBase(type, id);
 }
 
 /** Java's value: the sum, then the share of that sum, then each factor, kept within the attribute's range. */
@@ -50,7 +38,7 @@ export function attributeValue(id: AttributeId, base: number, ...sources: (Attri
   const sum = amounts("add_value").reduce((total, amount) => total + amount, base);
   const shared = amounts("add_multiplied_base").reduce((total, amount) => total + sum * amount, sum);
   const value = amounts("add_multiplied_total").reduce((total, amount) => total * (1 + amount), shared);
-  const {min, max} = attributeRanges[id];
+  const {min, max} = JAVA_ATTRIBUTES[id];
   return Number.isNaN(value) ? min : Math.max(min, Math.min(max, value));
 }
 
@@ -72,7 +60,7 @@ export const creativeModifiers: Partial<Record<AttributeId, AttributeModifiers>>
   entity_interaction_range: {"minecraft:creative_mode_entity_range": {amount: 2, operation: "add_value"}},
 };
 
-/** The share of a hit that armor lets through, before enchantments. Java and Bedrock use the same formula (poc/attribute). */
+/** The share of a hit that armor lets through, before enchantments. Java and Bedrock use the same formula (poc/attribute-command). */
 export const armorFactor = (damage: number, armor: number, toughness: number): number =>
   1 - Math.max(armor / 5, Math.min(20, armor - damage / (2 + toughness / 4))) / 25;
 

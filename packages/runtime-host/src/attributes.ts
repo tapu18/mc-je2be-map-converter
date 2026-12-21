@@ -7,7 +7,7 @@ import { isStopped } from "./copper-golem.ts";
 import { attempt } from "./host-result.ts";
 
 // Java attributes that commands changed (#961). The entity keeps them, like the other Java state BE has no place for.
-// What BE lets scripts change was measured in poc/attribute.
+// What BE lets scripts change was measured in poc/attribute-command and by #1197 in poc/attribute.
 
 const attributesProperty = "je2be:attributes";
 /** The amplifier of the health boost that carries `max_health`, to tell it from one a command gave. */
@@ -127,23 +127,11 @@ function applyMovement(entity: Entity, known: Changed): void {
   if (Math.abs(movement.currentValue - speed) > 1e-6) movement.setCurrentValue(speed);
 }
 
-const flyingDefaults = new Map<string, number>();
-function applyFlying(entity: Entity, known: Changed): void {
-  const flying = entity.getComponent("minecraft:flying_speed");
-  if (!flying) return;
-  // The component has no default to read; an entity whose speed nothing changed yet shows its type's.
-  const held = entity.getDynamicProperty("je2be:flying_speed");
-  const usual = typeof held === "number" ? held : flyingDefaults.get(entity.typeId) ?? flying.value;
-  if (held === undefined) entity.setDynamicProperty("je2be:flying_speed", usual);
-  flying.value = usual * ratio(entity, "flying_speed", known);
-}
-
 /** Apply a changed attribute at once. Java lowers the current health only in the entity's own tick. */
 function apply(entity: Entity, attribute: AttributeId, known: Changed): void {
   switch (attribute) {
     case "max_health": return applyMaxHealth(entity);
     case "movement_speed": return applyMovement(entity, known);
-    case "flying_speed": return applyFlying(entity, known);
     case "name_tag_distance": entity.nameplateRenderDistance = valueOf(entity, attribute, known);
   }
 }
