@@ -330,7 +330,10 @@ world.afterEvents.worldLoad.subscribe(async () => {
     const inventory = player.getComponent("inventory").container;
     for (const [index, item] of ${JSON.stringify(sticks)}.entries()) {
       inventory.setItem(0, new ItemStack(item));
-      if (!player.useItemInSlot(0)) throw Error("could not use " + item);
+      // Right after the first stick, BDS refused the second for some ticks.
+      let used = false;
+      for (let ticks = 0; ticks < 60 && !(used = player.useItemInSlot(0)); ticks++) await system.waitTicks(1);
+      if (!used) throw Error("could not use " + item);
       for (let ticks = 0; ticks < 60 && session.state.scores.get(name, "stick" + index) === undefined; ticks++) await system.waitTicks(1);
       if (session.state.scores.get(name, "stick" + index) !== 1) throw Error("use did not count: " + item);
     }
