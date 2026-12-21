@@ -1,5 +1,6 @@
 import type { AttributeId, AttributeModifiers, AttributeRecord, EntityAttributes } from "../features/attribute/value.ts";
 import type { SummonInitial } from "../features/entity/summon.ts";
+import type { DamageRequest } from "../features/damage/command.ts";
 import type { ItemOperation } from "../features/item/command.ts";
 import type { PredicateState } from "./predicates.ts";
 import type { EquippedItem, EquipmentSlotName } from "./item-predicate.ts";
@@ -134,6 +135,8 @@ export interface ExecutionHost {
   readEntityAttributes?(id: string): {attributes: EntityAttributes; ambient: (attribute: AttributeId) => AttributeModifiers; nativeMaxHealth?: number | undefined} | undefined;
   /** Keep one changed attribute, or forget it without a record, and apply it as far as BE can. */
   writeEntityAttribute?(id: string, attribute: AttributeId, record: AttributeRecord | undefined): ExecutionResult;
+  /** Hurt one entity as Java's `damage` does (#962). Fails when the target takes no damage. */
+  damageEntity?(id: string, damage: DamageRequest): ExecutionResult;
   /** Resolve paths against live item state, including all matching list elements. */
   readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};
   /** Apply one item field update. An absent value denotes data remove. */

@@ -312,7 +312,7 @@ export class ChainAssessment {
     // A game rule set earlier in the chain takes effect at the delegation, so read it in the writable phase (#898).
     if (isGameRuleQuery(command)) this.deferred = true;
     // Script API spawns and kills, and commands delegated per selected entity (#608), need the writable phase.
-    if (["summon", "kill", "tag", "effect", "tp", "teleport", "rotate", "spectate", "attribute", "tellraw"].includes(command.name)) this.deferForNbt();
+    if (["summon", "kill", "tag", "effect", "tp", "teleport", "rotate", "spectate", "attribute", "damage", "tellraw"].includes(command.name)) this.deferForNbt();
     // The name of a boss bar is resolved when it is set, like the text of a tellraw with nbt components (#949).
     if (command.name === "bossbar" && command.nodes.some(({ value }) => value?.kind === "text" && profileText(value.value).kinds.has("nbt"))) this.deferForNbt();
     const terminal = { ...ir, context: [] };

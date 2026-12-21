@@ -4,6 +4,7 @@ import { world, type Entity, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
+import { damageEntity } from "./damage.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
@@ -314,6 +315,10 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     writeEntityAttribute: (id, attribute, record) => {
       const result = attempt(() => writeAttribute(id, attribute, record));
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    damageEntity: (id, damage) => {
+      const result = attempt(() => damageEntity(id, damage));
+      return result.ok ? result.value : {success: false, error: result.error.message};
     },
     readEntityItemNbt: (id, path) => {
       const result = attempt(() => {

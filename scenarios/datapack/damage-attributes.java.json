@@ -1,0 +1,32 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ok": {
+        "armored": 1,
+        "set_magic_armor": 1,
+        "set_tall_max_health": 1,
+        "safe": 1,
+        "set_safe_safe_fall_distance": 1,
+        "set_attacker_attack_damage": 1,
+        "set_armored_armor": 1,
+        "set_armored_armor_toughness": 1,
+        "magic": 1,
+        "tall": 1,
+        "fall": 1,
+        "victim": 1,
+        "set_fall_fall_damage_multiplier": 1
+      },
+      "hp": {
+        "armored": 776,
+        "tall_before": 4000,
+        "safe": 500,
+        "magic": 600,
+        "tall_filled": 1000,
+        "tall": 1500,
+        "fall": 500,
+        "victim": 700
+      }
+    }
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "description": "damage をコマンドブロックのチェーンで動かし、条件付きブロックの成否、結果値、後ろの体力の読み取り、無敵時間、死亡直後のセレクタを Java と比べる（#962）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "gamerule natural_health_regeneration false",
+    "gamerule mob_drops false",
+    "scoreboard objectives add ok dummy",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add hp dummy",
+    "scoreboard objectives add here dummy",
+    "summon husk 8.5 -60 12.5 {Tags:[\"a\"],PersistenceRequired:1b}",
+    "summon husk 14.5 -60 12.5 {Tags:[\"b\"],PersistenceRequired:1b}"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "damage @e[tag=a,limit=1] 4.5",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #first r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #first hp run data get entity @e[tag=a,limit=1] Health 10"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "damage @e[tag=a,limit=1] 4.5 magic"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #absorbed r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store success score #more ok store result score #more r run damage @e[tag=a,limit=1] 6.5 magic"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #more hp run data get entity @e[tag=a,limit=1] Health 10"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "damage @e[tag=absent,limit=1] 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #absent r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "damage @e[tag=b,limit=1] 50 out_of_world"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store success score #dead here if entity @e[tag=b,limit=1]"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "ok",
+      "r",
+      "hp",
+      "here"
+    ]
+  },
+  "requiredObservations": [
+    "scores.ok",
+    "scores.r",
+    "scores.hp",
+    "scores.here"
+  ]
+}

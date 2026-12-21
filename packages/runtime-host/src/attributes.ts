@@ -4,6 +4,7 @@ import {
 } from "@je2be/core/host";
 import { EntityDamageCause, GameMode, system, world, type Block, type Entity, type EntityHurtBeforeEvent, type Player, type Vector3 } from "@minecraft/server";
 import { isStopped } from "./copper-golem.ts";
+import { hurtByCommand } from "./damage.ts";
 import { attempt } from "./host-result.ts";
 
 // Java attributes that commands changed (#961). The entity keeps them, like the other Java state BE has no place for.
@@ -171,8 +172,11 @@ const BEDROCK_SAFE_FALL = 3;
 function changeDamage(event: EntityHurtBeforeEvent): void {
   if (!changed.size) return;
   const {hurtEntity: victim, damageSource: {cause, damagingEntity: attacker}} = event;
-  const hurt = changed.get(victim.id), hitting = cause === EntityDamageCause.entityAttack && attacker ? changed.get(attacker.id) : undefined;
+  // Java's `damage` gives its own amount: only the armor of the target changes it, not a fall or the attacker (#962).
+  const command = hurtByCommand(victim);
+  const hurt = changed.get(victim.id), hitting = !command && cause === EntityDamageCause.entityAttack && attacker ? changed.get(attacker.id) : undefined;
   if (cause === EntityDamageCause.fall) {
+    if (command) return;
     if (!hurt?.attributes.safe_fall_distance && !hurt?.attributes.fall_damage_multiplier) return;
     const type = typeOf(victim), usual = defaultBase(type, "fall_damage_multiplier") || 1;
     const higher = hurt.attributes.safe_fall_distance ? valueOf(victim, "safe_fall_distance", hurt) - BEDROCK_SAFE_FALL : 0;

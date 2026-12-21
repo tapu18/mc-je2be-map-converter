@@ -1,0 +1,93 @@
+{
+  "description": "attribute で変えた値がある対象と攻撃者への damage。量に効くのは対象の防具だけで、落下の補正と攻撃者の攻撃力は掛からない（#962、#961）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "gamerule natural_health_regeneration false",
+    "scoreboard objectives add ok dummy",
+    "scoreboard objectives add hp dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:spawn": [
+        "summon cow 3.5 -60 14.5 {Tags:[\"armored\"]}",
+        "summon cow 7.5 -60 14.5 {Tags:[\"magic\"]}",
+        "summon cow 11.5 -60 14.5 {Tags:[\"fall\"]}",
+        "summon cow 15.5 -60 14.5 {Tags:[\"safe\"]}",
+        "summon cow 19.5 -60 14.5 {Tags:[\"victim\"]}",
+        "summon cow 23.5 -60 14.5 {Tags:[\"tall\"]}",
+        "summon husk 19.5 -60 18.5 {Tags:[\"attacker\"]}"
+      ],
+      "probe:change": [
+        "effect give @e[type=cow] slowness 1000 20",
+        "execute store success score set_armored_armor ok run attribute @e[tag=armored,limit=1] armor base set 20",
+        "execute store success score set_armored_armor_toughness ok run attribute @e[tag=armored,limit=1] armor_toughness base set 8",
+        "execute store success score set_magic_armor ok run attribute @e[tag=magic,limit=1] armor base set 20",
+        "execute store success score set_fall_fall_damage_multiplier ok run attribute @e[tag=fall,limit=1] fall_damage_multiplier base set 0",
+        "execute store success score set_safe_safe_fall_distance ok run attribute @e[tag=safe,limit=1] safe_fall_distance base set 50",
+        "execute store success score set_attacker_attack_damage ok run attribute @e[tag=attacker,limit=1] attack_damage base set 20",
+        "execute store success score set_tall_max_health ok run attribute @e[tag=tall,limit=1] max_health base set 40"
+      ],
+      "probe:hurt": [
+        "execute store result score tall_before hp run data get entity @e[tag=tall,limit=1] Health 100",
+        "execute store success score armored ok run damage @e[tag=armored,limit=1] 8 minecraft:mob_attack",
+        "execute store success score magic ok run damage @e[tag=magic,limit=1] 4 minecraft:magic",
+        "execute store success score fall ok run damage @e[tag=fall,limit=1] 5 minecraft:fall",
+        "execute store success score safe ok run damage @e[tag=safe,limit=1] 5 minecraft:fall",
+        "execute store success score victim ok run damage @e[tag=victim,limit=1] 3 minecraft:mob_attack by @e[tag=attacker,limit=1]",
+        "execute store success score tall ok run damage @e[tag=tall,limit=1] 25 minecraft:mob_attack"
+      ],
+      "probe:read": [
+        "execute store result score armored hp run data get entity @e[tag=armored,limit=1] Health 100",
+        "execute store result score magic hp run data get entity @e[tag=magic,limit=1] Health 100",
+        "execute store result score fall hp run data get entity @e[tag=fall,limit=1] Health 100",
+        "execute store result score safe hp run data get entity @e[tag=safe,limit=1] Health 100",
+        "execute store result score victim hp run data get entity @e[tag=victim,limit=1] Health 100",
+        "execute store result score tall hp run data get entity @e[tag=tall,limit=1] Health 100"
+      ],
+      "probe:fill": [
+        "effect give @e[tag=tall,limit=1] instant_health 1 5",
+        "execute store result score tall_filled hp run data get entity @e[tag=tall,limit=1] Health 100"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:spawn"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "function probe:change"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "function probe:fill"
+    },
+    {
+      "ticks": 15
+    },
+    {
+      "run": "function probe:hurt"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:read"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok",
+      "hp"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.ok",
+    "scores.hp"
+  ]
+}

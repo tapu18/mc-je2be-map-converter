@@ -14,6 +14,7 @@ import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/playe
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
 import { bossbarDisplayLoss } from "../features/bossbar/command.ts";
+import { damageRewriteIssue } from "../features/damage/command.ts";
 import { spectateViewLoss } from "../features/spectate/command.ts";
 import { attributeRuntime } from "../features/attribute/command.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
@@ -491,6 +492,7 @@ const COMMANDS: Record<string, CommandHandler> = {
     const {warnings} = attributeRuntime.assess({status: "parsed", ir: {source: "", context: [], command: {name: "attribute", nodes}}});
     ed.unsupported(warnings[0] ?? "attribute の実行にはランタイムが必要");
   },
+  damage: (nodes, _head, _ctx, ed) => ed.unsupported(damageRewriteIssue(nodes)),
   gamerule: (nodes, _head, _ctx, ed) => rewriteGameRule(nodes, ed),
   recipe: (nodes, _head, ctx, ed) => rewriteRecipe(nodes, ed, ctx.recipes),
   scoreboard: (nodes, _head, _ctx, ed) => {
