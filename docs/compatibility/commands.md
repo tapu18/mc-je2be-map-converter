@@ -58,7 +58,7 @@
 | `execute store (result\|success) entity <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | △ | 受け付ける値の例: `Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `execute store (result\|success) score <targets> <objective>` | ○ |  |
 | `execute store (result\|success) storage <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | ○ |  |
-| `execute summon <entity>` | △ | 受け付けない値の例: `minecraft:fireball`。受け付けない理由: この種類を召喚できない |
+| `execute summon <entity>` | △ | 受け付けない値の例: `minecraft:item_frame`。受け付けない理由: この種類を召喚できない |
 
 <!-- /generated -->
 
@@ -646,7 +646,7 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `summon <entity> …` | △ | 受け付けない値の例: `minecraft:fireball`。受け付けない理由: この種類を召喚できない。NBT のキーごとの扱いは[エンティティと NBT](entities.md#召喚と保存エンティティの初期状態) |
+| `summon <entity> …` | △ | 受け付けない値の例: `minecraft:item_frame`。受け付けない理由: この種類を召喚できない。NBT のキーごとの扱いは[エンティティと NBT](entities.md#召喚と保存エンティティの初期状態) |
 
 ### tag
 

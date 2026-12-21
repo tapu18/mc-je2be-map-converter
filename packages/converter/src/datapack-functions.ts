@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type CommandIR,
 } from "@je2be/core";
 import type { NativeLine, PackReader } from "./datapack-collection.ts";
@@ -158,6 +158,7 @@ function prepareLine({ rewrite, nativeContext, collection: { diagnostics } }: Pa
   if (rewrite) {
     prepareBlockPredicates(ir, rewrite.mappings);
     prepareItemBlocks(ir, rewrite.mappings);
+    if (nativeContext) prepareFallingBlocks(ir, nativeContext);
   }
   if (placement && "placement" in placement) for (const error of placement.warnings) {
     diagnostics.push({...site, reason: placement.kind === "sign" ? "sign text approximated" : isItemLoss(error) ? approximationReason("item", error) : "container NBT approximated", error});

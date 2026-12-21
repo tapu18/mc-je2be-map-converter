@@ -545,6 +545,9 @@
     "poc/summon-nbt/summon-nbt.servers.test.ts": {
       "seconds": 2
     },
+    "poc/summon-falling/bedrock.servers.test.ts": {
+      "seconds": 5
+    },
     "poc/summon-types/bedrock.servers.test.ts": {
       "seconds": 12
     },

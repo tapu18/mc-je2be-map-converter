@@ -20,6 +20,7 @@ import { loadChains } from "./command-chains.ts";
 import { runLoad, startTicking } from "./loop.ts";
 import { trackEntityMotionNbt } from "./entity-motion-nbt.ts";
 import { dimensions } from "./runtime-entity.ts";
+import { forgetRemovedFalls, trackFalls } from "./falling-blocks.ts";
 import { trackLift } from "./lift.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
 import { trackDamage } from "./damage.ts";
@@ -50,6 +51,7 @@ const diagnostics = new Diagnostics();
 registerLauncher(() => session, () => chains, startup, diagnostics, smoke?.repeat);
 trackEntityNbt();
 trackLift();
+trackFalls();
 trackEntityMotionNbt(dimensions);
 trackEntityState();
 trackAttributes();
@@ -117,6 +119,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     }, Date.now, smoke?.tickTag, () => {
       // Java runs command blocks after the tick tag, so what waited for the start follows the first one (#857).
       startup.open();
+      forgetRemovedFalls();
       tickEntityAges(runtime);
       sweepContainerLocks();
       sweepLoadBlocks();
