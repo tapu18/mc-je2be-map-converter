@@ -1,7 +1,8 @@
 import { world, type Dimension, type Entity } from "@minecraft/server";
-import { paintingBlock, summonStructureId, type Position, type SpecialSummon, type StackSpec } from "@je2be/core/host";
+import { fallingStructureId, paintingBlock, summonStructureId, type Position, type SpecialSummon, type StackSpec } from "@je2be/core/host";
 import { startCloud } from "./clouds.ts";
 import { startItemAge } from "./dropped-item.ts";
+import { startFall } from "./falling-blocks.ts";
 import { applyTransform } from "./entity-nbt.ts";
 import { applyStateFields } from "./entity-state.ts";
 import { buildStack } from "./item-command.ts";
@@ -18,10 +19,10 @@ function dropItem(dimension: Dimension, position: Position, spec: StackSpec, ite
 }
 
 /** Bedrock places a structure at whole blocks, so the entity moves to the exact point in the same tick. */
-function placeStructure(dimension: Dimension, position: Position, type: string): Entity {
+function placeStructure(dimension: Dimension, position: Position, type: string, structure = summonStructureId(type)): Entity {
   const block = vector(paintingBlock(position)), near = {type: `minecraft:${type}`, location: block, maxDistance: 3};
   const before = new Set(dimension.getEntities(near).map(entity => entity.id));
-  world.structureManager.place(summonStructureId(type), dimension, block, {includeBlocks: false});
+  world.structureManager.place(structure, dimension, block, {includeBlocks: false});
   const placed = dimension.getEntities(near).find(entity => !before.has(entity.id));
   if (!placed) throw Error(`Bedrock did not place ${type}`);
   return placed;
@@ -36,7 +37,10 @@ export function spawnSpecial(dimension: Dimension, position: Position, type: str
     if (!painting) throw Error(`Bedrock dropped the painting ${variant} at ${position.join(" ")}: it needs a wall and free space`);
     return painting;
   }
-  const entity = special.kind === "item" ? dropItem(dimension, position, special.stack!, itemIds) : placeStructure(dimension, position, type);
+  const entity = special.kind === "item" ? dropItem(dimension, position, special.stack!, itemIds)
+    // The pack's own definition of the fireball is summonable.
+    : type === "fireball" ? dimension.spawnEntity("minecraft:fireball", vector(position))
+    : placeStructure(dimension, position, type, special.kind === "falling" ? fallingStructureId(special.fall.block) : undefined);
   try {
     if (special.kind === "cloud") startCloud(entity, special.cloud);
     if (special.kind === "item") {
@@ -46,6 +50,7 @@ export function spawnSpecial(dimension: Dimension, position: Position, type: str
     if (canFloat(entity)) setFloating(entity, special.noGravity === true);
     // Also clears the random motion that Bedrock gives a dropped item.
     applyTransform(entity, {...(special.kind !== "item" && {position}), ...(special.kind !== "cloud" && {motion: special.motion ?? [0, 0, 0]})});
+    if (special.kind === "falling") startFall(entity, special.fall);
     return entity;
   } catch (error) { entity.remove(); throw error; }
 }

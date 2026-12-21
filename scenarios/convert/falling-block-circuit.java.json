@@ -1,0 +1,16 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#fires": 0,
+        "#fell": 1
+      }
+    },
+    "blocks": {
+      "12,-59,8": "minecraft:redstone_block",
+      "12,-58,8": "minecraft:air"
+    },
+    "entities": {}
+  }
+}

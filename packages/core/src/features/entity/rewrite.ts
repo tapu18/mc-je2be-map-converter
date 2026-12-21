@@ -7,7 +7,7 @@ import { interactionLimitations, interactionSummonFields } from "./interaction.t
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import { isSpecialSummon } from "./special-summon.ts";
-import { boatApproximation, boatWarning, summonBoat, summonInitial } from "./summon.ts";
+import { boatApproximation, boatWarning, noBedrockSummon, summonBoat, summonInitial } from "./summon.ts";
 
 interface EntityEditor {
   replace(start: number, end: number, text: string): void;
@@ -84,7 +84,7 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor, ir: Command
   if (UNSUMMONABLE.has(entity.value.id)) return ed.unsupported(`BE で召喚できない種類 ${entity.value.id}`);
   const type = boat?.type ?? bedrockEntityType(entity.value.id);
   if (boat && !boat.oak) ed.warn(boatWarning);
-  if (!type) return ed.unsupported(`BE に対応のない召喚エンティティ ${entity.value.id}`);
+  if (!type) return ed.unsupported(noBedrockSummon(entity.value.id));
   if (summonedBabyChance.has(entity.value.id)) return ed.unsupported("BE では幼体が無作為に混ざる種類の summon はランタイムで扱う");
   ed.replace(entity.start, entity.end, type);
 }

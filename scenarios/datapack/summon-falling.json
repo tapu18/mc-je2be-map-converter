@@ -1,0 +1,203 @@
+{
+  "description": "落下ブロックの着地の tick・置けない場所でのアイテム化・着地のダメージ・途中の kill・再起動と、止まった火の玉を Java と照合する（#1212）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "gamerule spawn_mobs false",
+    "fill 0 -60 0 63 -60 40 stone",
+    "setblock 29 -59 4 gold_block",
+    "setblock 34 -59 4 torch",
+    "setblock 39 -59 4 smooth_stone_slab",
+    "setblock 44 -59 4 water",
+    "setblock 49 -59 4 short_grass"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon iron_golem 39.5 -58.5 4.5 {Tags:[\"golem\",\"g.slab\"]}",
+        "summon iron_golem 4.5 -59 12.5 {Tags:[\"golem\",\"g.tip\"]}",
+        "summon iron_golem 9.5 -59 12.5 {Tags:[\"golem\",\"g.calm\"]}",
+        "summon iron_golem 14.5 -59 12.5 {Tags:[\"golem\",\"g.max\"]}",
+        "summon iron_golem 19.5 -59 12.5 {Tags:[\"golem\",\"g.anvil\"]}",
+        "summon iron_golem 34.5 -59 12.5 {Tags:[\"golem\",\"g.killed\"]}",
+        "effect give @e[tag=golem] slowness 60 200 true",
+        "summon falling_block 4.5 -50 4.5 {Tags:[\"fall\",\"free\"],BlockState:\"minecraft:redstone_block\"}",
+        "summon falling_block 9.5 -50 4.5 {Tags:[\"fall\",\"prop\"],BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}",
+        "summon falling_block 14.5 -50 4.5 {Tags:[\"fall\",\"sand\"]}",
+        "summon falling_block 19.5 -59 4.5 {Tags:[\"fall\",\"ground\"],BlockState:\"minecraft:gold_block\"}",
+        "summon falling_block 24.5 -57.5 4.5 {Tags:[\"fall\",\"low\"],BlockState:\"minecraft:gold_block\"}",
+        "summon falling_block 29.5 -59 4.5 {Tags:[\"fall\",\"inside\"],BlockState:\"minecraft:gold_block\"}",
+        "summon falling_block 34.5 -50 4.5 {Tags:[\"fall\",\"torch\"],BlockState:\"minecraft:gold_block\"}",
+        "summon falling_block 39.5 -50 4.5 {Tags:[\"fall\",\"slab\"],BlockState:\"minecraft:gold_block\",HurtEntities:1b,FallHurtAmount:2.0f}",
+        "summon falling_block 44.5 -50 4.5 {Tags:[\"fall\",\"water\"],BlockState:\"minecraft:gold_block\"}",
+        "summon falling_block 49.5 -50 4.5 {Tags:[\"fall\",\"grass\"],BlockState:\"minecraft:gold_block\"}",
+        "summon falling_block 4.5 -49 12.5 {Tags:[\"fall\",\"tip\"],BlockState:{id:\"minecraft:pointed_dripstone\",properties:{vertical_direction:\"down\",thickness:\"tip\"}},Time:1,HurtEntities:1b,FallHurtAmount:2.0f,FallHurtMax:40}",
+        "summon falling_block 9.5 -50 12.5 {Tags:[\"fall\",\"calm\"],BlockState:\"minecraft:gold_block\"}",
+        "summon falling_block 14.5 -50 12.5 {Tags:[\"fall\",\"max\"],BlockState:\"minecraft:gold_block\",HurtEntities:1b,FallHurtAmount:1.5f,FallHurtMax:5}",
+        "summon falling_block 19.5 -50 12.5 {Tags:[\"fall\",\"anvil\"],BlockState:{id:\"minecraft:anvil\",properties:{facing:\"east\"}},HurtEntities:1b,FallHurtAmount:1.5f,FallHurtMax:40}",
+        "summon falling_block 24.5 -50 12.5 {Tags:[\"fall\",\"moved\"],BlockState:\"minecraft:gold_block\",Motion:[0.2d,0.1d,0d]}",
+        "summon falling_block 34.5 -50 12.5 {Tags:[\"fall\",\"killed\"],BlockState:\"minecraft:gold_block\",HurtEntities:1b,FallHurtAmount:9.0f}",
+        "summon falling_block 39.5 -50 12.5 {Tags:[\"fall\",\"hang\"],BlockState:\"minecraft:gold_block\",NoGravity:1b}",
+        "execute positioned 44.5 -50 12.5 summon falling_block run tag @s add ran",
+        "summon fireball 4.5 -45 24.5 {Tags:[\"fire\",\"hit\"]}",
+        "summon fireball 10.5 -45 24.5 {Tags:[\"fire\",\"gone\"]}",
+        "execute positioned 16.5 -45 24.5 summon fireball run tag @s add fire",
+        "execute store result score #falls t if entity @e[type=falling_block]",
+        "execute store result score #fires t if entity @e[type=fireball]",
+        "schedule function t:one 1t",
+        "schedule function t:eight 8t",
+        "schedule function t:nine 9t",
+        "schedule function t:ten 10t",
+        "schedule function t:broken 22t",
+        "schedule function t:landed 23t",
+        "schedule function t:tip 24t",
+        "schedule function t:end 40t"
+      ],
+      "t:one": [
+        "execute store success score #ground1 t if block 19 -59 4 gold_block",
+        "execute store success score #ground1.left t if entity @e[tag=ground]",
+        "execute store success score #inside1.left t if entity @e[tag=inside]"
+      ],
+      "t:eight": [
+        "execute store success score #low8 t if block 24 -59 4 gold_block"
+      ],
+      "t:nine": [
+        "execute store success score #low9 t if block 24 -59 4 gold_block",
+        "execute store success score #low9.left t if entity @e[tag=low]"
+      ],
+      "t:ten": [
+        "execute store result score #free10.x t run data get entity @e[tag=free,limit=1] Pos[0] 100",
+        "execute store result score #free10.y t run data get entity @e[tag=free,limit=1] Pos[1] 100",
+        "execute store result score #free10.z t run data get entity @e[tag=free,limit=1] Pos[2] 100",
+        "execute store result score #moved10.x t run data get entity @e[tag=moved,limit=1] Pos[0] 100",
+        "execute store result score #moved10.y t run data get entity @e[tag=moved,limit=1] Pos[1] 100",
+        "execute store result score #moved10.z t run data get entity @e[tag=moved,limit=1] Pos[2] 100",
+        "execute store result score #hang10.x t run data get entity @e[tag=hang,limit=1] Pos[0] 100",
+        "execute store result score #hang10.y t run data get entity @e[tag=hang,limit=1] Pos[1] 100",
+        "execute store result score #hang10.z t run data get entity @e[tag=hang,limit=1] Pos[2] 100",
+        "kill @e[tag=killed]",
+        "kill @e[tag=gone]"
+      ],
+      "t:broken": [
+        "execute store success score #free22 t if block 4 -59 4 redstone_block",
+        "execute store success score #free22.left t if entity @e[tag=free]",
+        "execute store success score #slab22.left t if entity @e[tag=slab]",
+        "execute store result score #slab22.hp t run data get entity @e[tag=g.slab,limit=1] Health",
+        "execute store success score #torch22.left t if entity @e[tag=torch]"
+      ],
+      "t:landed": [
+        "execute store success score #free23 t if block 4 -59 4 redstone_block",
+        "execute store success score #prop23 t if block 9 -59 4 oak_log[axis=x]",
+        "execute store success score #sand23 t if block 14 -59 4 sand",
+        "execute store success score #water23 t if block 44 -59 4 gold_block",
+        "execute store success score #grass23 t if block 49 -59 4 gold_block",
+        "execute store success score #anvil23 t if block 19 -59 12 anvil[facing=east]",
+        "execute store success score #free23.left t if entity @e[tag=free]",
+        "execute store success score #torch23.left t if entity @e[tag=torch]",
+        "execute store success score #anvil23.left t if entity @e[tag=anvil]",
+        "execute store result score #max23.hp t run data get entity @e[tag=g.max,limit=1] Health",
+        "execute store result score #anvil23.hp t run data get entity @e[tag=g.anvil,limit=1] Health",
+        "execute store result score #calm23.hp t run data get entity @e[tag=g.calm,limit=1] Health",
+        "execute store success score #ran23 t if block 44 -59 12 sand",
+        "execute store success score #tip23.left t if entity @e[tag=tip]"
+      ],
+      "t:tip": [
+        "execute store success score #tip24.left t if entity @e[tag=tip]",
+        "execute store result score #tip24.hp t run data get entity @e[tag=g.tip,limit=1] Health",
+        "data modify entity @e[tag=hang,limit=1] NoGravity set value 0b"
+      ],
+      "t:end": [
+        "execute store success score #free40 t if block 4 -59 4 redstone_block",
+        "execute store success score #prop40 t if block 9 -59 4 oak_log[axis=x]",
+        "execute store success score #sand40 t if block 14 -59 4 sand",
+        "execute store success score #ground40 t if block 19 -59 4 gold_block",
+        "execute store success score #low40 t if block 24 -59 4 gold_block",
+        "execute store success score #inside40 t if block 29 -59 4 gold_block",
+        "execute store success score #torch40 t if block 34 -59 4 torch",
+        "execute store success score #slab40 t if block 39 -59 4 smooth_stone_slab",
+        "execute store success score #water40 t if block 44 -59 4 gold_block",
+        "execute store success score #grass40 t if block 49 -59 4 gold_block",
+        "execute store success score #tip40 t unless block 4 -59 12 pointed_dripstone",
+        "execute store success score #calm40 t if block 9 -59 12 gold_block",
+        "execute store success score #max40 t if block 14 -59 12 gold_block",
+        "execute store success score #anvil40 t if block 19 -59 12 anvil[facing=east]",
+        "execute store success score #moved40 t unless block 24 -59 12 gold_block",
+        "execute store success score #killed40 t unless block 34 -59 12 gold_block",
+        "execute store success score #hang40 t unless block 39 -59 12 gold_block",
+        "execute positioned 4.5 -59 4.5 store result score #free.drops t if entity @e[type=item,distance=..2.4]",
+        "execute positioned 19.5 -59 4.5 store result score #ground.drops t if entity @e[type=item,distance=..2.4]",
+        "execute positioned 29.5 -59 4.5 store result score #inside.drops t if entity @e[type=item,distance=..2.4]",
+        "execute positioned 34.5 -59 4.5 store result score #torch.drops t if entity @e[type=item,distance=..2.4]",
+        "execute positioned 39.5 -59 4.5 store result score #slab.drops t if entity @e[type=item,distance=..2.4]",
+        "execute positioned 44.5 -59 4.5 store result score #water.drops t if entity @e[type=item,distance=..2.4]",
+        "execute positioned 49.5 -59 4.5 store result score #grass.drops t if entity @e[type=item,distance=..2.4]",
+        "execute positioned 4.5 -59 12.5 store result score #tip.drops t if entity @e[type=item,distance=..2.4]",
+        "execute positioned 19.5 -59 12.5 store result score #anvil.drops t if entity @e[type=item,distance=..2.4]",
+        "execute positioned 34.5 -59 12.5 store result score #killed.drops t if entity @e[type=item,distance=..2.4]",
+        "execute store result score #slab.hp t run data get entity @e[tag=g.slab,limit=1] Health",
+        "execute store result score #tip.hp t run data get entity @e[tag=g.tip,limit=1] Health",
+        "execute store result score #calm.hp t run data get entity @e[tag=g.calm,limit=1] Health",
+        "execute store result score #max.hp t run data get entity @e[tag=g.max,limit=1] Health",
+        "execute store result score #anvil.hp t run data get entity @e[tag=g.anvil,limit=1] Health",
+        "execute store result score #killed.hp t run data get entity @e[tag=g.killed,limit=1] Health",
+        "execute store result score #hit40.x t run data get entity @e[tag=hit,limit=1] Pos[0] 100",
+        "execute store result score #hit40.y t run data get entity @e[tag=hit,limit=1] Pos[1] 100",
+        "execute store result score #hit40.z t run data get entity @e[tag=hit,limit=1] Pos[2] 100",
+        "execute store result score #fires40 t if entity @e[type=fireball]",
+        "execute store result score #falls40 t if entity @e[type=falling_block]"
+      ],
+      "t:restart_start": [
+        "summon falling_block 49.5 -50 12.5 {Tags:[\"later\"],BlockState:\"minecraft:gold_block\",NoGravity:1b,HurtEntities:1b,FallHurtAmount:1.0f}",
+        "summon iron_golem 49.5 -59 12.5 {Tags:[\"golem\",\"g.later\"]}",
+        "effect give @e[tag=golem] slowness 60 200 true"
+      ],
+      "t:restart_drop": [
+        "data modify entity @e[tag=later,limit=1] NoGravity set value 0b",
+        "data modify entity @e[tag=later,limit=1] Motion set value [0d,0d,0d]",
+        "schedule function t:restart_end 23t"
+      ],
+      "t:restart_end": [
+        "execute store success score #later t if block 49 -59 12 gold_block",
+        "execute store result score #later.hp t run data get entity @e[tag=g.later,limit=1] Health",
+        "execute store result score #hit t if entity @e[tag=hit]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "schedule function t:start 1t"
+    },
+    {
+      "ticks": 45
+    },
+    {
+      "run": "function t:restart_start"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "restart": true
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "schedule function t:restart_drop 1t"
+    },
+    {
+      "ticks": 30
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "entityTags": [
+      "fall",
+      "ran",
+      "fire",
+      "later"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

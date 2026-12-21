@@ -1,7 +1,7 @@
 // Capability inspection only: never execute corpus commands or publish runtime diagnostics.
 import {
   chainHostProfile, executorRejections, executorKinds, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
-  entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareItemBlocks,
+  entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareFallingBlocks, prepareItemBlocks,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareBlockPlacement, volumeIssue, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
   placeTemplate, readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, summonBoat, isSupportedCriterion,
@@ -198,6 +198,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   const entityNbt = entityNbtRejection(ir);
   if (entityNbt) return fail(entityNbtReason(entityNbt), terminal);
   prepareItemBlocks(ir, ctx.mappings);
+  prepareFallingBlocks(ir, ctx);
   if (itemCommandRejection(ir, ctx.mappings)) return fail("item", terminal);
   if (ir.command?.name === "function" && ir.command.nodes[1]?.name === "with") {
     if (functionEntityArgumentRejection(ir)) return fail("entityNbt", terminal);

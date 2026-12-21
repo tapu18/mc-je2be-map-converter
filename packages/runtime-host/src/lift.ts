@@ -2,12 +2,13 @@ import { system, world, type Entity } from "@minecraft/server";
 import type { Position } from "@je2be/core/host";
 
 // Gravity of the summoned types that no component controls (#964, poc/summon-types). Bedrock pulls a dropped item and a shulker
-// bullet as Java does, before it moves them; an impulse of the same size cancels it for `NoGravity`. It pulls a trident by 0.1
+// bullet and a falling block as Java does, before it moves them; an impulse of the same size cancels it for `NoGravity`. It pulls a trident by 0.1
 // after the move, twice as hard as Java, so a summoned trident always gets the difference back.
 
 const property = "je2be:lift";
 const gravity: Record<string, {pull: number; java: number; first: boolean}> = {
   "minecraft:item": {pull: 0.04, java: 0.04, first: true}, "minecraft:shulker_bullet": {pull: 0.04, java: 0.04, first: true},
+  "minecraft:falling_block": {pull: 0.04, java: 0.04, first: true},
   "minecraft:thrown_trident": {pull: 0.1, java: 0.05, first: false},
 };
 /** `tick` is when the entity last got its impulse. */
