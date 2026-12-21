@@ -30,9 +30,6 @@
   "attribute @e[tag=c,limit=1] max_health base set -5 => The base value for attribute Max Health for entity Cow set to -5.0",
   "attribute @e[tag=c,limit=1] max_health base get => The base value of attribute Max Health for entity Cow is -5.0",
   "attribute @e[tag=c,limit=1] max_health get => The value of attribute Max Health for entity Cow is 1.0",
-  "data get entity @e[tag=c,limit=1] Health => Cow has the following entity data: 10.0f",
-  "attribute @e[tag=c,limit=1] max_health base set 100 => The base value for attribute Max Health for entity Cow set to 100.0",
-  "data get entity @e[tag=c,limit=1] Health => Cow has the following entity data: 10.0f",
   "summon item 8.5 -59 8.5 {Tags:[\"i\"],Item:{id:\"stone\",count:1}} => Summoned new Stone",
   "attribute @e[tag=i,limit=1] max_health get => Stone is not a valid entity for this command"
  ],

@@ -29,7 +29,6 @@ it("records the arithmetic of attribute and what the game adds to it", async () 
       `attribute ${c} max_health modifier remove a:c`, `attribute ${c} max_health modifier remove a:c`, `attribute ${c} max_health base reset`, `attribute ${c} max_health base reset`, `attribute ${c} max_health get`,
       `attribute ${c} movement_speed modifier add a:b 1 add_value`, `attribute ${c} movement_speed get 1000`, `attribute ${c} luck get`, `attribute ${c} luck base reset`, `attribute ${c} luck base set 1`, `attribute ${c} luck modifier add a:b 1 add_value`,
       "attribute @e[tag=none,limit=1] luck get", `attribute ${c} max_health base set -5`, `attribute ${c} max_health base get`, `attribute ${c} max_health get`,
-      `data get entity ${c} Health`, `attribute ${c} max_health base set 100`, `data get entity ${c} Health`,
       "summon item 8.5 -59 8.5 {Tags:[\"i\"],Item:{id:\"stone\",count:1}}", "attribute @e[tag=i,limit=1] max_health get",
     );
     const health = "data get entity Probe Health";

@@ -227,9 +227,10 @@ export function trackAttributes(): void {
   // Entities that BE saved with the world keep what commands changed.
   const restore = (entity: Entity) => { attempt(() => { if (entity.isValid) load(entity); }); };
   world.afterEvents.entityLoad.subscribe(({entity}) => restore(entity));
-  world.afterEvents.worldLoad.subscribe(() => {
+  const restoreLoaded = () => {
     for (const id of ["overworld", "nether", "the_end"]) for (const entity of world.getDimension(id).getEntities()) restore(entity);
-  });
+  };
+  world.afterEvents.worldLoad.subscribe(restoreLoaded);
   world.afterEvents.playerSpawn.subscribe(({player, initialSpawn}) => {
     restore(player);
     if (initialSpawn || !changed.get(player.id)?.attributes.max_health) return;
