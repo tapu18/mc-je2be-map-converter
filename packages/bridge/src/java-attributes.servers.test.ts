@@ -181,7 +181,8 @@ export const JAVA_SPAWN_BASES: Readonly<Record<string, Readonly<Record<string, J
     expect(range).toEqual(JAVA_ATTRIBUTES);
     expect(defaults).toEqual(Object.fromEntries([...living, "player"].map(t => [t, javaDefaultAttributes(t)])));
     expect(types.filter(t => javaDefaultAttributes(t) === undefined)).toEqual(types.filter(t => kinds[t] !== "living" && t !== "player"));
-    expect(nbtSpawn.player).toEqual(defaults.player);
+    // Carpet の偽プレイヤーは step_height だけ既定値と違う値（float の 0.6）で現れる
+    expect(nbtSpawn.player).toEqual({ ...defaults.player, step_height: Math.fround(0.6) });
     expect(spawn).toEqual(JAVA_SPAWN_BASES);
     const recorded = JSON.parse(readFileSync(join(repoRoot, "poc", "attribute", "results.java.json"), "utf8"));
     expect(states).toEqual(recorded.states);
