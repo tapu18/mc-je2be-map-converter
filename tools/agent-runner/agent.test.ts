@@ -26,6 +26,10 @@ it('includes the actionable retry reasons and failed check names', () => {
   expect(prompt).toContain('失敗したチェック: check、legacy');
   expect(prompt).not.toContain('check、legacy、passed');
   expect(prompt).toContain('完了条件を満たすか、時間切れまで続けて');
+  expect(prompt).toContain('gh issue list --state all --search');
+  expect(prompt).toContain('マイルストーンを必ず設定');
+  expect(prompt).toContain('次の段階に status:ready は付けない');
+  expect(prompt).toContain('修正をこのPRに混ぜず');
   const first = workerPrompt({ task: { ...task, attempts: 1 }, item, repo: 'owner/repo', root: '/repo', base: 'main' });
   expect(first).not.toContain('前回の実行は完了条件を満たさず終了');
   expect(first).not.toContain('失敗したチェック:');
