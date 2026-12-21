@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { loadPlaytestScenarios, loadScenarios } from "../packages/bridge/src/scenario/load.ts";
-import { assign } from "./server-test-groups.ts";
+import { repoRoot } from "../packages/bridge/src/paths.ts";
+import { assign, MEASUREMENT_TESTS } from "./server-test-groups.ts";
 import {
   balance, changedPaths, estimateSeconds, includesQuarantine, maxServerJobs, planServerTests, previousPushVerified, selectableChanges, type DurationTable,
 } from "./server-test-plan.ts";
@@ -172,18 +173,80 @@ describe("server-test matrix", () => {
     expect(jobs.map(({ name, files }) => [name, files])).toEqual([["mixed-1", [files[0], files[3]]], ["mixed-2", [files[1], files[2]]]]);
   });
 
+  /** 製品のコードだけを変えたときの選択。計測専用の PoC を除く全件になる */
+  const productChange = ["packages/core/src/index.ts"];
+
+  it("selects measurement PoCs by their own directory, the servers and the test harness, not by product changes", () => {
+    const measured = "poc/vanilla/a.servers.test.ts";
+    const product = "poc/vanilla/product.servers.test.ts";
+    const testGroups = { scenarios: [scenarioSuite], bridge: [bridge], measurement: [measured], misc: [launcher, product] };
+    const select = (changed: string[] | undefined, measurementChanges = changed) =>
+      planServerTests(testGroups, ["scores/a"], changed, false, empty, [], estimates, measurementChanges).flatMap(({ files }) => files).sort();
+    const normal = [bridge, scenarioSuite, launcher, product].sort();
+    const full = [...normal, measured].sort();
+    for (const path of ["packages/core/src/index.ts", "packages/converter/src/cli.ts", "packages/runtime-host/src/main.ts", "tools/setup-servers.ts", "docs/compatibility.jsonl"]) {
+      expect(select([path]), path).toEqual(normal);
+    }
+    for (const path of ["tools/servers.json", "packages/bridge/src/java.ts", "packages/bridge-pack/src/main.ts", "tools/server-test-plan.ts", ".github/workflows/ci.yml", "poc/shared/new.ts"]) {
+      expect(select([path]), path).toEqual(full);
+    }
+    // 夜間・手動実行と、差分を取得できないとき
+    expect(select(undefined)).toEqual(full);
+    expect(select(["poc/vanilla/results.json"])).toEqual([measured, product]);
+    expect(select(["poc/vanilla/results.json", "packages/core/src/index.ts"])).toEqual(full);
+    expect(select(["docs/workflow.md"])).toEqual([]);
+    expect(select(["scenarios/scores/a.json"])).toEqual([scenarioSuite]);
+    // push は通常のテストを全件にし、計測は差分で選ぶ
+    const push = (...changed: string[]) => planServerTests(testGroups, ["scores/a"], undefined, false, empty, [], estimates, changed).flatMap(({ files }) => files).sort();
+    expect(push("packages/core/src/index.ts")).toEqual(normal);
+    expect(push("tools/servers.json")).toEqual(full);
+  });
+
+  it("lists only PoCs that never run product code as measurements", () => {
+    // テストと、そこから名前で参照する同じ PoC のファイル（import と、esbuild で束ねる probe.ts など）をたどる
+    const productUses = (path: string, seen = new Set<string>()): string[] => {
+      if (seen.has(path)) return [];
+      seen.add(path);
+      const source = readFileSync(join(repoRoot, path), "utf8");
+      const uses = source.match(/@je2be\/(?:core|converter|runtime-host)|packages\/(?:core|converter|runtime-host)|convertWorld|buildConvertedWorld|runBedrock/g) ?? [];
+      const next = [...source.matchAll(/["'`]([\w./-]+\.[jt]s)["'`]/g)].flatMap(([, name]) => {
+        const target = join(dirname(path), name!);
+        return [target, target.replace(/\.js$/, ".ts")].filter((file) => file.startsWith("poc/") && existsSync(join(repoRoot, file)));
+      });
+      return [...uses.map((use) => `${path}: ${use}`), ...next.flatMap((file) => productUses(file, seen))];
+    };
+    // 起動時のワールドを組み立てるために core の NBT の補助だけを使う、負荷の計測
+    const benchmarks = ["poc/repeat-density/density.servers.test.ts", "poc/repeat-performance/performance.servers.test.ts"];
+    const real = assign();
+    expect(real.measurement).toEqual([...MEASUREMENT_TESTS].sort());
+    expect(real.measurement!.filter((path) => !benchmarks.includes(path)).flatMap((path) => productUses(path))).toEqual([]);
+    for (const path of benchmarks) expect(new Set(productUses(path))).toEqual(new Set([`${path}: @je2be/core`]));
+    // 製品のコードを動かす PoC は通常の全件に残る。probe.ts だけが製品のコードを読むものも見つける
+    for (const path of ["poc/copper-golem/bedrock.servers.test.ts", "poc/crafting-recipes/tier3-craft-list.servers.test.ts",
+      "poc/state-commit-cost/commit-cost.servers.test.ts", "poc/chiseled-bookshelf/bedrock.servers.test.ts"]) {
+      expect(productUses(path), path).not.toEqual([]);
+      expect(real.misc).toContain(path);
+    }
+  });
+
   it("fits the repository's full run into one wave, each job within the 12-minute target", () => {
     const real = assign();
     const ids = loadPlaytestScenarios().map(({ id }) => id);
     const scenarios = loadScenarios().map(({ id }) => id);
-    const jobs = planServerTests(real, scenarios, undefined, false, empty, ids);
+    const jobs = planServerTests(real, scenarios, productChange, false, empty, ids);
     expect(jobs.length).toBeLessThanOrEqual(maxServerJobs);
     // ジョブの準備は CI の実測で 22〜46 秒。余裕を見て 60 秒とする（docs/workflow.md の「CI の時間予算」）
     const over = jobs.filter((job) => estimateSeconds(job) + 60 > 12 * 60).map((job) => `${job.name}: ${estimateSeconds(job)}s`);
     expect(over, "見積もりが 12 分目安を超えた。所要時間表を更新し、テストの短縮か枠の見直しを Issue で相談する").toEqual([]);
     expect(jobs.flatMap((job) => job.scenarios).sort()).toEqual([...scenarios].sort());
     expect(jobs.flatMap((job) => job.playtests).sort()).toEqual([...ids].sort());
-    expect([...new Set(jobs.flatMap((job) => job.files))].sort()).toEqual(Object.values(real).flat().sort());
+    expect([...new Set(jobs.flatMap((job) => job.files))].sort()).toEqual(
+      Object.entries(real).filter(([group]) => group !== "measurement").flatMap(([, paths]) => paths).sort());
+    // 計測専用の PoC も加えた全件（夜間、サーバーの版上げ、検証基盤の変更）は、PR の予算 15 分に収める
+    const everything = planServerTests(real, scenarios, undefined, false, empty, ids);
+    expect(everything.length).toBeLessThanOrEqual(maxServerJobs);
+    expect(everything.filter((job) => estimateSeconds(job) + 60 > 15 * 60).map(({ name }) => name)).toEqual([]);
+    expect([...new Set(everything.flatMap((job) => job.files))].sort()).toEqual(Object.values(real).flat().sort());
     // ID を渡さずにスイートを走らせると全件が動くため、ファイルと ID は必ず組にする
     for (const job of jobs) {
       expect(job.files.includes(real.scenarios![0]!)).toBe(job.scenarios.length > 0);

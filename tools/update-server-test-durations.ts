@@ -1,8 +1,9 @@
 // 成功した全件 CI のログから、tools/server-test-durations.json のファイル別秒数を更新する。
 // 使い方: node tools/update-server-test-durations.ts <run ID> [<run ID>...]
 // 複数の run を渡すと中央値を使う（ランナーごとの揺れをならす）。GitHub の取得には gh を使う。
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { promisify } from "node:util";
 import { assign } from "./server-test-groups.ts";
 import { idGroups, type DurationTable } from "./server-test-plan.ts";
 
@@ -29,11 +30,18 @@ export function countIds(log: string): Record<typeof idGroups[number], number> {
 
 const medianOf = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 
-/** 対象ファイルだけの表を作る。どの run にも実測がないファイルがあればエラーにする。solo などの指定は引き継ぐ */
-export function updateTable<T extends DurationTable>(table: T, files: string[], runs: Map<string, number>[]): T {
-  const missing = files.filter((path) => !runs.some((run) => run.has(path)));
+/**
+ * 対象ファイルだけの表を作る。どの run にも実測がないファイルがあればエラーにする。solo などの指定は引き継ぐ。
+ * optional（main の push では普段動かない計測専用の PoC）は、実測がなければ今の値を残す。
+ */
+export function updateTable<T extends DurationTable>(table: T, files: string[], runs: Map<string, number>[], optional: string[] = []): T {
+  const kept = (path: string) => optional.includes(path) && table.files[path] !== undefined;
+  const missing = files.filter((path) => !kept(path) && !runs.some((run) => run.has(path)));
   if (missing.length) throw new Error(`No measured duration: ${missing.join(", ")}`);
-  const median = (path: string) => medianOf(runs.flatMap((run) => run.get(path) ?? []));
+  const median = (path: string) => {
+    const measured = runs.flatMap((run) => run.get(path) ?? []);
+    return measured.length ? medianOf(measured) : table.files[path]!.seconds;
+  };
   return { ...table, files: Object.fromEntries([...files].sort().map((path) => [path, { ...table.files[path], seconds: median(path) }])) };
 }
 
@@ -43,19 +51,31 @@ if (import.meta.main) {
     console.error("usage: node tools/update-server-test-durations.ts <run ID> [<run ID>...]");
     process.exit(2);
   }
-  const gh = (...args: string[]) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const exec = promisify(execFile);
+  // 読み取りだけなので、接続の時間切れなどは 2 回までやり直す
+  const gh = async (...args: string[]): Promise<string> => {
+    for (let retries = 2; ; retries--) {
+      try {
+        return (await exec("gh", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })).stdout;
+      } catch (error) {
+        if (!retries) throw error;
+      }
+    }
+  };
   const runs: Map<string, number>[] = [];
   const source: string[] = [];
   const groups = assign();
   const perId = { scenarios: [] as number[], playtest: [] as number[] };
   for (const id of ids) {
-    const run = JSON.parse(gh("run", "view", id, "--json", "url,conclusion,jobs")) as
+    const run = JSON.parse(await gh("run", "view", id, "--json", "url,conclusion,jobs")) as
       { url: string; conclusion: string; jobs: { name: string; databaseId: number }[] };
     if (run.conclusion !== "success") throw new Error(`Run ${id} is not successful: ${run.conclusion}`);
     const measured = new Map<string, number>();
     const suites = { scenarios: { seconds: 0, ids: 0 }, playtest: { seconds: 0, ids: 0 } };
-    for (const job of run.jobs.filter(({ name }) => /^servers \/ (?!result$)/.test(name))) {
-      const log = gh("api", `repos/{owner}/{repo}/actions/jobs/${job.databaseId}/logs`);
+    // ログの取得が所要時間のほとんどを占めるため、1 つの run のジョブは並行して取得する
+    const logs = await Promise.all(run.jobs.filter(({ name }) => /^servers \/ (?!result$)/.test(name))
+      .map(({ databaseId }) => gh("api", `repos/{owner}/{repo}/actions/jobs/${databaseId}/logs`)));
+    for (const log of logs) {
       for (const [path, seconds] of parseDurations(log)) {
         measured.set(path, seconds);
         const suite = idGroups.find((group) => groups[group]!.includes(path));
@@ -76,7 +96,7 @@ if (import.meta.main) {
   const table = JSON.parse(readFileSync(path, "utf8")) as DurationTable & { source: string[] };
   const idSeconds = { scenarios: Math.ceil(medianOf(perId.scenarios)), playtest: Math.ceil(medianOf(perId.playtest)) };
   const files = Object.entries(groups).filter(([group]) => !idGroups.some((id) => id === group)).flatMap(([, paths]) => paths);
-  const next = updateTable({ ...table, source, idSeconds }, files, runs);
+  const next = updateTable({ ...table, source, idSeconds }, files, runs, groups.measurement);
   writeFileSync(path, JSON.stringify(next, null, 2) + "\n");
   console.log(`${Object.keys(next.files).length} files from ${ids.length} run(s)`);
 }
