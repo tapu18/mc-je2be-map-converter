@@ -7,6 +7,7 @@ export const modelDisplayKinds = ["item_display", "block_display"] as const;
 const blockTextures = new Map([
   ["stone", "stone"], ["cobblestone", "cobblestone"], ["dirt", "dirt"],
   ["oak_planks", "planks_oak"], ["oak_slab", "planks_oak"], ["oak_log", "log_oak"],
+  ["gold_block", "gold_block"], ["emerald_block", "emerald_block"],
 ]);
 const itemTextures = new Map([
   ["diamond", "diamond"], ["diamond_sword", "diamond_sword"], ["apple", "apple"],

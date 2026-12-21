@@ -124,8 +124,11 @@ function restoredIn(dimension: Dimension) {
   };
 }
 
-/** Place one saved entity. Shared with the templates of LOAD blocks, whose entities have no UUID of their own (#1067). */
-export function placeEntity(entry: PlacedEntity, dimension: Dimension, findRestored: ReturnType<typeof restoredIn>, attempt: (field: string, run: () => void) => void): void {
+/**
+ * Place one saved entity. Shared with the templates of LOAD blocks, whose entities have no UUID of their own (#1067).
+ * `placed` receives a display.
+ */
+export function placeEntity(entry: PlacedEntity, dimension: Dimension, findRestored: ReturnType<typeof restoredIn>, attempt: (field: string, run: () => void) => void, placed?: (entity: Entity) => void): void {
   attempt("spawn", () => {
     if (entry.displayNbt !== undefined) {
       // Resume after an interrupted restore: only this chunk is searched, keeping the batch linear (#640).
@@ -133,6 +136,7 @@ export function placeEntity(entry: PlacedEntity, dimension: Dimension, findResto
         .find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
       if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
       entity ??= placeDisplay(entry.dimension, entry.pos, entry.type, entry.displayNbt, entry.uuid ?? randomUuid(), entry.tags, entry.rot);
+      placed?.(entity);
       for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
         world.scoreboard.getObjective(objective)!.setScore(entity, score);
       });
