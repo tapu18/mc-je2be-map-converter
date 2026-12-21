@@ -88,6 +88,9 @@
     "summon zoglin 4.5 100 19.5 {NoAI:1b,PersistenceRequired:1b,IsBaby:1b,Tags:[\"placed\",\"aged\",\"p11\"]}",
     "summon cow 7.5 100 19.5 {NoAI:1b,PersistenceRequired:1b,IsBaby:1b,Tags:[\"placed\",\"aged\",\"p12\"]}",
     "summon zombie 10.5 100 19.5 {NoAI:1b,PersistenceRequired:1b,Age:-6000,Tags:[\"placed\",\"aged\",\"p13\"]}",
+    "summon villager 13.5 100 19.5 {NoAI:1b,PersistenceRequired:1b,Age:-32768,Tags:[\"placed\",\"aged\",\"p14\"]}",
+    "summon zombie_villager 16.5 100 19.5 {NoAI:1b,PersistenceRequired:1b,IsBaby:1b,Tags:[\"placed\",\"aged\",\"p15\"]}",
+    "summon villager 19.5 100 19.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"placed\",\"aged\",\"p16\"]}",
     "scoreboard players set #setup n 1"
   ],
   "datapack": {
@@ -342,6 +345,9 @@
         "summon zoglin 22.5 140 28.5 {NoAI:1b,IsBaby:1b,Tags:[\"aged\",\"s11\"]}",
         "summon cow 25.5 140 28.5 {NoAI:1b,IsBaby:1b,Tags:[\"aged\",\"s12\"]}",
         "summon zombie 28.5 140 28.5 {NoAI:1b,Age:-6000,Tags:[\"aged\",\"s13\"]}",
+        "summon villager 31.5 140 28.5 {NoAI:1b,PersistenceRequired:1b,Age:-32768,Tags:[\"aged\",\"s14\"]}",
+        "summon zombie_villager 34.5 140 28.5 {NoAI:1b,PersistenceRequired:1b,IsBaby:1b,Tags:[\"aged\",\"s15\"]}",
+        "summon villager 37.5 140 28.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"aged\",\"s16\"]}",
         "data modify storage m2:age s0 set from entity @e[tag=s0,limit=1] Age",
         "data modify storage m2:age s1 set from entity @e[tag=s1,limit=1] Age",
         "data modify storage m2:age s2 set from entity @e[tag=s2,limit=1] Age",
@@ -351,6 +357,8 @@
         "data modify storage m2:age s6 set from entity @e[tag=s6,limit=1] Age",
         "data modify storage m2:age s7 set from entity @e[tag=s7,limit=1] Age",
         "data modify storage m2:age s12 set from entity @e[tag=s12,limit=1] Age",
+        "data modify storage m2:age s14 set from entity @e[tag=s14,limit=1] Age",
+        "data modify storage m2:age s16 set from entity @e[tag=s16,limit=1] Age",
         "scoreboard players operation #now_nbt n = #nbt n",
         "scoreboard players operation #now_bare n = #bare n"
       ],
@@ -369,6 +377,9 @@
         "execute store success score #p11 n as @e[tag=p11,limit=1] run execute if predicate probe:baby",
         "execute store success score #p12 n as @e[tag=p12,limit=1] run execute if predicate probe:baby",
         "execute store success score #p13 n as @e[tag=p13,limit=1] run execute if predicate probe:baby",
+        "execute store success score #p14 n as @e[tag=p14,limit=1] run execute if predicate probe:baby",
+        "execute store success score #p15 n as @e[tag=p15,limit=1] run execute if predicate probe:baby",
+        "execute store success score #p16 n as @e[tag=p16,limit=1] run execute if predicate probe:baby",
         "execute store success score #s0 n as @e[tag=s0,limit=1] run execute if predicate probe:baby",
         "execute store success score #s1 n as @e[tag=s1,limit=1] run execute if predicate probe:baby",
         "execute store success score #s2 n as @e[tag=s2,limit=1] run execute if predicate probe:baby",
@@ -382,7 +393,10 @@
         "execute store success score #s10 n as @e[tag=s10,limit=1] run execute if predicate probe:baby",
         "execute store success score #s11 n as @e[tag=s11,limit=1] run execute if predicate probe:baby",
         "execute store success score #s12 n as @e[tag=s12,limit=1] run execute if predicate probe:baby",
-        "execute store success score #s13 n as @e[tag=s13,limit=1] run execute if predicate probe:baby"
+        "execute store success score #s13 n as @e[tag=s13,limit=1] run execute if predicate probe:baby",
+        "execute store success score #s14 n as @e[tag=s14,limit=1] run execute if predicate probe:baby",
+        "execute store success score #s15 n as @e[tag=s15,limit=1] run execute if predicate probe:baby",
+        "execute store success score #s16 n as @e[tag=s16,limit=1] run execute if predicate probe:baby"
       ],
       "probe:count_placed": [
         "scoreboard players set #placed n 0",
@@ -454,6 +468,12 @@
     },
     {
       "run": "function probe:flags"
+    },
+    {
+      "run": "execute store result score #ocelots n if entity @e[type=ocelot]"
+    },
+    {
+      "run": "execute store result score #summoned_tags n if entity @e[tag=aged]"
     }
   ],
   "observe": {
@@ -474,12 +494,16 @@
     "scores.n.#nbt_total",
     "scores.n.#now_bare",
     "scores.n.#now_nbt",
+    "scores.n.#ocelots",
     "scores.n.#p0",
     "scores.n.#p1",
     "scores.n.#p10",
     "scores.n.#p11",
     "scores.n.#p12",
     "scores.n.#p13",
+    "scores.n.#p14",
+    "scores.n.#p15",
+    "scores.n.#p16",
     "scores.n.#p2",
     "scores.n.#p3",
     "scores.n.#p4",
@@ -496,6 +520,9 @@
     "scores.n.#s11",
     "scores.n.#s12",
     "scores.n.#s13",
+    "scores.n.#s14",
+    "scores.n.#s15",
+    "scores.n.#s16",
     "scores.n.#s2",
     "scores.n.#s3",
     "scores.n.#s4",
@@ -504,6 +531,7 @@
     "scores.n.#s7",
     "scores.n.#s8",
     "scores.n.#s9",
+    "scores.n.#summoned_tags",
     "storage.m2:age"
   ]
 }

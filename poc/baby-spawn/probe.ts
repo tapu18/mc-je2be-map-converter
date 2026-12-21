@@ -33,6 +33,10 @@ async function measure(type: string) {
     // Read before the tick ends, when a summon or a predicate would.
     const all = own(type), babies = all.filter(baby);
     row[how] = { babies: babies.length, total: all.length, others: dim().getEntities().length - all.length };
+    await system.waitTicks(1);
+    // A litter that comes a tick after its parent.
+    const later = own(type).length - all.filter(entity => entity.isValid).length;
+    if (later > 0) (row[how] as Record<string, unknown>).later = later;
     if (how !== "script" || !babies.length) continue;
     for (const event of growEvents) {
       if (typeof attempt(() => { for (const entity of babies) entity.triggerEvent(event); }) === "string") continue;
@@ -43,7 +47,7 @@ async function measure(type: string) {
   }
   // What an event given at the spawn does, by script and by command.
   const events: Record<string, unknown> = {};
-  for (const event of ["minecraft:entity_spawned", "minecraft:entity_born", "spawn_baby", "spawn_adult", "minecraft:as_baby", ...growEvents]) {
+  for (const event of (row.script as { babies?: number }).babies ? ["minecraft:entity_spawned", "minecraft:entity_born", type === "dolphin" ? "ageable_grow_up" : type === "rabbit" ? "grow_up" : "minecraft:ageable_grow_up"] : []) {
     const tries: unknown[] = [];
     for (const spawn of [
       () => { dim().spawnEntity(`minecraft:${type}` as "minecraft:pig", at, { spawnEvent: event }); },
@@ -54,11 +58,11 @@ async function measure(type: string) {
       if (error !== undefined) { tries.push(error); continue; }
       const now = own(type).filter(baby).length;
       await system.waitTicks(1);
-      tries.push({ now, next: own(type).filter(baby).length, traits: [...new Set(own(type).map(traits))].slice(0, 8) });
+      tries.push({ now, next: own(type).filter(baby).length, later: own(type).length, traits: [...new Set(own(type).map(traits))].slice(0, 8) });
     }
     if (tries.some(result => typeof result !== "string")) events[event] = tries;
   }
-  if ((row.script as { babies?: number }).babies) row.events = events;
+  if (Object.keys(events).length) row.events = events;
   clear();
   console.log(`BABY_ROW ${JSON.stringify(row)}`);
 }

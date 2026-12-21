@@ -64,9 +64,11 @@ const maxSpawns = 500;
 /**
  * Spawns a mob of the wanted age (#1029). Bedrock's own spawn event picks a baby at random along with the variant and
  * the like, and another event would skip those, so an adult is spawned again until it is one. `undefined` leaves the
- * choice to Bedrock. `spawn` passes the event on; an unknown one is ignored, as on zombie villagers.
+ * choice to Bedrock. `spawn` passes the event on; an unknown one is ignored.
  */
-export function spawnAged(spawn: (event?: string) => Entity, baby: boolean | undefined): Entity {
+export function spawnAged(type: string, spawn: (event?: string) => Entity, baby: boolean | undefined): Entity {
+  // The spawn event of an ocelot, which chooses nothing but the age, can add two kittens a tick later.
+  if (baby === false && javaEntityType(type) === "minecraft:ocelot") return spawn("minecraft:ageable_grow_up");
   for (let count = 1; ; count++) {
     const entity = spawn(baby && count === 1 ? born : undefined);
     if (baby === undefined || nativeBaby(entity) === baby) return entity;

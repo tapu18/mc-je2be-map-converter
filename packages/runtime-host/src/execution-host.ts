@@ -28,6 +28,9 @@ import { lookedAtEntity } from "./view.ts";
 
 // コアの ExecutionHost を Script API で組み立てる（#634 で host.ts から分割）。
 
+/** Bedrock replaces what spawnEntity makes of the old IDs a tick later, without its tags and properties (#1029). */
+const scriptTypes = new Map([["minecraft:villager", "minecraft:villager_v2"], ["minecraft:zombie_villager", "minecraft:zombie_villager_v2"]]);
+
 export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
   const itemIds = new Map(options.itemIds ?? []);
   const items = entityItems(itemIds);
@@ -190,9 +193,9 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         const type = javaEntityType(`minecraft:${initial.type}`);
         const natural = initial.natural && naturalBabyState(type, Math.random);
         const state = {...initial.state, ...natural};
-        const entity = spawnAged(spawnEvent => {
+        const entity = spawnAged(type, spawnEvent => {
           if (state.persistent !== undefined) {
-            return target.spawnEntity(`minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
+            return target.spawnEntity(scriptTypes.get(type) ?? `minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
           }
           const before = new Set(target.getEntities().map(entity => entity.id));
           if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}${spawnEvent ? ` ${spawnEvent}` : ""}`).successCount) throw Error("summon failed");

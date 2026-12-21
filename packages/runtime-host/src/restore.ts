@@ -167,7 +167,7 @@ export function placeEntity(entry: PlacedEntity, dimension: Dimension, findResto
       return;
     }
     const state = entry.initialState ?? {persistent: entry.persistent};
-    const entity = spawnAged(spawnEvent => dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent}) }), startsAsBaby(state));
+    const entity = spawnAged(entry.type, spawnEvent => dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent}) }), startsAsBaby(state));
     removeRiders(entity);
     if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
     attempt("Rotation", () => { entity.setRotation(entry.rot); holdStandPitch(entity, entry.rot.x); });

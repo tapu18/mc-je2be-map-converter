@@ -13,12 +13,13 @@ const lines = {
   moved: "execute store result score #moved age run scoreboard players get @e[tag=kept,limit=1] age",
   ...Object.fromEntries(["kept", "unknown", "ended", "counted", "baby", "grown", "fed"].map(tag => [`read ${tag}`, `data get entity @e[tag=${tag},limit=1] Age`])),
   extend: "data modify entity @e[tag=unknown,limit=1] Age set value 100s", count: "data modify entity @e[tag=counted,limit=1] Age set value -3000s",
+  ...Object.fromEntries(["hoglin", "piglin", "strider", "zombie", "cow"].map(type => [`summon ${type}`, `summon ${type} 8.5 100 24.5`])), "summon nbt": "summon strider 8.5 100 24.5 {NoAI:1b}",
 };
 
 const observer = `
 import {ItemStack, system, world} from "@minecraft/server";
 import {session} from "./main.js";
-const lines = ${JSON.stringify(Object.fromEntries(Object.entries(lines).map(([name, line]) => [name, ir(line)])))};
+const lines = JSON.parse(${JSON.stringify(JSON.stringify(Object.fromEntries(Object.entries(lines).map(([name, line]) => [name, ir(line)])), (_, value) => value instanceof Map ? {map: [...value]} : value))}, (_, value) => Array.isArray(value?.map) ? new Map(value.map) : value);
 const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
 const out = (kind, row) => console.warn("AGE_TEST " + JSON.stringify({kind, ...row}));
 const run = name => { const {core} = session.execute(lines[name]); return core?.success ? core.result : core?.error ?? "not executed"; };
@@ -63,6 +64,22 @@ async function first() {
   out("ended", {count: one("ended").length, id: ended !== undefined});
   out("grown", {baby: isBaby("grown"), age: run("read grown")});
 }
+// Java's chances for a summon without NBT (#1029, poc/baby-spawn).
+async function summoned() {
+  const rows = {};
+  for (const name of Object.keys(lines).filter(name => name.startsWith("summon "))) {
+    const known = new Set(dim().getEntities().map(entity => entity.id));
+    const errors = [];
+    for (let i = 0; i < 150; i++) { const result = run(name); if (result !== 1) errors.push(result); }
+    await wait(2); // Written ages reach the components.
+    const all = dim().getEntities().filter(entity => !known.has(entity.id));
+    const riding = all.filter(entity => entity.getComponent("minecraft:riding"));
+    const baby = entity => !!entity.getComponent("minecraft:is_baby");
+    rows[name] = {errors, count: all.length - riding.length, babies: all.filter(entity => baby(entity) && !riding.includes(entity)).length, riders: riding.length};
+    for (const entity of all) entity.remove();
+  }
+  out("summoned", rows);
+}
 async function second() {
   while (!one("counted").length || !one("baby").length) await wait(1);
   out("restarted", {counted: run("read counted"), kept: run("read kept"), baby: run("read baby"), isBaby: isBaby("baby")});
@@ -72,6 +89,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
   (async () => {
     while (!session) await wait(1);
     await (message === "first" ? first() : second());
+    if (message === "second") await summoned();
     if (message === "first") out("before stop", {counted: run("read counted"), baby: run("read baby")});
     out("done", {});
   })().catch(error => out("error", {error: String(error) + error.stack}));
@@ -116,6 +134,17 @@ it("extends, ends and restores the ages of items and mobs on BDS", async () => {
     for (const key of ["counted", "baby"]) {
       expect(after.restarted[key] - rows["before stop"]![key], key).toBeGreaterThanOrEqual(0);
       expect(after.restarted[key] - rows["before stop"]![key], key).toBeLessThan(200);
+    }
+    const {summoned} = after;
+    for (const [name, row] of Object.entries<any>(summoned)) expect(row, name).toMatchObject({errors: [], count: 150});
+    expect(summoned["summon cow"]).toMatchObject({babies: 0, riders: 0});
+    expect(summoned["summon nbt"]).toMatchObject({babies: 0, riders: 0});
+    // Only its rider is a baby.
+    expect(summoned["summon strider"].babies).toBe(0);
+    // 20% of 150 is 30; the bounds are about five standard deviations away.
+    for (const type of ["hoglin", "piglin"]) {
+      expect(summoned[`summon ${type}`].babies, type).toBeGreaterThan(5);
+      expect(summoned[`summon ${type}`].babies, type).toBeLessThan(56);
     }
   } finally {
     await bds?.stop();

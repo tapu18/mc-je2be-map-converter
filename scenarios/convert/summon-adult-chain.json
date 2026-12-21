@@ -1,0 +1,253 @@
+{
+  "description": "コマンドブロックの NBT なしの summon が、BE で幼体が混ざる種類でも Java と同じ成体を出し、条件付きチェーンに成否を渡すかを確かめる（#1029）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add n dummy",
+    "scoreboard players set #babies n 0"
+  ],
+  "datapack": {
+    "functions": {},
+    "predicates": {
+      "demo:baby": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:flags": {
+            "is_baby": true
+          }
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "summon minecraft:horse 6.5 -60 20.5",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players add #ok n 1",
+          "alwaysActive": true,
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon minecraft:ocelot 9.5 -60 20.5",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players add #ok n 1",
+          "alwaysActive": true,
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon minecraft:rabbit 12.5 -60 20.5",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players add #ok n 1",
+          "alwaysActive": true,
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon minecraft:mule 15.5 -60 20.5",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players add #ok n 1",
+          "alwaysActive": true,
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon minecraft:skeleton_horse 18.5 -60 20.5",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players add #ok n 1",
+          "alwaysActive": true,
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon minecraft:cat 21.5 -60 20.5",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players add #ok n 1",
+          "alwaysActive": true,
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon minecraft:strider 24.5 -60 20.5",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players add #ok n 1",
+          "alwaysActive": true,
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            16
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon minecraft:donkey 27.5 -60 20.5",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            17
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players add #ok n 1",
+          "alwaysActive": true,
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            18
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=!player,type=!strider] run scoreboard players add #total n 1",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            19
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=!player,type=!strider] if predicate demo:baby run scoreboard players add #babies n 1",
+          "alwaysActive": true
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "n"
+    ]
+  },
+  "requiredObservations": [
+    "scores.n.#babies",
+    "scores.n.#ok",
+    "scores.n.#total"
+  ]
+}
