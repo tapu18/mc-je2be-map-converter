@@ -177,6 +177,8 @@ it("puts the frames of a template into its structure as blocks, with structures 
     expect(blocks["2 1 0"]!.entity).not.toHaveProperty("Item");
     const mirrored = structureBlocks(templates.assets.get(contents.frames.mirrored)!);
     expect([mirrored["0 0 1"]!.entity!.ItemRotation, mirrored["0 1 0"]!.entity!.ItemRotation]).toEqual([-135, -180]);
+    expect(templates.rewrite({id: "probe:room", position: "~ ~ ~", rotation: "none", mirror: "left_right"})).toEqual({command: expect.stringContaining(`structure load ${contents.frames.mirrored} `)});
+    expect(templates.rewrite({id: "probe:room", position: "~ ~ ~", rotation: "none", mirror: "none"})).toEqual({command: expect.stringContaining("structure load probe:room ")});
     const without = structureBlocks(templates.assets.get(contents.frames.withoutFrames)!);
     expect(Object.fromEntries(Object.entries(without).map(([pos, {name}]) => [pos, name]))).toEqual({"0 0 0": "minecraft:stone", "1 0 1": "minecraft:air", "3 0 1": "minecraft:barrel"});
     expect(issues.map(({kind, reason}: {kind: string; reason: string}) => [kind, reason]).sort()).toEqual([

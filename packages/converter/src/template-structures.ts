@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { bedrockTemplate, buildMcstructure, readNbt, type ItemMapping, type MappingLookup, type NbtTag, type PlaceTemplate, type StructureSpec, type TemplateContents, type TemplateFrameStructures } from "@je2be/core";
+import { bedrockTemplate, buildMcstructure, readNbt, templateStructure, type ItemMapping, type MappingLookup, type NbtTag, type PlaceTemplate, type StructureSpec, type TemplateContents, type TemplateFrameStructures } from "@je2be/core";
 import type { GeneratedStructures } from "./java-world.ts";
 import type { LoadBlockIssue } from "./load-blocks.ts";
 import { bedrockContainerTables } from "./saved-blocks.ts";
@@ -299,7 +299,9 @@ export class TemplateStructures {
 
     const {dx, dz, ...placed} = bedrockTemplate(template.size, rotation, mirror);
     const offset = (a: number) => a < 0 ? `~${a}` : "~";
-    const idArg = template.id.includes("/") ? `"${template.id}"` : template.id;
+    // Java's place template keeps the item rotation of frames, which Bedrock turns when it mirrors (#1196).
+    const structure = templateStructure(template.id, template.contents.frames, false, mirror);
+    const idArg = structure.includes("/") ? `"${structure}"` : structure;
     return {command: `execute positioned ${position} run structure load ${idArg} ${offset(dx)} ~ ${offset(dz)} ${placed.rotation} ${placed.mirror}`};
   };
 }
