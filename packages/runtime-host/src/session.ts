@@ -101,6 +101,16 @@ function fillArea(command: NonNullable<CommandIR["command"]>, context: Execution
   return {fill: {corners: [from!, to!], limit: typeof limit === "number" ? limit : BEDROCK_BLOCK_LIMIT, count: readsResult(source) && countsFilledBlocks(command)}};
 }
 
+/** The `^` coordinates of a block write, resolved for what follows the written blocks (#1167). */
+function resolvedLocals(command: NonNullable<CommandIR["command"]>, native: string, context: ExecutionContext, source: string, host?: ExecutionHost): Pick<NativeCommand, "written"> {
+  if (!["setblock", "fill", "clone", "place"].includes(command.name)) return {};
+  const local = command.nodes.filter(({value}) => value?.kind === "coordinates" && value.coordinates[0]?.kind === "local");
+  if (!local.length) return {};
+  const positions = local.map(node => resolvePosition(node, source, context, host).map(Math.floor).join(" "));
+  let next = 0;
+  return {written: native.replace(/\^\S* \^\S* \^\S*/g, () => positions[next++ % positions.length]!)};
+}
+
 /** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`. */
 export interface ExecutionLimits { budget?: ExecutionBudget; timeExpired?: () => boolean }
 
@@ -142,7 +152,7 @@ export class RuntimeSession {
     this.state = state;
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
-      const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host)});
+      const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...resolvedLocals(terminal, native.command, context, source, state.host)});
       const run = (native: NativeCommand) => this.native(context, withArea(native));
       const defer = (command: string) => this.deferChainCommand(source, withArea({command, completion: "synchronous"}), context);
       // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
