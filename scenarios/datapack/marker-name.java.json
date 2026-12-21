@@ -1,0 +1,49 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "named": {
+        "saved_styled_selected": 1,
+        "saved_none_has": 0,
+        "summoned_none_has": 0,
+        "summoned_plain_selected": 1,
+        "summoned_styled_selected": 1,
+        "summoned_empty_has": 1,
+        "saved_styled_has": 1,
+        "saved_plain_selected": 1,
+        "saved_empty_has": 1,
+        "summoned_styled_has": 1,
+        "saved_plain_has": 1,
+        "summoned_plain_has": 1
+      }
+    },
+    "storage": {
+      "probe:marker_name": {
+        "summoned_styled": {
+          "color": "aqua",
+          "extra": [
+            {
+              "text": " name",
+              "bold": 1
+            }
+          ],
+          "text": "Styled"
+        },
+        "saved_empty": "",
+        "summoned_empty": "",
+        "saved_styled": {
+          "color": "aqua",
+          "extra": [
+            {
+              "text": " name",
+              "bold": 1
+            }
+          ],
+          "text": "Styled"
+        },
+        "saved_plain": "Plain",
+        "summoned_plain": "Plain"
+      }
+    }
+  }
+}
