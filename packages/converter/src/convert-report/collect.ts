@@ -4,10 +4,10 @@ import type { ChainHazard, HazardSite } from "../chain-hazards.ts";
 import type { ConvertReport } from "../convert.ts";
 import type { PlacedItemIssue } from "../placed-items.ts";
 import {
-  CMD_DISPLAY_MODEL, CMD_INVALID, CMD_REWRITE_CHANGED, DP_VOLUME_TOUCH_RULE, functionDirectoryRule,
+  CMD_DISPLAY_MODEL, CMD_INVALID, CMD_REWRITE_CHANGED, functionDirectoryRule,
   GENERATED_STRUCTURE_RULES, HAZARD_RULES, ITEM_CONTAINER_LOCK, ITEM_RULES, LOAD_BLOCK_RULES, omittedRule,
   recipeRule, runtimeCommandRule, runtimeRule, SAVED_BLOCK_RULES, SCORE_OBJECTIVE_RULES, SCORE_TEAM_UNSUPPORTED,
-  SCORE_TRIGGER_INPUT, skippedBlockRule, TIER3_BEDROCK, TIER3_REJECTED, VOLUME_TOUCH, VOLUME_TOUCH_RULE,
+  SCORE_TRIGGER_INPUT, skippedBlockRule, TIER3_BEDROCK, TIER3_REJECTED, rewriteWarningRule,
   WORLD_BORDER_UNSUPPORTED, WORLD_CUSTOM_DIMENSION, WORLD_DIFFICULTY_LOCK_UNSUPPORTED,
   WORLD_GENERATED_STRUCTURES, WORLD_RESOURCE_PACK,
 } from "./fixed-rules.ts";
@@ -71,7 +71,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
       const signRuntime = runtime && block.issues.some(entry => entry.message === "看板の文の配置にはランタイムが必要");
       for (const issue of block.issues) {
         const severity = isAcceptedGameRule(issue.message) || runtime && ([bossbarDisplayLoss, spectateViewLoss].includes(issue.message) || ATTRIBUTE_LOSS.test(issue.message) || issue.message.startsWith(damageCauseLoss)) ? "caution" : ITEM_EFFECT_NOTE.test(issue.message) ? "action" : ITEM_APPEARANCE_NOTE.test(issue.message) || SUMMON_NBT_KEY.test(issue.message) || DISPLAY_APPEARANCE.test(issue.message) || RECIPE_TAKE.test(issue.message) ? "caution" : runtime && !signRuntime ? "info" : issue.severity === "warning" ? "caution" : runtime ? "info" : "action";
-        if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, VOLUME_TOUCH.test(issue.message) ? VOLUME_TOUCH_RULE : CMD_REWRITE_CHANGED);
+        if (issue.severity === "warning") add("command_block", severity, where, issue.message, block.java, rewriteWarningRule(issue.message, "command_block") ?? CMD_REWRITE_CHANGED);
         else add("command_block", severity, where, issue.message, block.java);
       }
     }
@@ -123,7 +123,7 @@ export function collectWarnings(report: ConvertReport): ReportWarning[] {
   for (const d of report.datapacks.diagnostics) {
     const range = d.start !== undefined && d.end !== undefined ? `（${d.start + 1}〜${d.end} 文字目）` : "";
     add("datapack", ["sign text approximated", "container NBT approximated", "advancement trigger approximated", "advancement item components approximated", "score display approximated", "bossbar display approximated", "spectator view approximated", "attribute without effect", "damage cause approximated", "copper golem stop approximated", "summon NBT approximated", "item appearance approximated", "custom dimension condition never matches", "game rule without effect", "native rewrite changed", "vanilla loot table override limited", "recipe overlap unchecked", "advancement recipe reward unsupported"].includes(d.reason) || RECIPE_TAKE.test(d.error ?? "") ? "caution" : "action", `${d.pack}${d.path ? ` ${d.path}` : ""}${range}`, d.reason, d.command,
-      d.reason === "native rewrite changed" && VOLUME_TOUCH.test(d.error ?? "") ? DP_VOLUME_TOUCH_RULE
+      d.reason === "native rewrite changed" ? rewriteWarningRule(d.error ?? "", "datapack")
         : d.reason === "runtime command unsupported" ? runtimeCommandRule(d.error)
         : d.reason === "native rewrite unsupported" ? recipeRule(d.error) : undefined);
     if (d.error) warnings[warnings.length - 1]!.detail = d.error;

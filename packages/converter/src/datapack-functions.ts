@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type CommandIR,
 } from "@je2be/core";
 import type { NativeLine, PackReader } from "./datapack-collection.ts";
@@ -127,6 +127,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   else {
     diagnoseSummons(reader, ir, site);
     for (const error of equipmentReadWarnings(ir)) diagnostics.push({...site, reason: "entity equipment target unchecked", error});
+    for (const error of selectorNameWarnings(ir)) diagnostics.push({...site, reason: "selector name unchecked", error});
     if (!placed) collectTerminal(reader, draft, terminalOf(ir), line, site);
   }
   return true;

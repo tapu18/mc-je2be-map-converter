@@ -28,6 +28,7 @@ import { rewriteSound } from "../features/sound/rewrite.ts";
 import type { BlockDefaults } from "../java/world.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import type { EntitySelector, Range } from "./arguments.ts";
+import { namesNonPlayers } from "../features/entity/name.ts";
 import { readSelector } from "./arguments.ts";
 import { bedrockEntityType } from "./bedrock-command-ids.ts";
 import { isEarlierJavaRelease } from "./java-release.ts";
@@ -210,6 +211,7 @@ export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
   const box = rewriteVolume(volume, sel.arguments.some(a => a.key === "distance"));
   out.push(...box.args);
   if (box.warning) warnings.push(box.warning);
+  if (namesNonPlayers(sel)) warnings.push("BE の name= は、プレイヤー以外の名前を Java と同じには比べない（大文字と小文字を区別せず、書式コードも比べ、名前のないエンティティを種類の名前で選ばない）");
   // 並べ方と数：BE の c は近い順（負なら遠い順）で選ぶ
   if (limit !== undefined) {
     if (sort === "furthest") out.push(`c=${-limit}`);
