@@ -201,6 +201,7 @@ const initialModes: Record<typeof initialEntityKeys[keyof typeof initialEntityKe
   health: ["△", "BE の体力の範囲に収める。最大体力が Java と違う種類では割合が変わる"],
   copper_golem: ["△", "`copper_golem` だけ反映する。ほかの種類では省く（警告あり）"],
   name: ["△", "固定の文字だけ。翻訳・スコア・セレクタを含む名前は省く"],
+  baby: ["○", "幼体・成体を合わせる。`Age` は幼体を持つ種類、`IsBaby` はゾンビの仲間とピグリン・ゾグリンだけ反映し、ほかの種類では Java と同じく無視する。オタマジャクシと行商人の `Age` は省く（警告あり）"],
   equipment: ["△", "手・頭・胴・脚・足の ID・個数・耐久値だけ。`body`・`saddle` と、耐久値以外のコンポーネントは省く"],
   unsupported: ["×", "省いて召喚・再配置する（警告あり）"],
 };

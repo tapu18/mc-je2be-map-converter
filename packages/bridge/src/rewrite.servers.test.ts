@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bedrockEffect, isDisplayType, rewriteCommand, type RewriteContext } from "@je2be/core";
+import { bedrockEffect, isDisplayType, rewriteCommand, summonedBabyChance, type RewriteContext } from "@je2be/core";
 import { javaGrammarSources, loadRewriteContext, rewriteWorldCommands, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer, JavaServer, checkJavaSyntax, rewriteResources } from "./index.ts";
 import { paths } from "./paths.ts";
@@ -215,7 +215,10 @@ describe("command rewrite against the real grammar and mappings", () => {
       // 構文は検査するが、ドラゴンなどを実際に生成して他のテストへ干渉させない。
       const command = `execute if entity @e[tag=je2be_missing_summon_probe] run summon ${type} 20 -60 20`;
       const result = await bds.exec(command);
-      if ("command" in output) expect(result, command).toMatchObject({ ok: true });
+      // BE の構文では書けるが、幼体が混ざるためランタイムに回す種類（#1029）。
+      const byRuntime = output.status === "unsupported" && output.issues.some(({ message }) => message.includes("幼体"));
+      expect(byRuntime, id).toBe(summonedBabyChance.has(id));
+      if ("command" in output || byRuntime) expect(result, command).toMatchObject({ ok: true });
       else {
         expect(output.status, id).toBe("unsupported");
         expect(result, command).toMatchObject({ ok: false, error: expect.stringContaining("Syntax error") });

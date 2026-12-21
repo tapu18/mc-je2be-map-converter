@@ -56,7 +56,7 @@ it("fails unsupported runtime-owned forms instead of running them natively, and 
   }
   expect(runNative).not.toHaveBeenCalled();
   expect(state.scores.objectives.size).toBe(0);
-  for (const line of ["tellraw @a \"hi\"", "kill @e", "summon minecraft:pig", "say hi"]) {
+  for (const line of ["tellraw @a \"hi\"", "kill @e", "summon minecraft:zombie", "say hi"]) {
     expect(runtimeCommandRejection(ir(line)), line).toBeUndefined();
     expect(terminalRoute(ir(line)), line).toEqual({kind: "world"});
   }

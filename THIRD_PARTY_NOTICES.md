@@ -64,14 +64,25 @@ These are the direct runtime dependencies of `packages/converter`. They are inst
 
 | Package | License | Copyright | Source |
 | --- | --- | --- | --- |
+| `@minecraft/server` | MIT | Copyright (c) Microsoft Corporation. | [npm](https://www.npmjs.com/package/@minecraft/server) |
+| `@minecraft/server-ui` | MIT | Copyright (c) Microsoft Corporation. | [npm](https://www.npmjs.com/package/@minecraft/server-ui) |
 | `adm-zip` | MIT | Copyright (c) 2012 Another-D-Mention Software and other contributors | [cthackers/adm-zip](https://github.com/cthackers/adm-zip) |
+| `esbuild` | MIT | Copyright (c) 2020 Evan Wallace | [evanw/esbuild](https://github.com/evanw/esbuild) |
 | `fflate` | MIT | Copyright (c) 2026 Arjun Barrett | [101arrowz/fflate](https://github.com/101arrowz/fflate) |
+| `typescript` | Apache-2.0 | Microsoft Corp. (package author; the package has no copyright line) | [microsoft/TypeScript](https://github.com/microsoft/TypeScript) |
 
-The [license text](#mit-license-text) is below.
+The [MIT license text](#mit-license-text) is below. The `@minecraft/*` packages declare MIT in `package.json` and
+do not include a license file; their copyright notice is the one in `index.d.ts`.
+
+`typescript` is licensed under the Apache License, Version 2.0. You may obtain a copy of the license at
+<https://www.apache.org/licenses/LICENSE-2.0>; the package also installs it as `node_modules/typescript/LICENSE`.
+The notices for the third-party material in `typescript` are in `node_modules/typescript/NOTICE.txt`.
+This repository does not modify or redistribute the package.
 
 ## MIT License text
 
-This text applies to Chunker, `adm-zip`, and `fflate`, each under its own copyright notice above.
+This text applies to Chunker, `@minecraft/server`, `@minecraft/server-ui`, `adm-zip`, `esbuild`, and `fflate`, each
+under its own copyright notice above.
 
 ```text
 MIT License
