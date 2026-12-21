@@ -1,0 +1,13 @@
+{
+  "give": ["before","after","sched","reward_emerald","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "replace": ["before","after","sched","reward_emerald","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "nested": ["before","after","sched","reward_gold","gold_end","reward_emerald","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "twice": ["before","between","after","sched","reward_emerald","reward_emerald","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "pulse": ["before","after","sched","reward_emerald","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "hurt": ["before","after","sched","reward_hurt","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "slay": ["before","after","sched","reward_kill","reward_hurt","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "kill": ["before","between","after","sched","reward_hurt","reward_kill","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "give_schedule": ["before","after","reward_emerald","tick","tick+score","tick+storage","tick+tag","sched","sched+score","sched+storage","sched+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "give_block": ["before","after","tick","sched","reward_emerald","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag"],
+  "sign_give": ["before","after","reward_emerald","tick","tick+score","tick+storage","tick+tag","sched","sched+score","sched+storage","sched+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"]
+}
