@@ -12,8 +12,12 @@ export interface BedrockRewrite { id: string; functions: string[]; /** The compi
 
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-/** The modules of the pinned stable Script API that the output pack depends on. */
-const modules = ["@minecraft/server", "@minecraft/server-ui"];
+/** The modules of the pinned stable Script API that the output pack depends on, and their packages. Literal names let tools/third-party-notices.test.ts check them. */
+const packages = {
+  "@minecraft/server": dirname(require.resolve("@minecraft/server/package.json")),
+  "@minecraft/server-ui": dirname(require.resolve("@minecraft/server-ui/package.json")),
+};
+const modules = Object.keys(packages);
 const message = (error: unknown): string => {
   const { stdout, message } = error as { stdout?: unknown; message?: string };
   return (String(stdout ?? "").trim() || message || String(error)).split("\n").slice(0, 5).join(" / ");
@@ -32,7 +36,7 @@ function typecheck(source: string, functions: readonly string[]): void {
         target: "ES2022", module: "ES2022", moduleResolution: "bundler", lib: ["ES2022"], types: [], strict: true, noEmit: true, skipLibCheck: true, allowImportingTsExtensions: true,
         paths: {
           silkport: [join(root, "packages/runtime-host/src/rewrite-api.ts")],
-          ...Object.fromEntries(modules.map(name => [name, [dirname(require.resolve(`${name}/package.json`))]])),
+          ...Object.fromEntries(Object.entries(packages).map(([name, path]) => [name, [path]])),
         },
       },
       files: ["check.ts", join(root, "packages/runtime-host/src/env.d.ts")],
