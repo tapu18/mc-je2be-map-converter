@@ -354,6 +354,21 @@ it("classifies the dx/dy/dz touch warning from the selector rewrite (#580)", () 
   expect(collectWarnings(input).filter(w => w.what === java)).toEqual([expect.objectContaining({code: "CMD_SELECTOR_VOLUME_TOUCH", severity: "caution", what: java})]);
 });
 
+it("classifies the name= warning from the selector rewrite, for entities other than players (#1210)", () => {
+  const java = "execute as @e[name=Bessie] run say hi";
+  const rewritten = rewriteSelectorString("@e[name=Bessie]"), players = rewriteSelectorString("@a[name=Bessie]");
+  if (!rewritten.ok || !players.ok) throw new Error("rewrite failed");
+  expect(players.warnings).toEqual([]);
+  const input: ConvertReport = {...empty, commands: {
+    ...report.commands!,
+    commandBlocks: [{dimension: "minecraft:overworld", pos: [2, -60, 2], java, status: "rewritten", issues: rewritten.warnings.map(message => ({severity: "warning" as const, message}))}],
+    chains: [{head: {dimension: "minecraft:overworld", pos: [2, -60, 2]}, blocks: [[2, -60, 2]], status: "native", reason: "test"}],
+  }};
+  expect(collectWarnings(input).filter(w => w.what === java)).toEqual([expect.objectContaining({code: "CMD_SELECTOR_NAME", severity: "caution"})]);
+  const datapack: ConvertReport = {...empty, datapacks: {...empty.datapacks, diagnostics: [{pack: "p", path: "a", reason: "native rewrite changed", start: 0, end: 1, command: "say", error: rewritten.warnings[0]!}]}};
+  expect(collectWarnings(datapack)).toEqual([expect.objectContaining({code: "DP_SELECTOR_NAME", severity: "caution"})]);
+});
+
 it.each([
   ["boss bar's approximated display (#949)", 'bossbar add a:b "x"', bossbarDisplayLoss, "CMD_BOSSBAR_DISPLAY"],
   ["changed cause of a damage (#962)", "damage @p 4", `${damageCauseLoss}minecraft:generic`, "CMD_DAMAGE_CAUSE"],

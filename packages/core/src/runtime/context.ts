@@ -6,6 +6,7 @@ import type { PredicateState } from "./predicates.ts";
 import type { EquippedItem, EquipmentSlotName } from "./item-predicate.ts";
 import type { AdvancementState } from "../features/advancement/state.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
+import { matchesEntityName } from "../features/entity/name.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
 import type { ArgumentValue, Coordinate, ItemBlocks, TextFormat, EntitySelector, NbtPathNode, Range } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
@@ -44,6 +45,7 @@ export interface ExecutionContext {
 export interface RuntimeEntity {
   /** Stable ID used for @s and as the score holder for non-player entities. */
   id: string;
+  /** A player's name. Other entities are named by their NBT (`matchesEntityName`). */
   name?: string | undefined;
   type: string;
   tags: readonly string[];
@@ -381,7 +383,6 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
         return value.tag || (entity.type === value.id) !== negated;
       }
       if (key === "tag" && value.kind === "string") return (value.value ? entity.tags.includes(value.value) : entity.tags.length === 0) !== negated;
-      if (key === "name" && value.kind === "string") return (entity.name === value.value) !== negated;
       if (key === "team" && value.kind === "string") return ((entity.team ?? "") === value.value) !== negated;
       if (key === "gamemode" && value.kind === "string") {
         return entity.type === "minecraft:player" && entity.gamemode !== undefined && (entity.gamemode === value.value) !== negated;
@@ -401,6 +402,17 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
       return true;
     });
   });
+  // After the plain filters: a name is read from the entity's NBT, and only candidates may fail the selection.
+  for (const {key, value, negated} of args) {
+    if (key !== "name" || value.kind !== "string") continue;
+    const matching: RuntimeEntity[] = [];
+    for (const entity of found) {
+      const matches = matchesEntityName(host, entity, value.value);
+      if (typeof matches === "object") return {success: false, error: matches.error};
+      if (matches !== negated) matching.push(entity);
+    }
+    found = matching;
+  }
   if (typeTags.length) {
     const matching: RuntimeEntity[] = [];
     for (const entity of found) {
