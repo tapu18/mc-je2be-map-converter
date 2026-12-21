@@ -1,15 +1,18 @@
 // Entities and block entity data of a structure template, for LOAD structure blocks (#1067).
 import {
   child, componentStackSpec, paintingSize, containerId, isItemLoss, lecternBlockEntity, legacyDisplayItem, literalItemsRejection, nbt, nbtItemBlocks, serializeStorage, textFormatFor,
-  type ItemMapping, type Losses, type MappingLookup, type NbtCompound, type NbtTag, type PaintingFacing, type StackSpec, type TemplateContainer, type TemplateContents, type TemplatePainting,
+  type ItemMapping, type Losses, type MappingLookup, type NbtCompound, type NbtTag, type PaintingFacing, type StackSpec, type StructureSpec, type TemplateContainer, type TemplateContents, type TemplatePainting,
 } from "@je2be/core";
 import { savedLock } from "./container-locks.ts";
+import { isSingleStack, planItem, restoreItem } from "./item-restore.ts";
 import { entityCollector } from "./placed-entities.ts";
 import { bedrockContainerTables } from "./saved-blocks.ts";
 
 /** `lost`: a gimmick can depend on it. `approximated`: the look or a detail differs. */
 export interface ContentIssue { kind: "lost" | "approximated"; reason: string; /** About an entity, which a LOAD block can ignore. */ entity?: true }
 export interface TemplateBlock { pos: [number, number, number]; name: string; states: Record<string, string>; nbt?: NbtCompound | undefined }
+/** An item frame of a template, which Bedrock keeps as a block (#1196). `rotation` is Java's `ItemRotation`, 0 to 7. */
+export interface TemplateFrame { pos: [number, number, number]; glow: boolean; facing: number; rotation: number; dropChance: number; item?: NbtCompound }
 
 const list = (tag: NbtTag | undefined): NbtTag[] => tag?.type === "list" ? tag.value : [];
 const string = (tag: NbtTag | undefined): string | undefined => tag?.type === "string" ? tag.value : undefined;
@@ -43,11 +46,33 @@ function signHasText(side: NbtTag | undefined): boolean {
 const paintingKeys = new Set(["id", "Pos", "Rotation", "Motion", "UUID", "block_pos", "TileX", "TileY", "TileZ", "facing", "Facing", "variant", "Motive", "Tags",
   "Air", "Fire", "fall_distance", "FallDistance", "OnGround", "PortalCooldown"]);
 
+/** Keys of a frame that the load sets again, that Bedrock's frame block keeps, or that have no effect on a frame at rest. */
+const frameKeys = new Set(["id", "Pos", "Rotation", "Motion", "UUID", "block_pos", "TileX", "TileY", "TileZ", "Facing", "ItemRotation", "Item", "ItemDropChance",
+  "Air", "Fire", "fall_distance", "FallDistance", "OnGround", "PortalCooldown"]);
+/** Saved values of a frame that Bedrock's frame block has no place for. They change the look or what players can do. */
+const frameLooks: Record<string, string> = {
+  Invisible: "BE の額縁は見えなくできない", Fixed: "BE の額縁は固定できず、プレイヤーが壊したりアイテムを回したりできる",
+  Tags: "BE の額縁はブロックでタグを持たず、tag= で選べない", CustomName: "BE の額縁は名前を持たない", Invulnerable: "BE の額縁は壊されるのを止められない",
+};
+const airs = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
+
+/** The frame block of a template. Bedrock saves `ItemRotation` in degrees and turns it the other way when it mirrors. */
+export function frameBlock({pos, glow, facing, rotation, dropChance, item}: TemplateFrame, mirrored: boolean): StructureSpec["blocks"][number] {
+  return {
+    pos, name: glow ? "minecraft:glow_frame" : "minecraft:frame", states: {facing_direction: facing, item_frame_map_bit: false, item_frame_photo_bit: false},
+    blockEntity: nbt.compound({
+      id: nbt.string(glow ? "GlowItemFrame" : "ItemFrame"), ItemDropChance: nbt.float(dropChance),
+      ...(item && {Item: item, ItemRotation: nbt.float((mirrored ? -rotation : rotation) * 45)}),
+    }),
+  };
+}
+
 /** Collects the contents of one template. Every reason is listed once with the number of places. */
 export class TemplateContentReader {
   private readonly counts = new Map<string, {issue: ContentIssue; count: number}>();
   private readonly containers: TemplateContainer[] = [];
   private readonly paintings: TemplatePainting[] = [];
+  private readonly frames: TemplateFrame[] = [];
   private readonly entities: ReturnType<typeof entityCollector>;
   private readonly json: boolean;
   private readonly mappings: MappingLookup;
@@ -67,7 +92,9 @@ export class TemplateContentReader {
   entity(entry: NbtTag): void {
     const payload = child(entry, "nbt"), pos = child(entry, "pos");
     if (payload?.type !== "compound" || pos?.type !== "list") { this.report("lost", "読み取れないエンティティ", true); return; }
-    if (string(child(payload, "id"))?.replace(/^minecraft:/, "") === "painting") { this.painting(payload, pos); return; }
+    const type = string(child(payload, "id"))?.replace(/^minecraft:/, "");
+    if (type === "painting") { this.painting(payload, pos); return; }
+    if (type === "item_frame" || type === "glow_item_frame") { this.frame(payload, pos, type); return; }
     // Java gives every loaded entity a new UUID and takes the position from the template.
     const value = new Map([...payload.value, ["Pos", pos] as const]);
     for (const key of ["UUID", "UUIDMost", "UUIDLeast"]) value.delete(key);
@@ -92,6 +119,59 @@ export class TemplateContentReader {
     }
     const namespaced = variant.includes(":") ? variant : "minecraft:" + variant;
     this.paintings.push({pos: [x, y, z], variant: namespaced, facing: facing as PaintingFacing, tags});
+  }
+
+  /** Java puts the frame into the block of its position; Bedrock keeps it as a block with the item (#1196). */
+  private frame(payload: NbtCompound, pos: NbtTag, type: string): void {
+    const label = "minecraft:" + type, [x, y, z] = list(pos).map(tag => Number(tag.value));
+    if (x === undefined || y === undefined || z === undefined || ![x, y, z].every(Number.isFinite)) { this.report("lost", `${label}: 位置を読み取れない`, true); return; }
+    const facing = Number(child(payload, "Facing")?.value ?? 0), rotation = Number(child(payload, "ItemRotation")?.value ?? 0);
+    if (![0, 1, 2, 3, 4, 5].includes(facing)) { this.report("lost", `${label}: 向きを読み取れない`, true); return; }
+    for (const [key, value] of payload.value) {
+      if (frameKeys.has(key) || !hasValue(value)) continue;
+      const look = frameLooks[key];
+      this.report(look ? "approximated" : "lost", look ? `${label} の ${key}: ${look}` : `${label} の ${key}`, true);
+    }
+    const tag = child(payload, "Item"), chance = Number(child(payload, "ItemDropChance")?.value ?? 1);
+    const item = tag?.type === "compound" && tag.value.size ? this.frameItem(tag, label) : undefined;
+    this.frames.push({pos: [Math.floor(x), Math.floor(y), Math.floor(z)], glow: type === "glow_item_frame", facing, rotation: (rotation % 8 + 8) % 8,
+      dropChance: Number.isFinite(chance) ? chance : 1, ...(item && {item})});
+  }
+
+  /** The Bedrock stack of a frame, with what `give` keeps of the components (#906). */
+  private frameItem(tag: NbtCompound, label: string): NbtCompound | undefined {
+    const stack = this.stack(tag, label, true), id = string(child(stack, "id"));
+    if (!stack || !id) return;
+    const bedrock = this.mappings.scriptItem(namespaced(id));
+    if (!bedrock) { this.report("lost", `${label} の中の ${id}: BE で一意に扱えるアイテム ID がない`, true); return; }
+    const components = child(stack, "components");
+    const spec = componentStackSpec(namespaced(id), components?.type === "compound" ? components : nbt.compound({}), this.json, () => undefined);
+    if (typeof spec === "string") { this.report("lost", `${label} の中の ${id}: ${spec}`, true); return; }
+    const {id: _id, amount: _amount, damage, name: _name, lore: _lore, unbreakable: _unbreakable, canBreak: _canBreak, canPlaceOn: _canPlaceOn, customData: _data, compared: _compared, ...rest} = spec;
+    for (const key of Object.keys(rest)) this.report("lost", `${label} の中の ${id} の ${key}: 構造物の額縁では復元しない`, true);
+    const {components: kept, ...restore} = planItem(stack, id, this.json, this.mappings).restore;
+    // The runtime keeps the components of a stack of one item in a dynamic property of the pack, whose module is not known yet.
+    if (kept && isSingleStack(bedrock)) this.report("lost", `${label} の中の ${id}: 1 個しか重ねられないアイテムの成分（custom_data など）は構造物の額縁では復元しない`, true);
+    // A frame holds one item.
+    const item = nbt.compound({Name: nbt.string(bedrock), Count: nbt.byte(1), Damage: nbt.short(0), WasPickedUp: nbt.byte(0), ...(damage && {tag: nbt.compound({Damage: nbt.int(damage)})})});
+    restoreItem(item, kept && !isSingleStack(bedrock) ? {...restore, components: kept} : restore, "");
+    return item;
+  }
+
+  /**
+   * The frame blocks to put into the template at the places that `blocks` leaves empty or fills with air. Bedrock holds one
+   * block in a place, so a frame in the place of another block or of another frame is reported.
+   */
+  frameBlocks(size: readonly number[], blocks: ReadonlyMap<string, string>): TemplateFrame[] {
+    const placed = new Map<string, TemplateFrame>();
+    for (const frame of this.frames) {
+      const key = frame.pos.join(" "), block = blocks.get(key), label = frame.glow ? "minecraft:glow_item_frame" : "minecraft:item_frame";
+      if (frame.pos.some((n, axis) => n < 0 || n >= size[axis]!)) this.report("lost", `${label}: 構造物の範囲の外にある`, true);
+      else if (placed.has(key)) this.report("lost", `${label}: 1 ブロックに複数の額縁があり、BE では 1 個だけ置く`, true);
+      else if (block && !airs.has(block)) this.report("lost", `${label}: ${block} と同じブロックにあり、BE では置けない`, true);
+      else placed.set(key, frame);
+    }
+    return [...placed.values()];
   }
 
   /** The Bedrock block entity to put in the `.mcstructure`. The rest of the data is kept for the runtime. */
@@ -143,14 +223,14 @@ export class TemplateContentReader {
   }
 
   /** A stack with item components, or undefined when the runtime cannot make it. */
-  private stack(tag: NbtTag, block: string): NbtCompound | undefined {
+  private stack(tag: NbtTag, block: string, entity?: true): NbtCompound | undefined {
     const stack = child(legacyDisplayItem(nbt.compound({item: tag})), "item"), id = string(child(stack, "id"));
-    if (stack?.type !== "compound" || !id) { this.report("lost", `${block} の読み取れないアイテム`); return; }
+    if (stack?.type !== "compound" || !id) { this.report("lost", `${block} の読み取れないアイテム`, entity); return; }
     const losses: Losses = {looks: [], effects: []};
     const rejected = literalItemsRejection(nbt.list("compound", [stack]), this.mappings, this.json, losses);
-    if (rejected) { this.report("lost", `${block} の中の ${id}: ${rejected}`); return; }
-    for (const look of losses.looks) this.report("approximated", `${block} の中の ${id}: ${look}`);
-    for (const effect of losses.effects) this.report(isItemLoss(effect) ? "approximated" : "lost", `${block} の中の ${id}: ${effect}`);
+    if (rejected) { this.report("lost", `${block} の中の ${id}: ${rejected}`, entity); return; }
+    for (const look of losses.looks) this.report("approximated", `${block} の中の ${id}: ${look}`, entity);
+    for (const effect of losses.effects) this.report(isItemLoss(effect) ? "approximated" : "lost", `${block} の中の ${id}: ${effect}`, entity);
     return stack;
   }
 

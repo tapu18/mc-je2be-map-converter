@@ -1,13 +1,13 @@
 import { system, world, type Block, type Vector3 } from "@minecraft/server";
 import {
-  bedrockTemplate, child, containerLockKey, dimensionId, loadBlockNbt, structureName,
+  bedrockTemplate, child, containerLockKey, dimensionId, loadBlockNbt, structureName, templateStructure,
   type ExecutionResult, type LoadBlock, type LoadBlockTable, type NbtCompound, type Position,
 } from "@je2be/core/host";
 import { contains, writesBlocks, writtenBounds } from "./block-writes.ts";
 import { nativeCommand } from "./host-api.ts";
 import { attempt } from "./host-result.ts";
 import { bedrockDimension } from "./native.ts";
-import { loadTemplateContents } from "./template-contents.ts";
+import { loadTemplateContents, templateFrames } from "./template-contents.ts";
 
 // LOAD structure blocks (#1048). The converted blocks have no name, so Bedrock places nothing itself. The pack loads the
 // template right after the command that powers the block, as Java does, and polls for levers and other circuits.
@@ -124,8 +124,10 @@ function warn(name: string, reason: string): void {
 function load(key: string, entry: Entry): void {
   registry!.change(key, {powered: true});
   if (!entry.name) return;
-  const id = registry!.templates.get(entry.name);
-  if (id === undefined) return warn(entry.name, "no such template in the converted world");
+  const template = registry!.templates.get(entry.name);
+  if (template === undefined) return warn(entry.name, "no such template in the converted world");
+  // Bedrock keeps item frames as blocks, so another structure leaves them out or turns their items (#1196).
+  const id = templateStructure(template, templateFrames(entry.name), entry.ignoreEntities, entry.mirror);
   const structure = attempt(() => world.structureManager.get(id));
   if (!structure.ok || !structure.value) return warn(entry.name, `the pack has no structure ${id}`);
   const {x, y, z} = structure.value.size, {dimension, at} = parseKey(key);

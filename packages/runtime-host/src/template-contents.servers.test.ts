@@ -101,8 +101,10 @@ it("restores the contents of rotated rooms so that clicks, books and late chunks
     const contents = collectWarnings(report).filter(w => w.code.startsWith("LOAD_") || w.code.startsWith("WORLD_STRUCTURE"));
     expect(new Set(contents.map(w => w.what))).toEqual(new Set(["probe:room"]));
     const details = (code: string) => contents.filter(w => w.code === code).map(w => w.detail).sort();
-    expect(details("LOAD_CONTENTS_UNSUPPORTED")).toEqual([expect.stringContaining("minecraft:item_frame"), expect.stringContaining("oak_sign の文字")]);
-    expect(details("LOAD_CONTENTS_APPROXIMATED")).toEqual([expect.stringContaining("decorated_pot の sherds"), expect.stringContaining("minecraft:interaction の response"), expect.stringContaining("ベッドの色")]);
+    expect(details("LOAD_CONTENTS_UNSUPPORTED")).toEqual([expect.stringContaining("oak_sign の文字")]);
+    // The frame is a block of the structure (#1196).
+    expect(details("LOAD_CONTENTS_APPROXIMATED")).toEqual([expect.stringContaining("decorated_pot の sherds"), expect.stringContaining("minecraft:interaction の response"),
+      expect.stringContaining("minecraft:item_frame の Tags"), expect.stringContaining("ベッドの色")]);
     expect(contents).toHaveLength(5);
 
     const pack = join(world, "behavior_packs/je2be_init"), manifestPath = join(pack, "manifest.json"), manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

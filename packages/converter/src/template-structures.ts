@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { bedrockTemplate, buildMcstructure, readNbt, type ItemMapping, type MappingLookup, type NbtTag, type PlaceTemplate, type StructureSpec, type TemplateContents } from "@je2be/core";
+import { bedrockTemplate, buildMcstructure, readNbt, type ItemMapping, type MappingLookup, type NbtTag, type PlaceTemplate, type StructureSpec, type TemplateContents, type TemplateFrameStructures } from "@je2be/core";
 import type { GeneratedStructures } from "./java-world.ts";
 import type { LoadBlockIssue } from "./load-blocks.ts";
 import { bedrockContainerTables } from "./saved-blocks.ts";
-import { TemplateContentReader, type ContentIssue } from "./template-contents.ts";
+import { frameBlock, TemplateContentReader, type ContentIssue } from "./template-contents.ts";
 
 export const templatePath = /^data\/([a-z0-9_.-]+)\/(structures?)\/([a-z0-9_.\/-]+)\.nbt$/;
 const maxTemplateBytes = 32 * 1024 * 1024;
@@ -16,6 +16,8 @@ type Point = [number, number, number];
 /** What only a LOAD block restores. `losses` is what `place template` leaves out. */
 type Contents = { contents: TemplateContents; issues: ContentIssue[]; losses: string[] };
 type Template = { id: string; size: Point } & Contents | { reason: string };
+/** The structures of a template without its frames and with their items turned for mirrored loads (#1196). */
+type FrameSpecs = { withoutFrames: StructureSpec; mirrored?: StructureSpec };
 export type GeneratedStructureIssue = { path: string; id: string; kind: "collision" | "partial" | "skipped"; reason: string };
 
 function compound(tag: NbtTag | undefined) {
@@ -44,7 +46,7 @@ function entityCounts(counts: Map<string, number>): string {
   return [...counts].map(([id, count]) => `${id} ${count} 件`).join("、");
 }
 
-function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly ItemMapping[], issues: Set<string>): {spec: StructureSpec} & Contents {
+function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly ItemMapping[], issues: Set<string>): {spec: StructureSpec; frames?: FrameSpecs} & Contents {
   const raw = gunzipSync(bytes, {maxOutputLength: maxTemplateBytes});
   const decoded = readNbt(raw, "java");
   if (decoded.length !== raw.length) throw Error("構造物の NBT に余分なデータがある");
@@ -61,23 +63,17 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly I
   const losses: string[] = [];
   const version = root.get("DataVersion");
   const reader = new TemplateContentReader(mappings, items, version?.type === "int" ? version.value : undefined);
-  if (entities.length) {
-    const counts = new Map<string, number>();
-    for (const entity of entities) countEntity(counts, entity.type === "compound" ? entity.value.get("nbt") : undefined);
-    losses.push(`構造物内エンティティ ${entities.length} 件は未対応: ${entityCounts(counts)}`);
-    for (const entity of entities) reader.entity(entity);
-  }
+  for (const entity of entities) reader.entity(entity);
   const blockEntities = new Map<string, number>();
   const mapped = new Map<number, {java: {name: string; states: Record<string, string>}; target?: Omit<StructureSpec["blocks"][number], "pos">}>();
-  const occupied = new Set<string>();
-  const blocks: StructureSpec["blocks"] = [];
+  const occupied = new Map<string, string>();
+  let blocks: StructureSpec["blocks"] = [];
   for (const raw of list(root.get("blocks"))) {
     const block = compound(raw);
     const pos = point(block.get("pos"));
     if (pos.some((value, axis) => value < 0 || value >= size[axis]!)) throw Error(`構造物の範囲外の座標 ${pos.join(" ")}`);
     const key = pos.join(" ");
     if (occupied.has(key)) throw Error(`構造物内の座標が重複 ${key}`);
-    occupied.add(key);
     const state = block.get("state");
     if (state?.type !== "int" || !palette[state.value]) throw Error("構造物のパレット番号が不正");
     const payload = block.get("nbt");
@@ -98,6 +94,7 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly I
       } else mapped.set(state.value, {java: {name: name.value, states}, target: {name: match.target.id, states: match.target.states}});
     }
     const {java, target} = mapped.get(state.value)!;
+    occupied.set(key, java.name);
     const blockEntity = target && reader.block({pos, ...java, nbt: payload?.type === "compound" ? payload : undefined});
     if (payload && !blockEntity) countEntity(blockEntities, payload);
     if (target) blocks.push({pos, ...target, ...(blockEntity && {blockEntity})});
@@ -105,7 +102,24 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly I
   if (blockEntities.size) {
     losses.push(`ブロックエンティティの NBT は未対応: ${entityCounts(blockEntities)}`);
   }
-  return {spec: {size, blocks, fillAir: false}, losses, ...reader.result()};
+  const frames = reader.frameBlocks(size, occupied), framed = new Set(frames.map(({pos}) => pos.join(" ")));
+  // `place template` places the frames with the blocks, and the other entities not at all.
+  const counts = new Map<string, number>();
+  for (const entity of entities) countEntity(counts, entity.type === "compound" ? entity.value.get("nbt") : undefined);
+  for (const {glow} of frames) {
+    const kind = glow ? "minecraft:glow_item_frame" : "minecraft:item_frame", left = counts.get(kind)! - 1;
+    if (left) counts.set(kind, left); else counts.delete(kind);
+  }
+  const unplaced = [...counts.values()].reduce((sum, count) => sum + count, 0);
+  if (unplaced) losses.unshift(`構造物内エンティティ ${unplaced} 件は未対応: ${entityCounts(counts)}`);
+  if (!frames.length) return {spec: {size, blocks, fillAir: false}, losses, ...reader.result()};
+  const withoutFrames: StructureSpec = {size, blocks, fillAir: false};
+  blocks = blocks.filter(({pos}) => !framed.has(pos.join(" ")));
+  const turned = frames.some(({item, rotation}) => item && rotation % 4);
+  return {
+    spec: {size, blocks: [...blocks, ...frames.map(frame => frameBlock(frame, false))], fillAir: false}, losses, ...reader.result(),
+    frames: {withoutFrames, ...(turned && {mirrored: {size, blocks: [...blocks, ...frames.map(frame => frameBlock(frame, true))], fillAir: false}})},
+  };
 }
 
 /** Data pack lookup is world-wide. Later enabled packs replace earlier files with the same ID. */
@@ -174,11 +188,11 @@ export class TemplateStructures {
       try {
         const filename = join(world, path);
         if (statSync(filename).size > maxTemplateBytes) throw Error("構造物ファイルが 32 MiB の上限を超えている");
-        const {spec, ...rest} = structureSpec(readFileSync(filename), this.mappings, this.items, issues);
+        const {spec, frames, ...rest} = structureSpec(readFileSync(filename), this.mappings, this.items, issues);
         if (!spec.blocks.length) throw Error("配置するブロックがない");
         this.assets.set(id, buildMcstructure(spec));
         for (const parent of parents) if (!this.generatedDirectories.has(parent)) this.generatedDirectories.set(parent, path);
-        template = {id, size: spec.size, ...rest};
+        template = {id, size: spec.size, ...this.withFrames(rest, frames)};
       } catch (error) {
         issues.add(error instanceof Error ? error.message : String(error));
         template = {reason: `構造物 ${id}: ${[...issues].join(" / ")}`};
@@ -202,17 +216,28 @@ export class TemplateStructures {
     if (!file) return {reason: `データパックに構造物ファイルがない: ${id}`};
     try {
       const issues = new Set<string>();
-      const {spec, ...rest} = structureSpec(file.bytes, this.mappings, this.items, issues);
+      const {spec, frames, ...rest} = structureSpec(file.bytes, this.mappings, this.items, issues);
       if (issues.size) throw Error([...rest.losses, ...issues].join("、"));
       if (!spec.blocks.length) throw Error("配置するブロックがない");
-      const output = buildMcstructure(spec);
-      let assetId = "je2be:template_" + createHash("sha256").update(output).digest("hex");
-      while (this.reservesAssetId(assetId)) assetId += "_";
-      this.assets.set(assetId, output);
-      return {id: assetId, size: spec.size, ...rest};
+      return {id: this.addAsset(spec), size: spec.size, ...this.withFrames(rest, frames)};
     } catch (error) {
       return {reason: `構造物 ${id}: ${error instanceof Error ? error.message : String(error)}`};
     }
+  }
+
+  /** Adds a structure under an ID from its contents. */
+  private addAsset(spec: StructureSpec): string {
+    const output = buildMcstructure(spec);
+    let assetId = "je2be:template_" + createHash("sha256").update(output).digest("hex");
+    while (this.reservesAssetId(assetId)) assetId += "_";
+    this.assets.set(assetId, output);
+    return assetId;
+  }
+
+  private withFrames(contents: Contents, frames: FrameSpecs | undefined): Contents {
+    if (!frames) return contents;
+    const structures: TemplateFrameStructures = {withoutFrames: this.addAsset(frames.withoutFrames), ...(frames.mirrored && {mirrored: this.addAsset(frames.mirrored)})};
+    return {...contents, contents: {...contents.contents, frames: structures}};
   }
 
   private template(id: string): Template {
@@ -256,8 +281,8 @@ export class TemplateStructures {
       if ("reason" in template) continue;
       const where = this.generated.get(id)?.path ?? this.files.get(id)!.path;
       const entities = withEntities ? template.contents.entities : [], {containers} = template.contents;
-      const paintings = withEntities ? template.contents.paintings ?? [] : [];
-      if (entities.length || containers.length || paintings.length) found.push([id, {entities, containers, ...(paintings.length && {paintings})}]);
+      const paintings = withEntities ? template.contents.paintings ?? [] : [], {frames} = template.contents;
+      if (entities.length || containers.length || paintings.length || frames) found.push([id, {entities, containers, ...(paintings.length && {paintings}), ...(frames && {frames})}]);
       for (const {kind, entity, reason} of template.issues) if (withEntities || !entity) issues.push({kind, where, subject: id, reason});
       for (const table of new Set(containers.flatMap(({table}) => table ?? []))) if (!tables.has(table) && !bedrockContainerTables.has(table)) {
         issues.push({kind: "lost", where, subject: id, reason: `容器のルートテーブル ${table} が変換後のワールドにない`});
