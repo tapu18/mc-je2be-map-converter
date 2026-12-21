@@ -66,6 +66,14 @@ it("reads version.json from the server jar bundled in the distribution", () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+it("reads the Java 26.4 argument layout and preserves its long bounds", () => {
+  const tree = parseCommandTree('{"type":"root","children":{"value":{"type":"argument","argument":{"type":"minecraft:long","min":9007199254740993,"max":5},"executable":true},"count":{"type":"argument","argument":{"type":"minecraft:integer","min":0}}}}');
+  expect(tree.children).toEqual({
+    value: { type: "argument", parser: "brigadier:long", properties: { min: 9007199254740993n, max: 5 }, executable: true },
+    count: { type: "argument", parser: "brigadier:integer", properties: { min: 0 } },
+  });
+});
+
 it("preserves long bounds from commands JSON", () => {
   const tree = parseCommandTree('{"type":"root","children":{"value":{"type":"argument","parser":"brigadier:long","properties":{"min":9007199254740993,"max":9223372036854775807}}}}');
   expect(tree.children?.value?.properties).toEqual({min: 9007199254740993n, max: 9223372036854775807n});

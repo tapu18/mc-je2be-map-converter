@@ -2,6 +2,7 @@
 export * from "./reader.ts";
 export * from "./snbt.ts";
 export * from "./arguments.ts";
+export * from "./command-tree.ts";
 export * from "./parser.ts";
 export * from "./version.ts";
 export * from "./grammar.ts";
