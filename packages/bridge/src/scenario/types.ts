@@ -30,7 +30,13 @@ export type Action =
    * 試験プレイヤーが入力するコマンド（先頭の / は不要。play 専用、#724）。Java は `execute as <player> at @s run`、
    * BE は変換後の入口（trigger は `/je2be:trigger`）をプレイヤー本人を実行者として実行する。成否は observe.inputs で比べる
    */
-  | { input: { player: string; command: string } };
+  | { input: { player: string; command: string } }
+  /**
+   * 試験プレイヤーが、タグで1体に決まるエンティティを今の手持ちで右クリックする（play 専用、#1182）。
+   * Java は Carpet の偽プレイヤーがエンティティの足元から 0.5 上を見て use once、BE は SimulatedPlayer.interactWithEntity。
+   * 届く距離へは先に play の run で動かしておく
+   */
+  | { interact: { player: string; tag: string } };
 
 export interface Observe {
   /** 見るスコアの目的変数 */

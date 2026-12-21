@@ -1,0 +1,25 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#got": 1,
+        "#delivered_stick": 1,
+        "#moving": 1,
+        "#stopped": 1,
+        "#delivered_memo": 0,
+        "#memo_stopped": 1
+      }
+    },
+    "players": {
+      "golembot": {
+        "inventory": {
+          "minecraft:paper": 1
+        },
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      }
+    }
+  }
+}
