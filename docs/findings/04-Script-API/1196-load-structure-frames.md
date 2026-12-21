@@ -35,7 +35,7 @@ Java 26.3、BDS 1.26.70.3、`@minecraft/server` 2.11.0（Beta APIs 無効）で 
 - 額縁を含むテンプレートには、額縁のない構造物と、アイテムの回転を逆にした構造物（回転が 0°・180° 以外のアイテムがあるときだけ）も作る。ランタイムは `ignoreEntities` が 1 なら額縁のない方を、反転するなら回転を逆にした方を読み込む。
 - 4 回転×3 反転で、位置・光るかどうか・アイテム・名前・アイテムの回転は Java と一致した。向きは、上の Java の 4 組の側面の 4 個を除いて一致した（通し）。
 - 同じ部屋をもう一度読み込むと、BE では額縁が 6 個のまま（Java は 12 個）。空気の構造物を `kill` なしで上に読み込むと、BE では額縁が消える（Java は残る）。`kill` の後に読み込む場合と `ignoreEntities: 1b` は一致した。どの場合も落ちたアイテムはなかった（通し）。
-- ほかのブロック（看板・レバー・ボタン・トリップワイヤーフック・トラップドアなど）と同じ位置の額縁、1 ブロックに 2 個目以降の額縁、範囲外の額縁は置かず、`LOAD_CONTENTS_UNSUPPORTED` に出す。`Invisible`・`Fixed`・`Invulnerable`・`Tags`・`CustomName` は `LOAD_CONTENTS_APPROXIMATED` に出す。1 個しか重ねられないアイテムの成分（初期化パックの動的プロパティに入れるもの）と、エンチャント・本の中身・地図など補わない成分は `LOAD_CONTENTS_UNSUPPORTED` に出す。
+- （#1203 で変更。ほかのブロックと同じ位置の額縁は、描けるアイテムなら[表示エンティティで見せる](1203-frames-sharing-blocks.md)）ほかのブロック（看板・レバー・ボタン・トリップワイヤーフック・トラップドアなど）と同じ位置の額縁、1 ブロックに 2 個目以降の額縁、範囲外の額縁は置かず、`LOAD_CONTENTS_UNSUPPORTED` に出す。`Invisible`・`Fixed`・`Invulnerable`・`Tags`・`CustomName` は `LOAD_CONTENTS_APPROXIMATED` に出す。1 個しか重ねられないアイテムの成分（初期化パックの動的プロパティに入れるもの）と、エンチャント・本の中身・地図など補わない成分は `LOAD_CONTENTS_UNSUPPORTED` に出す。
 
 ## 実際のマップ
 

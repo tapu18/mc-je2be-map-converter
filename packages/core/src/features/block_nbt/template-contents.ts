@@ -9,7 +9,10 @@ import type { ContainerLock } from "./lock.ts";
 type Point = [number, number, number];
 
 /** An entity of a template. The position is relative to the template. Every load makes a new entity with a new UUID. */
-export type TemplateEntity = Omit<PlacedEntity, "dimension" | "uuid" | "scores">;
+export type TemplateEntity = Omit<PlacedEntity, "dimension" | "uuid" | "scores"> & {
+  /** It shows the item of a frame that shares its block with another block (#1203). A load replaces the one at its place. */
+  frame?: true;
+};
 
 /** A container of a template. Java replaces all its data, so an empty one is listed too. */
 export interface TemplateContainer {
