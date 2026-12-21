@@ -1,0 +1,82 @@
+{
+  "description": "保存済みと召喚した marker の CustomName を、data と name= で読む（#990）。",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add named dummy",
+    "summon marker 8.5 -50 8.5 {CustomName:{text:\"Styled\",color:\"aqua\",extra:[{text:\" name\",bold:true}]},Tags:[\"saved_styled\"]}",
+    "summon marker 10.5 -50 8.5 {CustomName:\"Plain\",Tags:[\"saved_plain\"]}",
+    "summon marker 14.5 -50 8.5 {CustomName:\"\",Tags:[\"saved_empty\"]}",
+    "summon marker 16.5 -50 8.5 {Tags:[\"saved_none\"]}"
+  ],
+  "actions": [
+    {
+      "run": "summon marker 24.5 -50 8.5 {CustomName:{text:\"Styled\",color:\"aqua\",extra:[{text:\" name\",bold:true}]},Tags:[\"summoned_styled\"]}"
+    },
+    {
+      "run": "summon marker 26.5 -50 8.5 {CustomName:\"Plain\",Tags:[\"summoned_plain\"]}"
+    },
+    {
+      "run": "summon marker 30.5 -50 8.5 {CustomName:\"\",Tags:[\"summoned_empty\"]}"
+    },
+    {
+      "run": "summon marker 32.5 -50 8.5 {Tags:[\"summoned_none\"]}"
+    },
+    {
+      "run": "execute store success score saved_styled_has named run data modify storage probe:marker_name saved_styled set from entity @e[tag=saved_styled,limit=1] CustomName"
+    },
+    {
+      "run": "execute store success score saved_plain_has named run data modify storage probe:marker_name saved_plain set from entity @e[tag=saved_plain,limit=1] CustomName"
+    },
+    {
+      "run": "execute store success score saved_empty_has named run data modify storage probe:marker_name saved_empty set from entity @e[tag=saved_empty,limit=1] CustomName"
+    },
+    {
+      "run": "execute store success score saved_none_has named run data modify storage probe:marker_name saved_none set from entity @e[tag=saved_none,limit=1] CustomName"
+    },
+    {
+      "run": "execute store success score saved_styled_selected named if entity @e[type=marker,name=\"Styled name\",tag=saved_styled]"
+    },
+    {
+      "run": "execute store success score saved_plain_selected named if entity @e[type=marker,name=\"Plain\",tag=saved_plain]"
+    },
+    {
+      "run": "execute store success score summoned_styled_has named run data modify storage probe:marker_name summoned_styled set from entity @e[tag=summoned_styled,limit=1] CustomName"
+    },
+    {
+      "run": "execute store success score summoned_plain_has named run data modify storage probe:marker_name summoned_plain set from entity @e[tag=summoned_plain,limit=1] CustomName"
+    },
+    {
+      "run": "execute store success score summoned_empty_has named run data modify storage probe:marker_name summoned_empty set from entity @e[tag=summoned_empty,limit=1] CustomName"
+    },
+    {
+      "run": "execute store success score summoned_none_has named run data modify storage probe:marker_name summoned_none set from entity @e[tag=summoned_none,limit=1] CustomName"
+    },
+    {
+      "run": "execute store success score summoned_styled_selected named if entity @e[type=marker,name=\"Styled name\",tag=summoned_styled]"
+    },
+    {
+      "run": "execute store success score summoned_plain_selected named if entity @e[type=marker,name=\"Plain\",tag=summoned_plain]"
+    }
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "named"
+    ],
+    "storage": [
+      "probe:marker_name"
+    ]
+  },
+  "requiredObservations": [
+    "scores.named",
+    "storage.probe:marker_name.saved_styled",
+    "storage.probe:marker_name.saved_plain",
+    "storage.probe:marker_name.saved_empty",
+    "storage.probe:marker_name.summoned_styled",
+    "storage.probe:marker_name.summoned_plain",
+    "storage.probe:marker_name.summoned_empty"
+  ]
+}

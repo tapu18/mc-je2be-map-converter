@@ -72,6 +72,15 @@ describe("collectPlacedEntities: 種類の変換 (#636)", () => {
   });
 });
 
+it("marker の名前を引き継ぎ、BE で表せない名前は理由付きで報告する (#990)", () => {
+  const {entities, report} = collectPlacedEntities(world([
+    base("minecraft:marker", {CustomName: nbt.compound({text: nbt.string("Named"), color: nbt.string("aqua")})}),
+    base("minecraft:marker", {CustomName: nbt.compound({selector: nbt.string("@p")})}),
+  ]), false, 5023, []);
+  expect(entities.map(entity => entity.initialState?.name?.display)).toEqual(["§bNamed", undefined]);
+  expect(report.fields).toEqual([expect.objectContaining({type: "minecraft:marker", field: "CustomName", reason: expect.stringContaining("static text component")})]);
+});
+
 it("装備に正規 ID と平坦化済み ID を使い、衝突する派生種と色付きベッドを報告する (#701)", () => {
   const rows = [
     ["stick", "stick", 0], ["debug_stick", "stick", 0],

@@ -228,8 +228,8 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const result = attempt(() => spawnInteraction(bedrockDimension(dimension), {x, y, z}, initial).id);
       return result.ok ? {success: true, result: 1, entity: result.value} : {success: false, error: result.error.message};
     },
-    summonMarker: (dimension, [x, y, z], initial) => {
-      const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial).id);
+    summonMarker: (dimension, [x, y, z], initial, name) => {
+      const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial, undefined, name).id);
       return result.ok ? {success: true, result: 1, entity: result.value} : {success: false, error: result.error.message};
     },
     killEntity: id => {
