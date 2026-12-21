@@ -1,8 +1,9 @@
 import { system, world, type Dimension } from "@minecraft/server";
 import {
-  child, deserializeStorage, rollLoot, templatePosition, templateYaw,
+  child, deserializeStorage, paintingBlock, rollLoot, templateFacing, templatePosition, templateYaw,
   type ExecutionResult, type Position, type RuntimeState, type TemplateContainer, type TemplateContents, type TemplateMirror, type TemplateRotation,
 } from "@je2be/core/host";
+import { placePainting } from "./paintings.ts";
 import { placeContainerLock } from "./container-locks.ts";
 import { attempt } from "./host-result.ts";
 import { placeEntity } from "./restore.ts";
@@ -56,8 +57,9 @@ const shift = (origin: Position, offset: readonly number[]): Position => origin.
 const blockAt = ({origin, rotation, mirror}: TemplateLoad, pos: Position): Position => shift(origin, templatePosition(pos, rotation, mirror, 0));
 const pointAt = ({origin, rotation, mirror}: TemplateLoad, {x, y, z}: {x: number; y: number; z: number}): Position => shift(origin, templatePosition([x, y, z], rotation, mirror, 1));
 
-function isReady(dimension: Dimension, load: TemplateLoad, {entities, containers}: TemplateContents): boolean {
-  const places = [...containers.map(({pos}) => blockAt(load, pos)), ...load.ignoreEntities ? [] : entities.map(({pos}) => pointAt(load, pos))];
+function isReady(dimension: Dimension, load: TemplateLoad, {entities, containers, paintings = []}: TemplateContents): boolean {
+  const places = [...containers.map(({pos}) => blockAt(load, pos)), ...load.ignoreEntities ? [] : [...entities.map(({pos}) => pointAt(load, pos)),
+    ...paintings.map(({pos: [x, y, z]}) => pointAt(load, {x, y, z}))]];
   const chunks = new Map(places.map(([x, , z]) => [`${Math.floor(x / 16)} ${Math.floor(z / 16)}`, {x, y: dimension.heightRange.min, z}]));
   return [...chunks.values()].every(at => dimension.isChunkLoaded(at));
 }
@@ -97,7 +99,7 @@ function fillContainer(load: TemplateLoad, container: TemplateContainer): void {
   for (const stack of items.value) if (check(`item ${String(child(stack, "id")?.value)}`, write([...written, stack]))) written = [...written, stack];
 }
 
-function restore(load: TemplateLoad, {entities, containers}: TemplateContents): void {
+function restore(load: TemplateLoad, {entities, containers, paintings = []}: TemplateContents): void {
   const {name, dimension} = load, target = world.getDimension(dimension);
   for (const container of containers) {
     const filled = attempt(() => fillContainer(load, container));
@@ -111,6 +113,15 @@ function restore(load: TemplateLoad, {entities, containers}: TemplateContents): 
       const placed = attempt(run);
       if (!placed.ok) warn(name, `${entity.type} ${field}: ${placed.error.message}`);
     });
+  }
+  // Java turns the painting, puts it into the block that holds the moved center, and centers it there again (#1181).
+  for (const painting of paintings) {
+    const block = paintingBlock(pointAt(load, {x: painting.pos[0], y: painting.pos[1], z: painting.pos[2]}));
+    const placed = attempt(() => {
+      const entity = placePainting(target, {variant: painting.variant, facing: templateFacing(painting.facing, load.rotation, load.mirror), block}, painting.tags);
+      if (!entity) throw Error(`Bedrock dropped the painting ${painting.variant} at ${block.join(" ")}`);
+    });
+    if (!placed.ok) warn(name, placed.error.message);
   }
 }
 

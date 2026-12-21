@@ -4,6 +4,7 @@ import { legacyFallDistance, isDisplayField, isDisplayType, noAiRejection, deser
 import { applyStateFields, isStateField, readStateField, type FieldRead } from "./entity-state.ts";
 import { golemWeather, isCopperGolem, isStopped, readGolemNoAi, writeGolemNoAi, writeGolemWeather } from "./copper-golem.ts";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
+import { readPaintingField, settlePainting, writePaintingVariant } from "./paintings.ts";
 import { system, world, type Entity } from "@minecraft/server";
 
 export const javaUuidProperty = "je2be:java_uuid";
@@ -93,6 +94,7 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
     if (isDisplayType(entity.typeId)) entity.setDynamicProperty(displayPitchProperty, angles.x || undefined);
     holdStandPitch(entity, angles.x);
   }
+  if (position) settlePainting(entity);
   if (motion) {
     entity.clearVelocity();
     entity.applyImpulse(vector(motion));
@@ -148,6 +150,7 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
   }
   if (isDisplayField(key)) return {};
   switch (key) {
+    case "variant": case "facing": return readPaintingField(entity, key);
     case "interaction": case "attack": case "width": case "height": case "response": {
       const value = entity.typeId === "je2be:interaction" ? readInteraction(entity).value.get(key) : undefined;
       return value ? {value} : {};
@@ -279,6 +282,8 @@ export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): vo
     if (weatherState) writeGolemWeather(entity, weatherState);
     applyStateFields(entity, update);
     if (fire !== undefined) setFire(entity, fire);
+    // Last: the painting is replaced by a new one, which takes the fields written above.
+    if (update.variant !== undefined) writePaintingVariant(entity, update.variant);
   } catch (error) {
     if (beforeDisplay) writeDisplay(entity, beforeDisplay);
     if (beforeInteraction) writeInteractionFields(entity, {interaction: null, attack: null, ...Object.fromEntries(beforeInteraction.value)});

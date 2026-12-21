@@ -63,7 +63,8 @@ export function executeChain(session: RuntimeSession, chain: LoadedChain, launch
     previous = ir ? run(ir, native, context) : skipped;
     if (index === 0) head = previous;
     if (!("status" in previous) && !previous.success && (previous.error.startsWith("unsupported") || previous.error.startsWith(SKIPPED))) {
-      console.warn(`[je2be] chain block ${chain.dimension} ${block.pos.join(" ")}: ${previous.error}`);
+      const place = `chain block ${chain.dimension} ${block.pos.join(" ")}: ${previous.error}`;
+      session.diagnostics.once(place, `[je2be] ${place}`);
     }
   }
   // The physical head's comparator observes the head command's result.

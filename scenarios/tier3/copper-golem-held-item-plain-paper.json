@@ -1,0 +1,161 @@
+{
+  "description": "Tier3 の BE 側の実装（copper-golem-held-item）の既知の違い: 元の箱とは別の箱から、独自データのない紙を運ぶゴーレムは、Java では止まらず納品するが、種類だけで判定する書き直しでは止まる（#1182）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "fill 2 -60 18 15 -57 26 minecraft:barrier",
+    "fill 3 -60 19 14 -58 25 minecraft:air",
+    "setblock 3 -60 22 minecraft:waxed_copper_chest[facing=east]",
+    "setblock 13 -60 22 minecraft:chest[facing=west]",
+    "fill 2 -60 50 15 -57 54 minecraft:barrier",
+    "fill 3 -60 51 14 -58 53 minecraft:air",
+    "setblock 3 -60 52 minecraft:waxed_copper_chest[facing=east]",
+    "setblock 13 -60 52 minecraft:chest[facing=west]",
+    "summon minecraft:marker 3.5 -60 22.5 {Tags:[\"t3src\"]}"
+  ],
+  "players": [
+    "golembot"
+  ],
+  "datapack": {
+    "lootTables": {
+      "t3:note": {
+        "type": "minecraft:command",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:paper",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_custom_data",
+                    "tag": {
+                      "id": "note"
+                    }
+                  },
+                  {
+                    "type": "minecraft:set_name",
+                    "name": {
+                      "text": "Note",
+                      "italic": false
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "functions": {
+      "t3:start": [
+        "execute as @e[tag=t3src] at @s run data remove block ~ ~ ~ Items",
+        "execute as @e[tag=t3src] at @s run loot replace block ~ ~ ~ container.0 loot t3:note",
+        "item replace block 3 -60 52 container.0 with minecraft:paper",
+        "summon minecraft:copper_golem 5.5 -60 22.5 {Tags:[t3golem,t3memo],Invulnerable:true}",
+        "summon minecraft:copper_golem 5.5 -60 52.5 {Tags:[t3golem,t3plain],Invulnerable:true}",
+        "scoreboard players set #moving t 1",
+        "scoreboard players set #plain_stopped t 0"
+      ],
+      "t3:tick": [
+        "execute if score #moving t matches 1 as @e[tag=t3golem] at @s unless data entity @s NoAI run function t3:has_item",
+        "scoreboard players set #stopped t 0",
+        "execute as @e[tag=t3golem] if data entity @s NoAI run scoreboard players add #stopped t 1",
+        "execute as @e[tag=t3memo] if data entity @s NoAI run scoreboard players set #memo_stopped t 1",
+        "execute as @e[tag=t3plain] if data entity @s NoAI run scoreboard players set #plain_stopped t 1",
+        "execute store success score #delivered_memo t if data block 13 -60 22 Items[0]",
+        "execute store success score #delivered_plain t if data block 13 -60 52 Items[0]",
+        "execute store result score #got t if items entity @a container.* minecraft:paper[minecraft:custom_data~{id:\"note\"}]"
+      ],
+      "t3:has_item": [
+        "execute if data entity @s equipment.mainhand.components.\"minecraft:custom_data\"{id:\"note\"} at @e[tag=t3src] if entity @s[distance=5..] run data modify entity @s NoAI set value true"
+      ]
+    },
+    "functionTags": {
+      "minecraft:tick": {
+        "values": [
+          "t3:tick"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            4
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t3:start"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 3 minecraft:redstone_block"
+    },
+    {
+      "ticks": 800
+    },
+    {
+      "run": "execute at @e[tag=t3memo] run tp golembot ~ ~ ~-1"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "interact": {
+        "player": "golembot",
+        "tag": "t3memo"
+      }
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "execute at @e[type=minecraft:item] run tp golembot ~ ~ ~"
+    },
+    {
+      "ticks": 40
+    }
+  ],
+  "bedrockRewrite": {
+    "script": "tier3/copper-golem-held-item.ts",
+    "functions": [
+      "t3:has_item/note"
+    ],
+    "javaFunctions": {
+      "t3:has_item": [
+        "execute if function t3:has_item/note at @e[tag=t3src] if entity @s[distance=5..] run data modify entity @s NoAI set value true"
+      ]
+    }
+  },
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "players": [
+      "golembot"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#stopped",
+    "scores.t.#memo_stopped",
+    "scores.t.#plain_stopped",
+    "scores.t.#delivered_memo",
+    "scores.t.#delivered_plain",
+    "scores.t.#got",
+    "players.golembot"
+  ],
+  "knownDiffs": {
+    "scores.t.#plain_stopped": "#1182: BE では銅ゴーレムの手持ちの成分を読めず、書き直しは種類（紙）だけで判定する。独自データのない紙を運ぶゴーレムも止まり、納品しない",
+    "scores.t.#stopped": "#1182: BE では銅ゴーレムの手持ちの成分を読めず、書き直しは種類（紙）だけで判定する。独自データのない紙を運ぶゴーレムも止まり、納品しない",
+    "scores.t.#delivered_plain": "#1182: BE では銅ゴーレムの手持ちの成分を読めず、書き直しは種類（紙）だけで判定する。独自データのない紙を運ぶゴーレムも止まり、納品しない"
+  }
+}

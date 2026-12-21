@@ -117,7 +117,8 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
     if (passenger) { skip("乗客の再配置は未対応"); return; }
     if (!dimension) { skip("カスタムディメンションは未対応"); return; }
     if (chunkerHangingEntity(entity, sourceDimension)) {
-      if (template) { skip("額縁・絵画は構造物の読み込みでは生成しない"); return; }
+      // TemplateContentReader takes the paintings of a template (#1181).
+      if (template) { skip("額縁は構造物の読み込みでは生成しない"); return; }
       chunker++;
       if (uuid) chunkerUuids.add(uuid);
       if (hasNonDefault(child(entity, "Tags"))) omit("Tags", "Chunker に渡した額縁・絵画のタグは引き継がれない");
