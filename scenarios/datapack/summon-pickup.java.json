@@ -1,0 +1,22 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#later15": 1,
+        "#has.stick": 0,
+        "#never60": 1,
+        "#later60": 0,
+        "#has.apple": 2,
+        "#trident60": 1,
+        "#now15": 0,
+        "#has.trident": 0,
+        "#has.diamond": 1
+      }
+    },
+    "entities": {
+      "minecraft:trident trident": 1,
+      "minecraft:item never": 1
+    }
+  }
+}

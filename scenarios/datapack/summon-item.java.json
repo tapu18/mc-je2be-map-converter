@@ -1,0 +1,102 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#glide20.x": 782,
+        "#glide20.y": -5208,
+        "#glide20.z": 1816,
+        "#float10.x": 450,
+        "#float10.z": 1050,
+        "#float.age": 5950,
+        "#rel.y": -5800,
+        "#glide10.age": -32768,
+        "#rel.z": 1600,
+        "#float10.y": -5000,
+        "#fall10.mx": 16,
+        "#fall0.my": 10,
+        "#fall0.mz": 0,
+        "#float20.x": 450,
+        "#float20.y": -4726,
+        "#fall10.mz": 0,
+        "#fall10.my": -28,
+        "#thrown0.my": 0,
+        "#glide10.z": 1741,
+        "#float10.mz": 0,
+        "#float10.mx": 0,
+        "#thrown0.mz": 0,
+        "#thrown0.mx": 0,
+        "#glide10.mx": 16,
+        "#glide10.x": 632,
+        "#glide10.mz": 8,
+        "#fall10.age": 10,
+        "#float20.z": 1050,
+        "#glide60": 1,
+        "#float10.my": 0,
+        "#fall10.delay": 0,
+        "#glide10.y": -5000,
+        "#float.gravity": 1,
+        "#glide10.my": 0,
+        "#fall0.mx": 20,
+        "#rel.x": 5000,
+        "#plain.age": 0,
+        "#empty10": 0,
+        "#empty": 1,
+        "#plain.delay": 0,
+        "#types": 6,
+        "#fall60.z": 450,
+        "#thrown10.z": 1650,
+        "#fall.delay": 10,
+        "#fall10.z": 450,
+        "#glide20.mx": 13,
+        "#glide20.my": -36,
+        "#glide20.mz": 6,
+        "#thrown10.x": 4050,
+        "#fall60": 1,
+        "#fall60.y": -5900,
+        "#fall10.x": 632,
+        "#fall10.y": -5116,
+        "#glide.age": -32768,
+        "#float60": 0,
+        "#fall60.x": 864,
+        "#thrown10.y": -5900
+      }
+    },
+    "storage": {
+      "t:o": {
+        "fall": {
+          "count": 3,
+          "id": "minecraft:stone"
+        },
+        "rel": {
+          "components": {
+            "minecraft:damage": 5
+          },
+          "count": 1,
+          "id": "minecraft:diamond_sword"
+        },
+        "float": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "strings": [
+                "3"
+              ]
+            },
+            "minecraft:custom_data": {
+              "gun": 1
+            }
+          },
+          "count": 1,
+          "id": "minecraft:carrot_on_a_stick"
+        }
+      }
+    },
+    "entities": {
+      "minecraft:item fall": 1,
+      "minecraft:item glide": 1,
+      "minecraft:item plain": 1,
+      "minecraft:item thrown": 1,
+      "minecraft:item rel": 1
+    }
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "description": "summon item の中身・数・Age・PickupDelay・Motion・NoGravity・寿命を Java と照合する（#964）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "gamerule spawn_mobs false",
+    "fill 0 -60 0 63 -60 40 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon item 4.5 -50 4.5 {Tags:[\"fall\"],Item:{id:\"minecraft:stone\",count:3},Motion:[0.2d,0.1d,0d],PickupDelay:10s}",
+        "summon item 4.5 -50 10.5 {Tags:[\"float\",\"kept\"],NoGravity:1b,Item:{id:\"minecraft:carrot_on_a_stick\",count:1,components:{\"minecraft:custom_model_data\":{strings:[\"3\"]},\"minecraft:custom_data\":{gun:1}}},Age:5950s,PickupDelay:10000s,Health:1s}",
+        "summon item 4.5 -50 16.5 {Tags:[\"glide\"],NoGravity:1b,Item:{id:\"minecraft:snowball\"},Motion:[0.2d,0d,0.1d],Age:-32768s,PickupDelay:32767s}",
+        "summon item 30.5 -59 16.5 {Tags:[\"plain\"],Item:{id:\"minecraft:stick\"}}",
+        "summon item 40.5 -59 16.5 {Tags:[\"thrown\"],Item:{id:\"minecraft:apple\"},Motion:[20d,0d,0d],Rotation:[90f,0f]}",
+        "execute positioned 50.0 -59.0 16.0 run summon item ~ ~1 ~ {Tags:[\"rel\"],Item:{id:\"minecraft:diamond_sword\",components:{\"minecraft:damage\":5}}}",
+        "execute store success score #empty t run summon item 20.5 -59 30.5 {Tags:[\"empty\"]}",
+        "execute store result score #types t if entity @e[type=item]",
+        "data modify storage t:o fall set from entity @e[tag=fall,limit=1] Item",
+        "data modify storage t:o float set from entity @e[tag=float,limit=1] Item",
+        "data modify storage t:o rel set from entity @e[tag=rel,limit=1] Item",
+        "execute store result score #fall.delay t run data get entity @e[tag=fall,limit=1] PickupDelay",
+        "execute store result score #plain.delay t run data get entity @e[tag=plain,limit=1] PickupDelay",
+        "execute store result score #plain.age t run data get entity @e[tag=plain,limit=1] Age",
+        "execute store result score #float.age t run data get entity @e[tag=float,limit=1] Age",
+        "execute store result score #glide.age t run data get entity @e[tag=glide,limit=1] Age",
+        "execute store result score #float.gravity t run data get entity @e[tag=float,limit=1] NoGravity",
+        "execute store result score #rel.x t run data get entity @e[tag=rel,limit=1] Pos[0] 100",
+        "execute store result score #rel.y t run data get entity @e[tag=rel,limit=1] Pos[1] 100",
+        "execute store result score #rel.z t run data get entity @e[tag=rel,limit=1] Pos[2] 100",
+        "execute store result score #fall0.mx t run data get entity @e[tag=fall,limit=1] Motion[0] 100",
+        "execute store result score #fall0.my t run data get entity @e[tag=fall,limit=1] Motion[1] 100",
+        "execute store result score #fall0.mz t run data get entity @e[tag=fall,limit=1] Motion[2] 100",
+        "execute store result score #thrown0.mx t run data get entity @e[tag=thrown,limit=1] Motion[0] 100",
+        "execute store result score #thrown0.my t run data get entity @e[tag=thrown,limit=1] Motion[1] 100",
+        "execute store result score #thrown0.mz t run data get entity @e[tag=thrown,limit=1] Motion[2] 100",
+        "schedule function t:ten 10t"
+      ],
+      "t:ten": [
+        "execute store result score #fall10.x t run data get entity @e[tag=fall,limit=1] Pos[0] 100",
+        "execute store result score #fall10.y t run data get entity @e[tag=fall,limit=1] Pos[1] 100",
+        "execute store result score #fall10.z t run data get entity @e[tag=fall,limit=1] Pos[2] 100",
+        "execute store result score #fall10.mx t run data get entity @e[tag=fall,limit=1] Motion[0] 100",
+        "execute store result score #fall10.my t run data get entity @e[tag=fall,limit=1] Motion[1] 100",
+        "execute store result score #fall10.mz t run data get entity @e[tag=fall,limit=1] Motion[2] 100",
+        "execute store result score #float10.x t run data get entity @e[tag=float,limit=1] Pos[0] 100",
+        "execute store result score #float10.y t run data get entity @e[tag=float,limit=1] Pos[1] 100",
+        "execute store result score #float10.z t run data get entity @e[tag=float,limit=1] Pos[2] 100",
+        "execute store result score #float10.mx t run data get entity @e[tag=float,limit=1] Motion[0] 100",
+        "execute store result score #float10.my t run data get entity @e[tag=float,limit=1] Motion[1] 100",
+        "execute store result score #float10.mz t run data get entity @e[tag=float,limit=1] Motion[2] 100",
+        "execute store result score #glide10.x t run data get entity @e[tag=glide,limit=1] Pos[0] 100",
+        "execute store result score #glide10.y t run data get entity @e[tag=glide,limit=1] Pos[1] 100",
+        "execute store result score #glide10.z t run data get entity @e[tag=glide,limit=1] Pos[2] 100",
+        "execute store result score #glide10.mx t run data get entity @e[tag=glide,limit=1] Motion[0] 100",
+        "execute store result score #glide10.my t run data get entity @e[tag=glide,limit=1] Motion[1] 100",
+        "execute store result score #glide10.mz t run data get entity @e[tag=glide,limit=1] Motion[2] 100",
+        "execute store result score #thrown10.x t run data get entity @e[tag=thrown,limit=1] Pos[0] 100",
+        "execute store result score #thrown10.y t run data get entity @e[tag=thrown,limit=1] Pos[1] 100",
+        "execute store result score #thrown10.z t run data get entity @e[tag=thrown,limit=1] Pos[2] 100",
+        "execute store result score #fall10.delay t run data get entity @e[tag=fall,limit=1] PickupDelay",
+        "execute store result score #fall10.age t run data get entity @e[tag=fall,limit=1] Age",
+        "execute store result score #glide10.age t run data get entity @e[tag=glide,limit=1] Age",
+        "execute store result score #empty10 t if entity @e[tag=empty]",
+        "data modify entity @e[tag=float,limit=1] Motion set value [0d,0.3d,0d]",
+        "data modify entity @e[tag=glide,limit=1] NoGravity set value 0b",
+        "schedule function t:twenty 10t"
+      ],
+      "t:twenty": [
+        "execute store result score #float20.x t run data get entity @e[tag=float,limit=1] Pos[0] 100",
+        "execute store result score #float20.y t run data get entity @e[tag=float,limit=1] Pos[1] 100",
+        "execute store result score #float20.z t run data get entity @e[tag=float,limit=1] Pos[2] 100",
+        "execute store result score #glide20.x t run data get entity @e[tag=glide,limit=1] Pos[0] 100",
+        "execute store result score #glide20.y t run data get entity @e[tag=glide,limit=1] Pos[1] 100",
+        "execute store result score #glide20.z t run data get entity @e[tag=glide,limit=1] Pos[2] 100",
+        "execute store result score #glide20.mx t run data get entity @e[tag=glide,limit=1] Motion[0] 100",
+        "execute store result score #glide20.my t run data get entity @e[tag=glide,limit=1] Motion[1] 100",
+        "execute store result score #glide20.mz t run data get entity @e[tag=glide,limit=1] Motion[2] 100",
+        "schedule function t:sixty 40t"
+      ],
+      "t:sixty": [
+        "execute store result score #float60 t if entity @e[tag=float]",
+        "execute store result score #glide60 t if entity @e[tag=glide]",
+        "execute store result score #fall60 t if entity @e[tag=fall]",
+        "execute store result score #fall60.x t run data get entity @e[tag=fall,limit=1] Pos[0] 100",
+        "execute store result score #fall60.y t run data get entity @e[tag=fall,limit=1] Pos[1] 100",
+        "execute store result score #fall60.z t run data get entity @e[tag=fall,limit=1] Pos[2] 100"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "schedule function t:start 1t"
+    },
+    {
+      "ticks": 70
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ],
+    "entityTags": [
+      "fall",
+      "float",
+      "glide",
+      "plain",
+      "thrown",
+      "rel",
+      "empty"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

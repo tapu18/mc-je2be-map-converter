@@ -1,0 +1,63 @@
+{
+  "description": "召喚した雲の残り時間と、無重力の落下アイテム・三叉槍が再起動の後も続く（#964）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "gamerule spawn_mobs false"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon area_effect_cloud 8.5 -58 8.5 {Tags:[\"ends\"],Duration:60}",
+        "summon area_effect_cloud 8.5 -58 16.5 {Tags:[\"stays\"]}",
+        "summon item 16.5 -50 8.5 {Tags:[\"float\"],NoGravity:1b,Item:{id:\"minecraft:stick\"},Age:-32768s}",
+        "summon trident 24.5 -50 8.5 {Tags:[\"hang\"],NoGravity:1b}",
+        "execute store result score #before t if entity @e[tag=ends]"
+      ],
+      "t:end": [
+        "execute store result score #ends t if entity @e[tag=ends]",
+        "execute store result score #stays t if entity @e[tag=stays]",
+        "execute store result score #float.x t run data get entity @e[tag=float,limit=1] Pos[0] 100",
+        "execute store result score #float.y t run data get entity @e[tag=float,limit=1] Pos[1] 100",
+        "execute store result score #float.z t run data get entity @e[tag=float,limit=1] Pos[2] 100",
+        "execute store result score #hang.x t run data get entity @e[tag=hang,limit=1] Pos[0] 100",
+        "execute store result score #hang.y t run data get entity @e[tag=hang,limit=1] Pos[1] 100",
+        "execute store result score #hang.z t run data get entity @e[tag=hang,limit=1] Pos[2] 100"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "schedule function t:start 1t"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "restart": true
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "execute store result score #middle t if entity @e[tag=ends]"
+    },
+    {
+      "ticks": 80
+    },
+    {
+      "run": "function t:end"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "entityTags": [
+      "ends",
+      "stays",
+      "float",
+      "hang"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

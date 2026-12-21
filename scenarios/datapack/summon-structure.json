@@ -1,0 +1,165 @@
+{
+  "description": "BE の summon が受け付けない painting・trident・shulker_bullet・area_effect_cloud と、木の種類別のボートの召喚を Java と照合する（#964）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "gamerule spawn_mobs false",
+    "fill 0 -60 0 63 -60 40 stone",
+    "fill 4 -56 9 40 -48 9 stone",
+    "fill 44 -56 11 44 -48 20 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon painting 10.5 -52 10.5 {Tags:[\"art\",\"a\"],facing:0b,variant:\"minecraft:wanderer\",Invulnerable:1b}",
+        "summon painting 14.0 -52.0 10.03 {Tags:[\"art\",\"b\"],facing:0b,variant:\"minecraft:pool\"}",
+        "summon painting 20.5 -52 10.5 {Tags:[\"art\",\"c\"]}",
+        "summon painting 43.5 -52 15.5 {Tags:[\"art\",\"d\"],facing:1b,variant:\"bouquet\",block_pos:[I;1,2,3],Rotation:[10f,0f]}",
+        "execute store result score #art.a.x t run data get entity @e[tag=a,limit=1] Pos[0] 100",
+        "execute store result score #art.a.y t run data get entity @e[tag=a,limit=1] Pos[1] 100",
+        "execute store result score #art.a.z t run data get entity @e[tag=a,limit=1] Pos[2] 100",
+        "execute store result score #art.b.x t run data get entity @e[tag=b,limit=1] Pos[0] 100",
+        "execute store result score #art.b.y t run data get entity @e[tag=b,limit=1] Pos[1] 100",
+        "execute store result score #art.b.z t run data get entity @e[tag=b,limit=1] Pos[2] 100",
+        "execute store result score #art.c.x t run data get entity @e[tag=c,limit=1] Pos[0] 100",
+        "execute store result score #art.c.y t run data get entity @e[tag=c,limit=1] Pos[1] 100",
+        "execute store result score #art.c.z t run data get entity @e[tag=c,limit=1] Pos[2] 100",
+        "execute store result score #art.d.x t run data get entity @e[tag=d,limit=1] Pos[0] 100",
+        "execute store result score #art.d.y t run data get entity @e[tag=d,limit=1] Pos[1] 100",
+        "execute store result score #art.d.z t run data get entity @e[tag=d,limit=1] Pos[2] 100",
+        "execute store result score #art.a.facing t run data get entity @e[tag=a,limit=1] facing",
+        "execute store result score #art.b.facing t run data get entity @e[tag=b,limit=1] facing",
+        "execute store result score #art.c.facing t run data get entity @e[tag=c,limit=1] facing",
+        "execute store result score #art.d.facing t run data get entity @e[tag=d,limit=1] facing",
+        "data modify storage t:o art_a set from entity @e[tag=a,limit=1] variant",
+        "data modify storage t:o art_b set from entity @e[tag=b,limit=1] variant",
+        "data modify storage t:o art_c set from entity @e[tag=c,limit=1] variant",
+        "data modify storage t:o art_d set from entity @e[tag=d,limit=1] variant",
+        "summon trident 4.5 -45 24.5 {Tags:[\"trident\"],Motion:[0.5d,0.25d,0d]}",
+        "summon trident 4.5 -45 28.5 {Tags:[\"drop\"]}",
+        "summon trident 4.5 -45 30.5 {Tags:[\"hang\"],NoGravity:1b,Motion:[0.3d,0d,0d]}",
+        "summon shulker_bullet 4.5 -45 32.5 {Tags:[\"bullet\"],Motion:[0.5d,0.2534d,0d]}",
+        "summon shulker_bullet 4.5 -45 36.5 {Tags:[\"still\"],NoGravity:1b,Motion:[0d,0d,0d]}",
+        "summon oak_boat 54.5 -59 24.5 {Tags:[\"boat\"],Rotation:[180f,0f]}",
+        "summon birch_chest_boat 54.5 -59 30.5 {Tags:[\"boat2\"]}",
+        "summon area_effect_cloud 50.5 -59 4.5 {Tags:[\"c.none\"]}",
+        "summon area_effect_cloud 50.5 -59 4.5 {Tags:[\"c.one\"],Duration:1}",
+        "summon pig 20.5 -59 36.5 {Tags:[\"pig\",\"near\"]}",
+        "summon pig 28.5 -59 36.5 {Tags:[\"pig\",\"far\"]}",
+        "summon pig 36.5 -59 36.5 {Tags:[\"pig\",\"bare\"]}",
+        "summon armor_stand 20.5 -59 36.5 {Tags:[\"stand\"]}",
+        "summon area_effect_cloud 20.5 -59 36.5 {Tags:[\"c.lift\"],Duration:6,Age:4,Radius:1f,potion_contents:{custom_effects:[{id:\"minecraft:levitation\",amplifier:0b,duration:4,show_particles:0b}]}}",
+        "summon area_effect_cloud 31.5 -59 36.5 {Tags:[\"c.miss\"],Duration:6,Age:4,Radius:1f,potion_contents:{custom_effects:[{id:\"minecraft:levitation\",amplifier:0b,duration:4,show_particles:0b}]}}",
+        "execute store result score #tridents t if entity @e[type=trident]",
+        "execute store result score #bullets t if entity @e[type=shulker_bullet]",
+        "execute store result score #clouds t if entity @e[type=area_effect_cloud]",
+        "execute store result score #arts t if entity @e[type=painting]",
+        "effect give @e[tag=pig] slowness 60 200 true",
+        "execute store result score #trident0.mx t run data get entity @e[tag=trident,limit=1] Motion[0] 100",
+        "execute store result score #trident0.my t run data get entity @e[tag=trident,limit=1] Motion[1] 100",
+        "execute store result score #trident0.mz t run data get entity @e[tag=trident,limit=1] Motion[2] 100",
+        "schedule function t:ten 10t"
+      ],
+      "t:ten": [
+        "execute store result score #trident10.x t run data get entity @e[tag=trident,limit=1] Pos[0] 100",
+        "execute store result score #trident10.y t run data get entity @e[tag=trident,limit=1] Pos[1] 100",
+        "execute store result score #trident10.z t run data get entity @e[tag=trident,limit=1] Pos[2] 100",
+        "execute store result score #trident10.mx t run data get entity @e[tag=trident,limit=1] Motion[0] 100",
+        "execute store result score #trident10.my t run data get entity @e[tag=trident,limit=1] Motion[1] 100",
+        "execute store result score #trident10.mz t run data get entity @e[tag=trident,limit=1] Motion[2] 100",
+        "execute store result score #drop10.x t run data get entity @e[tag=drop,limit=1] Pos[0] 100",
+        "execute store result score #drop10.y t run data get entity @e[tag=drop,limit=1] Pos[1] 100",
+        "execute store result score #drop10.z t run data get entity @e[tag=drop,limit=1] Pos[2] 100",
+        "execute store result score #drop10.mx t run data get entity @e[tag=drop,limit=1] Motion[0] 100",
+        "execute store result score #drop10.my t run data get entity @e[tag=drop,limit=1] Motion[1] 100",
+        "execute store result score #drop10.mz t run data get entity @e[tag=drop,limit=1] Motion[2] 100",
+        "execute store result score #hang10.x t run data get entity @e[tag=hang,limit=1] Pos[0] 100",
+        "execute store result score #hang10.y t run data get entity @e[tag=hang,limit=1] Pos[1] 100",
+        "execute store result score #hang10.z t run data get entity @e[tag=hang,limit=1] Pos[2] 100",
+        "execute store result score #hang10.mx t run data get entity @e[tag=hang,limit=1] Motion[0] 100",
+        "execute store result score #hang10.my t run data get entity @e[tag=hang,limit=1] Motion[1] 100",
+        "execute store result score #hang10.mz t run data get entity @e[tag=hang,limit=1] Motion[2] 100",
+        "execute store result score #bullet10.x t run data get entity @e[tag=bullet,limit=1] Pos[0] 100",
+        "execute store result score #bullet10.y t run data get entity @e[tag=bullet,limit=1] Pos[1] 100",
+        "execute store result score #bullet10.z t run data get entity @e[tag=bullet,limit=1] Pos[2] 100",
+        "execute store result score #bullet10.mx t run data get entity @e[tag=bullet,limit=1] Motion[0] 100",
+        "execute store result score #bullet10.my t run data get entity @e[tag=bullet,limit=1] Motion[1] 100",
+        "execute store result score #bullet10.mz t run data get entity @e[tag=bullet,limit=1] Motion[2] 100",
+        "execute store result score #still10.x t run data get entity @e[tag=still,limit=1] Pos[0] 100",
+        "execute store result score #still10.y t run data get entity @e[tag=still,limit=1] Pos[1] 100",
+        "execute store result score #still10.z t run data get entity @e[tag=still,limit=1] Pos[2] 100",
+        "execute store result score #still10.mx t run data get entity @e[tag=still,limit=1] Motion[0] 100",
+        "execute store result score #still10.my t run data get entity @e[tag=still,limit=1] Motion[1] 100",
+        "execute store result score #still10.mz t run data get entity @e[tag=still,limit=1] Motion[2] 100",
+        "execute as @e[tag=near] store success score #near10 t if predicate t:lifted",
+        "schedule function t:eighteen 8t"
+      ],
+      "t:eighteen": [
+        "execute as @e[tag=near] store success score #near18 t if predicate t:lifted",
+        "execute as @e[tag=far] store success score #far18 t if predicate t:lifted",
+        "execute as @e[tag=bare] store success score #bare18 t if predicate t:lifted",
+        "execute as @e[tag=stand] store success score #stand18 t if predicate t:lifted",
+        "execute store result score #one18 t if entity @e[tag=c.one]",
+        "execute store result score #lift18 t if entity @e[tag=c.lift]",
+        "schedule function t:later 7t"
+      ],
+      "t:later": [
+        "execute as @e[tag=near] store success score #near25 t if predicate t:lifted",
+        "execute store result score #one25 t if entity @e[tag=c.one]",
+        "execute store result score #lift25 t if entity @e[tag=c.lift]",
+        "execute store result score #none25 t if entity @e[tag=c.none]",
+        "schedule function t:end 38t"
+      ],
+      "t:end": [
+        "execute store result score #trident63.x t run data get entity @e[tag=trident,limit=1] Pos[0] 1",
+        "execute store result score #trident63.y t run data get entity @e[tag=trident,limit=1] Pos[1] 1",
+        "execute store result score #trident63.z t run data get entity @e[tag=trident,limit=1] Pos[2] 1",
+        "execute store result score #boat63 t if entity @e[tag=boat]",
+        "execute store result score #boat2.63 t if entity @e[tag=boat2]",
+        "execute store result score #still63.x t run data get entity @e[tag=still,limit=1] Pos[0] 100",
+        "execute store result score #still63.y t run data get entity @e[tag=still,limit=1] Pos[1] 100",
+        "execute store result score #still63.z t run data get entity @e[tag=still,limit=1] Pos[2] 100",
+        "execute store result score #bullet63 t if entity @e[tag=bullet]"
+      ]
+    },
+    "predicates": {
+      "t:lifted": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:effects": {
+            "minecraft:levitation": {}
+          }
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "schedule function t:start 1t"
+    },
+    {
+      "ticks": 75
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ],
+    "entityTags": [
+      "art",
+      "trident",
+      "drop",
+      "hang",
+      "bullet",
+      "still",
+      "c.none",
+      "c.one",
+      "c.lift",
+      "c.miss"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

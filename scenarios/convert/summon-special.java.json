@@ -1,0 +1,62 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#boat": 1
+      }
+    },
+    "entities": {
+      "minecraft:item cb.item": 1,
+      "minecraft:trident cb.trident": 1,
+      "minecraft:area_effect_cloud cb.cloud": 1,
+      "minecraft:painting cb.art": 1
+    },
+    "entityDetails": {
+      "minecraft:item cb.item": [
+        {
+          "name": "",
+          "block": [
+            6,
+            -60,
+            10
+          ],
+          "scores": {}
+        }
+      ],
+      "minecraft:trident cb.trident": [
+        {
+          "name": "",
+          "block": [
+            12,
+            -60,
+            10
+          ],
+          "scores": {}
+        }
+      ],
+      "minecraft:area_effect_cloud cb.cloud": [
+        {
+          "name": "",
+          "block": [
+            16,
+            -58,
+            10
+          ],
+          "scores": {}
+        }
+      ],
+      "minecraft:painting cb.art": [
+        {
+          "name": "",
+          "block": [
+            9,
+            -54,
+            21
+          ],
+          "scores": {}
+        }
+      ]
+    }
+  }
+}
