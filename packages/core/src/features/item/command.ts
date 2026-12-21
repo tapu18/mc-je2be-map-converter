@@ -36,6 +36,8 @@ type Plan =
 const customData = "minecraft:custom_data";
 const countKey = "minecraft:count";
 const air = "minecraft:air";
+/** Java IDs whose Bedrock item the native `clear` cannot name: a syntax error (#974, measured by poc/clear-items). */
+const unnamedByClear: ReadonlySet<string> = new Set(["minecraft:written_book"]);
 const fail = (error: string): Extract<ExecutionResult, {success: false}> => ({success: false, error});
 const range = (prefix: string, size: number) => Array.from({length: size}, (_, i) => prefix + i);
 const slotGroups = new Map([
@@ -64,6 +66,10 @@ function countTest(test: ItemPredicateTest): boolean {
   );
 }
 
+/** Whether `clear` needs the runtime to match the items. Bedrock's `clear` only takes an ID that it can name. */
+export const clearNeedsRuntime = ({id, tag, legacyTag, alternatives}: ItemPredicate): boolean =>
+  id === "*" || !!tag || !!legacyTag || alternatives.length > 0 || unnamedByClear.has(id);
+
 export function itemPredicateRejection(predicate: ItemPredicate): string | undefined {
   if (predicate.alternatives.length > 1 && predicate.alternatives.some(group => group.length > 1)) return "アイテム条件の OR と AND の混在は未対応";
   if (predicate.tag || predicate.legacyTag) return "アイテムタグ・旧形式の述語は未対応";
@@ -84,8 +90,7 @@ function plan(ir: CommandIR): Plan | string | undefined {
     const spec = stackSpec(second.value, third?.value?.kind === "number" ? third.value.value : 1, irTextFormat(ir) === "json");
     return typeof spec === "string" ? spec : {kind: "give", player: first, ...spec};
   }
-  if (command.name === "clear" && second?.value?.kind === "itemPredicate"
-      && (second.value.alternatives.length || second.value.id === "*" || second.value.tag)) {
+  if (command.name === "clear" && second?.value?.kind === "itemPredicate" && clearNeedsRuntime(second.value)) {
     const reason = itemPredicateRejection(second.value);
     if (reason) return reason;
     if (!first || !entityTarget(first.value)) return "clear の対象が未対応";
