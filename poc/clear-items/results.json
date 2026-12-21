@@ -1,0 +1,16 @@
+{
+  "items": 1606,
+  "cleared": 1604,
+  "exceptions": [
+    {
+      "id": "minecraft:unknown",
+      "data": -1,
+      "outcome": "syntax"
+    },
+    {
+      "id": "minecraft:written_book",
+      "data": -1,
+      "outcome": "syntax"
+    }
+  ]
+}

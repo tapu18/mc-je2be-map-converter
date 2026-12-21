@@ -1,4 +1,5 @@
 import type { ParsedNode } from "../../command/parser.ts";
+import { clearNeedsRuntime } from "../item/command.ts";
 import type { MappingLookup } from "../../mappings/mappings.ts";
 
 interface Editor {
@@ -12,8 +13,8 @@ export function rewriteClear(nodes: ParsedNode[], _head: ParsedNode, mappings: M
   const item = nodes.find(n => n.name === "item");
   if (item?.value?.kind !== "itemPredicate") return;
   const predicate = item.value;
-  if (predicate.tag || predicate.id === "*" || predicate.alternatives.length || predicate.legacyTag) {
-    return ed.unsupported("clear のワイルドカード・コンポーネント条件にはランタイムが必要");
+  if (clearNeedsRuntime(predicate)) {
+    return ed.unsupported("clear のワイルドカード・コンポーネント条件と、BE の clear に書けないアイテムにはランタイムが必要");
   }
   const target = mappings.commandItem(predicate.id);
   if (!target) return ed.unsupported(`BE のコマンドで区別できる対応がないアイテム ${predicate.id}`);
