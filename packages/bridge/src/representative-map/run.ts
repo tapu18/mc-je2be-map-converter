@@ -428,11 +428,9 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
         const status = comparisons.every((c) => c.comparison.passed) ? "一致" : "不一致";
         compared.push({ id: section.id, status, checkpoints: comparisons, tickCost: summarizeTickCost(tickParts), tickSamples: tickParts.flatMap((p) => p.samples) });
       }
-    } catch (error) {
-      // Keep the server log beside the outputs to locate a failed step.
-      if (bds) writeFileSync(join(output, "bedrock.log"), bds.log.join("\n") + "\n");
-      throw error;
     } finally {
+      // Keep the server log beside the outputs to locate a failed step or a stopped tick.
+      if (bds) writeFileSync(join(output, "bedrock.log"), bds.log.join("\n") + "\n");
       try { await bds?.stop(); }
       finally {
         rmSync(probed, { recursive: true, force: true });

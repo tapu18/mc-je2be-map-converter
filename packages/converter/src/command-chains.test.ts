@@ -202,7 +202,7 @@ it("ranks deferred always-active repeaters of one chunk in the order of the save
     writeFileSync(commandsJson, JSON.stringify(tree));
     writeFileSync(blocksJson, "{}");
     // The conditional block consumes a delegated success, so its chain is deferred.
-    const deferred = (x: number, z: number, redstone = false) => [
+    const deferred = (x: number, z: number, redstone = false): FixtureBlock[] => [
       { x, z, command: `say ${x}`, facing: "east", repeat: true, redstone },
       { x: x + 1, z, command: "return 1", facing: "east", chain: true, conditional: true },
     ];

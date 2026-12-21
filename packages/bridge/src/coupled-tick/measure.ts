@@ -17,16 +17,18 @@ if (import.meta.main) {
   for (const units of process.argv.slice(2).map(Number)) {
     const temporary = mkdtempSync(join(tmpdir(), "je2be-coupled-measure-"));
     const output = join(temporary, "out");
+    const stopped = () => {
+      const log = join(output, "bedrock.log");
+      return existsSync(log) ? readFileSync(log, "utf8").split("\n").filter((line) => line.includes("tick stopped")) : [];
+    };
     try {
       const result = await runRepresentativeMap(coupledTickMap(units), output);
       const section = result.sections[0]!;
       if (!("checkpoints" in section)) throw new Error(JSON.stringify(section));
-      console.log(JSON.stringify({ units, status: section.status, active: activeTicks(section.tickSamples),
+      console.log(JSON.stringify({ units, status: section.status, active: activeTicks(section.tickSamples), stopped: stopped(),
         diffs: section.checkpoints.flatMap(({ comparison }) => comparison.diffs.map(({ path }) => path)) }));
     } catch (error) {
-      const log = join(output, "bedrock.log");
-      const stopped = existsSync(log) ? readFileSync(log, "utf8").split("\n").filter((line) => line.includes("tick stopped")) : [];
-      console.log(JSON.stringify({ units, error: String(error), stopped }));
+      console.log(JSON.stringify({ units, error: String(error), stopped: stopped() }));
     } finally {
       rmSync(temporary, { recursive: true, force: true });
     }
