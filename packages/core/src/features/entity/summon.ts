@@ -1,3 +1,4 @@
+import { summonedBabyChance } from "./babies.ts";
 import { isDisplayType } from "./display-schema.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState, type EntityInitialState } from "./initial-state.ts";
@@ -11,7 +12,8 @@ import { UNSUMMONABLE } from "./rewrite.ts";
 import { isSpecialSummon, prepareSpecialSummon, type SpecialSummon } from "./special-summon.ts";
 import { nbt } from "../../nbt/nbt.ts";
 
-export interface SummonInitial { type: string; tags: string[]; rotation: Rotation; state: EntityInitialState; /** How to create a type that Bedrock's `summon` refuses. */ special?: SpecialSummon }
+/** `natural` is a summon without NBT, for which Java also chooses what NBT leaves at its default. */
+export interface SummonInitial { type: string; tags: string[]; rotation: Rotation; state: EntityInitialState; natural?: true; /** How to create a type that Bedrock's `summon` refuses. */ special?: SpecialSummon }
 
 /** Java has one type per wood. Bedrock's summon always makes an oak one. */
 export function summonBoat(javaId: string): {type: string; oak: boolean} | undefined {
@@ -26,9 +28,10 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
   const nodes = ir.command.nodes;
   const entity = nodes[0]?.value;
   const initial = nodes.find(node => node.value?.kind === "nbt")?.value;
-  if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id) ) return;
+  if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id)) return;
   const other = isSpecialSummon(entity.id);
-  if (initial?.kind !== "nbt" && !other) return;
+  // Without NBT, Bedrock's own command does unless it spawns babies where Java does not (#1029).
+  if (initial?.kind !== "nbt" && !other && !summonedBabyChance.has(entity.id)) return;
   const source = initial?.kind === "nbt" ? initial.value : nbt.compound({});
   const boat = summonBoat(entity.id);
   const type = boat?.type ?? bedrockEntityType(entity.id);
@@ -49,7 +52,7 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
   const prepared = prepareEntityInitialState(entity.id, shared, irTextFormat(ir));
   return {type, state: prepared.state, tags: tags?.type === "list" ? [...new Set(tags.value.map(tag => String(tag.value)))] : [],
     rotation: rotation?.type === "list" ? rotation.value.map(tag => Number(tag.value)) as Rotation : [0, 0],
-    ...(own && {special: own.special}),
+    ...(initial?.kind !== "nbt" && {natural: true as const}), ...(own && {special: own.special}),
     warnings: [...own?.warnings ?? [], ...(boat && !boat.oak ? [boatApproximation] : []), ...prepared.issues.map(initialStateWarning), ...[...shared.value.keys()].filter(key => key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key))
       .map(key => `summon NBT 未対応キー: ${key} (no initial-state mapping)`)]};
 }

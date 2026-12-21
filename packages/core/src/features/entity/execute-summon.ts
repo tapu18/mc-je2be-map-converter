@@ -52,5 +52,5 @@ export function executeSummoner(step: ExecuteStep, host: ExecutionHost | undefin
   const bedrock = summonBoat(type)?.type ?? bedrockEntityType(type)!;
   const prepared = isSpecialSummon(type) ? prepareSpecialSummon(undefined, type, empty()) : undefined;
   const special = prepared && "special" in prepared ? prepared.special : undefined;
-  return host.summonEntity && (({dimension, position}) => host.summonEntity!(dimension, position, {type: bedrock, tags: [], rotation: [0, 0], state: {}, ...(special && {special})}));
+  return host.summonEntity && (({dimension, position}) => host.summonEntity!(dimension, position, {type: bedrock, tags: [], rotation: [0, 0], state: {}, natural: true, ...(special && {special})}));
 }

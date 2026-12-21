@@ -39,7 +39,7 @@ const DISPLAY_NBT_BYTES = 32767;
 const SPECIAL = new Set(["minecraft:item", "minecraft:leash_knot",
   "minecraft:experience_orb", "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:player", "minecraft:fishing_bobber"]);
 const OMITTED_FIELDS = [
-  "DisabledSlots", "Offers", "Age", "Owner", "Leash", "Passengers", "Inventory", "Items",
+  "DisabledSlots", "Offers", "Owner", "Leash", "Passengers", "Inventory", "Items",
 ];
 
 const string = (tag: NbtTag | undefined) => tag?.type === "string" ? tag.value : undefined;

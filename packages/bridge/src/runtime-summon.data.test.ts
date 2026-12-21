@@ -61,7 +61,7 @@ describe("types that Bedrock's summon refuses (#964)", () => {
   });
   it("runs execute summon with the types that need no NBT", () => {
     const summonEntity = vi.fn(() => ({success: true, result: 1, entity: "new"} as const));
-    const run = (type: string) => executeCommand(new RuntimeState({entities: () => [], readBlock: () => undefined, summonEntity}), parse(`execute summon ${type} run summon pig`)).success;
+    const run = (type: string) => executeCommand(new RuntimeState({entities: () => [], readBlock: () => undefined, summonEntity}), parse(`execute summon ${type} run summon zombie`)).success;
     for (const [type, kind] of [["painting", "painting"], ["area_effect_cloud", "cloud"], ["trident", "projectile"]] as const) {
       run(type);
       expect(summonEntity).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({special: expect.objectContaining({kind})}));
@@ -111,7 +111,7 @@ describe("execute summon (#963)", () => {
   };
   it.each([
     ["marker", "summonMarker", []], ["minecraft:interaction", "summonInteraction", []], ["text_display", "summonDisplay", ["minecraft:text_display"]],
-    ["end_crystal", "summonEntity", [{type: "ender_crystal", tags: [], rotation: [0, 0], state: {}}]],
+    ["end_crystal", "summonEntity", [{type: "ender_crystal", tags: [], rotation: [0, 0], state: {}, natural: true}]],
   ] as const)("summons %s at the position and changes only the executor", (type, member, args) => {
     const {state, summon, runNative} = setup(member);
     expect(executeCommand(state, parse(`execute in the_nether positioned 8.5 60 9.5 rotated 90 20 anchored eyes summon ${type} run say hi`))).toEqual({success: true, result: 1});
