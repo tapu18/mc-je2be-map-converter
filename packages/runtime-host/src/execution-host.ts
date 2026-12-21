@@ -1,4 +1,4 @@
-import { BLOCK_LIMIT_RULE, bedrockEffect, javaEntityType, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
+import { BLOCK_LIMIT_RULE, bedrockEffect, javaEntityType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
@@ -11,7 +11,7 @@ import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
 import { settlePainting } from "./paintings.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
-import { isBaby } from "./mob-age.ts";
+import { isBaby, removeRiders, spawnAged } from "./mob-age.ts";
 import { attempt } from "./host-result.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { itemCommands } from "./item-command.ts";
@@ -29,6 +29,9 @@ import { spectate } from "./spectators.ts";
 import { lookedAtEntity } from "./view.ts";
 
 // コアの ExecutionHost を Script API で組み立てる（#634 で host.ts から分割）。
+
+/** Bedrock replaces what spawnEntity makes of the old IDs a tick later, without its tags and properties (#1029). */
+const scriptTypes = new Map([["minecraft:villager", "minecraft:villager_v2"], ["minecraft:zombie_villager", "minecraft:zombie_villager_v2"]]);
 
 export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
   const itemIds = new Map(options.itemIds ?? []);
@@ -188,22 +191,26 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
           return type ? [{...item, type}] : [];
         });
         const target = world.getDimension(bedrockDimension(dimension));
-        const before = new Set(target.getEntities().map(entity => entity.id));
         const [yaw, pitch] = initial.rotation;
-        let entity: Entity | undefined;
-        if (initial.special) {
-          entity = spawnSpecial(target, position, initial.type, initial.special, initial.tags, itemIds);
-          if (!entity) return;
-        } else if (initial.state.persistent !== undefined) {
-          entity = target.spawnEntity(`minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(initial.state)});
-        } else {
-          if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}`).successCount) throw Error("summon failed");
-          const created = target.getEntities().filter(entity => !before.has(entity.id)
-            && javaEntityType(entity.typeId) === javaEntityType(`minecraft:${initial.type}`));
+        const type = javaEntityType(`minecraft:${initial.type}`);
+        const natural = initial.natural && naturalBabyState(type, Math.random);
+        const state = {...initial.state, ...natural};
+        const special = initial.special && spawnSpecial(target, position, initial.type, initial.special, initial.tags, itemIds);
+        if (initial.special && !special) return;
+        const entity = special ?? spawnAged(type, spawnEvent => {
+          if (state.persistent !== undefined) {
+            return target.spawnEntity(scriptTypes.get(type) ?? `minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
+          }
+          const before = new Set(target.getEntities().map(entity => entity.id));
+          if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}${spawnEvent ? ` ${spawnEvent}` : ""}`).successCount) throw Error("summon failed");
+          // A strider can come with a rider of its own type.
+          const created = target.getEntities().filter(entity => !before.has(entity.id) && javaEntityType(entity.typeId) === type
+            && !entity.getComponent("minecraft:riding"));
           if (created.length !== 1) throw Error("summon did not create exactly one identifiable entity");
-          entity = created[0]!;
-        }
-        applyEntityInitialState(entity, initial.state);
+          return created[0]!;
+        }, initial.natural && !natural ? undefined : startsAsBaby(state));
+        if (!initial.natural) removeRiders(entity);
+        applyEntityInitialState(entity, state);
         applyEquipment(entity, equipment);
         for (const tag of initial.tags) entity.addTag(tag);
         // Java takes the yaw of a painting from its wall, and a flying projectile turns by itself.

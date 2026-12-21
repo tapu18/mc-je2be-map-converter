@@ -1,0 +1,16 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc baby spawn",
+    "description": "召喚した mob が幼体で出る割合と、成体にそろえる手段の PoC（#1029）",
+    "uuid": "5b0a8a1e-6f0e-4b53-9d58-0f0b6f1a1029",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    { "type": "script", "language": "javascript", "uuid": "c4a7a2c2-51f3-4c43-8f0a-7d1b2c3d1029", "version": [0, 1, 0], "entry": "scripts/main.js" }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.13.0-beta" }
+  ]
+}

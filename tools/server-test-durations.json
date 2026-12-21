@@ -404,6 +404,9 @@
     "poc/attribute/bedrock.servers.test.ts": {
       "seconds": 85
     },
+    "poc/baby-spawn/baby-spawn.servers.test.ts": {
+      "seconds": 1
+    },
     "poc/block-nbt-keys/bedrock.servers.test.ts": {
       "seconds": 33
     },

@@ -658,7 +658,7 @@ it("skips unsupported runtime-owned commands instead of delegating them to BE (#
   const mappings = new MappingLookup({
     schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
   });
-  const list = "scoreboard players list *", summon = "summon minecraft:pig";
+  const list = "scoreboard players list *", summon = "summon minecraft:zombie";
   const at = (z: number) => ({dimension: "minecraft:overworld", pos: [0, 0, z] as [number, number, number]});
   const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
     ...at(z), kind: z ? "chain" as const : "impulse" as const, facing: "south" as const,
@@ -673,7 +673,7 @@ it("skips unsupported runtime-owned commands instead of delegating them to BE (#
   // BE would reject the delegated line when it runs (#656).
   expect(compile("execute in demo:room run say x", "say after")).toMatchObject({skipped: [{at: at(0), reason: "unsupported dimension: demo:room"}], chain: {nativeCommands: [["say after", "say after"]]}});
   // Commands the runtime delegates on purpose still reach BE.
-  expect(compile("scoreboard players set #a flag 1", summon)).toMatchObject({skipped: [], chain: {nativeCommands: [[summon, "summon pig"]]}});
+  expect(compile("scoreboard players set #a flag 1", summon)).toMatchObject({skipped: [], chain: {nativeCommands: [[summon, "summon zombie"]]}});
 });
 
 it("fails an unparsable, sign or lectern block of a longer chain instead of rejecting the chain (#760)", () => {

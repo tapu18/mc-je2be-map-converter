@@ -739,7 +739,7 @@ it("keeps unsupported runtime-owned lines out of native delegation and reports t
     "summon minecraft:block_display ~ ~ ~ {transformation:[1f,0f,0f,0f,0f,2f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f]}",
   ];
   const nbtLine = "data modify entity @s Glowing set value 1b";
-  const delegated = ["tellraw @a {\"text\":\"hi\"}", "kill @e", "summon minecraft:pig"];
+  const delegated = ["tellraw @a {\"text\":\"hi\"}", "kill @e", "summon minecraft:zombie"];
   const world = packWorld([["one", 42, "function", { "a.mcfunction": [...rejected, nbtLine, ...delegated].join("\n") + "\n" }]]);
   try {
     const result = collectDatapacks(world, {mappings, blocksJson: ""});

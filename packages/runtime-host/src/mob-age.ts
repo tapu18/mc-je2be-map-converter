@@ -51,12 +51,38 @@ function save(entity: Entity, growth: Growth): void {
   entity.setDynamicProperty(ageProperty, age ? JSON.stringify([age, Number.isFinite(native) ? native : null]) : undefined);
 }
 
-/** A baby sulfur cube has no `is_baby`. */
-const nativeBaby = (entity: Entity) => !!(entity.getComponent("minecraft:is_baby") ?? entity.getComponent("minecraft:ageable"));
+/** A baby sulfur cube has no `is_baby`. To Java a tadpole is no baby (#1029). */
+const nativeBaby = (entity: Entity) => entity.typeId !== "minecraft:tadpole" && !!(entity.getComponent("minecraft:is_baby") ?? entity.getComponent("minecraft:ageable"));
 /** Events change the components only at the end of the tick, so the age the runtime wrote decides first. */
 export function isBaby(entity: Entity): boolean {
   const growth = growthOf(entity);
   return growth ? ageOf(growth) < 0 : nativeBaby(entity);
+}
+
+/** Enough for the rarest outcome, about 3%, to fail once in a million spawns. */
+const maxSpawns = 500;
+/**
+ * Spawns a mob of the wanted age (#1029). Bedrock's own spawn event picks a baby at random along with the variant and
+ * the like, and another event would skip those, so an adult is spawned again until it is one. `undefined` leaves the
+ * choice to Bedrock. `spawn` passes the event on; an unknown one is ignored.
+ */
+export function spawnAged(type: string, spawn: (event?: string) => Entity, baby: boolean | undefined): Entity {
+  // The spawn event of an ocelot, which chooses nothing but the age, can add two kittens a tick later.
+  if (baby === false && javaEntityType(type) === "minecraft:ocelot") return spawn("minecraft:ageable_grow_up");
+  for (let count = 1; ; count++) {
+    const entity = spawn(baby && count === 1 ? born : undefined);
+    if (baby === undefined || nativeBaby(entity) === baby) return entity;
+    if (count === maxSpawns) {
+      console.warn(`[je2be] Age: Bedrock spawned no ${baby ? "baby" : "adult"} ${entity.typeId}`);
+      return entity;
+    }
+    removeRiders(entity);
+    entity.remove();
+  }
+}
+/** Bedrock spawns some striders with a rider; Java does only without NBT. */
+export function removeRiders(entity: Entity): void {
+  for (const rider of entity.getComponent("minecraft:rideable")?.getRiders() ?? []) rider.remove();
 }
 
 export function readMobAge(entity: Entity): FieldRead {
@@ -70,11 +96,12 @@ export function readMobAge(entity: Entity): FieldRead {
     : {value: nbt.int(0)};
 }
 
-export function writeMobAge(entity: Entity, age: number): void {
+/** `spawned` is a mob of this tick, whose childhood on Bedrock begins now. */
+export function writeMobAge(entity: Entity, age: number, spawned = false): void {
   const type = javaEntityType(entity.typeId);
   if (!growEvents.has(type)) return; // Java accepts and ignores the field on other entities.
   const before = isBaby(entity), after = age < 0, grow = growEvents.get(type);
-  let start = growthOf(entity)?.born ?? -Infinity;
+  let start = spawned && before ? system.currentTick : growthOf(entity)?.born ?? -Infinity;
   if (before !== after) {
     if (!grow) throw Error(`Age: Bedrock cannot switch ${type} between baby and adult`);
     entity.triggerEvent(after ? born : grow);

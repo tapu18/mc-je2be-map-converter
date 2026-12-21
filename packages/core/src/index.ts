@@ -86,6 +86,7 @@ export { macroStaticBlocks, rewriteRuntimeNative, runtimeBlockTable, type Runtim
 export { interactionSizeEvent, interactionNbtFields } from "./features/entity/interaction.ts";
 
 export * from "./features/entity/initial-state.ts";
+export { naturalBabyState, startsAsBaby, summonedBabyChance } from "./features/entity/babies.ts";
 export { noAiRejection } from "./features/entity_nbt/fields.ts";
 
 export { displayTypes, displayFields, isDisplayType, isDisplayField, legacyDisplayBlockState } from "./features/entity/display-schema.ts";

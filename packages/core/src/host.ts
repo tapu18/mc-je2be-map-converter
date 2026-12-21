@@ -33,6 +33,7 @@ export type { AdvancementEvent, TriggerItem } from "./features/advancement/trigg
 export { isDisplayField, isDisplayType } from "./features/entity/display-schema.ts";
 export { displayModel, displayModelProperty } from "./features/entity/display-model.ts";
 export { prepareDisplay } from "./features/entity/display.ts";
+export { naturalBabyState, startsAsBaby } from "./features/entity/babies.ts";
 export type { EntityInitialState, EquipmentItem } from "./features/entity/initial-state.ts";
 export { interactionSizeEvent } from "./features/entity/interaction.ts";
 export { isProbedEquipmentPath, legacyEquipmentSlots, legacyFallDistance, legacyInventory, probedEquipmentTypes } from "./features/entity_nbt/equipment.ts";

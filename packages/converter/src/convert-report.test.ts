@@ -414,14 +414,14 @@ describe("エンティティの初期状態の理由（#665）", () => {
   const values: NbtTag[] = [nbt.byte(1), nbt.float(10), nbt.float(0), nbt.string("x"), nbt.string("{bad"), nbt.string('{"selector":"@p"}'),
     nbt.compound({selector: nbt.string("@p")}), nbt.compound({text: nbt.string("a")})];
   const issues = new Map<string, InitialStateIssue>();
-  for (const key of Object.keys(initialEntityKeys)) for (const value of values) for (const type of ["minecraft:zombie", "minecraft:armor_stand"])
+  for (const key of Object.keys(initialEntityKeys)) for (const value of values) for (const type of ["minecraft:zombie", "minecraft:armor_stand", "minecraft:tadpole"])
     for (const format of ["snbt", "json"] as const) {
       for (const issue of prepareEntityInitialState(type, nbt.compound({[key]: value}), format).issues) issues.set(issue.reason, issue);
     }
   const all = [...issues.values()];
 
   it("全キーの未対応・近似・不正値を集めている", () => {
-    expect(new Set(all.map(issue => issue.field))).toEqual(new Set(Object.keys(initialEntityKeys)));
+    expect(new Set(all.map(issue => issue.field))).toEqual(new Set(Object.keys(initialEntityKeys).filter(key => key !== "IsBaby"))); // IsBaby is applied or, as in Java, ignored
     expect(all.some(issue => issue.approximation)).toBe(true);
     for (const pattern of [/^Health: expected/, /implemented for armor stands only$/, /expected an integer boolean$/, /^CustomName: invalid legacy JSON/, /^CustomName: legacy entity NBT requires/, /^unsupported entity NBT: CustomName/]) {
       expect(all.map(issue => issue.reason)).toContainEqual(expect.stringMatching(pattern));
