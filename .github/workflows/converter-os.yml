@@ -18,6 +18,7 @@ on:
       - "packages/converter/src/java-grammars.ts"
       - "packages/converter/src/java-runtime.ts"
       - "packages/converter/src/java-world.ts"
+      - "packages/converter/src/runtime-host-bundle.ts"
       - "packages/converter/src/world-copy.ts"
       - "packages/converter/src/zip.ts"
 
