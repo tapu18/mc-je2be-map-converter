@@ -1,6 +1,7 @@
 import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
+import { nonDefaultLooks } from "./java-entity-looks.ts";
 import { BEDROCK_DIMENSIONS, chunkerHangingEntity } from "./java-world.ts";
 import { emptyPlacedItemReport, placedItemInFrame, type PlacedItemRestore } from "./placed-items.ts";
 
@@ -39,7 +40,7 @@ const DISPLAY_NBT_BYTES = 32767;
 const SPECIAL = new Set(["minecraft:item", "minecraft:leash_knot",
   "minecraft:experience_orb", "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:player", "minecraft:fishing_bobber"]);
 const OMITTED_FIELDS = [
-  "DisabledSlots", "Offers", "Owner", "Leash", "Passengers", "Inventory", "Items",
+  "DisabledSlots", "Offers", "Owner", "Leash", "leash", "Passengers", "Inventory", "Items",
 ];
 
 const string = (tag: NbtTag | undefined) => tag?.type === "string" ? tag.value : undefined;
@@ -59,7 +60,7 @@ function nonDefaultScale(entity: NbtCompound): string | undefined {
   return undefined;
 }
 
-/** 種類や見た目に関わる保存値のうち、再配置で引き継がないもの（#856）。既定値は返さない。 */
+/** 種類や見た目に関わる保存値のうち、再配置で引き継がないもの（#856・#1002）。既定値は返さない。 */
 function omittedTypeFields(type: string, entity: NbtCompound): [field: string, reason: string][] {
   const omitted: [string, string][] = [];
   const scale = nonDefaultScale(entity);
@@ -76,6 +77,7 @@ function omittedTypeFields(type: string, entity: NbtCompound): [field: string, r
     const wood = string(child(entity, "Type"))?.replace(/^minecraft:/, "");
     if (wood && wood !== "oak") omitted.push(["Type", `ボートの木材の復元は未対応: ${wood}`]);
   }
+  omitted.push(...nonDefaultLooks(type, entity));
   return omitted;
 }
 
