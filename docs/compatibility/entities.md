@@ -9,13 +9,26 @@
 | 扱い | 種類 |
 | --- | --- |
 | 専用の代替エンティティで召喚・再配置する | `block_display`、`interaction`、`item_display`、`marker`、`text_display` |
-| BE に種類はあるが、`summon` で召喚できない | `area_effect_cloud`、`breeze_wind_charge`、`dragon_fireball`、`ender_pearl`、`eye_of_ender`、`falling_block`、`fireball`、`fishing_bobber`、`item`、`lingering_potion`、`llama_spit`、`ominous_item_spawner`、`painting`、`player`、`shulker_bullet`、`small_fireball`、`trident`、`wither_skull` |
-| BE に対応する種類がない（セレクタの `type=` にも使えない） | `acacia_boat`、`acacia_chest_boat`、`bamboo_chest_raft`、`bamboo_raft`、`birch_boat`、`birch_chest_boat`、`cherry_boat`、`cherry_chest_boat`、`dark_oak_boat`、`dark_oak_chest_boat`、`furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`jungle_boat`、`jungle_chest_boat`、`mangrove_boat`、`mangrove_chest_boat`、`mannequin`、`oak_boat`、`oak_chest_boat`、`pale_oak_boat`、`pale_oak_chest_boat`、`poplar_boat`、`poplar_chest_boat`、`spawner_minecart`、`spectral_arrow`、`spruce_boat`、`spruce_chest_boat` |
+| BE の `summon` は拒むが、ランタイムが別の方法で召喚する（[制限](#ランタイムが別の方法で召喚する種類)）。保存済みの個体は再配置しない | `area_effect_cloud`、`item`、`painting`、`shulker_bullet`、`trident` |
+| オークのボートとして召喚する（オーク以外は警告あり）。セレクタの `type=` には使えず、保存済みの個体は再配置しない | `acacia_boat`、`acacia_chest_boat`、`bamboo_chest_raft`、`bamboo_raft`、`birch_boat`、`birch_chest_boat`、`cherry_boat`、`cherry_chest_boat`、`dark_oak_boat`、`dark_oak_chest_boat`、`jungle_boat`、`jungle_chest_boat`、`mangrove_boat`、`mangrove_chest_boat`、`oak_boat`、`oak_chest_boat`、`pale_oak_boat`、`pale_oak_chest_boat`、`poplar_boat`、`poplar_chest_boat`、`spruce_boat`、`spruce_chest_boat` |
+| BE に種類はあるが、`summon` で召喚できない | `breeze_wind_charge`、`dragon_fireball`、`ender_pearl`、`eye_of_ender`、`falling_block`、`fireball`、`fishing_bobber`、`lingering_potion`、`llama_spit`、`ominous_item_spawner`、`player`、`small_fireball`、`wither_skull` |
+| BE に対応する種類がない（セレクタの `type=` にも使えない） | `furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`mannequin`、`spawner_minecart`、`spectral_arrow` |
 | 召喚できる | 上記以外 |
 
 <!-- /generated -->
 
-額縁と絵画は、`summon` では出せないが、保存済みのものは地形変換器がブロックなどに変える（[額縁と絵画](../findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/637-額縁と絵画.md)）。
+保存済みの額縁と絵画は、地形変換器がブロックなどに変える（[額縁と絵画](../findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/637-額縁と絵画.md)）。
+
+## ランタイムが別の方法で召喚する種類
+
+`summon` のときだけの扱い。根拠は[実測](../findings/05-コマンドの意味の違い/964-summon-types.md)。
+
+| 種類 | 反映するもの | 再現しないもの・差 |
+| --- | --- | --- |
+| `item` | `Item`・`Motion`・`NoGravity`・`PickupDelay`・`Age`・`Owner`・`Thrower` | BE で表せないコンポーネントは省く。1.20.4 以前の `Item.tag` は読まない |
+| `painting` | `variant`・`facing` | 独自の絵柄は失敗する。壁のない位置では失敗する（Java はしばらく残ってから落ちる） |
+| `area_effect_cloud` | `Duration`・`WaitTime`・`Age`・`Radius`・`custom_effects` など | 雲の見た目の大きさと色は変わらない。`potion_contents.potion` の効果は付かない |
+| `trident`・`shulker_bullet` | `Motion`・`NoGravity` | 三叉槍の `item` と、シュルカーの弾の `Target` は反映しない |
 
 ## 召喚と保存エンティティの初期状態
 
@@ -27,7 +40,7 @@
 | --- | --- | --- |
 | `Tags`、`Rotation` | ○ | そのまま反映する |
 | `PersistenceRequired` | ○ | 生成時に渡す。後から `data` で変える操作は未対応 |
-| `Invisible`、`NoGravity` | △ | 防具立てだけ反映する |
+| `Invisible`、`NoGravity` | △ | 防具立てだけ反映する。`NoGravity` は[落下アイテムなど](#ランタイムが別の方法で召喚する種類)の召喚にも使える |
 | `Health` | △ | BE の体力の範囲に収める。最大体力が Java と違う種類では割合が変わる |
 | `NoAI` | △ | `copper_golem` だけ反映する。ほかの種類では省く（警告あり） |
 | `CustomName` | △ | 固定の文字だけ。翻訳・スコア・セレクタを含む名前は省く |
@@ -57,7 +70,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Fire` | ○ | ○ | ○ | × |  |
 | `OnGround` | ○ | × | × | ○ | 物理的に接地しているかを返す |
 | `Invisible` | ○ | ○ | ○ | × | 防具立てだけ |
-| `NoGravity` | ○ | ○ | ○ | ○ | 防具立てだけ |
+| `NoGravity` | ○ | ○ | ○ | ○ | 防具立て・落下アイテム・三叉槍・シュルカーの弾だけ |
 | `data` | ○ | ○ | ○ | × | `marker` と `interaction`。後者は保存個体・召喚・マクロ引数で使え、空のときはキーが消える |
 | `interaction` | ○ | ○ | ○ | ○ | `interaction` だけ |
 | `attack` | ○ | ○ | ○ | ○ | `interaction` だけ |

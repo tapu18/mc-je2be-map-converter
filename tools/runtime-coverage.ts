@@ -4,7 +4,7 @@ import {
   entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareItemBlocks,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
   prepareBlockPlacement, volumeIssue, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
-  placeTemplate, readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, isSupportedCriterion,
+  placeTemplate, readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, summonBoat, isSupportedCriterion,
   type CommandIR, type ExecuteStep, type ExecutionHost, type HostProfile, type LineRejection, type ParsedNode, type RewriteContext,
 } from "@je2be/core";
 
@@ -34,7 +34,7 @@ export const runtimeReasons = {
   summonDisplay: ["summon の表示エンティティの NBT が未対応", 2, 659],
   summonMarker: ["summon の marker が未対応", 2, 182],
   summonInteraction: ["summon の interaction が未対応", 2, 182],
-  summonType: ["summon のエンティティ種別が未対応", 1, 964],
+  summonType: ["summon のエンティティ種別が未対応", 1, 1212],
   summonMannequin: ["summon の mannequin が未対応", 1, 1053],
   scoreDisplay: ["scoreboard の表示名の書式が未対応", 2, 787],
   scoreObjective: ["scoreboard の統計等の基準・numberformat が未対応", 2, 810],
@@ -224,7 +224,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
         if (["minecraft:text_display", "minecraft:item_display", "minecraft:block_display"].includes(entity.id)) return fail("summonDisplay", terminal);
         if (entity.id === "minecraft:mannequin") return fail("summonMannequin", terminal);
         // A type BE cannot summon fails whatever its NBT is (#680).
-        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id)) return fail("summonType", terminal);
+        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id) && !summonBoat(entity.id)) return fail("summonType", terminal);
       }
       const nbt = ir.command.nodes.find(n => n.value?.kind === "nbt")?.value;
       if (nbt?.kind === "nbt" && nbt.value.type === "compound" && nbt.value.value.size) {
