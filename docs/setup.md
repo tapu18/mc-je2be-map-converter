@@ -18,6 +18,31 @@ npm run build:runtime-host
 npm run convert:world -- <配布ZIP>
 ```
 
+## 更新したとき
+
+`git pull` などで変換器を更新したら、変換の前に次を実行し直す。
+
+```sh
+npm install
+npm run build:runtime-host                                # 毎回。変換するワールドに同梱するランタイムを今のソースから作り直す
+npm run setup:converter -- --accept-mojang-eula           # 固定版（tools/servers.json の Java・Chunker、Geyser の対応表）が変わったとき
+npm run setup:converter -- --accept-mojang-eula 1.20.4    # 旧版のワールドを変換するなら、その版も指定し直す
+```
+
+- ランタイムを作り直し忘れると、`convert:world` は変わったソースの名前と `npm run build:runtime-host` を示して止まる（`build:runtime-host` がソースのハッシュを `packages/runtime-host/pack/scripts/main.inputs.json` に記録し、変換の前に照合する。#1024）
+- Geyser の対応表が固定版と違えば、期待する版・実際の版と `setup:converter` の再実行を示して止まる。資材が足りなければ、足りないファイルを示して止まる。どちらも、示されたコマンドを実行してから変換し直す
+- `setup:converter` は取得済みの資材を検査して再利用するので、迷ったら実行し直してよい
+
+## 対応する Java 版
+
+指定できる版は、固定版（`tools/servers.json` の `java.version`）と `tools/java-grammars.json` の `versions` にある版。版と `DataVersion` の一覧は次で表示できる。
+
+```sh
+node --input-type=module -e "import { javaGrammarSources } from './packages/converter/src/java-grammars.ts'; for (const v of javaGrammarSources()) console.log(v.version, v.dataVersion)"
+```
+
+ワールドの版（`level.dat` の `DataVersion`）の文法が `servers/grammars/` になければ、`convert:world` はその版の `setup:converter` の指定方法を示して止まる。一覧にない版のワールドは、まだ変換できない。
+
 ## 入力と出力
 
 - 入力は配布 ZIP か、`level.dat` のあるワールドのディレクトリ。ZIP は展開しなくてよい。`level.dat` を探し、その中だけを読む。なければ、ZIP の中の ZIP を2段まで探す
