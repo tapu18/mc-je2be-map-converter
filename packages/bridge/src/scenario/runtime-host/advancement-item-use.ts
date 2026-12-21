@@ -77,5 +77,5 @@ export const itemUseTrials: Record<string, ItemUseTrial> = {
 /** Trials whose result differs from Java on Bedrock, with the reason. */
 export const itemUseDiffs: Record<string, {reason: string; met: string[]}> = {
   totem_both: {reason: "Java uses the totem in the main hand first, Bedrock the one in the offhand", met: ["totem_any", "totem_model"]},
-  rod: {reason: "A fishing rod lasts 64 uses in Java and 384 in Bedrock, so more than 100 are left", met: ["wear_any", "wear_new"]},
+  rod: {reason: "A fishing rod lasts 64 uses in Java; Bedrock leaves more than 100 after the first", met: ["wear_any", "wear_new"]},
 };
