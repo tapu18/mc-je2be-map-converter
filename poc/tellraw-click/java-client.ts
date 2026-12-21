@@ -1,8 +1,10 @@
 // Minimal offline loopback client for the unsigned command path in Java 26.3.
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { dirname, join } from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
+import type { JavaServer } from "../../packages/bridge/src/java.ts";
 import { paths } from "../../packages/bridge/src/paths.ts";
 
 const protocolVersion = 777; // version.json in the fixed Java server jar
@@ -168,5 +170,34 @@ export class ClickClient {
       if (is("system_chat")) this.messages.push(data);
       for (const packet of ["set_title_text", "set_subtitle_text", "set_action_bar_text"]) if (is(packet)) this.titles.push({ packet, data });
     }
+  }
+}
+
+function offlineProfile(name: string) {
+  const bytes = createHash("md5").update("OfflinePlayer:" + name).digest();
+  bytes[6] = (bytes[6]! & 15) | 48; bytes[8] = (bytes[8]! & 63) | 128;
+  const hex = bytes.toString("hex");
+  return {name, uuid: [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-")};
+}
+
+/** Whitelist the offline bot, connect it and wait until it is in the world. */
+export async function withBot<T>(java: JavaServer, bot: string, server: Parameters<typeof ClickClient.connect>[1], body: (client: ClickClient) => Promise<T>): Promise<T> {
+  const whitelist = join(dirname(java.worldDirectory), "whitelist.json");
+  const previous = existsSync(whitelist) ? readFileSync(whitelist, "utf8") : undefined;
+  writeFileSync(whitelist, JSON.stringify([...JSON.parse(previous ?? "[]"), offlineProfile(bot)]));
+  try {
+    await java.exec("whitelist reload"); await java.exec("whitelist on");
+    const client = ClickClient.connect(bot, server);
+    try {
+      const deadline = Date.now() + 15_000;
+      while (!(await java.exec(`execute if entity ${bot}`)).includes("Test passed")) {
+        if (client.error) throw client.error;
+        if (Date.now() > deadline) throw new Error(`${bot} did not join`);
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      return await body(client);
+    } finally { client.close(); }
+  } finally {
+    if (previous === undefined) rmSync(whitelist, {force: true}); else writeFileSync(whitelist, previous);
   }
 }
