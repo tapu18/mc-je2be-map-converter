@@ -101,7 +101,7 @@ it.skipIf(!existsSync(commandsJson))("breaks unsupported reasons down by grammar
     // The only stage 1 row is in map 3; its macro and syntax errors, and the stage 2 rows elsewhere, do not count (#900).
     expect(plain).toContain("| map-3 | 4 | 0 | 0 | 0.00% | 4 | 1 | 25.00% |");
     expect(plain).toContain("段階1が受け持つ型の未対応：1 行（全 9 行の 11.11%）・1 作品（全 3 作品）");
-    expect(plain).toContain("| summon のエンティティ種別が未対応 | 段階1 / #964 | 1 | 1 |");
+    expect(plain).toContain("| summon のエンティティ種別が未対応 | 段階1 / #1212 | 1 | 1 |");
     expect(plain).toContain("| map-3 | クリックの変換が未対応 | 段階2 / #178 | 1 |");
     const out = output(input, undefined, {breakdown: 2});
     expect(out.startsWith(plain)).toBe(true);

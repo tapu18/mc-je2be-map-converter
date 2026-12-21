@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { displayModelProperty, displayTypes, paintingStructures, initPackDataModule, inRestoreOrder, objectiveEntry, scriptItemMappings, nbt, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type ContainerLockTable, type Datapacks, type InitPackData, type ItemMapping, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeBlockTable, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
+import { displayModelProperty, displayTypes, paintingStructures, summonStructures, initPackDataModule, inRestoreOrder, objectiveEntry, scriptItemMappings, nbt, readBedrockLevelDat, writeBedrockLevelDat, type BlockReadMappings, type ContainerLockTable, type Datapacks, type InitPackData, type ItemMapping, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeBlockTable, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
 import { MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
@@ -118,10 +118,12 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   }
   // A painting of a template is placed, and a new variant replaces it, from one structure per variant and facing (#1181).
   const paintings = loads?.templateContents?.some(([, contents]) => contents.paintings?.length) ? paintingStructures() : [];
-  if (lecterns?.assets.size || templates?.size || paintings.length) {
+  // The runtime places what BE's summon refuses from structures too (#964).
+  const placed = new Map([...paintings, ...summonStructures(datapackData + JSON.stringify(chains))]);
+  if (lecterns?.assets.size || templates?.size || placed.size) {
     const structures = join(dir, "structures");
     const assets = [...(lecterns?.assets ?? [])].map(([name, bytes]) => [`je2be:${name}`, bytes] as const);
-    for (const [id, bytes] of [...assets, ...(templates ?? []), ...paintings]) {
+    for (const [id, bytes] of [...assets, ...(templates ?? []), ...placed]) {
       const [namespace, name] = id.includes(":") ? id.split(":") as [string, string] : ["je2be", id];
       const file = join(structures, namespace, `${name}.mcstructure`);
       mkdirSync(dirname(file), { recursive: true });

@@ -8,19 +8,34 @@ import type { RuntimeState } from "../../runtime/command.ts";
 import { resolvePosition, type ExecutionContext, type Rotation } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { UNSUMMONABLE } from "./rewrite.ts";
+import { isSpecialSummon, prepareSpecialSummon, type SpecialSummon } from "./special-summon.ts";
+import { nbt } from "../../nbt/nbt.ts";
 
-export interface SummonInitial { type: string; tags: string[]; rotation: Rotation; state: EntityInitialState }
+export interface SummonInitial { type: string; tags: string[]; rotation: Rotation; state: EntityInitialState; /** How to create a type that Bedrock's `summon` refuses. */ special?: SpecialSummon }
+
+/** Java has one type per wood. Bedrock's summon always makes an oak one. */
+export function summonBoat(javaId: string): {type: string; oak: boolean} | undefined {
+  const [, wood, chest, kind] = /^minecraft:([a-z_]+?)_(chest_)?(boat|raft)$/.exec(javaId) ?? [];
+  if (!wood || (kind === "raft") !== (wood === "bamboo")) return;
+  return {type: chest ? "chest_boat" : "boat", oak: wood === "oak"};
+}
+export const boatWarning = "ボートの木の種類は再現せず、オークのボートになる";
+export const boatApproximation = `summon NBT 近似キー: id (${boatWarning})`;
 export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string[]}) | {error: string} | undefined {
   if (ir.command?.name !== "summon") return;
   const nodes = ir.command.nodes;
   const entity = nodes[0]?.value;
   const initial = nodes.find(node => node.value?.kind === "nbt")?.value;
-  if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id) || initial?.kind !== "nbt") return;
-  const type = bedrockEntityType(entity.id);
-  if (!type || UNSUMMONABLE.has(entity.id)) return {error: `BE に対応のない召喚エンティティ ${entity.id}`};
-  if (initial.value.type !== "compound") return {error: "summon NBT must be a compound"};
-  const tags = initial.value.value.get("Tags");
-  const rotation = initial.value.value.get("Rotation");
+  if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id) ) return;
+  const other = isSpecialSummon(entity.id);
+  if (initial?.kind !== "nbt" && !other) return;
+  const source = initial?.kind === "nbt" ? initial.value : nbt.compound({});
+  const boat = summonBoat(entity.id);
+  const type = boat?.type ?? bedrockEntityType(entity.id);
+  if (!type || UNSUMMONABLE.has(entity.id) && !other) return {error: `BE に対応のない召喚エンティティ ${entity.id}`};
+  if (source.type !== "compound") return {error: "summon NBT must be a compound"};
+  const tags = source.value.get("Tags");
+  const rotation = source.value.get("Rotation");
   if (tags && (tags.type !== "list" || tags.value.some(tag => tag.type !== "string" || !tag.value.length || tag.value.length >= 256))) {
     return {error: "summon Tags requires nonempty strings shorter than 256 characters"};
   }
@@ -28,10 +43,14 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
     || rotation.value.some(tag => !["float", "double", "int", "short", "byte"].includes(tag.type) || !Number.isFinite(tag.value)))) {
     return {error: "summon Rotation requires two finite numbers"};
   }
-  const prepared = prepareEntityInitialState(entity.id, initial.value, irTextFormat(ir));
+  const own = other ? prepareSpecialSummon(ir, entity.id, source) : undefined;
+  if (own && "error" in own) return own;
+  const shared = own ? nbt.compound(Object.fromEntries([...source.value].filter(([key]) => !own.handled.has(key)))) : source;
+  const prepared = prepareEntityInitialState(entity.id, shared, irTextFormat(ir));
   return {type, state: prepared.state, tags: tags?.type === "list" ? [...new Set(tags.value.map(tag => String(tag.value)))] : [],
     rotation: rotation?.type === "list" ? rotation.value.map(tag => Number(tag.value)) as Rotation : [0, 0],
-    warnings: [...prepared.issues.map(initialStateWarning), ...[...initial.value.value.keys()].filter(key => key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key))
+    ...(own && {special: own.special}),
+    warnings: [...own?.warnings ?? [], ...(boat && !boat.oak ? [boatApproximation] : []), ...prepared.issues.map(initialStateWarning), ...[...shared.value.keys()].filter(key => key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key))
       .map(key => `summon NBT 未対応キー: ${key} (no initial-state mapping)`)]};
 }
 

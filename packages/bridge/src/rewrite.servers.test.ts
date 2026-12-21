@@ -16,6 +16,9 @@ const REWRITTEN: [string, string][] = [
   ["summon minecraft:armor_stand", "summon armor_stand"],
   ["summon minecraft:armor_stand 24.25 -60 20.75", "summon armor_stand 24.25 -60 20.75"],
   ["summon minecraft:end_crystal 40 -59 40", "summon ender_crystal 40 -59 40"],
+  // Bedrock's boats of other woods cannot be summoned by type (#964)
+  ["summon minecraft:oak_boat", "summon boat"],
+  ["summon minecraft:birch_chest_boat 40 -59 40", "summon chest_boat 40 -59 40"],
   ["execute positioned 20 -60 20 run summon minecraft:armor_stand ^ ^ ^2", "execute positioned 20 -60 20 run summon armor_stand ^ ^ ^2"],
   // セレクタ（F4）
   ["tag @e[type=minecraft:armor_stand,distance=..3,limit=1,sort=nearest] add near", "tag @e[type=armor_stand,r=3,c=1] add near"],
@@ -112,7 +115,6 @@ const UNSUPPORTED = [
   "summon minecraft:marker",
   "summon minecraft:area_effect_cloud",
   "summon minecraft:item",
-  "summon minecraft:oak_boat",
   "difficulty",
   "time pause",
   "function ns:f",

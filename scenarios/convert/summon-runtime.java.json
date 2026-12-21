@@ -9,10 +9,17 @@
         "omitted": 1,
         "alias": 1,
         "integer": 1
+      },
+      "t": {
+        "#boat": 1
       }
     },
     "entities": {
+      "minecraft:item cb.item": 1,
+      "minecraft:trident cb.trident": 1,
+      "minecraft:area_effect_cloud cb.cloud": 1,
       "minecraft:armor_stand probe,relative": 1,
+      "minecraft:painting cb.art": 1,
       "minecraft:armor_stand fraction,probe": 1,
       "minecraft:armor_stand integer,probe": 1,
       "minecraft:armor_stand omitted,probe": 1,
