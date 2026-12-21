@@ -58,6 +58,10 @@ export type ServerJob = { name: string; group: string; files: string[]; scenario
 const scenarioId = (path: string) => /^scenarios\/(.+?)(?:\.java(?:\.\d+\.\d+(?:\.\d+)?)?)?\.json$/.exec(path)?.[1];
 const pocFamily = (path: string) => /^poc\/([^/]+)\//.exec(path)?.[1];
 
+/** 計測専用の PoC の前提（サーバーの版と検証基盤）。変わったら、過去の計測が今も成り立つかを確かめる（#1215） */
+const measurementBasis = (path: string) => path === "tools/servers.json" || path === ".github/workflows/ci.yml"
+  || ["packages/bridge/", "packages/bridge-pack/", "tools/server-test-"].some((prefix) => path.startsWith(prefix));
+
 /** ジョブのテスト部分の見積もり秒数（準備は含まない） */
 export function estimateSeconds(job: ServerJob, table: DurationTable = durations): number {
   const suites = idGroups.flatMap((group) => GROUPS[group]!);
@@ -65,6 +69,10 @@ export function estimateSeconds(job: ServerJob, table: DurationTable = durations
     + job.files.filter((path) => !suites.includes(path)).reduce((sum, path) => sum + (table.files[path]?.seconds ?? table.defaultSeconds), 0);
 }
 
+/**
+ * changed は通常の実機テストの選択に使う変更、measurementChanges は計測専用の PoC（measurement グループ）の選択に使う変更。
+ * どちらも undefined は全件。push は通常のテストを全件にしても、計測は差分で選ぶため分けて渡す。
+ */
 export function planServerTests(
   groups: Record<string, string[]>,
   scenarios: string[],
@@ -73,6 +81,7 @@ export function planServerTests(
   quarantine: Quarantine,
   playtests: string[] = [],
   estimates: DurationTable = durations,
+  measurementChanges: string[] | undefined = changed,
 ): ServerJob[] {
   const scenarioFiles = groups.scenarios;
   if (scenarioFiles?.length !== 1) throw new Error("Expected one scenario suite");
@@ -89,17 +98,25 @@ export function planServerTests(
     }
   }
 
-  // 明示的に対応づけられない変更は共有コードとして扱う。
   const families = new Set(files.flatMap(([, paths]) => paths.map(pocFamily)));
-  const all = changed === undefined || changed.some((path) => {
+  const knownFamily = (path: string) => {
     const family = pocFamily(path);
-    // docs/ のデータ（compatibility.jsonl など）は実機テストが読むため、省くのは Markdown だけ（#822）。
-    return !inertBaseChange(path) && !scenarioId(path) && !(family && families.has(family));
-  });
+    return family !== undefined && families.has(family);
+  };
+  // 明示的に対応づけられない変更は共有コードとして扱う。
+  // docs/ のデータ（compatibility.jsonl など）は実機テストが読むため、省くのは Markdown だけ（#822）。
+  const all = changed === undefined || changed.some((path) => !inertBaseChange(path) && !scenarioId(path) && !knownFamily(path));
+  // poc/ のうち、テストのあるディレクトリに対応しないものは PoC 間の共有とみなす。
+  const allMeasurements = measurementChanges === undefined
+    || measurementChanges.some((path) => measurementBasis(path) || (path.startsWith("poc/") && !inertBaseChange(path) && !knownFamily(path)));
+  const selected = (group: string, path: string) => {
+    const [every, edits] = group === "measurement" ? [allMeasurements, measurementChanges] : [all, changed];
+    const family = pocFamily(path);
+    return every || (family !== undefined && edits!.some((edit) => pocFamily(edit) === family));
+  };
   const build = (isolated: boolean, table: DurationTable): ServerJob[] => {
     const items: Item[] = files.flatMap(([group, paths]) => paths
-      .filter((path) => Object.hasOwn(quarantine.files, path) === isolated
-        && (all || changed?.some((edit) => pocFamily(edit) !== undefined && pocFamily(edit) === pocFamily(path))))
+      .filter((path) => Object.hasOwn(quarantine.files, path) === isolated && selected(group, path))
       .flatMap((path) => group === "playtest" ? playtests.map((id) => ({ group, path, id })) : [{ group, path }]));
     items.push(...scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated
       && (all || changed?.some((path) => scenarioId(path) === id)))
@@ -181,7 +198,7 @@ if (import.meta.main) {
     console.error(`::notice::${unmeasured.length} server test files use the default estimate. Update with: node tools/update-server-test-durations.ts <main run ID>... (${unmeasured.join(", ")})`);
   }
   const jobs = planServerTests(groups, loadScenarios().map(({ id }) => id), changed, includeQuarantine, quarantine,
-    loadPlaytestScenarios().map(({ id }) => id));
+    loadPlaytestScenarios().map(({ id }) => id), durations, diff);
   const matrix = JSON.stringify({ include: jobs });
   console.log(matrix);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${matrix}\nhas_jobs=${jobs.length > 0}\n`);
