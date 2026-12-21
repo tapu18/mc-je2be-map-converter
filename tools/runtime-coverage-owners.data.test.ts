@@ -72,7 +72,7 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     const ctx = context();
     for (const [source, expected] of [
       ["random value 1..3 a:b", "native"],
-      ["attribute @s max_health get", "nativeAttribute"], ["damage @s 1 a:b", "damageType"],
+      ["damage @s 1 a:b", "damageType"],
       ["execute summon pig run say x", "executeSummon"],
       ["execute in a:b run say x", "dimension"], ["summon mannequin ~ ~ ~", "summonMannequin"], ["team add a", "native"],
     ] as const) {
@@ -87,6 +87,14 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
       expect(reason(source, ctx), source).toBe("core");
     }
     expect(reason('bossbar add a:b {"nbt":"Brain","entity":"@s"}', ctx)).toBe("native");
+  });
+
+  it("runs every attribute form in the runtime (#961)", () => {
+    const ctx = context();
+    for (const form of ["get", "get 10", "base get", "base get 10", "base set 5", "base reset", "modifier add a:b 1 add_value", "modifier add a:b 1 add_multiplied_base", "modifier add a:b 1 add_multiplied_total",
+      "modifier remove a:b", "modifier value get a:b", "modifier value get a:b 10"]) {
+      expect(reason(`attribute @s scale ${form}`, ctx), form).toBe("core");
+    }
   });
 
   it("runs spectate in the runtime (#1137)", () => {

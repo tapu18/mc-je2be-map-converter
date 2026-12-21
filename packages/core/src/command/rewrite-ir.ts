@@ -16,6 +16,7 @@ import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../feat
 import { bossbarDisplayLoss } from "../features/bossbar/command.ts";
 import { damageRewriteIssue } from "../features/damage/command.ts";
 import { spectateViewLoss } from "../features/spectate/command.ts";
+import { attributeRuntime } from "../features/attribute/command.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
 import { blockItemWarnings } from "../features/block_nbt/capability.ts";
 import { compileContainerPlacement } from "../features/block_nbt/placement.ts";
@@ -487,6 +488,10 @@ const COMMANDS: Record<string, CommandHandler> = {
   },
   bossbar: (nodes, _head, _ctx, ed) => ed.unsupported(nodes[0]?.name === "add" ? bossbarDisplayLoss : "bossbar の実行にはランタイムが必要"),
   spectate: (nodes, _head, _ctx, ed) => ed.unsupported(nodes.length ? spectateViewLoss : "spectate の実行にはランタイムが必要"),
+  attribute: (nodes, _head, _ctx, ed) => {
+    const {warnings} = attributeRuntime.assess({status: "parsed", ir: {source: "", context: [], command: {name: "attribute", nodes}}});
+    ed.unsupported(warnings[0] ?? "attribute の実行にはランタイムが必要");
+  },
   damage: (nodes, _head, _ctx, ed) => ed.unsupported(damageRewriteIssue(nodes)),
   gamerule: (nodes, _head, _ctx, ed) => rewriteGameRule(nodes, ed),
   recipe: (nodes, _head, ctx, ed) => rewriteRecipe(nodes, ed, ctx.recipes),

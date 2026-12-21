@@ -50,6 +50,12 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
       criteria: {type: "argument", parser: "minecraft:objective_criteria", executable: true, children: {displayName: {type: "argument", parser: "minecraft:component", executable: true}}},
     }}}}}}}},
     function: {type: "literal", children: {name: {type: "argument", parser: "minecraft:function", executable: true}}},
+    attribute: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
+      attribute: {type: "argument", parser: "minecraft:resource", properties: {registry: "minecraft:attribute"}, children: {
+        base: {type: "literal", children: {set: {type: "literal", children: {value: {type: "argument", parser: "brigadier:double", executable: true}}}, reset: {type: "literal", executable: true}}},
+        modifier: {type: "literal", children: {remove: {type: "literal", children: {id: {type: "argument", parser: "minecraft:resource_location", executable: true}}}}},
+      }},
+    }}}},
     bossbar: {type: "literal", children: {
       add: {type: "literal", children: {id: {type: "argument", parser: "minecraft:resource_location", children: {name: {type: "argument", parser: "minecraft:component", executable: true}}}}},
       set: {type: "literal", children: {id: {type: "argument", parser: "minecraft:resource_location", children: {value: {type: "literal", children: {value: {type: "argument", parser: "brigadier:integer", executable: true}}}}}}},
@@ -822,6 +828,20 @@ it("reports where a player starts spectating as an approximated view, in fixed a
     expect(nativeCommands).toEqual([]);
     expect(diagnostics.map(d => [d.path, d.reason])).toEqual([1, 3].map(n => [`data/demo/function/a.mcfunction:${n}`, "spectator view approximated"]));
     expect(classifyReason("datapack", diagnostics[0]!.reason)).toMatchObject({code: "DP_SPECTATE_VIEW"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports attributes that BE does not show, in fixed and macro lines (#961)", () => {
+  const lines = ["attribute @s gravity base set 0", "attribute @s max_health base set 40", "$attribute @s scale base set $(scale)", "attribute @s gravity base reset",
+    "attribute @s block_interaction_range base set 0", "attribute @s block_interaction_range base set 10", "$attribute @s max_health modifier remove a:$(id)"];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
+  try {
+    const {packs, nativeCommands, report: {diagnostics}} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(packs[0]!.functions["demo:a"]).toHaveLength(lines.length);
+    expect(nativeCommands).toEqual([]);
+    expect(diagnostics.map(d => [d.path, d.reason])).toEqual([1, 3, 6].map(n => [`data/demo/function/a.mcfunction:${n}`, "attribute without effect"]));
+    expect(diagnostics[1]!.error).toMatch(/^attribute scale: /);
+    expect(classifyReason("datapack", diagnostics[0]!.reason)).toMatchObject({code: "DP_ATTRIBUTE"});
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

@@ -11,3 +11,12 @@ it("updates only the affected command arguments, including return run", () => {
   const xp: CommandIR = { source: "", context: [], command: { name: "experience", nodes: [{ ...arg, name: "targets", parser: "minecraft:entity" }] } };
   expect(normalize1_21_2Arguments(xp).command?.nodes[0]?.name).toBe("target");
 });
+
+it("drops the prefixes of attribute IDs", () => {
+  const id = (name: string) => normalize1_21_2Arguments({ source: "", context: [], command: { name: "attribute", nodes: [
+    { kind: "argument", name: "attribute", parser: "minecraft:resource", value: { kind: "resource", id: name, tag: false }, start: 0, end: 1 },
+  ] } }).command?.nodes[0]?.value;
+  for (const old of ["generic.max_health", "player.block_break_speed", "zombie.spawn_reinforcements", "max_health", "generic.scale"]) {
+    expect(id(`minecraft:${old}`)).toMatchObject({ id: `minecraft:${old.replace(/^\w+\./, "")}` });
+  }
+});

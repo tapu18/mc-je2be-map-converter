@@ -1,6 +1,6 @@
 # damage（#962）
 
-Java 26.3 と BDS 1.26.70.3（`@minecraft/server` 2.11.0）で照合した。値は [`poc/damage`](../../../poc/damage)（`results.java.json`・`results.json`）、製品の照合はシナリオ [`datapack/damage`](../../../scenarios/datapack/damage.json)・[`datapack/damage-types`](../../../scenarios/datapack/damage-types.json)・[`datapack/damage-players`](../../../scenarios/datapack/damage-players.json)・[`convert/damage-chain`](../../../scenarios/convert/damage-chain.json)。
+Java 26.3 と BDS 1.26.70.3（`@minecraft/server` 2.11.0）で照合した。値は [`poc/damage`](../../../poc/damage)（`results.java.json`・`results.json`）、製品の照合はシナリオ [`datapack/damage`](../../../scenarios/datapack/damage.json)・[`datapack/damage-types`](../../../scenarios/datapack/damage-types.json)・[`datapack/damage-players`](../../../scenarios/datapack/damage-players.json)・[`datapack/damage-attributes`](../../../scenarios/datapack/damage-attributes.json)・[`convert/damage-chain`](../../../scenarios/convert/damage-chain.json)。
 
 ## Java の成否
 
@@ -30,6 +30,10 @@ Java 26.3 と BDS 1.26.70.3（`@minecraft/server` 2.11.0）で照合した。値
 | `arrow` など | 成功し、壊れる |
 | `player_attack` など | 1 回目は成功して残る。続けて当てると壊れる |
 | `Invisible` の防具立て | `arrow` でも失敗し、残る |
+
+## 属性との関係
+
+量に効くのは対象の防具だけ。`by` のモブの `attack_damage` を 20 にしても 3 は 3 のままで、`fall` の種別に `fall_damage_multiplier`（0）と `safe_fall_distance`（50）は掛からない。ランタイムは #961 の属性の反映のうち、防具だけを `damage` に使う。
 
 ## プレイヤーの難易度補正
 

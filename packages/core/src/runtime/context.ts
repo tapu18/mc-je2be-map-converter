@@ -1,3 +1,4 @@
+import type { AttributeId, AttributeModifiers, AttributeRecord, EntityAttributes } from "../features/attribute/value.ts";
 import type { SummonInitial } from "../features/entity/summon.ts";
 import type { DamageRequest } from "../features/damage/command.ts";
 import type { ItemOperation } from "../features/item/command.ts";
@@ -127,6 +128,13 @@ export interface ExecutionHost {
    * it is gone, or the player is moved, changes game mode or sneaks. Spectating the same target again changes nothing.
    */
   spectate?(player: string, target: string | undefined): ExecutionResult;
+  /**
+   * The attributes that commands changed on a living entity, and the modifiers the game holds on one of its attributes
+   * (#961). `nativeMaxHealth` is the maximum health the Bedrock entity has by itself. Undefined when it is unavailable.
+   */
+  readEntityAttributes?(id: string): {attributes: EntityAttributes; ambient: (attribute: AttributeId) => AttributeModifiers; nativeMaxHealth?: number | undefined} | undefined;
+  /** Keep one changed attribute, or forget it without a record, and apply it as far as BE can. */
+  writeEntityAttribute?(id: string, attribute: AttributeId, record: AttributeRecord | undefined): ExecutionResult;
   /** Hurt one entity as Java's `damage` does (#962). Fails when the target takes no damage. */
   damageEntity?(id: string, damage: DamageRequest): ExecutionResult;
   /** Resolve paths against live item state, including all matching list elements. */

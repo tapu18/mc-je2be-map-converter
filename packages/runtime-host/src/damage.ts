@@ -16,6 +16,8 @@ const recentHit = (entity: Entity) => {
 };
 /** The hit seen while `applyDamage` runs. It returns true even for a hit that the cooldown absorbed, which raises no event. */
 let landed: {id: string; event?: {cancel: boolean}; full: boolean} | undefined;
+/** Whether the hit an event reports comes from `damageEntity`. */
+export const hurtByCommand = (entity: Entity) => landed?.id === entity.id;
 
 const isPlayer = (entity: Entity): entity is Player => entity.typeId === "minecraft:player";
 /** The pack's own types stand for Java entities that are not living, but Bedrock still gives them health. */

@@ -85,8 +85,9 @@ it("diagnoses holes in literals, across argument boundaries and in mapped IDs", 
   // `tp <destination>` and `tp <location>` both end the line, so the value alone picks the branch.
   expect(compileMacroTemplate(parser, "$tp @s $(where)", "26.3"))
     .toMatchObject({ok: false, reason: expect.stringContaining("command shape")});
-  // Resource locations other than bossbar and storage IDs may name registry entries that need a mapping.
-  expect(compileMacroTemplate(parser, "$attribute @s minecraft:armor modifier remove $(id)", "26.3"))
+  expect(compileMacroTemplate(parser, "$attribute @s minecraft:armor modifier value get a:$(id)", "26.3")).toMatchObject({ok: true});
+  // Resource locations other than bossbar, storage and attribute modifier IDs may name registry entries that need a mapping.
+  expect(compileMacroTemplate(parser, "$place template a:$(id)", "26.3"))
     .toMatchObject({ok: false, reason: expect.stringContaining("ID mapping")});
   expect(compileMacroTemplate(parser, "$scoreboard players set $(holder_and_objective) 1", "26.3"))
     .toMatchObject({ok: false, reason: expect.stringContaining("argument boundary")});
