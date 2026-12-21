@@ -1,3 +1,4 @@
+import { summonedBabyChance } from "./babies.ts";
 import { isDisplayType } from "./display-schema.ts";
 import { displayWarnings } from "./display.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState } from "./initial-state.ts";
@@ -71,5 +72,6 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
   if (UNSUMMONABLE.has(entity.value.id)) return ed.unsupported(`BE で召喚できない種類 ${entity.value.id}`);
   const type = bedrockEntityType(entity.value.id);
   if (!type) return ed.unsupported(`BE に対応のない召喚エンティティ ${entity.value.id}`);
+  if (summonedBabyChance.has(entity.value.id)) return ed.unsupported("BE では幼体が無作為に混ざる種類の summon はランタイムで扱う");
   ed.replace(entity.start, entity.end, type);
 }

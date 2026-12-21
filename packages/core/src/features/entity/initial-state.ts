@@ -1,3 +1,4 @@
+import { babyField } from "./babies.ts";
 import type { TextFormat } from "../../command/arguments.ts";
 import { serializeStorage } from "../../command/ir-codec.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
@@ -8,7 +9,7 @@ export const initialEntityKeys = {
   Invulnerable: "unsupported", PersistenceRequired: "spawn", DeathLootTable: "unsupported", Invisible: "armor_stand",
   NoGravity: "armor_stand", Marker: "unsupported", Health: "health", Silent: "unsupported", NoAI: "copper_golem", CustomName: "name",
   active_effects: "unsupported", Small: "unsupported", ShowArms: "unsupported", NoBasePlate: "unsupported",
-  CustomNameVisible: "unsupported", Pose: "unsupported", equipment: "equipment",
+  CustomNameVisible: "unsupported", Pose: "unsupported", equipment: "equipment", Age: "baby", IsBaby: "baby",
 } as const;
 export interface EntityInitialState {
   persistent?: boolean;
@@ -16,6 +17,10 @@ export interface EntityInitialState {
   noGravity?: boolean;
   noAi?: boolean;
   health?: number;
+  /** Java's `Age` when it is not 0: negative for a baby (#1029). */
+  age?: number;
+  /** Java's `IsBaby`, on the types that never grow up. */
+  baby?: true;
   name?: {display: string; stored?: string};
   /** Java item IDs. The host maps them to Bedrock IDs when it applies them. */
   equipment?: EquipmentItem[];
@@ -35,6 +40,10 @@ export function prepareEntityInitialState(type: string, source: NbtCompound, tex
       reject(field, field === "Invulnerable" ? "Invulnerable: not applied to summoned or placed entities; write it with the data command" : entityFieldRejection(field, true) ?? `${field}: no generic Bedrock setter for this Java entity state`);
     } else if (mode === "copper_golem" && type !== "minecraft:copper_golem") {
       reject(field, noAiRejection);
+    } else if (mode === "baby") {
+      const read = babyField(type, field as "Age" | "IsBaby", value.value);
+      if ("reason" in read) reject(field, read.reason);
+      else Object.assign(state, read.state);
     } else if (mode === "name") {
       const update: EntityFieldUpdate = {};
       const result = updateEntityField(update, "CustomName", {path: [{kind: "key", key: "CustomName"}], value}, undefined, false, textFormat, type);

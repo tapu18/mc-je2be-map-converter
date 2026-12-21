@@ -57,7 +57,7 @@ describe("execute summon (#963)", () => {
   };
   it.each([
     ["marker", "summonMarker", []], ["minecraft:interaction", "summonInteraction", []], ["text_display", "summonDisplay", ["minecraft:text_display"]],
-    ["end_crystal", "summonEntity", [{type: "ender_crystal", tags: [], rotation: [0, 0], state: {}}]],
+    ["end_crystal", "summonEntity", [{type: "ender_crystal", tags: [], rotation: [0, 0], state: {}, natural: true}]],
   ] as const)("summons %s at the position and changes only the executor", (type, member, args) => {
     const {state, summon, runNative} = setup(member);
     expect(executeCommand(state, parse(`execute in the_nether positioned 8.5 60 9.5 rotated 90 20 anchored eyes summon ${type} run say hi`))).toEqual({success: true, result: 1});

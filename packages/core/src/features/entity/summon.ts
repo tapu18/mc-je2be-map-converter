@@ -1,3 +1,4 @@
+import { summonedBabyChance } from "./babies.ts";
 import { isDisplayType } from "./display-schema.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState, type EntityInitialState } from "./initial-state.ts";
@@ -9,15 +10,19 @@ import { resolvePosition, type ExecutionContext, type Rotation } from "../../run
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { UNSUMMONABLE } from "./rewrite.ts";
 
-export interface SummonInitial { type: string; tags: string[]; rotation: Rotation; state: EntityInitialState }
+/** `natural` is a summon without NBT, for which Java also chooses what NBT leaves at its default. */
+export interface SummonInitial { type: string; tags: string[]; rotation: Rotation; state: EntityInitialState; natural?: true }
 export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string[]}) | {error: string} | undefined {
   if (ir.command?.name !== "summon") return;
   const nodes = ir.command.nodes;
   const entity = nodes[0]?.value;
   const initial = nodes.find(node => node.value?.kind === "nbt")?.value;
-  if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id) || initial?.kind !== "nbt") return;
+  if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id)) return;
+  // Without NBT, Bedrock's own command does unless it spawns babies where Java does not (#1029).
+  if (initial?.kind !== "nbt" && !summonedBabyChance.has(entity.id)) return;
   const type = bedrockEntityType(entity.id);
   if (!type || UNSUMMONABLE.has(entity.id)) return {error: `BE に対応のない召喚エンティティ ${entity.id}`};
+  if (initial?.kind !== "nbt") return {type, tags: [], rotation: [0, 0], state: {}, natural: true, warnings: []};
   if (initial.value.type !== "compound") return {error: "summon NBT must be a compound"};
   const tags = initial.value.value.get("Tags");
   const rotation = initial.value.value.get("Rotation");

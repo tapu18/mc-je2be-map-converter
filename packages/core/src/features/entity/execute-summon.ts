@@ -43,5 +43,5 @@ export function executeSummoner(step: ExecuteStep, host: ExecutionHost | undefin
   if (type === "minecraft:interaction") return host.summonInteraction && (({dimension, position}) => host.summonInteraction!(dimension, position, empty()));
   if (isDisplayType(type)) return host.summonDisplay && (({dimension, position}) => host.summonDisplay!(dimension, position, type, empty()));
   const bedrock = bedrockEntityType(type)!;
-  return host.summonEntity && (({dimension, position}) => host.summonEntity!(dimension, position, {type: bedrock, tags: [], rotation: [0, 0], state: {}}));
+  return host.summonEntity && (({dimension, position}) => host.summonEntity!(dimension, position, {type: bedrock, tags: [], rotation: [0, 0], state: {}, natural: true}));
 }
