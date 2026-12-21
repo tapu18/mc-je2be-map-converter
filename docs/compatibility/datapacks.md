@@ -38,7 +38,9 @@ Java のワールドに保存された LOAD ストラクチャーブロックは
   - エンティティ: 保存個体の再配置と同じ種類と項目（`marker`・`interaction`・表示エンティティ・通常の個体）。`ignoreEntities` が 1 なら置かない。読み込むたびに新しい個体になる。
   - 容器: `Items`、`LootTable`、`lock`。データパックの表は配置のときに引き、バニラの表は BE が開けたときに引く。
   - 書見台の本と開いたページ、飾り壺の `item`。
-- 復元しない要素は `LOAD_CONTENTS_UNSUPPORTED`、見た目や細部が変わる要素は `LOAD_CONTENTS_APPROXIMATED` に、構造物ごとに出す。額縁・絵画、看板の文字、大きなチェストの中身は復元しない。
+  - 絵画: 位置・向き・絵柄・タグ（[実測](../findings/04-Script-API/1181-load-structure-paintings.md)）。
+  - 額縁・光る額縁: BE ではブロックなので、構造物の中に向き・アイテム・アイテムの回転ごと入れる（[実測](../findings/04-Script-API/1196-load-structure-frames.md)）。アイテムは容器と同じく `give` の基準で名前・説明文・`custom_data` などを補う。`ignoreEntities` が 1 なら額縁のない構造物を、反転するならアイテムの回転を逆にした構造物を読み込む。ほかのブロックと同じ位置の額縁と、1 ブロックに 2 個目以降の額縁は置けない（要対応）。`Invisible`・`Fixed`・`Invulnerable`・`Tags`・`CustomName` は BE の額縁にない（注意）。
+- 復元しない要素は `LOAD_CONTENTS_UNSUPPORTED`、見た目や細部が変わる要素は `LOAD_CONTENTS_APPROXIMATED` に、構造物ごとに出す。看板の文字、大きなチェストの中身は復元しない。
 - 配置先のチャンクが読み込まれていなければ、エンティティと容器の中身は読み込まれた後に復元する。待つ間に再起動しても失わない。
 - 変換できない構造物やワールドにない名前は `LOAD_TEMPLATE_UNAVAILABLE`、`integrity` が 1 未満のブロックは `LOAD_BLOCK_UNSUPPORTED` に出す。
 - コマンドで新しく置いた LOAD ブロックと、SAVE・CORNER・DATA は対象外。
