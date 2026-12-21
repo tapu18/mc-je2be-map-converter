@@ -1,6 +1,6 @@
 # BE の summon が拒む種類の召喚（#964）
 
-Java 26.3 と BDS 1.26.70.3 で測った。値は [`poc/summon-types`](../../../poc/summon-types)（`results.java.json`・`results.bedrock.json`）、製品の照合はシナリオ [`summon-item`](../../../scenarios/datapack/summon-item.json)・[`summon-structure`](../../../scenarios/datapack/summon-structure.json)・[`summon-pickup`](../../../scenarios/datapack/summon-pickup.json)・[`summon-restart`](../../../scenarios/datapack/summon-restart.json)・[`convert/summon-special`](../../../scenarios/convert/summon-special.json)。
+Java 26.3 と BDS 1.26.70.3 で測った。値は [`poc/summon-types`](../../../poc/summon-types)（`results.java.json`・`results.bedrock.json`）、製品の照合はシナリオ [`datapack/summon-types`](../../../scenarios/datapack/summon-types.json)・[`datapack/player-item-selectors`](../../../scenarios/datapack/player-item-selectors.json)（プレイヤーが拾うか）・[`convert/summon-runtime`](../../../scenarios/convert/summon-runtime.json)（コマンドブロック）。
 
 ## BE で出す手段
 
@@ -47,4 +47,4 @@ Java は木ごとに種類が分かれるが、BE の `summon` で出るのは�
 
 ## `execute summon`
 
-絵画・雲・三叉槍・ボートは、`execute summon` でも召喚した個体が実行者になる（`summon-structure` で照合）。`execute summon item` は、BE がスタックのない落下アイテムを持てないため失敗にする。
+絵画・雲・三叉槍・ボートは、`execute summon` でも召喚した個体が実行者になる（`datapack/summon-types` で照合）。`execute summon item` は、BE がスタックのない落下アイテムを持てないため失敗にする。

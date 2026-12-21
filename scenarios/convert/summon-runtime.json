@@ -1,8 +1,10 @@
 {
-  "description": "NBT のない summon の座標・省略・種類別名を関数の委譲と後続セレクタで照合する（#449）",
+  "description": "NBT のない summon の座標・省略・種類別名を関数の委譲と後続セレクタで照合し（#449）、チェーンの落下アイテム・絵画・三叉槍・雲・ボートも照合する（#964）",
   "setup": [
     "gamerule spawn_mobs false",
-    "scoreboard objectives add ok dummy"
+    "scoreboard objectives add ok dummy",
+    "fill 4 -58 20 20 -50 20 stone",
+    "scoreboard objectives add t dummy"
   ],
   "actions": [
     {
@@ -17,6 +19,72 @@
           "facing": "south",
           "command": "function demo:summon",
           "alwaysActive": false
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "summon item 6.5 -60 12.5 {Item:{id:\"minecraft:red_concrete_powder\",count:4,components:{\"minecraft:can_place_on\":{blocks:\"minecraft:black_concrete\"},\"minecraft:custom_name\":\"red\"}},Tags:[\"cb.item\"]}",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon painting 8.5 -55 21.5 {Tags:[\"cb.art\"],facing:0b,variant:\"minecraft:humble\"}",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon trident 12.5 -57 12.5 {Tags:[\"cb.trident\"]}",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon area_effect_cloud 16.5 -58 12.5 {Tags:[\"cb.cloud\"]}",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon oak_boat 18.5 -60 18.5 {Tags:[\"boat\"]}",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #boat t if entity @e[tag=boat]",
+          "alwaysActive": true
         }
       ]
     }
@@ -26,16 +94,24 @@
       "run": "setblock 2 -58 1 minecraft:redstone_block"
     },
     {
-      "ticks": 10
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
     }
   ],
   "chainRoute": "runtime",
   "observe": {
     "scores": [
-      "ok"
+      "ok",
+      "t"
     ],
     "entityTags": [
-      "probe"
+      "probe",
+      "cb.item",
+      "cb.art",
+      "cb.trident",
+      "cb.cloud"
     ],
     "entityPoses": [
       "fraction",
@@ -48,6 +124,7 @@
   },
   "requiredObservations": [
     "scores.ok",
+    "scores.t",
     "entities",
     "entityPoses.fraction",
     "entityPoses.integer",
