@@ -61,6 +61,17 @@ export class Diagnostics {
     this.warn(`[je2be] ${code} ${place}: ${detail.replace(/\s*\n\s*/g, " ")}`);
   }
 
+  /**
+   * Write a free-form line once per `place` (#959): a repeating command block would write it every tick.
+   * `place` names where and why, e.g. a chain block's dimension, position and error.
+   */
+  once(place: string, message: string): void {
+    const key = `once ${place}`;
+    if (this.seen.has(key)) return;
+    this.seen.add(key);
+    this.warn(message);
+  }
+
   /** Turning the mode on starts over, so that failures already reported appear again next to the new ones. */
   setDetailed(on: boolean): void {
     this.detailed = on;

@@ -40,3 +40,16 @@ it("bounds the reasons reported for a function that cannot be prepared", () => {
   expect(warnings).toHaveLength(5);
   expect(warnings[0]).toBe("[je2be] FUNCTION_PREPARATION function test:f: invalid macro argument 0");
 });
+
+it("writes a free-form line once per place until the detailed mode starts over (#959)", () => {
+  const warnings: string[] = [];
+  const diagnostics = new Diagnostics(message => warnings.push(message));
+  for (let tick = 0; tick < 3; tick++) {
+    diagnostics.once("deferred say a: failed", "[je2be] deferred say a: failed");
+    diagnostics.once("deferred say a: other", "[je2be] deferred say a: other");
+  }
+  expect(warnings.splice(0)).toEqual(["[je2be] deferred say a: failed", "[je2be] deferred say a: other"]);
+  diagnostics.setDetailed(true);
+  diagnostics.once("deferred say a: failed", "[je2be] deferred say a: failed");
+  expect(warnings).toEqual(["[je2be] deferred say a: failed"]);
+});

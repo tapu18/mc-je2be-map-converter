@@ -261,7 +261,10 @@ export class RuntimeSession {
           this.observed = false;
           flush(pending.before);
           const result = pending.run();
-          if (!("status" in result) && !result.success) console.warn(`[je2be] deferred ${pending.source}: ${result.error}`);
+          if (!("status" in result) && !result.success) {
+            const place = `deferred ${pending.source}: ${result.error}`;
+            this.diagnostics.once(place, `[je2be] ${place}`);
+          }
         }
         this.pendingNative = [];
         flush(snapshot(this.state));
