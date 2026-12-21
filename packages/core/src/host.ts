@@ -6,8 +6,8 @@ export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./feature
 export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/lock.ts";
 export { bedrockTemplate, loadBlockNbt, structureName } from "./features/block_nbt/load-block.ts";
 export type { LoadBlock, LoadBlockTable, TemplateMirror, TemplateRotation } from "./features/block_nbt/load-block.ts";
-export { templatePosition, templateYaw } from "./features/block_nbt/template-contents.ts";
-export type { TemplateContainer, TemplateContents, TemplateEntity, TemplatePainting } from "./features/block_nbt/template-contents.ts";
+export { templatePosition, templateStructure, templateYaw } from "./features/block_nbt/template-contents.ts";
+export type { TemplateContainer, TemplateContents, TemplateEntity, TemplateFrameStructures, TemplatePainting } from "./features/block_nbt/template-contents.ts";
 export { paintingBlock, paintingCenter, paintingSize, paintingStructureId, templateFacing, type PaintingFacing } from "./features/entity/painting.ts";
 export { rollLoot } from "./features/loot/evaluate.ts";
 export type { ContainerPlacement } from "./features/block_nbt/placement.ts";

@@ -1,7 +1,7 @@
 import { system, world, type Dimension } from "@minecraft/server";
 import {
   child, deserializeStorage, paintingBlock, rollLoot, templateFacing, templatePosition, templateYaw,
-  type ExecutionResult, type Position, type RuntimeState, type TemplateContainer, type TemplateContents, type TemplateMirror, type TemplateRotation,
+  type ExecutionResult, type Position, type RuntimeState, type TemplateContainer, type TemplateContents, type TemplateFrameStructures, type TemplateMirror, type TemplateRotation,
 } from "@je2be/core/host";
 import { placePainting } from "./paintings.ts";
 import { placeContainerLock } from "./container-locks.ts";
@@ -39,6 +39,7 @@ export function setTemplateContents(values: Iterable<[string, TemplateContents]>
   for (const [key, value] of stored) pending.set(key, {load: JSON.parse(value) as TemplateLoad});
 }
 export function setTemplateState(value: RuntimeState | undefined): void { state = value; }
+export const templateFrames = (name: string): TemplateFrameStructures | undefined => contents.get(name)?.frames;
 export function* storedTemplateLoads(): Generator<[string, string]> {
   for (const id of world.getDynamicPropertyIds()) {
     const value = id.startsWith(prefix) ? world.getDynamicProperty(id) : undefined;
