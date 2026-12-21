@@ -9,7 +9,8 @@ const read = (reply: string) => /following entity data: (.*)/s.exec(reply)?.[1] 
 
 const java = await JavaServer.start({}), rows: Record<string, unknown> = {};
 try {
-  for (const command of ["tick rate 1000", "tick freeze", "forceload add 0 0 63 63", "gamerule spawn_mobs false", "fill 0 -60 0 63 -60 63 stone", 'summon area_effect_cloud 60 0 60 {Tags:["clock"]}']) await java.exec(command);
+  // An empty server pauses after 1200 ticks, frozen ones too. A higher rate reaches that before the probe ends.
+  for (const command of ["tick rate 40", "tick freeze", "forceload add 0 0 63 63", "gamerule spawn_mobs false", "fill 0 -60 0 63 -60 63 stone", 'summon area_effect_cloud 60 0 60 {Tags:["clock"]}']) await java.exec(command);
   const follow = async (cases: Record<string, string>, fields: string[], samples: number[]) => {
     for (const [name, line] of Object.entries(cases)) await java.exec(line);
     let last = 0, start = 0;
@@ -17,12 +18,10 @@ try {
     for (const at of samples) {
       if (at > last) await java.exec(`tick step ${at - last}`);
       // A cloud that never ends counts the finished steps.
-      for (let again = Date.now() + 2000, deadline = again + 18_000;;) {
+      for (const deadline = Date.now() + 20_000;;) {
         const now = Number(read(await java.exec("data get entity @e[tag=clock,limit=1] Age")));
         if (at === 0) start = now;
         if (now === start + at) break;
-        // A step that arrives while the last one ends is lost.
-        if (at && now < start + at && Date.now() > again) { await java.exec(`tick step ${start + at - now}`); again = Date.now() + 2000; }
         if (Date.now() > deadline) throw Error(`the clock is at ${now}, not ${start + at}`);
         await new Promise(resolve => setTimeout(resolve, 2));
       }
