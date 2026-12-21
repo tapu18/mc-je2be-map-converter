@@ -10,24 +10,30 @@ it("counts failures by private path alias, phase and code until the requested ti
   try {
     const scripts = join(work, "behavior_packs", "je2be_init", "scripts");
     mkdirSync(scripts, {recursive: true});
-    writeFileSync(join(scripts, "main.js"), "");
+    writeFileSync(join(scripts, "main.js"), "// runtime");
+    const manifest = join(scripts, "..", "manifest.json");
+    writeFileSync(manifest, JSON.stringify({modules: [{type: "script", entry: "scripts/main.js"}]}));
     const marker = installProbe(work, 2);
-    const source = readFileSync(join(scripts, "corpus-probe.js"), "utf8").replace(/^import .*;$/m, "");
+    expect(readFileSync(join(scripts, "main.js"), "utf8")).toBe("// runtime");
+    expect(JSON.parse(readFileSync(manifest, "utf8")).modules[0].entry).toBe("scripts/probe/smoke-corpus.entry.js");
+    const source = readFileSync(join(scripts, "probe", "smoke-corpus.js"), "utf8").replace(/^import .*;$/gm, "");
     const logs: string[] = [];
     let interval: (() => void) | undefined;
-    const context = {
-      console: {warn: (message: string) => logs.push(message.replace(marker, ""))},
-      system: {runInterval: (callback: () => void) => { interval = callback; return 1; }, clearRun: () => { interval = undefined; }},
-      world: {getAbsoluteTime: () => 57},
-    };
-    runInNewContext(source, context);
-    const {je2beSmoke: smoke} = context as typeof context & {je2beSmoke: {
+    const probeHooks: {smoke?: {
       phase: (phase: string) => void;
       functions: (names: string[]) => void;
       functionFailure: (id: string, line: number, code: string) => void;
       tickTag: () => void;
       repeat: () => void;
-    }};
+    }} = {};
+    const context = {
+      probeHooks,
+      console: {warn: (message: string) => logs.push(message.replace(marker, ""))},
+      system: {runInterval: (callback: () => void) => { interval = callback; return 1; }, clearRun: () => { interval = undefined; }},
+      world: {getAbsoluteTime: () => 57},
+    };
+    runInNewContext(source, context);
+    const smoke = probeHooks.smoke!;
     smoke.phase("startup");
     smoke.functions(["example:z", "example:a"]);
     smoke.phase("load");

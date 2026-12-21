@@ -155,6 +155,11 @@ Java 26.3 の生成文法を使った Node テスト `ir-codec.servers.test.ts` 
 
 `npm run build:pack` は runtime-host を型検査してから esbuild で `@je2be/core/runtime` と共に単一 ES モジュールに束ねる。中核の実行入口だけを参照し、文法・対応表は含めない。`@minecraft/server` と変換器が作る `data.js` は外部のままにし、変換器はバンドルとデータをパックに配置する。従来の `.js` 相対 import は tsc 出力を直接配布するためだったが、束ねる方式に合わせ `.ts` に統一した。`erasableSyntaxOnly` を維持する。ビルドは外部 import の許可リストと成果物の Node API 名を検査する。
 
+検証・計測用のプローブ（#968）は `packages/runtime-host/src/probe/` に置き、runtime-host と一緒に型検査する。製品のバンドルには含めず、含めるとビルドが失敗する。製品側に置くのは型付きの空のフック（`probe-hooks.ts` の `probeHooks`）だけ。テストと `smoke:corpus` は `packages/bridge/src/pack-probe.ts` の `installPackProbe` で、生成済みのパックにプローブと新しいエントリを足す。エントリは元のエントリ（`main.js` か `rewrites.js`）、プローブの順に読み込み、`main.js` は書き換えない。プローブを足すときの決まり：
+
+- ランタイムの値は `../main.js` から import する。`../host.ts` などを直接 import すると別の実体が複製されるため、`buildProbe` が拒否する（型だけの import はよい）
+- Node 側から渡す設定と、やり取りする JSON の型は `packages/bridge/src/probe-contract.ts` に書く。設定は定数 `PROBE_CONFIG` として埋め込まれる
+
 実測（`packages/runtime-host/src/bundle.servers.test.ts`、BDS 1.26.63.1）：現在のバンドル `main.js` は 6,168 bytes（非圧縮、生成データ・manifest を除く）。空ワールドのテンプレート準備後、BDS 起動要求からテスト用ホストを介した中核の `scoreboard players set` の結果ログまで 1,085 / 1,022 / 1,082 ms。3回とも結果と書き込んだ値は 42。ワールド読み込みを含む時間であり、中核だけの初期化時間や完成した製品の性能ではない。
 
 ## 解釈と検証

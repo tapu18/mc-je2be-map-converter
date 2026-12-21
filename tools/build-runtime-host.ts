@@ -10,6 +10,8 @@ const result = await build({
 const output = result.outputFiles[0]!;
 for (const input of Object.keys(result.metafile.inputs)) {
   if (!/^packages\/(core|runtime-host)\/src\/.+\.ts$/.test(input) ||
+      // 計測・検証用のプローブは製品のバンドルに入れない（#968）。
+      /\/runtime-host\/src\/probe\//.test(input) ||
       /\/command\/(grammar|parser|macro-template)\.ts$/.test(input)) {
     throw new Error(`unexpected runtime input: ${input}`);
   }

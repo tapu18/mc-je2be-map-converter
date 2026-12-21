@@ -43,6 +43,7 @@ import { defaultExecutionBudget, RuntimeState } from "../../core/src/runtime/com
 import { RuntimeSession, type SessionOptions } from "./host.ts";
 import { runFunctionTag, runLoad, startTicking, type Scheduler } from "./loop.ts";
 import { commitState, restoreState } from "./persistence.ts";
+import { probeHooks } from "./probe-hooks.ts";
 import { loadExecutionBudget, loadTimeBudgetMs, tickTimeBudgetMs } from "./tick-budget.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
@@ -483,4 +484,19 @@ it("names the function line whose `execute store` target could not be written, o
   tick(2);
   expect(running()).toBe(true);
   expect(warnings).toEqual(["[je2be] STORE_FAILED function test:tick line 3: execute store: sign is gone"]);
+});
+
+it("tells a measurement hook when runTick starts and ends and when the state is committed", () => {
+  const events: string[] = [];
+  probeHooks.tick = {runStart: () => events.push("start"), runEnd: () => events.push("end"), committed: () => events.push("committed")};
+  try {
+    const {runtime, tick, commit, running} = start({}, undefined, undefined, undefined, () => events.push("finish"));
+    commit.mockImplementation(() => events.push("commit"));
+    tick(1);
+    expect(events.splice(0)).toEqual(["start", "end", "finish", "commit", "committed"]);
+    runtime.runQueuedChains = () => { throw Error("stop"); };
+    tick(1);
+    expect(events).toEqual(["start", "end"]);
+    expect(running()).toBe(false);
+  } finally { delete probeHooks.tick; }
 });
