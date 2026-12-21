@@ -1,6 +1,7 @@
-import { system, world, type Block, type Dimension, type Entity, type ItemStack, type Vector3 } from "@minecraft/server";
+import { BlockVolume, system, world, type Block, type Dimension, type Entity, type ItemStack, type Vector3 } from "@minecraft/server";
 import type { Position } from "@je2be/core/host";
-import { contains, writesBlocks, writtenBounds } from "./block-writes.ts";
+import { breaksBlocks, contains, placesTemplate, writesBlocks, writtenBounds, type Bounds } from "./block-writes.ts";
+import { attempt } from "./host-result.ts";
 
 // The item inside a decorated pot (#1033). No script API exposes it, so a copy of the pot is broken and its drops are read,
 // all in one tick (measured in poc/block-nbt-keys, #1006). The pot itself stays as it is.
@@ -105,4 +106,59 @@ export function forgetPotsForCommand(dimension: string, origin: Position | undef
   for (const [key, {at, dimension: where}] of reads) {
     if (where === dimension && (!bounds || bounds.some(box => contains(box, [at.x, at.y, at.z])))) reads.delete(key);
   }
+}
+
+/**
+ * Bedrock blocks whose Java block has a block entity, so that a structure template keeps NBT for them. Java deletes the
+ * item of a pot under these, but drops it when the template puts air or any other block there (#1167).
+ */
+const savedWithNbt = new RegExp(`^minecraft:(?:${[
+  "(?:.+_)?chest", "(?:.+_)?shulker_box", "barrel", "hopper", "dispenser", "dropper", "crafter", "(?:lit_)?(?:furnace|blast_furnace|smoker)", "brewing_stand",
+  "decorated_pot", "lectern", "jukebox", "chiseled_bookshelf", ".+_shelf", "(?:soul_)?campfire", "(?:.+_)?(?:standing|wall|hanging)_sign", "(?:standing|wall)_banner",
+  ".+_(?:skull|head)", "(?:.+_)?command_block", "structure_block", "jigsaw", "(?:mob|trial)_spawner", "vault", "beacon", "conduit", "bell", "enchanting_table",
+  "end_portal", "end_gateway", "(?:un)?powered_comparator", "daylight_detector(?:_inverted)?", "(?:calibrated_)?sculk_sensor", "sculk_(?:catalyst|shrieker)", "bee_nest", "beehive",
+  "suspicious_(?:sand|gravel)", "potent_sulfur", "creaking_heart", "(?:.+_)?copper_golem_statue",
+].join("|")})$`);
+
+const inBlock = ({location: {x, y, z}}: Entity, at: Vector3) => Math.floor(x) === at.x && Math.floor(y) === at.y && Math.floor(z) === at.z;
+
+/** The pots in the boxes. Blocks that are not loaded are left out: Bedrock does not write them now. */
+function potsIn(dimension: Dimension, boxes: readonly Bounds[]): Vector3[] {
+  return boxes.flatMap(({from: [x, y, z], to: [x2, y2, z2]}) => {
+    if (x === x2 && y === y2 && z === z2) return dimension.getBlock({x, y, z})?.typeId === potType ? [{x, y, z}] : [];
+    const found = dimension.getBlocks(new BlockVolume({x, y, z}, {x: x2, y: y2, z: z2}), {includeTypes: [potType]}, true);
+    return [...found.getBlockLocationIterator()];
+  });
+}
+
+/**
+ * Java deletes the item of a pot that another block replaces; Bedrock drops it (#1167). It appears in the block of the pot
+ * during the write, while what neighbors drop comes in a later tick (poc/pot-replace). Call the result right after the write.
+ * `template`: a structure template wrote the blocks.
+ */
+export function watchPots(dimension: string, boxes: readonly Bounds[], template = false): (() => void) | undefined {
+  const found = attempt(() => {
+    const target = world.getDimension(dimension);
+    return potsIn(target, boxes).map(at => ({target, at, before: new Set(dropsAt(target, at).map(entity => entity.id))}));
+  });
+  if (!found.ok || !found.value.length) return;
+  return () => {
+    for (const {target, at, before} of found.value) {
+      if (template && !savedWithNbt.test(target.getBlock(at)?.typeId ?? "")) continue;
+      for (const entity of dropsAt(target, at)) if (!before.has(entity.id) && inBlock(entity, at)) entity.remove();
+    }
+  };
+}
+
+/** {@link watchPots} for a delegated command. Java's destroy mode drops the item too. */
+export function watchPotsForCommand(dimension: string, origin: Position | undefined, command: string): (() => void) | undefined {
+  if (!writesBlocks(command) || breaksBlocks(command)) return;
+  const boxes = writtenBounds(origin, command);
+  return boxes && watchPots(dimension, boxes, placesTemplate(command));
+}
+
+/** {@link watchPots} for a write of one block through the script API or a command of the host. */
+export function replacingPot<T>(dimension: string, at: Position, mode: string, write: () => T): T {
+  const settle = mode === "destroy" ? undefined : watchPots(dimension, [{from: at, to: at}]);
+  try { return write(); } finally { settle?.(); }
 }

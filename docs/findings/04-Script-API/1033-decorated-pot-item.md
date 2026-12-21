@@ -24,4 +24,4 @@ Java 26.3 と BDS 1.26.70.3 で、飾り壺の中身を `data`・`execute` か�
 
 ## 見つかった差
 
-中身のある壺を `setblock … air`、`setblock … stone`、`fill … air` で置き換えると、Java では何も落ちず、BDS では中身が落ちる。チェストの `setblock … air` は、どちらも落ちない。壺を一度も読まない状態で1回測った。直す作業は [#1167](https://github.com/tapu18/silkport/issues/1167)。
+中身のある壺を `setblock … air`、`setblock … stone`、`fill … air` で置き換えると、Java では何も落ちず、BDS では中身が落ちる。チェストの `setblock … air` は、どちらも落ちない。壺を一度も読まない状態で1回測った。操作ごとの実測とランタイムの対処は [#1167 の記録](1167-decorated-pot-replace.md)。

@@ -3,7 +3,7 @@ import {
   containerLockKey, deserializeStorage, dimensionId, equalNbt, lockFamily, lockTest, matchesItem, normalizeLock, serializeStorage,
   type ContainerLock, type ContainerLockTable, type ItemTest, type NbtCompound, type NbtTag, type Position,
 } from "@je2be/core/host";
-import { contains, position, writesBlocks, writtenBounds } from "./block-writes.ts";
+import { breaksBlocks, contains, placesTemplate, position, writesBlocks, writtenBounds } from "./block-writes.ts";
 import { attempt } from "./host-result.ts";
 import { predicateComponents } from "./item-nbt.ts";
 import { bedrockDimension } from "./native.ts";
@@ -135,7 +135,7 @@ export function trackLockedBlocks(dimension: string, origin: Position | undefine
   const written = new Set(here.filter(key => !bounds || bounds.some(box => contains(box, at(key)))));
   const tokens = command.split(" ");
   // Java's destroy mode breaks the old block first; a placed structure brings its own block entities.
-  const replaces = /(?:^| run )structure load /.test(command) || /^(?:setblock|fill) /.test(command) && tokens.includes("destroy", 4);
+  const replaces = placesTemplate(command) || breaksBlocks(command);
   const copies = new Map<string, {source: string | undefined; lock: Entry | undefined}>();
   if (tokens[0] === "clone" && bounds) {
     const a = position(tokens.slice(1), origin)!, b = position(tokens.slice(4), origin)!, to = bounds[0]!;

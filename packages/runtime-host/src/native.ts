@@ -9,7 +9,7 @@ import { droplessKillTarget, killTargets } from "./kill.ts";
 import { yieldActionBar } from "./bossbars.ts";
 import { watchSpectators } from "./spectators.ts";
 import { invalidateBookshelvesForCommand } from "./bookshelf.ts";
-import { forgetPotsForCommand } from "./decorated-pot.ts";
+import { forgetPotsForCommand, watchPotsForCommand } from "./decorated-pot.ts";
 import { trackLockedBlocks } from "./container-locks.ts";
 import { trackLoadBlocks } from "./load-blocks.ts";
 
@@ -22,6 +22,8 @@ export type NativeCommand = {
   command: string; completion: "synchronous" | "deferred";
   /** A `fill`: its corners, Java's limit when the command runs, and whether the number of changed blocks is read. */
   fill?: {corners: readonly [Position, Position]; limit: number; count: boolean};
+  /** A block write with `^` coordinates: the same command with the resolved ones, to know what it writes. */
+  written?: string;
 };
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
@@ -82,8 +84,10 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   }
   const commands = lines.map(line => contextFree ? line : `${prefix} run ${line}`);
   const count = native.fill?.count ? countFill(dimension, boxes, native.command) : undefined;
-  const settleLocks = trackLockedBlocks(dimension, context.position, native.command);
-  const settleLoads = trackLoadBlocks(dimension, context.position, native.command);
+  const written = native.written ?? native.command;
+  const settleLocks = trackLockedBlocks(dimension, context.position, written);
+  const settleLoads = trackLoadBlocks(dimension, context.position, written);
+  const settlePots = watchPotsForCommand(dimension, context.position, written);
   const settleSpectators = watchSpectators();
   let result = runNative(source, commands[0]!, native.completion);
   for (const command of commands.slice(1)) {
@@ -92,13 +96,14 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
     if (next.ok && next.value.status === "known" && result.value.status === "known") next.value.successCount += result.value.successCount;
     result = next;
   }
+  settlePots?.();
   settleSpectators?.();
   settleLocks?.();
-  forgetPotsForCommand(dimension, context.position, native.command);
+  forgetPotsForCommand(dimension, context.position, written);
   yieldActionBar(native.command);
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown" || result.value.successCount > 0) {
-    invalidateBookshelvesForCommand(dimension, context.position, native.command);
+    invalidateBookshelvesForCommand(dimension, context.position, written);
   }
   settleLoads?.();
   if (result.value.status === "unknown") return result.value;

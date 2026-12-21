@@ -6,6 +6,7 @@ import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
 import { damageEntity } from "./damage.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
+import { replacingPot } from "./decorated-pot.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
 import { settlePainting } from "./paintings.ts";
@@ -92,7 +93,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   // The runtime recognizes unsupported constructs by the start of the message (#679).
   const thrown = (message: string) => ({success: false as const, error: message.replace(/^Error: (?=unsupported)/, "")});
   return {
-    placeSign,
+    placeSign: (dimension, position, sign) => replacingPot(bedrockDimension(dimension), position, sign.mode, () => placeSign(dimension, position, sign)),
     itemCommand: operation => {
       const result = attempt(() => executeItem(operation));
       return result.ok ? result.value : {success: false, error: result.error.message};
@@ -351,7 +352,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : thrown(result.error.message);
     },
     placeContainer: (dimension, position, container, textFormat) => {
-      const result = attempt(() => containers.place(dimension, position, container, textFormat));
+      const result = attempt(() => replacingPot(bedrockDimension(dimension), position, container.mode, () => containers.place(dimension, position, container, textFormat)));
       return result.ok ? result.value : thrown(result.error.message);
     },
     blockNbtStore: (dimension, position, path) => {
@@ -387,7 +388,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const candidates = readCandidates(dimension, position);
       return Array.isArray(candidates) && candidates.length === 1 ? candidates[0] : undefined;
     },
-    placeLectern: (dimension, position, book, keep) => placeLectern(bedrockDimension(dimension), position, book, keep),
+    placeLectern: (dimension, position, book, keep) => replacingPot(bedrockDimension(dimension), position, "replace", () => placeLectern(bedrockDimension(dimension), position, book, keep)),
     runNative,
   };
 }
