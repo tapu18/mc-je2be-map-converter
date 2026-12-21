@@ -2,6 +2,7 @@ import { scheduledFunctionCalls, type CommandIR } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import type { ExecutionLimits } from "./session.ts";
 import { runAdvancementTick } from "./advancement-triggers.ts";
+import { probeHooks } from "./probe-hooks.ts";
 import { loadDeadline, loadExecutionBudget, throwOnBudget, tickDeadline } from "./tick-budget.ts";
 
 export interface Scheduler {
@@ -69,17 +70,21 @@ export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean, ti
  * `prepare` runs before any command of the tick.
  */
 export function startTicking(runtime: RuntimeSession, commit: () => void, scheduler: Scheduler, warn: (message: string) => void, now: () => number = Date.now, tickTag?: () => void, finish?: () => void, prepare?: () => void): number {
+  const observer = probeHooks.tick;
   const interval = scheduler.runInterval(() => {
     const start = now();
     const timeExpired = tickDeadline(start, now);
     try {
       prepare?.();
-      runTick(runtime, timeExpired, tickTag);
+      observer?.runStart();
+      try { runTick(runtime, timeExpired, tickTag); }
+      finally { observer?.runEnd(); }
       finish?.();
       // Work of `finish` reports its own failure and halts the session instead of throwing.
       if (!runtime.isConsistent) throw Error("session halted before state commit");
       if (timeExpired()) throw Error("time budget exceeded before state commit");
       commit();
+      observer?.committed();
       if (timeExpired()) warn(`[je2be] slow tick: ${now() - start} ms including the state commit; the runtime continues`);
     } catch (error) {
       const elapsed = now() - start;

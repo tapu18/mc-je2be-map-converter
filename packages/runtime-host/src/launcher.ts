@@ -6,6 +6,7 @@ import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, 
 import { executeChain, loadChains } from "./command-chains.ts";
 import { DETAIL_PROPERTY, type Diagnostics } from "./diagnostics.ts";
 import type { RuntimeSession } from "./host.ts";
+import { probeHooks } from "./probe-hooks.ts";
 import type { StartupQueue } from "./startup-queue.ts";
 import { BudgetError } from "./tick-budget.ts";
 
@@ -48,7 +49,7 @@ export function runChain(session: RuntimeSession, id: string, chain: Parameters<
   }
 }
 
-export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, startup: StartupQueue, diagnostics: Diagnostics, repeat?: () => void): void {
+export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, startup: StartupQueue, diagnostics: Diagnostics): void {
   /** The last tick each waiting launch of a repeating command block arrived (#857). */
   const repeated = new Map<string, number>();
   const launch = (session: RuntimeSession, id: string, dim: string, context: ExecutionContext) => {
@@ -127,7 +128,7 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
       ],
       optionalParameters: [{name: "executor", type: CustomCommandParamType.EntitySelector}],
     }, (origin, name: string, position: Vector3, forward: Vector3, dimension: string, executors?: Entity[]) => {
-      if (repeat && origin.sourceBlock?.typeId === "minecraft:repeating_command_block") repeat();
+      if (probeHooks.smoke && origin.sourceBlock?.typeId === "minecraft:repeating_command_block") probeHooks.smoke.repeat();
       const id = name.startsWith(chainLaunchPrefix) || name.includes(":") ? name : `minecraft:${name}`;
       try {
         if (executors && executors.length !== 1) return failure("executor must select exactly one entity");
