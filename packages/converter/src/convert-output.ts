@@ -4,7 +4,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { fileURLToPath } from "node:url";
 import { selectCommandGrammar, type MappingTables } from "@je2be/core";
 import { writeWorldZip } from "./zip.ts";
-import { convertWorld, RUNTIME_HOST_BUNDLE, type ConvertReport } from "./convert.ts";
+import { convertWorld, type ConvertReport } from "./convert.ts";
+import { RUNTIME_HOST_BUNDLE } from "./init-pack-writer.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";

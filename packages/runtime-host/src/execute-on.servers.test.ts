@@ -112,7 +112,7 @@ it("compares execute on relationships and fork context on Java and BDS", async (
 
   const root = mkdtempSync(join(tmpdir(), "je2be-execute-on-"));
   try {
-    writeInitPack(root, []);
+    writeInitPack(root);
     const pack = join(root, "behavior_packs", "je2be_init");
     const main = join(pack, "scripts", "main.js");
     renameSync(main, join(pack, "scripts", "runtime.js"));

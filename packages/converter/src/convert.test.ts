@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { eventCriteria, nbt, readBedrockLevelDat, writeBedrockLevelDat, writeNbt, type NbtTag } from "@je2be/core";
 import { collectWarnings, renderMarkdownReport } from "./convert-report.ts";
 import { MIN_ENGINE_VERSION } from "./bedrock-target.ts";
-import { configureOutputWorld, convertWorld, RUNTIME_HOST_BUNDLE, SCRIPT_API_VERSION, selectScores, unsupportedObjectives, writeInitPack } from "./convert.ts";
+import { convertWorld, SCRIPT_API_VERSION, selectScores, unsupportedObjectives } from "./convert.ts";
+import { configureOutputWorld, RUNTIME_HOST_BUNDLE, writeInitPack } from "./init-pack-writer.ts";
 import { stableUuid } from "./world-packs.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -74,7 +75,7 @@ describe("初期化パック", () => {
       { objective: "t", scores: [{ participant: "#a", score: -3 }] },
       { objective: "deaths", criterion: "deathCount", scores: [] },
     ]);
-    writeInitPack(w, objectives);
+    writeInitPack(w, {objectives});
     expect(readFileSync(join(w, "behavior_packs/je2be_init/scripts/data.js"), "utf8"))
       .toContain('export const objectives = [["t",[["#a",-3]]],["deaths",[],"deathCount"]];');
   });
@@ -82,8 +83,8 @@ describe("初期化パック", () => {
   it("world_behavior_packs.json の既存の記載を残して足す。同じ内容なら同じ UUID になる", () => {
     const w = tmp();
     writeFileSync(join(w, "world_behavior_packs.json"), JSON.stringify([{ pack_id: "other", version: [1, 0, 0] }]));
-    writeInitPack(w, []);
-    writeInitPack(w, []);
+    writeInitPack(w);
+    writeInitPack(w);
     const refs = JSON.parse(readFileSync(join(w, "world_behavior_packs.json"), "utf8")) as { pack_id: string }[];
     expect(refs.map((r) => r.pack_id)[0]).toBe("other");
     expect(refs).toHaveLength(2);
@@ -99,7 +100,7 @@ describe("初期化パック", () => {
     expect(stableUuid("pack:", "日本語😀", ":", "", ":[]")).toBe(joined("pack:日本語😀::[]"));
     const w = tmp(), storage = '[{"id":"a:b","chunks":["値"]}]';
     const datapacks = { schemaVersion: 1 as const, packs: [{ name: "パック", functions: {}, tags: { "a:t": { values: [] } } }] };
-    writeInitPack(w, [], [], datapacks, storage);
+    writeInitPack(w, {datapacks, storageData: storage});
     const pack = join(w, "behavior_packs/je2be_init");
     const manifest = JSON.parse(readFileSync(join(pack, "manifest.json"), "utf8")) as { header: { uuid: string }; modules: { uuid: string }[] };
     const seed = `${readFileSync(RUNTIME_HOST_BUNDLE, "utf8")}${readFileSync(join(pack, "scripts/data.js"), "utf8")}:${JSON.stringify(datapacks)}:${storage}`;
@@ -110,7 +111,7 @@ describe("初期化パック", () => {
 
   it("生成した manifest が runtime-host と同じ安定版を要求する", () => {
     const world = tmp();
-    writeInitPack(world, []);
+    writeInitPack(world);
     const manifest = JSON.parse(readFileSync(join(world, "behavior_packs/je2be_init/manifest.json"), "utf8"));
     const server = manifest.dependencies.find((d: {module_name: string}) => d.module_name === "@minecraft/server");
     const runtime = JSON.parse(readFileSync(join(root, "packages/runtime-host/package.json"), "utf8"));

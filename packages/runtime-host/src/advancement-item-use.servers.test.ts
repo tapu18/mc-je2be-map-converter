@@ -91,7 +91,7 @@ it("matches Java's totem, durability and block use triggers in BDS (#897)", asyn
     key === "components" ? serializeStorage(parseSnbt(value as string) as NbtCompound) : value);
   const dir = mkdtempSync(join(paths.servers, "advancement-item-use-"));
   try {
-    writeInitPack(dir, itemUseNames.map(objective => ({objective, scores: []})), [], {schemaVersion: 1, packs: converted.packs}, undefined, undefined, undefined, tables.items);
+    writeInitPack(dir, {objectives: itemUseNames.map(objective => ({objective, scores: []})), datapacks: {schemaVersion: 1, packs: converted.packs}, items: tables.items});
     const pack = join(dir, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

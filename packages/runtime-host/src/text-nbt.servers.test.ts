@@ -70,7 +70,7 @@ it("shows nbt components of tellraw and title like Java 26.3 (#840)", async () =
 
   const dir = mkdtempSync(join(paths.servers, "text-nbt-"));
   try {
-    writeInitPack(dir, [], [], {schemaVersion: 1, packs: converted.packs}, "[]", converted.nativeCommands);
+    writeInitPack(dir, {datapacks: {schemaVersion: 1, packs: converted.packs}, nativeCommands: converted.nativeCommands});
     const pack = join(dir, "behavior_packs/je2be_init");
     const manifestPath = join(pack, "manifest.json"), manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     manifest.dependencies.push({module_name: "@minecraft/server-gametest", version: "1.0.0-beta"});

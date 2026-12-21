@@ -7,7 +7,7 @@ import {
   buildMcstructure, commandBlock, CommandParser, lineJumps, serializeCommandIR, toCommandIR, type CommandTreeNode,
 } from "@je2be/core";
 import { waitBedrockTicks } from "../../bridge/src/poc-kit.ts";
-import { writeInitPack } from "../../converter/src/convert.ts";
+import { writeInitPack } from "../../converter/src/init-pack-writer.ts";
 
 const players = ["Operator", "Visitor"];
 
@@ -75,9 +75,9 @@ it("keeps failed lines out of the chat and names them in the content log", async
       return serializeCommandIR({grammarVersion: "26.3", textFormat: "snbt", ir: toCommandIR(source, parsed.nodes)});
     })]));
     const functionLines = {"test:fails": lineJumps(scripts["test:fails"]!.map(([line]) => line))!};
-    writeInitPack(dir, [{objective: "clock", scores: [{participant: "#end", score: 0}]}], [], {
+    writeInitPack(dir, {objectives: [{objective: "clock", scores: [{participant: "#end", score: 0}]}], datapacks: {
       schemaVersion: 1, packs: [{functions, functionLines, tags: {"minecraft:tick": {values: ["test:tick"]}}}],
-    }, "[]", [["say rejected", "nosuchcommand"]]);
+    }, nativeCommands: [["say rejected", "nosuchcommand"]]});
     const init = join(dir, "behavior_packs", "je2be_init");
     const structures = join(init, "structures", "je2be");
     mkdirSync(structures, {recursive: true});

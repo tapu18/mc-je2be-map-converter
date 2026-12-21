@@ -28,9 +28,9 @@ it("gives BDS a camera at the target's eyes that follows it, and clears it once"
   const dir = mkdtempSync(join(paths.servers, "spectators-"));
   const players = createSimulatedPlayerPack([player], true);
   try {
-    writeInitPack(dir, [], [], {schemaVersion: 1, packs: [{
+    writeInitPack(dir, {datapacks: {schemaVersion: 1, packs: [{
       functions: Object.fromEntries(Object.entries(functions).map(([id, lines]) => [id, lines.map(line)])), tags: {},
-    }]}, "[]", []);
+    }]}});
     const scripts = join(dir, "behavior_packs/je2be_init/scripts");
     writeFileSync(join(scripts, "runtime.js"), readFileSync(join(scripts, "main.js")));
     writeFileSync(join(scripts, "main.js"), `

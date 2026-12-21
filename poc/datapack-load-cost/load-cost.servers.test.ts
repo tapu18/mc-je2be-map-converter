@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
 import { SCRIPT_API_VERSION } from "@je2be/converter";
 import { loadDatapacks, RuntimeState, type Datapacks } from "@je2be/core/host";
-import { writeInitPack } from "../../packages/converter/src/convert.ts";
+import { writeInitPack } from "../../packages/converter/src/init-pack-writer.ts";
 import { syntheticDatapacks, linesPerFunction, mix } from "./fixture.ts";
 
 const MARK = "LOAD_COST ";
@@ -64,7 +64,7 @@ async function measure(lines: number) {
     for (const id of state.functions.keys()) state.functions.get(id);
     const nodeDecodeAllMs = performance.now() - decodeStart;
     const world = join(root, "world");
-    writeInitPack(world, [{objective: "bench", scores: []}], [], data, "[]", converted.nativeCommands);
+    writeInitPack(world, {objectives: [{objective: "bench", scores: []}], datapacks: data, nativeCommands: converted.nativeCommands});
     const pack = join(world, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
