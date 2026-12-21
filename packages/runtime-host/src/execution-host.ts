@@ -3,6 +3,7 @@ import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type Player } from "@minecraft/server";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
+import { damageEntity } from "./damage.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
@@ -303,6 +304,10 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     spectate: (player, target) => {
       const result = attempt(() => spectate(player, target));
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
+    damageEntity: (id, damage) => {
+      const result = attempt(() => damageEntity(id, damage));
+      return result.ok ? result.value : {success: false, error: result.error.message};
     },
     readEntityItemNbt: (id, path) => {
       const result = attempt(() => {

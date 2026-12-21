@@ -72,12 +72,12 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     const ctx = context();
     for (const [source, expected] of [
       ["random value 1..3 a:b", "native"],
-      ["attribute @s max_health get", "nativeAttribute"], ["damage @s 1", "nativeDamage"],
+      ["attribute @s max_health get", "nativeAttribute"], ["damage @s 1 a:b", "damageType"],
       ["execute summon pig run say x", "executeSummon"],
       ["execute in a:b run say x", "dimension"], ["summon mannequin ~ ~ ~", "summonMannequin"], ["team add a", "native"],
     ] as const) {
       expect(reason(source, ctx), source).toBe(expected);
-      expect(runtimeReasons[expected][1], expected).toBe(expected === "native" || expected === "dimension" ? 2 : 1);
+      expect(runtimeReasons[expected][1], expected).toBe(["native", "dimension", "damageType"].includes(expected) ? 2 : 1);
     }
   });
 
@@ -92,6 +92,13 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
   it("runs spectate in the runtime (#1137)", () => {
     const ctx = context();
     for (const source of ["spectate", "spectate @e[tag=cam,limit=1]", "execute as @a run spectate @n[tag=end] @s", "execute if entity @s[gamemode=spectator] run spectate"]) {
+      expect(reason(source, ctx), source).toBe("core");
+    }
+  });
+
+  it("runs Java's own damage types in the runtime (#962)", () => {
+    const ctx = context();
+    for (const source of ["damage @s 0.5", "damage @s 4.5 minecraft:out_of_world", "damage @e[tag=a,limit=1] 1 explosion at ~ ~ ~", "damage @s 6 arrow by @n[type=arrow] from @p", "execute as @a run damage @s 2 lava"]) {
       expect(reason(source, ctx), source).toBe("core");
     }
   });

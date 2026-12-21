@@ -48,8 +48,9 @@ import { BossbarState } from "../features/bossbar/state.ts";
 import { gameRuleRuntime, gameRuleSetting } from "../features/game_rule/command.ts";
 import { randomRuntime } from "../features/random/command.ts";
 import { spectateRuntime } from "../features/spectate/command.ts";
+import { damageRuntime } from "../features/damage/command.ts";
 
-const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, rotateRuntime, timeQueryRuntime, gameRuleRuntime, randomRuntime, bossbarRuntime, spectateRuntime] as const;
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, rotateRuntime, timeQueryRuntime, gameRuleRuntime, randomRuntime, bossbarRuntime, spectateRuntime, damageRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime, nbtTextRuntime] as const;
 
 /**

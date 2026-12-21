@@ -1,4 +1,5 @@
 import type { SummonInitial } from "../features/entity/summon.ts";
+import type { DamageRequest } from "../features/damage/command.ts";
 import type { ItemOperation } from "../features/item/command.ts";
 import type { PredicateState } from "./predicates.ts";
 import type { EquippedItem, EquipmentSlotName } from "./item-predicate.ts";
@@ -126,6 +127,8 @@ export interface ExecutionHost {
    * it is gone, or the player is moved, changes game mode or sneaks. Spectating the same target again changes nothing.
    */
   spectate?(player: string, target: string | undefined): ExecutionResult;
+  /** Hurt one entity as Java's `damage` does (#962). Fails when the target takes no damage. */
+  damageEntity?(id: string, damage: DamageRequest): ExecutionResult;
   /** Resolve paths against live item state, including all matching list elements. */
   readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};
   /** Apply one item field update. An absent value denotes data remove. */

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { bossbarDisplayLoss, CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag, spectateViewLoss } from "@je2be/core";
+import { bossbarDisplayLoss, damageCauseLoss, CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag, spectateViewLoss } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -98,6 +98,7 @@ describe("警告コード", () => {
     ["summon text_display ~ ~ ~ {}", "unsupported runtime command: summon: Error: text: unsupported entity NBT: CustomName requires a static text component for nameTag", "DISPLAY_TEXT", "動的なテキスト"],
     ["random value 1..6 demo:a", "unsupported runtime command: random: named sequence", "RANDOM_SEQUENCE", "乱数列の名前"],
     ["random reset * 5", "unsupported runtime command: random: sequence seed", "RANDOM_SEQUENCE", "シード"],
+    ["damage @s 1 my:type", "unsupported runtime command: damage: unsupported damage type: my:type", "DAMAGE_TYPE", "独自のダメージ種別"],
     ["data modify storage demo:a k set from block ~ ~ ~ Items", "unsupported runtime command: data: unsupported storage form", "STORAGE", "from block"],
   ])("ランタイム専用コマンドの未対応を error の文から分ける: %s (#838)", expectRuntimeCause);
 
@@ -355,6 +356,7 @@ it("classifies the dx/dy/dz touch warning from the selector rewrite (#580)", () 
 
 it.each([
   ["boss bar's approximated display (#949)", 'bossbar add a:b "x"', bossbarDisplayLoss, "CMD_BOSSBAR_DISPLAY"],
+  ["changed cause of a damage (#962)", "damage @p 4", `${damageCauseLoss}minecraft:generic`, "CMD_DAMAGE_CAUSE"],
   ["approximated view of spectate (#1137)", "spectate @e[limit=1] @p", spectateViewLoss, "CMD_SPECTATE_VIEW"],
 ])("keeps the %s as a caution when its chain runs in the runtime", (_label, java, message, code) => {
   const input = (status: "runtime" | "unsupported"): ConvertReport => ({...empty, commands: {

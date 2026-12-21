@@ -20,6 +20,7 @@ import { runLoad, startTicking } from "./loop.ts";
 import { trackEntityMotionNbt } from "./entity-motion-nbt.ts";
 import { dimensions } from "./runtime-entity.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
+import { trackDamage } from "./damage.ts";
 import { tickEntityAges, trackEntityState } from "./entity-state.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
@@ -48,6 +49,7 @@ registerLauncher(() => session, () => chains, startup, diagnostics, smoke?.repea
 trackEntityNbt();
 trackEntityMotionNbt(dimensions);
 trackEntityState();
+trackDamage();
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session, startup);
 registerInteractions();
