@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type CommandIR,
 } from "@je2be/core";
 import type { NativeLine, PackReader } from "./datapack-collection.ts";
@@ -58,6 +58,11 @@ function diagnoseDimensionConditions({ collection }: PackReader, ir: CommandIR, 
   for (const id of customDimensions(ir).conditions) collection.diagnostics.push({...site, reason: "custom dimension condition never matches", error: id});
 }
 
+/** What `execute summon` in a line that runs approximates (#963). */
+function diagnoseSummons({ collection }: PackReader, ir: CommandIR, site: LineSite): void {
+  for (const error of executeSummonWarnings(ir)) collection.diagnostics.push({...site, reason: approximationReason("summon", error), error});
+}
+
 function compileMacroLine(reader: PackReader, draft: FunctionDraft, { text, line: number, indent }: FunctionLine, site: LineSite): boolean {
   const { parser, grammar, collection, nativeContext } = reader;
   const template = compileMacroTemplate(parser, text, grammar.version);
@@ -78,7 +83,8 @@ function compileMacroLine(reader: PackReader, draft: FunctionDraft, { text, line
 }
 
 /** Report only what fails for every value of the holes (#808). */
-function judgeMacroLine({ collection: { diagnostics, recipeLines }, nativeContext }: PackReader, ir: CommandIR, blocks: ReturnType<typeof macroStaticBlocks>, site: LineSite): void {
+function judgeMacroLine(reader: PackReader, ir: CommandIR, blocks: ReturnType<typeof macroStaticBlocks>, site: LineSite): void {
+  const { collection: { diagnostics, recipeLines }, nativeContext } = reader;
   const judge = (recipes?: ConvertedRecipes["known"]) => macroLineRejection(ir, functionHostProfile, nativeContext
     ? {executor: "unchecked", mappings: nativeContext.mappings, blocks: runtimeBlockTable(blocks, nativeContext.mappings, nativeContext.blockDefaults), ...(recipes && {recipes})} : {executor: "unchecked"});
   const terminal = terminalOf(ir).command?.name;
@@ -91,6 +97,7 @@ function judgeMacroLine({ collection: { diagnostics, recipeLines }, nativeContex
       error: `recipe ${unconverted.join(", ")}: 定義を BE に変換できなかったレシピをマクロの値で指し得る`});
   });
   const rejection = recipeLine ? undefined : judge();
+  if (!rejection) diagnoseSummons(reader, ir, site);
   const text = textCommandPlan(ir);
   const click = text?.profile.styles.has("click");
   if (click) {
@@ -118,6 +125,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   const rejection = lineRejection(reader, ir, placed);
   if (rejection) diagnostics.push({...site, ...rejection});
   else {
+    diagnoseSummons(reader, ir, site);
     for (const error of equipmentReadWarnings(ir)) diagnostics.push({...site, reason: "entity equipment target unchecked", error});
     if (!placed) collectTerminal(reader, draft, terminalOf(ir), line, site);
   }

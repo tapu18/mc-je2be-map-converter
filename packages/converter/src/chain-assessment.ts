@@ -230,6 +230,8 @@ export class ChainAssessment {
     for (const [index, step] of ir.context.entries()) {
       if (index < from) continue;
       if (step.kind === "store" && ["entity", "block"].includes(step.nodes[1]?.name ?? "")) this.deferForNbt();
+      // Script API spawns need the writable phase, like the summon command (#963).
+      if (step.kind === "summon") this.deferForNbt();
       if (step.kind === "on" && this.delegated.entities) this.deferred = true;
       const reason = this.read(step.nodes, !readsBlockCondition(step) && isCondition(step));
       if (reason) return reason;

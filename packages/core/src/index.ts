@@ -86,6 +86,7 @@ export { noAiRejection } from "./features/entity_nbt/fields.ts";
 
 export { displayTypes, displayFields, isDisplayType, isDisplayField, legacyDisplayBlockState } from "./features/entity/display-schema.ts";
 export { bedrockEntityType, javaEntityType } from "./command/bedrock-command-ids.ts";
+export { executeSummonWarnings } from "./features/entity/execute-summon.ts";
 export { UNSUMMONABLE } from "./features/entity/rewrite.ts";
 export { displayModel, displayModelProperty, modelDisplayKinds, type DisplayModel } from "./features/entity/display-model.ts";
 export { legacyDisplayItem } from "./command/normalize-1-20-5.ts";

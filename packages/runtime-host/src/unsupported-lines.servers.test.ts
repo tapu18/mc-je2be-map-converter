@@ -16,7 +16,7 @@ it("keeps running load, tick and scheduled functions past unsupported lines, war
       "test:load": [entityNbt, "scoreboard players set #loaded clock 1", "schedule function test:later 1t"],
       "test:tick": [
         "scoreboard players add #before clock 1",
-        "execute summon minecraft:pig run scoreboard players add #summoned clock 1",
+        "execute summon minecraft:item run scoreboard players add #summoned clock 1",
         "item modify entity @s weapon.mainhand test:modifier",
         "scoreboard players set #stored clock 5",
         `execute store success score #stored clock run ${entityNbt}`,

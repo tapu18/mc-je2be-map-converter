@@ -201,21 +201,22 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         applyEquipment(entity, equipment);
         for (const tag of initial.tags) entity.addTag(tag);
         applyTransform(entity, {rotation: initial.rotation});
+        return entity.id;
       });
-      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+      return result.ok ? {success: true, result: 1, entity: result.value} : {success: false, error: result.error.message};
     },
     summonDisplay: (dimension, [x,y,z], type, initial, textFormat) => {
-      const result = attempt(() => spawnDisplay(bedrockDimension(dimension), {x,y,z}, type, initial, textFormat));
+      const result = attempt(() => spawnDisplay(bedrockDimension(dimension), {x,y,z}, type, initial, textFormat).id);
       if (!result.ok) console.warn("[je2be] display summon failed: " + result.error.message);
-      return result.ok ? {success:true, result:1} : {success:false,error:result.error.message};
+      return result.ok ? {success:true, result:1, entity: result.value} : {success:false,error:result.error.message};
     },
     summonInteraction: (dimension, [x, y, z], initial) => {
-      const result = attempt(() => spawnInteraction(bedrockDimension(dimension), {x, y, z}, initial));
-      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+      const result = attempt(() => spawnInteraction(bedrockDimension(dimension), {x, y, z}, initial).id);
+      return result.ok ? {success: true, result: 1, entity: result.value} : {success: false, error: result.error.message};
     },
     summonMarker: (dimension, [x, y, z], initial) => {
-      const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial));
-      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+      const result = attempt(() => spawnMarker(bedrockDimension(dimension), {x, y, z}, initial).id);
+      return result.ok ? {success: true, result: 1, entity: result.value} : {success: false, error: result.error.message};
     },
     killEntity: id => {
       const result = attempt(() => {

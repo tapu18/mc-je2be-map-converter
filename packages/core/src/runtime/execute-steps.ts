@@ -1,3 +1,4 @@
+import { executeSummoner } from "../features/entity/execute-summon.ts";
 import { isDisplayField } from "../features/entity/display-schema.ts";
 import { countItems, itemConditionRejection } from "../features/item/command.ts";
 import { blockStepRejection } from "../features/block_nbt/capability.ts";
@@ -479,6 +480,15 @@ const modifiers = new Map<string, Compile>([
         branches.push({...branch, context: {...branch.context, executor: id}});
       }
       return branches;
+    };
+  }],
+  ["summon", (step, host) => {
+    const summon = executeSummoner(step, host);
+    return summon && function* (_state, branch) {
+      const result = summon(branch.context);
+      if (!result.success) return result;
+      if (result.entity === undefined) return {success: false, error: "the summoned entity is unavailable"};
+      return [{...branch, context: {...branch.context, executor: result.entity}}];
     };
   }],
   ["at", (step, host) => host && select(step.nodes[0], (context, entity) => ({

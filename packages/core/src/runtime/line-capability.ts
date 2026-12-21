@@ -6,6 +6,7 @@ import { entityNbtRejection } from "../features/entity_nbt/registration.ts";
 import { equipmentReadProblem, targetEntityType } from "../features/entity_nbt/virtual.ts";
 import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { noAiRejection } from "../features/entity_nbt/fields.ts";
+import { executeSummonRejection } from "../features/entity/execute-summon.ts";
 import { itemConditionRejection } from "../features/item/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { unsupportedSelectorArgument, type ExecutionHost } from "./context.ts";
@@ -49,6 +50,8 @@ export function staticExecuteRejection(ir: CommandIR, items?: {mappings: Mapping
   for (const step of ir.context) {
     const dimension = executeDimensionRejection(step);
     if (dimension) return {kind: "dimension", error: dimension, step};
+    const summon = executeSummonRejection(step);
+    if (summon) return {kind: "executeStep", error: summon, step};
     const condition = entityConditionRejection(step, self, open);
     self = selfTypeAfter(step, self, open);
     if (condition) return {kind: "entityCondition", error: condition, step};

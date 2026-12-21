@@ -1,0 +1,180 @@
+{
+  "description": "コマンドブロックのチェーンの execute summon が、同じチェーンの後ろの命令から見えるエンティティを作り、呼び出した関数の実行者になることを確かめる。BE で召喚できない種類のブロックだけが失敗し、チェーンの残りは動く（#963）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "fill 18 -52 18 32 -52 32 stone",
+    "summon marker 10.5 -50 10.5 {Tags:[\"seat\"]}",
+    "summon marker 12.5 -50 10.5 {Tags:[\"seat\"]}"
+  ],
+  "datapack": {
+    "functions": {
+      "es:stand": [
+        "tag @s add stand",
+        "execute store success score stand r if entity @s[type=armor_stand,tag=stand]",
+        "execute at @s run setblock ~ ~3 ~ diamond_block"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "execute positioned 20.25 -50 20.75 summon marker run data merge entity @s {Tags:[\"made\"],data:{value:23s}}",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set after_success r 1",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score value r run data get entity @e[type=marker,tag=made,limit=1] data.value"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[type=marker,tag=made] at @s run setblock ~ ~-1 ~ gold_block"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 24.5 -50 20.5 summon interaction run data merge entity @s {width:2f,height:3f,Tags:[\"click\"]}"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score width r run data get entity @e[type=interaction,tag=click,limit=1] width"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 28.5 -51 20.5 summon armor_stand run function es:stand"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute as @e[tag=seat] at @s summon marker run scoreboard players add forks r 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score markers r if entity @e[type=marker]"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 28.5 -51 26.5 summon falling_block run tag @s add never"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set done r 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "blocks": [
+      {
+        "from": [
+          20,
+          -51,
+          20
+        ],
+        "to": [
+          20,
+          -51,
+          20
+        ]
+      },
+      {
+        "from": [
+          28,
+          -48,
+          20
+        ],
+        "to": [
+          28,
+          -48,
+          20
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.r",
+    "blocks"
+  ]
+}
