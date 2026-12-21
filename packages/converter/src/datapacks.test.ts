@@ -872,6 +872,19 @@ it("reports every unsupported summon NBT key while retaining the runtime functio
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports only the marker names that Bedrock cannot hold (#990)", () => {
+  const bad = 'summon marker ~ ~ ~ {CustomName:{selector:"@p"},Tags:["a"]}';
+  const world = packWorld([["one", 71, "function", {"a.mcfunction": 'summon marker ~ ~ ~ {CustomName:{text:"Named",color:"aqua"},data:{a:1}}\n' + bad + "\n"}]], 4325);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(2);
+    expect(result.report.diagnostics).toEqual([{
+      pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "summon NBT approximated", command: bad,
+      error: expect.stringMatching(/^summon NBT 未対応キー: CustomName \(.*static text component/),
+    }]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("joins backslash continuations and reports diagnostics at the logical line's first physical line (#623)", () => {
   const world = packWorld([["one", 42, "function", {
     "a.mcfunction": 'tellraw @a \\\n  {"text":"a"}\n# c\ntellraw @a[nbt=!{Brain:{}}] \\\r\n\t{"text":"b"}\n',

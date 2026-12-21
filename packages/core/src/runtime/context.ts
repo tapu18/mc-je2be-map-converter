@@ -1,4 +1,5 @@
 import type { AttributeId, AttributeModifiers, AttributeRecord, EntityAttributes } from "../features/attribute/value.ts";
+import type { EntityInitialState } from "../features/entity/initial-state.ts";
 import type { SummonInitial } from "../features/entity/summon.ts";
 import type { DamageRequest } from "../features/damage/command.ts";
 import type { ItemOperation } from "../features/item/command.ts";
@@ -84,7 +85,8 @@ export interface ExecutionHost {
   summonEntity?(dimension: string, position: Position, initial: SummonInitial): SummonResult;
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): SummonResult;
   summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): SummonResult;
-  summonMarker?(dimension: string, position: Position, initial: NbtCompound): SummonResult;
+  /** `name` is the `CustomName` of `initial`, unless Bedrock cannot hold it. */
+  summonMarker?(dimension: string, position: Position, initial: NbtCompound, name?: EntityInitialState["name"]): SummonResult;
   /** Kill one entity as Java would: BE's `kill @s`, except types whose BE kill drops items Java's does not (#709). */
   killEntity?(id: string): ExecutionResult;
   /** BE's world time: the time of day in [0, 24000) and the day count (#737). */
