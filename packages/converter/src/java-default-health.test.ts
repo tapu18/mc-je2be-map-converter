@@ -1,6 +1,6 @@
-import { nbt } from "@je2be/core";
+import { JAVA_SPAWN_BASES, javaDefaultAttribute, nbt } from "@je2be/core";
 import { describe, expect, it } from "vitest";
-import { hasDefaultHealth } from "./java-default-health.ts";
+import { hasDefaultHealth, JAVA_DEFAULT_HEALTH } from "./java-default-health.ts";
 
 const maxHealth = (base: number, modifiers = false) => nbt.list("compound", [nbt.compound({
   id: nbt.string("minecraft:max_health"), base: nbt.double(base),
@@ -31,5 +31,13 @@ describe("既定の Health（#665）", () => {
 
   it("Java は最大体力より大きい保存値を読み込み時に抑えるので、満タンとみなす", () => {
     expect(hasDefaultHealth("minecraft:horse", nbt.compound({ Health: nbt.float(53), attributes: maxHealth(22.5) }))).toBe(true);
+  });
+
+  it("max_health の既定の基礎値（#1197）と一致する", () => {
+    for (const [type, health] of Object.entries(JAVA_DEFAULT_HEALTH)) {
+      // sulfur_cube は召喚ごとに同じ大きさで現れるため Health は1つに決まるが、既定の基礎値とは違う
+      if (JAVA_SPAWN_BASES[type]?.max_health?.natural === "size") expect(type).toBe("sulfur_cube");
+      else expect(health, type).toBe(javaDefaultAttribute(type, "max_health"));
+    }
   });
 });
