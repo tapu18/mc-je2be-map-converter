@@ -31,6 +31,8 @@ export { profileText, textKind, textKinds, textStyles, type TextKind, type TextP
 export { bedrockGameRule, gameRuleByJavaName, gameRules, unsupportedGameRuleEffect, type GameRuleImpact } from "./features/game_rule/rules.ts";
 export { bossbarDisplayLoss } from "./features/bossbar/command.ts";
 export { spectateViewLoss } from "./features/spectate/command.ts";
+export { attributeSupport } from "./features/attribute/loss.ts";
+export { attributeRanges, typeDefaults } from "./features/attribute/defaults.ts";
 export { gameRuleSettingResult, isAcceptedGameRule, isGameRuleQuery } from "./features/game_rule/command.ts";
 export * from "./features/score/runtime.ts";
 export * from "./features/score/trigger-input.ts";

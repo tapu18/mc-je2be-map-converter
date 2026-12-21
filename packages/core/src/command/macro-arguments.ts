@@ -45,7 +45,7 @@ const supportedParsers = new Set([
   "minecraft:entity",
   // Dimension IDs are compared as Java IDs by the runtime's `execute in` (#373).
   "minecraft:dimension",
-  // Only bossbar, storage and recipe IDs; the template compiler checks the command (#373, #896).
+  // Only bossbar, storage, attribute modifier and recipe IDs; the template compiler checks the command (#373, #896, #961).
   "minecraft:resource_location", "minecraft:resource_key",
   // Only clear with a fixed item ID and holes in custom_data values (#1027).
   "minecraft:item_predicate",

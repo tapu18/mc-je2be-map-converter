@@ -57,6 +57,10 @@ const SPECTATE_VIEW = "spectate は、カメラを対象の目の位置と向き
 // 銅ゴーレムの NoAI は移動の速さを 0 にして止める（#1179、docs/findings/04-Script-API/1136-copper-golem.md）
 const GOLEM_STOP = "銅ゴーレムの停止（NoAI）は、移動の速さを 0 にして近似する。Java は止めた時点で手持ちを納品しないが、BE では納品先の箱の前で止めると納品を終える";
 const GOLEM_STOP_REMEDY = "止めるときにゴーレムが納品先の箱の近くにいないかを確かめる。近い場合は、Java 側で納品先の箱から離れた位置で止める";
+/** core の attributeLoss（features/attribute/loss.ts、#961）。属性の値はランタイムが持ち、理由は BE で働かない点を示す */
+export const ATTRIBUTE_LOSS = /^attribute (\w+): /;
+const ATTRIBUTE = "attribute が、BE で変えられない属性か値を設定している。コマンドの成否と読み取る値は Java と同じだが、BE の動作は変わらない";
+const ATTRIBUTE_REMEDY = "JSON レポートの詳細で属性と理由を確認する。進行に必要なら、Java 側で BE でも働く効果（effect）などに置き換える";
 const SPECTATE_REMEDY = "演出の場面を実際に見て、カメラの動きと、終わった後に視点が戻ることを確かめる";
 
 /**
@@ -106,6 +110,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "CMD_ITEM_EFFECT", pattern: /^アイテムの効果: /, message: ITEM_EFFECT, remedy: ITEM_LOSS_REMEDY },
     { code: "CMD_BOSSBAR_DISPLAY", pattern: new RegExp(`^${bossbarDisplayLoss}$`), message: BOSSBAR_DISPLAY, remedy: BOSSBAR_REMEDY },
     { code: "CMD_SPECTATE_VIEW", pattern: new RegExp(`^${spectateViewLoss}$`), message: SPECTATE_VIEW, remedy: SPECTATE_REMEDY },
+    { code: "CMD_ATTRIBUTE", pattern: ATTRIBUTE_LOSS, message: ATTRIBUTE, remedy: ATTRIBUTE_REMEDY },
     { code: "CMD_GAME_RULE", pattern: /^gamerule \S+: .*値は受け取るが、BE の動作は変わらない$/, message: "gamerule が、BE に対応する設定のないルールを変えている。コマンドは Java と同じく成功するが、BE の動作は変わらない", remedy: "違いが困る場合は、詳細の理由を確認する" },
     { code: "CMD_SIGN_UNSUPPORTED", pattern: /^看板の配置を変換できない/, message: "看板の配置を変換できない" },
     ...recipeRules("CMD"),
@@ -135,6 +140,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_BOSSBAR_DISPLAY", pattern: /^bossbar display approximated$/, message: `関数の ${BOSSBAR_DISPLAY}`, remedy: BOSSBAR_REMEDY },
     { code: "DP_COPPER_GOLEM_STOP", pattern: /^copper golem stop approximated$/, message: `関数の行の ${GOLEM_STOP}`, remedy: GOLEM_STOP_REMEDY },
     { code: "DP_SPECTATE_VIEW", pattern: /^spectator view approximated$/, message: `関数の ${SPECTATE_VIEW}`, remedy: SPECTATE_REMEDY },
+    { code: "DP_ATTRIBUTE", pattern: /^attribute without effect$/, message: `関数の ${ATTRIBUTE}`, remedy: ATTRIBUTE_REMEDY },
     { code: "DP_GAME_RULE", pattern: /^game rule without effect$/, message: "関数の gamerule の行が、BE に対応する設定のないルールを変えている。行は Java と同じく成功するが、BE の動作は変わらない", remedy: "違いが困る場合は、JSON レポートの error で内容を確認する" },
     { code: "DP_PREDICATE_UNSUPPORTED", pattern: /^predicate unsupported$/, message: "predicate に評価できない条件がある", remedy: "JSON レポートの理由を確認し、対応する条件へ変更する" },
     { code: "DP_LOOT_TABLE", pattern: /^loot table unsupported$/, message: "ルートテーブルに再現できない部分がある。未対応の修飾子は適用せずにアイテムを渡し、未対応の項目・条件・抽選回数・参照に当たった loot コマンドと LootTable の設定は失敗する", remedy: "JSON レポートの error で該当する項目を確認し、Java 側で対応する修飾子（set_count・set_components・set_name・set_lore・set_custom_data）だけの定義に変える" },

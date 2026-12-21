@@ -1,0 +1,23 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#kept_raised_get": 33,
+        "#kept_get": 125,
+        "#kept_speed": 50,
+        "#kept_raised": 300,
+        "#kept_health": 70,
+        "#kept_value": 25
+      },
+      "ok": {
+        "#kept_raised_get": 1,
+        "#kept_get": 1,
+        "#kept_speed": 1,
+        "#kept_raised": 1,
+        "#kept_health": 1,
+        "#kept_value": 1
+      }
+    }
+  }
+}

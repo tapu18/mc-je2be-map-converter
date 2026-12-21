@@ -87,7 +87,7 @@ function macroProperties(source: Record<string, unknown> | undefined): MacroArgu
 const crossesBoundary = "macro hole crosses an argument boundary";
 
 /**
- * Bossbar and storage IDs name objects the runtime keeps under their Java IDs, and BE's `recipe` takes the recipe ID as
+ * Bossbar, storage and attribute modifier IDs name objects the runtime keeps under their Java IDs, and BE's `recipe` takes the recipe ID as
  * it is (#896; a resource location before 1.21.2). Other resource locations and keys may need a mapping.
  */
 function keepsResourceId(nodes: ParsedNode[], node: ParsedNode): boolean {
@@ -97,8 +97,8 @@ function keepsResourceId(nodes: ParsedNode[], node: ParsedNode): boolean {
   for (let index = nodes.indexOf(node) - 1; index >= 0; index--) {
     const previous = nodes[index]!;
     if (previous.kind !== "literal") return false;
-    if (previous.name === "bossbar" || previous.name === "storage") return true;
-    if (!["add", "remove", "set", "get"].includes(previous.name)) return false;
+    if (previous.name === "bossbar" || previous.name === "storage" || previous.name === "modifier") return true;
+    if (!["add", "remove", "set", "get", "value"].includes(previous.name)) return false;
   }
   return false;
 }
