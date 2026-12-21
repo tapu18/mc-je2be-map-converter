@@ -41,7 +41,7 @@ export const runtimeReasons = {
   native: ["中核の受け手・BE 委譲がない命令（下の個別の命令を除く）", 2, 179],
   nativeTeam: ["team= で絞る tp・tag・tellraw が未対応", 2, 758],
   nativeNoForm: ["BE に表す手段がない tp・tag・tellraw（額縁・keybind など）", 0, "BE に受け皿なし。変換レポートが行ごとに理由を示す"],
-  nativeDamage: ["damage が未対応", 1, 962],
+  damageType: ["damage のデータパック独自のダメージ種別が未対応", 2, 1207],
   blockVolume: ["分割できない fill・clone の範囲が BE の上限（32,768 ブロック）を超える", 0, "コーパスに該当なし。変換レポートが行ごとに理由を示す"],
   templateResource: ["place template の参照構造物を確認できない", 0, "構造物ファイルを含むワールドで判定"],
   templateArguments: ["place template の引数に未対応", 0, 0],
@@ -140,7 +140,7 @@ const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "block
 };
 /** Commands without a receiver that stage 1 issues own (#900). The other ones stay with #179. */
 const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
-  damage: "nativeDamage",
+  damage: "damageType",
 };
 /** `tp`, `tag` and `tellraw` run natively or through the runtime's selection (#948); these lines have neither. */
 const entityCommandReason = ({nodes}: NonNullable<CommandIR["command"]>): RuntimeReason =>

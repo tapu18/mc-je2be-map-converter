@@ -23,6 +23,8 @@
 | `CMD_BOSSBAR_DISPLAY` | bossbar のボスバーは、名前と █ を並べた文字でアクションバーに表示する。値・最大値・表示の有無・対象のプレイヤーは Java と同じに扱う。位置と見た目は異なり、title … actionbar の文を出している間はボスバーを表示しない | アクションバーを常に使うマップでは、どちらかの情報をサイドバーやチャットに移す |
 | `CMD_SPECTATE_VIEW` | spectate は、カメラを対象の目の位置と向きに毎 tick 合わせて近似する。成否・解除の条件とプレイヤーの位置は Java と同じに扱う。モブ固有の見え方（クリーパーなどの画面効果）と、プレイヤーの操作による観戦対象の切り替えは再現しない | 演出の場面を実際に見て、カメラの動きと、終わった後に視点が戻ることを確かめる |
 | `CMD_ATTRIBUTE` | attribute が、BE で変えられない属性か値を設定している。コマンドの成否と読み取る値は Java と同じだが、BE の動作は変わらない | JSON レポートの詳細で属性と理由を確認する。進行に必要なら、Java 側で BE でも働く効果（effect）などに置き換える |
+| `CMD_DAMAGE_TYPE` | damage に、BE に対応のないデータパック独自のダメージ種別を指定している | 対処は未定（変換器の対応を待つ） |
+| `CMD_DAMAGE_CAUSE` | damage のダメージ種別（generic・in_wall など）に当たる原因が BE にないため、防具と効果の扱いが同じ別の原因で与える。ダメージの量・成否は Java と同じ種別の扱いにし、死亡メッセージが変わる | このダメージで倒れる場面があれば、死亡メッセージを確かめる。気になる場合は showDeathMessages を切る |
 | `CMD_GAME_RULE` | gamerule が、BE に対応する設定のないルールを変えている。コマンドは Java と同じく成功するが、BE の動作は変わらない | 違いが困る場合は、詳細の理由を確認する |
 | `CMD_SIGN_UNSUPPORTED` | 看板の配置を変換できない | 対処は未定（変換器の対応を待つ） |
 | `CMD_RECIPE_UNCONVERTED` | recipe がデータパックのレシピを指しているが、その定義を BE に変換できなかった。行は失敗し、プレイヤーはこのレシピで作れない | 同じレシピの DP_RECIPE_UNSUPPORTED の理由を見て定義を直すか、Java 側で作るアイテムを別の手段（give、loot、村人の取引など）で渡す |
@@ -57,6 +59,7 @@
 | `CHAIN_RUNTIME_COMMAND_BOSSBAR_NAME` | bossbar の名前の nbt 成分が、ランタイムで読めない値を参照している。名前は変わらず、add ではボスバーが作られない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で名前を固定の文字・スコア・storage の値にする |
 | `CHAIN_RUNTIME_COMMAND_STORAGE` | data … storage に、ランタイムが対応していない値の取得元（from block など）か書き方がある。BE に任せるとランタイムの状態とずれるため任せない | JSON レポートで未対応の形を確認する |
 | `CHAIN_RUNTIME_COMMAND_RANDOM_SEQUENCE` | random に乱数列の名前かシードを指定している。BE では Java と同じ順の値を再現できない。この命令は失敗する | Java 側で乱数列の名前・シードを外して random value <範囲> の形にする。決まった順の値が必要なら、値を storage やスコアに並べて順に読む |
+| `CHAIN_RUNTIME_COMMAND_DAMAGE_TYPE` | damage に、データパック独自のダメージ種別を指定している。BE に独自の種別はなく、防具・無敵時間・難易度の扱いを決められない。この命令は失敗する | Java 側で、同じ扱いになる標準のダメージ種別（out_of_world・generic・mob_attack など）に替える |
 | `CHAIN_RUNTIME_COMMAND_TEXT_NBT` | tellraw・title の nbt 成分が、ランタイムで読めない値（未対応のエンティティ・ブロックの NBT など）を参照している。文は表示されない。BE に任せるとランタイムの状態とずれるため任せない | JSON レポートで読めないパスを確認し、Java 側で値を storage かスコアに移してから表示する |
 | `CHAIN_RUNTIME_COMMAND_DISPLAY_TEXT` | text_display の text に、BE の文字にできない成分（nbt・keybind・object などの動的なテキスト）がある。表示エンティティは召喚されない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で text を固定の文字やスコアの表示だけにする |
 | `CHAIN_RUNTIME_COMMAND_DISPLAY_MATRIX` | 表示エンティティの transformation が 16 個の数の行列で、回転や軸ごとに違う拡大を含む。ランタイムが読める行列は平行移動と均一な拡大だけで、表示エンティティは召喚されない。BE に任せるとランタイムの状態とずれるため任せない | Java 側で transformation を translation・left_rotation・scale・right_rotation に分けて書く |
@@ -87,6 +90,7 @@
 | `DP_COPPER_GOLEM_STOP` | 関数の行の 銅ゴーレムの停止（NoAI）は、移動の速さを 0 にして近似する。Java は止めた時点で手持ちを納品しないが、BE では納品先の箱の前で止めると納品を終える | 止めるときにゴーレムが納品先の箱の近くにいないかを確かめる。近い場合は、Java 側で納品先の箱から離れた位置で止める |
 | `DP_SPECTATE_VIEW` | 関数の spectate は、カメラを対象の目の位置と向きに毎 tick 合わせて近似する。成否・解除の条件とプレイヤーの位置は Java と同じに扱う。モブ固有の見え方（クリーパーなどの画面効果）と、プレイヤーの操作による観戦対象の切り替えは再現しない | 演出の場面を実際に見て、カメラの動きと、終わった後に視点が戻ることを確かめる |
 | `DP_ATTRIBUTE` | 関数の attribute が、BE で変えられない属性か値を設定している。コマンドの成否と読み取る値は Java と同じだが、BE の動作は変わらない | JSON レポートの詳細で属性と理由を確認する。進行に必要なら、Java 側で BE でも働く効果（effect）などに置き換える |
+| `DP_DAMAGE_CAUSE` | 関数の damage のダメージ種別（generic・in_wall など）に当たる原因が BE にないため、防具と効果の扱いが同じ別の原因で与える。ダメージの量・成否は Java と同じ種別の扱いにし、死亡メッセージが変わる | このダメージで倒れる場面があれば、死亡メッセージを確かめる。気になる場合は showDeathMessages を切る |
 | `DP_GAME_RULE` | 関数の gamerule の行が、BE に対応する設定のないルールを変えている。行は Java と同じく成功するが、BE の動作は変わらない | 違いが困る場合は、JSON レポートの error で内容を確認する |
 | `DP_PREDICATE_UNSUPPORTED` | predicate に評価できない条件がある | JSON レポートの理由を確認し、対応する条件へ変更する |
 | `DP_LOOT_TABLE` | ルートテーブルに再現できない部分がある。未対応の修飾子は適用せずにアイテムを渡し、未対応の項目・条件・抽選回数・参照に当たった loot コマンドと LootTable の設定は失敗する | JSON レポートの error で該当する項目を確認し、Java 側で対応する修飾子（set_count・set_components・set_name・set_lore・set_custom_data）だけの定義に変える |
@@ -131,6 +135,7 @@
 | `DP_RUNTIME_COMMAND_BOSSBAR_NAME` | bossbar の名前の nbt 成分が、ランタイムで読めない値を参照している。名前は変わらず、add ではボスバーが作られない。関数は同梱したが、この行は実行時に失敗する | Java 側で名前を固定の文字・スコア・storage の値にする |
 | `DP_RUNTIME_COMMAND_STORAGE` | data … storage に、ランタイムが対応していない値の取得元（from block など）か書き方がある。関数は同梱したが、この行は実行時に失敗する | JSON レポートで未対応の形を確認する |
 | `DP_RUNTIME_COMMAND_RANDOM_SEQUENCE` | random に乱数列の名前かシードを指定している。BE では Java と同じ順の値を再現できない。関数は同梱したが、この行は実行時に失敗する | Java 側で乱数列の名前・シードを外して random value <範囲> の形にする。決まった順の値が必要なら、値を storage やスコアに並べて順に読む |
+| `DP_RUNTIME_COMMAND_DAMAGE_TYPE` | damage に、データパック独自のダメージ種別を指定している。BE に独自の種別はなく、防具・無敵時間・難易度の扱いを決められない。関数は同梱したが、この行は実行時に失敗する | Java 側で、同じ扱いになる標準のダメージ種別（out_of_world・generic・mob_attack など）に替える |
 | `DP_RUNTIME_COMMAND_TEXT_NBT` | tellraw・title の nbt 成分が、ランタイムで読めない値（未対応のエンティティ・ブロックの NBT など）を参照している。文は表示されない。関数は同梱したが、この行は実行時に失敗する | JSON レポートで読めないパスを確認し、Java 側で値を storage かスコアに移してから表示する |
 | `DP_RUNTIME_COMMAND_DISPLAY_TEXT` | text_display の text に、BE の文字にできない成分（nbt・keybind・object などの動的なテキスト）がある。表示エンティティは召喚されない。関数は同梱したが、この行は実行時に失敗する | Java 側で text を固定の文字やスコアの表示だけにする |
 | `DP_RUNTIME_COMMAND_DISPLAY_MATRIX` | 表示エンティティの transformation が 16 個の数の行列で、回転や軸ごとに違う拡大を含む。ランタイムが読める行列は平行移動と均一な拡大だけで、表示エンティティは召喚されない。関数は同梱したが、この行は実行時に失敗する | Java 側で transformation を translation・left_rotation・scale・right_rotation に分けて書く |

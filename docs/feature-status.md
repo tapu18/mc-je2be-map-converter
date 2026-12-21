@@ -95,7 +95,7 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | `tp`・`kill`・`tag`・`effect`・`gamemode`・`time`・`weather`・`difficulty`・`experience add`・`spawnpoint` | 一部対応 | 基本の形は動く。`experience set`・`query`、リスポーン時の向き、一部の効果は未対応。粒子の表示だけが変わる `effect give` や、コマンドブロックに残る `effect give` の成否が Java と違う | 段階1 [#1119]、[#1120]、段階2 [#550] | [`kill`・`tag`・`tp`](findings/27-地形とコマンドのブロック状態の対応差-111/17-kill-tag-teleport-をコマンドブロックに残す経路-346.md)、[`effect`](findings/27-地形とコマンドのブロック状態の対応差-111/07-ステータス効果の付与-解除-319.md) |
 | `gamerule`・`forceload` | 一部対応 | BE に相当するルールを変更・照会できる（`locator_bar` の照会を除く）。相当するルールがなく影響の小さい設定は成功だけさせる。`forceload` は絶対座標で 100 チャンク未満、最大 10 領域 | 段階2 [#684]・[#1017] | [判定](compatibility-ledger.md#ゲームルールの判定318)、[`forceload`](findings/05-コマンドの意味の違い/462-forceload.md) |
 | `attribute` | 一部対応 | 全部の形と 40 属性の成否・結果値・保存は動く。最大体力・移動速度・攻撃力・防具・落下ダメージなど 9 属性はゲームの動きにも反映する（届く距離は短くする方、安全な落下距離は長くする方だけ）。残り 31 属性は値だけを保持し、レポートに出る。召喚・保存データの `attributes` は未対応 | 段階1 [#1205]、[#1206] | [成否・結果値・反映](findings/05-コマンドの意味の違い/961-attribute.md) |
-| `damage` | 未対応 | 実行すると失敗する | 段階1 [#907]、段階2 [#177] | [BE の受け皿の調査](findings/27-地形とコマンドのブロック状態の対応差-111/20-random-team-bossbar-damage-rotate-forceload-recipe-ride-spectate-の-BE-の受け皿-359.md) |
+| `damage` | 一部対応 | 標準の 51 種の成否・量・無敵時間・難易度の補正・ノックバックは Java と同じ。`generic` など 5 種は死亡メッセージが変わる。データパック独自の種別は行が失敗する | 段階2 [#1207] | [種別と原因の対応・残る差](findings/05-コマンドの意味の違い/962-damage.md) |
 | `random` | 一部対応 | `random value`・`roll`（範囲だけを指定する形）と `random reset *` が動く。値の並びは Java と違う。乱数列の名前・シードを指定した形は失敗し、レポートに出る | — | [範囲・成否・出力](findings/05-コマンドの意味の違い/947-random.md) |
 | `rotate` | 対応済み | 角度・`facing <位置>`・`facing entity` が動く。mob と marker のピッチは保てない。防具立ては、後から `tp` で向きを変えるとピッチが戻る | 段階2 [#603]、[#604] | [実測](findings/05-コマンドの意味の違い/948-rotate-and-random-selection.md) |
 | `bossbar` | 一部対応 | 全部の形と `execute store … bossbar` の成否・結果値・保存は Java と同じ。表示は、名前と █ を並べた文字をアクションバーに出す近似。`title … actionbar` の文を出している間は見えない | — | [成否・結果値・保存・表示](findings/05-コマンドの意味の違い/949-bossbar.md) |
@@ -202,3 +202,4 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#1120]: https://github.com/tapu18/mc-je2be-map-converter/issues/1120
 [#1205]: https://github.com/tapu18/mc-je2be-map-converter/issues/1205
 [#1206]: https://github.com/tapu18/mc-je2be-map-converter/issues/1206
+[#1207]: https://github.com/tapu18/mc-je2be-map-converter/issues/1207

@@ -151,6 +151,8 @@ export function readStateField(entity: Entity, key: StateField): FieldRead {
 
 /** Mobs whose `Health` was set to 0 play their death for a second on Bedrock. Java selectors skip them at once. */
 const dying = new Set<string>();
+/** Players stay out: they keep their ID when they respawn, and `@a` finds dead ones in Java too. */
+export const markDying = (entity: Entity): void => { if (entity.typeId !== "minecraft:player") dying.add(entity.id); };
 export const isDying = (id: string): boolean => dying.size > 0 && dying.has(id);
 
 /** `Owner` and `Age` come first because they can be refused, and no mob refuses both. */
@@ -166,7 +168,7 @@ export function applyStateFields(entity: Entity, {owner, thrower, pickupDelay: d
   if (component) {
     const value = health === null ? component.effectiveMax : Math.max(component.effectiveMin, Math.min(component.effectiveMax, health!));
     component.setCurrentValue(value);
-    if (value <= 0) dying.add(entity.id);
+    if (value <= 0) markDying(entity);
   }
 }
 

@@ -1,0 +1,3238 @@
+{
+ "mobs": {
+  "dragon_breath": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "magic": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "falling_anvil": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 1500
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "thorns": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "arrow": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "drown": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "out_of_world": {
+   "invulnerable": {
+    "result": 1,
+    "lost": 10000
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 10000
+   }
+  },
+  "player_attack": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "freeze": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "mace_smash": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "generic_kill": {
+   "invulnerable": {
+    "result": 1,
+    "lost": 10000
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 10000
+   }
+  },
+  "unattributed_fireball": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": -1,
+    "lost": 0
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "falling_stalactite": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 1500
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "campfire": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": -1,
+    "lost": 0
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "in_fire": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": -1,
+    "lost": 0
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "indirect_magic": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "stalagmite": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "sulfur_cube_hot": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": -1,
+    "lost": 0
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "thrown": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "sonic_boom": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "in_wall": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "hot_floor": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": -1,
+    "lost": 0
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "mob_projectile": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "lightning_bolt": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "sweet_berry_bush": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "fireworks": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "starve": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 10000
+   }
+  },
+  "spear": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "lava": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": -1,
+    "lost": 0
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "fall": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "mob_attack": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "cactus": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "ender_pearl": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "wind_charge": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "player_explosion": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "fireball": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": -1,
+    "lost": 0
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "mob_attack_no_aggro": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "bad_respawn_point": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "cramming": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "trident": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "wither_skull": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "on_fire": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": -1,
+    "lost": 0
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "sting": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "generic": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "explosion": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "falling_block": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 1500
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "outside_border": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "dry_out": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "fly_into_wall": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "spit": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 9841
+   },
+   "plain": {
+    "result": 1,
+    "lost": 9841
+   },
+   "armored": {
+    "result": 1,
+    "lost": 2201
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 1921
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 5905
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 2940
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 5841
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  },
+  "wither": {
+   "invulnerable": {
+    "result": -1,
+    "lost": 0
+   },
+   "fireResistance": {
+    "result": 1,
+    "lost": 10000
+   },
+   "plain": {
+    "result": 1,
+    "lost": 10000
+   },
+   "armored": {
+    "result": 1,
+    "lost": 10000
+   },
+   "cooldown": {
+    "result": 1,
+    "lost": 2000
+   },
+   "resistance2": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown2": {
+    "result": 1,
+    "lost": 3000
+   },
+   "absorption4": {
+    "result": 1,
+    "lost": 6000
+   },
+   "cooldown1": {
+    "result": -1,
+    "lost": 0
+   },
+   "resistance5": {
+    "result": 1,
+    "lost": 0
+   }
+  }
+ },
+ "difficulty": {
+  "normal": {
+   "magic": {
+    "result": 1,
+    "lost": 6000
+   },
+   "sonic_boom": {
+    "result": 1,
+    "lost": 6000
+   },
+   "player_attack_by": {
+    "result": 1,
+    "lost": 6000
+   },
+   "generic": {
+    "result": 1,
+    "lost": 6000
+   },
+   "out_of_world": {
+    "result": 1,
+    "lost": 6000
+   },
+   "explosion": {
+    "result": 1,
+    "lost": 6000
+   },
+   "player_attack": {
+    "result": 1,
+    "lost": 6000
+   },
+   "sonic_boom_by": {
+    "result": 1,
+    "lost": 6000
+   },
+   "mob_attack": {
+    "result": 1,
+    "lost": 6000
+   },
+   "explosion_by": {
+    "result": 1,
+    "lost": 6000
+   },
+   "magic_by": {
+    "result": 1,
+    "lost": 6000
+   },
+   "mob_attack_by": {
+    "result": 1,
+    "lost": 6000
+   },
+   "out_of_world_by": {
+    "result": 1,
+    "lost": 6000
+   },
+   "generic_by": {
+    "result": 1,
+    "lost": 6000
+   }
+  },
+  "hard": {
+   "magic": {
+    "result": 1,
+    "lost": 6000
+   },
+   "sonic_boom": {
+    "result": 1,
+    "lost": 9000
+   },
+   "player_attack_by": {
+    "result": 1,
+    "lost": 9000
+   },
+   "generic": {
+    "result": 1,
+    "lost": 6000
+   },
+   "out_of_world": {
+    "result": 1,
+    "lost": 6000
+   },
+   "explosion": {
+    "result": 1,
+    "lost": 9000
+   },
+   "player_attack": {
+    "result": 1,
+    "lost": 6000
+   },
+   "sonic_boom_by": {
+    "result": 1,
+    "lost": 9000
+   },
+   "mob_attack": {
+    "result": 1,
+    "lost": 6000
+   },
+   "explosion_by": {
+    "result": 1,
+    "lost": 9000
+   },
+   "magic_by": {
+    "result": 1,
+    "lost": 9000
+   },
+   "mob_attack_by": {
+    "result": 1,
+    "lost": 9000
+   },
+   "out_of_world_by": {
+    "result": 1,
+    "lost": 9000
+   },
+   "generic_by": {
+    "result": 1,
+    "lost": 9000
+   }
+  },
+  "easy": {
+   "magic": {
+    "result": 1,
+    "lost": 6000
+   },
+   "sonic_boom": {
+    "result": 1,
+    "lost": 4000
+   },
+   "player_attack_by": {
+    "result": 1,
+    "lost": 4000
+   },
+   "generic": {
+    "result": 1,
+    "lost": 6000
+   },
+   "out_of_world": {
+    "result": 1,
+    "lost": 6000
+   },
+   "explosion": {
+    "result": 1,
+    "lost": 4000
+   },
+   "player_attack": {
+    "result": 1,
+    "lost": 6000
+   },
+   "sonic_boom_by": {
+    "result": 1,
+    "lost": 4000
+   },
+   "mob_attack": {
+    "result": 1,
+    "lost": 6000
+   },
+   "explosion_by": {
+    "result": 1,
+    "lost": 4000
+   },
+   "magic_by": {
+    "result": 1,
+    "lost": 4000
+   },
+   "mob_attack_by": {
+    "result": 1,
+    "lost": 4000
+   },
+   "out_of_world_by": {
+    "result": 1,
+    "lost": 4000
+   },
+   "generic_by": {
+    "result": 1,
+    "lost": 4000
+   }
+  },
+  "peaceful": {
+   "magic": {
+    "result": 1,
+    "lost": 6000
+   },
+   "sonic_boom": {
+    "result": -1,
+    "lost": 0
+   },
+   "player_attack_by": {
+    "result": -1,
+    "lost": 0
+   },
+   "generic": {
+    "result": 1,
+    "lost": 6000
+   },
+   "out_of_world": {
+    "result": 1,
+    "lost": 6000
+   },
+   "explosion": {
+    "result": -1,
+    "lost": 0
+   },
+   "player_attack": {
+    "result": 1,
+    "lost": 6000
+   },
+   "sonic_boom_by": {
+    "result": -1,
+    "lost": 0
+   },
+   "mob_attack": {
+    "result": 1,
+    "lost": 6000
+   },
+   "explosion_by": {
+    "result": -1,
+    "lost": 0
+   },
+   "magic_by": {
+    "result": -1,
+    "lost": 0
+   },
+   "mob_attack_by": {
+    "result": -1,
+    "lost": 0
+   },
+   "out_of_world_by": {
+    "result": -1,
+    "lost": 0
+   },
+   "generic_by": {
+    "result": -1,
+    "lost": 0
+   }
+  }
+ },
+ "modes": {
+  "adventure": {
+   "mob_attack": {
+    "result": 1,
+    "lost": 2000
+   },
+   "generic_kill": {
+    "result": 1,
+    "lost": 1000
+   },
+   "out_of_world": {
+    "result": 1,
+    "lost": 1000
+   }
+  },
+  "spectator": {
+   "mob_attack": {
+    "result": -1,
+    "lost": 0
+   },
+   "generic_kill": {
+    "result": 1,
+    "lost": 1000
+   },
+   "out_of_world": {
+    "result": 1,
+    "lost": 3000
+   }
+  },
+  "creative": {
+   "mob_attack": {
+    "result": -1,
+    "lost": 0
+   },
+   "generic_kill": {
+    "result": 1,
+    "lost": 1000
+   },
+   "out_of_world": {
+    "result": 1,
+    "lost": 3000
+   }
+  }
+ },
+ "amounts": {
+  "0": {
+   "result": 1,
+   "lost": 0
+  },
+  "100": {
+   "result": 1,
+   "lost": 20000
+  },
+  "0.4": {
+   "result": 1,
+   "lost": 400
+  },
+  "0.5": {
+   "result": 1,
+   "lost": 500
+  },
+  "1.5": {
+   "result": 1,
+   "lost": 1500
+  },
+  "0.001": {
+   "result": 1,
+   "lost": 1
+  },
+  "2.5": {
+   "result": 1,
+   "lost": 2500
+  }
+ },
+ "players": {
+  "zero": {
+   "result": -1,
+   "lost": 0
+  },
+  "small": {
+   "result": 1,
+   "lost": 1
+  },
+  "byPlayer": {
+   "result": 1,
+   "lost": 6000
+  },
+  "byPlayerExplosion": {
+   "result": 1,
+   "lost": 9000
+  },
+  "fromPlayer": {
+   "result": 1,
+   "lost": 6000
+  },
+  "rules": {
+   "freeze": {
+    "result": -1,
+    "lost": 0
+   },
+   "fall": {
+    "result": -1,
+    "lost": 0
+   },
+   "in_fire": {
+    "result": -1,
+    "lost": 0
+   },
+   "drown": {
+    "result": -1,
+    "lost": 0
+   }
+  },
+  "knockback": {
+   "by0": -401,
+   "by2": 0,
+   "by1": 360,
+   "at0": -401,
+   "at2": 0,
+   "at1": 360
+  }
+ },
+ "knockback": {
+  "dragon_breath": {
+   "x": 0,
+   "y": 0
+  },
+  "magic": {
+   "x": 0,
+   "y": 0
+  },
+  "falling_anvil": {
+   "x": -401,
+   "y": 0
+  },
+  "thorns": {
+   "x": -401,
+   "y": 0
+  },
+  "arrow": {
+   "x": -401,
+   "y": 0
+  },
+  "drown": {
+   "x": 0,
+   "y": 0
+  },
+  "out_of_world": {
+   "x": 0,
+   "y": 0
+  },
+  "player_attack": {
+   "x": -401,
+   "y": 0
+  },
+  "freeze": {
+   "x": 0,
+   "y": 0
+  },
+  "mace_smash": {
+   "x": -401,
+   "y": 0
+  },
+  "generic_kill": {
+   "x": 0,
+   "y": 0
+  },
+  "unattributed_fireball": {
+   "x": -401,
+   "y": 0
+  },
+  "falling_stalactite": {
+   "x": -401,
+   "y": 0
+  },
+  "campfire": {
+   "x": 0,
+   "y": 0
+  },
+  "in_fire": {
+   "x": 0,
+   "y": 0
+  },
+  "indirect_magic": {
+   "x": -401,
+   "y": 0
+  },
+  "stalagmite": {
+   "x": 0,
+   "y": 0
+  },
+  "sulfur_cube_hot": {
+   "x": 0,
+   "y": 0
+  },
+  "thrown": {
+   "x": -401,
+   "y": 0
+  },
+  "sonic_boom": {
+   "x": -401,
+   "y": 0
+  },
+  "in_wall": {
+   "x": 0,
+   "y": 0
+  },
+  "hot_floor": {
+   "x": 0,
+   "y": 0
+  },
+  "mob_projectile": {
+   "x": -401,
+   "y": 0
+  },
+  "lightning_bolt": {
+   "x": 0,
+   "y": 0
+  },
+  "sweet_berry_bush": {
+   "x": 0,
+   "y": 0
+  },
+  "fireworks": {
+   "x": -401,
+   "y": 0
+  },
+  "starve": {
+   "x": 0,
+   "y": 0
+  },
+  "spear": {
+   "x": 0,
+   "y": 0
+  },
+  "lava": {
+   "x": 0,
+   "y": 0
+  },
+  "fall": {
+   "x": 0,
+   "y": 0
+  },
+  "mob_attack": {
+   "x": -401,
+   "y": 0
+  },
+  "cactus": {
+   "x": 0,
+   "y": 0
+  },
+  "ender_pearl": {
+   "x": 0,
+   "y": 0
+  },
+  "wind_charge": {
+   "x": -401,
+   "y": 0
+  },
+  "player_explosion": {
+   "x": 0,
+   "y": 0
+  },
+  "fireball": {
+   "x": -401,
+   "y": 0
+  },
+  "mob_attack_no_aggro": {
+   "x": -401,
+   "y": 0
+  },
+  "bad_respawn_point": {
+   "x": 0,
+   "y": 0
+  },
+  "cramming": {
+   "x": 0,
+   "y": 0
+  },
+  "trident": {
+   "x": -401,
+   "y": 0
+  },
+  "wither_skull": {
+   "x": -401,
+   "y": 0
+  },
+  "on_fire": {
+   "x": 0,
+   "y": 0
+  },
+  "sting": {
+   "x": -401,
+   "y": 0
+  },
+  "generic": {
+   "x": 0,
+   "y": 0
+  },
+  "explosion": {
+   "x": 0,
+   "y": 0
+  },
+  "falling_block": {
+   "x": -401,
+   "y": 0
+  },
+  "outside_border": {
+   "x": 0,
+   "y": 0
+  },
+  "dry_out": {
+   "x": 0,
+   "y": 0
+  },
+  "fly_into_wall": {
+   "x": 0,
+   "y": 0
+  },
+  "spit": {
+   "x": -401,
+   "y": 0
+  },
+  "wither": {
+   "x": 0,
+   "y": 0
+  }
+ },
+ "recovery": {
+  "w8": {
+   "result": -1,
+   "lost": 0
+  },
+  "w9": {
+   "result": -1,
+   "lost": 0
+  },
+  "w11": {
+   "result": 1,
+   "lost": 1920
+  },
+  "w10": {
+   "result": 1,
+   "lost": 1920
+  }
+ },
+ "items": {
+  "0.001 generic": {
+   "after5": 0,
+   "after4": 1,
+   "after1": 1,
+   "after3": 1,
+   "after2": 1
+  },
+  "1 generic": {
+   "after5": 0,
+   "after4": 1,
+   "after1": 1,
+   "after3": 1,
+   "after2": 1
+  }
+ },
+ "others": {
+  "item": {
+   "1 out_of_world": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": 1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": 1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 player_attack": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": 1,
+    "stays": 1
+   }
+  },
+  "arrow": {
+   "1 out_of_world": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": -1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": -1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 player_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": -1,
+    "stays": 1
+   }
+  },
+  "block_display": {
+   "1 out_of_world": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": -1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": -1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 player_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": -1,
+    "stays": 1
+   }
+  },
+  "item_frame": {
+   "1 out_of_world": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 arrow": {
+    "result": 1,
+    "stays": 0
+   },
+   "0 generic": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 on_fire": {
+    "result": 1,
+    "stays": 0
+   },
+   "100 generic": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 player_attack": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 mob_attack": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 explosion": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 generic": {
+    "result": 1,
+    "stays": 0
+   }
+  },
+  "falling_block": {
+   "1 out_of_world": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": -1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": -1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 player_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": -1,
+    "stays": 1
+   }
+  },
+  "minecart": {
+   "1 out_of_world": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": 1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": 1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 player_attack": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": 1,
+    "stays": 1
+   }
+  },
+  "marker": {
+   "1 out_of_world": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": -1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": -1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 player_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": -1,
+    "stays": 1
+   }
+  },
+  "end_crystal": {
+   "1 out_of_world": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 arrow": {
+    "result": 1,
+    "stays": 0
+   },
+   "0 generic": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 on_fire": {
+    "result": -1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 player_attack": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 mob_attack": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 explosion": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 generic": {
+    "result": 1,
+    "stays": 0
+   }
+  },
+  "interaction": {
+   "1 out_of_world": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": -1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": -1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 player_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": -1,
+    "stays": 1
+   }
+  },
+  "oak_boat": {
+   "1 out_of_world": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": 1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": 1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 player_attack": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": 1,
+    "stays": 1
+   }
+  },
+  "armor_stand": {
+   "1 out_of_world": {
+    "result": -1,
+    "stays": 0
+   },
+   "1 arrow": {
+    "result": 1,
+    "stays": 0
+   },
+   "0 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": -1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 player_attack": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": -1,
+    "stays": 0
+   },
+   "1 generic": {
+    "result": -1,
+    "stays": 1
+   }
+  },
+  "tnt": {
+   "1 out_of_world": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": -1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": -1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 player_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": -1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": -1,
+    "stays": 1
+   }
+  },
+  "experience_orb": {
+   "1 out_of_world": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 arrow": {
+    "result": 1,
+    "stays": 1
+   },
+   "0 generic": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 on_fire": {
+    "result": 1,
+    "stays": 1
+   },
+   "100 generic": {
+    "result": 1,
+    "stays": 0
+   },
+   "1 player_attack": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 mob_attack": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 explosion": {
+    "result": 1,
+    "stays": 1
+   },
+   "1 generic": {
+    "result": 1,
+    "stays": 1
+   }
+  }
+ }
+}

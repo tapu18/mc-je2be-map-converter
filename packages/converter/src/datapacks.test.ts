@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { zipSync } from "fflate";
-import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, readNbt, readSnbtCompound, StringReader, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { CommandParser, damageTypeUnsupported, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, readNbt, readSnbtCompound, StringReader, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
 import { clickText } from "@je2be/core/host";
 import { describe, expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
@@ -128,6 +128,7 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
       pos: { type: "argument", parser: "minecraft:block_pos", executable: true, children: { rotation: { type: "argument", parser: "minecraft:rotation", executable: true } } },
     } } } },
     spectate: { type: "literal", executable: true, children: { target: { type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "single" }, executable: true } } },
+    damage: { type: "literal", children: { target: { type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "single" }, children: { amount: { type: "argument", parser: "brigadier:float", properties: { min: 0 }, executable: true, children: { damageType: { type: "argument", parser: "minecraft:resource", properties: { registry: "minecraft:damage_type" }, executable: true } } } } } } },
     swing: { type: "literal", executable: true },
     tellraw: { type: "literal", children: { targets: {
       type: "argument", parser: "minecraft:entity", children: { message: { type: "argument", parser: "minecraft:component", executable: true } },
@@ -812,6 +813,21 @@ it("reports where a boss bar is added as an approximated display, in fixed and m
     expect(reported.map(d => d.path)).toEqual(["data/demo/function/a.mcfunction:1", "data/demo/function/a.mcfunction:3"]);
     expect(result.report.diagnostics).toHaveLength(2);
     expect(classifyReason("datapack", reported[0]!.reason)).toMatchObject({code: "DP_BOSSBAR_DISPLAY"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports damage types that Bedrock names differently or lacks, in fixed and macro lines (#962)", () => {
+  const lines = ["damage @s 1 minecraft:magic", "damage @s 1", "damage @s 1 minecraft:in_wall", "damage @s 1 my:type", "$damage @s $(n)", "$damage @s $(n) my:type"];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
+  try {
+    const {packs, nativeCommands, report: {diagnostics}} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(packs[0]!.functions["demo:a"]).toHaveLength(6);
+    expect(nativeCommands).toEqual([]);
+    expect(diagnostics.map(d => [Number(d.path!.split(":")[1]), d.reason]).sort((a, b) => Number(a[0]) - Number(b[0]))).toEqual([
+      [2, "damage cause approximated"], [3, "damage cause approximated"], [4, "runtime command unsupported"], [5, "damage cause approximated"], [6, "runtime command unsupported"],
+    ]);
+    expect(classifyReason("datapack", "damage cause approximated")).toMatchObject({code: "DP_DAMAGE_CAUSE"});
+    expect(diagnostics.find(d => d.reason === "runtime command unsupported")!.error).toBe(`unsupported runtime command: damage: ${damageTypeUnsupported}my:type`);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

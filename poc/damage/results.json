@@ -1,0 +1,1139 @@
+{
+ "mobs": {
+  "entityAttack": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "contact": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "campfire": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "flyIntoWall": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "6 event 6",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "projectile": {
+   "plain": "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+   "armored": "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+   "resistance2": "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+   "absorption4": "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+   "fireResistance": "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+   "cooldown": [
+    "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+    "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+    "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid."
+   ]
+  },
+  "fireTick": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "6 event 6",
+   "absorption4": "6 event 10",
+   "fireResistance": "false 0",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "charging": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "stalactite": {
+   "plain": "9.84 event 9.84",
+   "armored": "2.063 event 2.063",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "thorns": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "lightning": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "drowning": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "6 event 6",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "none": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "entityExplosion": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "magma": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "false 0",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "magic": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "6 event 6",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "selfDestruct": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "10 event 10",
+   "absorption4": "10 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "2 event 2",
+    "5 event 5"
+   ]
+  },
+  "freezing": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "6 event 6",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "override": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "10 event 10",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "2 event 2",
+    "5 event 5"
+   ]
+  },
+  "anvil": {
+   "plain": "9.84 event 9.84",
+   "armored": "2.063 event 2.063",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "fire": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "false 0",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "void": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "10 event 10",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "wither": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "6 event 6",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "starve": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "10 event 10",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "suffocation": {
+   "plain": "false 0",
+   "armored": "false 0",
+   "resistance2": "false 0",
+   "absorption4": "false 0",
+   "fireResistance": "false 0",
+   "cooldown": [
+    "false 0",
+    "false 0",
+    "false 0"
+   ]
+  },
+  "fallingBlock": {
+   "plain": "9.84 event 9.84",
+   "armored": "2.063 event 2.063",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "stalagmite": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "6 event 6",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "fall": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "6 event 6",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "fireworks": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "temperature": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "ramAttack": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "blockExplosion": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "piston": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "sonicBoom": {
+   "plain": "10 event 10",
+   "armored": "10 event 10",
+   "resistance2": "6 event 6",
+   "absorption4": "6 event 10",
+   "fireResistance": "10 event 10",
+   "cooldown": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "soulCampfire": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "lava": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "false 0",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "maceSmash": {
+   "plain": "9.84 event 9.84",
+   "armored": "3 event 3",
+   "resistance2": "5.904 event 5.904",
+   "absorption4": "5.84 event 9.84",
+   "fireResistance": "9.84 event 9.84",
+   "cooldown": [
+    "1.92 event 1.92",
+    "0",
+    "3 event 3"
+   ]
+  }
+ },
+ "recovery": {
+  "4": "0",
+  "8": "0",
+  "9": "0",
+  "10": "1.92 event 1.92",
+  "11": "1.92 event 1.92",
+  "12": "1.92 event 1.92",
+  "20": "1.92 event 1.92"
+ },
+ "amounts": {
+  "0": {
+   "none": "false 0",
+   "attack": "false 0",
+   "void": "false 0"
+  },
+  "100": {
+   "none": "20 event 98.4",
+   "attack": "20 event 98.4",
+   "void": "20 event 100"
+  },
+  "0.001": {
+   "none": "0.001 event 0.001",
+   "attack": "0.001 event 0.001",
+   "void": "0.001 event 0.001"
+  },
+  "0.4": {
+   "none": "0.371 event 0.371",
+   "attack": "0.371 event 0.371",
+   "void": "0.4 event 0.4"
+  },
+  "0.5": {
+   "none": "0.465 event 0.465",
+   "attack": "0.465 event 0.465",
+   "void": "0.5 event 0.5"
+  },
+  "1.5": {
+   "none": "1.425 event 1.425",
+   "attack": "1.425 event 1.425",
+   "void": "1.5 event 1.5"
+  },
+  "2.5": {
+   "none": "2.425 event 2.425",
+   "attack": "2.425 event 2.425",
+   "void": "2.5 event 2.5"
+  }
+ },
+ "others": {
+  "armor_stand": {
+   "health": 6,
+   "result": false,
+   "after": 6,
+   "later": true
+  },
+  "boat": {
+   "result": true,
+   "later": true
+  },
+  "minecart": {
+   "result": true,
+   "later": true
+  },
+  "ender_crystal": {
+   "result": true,
+   "later": false
+  },
+  "arrow": {
+   "result": false,
+   "later": true
+  },
+  "xp_orb": {
+   "result": false,
+   "later": true
+  },
+  "painting": {
+   "error": "InvalidArgumentError: Invalid value passed to argument [0]. 'minecraft:painting' is not a valid entity type."
+  },
+  "leash_knot": {
+   "error": "InvalidArgumentError: Invalid value passed to argument [0]. 'minecraft:leash_knot' is not a valid entity type."
+  },
+  "tnt": {
+   "result": false,
+   "later": true
+  },
+  "falling_block": {
+   "error": "InvalidArgumentError: Invalid value passed to argument [0]. 'minecraft:falling_block' is not a valid entity type."
+  },
+  "item": {
+   "result": false,
+   "valid": true
+  }
+ },
+ "knockback": {
+  "entityAttack": {
+   "by": true,
+   "alone": false
+  },
+  "contact": {
+   "by": true,
+   "alone": false
+  },
+  "campfire": {
+   "by": false,
+   "alone": false
+  },
+  "flyIntoWall": {
+   "by": true,
+   "alone": false
+  },
+  "projectile": {
+   "by": false,
+   "alone": false
+  },
+  "fireTick": {
+   "by": true,
+   "alone": false
+  },
+  "charging": {
+   "by": true,
+   "alone": false
+  },
+  "stalactite": {
+   "by": true,
+   "alone": false
+  },
+  "thorns": {
+   "by": true,
+   "alone": false
+  },
+  "lightning": {
+   "by": true,
+   "alone": false
+  },
+  "drowning": {
+   "by": true,
+   "alone": false
+  },
+  "none": {
+   "by": true,
+   "alone": false
+  },
+  "entityExplosion": {
+   "by": true,
+   "alone": false
+  },
+  "magma": {
+   "by": true,
+   "alone": false
+  },
+  "magic": {
+   "by": true,
+   "alone": false
+  },
+  "selfDestruct": {
+   "by": true,
+   "alone": false
+  },
+  "freezing": {
+   "by": true,
+   "alone": false
+  },
+  "override": {
+   "by": true,
+   "alone": false
+  },
+  "anvil": {
+   "by": true,
+   "alone": false
+  },
+  "fire": {
+   "by": true,
+   "alone": false
+  },
+  "void": {
+   "by": true,
+   "alone": false
+  },
+  "wither": {
+   "by": true,
+   "alone": false
+  },
+  "starve": {
+   "by": true,
+   "alone": false
+  },
+  "suffocation": {
+   "by": false,
+   "alone": false
+  },
+  "fallingBlock": {
+   "by": true,
+   "alone": false
+  },
+  "stalagmite": {
+   "by": true,
+   "alone": false
+  },
+  "fall": {
+   "by": true,
+   "alone": false
+  },
+  "fireworks": {
+   "by": true,
+   "alone": false
+  },
+  "temperature": {
+   "by": true,
+   "alone": false
+  },
+  "ramAttack": {
+   "by": true,
+   "alone": false
+  },
+  "blockExplosion": {
+   "by": true,
+   "alone": false
+  },
+  "piston": {
+   "by": true,
+   "alone": false
+  },
+  "sonicBoom": {
+   "by": true,
+   "alone": false
+  },
+  "soulCampfire": {
+   "by": true,
+   "alone": false
+  },
+  "lava": {
+   "by": true,
+   "alone": false
+  },
+  "maceSmash": {
+   "by": true,
+   "alone": false
+  }
+ },
+ "details": {
+  "by armor_stand": "9 event 9",
+  "by arrow": "6 event 6",
+  "by boat": "6 event 6",
+  "by item": "6 event 6",
+  "by ender_crystal": "6 event 6",
+  "projectileArmored": "1.56 event 1.56",
+  "projectileByCow": "6 event 6",
+  "resistance5": "0 event 0",
+  "fallDamage false": "false 0",
+  "fireDamage false": "false 0",
+  "drowningDamage false": "false 0",
+  "freezeDamage false": "false 0",
+  "clearPlayer": "ok",
+  "replacePlayer": "ok",
+  "clearMob": "ok",
+  "replaceMob": "ok",
+  "velocities": {
+   "plain": {
+    "horizontal": 0.4,
+    "up": 0.4
+   },
+   "clearedPlayer": [
+    0,
+    0,
+    0
+   ],
+   "replacedPlayer": [
+    0,
+    0.4,
+    0.2
+   ],
+   "clearedMob": [
+    0,
+    0,
+    0
+   ],
+   "replacedMob": [
+    0,
+    0.4,
+    0.2
+   ]
+  }
+ },
+ "difficulty": {
+  "peaceful": {
+   "none": "6 event 6",
+   "none by": "false 0",
+   "entityAttack": "6 event 6",
+   "entityAttack by": "false 0",
+   "entityExplosion": "6 event 6",
+   "entityExplosion by": "false 0",
+   "sonicBoom": "6 event 6",
+   "sonicBoom by": "false 0",
+   "void": "6 event 6",
+   "void by": "false 0",
+   "override": "6 event 6",
+   "override by": "false 0",
+   "magic": "6 event 6",
+   "magic by": "false 0"
+  },
+  "easy": {
+   "none": "6 event 6",
+   "none by": "4 event 4",
+   "entityAttack": "6 event 6",
+   "entityAttack by": "4 event 4",
+   "entityExplosion": "6 event 6",
+   "entityExplosion by": "4 event 4",
+   "sonicBoom": "6 event 6",
+   "sonicBoom by": "4 event 4",
+   "void": "6 event 6",
+   "void by": "4 event 4",
+   "override": "6 event 6",
+   "override by": "4 event 4",
+   "magic": "6 event 6",
+   "magic by": "4 event 4"
+  },
+  "normal": {
+   "none": "6 event 6",
+   "none by": "6 event 6",
+   "entityAttack": "6 event 6",
+   "entityAttack by": "6 event 6",
+   "entityExplosion": "6 event 6",
+   "entityExplosion by": "6 event 6",
+   "sonicBoom": "6 event 6",
+   "sonicBoom by": "6 event 6",
+   "void": "6 event 6",
+   "void by": "6 event 6",
+   "override": "6 event 6",
+   "override by": "6 event 6",
+   "magic": "6 event 6",
+   "magic by": "6 event 6"
+  },
+  "hard": {
+   "none": "6 event 6",
+   "none by": "9 event 9",
+   "entityAttack": "6 event 6",
+   "entityAttack by": "9 event 9",
+   "entityExplosion": "6 event 6",
+   "entityExplosion by": "9 event 9",
+   "sonicBoom": "6 event 6",
+   "sonicBoom by": "9 event 9",
+   "void": "6 event 6",
+   "void by": "9 event 9",
+   "override": "6 event 6",
+   "override by": "9 event 9",
+   "magic": "6 event 6",
+   "magic by": "9 event 9"
+  }
+ },
+ "players": {
+  "entityAttack": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "contact": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "campfire": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "flyIntoWall": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "projectile": {
+   "plain": "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+   "armored": "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+   "twice": [
+    "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+    "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid.",
+    "UnsupportedFunctionalityError: Unsupported functionality: Cause 'projectile' is not valid."
+   ]
+  },
+  "fireTick": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "charging": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "stalactite": {
+   "plain": "7.5 event 7.5",
+   "armored": "2.063 event 2.063",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "thorns": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "lightning": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "drowning": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "none": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "entityExplosion": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "magma": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "magic": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "selfDestruct": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "2 event 2",
+    "5 event 5"
+   ]
+  },
+  "freezing": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "override": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "2 event 2",
+    "5 event 5"
+   ]
+  },
+  "anvil": {
+   "plain": "7.5 event 7.5",
+   "armored": "2.063 event 2.063",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "fire": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "void": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "wither": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "starve": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "suffocation": {
+   "plain": "false 0",
+   "armored": "false 0",
+   "twice": [
+    "false 0",
+    "false 0",
+    "false 0"
+   ]
+  },
+  "fallingBlock": {
+   "plain": "7.5 event 7.5",
+   "armored": "2.063 event 2.063",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "stalagmite": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "fall": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "fireworks": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "temperature": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "ramAttack": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "blockExplosion": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "piston": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "sonicBoom": {
+   "plain": "7.5 event 7.5",
+   "armored": "10 event 10",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "soulCampfire": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "lava": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  },
+  "maceSmash": {
+   "plain": "7.5 event 7.5",
+   "armored": "3 event 3",
+   "twice": [
+    "2 event 2",
+    "0",
+    "3 event 3"
+   ]
+  }
+ },
+ "byPlayer": {
+  "easy": "6 event 6",
+  "hard": "6 event 6",
+  "peaceful": "6 event 6",
+  "projectile": "6 event 6",
+  "projectileOnly": "6 event 6",
+  "creativeHealth": 5,
+  "creativeDead": 0
+ },
+ "modes": {
+  "Adventure": {
+   "entityAttack": "2 event 2",
+   "void": "0",
+   "override": "2 event 2",
+   "selfDestruct": "2 event 2"
+  },
+  "Creative": {
+   "entityAttack": "false 0",
+   "void": "false 0",
+   "override": "false 0",
+   "selfDestruct": "false 0"
+  },
+  "Spectator": {
+   "entityAttack": "false 0",
+   "void": "false 0",
+   "override": "false 0",
+   "selfDestruct": "false 0"
+  }
+ },
+ "done": true
+}
