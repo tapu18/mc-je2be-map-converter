@@ -12,7 +12,8 @@ import { commitState, type Properties } from "./persistence.ts";
 import { restoreBlockLimit, saveBlockLimit } from "./block-limit.ts";
 import { storage } from "./storage.js";
 import * as data from "./data.js";
-import { DETAIL_PROPERTY, Diagnostics, failureCode, type FailureCode } from "./diagnostics.ts";
+import { DETAIL_PROPERTY, Diagnostics, failureCode } from "./diagnostics.ts";
+import { probeHooks } from "./probe-hooks.ts";
 import { registerLauncher } from "./launcher.ts";
 import { startRewrites } from "./rewrites.ts";
 import { StartupQueue } from "./startup-queue.ts";
@@ -37,18 +38,10 @@ import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
 export let session: RuntimeSession | undefined;
-// A local smoke run imports its observer before this bundle. Ordinary converted packs have no observer.
-const smoke = (globalThis as typeof globalThis & {je2beSmoke?: {
-  phase(name: "startup" | "load" | "tick" | "init_failed" | "tick_stopped"): void;
-  functions(ids: Iterable<string>): void;
-  functionFailure(id: string, line: number, code: FailureCode): void;
-  tickTag(): void;
-  repeat(): void;
-}}).je2beSmoke;
 let chains: ReturnType<typeof loadChains>;
 const startup = new StartupQueue();
 const diagnostics = new Diagnostics();
-registerLauncher(() => session, () => chains, startup, diagnostics, smoke?.repeat);
+registerLauncher(() => session, () => chains, startup, diagnostics);
 trackEntityNbt();
 trackLift();
 trackFalls();
@@ -65,6 +58,8 @@ registerSignClicks(() => session, startup);
 registerContainerLocks(new Map(data.itemIds));
 registerSavedLoot();
 world.afterEvents.worldLoad.subscribe(() => {
+  // Ordinary converted packs have no observer.
+  const {smoke} = probeHooks;
   smoke?.phase("startup");
   restoreBookshelves();
   diagnostics.detailed = world.getDynamicProperty(DETAIL_PROPERTY) === true;
@@ -141,6 +136,7 @@ world.afterEvents.worldLoad.subscribe(() => {
 export { executeInstruction } from "@je2be/core/runtime";
 export { RuntimeSession, candidates, entity, readBlock, writeBlock, nativeCommand, readProperty, writeProperty } from "./host.ts";
 export { RuntimeState, deserializeCommandIR } from "@je2be/core/host";
+export { probeHooks } from "./probe-hooks.ts";
 export { registerRewrite } from "./rewrites.ts";
 export { recordInteraction } from "./interaction.ts";
 export { SignClickRegistry, setSignClickRegistry, runSignClick } from "./sign-clicks.ts";
