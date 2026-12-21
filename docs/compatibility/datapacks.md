@@ -88,6 +88,8 @@ Java で一度も開けていない容器は、中身の代わりにルートテ
 
 基準、達成の条件（`requirements`）、報酬の関数、`advancement` コマンド、セレクタの `advancements=` は使える（[実測](../findings/05-コマンドの意味の違い/412-manual-advancements.md)）。
 
+関数の途中のコマンド（`give` や `damage` など）が進捗を達成すると、Java はすぐ次の行より前に報酬の関数を動かす。変換後はその tick の `tick` 関数と予約した関数が終わってから動くため、同じ関数の後の行は報酬の書き込みを読めない（[実測](../findings/04-Script-API/1134-event-order.md)、#1239）。
+
 <!-- generated:advancement-triggers -->
 
 | 自動で達成するトリガー | 差・制限 |
