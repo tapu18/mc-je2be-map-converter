@@ -19,6 +19,8 @@ export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./feat
 export { containerLockKey, lockFamily, lockRejection, lockTest, normalizeLock, type ContainerLock, type ContainerLockTable } from "./features/block_nbt/lock.ts";
 export { bedrockTemplate, structureName, templateMirror, templateRotation, type LoadBlock, type LoadBlockTable } from "./features/block_nbt/load-block.ts";
 export { templatePosition, templateStructure, templateYaw, type TemplateContainer, type TemplateContents, type TemplateEntity, type TemplateFrameStructures, type TemplatePainting } from "./features/block_nbt/template-contents.ts";
+export { isSpecialSummon, summonStructures } from "./features/entity/special-summon.ts";
+export { boatWarning, summonBoat, type SummonInitial } from "./features/entity/summon.ts";
 export { bedrockMotif, paintingSize, paintingStructures, paintingVariantIds, type PaintingFacing } from "./features/entity/painting.ts";
 export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "./features/text/sign-click-table.ts";
 

@@ -404,7 +404,7 @@ const COMMANDS: Record<string, CommandHandler> = {
     ed.warn("tickingarea は最大10領域。重複や部分解除は Java の forceload と異なる");
   },
   tellraw: ok,
-  summon: (nodes, _head, _ctx, ed) => rewriteSummon(nodes, ed),
+  summon: (nodes, _head, _ctx, ed, ir) => rewriteSummon(nodes, ed, ir),
   kill: (nodes, _head, _ctx, ed) => rewriteKill(nodes, ed),
   tag: (nodes, _head, _ctx, ed) => rewriteTag(nodes, ed),
   title: (nodes, head, _ctx, ed) => rewriteTitleHead(literals(nodes)[0], head, ed),

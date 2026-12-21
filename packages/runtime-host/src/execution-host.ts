@@ -21,6 +21,7 @@ import { spawnMarker } from "./marker.ts";
 import { bedrockDimension } from "./native.ts";
 import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts";
 import type { SessionOptions } from "./session.ts";
+import { spawnSpecial } from "./special-summon.ts";
 import { placeSign } from "./sign-placement.ts";
 import { sortBySpawnOrder } from "./spawn-order.ts";
 import { spectate } from "./spectators.ts";
@@ -188,8 +189,11 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         const target = world.getDimension(bedrockDimension(dimension));
         const before = new Set(target.getEntities().map(entity => entity.id));
         const [yaw, pitch] = initial.rotation;
-        let entity: Entity;
-        if (initial.state.persistent !== undefined) {
+        let entity: Entity | undefined;
+        if (initial.special) {
+          entity = spawnSpecial(target, position, initial.type, initial.special, initial.tags, itemIds);
+          if (!entity) return;
+        } else if (initial.state.persistent !== undefined) {
           entity = target.spawnEntity(`minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(initial.state)});
         } else {
           if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}`).successCount) throw Error("summon failed");
@@ -201,7 +205,8 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         applyEntityInitialState(entity, initial.state);
         applyEquipment(entity, equipment);
         for (const tag of initial.tags) entity.addTag(tag);
-        applyTransform(entity, {rotation: initial.rotation});
+        // Java takes the yaw of a painting from its wall, and a flying projectile turns by itself.
+        if (initial.special?.kind !== "painting" && initial.special?.kind !== "projectile") applyTransform(entity, {rotation: initial.rotation});
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
