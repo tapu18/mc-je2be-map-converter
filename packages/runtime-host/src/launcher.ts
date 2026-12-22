@@ -2,13 +2,13 @@ import {
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, system, world,
   type Entity, type Player, type Vector3,
 } from "@minecraft/server";
-import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, facingRotation, functionCall, type ExecutionContext, type TriggerOperation, type Position } from "@je2be/core/host";
+import { bedrockTriggerCommand, triggerInputIR, chainLaunchPrefix, dimensionId, facingRotation, functionCall, type CommandResult, type ExecutionContext, type TriggerOperation, type Position } from "@je2be/core/host";
 import { executeChain, loadChains } from "./command-chains.ts";
 import { DETAIL_PROPERTY, type Diagnostics } from "./diagnostics.ts";
 import type { RuntimeSession } from "./host.ts";
 import { probeHooks } from "./probe-hooks.ts";
 import type { StartupQueue } from "./startup-queue.ts";
-import { BudgetError } from "./tick-budget.ts";
+import { BudgetError, throwOnBudget, tickDeadline } from "./tick-budget.ts";
 
 const positionOf = ({x, y, z}: Vector3): Position => [x, y, z];
 const dimensions = new Set(["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"]);
@@ -37,9 +37,9 @@ export function runTriggerInput(session: RuntimeSession | undefined, source: Ent
   return result.success ? {status: CustomCommandStatus.Success, message: `Triggered [${objective}] (${operation === "set" ? `set value to ${value}` : `added ${value ?? 1} to value`})`} : failure(result.error);
 }
 
-/** Run a chain in the launch callback. The next tick would commit what a budget stop left, so stop the runtime as in a tick (#873). */
-export function runChain(session: RuntimeSession, id: string, chain: Parameters<typeof executeChain>[1], context: ExecutionContext): ReturnType<typeof executeChain> {
-  try { return executeChain(session, chain, context); }
+/** The next tick would commit what a budget stop in the launch callback left, so stop the runtime as in a tick (#873). */
+function haltOnBudget<T>(session: RuntimeSession, id: string, run: () => T): T {
+  try { return run(); }
   catch (error) {
     if (error instanceof BudgetError) {
       session.halt();
@@ -47,6 +47,24 @@ export function runChain(session: RuntimeSession, id: string, chain: Parameters<
     }
     throw error;
   }
+}
+
+/** Run a chain in the launch callback. Throws a `BudgetError` after stopping the runtime (#873). */
+export function runChain(session: RuntimeSession, id: string, chain: Parameters<typeof executeChain>[1], context: ExecutionContext): ReturnType<typeof executeChain> {
+  return haltOnBudget(session, id, () => executeChain(session, chain, context));
+}
+
+/**
+ * Run a function launched directly by `je2be:run <function>` in the launch callback, like a chain of one command block:
+ * the same budgets and deadline, and an exceeded one stops the runtime (#1109).
+ */
+export function runFunction(session: RuntimeSession, id: string, context: ExecutionContext): CommandResult {
+  return haltOnBudget(session, id, () => {
+    const ir = functionCall(id);
+    const result = session.executeRestricted(ir, context, undefined, tickDeadline(Date.now()));
+    throwOnBudget(ir.source, result);
+    return result;
+  });
 }
 
 export function registerLauncher(getSession: () => RuntimeSession | undefined, getChains: () => ReturnType<typeof loadChains>, startup: StartupQueue, diagnostics: Diagnostics): void {
@@ -70,7 +88,7 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
       const queued = session.queueChain(() => { session.execute(functionCall(id), context); });
       return failure(queued ? "runtime cannot run the function now" : `${id} runs after this tick's command blocks`);
     }
-    const result = chain ? runChain(session, id, chain, context) : session.executeRestricted(functionCall(id), context);
+    const result = chain ? runChain(session, id, chain, context) : runFunction(session, id, context);
     if ("status" in result) {
       diagnostics.once(`je2be:run ${id}: unknown command outcome`, `[je2be] je2be:run ${id}: unknown command outcome`);
       return undefined;
