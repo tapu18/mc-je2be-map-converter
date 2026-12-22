@@ -1,6 +1,6 @@
 // 所有者の判断の受付（ピン留めの Issue）の本文を、開いている Issue から組み立てる。
 // 役割と運用は docs/roles.md の「判断の受付」。
-import { activeClaims, blockedReasons, dependencies, hasLabel, isBlockedWithoutApproval } from './agent-runner/policy.ts';
+import { activeClaims, blockedReasons, dependencies, hasLabel } from './agent-runner/policy.ts';
 import type { Issue } from './agent-runner/policy.ts';
 import { recoverySteps } from './agent-runner/self-update.ts';
 import { existsSync, readFileSync } from 'node:fs';
@@ -108,6 +108,15 @@ export function runnerHoldNotice(hold: RunnerHold | undefined): string[] {
   ];
 }
 
+/**
+ * A claimed worker's hold without approval. Workers often add status:blocked without
+ * removing status:in-progress (#820), so tolerate that one extra status label (#1070).
+ */
+function isClaimedWorkerHold(issue: BoardIssue): boolean {
+  return hasLabel(issue, 'status:blocked') && !hasLabel(issue, approvalLabel) &&
+    issue.labels.every(l => !l.name.startsWith('status:') || l.name === 'status:blocked' || l.name === 'status:in-progress');
+}
+
 export function buildBoard(open: BoardIssue[], generatedAt: string, previousBody = '', hold?: RunnerHold): string {
   const answers = parseOwnerAnswers(previousBody);
   const openNumbers = new Set(open.map(issue => issue.number));
@@ -132,9 +141,12 @@ export function buildBoard(open: BoardIssue[], generatedAt: string, previousBody
   const waiting = decisions.filter(e => e.waitingOn.length > 0).sort(byImpact);
   const tasks = open.filter(issue => !hasLabel(issue, boardLabel)).flatMap(issue => {
     if (hasLabel(issue, ownerTaskLabel)) return [{ ...entry(issue), reasons: [] }];
-    if (!isBlockedWithoutApproval(issue) || dependencies(issue.body).length || !activeClaims(issue.comments).length) return [];
+    if (!isClaimedWorkerHold(issue) || !activeClaims(issue.comments).length) return [];
+    const e = entry(issue);
+    // 閉じた依存先の Depends on: 行は残っていてよい。開いている依存先があれば依存待ちとして扱う（#1070）。
+    if (e.waitingOn.length) return [];
     const reasons = blockedReasons(issue.body);
-    return reasons.length ? [{ ...entry(issue), reasons }] : [];
+    return reasons.length ? [{ ...e, reasons }] : [];
   }).sort(byImpact);
 
   const out: string[] = [

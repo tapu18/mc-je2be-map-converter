@@ -123,11 +123,19 @@ describe('decisions board', () => {
       { ...issue(14, [...blocked, 'needs-approval'], body), comments: [claim] },
       { ...issue(15, blocked), comments: [claim] },
       { ...issue(16, [...blocked, 'status:paused'], body), comments: [claim] },
+      // #1070: 閉じた依存先の Depends on: 行が残っていても、Blocked: 保留なら載せる。
+      { ...issue(17, blocked, `${body}\nDepends on: #99`), comments: [claim] },
+      // #1070: status:in-progress を残したまま status:blocked を足した worker の保留も載せる。
+      { ...issue(18, [...blocked, 'status:in-progress'], body), comments: [claim] },
+      { ...issue(19, [...blocked, 'status:in-progress'], `${body}\nDepends on: #20`), comments: [claim] },
+      { ...issue(21, [...blocked, 'status:in-progress', 'needs-approval'], body), comments: [claim] },
       issue(20, ['status:ready']),
     ], 'now');
     const [, tasks] = board.split(/^## \d\. /m).slice(1);
-    expect(tasks).toContain('所有者の作業（1件）');
+    expect(tasks).toContain('所有者の作業（3件）');
     expect(tasks).toContain('| #10 | Issue 10 | 実クライアントでの確認結果待ち |');
+    expect(tasks).toContain('| #17 | Issue 17 | 実クライアントでの確認結果待ち |');
+    expect(tasks).toContain('| #18 | Issue 18 | 実クライアントでの確認結果待ち |');
   });
 
   describe('runner self-update hold (#614)', () => {
