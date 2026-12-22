@@ -15,11 +15,20 @@
 ```
 
 ```sh
-npm run setup:servers
+npm run setup:converter -- --accept-mojang-eula   # または開発環境の npm run setup:servers
 npm run validate:commands -- ./servers/commands.jsonl --datapack ./my-pack --out ./servers/command-validation.json
 npm run validate:commands -- ./servers/commands.jsonl --datapack ./my-pack.zip
 npm run validate:commands -- ./servers/commands.jsonl --world ./my-java-world
+npm run validate:commands -- ./servers/commands.jsonl --datapack ./old-pack --version 1.20.4 --java /path/to/java
 ```
+
+検証サーバーの版は、`--version` の指定、`--world` の `level.dat` の `DataVersion` に対応する版、
+`tools/servers.json` の固定版の順に決める（#1087）。その版の `servers/grammars/<版>/server`
+（`setup:converter` / `setup:grammars` が置く）を使い、固定版だけは `setup:servers` の
+`servers/java-<固定版>` でもよい。`pack_format`・`packMinor`・関数ディレクトリ（`functions/` / `function/`）は
+その版の値を使う。未導入なら `npm run setup:converter -- --accept-mojang-eula <版>` を案内して失敗する。
+カタログ（`tools/java-grammars.json`）にない `DataVersion` は `--version` で版を指定する。
+Java は `--java`、`servers/jre`、`JAVA_HOME`、`PATH`（Java 25 以上）の順に探す。
 
 `--datapack` は繰り返して指定できる。パック間で参照する定義をまとめて渡す。
 入力には **同じワールド・同じパック構成のコマンドだけ**を含める。複数マップのコマンドを
@@ -44,7 +53,7 @@ npm run validate:commands -- ./servers/commands.jsonl --world ./my-java-world
 
 ## 判定とレポート
 
-対象の Java 版は `tools/servers.json` の固定版（現在26.3）。各コマンドを独立した関数にして
+対象の Java 版は上記で選んだ版で、レポートの `javaVersion` に記録する。各コマンドを独立した関数にして
 読み込ませ、関数のパース失敗をログから得る。コマンド本文は実行しない。
 
 | 診断コード | 意味 |
@@ -66,9 +75,9 @@ npm run validate:commands -- ./servers/commands.jsonl --world ./my-java-world
 Java の対象版、パック構成、件数、入力識別子付きの結果・警告を含む。
 `sourceContext`（`--world` 指定時）に元の DataVersion・有効/無効 ID・対応する入力パスと
 順序を記録する。`limitations` に、元の版の文法・pack_format・定義は移行しないことと、
-固定 Java での拒否を元の版での不正と解釈できない旨（#58）を常に記録する。
-旧版のマップを26.3へ渡した結果は「26.3で受理できない」という意味であり、元の版でも
-不正とは限らない。版ごとの文法・サーバーの選択は #58。
+検証した版がパックの版と異なる場合は拒否を元の版での不正と解釈できない旨（#58）を常に記録する。
+`--datapack` だけで旧版のパックを固定版へ渡した結果は「固定版で受理できない」という意味であり、
+元の版でも不正とは限らない。旧版のパックは `--version` でその版を指定する。
 
 ## パックの読み込みと制限
 
