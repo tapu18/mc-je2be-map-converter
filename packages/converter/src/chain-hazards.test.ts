@@ -23,11 +23,33 @@ const tree: CommandTreeNode = { type: "root", children: {
   } }) } }),
   setblock: lit({ children: { pos: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_state", { executable: true }) } }) } }),
   fill: lit({ children: { from: arg("minecraft:block_pos", { children: { to: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_state", { executable: true }) } }) } }) } }),
+  bossbar: lit({ children: {
+    set: lit({ children: { id: arg("minecraft:resource_location", { children: { value: lit({ children: { value: arg("brigadier:integer", { executable: true }) } }) } }) } }),
+    get: lit({ children: { id: arg("minecraft:resource_location", { children: { value: lit({ executable: true }) } }) } }),
+  } }),
   data: lit({ children: {
-    get: lit({ children: { storage: lit({ children: { target: arg("minecraft:resource_location", { executable: true }) } }) } }),
-    modify: lit({ children: { block: lit({ children: { targetPos: arg("minecraft:block_pos", { children: { targetPath: arg("minecraft:nbt_path", { children: {
-      set: lit({ children: { value: lit({ children: { value: arg("minecraft:nbt_tag", { executable: true }) } }) } }) } }) } }) } }) } }),
+    get: lit({ children: {
+      storage: lit({ children: { target: arg("minecraft:resource_location", { executable: true }) } }),
+      block: lit({ children: { target: arg("minecraft:block_pos", { executable: true, children: { path: arg("minecraft:nbt_path", { executable: true }) } }) } }),
+      entity: lit({ children: { target: arg("minecraft:entity", { properties: entities, executable: true, children: { path: arg("minecraft:nbt_path", { executable: true }) } }) } }),
+    } }),
+    remove: lit({ children: { entity: lit({ children: { target: arg("minecraft:entity", { properties: entities, children: { path: arg("minecraft:nbt_path", { executable: true }) } }) } }) } }),
+    modify: lit({ children: {
+      block: lit({ children: { targetPos: arg("minecraft:block_pos", { children: { targetPath: arg("minecraft:nbt_path", { children: {
+        set: lit({ children: { value: lit({ children: { value: arg("minecraft:nbt_tag", { executable: true }) } }) } }) } }) } }) } }),
+      entity: lit({ children: { target: arg("minecraft:entity", { properties: entities, children: { targetPath: arg("minecraft:nbt_path", { children: {
+        append: lit({ children: {
+          value: lit({ children: { value: arg("minecraft:nbt_tag", { executable: true }) } }),
+          from: lit({ children: { entity: lit({ children: { source: arg("minecraft:entity", { properties: entities, executable: true, children: { sourcePath: arg("minecraft:nbt_path", { executable: true }) } }) } }) } }),
+        } }),
+        set: lit({ children: { value: lit({ children: { value: arg("minecraft:nbt_tag", { executable: true }) } }) } }),
+      } }) } }) } }),
+      storage: lit({ children: { target: arg("minecraft:resource_location", { children: { targetPath: arg("minecraft:nbt_path", { children: {
+        set: lit({ children: { from: lit({ children: { entity: lit({ children: { source: arg("minecraft:entity", { properties: entities, executable: true, children: {
+          sourcePath: arg("minecraft:nbt_path", { executable: true }) } }) } }) } }) } }) } }) } }) } }),
+    } }),
     merge: lit({ children: {
+      entity: lit({ children: { target: arg("minecraft:entity", { properties: entities, children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }) } }),
       block: lit({ children: { target: arg("minecraft:block_pos", { children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }) } }),
       storage: lit({ children: { target: arg("minecraft:resource_location", { children: { nbt: arg("minecraft:nbt_compound_tag", { executable: true }) } }) } }),
     } }),
@@ -37,9 +59,19 @@ const tree: CommandTreeNode = { type: "root", children: {
   execute: lit({ children: {
     as: lit({ children: { targets: arg("minecraft:entity", { properties: entities, ...tail }) } }),
     positioned: lit({ children: { pos: arg("minecraft:vec3", tail) } }),
-    if: lit({ children: { score: lit({ children: { target: holder({ targetObjective: ifScore }) } }) } }),
-    store: lit({ children: { result: lit({ children: { block: lit({ children: { targetPos: arg("minecraft:block_pos", { children: { path: arg("minecraft:nbt_path", { children: {
-      int: lit({ children: { scale: arg("brigadier:double", tail) } }) } }) } }) } }) } }) } }),
+    if: lit({ children: {
+      score: lit({ children: { target: holder({ targetObjective: ifScore }) } }),
+      data: lit({ children: {
+        entity: lit({ children: { source: arg("minecraft:entity", { properties: entities, children: { path: arg("minecraft:nbt_path", tail) } }) } }),
+        block: lit({ children: { sourcePos: arg("minecraft:block_pos", { children: { path: arg("minecraft:nbt_path", tail) } }) } }),
+      } }),
+      block: lit({ children: { pos: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_predicate", tail) } }) } }),
+    } }),
+    store: lit({ children: { result: lit({ children: {
+      block: lit({ children: { targetPos: arg("minecraft:block_pos", { children: { path: arg("minecraft:nbt_path", { children: {
+        int: lit({ children: { scale: arg("brigadier:double", tail) } }) } }) } }) } }),
+      bossbar: lit({ children: { id: arg("minecraft:resource_location", { children: { value: lit(tail), max: lit(tail) } }) } }),
+    } }) } }),
     run: lit(),
   } }),
   return: lit({ children: { run: lit() } }),
@@ -144,6 +176,65 @@ describe("ランタイムと BE のチェーンが同じ状態を読み書きす
       chain([block([0, 0, 0], "scoreboard players set #t s 1")], "native"),
       chain([block([0, 0, 5], "execute if score #t s matches 1 run say hi")], "native"),
     ])).toEqual([]);
+  });
+});
+
+describe("bossbar・エンティティの Tags・ランタイムが扱うブロック NBT の共有（#1138）", () => {
+  const pair = (write: string, read: string) => detect([
+    chain([block([0, 0, 0], write)], "runtime", { deferred: true }),
+    chain([block([0, 0, 5], read)], "native"),
+  ]);
+
+  it.each([
+    ["bossbar set demo:b value 3", "execute as @a run bossbar get demo:b value", "bossbar demo:b"],
+    ["execute store result bossbar demo:b max run say hi", "bossbar get demo:b value", "bossbar demo:b"],
+    ['data modify entity @s Tags append value "ready"', "execute as @e[tag=ready] run say hi", "tag ready"],
+    ['data modify entity @s Tags append value ["a","ready"]', "execute as @e[tag=ready] run say hi", "tag ready"],
+    ["tag @s add ready", "execute as @e[nbt={Tags:[\"ready\"]}] run say hi", "tag ready"],
+    ["tag @s add ready", "data get entity @s Tags", "tag ready"],
+    ["tag @s add ready", "data get entity @s", "tag ready"],
+    ["tag @s add ready", "execute if data entity @s Tags[0] run say hi", "tag ready"],
+    ["tag @s add ready", "data modify storage demo:s v set from entity @s Tags", "tag ready"],
+    ['data merge entity @s {Tags:["other"]}', "execute as @e[tag=ready] run say hi", "tag ready"],
+    ["data remove entity @s Tags[0]", "execute as @e[tag=ready] run say hi", "tag ready"],
+    ['data modify entity @s Tags set value ["x"]', "execute as @e[tag=ready] run say hi", "tag ready"],
+    ["data modify entity @s Tags append from entity @p Tags[0]", "execute as @e[tag=ready] run say hi", "tag ready"],
+    ['setblock 1 2 3 minecraft:chest{lock:{items:"minecraft:stick"}}', "execute if data block 1 2 3 lock run say hi", "items"],
+    ['setblock 1 2 3 minecraft:structure_block{name:"demo:a",mode:"LOAD"}', "data get block 1 2 3 name", "items"],
+    ["data merge block 1 2 3 {lock:{}}", 'execute if block 1 2 3 minecraft:chest{lock:{items:"minecraft:stick"}} run say hi', "items"],
+  ])("%s と %s の共有を検出する", (write, read, state) => {
+    expect(pair(write, read)).toMatchObject([{ kind: "runtime_native_state", state, at: { pos: [0, 0, 0] }, related: [{ pos: [0, 0, 5] }] }]);
+  });
+
+  it.each([
+    ["bossbar set demo:b value 3", "bossbar get demo:other value"],
+    ['data modify entity @s Tags append value "other"', "execute as @e[tag=ready] run say hi"],
+    ["data merge entity @s {Invulnerable:1b}", "execute as @e[tag=ready] run say hi"],
+    ["data remove entity @s CustomName", "execute as @e[tag=ready] run say hi"],
+    ["tag @s add ready", "data get entity @s Pos"],
+    ["setblock 1 2 3 minecraft:stone", "data get block 1 2 3"],
+    ['setblock 1 2 3 minecraft:sign{is_waxed:1b}', "data get block 1 2 3"],
+  ])("%s と %s は共有しない", (write, read) => {
+    expect(pair(write, read)).toEqual([]);
+  });
+
+  it("名前を決められないタグどうしは tag * の 1 件だけにする", () => {
+    expect(detect([
+      chain([block([0, 0, 0], "data remove entity @s Tags[0]")], "runtime", { deferred: true }),
+      chain([block([0, 0, 5], "data get entity @s Tags")], "native"),
+      chain([block([0, 0, 9], "execute as @e[tag=ready] run say hi")], "native"),
+    ])).toMatchObject([
+      { state: "tag *", at: { pos: [0, 0, 0] }, related: [{ pos: [0, 0, 5] }] },
+      { state: "tag ready", at: { pos: [0, 0, 0] }, related: [{ pos: [0, 0, 9] }] },
+    ]);
+  });
+
+  it("別のチャンクのリピートどうしでも検出する", () => {
+    const repeat = (pos: [number, number, number], command: string) => chain([block(pos, command, { kind: "repeat", auto: true })], "native");
+    expect(detect([repeat([0, 0, 0], "bossbar set demo:b value 1"), repeat([16, 0, 0], "bossbar get demo:b value")]))
+      .toMatchObject([{ kind: "repeat_chunk_state", state: "bossbar demo:b" }]);
+    expect(detect([repeat([0, 0, 0], 'data merge entity @s {Tags:["a"]}'), repeat([16, 0, 0], "execute as @e[tag=b] run say hi")]))
+      .toMatchObject([{ kind: "repeat_chunk_state", state: "tag b" }]);
   });
 });
 
