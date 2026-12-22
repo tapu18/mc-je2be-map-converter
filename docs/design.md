@@ -235,7 +235,7 @@ M0 の結論（#11、2026-11-15 確定）。根拠は 7章のチェックリス�
   - コマンドブロック自身を書き換えるコマンド（`data modify block` など）。
   - 実装（#371、`packages/converter/src/chain-hazards.ts`）：`ConvertReport.commands.hazards` に、Java の座標（チェーンから呼んだ関数の中ならその関数の ID も）と理由を出す。レポートの警告コードは `CHAIN_SUCCESS_READ`・`CHAIN_SHARED_STATE`・`CHAIN_REPEAT_CHUNK_ORDER`・`CMD_WRITES_COMMAND_BLOCK`・`CHAIN_INPUT_ORDER`（#722）。範囲は次のとおりで、実行時に同じ tick に動くかは確かめない。
     - 成否：入力側（JE の `facing` の先）がランタイムのチェーンの2個目以降か、後に回したチェーン（`deferred`）の先頭である比較器と、チェーンの外の条件付きブロック。固体ブロック越しに読む比較器は数えない。
-    - 共有状態：スコア（目的、保持者が名前ならその名前）、タグ、storage の読み書き。チェーンから呼ぶ関数もたどる。ブロック・エンティティそのものを介した依存と、データパックの `tick` 関数とチェーンの依存は数えない。
+    - 共有状態：スコア（目的、保持者が名前ならその名前）、タグ、storage、bossbar の読み書き。タグには `data … entity` の `Tags`（ルートの読み取りと、`Tags` を含む `data merge entity` を含む）とセレクタの `nbt={Tags:[…]}` も数え、名前を値から決められないもの（`set`・`from`・`remove`・`merge`）はすべてのタグと重なる `tag *` にする。ランタイムが扱うブロック NBT（容器の `Items`・`lock`・`LootTable` と LOAD のストラクチャーブロック）は、`data … block`・`if data block`・`execute store … block` と、それらの NBT を持つ `setblock`・`if block` で数える（#1138）。チェーンから呼ぶ関数もたどる。ブロック・エンティティそのものを介した依存と、データパックの `tick` 関数とチェーンの依存は数えない。
     - 書き換え：`data merge|modify|remove block`・`execute store … block` が、位置が静的に決まりコマンドブロックを指すもの、または `Command`・`auto` などの項目に触れるもの。コマンドブロックを置く `setblock`・`fill`、コマンドブロックの位置を埋める・複製する・上書きする `setblock`・`fill`・`clone`。実行位置を変える `execute` を挟む座標は解決しない。データパックの関数は位置を解決せず、項目と置くブロックだけで判定する。
 
 ### 5.6 ランタイム
@@ -469,7 +469,7 @@ rewrites/
 - 複合の `verification.sha256` は `["composite", [<対象ごとのハッシュ>, …]]` をハッシュ化する。対象ごとのハッシュは `targets` の順に並べ、関数・チェーンは単独の項目の `verification.sha256` と同じ式、定義は `["definition", pack, files.map(f => [f.path, f.originalSha256, null])]` をハッシュ化する
 - 上記の配列のハッシュは Node.js の `JSON.stringify` の結果を BOM・末尾改行なしの UTF-8 にした SHA-256。ハッシュは小文字の16進表記。配列要素の順序も検証時の記録に含む
 - `warnings` の `code` と `where` は元のレポートの該当する「要対応」から写す。候補ごとに、対象に要対応が残らず、ほかに要対応が増えないことを調べる。変換器は記録を検査し、サーバーでの照合は検証時に行う
-- `status` は `adopted`（採用を申請）か `unsupported`（未対応のまま）。`unsupported` は試したことと理由を `reason` に書き、`files` は空にする。各項目の採否・理由・Java との差・検証記録は JSON の `rewrites` と Markdown の Tier3 欄に出る。不採用の項目には `TIER3_REWRITE_REJECTED` が出る
+- `status` は `adopted`（採用を申請）か `unsupported`（未対応のまま）。`unsupported` は試したことと理由を `reason` に書き、`files` は空にする。`id`・`target`・`differences`（配列。未対応ならふつうは空）はどちらの `status` でも必須で、欠けると `reason` の代わりに記録の不正が理由に出る（#1076、例は skill `tier3-rewrite` の手順9）。各項目の採否・理由・Java との差・検証記録は JSON の `rewrites` と Markdown の Tier3 欄に出る。不採用の項目には `TIER3_REWRITE_REJECTED` が出る
 
 複合の項目の `target` と `parts`（ほかの項目は単独の場合と同じ）：
 
