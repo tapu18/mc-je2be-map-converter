@@ -1,6 +1,6 @@
 import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
-import { world, type Entity, type Player } from "@minecraft/server";
+import { world, type Entity, type EntityQueryOptions, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
@@ -258,8 +258,19 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     keepGameRule: (id, value) => { if (id === BLOCK_LIMIT_RULE) changeBlockLimit(value); },
     // Java lists @e in the order entities joined the world; getEntities() does not (#736).
-    entities: () => dimensions.flatMap(dimension => sortBySpawnOrder(world.getDimension(dimension).getEntities()
-      .filter(entity => !isDying(entity.id)).map(entity => runtimeEntity(entity, dimension)), entity => entity.id)),
+    // With a hint, BE leaves out the rest before any is wrapped: its filter keeps entities with every tag, as the selection
+    // does, and players are the only entities Java's type maps from BE's player (#1281).
+    entities: hint => dimensions.flatMap(dimension => {
+      const query: EntityQueryOptions = {};
+      if (hint?.tags.length) query.tags = [...hint.tags];
+      if (hint?.playersOnly) query.type = "minecraft:player";
+      // Read each ID once: the wrapper keeps it for the sort and the selector.
+      const loaded = world.getDimension(dimension).getEntities(query).flatMap(entity => {
+        const id = entity.id;
+        return isDying(id) ? [] : [runtimeEntity(entity, dimension, undefined, id)];
+      });
+      return sortBySpawnOrder(loaded, entity => entity.id);
+    }),
     entityById: id => {
       if (isDying(id)) return undefined;
       const result = attempt(() => {
