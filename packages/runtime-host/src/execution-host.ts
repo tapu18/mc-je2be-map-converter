@@ -1,4 +1,4 @@
-import { BLOCK_LIMIT_RULE, bedrockEffect, javaEntityType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
+import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
@@ -44,10 +44,12 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   type ReadRow = {keys: string[]; values: (string | number | boolean)[]; id: string; states: Record<string, string>; waterlogged: string | undefined; hasBook: string | undefined};
   type ReadRows = {rows: ReadRow[]; waterlogged: boolean; book: boolean};
   const readRows = new Map<string, ReadRows | null>();
+  // The converter writes only the rows that the conditions can read (#1069), decoded here on first use.
+  const table = blockReadLookup(options.blockStates);
   const rowsFor = (id: string): ReadRows | null => {
     let entry = readRows.get(id);
     if (entry === undefined) {
-      const rows = options.blockStates?.[id];
+      const rows = table.rows(id);
       entry = rows ? {
         rows: rows.map(([bedrock, javaId, states]) => ({keys: Object.keys(bedrock), values: Object.values(bedrock), id: javaId, states, waterlogged: states.waterlogged, hasBook: states.has_book})),
         waterlogged: rows.some(row => row[2].waterlogged !== undefined),
@@ -86,6 +88,12 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
           if (!same) continue;
           candidates.push({kind: "block", id: row.id, states: row.states, tag: false, get nbt() { return readNbt(); }} as Block);
         }
+      } else if (table.partial) {
+        // Left out of the table because it is none of the blocks that the conditions name.
+        candidates.push({kind: "block", id: OTHER_JAVA_BLOCK, states: {}, tag: false, get nbt() {
+          const read = attempt(() => containers.virtual(block));
+          return read.ok ? read.value : undefined;
+        }} as Block);
       }
       if (!candidates.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`};
       return candidates;
