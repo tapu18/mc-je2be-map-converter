@@ -10,6 +10,7 @@ export interface LecternBook {
   author: string;
   generation: number;
   pages: string[];
+  /** Java's `Page`, the page index from 0. */
   page: number;
 }
 
@@ -74,13 +75,14 @@ export const lecternBlockEntity = ({title, author, generation, pages, page}: Omi
   }),
 });
 
+/** Bedrock's `page` is the spread, two pages each: Java's `Page` divided by 2 (`poc/terrain-converter/saved-blocks.servers.test.ts`, #1131). */
 export function buildLecternStructure(book: LecternBook): Uint8Array {
   return buildMcstructure({
     size: [1, 1, 1],
     blocks: [{
       pos: [0, 0, 0], name: "minecraft:lectern",
       states: { "minecraft:cardinal_direction": book.facing, powered_bit: false },
-      blockEntity: lecternBlockEntity(book),
+      blockEntity: lecternBlockEntity({ ...book, page: Math.floor(book.page / 2) }),
     }],
   });
 }
