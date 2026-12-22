@@ -1,4 +1,4 @@
-import { BLOCK_LIMIT_RULE, bedrockEffect, javaEntityType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
+import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
@@ -19,7 +19,7 @@ import { entityItems } from "./item-nbt.ts";
 import { killEntity } from "./kill.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { spawnMarker } from "./marker.ts";
-import { bedrockDimension } from "./native.ts";
+import { bedrockDimension, nativeNumber } from "./native.ts";
 import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts";
 import type { SessionOptions } from "./session.ts";
 import { spawnSpecial } from "./special-summon.ts";
@@ -44,10 +44,12 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   type ReadRow = {keys: string[]; values: (string | number | boolean)[]; id: string; states: Record<string, string>; waterlogged: string | undefined; hasBook: string | undefined};
   type ReadRows = {rows: ReadRow[]; waterlogged: boolean; book: boolean};
   const readRows = new Map<string, ReadRows | null>();
+  // The converter writes only the rows that the conditions can read (#1069), decoded here on first use.
+  const table = blockReadLookup(options.blockStates);
   const rowsFor = (id: string): ReadRows | null => {
     let entry = readRows.get(id);
     if (entry === undefined) {
-      const rows = options.blockStates?.[id];
+      const rows = table.rows(id);
       entry = rows ? {
         rows: rows.map(([bedrock, javaId, states]) => ({keys: Object.keys(bedrock), values: Object.values(bedrock), id: javaId, states, waterlogged: states.waterlogged, hasBook: states.has_book})),
         waterlogged: rows.some(row => row[2].waterlogged !== undefined),
@@ -86,6 +88,12 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
           if (!same) continue;
           candidates.push({kind: "block", id: row.id, states: row.states, tag: false, get nbt() { return readNbt(); }} as Block);
         }
+      } else if (table.partial) {
+        // Left out of the table because it is none of the blocks that the conditions name.
+        candidates.push({kind: "block", id: OTHER_JAVA_BLOCK, states: {}, tag: false, get nbt() {
+          const read = attempt(() => containers.virtual(block));
+          return read.ok ? read.value : undefined;
+        }} as Block);
       }
       if (!candidates.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`};
       return candidates;
@@ -202,7 +210,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
             return target.spawnEntity(scriptTypes.get(type) ?? `minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
           }
           const before = new Set(target.getEntities().map(entity => entity.id));
-          if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}${spawnEvent ? ` ${spawnEvent}` : ""}`).successCount) throw Error("summon failed");
+          if (!target.runCommand(`summon ${initial.type} ${position.map(nativeNumber).join(" ")} ${nativeNumber(yaw)} ${nativeNumber(pitch)}${spawnEvent ? ` ${spawnEvent}` : ""}`).successCount) throw Error("summon failed");
           // A strider can come with a rider of its own type.
           const created = target.getEntities().filter(entity => !before.has(entity.id) && javaEntityType(entity.typeId) === type
             && !entity.getComponent("minecraft:riding"));

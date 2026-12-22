@@ -55,6 +55,7 @@ export type { SignClickTable, SignClicks } from "./features/text/sign-click-tabl
 export type { SignPlacement } from "./features/text/sign.ts";
 export { child, entityUuid } from "./java/world.ts";
 export type { BlockReadMappings } from "./mappings/mappings.ts";
+export { blockReadLookup, OTHER_JAVA_BLOCK, type BlockReadTable, type CompactBlockReads } from "./mappings/block-reads.ts";
 export { nbt } from "./nbt/nbt.ts";
 export { bundledHostMembers } from "./runtime/host-profile.ts";
 export type { NbtCompound, NbtTag } from "./nbt/nbt.ts";

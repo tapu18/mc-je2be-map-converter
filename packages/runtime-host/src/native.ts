@@ -29,7 +29,7 @@ export type NativeCommand = {
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
 
 /** BE command coordinates use decimal tokens. Integer X/Z tokens can snap to block centers. */
-function nativeNumber(value: number): string {
+export function nativeNumber(value: number): string {
   const [coefficient, exponent] = String(value).split("e") as [string, string?];
   if (exponent === undefined) return Number.isInteger(value) ? coefficient + ".0" : coefficient;
   const [integer, fraction = ""] = coefficient.replace(/^-/, "").split(".") as [string, string?];
