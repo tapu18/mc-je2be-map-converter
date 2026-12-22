@@ -72,7 +72,7 @@ export function buildJavaValidationReport(
     schemaVersion: 1, mode: "function-load", contextFunctions: "placeholders",
     javaVersion: options.javaVersion, datapacks: [...(options.datapacks ?? [])], enabledPacks: batch.enabledPacks,
     sourceContext: options.sourceContext,
-    limitations: ["固定 Java 版での受理判定。元の版での有効性を保証しない。旧版の文法・pack_format・定義は更新せず渡すため、版の差による拒否や未有効化があり得る（#58）。"],
+    limitations: ["javaVersion の Java 版での受理判定。--world では DataVersion の版を、ほかは --version か固定版を使う。javaVersion がパックの作られた版と異なる場合、文法・pack_format・定義は更新せず渡すため、版の差による拒否や未有効化があり得る（#58・#1087）。"],
     complete: batch.checked && batch.contextErrors.length === 0, registryValidation: "java-server",
     summary: { total: commands.length, valid: 0, invalid: 0, unresolvedReferences: 0, notChecked: 0, contextErrors: batch.contextErrors.length },
     results: [], diagnostics: [],
