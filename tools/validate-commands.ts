@@ -4,12 +4,15 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { inspectJavaSyntax, paths } from "@je2be/bridge";
-import { buildJavaValidationReport, javaValidationSkipReason, readJavaValidationContext, type ValidationCommand } from "@je2be/converter";
+import {
+  buildJavaValidationReport, javaValidationSkipReason, JavaNotFoundError, JavaValidationRuntimeError, readJavaValidationContext, resolveJavaValidationRuntime, type ValidationCommand,
+} from "@je2be/converter";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   datapack: { type: "string", multiple: true }, world: { type: "string" }, out: { type: "string" },
+  java: { type: "string" }, version: { type: "string" },
 } });
-if (positionals.length !== 1) throw new Error("usage: node tools/validate-commands.ts <commands.jsonl> [--datapack <directory|zip> ... | --world <world>] [--out <report.json>]");
+if (positionals.length !== 1) throw new Error("usage: node tools/validate-commands.ts <commands.jsonl> [--datapack <directory|zip> ... | --world <world>] [--out <report.json>] [--version <Java 版>] [--java <java のパス>]");
 if (values.world && values.datapack?.length) throw new Error("--world and --datapack are mutually exclusive; use one explicit pack context");
 const commands: ValidationCommand[] = readFileSync(positionals[0]!, "utf8").split("\n").flatMap((line, i) => {
   if (!line.trim()) return [];
@@ -19,11 +22,20 @@ const commands: ValidationCommand[] = readFileSync(positionals[0]!, "utf8").spli
   return [{ id: row.id as string | undefined ?? `line:${i + 1}`, command: row.cmd }];
 });
 const sourceContext = values.world ? readJavaValidationContext(values.world) : undefined;
+// 検証サーバーはワールドの DataVersion の版（--version で上書き、どちらもなければ固定版）を使う（#1087）
+let resolved: ReturnType<typeof resolveJavaValidationRuntime>;
+try {
+  resolved = resolveJavaValidationRuntime({ dataVersion: sourceContext?.dataVersion, version: values.version, java: values.java });
+} catch (error) {
+  if (!(error instanceof JavaValidationRuntimeError || error instanceof JavaNotFoundError)) throw error;
+  console.error(error.message);
+  process.exit(1);
+}
+const { javaVersion, runtime } = resolved;
 const datapacks = sourceContext?.datapacks ?? (values.datapack ?? []).map((path) => resolve(path));
 const eligible = commands.filter((c) => !javaValidationSkipReason(c.command));
-const batch = await inspectJavaSyntax(eligible.map((c) => c.command), { datapacks, packOrder: sourceContext?.packOrder });
-const config = JSON.parse(readFileSync(join(paths.servers, "..", "tools", "servers.json"), "utf8")) as { java: { version: string } };
-const report = buildJavaValidationReport(commands, batch, { javaVersion: config.java.version, datapacks, sourceContext });
+const batch = await inspectJavaSyntax(eligible.map((c) => c.command), { datapacks, packOrder: sourceContext?.packOrder, runtime });
+const report = buildJavaValidationReport(commands, batch, { javaVersion, datapacks, sourceContext });
 const output = resolve(values.out ?? join(paths.servers, "command-validation.json"));
 mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, JSON.stringify(report, null, 2) + "\n");
