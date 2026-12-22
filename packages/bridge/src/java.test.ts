@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { JavaServer, JavaStartError, waitForJavaChunk } from "./java.ts";
+import { JavaServer, JavaStartError, waitForJavaChunk, waitForJavaChunks } from "./java.ts";
 import { paths } from "./paths.ts";
 
 const dimension = "minecraft:the_nether";
@@ -30,6 +30,17 @@ it("reports the dimension and coordinates when the chunk does not load", async (
 
   await vi.advanceTimersByTimeAsync(60_000);
   await failure;
+});
+
+it("waits for every chunk in the forceload area, not only the corner chunk", async () => {
+  const exec = vi.fn().mockResolvedValue("Test passed");
+  await waitForJavaChunks({ exec }, "minecraft:overworld", [0, 0, 31, 20]);
+  expect(exec.mock.calls.map(([c]) => c)).toEqual([
+    "execute in minecraft:overworld if loaded 0 0 0",
+    "execute in minecraft:overworld if loaded 16 0 0",
+    "execute in minecraft:overworld if loaded 0 0 16",
+    "execute in minecraft:overworld if loaded 16 0 16",
+  ]);
 });
 
 // 実サーバーでの確認は bridge.servers.test.ts。ここでは java の代わりのスクリプトで失敗の種類を分ける
