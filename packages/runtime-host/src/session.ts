@@ -1,4 +1,4 @@
-import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
+import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadTable, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
@@ -37,7 +37,7 @@ export type SessionOptions = {
   diagnostics?: Diagnostics;
   itemIds?: readonly (readonly [string, string])[];
   lecternIds?: readonly (readonly [string, string])[];
-  blockStates?: BlockReadMappings;
+  blockStates?: BlockReadTable;
 };
 
 /** Gather each input's chains at its first launch and sort them by rank; keep the launch order otherwise (#722). */
