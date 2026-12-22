@@ -1,4 +1,4 @@
-import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
+import { mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 import { nonDefaultLooks } from "./java-entity-looks.ts";
@@ -63,7 +63,7 @@ function nonDefaultScale(entity: NbtCompound): string | undefined {
 /** 種類や見た目に関わる保存値のうち、再配置で引き継がないもの（#856・#1002）。既定値は返さない。 */
 function omittedTypeFields(type: string, entity: NbtCompound): [field: string, reason: string][] {
   const omitted: [string, string][] = [];
-  const scale = nonDefaultScale(entity);
+  const scale = type === mannequinJavaType ? undefined : nonDefaultScale(entity);
   if (scale) omitted.push(["scale", `大きさ（scale 属性）の復元は未対応: ${scale}`]);
   const loot = string(child(entity, "LootTable"));
   if (loot) omitted.push(["LootTable", `中身のルートテーブルの復元は未対応: ${loot}`]);
@@ -188,6 +188,7 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
     next.initialState = state;
     next.persistent = prepared.state.persistent ?? next.persistent;
     for (const issue of prepared.issues) {
+      if (type === mannequinJavaType) { omit(issue.field, issue.reason); continue; }
       if (issue.field.startsWith("equipment.")) continue;
       if (hasNonDefault(child(entity, issue.field))) omit(issue.field, issue.reason);
     }
@@ -209,7 +210,8 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
       if (hasNonDefault(child(entity, field))) omit(field, "保存値の復元は未対応");
     }
     for (const [field, reason] of omittedTypeFields(type, entity)) omit(field, reason);
-    const equipment = javaEquipment(child(entity, "equipment"), child(entity, "ArmorItems"), child(entity, "HandItems"));
+    const equipment = type === mannequinJavaType ? {items: prepared.state.equipment ?? [], issues: []}
+      : javaEquipment(child(entity, "equipment"), child(entity, "ArmorItems"), child(entity, "HandItems"));
     for (const issue of equipment.issues) omit(issue.field, issue.reason);
     for (const item of equipment.items) {
       // Without a mapping table, keep the previous best-effort vanilla placement.

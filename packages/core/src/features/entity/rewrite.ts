@@ -1,3 +1,4 @@
+import { isMannequinInitialKey, mannequinJavaType } from "./mannequin.ts";
 import { summonedBabyChance } from "./babies.ts";
 import { isDisplayType } from "./display-schema.ts";
 import { displayWarnings } from "./display.ts";
@@ -75,7 +76,7 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor, ir: Command
     if (initial.value.type === "compound") {
       const type = entity?.value?.kind === "resource" ? entity.value.id : "";
       for (const issue of prepareEntityInitialState(type, initial.value).issues) ed.unsupported(initialStateWarning(issue));
-      for (const key of initial.value.value.keys()) if (key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key)) ed.unsupported(`summon NBT 未対応キー: ${key} (no initial-state mapping)`);
+      for (const key of initial.value.value.keys()) if (key !== "Tags" && key !== "Rotation" && !Object.hasOwn(initialEntityKeys, key) && !(type === mannequinJavaType && isMannequinInitialKey(key))) ed.unsupported(`summon NBT 未対応キー: ${key} (no initial-state mapping)`);
     }
     return ed.unsupported("summon の NBT はランタイムで扱う（初期状態の共通表を適用）");
   }

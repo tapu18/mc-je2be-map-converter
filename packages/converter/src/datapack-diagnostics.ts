@@ -27,6 +27,7 @@ export const macroRejectionReasons: Record<MacroLineRejection["kind"], string> =
 /** The report reason for a difference that the runtime's assessment of a supported line returns. */
 export function approximationReason(command: string | undefined, warning: string): string {
   if (command === "summon") return "summon NBT approximated";
+  if (warning.startsWith("mannequin ")) return "mannequin NBT approximated";
   if (command === "scoreboard") return "score display approximated";
   if (command === "bossbar") return "bossbar display approximated";
   if (command === "spectate") return "spectator view approximated";
