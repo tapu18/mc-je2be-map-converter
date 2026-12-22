@@ -7,7 +7,7 @@ import type { ContainerLockTable } from "../features/block_nbt/lock.ts";
 import type { LoadBlockTable } from "../features/block_nbt/load-block.ts";
 import type { TemplateContents } from "../features/block_nbt/template-contents.ts";
 import type { SignClickTable } from "../features/text/sign-click-table.ts";
-import type { BlockReadMappings } from "../mappings/mappings.ts";
+import type { BlockReadTable } from "../mappings/block-reads.ts";
 import type { RuntimeChain } from "./command-chain.ts";
 
 /** BE の初回読み込み時に再配置する Java のエンティティ */
@@ -98,7 +98,8 @@ export interface InitPackData {
   structureTemplates?: [string, string][];
   /** Entities and containers per Java template ID, for the templates that have any (#1067). */
   templateContents?: [string, TemplateContents][];
-  blockStates?: BlockReadMappings;
+  /** Reverse block table: the compact form from the converter (#1069), or the object form of hand-written packs. */
+  blockStates?: BlockReadTable;
   macroBlocks?: RuntimeBlockTable;
   /** Recipe IDs the data packs define, and whether this pack has them (#1043). */
   recipes?: RecipeTable;
