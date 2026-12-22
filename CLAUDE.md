@@ -30,7 +30,7 @@ npm run setup:servers   # JRE 25、Java版サーバー、BDS、Chunker（地形�
 npm run setup:converter -- --accept-mojang-eula # 変換だけに必要な資材を用意する利用者向けの経路（BDS・Carpet なし。docs/setup.md）
 npm run setup:mappings  # 承認済み Geyser の固定ブロック・アイテム対応表を取得し、出典・MIT 表示と共に servers/mappings/ に生成する
 npm run setup:grammars  # 対象の安定版 JE の commands.json を別枠で生成する。特定の版だけなら -- 1.20.6 等を付ける
-npm run validate:commands -- <commands.jsonl> --datapack <ディレクトリまたはZIP> # --world <Javaワールド> で保存された有効パック構成も指定できる
+npm run validate:commands -- <commands.jsonl> --datapack <ディレクトリまたはZIP> # --world <Javaワールド> で保存された有効パック構成も指定できる。検証の版はワールドの DataVersion か --version、Java は --java か JAVA_HOME/PATH
 npm run build:runtime-host # convert:world の前に、変換で使うランタイムを生成する
 npm run convert:world -- <配布ZIP|Javaワールド> [--out <出力.mcworld|ディレクトリ>] # 変換してBEワールドとレポートを出す。原本・既存出力は変更しない
 npm run docs:compatibility # docs/compatibility/ の生成部分を作り直す。対応する形・値・警告コードを変えたら実行する
