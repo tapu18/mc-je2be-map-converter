@@ -8,8 +8,9 @@ export { fetchGeyserSources, generateGeyserMappings, geyserSourceDirectory } fro
 export * from "./command-validation.ts";
 export * from "./java-grammars.ts";
 export * from "./grammar-guidance.ts";
-export { bundledJava, javaMajor, REQUIRED_JAVA_MAJOR, resolveJava } from "./java-runtime.ts";
+export { bundledJava, javaMajor, JavaNotFoundError, REQUIRED_JAVA_MAJOR, resolveJava } from "./java-runtime.ts";
 export * from "./validation-context.ts";
+export * from "./validation-runtime.ts";
 export { INIT_LOG_MARK, INIT_PROPERTY, writeInitPack, type WriteInitPackOptions } from "./init-pack-writer.ts";
 export { blockReadNeeds, blockReadTable } from "./block-reads.ts";
 export { analyzeWorldConversion, convertWorld, collectInitialStorage, selectScores, DEFAULT_CHUNKER_FORMAT, SCRIPT_API_VERSION, type ConvertOptions, type ConvertReport, type SkippedScore, type UnsupportedObjective } from "./convert.ts";
