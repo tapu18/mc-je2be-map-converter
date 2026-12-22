@@ -47,6 +47,7 @@ import {
   type RecipeTable, type RewriteContext,
   type RewriteIssue,
   type RewriteResult,
+  type ChainOrder,
   type RuntimeChain,
   type TextFormat,
 } from "@je2be/core";
@@ -60,6 +61,7 @@ import { executorDiagnostics, type FunctionSites } from "./executor-lines.ts";
 import type { TaggedEntity } from "./golem-tags.ts";
 import type { Diagnostic } from "./datapacks.ts";
 import { inputGroups } from "./input-order.ts";
+import { savedRepeatOrder } from "./repeat-order.ts";
 import { commandMappings } from "./chunker-block-mappings.ts";
 import { accessesConflict, chainStateAccesses, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
 
@@ -204,6 +206,27 @@ function inputOrders(
     });
   }
   return { orders, hazards };
+}
+
+/**
+ * #1135: Java runs the always-active repeaters of a chunk in the order of its saved block ticks, and BE permutes them
+ * every tick. Deferred chains get Java's rank for the runtime queue. Immediate and BE native chains keep BE's order.
+ */
+function repeatOrders(world: JavaWorld, groups: ReturnType<typeof groupCommandChains>, chains: readonly ChainDecision[]): Map<number, ChainOrder> {
+  const chunks = new Map<string, { dimension: string; chunk: [number, number]; heads: { pos: [number, number, number]; index: number }[] }>();
+  for (const [index, { blocks: [first] }] of groups.entries()) {
+    if (first.kind !== "repeat" || !first.auto || chains[index]?.status !== "runtime" || !chains[index]!.deferred) continue;
+    const chunk: [number, number] = [first.pos[0] >> 4, first.pos[2] >> 4];
+    const id = `${first.dimension} repeat ${chunk.join(",")}`;
+    if (!chunks.has(id)) chunks.set(id, { dimension: first.dimension, chunk, heads: [] });
+    chunks.get(id)!.heads.push({ pos: first.pos, index });
+  }
+  const orders = new Map<number, ChainOrder>();
+  for (const [input, { dimension, chunk, heads }] of chunks) {
+    if (heads.length < 2) continue;
+    for (const [rank, { index }] of savedRepeatOrder(world.chunk(dimension, ...chunk), heads).entries()) orders.set(index, { input, rank });
+  }
+  return orders;
 }
 
 /**
@@ -431,12 +454,13 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     pullSharedState(groups, chains, compiled, deferredSeeds, grammar, textFormat, functions, datapackNative, lecterns);
   }
   const inputOrder = inputOrders(world, groups, chains, ctx?.blockDefaults);
+  const repeatOrder = repeatOrders(world, groups, chains);
   for (const [index, group] of groups.entries()) {
     const entry = compiled.get(index);
     const decision = chains[index]!;
     if (!entry || decision.status !== "runtime") continue;
     const launcherId = decision.launcherId!;
-    const order = inputOrder.orders.get(index);
+    const order = inputOrder.orders.get(index) ?? repeatOrder.get(index);
     runtimeChains[launcherId] = order ? { ...entry.chain, order } : entry.chain;
     for (const [position, block] of group.blocks.entries()) {
       const location = key(block.dimension, block.pos);

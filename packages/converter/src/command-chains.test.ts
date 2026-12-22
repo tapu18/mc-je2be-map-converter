@@ -12,7 +12,7 @@ import { LecternStructures } from "./lectern-structures.ts";
 
 type FixtureBlock = {
   x: number; z: number; command: string; facing: CommandBlockInfo["facing"];
-  chain?: boolean; conditional?: boolean;
+  chain?: boolean; repeat?: boolean; conditional?: boolean;
   /** Needs redstone (NBT auto 0). */
   redstone?: boolean;
   /** A non-command block instead of a command block. */
@@ -29,7 +29,7 @@ function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
       Name: nbt.string(block.block.name),
       Properties: nbt.compound(Object.fromEntries(Object.entries(block.block.properties).map(([k, v]) => [k, nbt.string(v)]))),
     }) : nbt.compound({
-      Name: nbt.string(block.chain ? "minecraft:chain_command_block" : "minecraft:command_block"),
+      Name: nbt.string(block.chain ? "minecraft:chain_command_block" : block.repeat ? "minecraft:repeating_command_block" : "minecraft:command_block"),
       Properties: nbt.compound({ facing: nbt.string(block.facing!), conditional: nbt.string(String(!!block.conditional)) }),
     }));
     const i = (block.z % 16) * 16 + block.x;
@@ -44,6 +44,10 @@ function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
     } : {
       id: nbt.string("minecraft:command_block"), x: nbt.int(block.x), y: nbt.int(0), z: nbt.int(block.z),
       Command: nbt.string(block.command), auto: nbt.byte(block.redstone ? 0 : 1), powered: nbt.byte(1), SuccessCount: nbt.int(2),
+    }))),
+    // In the order of `blocks`.
+    block_ticks: nbt.list("compound", blocks.filter(block => block.repeat).map(block => nbt.compound({
+      i: nbt.string("minecraft:repeating_command_block"), p: nbt.int(0), t: nbt.int(1), x: nbt.int(block.x), y: nbt.int(0), z: nbt.int(block.z),
     }))),
   }) }, "java");
   const sectors = Math.ceil((body.length + 5) / 4096);
@@ -176,6 +180,51 @@ it("ranks deferred chains of one button in Java's neighbor update order and repo
       at: { dimension: "minecraft:overworld", pos: [5, 0, 5] },
       related: [[4, 0, 5], [6, 0, 5], [5, 0, 4]].map(pos => expect.objectContaining({ pos })),
     })]);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+it("ranks deferred always-active repeaters of one chunk in the order of the saved block ticks (#1135)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({
+      Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }),
+    }) }, "java")));
+    const tree: CommandTreeNode = { type: "root", children: {
+      say: { type: "literal", children: { message: { type: "argument", parser: "minecraft:message", executable: true } } },
+      return: { type: "literal", children: { value: { type: "argument", parser: "brigadier:integer", executable: true } } },
+    } };
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    // The conditional block consumes a delegated success, so its chain is deferred.
+    const deferred = (x: number, z: number, redstone = false): FixtureBlock[] => [
+      { x, z, command: `say ${x}`, facing: "east", repeat: true, redstone },
+      { x: x + 1, z, command: "return 1", facing: "east", chain: true, conditional: true },
+    ];
+    writeRegion(region, 0, [
+      ...deferred(8, 3), ...deferred(2, 3), ...deferred(5, 3),
+      // A redstone repeater joins the order when it starts, and a BE native one runs before the queue.
+      ...deferred(2, 9, true), { x: 8, z: 9, command: "say native", facing: "east", repeat: true },
+    ]);
+    const mappings = new MappingLookup({
+      schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [],
+    });
+    const {report, runtimeChains} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+      datapacks: { schemaVersion: 1, packs: [] }, nativeCommands: [],
+    });
+    const chain = (x: number, z: number) => report.chains.find(c => c.head.pos[0] === x && c.head.pos[2] === z)!;
+    const input = "minecraft:overworld repeat 0,0";
+    for (const [rank, x] of [8, 2, 5].entries()) {
+      expect(runtimeChains[chain(x, 3).launcherId!]).toMatchObject({ deferred: true, order: { input, rank } });
+    }
+    expect(runtimeChains[chain(2, 9).launcherId!]).toMatchObject({ deferred: true });
+    expect(runtimeChains[chain(2, 9).launcherId!]!.order).toBeUndefined();
+    expect(chain(8, 9)).toMatchObject({ status: "native" });
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }
