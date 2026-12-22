@@ -158,16 +158,16 @@ async function unload() {
   item.addTag("far");
   const id = item.id, start = system.currentTick;
   await wait(100);
-  dim().runCommand("tickingarea remove far");
+  const removeArea = attempt(() => dim().runCommand("tickingarea remove far").successCount);
   while (item.isValid && system.currentTick < start + 2000) await wait(1);
-  const gone = system.currentTick;
+  const gone = system.currentTick, valid = item.isValid, chunk = dim().isChunkLoaded(far);
   await wait(400);
-  out("unload", { gone: gone - start, removed: removed.get(id) ? { tick: removed.get(id)!.tick - start, before: removed.get(id)!.before } : null });
+  out("unload", { gone: gone - start, valid, chunk, removeArea, removed: removed.get(id) ? { tick: removed.get(id)!.tick - start, before: removed.get(id)!.before } : null });
   dim().runCommand("tickingarea add 196 -60 196 204 -60 204 far");
   while (!world.getEntity(id)?.isValid && system.currentTick < gone + 3000) await wait(1);
   const back = system.currentTick;
   const entity = world.getEntity(id);
-  out("reload", { back: back - start, saved: attempt(() => entity?.getDynamicProperty(saved)), event: loaded.has(id) ? loaded.get(id)! - start : null });
+  out("reload", { back: back - start, found: !!entity, ids: attempt(() => entity?.getDynamicPropertyIds()), saved: attempt(() => entity?.getDynamicProperty(saved)), event: loaded.has(id) ? loaded.get(id)! - start : null });
   return { entity, start, gone, back };
 }
 

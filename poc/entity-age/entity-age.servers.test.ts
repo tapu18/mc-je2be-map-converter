@@ -63,7 +63,10 @@ it("measures item lifetimes, respawning and baby events", async () => {
       expect(Math.abs(row.removed - expected), row.how).toBeLessThanOrEqual(5);
     }
     if (long) expect(of("growth").find(row => row.name === "plain")!.ticks).toBeGreaterThanOrEqual(24000);
-    expect(of("reload")[0]!.saved).toMatch(/^remove /);
+    // #1112: the rows tell whether the item came back and whether its property was saved.
+    const away = JSON.stringify([...of("unload"), ...of("reload")]);
+    console.log(`entity-age away: ${away}`);
+    expect(of("reload")[0]!.saved, away).toMatch(/^remove /);
     expect(of("load after restart").map(row => row.saved)).toContainEqual(expect.stringMatching(/^remove /));
   } finally { rmSync(pack, { recursive: true, force: true }); }
 }, 2_000_000);
