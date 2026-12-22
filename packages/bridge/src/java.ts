@@ -204,6 +204,19 @@ export class JavaServer {
     return this.rcon.exec(command);
   }
 
+  /**
+   * 止めていないサーバーで、ゲーム時間が n tick 進むまで待つ。実時間で待つと、負荷で進んだ tick 数が変わるため（#1039）。
+   * `tick freeze` 中は進まないので、`tick step` を使う（`javaTicks`）。
+   */
+  async waitGameTicks(n: number): Promise<void> {
+    const gametime = async (): Promise<number> => Number(/(\d+)/.exec(await this.exec("time query gametime"))?.[1]);
+    const end = (await gametime()) + n, deadline = Date.now() + 30_000 + n * 100;
+    while ((await gametime()) < end) {
+      if (Date.now() > deadline) throw new Error(`java: ${n} game ticks did not pass`);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+
   /** Carpet の偽プレイヤーが参加するのを待ち、dump() に渡せる UUID を返す。 */
   async spawnFakePlayer(name: string, at: Vec3): Promise<string> {
     if (!this.opts.carpet) throw new Error("startCarpet() is required for fake players");
