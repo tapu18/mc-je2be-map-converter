@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { activeClaims, baseMergeDecision, inertBaseChange, recoveryIssueFor, canMerge, checksFailed, dependencies, failedChecks, isDependencyBlocked, isWorkerDependencyBlocked, ownerDependenciesMarker } from './policy.ts';
-import { latestChecks } from './checks.ts';
+import { runnerNotAcquired, activeClaims, baseMergeDecision, inertBaseChange, recoveryIssueFor, canMerge, checksFailed, dependencies, failedChecks, isDependencyBlocked, isWorkerDependencyBlocked, ownerDependenciesMarker } from './policy.ts';
+import { actionsJob, latestChecks } from './checks.ts';
 import type { Issue, PullRequest } from './policy.ts';
 
 const issue: Issue = { number: 7, title: 'test', body: '', state: 'OPEN', labels: [], comments: [] };
@@ -12,6 +12,22 @@ const passing = (): PullRequest => ({
 });
 
 describe('runner policy', () => {
+  it('recognizes a job GitHub never gave a runner only without steps and with its annotation (#1245)', () => {
+    // Shape observed on run 51096956103 attempt 1 (convert / macos-latest).
+    const note = [{ annotation_level: 'failure', message: 'The job was not acquired by Runner of type hosted even after multiple attempts' },
+      { annotation_level: 'notice', message: 'Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.' }];
+    const job = { run_id: 51096956103, run_attempt: 1, conclusion: 'cancelled', steps: [] };
+    expect(runnerNotAcquired(job, note)).toBe(true);
+    expect(runnerNotAcquired({ ...job, steps: [{ name: 'Set up job' }] }, note)).toBe(false);
+    expect(runnerNotAcquired(job, note.slice(1))).toBe(false);
+    expect(runnerNotAcquired({ ...job, conclusion: 'success' }, note)).toBe(false);
+  });
+  it('reads the Actions job only for checks of the configured repository', () => {
+    const url = (repo: string) => ({ detailsUrl: `https://github.com/${repo}/actions/runs/51096956103/job/157781559390` });
+    expect(actionsJob(url('tapu18/silkport'), 'tapu18/silkport')).toBe('157781559390');
+    expect(actionsJob(url('other/repo'), 'tapu18/silkport')).toBeUndefined();
+    expect(actionsJob({ detailsUrl: 'https://example.com/ci' }, 'tapu18/silkport')).toBeUndefined();
+  });
   it('reads explicit dependencies without treating background links as blockers', () => {
     expect(dependencies('### 背景\nSee #99\n### 依存\n- #1\n- #2\n### メモ\nSee #98\nDepends on: #3, #1')).toEqual([1, 2, 3]);
   });

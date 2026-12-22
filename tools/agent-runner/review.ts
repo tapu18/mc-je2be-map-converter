@@ -1,6 +1,6 @@
-import { checkSucceeded, latestChecks } from './checks.ts';
-import { canMerge, checksFailed, hasLabel } from './policy.ts';
-import type { Issue, PullRequest } from './policy.ts';
+import { actionsJob, checkSucceeded, latestChecks } from './checks.ts';
+import { canMerge, checksFailed, failedConclusion, hasLabel, runnerNotAcquired, unacquiredRunnerMaxAttempt } from './policy.ts';
+import type { Issue, JobDetails, PullRequest } from './policy.ts';
 import type { BaseCi } from './base-ci.ts';
 import type { Context } from './context.ts';
 import type { GitHub } from './github.ts';
@@ -12,7 +12,56 @@ import type { Worker } from './worker.ts';
  * `launch` is true when the task still needs a worker, with the open PR to hand over if there is one.
  */
 export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, github: GitHub, { save }: Pick<Store, 'save'>, baseCi: BaseCi, { stopTask }: Pick<Worker, 'stopTask'>) {
-  const { ciRuns, comment, gh, hasMarker, issue, prs, status } = github;
+  const { api, ciRuns, comment, gh, hasMarker, issue, prs, status } = github;
+  /**
+   * When every failed check is a job GitHub never assigned a runner (#1245), rerun those jobs instead of
+   * launching a worker whose only move is the same rerun. Returns false to hand the PR to a worker as before:
+   * a failure that ran steps, an unreadable job, or a run that reached unacquiredRunnerMaxAttempt.
+   */
+  const rerunUnacquired = async (task: Task, pr: PullRequest): Promise<boolean> => {
+    const failed = latestChecks(pr.statusCheckRollup).filter(failedConclusion);
+    const runs = new Map<number, number>();
+    try {
+      for (const check of failed) {
+        const id = actionsJob(check, config.repo);
+        if (id === undefined) return false;
+        const job = await api<JobDetails>(`repos/${config.repo}/actions/jobs/${id}`);
+        if (!runnerNotAcquired(job, await api<{ message?: string }[]>(`repos/${config.repo}/check-runs/${id}/annotations`))) return false;
+        runs.set(job.run_id, Math.max(runs.get(job.run_id) ?? 0, job.run_attempt));
+      }
+    } catch (error) {
+      log(`#${task.issue} PR #${pr.number} 失敗したジョブを確認できません。worker に渡します: ${String(error)}`);
+      return false;
+    }
+    if (!runs.size) return false;
+    const requests: number[] = [];
+    for (const [runId, attempt] of runs) {
+      if (attempt >= unacquiredRunnerMaxAttempt) {
+        log(`#${task.issue} PR #${pr.number} run ${runId} は試行 ${attempt} までランナーが割り当たりませんでした。worker に渡します`);
+        return false;
+      }
+      const run = await api<{ status: string; run_attempt: number }>(`repos/${config.repo}/actions/runs/${runId}`);
+      // A newer attempt already exists, or other jobs of the run still run; `rerun --failed` needs a completed run.
+      if (run.run_attempt > attempt || run.status !== 'completed') continue;
+      const previous = task.runnerReruns?.[runId];
+      // The Actions API may report the old attempt for a while after a request; ask again only after 15 minutes.
+      if (previous?.attempt === attempt && Date.now() - previous.at < 15 * 60_000) continue;
+      requests.push(runId);
+    }
+    for (const runId of requests) {
+      // Persist before invoking gh: a lost response can still mean the rerun was accepted.
+      (task.runnerReruns ??= {})[runId] = { attempt: runs.get(runId)!, at: Date.now() };
+      await save();
+      try { await gh(['run', 'rerun', String(runId), '--failed']); }
+      catch (error) {
+        log(`#${task.issue} PR #${pr.number} run ${runId} の再実行を要求できません。worker に渡します: ${String(error)}`);
+        return false;
+      }
+      log(`#${task.issue} PR #${pr.number} run ${runId} の試行 ${runs.get(runId)} はランナーが割り当たらず失敗。worker を起動せず失敗したジョブを再実行します`);
+    }
+    if (!requests.length) log(`#${task.issue} PR #${pr.number} ランナー未割り当てで失敗したジョブの再実行待ち`);
+    return true;
+  };
   return async (task: Task, item: Issue): Promise<{ launch: boolean; pr?: PullRequest | undefined }> => {
     const pulls = await prs(task);
     if (pulls.some(pr => pr.state === 'MERGED')) {
@@ -57,6 +106,8 @@ export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, g
         if (task.phase !== 'review') { await status(task.issue, 'status:in-review'); task.phase = 'review'; await save(); }
         return { launch: false };
       }
+      if (!pr.isDraft && pr.mergeStateStatus !== 'DIRTY' && pr.reviewDecision !== 'CHANGES_REQUESTED' && checksFailed(pr) &&
+          await rerunUnacquired(task, pr)) return { launch: false };
     } else if (pulls.length) {
       await stopTask(task, 'PRがマージされずに閉じられました');
       return { launch: false };

@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, access } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Issue, PullRequest, WorkflowRun } from './policy.ts';
+import type { Issue, JobDetails, PullRequest, WorkflowRun } from './policy.ts';
 import { SUPERVISED_ENV } from './self-update.ts';
 
 // Most tests start the runner several times, which can exceed Vitest's 5-second default on a busy CI machine (#1092).
@@ -28,7 +28,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }> } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -88,6 +88,9 @@ if (tool === 'git') {
     for (const ref of pr.closingIssuesReferences) d.issues.find(item => item.number === ref.number).state = 'CLOSED';
   }
   else if (args[0] === 'api' && args[1].includes('/commits/')) out([]);
+  else if (args[0] === 'api' && /^repos\/owner\/repo\/actions\/jobs\/\d+$/.test(args[1])) out(d.jobs[args[1].split('/').at(-1)]);
+  else if (args[0] === 'api' && /^repos\/owner\/repo\/check-runs\/\d+\/annotations$/.test(args[1])) out(d.jobs[args[1].split('/').at(-2)].annotations);
+  else if (args[0] === 'api' && /^repos\/owner\/repo\/actions\/runs\/\d+$/.test(args[1])) out(d.actionRuns[args[1].split('/').at(-1)]);
   else if (args[0] === 'api' && args[1].includes('labels=status%3Ablocked')) {
     const blocked = d.issues.filter(i => has(i, 'status:blocked') && i.state === 'OPEN');
     out([blocked.slice(0, 1), blocked.slice(1)]);
@@ -614,6 +617,74 @@ it('requests one failed-job rerun across polls and resumes merges when it succee
   await f.run();
   expect(merges((await f.load()).calls)).toHaveLength(1);
 }, 25_000);
+
+const unacquired = { annotations: [{ message: 'The job was not acquired by Runner of type hosted even after multiple attempts' }] };
+const macCheck = (job: number) => ({
+  name: 'convert / macos-latest', workflowName: 'Converter OS', status: 'COMPLETED', conclusion: 'CANCELLED',
+  startedAt: `2026-12-22T0${job % 10}:00:00Z`, detailsUrl: `https://github.com/owner/repo/actions/runs/500/job/${job}`,
+});
+const reruns = (calls: string[][]) => calls.filter(call => call[1] === 'run' && call[2] === 'rerun');
+const workerLaunches = (calls: string[][]) => calls.filter(call => call[0] === 'codex');
+
+it('reruns jobs that never got a runner without a worker, up to the attempt limit (#1245)', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run(); // First worker opens PR #9.
+  await f.update(d => {
+    d.prs[0]!.statusCheckRollup = [...greenChecks, macCheck(1)];
+    d.jobs = { 1: { run_id: 500, run_attempt: 1, conclusion: 'cancelled', steps: [], ...unacquired } };
+    d.actionRuns = { 500: { status: 'completed', run_attempt: 1 } };
+  });
+  expect((await f.run()).stdout).toContain('worker を起動せず失敗したジョブを再実行します');
+  await f.run(); // GitHub still reports attempt 1: do not ask twice.
+  let data = await f.load();
+  expect(reruns(data.calls)).toEqual([['gh', 'run', 'rerun', '500', '--failed', '--repo', 'owner/repo']]);
+  expect(workerLaunches(data.calls)).toHaveLength(1);
+  expect((await f.state()).tasks[0].runnerReruns['500'].attempt).toBe(1);
+
+  // Attempts 2–4 fail the same way and are rerun; attempt 5 reaches the limit and goes to a worker.
+  for (let attempt = 2; attempt <= 5; attempt++) {
+    await f.update(d => {
+      d.prs[0]!.statusCheckRollup = [...greenChecks, ...Array.from({ length: attempt }, (_, i) => macCheck(i + 1))];
+      d.jobs![attempt] = { run_id: 500, run_attempt: attempt, conclusion: 'cancelled', steps: [], ...unacquired };
+      d.actionRuns = { 500: { status: 'completed', run_attempt: attempt } };
+    });
+    await f.run();
+  }
+  data = await f.load();
+  expect(reruns(data.calls)).toHaveLength(4);
+  expect(workerLaunches(data.calls)).toHaveLength(2);
+  expect(data.workerPrompts!.at(-1)).toContain('convert / macos-latest');
+}, 40_000);
+
+it('hands a job that started steps, or a mixed failure, to a worker as before (#1245)', async () => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', maxAttempts: 5 }));
+  await f.run();
+  await f.run();
+  await f.update(d => {
+    d.prs[0]!.statusCheckRollup = [...greenChecks, macCheck(1)];
+    d.jobs = { 1: { run_id: 500, run_attempt: 1, conclusion: 'failure', steps: [{ name: 'Set up job' }], ...unacquired } };
+    d.actionRuns = { 500: { status: 'completed', run_attempt: 1 } };
+  });
+  await f.run();
+  let data = await f.load();
+  expect(reruns(data.calls)).toHaveLength(0);
+  expect(workerLaunches(data.calls)).toHaveLength(2);
+
+  // An unacquired job beside an ordinary test failure still needs the worker.
+  await f.update(d => {
+    d.prs[0]!.statusCheckRollup = [{ name: 'check', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/owner/repo/actions/runs/501/job/2' }, macCheck(3)];
+    d.jobs = {
+      2: { run_id: 501, run_attempt: 1, conclusion: 'failure', steps: [{ name: 'Set up job' }], annotations: [] },
+      3: { run_id: 500, run_attempt: 1, conclusion: 'cancelled', steps: [], ...unacquired },
+    };
+  });
+  await f.run();
+  data = await f.load();
+  expect(reruns(data.calls)).toHaveLength(0);
+  expect(workerLaunches(data.calls)).toHaveLength(3);
+}, 30_000);
 
 it('queues a persistent base failure and only merges its green repair PR', async () => {
   const f = await fixture();
