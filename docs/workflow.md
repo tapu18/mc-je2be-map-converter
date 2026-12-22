@@ -111,7 +111,7 @@ claim があり、worker が `status:blocked` にした Issue に限り、PM は
 | 手動実行 | 20 分 | `npm run check` と、計測専用の PoC を含み隔離中を除く全実機テスト |
 | 夜間（毎日 03:23 JST） | 25 分 | 手動実行と同じ範囲に加え、隔離中のテストを専用ジョブで実行 |
 
-main への push CI は新しい push により実行中の古い実行を取り消すため、連続マージの途中のコミットには完了した検証結果が残らない場合がある。取消を維持する理由は #223 に記録する。管理プログラムは最新の完了済み push CI を確認するが、実行中の最新コミットが検証済みであることまでは保証しない。
+main への push CI は新しい push により実行中の古い実行を取り消すため、連続マージの途中のコミットには完了した検証結果が残らない場合がある。取消を維持する理由は #223 に記録する。管理プログラムは最新の完了済み push CI または夜間 schedule CI を確認するが、実行中の最新コミットが検証済みであることまでは保証しない。
 
 push で実機テストを省くのは、直前の head（`github.event.before`）からの変更が下の「`docs/` 配下とルートの Markdown だけ」に当たり、かつ直前の head の push CI が成功しているときに限る（#958）。直前の CI が取り消し・失敗・未完了なら、その変更がまだ検証されていないため全件を実行する。差分や直前の結果を取得できないとき、手動実行、夜間も全件を実行する。
 
@@ -182,7 +182,7 @@ gh run list --workflow version-canary.yml --limit 10
 
 ### base の CI 失敗を見つけたら
 
-main の push CI の失敗は、管理プログラムが失敗ジョブを1回再実行し、再実行後も失敗すれば題が `agent-runner base CI run <run ID>` の復旧 Issue を作る（[agent-runner.md](agent-runner.md)）。worker が失敗を見つけたら、まず `gh issue list --search "<run ID> in:title"` で開いた Issue を探し、あればそこへ実測を書き足す。なければ起票してよいが、**題に run ID を含める**。管理プログラムは題に run ID を含む開いた Issue を復旧 Issue として再利用するため、二重起票にならない（#797 と #799、#807）。本文だけに run ID を書いた Issue は再利用されない。
+main の push CI と夜間 schedule CI の本流ジョブ（`quarantine-*` 以外）の失敗は、管理プログラムが失敗ジョブを1回再実行し、再実行後も失敗すれば題が `agent-runner base CI run <run ID>` の復旧 Issue を作る（[agent-runner.md](agent-runner.md)）。worker が失敗を見つけたら、まず `gh issue list --search "<run ID> in:title"` で開いた Issue を探し、あればそこへ実測を書き足す。なければ起票してよいが、**題に run ID を含める**。管理プログラムは題に run ID を含む開いた Issue を復旧 Issue として再利用するため、二重起票にならない（#797 と #799、#807）。本文だけに run ID を書いた Issue は再利用されない。
 
 ## 衝突を避けるために
 
