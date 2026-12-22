@@ -1,5 +1,5 @@
 {
-  "description": "#1057。単発と連鎖のコマンドブロックから間接的にマクロ関数を呼ぶ。混在する座標・スコア・SNBT タグの穴と、接頭辞付き相対座標の穴を実行する。動的ブロック ID の行を挟んでも周囲のスコア命令が動く",
+  "description": "#1057。単発と連鎖のコマンドブロックから間接的にマクロ関数を呼ぶ。混在する座標・スコア・SNBT タグの穴と、接頭辞付き相対座標の穴を実行する。動的ブロック ID の行を挟んでも周囲のスコア命令が動く。#1072: `.0` 付きと整数の座標を、マクロと静的な NBT 付き summon の両方で置く",
   "setup": [
     "scoreboard objectives add marks dummy",
     "setblock 24 -60 24 minecraft:stone"
@@ -26,8 +26,12 @@
         "$tp @s ~$(x) ~ ~$(z)"
       ],
       "probe:run_mixed": [
-        "function probe:mixed {pos:\"8.25 -60 8.75\",holder:\"#mixed\",value:17,id:\"mixed\"}",
-        "execute as @e[tag=probe.mixed] at @s run function probe:move {x:2,z:3}"
+        "function probe:mixed {pos:\"8.0 -60 8.0\",holder:\"#mixed\",value:17,id:\"mixed\"}",
+        "function probe:mixed {pos:\"8 -60 16\",holder:\"#int\",value:5,id:\"int\"}",
+        "summon armor_stand 12.0 -60 8.0 {NoGravity:1b,Tags:[probe.static_dot]}",
+        "summon armor_stand 12 -60 16 {NoGravity:1b,Tags:[probe.static_int]}",
+        "execute as @e[tag=probe.mixed] at @s run function probe:move {x:2,z:3}",
+        "execute as @e[tag=probe.int] at @s run function probe:move {x:2,z:3}"
       ]
     }
   },
@@ -48,6 +52,6 @@
     { "ticks": 10 }
   ],
   "chainRoute": "runtime",
-  "observe": { "scores": ["marks"], "entityPoses": ["probe.mixed"] },
-  "requiredObservations": ["scores.marks", "entityPoses.probe.mixed"]
+  "observe": { "scores": ["marks"], "entityPoses": ["probe.mixed", "probe.int", "probe.static_dot", "probe.static_int"] },
+  "requiredObservations": ["scores.marks", "entityPoses.probe.mixed", "entityPoses.probe.int", "entityPoses.probe.static_dot", "entityPoses.probe.static_int"]
 }
