@@ -469,7 +469,7 @@ rewrites/
 - 複合の `verification.sha256` は `["composite", [<対象ごとのハッシュ>, …]]` をハッシュ化する。対象ごとのハッシュは `targets` の順に並べ、関数・チェーンは単独の項目の `verification.sha256` と同じ式、定義は `["definition", pack, files.map(f => [f.path, f.originalSha256, null])]` をハッシュ化する
 - 上記の配列のハッシュは Node.js の `JSON.stringify` の結果を BOM・末尾改行なしの UTF-8 にした SHA-256。ハッシュは小文字の16進表記。配列要素の順序も検証時の記録に含む
 - `warnings` の `code` と `where` は元のレポートの該当する「要対応」から写す。候補ごとに、対象に要対応が残らず、ほかに要対応が増えないことを調べる。変換器は記録を検査し、サーバーでの照合は検証時に行う
-- `status` は `adopted`（採用を申請）か `unsupported`（未対応のまま）。`unsupported` は試したことと理由を `reason` に書き、`files` は空にする。各項目の採否・理由・Java との差・検証記録は JSON の `rewrites` と Markdown の Tier3 欄に出る。不採用の項目には `TIER3_REWRITE_REJECTED` が出る
+- `status` は `adopted`（採用を申請）か `unsupported`（未対応のまま）。`unsupported` は試したことと理由を `reason` に書き、`files` は空にする。`id`・`target`・`differences`（配列。未対応ならふつうは空）はどちらの `status` でも必須で、欠けると `reason` の代わりに記録の不正が理由に出る（#1076、例は skill `tier3-rewrite` の手順9）。各項目の採否・理由・Java との差・検証記録は JSON の `rewrites` と Markdown の Tier3 欄に出る。不採用の項目には `TIER3_REWRITE_REJECTED` が出る
 
 複合の項目の `target` と `parts`（ほかの項目は単独の場合と同じ）：
 

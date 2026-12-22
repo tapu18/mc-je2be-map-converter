@@ -8,7 +8,7 @@ import AdmZip from "adm-zip";
 import { nbt, writeNbt, type CommandTreeNode } from "@je2be/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deferredBedrock } from "./command-chains.ts";
-import { collectWarnings } from "./convert-report.ts";
+import { collectWarnings, renderMarkdownReport } from "./convert-report.ts";
 import { compileBedrockRewrite } from "./bedrock-rewrites.ts";
 import { analyzeWorldConversion, type ConvertOptions } from "./convert.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
@@ -221,6 +221,31 @@ it("rejects a composite whole when a hash, the warnings or the targets do not ma
 
   const { rewrites: results } = stage({ ...composite(fixedChain, good(), removal("pack", both)), id: "all" }, { ...composite(fixedChain, good()), id: "again" });
   expect(results).toMatchObject([{ status: "adopted" }, { status: "unsupported", reason: expect.any(String) }]);
+});
+
+it("reports the reason of an unsupported item written as in the skill, and only with differences (#1076)", () => {
+  makeWorld({ gate: { [functionPath("main")]: unsupported } });
+  const skill = readFileSync(new URL("../../../.claude/skills/tier3-rewrite/SKILL.md", import.meta.url), "utf8");
+  const section = skill.slice(skill.indexOf("**書き直せなかったとき**"));
+  const example = JSON.parse(section.slice(section.indexOf("```json") + 7, section.indexOf("```", section.indexOf("```json") + 7))) as { rewrites: [Record<string, unknown>] };
+  const [entry] = example.rewrites;
+  expect(entry).toMatchObject({ status: "unsupported", files: [], differences: [] });
+  expect(entry).not.toHaveProperty("verification");
+  expect(entry.warnings).toEqual([{ code: expect.any(String), where: expect.any(String) }]);
+
+  const { source, rewrites: results } = stage(entry);
+  expect(source).toBe(world);
+  expect(results).toEqual([{ id: entry.id, target: entry.target, status: "unsupported", reason: entry.reason, differences: [], verification: null }]);
+  const report = { ...analyzeWorldConversion(world, options), rewrites: results };
+  const warnings = collectWarnings(report);
+  expect(warnings).toContainEqual(expect.objectContaining({ code: "TIER3_REWRITE_REJECTED", severity: "action", where: entry.id, detail: entry.reason }));
+  const markdown = renderMarkdownReport(report, warnings, { converterVersion: "test", chunkerVersion: "test", mappingJavaVersion: "test" });
+  expect(markdown).toContain(`| ${entry.id} | gate の t3:join | 不採用 | ${entry.reason} | なし | — |`);
+
+  // Without the array, the item's own reason is replaced by the record error.
+  const { differences: _, ...withoutDifferences } = entry;
+  const [missing] = stage(withoutDifferences).rewrites;
+  expect(missing).toMatchObject({ status: "unsupported", reason: "ID、対象、または Java との差の記録が不正です" });
 });
 
 it("rejects the removal of a definition another layer, pack or the game also has", () => {
