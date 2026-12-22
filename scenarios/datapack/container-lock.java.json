@@ -1,0 +1,495 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#s20": 1,
+        "#s70r": 1,
+        "#s87r": 1,
+        "#s77": 1,
+        "#s12r": 0,
+        "#s50": 1,
+        "#s73": 0,
+        "#s54": 0,
+        "#s81r": 1,
+        "#s26r": 0,
+        "#s73r": 0,
+        "#s80": 1,
+        "#s18r": 1,
+        "#s58": 1,
+        "#s13": 1,
+        "#s47": 1,
+        "#s01": 1,
+        "#s09": 0,
+        "#s23r": 1,
+        "#s15r": 1,
+        "#s24": 0,
+        "#s84r": 1,
+        "#s76r": 1,
+        "#s31r": 0,
+        "#s45r": 1,
+        "#s61": 1,
+        "#s39": 1,
+        "#s68r": 1,
+        "#s62": 1,
+        "#s51r": 1,
+        "#s59r": 1,
+        "#s34r": 1,
+        "#s02": 0,
+        "#s06": 1,
+        "#s62r": 1,
+        "#s84": 1,
+        "#s20r": 1,
+        "#s85": 1,
+        "#s57r": 1,
+        "#s17": 1,
+        "#s04r": 0,
+        "#s05": 1,
+        "#s72": 1,
+        "#s29r": 1,
+        "#s16": 1,
+        "#s28": 1,
+        "#s49r": 1,
+        "#s03r": 1,
+        "#s29": 1,
+        "#s46r": 1,
+        "#s70": 1,
+        "#s61r": 1,
+        "#s38r": 1,
+        "#s81": 1,
+        "#s85r": 1,
+        "#s14r": 0,
+        "#s11r": 1,
+        "#s10r": 1,
+        "#s08": 1,
+        "#s35r": 1,
+        "#s27r": 1,
+        "#s72r": 1,
+        "#s39r": 1,
+        "#s83r": 1,
+        "#s13r": 1,
+        "#s48r": 1,
+        "#s71r": 1,
+        "#s36r": 1,
+        "#s24r": 0,
+        "#s01r": 1,
+        "#s37r": 1,
+        "#s82r": 1,
+        "#s25r": 1,
+        "#s79": 1,
+        "#s58r": 1,
+        "#s41r": 1,
+        "#s55r": 1,
+        "#s49": 1,
+        "#s44r": 1,
+        "#s22": 1,
+        "#s26": 0,
+        "#s30r": 1,
+        "#s69r": 1,
+        "#s41": 1,
+        "#s86": 1,
+        "#s11": 1,
+        "#s07": 0,
+        "#s52r": 1,
+        "#s47r": 1,
+        "#s19": 1,
+        "#s02r": 0,
+        "#s19r": 1,
+        "#s75": 1,
+        "#s52": 1,
+        "#s80r": 1,
+        "#s22r": 1,
+        "#s60": 1,
+        "#s38": 1,
+        "#s63": 1,
+        "#s16r": 1,
+        "#s60r": 1,
+        "#s37": 1,
+        "#s63r": 1,
+        "#s14": 0,
+        "#s28r": 1,
+        "#s18": 1,
+        "#s83": 1,
+        "#s82": 1,
+        "#s03": 1,
+        "#s05r": 1,
+        "#s15": 1,
+        "#s71": 1,
+        "#s21r": 1,
+        "#s86r": 1,
+        "#s17r": 1,
+        "#s33r": 1,
+        "#s74r": 1,
+        "#s04": 0,
+        "#s21": 1,
+        "#s64r": 0,
+        "#s78": 1,
+        "#s76": 1,
+        "#s25": 1,
+        "#s23": 1,
+        "#s50r": 1,
+        "#s06r": 17,
+        "#s27": 1,
+        "#s67r": 1,
+        "#s74": 1,
+        "#s53": 1,
+        "#s32r": 0,
+        "#s46": 1,
+        "#s75r": 1,
+        "#s59": 1,
+        "#s43r": 1,
+        "#s40": 1,
+        "#s56r": 1,
+        "#s48": 1,
+        "#s51": 1,
+        "#s87": 1,
+        "#s12": 0,
+        "#s36": 1,
+        "#s64": 0,
+        "#s65": 1,
+        "#s54r": 0,
+        "#s35": 1,
+        "#s33": 1,
+        "#s07r": 0,
+        "#s30": 1,
+        "#s65r": 1,
+        "#s10": 1,
+        "#s40r": 1,
+        "#s69": 1,
+        "#s42r": 1,
+        "#s34": 1,
+        "#s66": 1,
+        "#s77r": 1,
+        "#s79r": 1,
+        "#s66r": 1,
+        "#s42": 1,
+        "#s57": 1,
+        "#s43": 1,
+        "#s55": 1,
+        "#s09r": 0,
+        "#s08r": 1,
+        "#s45": 1,
+        "#s53r": 1,
+        "#s32": 0,
+        "#s31": 0,
+        "#s67": 1,
+        "#s68": 1,
+        "#s56": 1,
+        "#s44": 1,
+        "#s78r": 1
+      }
+    },
+    "storage": {
+      "t:o": {
+        "s70": {
+          "items": "minecraft:barrier"
+        },
+        "s73": {
+          "items": "minecraft:barrier"
+        },
+        "s72": {
+          "items": "minecraft:barrier"
+        },
+        "s31": {},
+        "s75": {
+          "items": "minecraft:stone"
+        },
+        "s30": {},
+        "s32": {},
+        "s35": {
+          "items": "minecraft:stone"
+        },
+        "s79": {
+          "items": "minecraft:barrier"
+        },
+        "s78": {
+          "items": "minecraft:barrier"
+        },
+        "s37": {
+          "components": {
+            "minecraft:custom_name": "x"
+          }
+        },
+        "s36": {
+          "items": "minecraft:stone"
+        },
+        "s39": {
+          "components": {
+            "minecraft:custom_name": "x"
+          }
+        },
+        "s38": {
+          "components": {
+            "minecraft:custom_name": "x"
+          }
+        },
+        "s80": {
+          "items": "minecraft:barrier"
+        },
+        "s82": {
+          "items": "minecraft:barrier"
+        },
+        "s81": {
+          "items": "minecraft:barrier"
+        },
+        "s40": {
+          "components": {
+            "minecraft:custom_name": "x"
+          }
+        },
+        "s84": {
+          "items": "minecraft:barrier"
+        },
+        "s83": {
+          "items": "minecraft:barrier"
+        },
+        "s42": {
+          "components": {
+            "minecraft:custom_data": {
+              "a": 1
+            }
+          }
+        },
+        "s86": {
+          "items": "minecraft:barrier"
+        },
+        "s41": {
+          "components": {
+            "minecraft:custom_data": {
+              "a": 1
+            }
+          }
+        },
+        "s85": {
+          "items": "minecraft:barrier"
+        },
+        "s44": {},
+        "s43": {},
+        "s87": {
+          "items": "minecraft:barrier"
+        },
+        "s02": {
+          "items": "minecraft:barrier"
+        },
+        "s46": {
+          "predicates": {
+            "minecraft:custom_data": "{a:1,b:\"c\"}"
+          }
+        },
+        "s01": {
+          "items": "minecraft:barrier"
+        },
+        "s45": {
+          "predicates": {
+            "minecraft:custom_data": "{a:1,b:\"c\"}"
+          }
+        },
+        "s48": {
+          "predicates": {
+            "minecraft:damage": {
+              "damage": {
+                "min": 1
+              }
+            }
+          }
+        },
+        "s47": {
+          "predicates": {
+            "minecraft:damage": {
+              "damage": {
+                "min": 1
+              }
+            }
+          }
+        },
+        "s06": {
+          "items": "minecraft:barrier"
+        },
+        "s05": {
+          "items": "minecraft:barrier"
+        },
+        "s49": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                1
+              ]
+            }
+          }
+        },
+        "s07": {
+          "items": "minecraft:barrier"
+        },
+        "s51": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                1
+              ]
+            }
+          },
+          "items": "minecraft:stone"
+        },
+        "s50": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                1
+              ]
+            }
+          }
+        },
+        "s53": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                1
+              ]
+            }
+          },
+          "count": 2,
+          "items": "minecraft:stone"
+        },
+        "s52": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                1
+              ]
+            }
+          },
+          "items": "minecraft:stone"
+        },
+        "s11": {
+          "items": "minecraft:barrier"
+        },
+        "s55": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                1
+              ]
+            }
+          },
+          "items": "minecraft:stone"
+        },
+        "s54": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                1
+              ]
+            }
+          },
+          "count": 2,
+          "items": "minecraft:stone"
+        },
+        "s13": {
+          "items": "minecraft:barrier"
+        },
+        "s57": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                1
+              ]
+            }
+          }
+        },
+        "s12": {
+          "items": "minecraft:barrier"
+        },
+        "s56": {
+          "components": {
+            "minecraft:custom_model_data": {
+              "floats": [
+                1
+              ]
+            }
+          },
+          "items": "minecraft:dirt"
+        },
+        "s15": {
+          "items": "minecraft:barrier"
+        },
+        "s14": {
+          "items": "minecraft:barrier"
+        },
+        "s17": {
+          "items": "minecraft:stone"
+        },
+        "s16": {
+          "items": "minecraft:barrier"
+        },
+        "s19": {
+          "items": "minecraft:stone"
+        },
+        "s18": {
+          "items": "minecraft:stone"
+        },
+        "s60": {
+          "items": "minecraft:barrier"
+        },
+        "s62": {
+          "items": "minecraft:barrier"
+        },
+        "s61": {
+          "items": "minecraft:barrier"
+        },
+        "s20": {
+          "items": "minecraft:stone"
+        },
+        "s64": {
+          "items": "minecraft:barrier"
+        },
+        "s63": {
+          "items": "minecraft:barrier"
+        },
+        "s22": {
+          "items": [
+            "minecraft:stone",
+            "minecraft:dirt"
+          ]
+        },
+        "s66": {
+          "items": "minecraft:barrier"
+        },
+        "s21": {
+          "items": [
+            "minecraft:stone",
+            "minecraft:dirt"
+          ]
+        },
+        "s65": {
+          "items": "minecraft:barrier"
+        },
+        "s24": {
+          "count": 2
+        },
+        "s23": {
+          "count": 2
+        },
+        "s67": {
+          "items": "minecraft:barrier"
+        },
+        "s26": {
+          "count": {
+            "min": 2
+          }
+        },
+        "s25": {
+          "count": {
+            "min": 2
+          }
+        },
+        "s28": {
+          "count": 2
+        },
+        "s27": {
+          "count": 2
+        },
+        "s29": {}
+      }
+    }
+  }
+}

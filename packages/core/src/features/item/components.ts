@@ -1,5 +1,5 @@
 import type { MappingLookup } from "../../mappings/mappings.ts";
-import type { ArgumentValue, ItemComponent, ItemPredicateTest } from "../../command/arguments.ts";
+import type { ArgumentValue, ItemBlocks, ItemComponent, ItemPredicateTest } from "../../command/arguments.ts";
 import type { CommandIR } from "../../command/parser.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { glintsByDefault } from "../../runtime/item-predicate.ts";
@@ -26,16 +26,12 @@ export interface StackSpec {
   /** Bedrock block IDs. */
   canBreak?: string[];
   canPlaceOn?: string[];
-  /** Set by block NBT only (#889), which fails on stacks that cannot store it. */
-  customModelData?: NbtTag;
-  /**
-   * Set by `give` and `item` only: original Java components for item conditions. A stack that cannot
-   * store custom data is delivered without them; the conversion warns about each one.
-   */
+  /** Original Java components for item conditions and NBT reads. */
   compared?: NbtCompound;
   book?: {title: string; author: string; pages: string[]};
 }
 
+const componentKey = (name: string) => name.includes(":") ? name : "minecraft:" + name;
 const custom = "minecraft:custom_data", model = "minecraft:custom_model_data", glint = "minecraft:enchantment_glint_override";
 const adventure = {"minecraft:can_break": "canBreak", "minecraft:can_place_on": "canPlaceOn"} as const;
 /** Only the look or the tooltip changes. */
@@ -46,10 +42,14 @@ const effectPrefix = "アイテムの効果: ";
 /** Whether a warning of `stackSpec` is about what the item does, not how it looks. */
 export const losesItemEffect = (warning: string): boolean => warning.startsWith(effectPrefix);
 /** What Bedrock does not reproduce of one stack. */
-interface Losses {looks: string[]; effects: string[]}
+export interface Losses {looks: string[]; effects: string[]}
+const looksPrefix = "アイテムの見た目: ";
+/** Whether a warning is one of `lossWarnings`. */
+export const isItemLoss = (warning: string): boolean => warning.startsWith(looksPrefix) || losesItemEffect(warning);
 /** At most one warning of each kind, as one command can have many components. */
-const lossWarnings = ({looks, effects}: Losses): string[] => [
-  ...(looks.length ? [`アイテムの見た目: ${looks.join("、")}`] : []), ...(effects.length ? [`${effectPrefix}${effects.join("、")} は BE で再現しない`] : []),
+export const lossWarnings = ({looks, effects}: Losses): string[] => [
+  ...(looks.length ? [looksPrefix + [...new Set(looks)].join("、")] : []),
+  ...(effects.length ? [`${effectPrefix}${[...new Set(effects)].join("、")} は BE で再現しない`] : []),
 ];
 
 const LORE_LINE = 50, LORE_LINES = 20;
@@ -138,15 +138,52 @@ function adventureBlocks(value: NbtTag): string[] | undefined {
   return ids;
 }
 
+const bedrockBlockIds = (value: NbtTag, rows: (id: string) => readonly string[] | undefined): string[] | undefined => {
+  const lists = adventureBlocks(value)?.map(rows);
+  if (lists?.length && lists.every(list => list?.length)) return [...new Set(lists.flatMap(list => list!))];
+};
+const mappedBlocks = (mappings: Pick<MappingLookup, "placementRows">) => (id: string) => mappings.placementRows(id).map(row => row.bedrock.id);
+
 /** Conversion only: the Bedrock IDs of the blocks in `can_break` or `can_place_on`. The runtime has no full block table. */
 export function componentBlocks({key, value}: Pick<ItemComponent, "key" | "value">, mappings: Pick<MappingLookup, "placementRows">): string[] | undefined {
   if (!Object.hasOwn(adventure, key) || !value) return;
-  const rows = adventureBlocks(value)?.map(id => mappings.placementRows(id));
-  if (rows?.length && rows.every(list => list.length)) return [...new Set(rows.flat().map(row => row.bedrock.id))];
+  return bedrockBlockIds(value, mappedBlocks(mappings));
+}
+
+/** Conversion only: the blocks that `can_break` and `can_place_on` name anywhere in the NBT of a command (#1059). */
+export function nbtItemBlocks(tag: NbtTag, mappings: Pick<MappingLookup, "placementRows">): ItemBlocks | undefined {
+  const found: Record<string, string[]> = {}, rows = mappedBlocks(mappings);
+  const visit = (value: NbtTag): void => {
+    if (value.type === "list") value.value.forEach(visit);
+    if (value.type !== "compound") return;
+    for (const [name, child] of value.value) {
+      if (Object.hasOwn(adventure, componentKey(name))) for (const id of adventureBlocks(child) ?? []) {
+        const blocks = [...new Set(rows(id))];
+        if (blocks.length) found[id] = blocks;
+      }
+      visit(child);
+    }
+  };
+  visit(tag);
+  return Object.keys(found).length ? found : undefined;
 }
 
 /** Conversion only: attach the Bedrock IDs of the blocks an item can break or be placed on. */
 export function prepareItemBlocks(ir: CommandIR, mappings: Pick<MappingLookup, "placementRows">): void {
+  const {name, nodes = []} = ir.command ?? {};
+  if (name === "summon") for (const {value} of nodes) {
+    const blocks = value?.kind === "nbt" ? nbtItemBlocks(value.value, mappings) : undefined;
+    if (value?.kind === "nbt" && blocks) value.bedrockBlocks = blocks;
+  }
+  if (name === "data" && nodes[1]?.name === "block") {
+    // The value of a path that ends in the component is the predicate itself.
+    const path = nodes[3]?.value, last = path?.kind === "nbtPath" ? path.path.at(-1) : undefined;
+    for (const {value} of nodes) {
+      if (value?.kind !== "nbt") continue;
+      const blocks = nbtItemBlocks(last?.kind === "key" ? nbt.compound({[last.key]: value.value}) : value.value, mappings);
+      if (blocks) value.bedrockBlocks = blocks;
+    }
+  }
   for (const {value} of ir.command?.nodes ?? []) {
     if (value?.kind !== "item") continue;
     for (const component of value.components) {
@@ -157,20 +194,18 @@ export function prepareItemBlocks(ir: CommandIR, mappings: Pick<MappingLookup, "
   if (ir.command?.run) prepareItemBlocks(ir.command.run, mappings);
 }
 
+const unseen = "の見た目は変わらず、条件で比べる値だけ残る";
 /** Fills `spec` from one component. False when this value cannot be represented. */
 function applyComponent(spec: StackSpec, {key, value, bedrockBlocks}: ItemComponent & {value: NbtTag}, json: boolean, losses: Losses): boolean {
   const look = (note: string) => { losses.looks.push(`${key} ${note}`); };
   const tooltip = () => { if (value.type === "compound" && hidesTooltip(value)) look("のツールチップの非表示は再現しない"); };
-  const compare = (tag: NbtTag, note = "は見えず、条件で比べる値も積み重ならないアイテムにだけ残る") => {
-    (spec.compared ??= nbt.compound({})).value.set(key, tag);
-    look(note);
-  };
+  const compare = (tag: NbtTag) => { (spec.compared ??= nbt.compound({})).value.set(key, tag); };
   switch (key) {
     case "minecraft:custom_name": case "minecraft:item_name": {
       const name = styledText(value, json);
       if (!name) return false;
       const text = cutName(name.text);
-      if (key === "minecraft:item_name") compare(parseText(value, json)!, "の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る");
+      if (key === "minecraft:item_name") compare(parseText(value, json)!);
       // Java shows item_name only without a custom_name.
       if (key === "minecraft:custom_name" || spec.name === undefined) spec.name = text;
       for (const note of name.notes) look(`の${note}`);
@@ -221,11 +256,13 @@ function applyComponent(spec: StackSpec, {key, value, bedrockBlocks}: ItemCompon
       const data = canonicalModelData(value);
       if (!data) return false;
       compare(data);
+      look(unseen);
       return true;
     }
     case glint:
       if (value.type !== "byte") return false;
       compare(value);
+      look(unseen);
       return true;
     case "minecraft:written_book_content": {
       const read = spec.id === "minecraft:written_book" ? bookSpec(value, json) : undefined;
@@ -258,15 +295,22 @@ export function stackSpec(item: Item, amount: number, json: boolean): {stack: St
   return {stack, warnings: lossWarnings(losses)};
 }
 
-const blockNbtComponents = new Set(["custom_name", "lore", "enchantments", "custom_data", "written_book_content", "damage"].map(key => "minecraft:" + key));
-/** The stack that an NBT `components` compound describes, or the component that cannot be represented exactly. */
-export function componentStackSpec(id: string, amount: number, components: NbtCompound, json: boolean): StackSpec | string {
-  const stack: StackSpec = {id, amount};
+/**
+ * The stack that an NBT `components` compound describes, or the component that cannot be represented. `blocks` are the
+ * Bedrock blocks of `can_break` and `can_place_on`; `losses` collects the differences, as `stackSpec` reports them.
+ */
+export function componentStackSpec(id: string, components: NbtCompound, json: boolean, blocks: (id: string) => readonly string[] | undefined, losses: Losses = {looks: [], effects: []}): StackSpec | string {
+  const stack: StackSpec = {id, amount: 1};
   for (const [name, value] of components.value) {
-    const key = name.includes(":") ? name : "minecraft:" + name;
-    const losses: Losses = {looks: [], effects: []};
-    if (key === model) stack.customModelData = value;
-    else if (!blockNbtComponents.has(key) || !applyComponent(stack, {key, value, removed: false}, json, losses) || losses.looks.length || losses.effects.length) {
+    const key = componentKey(name);
+    if (key === model && value.type === "int") {
+      // Java before 1.21.4 stores one number, which block NBT keeps as written.
+      (stack.compared ??= nbt.compound({})).value.set(key, value);
+      losses.looks.push(`${key} ${unseen}`);
+      continue;
+    }
+    const bedrockBlocks = Object.hasOwn(adventure, key) ? bedrockBlockIds(value, blocks) : undefined;
+    if (!applyComponent(stack, {key, value, removed: false, ...(bedrockBlocks && {bedrockBlocks})}, json, losses)) {
       return `アイテムのコンポーネント ${key} をこの値で再現できない`;
     }
   }

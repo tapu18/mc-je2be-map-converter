@@ -2,10 +2,11 @@ import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./
 import { placeDisplay, randomUuid } from "./display.ts";
 import { placeInteraction } from "./interaction.ts";
 import { placeMarker } from "./marker.ts";
-import { deserializeStorage, mannequinType, nbt } from "@je2be/core/host";
+import { deserializeStorage, mannequinType, nbt, startsAsBaby } from "@je2be/core/host";
 import { world, system, TickingAreaError, TickingAreaErrorReason, type Dimension, type Entity } from "@minecraft/server";
 import type { PlacedEntity } from "@je2be/core/host";
 import { applyArmorStandInvisibility, applyTransform, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
+import { removeRiders, spawnAged } from "./mob-age.ts";
 import { loadTickingArea } from "./ticking-area.ts";
 import { chunkCount, restoreBatch, restoreBatches } from "./restore-batches.ts";
 
@@ -123,7 +124,11 @@ function restoredIn(dimension: Dimension) {
   };
 }
 
-function placeEntity(entry: PlacedEntity, dimension: Dimension, findRestored: ReturnType<typeof restoredIn>, attempt: (field: string, run: () => void) => void): void {
+/**
+ * Place one saved entity. Shared with the templates of LOAD blocks, whose entities have no UUID of their own (#1067).
+ * `placed` receives a display.
+ */
+export function placeEntity(entry: PlacedEntity, dimension: Dimension, findRestored: ReturnType<typeof restoredIn>, attempt: (field: string, run: () => void) => void, placed?: (entity: Entity) => void): void {
   attempt("spawn", () => {
     if (entry.displayNbt !== undefined) {
       // Resume after an interrupted restore: only this chunk is searched, keeping the batch linear (#640).
@@ -131,6 +136,7 @@ function placeEntity(entry: PlacedEntity, dimension: Dimension, findRestored: Re
         .find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
       if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
       entity ??= placeDisplay(entry.dimension, entry.pos, entry.type, entry.displayNbt, entry.uuid ?? randomUuid(), entry.tags, entry.rot);
+      placed?.(entity);
       for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
         world.scoreboard.getObjective(objective)!.setScore(entity, score);
       });
@@ -164,7 +170,9 @@ function placeEntity(entry: PlacedEntity, dimension: Dimension, findRestored: Re
       });
       return;
     }
-    const entity = dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(entry.initialState ?? {persistent: entry.persistent}) });
+    const state = entry.initialState ?? {persistent: entry.persistent};
+    const entity = spawnAged(entry.type, spawnEvent => dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent}) }), startsAsBaby(state));
+    removeRiders(entity);
     if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
     attempt("Rotation", () => {
       if (entry.type === mannequinType) applyTransform(entity, {rotation: [entry.rot.y, entry.rot.x]});

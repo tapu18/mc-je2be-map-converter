@@ -112,7 +112,7 @@ it("compares execute on relationships and fork context on Java and BDS", async (
 
   const root = mkdtempSync(join(tmpdir(), "je2be-execute-on-"));
   try {
-    writeInitPack(root, []);
+    writeInitPack(root);
     const pack = join(root, "behavior_packs", "je2be_init");
     const main = join(pack, "scripts", "main.js");
     renameSync(main, join(pack, "scripts", "runtime.js"));
@@ -196,9 +196,10 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       const [result] = jsonLines<{scores: number[]}>(bds.log, "RELATION_RESULT");
       expect(result).toMatchObject({
         scores: keys.map((key, i) => key === "target" ? 0 : javaScores[i]), nativeSyntaxRejected: true,
-        target: {success: false, error: "unsupported execute on target (stable Script API)"},
+        // Without an executor there is nothing to resolve, as in Java. Mobs have neither relation (#1064).
+        target: {success: false, error: "no execution targets"},
         controller: {success: true, result: 1},
-        attacker: {success: false, error: "unsupported execute step"},
+        attacker: {success: false, error: "unsupported execute on attacker (stable Script API)"},
       });
     } finally {
       await bds.stop();

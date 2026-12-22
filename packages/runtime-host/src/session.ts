@@ -1,11 +1,13 @@
-import { executeCommand, rewriteRuntimeNative, RuntimeState, type BlockReadMappings, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionContext, type FunctionLine, type RuntimeBlockTable } from "@je2be/core/host";
+import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadTable, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
 import { nativeCommand } from "./host-api.ts";
-import { executeNative, scoreBlindTerminal, type NativeCommandResolver } from "./native.ts";
+import { executeNative, scoreBlindTerminal, type NativeCommand, type NativeCommandResolver } from "./native.ts";
+import { forgetPots } from "./decorated-pot.ts";
+import { runRewrite, type RewriteHost } from "./rewrites.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
 
 // ランタイムのセッション：スコアの同期、制限付き実行、チェーンの待ち行列（#634 で host.ts から分割）。
@@ -27,13 +29,15 @@ export type SessionOptions = {
   rewriteNative?: boolean;
   /** Block rows for the block states macro templates name outside their holes (#692). */
   macroBlocks?: RuntimeBlockTable;
+  /** The data packs' recipes (#1043). */
+  recipes?: RecipeTable;
   clickForm?: FormPresenter;
   warn?: (message: string) => void;
   /** Shared with the command that switches its mode (#905); otherwise the session has its own, writing to `warn`. */
   diagnostics?: Diagnostics;
   itemIds?: readonly (readonly [string, string])[];
   lecternIds?: readonly (readonly [string, string])[];
-  blockStates?: BlockReadMappings;
+  blockStates?: BlockReadTable;
 };
 
 /** Gather each input's chains at its first launch and sort them by rank; keep the launch order otherwise (#722). */
@@ -62,9 +66,9 @@ export function orderQueuedChains(queue: readonly { run: () => void; order?: Cha
  * entity summoned or killed, an item command, a native delegate…) makes the next writable sync read BE again (#770).
  */
 const scoreBlindHost: ReadonlySet<string> = new Set([
-  "entities", "entityById", "random", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
+  "entities", "entityById", "random", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock",
-  "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "shuffle", "diagnostic", "unsupportedLine",
+  "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "keepGameRule", "shuffle", "diagnostic", "unsupportedLine", "spectate", "readEntityAttributes", "writeEntityAttribute",
 ]);
 
 /**
@@ -89,6 +93,31 @@ function scoreBlindRun(run: string): boolean {
  */
 const blockConditionSource = (source: string): boolean => /^execute (?:if|unless) blocks? /.test(source);
 
+/** What the host needs to split a large fill (#1016) and to count the changed blocks when the line reads them (#1085). */
+function fillArea(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, host?: ExecutionHost): Pick<NativeCommand, "fill"> {
+  if (command.name !== "fill") return {};
+  const [from, to] = ["from", "to"].map(name => resolvePosition(command.nodes.find(node => node.name === name)!, source, context, host));
+  const limit = host?.gameRule?.(BLOCK_LIMIT_RULE);
+  return {fill: {corners: [from!, to!], limit: typeof limit === "number" ? limit : BEDROCK_BLOCK_LIMIT, count: readsResult(source) && countsFilledBlocks(command)}};
+}
+
+/** The `^` coordinates of a block write, resolved for what follows the written blocks (#1167). */
+function resolvedLocals(command: NonNullable<CommandIR["command"]>, native: string, context: ExecutionContext, source: string, host?: ExecutionHost): Pick<NativeCommand, "written"> {
+  if (!["setblock", "fill", "clone", "place"].includes(command.name)) return {};
+  const local = command.nodes.filter(({value}) => value?.kind === "coordinates" && value.coordinates[0]?.kind === "local");
+  if (!local.length) return {};
+  const positions = local.map(node => resolvePosition(node, source, context, host).map(Math.floor).join(" "));
+  let next = 0;
+  return {written: native.replace(/\^\S* \^\S* \^\S*/g, () => positions[next++ % positions.length]!)};
+}
+
+/** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`. */
+export interface ExecutionLimits { budget?: ExecutionBudget; timeExpired?: () => boolean }
+
+const known = (result: CommandResult): ExecutionResult => "status" in result ? {success: false, error: "unknown native result"} : result;
+/** Calls from a Bedrock implementation back into converted functions, each of which needs native stack (#1152). */
+const REWRITE_DEPTH = 16;
+
 /** One instance tracks whether a failed projection makes subsequent execution unsafe. */
 export class RuntimeSession {
   readonly state: RuntimeState;
@@ -111,6 +140,9 @@ export class RuntimeSession {
   private online: Set<string> | undefined;
   private chainCommands: ReadonlyMap<string, string> | undefined;
   private pendingNative: { before: Scores; run: () => CommandResult; source: string }[] = [];
+  /** Inside `executeWritable`: what projects the scores changed so far before a native command. */
+  private writing: { flush: () => Projection; beforeNative: Parameters<typeof executeCommand>[4]; timeExpired: (() => boolean) | undefined } | undefined;
+  private rewriteDepth = 0;
   /** Chains moved to the writable phase (#93 decision 2), in launch order. */
   private queuedChains: { run: () => void; order?: ChainOrder }[] = [];
   readonly diagnostics: Diagnostics;
@@ -120,6 +152,9 @@ export class RuntimeSession {
     this.state = state;
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
+      const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...resolvedLocals(terminal, native.command, context, source, state.host)});
+      const run = (native: NativeCommand) => this.native(context, withArea(native));
+      const defer = (command: string) => this.deferChainCommand(source, withArea({command, completion: "synchronous"}), context);
       // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
       // would leave an unknown result the converter has not accounted for, so only a runtime rewrite runs, in order
       // with the chain's own deferred commands (#747).
@@ -127,17 +162,17 @@ export class RuntimeSession {
       if (this.chainCommands) {
         const command = this.chainCommands.get(source);
         if (command !== undefined) return this.restricted
-          ? this.deferChainCommand(source, command, context)
-          : this.native(context, {command, completion: "synchronous"});
+          ? defer(command)
+          : run({command, completion: "synchronous"});
       }
       const native = chainRestricted ? undefined : resolveNative?.(source);
-      if (native) return this.restricted ? {status: "unknown"} : this.native(context, native);
+      if (native) return this.restricted ? {status: "unknown"} : run(native);
       // Data pack lines reached from a chain fail or delegate like those of data pack execution (#353, #452, #747).
       if (options.rewriteNative) {
-        const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks);
+        const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks, options.recipes);
         if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
-          if (chainRestricted) return this.deferChainCommand(source, rewritten.command, context);
-          return this.restricted ? {status: "unknown"} : this.native(context, {command: rewritten.command, completion: "synchronous"});
+          if (chainRestricted) return defer(rewritten.command);
+          return this.restricted ? {status: "unknown"} : run({command: rewritten.command, completion: "synchronous"});
         }
         const reason = rewritten.status === "invalid" ? rewritten.message : rewritten.issues.map(issue => issue.message).join("; ");
         return this.undelegated(source, origin, reason);
@@ -149,6 +184,35 @@ export class RuntimeSession {
       if (typeof operation !== "function" || name === "runNative" || scoreBlindHost.has(name)) continue;
       host[name] = (...args: unknown[]) => { this.observed = false; return (operation as (...args: unknown[]) => unknown).apply(host, args); };
     }
+    this.rewriteHost = {
+      state,
+      change: edit => {
+        if (!this.consistent) throw Error("inconsistent session");
+        if (!this.writing) this.beginRestricted();
+        return edit();
+      },
+      runCommand: (command, context) => {
+        forgetPots();
+        if (!this.writing) return known(this.executeNativeNow(command, context));
+        if (!this.writing.flush().ok) return {success: false, error: "score projection failed before native command"};
+        return known(this.native(context, {command, completion: "synchronous"}));
+      },
+      runFunction: (id, context) => {
+        forgetPots();
+        if (this.rewriteDepth >= REWRITE_DEPTH) throw Error(`more than ${REWRITE_DEPTH} nested calls between Bedrock implementations and functions`);
+        this.rewriteDepth++;
+        try {
+          if (this.writing) return known(executeCommand(this.state, functionCall(id), undefined, context, this.writing.beforeNative, false, this.writing.timeExpired));
+          const run = this.execute(functionCall(id), context);
+          return run.status === "executed" ? known(run.core) : {success: false, error: `runtime is ${run.status}`};
+        } finally { this.rewriteDepth--; }
+      },
+    };
+    state.host.bedrockFunction = (id, context, args) => {
+      if (!this.writing) return {success: false, error: "unsupported Bedrock implementation in a command callback"};
+      // It can change blocks without a command.
+      try { return runRewrite(this.rewriteHost, id, context, args); } finally { forgetPots(); }
+    };
     if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
       this.unsupportedLines.add(`${origin.function}:${origin.line}`);
       this.diagnostics.report("UNSUPPORTED", origin, source, error);
@@ -174,8 +238,10 @@ export class RuntimeSession {
     this.ticking = true;
     this.observed = false;
     this.timeExpired = timeExpired;
+    forgetPots();
   }
   endTick(): void {
+    forgetPots();
     this.ticking = false;
     this.observed = false;
     this.timeExpired = undefined;
@@ -183,7 +249,7 @@ export class RuntimeSession {
   checkTickTime(phase: string): void {
     if (this.timeExpired?.()) throw Error(`time budget exceeded at ${phase}`);
   }
-  private native(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
+  private native(context: ExecutionContext, native: NativeCommand): CommandResult {
     if (!scoreBlindNative(native.command)) this.observed = false;
     return executeNative(context, native);
   }
@@ -205,7 +271,10 @@ export class RuntimeSession {
           this.observed = false;
           flush(pending.before);
           const result = pending.run();
-          if (!("status" in result) && !result.success) console.warn(`[je2be] deferred ${pending.source}: ${result.error}`);
+          if (!("status" in result) && !result.success) {
+            const place = `deferred ${pending.source}: ${result.error}`;
+            this.diagnostics.once(place, `[je2be] ${place}`);
+          }
         }
         this.pendingNative = [];
         flush(snapshot(this.state));
@@ -253,11 +322,11 @@ export class RuntimeSession {
     return {success: false, error: reason ? `${UNDELEGATED}: ${reason}` : UNDELEGATED};
   }
 
-  deferChainCommand(source: string, command: string, context: ExecutionContext): CommandResult {
+  deferChainCommand(source: string, native: NativeCommand, context: ExecutionContext): CommandResult {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
-    this.pendingNative.push({before: snapshot(this.state), source, run: () => executeNative(context, {command, completion: "synchronous"})});
+    this.pendingNative.push({before: snapshot(this.state), source, run: () => executeNative(context, native)});
     return {status: "unknown"};
   }
 
@@ -324,13 +393,13 @@ export class RuntimeSession {
   }
 
   /** Evaluate during a custom command, leaving score projection for the next writable tick. */
-  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>): CommandResult {
+  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, timeExpired?: () => boolean): CommandResult {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
     this.restricted = true;
     this.chainCommands = chainCommands;
-    try { return executeCommand(this.state, ir, undefined, context, undefined, chainCommands !== undefined); }
+    try { return executeCommand(this.state, ir, undefined, context, undefined, chainCommands !== undefined, timeExpired); }
     finally { this.restricted = false; this.chainCommands = undefined; }
   }
   runNative(dimension: string, command: string, completion: "synchronous" | "deferred") {
@@ -341,16 +410,18 @@ export class RuntimeSession {
     if (result.ok && result.value.status === "unknown") this.unknownNative = true;
     return { status: "executed" as const, result };
   }
+  /** The session as Bedrock implementations see it, inside a function call or from an event (#1152). */
+  readonly rewriteHost: RewriteHost;
   /** `chainCommands` delegates command-block terminals synchronously, as in a queued chain. */
-  execute(ir: CommandIR, context?: ExecutionContext, chainCommands?: ReadonlyMap<string, string>) {
+  execute(ir: CommandIR, context?: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, limits?: ExecutionLimits) {
     if (!this.consistent) return { status: "inconsistent" as const };
     if (this.unknownNative) return { status: "unknown-native" as const };
     try { this.syncScores(); } catch (error) { return { status: "inconsistent" as const, error: String(error) }; }
     this.chainCommands = chainCommands;
-    try { return this.executeWritable(ir, context); }
+    try { return this.executeWritable(ir, context, limits); }
     finally { this.chainCommands = undefined; }
   }
-  private executeWritable(ir: CommandIR, context?: ExecutionContext) {
+  private executeWritable(ir: CommandIR, context?: ExecutionContext, limits?: ExecutionLimits) {
     const scores = this.state.scores;
     let before = snapshot(this.state);
     let revision = scores.revision;
@@ -366,9 +437,15 @@ export class RuntimeSession {
       else this.consistent = false;
       return projection;
     };
-    const core = executeCommand(this.state, ir, undefined, context, request =>
-      request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
-        : {success: false, error: "score projection failed before native command"}, false, this.timeExpired);
+    const outer = this.writing;
+    const writing = this.writing = {
+      flush, timeExpired: this.timeExpired ?? limits?.timeExpired,
+      beforeNative: request => request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
+        : {success: false, error: "score projection failed before native command"},
+    } satisfies NonNullable<RuntimeSession["writing"]>;
+    let core: ReturnType<typeof executeCommand>;
+    try { core = executeCommand(this.state, ir, limits?.budget, context, writing.beforeNative, false, writing.timeExpired); }
+    finally { this.writing = outer; }
     projection = flush();
     if ("status" in core) this.unknownNative = true;
     return { status: "executed" as const, core, projection };

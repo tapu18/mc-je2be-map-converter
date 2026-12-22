@@ -41,8 +41,10 @@ vi.mock("@minecraft/server", () => ({
 }));
 import { defaultExecutionBudget, RuntimeState } from "../../core/src/runtime/command.ts";
 import { RuntimeSession, type SessionOptions } from "./host.ts";
-import { runFunctionTag, startTicking, type Scheduler } from "./loop.ts";
-import { tickTimeBudgetMs } from "./tick-budget.ts";
+import { runFunctionTag, runLoad, startTicking, type Scheduler } from "./loop.ts";
+import { commitState, restoreState } from "./persistence.ts";
+import { probeHooks } from "./probe-hooks.ts";
+import { loadExecutionBudget, loadTimeBudgetMs, tickTimeBudgetMs } from "./tick-budget.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -54,7 +56,7 @@ const undelegated = "particle minecraft:flame ~ ~ ~";
 const stored = `execute store success score #stored clock run ${undelegated}`;
 
 /** Run load, then start the tick loop on a scheduler the test advances by hand. */
-function start(functions: Record<string, string[]>, options: SessionOptions = {failUndelegated: true}, tags: Record<string, string[]> = {}, now?: () => number) {
+function start(functions: Record<string, string[]>, options: SessionOptions = {failUndelegated: true}, tags: Record<string, string[]> = {}, now?: () => number, finish?: () => void) {
   const state = new RuntimeState();
   for (const [id, lines] of Object.entries(functions)) state.functions.set(id, lines.map(parse));
   for (const [id, names] of Object.entries(tags)) state.functionTags.set(id, names);
@@ -67,8 +69,8 @@ function start(functions: Record<string, string[]>, options: SessionOptions = {f
   let callback: (() => void) | undefined;
   const scheduler: Scheduler = {runInterval: run => { callback = run; return 7; }, clearRun: vi.fn(() => { callback = undefined; })};
   const commit = vi.fn();
-  runFunctionTag(runtime, "minecraft:load");
-  startTicking(runtime, commit, scheduler, warn, now);
+  runLoad(runtime, 0, now ?? (() => 0));
+  startTicking(runtime, commit, scheduler, warn, now, undefined, finish);
   const tick = (count: number) => { for (let i = 0; i < count; i++) callback?.(); };
   const score = (holder: string) => fake.objectives.get("clock")!.scores.get(holder);
   return {runtime, scheduler, warnings, tick, score, commit, running: () => callback !== undefined};
@@ -230,16 +232,97 @@ it("uses the same deadline for queued work and function lines, and skips commit 
   ]);
 });
 
-it("stops subsequent ticks when the state commit itself crosses the deadline", () => {
+it("keeps running with a warning when a completed state commit crosses the deadline (#873)", () => {
   let elapsed = 0;
-  const {commit, tick, warnings, running} = start({}, undefined, {}, () => elapsed);
-  commit.mockImplementation(() => { elapsed = tickTimeBudgetMs; });
+  const {runtime, scheduler, commit, tick, warnings, running} = start({}, undefined, {}, () => elapsed);
+  commit.mockImplementationOnce(() => { elapsed = tickTimeBudgetMs; });
+  tick(2);
+  expect(commit).toHaveBeenCalledTimes(2);
+  expect(running()).toBe(true);
+  expect(runtime.isConsistent).toBe(true);
+  expect(scheduler.clearRun).not.toHaveBeenCalled();
+  expect(warnings).toEqual([`[je2be] slow tick: ${tickTimeBudgetMs} ms including the state commit; the runtime continues`]);
+});
+
+it("keeps the previous generation when the rest of the tick crosses the deadline before the commit (#873)", () => {
+  let elapsed = 0;
+  const values = new Map<string, string>();
+  const properties = {get: (key: string) => values.get(key), set: (key: string, value?: string) => { if (value === undefined) values.delete(key); else values.set(key, value); }};
+  const finish = vi.fn();
+  const {runtime, commit, tick, warnings, running} = start({"test:tick": ["scoreboard players add #n clock 1"]}, undefined, {}, () => elapsed, finish);
+  commit.mockImplementation(() => { commitState(properties, runtime.state); });
+  tick(1);
+  finish.mockImplementation(() => { elapsed = tickTimeBudgetMs; });
   tick(2);
   expect(commit).toHaveBeenCalledTimes(1);
   expect(running()).toBe(false);
-  expect(warnings).toEqual([
-    `[je2be] tick stopped: Error: time budget exceeded at state commit (tick ran ${tickTimeBudgetMs} ms)`,
-  ]);
+  expect(runtime.isConsistent).toBe(false);
+  expect(runtime.state.scores.get("#n", "clock")).toBe(2);
+  expect(restoreState(properties)!.scores.get("#n", "clock")).toBe(1);
+  expect(warnings).toEqual([`[je2be] tick stopped: Error: time budget exceeded before state commit (tick ran ${tickTimeBudgetMs} ms)`]);
+});
+
+/** A property store that counts writes by key. */
+function store() {
+  const values = new Map<string, string>(), written: string[] = [];
+  return {values, written, properties: {get: (key: string) => values.get(key), set: (key: string, value?: string) => {
+    written.push(key);
+    if (value === undefined) values.delete(key); else values.set(key, value);
+  }}};
+}
+const gametime = "execute store result score #now clock run time query gametime";
+
+it("advances gametime every tick in a world without functions and resumes it after a restart (#877)", () => {
+  const {values, properties} = store();
+  const {runtime, commit, tick, running} = start({});
+  commit.mockImplementation(() => { commitState(properties, runtime.state); });
+  const seen: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    expect(runtime.execute(parse(gametime))).toMatchObject({status: "executed", core: {success: true}});
+    seen.push(runtime.state.scores.get("#now", "clock")!);
+    tick(1);
+  }
+  expect(running()).toBe(true);
+  expect(seen).toEqual([0, 1, 2, 3]);
+  expect(values.size).toBeGreaterThan(0);
+  expect(restoreState(properties)!.schedule.tick).toBe(4);
+});
+
+it("writes only the clock on idle ticks of a world with a datapack function (#877)", () => {
+  const {written, properties} = store();
+  const {runtime, commit, tick, running} = start({"test:load": ["scoreboard players set #a clock 1"], "test:tick": ["execute if score #a clock matches 2 run scoreboard players add #n clock 1"]});
+  commit.mockImplementation(() => { commitState(properties, runtime.state); });
+  tick(1);
+  written.length = 0;
+  tick(5);
+  expect(running()).toBe(true);
+  expect(written).toEqual(Array(5).fill("je2be:state:clock"));
+  expect(restoreState(properties)!.schedule.tick).toBe(6);
+});
+
+const manyInLoad = (count: number) => [{"test:load": ["function #test:many", "scoreboard players set #loaded clock 1"], "test:noop": [],
+  "test:tick": ["scoreboard players add #tick clock 1"]}, undefined, {"test:many": Array<string>(count).fill("test:noop")}] as const;
+
+it("lets load fan out past the per-tick branch limit, up to its own (#873)", () => {
+  expect(loadExecutionBudget.branches).toBeGreaterThan(defaultExecutionBudget.branches);
+  // The tag `#minecraft:load` spends one branch on its function.
+  const {tick, score, running, warnings} = start(...manyInLoad(loadExecutionBudget.branches - 1));
+  tick(2);
+  expect(running()).toBe(true);
+  expect([score("#loaded"), score("#tick")]).toEqual([1, 2]);
+  expect(warnings).toEqual([]);
+  expect(() => start(...manyInLoad(loadExecutionBudget.branches))).toThrow(
+    `branch budget exceeded at test:load line 1 (function #test:many): ${loadExecutionBudget.branches + 1} branches`);
+});
+
+it("stops load at its own deadline below the watchdog's hang threshold (#873)", () => {
+  expect(loadTimeBudgetMs).toBeGreaterThan(tickTimeBudgetMs);
+  expect(loadTimeBudgetMs).toBeLessThan(10000);
+  const [functions, options, tags] = manyInLoad(1);
+  let elapsed = loadTimeBudgetMs - 1;
+  expect(start(functions, options, tags, () => elapsed).score("#loaded")).toBe(1);
+  elapsed = loadTimeBudgetMs;
+  expect(() => start(functions, options, tags, () => elapsed)).toThrow(/^function #minecraft:load: time budget exceeded at /);
 });
 
 it("rewrites concrete native lines and diagnoses unsupported terminals without stopping the function", () => {
@@ -261,7 +344,7 @@ it("rewrites concrete native lines and diagnoses unsupported terminals without s
 });
 
 const entityNbt = "data get entity @s foo";
-const executeStep = "execute on attacker run scoreboard players add #attacker clock 1";
+const executeStep = "execute summon minecraft:item run scoreboard players add #summoned clock 1";
 const item = "item modify entity @s weapon.mainhand test:modifier";
 const storedNbt = `execute store success score #nbt clock run ${entityNbt}`;
 const unsupportedLines = {"test:tick": [
@@ -285,7 +368,7 @@ it("fails unsupported lines in tick like a Java command and keeps the tick loop 
   expect(score("#nbt")).toBe(0);
   expect(warnings).toEqual([
     expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:tick line 2: data get entity @s foo \(unsupported entity NBT: /),
-    `[je2be] UNSUPPORTED function test:tick line 3: ${executeStep} (unsupported execute step)`,
+    `[je2be] UNSUPPORTED function test:tick line 3: ${executeStep} (unsupported execute step: execute summon minecraft:item (BE で召喚できない種類))`,
     expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:tick line 4: item modify .* \(unsupported: item modify/),
     expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:tick line 6: execute store success .* \(unsupported entity NBT: /),
   ]);
@@ -303,7 +386,7 @@ it("runs the rest of load and starts ticking when load and a called function hav
   expect(score("#loaded")).toBe(1);
   expect(score("#tick")).toBe(2);
   expect(warnings).toEqual([
-    `[je2be] UNSUPPORTED function test:inner line 1: ${executeStep} (unsupported execute step)`,
+    `[je2be] UNSUPPORTED function test:inner line 1: ${executeStep} (unsupported execute step: execute summon minecraft:item (BE で召喚できない種類))`,
     expect.stringMatching(/^\[je2be\] UNSUPPORTED function test:load line 2: data get entity @s foo/),
   ]);
 });
@@ -389,7 +472,7 @@ it.each(["restricted", "writable"] as const)("fails undelegated lines and delega
   expect(score("#after")).toBe(1);
   expect(warnings).toEqual([
     expect.stringMatching(/^\[je2be\] NO_BE_COMMAND function test:fx line 1: particle minecraft:flame/),
-    `[je2be] UNSUPPORTED function test:fx line 2: ${executeStep} (unsupported execute step)`,
+    `[je2be] UNSUPPORTED function test:fx line 2: ${executeStep} (unsupported execute step: execute summon minecraft:item (BE で召喚できない種類))`,
   ]);
 });
 
@@ -401,4 +484,19 @@ it("names the function line whose `execute store` target could not be written, o
   tick(2);
   expect(running()).toBe(true);
   expect(warnings).toEqual(["[je2be] STORE_FAILED function test:tick line 3: execute store: sign is gone"]);
+});
+
+it("tells a measurement hook when runTick starts and ends and when the state is committed", () => {
+  const events: string[] = [];
+  probeHooks.tick = {runStart: () => events.push("start"), runEnd: () => events.push("end"), committed: () => events.push("committed")};
+  try {
+    const {runtime, tick, commit, running} = start({}, undefined, undefined, undefined, () => events.push("finish"));
+    commit.mockImplementation(() => events.push("commit"));
+    tick(1);
+    expect(events.splice(0)).toEqual(["start", "end", "finish", "commit", "committed"]);
+    runtime.runQueuedChains = () => { throw Error("stop"); };
+    tick(1);
+    expect(events).toEqual(["start", "end"]);
+    expect(running()).toBe(false);
+  } finally { delete probeHooks.tick; }
 });

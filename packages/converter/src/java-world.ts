@@ -1,7 +1,8 @@
 // Java版ワールドのディレクトリを読む（Node 専用）。region・スコア・storage・エンティティの場所の違い（26.x と以前）を吸収する。
 import { existsSync, globSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { deflateSync, gunzipSync, inflateSync } from "node:zlib";
+import { stripEmptyingPredicates } from "./item-restore.ts";
 import {
   blockEntities,
   child,
@@ -59,10 +60,16 @@ export interface CustomDimension { dimension: string; regionFiles: number; entit
 export interface WorldResourcePack { file: string; bytes: number }
 /** ストラクチャーブロックなどが保存した構造物。directory はワールドからの相対パス、files はその中の .nbt */
 export interface GeneratedStructures { namespace: string; directory: string; files: string[] }
+/** ワールドボーダーの保存値。dimension がなければ全ディメンション共通。size は直径、source はワールドからの相対パス（level.dat はキーも付ける） */
+export interface SavedWorldBorder { dimension?: string; source: string; size: number; centerX: number; centerZ: number; lerpTarget: number; lerpTime: number }
 export interface ChunkPosition { x: number; z: number }
 
 const CHUNK_TICKETS = ["data", "minecraft", "chunk_tickets.dat"];
 const LEGACY_CHUNKS = ["data", "chunks.dat"];
+const WORLD_BORDER = ["data", "minecraft", "world_border.dat"];
+const LEGACY_WORLD_BORDER = ["data", "world_border.dat"];
+/** Java の新規ワールドのワールドボーダーの直径 */
+export const DEFAULT_WORLD_BORDER_SIZE = 59999968;
 
 /** Chunker に渡すトップレベルの壁掛けエンティティ（#637）。 */
 export function chunkerHangingEntity(entity: NbtCompound, dimension: string): boolean {
@@ -216,23 +223,50 @@ export class JavaWorld {
     return root ? readTeams(root) : [];
   }
 
-  /** 保存済み forceload。領域ファイルのない次元と、パスにスラッシュを含む次元 ID も拾う。 */
-  forcedChunks(onError?: (dimension: string, file: string, error: unknown) => void): Map<string, ChunkPosition[]> {
+  /** ディメンションごとの保存ファイル。paths は優先する順で、領域ファイルのない次元と、パスにスラッシュを含む次元 ID も拾う。 */
+  private dimensionFiles(paths: string[][]): { dimension: string; file: string }[] {
     const dimensions = new Set(BEDROCK_DIMENSIONS.keys());
     const root = join(this.dir, "dimensions");
     if (existsSync(root)) {
-      for (const suffix of [CHUNK_TICKETS, LEGACY_CHUNKS]) {
+      for (const suffix of paths) {
         for (const file of globSync(`*/*/**/${suffix.join("/")}`, {cwd: root})) {
           const [ns, ...name] = file.split(sep).slice(0, -suffix.length);
           if (name.length) dimensions.add(`${ns}:${name.join("/")}`);
         }
       }
     }
-    const result = new Map<string, ChunkPosition[]>();
-    for (const dimension of [...dimensions].sort()) {
+    return [...dimensions].sort().flatMap(dimension => {
       const dir = this.dimensionDir(dimension);
-      const file = [CHUNK_TICKETS, LEGACY_CHUNKS].map(parts => join(dir, ...parts)).find(existsSync);
-      if (!file) continue;
+      const file = paths.map(parts => join(dir, ...parts)).find(existsSync);
+      return file ? [{ dimension, file }] : [];
+    });
+  }
+
+  /**
+   * 保存済みのワールドボーダー（#867）。26.x と 1.21.9 以降はディメンションごとの world_border.dat、
+   * 1.21.8 以前は level.dat に全ディメンション共通の値がある。
+   */
+  worldBorders(): SavedWorldBorder[] {
+    const read = (source: string, data: NbtTag | undefined, keys: [string, string, string, string, string]): SavedWorldBorder => {
+      const number = (key: string, fallback: number): number => {
+        const value = child(data, key)?.value;
+        return typeof value === "number" || typeof value === "bigint" ? Number(value) : fallback;
+      };
+      const size = number(keys[0], DEFAULT_WORLD_BORDER_SIZE);
+      return { source, size, centerX: number(keys[1], 0), centerZ: number(keys[2], 0), lerpTarget: number(keys[3], size), lerpTime: number(keys[4], 0) };
+    };
+    const files = this.dimensionFiles([WORLD_BORDER, LEGACY_WORLD_BORDER]);
+    if (files.length) return files.map(({ dimension, file }) =>
+      ({ dimension, ...read(relative(this.dir, file).split(sep).join("/"), child(readGzipNbt(file), "data"), ["size", "center_x", "center_z", "lerp_target", "lerp_time"]) }));
+    const level = child(readGzipNbt(join(this.dir, "level.dat")), "Data");
+    if (!child(level, "BorderSize")) return [];
+    return [read("level.dat Data.BorderSize", level, ["BorderSize", "BorderCenterX", "BorderCenterZ", "BorderSizeLerpTarget", "BorderSizeLerpTime"])];
+  }
+
+  /** 保存済み forceload。 */
+  forcedChunks(onError?: (dimension: string, file: string, error: unknown) => void): Map<string, ChunkPosition[]> {
+    const result = new Map<string, ChunkPosition[]>();
+    for (const { dimension, file } of this.dimensionFiles([CHUNK_TICKETS, LEGACY_CHUNKS])) {
       try {
         const chunks = readForcedChunks(readGzipNbt(file));
         if (chunks.length) result.set(dimension, chunks);
@@ -356,7 +390,7 @@ function filterChunkEntities(root: NbtTag | undefined, dimension: string): boole
   const kept = entities.value.filter(entity => entity.type === "compound").filter(entity => chunkerHangingEntity(entity, dimension));
   let changed = kept.length !== entities.value.length;
   // collectPlacedEntities は乗客を委譲せず、個別にスキップとして報告する。
-  for (const entity of kept) changed = entity.value.delete("Passengers") || changed;
+  for (const entity of kept) changed = [entity.value.delete("Passengers"), stripEmptyingPredicates(entity)].includes(true) || changed;
   if (changed) root.value.set("Entities", { ...entities, value: kept });
   return changed;
 }

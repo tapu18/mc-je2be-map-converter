@@ -14,9 +14,9 @@
 
 <!-- generated:command-overview -->
 
-- **全部の形を受け付ける**：[`advancement`](#advancement)、[`gamemode`](#gamemode)、[`kill`](#kill)、[`playsound`](#playsound)、[`return`](#return)、[`say`](#say)、[`schedule`](#schedule)、[`setworldspawn`](#setworldspawn)、[`spawnpoint`](#spawnpoint)、[`tag`](#tag)、[`teleport`](#teleport)（別名 `tp`）、[`tellraw`](#tellraw)、[`title`](#title)、[`trigger`](#trigger)、[`weather`](#weather)
-- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`loot`](#loot)、[`particle`](#particle)、[`recipe`](#recipe)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`time`](#time)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
-- **どの形も受け付けない**（実行すると失敗する）：`attribute`、`ban`、`ban-ip`、`banlist`、`bossbar`、`compute`、`damage`、`datapack`、`debug`、`defaultgamemode`、`deop`、`dialog`、`enchant`、`fetchprofile`、`fillbiome`、`help`、`jfr`、`kick`、`list`、`locate`、`me`、`msg`・`tell`・`w`、`op`、`pardon`、`pardon-ip`、`perf`、`place`、`posteffect`、`publish`、`random`、`reload`、`ride`、`rotate`、`save-all`、`save-off`、`save-on`、`seed`、`setidletimeout`、`spectate`、`spreadplayers`、`stop`、`stopsound`、`stopwatch`、`swing`、`team`、`teammsg`・`tm`、`test`、`tick`、`transfer`、`unpublish`、`version`、`waypoint`、`whitelist`、`worldborder`
+- **全部の形を受け付ける**：[`advancement`](#advancement)、[`attribute`](#attribute)、[`bossbar`](#bossbar)、[`damage`](#damage)、[`gamemode`](#gamemode)、[`kill`](#kill)、[`playsound`](#playsound)、[`return`](#return)、[`rotate`](#rotate)、[`say`](#say)、[`schedule`](#schedule)、[`setworldspawn`](#setworldspawn)、[`spawnpoint`](#spawnpoint)、[`spectate`](#spectate)、[`tag`](#tag)、[`teleport`](#teleport)（別名 `tp`）、[`tellraw`](#tellraw)、[`title`](#title)、[`trigger`](#trigger)、[`weather`](#weather)
+- **一部の形・値だけ受け付ける**：[`clear`](#clear)、[`clone`](#clone)、[`data`](#data)、[`difficulty`](#difficulty)、[`effect`](#effect)、[`experience`](#experience)（別名 `xp`）、[`fill`](#fill)、[`forceload`](#forceload)、[`function`](#function)、[`give`](#give)、[`item`](#item)、[`loot`](#loot)、[`particle`](#particle)、[`place`](#place)、[`random`](#random)、[`recipe`](#recipe)、[`scoreboard`](#scoreboard)、[`setblock`](#setblock)、[`summon`](#summon)、[`time`](#time)。`execute` は[修飾句と条件](#execute-の修飾句と条件)、`gamerule` は[ゲームルール](#ゲームルール)
+- **どの形も受け付けない**（実行すると失敗する）：`ban`、`ban-ip`、`banlist`、`compute`、`datapack`、`debug`、`defaultgamemode`、`deop`、`dialog`、`enchant`、`fetchprofile`、`fillbiome`、`help`、`jfr`、`kick`、`list`、`locate`、`me`、`msg`・`tell`・`w`、`op`、`pardon`、`pardon-ip`、`perf`、`posteffect`、`publish`、`reload`、`ride`、`save-all`、`save-off`、`save-on`、`seed`、`setidletimeout`、`spreadplayers`、`stop`、`stopsound`、`stopwatch`、`swing`、`team`、`teammsg`・`tm`、`test`、`tick`、`transfer`、`unpublish`、`version`、`waypoint`、`whitelist`、`worldborder`
 
 <!-- /generated -->
 
@@ -48,17 +48,17 @@
 | `execute (if\|unless) slots (block\|entity) <source> <slots>` | × | この修飾句・条件をランタイムが実行できない |
 | `execute (if\|unless) stopwatch <id> <range>` | × | この修飾句・条件をランタイムが実行できない |
 | `execute in <dimension>` | △ | 受け付けない値の例: `a:b`。受け付けない理由: BE にないディメンションは指定できない |
-| `execute on (attacker\|target)` | × | この修飾句・条件をランタイムが実行できない |
+| `execute on (attacker\|target)` | △ | `interaction` だけ。`target` は最後に右クリック、`attacker` は最後に左クリックしたプレイヤーを選ぶ。モブの攻撃対象・最後の攻撃者は選べず、その行は失敗する |
 | `execute on (controller\|leasher\|origin\|owner\|passengers\|vehicle)` | ○ |  |
 | `execute positioned as <targets>` | ○ |  |
 | `execute positioned over <heightmap>` | × | ブロックのタグ・高さマップを条件に使えない |
 | `execute positioned <pos>` | ○ |  |
 | `execute store (result\|success) block <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応。看板のワックス状態（`is_waxed`）と容器の `Items` だけ |
-| `execute store (result\|success) bossbar <id> (max\|value)` | × | この修飾句・条件をランタイムが実行できない |
+| `execute store (result\|success) bossbar <id> (max\|value)` | ○ |  |
 | `execute store (result\|success) entity <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | △ | 受け付ける値の例: `Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `execute store (result\|success) score <targets> <objective>` | ○ |  |
 | `execute store (result\|success) storage <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | ○ |  |
-| `execute summon <entity>` | × | この修飾句・条件をランタイムが実行できない |
+| `execute summon <entity>` | △ | 受け付けない値の例: `minecraft:item_frame`。受け付けない理由: この種類を召喚できない |
 
 <!-- /generated -->
 
@@ -71,7 +71,7 @@
 | 条件なし | ○ | ○ | ○ |  |
 | `type` | ○ | ○ | — |  |
 | `type`（タグ） | ○ | ○ | — |  |
-| `name` | ○ | ○ | ○ |  |
+| `name` | ○ | ○ | ○ | ほかの BE コマンドでは、プレイヤー以外の名前の比べ方が異なる（警告 `CMD_SELECTOR_NAME`・`DP_SELECTOR_NAME`）。村人の職業などデータで変わる種類の名前は読めない（警告 `CHAIN_SELECTOR_NAME_TARGET`・`DP_SELECTOR_NAME_TARGET`） |
 | `tag` | ○ | ○ | ○ |  |
 | `scores` | ○ | ○ | ○ |  |
 | `distance` | ○ | ○ | ○ |  |
@@ -85,6 +85,8 @@
 | `predicate` | ○ | ○ | × | 対応する条件は[データパック](datapacks.md#predicate) |
 | `team` | △ | × | × | 所属を移していないため、誰もチームに入っていない扱いになる。`team=a` は常に不一致、`team=!a` は全員に一致する |
 | `nbt`（`OnGround`） | ○ | ○ | × |  |
+| `nbt`（`fall_distance`・`FallDistance`） | ○ | ○ | × |  |
+| `nbt`（`SleepTimer`） | ○ | ○ | × |  |
 | `nbt`（`SelectedItem`・`Item`） | ○ | ○ | × | `id`・`count` と `custom_data`・`custom_model_data`・`damage`・`enchantment_glint_override`・`item_name` を比べる |
 | `nbt`（プレイヤーの `Inventory`・`equipment`） | ○ | ○ | × | `@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Inventory` では `Slot` も比べられる。アイテムのキーとコンポーネントは `SelectedItem`・`Item` と同じ |
 | `nbt`（`Tags`） | × | × | × |  |
@@ -93,19 +95,43 @@
 
 ## 容器の中身
 
-`data … block`、`data … from|string block`、`execute if|unless data block`、`execute if|unless block …{NBT}`、`execute store … block`、`function … with block`、`setblock …{Items:[…]}` は、次の範囲の `Items` を扱う。範囲外は変換レポートに理由付きで出し（`DP_BLOCK_NBT`、`setblock` は `DP_NATIVE_UNSUPPORTED`）、その行は実行時に失敗する。
+`data … block`、`data … from|string block`、`execute if|unless data block`、`execute if|unless block …{NBT}`、`execute store … block`、`function … with block`、`setblock …{Items:[…]}` は、次の範囲の `Items` と `lock`、飾り壺の `item` を扱う。範囲外は変換レポートに理由付きで出し（`DP_BLOCK_NBT`、`setblock` は `DP_NATIVE_UNSUPPORTED`）、その行は実行時に失敗する。
 
 | 項目 | 範囲 |
 | --- | --- |
 | ブロック | チェスト、トラップチェスト、銅のチェスト、樽、シュルカーボックス、ホッパー、ディスペンサー、ドロッパー、かまど、燻製器、溶鉱炉、醸造台。**つながった大きいチェストは不可**（[#956](https://github.com/tapu18/mc-je2be-map-converter/issues/956)） |
-| 読み書きできるキー | `Slot`、`id`、`count`、`components` の `damage`・`custom_data`・`custom_model_data` |
-| `components."minecraft:item_name"` の読み出し | `give`・`item replace` で積み重ならないアイテムに保存した Java の値を読める |
-| 書くだけのコンポーネント | `custom_name`・`lore`・`enchantments`・`written_book_content`。書式の近似が要る値は失敗する。読み返せず、条件にも使えない |
-| `custom_data`・`custom_model_data` | 積み重ならないアイテムにだけ残る |
+| 読み書きできるキー | `Slot`、`id`、`count`、`components` の `damage`・`custom_data`・`custom_model_data`・`item_name` |
+| `components."minecraft:item_name"` の読み出し | `give`・`item replace`・容器への書き込みで保存した Java の値を読める |
+| 書くだけのコンポーネント | `give` で使えるものはすべて書ける（[一覧](items-and-text.md#アイテムのコンポーネント)）。見た目と働きの差は `give` と同じ警告 `DP_ITEM_APPEARANCE`・`DP_ITEM_EFFECT` で出す（#1059）。storage などから写す値の差は変換時にわからず、警告しない。`can_break`・`can_place_on` は命令に直接書いた値だけで、storage から写すと失敗する |
+| `written_book_content` | 著者 `author` と題 `title.raw` を読み出して条件に使える。空の彫刻された本棚からプレイヤーが入れた本も対象（#1077）。本棚に確認できない本がある場合は `if data block` と `unless data block` が失敗する。容器への既存の書き込みに対応する |
 | 個数 | BE の最大数まで。それより多いと失敗する |
 | 読むだけのキー | 座標 `x`・`y`・`z` |
-| ほかのキー（`Lock`・`LootTable`・`BurnTime` など） | 読み書きできない。`setblock` では警告して省く。`Items` がなく `LootTable` だけの `setblock` は失敗する |
+| `lock`（容器の鍵、1.21.2 以降） | 読み・書き・条件・`setblock` に対応する。条件は `items`（ID）・`count`・`components`（`custom_name`・`item_name`・`custom_data`・`custom_model_data`・`enchantment_glint_override`）・`predicates`（`custom_data`・`damage`・`custom_model_data`）。アイテムタグとほかの成分は不可で、その行は失敗し、容器は開いたままになる。`execute store … lock` は不可 |
+| `LootTable`（容器の中身のルートテーブル） | `data modify block … LootTable set value "<表>"` だけ。元の中身を消し、データパックの表の結果をその場で空きスロットへ散らして入れる（[Java との差](#容器の-loottable)）。バニラの表とデータパックにない表は入れられず、行は失敗して元の中身が残る。読み出し・条件・`remove`・`merge`・`set from` は不可 |
+| LOAD ストラクチャーブロック | `name` の読み書きと条件、`mode`・`posX`〜`posZ`・`rotation`・`mirror`・`ignoreEntities`・`powered` の読み出しと条件。ワールドに保存されていたブロックだけ（[詳細](datapacks.md#load-ストラクチャーブロック)） |
+| 飾り壺の `item` | 読み出しと条件だけ。`id`・`count`・`components` の範囲は容器の `Items` と同じ。書き込みと `setblock decorated_pot{item:…}` は不可（[読み方と制限](#飾り壺の-item)） |
+| ほかのキー（`Lock`・`BurnTime` など） | 読み書きできない。`setblock` では警告して省く。`Items` がなく `LootTable` だけの `setblock` は失敗する |
 | 1.20.4 以前の書き方 | `Count` と、`tag` の独自のキーと `CustomModelData` は新しい形に直す。容器から storage に写した値は新しい形（`count`・`components`）になる |
+
+### 飾り壺の `item`
+
+BE のスクリプトは壺の中身を直接読めない。壺を同じチャンクの空いている場所に複製して壊し、落ちたアイテムを読んで、その場で消す（[実測](../findings/04-Script-API/1033-decorated-pot-item.md)）。元の壺は変わらない。
+
+- 複製先は、上下と四方も空気のブロックに限る。チャンク内に見つからないときは、`if data block` も `unless data block` も成立せず、コンテンツログに壺の位置と理由を1回出す。
+- 読むたびに、近くのプレイヤーに壺の壊れる粒子が届く。ランタイムは、壺を置き換える命令がない限り、同じ tick の読み取りを壺ごとに1回にまとめる。
+- 壺を別のブロックに置き換えると、BE は中身を落とす。ランタイムは、Java で落ちない置き換えのときに、落ちたアイテムをその場で消す（[実測](../findings/04-Script-API/1167-decorated-pot-replace.md)）。BE のコマンドのまま残るコマンドブロックの置き換えと、読み込まれていない場所への構造物の配置には働かない（[#1217](https://github.com/tapu18/silkport/issues/1217)）。
+- `LootTable` を持ち、まだ中身を作っていない壺は、Java では `item` がなく、BE では読むたびに表から作ったアイテムが見える。
+
+### 容器の `LootTable`
+
+Java は、容器が次に開けられる・ホッパーで抜かれる・壊されるなどの時に中身を作る。BE ではスクリプトから `LootTable` を設定できないので、行を実行した時に作る。入るアイテムの種類と個数、スタックの分け方、あふれた分が消えることは Java と同じ（[実測](../findings/04-Script-API/1032-container-loot-table.md)）。作る時が早いため、次の点が違う。
+
+- 開ける前から中身がある。`data get block … Items` や `if data block … Items` は、Java では何も見えず、BE では中身が見える。
+- `if data block … LootTable` などで、まだ開けていないことを調べられない。その行は未対応として報告する。
+- 設定した後の `data modify … Items` は、Java では捨てられ、BE では中身を変える。`data remove … Items` は、Java では中身が後で作られ、BE では中身が消える。
+- 表の条件は、行を実行した時の状態で決まる。`this` は開けたプレイヤーでなく、行の実行者になる。
+- 開けないまま同じ表をもう一度設定すると、Java は失敗して何も変えず、BE は成功して中身を作り直す。
+- `LootTableSeed` は使わない。中身は毎回変わる。
 
 ## 既知の誤差
 
@@ -114,8 +140,10 @@
 | コマンド | Java との差 | 根拠 |
 | --- | --- | --- |
 | `clone … move` | 移動元と移動先が重なると、BE は何も動かさず失敗する。重なりが変換時にわかれば受け付けず、わからなければ警告する | [実測](../findings/05-コマンドの意味の違い/clone-fill-setblock-387.md) |
-| `clone`・`fill`・`setblock` | ブロックの ID は 28 通りの配置で一致した。`destroy` で落ちるもの・更新の順序・コマンドの結果値は比べていない | 同上 |
-| `effect give` | すでにある効果より弱く短い効果を付けると、Java は失敗（結果 0）、BE は成功を返す。効果はどちらも元のまま残る | [実測](../findings/52-落下アイテムと接地の-NBT-セレクタ-482/608-runtime-selector-native.md) |
+| `clone`・`fill`・`setblock` | ブロックの ID は 28 通りの配置で一致した。`destroy` で落ちるもの・更新の順序・`clone`・`setblock` の結果値は比べていない | 同上 |
+| `fill`（結果の値） | Java の結果は変えたブロックの数、BE は成功すると 1。ランタイムは数え直して Java に合わせる。`hollow` と `outline` は数えず、関数では 1 になり、チェーンでは結果の値を使う行を受け付けない | [実測](../findings/05-コマンドの意味の違い/1016-fill-volume.md) |
+| `fill`・`clone`（32,768 ブロックを超える範囲） | BE は何も変えずに失敗する。`fill` は `max_block_modifications` の値まで、ランタイムが分割して実行する。`clone` と、`fill` の `hollow`・`outline` は実行できず、変換レポートが行ごとに知らせる | 同上 |
+| `effect give`（成否と結果の値） | ランタイムは変わった対象を数えて Java に合わせる。粒子の表示だけが変わる場合は Java が成功、変換後は失敗になる。同じ tick に即時効果を重ねた2回目は Java が失敗、変換後は成功になる（#1119）。コマンドブロックのまま残るチェーンは合わせず、効果が変わらなくても後ろの条件付きブロックが動く（#1120）。残る効果は一致する | [実測](../findings/05-コマンドの意味の違い/917-effect-give-result.md) |
 | `kill`（防具立て） | BE のコマンドブロックに残る `kill` で装備が落ちるかは未確認。ランタイムの `kill` では Java と同じく落ちない | [実測](../findings/05-コマンドの意味の違い/709-armor-stand-kill-drops.md) |
 | `tp`（向き） | BE は、ランタイムが管理しない個体の縦の向きを数 tick で 0 に戻す。ランタイムが向きを設定した個体は保つ | [実測](../findings/05-コマンドの意味の違い/427-entity-pitch.md) |
 | `spawnpoint`・`setworldspawn` | リスポーン時の向きを落とす | [形の表](#spawnpoint) |
@@ -127,8 +155,10 @@
 | `execute on controller` | プレイヤーが乗った場合は Java と比べていない | [実測](../findings/39-execute-on-の関係参照-378/01-execute-on-の関係参照-378.md) |
 | `execute store … block` | 看板のワックス状態と[容器の `Items`](#容器の中身)だけ | [実測](../findings/04-Script-API/889-container-nbt.md) |
 | `setblock`（中身を書かない容器） | 同じ状態の容器に置き直すと、Java は失敗して中身を残し、BE は失敗を返しつつ中身を空にする | [実測](../findings/04-Script-API/889-container-nbt.md) |
+| `damage` | 標準の種別の成否・量・無敵時間・難易度の補正・ノックバックは一致した。`generic`（種別の省略を含む）・`in_wall`・`cramming`・`dragon_breath`・`outside_border` は死亡メッセージが変わる（警告 `DP_DAMAGE_CAUSE`）。データパック独自の種別は行が失敗する（#1207） | [実測](../findings/05-コマンドの意味の違い/962-damage.md) |
+| `spectate` | 視点は、対象の目の位置と向きに毎 tick 合わせるカメラで近似する。成否・追従・解除の条件は一致した。クリーパーなどモブ固有の画面効果、プレイヤーの操作による観戦対象の切り替えは再現しない。牛など目の高さが違う種類がある（#801） | [実測](../findings/05-コマンドの意味の違い/1137-spectate.md) |
 | `trigger`（プレイヤーの入力） | BE では `/je2be:trigger <名前>` と入力する（警告 `SCORE_TRIGGER_INPUT`） | [実測](../findings/04-Script-API/724-player-trigger-input.md) |
-| 大量の分岐 | 1 回の実行で分岐 250、命令 100,000、入れ子 128 を超えた処理は止まる | [実測](../findings/08-性能/682-tick-budget.md) |
+| 大量の分岐 | 1 回の実行で分岐 250（`load` は 10,000）、命令 100,000、入れ子 128 を超えた処理は止まる | [実測](../findings/08-性能/682-tick-budget.md) |
 
 ## スコアの評価基準
 
@@ -202,7 +232,7 @@
 | `global_sound_events` | `globalSoundEvents` | `true` | ボスの出現音などを全員に聞かせるかの設定が BE にない |
 | `lava_source_conversion` | `lavaSourceConversion` | `false` | 流れる溶岩を溶岩源にする設定が BE にない |
 | `log_admin_commands` | `logAdminCommands` | `true` | 管理者のコマンドを Java サーバーのログに書くかの設定で、BE に対応する設定がない。遊びには影響しない |
-| `max_block_modifications` | `commandModificationBlockLimit` | `32768` | BE の fill・clone が一度に変えられる数は 32768 ブロックまでで変えられない。それを超える fill・clone は BE で失敗する |
+| `max_block_modifications` | `commandModificationBlockLimit` | `32768` | BE の上限は 32768 ブロックで変えられない。ランタイムはこの値を保持し、それ以下の fill を分割して実行する。32768 を超える clone と、fill の hollow・outline は実行できない。32768 より小さい値は、BE のコマンドブロックに残る fill・clone に効かない |
 | `max_command_forks` | `maxCommandForkCount` | `65536` | execute の分岐数の上限に対応する設定が BE にない。ランタイムは別に 1 回の実行の分岐数を制限する |
 | `max_command_sequence_length` | `maxCommandChainLength` | `65536` | Java はコマンド実行系列ごとの処理数を制限するが、BE の maxCommandChainLength は tick ごとの連鎖コマンド数を制限する。ランタイムは別に 1 回の実行の命令数を制限する |
 | `max_entity_cramming` | `maxEntityCramming` | `24` | BE にエンティティの詰め込みによるダメージがなく、上限を設定できない |
@@ -239,6 +269,18 @@
 | --- | --- | --- |
 | `advancement (grant\|revoke) <targets> …` | ○ | ランタイム |
 
+### attribute
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `attribute <target> <attribute> (base\|get\|modifier) …` | ○ | ランタイム |
+
+### bossbar
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `bossbar …` | ○ | ランタイム |
+
 ### clear
 
 | 形 | 判定 | 実行先・制限 |
@@ -251,16 +293,22 @@
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `clone <begin> <end> <destination>` | ○ | BE コマンド |
+| `clone <begin> <end> <destination>` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
 | `clone <begin> <end> <destination> filtered <filter>` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ランタイムにも BE コマンドにも実装がない |
 | `clone <begin> <end> <destination> filtered <filter> (force\|normal)` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ランタイムにも BE コマンドにも実装がない |
 | `clone <begin> <end> <destination> filtered <filter> move` | △ | 受け付ける値の例: `~ ~ ~`。受け付けない理由: BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない |
-| `clone <begin> <end> <destination> (masked\|replace)` | ○ | BE コマンド |
-| `clone <begin> <end> <destination> (masked\|replace) (force\|normal)` | ○ | BE コマンド |
+| `clone <begin> <end> <destination> (masked\|replace)` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
+| `clone <begin> <end> <destination> (masked\|replace) (force\|normal)` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
 | `clone <begin> <end> <destination> (masked\|replace) move` | △ | 受け付ける値の例: `~ ~ ~`。受け付けない理由: BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない |
 | `clone <begin> <end> <destination> strict …` | × | clone の strict（隣接ブロックの更新抑止）は BE にない。通常配置への置換は更新を起こすため変換できない |
 | `clone <begin> <end> to <targetDimension> <destination> …` | × | clone のディメンション指定は BE にない。execute in ではコピー元とコピー先を別々のディメンションにできない |
 | `clone from <sourceDimension> <begin> <end> …` | × | clone のディメンション指定は BE にない。execute in ではコピー元とコピー先を別々のディメンションにできない |
+
+### damage
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `damage <target> <amount> …` | ○ | ランタイム |
 
 ### data
 
@@ -298,17 +346,39 @@
 | `data modify block <target> <targetPath> insert <index> string entity <source> <sourcePath> …` | △ | 受け付ける値の例: `~ ~ ~`、`Items[0].count`、`Pos[0]`。受け付けない理由: このブロック NBT に未対応 |
 | `data modify block <target> <targetPath> insert <index> string storage <source> …` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `data modify block <target> <targetPath> insert <index> value <value>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
-| `data modify entity <target> <targetPath> (append\|merge\|prepend) …` | × | エンティティの NBT のこの読み書きに未対応 |
-| `data modify entity <target> <targetPath> insert <index> …` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) compute …` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) from block <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) from block <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`、`~ ~ ~`、`Items[0].count`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) from (entity\|storage) <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) from (entity\|storage) <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) string block <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) string block <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`、`~ ~ ~`、`Items[0].count`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) string (entity\|storage) <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) string (entity\|storage) <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> (append\|merge\|prepend) value <value>` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> compute …` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> from block <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> from block <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`、`~ ~ ~`、`Items[0].count`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> from (entity\|storage) <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> from (entity\|storage) <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> string block <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> string block <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`、`~ ~ ~`、`Items[0].count`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> string (entity\|storage) <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> string (entity\|storage) <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> insert <index> value <value>` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set compute …` | × | エンティティの NBT のこの読み書きに未対応 |
-| `data modify entity <target> <targetPath> set from (block\|storage) <source>` | × | エンティティの NBT のこの読み書きに未対応 |
-| `data modify entity <target> <targetPath> set from (block\|storage) <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set from block <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set from block <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`、`~ ~ ~`、`Items[0].count`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set from entity <source>` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set from entity <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
-| `data modify entity <target> <targetPath> set string (block\|storage) <source>` | × | エンティティの NBT のこの読み書きに未対応 |
-| `data modify entity <target> <targetPath> set string (block\|storage) <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set from storage <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set from storage <source> <sourcePath>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set string block <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set string block <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`、`~ ~ ~`、`Items[0].count`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set string entity <source>` | × | エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set string entity <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set string storage <source>` | × | エンティティの NBT のこの読み書きに未対応 |
+| `data modify entity <target> <targetPath> set string storage <source> <sourcePath> …` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify entity <target> <targetPath> set value <value>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) compute …` | × | compute（数値プロバイダー）に未対応 |
 | `data modify storage <target> <targetPath> (append\|merge\|prepend\|set) from block <source>` | × | このブロック NBT に未対応 |
@@ -367,9 +437,9 @@
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
 | `fill <from> <to> <block>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
-| `fill <from> <to> <block> (destroy\|hollow\|keep\|outline)` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
+| `fill <from> <to> <block> (destroy\|hollow\|keep\|outline)` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応。`hollow` と `outline` は 32,768 ブロックまでで、変更数を読むと 1 になる。`destroy` と `keep` は 32,768 ブロックを超えるとランタイムが分割して実行する |
 | `fill <from> <to> <block> replace` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
-| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`、`#minecraft:logs`。受け付けない理由: このブロック NBT に未対応 |
+| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`、`#minecraft:logs`。受け付けない理由: このブロック NBT に未対応。条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ |
 | `fill <from> <to> <block> replace <filter> destroy` | × | fill の replace と destroy の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> hollow` | × | fill の replace と hollow の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> outline` | × | fill の replace と outline の組み合わせは BE にない |
@@ -466,11 +536,36 @@
 | `particle <name> <pos> <delta> <speed> <count> normal` | △ | 受け付けない値の例: `minecraft:dust{color:[1,0,0],scale:1}`、`1 1 1`、`1`、`5`。受け付けない理由: BE に対応のないパーティクル／BE の particle で指定できない引数：拡散・方向（delta）／BE の particle で指定できない引数：速度（speed）／BE の particle で指定できない引数：個数（count=5） |
 | `particle <name> <pos> <delta> <speed> <count> normal <viewers>` | × | BE の particle で指定できない引数：表示対象（viewers）／BE に対応のないパーティクル／BE の particle で指定できない引数：拡散・方向（delta）、表示対象（viewers）／BE の particle で指定できない引数：速度（speed）、表示対象（viewers）／BE の particle で指定できない引数：個数（count=5）、表示対象（viewers） |
 
+### place
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `place feature <feature> …` | × | place template 以外の place は未対応 |
+| `place jigsaw <pool> <target> <max_depth> …` | × | place template 以外の place は未対応 |
+| `place structure <structure> …` | × | place template 以外の place は未対応 |
+| `place template <template>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲 |
+| `place template <template> <pos>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲 |
+| `place template <template> <pos> <rotation>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲 |
+| `place template <template> <pos> <rotation> <mirror>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲 |
+| `place template <template> <pos> <rotation> <mirror> <integrity>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲。受け付けない理由: integrity < 1.0 のランダムなブロック欠落は未対応 |
+| `place template <template> <pos> <rotation> <mirror> <integrity> <seed>` | △ | 変換可能なデータパック構造物が必要。BE の structure load に委譲。受け付けない理由: integrity < 1.0 のランダムなブロック欠落は未対応 |
+| `place template <template> <pos> <rotation> <mirror> <integrity> <seed> strict` | × | place template の strict は未対応／integrity < 1.0 のランダムなブロック欠落は未対応 |
+
 ### playsound
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
 | `playsound <sound> …` | ○ | BE コマンド。BE の playsound では Java のサウンドカテゴリを指定できない。対応する音や、音量・ピッチ・距離による聞こえ方は版によって変わり得る |
+
+### random
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `random reset *` | ○ | ランタイム。何もせず成功し、結果は常に 0（Java は消した乱数列の数） |
+| `random reset * <seed> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `random reset <sequence> …` | × | ランタイムにも BE コマンドにも実装がない |
+| `random (roll\|value) <range>` | ○ | ランタイム。値の並びは Java と違う。`roll` は英語の文を全員のチャットに出す。`value` は実行者への表示を出さない |
+| `random (roll\|value) <range> <sequence>` | × | ランタイムにも BE コマンドにも実装がない |
 
 ### recipe
 
@@ -486,6 +581,12 @@
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
 | `return (fail\|<value>)` | ○ | ランタイム |
+
+### rotate
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `rotate <target> …` | ○ | ランタイム |
 
 ### say
 
@@ -512,15 +613,15 @@
 | `scoreboard objectives modify <objective> rendertype (hearts\|integer)` | × | スコアボードの表示設定のこの形に未対応 |
 | `scoreboard objectives remove <objective>` | ○ | ランタイム |
 | `scoreboard objectives setdisplay <slot> …` | △ | 受け付けない値の例: `sidebar.team.red`。受け付けない理由: スコアボードの表示設定のこの形に未対応 |
-| `scoreboard players (add\|remove\|set) <targets> <objective> <score>` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
-| `scoreboard players display name <targets> <objective>` | △ | 受け付けない値の例: `*`。受け付けない理由: スコアボードの表示設定のこの形に未対応 |
-| `scoreboard players display name <targets> <objective> <name>` | △ | 受け付けない値の例: `*`、`{storage:"a:b",nbt:"c"}`。受け付けない理由: スコアボードの表示設定のこの形に未対応 |
+| `scoreboard players (add\|remove\|set) <targets> <objective> <score>` | ○ | ランタイム |
+| `scoreboard players display name <targets> <objective>` | ○ | ランタイム |
+| `scoreboard players display name <targets> <objective> <name>` | △ | 受け付けない値の例: `{storage:"a:b",nbt:"c"}`。受け付けない理由: スコアボードの表示設定のこの形に未対応 |
 | `scoreboard players display numberformat <targets> <objective> …` | × | スコアボードの表示設定のこの形に未対応 |
-| `scoreboard players enable <targets> <objective>` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
-| `scoreboard players get <target> <objective>` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
-| `scoreboard players list …` | × | スコアボードのこの形に未対応／`*`（全保持者）に未対応 |
-| `scoreboard players operation <targets> <targetObjective> <operation> <source> <sourceObjective>` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
-| `scoreboard players reset <targets> …` | △ | 受け付けない値の例: `*`。受け付けない理由: `*`（全保持者）に未対応 |
+| `scoreboard players enable <targets> <objective>` | ○ | ランタイム |
+| `scoreboard players get <target> <objective>` | ○ | ランタイム |
+| `scoreboard players list …` | × | スコアボードのこの形に未対応 |
+| `scoreboard players operation <targets> <targetObjective> <operation> <source> <sourceObjective>` | ○ | ランタイム |
+| `scoreboard players reset <targets> …` | ○ | ランタイム |
 
 ### setblock
 
@@ -547,11 +648,17 @@
 | `spawnpoint <targets> <pos>` | ○ | BE コマンド |
 | `spawnpoint <targets> <pos> <rotation>` | ○ | BE コマンド。BE の spawnpoint/setworldspawn はリスポーン時の向きを指定できないため、Java の向きを落とした |
 
+### spectate
+
+| 形 | 判定 | 実行先・制限 |
+| --- | --- | --- |
+| `spectate …` | ○ | ランタイム |
+
 ### summon
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `summon <entity> …` | △ | 受け付けない値の例: `minecraft:item`。受け付けない理由: この種類を召喚できない。NBT のキーごとの扱いは[エンティティと NBT](entities.md#召喚と保存エンティティの初期状態) |
+| `summon <entity> …` | △ | 受け付けない値の例: `minecraft:item_frame`。受け付けない理由: この種類を召喚できない。NBT のキーごとの扱いは[エンティティと NBT](entities.md#召喚と保存エンティティの初期状態) |
 
 ### tag
 

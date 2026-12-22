@@ -59,6 +59,9 @@ export interface ItemComponent {
   bedrockBlocks?: string[];
 }
 
+/** Bedrock block IDs by Java block ID. */
+export type ItemBlocks = Readonly<Record<string, string[]>>;
+
 export interface ItemPredicateTest {
   key: string;
   negated: boolean;
@@ -86,12 +89,15 @@ export type ArgumentValue =
   | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag; sign?: SignPlacement; container?: ContainerState; bedrockPredicate?: BedrockBlockState }
   | { kind: "item"; id: string; tag: boolean; components: ItemComponent[]; legacyTag?: NbtCompound }
   | { kind: "itemPredicate"; id: string; tag: boolean; alternatives: ItemPredicateTest[][]; legacyTag?: NbtCompound }
-  | { kind: "nbt"; value: NbtTag }
+  /** `bedrockBlocks` is set by conversion only: the blocks that `can_break` and `can_place_on` in a block's items name (#1059). */
+  /** `fallingBlock`, also set by conversion: the Bedrock state of a summoned falling block (#1212). */
+  | { kind: "nbt"; value: NbtTag; bedrockBlocks?: ItemBlocks; fallingBlock?: BedrockBlockState }
   | { kind: "nbtPath"; path: NbtPathNode[] }
   | { kind: "text"; format: TextFormat; value: NbtTag; clicks?: import("../features/text/click.ts").ClickText;
       /** How Java shows values without `interpret`: compact SNBT before 26.1. Absent for the colored text since then (#840). */
       nbtText?: "compact" }
   | { kind: "resource"; id: string; tag: boolean }
+  /** `options` takes the 1.20.5 form. Until normalization, the `item` of a 1.20.4 particle holds its NBT as `tag` (#1158). */
   | { kind: "particle"; id: string; options?: NbtTag }
   | { kind: "range"; range: Range }
   | { kind: "time"; ticks: number }
@@ -468,6 +474,68 @@ const readItemPredicate: ArgumentParser = (r, _properties, options) => {
   return { kind: "itemPredicate", id, tag, alternatives };
 };
 
+// ---- 粒子 ----
+
+// Tags are written as literals: the runtime-load PoC copies only the parser's own modules (#1158).
+const compound = (entries: Record<string, NbtTag>): NbtCompound => ({ type: "compound", value: new Map(Object.entries(entries)) });
+const string = (value: string): NbtTag => ({ type: "string", value });
+const float = (value: number): NbtTag => ({ type: "float", value });
+
+/** Java 1.20.4 writes particle options as words after the ID; each word follows exactly one space (measured, #1158). */
+const LEGACY_PARTICLE_OPTIONS: Readonly<Record<string, (r: StringReader) => Record<string, NbtTag>>> = {
+  "minecraft:dust": (r) => ({ color: legacyColor(r), scale: legacyScale(r) }),
+  "minecraft:dust_color_transition": (r) => ({ from_color: legacyColor(r), scale: legacyScale(r), to_color: legacyColor(r) }),
+  "minecraft:block": legacyBlockState,
+  "minecraft:block_marker": legacyBlockState,
+  "minecraft:falling_dust": legacyBlockState,
+  "minecraft:item": (r) => {
+    r.expect(" ");
+    const id = string(readResourceLocation(r));
+    return { item: compound(r.peek() === "{" ? { id, tag: readSnbtCompound(r) } : { id }) };
+  },
+  "minecraft:sculk_charge": (r) => ({ roll: float(legacyFloat(r)) }),
+  "minecraft:shriek": (r) => ({ delay: legacyInt(r) }),
+  "minecraft:vibration": (r) => {
+    const pos = Int32Array.from([0, 1, 2], () => {
+      r.expect(" ");
+      return Math.floor(r.readDouble());
+    });
+    return { destination: compound({ type: string("minecraft:block"), pos: { type: "intArray", value: pos } }), arrival_in_ticks: legacyInt(r) };
+  },
+};
+
+function legacyFloat(r: StringReader): number {
+  r.expect(" ");
+  return Math.fround(r.readDouble());
+}
+
+function legacyInt(r: StringReader): NbtTag {
+  r.expect(" ");
+  return { type: "int", value: r.readInt() };
+}
+
+const legacyColor = (r: StringReader): NbtTag => ({ type: "list", elementType: "float", value: [0, 1, 2].map(() => float(legacyFloat(r))) });
+
+/** 1.20.4 clamps the scale; 1.20.5 rejects one out of the range. */
+const legacyScale = (r: StringReader): NbtTag => float(Math.fround(Math.min(4, Math.max(0.01, legacyFloat(r)))));
+
+function legacyBlockState(r: StringReader): Record<string, NbtTag> {
+  r.expect(" ");
+  const Name = string(readResourceLocation(r));
+  const states = Object.entries(r.peek() === "[" ? readBlockStates(r) : {});
+  return { block_state: compound(states.length
+    ? { Name, Properties: compound(Object.fromEntries(states.map(([key, value]) => [key, string(value)]))) } : { Name }) };
+}
+
+const readParticle: ArgumentParser = (r, _properties, options) => {
+  const id = readResourceLocation(r);
+  if (options.version === "1.20.4") {
+    const read = Object.hasOwn(LEGACY_PARTICLE_OPTIONS, id) ? LEGACY_PARTICLE_OPTIONS[id] : undefined;
+    return { kind: "particle", id, ...(read && { options: compound(read(r)) }) };
+  }
+  return { kind: "particle", id, ...(r.peek() === "{" && { options: readSnbtCompound(r) }) };
+};
+
 // ---- 引数の型の一覧 ----
 
 const word = (r: StringReader, allowed?: ReadonlySet<string>): ArgumentValue => {
@@ -670,12 +738,7 @@ export const ARGUMENT_PARSERS: Record<string, ArgumentParser> = {
   "minecraft:loot_predicate": resourceOrInline,
   "minecraft:loot_modifier": resourceOrInline,
   "minecraft:dialog": resourceOrInline,
-  "minecraft:particle": (r) => {
-    const id = readResourceLocation(r);
-    const value: ArgumentValue = { kind: "particle", id };
-    if (r.peek() === "{") value.options = readSnbtCompound(r);
-    return value;
-  },
+  "minecraft:particle": readParticle,
   "minecraft:objective": (r) => word(r),
   "minecraft:team": (r) => word(r),
   "minecraft:objective_criteria": (r) => {

@@ -1,0 +1,400 @@
+{
+ "java": "26.3",
+ "samples": 30,
+ "other": [
+  "acacia_boat",
+  "acacia_chest_boat",
+  "area_effect_cloud",
+  "arrow",
+  "bamboo_chest_raft",
+  "bamboo_raft",
+  "birch_boat",
+  "birch_chest_boat",
+  "block_display",
+  "breeze_wind_charge",
+  "cherry_boat",
+  "cherry_chest_boat",
+  "chest_minecart",
+  "command_block_minecart",
+  "cushion",
+  "dark_oak_boat",
+  "dark_oak_chest_boat",
+  "dragon_fireball",
+  "egg",
+  "end_crystal",
+  "ender_pearl",
+  "evoker_fangs",
+  "experience_bottle",
+  "experience_orb",
+  "eye_of_ender",
+  "falling_block",
+  "fireball",
+  "firework_rocket",
+  "furnace_minecart",
+  "glow_item_frame",
+  "hopper_minecart",
+  "interaction",
+  "item",
+  "item_display",
+  "item_frame",
+  "jungle_boat",
+  "jungle_chest_boat",
+  "leash_knot",
+  "lightning_bolt",
+  "lingering_potion",
+  "llama_spit",
+  "mangrove_boat",
+  "mangrove_chest_boat",
+  "marker",
+  "minecart",
+  "oak_boat",
+  "oak_chest_boat",
+  "ominous_item_spawner",
+  "painting",
+  "pale_oak_boat",
+  "pale_oak_chest_boat",
+  "poplar_boat",
+  "poplar_chest_boat",
+  "shulker_bullet",
+  "small_fireball",
+  "snowball",
+  "spawner_minecart",
+  "spectral_arrow",
+  "splash_potion",
+  "spruce_boat",
+  "spruce_chest_boat",
+  "text_display",
+  "tnt",
+  "tnt_minecart",
+  "trident",
+  "wind_charge",
+  "wither_skull"
+ ],
+ "states": {
+  "goat": {
+   "attack_damage": {
+    "size0": 2,
+    "size3": 2,
+    "size7": 2,
+    "baby": 1
+   }
+  },
+  "hoglin": {
+   "attack_damage": {
+    "size0": 6,
+    "size3": 6,
+    "size7": 6,
+    "baby": 0.5
+   }
+  },
+  "magma_cube": {
+   "armor": {
+    "size0": 3,
+    "size3": 12,
+    "size7": 24,
+    "baby": 3
+   },
+   "attack_damage": {
+    "size0": 1,
+    "size3": 4,
+    "size7": 8,
+    "baby": 1
+   },
+   "max_health": {
+    "size0": 1,
+    "size3": 16,
+    "size7": 64,
+    "baby": 1
+   },
+   "movement_speed": {
+    "size0": 0.30000001192092896,
+    "size3": 0.6000000238418579,
+    "size7": 1,
+    "baby": 0.30000001192092896
+   }
+  },
+  "slime": {
+   "attack_damage": {
+    "size0": 1,
+    "size3": 4,
+    "size7": 8,
+    "baby": 1
+   },
+   "max_health": {
+    "size0": 1,
+    "size3": 16,
+    "size7": 64,
+    "baby": 1
+   },
+   "movement_speed": {
+    "size0": 0.30000001192092896,
+    "size3": 0.6000000238418579,
+    "size7": 1,
+    "baby": 0.30000001192092896
+   }
+  },
+  "sulfur_cube": {
+   "max_health": {
+    "size0": 4,
+    "size3": 16,
+    "size7": 32,
+    "baby": 4
+   },
+   "movement_speed": {
+    "size0": 0.30000001192092896,
+    "size3": 0.6000000238418579,
+    "size7": 1,
+    "baby": 0.30000001192092896
+   }
+  },
+  "zoglin": {
+   "attack_damage": {
+    "size0": 6,
+    "size3": 6,
+    "size7": 6,
+    "baby": 0.5
+   }
+  }
+ },
+ "observed": {
+  "donkey": {
+   "max_health": [
+    17,
+    29
+   ]
+  },
+  "drowned": {
+   "spawn_reinforcements": [
+    0.005049660696156052,
+    0.09857458947328204
+   ]
+  },
+  "hoglin": {
+   "attack_damage": [
+    0.5,
+    6
+   ]
+  },
+  "horse": {
+   "jump_strength": [
+    0.5407393428472368,
+    0.858113090285865
+   ],
+   "max_health": [
+    17,
+    28
+   ],
+   "movement_speed": [
+    0.15981442175258115,
+    0.28470804363181557
+   ]
+  },
+  "husk": {
+   "spawn_reinforcements": [
+    0.001618616410109887,
+    0.09715028932842991
+   ]
+  },
+  "llama": {
+   "max_health": [
+    17,
+    29
+   ]
+  },
+  "magma_cube": {
+   "armor": [
+    3,
+    12
+   ],
+   "attack_damage": [
+    1,
+    4
+   ],
+   "max_health": [
+    1,
+    16
+   ],
+   "movement_speed": [
+    0.30000001192092896,
+    0.6000000238418579
+   ]
+  },
+  "mule": {
+   "max_health": [
+    16,
+    29
+   ]
+  },
+  "panda": {
+   "max_health": [
+    10,
+    20
+   ],
+   "movement_speed": [
+    0.07000000029802322,
+    0.15000000596046448
+   ]
+  },
+  "skeleton_horse": {
+   "jump_strength": [
+    0.4601879084425985,
+    0.8626067002966479
+   ]
+  },
+  "slime": {
+   "attack_damage": [
+    1,
+    4
+   ],
+   "max_health": [
+    1,
+    16
+   ],
+   "movement_speed": [
+    0.30000001192092896,
+    0.6000000238418579
+   ]
+  },
+  "trader_llama": {
+   "max_health": [
+    15,
+    30
+   ]
+  },
+  "zoglin": {
+   "attack_damage": [
+    0.5,
+    6
+   ]
+  },
+  "zombie": {
+   "spawn_reinforcements": [
+    0.0015329933891276666,
+    0.09612868054619435
+   ]
+  },
+  "zombie_horse": {
+   "jump_strength": [
+    0.5394682058757581,
+    0.6581981004054437
+   ],
+   "movement_speed": [
+    0.22100708064709365,
+    0.27243816203822835
+   ]
+  },
+  "zombie_villager": {
+   "spawn_reinforcements": [
+    0.0052236503639817,
+    0.09497912177202884
+   ]
+  }
+ },
+ "modified": {
+  "follow_range": [
+   "allay",
+   "armadillo",
+   "axolotl",
+   "bat",
+   "bee",
+   "blaze",
+   "bogged",
+   "breeze",
+   "camel",
+   "camel_husk",
+   "cat",
+   "chicken",
+   "cod",
+   "copper_golem",
+   "cow",
+   "creaking",
+   "creeper",
+   "dolphin",
+   "donkey",
+   "drowned",
+   "elder_guardian",
+   "ender_dragon",
+   "enderman",
+   "endermite",
+   "evoker",
+   "fox",
+   "frog",
+   "ghast",
+   "giant",
+   "glow_squid",
+   "goat",
+   "guardian",
+   "happy_ghast",
+   "hoglin",
+   "horse",
+   "husk",
+   "illusioner",
+   "iron_golem",
+   "llama",
+   "magma_cube",
+   "mooshroom",
+   "mule",
+   "nautilus",
+   "ocelot",
+   "panda",
+   "parched",
+   "parrot",
+   "phantom",
+   "pig",
+   "piglin",
+   "piglin_brute",
+   "pillager",
+   "polar_bear",
+   "pufferfish",
+   "rabbit",
+   "ravager",
+   "salmon",
+   "sheep",
+   "shulker",
+   "silverfish",
+   "skeleton",
+   "skeleton_horse",
+   "slime",
+   "sniffer",
+   "snow_golem",
+   "spider",
+   "squid",
+   "stray",
+   "strider",
+   "sulfur_cube",
+   "tadpole",
+   "trader_llama",
+   "tropical_fish",
+   "turtle",
+   "vex",
+   "villager",
+   "vindicator",
+   "wandering_trader",
+   "warden",
+   "witch",
+   "wither",
+   "wither_skeleton",
+   "wolf",
+   "zoglin",
+   "zombie",
+   "zombie_horse",
+   "zombie_nautilus",
+   "zombie_villager",
+   "zombified_piglin"
+  ],
+  "knockback_resistance": [
+   "drowned",
+   "husk",
+   "zombie",
+   "zombie_villager",
+   "zombified_piglin"
+  ],
+  "movement_speed": [
+   "drowned",
+   "husk",
+   "piglin",
+   "zombie",
+   "zombie_villager"
+  ]
+ }
+}

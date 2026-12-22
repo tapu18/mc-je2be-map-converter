@@ -21,6 +21,8 @@ export interface GameRule {
   impact?: GameRuleImpact;
   /** BE に設定がなくても、BE が常にこの値と同じ動作をする。 */
   fixed?: boolean | number;
+  /** BE に設定がないが、ランタイムが値を保持して使う（#1016）。 */
+  kept?: boolean;
 }
 
 /** action：進行や仕掛けが変わり得る。caution：見た目・記録・まれな場面だけの違い。 */
@@ -34,9 +36,12 @@ function integer(legacy: string, min: number, max: number): GameRule {
   return { legacy, javaType: "integer", bedrock: { name: legacy, type: "integer", min, max } };
 }
 
+/** `fill`・`clone` が一度に変えられるブロック数。ランタイムが値を保持する。 */
+export const BLOCK_LIMIT_RULE = "max_block_modifications";
+
 // 新規ワールドの保存値を実機で確認（#638、#898）。未対応ルールの既定値は変換レポートを抑制する。
 function unsupported(legacy: string, javaType: JavaType, javaDefault: boolean | number, impact: GameRuleImpact, difference: string,
-  extra: Pick<GameRule, "legacyDefault" | "otherDefault" | "fixed" | "partial"> = {}): GameRule {
+  extra: Pick<GameRule, "legacyDefault" | "otherDefault" | "fixed" | "partial" | "kept"> = {}): GameRule {
   return { legacy, javaType, javaDefault, legacyDefault: javaDefault, impact, difference, ...extra };
 }
 
@@ -75,8 +80,9 @@ export const gameRules: ReadonlyMap<string, GameRule> = new Map([
   ["locator_bar", { legacy: "locatorBar", javaType: "bool", bedrock: { name: "playerWaypoints", type: "waypoints" } }],
   ["log_admin_commands", unsupported("logAdminCommands", "bool", true, "caution",
     "管理者のコマンドを Java サーバーのログに書くかの設定で、BE に対応する設定がない。遊びには影響しない")],
-  ["max_block_modifications", unsupported("commandModificationBlockLimit", "integer", 32768, "action",
-    "BE の fill・clone が一度に変えられる数は 32768 ブロックまでで変えられない。それを超える fill・clone は BE で失敗する")],
+  [BLOCK_LIMIT_RULE, unsupported("commandModificationBlockLimit", "integer", 32768, "caution",
+    "BE の上限は 32768 ブロックで変えられない。ランタイムはこの値を保持し、それ以下の fill を分割して実行する。32768 を超える clone と、fill の hollow・outline は実行できない。32768 より小さい値は、BE のコマンドブロックに残る fill・clone に効かない",
+    { kept: true })],
   ["max_command_forks", unsupported("maxCommandForkCount", "integer", 65536, "caution",
     "execute の分岐数の上限に対応する設定が BE にない。ランタイムは別に 1 回の実行の分岐数を制限する")],
   ["max_command_sequence_length", unsupported("maxCommandChainLength", "integer", 65536, "caution",

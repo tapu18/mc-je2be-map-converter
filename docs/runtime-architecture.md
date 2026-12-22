@@ -34,7 +34,7 @@
 
 変換器はコマンドブロックと同じ書き換え処理でデータパックの末尾命令を判定し、書き換え結果を初期化パックの `data.js` の `nativeCommands` に渡す。版によって同じ行の結果が異なる場合は行の委譲を拒否する。書き換え結果がないときは `unsupported command` を返す。関数・タグの読み込みと load/tick 起動は #235 の範囲。
 
-ランタイムだけが状態を持つコマンド（`scoreboard`・`trigger`、`data ... storage`、`schedule`、`advancement`、ディスプレイの `summon`）は、ランタイムが対応しない形でも BE に委譲しない（#771）。BE 側だけが変わってランタイムの正本とずれるためである。中核の `runtimeCommandRejection` が理由を返し、ランタイムは `unsupported runtime command: ...` で失敗させ、変換器は関数の行を `DP_RUNTIME_COMMAND`、チェーンのブロックを `CHAIN_RUNTIME_COMMAND` として報告する。理由の文で原因がわかる形は `DP_RUNTIME_COMMAND_SCORE_WILDCARD` などの個別のコードに分ける（#838）。`tellraw`・`kill`・ほかの種類の `summon` など、ランタイム専用の形以外を意図して委譲するコマンドは対象外。
+ランタイムだけが状態を持つコマンド（`scoreboard`・`trigger`、`data ... storage`、`schedule`、`advancement`、ディスプレイの `summon`）は、ランタイムが対応しない形でも BE に委譲しない（#771）。BE 側だけが変わってランタイムの正本とずれるためである。中核の `runtimeCommandRejection` が理由を返し、ランタイムは `unsupported runtime command: ...` で失敗させ、変換器は関数の行を `DP_RUNTIME_COMMAND`、チェーンのブロックを `CHAIN_RUNTIME_COMMAND` として報告する。理由の文で原因がわかる形は `DP_RUNTIME_COMMAND_SCORE_CRITERION` などの個別のコードに分ける（#838）。`tellraw`・`kill`・ほかの種類の `summon` など、ランタイム専用の形以外を意図して委譲するコマンドは対象外。
 
 load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換え結果のない行（委譲先のない行）を Java で実行時に失敗した命令と同じに扱う（#353）。成功は 0、結果は 0 で、関数の後続行と以後の tick を続け、`execute store` には失敗として伝わる。本来は成功する命令が失敗になる点が Java とのずれで、変換レポートで事前に警告する（#354）。ホストの `RuntimeSession` は警告を出した行を記録し、同じ行では最初の1回だけ `NO_BE_COMMAND` としてコンテンツログに出す（[失敗の診断](#失敗の診断905)）。呼び出された関数の中の行は、その関数の位置で示す。`unknown` の扱いは変えない。コマンドブロックのチェーンでの扱いは下の #747 の段落。投影の失敗（不整合）、予算の超過、厳格モードでのそれ以外の `unsupported`（未対応の execute 修飾句など）ではこれまでどおり tick を止める。
 
@@ -65,6 +65,7 @@ load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換
 | `NATIVE_SYNTAX` | 委譲したコマンドを BE が構文エラーとして拒否した（変換器の誤りの疑い） | 常に |
 | `FUNCTION_PREPARATION` | マクロの展開か復号に失敗し、関数のどの行も実行されなかった | 常に（1関数につき理由 5 種類まで） |
 | `STORE_FAILED` | `execute store` の書き込みに失敗した | 常に |
+| `BEDROCK_FAILED` | Tier3 の BE 側の実装が例外を投げた、整数以外を返した、または登録されていない | 常に |
 | `NATIVE_FAILED` | 委譲したコマンドの成功件数が 0 だった | 診断モード |
 | `UNKNOWN_FUNCTION` | 呼び出し先の関数がない | 診断モード |
 | `BUDGET_EXCEEDED` | 実行の予算を超えた（tick の停止は別に常に出る） | 診断モード |
@@ -74,7 +75,16 @@ load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換
 
 診断モードは `/je2be:diagnostics on`・`off` で切り替える（権限は GameDirectors）。`on` にすると、出力済みの記録を消して最初から出し直す。設定はワールドの動的プロパティ `je2be:diagnostics` に残り、再起動後の `#minecraft:load` から効く。調べるときは `on` にしてワールドを開き直し、コンテンツログを `[je2be]` で絞る。
 
-コマンドブロックのチェーンの行（`[je2be] chain block <次元> <座標>: <理由>`）と保留した委譲（`[je2be] deferred ...`）は従来の書式のままで、毎回の出力の抑制は #959 で扱う。クライアントの設定でコンテンツログを画面に出している場合、この出力も画面に見えるかは未確認（実クライアントの確認は #901）。
+コマンドブロックのチェーンの行（`[je2be] chain block <次元> <座標>: <理由>`）、保留した委譲（`[je2be] deferred <コマンド>: <理由>`）、結果のわからない起動（`[je2be] ... unknown head outcome`・`unknown command outcome`）は従来の書式のまま、同じ行・同じ理由では最初の1回だけ出す（#959）。リピートコマンドブロックから毎 tick 起動されても、出力は増えない。`/je2be:diagnostics on` にすると、これらも出し直す。クライアントの設定でコンテンツログを画面に出している場合、この出力も画面に見えるかは未確認（実クライアントの確認は #901）。
+
+### BE 側の実装の呼び出し（#1152）
+
+Tier3 の書き直し（[設計 5.12](design.md#512-tier3-の書き直し)）は、関数の中身を TypeScript の実装に置き換えられる。`Datapacks.bedrock` に載った関数を呼ぶと、中核は行の代わりにホストの `bedrockFunction` を呼ぶ。関数タグ・`schedule`・`execute if function`・`return run`・マクロの引数の扱いは Java の関数と同じで、整数を返せば `return` の値、返さなければ結果なしになる。
+
+- 実装はパックの `scripts/rewrites/<番号>.js` に置き、入口の `scripts/rewrites.js` が `registerRewrite` でワールドの読み込み前に登録する。書き直しがないパックの構成は変わらない
+- 実装が動くのは書き込み可能な段階だけ。実装に届くチェーンは丸ごとその tick の後に回し（`CHAIN_RUNTIME_DEFERRED_BEDROCK`）、`je2be:run <関数>` の直接の起動も同じ列に積む
+- スコアと storage はランタイムが正本。実装は渡された `scores`・`storage` で読み書きし、`runCommand` と Java の関数の呼び出しの前に、変えたスコアを BE へ投影する。`start` で登録したイベントやタイマーからの書き込みは、次の tick の先頭で投影する
+- 例外はその呼び出しだけの失敗とし、`BEDROCK_FAILED` を出してランタイムは続ける。実装の中の無限ループは止められない（BDS の watchdog の対象）。呼び出しの前後の時間は tick の期限に数える
 
 ### 起動口の保留書き込み（#369）
 
@@ -91,6 +101,24 @@ load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換
 条件判定の `runCommand` には書き込み可能な段階が必要なため、この条件を含むランタイムチェーンは、書き込みの有無にかかわらず丸ごと `deferred` にする。`setblock`・`fill`・`clone` は同期委譲され、その直後の条件は更新後の BE ワールドを読む。コマンドブロックの相対座標・関数内の実行位置は、他の委譲と同じ実行コンテキストを使う。チェーン全体の移動と比較器への影響は前節と同じで、`CHAIN_RUNTIME_DEFERRED` として報告する。
 
 チェーンでの同期委譲の実測は `scenarios/convert/deferred-block-reads.json`。
+
+### 複数の BE コマンドになる `fill … replace`（#1085）
+
+条件のブロックが BE の複数の ID に分かれるとき（`light` など）、変換器は `nativeCommands` の値に、ID ごとの `fill` を改行で区切って入れる。ホストは `nativeCommandLines` で分け、同じ実行コンテキストで順に同期実行し、どれかが 1 ブロックでも変えれば成功とする。条件は互いに重ならない。置くブロックに一致する条件は先頭に置き、先の `fill` が置いたブロックを後の `fill` が置き換えないようにする。BE のコマンドブロックには 1 つの命令しか書けないので、この形を含むチェーンはランタイムで実行する。
+
+BDS の `successCount` は変更数を表さない。行に `store result` か `return run` があるときだけ、ホストは `fill` の実行前に `Dimension.getBlocks` で、条件に一致し、置く状態と異なるブロックを数え、それを結果にする。`keep` は空気を数え、`destroy` は範囲の全ブロックを数える。`hollow` と `outline` は数えない。実測は `docs/findings/05-コマンドの意味の違い/1085-fill-replace-split.md`。
+
+### BE の上限を超える `fill`（#1016）
+
+BE の `fill` は 32,768 ブロックを超えると何も変えない。ホストは実行位置から両端の座標を求め、超えるときは最も長い辺を半分にすることを繰り返し、上限以下の重ならない直方体に分けて、同じ tick に同期実行する。ID ごとの `fill` との併用では、直方体ごとに全 ID を実行する。変更数は、最初の `fill` の前に全部の直方体で数える。一部だけ変わることを避けるため、高さの範囲と全チャンクの読み込みを先に確かめ、欠けていれば何も変えずに失敗させる。
+
+Java の上限は `max_block_modifications`（旧名 `commandModificationBlockLimit`、既定 32,768）で、超えると Java でも失敗する。変換器は既定値と違う保存値を初期化パックの `maxBlockModifications` に入れる。ランタイムは `gamerule` による変更と照会を扱い、変更した値をワールドの動的プロパティ `je2be:max_block_modifications` に保存する。後の段階まで保留する `fill` には、命令の時点の上限を使う。
+
+`clone` と `fill` の `hollow`・`outline` は分割しない。座標から超過がわかる行は変換レポートに要対応として出し、大きさが実行時に決まる行には警告を出す。コマンドブロックの `fill` は、座標から超過がわかるときにチェーンごとランタイムで実行する。
+
+### `effect give` の結果値（#917）
+
+BDS の `successCount` は、対象の数や、効果が変わったかを表さない。行に `store` か `return run` があるとき、またはチェーンの中では、中核の `watchEffectGive` が委譲の前後で対象の効果を `readEntityEffect` で読み、増幅度か残り時間が変わった対象を数える。0 体なら失敗にする。順序が決まらない `limit` は外して候補を全部比べる。即時効果は読み返さず、生きている対象を数える。対象や効果を読めないときと、`execute` の修飾ごと BE に渡すチェーンの行では、BE の報告をそのまま使う。実測は `docs/findings/05-コマンドの意味の違い/917-effect-give-result.md`。
 
 ### ランタイムのブロック・チャンク・バイオーム読み取り（#470）
 
@@ -127,15 +155,32 @@ Java 26.3 の生成文法を使った Node テスト `ir-codec.servers.test.ts` 
 
 `npm run build:pack` は runtime-host を型検査してから esbuild で `@je2be/core/runtime` と共に単一 ES モジュールに束ねる。中核の実行入口だけを参照し、文法・対応表は含めない。`@minecraft/server` と変換器が作る `data.js` は外部のままにし、変換器はバンドルとデータをパックに配置する。従来の `.js` 相対 import は tsc 出力を直接配布するためだったが、束ねる方式に合わせ `.ts` に統一した。`erasableSyntaxOnly` を維持する。ビルドは外部 import の許可リストと成果物の Node API 名を検査する。
 
+検証・計測用のプローブ（#968）は `packages/runtime-host/src/probe/` に置き、runtime-host と一緒に型検査する。製品のバンドルには含めず、含めるとビルドが失敗する。製品側に置くのは型付きの空のフック（`probe-hooks.ts` の `probeHooks`）だけ。テストと `smoke:corpus` は `packages/bridge/src/pack-probe.ts` の `installPackProbe` で、生成済みのパックにプローブと新しいエントリを足す。エントリは元のエントリ（`main.js` か `rewrites.js`）、プローブの順に読み込み、`main.js` は書き換えない。プローブを足すときの決まり：
+
+- ランタイムの値は `../main.js` から import する。`../host.ts` などを直接 import すると別の実体が複製されるため、`buildProbe` が拒否する（型だけの import はよい）
+- Node 側から渡す設定と、やり取りする JSON の型は `packages/bridge/src/probe-contract.ts` に書く。設定は定数 `PROBE_CONFIG` として埋め込まれる
+
 実測（`packages/runtime-host/src/bundle.servers.test.ts`、BDS 1.26.63.1）：現在のバンドル `main.js` は 6,168 bytes（非圧縮、生成データ・manifest を除く）。空ワールドのテンプレート準備後、BDS 起動要求からテスト用ホストを介した中核の `scoreboard players set` の結果ログまで 1,085 / 1,022 / 1,082 ms。3回とも結果と書き込んだ値は 42。ワールド読み込みを含む時間であり、中核だけの初期化時間や完成した製品の性能ではない。
 
 ## 解釈と検証
 
 明示的なフレームと実行キューで関数呼び出し、return、分岐を表す。起動ごとの命令数・深さ・分岐数に予算を持たせ、超過やエラーを成功扱いせず診断する。再帰的な直接呼び出しは深さと中断の制御が難しいため採らない。Java の正確な上限、順序、エラー伝播は未確認。方式 A はハンドラ内で同期実行し、保留書き込みを後で反映する。
 
-現在の `executeCommand` は中断したジェネレーターを明示フレームとして LIFO の実行キューで進める。既定予算は命令 100,000、関数深さ 128、分岐 10,000 で、呼び出しごとにリセットする。命令は入れ子の `return run` と関数条件の内部呼び出しも数える。分岐はファンアウトが作るコンテキストごとに1回数える（#681）。`as`・`at`・`on` は選んだエンティティごとに数え、`@s` は受け取った枝をそのまま通すので数えない。関数タグは要素の関数ごとに数え、タグでない関数呼び出しと `if`・`unless` の条件は受け取った枝を続けるだけなので数えない。以前は1行の各ステップがそれぞれ数えたため、`execute as @e[tag=m] at @s if block ... run ...` が1体あたり3分岐を使っていた。この行は1体あたり1分岐になる（`packages/bridge/src/runtime-branch-budget.data.test.ts`）。超過時は直ちに診断して残りの処理と保留中の store を実行しないが、既に行った書き込みは戻さない。超過の結果は `error`（`... budget exceeded`）に加えて `budget` を持つ。`budget` には超えた上限、最内の関数の行（`origin`）、その時点で実行中の行の本文、消費した命令数・分岐数、深さが入る。ホストの tick ループはこれを `[je2be] tick stopped: Error: function #minecraft:tick: branch budget exceeded at <関数> line <行> (<本文>): <分岐> branches, <命令> instructions, depth <深さ> (tick ran <ms> ms)` の形で出し、セッションを止める（`loop.data.test.ts`）。この値と超過時の伝播はランタイム独自の安全策であり、Java の上限やエラー伝播との一致は未確認。
+現在の `executeCommand` は中断したジェネレーターを明示フレームとして LIFO の実行キューで進める。既定予算は命令 100,000、関数深さ 128、分岐 250 で、呼び出しごとにリセットする。`#minecraft:load` だけは分岐 10,000 で実行する（#873。下の「予算超過の扱い」）。命令は入れ子の `return run` と関数条件の内部呼び出しも数える。分岐はファンアウトが作るコンテキストごとに1回数える（#681）。`as`・`at`・`on` は選んだエンティティごとに数え、`@s` は受け取った枝をそのまま通すので数えない。関数タグは要素の関数ごとに数え、タグでない関数呼び出しと `if`・`unless` の条件は受け取った枝を続けるだけなので数えない。以前は1行の各ステップがそれぞれ数えたため、`execute as @e[tag=m] at @s if block ... run ...` が1体あたり3分岐を使っていた。この行は1体あたり1分岐になる（`packages/bridge/src/runtime-branch-budget.data.test.ts`）。超過時は直ちに診断して残りの処理と保留中の store を実行しないが、既に行った書き込みは戻さない。超過の結果は `error`（`... budget exceeded`）に加えて `budget` を持つ。`budget` には超えた上限、最内の関数の行（`origin`）、その時点で実行中の行の本文、消費した命令数・分岐数、深さが入る。ホストの tick ループはこれを `[je2be] tick stopped: Error: function #minecraft:tick: branch budget exceeded at <関数> line <行> (<本文>): <分岐> branches, <命令> instructions, depth <深さ> (tick ran <ms> ms)` の形で出し、セッションを止める（`loop.data.test.ts`）。この値と超過時の伝播はランタイム独自の安全策であり、Java の上限やエラー伝播との一致は未確認。
 
-`schedule` は予定の関数またはタグの ID と期限 tick を保持する。`scheduledFunctionCalls` は論理時刻を 1 tick 進め、同じ tick の予定から、その時点の関数定義を登録順に参照する。中核の `advanceScheduledTick` と BDS のホストがこの処理を共有する。BDS は保留スコアの投影、移したチェーン、`tick` タグ、`scheduledFunctionCalls`、状態の確定の順に実行する（#440）。`load` と `tick` タグの予約はともに時刻更新前を基準とする。load での 1t 後の予約は最初の tick 関数の後、扉の tick 3 での 2t 後の予約は tick 4 の後半に動き、Java の記録と一致する。確定世代には論理時刻と順序付きの予定をスコア・storage と共に保存する。旧世代に予定の項目がない場合は時刻 0 と空の予定から開始する。BDS で予約が再起動をまたぐ検証は #200 が扱う。
+予算超過の扱いは経路ごとに次のとおり（#873、`loop.data.test.ts`・`budget-paths.data.test.ts`）。値は `packages/runtime-host/src/tick-budget.ts` に置く。
+
+| 経路 | 分岐 | 時間 | 超過したとき |
+| --- | --- | --- | --- |
+| `#minecraft:load` | 10,000 | データパックの読み込み開始から 5,000 ms | 初期化の失敗として診断し、ランタイムを起動しない |
+| `tick` タグ・予約関数・書き込める段階のチェーン・tick 内の進捗報酬 | 250 | tick の開始から 1,000 ms | 診断して tick を止める。状態は確定しない |
+| 起動口のハンドラ内で動くチェーン | 250 | チェーンごとに 1,000 ms | 診断してセッションを止める。次の tick は状態を確定せずに止まる |
+| tick 外のゲームイベントによる進捗報酬 | 250 | イベントごとに 1,000 ms | 同上 |
+| 看板のクリック・クリックのフォーム | 250 | クリックごとに 1,000 ms | 診断だけを出し、ランタイムは続ける。既に行った書き込みは残る |
+
+tick の時間は、起動待ちの処理や `Age` の更新などを終えて状態を確定する直前にもう一度確かめる。超過していれば確定せずに止まり、直前の確定世代が残る。確定が完了した後に超過がわかった場合は、新しい世代が揃っているため止めず、`[je2be] slow tick: <ms> ms including the state commit; the runtime continues` とだけ出す。
+
+`schedule` は予定の関数またはタグの ID と期限 tick を保持する。`scheduledFunctionCalls` は論理時刻を 1 tick 進め、同じ tick の予定から、その時点の関数定義を登録順に参照する。中核の `advanceScheduledTick` と BDS のホストがこの処理を共有する。BDS は保留スコアの投影、移したチェーン、`tick` タグ、`scheduledFunctionCalls`、状態の確定の順に実行する（#440）。`load` と `tick` タグの予約はともに時刻更新前を基準とする。load での 1t 後の予約は最初の tick 関数の後、扉の tick 3 での 2t 後の予約は tick 4 の後半に動き、Java の記録と一致する。論理時刻はデータパックの関数がないワールドでも毎 tick 進み、`time query gametime` の値になる（#877）。確定世代には論理時刻と順序付きの予定をスコア・storage と共に保存する。旧世代に予定の項目がない場合は時刻 0 と空の予定から開始する。BDS で予約が再起動をまたぐ検証は #200 が扱う。
 
 Node のフェイクホストでは Java の正解データ（#96）と意味論を比較する。BDS では API 制約、起動、永続化、ネイティブとの境界を検証する。片方だけではそれぞれ API の制約または網羅と再現を確かめにくい。現在の中核は CommandIR から scoreboard・storage の一部と関数を実行する。execute の各修飾句は `runtime/execute-steps.ts` の登録表に検証と評価をまとめ、評価前に修飾句の列全体を検証する。実行コンテキストには実行者・位置・向き・アンカー・ディメンションがあり、エンティティ選択で展開したコンテキストを関数フレームに渡す。
 
@@ -143,11 +188,25 @@ Node のフェイクホストでは Java の正解データ（#96）と意味論
 
 `scores=` はランタイムのスコアボードを参照する。候補の保持者名にはプレイヤー名またはプレイヤー以外のエンティティ ID を使い、指定された全 objective の値が揃って範囲に入る候補を選ぶ。`team=` と `gamemode=` は候補のチームとプレイヤーのゲームモードを参照する。いずれも並べ替えと件数制限の前に評価する。
 
-変換器は初期化パックの `scripts/datapacks.js` に `datapacks` を出力する。`schemaVersion: 1` と保存された有効順の `packs` を持ち、各パックの `functions` は関数 ID から行順の IR codec JSON 文字列の配列への対応、`tags` は関数タグ ID から元の JSON への対応である。ワールドの版で選んだオーバーレイを順に適用する。パック順とタグの `replace`・任意参照を保持し、ワールド起動時にホストが入れ子のタグを解決する。`minecraft:load` と `minecraft:tick` も通常のタグとして保存する。版を選べないパックや、通常行の解析またはマクロ行の型紙化ができない関数は、レポートに理由を記録して関数単位で除外する。除外した関数を必須で参照するタグの値は省略可能（`required: false`）に変えて残りを呼び、レポートに `DP_TAG_ENTRY_OMITTED` を出す。Java でも読み込まれない関数・タグを必須で参照するタグは、Java と同じくそのタグだけを読み込まず（`DP_TAG_NOT_LOADED`）、ホストの起動は止めない（#630、`docs/findings/09-コマンドの文法-Java-26-3/630-function-tag-missing-reference.md`）。
+変換器は初期化パックの `scripts/datapacks.js` に `datapacks` を出力する。`schemaVersion: 1` と保存された有効順の `packs` を持ち、各パックの `functions` は関数 ID から行順の IR codec JSON 文字列の配列への対応、`tags` は関数タグ ID から元の JSON への対応である。ワールドの版で選んだオーバーレイを順に適用する。パック順とタグの `replace`・任意参照を保持し、ワールド起動時にホストが入れ子のタグを解決する。`minecraft:load` と `minecraft:tick` も通常のタグとして保存する。版を選べないパックや、通常行を解析できない関数、マクロの穴の書式が不正な関数は、レポートに理由を記録して除外する。構文の正しいマクロを型紙にできない場合は、元のソースと行番号を関数に残し、実行時にその行を失敗させて後続行を実行する（#1057）。除外した関数を必須で参照するタグの値は省略可能（`required: false`）に変えて残りを呼び、レポートに `DP_TAG_ENTRY_OMITTED` を出す。Java でも読み込まれない関数・タグを必須で参照するタグは、Java と同じくそのタグだけを読み込まず（`DP_TAG_NOT_LOADED`）、ホストの起動は止めない（#630、`docs/findings/09-コマンドの文法-Java-26-3/630-function-tag-missing-reference.md`）。
 
 変換器の storage 初期データは初期化パックの `scripts/storage.js` に `storage` 配列として収める。各要素は `id`（名前空間付きキー）と順序付き `chunks` を持ち、連結すると `schemaVersion: 1` の JSON になる。値は IR と同じ型付き符号化であり、`deserializeStorage` で compound に復号する。各片は UTF-8 で 32,767 バイト以下。読み取り・符号化の失敗は変換レポートの `storage.errors` に記録する。起動時に確定済み状態がなければ取り込んで確定し、以後は確定状態を復元する。管理対象 objective の fake-player スコアは BE 側の変更も取り込み、storage と共に tick 境界で同じ世代として確定する（#303）。
 
-確定の省略（#573）：`Scoreboard` の各 Map は読み取り専用の view で、書き込みはメソッドに限る。メソッドは objective ごとに変更の印を付ける（`takeChanged`）。`StorageState` は `get`・`writable` で渡した ID に印を付ける（読み取りも含む）。値の置き換え・削除は compound の同一性で見るため、保存中の compound をその場で変えるコードは `get` か `writable` から取り出す。`commitState` は状態ごとに、最後に成功した確定の索引と各単位の直列化結果をメモリに持つ。同じ `Properties` オブジェクトで、保存された marker が保持と一致するときだけそれを信用する。そのとき印のない objective・storage は直列化も読み戻しもしない。印のある単位と、advancement・schedule は直列化し、メモリ上の結果と比べて変わったものだけ書く。marker の不一致（別の状態の確定、消去）、`restoreState` 直後、失敗した確定の次は、従来どおり全単位を読み戻して比べる。そのため、稼働中に外部から確定済みの片を消しても、その単位を次に読み戻すまで（多くは再起動時の復元まで）気付かない。#200 では次の tick の確定で止まっていた。再起動時は従来どおり `[je2be] initialization failed` で止まる（`restart.servers.test.ts`）。保存形式は変えていない。BDS の実測は `docs/findings/08-性能/573-state-commit-cache.md`。
+確定の省略（#573）：`Scoreboard` の各 Map は読み取り専用の view で、書き込みはメソッドに限る。メソッドは objective ごとに変更の印を付ける（`takeChanged`）。`StorageState` は `get`・`writable` で渡した ID に印を付ける（読み取りも含む）。値の置き換え・削除は compound の同一性で見るため、保存中の compound をその場で変えるコードは `get` か `writable` から取り出す。`commitState` は状態ごとに、最後に成功した確定の索引と各単位の直列化結果をメモリに持つ。同じ `Properties` オブジェクトで、保存された marker が保持と一致するときだけそれを信用する。そのとき印のない objective・storage は直列化も読み戻しもしない。進捗（advancement）も `AdvancementState` がプレイヤーごとに付ける印で同じように省く（#877）。印のある単位と schedule は直列化し、メモリ上の結果と比べて変わったものだけ書く。marker の不一致（別の状態の確定、消去）、`restoreState` 直後、失敗した確定の次は、従来どおり全単位を読み戻して比べる。そのため、稼働中に外部から確定済みの片を消しても、その単位を次に読み戻すまで（多くは再起動時の復元まで）気付かない。#200 では次の tick の確定で止まっていた。再起動時は従来どおり `[je2be] initialization failed` で止まる（`restart.servers.test.ts`）。#573 では保存形式を変えていない。BDS の実測は `docs/findings/08-性能/573-state-commit-cache.md`。
+
+時計だけが進んだ tick の確定（#877）：予定とほかの単位が変わらなければ、索引・marker・単位を書かず、動的プロパティ `je2be:state:clock` に `{"generation", "tick"}` だけを書く。復元では、この `generation` が確定世代と同じときだけ `tick` を論理時刻に使い、違えば schedule の単位にある時刻を使う。予定かほかの単位が変わった tick は、現在の時刻を入れた schedule の単位を含む新しい世代を従来どおり marker で確定する。そのため、途中で失敗しても前の世代とその時計が残る。schedule の単位は時刻 0 でも常に保存する。このプロパティのない以前の保存データはそのまま読める。BDS の実測は `docs/findings/08-性能/877-idle-clock-commit.md`。
+
+## 積み重なるアイテムの独自データ（#981）
+
+BE に置き場のない Java の成分（`custom_data`・`custom_model_data`・`item_name`・`enchantment_glint_override`）は、アイテムごとに `serializeStorage` の JSON 1 つで持つ。積み重ならないアイテムは動的プロパティ `je2be:item_components` に入れる。BE は積み重なるアイテムに動的プロパティを許さないので、説明の `{"translate":"§r","with":["<JSON>"]}` に入れる（#980 で承認、[実測](findings/04-Script-API/966-stackable-item-data.md)）。読み書きは `packages/core/src/features/item/lore-data.ts`。
+
+- 変換前から容器などに入っているアイテムには、変換器が同じ形で書き込む（#906、`packages/converter/src/item-restore.ts`）。形を変えるときは両方を変える。
+- 説明があれば最後の行の末尾につなぎ、なければ 1 行足す。データを消すと元の説明に戻る。
+- BE の上限は 1 行が JSON で 1,000 文字、全体で 100 行。1 行に入らない分は次の行に続け、100 行を超えたら理由を付けて失敗する。読むときは、見つけた順につなぐ。
+- BE は説明の文字列が同じものだけを重ねる。compound のキーは並べ替えてから書く。
+- `getLore()` はこの行も返す。説明を読み書きするコードは `itemLore`・`setItemLore`・`storeItemComponents` を使う。
+- 遊んだ後のワールドにこの形が残る。形を変えるときは、この形も読めるようにする。JSON の `schemaVersion` で見分けられる。
+- 実クライアントでの見え方は未確認（#901）。
 
 ## predicate（#414）
 
@@ -174,6 +233,12 @@ predicate が読むタグ・スコア・アイテムは参照先まで走査し�
 生成パックは従来の `nativeCommands` を先に引き、対応がない行については、実行器から渡された具体化済み・正規化済みの末尾IRを `rewriteRuntimeNative` で書き換える。`execute` と `return` のフレームは中核が評価済みなので、BEへ渡すのは末尾命令だけである。変換時のパース入口とIRの書き換えを分離し、既存のセレクタ・命令の書き換え処理を共有する。構文パーサーとJava文法、外部のID対応表は同梱しない。
 
 実行時の対象は `say`、`tellraw`、`title`、`kill`、`tag`、`tp` / `teleport`、NBTなしの `summon`、`effect`、`xp` / `experience`、`spawnpoint`、`setworldspawn`、`gamemode`、`weather`、`difficulty`、`gamerule`。各命令の引数とセレクタにも既存の書き換え制約を適用する。対応表が必要な命令と対象外の命令は理由付きで失敗させ、関数・行番号と具体化した文面を一度ずつ警告する。これは通常のコマンド失敗として扱い、後続行は実行する。コマンドブロックのチェーンは従来の対応表と経路を使う。
+
+### 対象をランタイムが選ぶ命令（#608・#948）
+
+BE に書けないセレクタ（`nbt=`・`predicate=`・`advancements=`・種別タグ・`@r` 以外の `sort=random,limit=N`）を持つ `tag`・`effect`・`tp`・`tellraw` は、中核（`features/entity/native-targets.ts`）が対象を選び、1体ずつ `@s` の命令として委譲する。`tp … facing entity` は `eyes` の形も含めて中核が角度を求める。角度を付けた `tp` の後は、BE が保てないピッチをホスト（`writeEntityTransform`）に書く。スコア・セレクタ・`nbt` 成分を含む `tellraw` は、`@s` の意味が変わるため展開しない。
+
+BE にない `rotate` は `features/entity/rotate.ts` が向きを計算し、同じホストの操作で書く。向きを変えるホストの操作は書き込み可能な時点が必要なので、チェーンでは後の時点に回す。
 
 ### テキストの nbt 成分（#840）
 

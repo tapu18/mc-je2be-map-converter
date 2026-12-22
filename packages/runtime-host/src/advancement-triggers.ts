@@ -3,6 +3,7 @@ import { system, world, EntityHealCause, EquipmentSlot, type Entity, type Entity
 import { advancementGrants, isConsumableItem, isUsableBlock, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
+import { throwOnBudget, tickDeadline } from "./tick-budget.ts";
 import { predicateComponents } from "./item-nbt.ts";
 
 function entity(e: Entity): RuntimeEntity {
@@ -61,11 +62,16 @@ function wear({player, slot, beforeItemStack: before, itemStack: after}: PlayerI
 const sameStack = (a?: ItemStack, b?: ItemStack) => a?.typeId === b?.typeId && a?.amount === b?.amount
   && a?.getComponent("minecraft:durability")?.damage === b?.getComponent("minecraft:durability")?.damage;
 
-/** Use the same command path as manual grants, including immediate reward context and score projection. */
+/**
+ * Use the same command path as manual grants, including immediate reward context and score projection.
+ * Throws when a reward exceeds a safety budget, so that the caller stops before a commit (#873).
+ */
 export function dispatchAdvancement(runtime: RuntimeSession, event: AdvancementEvent): void {
+  const timeExpired = tickDeadline(Date.now());
   for (const {ir, context} of advancementGrants(runtime.state, event)) {
-    const result = runtime.execute(ir, context);
+    const result = runtime.execute(ir, context, undefined, {timeExpired});
     if (result.status !== "executed" || !result.projection.ok || "status" in result.core) throw Error("advancement grant failed: " + JSON.stringify(result));
+    throwOnBudget(ir.source, result.core);
   }
 }
 /** The attributed input boundary shared by real events and the server fixture. */
@@ -110,11 +116,22 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
   const stop = (e: {source: Player}) => { using.delete(e.source.id); };
   world.afterEvents.itemStopUse.subscribe(stop);
   world.afterEvents.itemReleaseUse.subscribe(stop);
+  /** Java grants a fatal hit's kill before the hit itself; Bedrock reports the hit first (#1134). */
+  const fatal = new Map<string, {source: EntityDamageSource; grant: () => void}>();
+  const releaseHit = (id: string) => {
+    const hit = fatal.get(id);
+    fatal.delete(id);
+    hit?.grant();
+  };
   world.afterEvents.entityDie.subscribe(e => {
     using.delete(e.deadEntity.id);
+    // Another cause, such as `kill`, ended an entity that this hit had left alive.
+    const hit = fatal.get(e.deadEntity.id)?.source;
+    if (hit && (hit.cause !== e.damageSource.cause || hit.damagingEntity?.id !== e.damageSource.damagingEntity?.id)) releaseHit(e.deadEntity.id);
     const player = creditedPlayer(e.deadEntity, attackerOf(e.damageSource));
     // Projectiles also die, and are gone by now.
     if (player && e.deadEntity.isValid && player.id !== e.deadEntity.id) emit(player, () => ({trigger: "player_killed_entity", player: entity(player), entity: entity(e.deadEntity), ...damage(e.damageSource)}));
+    releaseHit(e.deadEntity.id);
   });
   world.afterEvents.itemCompleteUse.subscribe(e => {
     using.delete(e.source.id);
@@ -164,12 +181,21 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
   });
   world.afterEvents.entityHurt.subscribe(e => {
     if (!e.hurtEntity.isValid) return;
-    const source = attackerOf(e.damageSource);
+    const {hurtEntity: victim, damageSource} = e, source = attackerOf(damageSource);
+    // An earlier hit of the same tick was not the fatal one.
+    releaseHit(victim.id);
+    const grants: [Player, AdvancementEvent][] = [];
     if (source?.typeId === "minecraft:player") {
-      creditHit(e.hurtEntity, source as Player);
-      emit(source as Player, () => ({trigger: "player_hurt_entity", player: entity(source), entity: entity(e.hurtEntity)}));
+      creditHit(victim, source as Player);
+      grants.push([source as Player, {trigger: "player_hurt_entity", player: entity(source), entity: entity(victim)}]);
     }
-    if (e.hurtEntity.typeId === "minecraft:player") emit(e.hurtEntity as Player, () => ({trigger: "entity_hurt_player", player: entity(e.hurtEntity), ...damage(e.damageSource)}));
+    if (victim.typeId === "minecraft:player") grants.push([victim as Player, {trigger: "entity_hurt_player", player: entity(victim), ...damage(damageSource)}]);
+    if (!grants.length) return;
+    const grant = () => { for (const [player, event] of grants) if (player.isValid) emit(player, () => event); };
+    if ((victim.getComponent("minecraft:health")?.currentValue ?? 1) > 0) return grant();
+    fatal.set(victim.id, {source: damageSource, grant});
+    // Without a death event the hit is still granted before the next tick.
+    system.run(() => releaseHit(victim.id));
   });
   world.afterEvents.playerLeave.subscribe(e => { using.delete(e.playerId); ages.delete(e.playerId); actions.delete(e.playerId); });
   // Rewind the batch from the live inventory, then replay all payloads. A live slot read alone loses

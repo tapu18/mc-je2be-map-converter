@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
 import { CommandParser, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
-import { writeInitPack } from "../../converter/src/convert.ts";
+import { writeInitPack } from "../../converter/src/init-pack-writer.ts";
 
 // #679: a function line the core does not support fails like a Java command; load, tick and schedule keep running.
 it("keeps running load, tick and scheduled functions past unsupported lines, warning once per line", async () => {
@@ -16,7 +16,7 @@ it("keeps running load, tick and scheduled functions past unsupported lines, war
       "test:load": [entityNbt, "scoreboard players set #loaded clock 1", "schedule function test:later 1t"],
       "test:tick": [
         "scoreboard players add #before clock 1",
-        "execute on attacker run scoreboard players add #attacker clock 1",
+        "execute summon minecraft:item run scoreboard players add #summoned clock 1",
         "item modify entity @s weapon.mainhand test:modifier",
         "scoreboard players set #stored clock 5",
         `execute store success score #stored clock run ${entityNbt}`,
@@ -33,7 +33,7 @@ it("keeps running load, tick and scheduled functions past unsupported lines, war
       "minecraft:load": {values: ["test:load"]},
       "minecraft:tick": {values: ["test:tick"]},
     }}]};
-    writeInitPack(dir, [{objective: "clock", scores: [{participant: "#after", score: 0}]}], [], datapacks);
+    writeInitPack(dir, {objectives: [{objective: "clock", scores: [{participant: "#after", score: 0}]}], datapacks});
 
     const bds = await BedrockServer.start({behaviorPacks: [join(dir, "behavior_packs", "je2be_init")], tickingArea: false});
     try {
@@ -48,7 +48,7 @@ it("keeps running load, tick and scheduled functions past unsupported lines, war
       expect(first).toMatchObject({"#loaded": 1, "#stored": 0});
       expect(first["#before"]).toBe(first["#after"]);
       expect(first["#later"]).toBeGreaterThanOrEqual(1);
-      expect(first["#attacker"]).toBeUndefined();
+      expect(first["#summoned"]).toBeUndefined();
       await expect.poll(async () => (await scores())["#after"] ?? 0, {timeout: 30_000}).toBeGreaterThan(first["#after"]!);
       await expect.poll(async () => (await scores())["#later"] ?? 0, {timeout: 30_000}).toBeGreaterThan(first["#later"]!);
 

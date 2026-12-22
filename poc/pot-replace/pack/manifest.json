@@ -1,0 +1,23 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc pot replace",
+    "description": "中身入りの飾り壺を置き換えたときの落とし物のPoC（#1167）",
+    "uuid": "614307c9-27df-4532-a614-259e0a505ec0",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "41ec3632-cc70-4f45-95a9-74d0e7ba998c",
+      "version": [0, 1, 0],
+      "entry": "scripts/main.js"
+    },
+    { "type": "data", "uuid": "cb6458a6-550a-45b8-8edc-29a01335f083", "version": [0, 1, 0] }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.11.0" }
+  ]
+}

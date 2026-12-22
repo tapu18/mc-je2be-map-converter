@@ -1,0 +1,66 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "nbt": {
+        "#one": 1,
+        "#noai_after_string": 0,
+        "#noai_merge": 1,
+        "#noai_fraction": 1,
+        "#noai_stored": 1,
+        "#released": 0,
+        "#noai_zero": 1,
+        "#weather_back": 1,
+        "#noai_after_merge": 1,
+        "#cow_weather_absent": 1,
+        "#noai_both": 0,
+        "#weather_remove": 1,
+        "#noai_after_remove": 0,
+        "#weather_match": 1,
+        "#noai_absent": 1,
+        "#noai_string": 1,
+        "#left": 1,
+        "#held_still": 1,
+        "#noai_same": 0,
+        "#noai_after_fraction": 0,
+        "#weather_same": 0,
+        "#noai_set": 1,
+        "#noai_false_first": 1,
+        "#noai_after_false": 0,
+        "#noai_byte_wrap": 1,
+        "#weather_weathered": 1,
+        "#walks_again": 1,
+        "#weather_unknown": 1,
+        "#summoned": 1,
+        "#summoned_still": 1,
+        "#noai_after_byte_wrap": 0,
+        "#cow_weather_set": 1,
+        "#noai_match": 1,
+        "#weather_number": 1,
+        "#noai_int": 1,
+        "#noai_remove_absent": 0,
+        "#cow_weather_still_absent": 1,
+        "#calls": 1,
+        "#weather_exposed": 1,
+        "#noai_after_zero": 0,
+        "#noai_get": 1,
+        "#noai_remove": 1
+      }
+    },
+    "storage": {
+      "m2:golem": {
+        "read_later": "weathered",
+        "read_weathered": "weathered",
+        "noai_from_int": 1,
+        "weather_default": "unaffected",
+        "read_oxidized": "oxidized",
+        "read_exposed": "exposed",
+        "read_back": "exposed",
+        "noai": 1,
+        "read_unknown": "unaffected",
+        "read_removed": "unaffected",
+        "read_number": "unaffected"
+      }
+    }
+  }
+}

@@ -1,7 +1,11 @@
 import { assessEntityNbt } from "@je2be/core";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
-import { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemReport } from "./placed-items.ts";
+import { containerLocksInChunk, type ContainerLockIssue } from "./container-locks.ts";
+import { loadBlocksInChunk, powersLoadBlock, type LoadBlockIssue } from "./load-blocks.ts";
+import { savedBlocksInChunk, upgradePotSherds, type SavedBlocks } from "./saved-blocks.ts";
+import { stripEmptyingPredicates } from "./item-restore.ts";
+import { emptyPlacedItemReport, placedItemsInChunk, type PlacedItemReport, type PlacedItemRestore } from "./placed-items.ts";
 // Java ワールドのコマンドブロックのコマンドを BE の書き方に書き換える（#62、design.md 5.3・5.10）。
 // Chunker はコマンド文字列を変えずに運ぶ（docs/findings.md）ため、Chunker に渡す前の Java ワールド（のコピー）を書き換える。
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,21 +35,34 @@ import {
   type CommandTreeNode,
   type MappingTables,
   type BlockDefaults,
+  type ContainerLockTable,
+  containerLockKey,
+  deserializeCommandIR,
+  executorKinds,
+  prepareBlockPlacement,
+  setIrTextFormat,
+  type LoadBlockTable,
   type SignClickTable,
   type NbtCompound,
   type ParseOptions,
-  type RewriteContext,
+  type RecipeTable, type RewriteContext,
   type RewriteIssue,
   type RewriteResult,
+  type ChainOrder,
   type RuntimeChain,
   type TextFormat,
 } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
+import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "./world-grammar.ts";
 import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
-import { compileRuntimeChain, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { executorDiagnostics, type FunctionSites } from "./executor-lines.ts";
+import type { TaggedEntity } from "./golem-tags.ts";
+import type { Diagnostic } from "./datapacks.ts";
 import { inputGroups } from "./input-order.ts";
+import { savedRepeatOrder } from "./repeat-order.ts";
 import { commandMappings } from "./chunker-block-mappings.ts";
 import { accessesConflict, chainStateAccesses, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
 
@@ -96,6 +113,14 @@ function worldRewriteContext(res: RewriteResources, dataVersion: number | undefi
   return { ctx: rewriteContext(loadGrammarTree(grammar), grammar, mappings ?? loadRewriteMappings(res), blocksJsonFor(grammar, res.blocksJson, overrides)), version: grammar.version, textFormat: grammar.textFormat };
 }
 
+/** Read original command blocks with the same defaults used by the converter. */
+export function readWorldCommandBlocks(world: JavaWorld, resources: RewriteResources, dimension: string): CommandBlockInfo[] {
+  const defaults = worldRewriteContext(resources, world.dataVersion())?.ctx.blockDefaults;
+  const blocks: CommandBlockInfo[] = [];
+  for (const chunk of world.chunks(dimension)) blocks.push(...commandBlocksInChunk(chunk, dimension, defaults));
+  return blocks;
+}
+
 export interface CommandBlockRewrite {
   dimension: string;
   pos: [number, number, number];
@@ -120,6 +145,10 @@ export interface CommandRewriteReport {
   hazards: ChainHazard[];
   /** 置かれた看板のクリック命令（#589）。クリックイベントがある看板だけ */
   signs?: SignClickReport[];
+  /** 再現できない保存済みの容器の鍵（#1031） */
+  containerLocks?: ContainerLockIssue[];
+  /** ランタイムで再現できない LOAD ストラクチャーブロックと起動（#1048） */
+  loadBlocks?: LoadBlockIssue[];
 }
 
 const num = (t: ReturnType<typeof child>): number => (t && typeof t.value === "number" ? t.value : NaN);
@@ -181,6 +210,27 @@ function inputOrders(
 }
 
 /**
+ * #1135: Java runs the always-active repeaters of a chunk in the order of its saved block ticks, and BE permutes them
+ * every tick. Deferred chains get Java's rank for the runtime queue. Immediate and BE native chains keep BE's order.
+ */
+function repeatOrders(world: JavaWorld, groups: ReturnType<typeof groupCommandChains>, chains: readonly ChainDecision[]): Map<number, ChainOrder> {
+  const chunks = new Map<string, { dimension: string; chunk: [number, number]; heads: { pos: [number, number, number]; index: number }[] }>();
+  for (const [index, { blocks: [first] }] of groups.entries()) {
+    if (first.kind !== "repeat" || !first.auto || chains[index]?.status !== "runtime" || !chains[index]!.deferred) continue;
+    const chunk: [number, number] = [first.pos[0] >> 4, first.pos[2] >> 4];
+    const id = `${first.dimension} repeat ${chunk.join(",")}`;
+    if (!chunks.has(id)) chunks.set(id, { dimension: first.dimension, chunk, heads: [] });
+    chunks.get(id)!.heads.push({ pos: first.pos, index });
+  }
+  const orders = new Map<number, ChainOrder>();
+  for (const [input, { dimension, chunk, heads }] of chunks) {
+    if (heads.length < 2) continue;
+    for (const [rank, { index }] of savedRepeatOrder(world.chunk(dimension, ...chunk), heads).entries()) orders.set(index, { input, rank });
+  }
+  return orders;
+}
+
+/**
  * #93 decision 2: a partial tick shift is fatal. Every deferred chain takes along every
  * chain that reads or writes the same score, tag, storage or advancement, transitively, so that they keep their order after the
  * shift. The detection is conservative and does not check whether the chains actually run in the same tick.
@@ -234,7 +284,7 @@ function pullSharedState(
       entry.chain = { ...entry.chain, deferred: true };
       const head = groups[seed]!.blocks[0];
       chains[other] = { head: decision.head, blocks: decision.blocks, status: "runtime", launcherId: `${chainLaunchPrefix}${other}`, deferred: true,
-        reason: sharedStateReason(head, shared.state), ...(entry.at ? { at: entry.at } : {}), ...(decision.skipped ? { skipped: decision.skipped } : {}) };
+        reason: sharedStateReason(head, shared.state), ...(entry.at ? { at: entry.at } : {}), ...(decision.skipped ? { skipped: decision.skipped } : {}), ...(decision.unresolved ? { unresolved: decision.unresolved } : {}) };
       queue.push(other);
     }
   }
@@ -248,25 +298,37 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   datapacks: Datapacks;
   nativeCommands: [string, string][];
   lecterns?: LecternStructures;
-}): { report: CommandRewriteReport; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; placedItems: PlacedItemReport } {
+  placeTemplate?: RewriteContext["placeTemplate"];
+  recipes?: RecipeTable;
+  functionSites?: FunctionSites;
+  /** The entities of the world and its structures, with their tags. */
+  savedEntities?: () => Iterable<TaggedEntity>;
+}): { report: CommandRewriteReport; executorLines: Diagnostic[]; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport; itemRestores: PlacedItemRestore[]; savedBlocks: SavedBlocks } {
   const world = new JavaWorld(javaDir);
   const dataVersion = world.dataVersion();
   const grammar = worldRewriteContext(res, dataVersion, mappings);
   const textFormat = grammar?.textFormat ?? textFormatFor(dataVersion);
   const ctx = grammar?.ctx;
+  if (ctx && runtime?.placeTemplate) ctx.placeTemplate = runtime.placeTemplate;
+  if (ctx && runtime?.recipes) ctx.recipes = runtime.recipes;
   const unavailable: RewriteResult = {
     status: "unsupported",
-    issues: [{ severity: "unsupported", message: `DataVersion ${dataVersion ?? "不明"} の文法がない。npm run setup:grammars で対象版を生成する` }],
+    issues: [{ severity: "unsupported", message: `DataVersion ${dataVersion ?? "不明"} の文法がない。${missingGrammarGuidance({ dataVersion })}` }],
   };
   const counts: CommandRewriteReport["counts"] = { rewritten: 0, unchanged: 0, unsupported: 0, invalid: 0 };
   const commandBlocks: CommandBlockRewrite[] = [];
   const chains: ChainDecision[] = [];
   const runtimeChains: Record<string, RuntimeChain> = {};
   const functions = new RuntimeState();
+  const functionSites = runtime?.functionSites, savedEntities = runtime?.savedEntities;
+  let invalidPack = false;
   let packUnavailable = "ランタイムパックを生成しない呼び出し";
   if (runtime) {
-    try { loadDatapacks(functions, runtime.datapacks); functions.functions.decodeAll(); }
+    // The lines stay encoded: `serializeCommandIR` already checked each one, and decoding all of them again took
+    // seconds on the largest map (#936). Later steps decode the functions and lines they need.
+    try { loadDatapacks(functions, runtime.datapacks); }
     catch (error) {
+      invalidPack = true;
       // Invalid pack data already prevents host initialization. Do not emit launchers for it.
       packUnavailable = `ランタイムパックを初期化できない: ${String(error)}`;
       runtime = undefined;
@@ -278,7 +340,13 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const comparators: Comparator[] = [];
   const signClicks: SignClickTable = [];
   const signReports: SignClickReport[] = [];
+  const containerLocks: ContainerLockTable = [];
+  const lockIssues: ContainerLockIssue[] = [];
+  const loadBlocks: LoadBlockTable = [];
+  const loadIssues: LoadBlockIssue[] = [];
   const placedItems = emptyPlacedItemReport();
+  const itemRestores: PlacedItemRestore[] = [];
+  const savedBlocks: SavedBlocks = {issues: [], loot: []};
   const dimensions = world.dimensions();
   for (const dimension of dimensions) for (const chunk of world.chunks(dimension)) {
     blocks.push(...commandBlocksInChunk(chunk, dimension, ctx?.blockDefaults));
@@ -286,7 +354,18 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     const signs = signClicksInChunk(chunk, dimension, ctx, dataVersion, ctx?.blockDefaults);
     signClicks.push(...signs.table);
     signReports.push(...signs.report);
-    if (BEDROCK_DIMENSIONS.has(dimension)) placedItemsInChunk(chunk, dimension, dataVersion, placedItems);
+    if (BEDROCK_DIMENSIONS.has(dimension)) {
+      itemRestores.push(...placedItemsInChunk(chunk, dimension, dataVersion, placedItems, mappings ?? ctx?.mappings));
+      savedBlocksInChunk(chunk, dimension, savedBlocks, ctx?.blockDefaults);
+      const locks = containerLocksInChunk(chunk, dimension, ctx, dataVersion, ctx?.blockDefaults);
+      containerLocks.push(...locks.table);
+      lockIssues.push(...locks.issues);
+      if (runtime?.placeTemplate) {
+        const loads = loadBlocksInChunk(chunk, dimension, ctx?.blockDefaults);
+        loadBlocks.push(...loads.table);
+        loadIssues.push(...loads.issues);
+      }
+    }
   }
   const results = new Map<string, { entry: CommandBlockRewrite; replacement?: string; disable?: boolean }>();
   const rewritten = new Map<string, RewriteResult>();
@@ -313,6 +392,24 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     if (native !== undefined) entry.bedrock = native;
     results.set(key(block.dimension, block.pos), { entry, ...(native === undefined ? {} : { replacement: native }) });
   }
+  const executorLines = functionSites ? executorDiagnostics(functions, functionSites, () => {
+    if (!ctx || invalidPack) return undefined;
+    const version = ctx.sourceVersion ?? fixedJavaVersion;
+    const commands = blocks.flatMap(({command}) => {
+      const source = command.trim(), parsed = ctx.parser.parse(source);
+      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), version) : undefined;
+      if (!normalized?.ok) return [];
+      setIrTextFormat(normalized.ir, textFormat);
+      prepareClickText(normalized.ir, ctx);
+      prepareBlockPlacement(normalized.ir, ctx);
+      return [{ir: normalized.ir, kinds: executorKinds.none}];
+    });
+    const signs = signClicks.flatMap(([, {front, back}]) => [...front, ...back]).flatMap(({command}) => {
+      const decoded = deserializeCommandIR(command);
+      return decoded.ok ? [{ir: decoded.document.ir, kinds: executorKinds.player}] : [];
+    });
+    return [...commands, ...signs];
+  }, savedEntities) : [];
   const groups = groupCommandChains(blocks);
   /** Groups that compiled to runtime chains, with the block that needed the runtime (absent when pulled in). */
   const compiled = new Map<number, { chain: RuntimeChain; at?: { dimension: string; pos: CommandBlockInfo["pos"] } }>();
@@ -325,9 +422,17 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       const status = results.get(key(block.dimension, block.pos))?.entry.status;
       return status === "unsupported" || status === "invalid";
     });
+    // Bedrock would run these, but only the runtime sees a pulse within one tick (#1048).
+    const pulse = !unsupported && !group.reason && loadBlocks.length ? group.blocks.find(block => powersLoadBlock(block.command)) : undefined;
+    const pulsed = pulse && grammar && runtime && runtimeDimensions.includes(first.dimension)
+      ? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns) : undefined;
+    const runsPulse = pulsed && !("reason" in pulsed) && !pulsed.skipped.length;
+    if (pulse && !runsPulse) loadIssues.push({kind: "trigger", where: `${pulse.dimension} ${pulse.pos.join(" ")}`, subject: pulse.command,
+      reason: pulsed && "reason" in pulsed ? pulsed.reason : "チェーンをランタイムで実行できない"});
+    const needsRuntime = unsupported ?? (runsPulse ? pulse : undefined);
     if (group.reason) {
       chains.push({ head, blocks: sites, status: "unsupported", reason: group.reason });
-    } else if (!unsupported) {
+    } else if (!needsRuntime) {
       chains.push({ head, blocks: sites, status: "native", reason: "全コマンドを BE コマンドとして保持できる" });
     } else if (!grammar || !runtime) {
       chains.push({ head, blocks: sites, status: "unsupported", reason: !grammar
@@ -336,29 +441,30 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     } else if (!runtimeDimensions.includes(first.dimension)) {
       chains.push({ head, blocks: sites, status: "unsupported", reason: "ランタイムで未対応のディメンション" });
     } else {
-      const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns);
+      const result = pulsed ?? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns);
       if ("reason" in result) {
         chains.push({ head, blocks: sites, status: "unsupported", reason: result.reason, at: result.at });
         continue;
       }
-      const at = { dimension: unsupported.dimension, pos: unsupported.pos };
+      const at = { dimension: needsRuntime.dimension, pos: needsRuntime.pos };
       compiled.set(index, { chain: result.chain, at });
       if (result.deferred) deferredSeeds.push(index);
       chains.push({ head, blocks: sites, status: "runtime", launcherId: `${chainLaunchPrefix}${index}`, ...(result.deferred ? { deferred: true as const } : {}),
-        reason: result.deferred === "success" ? deferredSuccess : result.deferred === "nbt" ? deferredNbt : result.deferred === "reward" ? deferredReward : result.deferred === "macro" ? deferredMacro : result.deferred ? deferredReads : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
-        at, ...(result.skipped.length ? { skipped: result.skipped } : {}) });
+        reason: result.deferred === "success" ? deferredSuccess : result.deferred === "nbt" ? deferredNbt : result.deferred === "reward" ? deferredReward : result.deferred === "macro" ? deferredMacro : result.deferred === "bedrock" ? deferredBedrock : result.deferred ? deferredReads : pulse ? "LOAD ストラクチャーブロックを起動し得る命令があり、チェーン全体をランタイムで実行する" : "BE コマンド 1 個に変換できない命令があり、チェーン全体をランタイムで実行する",
+        at, ...(result.skipped.length ? { skipped: result.skipped } : {}), ...(result.unresolved.length ? { unresolved: result.unresolved } : {}) });
     }
   }
   if (grammar && runtime && deferredSeeds.length) {
     pullSharedState(groups, chains, compiled, deferredSeeds, grammar, textFormat, functions, datapackNative, lecterns);
   }
   const inputOrder = inputOrders(world, groups, chains, ctx?.blockDefaults);
+  const repeatOrder = repeatOrders(world, groups, chains);
   for (const [index, group] of groups.entries()) {
     const entry = compiled.get(index);
     const decision = chains[index]!;
     if (!entry || decision.status !== "runtime") continue;
     const launcherId = decision.launcherId!;
-    const order = inputOrder.orders.get(index);
+    const order = inputOrder.orders.get(index) ?? repeatOrder.get(index);
     runtimeChains[launcherId] = order ? { ...entry.chain, order } : entry.chain;
     for (const [position, block] of group.blocks.entries()) {
       const location = key(block.dimension, block.pos);
@@ -367,6 +473,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       results.set(location, { entry: { ...existing, bedrock: replacement }, replacement, disable: position > 0 });
     }
   }
+  const heldLoads = new Set(loadBlocks.map(([at]) => at));
   for (const dimension of dimensions) {
     const dir = join(world.dimensionDir(dimension), "region");
     if (!existsSync(dir)) continue;
@@ -375,10 +482,17 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
       const out = rewriteRegion(new Uint8Array(readFileSync(file)), decompress, (d) => new Uint8Array(deflateSync(d)), (chunk) => {
         let changed = false;
         for (const be of blockEntities(chunk)) {
+          if (upgradePotSherds(be, dataVersion)) changed = true;
+          if (stripEmptyingPredicates(be)) changed = true;
           const id = child(be, "id");
           const cmd = child(be, "Command");
+          const pos: [number, number, number] = [num(child(be, "x")), num(child(be, "y")), num(child(be, "z"))];
+          if (id?.value === "minecraft:structure_block" && heldLoads.has(containerLockKey(dimension, pos))) {
+            // Bedrock places nothing without a name, so only the runtime loads the template.
+            be.value.set("name", nbt.string(""));
+            changed = true;
+          }
           if (id?.type !== "string" || id.value !== "minecraft:command_block") continue;
-          const pos = [num(child(be, "x")), num(child(be, "y")), num(child(be, "z"))];
           const result = results.get(key(dimension, pos));
           if (!result) continue;
           const { entry, replacement, disable } = result;
@@ -404,5 +518,5 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
   });
   hazards.push(...inputOrder.hazards);
-  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}) }, runtimeChains, signClicks, placedItems };
+  return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}), ...(loadIssues.length ? { loadBlocks: loadIssues } : {}) }, executorLines, runtimeChains, signClicks, containerLocks, loadBlocks, placedItems, itemRestores, savedBlocks };
 }

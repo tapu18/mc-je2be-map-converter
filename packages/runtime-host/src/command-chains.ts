@@ -1,6 +1,7 @@
 import { world } from "@minecraft/server";
-import { describeBudget, deserializeCommandIR, SKIPPED, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
+import { deserializeCommandIR, SKIPPED, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
 import { bedrockDimension, type RuntimeSession } from "./host.ts";
+import { throwOnBudget, tickDeadline } from "./tick-budget.ts";
 
 type LoadedBlock = Omit<RuntimeChainBlock, "command"> & { ir?: CommandIR };
 type LoadedChain = { dimension: string; blocks: LoadedBlock[]; commands: ReadonlyMap<string, string>; deferred: boolean; order?: ChainOrder };
@@ -24,19 +25,22 @@ export function loadChains(data: Record<string, RuntimeChain> | undefined): Map<
 /**
  * `restricted` runs inside the launcher callback and leaves delegated commands unknown.
  * `writable` runs a queued chain after the tick's command blocks and delegates synchronously.
+ * Throws a `BudgetError` when a block exceeds a safety budget: the rest of the tick would commit a partial state (#873).
  */
 export function executeChain(session: RuntimeSession, chain: LoadedChain, launch: ExecutionContext, mode: "restricted" | "writable" = "restricted"): CommandResult {
+  const timeExpired = tickDeadline(Date.now());
   const run = (ir: CommandIR, native: string | undefined, context: ExecutionContext): CommandResult => {
-    if (mode === "restricted") return native === undefined
-      ? session.executeRestricted(ir, context, chain.commands)
-      : session.deferChainCommand(ir.source, native, context);
+    if (mode === "restricted") {
+      if (native !== undefined) return session.deferChainCommand(ir.source, {command: native, completion: "synchronous"}, context);
+      const result = session.executeRestricted(ir, context, chain.commands, timeExpired);
+      throwOnBudget(ir.source, result);
+      return result;
+    }
     if (native !== undefined) return session.executeNativeNow(native, context);
-    const result = session.execute(ir, context, chain.commands);
+    const result = session.execute(ir, context, chain.commands, {timeExpired});
     if (result.status !== "executed") throw Error(`${ir.source}: ${JSON.stringify(result)}`);
     if (!result.projection.ok) throw Error(`score projection failed for ${result.projection.target}: ${result.projection.error.message}`);
-    if (!result.core.success && "budget" in result.core && result.core.budget.limit === "time") {
-      throw Error(`${result.core.error} at ${describeBudget(result.core.budget)}`);
-    }
+    throwOnBudget(ir.source, result.core);
     return result.core;
   };
   const dimension = world.getDimension(bedrockDimension(chain.dimension));
@@ -59,7 +63,8 @@ export function executeChain(session: RuntimeSession, chain: LoadedChain, launch
     previous = ir ? run(ir, native, context) : skipped;
     if (index === 0) head = previous;
     if (!("status" in previous) && !previous.success && (previous.error.startsWith("unsupported") || previous.error.startsWith(SKIPPED))) {
-      console.warn(`[je2be] chain block ${chain.dimension} ${block.pos.join(" ")}: ${previous.error}`);
+      const place = `chain block ${chain.dimension} ${block.pos.join(" ")}: ${previous.error}`;
+      session.diagnostics.once(place, `[je2be] ${place}`);
     }
   }
   // The physical head's comparator observes the head command's result.

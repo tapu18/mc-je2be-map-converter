@@ -32,11 +32,11 @@ const alternatives: Record<string, string[]> = {
   "minecraft:heightmap": ["world_surface"],
   "minecraft:game_profile": ["Steve"],
 };
-const namedAlternatives: Record<string, string[]> = { delta: ["1 1 1"], speed: ["1"], count: ["5"], 
-  // Cycles with nbt_path, so that the sixth pair reads an entity field into container items.
-  sourcePath: ["Tags", "Pos[0]", "Items[0].count", "Tags", "Items[0].count", "Pos[0]"], timemarker: ["minecraft:day", "a:b"] };
+const namedAlternatives: Record<string, string[]> = { integrity: ["0.5"], delta: ["1 1 1"], speed: ["1"], count: ["5"],
+  // Cycles with nbt_path, so that the fourth pair reads container items into an entity's list and the sixth an entity field into container items.
+  sourcePath: ["Tags", "Pos[0]", "Items[0].count", "Items[0].count", "Items[0].count", "Pos[0]"], timemarker: ["minecraft:day", "a:b"] };
 const registryAlternatives: Record<string, string[]> = {
-  "minecraft:entity_type": ["minecraft:item"], "minecraft:mob_effect": ["minecraft:luck"], "minecraft:recipe": ["a:b"],
+  "minecraft:entity_type": ["minecraft:item_frame"], "minecraft:mob_effect": ["minecraft:luck"], "minecraft:recipe": ["a:b"],
 };
 
 function probes(path: Path): { text: string; changed: string[] }[] {
@@ -60,7 +60,8 @@ function probes(path: Path): { text: string; changed: string[] }[] {
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 /** Reader-facing text of the coverage reasons that are too terse on their own. */
 const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
-  native: "ランタイムにも BE コマンドにも実装がない",
+  ...Object.fromEntries((["native", "nativeDamage"] as const)
+    .map(reason => [reason, "ランタイムにも BE コマンドにも実装がない"])),
   entityNbt: "エンティティの NBT のこの読み書きに未対応",
   blockNbt: "このブロック NBT に未対応",
   containerNbt: "このブロック NBT に未対応",
@@ -70,9 +71,9 @@ const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
   score: "スコアボードのこの形に未対応",
   scoreDisplay: "スコアボードの表示設定のこの形に未対応",
   scoreObjective: "この評価基準・数値書式に未対応",
-  scoreWildcard: "`*`（全保持者）に未対応",
   item: "このアイテム・条件・修飾子に未対応",
   summonType: "この種類を召喚できない",
+  summonItemFrame: "この種類を召喚できない",
 };
 /** Development wording that does not help a reader. */
 const trim = (message: string) => message.replace(/（仮想 NBT 層 #\d+ の後）$/, "").replace(/(サウンドカテゴリ) .*?を指定/, "$1を指定").replace(/^(BE に対応のないパーティクル) .*/, "$1");
@@ -83,7 +84,7 @@ function judge(command: string, context: RewriteContext, profile: HostProfile): 
   if (!verdict.handled && verdict.reason === "blockNbt" && / compute /.test(command)) return { command, ok: false, reason: "compute（数値プロバイダー）に未対応" };
   if (verdict.handled) return { command, ok: true, route: verdict.route };
   if (verdict.reason === "syntax") return;
-  const specific = ["native", "blockNbt", "containerNbt", "particle", "sound", "click"].includes(verdict.reason) ? rewriteCommand(command, context) : undefined;
+  const specific = verdict.reason.startsWith("native") || ["blockNbt", "containerNbt", "particle", "sound", "click", "templateArguments"].includes(verdict.reason) ? rewriteCommand(command, context) : undefined;
   if (shape?.rejection === "dimension") return { command, ok: false, reason: "BE にないディメンションは指定できない" };
   const message = specific?.status === "unsupported" ? specific.issues.find(issue => issue.severity === "unsupported" && JAPANESE.test(issue.message) && !/書き換えは未対応|未実装|^execute store は/.test(issue.message))?.message : undefined;
   return { command, ok: false, reason: message ? trim(message) : coverageReason(verdict.reason) };
@@ -91,6 +92,15 @@ function judge(command: string, context: RewriteContext, profile: HostProfile): 
 
 const code = (text: string) => text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``;
 export function verdictOf(path: Path, context: RewriteContext, suffix = ""): FormVerdict | undefined {
+  if (path[0]?.name === "execute" && path[1]?.name === "on" && ["attacker", "target"].includes(path[2]?.name ?? "")) {
+    // Whether it runs depends on the executor, which a single line does not show (#1064).
+    return { state: "some", note: "`interaction` だけ。`target` は最後に右クリック、`attacker` は最後に左クリックしたプレイヤーを選ぶ。モブの攻撃対象・最後の攻撃者は選べず、その行は失敗する", reasons: [] };
+  }
+  const template = path[0]?.name === "place" && path[1]?.name === "template";
+  if (template) {
+    // Probe the command form with a resolved, valid asset. Neither corpus analysis nor these probes read user packs.
+    context = {...context, placeTemplate: ({position}) => ({command: `structure load je2be:probe ${position}`})};
+  }
   const seen: (Judged & { changed: string[] })[] = [];
   let differs = false;
   for (const { text, changed } of probes(path)) {
@@ -102,6 +112,10 @@ export function verdictOf(path: Path, context: RewriteContext, suffix = ""): For
   if (!seen.length) return;
   const accepted = seen.filter(one => one.ok), rejected = seen.filter(one => !one.ok);
   const tail = differs ? ["関数の行での判定。コマンドブロックでは異なる値がある"] : [];
+  if (template && accepted.length) {
+    return {state: "some", note: "変換可能なデータパック構造物が必要。BE の structure load に委譲",
+      reasons: [...new Set(rejected.map(one => one.reason!))]};
+  }
   const routes = [...new Set(accepted.map(one => one.route))];
   const route = routes.length === 2 ? "値によりランタイムまたは BE コマンド" : routes[0] === "core" ? "ランタイム" : "BE コマンド";
   if (!rejected.length) {

@@ -1,0 +1,77 @@
+{
+  "description": "attribute で変えた基礎値・修飾子と、それに合わせた体力が、保存と再起動の後も残る（#961）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "gamerule natural_health_regeneration false",
+    "time set midnight",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add ok dummy",
+    "summon cow 12.5 -60 8.5 {Tags:[\"mod\"],PersistenceRequired:1b,NoAI:1b}",
+    "summon cow 16.5 -60 8.5 {Tags:[\"up\"],PersistenceRequired:1b,NoAI:1b}",
+    "summon cow 20.5 -60 8.5 {Tags:[\"down\"],PersistenceRequired:1b,NoAI:1b}"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:attribute/keep": [
+        "attribute @e[tag=mod,limit=1] max_health modifier add t:kept 2.5 add_value",
+        "attribute @e[tag=down,limit=1] movement_speed base set 0.05",
+        "attribute @e[tag=down,limit=1] max_health base set 7",
+        "attribute @e[tag=up,limit=1] max_health base set 33"
+      ],
+      "m2:attribute/heal": [
+        "data modify entity @e[tag=up,limit=1] Health set value 30f"
+      ],
+      "m2:attribute/kept": [
+        "scoreboard players set #kept_get r -99",
+        "scoreboard players set #kept_get ok -99",
+        "execute store result score #kept_get r store success score #kept_get ok run attribute @e[tag=mod,limit=1] max_health get 10",
+        "scoreboard players set #kept_value r -99",
+        "scoreboard players set #kept_value ok -99",
+        "execute store result score #kept_value r store success score #kept_value ok run attribute @e[tag=mod,limit=1] max_health modifier value get t:kept 10",
+        "scoreboard players set #kept_speed r -99",
+        "scoreboard players set #kept_speed ok -99",
+        "execute store result score #kept_speed r store success score #kept_speed ok run attribute @e[tag=down,limit=1] movement_speed base get 1000",
+        "scoreboard players set #kept_health r -99",
+        "scoreboard players set #kept_health ok -99",
+        "execute store result score #kept_health r store success score #kept_health ok run data get entity @e[tag=down,limit=1] Health 10",
+        "scoreboard players set #kept_raised r -99",
+        "scoreboard players set #kept_raised ok -99",
+        "execute store result score #kept_raised r store success score #kept_raised ok run data get entity @e[tag=up,limit=1] Health 10",
+        "scoreboard players set #kept_raised_get r -99",
+        "scoreboard players set #kept_raised_get ok -99",
+        "execute store result score #kept_raised_get r store success score #kept_raised_get ok run attribute @e[tag=up,limit=1] max_health get"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function m2:attribute/keep"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "function m2:attribute/heal"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "restart": true
+    },
+    {
+      "run": "function m2:attribute/kept"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r",
+      "ok"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "scores.ok"
+  ]
+}

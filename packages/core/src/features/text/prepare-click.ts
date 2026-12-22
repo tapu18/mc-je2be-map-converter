@@ -1,5 +1,7 @@
 // Conversion only: the parser and rewriter must never enter the game bundle.
 import { compileModifier, entityConditionRejection, entityStorePathRejection } from "../../runtime/execute-steps.ts";
+import { executorKinds, followExecutor } from "../../runtime/executor-kinds.ts";
+import { noAiRejection } from "../entity_nbt/fields.ts";
 import { entitySelectorNbtRejection } from "../entity_nbt/selector.ts";
 import type { ExecutionHost } from "../../runtime/context.ts";
 import { evaluatesInRuntime } from "../../runtime/command.ts";
@@ -48,6 +50,8 @@ export function compileClickCommand(source: string, ctx: RewriteContext, depth: 
   if (!normalized?.ok || !allowed(name)) return {issues: [`クリック命令の構文・権限を再現できない: ${source}`]};
   const problem = contextProblem(normalized.ir, ctx);
   if (problem) return {issues: [`クリック命令の文脈を再現できない: ${source} (${problem})`]};
+  // The player who clicks runs the command.
+  if (followExecutor(normalized.ir, executorKinds.player).noAi.length) return {issues: [`クリック命令を変換できない: ${source} (${noAiRejection})`]};
   const nested = prepareClickText(normalized.ir, ctx, depth + 1);
   const rewritten = rewriteNativeCommand(command, ctx);
   // Runtime commands (including function/trigger) need no native delegate.
@@ -85,7 +89,7 @@ export function prepareClickText(ir: CommandIR, ctx: RewriteContext, depth = 0):
       if (action !== "run_command") {
         const hint = source ?? string(event.value.get("url")) ?? string(event.value.get("page"));
         if (hint) hints.add(hint);
-        issues.push(`クリック ${action ?? "不明"} は再現できない${hint ? `: ${hint}` : ""}`);
+        issues.push(`クリック ${action ?? "不明"} は再現できない${hint ? `（チャットに文字で表示する）: ${hint}` : ""}`);
       } else if (!source || depth >= 4) issues.push("クリック命令が空、または入れ子が深すぎる");
       else {
         const compiled = compileClickCommand(source, ctx, depth, name => name === "trigger" || operatorClickCommands.has(name));

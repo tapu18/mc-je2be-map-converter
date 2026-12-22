@@ -1,6 +1,6 @@
 import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { nbt, equalNbt, matchesNbt, matchesStoredComponent, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult } from "@je2be/core/host";
-import { storeItemComponents, storedItemComponents } from "./item-nbt.ts";
+import { nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult } from "@je2be/core/host";
+import { commandSlots, setItemLore, storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {
   read(): ItemStack | undefined;
@@ -17,8 +17,9 @@ type LootOperation = Extract<ItemOperation, {stacks: LootStacks}>;
 /** Java's slot numbers that an entity can have. */
 const lootSlots = new Map<number, string>([...Array.from({length: 54}, (_, index): [number, string] => [index, `container.${index}`]),
   [98, "weapon.mainhand"], [99, "weapon.offhand"], [100, "armor.feet"], [101, "armor.legs"], [102, "armor.chest"], [103, "armor.head"]]);
+/** Bedrock blocks whose Java block entity can hold a `LootTable`. */
+const lootContainer = /^minecraft:(?:chest|trapped_chest|barrel|hopper|dispenser|dropper|crafter|(?:[a-z]+_)*shulker_box|(?:[a-z]+_)*copper_chest)$/;
 const customData = "minecraft:custom_data";
-const customModelData = "minecraft:custom_model_data";
 const count = "minecraft:count";
 const air = "minecraft:air";
 
@@ -43,6 +44,12 @@ function entitySlot(entity: Entity, slot: string): Slot | undefined {
     if (slot === "weapon.mainhand") return containerSlot(inventory, player.selectedSlotIndex);
     if (kind === "hotbar") return containerSlot(inventory, Number(index));
     if (kind === "inventory") return containerSlot(inventory, 9 + Number(index));
+  }
+  const commands = commandSlots(entity);
+  if (commands) {
+    // Java gives these types no container, hotbar or inventory slots, not even a villager.
+    if (!equipment[slot]) return;
+    return {read: () => unsupported("cannot read equipment of " + entity.typeId), write: stack => commands.write(slot, stack)};
   }
   if (kind === "container") {
     if (!inventory) return unsupported("entity container is unavailable on " + entity.typeId);
@@ -87,7 +94,7 @@ export function buildStack(spec: StackSpec, mapped: (id: string) => string, base
     if (!stack.getComponent("minecraft:book")?.isSigned) return unsupported("Bedrock rejected signing a book");
   }
   if (spec.name !== undefined) stack.nameTag = spec.name;
-  if (spec.lore !== undefined) stack.setLore(spec.lore);
+  if (spec.lore !== undefined) setItemLore(stack, spec.lore);
   const durability = stack.getComponent("minecraft:durability");
   if (spec.damage !== undefined) {
     if (!durability || spec.damage >= durability.maxDurability) return unsupported("damage does not fit the Bedrock durability component");
@@ -104,12 +111,10 @@ export function buildStack(spec: StackSpec, mapped: (id: string) => string, base
   }
   if (spec.canBreak) stack.setCanDestroy(spec.canBreak);
   if (spec.canPlaceOn) stack.setCanPlaceOn(spec.canPlaceOn);
-  const compared = stack.isStackable ? undefined : spec.compared;
-  if (spec.customData || spec.customModelData || compared) {
+  if (spec.customData || spec.compared) {
     const stored = storedItemComponents(stack);
-    for (const [name, value] of compared?.value ?? []) stored.value.set(name, value);
+    for (const [name, value] of spec.compared?.value ?? []) stored.value.set(name, value);
     if (spec.customData) stored.value.set(customData, spec.customData);
-    if (spec.customModelData) stored.value.set(customModelData, spec.customModelData);
     storeItemComponents(stack, stored);
   }
   return stack;
@@ -228,6 +233,20 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
         for (const stack of stacks) if (stack && insert(container, stack)) used++;
         return success(used);
       }
+      case "lootFill": {
+        const [x, y, z] = operation.position;
+        const container = blockContainer(operation);
+        if (!container) return fail("target position is not a container");
+        // Java succeeds without a change on other block entities, such as furnaces.
+        if (!lootContainer.test(dimension(operation.dimension).getBlock({x, y, z})!.typeId)) return success(1);
+        container.clearAll();
+        for (const {from, amount, slot} of scatterStacks(stacks.map(stack => stack?.amount ?? 0), container.size, Math.random)) {
+          const part = stacks[from]!.clone();
+          part.amount = amount;
+          container.setItem(slot, part);
+        }
+        return success(1);
+      }
       case "lootReplace": {
         const {to, slot: first, count = stacks.length} = operation;
         if ("entities" in to) {
@@ -252,7 +271,7 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
 
   return function execute(operation: ItemOperation): ExecutionResult {
     switch (operation.kind) {
-      case "lootGive": case "lootSpawn": case "lootInsert": case "lootReplace": return loot(operation);
+      case "lootGive": case "lootSpawn": case "lootInsert": case "lootFill": case "lootReplace": return loot(operation);
       case "give": {
         const stack = stackFor(operation.stack);
         const amount = operation.stack.amount;
@@ -305,9 +324,8 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
           stack = from[0]!.read();
         }
         let changed = 0;
-        for (const group of slots(operation.to)) {
-          for (const slot of group) if (slot.write(stack?.clone())) changed++;
-        }
+        // Java pairs the slots with the source stacks in order, so one stack fills only the first slot of `container.*`.
+        for (const [slot] of slots(operation.to)) if (slot?.write(stack?.clone())) changed++;
         return changed ? success(changed) : fail("no destination slots were replaced");
       }
       case "count": {

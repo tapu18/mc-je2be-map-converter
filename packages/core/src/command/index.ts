@@ -8,6 +8,7 @@ export * from "./grammar.ts";
 export * from "./pack-format.ts";
 export * from "../features/text/rawtext.ts";
 export * from "./rewrite.ts";
+export { placeTemplate, type PlaceTemplate } from "./place-template.ts";
 export * from "./macro-template.ts";
 
 
@@ -21,4 +22,5 @@ export * from "./normalize-26-1.ts";
 export * from "./normalize-schedule-26-3.ts";
 export * from "./normalize-1-21.ts";
 export * from "./normalize-1-21-9.ts";
+export { normalize1_20_5ItemsAndText } from "./normalize-1-20-5.ts";
 export { normalizeCommandIR, type CommandNormalization } from "./normalize-command.ts";

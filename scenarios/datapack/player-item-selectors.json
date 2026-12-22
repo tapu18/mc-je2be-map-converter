@@ -1,10 +1,11 @@
 {
-  "description": "プレイヤーの nbt= の Inventory・SelectedItem・equipment を、ID・個数・スロット・コンポーネントの部分一致、否定、空の持ち物で Java と照合する（#893）",
+  "description": "プレイヤーの nbt= の Inventory・SelectedItem・equipment を、ID・個数・スロット・コンポーネントの部分一致、否定、空の持ち物で Java と照合する（#893）。召喚した落下アイテムは PickupDelay の後に拾われ、召喚した三叉槍は拾われない（#964）",
   "players": [
     "Probe"
   ],
   "setup": [
-    "scoreboard objectives add r dummy"
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add t dummy"
   ],
   "datapack": {
     "predicates": {
@@ -151,6 +152,27 @@
         "execute store result score clear_not_eq_legs_any r if entity @a[nbt=!{equipment:{legs:{}}}]",
         "execute store result score clear_sel_any r if entity @a[nbt={SelectedItem:{}}]",
         "execute store result score clear_not_sel_any r if entity @a[nbt=!{SelectedItem:{}}]"
+      ],
+      "t:pickup_start": [
+        "summon trident 9.3 -57.5 8.5 {Tags:[\"trident\"]}",
+        "summon item 8.5 -59 9.3 {Tags:[\"now\"],Item:{id:\"minecraft:apple\",count:2}}",
+        "summon item 8.5 -59 7.7 {Tags:[\"never\"],Item:{id:\"minecraft:stick\"},PickupDelay:32767s}",
+        "summon item 7.7 -59 8.5 {Tags:[\"later\"],Item:{id:\"minecraft:diamond\"},PickupDelay:30s}",
+        "schedule function t:pickup_ten 15t"
+      ],
+      "t:pickup_ten": [
+        "execute store result score #now15 t if entity @e[tag=now]",
+        "execute store result score #later15 t if entity @e[tag=later]",
+        "schedule function t:pickup_end 45t"
+      ],
+      "t:pickup_end": [
+        "execute store result score #later60 t if entity @e[tag=later]",
+        "execute store result score #trident60 t if entity @e[tag=trident]",
+        "execute store result score #never60 t if entity @e[tag=never]",
+        "execute store result score #has.apple t if items entity Probe container.* apple",
+        "execute store result score #has.diamond t if items entity Probe container.* diamond",
+        "execute store result score #has.stick t if items entity Probe container.* stick",
+        "execute store result score #has.trident t if items entity Probe container.* trident"
       ]
     }
   },
@@ -169,11 +191,27 @@
     },
     {
       "run": "function probe:cleared"
+    },
+    {
+      "run": "clear Probe"
+    },
+    {
+      "run": "schedule function t:pickup_start 1t"
+    },
+    {
+      "ticks": 70
     }
   ],
   "observe": {
     "scores": [
-      "r"
+      "r",
+      "t"
+    ],
+    "entityTags": [
+      "trident",
+      "now",
+      "later",
+      "never"
     ]
   },
   "bedrockRuntime": "actions",

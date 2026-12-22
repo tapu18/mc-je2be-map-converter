@@ -1,0 +1,121 @@
+{
+  "description": "変換前から容器に入っているカスタムアイテムを、execute if items・if data block・持ち物の nbt セレクタ・clear で調べ、give した同じアイテムと重ねて、Java と照合する（#906）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "setblock 12 -60 12 chest{Items:[{Slot:0b,id:\"minecraft:stick\",count:3,components:{\"minecraft:custom_data\":{key:\"gate\",n:{a:1s}},\"minecraft:custom_name\":\"Key\",\"minecraft:lore\":[\"first\",\"last\"]}},{Slot:1b,id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:custom_data\":{key:\"sword\"},\"minecraft:unbreakable\":{},\"minecraft:damage\":4}},{Slot:2b,id:\"minecraft:stick\",count:4},{Slot:3b,id:\"minecraft:iron_pickaxe\",count:1,components:{\"minecraft:custom_data\":{key:\"pick\"},\"minecraft:can_break\":[{blocks:\"minecraft:dirt\"},{blocks:\"minecraft:stone\"}]}},{Slot:4b,id:\"minecraft:paper\",count:2,components:{\"minecraft:custom_model_data\":{floats:[2.0f],strings:[\"a\"]},\"minecraft:enchantment_glint_override\":true,\"minecraft:item_name\":\"Ticket\"}}]}"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:check": [
+        "execute store result score #items r run execute if items block 12 -60 12 container.* stick[custom_data~{key:\"gate\"}]",
+        "execute store result score #exact r run execute if items block 12 -60 12 container.* *[custom_data={n:{a:1s},key:\"gate\"}]",
+        "execute store result score #type r run execute if items block 12 -60 12 container.* stick[custom_data~{n:{a:1}}]",
+        "execute store result score #sword r run execute if items block 12 -60 12 container.1 iron_sword[custom_data~{key:\"sword\"}]",
+        "execute store result score #pick r run execute if items block 12 -60 12 container.3 iron_pickaxe[custom_data~{key:\"pick\"}]",
+        "execute store result score #model r run execute if items block 12 -60 12 container.4 paper[custom_model_data={floats:[2],strings:[\"a\"]},enchantment_glint_override=true]",
+        "execute store success score #data r if data block 12 -60 12 Items[{Slot:0b,id:\"minecraft:stick\",components:{\"minecraft:custom_data\":{key:\"gate\"}}}]",
+        "execute store success score #data_wrong r if data block 12 -60 12 Items[{components:{\"minecraft:custom_data\":{n:{a:2s}}}}]",
+        "execute store result score #value r run data get block 12 -60 12 Items[{Slot:0b}].components.\"minecraft:custom_data\".n.a 10",
+        "execute store result score #damage r run data get block 12 -60 12 Items[{Slot:1b}].components.\"minecraft:damage\"",
+        "execute store success score #name r if data block 12 -60 12 Items[{Slot:4b,components:{\"minecraft:item_name\":\"Ticket\"}}]",
+        "item replace entity Probe hotbar.0 from block 12 -60 12 container.0",
+        "item replace entity Probe hotbar.1 from block 12 -60 12 container.1",
+        "item replace entity Probe hotbar.2 from block 12 -60 12 container.2",
+        "execute store result score #selected r run execute if entity @a[nbt={SelectedItem:{id:\"minecraft:stick\",components:{\"minecraft:custom_data\":{key:\"gate\"}}}}]",
+        "execute store result score #inventory r run execute if entity @a[nbt={Inventory:[{id:\"minecraft:iron_sword\",components:{\"minecraft:custom_data\":{key:\"sword\"}}}]}]",
+        "execute store result score #inventory_wrong r run execute if entity @a[nbt={Inventory:[{id:\"minecraft:stick\",components:{\"minecraft:custom_data\":{key:\"sword\"}}}]}]",
+        "give Probe stick[custom_data={n:{a:1s},key:\"gate\"},custom_name=\"Key\",lore=[\"first\",\"last\"]] 2",
+        "execute store result score #merged r run data get entity Probe Inventory[{Slot:0b}].count",
+        "execute store result score #cleared r run clear Probe stick[custom_data~{key:\"gate\"}]",
+        "execute store result score #left r run execute if items entity Probe container.* stick"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "execute if data block 12 -60 12 Items[{components:{\"minecraft:custom_data\":{key:\"gate\"}}}] run scoreboard players set #chain_data r 1",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if items block 12 -60 12 container.* *[custom_data~{key:\"sword\"}] run scoreboard players set #chain_items r 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless data block 12 -60 12 Items[{components:{\"minecraft:custom_data\":{key:\"none\"}}}] run scoreboard players set #chain_none r 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "function probe:check"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "data modify block 12 -60 12 Items[{Slot:1b}].components.\"minecraft:custom_data\".key set value \"used\""
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #chain_used r if items block 12 -60 12 container.1 iron_sword[custom_data={key:\"used\"}]"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 40
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import {
-  bedrockEntityType, compileSignClicks, displayTypes, gameRules, initialEntityKeys, nbt, parseSnbt, predicateProblems, readAdvancementDefinition,
+  bedrockEntityType, compileSignClicks, isSpecialSummon, summonBoat, displayTypes, gameRules, initialEntityKeys, nbt, parseSnbt, predicateProblems, readAdvancementDefinition,
   readPredicate, rewriteCommand, runtimeConditions, runtimeTriggers, UNSUMMONABLE, writeNbt, type RewriteContext,
 } from "@je2be/core";
 import { collectDatapacks, GEYSER_SOURCE, reportCodes, WARNING_AREAS, type WarningArea } from "@je2be/converter";
@@ -39,7 +39,11 @@ const formNotes: Record<string, string> = {
   "execute store (result|success) block <target> <path> (byte|double|float|int|long|short) <scale>": "看板のワックス状態（`is_waxed`）と容器の `Items` だけ",
   "execute (if|unless) dimension <dimension>": "カスタムディメンションは BE にないため、`if` は常に不成立",
   "execute (if|unless) predicate <predicate>": "条件の JSON をコマンドに直接書く形は未対応。データパックの ID で指定する",
+  "fill <from> <to> <block> (destroy|hollow|keep|outline)": "`hollow` と `outline` は 32,768 ブロックまでで、変更数を読むと 1 になる。`destroy` と `keep` は 32,768 ブロックを超えるとランタイムが分割して実行する",
+  "fill <from> <to> <block> replace <filter>": "条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ",
   "forceload add <from> …": "1 回 100 チャンク未満、全体で 10 領域まで",
+  "random (roll|value) <range>": "値の並びは Java と違う。`roll` は英語の文を全員のチャットに出す。`value` は実行者への表示を出さない",
+  "random reset *": "何もせず成功し、結果は常に 0（Java は消した乱数列の数）",
   "setblock <pos> <block>": "NBT 付きで置けるのは、文のある看板、本を載せた書見台、`Items` を持つ容器だけ",
   "time set <timemarker>": "`day`・`noon`・`night`・`midnight` だけ",
   "summon <entity> …": "NBT のキーごとの扱いは[エンティティと NBT](entities.md#召喚と保存エンティティの初期状態)",
@@ -80,7 +84,7 @@ function selectorTable(context: RewriteContext): string {
     ["条件なし", ""], ["`type`", "type=pig"], ["`type`（タグ）", "type=#minecraft:skeletons"], ["`name`", "name=a"], ["`tag`", "tag=a"], ["`scores`", "scores={a=1..}"],
     ["`distance`", "distance=..5"], ["`x`・`y`・`z`", "x=1,y=2,z=3"], ["`dx`・`dy`・`dz`", "dx=1,dy=1,dz=1"], ["`x_rotation`・`y_rotation`", "x_rotation=..0"],
     ["`level`", "level=1.."], ["`gamemode`", "gamemode=survival"], ["`limit`・`sort`", "limit=1,sort=nearest"], ["`advancements`", "advancements={minecraft:story/root=true}"],
-    ["`predicate`", "predicate=a:b"], ["`team`", "team=a"], ["`nbt`（`OnGround`）", "nbt={OnGround:1b}"], ["`nbt`（`SelectedItem`・`Item`）", 'nbt={SelectedItem:{components:{"minecraft:item_name":"a"}}}'],
+    ["`predicate`", "predicate=a:b"], ["`team`", "team=a"], ["`nbt`（`OnGround`）", "nbt={OnGround:1b}"], ["`nbt`（`fall_distance`・`FallDistance`）", "nbt={fall_distance:0d,FallDistance:0f}"], ["`nbt`（`SleepTimer`）", "nbt={SleepTimer:0s}", "a"], ["`nbt`（`SelectedItem`・`Item`）", 'nbt={SelectedItem:{components:{"minecraft:item_name":"a"}}}'],
     ["`nbt`（プレイヤーの `Inventory`・`equipment`）", "nbt={Inventory:[{}]}", "a"], ["`nbt`（`Tags`）", 'nbt={Tags:["a"]}'],
   ];
   const ok = (line: string) => {
@@ -90,6 +94,7 @@ function selectorTable(context: RewriteContext): string {
   };
   const notes: Record<string, string> = {
     "`team`": "所属を移していないため、誰もチームに入っていない扱いになる。`team=a` は常に不一致、`team=!a` は全員に一致する",
+    "`name`": "ほかの BE コマンドでは、プレイヤー以外の名前の比べ方が異なる（警告 `CMD_SELECTOR_NAME`・`DP_SELECTOR_NAME`）。村人の職業などデータで変わる種類の名前は読めない（警告 `CHAIN_SELECTOR_NAME_TARGET`・`DP_SELECTOR_NAME_TARGET`）",
     "`dx`・`dy`・`dz`": "BE コマンドで選ぶときは、箱の面に接するだけのエンティティも選ぶことがある（警告 `CMD_SELECTOR_VOLUME_TOUCH`・`DP_SELECTOR_VOLUME_TOUCH`）",
     "`nbt`（`SelectedItem`・`Item`）": "`id`・`count` と `custom_data`・`custom_model_data`・`damage`・`enchantment_glint_override`・`item_name` を比べる",
     "`nbt`（プレイヤーの `Inventory`・`equipment`）": "`@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Inventory` では `Slot` も比べられる。アイテムのキーとコンポーネントは `SelectedItem`・`Item` と同じ",
@@ -141,8 +146,10 @@ function entityTypeTable(registries: Registries): string {
   const ids = (pick: (id: string) => boolean) => list(types.filter(pick));
   return table(["扱い", "種類"], [
     ["専用の代替エンティティで召喚・再配置する", ids(id => replaced.has(id))],
-    ["BE に種類はあるが、`summon` で召喚できない", ids(id => !replaced.has(id) && UNSUMMONABLE.has(id) && !!bedrockEntityType(id))],
-    ["BE に対応する種類がない（セレクタの `type=` にも使えない）", ids(id => !replaced.has(id) && !bedrockEntityType(id))],
+    ["BE の `summon` は拒むが、ランタイムが別の方法で召喚する（[制限](#ランタイムが別の方法で召喚する種類)）。保存済みの個体は再配置しない", ids(isSpecialSummon)],
+    ["オークのボートとして召喚する（オーク以外は警告あり）。セレクタの `type=` には使えず、保存済みの個体は再配置しない", ids(id => !!summonBoat(id))],
+    ["BE に種類はあるが、`summon` で召喚できない", ids(id => !replaced.has(id) && !isSpecialSummon(id) && UNSUMMONABLE.has(id) && !!bedrockEntityType(id))],
+    ["BE に対応する種類がない（セレクタの `type=` にも使えない）", ids(id => !replaced.has(id) && !summonBoat(id) && !bedrockEntityType(id))],
     ["召喚できる", "上記以外"],
   ]);
 }
@@ -152,19 +159,22 @@ const nbtKeys: Record<string, [value: string, note?: string]> = {
   Pos: ["[0d,0d,0d]"], Rotation: ["[0f,0f]"], Motion: ["[0d,0d,0d]", "絶対値が 10 を超える成分は 0 にする"], UUID: ["[I;0,0,0,0]", "変換前の個体は Java の UUID。それ以外は最初に読んだときにランタイムが割り当てる"],
   Dimension: ['"minecraft:overworld"', "プレイヤーだけ（Java と同じ）"],
   CustomName: ['"a"', "書けるのは固定の文字だけ。翻訳・スコア・セレクタを含む名前は書けない"], Tags: ['["a"]', "読み返す順序は Java でも一定しない"],
-  Fire: ["20s"], OnGround: ["1b", "物理的に接地しているかを返す"], Invisible: ["1b", "防具立てだけ"], NoGravity: ["1b", "防具立てだけ"],
+  Fire: ["20s"], OnGround: ["1b", "物理的に接地しているかを返す"], Invisible: ["1b", "防具立てだけ"], NoGravity: ["1b", "防具立て・落下アイテム・落下ブロック・三叉槍・シュルカーの弾だけ"],
   data: ["{}", "`marker` と `interaction`。後者は保存個体・召喚・マクロ引数で使え、空のときはキーが消える"], interaction: ["{}", "`interaction` だけ"], attack: ["{}", "`interaction` だけ"], width: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"],
   height: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"], response: ["1b", "`interaction` だけ。反応音は未確認"],
-  equipment: ["{}", "装備枠を Script API で扱える種類と、防具立て・ゾンビ・スケルトン・ピグリン・村人だけ。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ。`mannequin` は `data merge entity` で主手のみ変更できる"], HandItems: ["[{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
+  equipment: ["{}", "装備枠を Script API で扱える種類（プレイヤー）と、防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけ。後者は1つのスロットを `{id:…}` で絞ってから `id`・`count` を読む形と、成分のない値の書き込みだけで、ほかの形は種類がわかれば変換時に要対応、わからなければ警告になる。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ。`mannequin` は `data merge entity` で主手のみ変更できる"], HandItems: ["[{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
   ArmorItems: ["[{},{},{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
   Inventory: ["[]", "プレイヤー（書き込み不可）・村人・ピグリンだけ"], SelectedItem: ["{}", "プレイヤーだけ"], EnderItems: ["[]", "プレイヤーだけ。BDS で中身を読めるかは未確認"], Item: ["{}", "落下アイテムだけ。消せるのは `Item` 全体"],
-  Health: ["1f", "体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可"], active_effects: ["[]", "`effect` コマンドは使える"], fall_distance: ["0d"], XpLevel: ["1", "セレクタの `level=` は使える"], Passengers: ["[]"],
-  Glowing: ["1b"], Invulnerable: ["1b", "mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可"], Silent: ["1b"], NoAI: ["1b"], PersistenceRequired: ["1b", "召喚・再配置のときだけ反映する"], CanPickUpLoot: ["1b"], DeathLootTable: ['"a:b"'], Fixed: ["1b"], FromBucket: ["1b"],
+  Health: ["1f", "体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可"], active_effects: ["[]", "`effect` コマンドは使える"], fall_distance: ["0d", "BE で 1 tick ごとの落下距離を積算する"], FallDistance: ["0f", "Java 1.21.5 以降と同じく存在しない（読むと失敗し、`unless data` が成功する）。旧版（1.21.4 以前）のワールド・パックでは float の落下距離として読める"], SleepTimer: ["0s", "プレイヤーだけ。BE の就寝状態から tick を数える"], XpLevel: ["1", "セレクタの `level=` は使える"], Passengers: ["[]"],
+  Glowing: ["1b"], Invulnerable: ["1b", "mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可"], Silent: ["1b"], NoAI: ["1b", "`copper_golem` だけ。その場に止め、消すか 0 にすると元の速さに戻す。種類は `type=` と、銅ゴーレムだけが持つタグから判断し、確かめられない行には警告を出す。納品を始めた後に止めると、BE は納品を終える"], weather_state: ['"exposed"', "`copper_golem` だけに効く（Java と同じ）。`oxidized` にすると像になり、ほかの段階に戻すと止まる。像になるまでの時間は個体ごとに違う"], PersistenceRequired: ["1b", "召喚・再配置のときだけ反映する"], CanPickUpLoot: ["1b"], DeathLootTable: ['"a:b"'], Fixed: ["1b"], FromBucket: ["1b"],
   IsImmuneToZombification: ["1b"], CanBreakDoors: ["1b"], Sitting: ["1b"], Small: ["1b"], ShowArms: ["1b"], Pose: ["{}", "防具立ての関節の角度"], pose: ['"standing"', "`mannequin` の `standing` と `crouching`。ほかの姿勢は立位に近似する"], Age: ["0", "落下アイテムと、幼体のある mob だけ。幼体と成体を切り替えられない種類（`skeleton_horse`・`zombie_horse`・`wandering_trader`）と、書く前から幼体だった個体の読み出しは不可"], Marker: ["1b"], Offers: ["{}"], Owner: ["[I;0,0,0,0]", "投射物・落下アイテム・オオカミ・ネコ・オウムだけ。飼い慣らした後の変更と解除は不可"], Thrower: ["[I;0,0,0,0]", "落下アイテムだけ。`execute on origin` に反映する"],
   PickupDelay: ["0", "落下アイテムだけ。読めるのは書いた後。BE 固有の拾得遅延が残っている間は、短くしても拾えない"],
+  variant: ['"minecraft:kebab"', "LOAD ストラクチャーブロックが置いた絵画だけ。書くと同じ基準のブロックに新しい絵画を置き直し、タグを引き継ぐ。ほかの種類の `variant` は実行時に失敗する"],
+  facing: ["0b", "LOAD ストラクチャーブロックが置いた絵画だけ。書き込みは不可"],
 };
 const displayKeys = new Set<string>();
-for (const key of virtualEntityKeys) if (!nbtKeys[key]) displayKeys.add(key);
+// Internal keys (je2be:*) are reached only through the normalization of older sources.
+for (const key of virtualEntityKeys) if (!nbtKeys[key] && !key.startsWith("je2be:")) displayKeys.add(key);
 
 function nbtTable(context: RewriteContext): string {
   const ok = (line: string) => {
@@ -172,9 +182,11 @@ function nbtTable(context: RewriteContext): string {
     if (!verdict.handled && verdict.reason === "syntax") throw new Error(`NBT probe does not parse: ${line}`);
     return verdict.handled;
   };
+  // `NoAI` is judged by what the target is known to be (#1179).
+  const target = (key: string) => key === "NoAI" ? "@e[type=copper_golem,limit=1]" : "@e[limit=1]";
   const judge = (key: string, value: string) => [
-    ok(`data get entity @e[limit=1] ${key}`), ok(`data modify entity @e[limit=1] ${key} set value ${value}`),
-    ok(`data remove entity @e[limit=1] ${key}`), ok(`execute if entity @e[nbt={${key}:${value}}]`),
+    ok(`data get entity ${target(key)} ${key}`), ok(`data modify entity ${target(key)} ${key} set value ${value}`),
+    ok(`data remove entity ${target(key)} ${key}`), ok(`execute if entity @e[nbt={${key}:${value}}]`),
   ].map(mark);
   const rows = Object.entries(nbtKeys).map(([key, [value, note]]) => [code(key), ...judge(key, value), note ?? ""]);
   const display = [...displayKeys].map(key => ({ key, marks: judge(key, "1") }));
@@ -186,9 +198,11 @@ function nbtTable(context: RewriteContext): string {
 
 const initialModes: Record<typeof initialEntityKeys[keyof typeof initialEntityKeys], [string, string]> = {
   spawn: ["○", "生成時に渡す。後から `data` で変える操作は未対応"],
-  armor_stand: ["△", "防具立てだけ反映する"],
+  armor_stand: ["△", "防具立てだけ反映する。`NoGravity` は[落下アイテムなど](#ランタイムが別の方法で召喚する種類)の召喚にも使える"],
   health: ["△", "BE の体力の範囲に収める。最大体力が Java と違う種類では割合が変わる"],
+  copper_golem: ["△", "`copper_golem` だけ反映する。ほかの種類では省く（警告あり）"],
   name: ["△", "固定の文字だけ。翻訳・スコア・セレクタを含む名前は省く"],
+  baby: ["○", "幼体・成体を合わせる。`Age` は幼体を持つ種類、`IsBaby` はゾンビの仲間とピグリン・ゾグリンだけ反映し、ほかの種類では Java と同じく無視する。オタマジャクシと行商人の `Age` は省く（警告あり）"],
   equipment: ["△", "手・頭・胴・脚・足の ID・個数・耐久値だけ。`body`・`saddle` と、耐久値以外のコンポーネントは省く"],
   unsupported: ["×", "省いて召喚・再配置する（警告あり）"],
 };
@@ -204,12 +218,12 @@ function initialTable(): string {
 const componentValues = ["{}", "1", "1b", '"a"', "[]", '["a"]', '{levels:{"minecraft:sharpness":1}}', '{"minecraft:sharpness":1}', '{title:"a",author:"b",pages:["c"]}', '{blocks:"stone"}'];
 /** The limits of supported components. A newly supported component must be described here. */
 const blockListNote = "ブロック ID の列挙だけ。タグ・状態・NBT の条件とマクロ行では失敗する。BE で同じ ID になるブロック（色違いのベッドなど）は区別しない";
-const comparedNote = "条件で比べる値は、積み重ならないアイテムにだけ残る。条件は有無と完全一致（`=`）だけ";
+const comparedNote = "条件で比べる値は残る。条件は有無と完全一致（`=`）だけ";
 const lookNote = "アイテムは渡すが、この見た目は再現しない（警告は注意）", effectNote = "アイテムは渡すが、この働きは再現しない（警告は要対応）";
 const componentNotes: Record<string, string> = {
   "minecraft:custom_name": "書式つきの固定の文字だけ。255 バイトで切る。16 進の色は 16 色のうち近い色にし、取り消し線・下線は落とす（警告あり）",
   "minecraft:lore": "固定の文字だけ。書式は `custom_name` と同じ。20 行・1 行 50 文字を超えると、BE での表示は未確認（警告あり）",
-  "minecraft:item_name": "`custom_name` がなければ BE の名前として付ける。容器・エンティティの NBT 読み出し、`nbt=`、進捗の条件に使う値は積み重ならないアイテムにだけ残る（警告あり）",
+  "minecraft:item_name": "`custom_name` がなければ BE の名前として付ける。容器・エンティティの NBT 読み出し、`nbt=`、進捗の条件に使う値も残る",
   "minecraft:damage": "BE の耐久値に収まる値だけ。それ以外は実行時に失敗する", "minecraft:unbreakable": "耐久値のないアイテムでは何もしない",
   "minecraft:can_break": blockListNote, "minecraft:can_place_on": blockListNote,
   "minecraft:custom_model_data": `見た目は変わらない。${comparedNote}`, "minecraft:enchantment_glint_override": `光沢は変わらない。${comparedNote}`,
@@ -218,7 +232,7 @@ const componentNotes: Record<string, string> = {
   "minecraft:attribute_modifiers": effectNote, "minecraft:consumable": effectNote, "minecraft:food": effectNote, "minecraft:max_damage": effectNote,
   "minecraft:max_stack_size": effectNote, "minecraft:use_cooldown": effectNote,
   "minecraft:enchantments": "BE で付かない種類・組み合わせは省き、上限を超えるレベルは下げる（警告あり）",
-  "minecraft:stored_enchantments": "エンチャント済みの本だけ。BE の組み合わせとレベルの制限は enchantments と同じ", "minecraft:custom_data": "型を保つ。積み重なるアイテムには保存できず、実行時に失敗する",
+  "minecraft:stored_enchantments": "エンチャント済みの本だけ。BE の組み合わせとレベルの制限は enchantments と同じ", "minecraft:custom_data": "型を保つ。積み重なるアイテムでは説明の見えない部分に入れ、説明がなければ1行増える（[方式](../runtime-architecture.md#積み重なるアイテムの独自データ981)）",
   "minecraft:written_book_content": "署名済みの本の初版だけ。256 バイトを超えるページは分割し、全体で 50 ページまで。題は 16 バイトまで。ページのクリック操作は落とす（警告あり）",
   "minecraft:count": "個数の完全一致と範囲（`count~{min:1}`）",
 };
@@ -298,7 +312,7 @@ function predicateBlocks(context: RewriteContext, registries: Registries): Recor
     entity_type: ["minecraft:pig", "種類のタグ（`#…`）も使える"], distance: [{ absolute: { max: 1 } }], location: [{ position: { x: 1 } }, "`location_check` と同じ項目だけ"],
     flags: [{ is_on_fire: true }, "`is_on_ground`・`is_on_fire`・`is_sneaking`・`is_sprinting`・`is_swimming`・`is_baby`。`is_flying`・`is_fall_flying`・`is_in_water` は未対応"],
     nbt: ["{OnGround:1b}", "`Tags`、セレクタの `nbt=` で使えるキー、種類を `text_display` に決めたときの `text` だけ。1.20.4 以前の `tag` は独自のキー・`CustomModelData`・`display.Name` だけ"],
-    equipment: [{ mainhand: { items: "minecraft:stick" } }, "`body`・`saddle` は未対応。防具立て・ゾンビ・スケルトン・ピグリン・村人以外の Mob の装備は読めないことがある"],
+    equipment: [{ mainhand: { items: "minecraft:stick" } }, "`body`・`saddle` は未対応。防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレム以外の Mob の装備は読めないことがある"],
     slots: [{ "container.0": {} }, "`container`・`hotbar`・`inventory`・`weapon`・`armor`（頭から足）・`player.cursor`"],
     "type_specific/player": [{}, "`gamemode`・`level`・`looking_at` だけ"], vehicle: [{}, "乗っているエンティティの条件。対応する項目はこの表と同じ"], passenger: [{}, "どれかの乗客の条件。対応する項目はこの表と同じ"],
     effects: [{ "minecraft:speed": {} }, "強さと残り時間だけ。`ambient`・`visible` と、BE にない効果は未対応"],
@@ -367,7 +381,7 @@ function packDirectories({ context, reports, java }: DetailInput): string {
     const write = (path: string, content: string | Uint8Array) => { const file = join(world, path); mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, content); };
     write("level.dat", gzipSync(writeNbt({ name: "", tag: nbt.compound({ Data: nbt.compound({ DataVersion: nbt.int(java.dataVersion), DataPacks: nbt.compound({ Enabled: nbt.list("string", [nbt.string("file/probe")]), Disabled: nbt.list("string", []) }) }) }) }, "java")));
     write("datapacks/probe/pack.mcmeta", JSON.stringify({ pack: { description: "", min_format: 1, max_format: 9999 } }));
-    const files: Record<string, string> = { function: "say a", advancement: JSON.stringify({ criteria: { a: { trigger: "minecraft:impossible" } } }), predicate: JSON.stringify({ type: "minecraft:random_chance", chance: 1 }) };
+    const files: Record<string, string> = { function: "say a", advancement: JSON.stringify({ criteria: { a: { trigger: "minecraft:impossible" } } }), recipe: JSON.stringify({ type: "minecraft:crafting_shapeless", ingredients: ["minecraft:dirt", "minecraft:feather"], result: { id: "minecraft:diamond" } }), predicate: JSON.stringify({ type: "minecraft:random_chance", chance: 1 }) };
     for (const name of elements) write(`datapacks/probe/data/probe/${name}/a.${name === "function" ? "mcfunction" : name === "structure" ? "nbt" : "json"}`, files[name] ?? "{}");
     const { report } = collectDatapacks(world, { mappings: context.mappings, blocksJson: join(reports, "blocks.json") });
     // Without npm run setup:grammars the pack's contents are not read, but the omitted directories are the same.

@@ -3,8 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  blockItemValueRejection, CommandParser, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, MappingLookup, nbt,
-  normalizeCommandIR, prepareBlockPlacement, RuntimeState, runtimeLineRejection, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, CommandParser, compileMacroTemplate, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, lootCommandRejection, lootCommandTable, macroLineWarnings, MappingLookup, nbt,
+  normalizeCommandIR, prepareBlockPlacement, prepareItemBlocks, RuntimeState, runtimeLineRejection, toCommandIR,
   type CommandTreeNode, type ExecutionHost, type RewriteContext,
 } from "@je2be/core";
 import { paths } from "./paths.ts";
@@ -46,14 +46,39 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     ]) expect(rejection(line), line).toBeUndefined();
   });
 
-  it("warns when give and item replace can lose item_name from stackable items", () => {
+  it("gives no warning for item_name, which every stack keeps (#981)", () => {
     for (const line of ['give @s paper[item_name="Key"]', 'item replace block 0 0 0 container.0 with paper[item_name="Key"]']) {
       const ir = parse(line);
       expect(rejection(line), line).toBeUndefined();
-      expect(itemCommandWarnings(ir), line).toEqual([
-        "アイテムの見た目: minecraft:item_name の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る",
-      ]);
+      expect(itemCommandWarnings(ir), line).toEqual([]);
     }
+  });
+
+  it("writes items whose look or use differs and reports it like give (#1059)", () => {
+    const warnings = (line: string) => {
+      const ir = parse(line);
+      prepareItemBlocks(ir, mappings);
+      expect(rejection(line), line).toBeUndefined();
+      return blockItemWarnings(ir);
+    };
+    const glint = "アイテムの見た目: minecraft:enchantment_glint_override の見た目は変わらず、条件で比べる値だけ残る";
+    const item = '{Slot:0b,id:"minecraft:iron_sword",components:{"minecraft:enchantment_glint_override":1b,"minecraft:food":{nutrition:1,saturation:1f},"minecraft:can_break":{blocks:"stone"}}}';
+    for (const line of [`data merge block 0 0 0 {Items:[${item},${item}]}`, `data modify block 0 0 0 Items append value ${item}`, `data modify block 0 0 0 Items set value [${item}]`]) {
+      expect(warnings(line), line).toEqual([glint, "アイテムの効果: minecraft:food は BE で再現しない"]);
+    }
+    expect(warnings('data modify block 0 0 0 Items[0].components."minecraft:enchantment_glint_override" set value 1b')).toEqual([glint]);
+    expect(warnings('data modify block 0 0 0 Items[0].components."minecraft:can_break" set value {blocks:"stone"}')).toEqual([]);
+    expect(warnings('data modify block 0 0 0 Items[0].components."minecraft:enchantments" set value {"minecraft:sharpness":1}')).toEqual([]);
+    expect(rejection('data merge block 0 0 0 {Items:[{id:"stone",components:{entity_data:{id:"pig"}}}]}')).toContain("minecraft:entity_data");
+
+    const prepared = parse(`data modify block 0 0 0 Items append value ${item}`);
+    prepareItemBlocks(prepared, mappings);
+    expect(prepared.command!.nodes.at(-1)!.value).toMatchObject({bedrockBlocks: {"minecraft:stone": ["minecraft:stone"]}});
+    const placed = parse(`setblock 0 0 0 chest{Items:[${item}]}`);
+    expect(prepareBlockPlacement(placed, ctx)).toMatchObject({placement: {bedrockBlocks: {"minecraft:stone": ["minecraft:stone"]}}, warnings: [glint, expect.stringContaining("minecraft:food")]});
+    const macro = compileMacroTemplate(parser, '$data modify block $(x) 0 0 Items append value {Slot:0b,id:"minecraft:iron_sword",components:{"minecraft:enchantment_glint_override":1b}}', "26.3");
+    if (!macro.ok) throw Error(macro.reason);
+    expect(macroLineWarnings(macro.ir)).toEqual([glint]);
   });
 
   it("reads the item_name projected by a container and matches it in a path filter", () => {
@@ -67,6 +92,41 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     expect(run('data get block 0 0 0 Items[0].components."minecraft:item_name"')).toMatchObject({success: true, result: 3});
     expect(run('execute if data block 0 0 0 Items[0].components{"minecraft:item_name":"Key"}')).toMatchObject({success: true, result: 1});
     expect(run('execute if data block 0 0 0 Items[0].components{"minecraft:item_name":"Other"}')).toMatchObject({success: false});
+  });
+
+  it("reads the item of a decorated pot but does not write it (#1033)", () => {
+    const name = 'item.components{"minecraft:item_name":"Key"}';
+    for (const line of [
+      "data get block 0 0 0 item", "data get block 0 0 0 item.count 2", 'data get block 0 0 0 item.components."minecraft:item_name"', "data get block 0 0 0 {item:{count:1}}.item.id",
+      "data modify storage a:b c set from block 0 0 0 item", "data modify block 1 0 0 Items append from block 0 0 0 item",
+      `execute if data block 0 0 0 ${name} run say x`, 'execute unless data block 0 0 0 item{id:"minecraft:apple"} run say x', "function a:b with block 0 0 0 item",
+      'execute if block 0 0 0 decorated_pot{item:{id:"minecraft:apple"}} run say x',
+    ]) expect(rejection(line), line).toBeUndefined();
+    for (const [line, reason] of [
+      ['data modify block 0 0 0 item set value {id:"minecraft:apple"}', "block key item cannot be written"],
+      ["data modify block 0 0 0 {}.item.count set value 2", "block key item cannot be written"],
+      ["data remove block 0 0 0 item", "block key item cannot be written"],
+      ['data merge block 0 0 0 {item:{id:"minecraft:apple"}}', "block key item cannot be written"],
+      ["execute store result block 0 0 0 item.count int 1 run say x", "block key item cannot be written"],
+      ["data get block 0 0 0 item.tag", "item key tag is not exposed"],
+      ['data get block 0 0 0 item.components."minecraft:lore"', "item component minecraft:lore cannot be read from a Bedrock container"],
+      ['execute if data block 0 0 0 item{components:{"minecraft:lore":[]}} run say x', "item component minecraft:lore cannot be read from a Bedrock container"],
+      ['execute if data block 0 0 0 {item:{id:"minecraft:not_an_item"}} run say x', "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
+      ['execute if block 0 0 0 decorated_pot{item:{id:"minecraft:not_an_item"}} run say x', "no unambiguous Bedrock item mapping for minecraft:not_an_item"],
+    ] as const) expect(rejection(line), line).toBe("unsupported block NBT: " + reason);
+
+    const root = nbt.compound({item: nbt.compound({id: nbt.string("minecraft:iron_ingot"), count: nbt.int(1), components: nbt.compound({"minecraft:item_name": nbt.string("Key")})})});
+    const stone = {kind: "block" as const, id: "minecraft:decorated_pot", states: {}, tag: false};
+    const run = (line: string, read: NonNullable<ExecutionHost["readBlockNbt"]>) => executeCommand(new RuntimeState({entities: () => [], readBlock: () => stone, readBlockNbt: read}), parse(line));
+    const conditions = [`if data block 0 0 0 ${name}`, "if block 0 0 0 decorated_pot{item:{count:1}}"];
+    for (const condition of conditions) {
+      expect(run(`execute ${condition}`, () => root), condition).toMatchObject({success: true});
+      expect(run(`execute ${condition}`, () => nbt.compound({})), condition).toMatchObject({success: false});
+      // Neither the condition nor its opposite holds for a pot that could not be read.
+      const unread = () => ({success: false as const, error: "unread pot"});
+      for (const line of [condition, condition.replace("if", "unless")]) expect(run(`execute ${line}`, unread), line).toMatchObject({success: false, error: "unread pot"});
+    }
+    expect(run("data modify storage a:b c set from block 0 0 0 item", () => ({success: false, error: "unread pot"}))).toMatchObject({success: false, error: "unread pot"});
   });
 
   it("names the path, item or component it cannot hold", () => {
@@ -88,6 +148,41 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     ] as const) expect(rejection(line), line).toBe("unsupported block NBT: " + reason);
   });
 
+  it("accepts locks whose condition it can compare and names the others", () => {
+    for (const line of [
+      'data modify block 0 0 0 lock set value {items:"minecraft:barrier"}', "data modify block 0 0 0 lock set from storage a:b lock", "data modify block 0 0 0 lock.items set value stone",
+      'data merge block 0 0 0 {lock:{components:{custom_name:"x"}}}', 'data merge block 0 0 0 {lock:""}', "data remove block 0 0 0 lock", "data get block 0 0 0 lock",
+    ]) {
+      expect(rejection(line), line).toBeUndefined();
+      expect(evaluatesInRuntime(parse(line)), line).toBe(true);
+    }
+    for (const line of [
+      "execute unless data block 0 0 0 lock run say x", 'execute if data block 0 0 0 {lock:{items:"minecraft:barrier"}} run say x', "execute if block 0 0 0 barrel{lock:{count:2}} run say x",
+    ]) expect(rejection(line), line).toBeUndefined();
+    for (const [line, reason] of [
+      ['data modify block 0 0 0 lock set value {items:"#minecraft:planks"}', "unsupported resource ID or tag"],
+      ["data modify block 0 0 0 lock merge value {components:{unbreakable:{}}}", "unsupported component minecraft:unbreakable"],
+      ["data merge block 0 0 0 {lock:{items:not_an_item}}", "inexact item mapping minecraft:not_an_item"],
+      ["data modify block 0 0 0 {}.lock.components set value {lore:[]}", "unsupported component minecraft:lore"],
+    ] as const) expect(rejection(line), line).toBe("unsupported block NBT: lock condition: " + reason);
+  });
+
+  it("accepts a LootTable only when a command assigns a table", () => {
+    for (const line of ['data modify block 0 0 0 LootTable set value "a:b"', "execute positioned 1 2 3 run data modify block ~ ~ ~ LootTable set value \"b/c\""]) {
+      expect(rejection(line), line).toBeUndefined();
+      expect(evaluatesInRuntime(parse(line)), line).toBe(true);
+    }
+    expect(lootCommandTable(parse("data modify block 0 0 0 LootTable set value \"b/c\""))).toBe("minecraft:b/c");
+    expect(lootCommandRejection(parse('data modify block 0 0 0 LootTable set value "a:b"'), new Set())).toBe("ルートテーブル a:b がデータパックにない");
+    for (const line of [
+      'data modify block 0 0 0 LootTable set value ""', "data modify block 0 0 0 LootTable set value 5", "data modify block 0 0 0 LootTable set from storage a:b c",
+      'data modify block 0 0 0 LootTable append value "a:b"', "data remove block 0 0 0 LootTable", 'data modify block 0 0 0 LootTableSeed set value 5L',
+    ]) expect(rejection(line), line).toMatch(/block key LootTable(?:Seed)? cannot be written/);
+    for (const line of ["data get block 0 0 0 LootTable", "execute if data block 0 0 0 LootTable run say x", "data modify storage a:b c set from block 0 0 0 LootTable"]) {
+      expect(rejection(line), line).toBe("unsupported block NBT: block key LootTable is not exposed");
+    }
+  });
+
   it("prepares containers placed with items and reports what it leaves out", () => {
     const prepare = (line: string) => {
       const ir = parse(line);
@@ -96,6 +191,8 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     expect(prepare("setblock 0 0 0 chest{Items:[{Slot:0b,id:\"minecraft:apple\",count:1}],Lock:{}} keep")).toMatchObject({
       runtime: true, result: {kind: "container", placement: {id: "minecraft:chest", mode: "keep"}, warnings: ["容器 NBT の Lock を省略した"]},
     });
+    expect(prepare("setblock 0 0 0 chest{lock:{items:stone}}")).toMatchObject({runtime: true, result: {kind: "container", warnings: []}});
+    expect(prepare("setblock 0 0 0 chest{lock:{components:{unbreakable:{}}}}")).toMatchObject({runtime: true, result: {warnings: ["容器 NBT の lock を省略した"]}});
     expect(prepare("setblock 0 0 0 chest{LootTable:\"a:b\"}")).toMatchObject({runtime: false, result: {reason: expect.stringContaining("LootTable")}});
     expect(prepare("setblock 0 0 0 chest{Items:[{id:\"minecraft:not_an_item\"}]}")).toMatchObject({runtime: false, result: {reason: expect.stringContaining("not_an_item")}});
     // Plain containers, other blocks and strict placement stay with the native rewrite.

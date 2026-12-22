@@ -1,8 +1,11 @@
 {
-  "description": "NBT のない summon の座標・省略・種類別名を関数の委譲と後続セレクタで照合する（#449）",
+  "description": "NBT のない summon の座標・省略・種類別名を関数の委譲と後続セレクタで照合し（#449）、チェーンの落下アイテム・絵画・三叉槍・雲・ボートも照合する（#964）。落下ブロックが着地して隣のコマンドブロックを動かすまでの tick（#1212）は、赤石の遅れが版で違うため、setblock で置いたときの遅れとの差で比べる",
   "setup": [
     "gamerule spawn_mobs false",
-    "scoreboard objectives add ok dummy"
+    "scoreboard objectives add ok dummy",
+    "fill 4 -58 20 20 -50 20 stone",
+    "scoreboard objectives add t dummy",
+    "fill 40 -60 40 60 -60 60 stone"
   ],
   "actions": [
     {
@@ -17,6 +20,259 @@
           "facing": "south",
           "command": "function demo:summon",
           "alwaysActive": false
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "summon item 6.5 -60 12.5 {Item:{id:\"minecraft:red_concrete_powder\",count:4,components:{\"minecraft:can_place_on\":{blocks:\"minecraft:black_concrete\"},\"minecraft:custom_name\":\"red\"}},Tags:[\"cb.item\"]}",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon painting 8.5 -55 21.5 {Tags:[\"cb.art\"],facing:0b,variant:\"minecraft:humble\"}",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon trident 12.5 -57 12.5 {Tags:[\"cb.trident\"]}",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon area_effect_cloud 16.5 -58 12.5 {Tags:[\"cb.cloud\"]}",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon oak_boat 18.5 -60 18.5 {Tags:[\"boat\"]}",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #boat t if entity @e[tag=boat]",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            44,
+            -59,
+            42
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "summon falling_block 52 -50 48 {BlockState:\"minecraft:redstone_block\"}",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            44,
+            -59,
+            43
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #start t run time query gametime",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            44,
+            -59,
+            44
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "summon fireball ~ ~8 ~ {Tags:[\"cb.fire\"]}",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            49
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "execute store result score #took t run time query gametime",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            50
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players operation #took t -= #start t",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            51
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "kill @e[type=fireball,tag=cb.fire]",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            52
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #fires t if entity @e[type=fireball]",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            53
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players operation #took t -= #set t",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            54
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store success score #fell t if score #took t matches 21..23",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            55
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players reset #took t",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            56
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players reset #set t",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            57
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players reset #start t",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            52,
+            -59,
+            58
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players reset #start2 t",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            58,
+            -59,
+            42
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "setblock 58 -59 48 redstone_block",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            58,
+            -59,
+            43
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #start2 t run time query gametime",
+          "alwaysActive": true
+        },
+        {
+          "pos": [
+            58,
+            -59,
+            49
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "execute store result score #set t run time query gametime",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            58,
+            -59,
+            50
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players operation #set t -= #start2 t",
+          "alwaysActive": true
         }
       ]
     }
@@ -26,16 +282,31 @@
       "run": "setblock 2 -58 1 minecraft:redstone_block"
     },
     {
-      "ticks": 10
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 44 -59 41 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 58 -59 41 minecraft:redstone_block"
+    },
+    {
+      "ticks": 50
     }
   ],
   "chainRoute": "runtime",
   "observe": {
     "scores": [
-      "ok"
+      "ok",
+      "t"
     ],
     "entityTags": [
-      "probe"
+      "probe",
+      "cb.item",
+      "cb.art",
+      "cb.trident",
+      "cb.cloud",
+      "cb.fire"
     ],
     "entityPoses": [
       "fraction",
@@ -48,6 +319,7 @@
   },
   "requiredObservations": [
     "scores.ok",
+    "scores.t",
     "entities",
     "entityPoses.fraction",
     "entityPoses.integer",

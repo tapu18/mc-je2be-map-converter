@@ -40,11 +40,18 @@ import { advancementRuntime, readAdvancementCommand } from "../features/advancem
 import { summonRuntime } from "../features/entity/summon.ts";
 import { markerRuntime } from "../features/entity/marker.ts";
 import { killRuntime } from "../features/entity/kill.ts";
+import { rotateRuntime } from "../features/entity/rotate.ts";
 import { nativeTargetsRuntime } from "../features/entity/native-targets.ts";
 import { timeQueryRuntime } from "../features/time/query.ts";
+import { bossbarRuntime } from "../features/bossbar/command.ts";
+import { BossbarState } from "../features/bossbar/state.ts";
 import { gameRuleRuntime, gameRuleSetting } from "../features/game_rule/command.ts";
+import { randomRuntime } from "../features/random/command.ts";
+import { spectateRuntime } from "../features/spectate/command.ts";
+import { attributeRuntime } from "../features/attribute/command.ts";
+import { damageRuntime } from "../features/damage/command.ts";
 
-const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, timeQueryRuntime, gameRuleRuntime] as const;
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, rotateRuntime, timeQueryRuntime, gameRuleRuntime, randomRuntime, bossbarRuntime, spectateRuntime, attributeRuntime, damageRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime, nbtTextRuntime] as const;
 
 /**
@@ -73,10 +80,13 @@ export class RuntimeState {
   readonly storage = new StorageState();
   readonly schedule = new ScheduleState();
   readonly advancements = new AdvancementState();
+  readonly bossbars = new BossbarState();
   readonly predicates = new PredicateState(this.scores);
   readonly lootTables = new Map<string, LootTable>();
   readonly functions = new FunctionTable();
   readonly functionTags = new Map<string, string[]>();
+  /** Functions the host runs with a Bedrock implementation (#1152). `functions` also has them, without lines. */
+  readonly bedrockFunctions = new Set<string>();
   entityTypeTags: EntityTypeTags | undefined;
   /** Compiled execute modifiers of executed lines (#648). Not saved. */
   readonly preparedLines: PreparedLines = new WeakMap();
@@ -100,7 +110,7 @@ export function* scheduledFunctionCalls(state: RuntimeState): IterableIterator<{
   }
 }
 
-function functionCall(id: string): CommandIR {
+export function functionCall(id: string): CommandIR {
   const source = `function ${id}`;
   return {source, context: [], command: {name: "function", nodes: [
     {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id, tag: false}},
@@ -163,6 +173,7 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
   let unknown = false;
   const exceeded = (limit: BudgetLimit, origin: FunctionLine | undefined, line: {source: string; depth: number}): BudgetExceeded => {
     if (origin) state.host?.functionFailure?.(origin.function, origin.line, budgetErrors[limit], line.source);
+    state.host?.executionCharged?.(instructions, branches);
     return {success: false, error: budgetErrors[limit], budget: {limit, ...origin && {origin: {...origin}}, source: line.source, instructions, branches, depth: line.depth}};
   };
   while (true) {
@@ -196,6 +207,9 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
         unknown = true;
         value = fail("native command queued");
       } else value = native ?? fail("unsupported command");
+      // A native `tp` runs as the entity it moves. Settling an entity that did not move changes nothing.
+      const executor = request.kind === "native" && value.success && ["tp", "teleport"].includes(request.command.name) ? request.context.executor : undefined;
+      if (executor !== undefined) state.host?.settleTeleport?.(executor);
     } else if (++branches > budget.branches) return exceeded("branches", origins[origins.length - 1], lines[lines.length - 1]!);
     while (frames.length) {
       state.executing = origins[origins.length - 1];
@@ -206,7 +220,9 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
       origins.pop();
       lines.pop();
     }
-    if (!frames.length) return unknown ? {status: "unknown"}
+    if (frames.length) continue;
+    state.host?.executionCharged?.(instructions, branches);
+    return unknown ? {status: "unknown"}
       : value.success ? {success: true, result: value.result} : {success: false, error: value.error};
   }
 }
@@ -243,7 +259,10 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
     branches = next;
   }
 
-  if (!ir.command && branches.some(branch => branch.conditionOutcome === undefined)) return fail("missing command");
+  if (!ir.command && branches.some(branch => branch.conditionOutcome === undefined)) {
+    // A rejected macro has source for diagnostics but no executable IR.
+    return fail(ir.context.length === 0 && ir.source.startsWith("$") ? SKIPPED + "unsupported macro template" : "missing command");
+  }
   let total = 0;
   let succeeded = false;
   let last: Outcome = failure;
@@ -275,7 +294,7 @@ const fail = (error: string): ExecutionResult => ({success: false, error});
 export const SKIPPED = "skipped: ";
 const NO_RESULT = "no result";
 /** A command that never reported a result, such as a function that ended without `return`. Stores are not written. */
-const noResult = (): ExecutionResult => fail(NO_RESULT);
+export const noResult = (): ExecutionResult => fail(NO_RESULT);
 export const isNoResult = (outcome: CommandResult): boolean => outcome.success === false && outcome.error === NO_RESULT;
 
 type Modifier = NonNullable<ReturnType<typeof compileModifier>>;
@@ -365,6 +384,13 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
         for (const name of names) {
           // A tag fans out to each of its functions; a plain call continues the caller's branch (#681).
           if (target.tag) yield {kind: "branch"};
+          if (state.bedrockFunctions.has(name)) {
+            single = state.host?.bedrockFunction?.(name, context, input.value) ?? fail("no Bedrock implementation");
+            if (single.success) single = {...single, explicitReturn: true};
+            else if (!isNoResult(single)) state.host?.functionFailure?.(name, 0, single.error);
+            if (!isNoResult(single)) { results++; if (single.success) total += single.result; }
+            continue;
+          }
           // Lines are decoded on the first call (#774); a pack the converter did not write could still fail here.
           const stored = state.functions.read(name)!;
           const expanded = stored.ok ? instantiateFunction(stored.lines, input.value) : {success: false as const, error: stored.error};

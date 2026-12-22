@@ -1,6 +1,6 @@
 # コマンドで置くブロックエンティティと `data … block`（#483）
 
-対象はコマンドの実行で初めて置かれる内容と、実行中の読み書き。段階1では [代表マップの区画1](../representative-map.md#ギミックと観測)で、合図の後に置かれた看板の行と書見台の本を読める必要がある。段階1の実装は看板 #494 と書見台 #495。その他は段階2 #179 で追跡する。**容器の `Items` は #889 で実装した**（[実測](../findings/04-Script-API/889-container-nbt.md)）。飾り壺の `item`、容器の `lock`、`LootTable` で使える手段は #1006 で[実測した](../findings/04-Script-API/1006-pot-lock-loot-table.md)。以下の容器の行は実装前の調査。
+対象はコマンドの実行で初めて置かれる内容と、実行中の読み書き。段階1では [代表マップの区画1](../representative-map.md#ギミックと観測)で、合図の後に置かれた看板の行と書見台の本を読める必要がある。段階1の実装は看板 #494 と書見台 #495。その他は段階2 #179 で追跡する。**容器の `Items` は #889 で実装した**（[実測](../findings/04-Script-API/889-container-nbt.md)）。飾り壺の `item`、容器の `lock`、`LootTable` で使える手段は #1006 で[実測した](../findings/04-Script-API/1006-pot-lock-loot-table.md)。`lock` は #1031 で[実装した](../findings/04-Script-API/1031-container-lock.md)。以下の容器の行は実装前の調査。
 
 ## 配置時の NBT
 

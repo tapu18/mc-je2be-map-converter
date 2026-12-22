@@ -1,19 +1,35 @@
-import { dimensionId, hasBedrockDimension, type CommandIR, type CommandResult, type ExecutionContext } from "@je2be/core/host";
+import { dimensionId, hasBedrockDimension, type CommandIR, nativeCommandLines, type CommandResult, type ExecutionContext, type Position } from "@je2be/core/host";
 import { world } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
+import { countFill } from "./fill-count.ts";
+import { blockBox, fillBox, splitBox, volume, writable } from "./fill-split.ts";
 import { attempt } from "./host-result.ts";
 import { runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
+import { yieldActionBar } from "./bossbars.ts";
+import { watchSpectators } from "./spectators.ts";
+import { invalidateBookshelvesForCommand } from "./bookshelf.ts";
+import { forgetPotsForCommand, watchPotsForCommand } from "./decorated-pot.ts";
+import { trackLockedBlocks } from "./container-locks.ts";
+import { trackLoadBlocks } from "./load-blocks.ts";
 
 // BE のコマンドへの委譲（#634 で host.ts から分割）。
 
 export type NativeCommandResolver = (source: string) =>
-  {command: string; completion: "synchronous" | "deferred"} | undefined;
+  NativeCommand | undefined;
+/** `command` may hold several BE commands (`nativeCommandLines`). */
+export type NativeCommand = {
+  command: string; completion: "synchronous" | "deferred";
+  /** A `fill`: its corners, Java's limit when the command runs, and whether the number of changed blocks is read. */
+  fill?: {corners: readonly [Position, Position]; limit: number; count: boolean};
+  /** A block write with `^` coordinates: the same command with the resolved ones, to know what it writes. */
+  written?: string;
+};
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
 
 /** BE command coordinates use decimal tokens. Integer X/Z tokens can snap to block centers. */
-function nativeNumber(value: number): string {
+export function nativeNumber(value: number): string {
   const [coefficient, exponent] = String(value).split("e") as [string, string?];
   if (exponent === undefined) return Number.isInteger(value) ? coefficient + ".0" : coefficient;
   const [integer, fraction = ""] = coefficient.replace(/^-/, "").split(".") as [string, string?];
@@ -29,12 +45,29 @@ function nativeNumber(value: number): string {
  * BE block writes with only absolute coordinates read nothing from the execution context but its dimension. They run
  * on that dimension without the `execute` prefix, which costs about three times as much per call in BDS (#648).
  */
-const contextFreeCommand = (command: string): boolean => /^(?:setblock|fill|clone) [^@~^]*$/.test(command);
+const contextFreeCommand = (command: string): boolean => /^(?:setblock|fill|clone) [^@~^]*$/.test(command) || contextFreeRecipe(command);
+/**
+ * `execute … run recipe` counts one success however many players changed. Without the prefix the count is Java's result
+ * (#1043). Selectors that depend on the position, and `@s`, keep the prefix.
+ */
+const contextFreeRecipe = (command: string): boolean => /^recipe (?:give|take) (?:@a|[^@])/.test(command) && !/[[,{](?:[xyzrc]|d[xyz]|rm)=/.test(command);
 
-export function executeNative(context: ExecutionContext, native: NonNullable<ReturnType<NativeCommandResolver>>): CommandResult {
+export function executeNative(context: ExecutionContext, native: NativeCommand): CommandResult {
   if (!hasBedrockDimension(context.dimension)) return {success: false, error: `unsupported dimension: ${context.dimension}`};
   const dimension = bedrockDimension(context.dimension);
-  const contextFree = contextFreeCommand(native.command);
+  let lines = nativeCommandLines(native.command);
+  const box = native.fill && blockBox(native.fill.corners);
+  const boxes = box ? splitBox(box) : [];
+  if (box) {
+    const blocks = volume(box), {limit} = native.fill!;
+    if (blocks > limit) return {success: false, error: `too many blocks in the specified area (maximum ${limit}, specified ${blocks})`};
+    if (boxes.length > 1) {
+      const ready = attempt(() => writable(dimension, box));
+      if (!ready.ok || !ready.value) return {success: false, error: "the fill area is not loaded or is outside the world"};
+      lines = boxes.flatMap(part => lines.map(line => fillBox(line, part)));
+    }
+  }
+  const contextFree = lines.every(contextFreeCommand);
   const source = () => {
     if (context.executor === undefined) return world.getDimension(dimension);
     const executor = world.getEntity(context.executor);
@@ -49,12 +82,33 @@ export function executeNative(context: ExecutionContext, native: NonNullable<Ret
     if (native.completion === "deferred") return {status: "unknown"};
     return killed.value > 0 ? {success: true, result: killed.value} : {success: false, error: NATIVE_FAILED};
   }
-  const command = contextFree ? native.command : `${prefix} run ${native.command}`;
-  const result = runNative(source, command, native.completion);
+  const commands = lines.map(line => contextFree ? line : `${prefix} run ${line}`);
+  const count = native.fill?.count ? countFill(dimension, boxes, native.command) : undefined;
+  const written = native.written ?? native.command;
+  const settleLocks = trackLockedBlocks(dimension, context.position, written);
+  const settleLoads = trackLoadBlocks(dimension, context.position, written);
+  const settlePots = watchPotsForCommand(dimension, context.position, written);
+  const settleSpectators = watchSpectators();
+  let result = runNative(source, commands[0]!, native.completion);
+  for (const command of commands.slice(1)) {
+    if (!result.ok) break;
+    const next = runNative(source, command, native.completion);
+    if (next.ok && next.value.status === "known" && result.value.status === "known") next.value.successCount += result.value.successCount;
+    result = next;
+  }
+  settlePots?.();
+  settleSpectators?.();
+  settleLocks?.();
+  forgetPotsForCommand(dimension, context.position, written);
+  yieldActionBar(native.command);
   if (!result.ok) return {success: false, error: result.error.message};
+  if (result.value.status === "unknown" || result.value.successCount > 0) {
+    invalidateBookshelvesForCommand(dimension, context.position, written);
+  }
+  settleLoads?.();
   if (result.value.status === "unknown") return result.value;
   return result.value.successCount > 0
-    ? {success: true, result: result.value.successCount}
+    ? {success: true, result: count || result.value.successCount}
     : {success: false, error: NATIVE_FAILED};
 }
 

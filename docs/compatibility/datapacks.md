@@ -8,13 +8,59 @@
 
 <!-- generated:pack-directories -->
 
-- 変換する：`advancement`、`function`、`loot_table`、`predicate`、タグは `tags/function`・`tags/entity_type`
-- 変換しない（警告 `DP_OMITTED`）：`banner_pattern`、`block_transformer`、`cat_sound_variant`、`cat_variant`、`chat_type`、`chicken_sound_variant`、`chicken_variant`、`context_float_provider`、`context_int_provider`、`cow_sound_variant`、`cow_variant`、`damage_type`、`decorated_pot_pattern`、`dialog`、`dimension`、`dimension_type`、`enchantment`、`enchantment_provider`、`frog_variant`、`instrument`、`item_modifier`、`jukebox_song`、`painting_variant`、`pig_sound_variant`、`pig_variant`、`recipe`、`slot_source`、`structure`、`sulfur_cube_archetype`、`test_environment`、`test_instance`、`timeline`、`trade_set`、`trial_spawner`、`trim_material`、`trim_pattern`、`villager_trade`、`wolf_sound_variant`、`wolf_variant`、`world_clock`、`worldgen/biome`、`worldgen/block_state_provider`、`worldgen/carver`、`worldgen/density_function`、`worldgen/feature`、`worldgen/flat_level_generator_preset`、`worldgen/material_condition`、`worldgen/material_rule`、`worldgen/multi_noise_biome_source_parameter_list`、`worldgen/noise`、`worldgen/noise_settings`、`worldgen/placed_feature`、`worldgen/processor_list`、`worldgen/structure`、`worldgen/structure_set`、`worldgen/template_pool`、`worldgen/world_preset`、`zombie_nautilus_variant`、上記以外のタグ
+- 変換する：`advancement`、`function`、`loot_table`、`predicate`、`recipe`、`structure`、タグは `tags/function`・`tags/entity_type`
+- 変換しない（警告 `DP_OMITTED`）：`banner_pattern`、`block_transformer`、`cat_sound_variant`、`cat_variant`、`chat_type`、`chicken_sound_variant`、`chicken_variant`、`context_float_provider`、`context_int_provider`、`cow_sound_variant`、`cow_variant`、`damage_type`、`decorated_pot_pattern`、`dialog`、`dimension`、`dimension_type`、`enchantment`、`enchantment_provider`、`frog_variant`、`instrument`、`item_modifier`、`jukebox_song`、`painting_variant`、`pig_sound_variant`、`pig_variant`、`slot_source`、`sulfur_cube_archetype`、`test_environment`、`test_instance`、`timeline`、`trade_set`、`trial_spawner`、`trim_material`、`trim_pattern`、`villager_trade`、`wolf_sound_variant`、`wolf_variant`、`world_clock`、`worldgen/biome`、`worldgen/block_state_provider`、`worldgen/carver`、`worldgen/density_function`、`worldgen/feature`、`worldgen/flat_level_generator_preset`、`worldgen/material_condition`、`worldgen/material_rule`、`worldgen/multi_noise_biome_source_parameter_list`、`worldgen/noise`、`worldgen/noise_settings`、`worldgen/placed_feature`、`worldgen/processor_list`、`worldgen/structure`、`worldgen/structure_set`、`worldgen/template_pool`、`worldgen/world_preset`、`zombie_nautilus_variant`、上記以外のタグ
 
 <!-- /generated -->
 
-- `pack.mcmeta` のオーバーレイは読む。バニラの定義を無効にする `filter` は効かず、警告も出ない。
+- `pack.mcmeta` のオーバーレイは読む。リソースを遮断する `filter.block` は警告 `DP_FILTER` に出る。
 - 関数の中で受け付けない行は、その行だけが失敗し、後ろの行は続く。行ごとの対応は[コマンド](commands.md)にある。
+
+## レシピ
+
+定形（`crafting_shaped`）と不定形（`crafting_shapeless`）だけを変換する。結果のコンポーネント、1マスに複数の候補がある材料、対応するタグがない材料、空の容器が残る材料、ほかのレシピと重なる材料、`minecraft` 名前空間の定義は変換せず、警告 `DP_RECIPE_UNSUPPORTED` に理由を出す。詳しい範囲は[実測と変換での扱い](../findings/05-コマンドの意味の違い/1043-recipe-conversion.md#変換での扱い)にある。
+
+## 構造物
+
+[`place template`](commands.md#place) から参照される、有効なデータパックの `structure/**/*.nbt`（旧版は `structures/**/*.nbt`）をビヘイビアーパックに同梱する。同じ ID のファイルは有効順で後のパックが優先する。座標・回転・反転と、integrity が 1 の場合の seed 指定を受け付ける。
+
+データパックの参照先がない場合や、変換できないブロック状態・水没状態、ブロックエンティティの NBT、エンティティ、複数パレットがある場合は、その配置を見送り理由をレポートに出す。integrity が 1 未満の配置、`strict`、マクロからの配置は対象外。
+
+ワールドの `generated/<名前空間>/structure/` と旧 `structures/` のテンプレートは、元の ID で同梱する。同じ ID は `structure/`、`structures/`、有効なデータパックの順に優先し、衝突を `WORLD_STRUCTURE_COLLISION` に記録する。テンプレート内の明示された空気は配置先を消し、未記録セルは配置先を保持する。水没ブロックは第一層を出力する。水、ブロックエンティティの NBT、エンティティ、対応表にないブロック状態は `WORLD_STRUCTURE_PARTIAL` に記録する。ただし LOAD ストラクチャーブロックだけが読み込む構造物のエンティティとブロックエンティティは、次の節のとおり復元する。変換できないファイルは `WORLD_STRUCTURE_SKIPPED` に記録する。
+
+### LOAD ストラクチャーブロック
+
+Java のワールドに保存された LOAD ストラクチャーブロックは、`name` の読み書き・条件と、赤石が入ったときの配置をランタイムで再現する（[実測](../findings/04-Script-API/1048-load-structure-blocks.md)）。読み込める構造物は、有効なデータパックと `generated/` のうち変換できたもの。
+
+- 赤石を置く命令がランタイムで動く場合は、Java と同じくその命令の中で配置する。プレイヤーの操作や回路などランタイムの外の赤石と、壁のトーチでは、数 tick 遅れる。
+- 赤石を置き得る命令を含むコマンドブロックのチェーンは、ランタイムで実行する。実行できなければ `LOAD_TRIGGER_UNSUPPORTED` に出す。
+- 構造物の中の次の要素は、配置のたびに復元する（[実測](../findings/04-Script-API/1067-load-structure-contents.md)）。回転・反転に合わせて位置と向きを直す。
+  - エンティティ: 保存個体の再配置と同じ種類と項目（`marker`・`interaction`・表示エンティティ・通常の個体）。`ignoreEntities` が 1 なら置かない。読み込むたびに新しい個体になる。
+  - 容器: `Items`、`LootTable`、`lock`。データパックの表は配置のときに引き、バニラの表は BE が開けたときに引く。
+  - 書見台の本と開いたページ、飾り壺の `item`。
+  - 絵画: 位置・向き・絵柄・タグ（[実測](../findings/04-Script-API/1181-load-structure-paintings.md)）。
+  - 額縁・光る額縁: BE ではブロックなので、構造物の中に向き・アイテム・アイテムの回転ごと入れる（[実測](../findings/04-Script-API/1196-load-structure-frames.md)）。アイテムは容器と同じく `give` の基準で名前・説明文・`custom_data` などを補う。`ignoreEntities` が 1 なら額縁のない構造物を、反転するならアイテムの回転を逆にした構造物を読み込む。1 ブロックに 2 個目以降の額縁は置けない（要対応）。`Invisible`・`Fixed`・`Invulnerable`・`Tags`・`CustomName` は BE の額縁にない（注意）。
+  - レバー・看板などほかのブロックと同じ位置の額縁: ブロックを残し、中のアイテムを表示エンティティの薄い板で見せる（[実測](../findings/04-Script-API/1203-frames-sharing-blocks.md)）。位置とタグは Java の額縁と同じで、`kill @e[tag=…]` で消える。描けるのは表示エンティティのモデルがあるアイテムだけで、ほかのアイテムと空の額縁は置けない（要対応）。枠は出ず、`type=item_frame` では選べない。
+- 復元しない要素は `LOAD_CONTENTS_UNSUPPORTED`、見た目や細部が変わる要素は `LOAD_CONTENTS_APPROXIMATED` に、構造物ごとに出す。看板の文字、大きなチェストの中身は復元しない。
+- 配置先のチャンクが読み込まれていなければ、エンティティと容器の中身は読み込まれた後に復元する。待つ間に再起動しても失わない。
+- 変換できない構造物やワールドにない名前は `LOAD_TEMPLATE_UNAVAILABLE`、`integrity` が 1 未満のブロックは `LOAD_BLOCK_UNSUPPORTED` に出す。
+- コマンドで新しく置いた LOAD ブロックと、SAVE・CORNER・DATA は対象外。
+
+## ルートテーブルを持つ保存済みの容器
+
+Java で一度も開けていない容器は、中身の代わりにルートテーブルの名前を持つ（[実測](../findings/04-Script-API/1132-saved-container-loot.md)）。
+
+| 容器 | 表 | 変換後 |
+| --- | --- | --- |
+| 飾り壺以外 | データパックの表 | チャンクが初めて読み込まれた時に、ランタイムが表を評価して 1 回だけ入れる |
+| 飾り壺 | データパックの表 | 条件のない 1 回だけの抽選なら、BE のルートテーブルに書き出す。名前・説明・個数のほかのデータ（`custom_data` など）は失われる |
+| すべて | BE にもあるバニラの表 | BE の同名の表を BE が引く |
+| すべて | どちらにもない表 | 空になる |
+
+- 中身を作る時が Java より早い。開けたプレイヤー・スコア・時刻・周囲のブロックを見る条件は、結果が違うことがある。
+- 大きなチェストの片側が持つデータパックの表は入れられず、空になる。
+- `LootTableSeed` は使わない。
+- 再現できない表と、Java と違う中身になり得る表は、容器ごとに `ITEM_CONTAINER_LOOT_TABLE` で警告する。
 
 ## マクロ
 
@@ -23,23 +69,26 @@
 | 書き方 | 扱い | 警告コード |
 | --- | --- | --- |
 | 値が引数 1 個の中に収まる | 使える | — |
+| 同じ行に座標全体の穴と単一値・SNBT 内の穴がある、または `~$(x)` のように座標の一部が穴になっている | 各引数を読み切れる値なら使える | — |
 | 値によってコマンド名やサブコマンドが変わる（例：`$execute $(mode) …`） | 動かない | `DP_MACRO_SHAPE` |
 | 値が引数の区切りをまたぐ（例：`$setblock $(pos) stone` に `1 2 3` を渡す） | 動かない | `DP_MACRO_BOUNDARY` |
 | 値がブロック・アイテム・エンティティの種類・効果など、BE の ID への対応付けが必要な引数に入る（`recipe` のレシピは除く） | 動かない | `DP_MACRO_ARGUMENT_TYPE` |
 | 固定アイテム ID の `clear` にある単一の `custom_data~{…}` で、トップレベルの値全体またはその引用符内に穴がある | 使える。[BE のアイテムデータ保持の制限](items-and-text.md#アイテムのコンポーネント)が適用される | — |
 | `function … with storage` | 使える | — |
 | `function … with entity` | [読み取れる NBT](entities.md#data-と-nbt-の条件)のパスだけ | `DP_ENTITY_NBT` |
-| `function … with block` | [容器の `Items`](commands.md#容器の中身)の中の 1 つの複合値を選ぶパスだけ | `DP_BLOCK_NBT` |
+| `function … with block` | [容器の `Items` と飾り壺の `item`](commands.md#容器の中身)の中の 1 つの複合値を選ぶパスだけ | `DP_BLOCK_NBT` |
 
 マクロ行の中の受け付けないコマンド・`execute`・エンティティ NBT は、穴の値によらず確実に失敗するものだけを、通常の行と同じコードで警告する。値によっては動く行（例：`$data modify entity @s $(path) set value 1`）には警告が出ず、BE で失敗したときにコンテンツログへ出る。
 
-動的なアイテム ID は実行時の ID 対応付けが必要になる。述語やキーを書き換える穴とあわせて `DP_MACRO_ARGUMENT_TYPE` で理由を報告し、その関数を同梱から外す。未対応行だけを失敗扱いにすると他の行でスコア更新などが起き得るため、既存の関数単位の扱いを使う。対応する型紙でも、値が `custom_data` の値の境界を越えると、関数の各行を実行する前の展開で失敗する。
+動的なアイテム ID は実行時の ID 対応付けが必要になる。述語やキーを書き換える穴とあわせて `DP_MACRO_ARGUMENT_TYPE` で理由を報告する。構文の正しいマクロを型紙にできない場合、関数を同梱し、該当行は元の行番号で失敗を記録して後続行へ進む。対応する型紙でも、値が `custom_data` の値の境界を越えると、関数の各行を実行する前の展開で失敗する。
 
 照合した範囲は[マクロの実測](../findings/33-マクロを使う仕掛けのランタイム照合-374/01-マクロを使う仕掛けのランタイム照合-374.md)、配布マップでの書き方の調査は[型紙化の調査](../research/macro-template-coverage.md)にある。
 
 ## 進捗
 
 基準、達成の条件（`requirements`）、報酬の関数、`advancement` コマンド、セレクタの `advancements=` は使える（[実測](../findings/05-コマンドの意味の違い/412-manual-advancements.md)）。
+
+関数の途中のコマンド（`give` や `damage` など）が進捗を達成すると、Java はすぐ次の行より前に報酬の関数を動かす。変換後はその tick の `tick` 関数と予約した関数が終わってから動くため、同じ関数の後の行は報酬の書き込みを読めない（[実測](../findings/04-Script-API/1134-event-order.md)、#1239）。
 
 <!-- generated:advancement-triggers -->
 
@@ -66,7 +115,7 @@
 
 - 報酬のうち経験値・レシピ・ルートテーブルは移らない。画面の通知と進捗の一覧も出ない。
 - 受け付けない条件を持つ基準は自動で達成しない（警告 `DP_ADVANCEMENT_TRIGGER`）。同じ進捗のほかの基準は動く。
-- アイテムの条件は、ランタイムがデータを保存できたアイテムだけが満たす。積み重なるアイテムには独自データを保存できない（警告 `DP_ADVANCEMENT_ITEM_COMPONENTS`）。
+- アイテムの条件は、ランタイムがデータを保存できたアイテムだけが満たす。変換前から容器・書見台・額縁に入っていたアイテムのデータは移る（警告 `DP_ADVANCEMENT_ITEM_COMPONENTS`。移せなかったものは `ITEM_CUSTOM_DATA_LOST`）。
 - 撃破の手柄が続く時間は 100 tick とみなす。Java の境は 95〜105 tick の間としか確かめていない（推定）。
 - 根拠：[自動達成](../findings/04-Script-API/413-advancement-evaluation.md)、[消費](../findings/04-Script-API/666-consume-item.md)、[撃破・被弾とアイテムの条件](../findings/04-Script-API/667-combat-triggers-and-item-components.md)、[トーテム・耐久・ブロック使用](../findings/04-Script-API/897-totem-durability-and-block-use.md)
 
@@ -104,7 +153,7 @@
 | `distance` |  |
 | `effects` | 強さと残り時間だけ。`ambient`・`visible` と、BE にない効果は未対応 |
 | `entity_type` | 種類のタグ（`#…`）も使える |
-| `equipment` | `body`・`saddle` は未対応。防具立て・ゾンビ・スケルトン・ピグリン・村人以外の Mob の装備は読めないことがある |
+| `equipment` | `body`・`saddle` は未対応。防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレム以外の Mob の装備は読めないことがある |
 | `flags` | `is_on_ground`・`is_on_fire`・`is_sneaking`・`is_sprinting`・`is_swimming`・`is_baby`。`is_flying`・`is_fall_flying`・`is_in_water` は未対応 |
 | `location` | `location_check` と同じ項目だけ |
 | `nbt` | `Tags`、セレクタの `nbt=` で使えるキー、種類を `text_display` に決めたときの `text` だけ。1.20.4 以前の `tag` は独自のキー・`CustomModelData`・`display.Name` だけ |

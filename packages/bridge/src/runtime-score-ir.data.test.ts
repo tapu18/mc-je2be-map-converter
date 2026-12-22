@@ -46,9 +46,7 @@ it("fails unsupported runtime-owned forms instead of running them natively, and 
   const state = new RuntimeState();
   state.host = {runNative} as unknown as ExecutionHost;
   const rejected: [string, string][] = [
-    ["scoreboard players reset * obj", "scoreboard: unsupported score form: holder * in players reset"],
-    ["scoreboard players operation * obj = @s obj", "scoreboard: unsupported score form: holder * in players operation"],
-    ["scoreboard players operation @s obj = * obj", "scoreboard: unsupported score form: holder * in players operation"],
+    ["scoreboard players list *", "scoreboard: unsupported score form"],
     ["scoreboard objectives add obj dummy {selector:\"@p\"}", "scoreboard: unsupported score form: display name is not plain static text"],
     ["summon minecraft:block_display ~ ~ ~ {transformation:[1f,0f,0f,0f,0f,2f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f]}", "summon: Error: transformation: matrix decomposition supports positive uniform scale and translation only"],
   ];
@@ -58,8 +56,40 @@ it("fails unsupported runtime-owned forms instead of running them natively, and 
   }
   expect(runNative).not.toHaveBeenCalled();
   expect(state.scores.objectives.size).toBe(0);
-  for (const line of ["tellraw @a \"hi\"", "kill @e", "summon minecraft:pig", "say hi"]) {
+  for (const line of ["tellraw @a \"hi\"", "kill @e", "summon minecraft:zombie", "say hi"]) {
     expect(runtimeCommandRejection(ir(line)), line).toBeUndefined();
     expect(terminalRoute(ir(line)), line).toEqual({kind: "world"});
   }
+});
+
+it("runs `*` over every tracked holder and stores Java's results (#1060)", () => {
+  const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
+  const state = new RuntimeState();
+  const run = (line: string) => {
+    const parsed = parser.parse(line);
+    if (!parsed.ok) throw new Error(`${line}: ${parsed.error.message}`);
+    return executeCommand(state, toCommandIR(line, parsed.nodes));
+  };
+  const scores = (objective: string) => Object.fromEntries([...state.scores.objectives.get(objective)!].sort());
+  for (const line of ["objectives add v dummy", "objectives add w dummy"]) run(`scoreboard ${line}`);
+  for (const line of ["players set * v 1", "players reset *", "players operation #x v = * v", "players display name * v \"X\""]) {
+    expect(run(`scoreboard ${line}`), line).toMatchObject({success: false, error: "no execution targets"});
+  }
+  expect(scores("v")).toEqual({});
+  run("scoreboard players set #a v 1");
+  run("scoreboard players set #b w 2");
+  expect(run("scoreboard players add * v 10")).toEqual({success: true, result: 21});
+  expect(scores("v")).toEqual({"#a": 11, "#b": 10});
+  expect(run("scoreboard players display name * v \"X\"")).toEqual({success: true, result: 2});
+  expect(run("scoreboard players operation #max v > * v")).toEqual({success: true, result: 11});
+  // Java parses `*` as a single holder, but never finds one. `unless` fails too.
+  for (const line of ["scoreboard players get * v", "execute if score * v matches 0..", "execute unless score * v matches 0..", "execute unless score #a v = * v"]) {
+    expect(run(line), line).toMatchObject({success: false, error: "no execution targets"});
+  }
+  expect(run("execute store result score * w run scoreboard players set #late v 5")).toEqual({success: true, result: 5});
+  expect(scores("w")).toEqual({"#a": 5, "#b": 5, "#max": 5});
+  expect(run("scoreboard players reset * v")).toEqual({success: true, result: 4});
+  expect(scores("v")).toEqual({});
+  expect(run("scoreboard players reset *")).toEqual({success: true, result: 3});
+  expect(run("scoreboard players reset *")).toMatchObject({success: false});
 });

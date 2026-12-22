@@ -5,9 +5,9 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | 族 | 項目数 | 方式の内訳 | 台帳に対応づいた行・定義ファイル | 対応表・代表入力で出力ありと判定した項目の頻度比 | 書き換え器の出力行の割合 | 作品数 |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | advancement_trigger | 58 | runtime 15 / uninvestigated 43 | — 行・714 定義 | 99.58% | — | 8 |
-| attribute | 40 | uninvestigated 40 | 22 行・— 定義 | 0.00% | 0.00% | 4 |
+| attribute | 40 | runtime 31 / approximation 9 | 22 行・— 定義 | 100.00% | 0.00% | 4 |
 | click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 0.00% | 4 |
-| command | 1489 | native 61 / rewrite 172 / runtime 249 / approximation 111 / impossible 8 / uninvestigated 888 | 198027 行・— 定義 | 69.99% | — | 18 |
+| command | 1489 | native 61 / rewrite 164 / runtime 287 / approximation 117 / impossible 7 / uninvestigated 853 | 198027 行・— 定義 | 70.37% | — | 18 |
 | component | 122 | uninvestigated 122 | 1702 行・— 定義 | 0.00% | 0.00% | 12 |
 | effect | 40 | rewrite 36 / impossible 4 | 594 行・— 定義 | 96.63% | 87.88% | 16 |
 | entity | 161 | rewrite 130 / asset 1 / uninvestigated 30 | 8987 行・— 定義 | 99.35% | 18.64% | 17 |
@@ -22,12 +22,12 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | 方式 | 全項目数 |
 | --- | ---: |
 | native | 62 |
-| rewrite | 366 |
-| runtime | 284 |
+| rewrite | 358 |
+| runtime | 352 |
 | asset | 1 |
-| approximation | 2173 |
-| impossible | 42 |
-| uninvestigated | 1242 |
+| approximation | 2188 |
+| impossible | 41 |
+| uninvestigated | 1168 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。
@@ -51,13 +51,13 @@ Java 26.3 / BDS 1.26.70.3 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | hover | `show_text` | 238 | 3 |
 | component | `minecraft:custom_data` | 197 | 5 |
 | command | `loot replace entity entities<minecraft:entity> slot<minecraft:item_slot> loot loot_table<minecraft:loot_table>` | 137 | 3 |
-| command | `attribute target<minecraft:entity> attribute<minecraft:resource> base set value<brigadier:double>` | 115 | 6 |
 | component | `minecraft:tooltip_display` | 111 | 1 |
 | component | `minecraft:enchantment_glint_override` | 92 | 3 |
 | component | `minecraft:attribute_modifiers` | 88 | 1 |
 | component | `minecraft:written_book_content` | 60 | 4 |
-| command | `execute summon entity<minecraft:resource>` | 56 | 3 |
 | command | `setblock pos<minecraft:block_pos> block<minecraft:block_state> strict` | 54 | 2 |
+| component | `minecraft:max_damage` | 45 | 1 |
+| command | `place template template<minecraft:resource_location> pos<minecraft:block_pos>` | 40 | 1 |
 
 ## 未調査の頻度上位20件（定義ファイル数）
 

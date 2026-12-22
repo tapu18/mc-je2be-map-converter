@@ -17,7 +17,7 @@
 ## 読む時点
 
 - Java は execute の修飾句（`as`・`at`・`positioned as`・`if entity`）を全実行者に適用して分岐を作ってから、各分岐の `run` を実行する。先の `run` がエンティティを動かしたりタグを付けたりしても、後の分岐の位置と条件は変わらない。シナリオ `datapack/execute-fork-entity-reads`（[記録](../../../scenarios/datapack/execute-fork-entity-reads.java.json)）：2体を `execute as @e[tag=fork] at @s run tp @e[tag=fork] ~ ~1 ~` で動かすと y は −60 → −59（後の分岐も動く前の位置から +1）、`positioned as @s` でも −59 → −58、`if entity @e[tag=cond,tag=!seen]` と `if entity @s[tag=!marked]` は先の run がタグを付けた後も2分岐とも実行された（`#cond_runs 2`、`#self_runs 2`）。BE のランタイム（改善後）も一致した。
-- 中核はセレクタが返したエンティティを、その選択・修飾句の中だけで使う（execute の分岐の `yield` は予算の計数で、処理を中断しない。修飾句は全分岐を作ってから run に進む）。この間にコマンドは実行されないため、初めて使うときの読み取りは、選択時の読み取りと同じ状態を見る。この使い方を `RuntimeEntity` の契約として `context.ts` に書いた。
+- 中核はセレクタが返したエンティティを、その選択・修飾句の中だけで使う（execute の分岐の `yield` は予算の計数で、処理を中断しない。修飾句は全分岐を作ってから run に進む）。この間にコマンドは実行されないため、初めて使うときの読み取りは、選択時の読み取りと同じ状態を見る。この使い方を `RuntimeEntity` の契約として `execution-host.ts` に書いた。
 - 同じ tick 内の生成・タグ変更・移動・削除、ロード外・別 dimension の扱いは `selector-executor.servers.test.ts` が改善後も通る（`entityById` と `entities()` の結果の全属性の一致を含む）。`context-executor.test.ts` に、`@e[tag=m]` の選択が候補のタグだけを読み、引数のない `@s` が属性を読まないことを足した。
 
 ## 費用の変化

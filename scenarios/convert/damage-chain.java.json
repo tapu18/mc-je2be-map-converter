@@ -1,0 +1,21 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ok": {
+        "#more": 1
+      },
+      "r": {
+        "#more": 1,
+        "#first": 1
+      },
+      "hp": {
+        "#more": 135,
+        "#first": 155
+      },
+      "here": {
+        "#dead": 0
+      }
+    }
+  }
+}

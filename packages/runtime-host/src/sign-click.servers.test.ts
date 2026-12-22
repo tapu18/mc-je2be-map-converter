@@ -1,47 +1,20 @@
-import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths, rewriteResources } from "@je2be/bridge";
 import { signClickKey, type SignClickTable } from "@je2be/core";
 import { JavaWorld, collectDatapacks, javaGrammarSources, loadRewriteContext, setupJavaGrammar, fixedJavaVersion, signClicksInChunk, writeInitPack } from "@je2be/converter";
 import { loadScenarioDatapack, startScenarioJava } from "../../bridge/src/scenario/datapack.ts";
-import { ClickClient } from "../../../poc/tellraw-click/java-client.ts";
+import { withBot, type ClickClient } from "../../../poc/tellraw-click/java-client.ts";
 import { diamondAt, goldAt, signs, signBot as bot, signClicks, signDatapack, signLines, signPlayer, worldSign, worldSignCommand } from "../../bridge/src/scenario/runtime-host/sign-click.ts";
 
-function offlineProfile(name: string) {
-  const bytes = createHash("md5").update("OfflinePlayer:" + name).digest();
-  bytes[6] = (bytes[6]! & 15) | 48; bytes[8] = (bytes[8]! & 63) | 128;
-  const hex = bytes.toString("hex");
-  return {name, uuid: [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-")};
-}
-
-/** Whitelist the offline bot, connect it and wait until it is in the world. */
-async function withBot<T>(java: JavaServer, server: Parameters<typeof ClickClient.connect>[1], body: (client: ClickClient) => Promise<T>): Promise<T> {
-  const whitelist = join(dirname(java.worldDirectory), "whitelist.json");
-  const previous = existsSync(whitelist) ? readFileSync(whitelist, "utf8") : undefined;
-  writeFileSync(whitelist, JSON.stringify([...JSON.parse(previous ?? "[]"), offlineProfile(bot)]));
-  try {
-    await java.exec("whitelist reload"); await java.exec("whitelist on");
-    const client = ClickClient.connect(bot, server);
-    try {
-      await expect.poll(() => {
-        if (client.error) throw client.error;
-        return java.exec(`execute if entity ${bot}`);
-      }, {timeout: 15_000}).toContain("Test passed");
-      return await body(client);
-    } finally { client.close(); }
-  } finally {
-    if (previous === undefined) rmSync(whitelist, {force: true}); else writeFileSync(whitelist, previous);
-  }
-}
-
-/** Right-click the south face of a sign and wait for the server to acknowledge the use. */
-async function useSign(client: ClickClient, x: number) {
+/** Right-click the south face of a sign, wait for the server to acknowledge the use and for the tick to end. */
+async function useSign(java: JavaServer, client: ClickClient, x: number) {
   const ack = client.acknowledged;
   client.useItemOn([x, 80, 5], 3);
   await expect.poll(() => client.acknowledged > ack).toBe(true);
-  await new Promise(resolve => setTimeout(resolve, 300));
+  // Counted in game ticks: a wait in real time passes fewer ticks on a loaded runner (#1039).
+  await java.waitGameTicks(2);
 }
 
 it("matches Java's non-OP sign clicks: player executor, sign center, facing side, line order and permission", async () => {
@@ -62,7 +35,7 @@ it("matches Java's non-OP sign clicks: player executor, sign center, facing side
     await loadScenarioDatapack(java, signDatapack, []);
     expect(await run("function probe:place")).toContain("Running function");
     expect(await run(worldSignCommand)).toContain("Changed the block");
-    await withBot(java, undefined, async client => {
+    await withBot(java, bot, undefined, async client => {
       await run(`tp ${bot} ${signPlayer.join(" ")} 180 0`);
       await run(`scoreboard players set ${bot} clicked 0`);
       await run(`scoreboard players enable ${bot} choice`);
@@ -70,7 +43,7 @@ it("matches Java's non-OP sign clicks: player executor, sign center, facing side
       const block = async ([x, y, z]: readonly number[], id: string) => (await run(`execute if block ${x} ${y} ${z} ${id}`)).includes("Test passed");
       for (const x of signClicks) {
         await run("scoreboard players set #order seq 0");
-        await useSign(client, x);
+        await useSign(java, client, x);
         observations.push([x, await score("#order", "seq"), await score(bot, "clicked"), await score(bot, "choice"), await block(goldAt, "gold_block"), await block(diamondAt, "diamond_block")]);
       }
       expect(await run(`execute if entity @a[name=${bot},x=${signPlayer[0]},y=${signPlayer[1]},z=${signPlayer[2]},distance=..0.01]`)).toContain("Test passed");
@@ -94,12 +67,12 @@ it("matches Java's non-OP sign clicks: player executor, sign center, facing side
 
   const dir = mkdtempSync(join(paths.servers, "sign-click-"));
   try {
-    writeInitPack(dir, [
+    writeInitPack(dir, {objectives: [
       {objective: "seq", scores: [{participant: "#ten", score: 10}, {participant: "#order", score: 0}]},
       {objective: "clicked", scores: []},
       // Java's enable creates the holder's 0 score.
       {objective: "choice", criterion: "trigger", enabled: [bot], scores: [{participant: bot, score: 0}]},
-    ], [], {schemaVersion: 1, packs: converted!.packs}, "[]", converted!.nativeCommands, {}, [], undefined, undefined, undefined, table!);
+    ], datapacks: {schemaVersion: 1, packs: converted!.packs}, nativeCommands: converted!.nativeCommands, signClicks: table!});
     const pack = join(dir, "behavior_packs/je2be_init");
     const manifestPath = join(pack, "manifest.json"), manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     manifest.dependencies.push({module_name: "@minecraft/server-gametest", version: "1.0.0-beta"});
@@ -194,10 +167,10 @@ it("runs clicks of a sign without allow_op_features in Java 26.2, before the gat
     const click = {text: "c", click_event: {action: "run_command", command: "/scoreboard players add @s clicked 5"}};
     expect(await java.exec(`setblock 7 80 5 oak_sign[rotation=0]{front_text:{messages:${signLines([click])}}}`)).toContain("Changed the block");
     const server = {directory: grammar.serverDirectory, packets: join(dirname(grammar.commandsPath), "packets.json"), protocol: 776};
-    await withBot(java, server, async client => {
+    await withBot(java, bot, server, async client => {
       await java.exec(`tp ${bot} ${signPlayer.join(" ")} 180 0`);
       await java.exec(`scoreboard players set ${bot} clicked 0`);
-      await useSign(client, 7);
+      await useSign(java, client, 7);
       await expect.poll(() => java.exec(`scoreboard players get ${bot} clicked`)).toContain("has 5");
     });
   } finally { await java.stop(); }

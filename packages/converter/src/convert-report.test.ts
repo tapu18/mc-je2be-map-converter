@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { CommandParser, compileMacroTemplate, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag } from "@je2be/core";
+import { readdirSync, readFileSync } from "node:fs";
+import { attributeSupport, bossbarDisplayLoss, CommandParser, compileMacroTemplate, damageCauseLoss, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag, spectateViewLoss } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -24,13 +24,13 @@ const sources: [WarningArea, string[]][] = [
   ["entity", literals(source("./placed-entities.ts"), /"((?:表示エンティティ|1\.20\.5 より前)[^"]*)"/g)],
   ["chain", literals(source("./command-chains.ts"), /(?:return |reason: |skip\()[`"]([^`"]+)[`"]/g)],
   ["chain", literals(source("./command-rewrite.ts"), /reason: "([^"]+)"/g)],
-  ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。npm run setup:grammars で対象版を生成する",
+  ["chain", ["ランタイムパックを初期化できない: Error: x", "ランタイムパックを生成しない呼び出し", "DataVersion 1 の文法がない。変換の対象外の版です",
     "unsupported entity NBT: writing entity NBT (data merge entity) is not supported", "unsupported runtime command: scoreboard: unsupported score form", "unsupported block NBT: block key Lock cannot be written"]],
   ["chain", ["unsupported dimension: demo:room"]],
   ["command_block", ["カスタムディメンション demo:room は BE にない"]],
   ["command_block", literals(source("../../core/src/features/entity/rewrite.ts"), /unsupported\("([^"]+)"\)/g)],
   ["command_block", ["text_display", "item_display", "block_display"].flatMap(type => displayWarnings(`minecraft:${type}`))],
-  ["command_block", ["DataVersion 不明 の文法がない。npm run setup:grammars で対象版を生成する", "BE にチームはない（team=）", "26.2 → 26.3: x"]],
+  ["command_block", ["DataVersion 不明 の文法がない。変換の対象外の版です", "BE にチームはない（team=）", "26.2 → 26.3: x"]],
   ["score", literals(source("./convert.ts"), /reason: "([^"]+)"/g)],
   ["storage", ["Error: storage value is not a compound"]],
   ["sign", [...literals(source("../../core/src/features/text/sign-click.ts"), /issues\.push\(`([^`]+)`/g), ...literals(source("../../core/src/features/text/sign-click.ts"), /issues\.push\("([^"]+)"/g),
@@ -84,9 +84,6 @@ describe("警告コード", () => {
     return runtimeCommandRejection(toCommandIR(line, parsed.nodes))!;
   };
   it.each([
-    ["scoreboard players reset * obj", "SCORE_WILDCARD", "全保持者を表す *"],
-    ["scoreboard players operation * obj = a obj", "SCORE_WILDCARD", "全保持者を表す *"],
-    ["scoreboard players operation a obj = * obj", "SCORE_WILDCARD", "全保持者を表す *"],
     ["scoreboard objectives modify obj numberformat blank", "SCORE_DISPLAY", "numberformat"],
     ["scoreboard objectives add obj minecraft.custom:minecraft.crouch_one_cm", "SCORE_CRITERION", "判定基準"],
     ["scoreboard objectives add obj dummy {text:\"x\",color:\"gold\"}", "SCORE_OBJECTIVE_NAME", "表示名"],
@@ -99,6 +96,9 @@ describe("警告コード", () => {
   });
   it.each([
     ["summon text_display ~ ~ ~ {}", "unsupported runtime command: summon: Error: text: unsupported entity NBT: CustomName requires a static text component for nameTag", "DISPLAY_TEXT", "動的なテキスト"],
+    ["random value 1..6 demo:a", "unsupported runtime command: random: named sequence", "RANDOM_SEQUENCE", "乱数列の名前"],
+    ["random reset * 5", "unsupported runtime command: random: sequence seed", "RANDOM_SEQUENCE", "シード"],
+    ["damage @s 1 my:type", "unsupported runtime command: damage: unsupported damage type: my:type", "DAMAGE_TYPE", "独自のダメージ種別"],
     ["data modify storage demo:a k set from block ~ ~ ~ Items", "unsupported runtime command: data: unsupported storage form", "STORAGE", "from block"],
   ])("ランタイム専用コマンドの未対応を error の文から分ける: %s (#838)", expectRuntimeCause);
 
@@ -125,6 +125,14 @@ describe("警告コード", () => {
     const warnings = collectWarnings({ ...empty, datapacks: { ...empty.datapacks, diagnostics: [{ pack: "p", path: "a:1", reason: lineRejectionReasons.blockNbt, command, error }] } });
     expect(warnings).toMatchObject([{ code: "DP_BLOCK_NBT", message: expect.stringContaining("ブロック NBT の読み書き") }]);
     expect(classifyReason("chain", error)).toMatchObject({ code: "CHAIN_BLOCK_NBT", message: expect.stringContaining("from block") });
+  });
+
+  it("entity への from block は、エンティティ NBT の未対応として出す (#967)", () => {
+    const command = "data modify entity @s CustomName set from block 0 0 0 CustomName";
+    const error = "unsupported entity NBT: block source: block key CustomName is not exposed";
+    const warnings = collectWarnings({ ...empty, datapacks: { ...empty.datapacks, diagnostics: [{ pack: "p", path: "a:1", reason: lineRejectionReasons.entityNbt, command, error }] } });
+    expect(warnings).toMatchObject([{ code: "DP_ENTITY_NBT", detail: error }]);
+    expect(classifyReason("chain", error)).toMatchObject({ code: "CHAIN_ENTITY_NBT" });
   });
 
   it.each([undefined, "unsupported runtime command: schedule: unsupported schedule form", "unsupported runtime command: scoreboard: unsupported score form", "unsupported runtime command: brandnew: x", "別の理由"])("知らないランタイム専用コマンドの未対応は汎用文で受ける: %s (#838)", error => {
@@ -318,7 +326,7 @@ describe("Markdown のレポート", () => {
   });
 
   it("出力ワールドのコマンド設定と実験設定の扱いを示す（#639）", () => {
-    const settings = "出力ワールドでコマンドとコマンドブロックを有効にした。Beta APIs などの実験設定は変更していない";
+    const settings = "出力ワールドでコマンドとコマンドブロックを有効にした。生成したパックは安定版の Script API だけを使うため Beta APIs などの実験設定は不要で、変更していない";
     const enabledBetaApis = /Beta APIs[^。\n]*を有効にした/;
     const scope = describeScope(empty, ctx).processed;
     const markdown = renderMarkdownReport(empty, [], ctx);
@@ -352,6 +360,37 @@ it("classifies the dx/dy/dz touch warning from the selector rewrite (#580)", () 
     chains: [{head: {dimension: "minecraft:overworld", pos: [2, -60, 2]}, blocks: [[2, -60, 2]], status: "native", reason: "test"}],
   }};
   expect(collectWarnings(input).filter(w => w.what === java)).toEqual([expect.objectContaining({code: "CMD_SELECTOR_VOLUME_TOUCH", severity: "caution", what: java})]);
+});
+
+it("classifies the name= warning from the selector rewrite, for entities other than players (#1210)", () => {
+  const java = "execute as @e[name=Bessie] run say hi";
+  const rewritten = rewriteSelectorString("@e[name=Bessie]"), players = rewriteSelectorString("@a[name=Bessie]");
+  if (!rewritten.ok || !players.ok) throw new Error("rewrite failed");
+  expect(players.warnings).toEqual([]);
+  const input: ConvertReport = {...empty, commands: {
+    ...report.commands!,
+    commandBlocks: [{dimension: "minecraft:overworld", pos: [2, -60, 2], java, status: "rewritten", issues: rewritten.warnings.map(message => ({severity: "warning" as const, message}))}],
+    chains: [{head: {dimension: "minecraft:overworld", pos: [2, -60, 2]}, blocks: [[2, -60, 2]], status: "native", reason: "test"}],
+  }};
+  expect(collectWarnings(input).filter(w => w.what === java)).toEqual([expect.objectContaining({code: "CMD_SELECTOR_NAME", severity: "caution"})]);
+  const datapack: ConvertReport = {...empty, datapacks: {...empty.datapacks, diagnostics: [{pack: "p", path: "a", reason: "native rewrite changed", start: 0, end: 1, command: "say", error: rewritten.warnings[0]!}]}};
+  expect(collectWarnings(datapack)).toEqual([expect.objectContaining({code: "DP_SELECTOR_NAME", severity: "caution"})]);
+});
+
+it.each([
+  ["boss bar's approximated display (#949)", 'bossbar add a:b "x"', bossbarDisplayLoss, "CMD_BOSSBAR_DISPLAY"],
+  ["changed cause of a damage (#962)", "damage @p 4", `${damageCauseLoss}minecraft:generic`, "CMD_DAMAGE_CAUSE"],
+  ["approximated view of spectate (#1137)", "spectate @e[limit=1] @p", spectateViewLoss, "CMD_SPECTATE_VIEW"],
+  ["attribute that BE does not show (#961)", "attribute @s gravity base set 0", `attribute gravity: ${(attributeSupport.gravity as {reason: string}).reason}`, "CMD_ATTRIBUTE"],
+])("keeps the %s as a caution when its chain runs in the runtime", (_label, java, message, code) => {
+  const input = (status: "runtime" | "unsupported"): ConvertReport => ({...empty, commands: {
+    ...report.commands!,
+    commandBlocks: [{dimension: "minecraft:overworld", pos: [2, -60, 2], java, status: "unsupported", issues: [{severity: "unsupported" as const, message}]}],
+    chains: [{head: {dimension: "minecraft:overworld", pos: [2, -60, 2]}, blocks: [[2, -60, 2]], status, reason: "test"}],
+  }});
+  const codes = (status: "runtime" | "unsupported") => collectWarnings(input(status)).filter(w => w.code === code).map(w => w.severity);
+  expect(codes("runtime")).toEqual(["caution"]);
+  expect(codes("unsupported")).toEqual(["action"]);
 });
 
 it("classifies the rewrite warnings of data pack lines as cautions with their detail in Markdown (#835)", () => {
@@ -398,14 +437,14 @@ describe("エンティティの初期状態の理由（#665）", () => {
   const values: NbtTag[] = [nbt.byte(1), nbt.float(10), nbt.float(0), nbt.string("x"), nbt.string("{bad"), nbt.string('{"selector":"@p"}'),
     nbt.compound({selector: nbt.string("@p")}), nbt.compound({text: nbt.string("a")})];
   const issues = new Map<string, InitialStateIssue>();
-  for (const key of Object.keys(initialEntityKeys)) for (const value of values) for (const type of ["minecraft:zombie", "minecraft:armor_stand"])
+  for (const key of Object.keys(initialEntityKeys)) for (const value of values) for (const type of ["minecraft:zombie", "minecraft:armor_stand", "minecraft:tadpole"])
     for (const format of ["snbt", "json"] as const) {
       for (const issue of prepareEntityInitialState(type, nbt.compound({[key]: value}), format).issues) issues.set(issue.reason, issue);
     }
   const all = [...issues.values()];
 
   it("全キーの未対応・近似・不正値を集めている", () => {
-    expect(new Set(all.map(issue => issue.field))).toEqual(new Set(Object.keys(initialEntityKeys)));
+    expect(new Set(all.map(issue => issue.field))).toEqual(new Set(Object.keys(initialEntityKeys).filter(key => key !== "IsBaby"))); // IsBaby is applied or, as in Java, ignored
     expect(all.some(issue => issue.approximation)).toBe(true);
     for (const pattern of [/^Health: expected/, /implemented for armor stands only$/, /expected an integer boolean$/, /^CustomName: invalid legacy JSON/, /^CustomName: legacy entity NBT requires/, /^unsupported entity NBT: CustomName/]) {
       expect(all.map(issue => issue.reason)).toContainEqual(expect.stringMatching(pattern));
@@ -532,7 +571,7 @@ describe("対処の区分と大量の警告の要約（#643）", () => {
       expect(kind("datapack", reason), reason).toBe("converter");
     }
     expect(kind("chain", "チェーンの構成が未対応: x")).toBe("java");
-    expect(kind("chain", "unsupported execute on target (stable Script API)")).toBe("converter");
+    for (const relation of ["target", "attacker"]) expect(kind("chain", `unsupported execute on ${relation} (stable Script API)`)).toBe("java");
     for (const rule of Object.values(HAZARD_RULES)) expect(remedyKind(rule), rule.code).toBe("java");
     expect(remedyKind({ severity: "caution", remedy: UNDECIDED })).toBe("converter");
     expect(remedyKind({ severity: "info", remedy: "不要" })).toBe("none");
@@ -635,10 +674,45 @@ it("reports bundled resource packs and generated structures in JSON and Markdown
   expect(markdown).not.toContain("UNCLASSIFIED");
 });
 
+it("reports LOAD structure blocks whose template, settings, trigger or contents cannot be reproduced (#1048, #1067)", () => {
+  const loadBlocks = (["template", "settings", "trigger", "lost", "approximated"] as const).map(kind => ({kind, where: `minecraft:overworld 1 2 3`, subject: `probe:${kind}`, reason: `理由 ${kind}`}));
+  const commands = {textFormat: "snbt" as const, counts: {kept: 0, rewritten: 0, unsupported: 0, invalid: 0}, commandBlocks: [], chains: [], hazards: [], loadBlocks};
+  const report = {...empty, commands} as unknown as ConvertReport;
+  const warnings = collectWarnings(report);
+  expect(warnings.map(w => [w.code, w.severity, w.what])).toEqual([
+    ["LOAD_TEMPLATE_UNAVAILABLE", "action", "probe:template"], ["LOAD_BLOCK_UNSUPPORTED", "action", "probe:settings"], ["LOAD_TRIGGER_UNSUPPORTED", "action", "probe:trigger"],
+    ["LOAD_CONTENTS_UNSUPPORTED", "action", "probe:lost"], ["LOAD_CONTENTS_APPROXIMATED", "caution", "probe:approximated"],
+  ]);
+  const markdown = renderMarkdownReport(report, warnings, ctx);
+  for (const {code} of warnings) expect(markdown).toContain(`| ${code} |`);
+  expect(markdown).not.toContain("UNCLASSIFIED");
+});
+
 it("lists every warning code of the report for the documentation (#744)", () => {
   const listed = new Set(reportCodes().map(one => one.code));
-  const written = ["./convert-report.ts", "./initial-game-rules.ts"].flatMap(path => [...source(path).matchAll(/\bcode: "([A-Z_]+)"/g)].map(match => match[1]!));
+  const modules = readdirSync(new URL("./convert-report/", import.meta.url)).map(name => `./convert-report/${name}`);
+  const written = [...modules, "./initial-game-rules.ts"].flatMap(path => [...source(path).matchAll(/\bcode: "([A-Z_]+)"/g)].map(match => match[1]!));
   expect(written.length).toBeGreaterThan(100);
   expect([...new Set(written)].filter(code => !listed.has(code))).toEqual([]);
   expect(reportCodes().filter(one => !isJapanese(one.message))).toEqual([]);
+});
+
+it("既定から変えられたワールドボーダーを、ディメンションごとに JSON と Markdown へ出す (#867)", () => {
+  const report: ConvertReport = { ...empty, worldBorders: [
+    { dimension: "minecraft:overworld", source: "data/world_border.dat", size: 10000, centerX: 12.5, centerZ: -33.5, lerpTarget: 500, lerpTime: 1000 },
+    { dimension: "minecraft:the_nether", source: "DIM-1/data/world_border.dat", size: 130, centerX: 0, centerZ: 0, lerpTarget: 130, lerpTime: 0 },
+    { source: "level.dat Data.BorderSize", size: 200, centerX: 0, centerZ: 0, lerpTarget: 200, lerpTime: 0 },
+  ] };
+  const warnings = collectWarnings(report);
+  expect(JSON.parse(JSON.stringify(warnings))).toMatchObject([
+    { code: "WORLD_BORDER_UNSUPPORTED", area: "world_setting", severity: "action", where: "data/world_border.dat",
+      what: "minecraft:overworld のワールドボーダー（直径 10000、中心 (12.5, -33.5)、直径 500 へ変化中）" },
+    { code: "WORLD_BORDER_UNSUPPORTED", area: "world_setting", severity: "action", where: "DIM-1/data/world_border.dat",
+      what: "minecraft:the_nether のワールドボーダー（直径 130、中心 (0, 0)）" },
+    { code: "WORLD_BORDER_UNSUPPORTED", where: "level.dat Data.BorderSize", what: "全ディメンション のワールドボーダー（直径 200、中心 (0, 0)）" },
+  ]);
+  const markdown = renderMarkdownReport(report, warnings, ctx);
+  expect(markdown).toContain("WORLD_BORDER_UNSUPPORTED");
+  expect(markdown).toContain("DIM-1/data/world_border.dat");
+  expect(collectWarnings(empty)).toEqual([]);
 });

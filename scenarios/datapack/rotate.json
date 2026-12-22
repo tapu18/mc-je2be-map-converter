@@ -1,0 +1,460 @@
+{
+  "description": "rotate（角度・facing・facing entity）と、tp の facing entity eyes・nbt= の向く相手を、防具立て・牛・marker・表示エンティティ・プレイヤーで Java の向き・位置・結果値と比べる（#948）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add ok dummy",
+    "summon armor_stand 8.5 -60 8.5 {NoGravity:1b,Tags:[\"stand\",\"turn\",\"s\"]}",
+    "summon cow 14.5 -60 8.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"cow\",\"turn\",\"s\"]}",
+    "summon marker 20.5 -60 8.5 {Tags:[\"marker\",\"turn\",\"s\"]}",
+    "summon item_display 26.5 -60 8.5 {Tags:[\"display\",\"turn\",\"s\"]}",
+    "summon armor_stand 30.5 -57 20.5 {NoGravity:1b,Tags:[\"goal\"]}",
+    "summon armor_stand 40.5 -60 30.5 {NoGravity:1b,Tags:[\"mover\",\"m1\"]}",
+    "summon armor_stand 42.5 -60 30.5 {NoGravity:1b,Tags:[\"mover\",\"m2\"]}"
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "actions": [
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score #stand_abs ok store result score #stand_abs r run rotate @e[tag=stand,limit=1] 33 25"
+    },
+    {
+      "run": "execute store result score #stand_abs_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #stand_abs_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #cow_abs ok store result score #cow_abs r run rotate @e[tag=cow,limit=1] 33 25"
+    },
+    {
+      "run": "execute store result score #cow_abs_yaw r run data get entity @e[tag=cow,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #cow_abs_pitch r run data get entity @e[tag=cow,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #marker_abs ok store result score #marker_abs r run rotate @e[tag=marker,limit=1] 33 25"
+    },
+    {
+      "run": "execute store result score #marker_abs_yaw r run data get entity @e[tag=marker,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #marker_abs_pitch r run data get entity @e[tag=marker,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #display_abs ok store result score #display_abs r run rotate @e[tag=display,limit=1] 33 25"
+    },
+    {
+      "run": "execute store result score #display_abs_yaw r run data get entity @e[tag=display,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #display_abs_pitch r run data get entity @e[tag=display,limit=1] Rotation[1] 10"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "execute store result score #stand_kept_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #stand_kept_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #cow_kept_pitch r run data get entity @e[tag=cow,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #marker_kept_yaw r run data get entity @e[tag=marker,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #marker_kept_pitch r run data get entity @e[tag=marker,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #display_kept_yaw r run data get entity @e[tag=display,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #display_kept_pitch r run data get entity @e[tag=display,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=stand,limit=1] rotated 40 10 run rotate @s ~15 ~-30"
+    },
+    {
+      "run": "execute store result score #rel_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #rel_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=stand,limit=1] at @s run rotate @s ~5 ~5"
+    },
+    {
+      "run": "execute store result score #rel_self_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #rel_self_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #over ok store result score #over r run rotate @e[tag=stand,limit=1] 400 120"
+    },
+    {
+      "run": "execute store result score #over_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #under ok store result score #under r run rotate @e[tag=stand,limit=1] -200 -95"
+    },
+    {
+      "run": "execute store result score #under_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #facing_pos ok store result score #facing_pos r run rotate @e[tag=stand,limit=1] facing 12.3 -57.2 13.7"
+    },
+    {
+      "run": "execute store result score #facing_pos_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #facing_pos_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=stand,limit=1] at @s anchored eyes run rotate @s facing 12.3 -57.2 13.7"
+    },
+    {
+      "run": "execute store result score #facing_eyes_from_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #facing_eyes_from_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute positioned 3 -55 3 run rotate @e[tag=stand,limit=1] facing ~2 ~1 ~3"
+    },
+    {
+      "run": "execute store result score #facing_rel_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #facing_rel_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute positioned 3 -55 3 rotated 20 10 run rotate @e[tag=stand,limit=1] facing ^1 ^2 ^3"
+    },
+    {
+      "run": "execute store result score #facing_local_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #facing_local_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #facing_entity ok store result score #facing_entity r run rotate @e[tag=stand,limit=1] facing entity @e[tag=goal,limit=1]"
+    },
+    {
+      "run": "execute store result score #facing_entity_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #facing_entity_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #facing_feet ok store result score #facing_feet r run rotate @e[tag=stand,limit=1] facing entity @e[tag=goal,limit=1] feet"
+    },
+    {
+      "run": "execute store result score #facing_feet_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #facing_feet_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #facing_eyes ok store result score #facing_eyes r run rotate @e[tag=stand,limit=1] facing entity @e[tag=goal,limit=1] eyes"
+    },
+    {
+      "run": "execute store result score #facing_eyes_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #facing_eyes_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #facing_nbt ok store result score #facing_nbt r run rotate @n[tag=stand,nbt={NoGravity:1b}] facing entity @e[tag=goal,nbt={NoGravity:1b},limit=1] eyes"
+    },
+    {
+      "run": "execute store result score #facing_nbt_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #facing_nbt_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #none ok store result score #none r run rotate @e[tag=absent,limit=1] 0 0"
+    },
+    {
+      "run": "execute store success score #none_goal ok store result score #none_goal r run rotate @e[tag=stand,limit=1] facing entity @e[tag=absent,limit=1]"
+    },
+    {
+      "run": "execute store result score #none_goal_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #none_goal_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #rotate_pos_x r run data get entity @e[tag=stand,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #rotate_pos_y r run data get entity @e[tag=stand,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #rotate_pos_z r run data get entity @e[tag=stand,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "execute as @e[tag=turn] run rotate @s 90 0"
+    },
+    {
+      "run": "execute store result score #stand_as_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #stand_as_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #cow_as_yaw r run data get entity @e[tag=cow,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #cow_as_pitch r run data get entity @e[tag=cow,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #marker_as_yaw r run data get entity @e[tag=marker,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #marker_as_pitch r run data get entity @e[tag=marker,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #display_as_yaw r run data get entity @e[tag=display,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #display_as_pitch r run data get entity @e[tag=display,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #player ok store result score #player r run rotate @a[name=Probe,limit=1] 33 25"
+    },
+    {
+      "run": "execute store result score #player_yaw r run data get entity @a[name=Probe,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #player_pitch r run data get entity @a[name=Probe,limit=1] Rotation[1] 10"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "execute store result score #player_kept_yaw r run data get entity @a[name=Probe,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #player_x r run data get entity @a[name=Probe,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #player_y r run data get entity @a[name=Probe,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #player_z r run data get entity @a[name=Probe,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "execute as @a[name=Probe,limit=1] run rotate @s facing 25.55 -55.0 18.63"
+    },
+    {
+      "run": "execute store result score #player_facing_yaw r run data get entity @a[name=Probe,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #player_facing_pitch r run data get entity @a[name=Probe,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #tp_eyes ok store result score #tp_eyes r run tp @e[tag=stand,limit=1] 10.5 -60 12.5 facing entity @e[tag=goal,limit=1] eyes"
+    },
+    {
+      "run": "execute store result score #tp_eyes_x r run data get entity @e[tag=stand,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_eyes_y r run data get entity @e[tag=stand,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #tp_eyes_z r run data get entity @e[tag=stand,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #tp_eyes_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_eyes_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #tp_nbt_feet ok store result score #tp_nbt_feet r run tp @e[tag=stand,limit=1] 10.5 -60 12.5 facing entity @e[tag=goal,nbt={NoGravity:1b},limit=1] feet"
+    },
+    {
+      "run": "execute store result score #tp_nbt_feet_x r run data get entity @e[tag=stand,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_nbt_feet_y r run data get entity @e[tag=stand,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #tp_nbt_feet_z r run data get entity @e[tag=stand,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #tp_nbt_feet_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_nbt_feet_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #tp_nbt ok store result score #tp_nbt r run tp @e[tag=stand,limit=1] 10.5 -60 12.5 facing entity @e[tag=goal,nbt={NoGravity:1b},limit=1]"
+    },
+    {
+      "run": "execute store result score #tp_nbt_x r run data get entity @e[tag=stand,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_nbt_y r run data get entity @e[tag=stand,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #tp_nbt_z r run data get entity @e[tag=stand,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #tp_nbt_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_nbt_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "execute store result score #tp_kept_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_kept_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=stand,limit=1] at @s run tp @s ~ ~1 ~ facing entity @p[nbt=!{OnGround:3b}] feet"
+    },
+    {
+      "run": "execute store result score #tp_player_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_player_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #tp_player_x r run data get entity @e[tag=stand,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_player_y r run data get entity @e[tag=stand,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #tp_player_z r run data get entity @e[tag=stand,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "execute at @e[tag=goal,limit=1] rotated as @e[tag=goal,limit=1] positioned ^-3 ^2.2 ^5 run tp @e[tag=display,limit=1] ~ ~ ~ facing entity @e[tag=goal,limit=1] eyes"
+    },
+    {
+      "run": "execute store result score #tp_camera_x r run data get entity @e[tag=display,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_camera_y r run data get entity @e[tag=display,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #tp_camera_z r run data get entity @e[tag=display,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #tp_camera_yaw r run data get entity @e[tag=display,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_camera_pitch r run data get entity @e[tag=display,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=stand,limit=1] at @s anchored eyes run tp @s ~ ~ ~ facing entity @e[tag=goal,limit=1] eyes"
+    },
+    {
+      "run": "execute store result score #tp_anchored_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_anchored_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store success score #tp_many ok store result score #tp_many r run tp @e[tag=mover] 44.5 -60 34.5 facing entity @e[tag=m1,limit=1] eyes"
+    },
+    {
+      "run": "execute store result score #many_m1_yaw r run data get entity @e[tag=m1,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #many_m1_pitch r run data get entity @e[tag=m1,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #many_m1_x r run data get entity @e[tag=m1,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #many_m1_y r run data get entity @e[tag=m1,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #many_m1_z r run data get entity @e[tag=m1,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #many_m2_yaw r run data get entity @e[tag=m2,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #many_m2_pitch r run data get entity @e[tag=m2,limit=1] Rotation[1] 10"
+    },
+    {
+      "run": "execute store result score #many_m2_x r run data get entity @e[tag=m2,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #many_m2_y r run data get entity @e[tag=m2,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #many_m2_z r run data get entity @e[tag=m2,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "execute store success score #tp_none ok store result score #tp_none r run tp @e[tag=stand,limit=1] 1.5 -60 1.5 facing entity @e[tag=absent,limit=1] eyes"
+    },
+    {
+      "run": "execute store result score #tp_none_x r run data get entity @e[tag=stand,limit=1] Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_none_y r run data get entity @e[tag=stand,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #tp_none_z r run data get entity @e[tag=stand,limit=1] Pos[2] 10"
+    },
+    {
+      "run": "rotate @e[tag=stand,limit=1] 10 -80"
+    },
+    {
+      "run": "tp @e[tag=stand,limit=1] 10.5 -60 12.5 70 20"
+    },
+    {
+      "run": "execute store result score #tp_after_rotate_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_after_rotate_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "execute store result score #tp_after_rotate_kept_yaw r run data get entity @e[tag=stand,limit=1] Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #tp_after_rotate_kept_pitch r run data get entity @e[tag=stand,limit=1] Rotation[1] 10"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r",
+      "ok"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "scores.ok"
+  ],
+  "knownDiffs": {
+    "scores.r.#cow_kept_pitch": "BE の mob は書かれたピッチを数 tick で 0 に戻す（#604）",
+    "scores.r.#marker_kept_pitch": "BE の marker 代替は書かれたピッチを数 tick で 0 に戻す（#603）",
+    "scores.r.#tp_after_rotate_pitch": "BE に委譲した tp は、防具立てに保持したピッチを更新しない（#603）",
+    "scores.r.#tp_after_rotate_kept_pitch": "BE に委譲した tp は、防具立てに保持したピッチを更新しない（#603）"
+  }
+}

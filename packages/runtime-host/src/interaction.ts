@@ -1,4 +1,4 @@
-import { world, type Entity } from "@minecraft/server";
+import { world, type Entity, type Player } from "@minecraft/server";
 import { deserializeStorage, serializeStorage, entityUuid, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
 import { javaUuid, javaUuidProperty, writeCustomData } from "./entity-nbt.ts";
 
@@ -77,6 +77,15 @@ export function placeInteraction(dimension: string, position: {x: number; y: num
   } catch (error) { entity.remove(); throw error; }
 }
 
+/** The player of a recorded click, as Java finds it: only while that player is in the interaction's dimension (#1064). */
+export function clickedPlayer(entity: Entity, field: "interaction" | "attack"): Player | undefined {
+  const record = readInteraction(entity).value.get(field);
+  const uuid = record?.type === "compound" ? record.value.get("player") : undefined;
+  if (uuid?.type !== "intArray" || uuid.value.length !== 4) return;
+  const dimension = entity.dimension.id;
+  return world.getAllPlayers().find(player => player.dimension.id === dimension && javaUuid(player)?.every((part, index) => part === uuid.value[index]));
+}
+
 /** The caller supplies an attributed event. Commit before delivering advancement rewards. */
 export function recordInteraction(target: Entity, player: Entity, field: "interaction" | "attack"): void {
   if (target.typeId !== "je2be:interaction" || player.typeId !== "minecraft:player") return;
@@ -85,7 +94,10 @@ export function recordInteraction(target: Entity, player: Entity, field: "intera
 }
 
 export function registerInteractions(): void {
-  world.beforeEvents.entityHurt.subscribe(e => { if (e.hurtEntity.typeId === "je2be:interaction") e.cancel = true; });
+  // As in Java, only `kill` removes an interaction. Bedrock delivers it as `selfDestruct` damage (#1067).
+  world.beforeEvents.entityHurt.subscribe(e => {
+    if (e.hurtEntity.typeId === "je2be:interaction" && e.damageSource.cause !== "selfDestruct") e.cancel = true;
+  });
   world.afterEvents.entityHitEntity.subscribe(e => {
     if (e.hitEntity.typeId !== "je2be:interaction") return;
     try { recordInteraction(e.hitEntity, e.damagingEntity, "attack"); }

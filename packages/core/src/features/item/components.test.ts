@@ -5,7 +5,7 @@ import { StringReader } from "../../command/reader.ts";
 import { parseSnbt } from "../../command/snbt.ts";
 import type { BlockMapping } from "../../mappings/mappings.ts";
 import type { NbtCompound } from "../../nbt/nbt.ts";
-import { componentStackSpec, comparesStoredComponent, losesItemEffect, matchesStoredComponent, prepareItemBlocks, stackSpec } from "./components.ts";
+import { componentStackSpec, comparesStoredComponent, losesItemEffect, lossWarnings, matchesStoredComponent, nbtItemBlocks, prepareItemBlocks, stackSpec, type Losses } from "./components.ts";
 
 const rows: Record<string, string[]> = {"minecraft:stone": ["minecraft:stone"], "minecraft:oak_slab": ["minecraft:oak_slab", "minecraft:oak_double_slab", "minecraft:oak_slab"]};
 const placementRows = (id: string): BlockMapping[] => (rows[id] ?? []).map(bedrock => ({java: {id, states: {}}, bedrock: {id: bedrock, states: {}}}));
@@ -51,10 +51,25 @@ it("keeps text within the Bedrock limits and reports what changes", () => {
   expect(spec("stone[item_name='{\"text\":\"A\"}']", true)).toMatchObject({stack: {name: "A", compared: parseSnbt("{'minecraft:item_name':{text:'A'}}")}});
 });
 
-it("keeps block NBT writes exact", () => {
-  const block = (source: string) => componentStackSpec("stone", 1, parseSnbt(source) as NbtCompound, false);
-  expect(block("{damage:1,custom_name:'A'}")).toEqual({id: "stone", amount: 1, damage: 1, name: "A"});
-  for (const source of ["{unbreakable:{}}", "{item_model:'a:b'}", "{custom_name:{text:'A',color:'#123456'}}", "{damage:-1}"]) expect(block(source)).toEqual(expect.any(String));
+it("gives block NBT the same stacks and differences as give (#1059)", () => {
+  const block = (id: string, source: string) => {
+    const components = parseSnbt(source) as NbtCompound, losses: Losses = {looks: [], effects: []};
+    const blocks = nbtItemBlocks(components, {placementRows});
+    const stack = componentStackSpec("minecraft:" + id, components, false, java => blocks?.[java], losses);
+    return typeof stack === "string" ? stack : {stack, warnings: lossWarnings(losses)};
+  };
+  for (const [id, components] of [
+    ["stone_pickaxe", {damage: "3", unbreakable: "{}", can_break: "[{blocks:['stone','oak_slab']}]", can_place_on: "{predicates:[{blocks:'stone'}]}", custom_data: "{a:1b}"}],
+    ["iron_sword", {custom_name: "{text:'A',color:'#123456'}", lore: "[{text:'a',strikethrough:true}]", enchantment_glint_override: "1b", tooltip_display: "{hide_tooltip:1b}", item_model: "'a:b'"}],
+    ["iron_sword", {item_name: "'A'", custom_model_data: "{floats:[1.0f]}", food: "{nutrition:1,saturation:1.0f}", enchantments: "{'minecraft:sharpness':9}"}],
+    ["stone", {entity_data: "{id:'pig'}"}], ["stone", {damage: "-1"}], ["stone", {can_break: "{blocks:'demo:unknown'}"}],
+  ] as const) {
+    const entries = Object.entries(components);
+    const expected = spec(`${id}[${entries.map(([key, value]) => `${key}=${value}`).join(",")}]`);
+    expect(block(id, `{${entries.map(([key, value]) => `"minecraft:${key}":${value}`).join(",")}}`), id).toEqual(expected);
+  }
+  // Java before 1.21.4 stores one number.
+  expect(block("bow", "{custom_model_data:5}")).toMatchObject({stack: {compared: parseSnbt("{'minecraft:custom_model_data':5}")}, warnings: [expect.any(String)]});
 });
 
 it("compares stored components like Java", () => {

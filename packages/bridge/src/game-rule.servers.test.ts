@@ -110,7 +110,7 @@ describe("game rule rewrite against fixed Java grammars and BDS", () => {
       if (rule.bedrock) continue;
       const setting = rule.javaType === "bool" ? "true" : "1";
       expect(rewriteCommand(`gamerule minecraft:${id} ${setting}`, modern), id).toMatchObject({
-        status: "unsupported", issues: [{ message: expect.stringContaining(rule.difference ?? "BE に対応するゲームルールがない") }],
+        status: "unsupported", issues: [{ message: expect.stringContaining(rule.kept ? "値の保持にはランタイムが必要" : rule.difference ?? "BE に対応するゲームルールがない") }],
       });
       expect(rewriteCommand(`gamerule ${rule.legacy}`, legacy), rule.legacy).toMatchObject({ status: "unsupported" });
       // The BE rule of the same name limits something else.

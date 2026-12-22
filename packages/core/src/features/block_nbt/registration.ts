@@ -1,4 +1,4 @@
-import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
+import type { ItemBlocks, NbtPathNode, TextFormat } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
@@ -9,6 +9,7 @@ import { blockPosition } from "../../runtime/world.ts";
 import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
 import { matchVirtualEntityPath } from "../entity_nbt/virtual.ts";
 import { dataGetResult, editNbt, executeStorageCommand, modificationValues, type SourceReader } from "../storage/runtime.ts";
+import { rollLoot } from "../loot/evaluate.ts";
 import { assessBlockNbt, blockNbtForm } from "./capability.ts";
 
 type Failure = Extract<ExecutionResult, {success: false}>;
@@ -23,10 +24,10 @@ export function readBlockRoot(state: RuntimeState, context: ExecutionContext, no
 }
 
 /** Change a container's NBT through the host. `path` is what the command writes, if it names one. */
-export function editContainer(host: ExecutionHost, dimension: string, position: Position, edit: (root: NbtCompound) => ExecutionResult, textFormat: TextFormat, path?: readonly NbtPathNode[]): ExecutionResult {
+export function editContainer(host: ExecutionHost, dimension: string, position: Position, edit: (root: NbtCompound) => ExecutionResult, textFormat: TextFormat, path?: readonly NbtPathNode[], blocks?: ItemBlocks): ExecutionResult {
   if (!host.editBlockNbt) return fail("unsupported block NBT: the host cannot write block entities");
   // Java 1.20.4 reads `Count` as a signed byte and drops a stack without items (#380). Later versions read such a count as one.
-  if (!path?.some(node => node.kind === "key" && node.legacyCount)) return host.editBlockNbt(dimension, position, edit, textFormat);
+  if (!path?.some(node => node.kind === "key" && node.legacyCount)) return host.editBlockNbt(dimension, position, edit, textFormat, blocks);
   return host.editBlockNbt(dimension, position, root => {
     const result = edit(root), items = root.value.get("Items");
     if (result.success && items?.type === "list") items.value = items.value.filter(item => {
@@ -37,7 +38,7 @@ export function editContainer(host: ExecutionHost, dimension: string, position: 
       return amount > 0;
     });
     return result;
-  }, textFormat);
+  }, textFormat, blocks);
 }
 
 /** Read the source of `data modify ... from|string block|entity`. */
@@ -57,6 +58,18 @@ function sourceReader(state: RuntimeState, ir: CommandIR, context: ExecutionCont
   };
 }
 
+/**
+ * `LootTable set value`: Java unpacks the table when the container is next opened; Bedrock scripts cannot store it, so the
+ * container is filled now (#1032). Who opens it is not known yet, so `this` is the executor.
+ */
+function fillFromTable(state: RuntimeState, ir: CommandIR, context: ExecutionContext, form: {target: ParsedNode; table: string}): ExecutionResult {
+  const {host} = state, {dimension} = context;
+  if (!host?.itemCommand) return fail("unsupported block NBT: the host cannot fill containers");
+  const position = blockPosition(form.target, ir.source, context, host);
+  const stacks = rollLoot(state, form.table, {...context, position: position.map(n => n + 0.5) as Position});
+  return typeof stacks === "string" ? fail("unsupported: " + stacks) : host.itemCommand({kind: "lootFill", dimension, position, stacks});
+}
+
 /** `data` commands that read or write the `Items` of containers (#889). */
 export const blockNbtRuntime = {
   assess: assessBlockNbt,
@@ -64,6 +77,7 @@ export const blockNbtRuntime = {
     const form = blockNbtForm(ir);
     if (form?.status !== "runtime") return fail(form?.reason ?? "unsupported block NBT: not a block NBT command");
     const {nodes} = ir.command!;
+    if (form.kind === "loot") return fillFromTable(state, ir, context, form);
     const readSource = sourceReader(state, ir, context);
     if (form.kind === "storage") return executeStorageCommand(state.storage, ir.command!, readSource);
     if (form.kind === "read") {
@@ -77,8 +91,9 @@ export const blockNbtRuntime = {
     if (!Array.isArray(values)) return values;
     const {host} = state;
     if (!host) return fail("unsupported block NBT: the host cannot write block entities");
-    const written = nodes[3]?.value;
+    const written = nodes[3]?.value, literal = nodes.find(node => node.value?.kind === "nbt")?.value;
     return editContainer(host, context.dimension, blockPosition(form.target, ir.source, context, host),
-      root => editNbt(nodes, () => root, values), irTextFormat(ir), written?.kind === "nbtPath" ? written.path : undefined);
+      root => editNbt(nodes, () => root, values), irTextFormat(ir), written?.kind === "nbtPath" ? written.path : undefined,
+      literal?.kind === "nbt" ? literal.bedrockBlocks : undefined);
   },
 };

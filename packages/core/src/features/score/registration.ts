@@ -28,6 +28,11 @@ export const scoreRuntime = {
     // Resolve both selections once, then apply every source to each target in order.
     // Sources remain live: swaps and overlapping selections affect subsequent operations.
     const resolve = (node: typeof command.nodes[number] | undefined): string[] | ExecutionResult => {
+      if (node?.value?.kind === "name" && node.value.value === "*") {
+        // `get` takes one holder, for which Java never expands `*`.
+        const holders = command.nodes[1]?.name === "get" ? [] : state.scores.trackedHolders();
+        return holders.length ? holders : {success: false, error: "no execution targets"};
+      }
       if (node?.value?.kind !== "selector") return [];
       const target = entityTarget(node.value);
       if (!state.host || !target) return {success: false, error: "unsupported entity selection"};

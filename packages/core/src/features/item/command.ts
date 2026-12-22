@@ -1,3 +1,4 @@
+import { summonItemRejection } from "../entity/special-summon.ts";
 import type { MappingLookup } from "../../mappings/mappings.ts";
 import type { ArgumentValue, ItemPredicateTest } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
@@ -20,6 +21,8 @@ export type ItemOperation =
   | {kind: "lootGive"; players: string[]; stacks: LootStacks}
   | {kind: "lootInsert"; dimension: string; position: Position; stacks: LootStacks}
   | {kind: "lootSpawn"; dimension: string; position: Position; stacks: LootStacks}
+  /** Replaces the whole content, scattered over the slots as Java unpacks a `LootTable` (#1032). */
+  | {kind: "lootFill"; dimension: string; position: Position; stacks: LootStacks}
   /** Fills `count` (by default, one per stack) consecutive Java slot numbers from `slot`. */
   | {kind: "lootReplace"; to: {entities: string[]} | {dimension: string; position: Position}; slot: number; count?: number; stacks: LootStacks};
 export type LootStacks = readonly (StackSpec | undefined)[];
@@ -33,6 +36,8 @@ type Plan =
 const customData = "minecraft:custom_data";
 const countKey = "minecraft:count";
 const air = "minecraft:air";
+/** Java IDs whose Bedrock item the native `clear` cannot name: a syntax error (#974, measured by poc/clear-items). */
+const unnamedByClear: ReadonlySet<string> = new Set(["minecraft:written_book"]);
 const fail = (error: string): Extract<ExecutionResult, {success: false}> => ({success: false, error});
 const range = (prefix: string, size: number) => Array.from({length: size}, (_, i) => prefix + i);
 const slotGroups = new Map([
@@ -44,7 +49,7 @@ function target(kind: ParsedNode | undefined, node: ParsedNode | undefined, slot
   if (!node || slot?.value?.kind !== "word") return;
   const block = kind?.name === "block";
   if (block ? node.value?.kind !== "coordinates" : kind?.name !== "entity" || !entityTarget(node.value)) return;
-  const name = slot.value.value;
+  const name = slot.value.value === "weapon" ? "weapon.mainhand" : slot.value.value;
   const [group, index] = name.split(".");
   const groupSlots = slotGroups.get(group!);
   if (!groupSlots || block && group !== "container") return;
@@ -60,6 +65,10 @@ function countTest(test: ItemPredicateTest): boolean {
     ([key, bound]) => (key === "min" || key === "max") && bound.type === "int",
   );
 }
+
+/** Whether `clear` needs the runtime to match the items. Bedrock's `clear` only takes an ID that it can name. */
+export const clearNeedsRuntime = ({id, tag, legacyTag, alternatives}: ItemPredicate): boolean =>
+  id === "*" || !!tag || !!legacyTag || alternatives.length > 0 || unnamedByClear.has(id);
 
 export function itemPredicateRejection(predicate: ItemPredicate): string | undefined {
   if (predicate.alternatives.length > 1 && predicate.alternatives.some(group => group.length > 1)) return "アイテム条件の OR と AND の混在は未対応";
@@ -81,8 +90,7 @@ function plan(ir: CommandIR): Plan | string | undefined {
     const spec = stackSpec(second.value, third?.value?.kind === "number" ? third.value.value : 1, irTextFormat(ir) === "json");
     return typeof spec === "string" ? spec : {kind: "give", player: first, ...spec};
   }
-  if (command.name === "clear" && second?.value?.kind === "itemPredicate"
-      && (second.value.alternatives.length || second.value.id === "*" || second.value.tag)) {
+  if (command.name === "clear" && second?.value?.kind === "itemPredicate" && clearNeedsRuntime(second.value)) {
     const reason = itemPredicateRejection(second.value);
     if (reason) return reason;
     if (!first || !entityTarget(first.value)) return "clear の対象が未対応";
@@ -110,6 +118,7 @@ function mappingRejection(id: string, mappings: MappingLookup | undefined): stri
 }
 
 export function itemCommandRejection(ir: CommandIR, mappings?: MappingLookup): string | undefined {
+  if (ir.command?.name === "summon") return summonItemRejection(ir, mappings);
   const result = plan(ir);
   if (typeof result === "string" || !result) return result;
   if (result.kind === "clear") return mappingRejection(result.predicate.id, mappings);

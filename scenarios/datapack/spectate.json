@@ -1,0 +1,892 @@
+{
+  "description": "spectate の成否・結果値（spectator 必須・自分自身・marker・対象なし・実行者）と、1回の呼び出しでの追従、毎 tick の呼び出し、引数なし・tp・ゲームモードの変更・対象の消滅での解除を、プレイヤーの位置とヨーで Java と比べる。eye_* は BE のカメラを置く目の高さ（#1137）",
+  "players": [
+    "Probe",
+    "Other"
+  ],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add ok dummy",
+    "summon armor_stand 20.5 -50 20.5 {NoGravity:1b,Rotation:[30f,40f],Tags:[\"a\"]}",
+    "summon block_display 24.5 -50 20.5 {Rotation:[50f,10f],Tags:[\"d\"]}",
+    "summon text_display 26.5 -50 20.5 {Rotation:[60f,10f],Tags:[\"t\"],text:\"cam\"}",
+    "summon interaction 30.5 -50 20.5 {Tags:[\"i\"]}",
+    "summon interaction 32.5 -50 24.5 {width:2f,height:3f,Tags:[\"i2\"]}",
+    "summon cow 34.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"c\"]}",
+    "summon marker 28.5 -50 20.5 {Tags:[\"m\"]}",
+    "summon armor_stand 40.5 -50 20.5 {NoGravity:1b,Tags:[\"k\"]}",
+    "summon block_display 44.5 -50 20.5 {Tags:[\"kd\"]}",
+    "execute in minecraft:the_nether run forceload add 0 0 15 15"
+  ],
+  "javaWaitForChunks": [
+    {
+      "dimension": "minecraft:the_nether",
+      "pos": [
+        5,
+        100,
+        5
+      ]
+    }
+  ],
+  "loadedDimensions": [
+    "nether"
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "actions": [
+    {
+      "run": "execute in minecraft:the_nether run summon armor_stand 5.5 100 5.5 {NoGravity:1b,Rotation:[70f,0f],Tags:[\"n\"]}"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute as @e[tag=a,limit=1] at @s anchored eyes positioned ^ ^ ^ run summon marker ~ ~ ~ {Tags:[\"eye_a\"]}"
+    },
+    {
+      "run": "execute store result score #eye_a r run data get entity @e[tag=eye_a,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=d,limit=1] at @s anchored eyes positioned ^ ^ ^ run summon marker ~ ~ ~ {Tags:[\"eye_d\"]}"
+    },
+    {
+      "run": "execute store result score #eye_d r run data get entity @e[tag=eye_d,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=t,limit=1] at @s anchored eyes positioned ^ ^ ^ run summon marker ~ ~ ~ {Tags:[\"eye_t\"]}"
+    },
+    {
+      "run": "execute store result score #eye_t r run data get entity @e[tag=eye_t,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=i,limit=1] at @s anchored eyes positioned ^ ^ ^ run summon marker ~ ~ ~ {Tags:[\"eye_i\"]}"
+    },
+    {
+      "run": "execute store result score #eye_i r run data get entity @e[tag=eye_i,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=i2,limit=1] at @s anchored eyes positioned ^ ^ ^ run summon marker ~ ~ ~ {Tags:[\"eye_i2\"]}"
+    },
+    {
+      "run": "execute store result score #eye_i2 r run data get entity @e[tag=eye_i2,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "execute as @e[tag=c,limit=1] at @s anchored eyes positioned ^ ^ ^ run summon marker ~ ~ ~ {Tags:[\"eye_c\"]}"
+    },
+    {
+      "run": "execute store result score #eye_c r run data get entity @e[tag=eye_c,limit=1] Pos[1] 10"
+    },
+    {
+      "run": "gamemode survival Probe"
+    },
+    {
+      "run": "scoreboard players set #survival r -99"
+    },
+    {
+      "run": "scoreboard players set #survival ok -99"
+    },
+    {
+      "run": "execute store result score #survival r store success score #survival ok run spectate @e[tag=a,limit=1] Probe"
+    },
+    {
+      "run": "scoreboard players set #survival_stop r -99"
+    },
+    {
+      "run": "scoreboard players set #survival_stop ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #survival_stop r store success score #survival_stop ok run spectate"
+    },
+    {
+      "run": "gamemode adventure Probe"
+    },
+    {
+      "run": "scoreboard players set #adventure r -99"
+    },
+    {
+      "run": "scoreboard players set #adventure ok -99"
+    },
+    {
+      "run": "execute store result score #adventure r store success score #adventure ok run spectate @e[tag=a,limit=1] Probe"
+    },
+    {
+      "run": "scoreboard players set #adventure_stop r -99"
+    },
+    {
+      "run": "scoreboard players set #adventure_stop ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #adventure_stop r store success score #adventure_stop ok run spectate"
+    },
+    {
+      "run": "gamemode creative Probe"
+    },
+    {
+      "run": "scoreboard players set #creative r -99"
+    },
+    {
+      "run": "scoreboard players set #creative ok -99"
+    },
+    {
+      "run": "execute store result score #creative r store success score #creative ok run spectate @e[tag=a,limit=1] Probe"
+    },
+    {
+      "run": "scoreboard players set #creative_stop r -99"
+    },
+    {
+      "run": "scoreboard players set #creative_stop ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #creative_stop r store success score #creative_stop ok run spectate"
+    },
+    {
+      "run": "scoreboard players set #survival_self r -99"
+    },
+    {
+      "run": "scoreboard players set #survival_self ok -99"
+    },
+    {
+      "run": "execute store result score #survival_self r store success score #survival_self ok run spectate Probe Probe"
+    },
+    {
+      "run": "gamemode spectator Probe"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "scoreboard players set #idle_stop r -99"
+    },
+    {
+      "run": "scoreboard players set #idle_stop ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #idle_stop r store success score #idle_stop ok run spectate"
+    },
+    {
+      "run": "scoreboard players set #server_stop r -99"
+    },
+    {
+      "run": "scoreboard players set #server_stop ok -99"
+    },
+    {
+      "run": "execute store result score #server_stop r store success score #server_stop ok run spectate"
+    },
+    {
+      "run": "scoreboard players set #server_start r -99"
+    },
+    {
+      "run": "scoreboard players set #server_start ok -99"
+    },
+    {
+      "run": "execute store result score #server_start r store success score #server_start ok run spectate @e[tag=a,limit=1]"
+    },
+    {
+      "run": "scoreboard players set #stand_start r -99"
+    },
+    {
+      "run": "scoreboard players set #stand_start ok -99"
+    },
+    {
+      "run": "execute as @e[tag=a,limit=1] store result score #stand_start r store success score #stand_start ok run spectate @e[tag=a,limit=1]"
+    },
+    {
+      "run": "scoreboard players set #self r -99"
+    },
+    {
+      "run": "scoreboard players set #self ok -99"
+    },
+    {
+      "run": "execute store result score #self r store success score #self ok run spectate Probe Probe"
+    },
+    {
+      "run": "scoreboard players set #self_s r -99"
+    },
+    {
+      "run": "scoreboard players set #self_s ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #self_s r store success score #self_s ok run spectate @s"
+    },
+    {
+      "run": "scoreboard players set #none r -99"
+    },
+    {
+      "run": "scoreboard players set #none ok -99"
+    },
+    {
+      "run": "execute store result score #none r store success score #none ok run spectate @e[tag=absent,limit=1] Probe"
+    },
+    {
+      "run": "scoreboard players set #marker r -99"
+    },
+    {
+      "run": "scoreboard players set #marker ok -99"
+    },
+    {
+      "run": "execute store result score #marker r store success score #marker ok run spectate @e[tag=m,limit=1] Probe"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #not_moved r if entity @a[name=Probe,x=8.5,y=-60,z=8.5,distance=..2]"
+    },
+    {
+      "run": "scoreboard players set #start_a r -99"
+    },
+    {
+      "run": "scoreboard players set #start_a ok -99"
+    },
+    {
+      "run": "execute store result score #start_a r store success score #start_a ok run spectate @e[tag=a,limit=1] Probe"
+    },
+    {
+      "run": "execute store result score #once_a_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #once_a_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #once_a_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #follow_a_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #follow_a_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #follow_a_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #follow_a_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "scoreboard players set #start_d r -99"
+    },
+    {
+      "run": "scoreboard players set #start_d ok -99"
+    },
+    {
+      "run": "execute store result score #start_d r store success score #start_d ok run spectate @e[tag=d,limit=1] Probe"
+    },
+    {
+      "run": "execute store result score #once_d_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #once_d_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #once_d_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #follow_d_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #follow_d_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #follow_d_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #follow_d_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "scoreboard players set #start_t r -99"
+    },
+    {
+      "run": "scoreboard players set #start_t ok -99"
+    },
+    {
+      "run": "execute store result score #start_t r store success score #start_t ok run spectate @e[tag=t,limit=1] Probe"
+    },
+    {
+      "run": "execute store result score #once_t_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #once_t_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #once_t_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #follow_t_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #follow_t_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #follow_t_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #follow_t_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "scoreboard players set #start_i r -99"
+    },
+    {
+      "run": "scoreboard players set #start_i ok -99"
+    },
+    {
+      "run": "execute store result score #start_i r store success score #start_i ok run spectate @e[tag=i,limit=1] Probe"
+    },
+    {
+      "run": "execute store result score #once_i_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #once_i_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #once_i_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #follow_i_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #follow_i_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #follow_i_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #follow_i_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "scoreboard players set #start_c r -99"
+    },
+    {
+      "run": "scoreboard players set #start_c ok -99"
+    },
+    {
+      "run": "execute store result score #start_c r store success score #start_c ok run spectate @e[tag=c,limit=1] Probe"
+    },
+    {
+      "run": "execute store result score #once_c r at @e[tag=c,limit=1] if entity @a[name=Probe,distance=..0.5]"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #follow_c r at @e[tag=c,limit=1] if entity @a[name=Probe,distance=..0.5]"
+    },
+    {
+      "run": "scoreboard players set #again r -99"
+    },
+    {
+      "run": "scoreboard players set #again ok -99"
+    },
+    {
+      "run": "execute store result score #again r store success score #again ok run spectate @e[tag=c,limit=1] Probe"
+    },
+    {
+      "run": "scoreboard players set #start_s r -99"
+    },
+    {
+      "run": "scoreboard players set #start_s ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #start_s r store success score #start_s ok run spectate @e[tag=a,limit=1] @s"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store result score #start_s_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #start_s_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #start_s_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #start_s_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "scoreboard players set #start_executor r -99"
+    },
+    {
+      "run": "scoreboard players set #start_executor ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #start_executor r store success score #start_executor ok run spectate @e[tag=d,limit=1]"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store result score #start_executor_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #start_executor_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #start_executor_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #start_executor_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "scoreboard players set #follow r -99"
+    },
+    {
+      "run": "scoreboard players set #follow ok -99"
+    },
+    {
+      "run": "execute store result score #follow r store success score #follow ok run spectate @e[tag=a,limit=1] Probe"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 22.5 -48 25.5 -100 -20"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #moved_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #moved_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #moved_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #moved_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 23.5 -47 26.5 -90 -20"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #moved2_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #moved2_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #moved2_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #moved2_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "rotate Probe 5 5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #rotated_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #rotated_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #rotated_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #rotated_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "scoreboard players set #fail_keeps r -99"
+    },
+    {
+      "run": "scoreboard players set #fail_keeps ok -99"
+    },
+    {
+      "run": "execute store result score #fail_keeps r store success score #fail_keeps ok run spectate @e[tag=m,limit=1] Probe"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 24.5 -47 26.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #fail_keeps_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #fail_keeps_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #fail_keeps_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #fail_keeps_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "scoreboard players set #stop r -99"
+    },
+    {
+      "run": "scoreboard players set #stop ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #stop r store success score #stop ok run spectate"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 20.5 -50 20.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #stopped_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #stopped_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #stopped_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #stopped_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 21.5 -50 20.5 10 0"
+    },
+    {
+      "run": "scoreboard players set #every0 r -99"
+    },
+    {
+      "run": "scoreboard players set #every0 ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #every0 r store success score #every0 ok run spectate @e[tag=a,limit=1] @s"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store result score #every0_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #every0_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #every0_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #every0_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 22.5 -50 20.5 20 0"
+    },
+    {
+      "run": "scoreboard players set #every1 r -99"
+    },
+    {
+      "run": "scoreboard players set #every1 ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #every1 r store success score #every1 ok run spectate @e[tag=a,limit=1] @s"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store result score #every1_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #every1_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #every1_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #every1_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 23.5 -50 20.5 30 0"
+    },
+    {
+      "run": "scoreboard players set #every2 r -99"
+    },
+    {
+      "run": "scoreboard players set #every2 ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #every2 r store success score #every2 ok run spectate @e[tag=a,limit=1] @s"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute store result score #every2_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #every2_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #every2_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #every2_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "tp Probe 12.5 -55 12.5"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 28.5 -50 28.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #teleported_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #teleported_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #teleported_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "scoreboard players set #restart r -99"
+    },
+    {
+      "run": "scoreboard players set #restart ok -99"
+    },
+    {
+      "run": "execute store result score #restart r store success score #restart ok run spectate @e[tag=a,limit=1] Probe"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "gamemode spectator Probe"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 29.5 -50 28.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #same_mode_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #same_mode_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #same_mode_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #same_mode_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "gamemode adventure Probe"
+    },
+    {
+      "run": "gamemode spectator Probe"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 35.5 -50 35.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #mode_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #mode_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "scoreboard players set #gone_k r -99"
+    },
+    {
+      "run": "scoreboard players set #gone_k ok -99"
+    },
+    {
+      "run": "execute store result score #gone_k r store success score #gone_k ok run spectate @e[tag=k,limit=1] Probe"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "kill @e[tag=k,limit=1]"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #gone_k_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #gone_k_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #gone_k_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #gone_k_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "scoreboard players set #gone_kd r -99"
+    },
+    {
+      "run": "scoreboard players set #gone_kd ok -99"
+    },
+    {
+      "run": "execute store result score #gone_kd r store success score #gone_kd ok run spectate @e[tag=kd,limit=1] Probe"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "kill @e[tag=kd,limit=1]"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #gone_kd_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #gone_kd_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #gone_kd_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #gone_kd_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "tp @e[tag=a,limit=1] 36.5 -50 35.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #gone_stays_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #gone_stays_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #gone_stays_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #gone_stays_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "gamemode spectator Other"
+    },
+    {
+      "run": "scoreboard players set #player r -99"
+    },
+    {
+      "run": "scoreboard players set #player ok -99"
+    },
+    {
+      "run": "execute store result score #player r store success score #player ok run spectate Other Probe"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "tp Other 10.5 -55 10.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #player_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #player_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #player_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "scoreboard players set #nether r -99"
+    },
+    {
+      "run": "scoreboard players set #nether ok -99"
+    },
+    {
+      "run": "execute store result score #nether r store success score #nether ok run spectate @e[tag=n,limit=1] Probe"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "execute store result score #nether_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #nether_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #nether_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #nether_yaw r run data get entity Probe Rotation[0] 10"
+    },
+    {
+      "run": "execute store result score #in_nether r as Probe at @s if dimension minecraft:the_nether"
+    },
+    {
+      "run": "scoreboard players set #nether_stop r -99"
+    },
+    {
+      "run": "scoreboard players set #nether_stop ok -99"
+    },
+    {
+      "run": "execute as Probe store result score #nether_stop r store success score #nether_stop ok run spectate"
+    },
+    {
+      "run": "execute in minecraft:overworld run tp Probe 8.5 -55 8.5"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "execute store result score #back_x r run data get entity Probe Pos[0] 10"
+    },
+    {
+      "run": "execute store result score #back_y r run data get entity Probe Pos[1] 10"
+    },
+    {
+      "run": "execute store result score #back_z r run data get entity Probe Pos[2] 10"
+    },
+    {
+      "run": "execute store result score #in_overworld r as Probe at @s if dimension minecraft:overworld"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r",
+      "ok"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "scores.ok"
+  ],
+  "knownDiffs": {
+    "scores.r.#eye_c": "牛の目の高さが BDS の頭の位置と違う（#801）",
+    "scores.r.#eye_i": "Java の interaction は大きさが既定（1×1）のときだけ目の高さが 0 になる（#801）"
+  }
+}

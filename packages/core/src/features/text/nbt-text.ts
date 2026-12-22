@@ -12,13 +12,14 @@ import { blockPosition } from "../../runtime/world.ts";
 import { blockPathRejection } from "../block_nbt/capability.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
-import { matchVirtualEntityPath, unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
+import { noAiRejection } from "../entity_nbt/fields.ts";
+import { equipmentTargetRejection, matchVirtualEntityPath, unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
 import { componentChildren, normalizeComponent, unwrapElement, withChildren } from "./component.ts";
 import { profileText } from "./components.ts";
 import { interpretNbt } from "./nbt-decode.ts";
 import { compactText, prettyRuns } from "./nbt-format.ts";
 import { toRawText } from "./rawtext.ts";
-import { mapComponent } from "./resolve.ts";
+import { mapComponent, resolveComponent, runtimeTextSource, UnresolvableText } from "./resolve.ts";
 
 type TextValue = Extract<ArgumentValue, {kind: "text"}>;
 /** Java resolves components nested in interpreted values up to this depth. */
@@ -69,7 +70,11 @@ function reference(component: NbtCompound): Reference | string {
 function referenceRejection({source, path, pathText}: Reference): string | undefined {
   if (source.kind === "entity") {
     if (!entityTarget(source.target)) return "the entity selector is not supported";
-    return unsupportedItemTarget(path, source.target) ?? unsupportedEntityPath(path, pathText);
+    // What runs the command is not followed here, so only `type=` tells a copper golem (#1179).
+    const {target} = source, first = path[0];
+    if (first?.kind === "key" && first.key === "NoAI" && !(target.kind === "selector" && target.selector.arguments.some(({key, negated, value}) =>
+      key === "type" && !negated && value.kind === "resource" && value.id === "minecraft:copper_golem"))) return noAiRejection;
+    return unsupportedItemTarget(path, source.target) ?? unsupportedEntityPath(path, pathText) ?? equipmentTargetRejection(path, source.target);
   }
   return source.kind === "block" ? blockPathRejection(path) : undefined;
 }
@@ -88,6 +93,7 @@ function readReference(state: RuntimeState, context: ExecutionContext, component
     if (!state.host?.readBlockNbt) throw new Unreadable("no block entity data exposed by the host");
     // Java shows nothing for a position without block entity data.
     const root = state.host.readBlockNbt(context.dimension, blockPosition(source.position, source.text, context, state.host));
+    if (root && "success" in root) throw new Unreadable(root.error);
     return root ? getNbtPath(root, path) : [];
   }
   const entities = selectRuntimeEntities(state, context, entityTarget(source.target)!);
@@ -194,6 +200,21 @@ export function resolveNbtText(state: RuntimeState, ir: CommandIR, context: Exec
     return "reason" in chat ? {error: chat.reason} : replaceText(ir, node, {...node.value, value, clicks: {...clicks, ...chat}});
   } catch (error) {
     if (error instanceof Unreadable) return {error: error.message};
+    throw error;
+  }
+}
+
+/** Why the runtime cannot resolve a text that a command stores, judged from the line alone. */
+export const commandTextRejection = (value: TextValue): string | undefined => referenceProblem(value.value);
+
+/** A text with its nbt components, scores and selectors replaced by what they show now, as Java stores it. */
+export function commandText(state: RuntimeState, value: TextValue, context: ExecutionContext): {text: NbtTag} | {error: string} {
+  try {
+    const text = resolveText(value, component => readReference(state, context, component, value.format));
+    return {text: normalizeComponent(resolveComponent(text, {...runtimeTextSource(state, context), summoning: false}))};
+  } catch (error) {
+    if (error instanceof Unreadable) return {error: `unsupported nbt text component: ${error.message}`};
+    if (error instanceof UnresolvableText) return {error: error.message};
     throw error;
   }
 }

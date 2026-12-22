@@ -14,6 +14,7 @@ class FakeEntity {
   hasTag(tag: string) { return this.tags.has(tag); }
   setRotation() {}
   triggerEvent() {}
+  getComponent() { return undefined; }
   remove() { fake.entities.splice(fake.entities.indexOf(this), 1); }
 }
 const fake = vi.hoisted(() => ({properties: new Map<string, unknown>(), entities: [] as FakeEntity[], queries: [] as unknown[], setScore: vi.fn(),

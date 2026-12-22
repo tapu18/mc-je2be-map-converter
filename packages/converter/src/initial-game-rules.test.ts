@@ -15,8 +15,8 @@ it("separates rules that stop progress from minor differences, with a reason for
     "minecraft:allow_entering_nether_using_portals": off, "minecraft:max_block_modifications": nbt.int(100000), "minecraft:spawn_monsters": off,
     "minecraft:log_admin_commands": off, "minecraft:spawn_patrols": off, "minecraft:spread_vines": off, "axiom:do_block_drops": off,
   });
-  expect(result).toEqual({ stopSpawners: false, covered: [], issues: {
-    "minecraft:allow_entering_nether_using_portals": "action", "minecraft:max_block_modifications": "action", "minecraft:spawn_monsters": "action",
+  expect(result).toEqual({ stopSpawners: false, covered: ["minecraft:max_block_modifications"], issues: {
+    "minecraft:allow_entering_nether_using_portals": "action", "minecraft:spawn_monsters": "action",
     "minecraft:log_admin_commands": "caution", "minecraft:spawn_patrols": "caution", "minecraft:spread_vines": "caution", "axiom:do_block_drops": "action",
   } });
 });
@@ -40,6 +40,15 @@ it.each(["playersNetherPortalCreativeDelay", "minecraft:players_nether_portal_cr
 });
 
 const convert = (saved: Record<string, NbtTag>) => collectInitialGameRules({ gameRules: () => ({ source: "test", entries: new Map(Object.entries(saved)) }) } as unknown as JavaWorld);
+
+it("gives the runtime a changed block limit (#1016)", () => {
+  for (const [name, tag] of [["minecraft:max_block_modifications", nbt.int(1200000)], ["commandModificationBlockLimit", nbt.string("1200000")]] as const) {
+    expect(convert({ [name]: tag })).toMatchObject({ maxBlockModifications: 1200000, report: { issues: [], covered: [{ name }] } });
+  }
+  expect(convert({ "minecraft:max_block_modifications": nbt.int(32768) })).not.toHaveProperty("maxBlockModifications");
+  // Command blocks that stay in Bedrock ignore a lower limit.
+  expect(convert({ "minecraft:max_block_modifications": nbt.int(100) })).toMatchObject({ maxBlockModifications: 100, report: { issues: [{ severity: "caution" }] } });
+});
 
 it("turns the fire spread radius into doFireTick only where BE has the same switch", () => {
   const name = "minecraft:fire_spread_radius_around_player";

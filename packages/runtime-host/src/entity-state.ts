@@ -1,6 +1,8 @@
 import { EntityDamageCause, GameMode, world, type Entity, type Player } from "@minecraft/server";
 import { javaEntityType, nbt, type EntityField, type EntityFieldUpdate, type NbtTag } from "@je2be/core/host";
 import { randomUuid } from "./display.ts";
+import { trackCopperGolems } from "./copper-golem.ts";
+import { tickClouds, trackClouds } from "./clouds.ts";
 import { ageClock } from "./age-clock.ts";
 import { pickupDelay, readItemAge, setPickupDelay, tickItems, trackDroppedItems, writeItemAge } from "./dropped-item.ts";
 import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
@@ -150,6 +152,8 @@ export function readStateField(entity: Entity, key: StateField): FieldRead {
 
 /** Mobs whose `Health` was set to 0 play their death for a second on Bedrock. Java selectors skip them at once. */
 const dying = new Set<string>();
+/** Players stay out: they keep their ID when they respawn, and `@a` finds dead ones in Java too. */
+export const markDying = (entity: Entity): void => { if (entity.typeId !== "minecraft:player") dying.add(entity.id); };
 export const isDying = (id: string): boolean => dying.size > 0 && dying.has(id);
 
 /** `Owner` and `Age` come first because they can be refused, and no mob refuses both. */
@@ -165,7 +169,7 @@ export function applyStateFields(entity: Entity, {owner, thrower, pickupDelay: d
   if (component) {
     const value = health === null ? component.effectiveMax : Math.max(component.effectiveMin, Math.min(component.effectiveMax, health!));
     component.setCurrentValue(value);
-    if (value <= 0) dying.add(entity.id);
+    if (value <= 0) markDying(entity);
   }
 }
 
@@ -180,11 +184,14 @@ export function tickEntityAges(session: RuntimeSession): void {
   ageClock.tick++;
   tickItems(session);
   tickMobs();
+  tickClouds();
 }
 
 export function trackEntityState(): void {
   trackDroppedItems();
   trackMobAge();
+  trackClouds();
+  trackCopperGolems();
   world.beforeEvents.entityHurt.subscribe(event => {
     if (event.hurtEntity.getDynamicProperty(invulnerableProperty) !== true) return;
     if (!bypassesInvulnerability(event.damageSource.cause, event.damageSource.damagingEntity)) event.cancel = true;

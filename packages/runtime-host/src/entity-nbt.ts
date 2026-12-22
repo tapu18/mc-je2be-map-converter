@@ -1,7 +1,11 @@
+import { fallDistance, sleepTimer } from "./entity-motion-nbt.ts";
 import { readDisplay, writeDisplay } from "./display.ts";
-import { mannequinPoseProperty, mannequinType, isDisplayField, isDisplayType, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
+import { mannequinPoseProperty, mannequinType, legacyFallDistance, isDisplayField, isDisplayType, noAiRejection, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
 import { applyStateFields, isStateField, readStateField, type FieldRead } from "./entity-state.ts";
+import { golemWeather, isCopperGolem, isStopped, readGolemNoAi, writeGolemNoAi, writeGolemWeather } from "./copper-golem.ts";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
+import { canFloat, floats, liftedImpulse, setFloating, verticalMotion } from "./lift.ts";
+import { readPaintingField, settlePainting, writePaintingVariant } from "./paintings.ts";
 import { system, world, type Entity } from "@minecraft/server";
 
 export const javaUuidProperty = "je2be:java_uuid";
@@ -75,7 +79,7 @@ export function entityMotion(entity: Entity): Position {
   const pending = pendingMotion.get(entity.id);
   if (pending?.tick === system.currentTick) return pending.motion;
   const {x, y, z} = entity.getVelocity();
-  return [x, y, z];
+  return [x, verticalMotion(entity, y), z];
 }
 
 export function applyTransform(entity: Entity, transform: EntityTransform): void {
@@ -85,7 +89,10 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
     throw Error("entity teleport failed");
   }
   if (angles) {
-    if (!position) entity.setRotation(angles);
+    // Turn a player as `tp` does. BDS rejects keepVelocity for players (#948).
+    if (!position && entity.typeId === "minecraft:player") {
+      if (!entity.tryTeleport(entity.location, {rotation: angles})) throw Error("player rotation failed");
+    } else if (!position) entity.setRotation(angles);
     if (isDisplayType(entity.typeId)) entity.setDynamicProperty(displayPitchProperty, angles.x || undefined);
     if (entity.typeId === mannequinType) {
       entity.setDynamicProperty(mannequinPitchProperty, angles.x || undefined);
@@ -93,9 +100,10 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
     }
     holdStandPitch(entity, angles.x);
   }
+  if (position) settlePainting(entity);
   if (motion) {
     entity.clearVelocity();
-    entity.applyImpulse(vector(motion));
+    entity.applyImpulse(liftedImpulse(entity, motion));
     // BDS applies the impulse in physics. Java can already read the latest write in the same command chain.
     pendingMotion.set(entity.id, {tick: system.currentTick, motion});
   }
@@ -123,7 +131,15 @@ export const hasVirtualInvisibility = (entity: Entity): boolean => entity.getDyn
 
 // The generated pack overrides minecraft:armor_stand with these events (pack/entities/armor_stand.json, #513).
 const noGravityProperty = "je2be:armor_stand_no_gravity";
-const armorStandGravityReason = "unsupported entity NBT: NoGravity is implemented for armor stands only";
+const armorStandGravityReason = "unsupported entity NBT: NoGravity is implemented for armor stands, dropped items, tridents and shulker bullets only";
+
+export function applyNoGravity(entity: Entity, noGravity: boolean): void {
+  if (!canFloat(entity)) return applyArmorStandGravity(entity, noGravity);
+  if (floats(entity) === noGravity) return;
+  const motion = entityMotion(entity);
+  setFloating(entity, noGravity);
+  applyTransform(entity, {motion});
+}
 
 export function applyArmorStandGravity(entity: Entity, noGravity: boolean): void {
   if (entity.typeId !== "minecraft:armor_stand") throw Error(armorStandGravityReason);
@@ -152,6 +168,7 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
       const pose = entity.typeId === mannequinType ? entity.getProperty(mannequinPoseProperty) : undefined;
       return typeof pose === "string" ? {value: nbt.string(pose)} : {};
     }
+    case "variant": case "facing": return readPaintingField(entity, key);
     case "interaction": case "attack": case "width": case "height": case "response": {
       const value = entity.typeId === "je2be:interaction" ? readInteraction(entity).value.get(key) : undefined;
       return value ? {value} : {};
@@ -182,10 +199,19 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
     case "Invisible": return entity.typeId === "minecraft:armor_stand"
       ? {value: nbt.byte(entity.getDynamicProperty(invisibleProperty) === true ? 1 : 0)}
       : {error: armorStandInvisibilityReason};
-    case "NoGravity": if (entity.typeId !== "minecraft:armor_stand") return {error: armorStandGravityReason};
+    case "NoGravity":
+      if (canFloat(entity)) return floats(entity) ? {value: nbt.byte(1)} : {};
+      if (entity.typeId !== "minecraft:armor_stand") return {error: armorStandGravityReason};
       return entity.getDynamicProperty(noGravityProperty) === true ? {value: nbt.byte(1)} : {};
+    case "NoAI": return isCopperGolem(entity) ? readGolemNoAi(entity) : {error: `unsupported entity NBT: ${noAiRejection}`};
+    case "weather_state": return isCopperGolem(entity) ? {value: nbt.string(golemWeather(entity))} : {};
     case "Fire": return {value: nbt.short(remainingFire(entity))};
     case "OnGround": return {value: nbt.byte(entity.isOnGround ? 1 : 0)};
+    case "fall_distance": return {value: nbt.double(fallDistance(entity))};
+    // Java 1.21.5 and later have no FallDistance; sources through 1.21.4 read the float through the legacy field (#1084).
+    case "FallDistance": return {};
+    case legacyFallDistance: return {value: nbt.float(Math.fround(fallDistance(entity)))};
+    case "SleepTimer": return entity.typeId === "minecraft:player" ? {value: nbt.short(sleepTimer(entity))} : {};
   }
 }
 
@@ -250,14 +276,16 @@ function setFire(entity: Entity, ticks: number): void {
 }
 
 export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): void {
-  const {tags, name, fire, invisible, noGravity, data, display, interactionFields} = update;
+  const {tags, name, fire, invisible, noGravity, noAi, weatherState, data, display, interactionFields} = update;
   if (data && entity.typeId !== "je2be:marker" && entity.typeId !== "je2be:interaction") throw Error(customDataUnavailable);
   if (interactionFields && entity.typeId !== "je2be:interaction") throw Error("interaction fields are available for interaction entities only");
   const beforeDisplay = display && readDisplay(entity);
   const beforeInteraction = interactionFields && readInteraction(entity);
   const beforeData = data && readCustomData(entity);
   const beforeInvisible = invisible === undefined ? undefined : entity.getDynamicProperty(invisibleProperty) === true;
-  const beforeNoGravity = noGravity === undefined ? undefined : entity.getDynamicProperty(noGravityProperty) === true;
+  const beforeNoGravity = noGravity === undefined ? undefined : canFloat(entity) ? floats(entity) : entity.getDynamicProperty(noGravityProperty) === true;
+  const beforeNoAi = noAi === undefined ? undefined : isStopped(entity);
+  const beforeWeather = weatherState && golemWeather(entity);
   const beforeTags = tags && entity.getTags();
   const beforeName = name && entity.nameTag;
   const beforeProperty = name && entity.getDynamicProperty(nameProperty);
@@ -269,15 +297,21 @@ export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): vo
     if (tags) setTags(entity, tags);
     if (name) setEntityName(entity, name.display, property);
     if (invisible !== undefined) applyArmorStandInvisibility(entity, invisible);
-    if (noGravity !== undefined) applyArmorStandGravity(entity, noGravity);
+    if (noGravity !== undefined) applyNoGravity(entity, noGravity);
+    if (noAi !== undefined) writeGolemNoAi(entity, noAi);
+    if (weatherState) writeGolemWeather(entity, weatherState);
     applyStateFields(entity, update);
     if (fire !== undefined) setFire(entity, fire);
+    // Last: the painting is replaced by a new one, which takes the fields written above.
+    if (update.variant !== undefined) writePaintingVariant(entity, update.variant);
   } catch (error) {
     if (beforeDisplay) writeDisplay(entity, beforeDisplay);
     if (beforeInteraction) writeInteractionFields(entity, {interaction: null, attack: null, ...Object.fromEntries(beforeInteraction.value)});
     if (beforeData) writeCustomData(entity, beforeData);
     if (beforeInvisible !== undefined) applyArmorStandInvisibility(entity, beforeInvisible);
-    if (beforeNoGravity !== undefined) applyArmorStandGravity(entity, beforeNoGravity);
+    if (beforeNoGravity !== undefined) applyNoGravity(entity, beforeNoGravity);
+    if (beforeNoAi !== undefined) writeGolemNoAi(entity, beforeNoAi);
+    if (beforeWeather) writeGolemWeather(entity, beforeWeather);
     if (beforeTags) setTags(entity, beforeTags);
     if (beforeName !== undefined) {
       entity.nameTag = beforeName;

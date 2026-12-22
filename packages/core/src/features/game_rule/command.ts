@@ -4,6 +4,7 @@ import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
+import { BEDROCK_BLOCK_LIMIT } from "../block/volume.ts";
 import { bedrockGameRule, gameRuleByJavaName, unsupportedGameRuleEffect } from "./rules.ts";
 
 type Command = NonNullable<CommandIR["command"]>;
@@ -49,19 +50,23 @@ export function gameRuleSetting(state: RuntimeState, ir: CommandIR): ExecutionRe
 /** Whether the line reads a game rule from the world, which earlier commands of a chain may have changed. */
 export const isGameRuleQuery = (command: Command): boolean => command.name === "gamerule" && command.nodes.length === 1;
 
-type Runtime = { query: string } | { accepted: number; warnings: string[] };
+type Runtime = { query: string } | { keep: string; value: number; warnings: string[] } | { accepted: number; warnings: string[] };
 
 function read(ir: CommandIR): Runtime | undefined {
   const command = ir.command;
   const name = command?.name === "gamerule" ? command.nodes[0] : undefined;
-  const rule = name && gameRuleByJavaName(name.name)?.rule;
+  const known = name && gameRuleByJavaName(name.name);
+  const rule = known?.rule;
   if (!command || !rule) return;
   if (isGameRuleQuery(command)) {
+    if (rule.kept) return { query: known.id };
     // The Script API has no property for playerWaypoints, and BE cannot query it by name.
     return rule.bedrock && rule.bedrock.type !== "waypoints" ? { query: rule.bedrock.name } : undefined;
   }
   const result = gameRuleSettingResult(command);
   const unsupported = unsupportedGameRuleEffect(rule, gameRuleValue(command.nodes[1]));
+  if (rule.kept) return result === undefined ? undefined
+    : { keep: known.id, value: result, warnings: result < BEDROCK_BLOCK_LIMIT ? [`BE のコマンドブロックに残る fill・clone には、${BEDROCK_BLOCK_LIMIT} より小さい上限が効かない`] : [] };
   if (result === undefined || !unsupported || unsupported.effect === "action") return;
   return { accepted: result, warnings: unsupported.effect === "same" ? [] : [acceptedGameRule(unsupported.reason)] };
 }
@@ -80,6 +85,15 @@ export const gameRuleRuntime = {
     const runtime = read(ir);
     if (!runtime) return { success: false, error: "not a runtime game rule command" };
     if ("accepted" in runtime) return { success: true, result: runtime.accepted };
+    if ("keep" in runtime) {
+      const host = state.host, version = irGrammarVersion(ir);
+      if (!host?.keepGameRule) return { success: false, error: "game rule host is unavailable" };
+      if (version && !isEarlierJavaRelease(version, "26.3") && host.gameRule?.(runtime.keep) === runtime.value) {
+        return { success: false, error: "the game rule already has this value" };
+      }
+      host.keepGameRule(runtime.keep, runtime.value);
+      return { success: true, result: runtime.value };
+    }
     const value = state.host?.gameRule?.(runtime.query);
     return value === undefined ? { success: false, error: "game rule host is unavailable" } : { success: true, result: Number(value) };
   },

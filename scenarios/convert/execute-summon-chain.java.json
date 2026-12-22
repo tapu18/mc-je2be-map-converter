@@ -1,0 +1,23 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#adults": 7,
+        "#mobs": 7,
+        "#babies": 0,
+        "after_success": 1,
+        "width": 2,
+        "markers": 5,
+        "value": 23,
+        "forks": 2,
+        "done": 1,
+        "stand": 1
+      }
+    },
+    "blocks": {
+      "20,-51,20": "minecraft:gold_block",
+      "28,-48,20": "minecraft:diamond_block"
+    }
+  }
+}

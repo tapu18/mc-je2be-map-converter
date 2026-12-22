@@ -7,9 +7,11 @@ import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
 import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
+import { blockPathRejection } from "../block_nbt/capability.ts";
 import { entityTarget } from "../../runtime/context.ts";
-import { itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
-import { legacyEquipmentSlots } from "./equipment.ts";
+import { isListEditable } from "./fields.ts";
+import { equipmentTargetRejection, itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
+import { legacyEquipmentSlots, legacyFallDistance } from "./equipment.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
 export interface EntityNbtRead { kind: "get" | "storage"; target: ParsedNode; path?: ParsedNode }
@@ -31,7 +33,8 @@ export function rootMergeRejection(value: NbtCompound): string | undefined {
   }
   for (const key of keys) {
     const reason = unsupportedEntityWrite([{kind: "key", key}]);
-    if (reason) return reason.startsWith(`${key}:`) ? reason : `${key}: ${reason}`;
+    const name = key === legacyFallDistance ? "FallDistance" : key;
+    if (reason) return reason.startsWith(`${name}:`) ? reason : `${name}: ${reason}`;
   }
 }
 
@@ -46,7 +49,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   const readable = (kind: EntityNbtRead["kind"], target: ParsedNode | undefined, path: ParsedNode | undefined): EntityNbtForm => {
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
     const nbtPath = path?.value?.kind === "nbtPath" ? path.value.path : undefined;
-    const reason = unsupportedItemTarget(nbtPath, target.value) ?? unsupportedEntityPath(nbtPath, text(ir, path));
+    const reason = unsupportedItemTarget(nbtPath, target.value) ?? unsupportedEntityPath(nbtPath, text(ir, path)) ?? equipmentTargetRejection(nbtPath, target.value);
     return reason ? unsupported(reason) : {status: "runtime", read: {kind, target, ...(path ? {path} : {})}};
   };
   if (nodes[1]?.name === "entity") {
@@ -76,7 +79,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
         const reason = unsupportedItemTarget(path, target.value) ?? unsupportedEntityWrite(path);
         if (reason) return unsupported(reason);
       }
-      if (root || operation === "set" || first?.kind === "key" && (isDisplayField(first.key) || first.key === "data")) {
+      if (root || operation === "set" || first?.kind === "key" && isListEditable(first.key)) {
         const source = nodes[operation === "insert" ? 6 : 5]?.name, at = operation === "insert" ? 7 : 6;
         if (source === "value" && literal) return {status: "runtime", write: "modify", target};
         if (source === "from" || source === "string") {
@@ -85,7 +88,10 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
             if (read.status === "unsupported") return read;
           } else {
             if (!["storage", "block"].includes(nodes[at]?.name ?? "")) return unsupported("unsupported entity NBT source");
-            if (nodes[at + 2]?.value?.kind !== "nbtPath") return unsupported("a compound source requires a path selecting the supported entity value");
+            const sourcePath = nodes[at + 2]?.value;
+            if (sourcePath?.kind !== "nbtPath") return unsupported("a compound source requires a path selecting the supported entity value");
+            const reason = nodes[at]!.name === "block" ? blockPathRejection(sourcePath.path) : undefined;
+            if (reason) return unsupported(`block source: ${reason}`);
           }
           return {status: "runtime", write: "modify", target};
         }

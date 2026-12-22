@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode } from "@je2be/core";
+import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode, type NbtTag } from "@je2be/core";
 import { expect, it } from "vitest";
 import { compileRuntimeChain, deferredReads, deferredNbt, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
@@ -12,11 +12,13 @@ import { LecternStructures } from "./lectern-structures.ts";
 
 type FixtureBlock = {
   x: number; z: number; command: string; facing: CommandBlockInfo["facing"];
-  chain?: boolean; conditional?: boolean;
+  chain?: boolean; repeat?: boolean; conditional?: boolean;
   /** Needs redstone (NBT auto 0). */
   redstone?: boolean;
   /** A non-command block instead of a command block. */
   block?: { name: string; properties: Record<string, string> };
+  /** Block entity data of `block`. */
+  entity?: Record<string, NbtTag>;
 };
 
 function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
@@ -27,7 +29,7 @@ function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
       Name: nbt.string(block.block.name),
       Properties: nbt.compound(Object.fromEntries(Object.entries(block.block.properties).map(([k, v]) => [k, nbt.string(v)]))),
     }) : nbt.compound({
-      Name: nbt.string(block.chain ? "minecraft:chain_command_block" : "minecraft:command_block"),
+      Name: nbt.string(block.chain ? "minecraft:chain_command_block" : block.repeat ? "minecraft:repeating_command_block" : "minecraft:command_block"),
       Properties: nbt.compound({ facing: nbt.string(block.facing!), conditional: nbt.string(String(!!block.conditional)) }),
     }));
     const i = (block.z % 16) * 16 + block.x;
@@ -37,9 +39,15 @@ function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
     sections: nbt.list("compound", [nbt.compound({ Y: nbt.byte(0), block_states: nbt.compound({
       palette: nbt.list("compound", palette), data: { type: "longArray", value: states },
     }) })]),
-    block_entities: nbt.list("compound", blocks.filter(block => !block.block).map(block => nbt.compound({
+    block_entities: nbt.list("compound", blocks.filter(block => !block.block || block.entity).map(block => nbt.compound(block.entity ? {
+      ...block.entity, x: nbt.int(block.x), y: nbt.int(0), z: nbt.int(block.z),
+    } : {
       id: nbt.string("minecraft:command_block"), x: nbt.int(block.x), y: nbt.int(0), z: nbt.int(block.z),
       Command: nbt.string(block.command), auto: nbt.byte(block.redstone ? 0 : 1), powered: nbt.byte(1), SuccessCount: nbt.int(2),
+    }))),
+    // In the order of `blocks`.
+    block_ticks: nbt.list("compound", blocks.filter(block => block.repeat).map(block => nbt.compound({
+      i: nbt.string("minecraft:repeating_command_block"), p: nbt.int(0), t: nbt.int(1), x: nbt.int(block.x), y: nbt.int(0), z: nbt.int(block.z),
     }))),
   }) }, "java");
   const sectors = Math.ceil((body.length + 5) / 4096);
@@ -177,6 +185,51 @@ it("ranks deferred chains of one button in Java's neighbor update order and repo
   }
 });
 
+it("ranks deferred always-active repeaters of one chunk in the order of the saved block ticks (#1135)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({
+      Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }),
+    }) }, "java")));
+    const tree: CommandTreeNode = { type: "root", children: {
+      say: { type: "literal", children: { message: { type: "argument", parser: "minecraft:message", executable: true } } },
+      return: { type: "literal", children: { value: { type: "argument", parser: "brigadier:integer", executable: true } } },
+    } };
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    // The conditional block consumes a delegated success, so its chain is deferred.
+    const deferred = (x: number, z: number, redstone = false): FixtureBlock[] => [
+      { x, z, command: `say ${x}`, facing: "east", repeat: true, redstone },
+      { x: x + 1, z, command: "return 1", facing: "east", chain: true, conditional: true },
+    ];
+    writeRegion(region, 0, [
+      ...deferred(8, 3), ...deferred(2, 3), ...deferred(5, 3),
+      // A redstone repeater joins the order when it starts, and a BE native one runs before the queue.
+      ...deferred(2, 9, true), { x: 8, z: 9, command: "say native", facing: "east", repeat: true },
+    ]);
+    const mappings = new MappingLookup({
+      schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [],
+    });
+    const {report, runtimeChains} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+      datapacks: { schemaVersion: 1, packs: [] }, nativeCommands: [],
+    });
+    const chain = (x: number, z: number) => report.chains.find(c => c.head.pos[0] === x && c.head.pos[2] === z)!;
+    const input = "minecraft:overworld repeat 0,0";
+    for (const [rank, x] of [8, 2, 5].entries()) {
+      expect(runtimeChains[chain(x, 3).launcherId!]).toMatchObject({ deferred: true, order: { input, rank } });
+    }
+    expect(runtimeChains[chain(2, 9).launcherId!]).toMatchObject({ deferred: true });
+    expect(runtimeChains[chain(2, 9).launcherId!]!.order).toBeUndefined();
+    expect(chain(8, 9)).toMatchObject({ status: "native" });
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
 const entities = (amount: string) => ({ type: "argument" as const, parser: "minecraft:entity", properties: { type: "entities", amount } });
 it("runs native equipment probes and Item removal in the writable phase", () => {
   const path: CommandTreeNode = {type: "argument", parser: "minecraft:nbt_path", executable: true};
@@ -198,6 +251,37 @@ it("runs native equipment probes and Item removal in the writable phase", () => 
   expect(compile("execute if data entity @s equipment.mainhand{id:'minecraft:feather'}.id")).toMatchObject({deferred: "nbt"});
   expect(compile("data remove entity @s Item")).toMatchObject({deferred: "nbt"});
   expect(compile("data get entity @s Item.count")).toMatchObject({deferred: false});
+});
+
+it("fails mob equipment reads the runtime cannot make and marks open targets in chains (#1180)", () => {
+  const path: CommandTreeNode = {type: "argument", parser: "minecraft:nbt_path", executable: true, redirect: ["execute"]};
+  const parser = new CommandParser({type: "root", children: {
+    say: {type: "literal", executable: true},
+    execute: {type: "literal", children: {
+      as: {type: "literal", children: {targets: {...entities("multiple"), redirect: ["execute"]}}},
+      if: {type: "literal", children: {data: {type: "literal", children: {entity: {type: "literal", children: {target: {...entities("single"), children: {path}}}}}}}},
+      run: {type: "literal"},
+    }},
+  }}, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, index) => ({
+    command, dimension: "minecraft:overworld", pos: [0, 0, index] as [number, number, number], kind: index ? "chain" as const : "impulse" as const, facing: "south" as const,
+    auto: true, conditional: false, trackOutput: false,
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", new RuntimeState(), new Map());
+  const components = `equipment.mainhand.components."minecraft:custom_data"{id:"memo"}`;
+  // The block itself has no executor, so @s selects nothing as in Java.
+  expect(compile(`execute if data entity @s ${components} run say`)).toMatchObject({unresolved: [], skipped: []});
+  expect(compile(`execute as @a if data entity @s ${components} run say`)).toMatchObject({unresolved: [], skipped: []});
+  expect(compile("say", `execute as @e[tag=golem] if data entity @s ${components} run say`)).toMatchObject({skipped: [], unresolved: [{
+    at: {dimension: "minecraft:overworld", pos: [0, 0, 1]},
+    reason: "equipment: the runtime reads this path only when the target is a player; the line fails for other entities",
+  }]});
+  expect(compile("say", `execute as @e[type=copper_golem] if data entity @s ${components} run say`)).toMatchObject({unresolved: [], skipped: [{
+    at: {dimension: "minecraft:overworld", pos: [0, 0, 1]},
+    reason: expect.stringMatching(/^unsupported entity NBT: equipment of minecraft:copper_golem is read with hasitem/),
+  }]});
 });
 
 const readTree: CommandTreeNode = { type: "root", children: {
@@ -239,7 +323,7 @@ it("defers chains whose runtime reads entities after a delegation to the writabl
     const summon = "summon minecraft:armor_stand 1270.5 -1.0 78.5";
     const score = "scoreboard players set @e[type=armor_stand,tag=g] flag 0";
     const lines: Record<string, string[]> = {
-      // nup01:system/area08/gimmick_1/2/reset と同じ形
+      // map_13:system/area08/gimmick_1/2/reset と同じ形
       "t:reset": [kill, summon, score],
       "t:read_first": [score, kill, summon],
       "t:delegate_only": [kill, summon],
@@ -515,7 +599,7 @@ it("routes supported selector NBT to runtime and reports unsupported keys at the
   expect(compile("tag @e[nbt={OnGround:1b}] list")).toMatchObject({reason: "ランタイム実行・BE への委譲ともに未対応: tag"});
   expect(compile("execute if entity @e[nbt={inGround:1b}]")).toEqual({
     at: {dimension: "minecraft:overworld", pos},
-    reason: "unsupported entity NBT: nbt= cannot read inGround. Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround and armor stand NoGravity",
+    reason: "unsupported entity NBT: nbt= cannot read inGround. Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround, fall_distance, FallDistance, player SleepTimer and armor stand NoGravity",
   });
 });
 
@@ -615,16 +699,15 @@ it("fails what neither the runtime nor BE can run instead of rejecting the chain
 
 it("skips unsupported runtime-owned commands instead of delegating them to BE (#771)", () => {
   const tree = structuredClone(readTree);
-  tree.children!.scoreboard!.children!.players!.children!.reset = {type: "literal", children: {targets: {
-    type: "argument", parser: "minecraft:score_holder", properties: {amount: "multiple"}, executable: true,
-    children: {objective: {type: "argument", parser: "minecraft:objective", executable: true}},
+  tree.children!.scoreboard!.children!.players!.children!.list = {type: "literal", children: {target: {
+    type: "argument", parser: "minecraft:score_holder", properties: {amount: "single"}, executable: true,
   }}};
   tree.children!.execute!.children!.in = {type: "literal", children: {dimension: {type: "argument", parser: "minecraft:dimension", redirect: ["execute"]}}};
   const parser = new CommandParser(tree, {textFormat: "snbt"});
   const mappings = new MappingLookup({
     schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
   });
-  const reset = "scoreboard players reset * obj", summon = "summon minecraft:pig";
+  const list = "scoreboard players list *", summon = "summon minecraft:zombie";
   const at = (z: number) => ({dimension: "minecraft:overworld", pos: [0, 0, z] as [number, number, number]});
   const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
     ...at(z), kind: z ? "chain" as const : "impulse" as const, facing: "south" as const,
@@ -632,14 +715,14 @@ it("skips unsupported runtime-owned commands instead of delegating them to BE (#
   })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt",
   new RuntimeState(), new Map(), new LecternStructures());
 
-  // BE could run the reset, but the runtime owns scores and must not delegate it.
-  const result = compile("scoreboard players set #a flag 1", reset, "say after");
-  expect(result).toMatchObject({skipped: [{at: at(1), reason: "unsupported runtime command: scoreboard: unsupported score form: holder * in players reset"}], chain: {nativeCommands: [["say after", "say after"]]}});
-  expect(compile(reset)).toEqual({at: at(0), reason: "unsupported runtime command: scoreboard: unsupported score form: holder * in players reset"});
+  // BE could run the list, but the runtime owns scores and must not delegate it.
+  const result = compile("scoreboard players set #a flag 1", list, "say after");
+  expect(result).toMatchObject({skipped: [{at: at(1), reason: "unsupported runtime command: scoreboard: unsupported score form"}], chain: {nativeCommands: [["say after", "say after"]]}});
+  expect(compile(list)).toEqual({at: at(0), reason: "unsupported runtime command: scoreboard: unsupported score form"});
   // BE would reject the delegated line when it runs (#656).
   expect(compile("execute in demo:room run say x", "say after")).toMatchObject({skipped: [{at: at(0), reason: "unsupported dimension: demo:room"}], chain: {nativeCommands: [["say after", "say after"]]}});
   // Commands the runtime delegates on purpose still reach BE.
-  expect(compile("scoreboard players set #a flag 1", summon)).toMatchObject({skipped: [], chain: {nativeCommands: [[summon, "summon pig"]]}});
+  expect(compile("scoreboard players set #a flag 1", summon)).toMatchObject({skipped: [], chain: {nativeCommands: [[summon, "summon zombie"]]}});
 });
 
 it("fails an unparsable, sign or lectern block of a longer chain instead of rejecting the chain (#760)", () => {
@@ -761,4 +844,44 @@ it("runs loot lines in the writable phase and names unknown tables and other sou
   expect(compile("loot spawn 1 2 3 loot demo:chest", score)).toMatchObject({deferred: "nbt", skipped: []});
   expect(compile(score, "loot spawn 1 2 3 loot demo:none")).toMatchObject({skipped: [{reason: "ルートテーブル demo:none がデータパックにない"}]});
   expect(compile(score, "loot spawn 1 2 3 mine 1 2 3")).toMatchObject({skipped: [{reason: "loot の入力 mine は未対応"}]});
+});
+
+it("runs chains that can power a LOAD block in the runtime and reports those it cannot run (#1048)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({Data: nbt.compound({DataVersion: nbt.int(fixedJavaDataVersion)})}) }, "java")));
+    const position = (name: string, next: CommandTreeNode): CommandTreeNode => ({type: "literal", children: {[name]: next}});
+    const pos = (more: Partial<CommandTreeNode>): CommandTreeNode => ({type: "argument", parser: "minecraft:block_pos", ...more} as CommandTreeNode);
+    const tree: CommandTreeNode = {type: "root", children: {
+      say: {type: "literal", children: {message: {type: "argument", parser: "minecraft:message", executable: true}}},
+      clone: position("begin", pos({children: {end: pos({children: {destination: pos({executable: true})}})}})),
+    }};
+    const commandsJson = join(dir, "commands.json"), blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    const clone = "clone 1 0 1 1 0 1 9 1 511";
+    writeRegion(region, 31, [
+      {x: 0, z: 511, command: clone, facing: "south"},
+      {x: 2, z: 511, command: clone, facing: "south"},
+      {x: 4, z: 511, command: "say native", facing: "south"},
+      {x: 9, z: 511, command: "", facing: "south", block: {name: "minecraft:structure_block", properties: {mode: "load"}},
+        entity: {id: nbt.string("minecraft:structure_block"), mode: nbt.string("LOAD"), name: nbt.string("probe:a")}},
+    ]);
+    // Its back is not the block that ran before it.
+    writeRegion(region, 32, [{x: 2, z: 512, command: "say turned", facing: "east", chain: true, conditional: true}]);
+    const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: []});
+    const {report, loadBlocks} = prepareWorldCommands(dir, {commandsJson, blocksJson, mappingsJson: ""}, mappings, {
+      datapacks: {schemaVersion: 1, packs: []}, nativeCommands: [], placeTemplate: () => ({reason: "unused"}),
+    });
+    expect(report.chains.map(({status}) => status)).toEqual(["runtime", "native", "native"]);
+    expect(report.loadBlocks).toEqual([{kind: "trigger", where: "minecraft:overworld 2 0 511", subject: clone, reason: expect.stringContaining("条件付きブロック")}]);
+    expect(loadBlocks).toEqual([["minecraft:overworld 9 0 511", expect.objectContaining({name: "probe:a"})]]);
+    // Bedrock must not load the template a second time.
+    const saved = blockEntities(new JavaWorld(dir).chunk("minecraft:overworld", 0, 31)!).map(nbtToPlain);
+    expect(saved).toContainEqual(expect.objectContaining({id: "minecraft:structure_block", name: ""}));
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
 });

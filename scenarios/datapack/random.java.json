@@ -1,0 +1,47 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "ok": {
+        "#single": 0,
+        "#negative": 1,
+        "#from_zero": 0,
+        "#exact": 0,
+        "#seen_1": 1,
+        "#to_max": 1,
+        "#roll": 1,
+        "#open_max": 1,
+        "#reset_all": 1,
+        "#roll_single": 0,
+        "#rolled_1": 1,
+        "#seen_3": 1,
+        "#rolled_2": 1,
+        "#seen_2": 1,
+        "#draw": 1,
+        "#plain": 1,
+        "#open_min": 1,
+        "#macro": 1,
+        "#return": 1,
+        "#full": 0
+      },
+      "bad": {
+        "#storage": 0,
+        "#negative": 0,
+        "#to_max": 0,
+        "#roll": 0,
+        "#open_max": 0,
+        "#draw": 0,
+        "#open_min": 0,
+        "#macro": 0,
+        "#return": 0
+      },
+      "result": {
+        "#single": 0,
+        "#from_zero": 0,
+        "#exact": 0,
+        "#roll_single": 0,
+        "#full": 0
+      }
+    }
+  }
+}

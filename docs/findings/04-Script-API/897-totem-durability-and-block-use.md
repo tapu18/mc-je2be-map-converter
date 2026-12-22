@@ -31,7 +31,7 @@ Java 26.3（Fabric Carpet）と BDS 1.26.70.3 で測定した。根拠は[比較
 
 ## 配布マップ20本の受理数
 
-進捗 684 ファイルを `readAdvancementDefinition` に通して数えた。`DP_ADVANCEMENT_TRIGGER` に当たる基準は、この変更の前が 70 件、後が 63 件。`この家には玄関がない` は、11 ファイルすべてを前から受理していて 0 件だった。
+進捗 684 ファイルを `readAdvancementDefinition` に通して数えた。`DP_ADVANCEMENT_TRIGGER` に当たる基準は、この変更の前が 70 件、後が 63 件。`map-03` は、11 ファイルすべてを前から受理していて 0 件だった。
 
 | この Issue の範囲だった基準 | 件数 | 結果 |
 | --- | ---: | --- |

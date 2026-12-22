@@ -1,12 +1,12 @@
 // シナリオを Java 版サーバーと BDS で実行し、観測結果をそろえた形で返す（#38）。
 // どちらもシナリオごとに新しいワールドで起動する（状態が混ざらないように）。
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createSimulatedPlayerPack, simulatedInput, spawnSimulatedPlayers } from "../simulated-player.ts";
 import { observeJavaPlayers, observeJavaWorldSpawn } from "./players.ts";
 import { bedrockTriggerInput, buildMcstructure, commandBlock, type Facing as BeFacing } from "@je2be/core";
-import { convertWorld, INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar, type ConvertReport } from "@je2be/converter";
+import { compileBedrockRewrite, convertWorld, INIT_LOG_MARK, writeBlockCommands, javaGrammarSources, setupJavaGrammar, type BedrockRewrite, type ConvertReport } from "@je2be/converter";
 import { BedrockServer } from "../bedrock.ts";
 import { dumpJavaWorld } from "../java-dump.ts";
 import { JavaServer, waitForJavaChunk } from "../java.ts";
@@ -14,7 +14,8 @@ import { paths, repoRoot } from "../paths.ts";
 import { rewriteResources } from "../rewrite-resources.ts";
 import { createDataPack, waitBedrockTicks } from "../poc-kit.ts";
 import { observeBedrockEffects, observeJavaEffects } from "./effects.ts";
-import { loadScenarioDatapack, startScenarioJava, type ScenarioJavaVersion } from "./datapack.ts";
+import { scenariosDir } from "./load.ts";
+import { loadScenarioDatapack, scenarioFunctionPath, startScenarioJava, type ScenarioJavaVersion } from "./datapack.ts";
 import { normalizeBedrock, normalizeJava, type BedrockBlockMapper, type RawBlock, type RawEntity, type RawScores } from "./normalize.ts";
 import type { Action, NormalizedState, Observe, Scenario, ScenarioCommandBlock, Vec3 } from "./types.ts";
 
@@ -58,6 +59,14 @@ export async function javaAction(java: JavaServer, a: Action, log: string[], inp
     // A command Java cannot parse never runs, so nothing is stored. The player's input fails the same way.
     if (!ok && !JAVA_ERROR.test(res)) throw new ScenarioError(`java: input ${a.input.command}: ${res} / ${read}`);
     inputs.push(ok?.[1] === "1");
+  } else if ("interact" in a) {
+    if (!inputs) throw new ScenarioError("interact is only supported in play");
+    const { player, tag } = a.interact;
+    const pos = await java.exec(`data get entity @e[tag=${tag},limit=1] Pos`);
+    const at = /\[(-?[\d.E-]+)d, (-?[\d.E-]+)d, (-?[\d.E-]+)d\]/.exec(pos);
+    if (!at) throw new ScenarioError(`java: interact ${tag}: ${pos}`);
+    const res = await java.rightClickFakePlayer(player, [Number(at[1]), Number(at[2]) + 0.5, Number(at[3])]);
+    log.push(`> ${player} use once on ${tag} at ${at.slice(1).join(" ")}\n${res}`);
   } else if ("run" in a) {
     const res = await java.exec(a.run);
     log.push(`> ${a.run}\n${res}`);
@@ -155,6 +164,21 @@ const chunkerJar = (): string => {
   return join(paths.servers, "tools", `chunker-cli-${servers.chunker.version}.jar`);
 };
 
+/** 保存したワールドを、Tier3 の BE 側の実装を取り込んだときと同じ形に書き直す（#1152） */
+function applyBedrockRewrite(s: Scenario, world: string): BedrockRewrite[] {
+  if (!s.bedrockRewrite) return [];
+  const { script, functions, javaFunctions = {}, commands = [] } = s.bedrockRewrite;
+  const code = compileBedrockRewrite(readFileSync(join(scenariosDir, script), "utf8"), functions);
+  const existing = Object.fromEntries(functions.filter(id => s.datapack?.functions[id]).map(id => [id, [] as string[]]));
+  for (const [id, lines] of Object.entries({ ...javaFunctions, ...existing })) {
+    const file = scenarioFunctionPath(world, id);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, lines.map(line => line + "\n").join(""));
+  }
+  if (commands.length) writeBlockCommands(world, "minecraft:overworld", commands.map(({ pos, command }) => [pos, command]));
+  return [{ id: s.id ?? "scenario", functions, code }];
+}
+
 /**
  * Java で setup と actions まで行ったワールドを保存し、変換器に通す。変換後の BE ワールドのディレクトリを返す。
  * 呼び出し側で work を消すこと
@@ -178,8 +202,9 @@ export async function buildConvertedWorld(s: Scenario, log: string[]): Promise<{
       await java.stop();
     }
     cpSync(java.worldDirectory, join(work, "java"), { recursive: true });
+    const bedrockRewrites = applyBedrockRewrite(s, join(work, "java"));
     const world = join(work, "bedrock");
-    const report = convertWorld(join(work, "java"), world, { java: paths.java, chunkerJar: chunkerJar(), rewrite: await rewriteResources() });
+    const report = convertWorld(join(work, "java"), world, { java: paths.java, chunkerJar: chunkerJar(), rewrite: await rewriteResources(), bedrockRewrites });
     log.push(`convert: ${JSON.stringify(report)}`);
     return { work, world, report };
   } catch (e) {
@@ -270,6 +295,9 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
         const count = await simulatedInput(bds, { op: "command", name: a.input.player, command });
         log.push(`> ${a.input.player}: /${command}\n${JSON.stringify(count)}`);
         inputs.push(typeof count === "number" && count > 0);
+      } else if ("interact" in a) {
+        const accepted = await simulatedInput(bds, { op: "interact", name: a.interact.player, tag: a.interact.tag });
+        log.push(`> ${a.interact.player} interact with ${a.interact.tag}\n${JSON.stringify(accepted)}`);
       } else if ("run" in a) await run(a.run);
       else if ("ticks" in a) await waitBedrockTicks(bds, a.ticks);
       else if ("restart" in a) throw new ScenarioError("bedrock: restart is not supported");

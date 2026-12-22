@@ -1,0 +1,86 @@
+{
+  "held": {
+    "mainhand": "{mainhand: {components: {\"minecraft:lore\": [\"hint\"], \"minecraft:custom_data\": {id: \"note\"}}, count: 1, id: \"minecraft:paper\"}}",
+    "source": "[]"
+  },
+  "delivered": {
+    "mainhand": "none",
+    "target": "[{components: {\"minecraft:lore\": [\"hint\"], \"minecraft:custom_data\": {id: \"note\"}}, count: 1, Slot: 0b, id: \"minecraft:paper\"}]"
+  },
+  "stopFar": {
+    "noAI": "1b",
+    "moved": false,
+    "held": true,
+    "target": "[]",
+    "after": {
+      "mainhand": "none",
+      "noAI": "1b"
+    },
+    "item": {
+      "player": "[{components: {\"minecraft:lore\": [\"hint\"], \"minecraft:custom_data\": {id: \"note\"}}, count: 1, Slot: 0b, id: \"minecraft:paper\"}]",
+      "ground": false
+    }
+  },
+  "stopNextToTarget": {
+    "noAI": "1b",
+    "moved": false,
+    "held": true,
+    "target": "[]"
+  },
+  "weather": {
+    "initial": "\"unaffected\"",
+    "exposed": {
+      "set": true,
+      "read": "\"exposed\""
+    },
+    "weathered": {
+      "set": true,
+      "read": "\"weathered\""
+    },
+    "oxidized": {
+      "set": true,
+      "read": "\"oxidized\""
+    },
+    "rusty": {
+      "set": true,
+      "read": "\"unaffected\""
+    }
+  },
+  "statue": {
+    "moving": {
+      "alive": false,
+      "weather": "No entity was found",
+      "block": "oxidized_copper_golem_statue",
+      "ground": true
+    },
+    "stopped": {
+      "alive": false,
+      "weather": "No entity was found",
+      "block": "oxidized_copper_golem_statue",
+      "ground": true
+    }
+  },
+  "painting": {
+    "before": {
+      "pos": "[4.5d, -57.5d, 17.96875d]",
+      "block": "[I; 4, -58, 17]",
+      "variant": "\"minecraft:alban\""
+    },
+    "set": true,
+    "changed": {
+      "pos": "[4.5d, -57.0d, 17.96875d]",
+      "block": "[I; 4, -58, 17]",
+      "variant": "\"minecraft:graham\""
+    },
+    "lowered": {
+      "pos": "[4.5d, -58.0d, 17.96875d]",
+      "block": "[I; 4, -59, 17]",
+      "variant": "\"minecraft:graham\""
+    },
+    "later": {
+      "pos": "[4.5d, -58.0d, 17.96875d]",
+      "block": "[I; 4, -59, 17]",
+      "variant": "\"minecraft:graham\""
+    }
+  }
+}

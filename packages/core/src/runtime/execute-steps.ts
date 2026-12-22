@@ -1,3 +1,4 @@
+import { executeSummoner } from "../features/entity/execute-summon.ts";
 import { isDisplayField } from "../features/entity/display-schema.ts";
 import { countItems, itemConditionRejection } from "../features/item/command.ts";
 import { blockStepRejection } from "../features/block_nbt/capability.ts";
@@ -14,7 +15,7 @@ import { setNbtPath } from "./nbt-mutation.ts";
 import { isNoResult, type Frame, type Outcome, type RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
-import { matchVirtualEntityPath, unsupportedEntityCondition, unsupportedEntityWrite, unsupportedItemTarget, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
+import { equipmentTargetRejection, matchVirtualEntityPath, targetEntityType, unsupportedEntityCondition, unsupportedEntityWrite, unsupportedItemTarget, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
 
 type Store = (outcome: ExecutionResult) => void;
 export interface ExecuteBranch {
@@ -105,7 +106,7 @@ const unknownObjective = {success: false, error: "unknown objective"} as const;
 
 /** Resolve at the modifier, before a store's command can change its selection. */
 function scoreHolders(value: ArgumentValue, state: RuntimeState, context: ExecutionContext): string[] | Extract<ExecutionResult, {success: false}> {
-  if (value.kind === "name") return [value.value];
+  if (value.kind === "name") return value.value === "*" ? state.scores.trackedHolders() : [value.value];
   const target = entityTarget(value);
   if (!target || !state.host) return {success: false, error: "unsupported entity selection"};
   const entities = selectRuntimeEntities(state, context, target);
@@ -119,6 +120,8 @@ function scoreHolderArgument(value: ArgumentValue | undefined, single = false): 
   return limit?.kind === "number" ? limit.value === 1 : ["p", "r", "n"].includes(value.selector.variable);
 }
 function singleScoreHolder(value: ArgumentValue, state: RuntimeState, context: ExecutionContext): string | Extract<ExecutionResult, {success: false}> {
+  // Java parses `*` here but expands it only where several holders are allowed.
+  if (value.kind === "name" && value.value === "*") return {success: false, error: "no execution targets"};
   const holders = scoreHolders(value, state, context);
   if (!Array.isArray(holders)) return holders;
   if (holders.length !== 1) return {success: false, error: holders.length ? "expected one score holder" : "no execution targets"};
@@ -243,6 +246,7 @@ const conditions = new Map<string, Compile>([
       if (matches.length !== candidates.length) return ambiguousBlock;
       if (!block.nbt) return true;
       const data = host.readBlockNbt?.(context.dimension, at) ?? matches[0]?.nbt;
+      if (data && "success" in data) return data;
       return !!data && matchesNbt(data, block.nbt);
     }, true));
   }],
@@ -297,15 +301,6 @@ function reportStoreFailure(host: ExecutionHost, result: ExecutionResult) {
   if (!result.success && result.error !== "nothing changed") host.diagnostic?.(`execute store: ${result.error}`);
 }
 
-/** Stable Script API cannot read a mob's current attack target. */
-export function executeTargetRejection(ir: CommandIR): string | undefined {
-  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
-    if (line.context.some(step => step.kind === "on" && step.nodes[0]?.name === "target")) {
-      return "unsupported execute on target (stable Script API)";
-    }
-  }
-}
-
 /** `execute in` a dimension BE does not have. The line fails before any host call receives the unknown ID (#656). */
 export function executeDimensionRejection(step: ExecuteStep): string | undefined {
   const dimension = step.kind === "in" ? step.nodes[0]?.value : undefined;
@@ -329,15 +324,33 @@ export function customDimensions(ir: CommandIR): {targets: string[]; conditions:
   return {targets: [...targets], conditions: [...conditions]};
 }
 
-export function entityConditionRejection(step: ExecuteStep): string | undefined {
+/**
+ * `self` is the executor's Java type when the line names it (see {@link selfTypeAfter}). `open` marks nodes a macro value
+ * can change; the target's type is not judged through them.
+ */
+export function entityConditionRejection(step: ExecuteStep, self?: string, open: (node: ParsedNode) => boolean = () => false): string | undefined {
   if ((step.kind !== "if" && step.kind !== "unless") || step.nodes[0]?.name !== "data" || step.nodes[1]?.name !== "entity") return;
   const path = step.nodes[3]?.value;
   if (path?.kind !== "nbtPath") return;
-  const reason = unsupportedItemTarget(path.path, step.nodes[2]?.value) ?? unsupportedEntityCondition(path.path);
+  const reason = unsupportedItemTarget(path.path, step.nodes[2]?.value) ?? unsupportedEntityCondition(path.path)
+    ?? (step.nodes[2] && open(step.nodes[2]) ? undefined : equipmentTargetRejection(path.path, step.nodes[2]?.value, self));
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
 
-const scalarFields = new Set(["Age", "Fire", "Health", "Invisible", "Invulnerable", "NoGravity", "PickupDelay"]);
+/**
+ * The executor's Java type after a step, as far as the line says (#1180): `as` and `if entity @s` with a type, `summon`.
+ * `open` marks nodes a macro value can change.
+ */
+export function selfTypeAfter(step: ExecuteStep, self: string | undefined, open: (node: ParsedNode) => boolean = () => false): string | undefined {
+  const [first, second] = step.nodes;
+  if (step.kind === "as") return first && !open(first) ? targetEntityType(first.value, self) : undefined;
+  if (step.kind === "summon") return first?.value?.kind === "resource" && !open(first) ? first.value.id : undefined;
+  if (step.kind === "on") return undefined;
+  const narrows = step.kind === "if" && first?.name === "entity" && second?.value?.kind === "selector" && second.value.selector.variable === "s" && !open(second);
+  return narrows ? targetEntityType(second.value, self) : self;
+}
+
+const scalarFields = new Set(["Age", "Fire", "Health", "Invisible", "Invulnerable", "NoAI", "NoGravity", "PickupDelay"]);
 
 export function entityStorePathRejection(step: ExecuteStep): string | undefined {
   if (step.kind !== "store" || step.nodes[1]?.name !== "entity") return;
@@ -363,6 +376,18 @@ const stores = new Map<string, Compile>([
       const store: Store = outcome => {
         for (const name of names) state.scores.set(name, key, storeValue(mode?.name === "success", outcome));
       };
+      return [{...branch, stores: [...branch.stores, store]}];
+    };
+  }],
+  ["bossbar", step => {
+    const [mode, , target, field] = step.nodes;
+    if (target?.value?.kind !== "resource" || field?.name !== "value" && field?.name !== "max") return;
+    const {id} = target.value, key = field.name;
+    return function* (state, branch) {
+      const bar = state.bossbars.get(id);
+      if (!bar) return {success: false, error: "unknown bossbar"};
+      // Unlike `bossbar set`, a store writes any number, also a maximum below 1.
+      const store: Store = outcome => state.bossbars.update(id, bar, {[key]: storeValue(mode?.name === "success", outcome)});
       return [{...branch, stores: [...branch.stores, store]}];
     };
   }],
@@ -448,11 +473,22 @@ const modifiers = new Map<string, Compile>([
       const {executor} = branch.context;
       const branches: ExecuteBranch[] = [];
       if (executor === undefined) return branches;
-      for (const id of host.relatedEntities!(executor, relation)) {
+      const related = host.relatedEntities!(executor, relation);
+      if (!related) return {success: false, error: `unsupported execute on ${relation} (stable Script API)`};
+      for (const id of related) {
         yield {kind: "branch"};
         branches.push({...branch, context: {...branch.context, executor: id}});
       }
       return branches;
+    };
+  }],
+  ["summon", (step, host) => {
+    const summon = executeSummoner(step, host);
+    return summon && function* (_state, branch) {
+      const result = summon(branch.context);
+      if (!result.success) return result;
+      if (result.entity === undefined) return {success: false, error: "the summoned entity is unavailable"};
+      return [{...branch, context: {...branch.context, executor: result.entity}}];
     };
   }],
   ["at", (step, host) => host && select(step.nodes[0], (context, entity) => ({

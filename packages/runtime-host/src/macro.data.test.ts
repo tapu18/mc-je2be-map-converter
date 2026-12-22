@@ -6,6 +6,7 @@ import {
 } from "@je2be/core";
 import { paths } from "../../bridge/src/paths.ts";
 import { loadScenarios, readGolden } from "../../bridge/src/scenario/load.ts";
+import { expandMacro } from "../../core/src/command/macro-arguments.ts";
 
 const scenarios = loadScenarios();
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
@@ -84,13 +85,29 @@ it("diagnoses holes in literals, across argument boundaries and in mapped IDs", 
   // `tp <destination>` and `tp <location>` both end the line, so the value alone picks the branch.
   expect(compileMacroTemplate(parser, "$tp @s $(where)", "26.3"))
     .toMatchObject({ok: false, reason: expect.stringContaining("command shape")});
-  // Resource locations other than bossbar and storage IDs may name registry entries that need a mapping.
-  expect(compileMacroTemplate(parser, "$attribute @s minecraft:armor modifier remove $(id)", "26.3"))
+  expect(compileMacroTemplate(parser, "$attribute @s minecraft:armor modifier value get a:$(id)", "26.3")).toMatchObject({ok: true});
+  // Resource locations other than bossbar, storage and attribute modifier IDs may name registry entries that need a mapping.
+  expect(compileMacroTemplate(parser, "$place template a:$(id)", "26.3"))
     .toMatchObject({ok: false, reason: expect.stringContaining("ID mapping")});
   expect(compileMacroTemplate(parser, "$scoreboard players set $(holder_and_objective) 1", "26.3"))
     .toMatchObject({ok: false, reason: expect.stringContaining("argument boundary")});
   expect(compileMacroTemplate(parser, "$setblock ~ ~ ~ $(block)", "26.3"))
     .toMatchObject({ok: false, reason: expect.stringContaining("ID mapping")});
+});
+
+it.each([
+  ["$execute rotated $(rot) positioned $(pos) run data modify storage demo:out values set value {tag:probe.$(id)}",
+    '{rot:"10 20",pos:"2 3 4",id:"mixed"}', ["minecraft:rotation", "minecraft:vec3", "minecraft:nbt_tag"],
+    "execute rotated 10 20 positioned 2 3 4 run data modify storage demo:out values set value {tag:probe.mixed}"],
+  ["$tp @s ^$(x) ^ ^$(z)", "{x:2,z:3}", ["minecraft:vec3"], "tp @s ^2 ^ ^3"],
+  ["$forceload add ~$(x) ~$(z)", "{x:2,z:3}", ["minecraft:column_pos"], "forceload add ~2 ~3"],
+] as const)("fits and expands each hole in %s", (source, args, types, expanded) => {
+  const result = compileMacroTemplate(parser, source, "26.3");
+  if (!result.ok) throw Error(result.reason);
+  expect(result.ir.macro?.arguments.map(argument => argument.parser)).toEqual(types);
+  const input = parseSnbt(args);
+  if (input.type !== "compound") throw Error("expected a compound");
+  expect(expandMacro(result.ir, input)).toMatchObject({ok: true, ir: {source: expanded}});
 });
 
 it("rejects missing keys and invalid values before any function line runs", () => {
@@ -195,7 +212,7 @@ it("runs the #373 hole shapes like the Java golden state, except for the diagnos
     expect.stringMatching(/^function m2:shapes\/tp_location: invalid macro argument \(minecraft:vec3\)/),
   ]);
   expect(native).toEqual([
-    "tag @e[tag=shape] add tagged", "team add shape_a", "random value 4..4", 'bossbar add m2:bar "bar"',
+    "tag @e[tag=shape] add tagged", "team add shape_a",
     "tp @e[tag=mover] 12 -60 12", "tp @e[tag=mover] 14 -60 14",
   ]);
 });

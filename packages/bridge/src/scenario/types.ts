@@ -30,7 +30,13 @@ export type Action =
    * 試験プレイヤーが入力するコマンド（先頭の / は不要。play 専用、#724）。Java は `execute as <player> at @s run`、
    * BE は変換後の入口（trigger は `/je2be:trigger`）をプレイヤー本人を実行者として実行する。成否は observe.inputs で比べる
    */
-  | { input: { player: string; command: string } };
+  | { input: { player: string; command: string } }
+  /**
+   * 試験プレイヤーが、タグで1体に決まるエンティティを今の手持ちで右クリックする（play 専用、#1182）。
+   * Java は Carpet の偽プレイヤーがエンティティの足元から 0.5 上を見て use once、BE は SimulatedPlayer.interactWithEntity。
+   * 届く距離へは先に play の run で動かしておく
+   */
+  | { interact: { player: string; tag: string } };
 
 export interface Observe {
   /** 見るスコアの目的変数 */
@@ -61,6 +67,8 @@ export interface EditionSteps {
 }
 
 export interface ScenarioDatapack {
+  /** 名前空間:パス → 構造物ファイルのルート compound を表す SNBT。 */
+  structures?: Record<string, string>;
   predicates?: Record<string, unknown>;
   /** 名前空間:パス → ルートテーブル JSON */
   lootTables?: Record<string, unknown>;
@@ -95,6 +103,20 @@ export interface Scenario {
   play?: Action[];
   /** play で、変換器が全コマンドブロックのチェーンをこの方式に振り分けたことを確かめる（native は BE コマンドのまま、runtime はランタイムで実行） */
   chainRoute?: "native" | "runtime";
+  /**
+   * Tier3 の BE 側の実装（#1152）。play 専用。Java は元の仕掛けのまま動かし、BE に変換するワールドだけを書き直す。
+   * 正解は元の仕掛けの Java の記録なので、この項目を足しても記録し直さない
+   */
+  bedrockRewrite?: {
+    /** シナリオのディレクトリからの相対パス（TypeScript） */
+    script: string;
+    /** 実装が置き換えるか追加する関数 */
+    functions: string[];
+    /** 一緒に直す関数の Java の行 */
+    javaFunctions?: Record<string, string[]>;
+    /** 一緒に直すコマンドブロック（オーバーワールド） */
+    commands?: { pos: Vec3; command: string }[];
+  };
   /** BE で実行する内容を変える場合（変換器ができるまでの手書きの対応）。省略時は同じものを実行する */
   bedrock?: EditionSteps;
   /** Extra observer chunk areas (0..63) in runtime-actions tests; never changes the product world. */

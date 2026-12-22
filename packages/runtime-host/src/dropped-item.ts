@@ -1,6 +1,7 @@
 import { EntityInitializationCause, system, world, type Entity } from "@minecraft/server";
 import { nbt } from "@je2be/core/host";
 import { ageClock } from "./age-clock.ts";
+import { copyLift } from "./lift.ts";
 import { attempt } from "./host-result.ts";
 import type { FieldRead } from "./entity-state.ts";
 import type { RuntimeSession } from "./session.ts";
@@ -77,6 +78,9 @@ function lifeOf(entity: Entity): Life {
   return life;
 }
 
+/** Count the age of an item from the tick that summoned it, not from its spawn event. */
+export function startItemAge(entity: Entity): void { lifeOf(entity); }
+
 export function readItemAge(entity: Entity): FieldRead {
   const age = ageOf(lifeOf(entity));
   return age === undefined
@@ -102,6 +106,7 @@ function respawn(item: Entity, life: Life, session: RuntimeSession): void {
     copy.nameTag = item.nameTag;
     for (const tag of item.getTags()) copy.addTag(tag);
     for (const id of item.getDynamicPropertyIds()) copy.setDynamicProperty(id, item.getDynamicProperty(id));
+    copyLift(item, copy);
     const delay = pickupDelay(item);
     if (delay !== undefined) setPickupDelay(copy, delay);
     for (const objective of world.scoreboard.getObjectives()) {

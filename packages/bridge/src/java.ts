@@ -22,8 +22,48 @@ export interface JavaStartOptions {
   memory?: string;
   /** 省略時は空きポートを使う */
   rconPort?: number;
+  /** 起動完了（RCON の待ち受け）を待つ上限。既定は 180 秒 */
+  startTimeoutMs?: number;
   /** 常時読み込む範囲（x, z の最小・最大）。既定は 0..63 */
   forceload?: [number, number, number, number];
+}
+
+/** 起動に失敗した Java サーバー。ログは後続の起動で上書きされない専用のファイルに残る（#860）。 */
+export class JavaStartError extends Error {
+  readonly reason: string;
+  readonly logFile: string;
+  readonly lines: readonly string[];
+
+  constructor(cause: unknown, logFile: string, lines: readonly string[]) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    super(`${reason}（起動ログ: ${logFile}）`, { cause });
+    this.name = "JavaStartError";
+    this.reason = reason;
+    this.logFile = logFile;
+    this.lines = lines;
+  }
+}
+
+/** 失敗した起動のプロセスを止め、最後までのログを servers/ 直下に保存する。CI の成果物は servers/*.log を集める。 */
+async function stopFailedStart(proc: ServerProcess, cause: unknown): Promise<JavaStartError> {
+  // まだ動いていれば、どこで止まっているかをスレッドダンプで残す。終了済みならすぐ戻る
+  proc.requestThreadDump();
+  await proc.waitFor((l) => l.startsWith("JNI global refs"), 5_000, "thread dump").catch(() => {});
+  proc.kill();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([proc.exited, new Promise((resolve) => { timer = setTimeout(resolve, 10_000); })]);
+  clearTimeout(timer);
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const logFile = join(paths.servers, `java-start-failure-${stamp}-${process.pid}.log`);
+  const error = new JavaStartError(cause, logFile, [...proc.lines]);
+  try {
+    mkdirSync(paths.servers, { recursive: true });
+    writeFileSync(logFile, [`# ${error.reason}`, ...error.lines, ""].join("\n"));
+  } catch (e) {
+    console.warn(`Java の起動ログを保存できませんでした: ${logFile}: ${String(e)}`);
+  }
+  return error;
 }
 
 const PASSWORD = "je2be-local";
@@ -46,6 +86,17 @@ export async function waitForJavaChunk(java: Pick<Rcon, "exec">, dimension: stri
     if (Date.now() >= deadline) throw new Error(`Timed out waiting for Java chunk: ${command}: ${response}`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
+}
+
+/**
+ * forceload の範囲（ブロック座標）にかかるチャンクをすべて待つ。
+ * 角のチャンクだけを待つと、遅い環境では残りのチャンクが未読み込みのまま次のコマンドに進む（#1083）。
+ */
+export async function waitForJavaChunks(java: Pick<Rcon, "exec">, dimension: string, [x0, z0, x1, z1]: readonly [number, number, number, number]): Promise<void> {
+  const chunk = (v: number) => Math.floor(v / 16);
+  for (let cz = chunk(Math.min(z0, z1)); cz <= chunk(Math.max(z0, z1)); cz++)
+    for (let cx = chunk(Math.min(x0, x1)); cx <= chunk(Math.max(x0, x1)); cx++)
+      await waitForJavaChunk(java, dimension, [cx * 16, 0, cz * 16]);
 }
 
 export class JavaServer {
@@ -135,18 +186,17 @@ export class JavaServer {
     });
     lock.track(proc);
     try {
-      await proc.waitFor((l) => l.includes("RCON running on"), 180_000, "java server start");
+      await proc.waitFor((l) => l.includes("RCON running on"), opts.startTimeoutMs ?? 180_000, "java server start");
       const rcon = new Rcon();
       await rcon.connect("127.0.0.1", rconPort, PASSWORD);
 
       // プレイヤーがいないとチャンクが読み込まれないため、BDS側のticking areaと同じ範囲を常時読み込む
-      const [x0, z0, x1, z1] = opts.forceload ?? [0, 0, 63, 63];
-      await rcon.exec(`forceload add ${x0} ${z0} ${x1} ${z1}`);
-      await waitForJavaChunk(rcon, "minecraft:overworld", [x0, 0, z0]);
+      const area = opts.forceload ?? [0, 0, 63, 63];
+      await rcon.exec(`forceload add ${area.join(" ")}`);
+      await waitForJavaChunks(rcon, "minecraft:overworld", area);
       return { proc, rcon };
     } catch (e) {
-      proc.kill();
-      throw e;
+      throw await stopFailedStart(proc, e);
     }
   }
 
@@ -163,6 +213,19 @@ export class JavaServer {
   /** コマンドを実行し、フィードバック文字列を返す。先頭の `/` は不要。 */
   exec(command: string): Promise<string> {
     return this.rcon.exec(command);
+  }
+
+  /**
+   * 止めていないサーバーで、ゲーム時間が n tick 進むまで待つ。実時間で待つと、負荷で進んだ tick 数が変わるため（#1039）。
+   * `tick freeze` 中は進まないので、`tick step` を使う（`javaTicks`）。
+   */
+  async waitGameTicks(n: number): Promise<void> {
+    const gametime = async (): Promise<number> => Number(/(\d+)/.exec(await this.exec("time query gametime"))?.[1]);
+    const end = (await gametime()) + n, deadline = Date.now() + 30_000 + n * 100;
+    while ((await gametime()) < end) {
+      if (Date.now() > deadline) throw new Error(`java: ${n} game ticks did not pass`);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
   }
 
   /** Carpet の偽プレイヤーが参加するのを待ち、dump() に渡せる UUID を返す。 */

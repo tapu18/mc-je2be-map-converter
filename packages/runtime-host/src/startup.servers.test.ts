@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
 import { CommandParser, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
-import { writeInitPack } from "../../converter/src/convert.ts";
+import { writeInitPack } from "../../converter/src/init-pack-writer.ts";
 
 it("restores committed scores and storage before load and runs tick before schedule", async () => {
   const dir = mkdtempSync(join(paths.servers, "runtime-startup-"));
@@ -38,8 +38,7 @@ it("restores committed scores and storage before load and runs tick before sched
       "minecraft:load": {values: ["test:load"]},
       "minecraft:tick": {values: ["test:tick"]},
     }}]};
-    writeInitPack(dir, [{objective: "clock", scores: ["#tick", "#loads", "#ordered"].map(participant => ({participant, score: 0}))}],
-      [], datapacks);
+    writeInitPack(dir, {objectives: [{objective: "clock", scores: ["#tick", "#loads", "#ordered"].map(participant => ({participant, score: 0}))}], datapacks});
 
     let bds = await BedrockServer.start({behaviorPacks: [join(dir, "behavior_packs", "je2be_init")], tickingArea: false});
     try {

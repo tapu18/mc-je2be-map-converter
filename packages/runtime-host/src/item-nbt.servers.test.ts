@@ -67,7 +67,7 @@ it("compares dropped Item removal and probes BDS equipment, frame and respawn li
 
   const root = mkdtempSync(join(tmpdir(), "je2be-item-nbt-"));
   try {
-    writeInitPack(root, []);
+    writeInitPack(root);
     const pack = join(root, "behavior_packs", "je2be_init");
     const main = join(pack, "scripts", "main.js");
     renameSync(main, join(pack, "scripts", "runtime.js"));

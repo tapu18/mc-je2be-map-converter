@@ -1,5 +1,7 @@
 import { ItemStack, type Entity, type EquipmentSlot, type SpawnEntityOptions } from "@minecraft/server";
 import { mannequinPoseProperty, mannequinType, type EntityInitialState, type EquipmentItem } from "@je2be/core/host";
+import { writeGolemNoAi } from "./copper-golem.ts";
+import { writeMobAge } from "./mob-age.ts";
 import { applyArmorStandGravity, applyArmorStandInvisibility, setEntityName } from "./entity-nbt.ts";
 
 export function initialSpawnOptions(state: EntityInitialState): SpawnEntityOptions {
@@ -50,8 +52,10 @@ export function applyEntityInitialState(entity: Entity, state: EntityInitialStat
     if (scale === 1.2) attempt("attributes", () => entity.triggerEvent("je2be:scale_1_2"));
   }
   if (state.name) attempt("CustomName", () => setEntityName(entity, state.name!.display, state.name!.stored));
+  if (state.age !== undefined) attempt("Age", () => writeMobAge(entity, state.age!, true));
   if (state.invisible !== undefined) attempt("Invisible", () => applyArmorStandInvisibility(entity, state.invisible!));
   if (state.noGravity !== undefined) attempt("NoGravity", () => applyArmorStandGravity(entity, state.noGravity!));
+  if (state.noAi !== undefined) attempt("NoAI", () => writeGolemNoAi(entity, state.noAi!));
   if (state.health !== undefined) attempt("Health", () => {
     const health = entity.getComponent("minecraft:health");
     if (!health || !health.setCurrentValue(Math.max(health.effectiveMin, Math.min(health.effectiveMax, state.health!)))) throw Error("Health: Bedrock health component rejected the initial value");

@@ -168,7 +168,7 @@ async function withPack(name: string, configure: (dir: string) => void, run: (se
 
 it("measures duplicate names, forced restart and 64-chunk rectangle loading", async () => {
   await withPack("restore-area-", dir => {
-    writeInitPack(dir, []);
+    writeInitPack(dir);
     const path = join(dir, "behavior_packs/je2be_init/manifest.json");
     const manifest = JSON.parse(readFileSync(path, "utf8"));
     manifest.modules[0].entry = "scripts/probe.js";
@@ -212,12 +212,12 @@ it("retries only an unloaded rectangle and starts datapacks and chains despite a
         "test:tick": [wire("scoreboard players add ticks restore_test 1")]},
       tags: {"minecraft:load": {values: ["test:load"]}, "minecraft:tick": {values: ["test:tick"]}},
     }]};
-    writeInitPack(dir, [{objective: "restore_test", scores: []}], entities, datapacks, "[]", [], {
+    writeInitPack(dir, {objectives: [{objective: "restore_test", scores: []}], entities, datapacks, chains: {
       "chain@restore": {dimension: "minecraft:overworld", nativeCommands: [], blocks: [{
         pos: [0, 64, 0], facing: "south", auto: true, conditional: false,
         command: wire("scoreboard players add chain restore_test 1"),
       }]},
-    });
+    }});
     seedStartup(dir, "seed", hookCreateArea);
   }, async bds => {
     const assertRunning = async (boots: number) => {
@@ -257,7 +257,7 @@ it("restores an 8x8 chunk batch in smaller rectangles on the first boot when few
   const grid = Array.from({length: 64}, (_, i) => marker(128 + 16 * (i >> 3), 128 + 16 * (i % 8), `grid_${i}`));
   const entities = [...grid, marker(384, 384, "distant")];
   await withPack("restore-split-", dir => {
-    writeInitPack(dir, [], entities);
+    writeInitPack(dir, {entities});
     seedStartup(dir, "seedBusy");
   }, async bds => {
     try {
@@ -297,10 +297,10 @@ it("keeps launches that arrive during an interrupted restore and does not place 
         "scoreboard players add ticks launches 1",
       ],
     };
-    writeInitPack(dir, [{objective: "launches", scores: []}], entities, {schemaVersion: 1, packs: [{
+    writeInitPack(dir, {objectives: [{objective: "launches", scores: []}], entities, datapacks: {schemaVersion: 1, packs: [{
       functions: Object.fromEntries(Object.entries(functions).map(([id, lines]) => [id, lines.map(wire)])),
       tags: {"minecraft:load": {values: ["test:load"]}, "minecraft:tick": {values: ["test:tick"]}},
-    }]});
+    }]}});
     seedStartup(dir, "seedNothing", hookCreateArea, "createSlowArea");
     const structures = join(dir, "behavior_packs/je2be_init/structures/je2be");
     mkdirSync(structures, {recursive: true});

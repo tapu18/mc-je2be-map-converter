@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { zipSync } from "fflate";
-import { CommandParser, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { CommandParser, damageTypeUnsupported, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, readNbt, readSnbtCompound, StringReader, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { clickText } from "@je2be/core/host";
 import { describe, expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
 import { classifyReason, collectWarnings } from "./convert-report.ts";
@@ -15,12 +16,14 @@ vi.mock("@je2be/core", async (importOriginal) => {
   const core = await importOriginal<typeof import("@je2be/core")>();
   return { ...core, rewriteNativeCommand: vi.fn(core.rewriteNativeCommand) };
 });
+vi.mock("./vanilla-recipes.ts", () => ({ loadVanillaRecipes: () => ({ recipes: new Map(), itemTags: new Map() }) }));
 vi.mock("./block-defaults.ts", () => ({ loadBlockDefaults: () => () => undefined }));
 vi.mock("./entity-type-tags.ts", async (importOriginal) => ({
   ...await importOriginal<typeof import("./entity-type-tags.ts")>(),
   collectEntityTypeTags: () => undefined,
 }));
-vi.mock("./java-grammars.ts", () => ({
+vi.mock("./java-grammars.ts", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./java-grammars.ts")>(),
   fixedJavaDataVersion: 1,
   loadJavaGrammars: () => [
     { version: "test", dataVersion: 1, packFormat: 42, textFormat: "json", source: { functionDirectory: "function" } },
@@ -34,6 +37,7 @@ vi.mock("./java-grammars.ts", () => ({
         name: {type: "argument", parser: "minecraft:component", executable: true},
       }}}},
     }}}},
+    list: {type: "literal", children: {target: {type: "argument", parser: "minecraft:score_holder", executable: true}}},
     reset: {type: "literal", children: {targets: {type: "argument", parser: "minecraft:score_holder", executable: true, children: {
       objective: {type: "argument", parser: "minecraft:objective", executable: true},
     }}}},
@@ -45,11 +49,26 @@ vi.mock("./java-grammars.ts", () => ({
     }}, objectives: {type: "literal", children: {add: {type: "literal", children: {objective: {type: "argument", parser: "brigadier:string", properties: {type: "word"}, children: {
       criteria: {type: "argument", parser: "minecraft:objective_criteria", executable: true, children: {displayName: {type: "argument", parser: "minecraft:component", executable: true}}},
     }}}}}}}},
+    function: {type: "literal", children: {name: {type: "argument", parser: "minecraft:function", executable: true}}},
+    attribute: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
+      attribute: {type: "argument", parser: "minecraft:resource", properties: {registry: "minecraft:attribute"}, children: {
+        base: {type: "literal", children: {set: {type: "literal", children: {value: {type: "argument", parser: "brigadier:double", executable: true}}}, reset: {type: "literal", executable: true}}},
+        modifier: {type: "literal", children: {remove: {type: "literal", children: {id: {type: "argument", parser: "minecraft:resource_location", executable: true}}}}},
+      }},
+    }}}},
+    bossbar: {type: "literal", children: {
+      add: {type: "literal", children: {id: {type: "argument", parser: "minecraft:resource_location", children: {name: {type: "argument", parser: "minecraft:component", executable: true}}}}},
+      set: {type: "literal", children: {id: {type: "argument", parser: "minecraft:resource_location", children: {value: {type: "literal", children: {value: {type: "argument", parser: "brigadier:integer", executable: true}}}}}}},
+    }},
     team: {type: "literal", children: {add: {type: "literal", children: {team: {type: "argument", parser: "minecraft:team", executable: true}}}}},
     setblock: {type: "literal", children: {pos: {type: "argument", parser: "minecraft:block_pos", children: {block: {type: "argument", parser: "minecraft:block_state", executable: true}}}}},
     data: {type: "literal", children: {merge: {type: "literal", children: {entity: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
       nbt: {type: "argument", parser: "minecraft:nbt_compound_tag", executable: true},
     }}}}}}, modify: {type: "literal", children: {storage: {type: "literal", children: {target: {type: "argument", parser: "minecraft:resource_location", children: {
+      targetPath: {type: "argument", parser: "minecraft:nbt_path", children: {set: {type: "literal", children: {value: {type: "literal", children: {
+        value: {type: "argument", parser: "minecraft:nbt_tag", executable: true},
+      }}}}}},
+    }}}}, block: {type: "literal", children: {targetPos: {type: "argument", parser: "minecraft:block_pos", children: {
       targetPath: {type: "argument", parser: "minecraft:nbt_path", children: {set: {type: "literal", children: {value: {type: "literal", children: {
         value: {type: "argument", parser: "minecraft:nbt_tag", executable: true},
       }}}}}},
@@ -75,7 +94,26 @@ vi.mock("./java-grammars.ts", () => ({
         children: { path: { type: "argument", executable: true, parser: "minecraft:nbt_path", redirect: ["execute"] } },
       } } } } } } },
     } },
+    place: {type: "literal", children: {template: {type: "literal", children: {
+      template: {type: "argument", parser: "minecraft:resource_location", executable: true, children: {
+        pos: {type: "argument", parser: "minecraft:block_pos", executable: true, children: {
+          rotation: {type: "argument", parser: "minecraft:template_rotation", executable: true, children: {
+            mirror: {type: "argument", parser: "minecraft:template_mirror", executable: true, children: {
+              integrity: {type: "argument", parser: "brigadier:float", properties: {min: 0, max: 1}, executable: true, children: {
+                seed: {type: "argument", parser: "brigadier:integer", executable: true, children: {
+                  strict: {type: "literal", executable: true},
+                }},
+              }},
+            }},
+          }},
+        }},
+      }},
+    }}}},
     say: { type: "literal", executable: true },
+    particle: {type: "literal", children: {name: {type: "argument", parser: "minecraft:particle", executable: true, children: {pos: {type: "argument", parser: "minecraft:vec3", executable: true}}}}},
+    fill: {type: "literal", children: {from: {type: "argument", parser: "minecraft:block_pos", children: {to: {type: "argument", parser: "minecraft:block_pos", children: {
+      block: {type: "argument", parser: "minecraft:block_state", children: {replace: {type: "literal", children: {filter: {type: "argument", parser: "minecraft:block_predicate", executable: true}}}}},
+    }}}}}},
     recipe: {type: "literal", children: Object.fromEntries(["give", "take"].map(action => [action, {type: "literal", children: {targets: {type: "argument", parser: "minecraft:entity", properties: {type: "players", amount: "multiple"}, children: {
       "*": {type: "literal", executable: true}, recipe: {type: "argument", parser: "minecraft:resource_key", properties: {registry: "minecraft:recipe"}, executable: true},
     }}}}]))},
@@ -90,7 +128,9 @@ vi.mock("./java-grammars.ts", () => ({
     spawnpoint: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:entity", properties: { type: "players", amount: "multiple" }, children: {
       pos: { type: "argument", parser: "minecraft:block_pos", executable: true, children: { rotation: { type: "argument", parser: "minecraft:rotation", executable: true } } },
     } } } },
-    spectate: { type: "literal", executable: true },
+    spectate: { type: "literal", executable: true, children: { target: { type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "single" }, executable: true } } },
+    damage: { type: "literal", children: { target: { type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "single" }, children: { amount: { type: "argument", parser: "brigadier:float", properties: { min: 0 }, executable: true, children: { damageType: { type: "argument", parser: "minecraft:resource", properties: { registry: "minecraft:damage_type" }, executable: true } } } } } } },
+    swing: { type: "literal", executable: true },
     tellraw: { type: "literal", children: { targets: {
       type: "argument", parser: "minecraft:entity", children: { message: { type: "argument", parser: "minecraft:component", executable: true } },
     } } },
@@ -206,7 +246,7 @@ const compound = (entries: [string, NbtTag][]): NbtTag & { type: "compound" } =>
  */
 function packWorld(packs: [string, number, string, Record<string, string>][], dataVersion: number | null = 1): string {
   const world = mkdtempSync(join(tmpdir(), "je2be-native-"));
-  writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: compound([["Data", compound([...(dataVersion === null ? [] : [["DataVersion", { type: "int", value: dataVersion }] as [string, NbtTag]]), ["DataPacks", compound([["Enabled", strings(packs.map(([name]) => `file/${name}`))], ["Disabled", strings([])]])]])]]) }, "java")));
+  writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: compound([["Data", compound([...(dataVersion === null ? [] : [["DataVersion", { type: "int", value: dataVersion }] as [string, NbtTag]]), ["DataPacks", compound([["Enabled", strings([...new Set(packs.map(([name]) => `file/${name}`))])], ["Disabled", strings([])]])]])]]) }, "java")));
   for (const [name, format, directory, files] of packs) {
     const dir = join(world, "datapacks", name, "data", "demo", directory);
     mkdirSync(dir, { recursive: true });
@@ -215,6 +255,58 @@ function packWorld(packs: [string, number, string, Record<string, string>][], da
   }
   return world;
 }
+
+it.each([
+  {version: 1, format: 42, dir: "function", structures: "structure"},
+  {version: 3700, format: 26, dir: "functions", structures: "structures"},
+])("selects the last enabled pack structure and reports failed place template lines ($structures)", ({version, format, dir, structures}) => {
+  const place = "place template demo:room";
+  const lines = [place, "place template demo:missing", "place template demo:invalid",
+    `${place} ~ ~ ~ none none 0.5`, `${place} ~ ~ ~ none none 1 123 strict`];
+  const world = packWorld([["base", format, dir, {"a.mcfunction": lines.join("\n")}]], version);
+  const template = (palette: string, block = "{pos:[0,0,0],state:0}", entities = "[]") =>
+    gzipSync(writeNbt({name: "", tag: readSnbtCompound(new StringReader(
+      `{size:[1,1,1],palette:[${palette}],blocks:[${block}],entities:${entities}}`,
+    ))}, "java"));
+  try {
+    const folder = join(world, "datapacks", "base", "data", "demo", structures);
+    mkdirSync(folder);
+    writeFileSync(join(folder, "room.nbt"), template('{Name:"demo:unknown"}'));
+    writeFileSync(join(folder, "invalid.nbt"), template('{Name:"demo:unknown",Properties:{state:"unknown"}}',
+      '{pos:[0,0,0],state:0,nbt:{}}', "[{}]"));
+
+    const zip = new AdmZip();
+    zip.addFile("pack.mcmeta", Buffer.from(JSON.stringify({pack: {pack_format: format}})));
+    zip.addFile(`data/demo/${structures}/room.nbt`, template('{id:"minecraft:iron_block"}'));
+    zip.writeZip(join(world, "datapacks", "override.zip"));
+    writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({name: "", tag: nbt.compound({Data: nbt.compound({
+      DataVersion: nbt.int(version),
+      DataPacks: nbt.compound({Enabled: strings(["vanilla", "file/base", "file/override.zip"]), Disabled: strings([])}),
+    })})}, "java")));
+    const withIron = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}},
+      blocks: [{java: {id: "minecraft:iron_block", states: {}}, bedrock: {id: "minecraft:iron_block", states: {}}}], items: []});
+    const result = collectDatapacks(world, {mappings: withIron, blocksJson: ""});
+    const assets = [...result.templates!.assets];
+    expect(assets).toHaveLength(1);
+    const [[name, bytes]] = assets as [[string, Uint8Array]];
+    expect(nbtToPlain(readNbt(bytes, "bedrock").tag)).toMatchObject({
+      size: [1, 1, 1], structure: {palette: {default: {block_palette: [{name: "minecraft:iron_block"}]}}},
+    });
+    expect(result.nativeCommands).toEqual([[place, `execute positioned ~ ~ ~ run structure load ${name} ~ ~ ~ 0_degrees none`]]);
+    const details = result.report.diagnostics.map(d => d.error);
+    expect(details).toEqual([
+      expect.stringContaining("構造物ファイルがない: demo:missing"), expect.stringContaining("構造物内エンティティ"),
+      expect.stringContaining("integrity < 1.0"), expect.stringContaining("strict"),
+    ]);
+    expect(details[1]).toContain("ブロックエンティティの NBT は未対応");
+    expect(details[1]).toContain('demo:unknown {"state":"unknown"}');
+    expect(result.report.omitted).toEqual([]);
+    const warnings = collectWarnings({
+      scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report,
+    } as unknown as ConvertReport);
+    expect(warnings.map(warning => warning.detail)).toEqual(details);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
 
 it.each([
   { name: "absent", filter: undefined, expected: undefined },
@@ -232,13 +324,13 @@ it.each([
 });
 
 it("reports function lines whose terminal command has no BE rewrite, per site, and keeps the function", () => {
-  const world = packWorld([["one", 42, "function", { "a.mcfunction": "say\n  spectate\n", "b.mcfunction": "spectate\n" }]]);
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": "say\n  swing\n", "b.mcfunction": "swing\n" }]]);
   try {
     const result = collectDatapacks(world, { mappings, blocksJson: "" });
     expect(Object.keys(result.packs[0]!.functions)).toEqual(["demo:a", "demo:b"]);
     expect(result.packs[0]!.functions["demo:a"]).toHaveLength(2);
     expect(result.nativeCommands).toEqual([["say", "say"]]);
-    const site = (path: string, start: number) => ({ pack: "one", path, reason: "native rewrite unsupported", start, end: start + 8, command: "spectate", error: "spectate の書き換えは未対応" });
+    const site = (path: string, start: number) => ({ pack: "one", path, reason: "native rewrite unsupported", start, end: start + 5, command: "swing", error: "swing の書き換えは未対応" });
     expect(result.report.diagnostics).toEqual([site("data/demo/function/a.mcfunction:2", 2), site("data/demo/function/b.mcfunction:1", 0)]);
     expect(result.report.nativeLines).toEqual({ delegated: 1, undelegated: 2 });
   } finally { rmSync(world, { recursive: true, force: true }); }
@@ -298,8 +390,8 @@ it("reads macro lines of a 1.21.4 pack with its JSON text grammar and runs the f
   try {
     const result = collectDatapacks(world);
     expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual([
-      // An unquoted key is SNBT, so the 1.21.4 grammar rejects it instead of reading it as 1.21.5 would.
-      ["old", "1.21.4", ["demo:m"]],
+      // The old pack keeps the line for diagnostics when its JSON grammar cannot compile the template.
+      ["old", "1.21.4", ["demo:m", "demo:snbt"]],
       ["new", "1.21.5", ["demo:m", "demo:snbt"]],
     ]);
     expect(result.report.diagnostics).toEqual([expect.objectContaining({ pack: "old", path: "data/demo/function/snbt.mcfunction:1" })]);
@@ -335,14 +427,14 @@ it("keeps functions with unsupported selector NBT and warns at the source line",
     expect(result.nativeCommands).toEqual([["say", "say"]]);
     expect(result.report.diagnostics).toEqual([{
       pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "entity NBT selector unsupported", command,
-      error: "unsupported entity NBT: nbt= cannot read Brain. Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround and armor stand NoGravity",
+      error: "unsupported entity NBT: nbt= cannot read Brain. Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround, fall_distance, FallDistance, player SleepTimer and armor stand NoGravity",
     }]);
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_ENTITY_NBT_SELECTOR"});
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
 it("keeps functions with execute steps the function host cannot run and warns at each line (#624)", () => {
-  const lines = ["execute positioned over world_surface run say", "execute summon minecraft:pig run say", "execute if data entity @s Brain run say"];
+  const lines = ["execute positioned over world_surface run say", "execute summon minecraft:item run say", "execute if data entity @s Brain run say"];
   const world = packWorld([["one", 42, "function", { "a.mcfunction": `say\n${lines.join("\n")}\n` }]]);
   try {
     const result = collectDatapacks(world, {mappings, blocksJson: ""});
@@ -350,10 +442,53 @@ it("keeps functions with execute steps the function host cannot run and warns at
     expect(result.nativeCommands).toEqual([["say", "say"]]);
     expect(result.report.diagnostics).toEqual([
       {pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "execute step unsupported", command: lines[0], error: "unsupported execute step: execute positioned over"},
-      {pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "execute step unsupported", command: lines[1], error: "unsupported execute step: execute summon"},
+      {pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "execute step unsupported", command: lines[1], error: "unsupported execute step: execute summon minecraft:item (BE で召喚できない種類)"},
       {pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT unsupported", command: lines[2], error: expect.stringMatching(/^unsupported entity NBT: /)},
     ]);
     expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(["DP_EXECUTE_STEP", "DP_EXECUTE_STEP", "DP_ENTITY_NBT"]);
+    // A chain reports the same text for its block (#963).
+    expect(classifyReason("chain", result.report.diagnostics[1]!.error!)).toMatchObject({code: "CHAIN_UNSUPPORTED"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports what the substitutes of execute summon do not reproduce (#963)", () => {
+  const lines = ["execute summon minecraft:marker run say", "execute summon minecraft:text_display run say", "execute summon minecraft:interaction run say"];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `say\n${lines.join("\n")}\n` }]]);
+  try {
+    const {diagnostics} = collectDatapacks(world, {mappings, blocksJson: ""}).report;
+    expect(diagnostics.map(d => [d.path.split(":")[1], d.reason])).toEqual([["3", "summon NBT approximated"], ["3", "summon NBT approximated"], ["4", "summon NBT approximated"]]);
+    expect(diagnostics.at(-1)!.error).toMatch(/^summon NBT 未対応キー: response/);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("judges equipment conditions by the target's type and warns when the type is open (#1180)", () => {
+  const components = 'equipment.mainhand.components."minecraft:custom_data"{id:"memo"}', probe = 'equipment.mainhand{id:"minecraft:paper"}.count';
+  const lines = [
+    `execute as @e[type=copper_golem] if data entity @s ${components} run say`,
+    `execute if data entity @e[type=zombie,limit=1] ${components} run say`,
+    `execute as @a if data entity @s ${components} run say`,
+    `execute if data entity @e[type=copper_golem,limit=1] ${probe} run say`,
+    `execute if data entity @s ${components} run say`,
+    `execute if data entity @s ${probe} run say`,
+  ];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(lines.length);
+    const {diagnostics} = result.report;
+    const at = (line: number, reason: string, error: string) => ({pack: "one", path: `data/demo/function/a.mcfunction:${line}`, reason, command: lines[line - 1], error});
+    expect(diagnostics).toEqual([
+      at(1, "entity NBT unsupported", "unsupported entity NBT: equipment of minecraft:copper_golem is read with hasitem, which needs a slot filter with a known id (and an int count) followed by id or count"),
+      at(2, "entity NBT unsupported", "unsupported entity NBT: equipment of minecraft:zombie is read with hasitem, which needs a slot filter with a known id (and an int count) followed by id or count"),
+      at(5, "entity equipment target unchecked", "equipment: the runtime reads this path only when the target is a player; the line fails for other entities"),
+      at(6, "entity equipment target unchecked", "equipment: the runtime reads this path only when the target is a player or one of armor_stand, zombie, skeleton, piglin, villager, copper_golem; the line fails for other entities"),
+    ]);
+    const warnings = collectWarnings({datapacks: result.report, entities: {skipped: [], fields: []}, scores: {skipped: []}, storage: {errors: []}} as unknown as ConvertReport);
+    expect(warnings.map(w => [w.code, w.severity])).toEqual([
+      ["DP_ENTITY_NBT", "action"], ["DP_ENTITY_NBT", "action"], ["DP_ENTITY_EQUIPMENT_TARGET", "action"], ["DP_ENTITY_EQUIPMENT_TARGET", "action"],
+    ]);
+    // Command blocks report the same sentence as the chain's unresolved block.
+    expect(classifyReason("chain", diagnostics[2]!.error!)).toMatchObject({code: "CHAIN_ENTITY_EQUIPMENT_TARGET"});
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
@@ -401,6 +536,31 @@ it("warns at each line that names a dimension BE does not have, including macros
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("keeps the click choices of a macro tellraw whose holes are outside the text (#910)", () => {
+  const text = (command: string) => `[{"text":"count: "},{"text":"add","clickEvent":{"action":"run_command","value":"${command}"}},{"nbt":"count","storage":"demo:s"}]`;
+  const lines = [
+    `$execute as @e[tag=$(tag)] run tellraw @s ${text("/function demo:add")}`,
+    `$execute as @e[tag=$(tag)] run tellraw @s ${text("/op @s")}`,
+    `$tellraw @s ${text("/function demo:add {by:$(tag)}")}`,
+  ];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": `${lines.join("\n")}\n`}]]);
+  try {
+    const result = collectDatapacks(world, {mappings: new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: []}), blocksJson: ""});
+    expect(result.report.diagnostics).toEqual([
+      expect.objectContaining({path: "data/demo/function/a.mcfunction:2", reason: "click event unsupported", error: expect.stringContaining("権限")}),
+      expect.objectContaining({path: "data/demo/function/a.mcfunction:3", reason: "click event unsupported", error: expect.stringContaining("マクロの値")}),
+    ]);
+    const choices = result.packs[0]!.functions["demo:a"]!.map(line => {
+      const decoded = deserializeCommandIR(line);
+      if (!decoded.ok) throw Error(decoded.diagnostic);
+      let ir = decoded.document.ir;
+      while (ir.command?.run) ir = ir.command.run;
+      return clickText(ir)?.choices.map(({label, permission}) => [label, permission]);
+    });
+    expect(choices).toEqual([[["add", "operator"]], [], undefined]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("warns at macro lines that fail for every value of their holes, and not at the others (#808)", () => {
   const reported: [string, string, string][] = [
     ["$execute positioned over world_surface as @e[tag=$(tag)] run say", "execute step unsupported", "DP_EXECUTE_STEP"],
@@ -410,12 +570,13 @@ it("warns at macro lines that fail for every value of their holes, and not at th
     ["$data modify entity @s HandItems[$(i)] set value {}", "entity NBT unsupported", "DP_ENTITY_NBT"],
     ["$team add $(team)", "native rewrite unsupported", "DP_NATIVE_UNSUPPORTED"],
     ["$setblock $(x) $(y) $(z) demo:unknown", "native rewrite unsupported", "DP_NATIVE_UNSUPPORTED"],
-    ["$scoreboard players reset * $(objective)", "runtime command unsupported", "DP_RUNTIME_COMMAND"],
+    ["$scoreboard players list $(holder)", "runtime command unsupported", "DP_RUNTIME_COMMAND"],
     ["$summon pig ~ ~ ~ {Silent:$(silent)b,Tags:['$(tag)']}", "summon NBT approximated", "DP_SUMMON_NBT"],
   ];
   const silent = [
     "$setblock $(x) $(y) $(z) stone", "$data modify storage demo:a k set value $(v)", "$data modify entity @s $(path) set value 1",
     "$data merge entity @s $(nbt)", "$execute in $(dimension) run say", "$kill @e[type=$(type)]", "$summon pig ~ ~ ~ $(nbt)",
+    "$scoreboard players reset * $(objective)",
   ];
   const lines = [...reported.map(([line]) => line), ...silent];
   const stone = {java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}};
@@ -431,22 +592,88 @@ it("warns at macro lines that fail for every value of their holes, and not at th
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
-it("reports why a dynamic clear item ID prevents bundling only its function (#1027)", () => {
+it("reports what items written to containers lose like give (#1059)", () => {
+  const item = (components: string) => `{Slot:0b,id:"minecraft:iron_sword",components:{${components}}}`;
+  const looks = item('"minecraft:custom_data":{key:1b},"minecraft:enchantment_glint_override":1b,"minecraft:unbreakable":{}');
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": [
+    `data modify block 0 0 0 Items set value [${looks}]`,
+    `data modify block 0 0 0 Items set value [${item('"minecraft:food":{nutrition:1,saturation:1f}')}]`,
+    `$data modify block $(x) 0 0 Items set value [${looks}]`,
+    `data modify block 0 0 0 Items set value [${item('"minecraft:entity_data":{id:"pig"}')}]`,
+  ].join("\n")}]]);
+  try {
+    const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [{javaId: "minecraft:iron_sword", bedrockId: "minecraft:iron_sword"}]});
+    const {report} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(report.diagnostics.map(({path, reason}) => [Number(path.split(":").at(-1)), classifyReason("datapack", reason)?.code]).sort()).toEqual([
+      [1, "DP_ITEM_APPEARANCE"], [2, "DP_ITEM_EFFECT"], [3, "DP_ITEM_APPEARANCE"], [4, "DP_BLOCK_NBT"],
+    ]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("keeps 1.20.4 functions with particle options and runs their other lines (#1158)", () => {
+  const particles = ["dust 1 0 0 1", "block oak_log[axis=x]", "item stick{HideFlags:1}", "vibration 1 2 3 20"].map(particle => `particle ${particle} ~ ~ ~`);
+  const macro = "$particle dust $(r) 0 0 1 ~ ~ ~";
+  const world = packWorld([["old", 26, "functions", {
+    "a.mcfunction": ["say", ...particles, macro, "say"].join("\n"),
+    "invalid.mcfunction": "say\nparticle dust 1 0 0 ~ ~ ~\n",
+  }]], 3700);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(Object.keys(result.packs[0]!.functions)).toEqual(["demo:a"]);
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(particles.length + 3);
+    // Every particle line is still reported as unsupported on its own.
+    expect(result.report.diagnostics.filter(d => d.path.includes("/a.mcfunction")).map(d => [d.command, d.reason === "command parse failed"]))
+      .toEqual(expect.arrayContaining([...particles, macro].map(command => [command, false])));
+    expect(result.report.diagnostics.filter(d => d.path.includes("/invalid.mcfunction"))).toMatchObject([{reason: "command parse failed"}]);
+
+    const ran: string[] = [];
+    const unsupportedLine = vi.fn();
+    const state = new RuntimeState({entities: () => [], readBlock: () => undefined, unsupportedLine, runNative(command) {
+      ran.push(command.name);
+      return command.name === "particle" ? {success: false, error: "unsupported"} : {success: true, result: 1};
+    }});
+    loadDatapacks(state, {schemaVersion: 1, packs: result.packs});
+    const source = "function demo:a";
+    executeCommand(state, {source, context: [], command: {name: "function", nodes: [
+      {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id: "demo:a", tag: false}},
+    ]}});
+    expect(unsupportedLine).toHaveBeenCalledTimes(particles.length + 1);
+    expect(ran).toEqual(["say", ...particles.map(() => "particle"), "say"]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("bundles functions with unsupported macro lines and keeps their diagnostics (#1027, #1057)", () => {
   const supported = '$clear @s book[custom_data~{id:"$(id)"}]';
   const unsupported = '$clear @s $(item)[custom_data~{id:"$(id)"}]';
+  const dynamicShape = "$$(command) hello";
   const world = packWorld([["one", 42, "function", {
     "a.mcfunction": `say\n${supported}\n`,
-    "b.mcfunction": `say\n${unsupported}\n`,
+    "b.mcfunction": `say\n# comment\n${unsupported}\n${dynamicShape}\nsay\n`,
   }]]);
   try {
     const result = collectDatapacks(world);
     expect(result.packs[0]!.functions["demo:a"]).toHaveLength(2);
-    expect(result.packs[0]!.functions["demo:b"]).toBeUndefined();
+    const functionFailure = vi.fn();
+    const runNative = vi.fn(() => ({success: true as const, result: 1}));
+    const state = new RuntimeState({entities: () => [], readBlock: () => undefined, functionFailure, runNative});
+    loadDatapacks(state, {schemaVersion: 1, packs: result.packs});
+    const source = "function demo:b";
+    expect(executeCommand(state, {source, context: [], command: {name: "function", nodes: [
+      {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id: "demo:b", tag: false}},
+    ]}})).toEqual({success: false, error: "no result"});
+    expect(runNative).toHaveBeenCalledTimes(2);
+    expect(functionFailure.mock.calls).toEqual([
+      ["demo:b", 3, "skipped: unsupported macro template", unsupported],
+      ["demo:b", 4, "skipped: unsupported macro template", dynamicShape],
+    ]);
     const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
-    expect(warnings).toEqual([expect.objectContaining({
-      code: "DP_MACRO_ARGUMENT_TYPE", where: expect.stringContaining("data/demo/function/b.mcfunction:2"),
-      what: unsupported, detail: expect.stringContaining("a dynamic item ID requires an ID mapping"),
-    })]);
+    expect(warnings).toEqual([
+      expect.objectContaining({
+        code: "DP_MACRO_ARGUMENT_TYPE", where: expect.stringContaining("data/demo/function/b.mcfunction:3"),
+        what: unsupported, detail: expect.stringContaining("a dynamic item ID requires an ID mapping"),
+      }),
+      expect.objectContaining({code: "DP_MACRO_SHAPE", where: expect.stringContaining("data/demo/function/b.mcfunction:4"), what: dynamicShape}),
+    ]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
@@ -466,6 +693,33 @@ it("grades recipe lines by what BE can do with the recipe (#896)", () => {
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("delegates lines for converted recipes and reports lines for the others (#1043)", () => {
+  const recipe = (...ingredients: string[]) => JSON.stringify({type: "minecraft:crafting_shapeless", ingredients, result: {id: "minecraft:stick"}});
+  const lines = ["recipe give @a demo:tools/axe", "recipe take @a demo:plate", "recipe take @a demo:cook", "$recipe give @a demo:$(id)", "$recipe give @a demo:p$(id)", "$recipe give @a demo:c$(id)", "recipe give @a other:gone"];
+  const world = packWorld([
+    ["one", 42, "recipe", {"plate.json": "{}", "cook.json": recipe("minecraft:stick")}],
+    ["two", 42, "function", {"a.mcfunction": `${lines.join("\n")}\n`}],
+    ["two", 42, "recipe", {"plate.json": recipe("minecraft:flint"), "cook.json": JSON.stringify({type: "minecraft:smelting"})}],
+    ["two", 42, "recipe/tools", {"axe.json": recipe("minecraft:stick", "minecraft:flint")}],
+  ]);
+  try {
+    const known = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [],
+      items: ["stick", "flint"].map(id => ({javaId: `minecraft:${id}`, bedrockId: `minecraft:${id}`}))});
+    const result = collectDatapacks(world, {mappings: known, blocksJson: ""});
+    expect(result.recipes?.known).toEqual({"demo:cook": false, "demo:plate": true, "demo:tools/axe": true});
+    expect(result.report.recipes).toEqual({converted: ["demo:plate", "demo:tools/axe"], unsupported: 1});
+    expect(result.report.omitted).not.toContain("recipe");
+    expect(result.nativeCommands).toEqual([[lines[0], 'recipe give @a "demo:tools/axe"'], [lines[1], lines[1]]]);
+    const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
+    const graded = warnings.map(({code, severity, what}) => [what, code, severity]);
+    expect(graded).toHaveLength(5);
+    expect(graded).toEqual(expect.arrayContaining([
+      [undefined, "DP_RECIPE_UNSUPPORTED", "action"], [lines[2], "DP_RECIPE_UNCONVERTED", "action"], [lines[3], "DP_RECIPE_UNCONVERTED", "action"],
+      [lines[5], "DP_RECIPE_UNCONVERTED", "action"], [lines[6], "DP_RECIPE_GIVE", "action"],
+    ]));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("separates item components that only look different from those that work differently (#895)", () => {
   const lines = ["give @s stick[tooltip_display={}]", "give @s stick[food={nutrition:1,saturation:1}]", "give @s stick[entity_data={id:'pig'}]", "give @s stick[unbreakable={}]"];
   const world = packWorld([["one", 42, "function", {"a.mcfunction": `${lines.join("\n")}\n`}]]);
@@ -481,27 +735,26 @@ it("separates item components that only look different from those that work diff
 
 it("keeps unsupported runtime-owned lines out of native delegation and reports their reasons (#771)", () => {
   const rejected = [
-    "scoreboard players reset * obj",
-    "scoreboard players operation * obj = @s obj",
+    "scoreboard players list *",
     "scoreboard objectives add obj health",
     "summon minecraft:block_display ~ ~ ~ {transformation:[1f,0f,0f,0f,0f,2f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f]}",
   ];
   const nbtLine = "data modify entity @s Glowing set value 1b";
-  const delegated = ["tellraw @a {\"text\":\"hi\"}", "kill @e", "summon minecraft:pig"];
+  const delegated = ["tellraw @a {\"text\":\"hi\"}", "kill @e", "summon minecraft:zombie"];
   const world = packWorld([["one", 42, "function", { "a.mcfunction": [...rejected, nbtLine, ...delegated].join("\n") + "\n" }]]);
   try {
     const result = collectDatapacks(world, {mappings, blocksJson: ""});
     expect(result.packs[0]!.functions["demo:a"]).toHaveLength(rejected.length + 1 + delegated.length);
     expect(result.nativeCommands.map(([line]) => line)).toEqual(delegated);
     expect(result.report.nativeLines).toEqual({delegated: delegated.length, undelegated: 0});
-    const errors = ["unsupported runtime command: scoreboard: unsupported score form: holder * in players reset", "unsupported runtime command: scoreboard: unsupported score form: holder * in players operation",
+    const errors = ["unsupported runtime command: scoreboard: unsupported score form",
       "unsupported runtime command: scoreboard: unsupported score form: criterion health", "unsupported runtime command: summon: Error: transformation: matrix decomposition supports positive uniform scale and translation only"];
     expect(result.report.diagnostics).toEqual([
       ...rejected.map((command, i) => ({pack: "one", path: `data/demo/function/a.mcfunction:${i + 1}`, reason: "runtime command unsupported", command, error: errors[i]})),
       {pack: "one", path: `data/demo/function/a.mcfunction:${rejected.length + 1}`, reason: "entity NBT unsupported", command: nbtLine, error: expect.stringMatching(/^unsupported entity NBT: /)},
     ]);
     const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
-    expect(warnings.map(w => w.code)).toEqual(["DP_RUNTIME_COMMAND_SCORE_WILDCARD", "DP_RUNTIME_COMMAND_SCORE_WILDCARD", "DP_RUNTIME_COMMAND_SCORE_CRITERION", "DP_RUNTIME_COMMAND_DISPLAY_MATRIX", "DP_ENTITY_NBT"]);
+    expect(warnings.map(w => w.code)).toEqual(["DP_RUNTIME_COMMAND", "DP_RUNTIME_COMMAND_SCORE_CRITERION", "DP_RUNTIME_COMMAND_DISPLAY_MATRIX", "DP_ENTITY_NBT"]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
@@ -550,6 +803,61 @@ it("reports runtime scoreboard alias loss at its function line without omitting 
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports where a boss bar is added as an approximated display, in fixed and macro lines (#949)", () => {
+  const lines = ['bossbar add demo:bar "bar"', "bossbar set demo:bar value 3", '$bossbar add demo:$(id) "bar"'];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(3);
+    expect(result.nativeCommands).toEqual([]);
+    const reported = result.report.diagnostics.filter(d => d.reason === "bossbar display approximated");
+    expect(reported.map(d => d.path)).toEqual(["data/demo/function/a.mcfunction:1", "data/demo/function/a.mcfunction:3"]);
+    expect(result.report.diagnostics).toHaveLength(2);
+    expect(classifyReason("datapack", reported[0]!.reason)).toMatchObject({code: "DP_BOSSBAR_DISPLAY"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports damage types that Bedrock names differently or lacks, in fixed and macro lines (#962)", () => {
+  const lines = ["damage @s 1 minecraft:magic", "damage @s 1", "damage @s 1 minecraft:in_wall", "damage @s 1 my:type", "$damage @s $(n)", "$damage @s $(n) my:type"];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
+  try {
+    const {packs, nativeCommands, report: {diagnostics}} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(packs[0]!.functions["demo:a"]).toHaveLength(6);
+    expect(nativeCommands).toEqual([]);
+    expect(diagnostics.map(d => [Number(d.path!.split(":")[1]), d.reason]).sort((a, b) => Number(a[0]) - Number(b[0]))).toEqual([
+      [2, "damage cause approximated"], [3, "damage cause approximated"], [4, "runtime command unsupported"], [5, "damage cause approximated"], [6, "runtime command unsupported"],
+    ]);
+    expect(classifyReason("datapack", "damage cause approximated")).toMatchObject({code: "DP_DAMAGE_CAUSE"});
+    expect(diagnostics.find(d => d.reason === "runtime command unsupported")!.error).toBe(`unsupported runtime command: damage: ${damageTypeUnsupported}my:type`);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports where a player starts spectating as an approximated view, in fixed and macro lines (#1137)", () => {
+  const lines = ["spectate @e[tag=cam,limit=1]", "spectate", "$spectate @e[tag=$(tag),limit=1]"];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
+  try {
+    const {packs, nativeCommands, report: {diagnostics}} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(packs[0]!.functions["demo:a"]).toHaveLength(3);
+    expect(nativeCommands).toEqual([]);
+    expect(diagnostics.map(d => [d.path, d.reason])).toEqual([1, 3].map(n => [`data/demo/function/a.mcfunction:${n}`, "spectator view approximated"]));
+    expect(classifyReason("datapack", diagnostics[0]!.reason)).toMatchObject({code: "DP_SPECTATE_VIEW"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports attributes that BE does not show, in fixed and macro lines (#961)", () => {
+  const lines = ["attribute @s gravity base set 0", "attribute @s max_health base set 40", "$attribute @s scale base set $(scale)", "attribute @s gravity base reset",
+    "attribute @s block_interaction_range base set 0", "attribute @s block_interaction_range base set 10", "$attribute @s max_health modifier remove a:$(id)"];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
+  try {
+    const {packs, nativeCommands, report: {diagnostics}} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(packs[0]!.functions["demo:a"]).toHaveLength(lines.length);
+    expect(nativeCommands).toEqual([]);
+    expect(diagnostics.map(d => [d.path, d.reason])).toEqual([1, 3, 6].map(n => [`data/demo/function/a.mcfunction:${n}`, "attribute without effect"]));
+    expect(diagnostics[1]!.error).toMatch(/^attribute scale: /);
+    expect(classifyReason("datapack", diagnostics[0]!.reason)).toMatchObject({code: "DP_ATTRIBUTE"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("reports every unsupported summon NBT key while retaining the runtime function (#459)", () => {
   const command = 'summon armor_stand ~ ~ ~ {Tags:["probe"],Rotation:[90f,0f],Silent:1b,Passengers:[]}';
   const world = packWorld([["one", 42, "function", {"a.mcfunction": command + "\n"}]]);
@@ -585,11 +893,24 @@ it("reports mannequin equipment limits only for a known mannequin target (#1053)
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports only the marker names that Bedrock cannot hold (#990)", () => {
+  const bad = 'summon marker ~ ~ ~ {CustomName:{selector:"@p"},Tags:["a"]}';
+  const world = packWorld([["one", 71, "function", {"a.mcfunction": 'summon marker ~ ~ ~ {CustomName:{text:"Named",color:"aqua"},data:{a:1}}\n' + bad + "\n"}]], 4325);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(2);
+    expect(result.report.diagnostics).toEqual([{
+      pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "summon NBT approximated", command: bad,
+      error: expect.stringMatching(/^summon NBT 未対応キー: CustomName \(.*static text component/),
+    }]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("joins backslash continuations and reports diagnostics at the logical line's first physical line (#623)", () => {
   const world = packWorld([["one", 42, "function", {
     "a.mcfunction": 'tellraw @a \\\n  {"text":"a"}\n# c\ntellraw @a[nbt=!{Brain:{}}] \\\r\n\t{"text":"b"}\n',
     "b.mcfunction": "say\n  say\\\n",
-    "c.mcfunction": "say \\\n\nspec\\\n  tate x\n",
+    "c.mcfunction": "say \\\n\nsw\\\n  ing x\n",
   }]]);
   try {
     const result = collectDatapacks(world, {mappings, blocksJson: ""});
@@ -600,7 +921,7 @@ it("joins backslash continuations and reports diagnostics at the logical line's 
       expect.objectContaining({pack: "one", path: "data/demo/function/a.mcfunction:4", reason: "entity NBT selector unsupported", command: 'tellraw @a[nbt=!{Brain:{}}] {"text":"b"}'}),
       {pack: "one", path: "data/demo/function/b.mcfunction:2", reason: "line continuation at end of file"},
       {pack: "one", path: "data/demo/function/c.mcfunction:1", reason: "command parse failed", command: "say ", error: "行末の空白はコマンドとして読めない（4文字目）"},
-      expect.objectContaining({pack: "one", path: "data/demo/function/c.mcfunction:3", reason: "command parse failed", command: "spectate x"}),
+      expect.objectContaining({pack: "one", path: "data/demo/function/c.mcfunction:3", reason: "command parse failed", command: "swing x"}),
     ]);
     expect(classifyReason("datapack", "line continuation at end of file")).toMatchObject({code: "DP_LINE_CONTINUATION_EOF"});
   } finally { rmSync(world, {recursive: true, force: true}); }
@@ -627,13 +948,41 @@ it("reads every enabled pack with the world's DataVersion, whatever its pack.mcm
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
+it("ignores notes in resource directories and still reports other directory names and unread resources (#1062)", () => {
+  const world = packWorld([["one", 71, "function", { "a.mcfunction": "say\n", "ReadMe.md": "# notes\n" }]], 4325);
+  try {
+    const write = (path: string, body: string) => {
+      const file = join(world, "datapacks", "one", "data", path);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, body);
+    };
+    for (const note of ["demo/predicate/notes.txt", "demo/advancement/ReadMe.md", "demo/loot_table/memo.txt", "demo/tags/function/ReadMe.md",
+      "demo/tags/entity_type/ReadMe.md", "demo/recipe/ReadMe.md", "demo/function/sub/notes.json"]) write(note, "notes\n");
+    let result = collectDatapacks(world);
+    expect(Object.keys(result.packs[0]!.functions)).toEqual(["demo:a"]);
+    expect(result.report.omitted).toEqual([]);
+    expect(collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport)
+      .map(warning => warning.code)).not.toContain("DP_FUNCTION_DIRECTORY");
+
+    // The other version's directory and resources the converter does not read are still reported.
+    write("demo/functions/b.mcfunction", "say\n");
+    write("demo/tags/functions/load.json", JSON.stringify({ values: ["demo:b"] }));
+    write("demo/recipe/r.json", "{}");
+    write("demo/worldgen/biome/b.json", "{}");
+    result = collectDatapacks(world);
+    expect(result.report.omitted).toEqual(["functions", "recipe", "tags/functions", "worldgen"]);
+    const codes = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport).map(warning => warning.code);
+    expect(codes).toEqual(expect.arrayContaining(["DP_FUNCTION_DIRECTORY", "DP_OMITTED"]));
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
 it("falls back to the pack's own range only when the world has no DataVersion", () => {
   const world = packWorld([["ranged", 61, "function", { "a.mcfunction": "say\n" }], ["unknown", 999, "function", { "b.mcfunction": "say\n" }]], null);
   try {
     const result = collectDatapacks(world);
     expect(result.packs.map(pack => [pack.name, pack.grammar, Object.keys(pack.functions)])).toEqual([["ranged", "1.21.4", ["demo:a"]], ["unknown", undefined, []]]);
     expect(result.report.diagnostics).toEqual([
-      expect.objectContaining({ pack: "unknown", path: "pack.mcmeta", reason: "unavailable" }),
+      expect.objectContaining({ pack: "unknown", path: "pack.mcmeta", reason: "unavailable", error: expect.stringMatching(/対象外の版.*pack_format 999/) }),
     ]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
@@ -644,7 +993,17 @@ it("reports a world DataVersion without a grammar for each pack instead of using
     const result = collectDatapacks(world);
     expect(result.packs[0]!.functions).toEqual({});
     expect(result.report.diagnostics).toEqual([
-      expect.objectContaining({ pack: "own", path: "pack.mcmeta", reason: "unavailable" }),
+      expect.objectContaining({ pack: "own", path: "pack.mcmeta", reason: "unavailable", error: expect.stringMatching(/対象外の版.*DataVersion 9999/) }),
+    ]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("tells an uninstalled supported version from an unsupported one (#944)", () => {
+  // 3839 (1.20.6) is catalogued but not in the mocked installation.
+  const world = packWorld([["own", 61, "function", { "a.mcfunction": "say\n" }]], 3839);
+  try {
+    expect(collectDatapacks(world).report.diagnostics).toEqual([
+      expect.objectContaining({ reason: "unavailable", error: expect.stringMatching(/未導入.*setup:converter -- --accept-mojang-eula 1\.20\.6 /) }),
     ]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
@@ -667,7 +1026,7 @@ it("reports a pack without a grammar once and reads none of its contents (#772)"
     write("demo/predicates/check.json", { condition: "minecraft:unsupported" });
     write("demo/loot_tables/chest.json", {});
     const result = collectDatapacks(world);
-    expect(result.report.diagnostics).toEqual(["one", "two"].map(pack => ({ pack, path: "pack.mcmeta", reason: "unavailable" })));
+    expect(result.report.diagnostics).toEqual(["one", "two"].map(pack => ({ pack, path: "pack.mcmeta", reason: "unavailable", error: expect.stringContaining("対象外の版") })));
     expect(result.packs).toEqual(["one", "two"].map(name => ({ name, functions: {}, tags: {} })));
     expect(result.report).toMatchObject({ functions: 0, omitted: [] });
   } finally { rmSync(world, { recursive: true, force: true }); }
@@ -685,7 +1044,7 @@ it("reports function tags that name omitted or missing functions and keeps the r
     };
     for (const pack of ["one", "two"]) write(pack, "pack.mcmeta", JSON.stringify({ pack: { min_format: 42, max_format: 42 } }));
     write("one", "data/demo/function/a.mcfunction", "say\n");
-    write("one", "data/demo/function/bad.mcfunction", "say\ninvalid\n");
+    write("one", "data/demo/function/bad.mcfunction", "say\n$say $(\n");
     write("one", "data/demo/function/over.mcfunction", "say\n");
     write("two", "data/demo/function/over.mcfunction", "invalid\n");
     write("one", "data/minecraft/tags/function/load.json", JSON.stringify({ values: ["demo:a", "demo:bad", { id: "demo:bad", required: false }] }));
@@ -696,7 +1055,7 @@ it("reports function tags that name omitted or missing functions and keeps the r
     write("two", "data/demo/tags/function/shape.json", JSON.stringify({ values: 3 }));
     const result = collectDatapacks(world);
     expect(result.report.diagnostics.map(({ pack, path, reason }) => [pack, path, reason])).toEqual([
-      ["one", "data/demo/function/bad.mcfunction:2", "command parse failed"],
+      ["one", "data/demo/function/bad.mcfunction:2", "invalid macro placeholder"],
       ["two", "data/demo/function/over.mcfunction:1", "command parse failed"],
       ["two", "data/demo/tags/function/shape.json", "invalid tag JSON"],
       ["one", "data/minecraft/tags/function/load.json", "function tag entry omitted"],
@@ -813,7 +1172,7 @@ describe("unsafe data packs are rejected before they reach the conversion (#633)
 });
 
 it("compiles loot tables and reports what they and loot lines cannot do (#894)", () => {
-  const world = packWorld([["one", 61, "function", { "a.mcfunction": "loot spawn 1 2 3 loot demo:chest\nloot spawn 1 2 3 loot demo:none\nloot spawn 1 2 3 kill @e\n" }]], 4189);
+  const world = packWorld([["one", 61, "function", { "a.mcfunction": "loot spawn 1 2 3 loot demo:chest\nloot spawn 1 2 3 loot demo:none\nloot spawn 1 2 3 kill @e\ndata modify block 1 2 3 LootTable set value \"demo:chest\"\ndata modify block 1 2 3 LootTable set value \"minecraft:chests/b\"\n" }]], 4189);
   try {
     const write = (path: string, body: unknown) => {
       const file = join(world, "datapacks", "one", "data", path);
@@ -834,12 +1193,42 @@ it("compiles loot tables and reports what they and loot lines cannot do (#894)",
     expect(result.report.diagnostics.map(({ path, reason, error }) => [path.replace("data/", ""), reason, error]).sort()).toEqual([
       ["demo/function/a.mcfunction:2", "loot command unsupported", "ルートテーブル demo:none がデータパックにない"],
       ["demo/function/a.mcfunction:3", "loot command unsupported", "loot の入力 kill は未対応"],
+      ["demo/function/a.mcfunction:5", "block NBT unsupported", "バニラのルートテーブル minecraft:chests/b は変換後のワールドにない"],
       ["demo/loot_table/broken.json", "loot table unsupported", expect.stringContaining("定義を読めない")],
       ["demo/loot_table/chest.json", "loot table unsupported", "アイテム修飾子 minecraft:enchant_randomly は未対応で、適用しない"],
       ["demo/loot_table/outer.json", "loot table unsupported", "ルートテーブル demo:gone がデータパックにない"],
       ["minecraft/loot_table/chests/a.json", "vanilla loot table override limited", undefined],
     ]);
     const warnings = collectWarnings({ scores: { skipped: [] }, entities: { skipped: [], fields: [] }, storage: { errors: [] }, datapacks: result.report } as unknown as ConvertReport);
-    expect(new Set(warnings.map(w => w.code))).toEqual(new Set(["DP_OMITTED", "DP_LOOT_TABLE", "DP_LOOT_COMMAND", "DP_LOOT_OVERRIDE"]));
+    expect(new Set(warnings.map(w => w.code))).toEqual(new Set(["DP_OMITTED", "DP_LOOT_TABLE", "DP_LOOT_COMMAND", "DP_LOOT_OVERRIDE", "DP_BLOCK_NBT"]));
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("delegates a fill whose filter spreads over several Bedrock IDs without a warning (#1085)", () => {
+  const row = (java: string, states: Record<string, string>, bedrock: string) => ({java: {id: `minecraft:${java}`, states}, bedrock: {id: `minecraft:${bedrock}`, states: {}}});
+  const split = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [], blocks: [
+    row("stone", {}, "stone"), ...["water", "lava"].flatMap(id => [row(id, {level: "0"}, id), row(id, {level: "1"}, `flowing_${id}`)]),
+    ...["0", "1"].map(level => row("light", {level}, `light_block_${level}`)),
+  ]});
+  const filters = {water: ["water", "flowing_water"], lava: ["lava", "flowing_lava"], light: ["light_block_0", "light_block_1"]};
+  const line = (filter: string) => `fill 0 0 0 1 1 1 minecraft:stone replace minecraft:${filter}`;
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": Object.keys(filters).map(line).join("\n")}]]);
+  try {
+    const result = collectDatapacks(world, {mappings: split, blocksJson: ""});
+    expect(result.report.diagnostics).toEqual([]);
+    expect(result.nativeCommands).toEqual(Object.entries(filters).map(([java, ids]) => [line(java), ids.map(line).join("\n")]));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports name= whose Java name the runtime cannot read (#1210)", () => {
+  const lines = ["execute as @a[name=Farmer] run say", "execute as @e[name=Bessie] run say", "execute as @e[type=cow,name=Farmer] run say", "execute as @e[name=Farmer] run say", 'execute as @e[type=item,name=!"Water Bottle"] run say', "execute as @e[type=villager,name=Mason] run say"];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const { report } = collectDatapacks(world, { mappings, blocksJson: "" });
+    const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
+    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([
+      [lines[3], "DP_SELECTOR_NAME_TARGET", "action"], [lines[4], "DP_SELECTOR_NAME_TARGET", "action"], [lines[5], "DP_SELECTOR_NAME_TARGET", "action"],
+    ]);
+    expect(classifyReason("chain", report.diagnostics.find(d => d.reason === "selector name unchecked")!.error!)).toMatchObject({ code: "CHAIN_SELECTOR_NAME_TARGET" });
   } finally { rmSync(world, { recursive: true, force: true }); }
 });

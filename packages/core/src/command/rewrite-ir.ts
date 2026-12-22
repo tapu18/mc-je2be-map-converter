@@ -1,4 +1,5 @@
 import { itemCommandRejection, itemCommandWarnings, itemConditionRejection } from "../features/item/command.ts";
+import { prepareFallingBlocks } from "../features/entity/special-summon.ts";
 import { prepareItemBlocks } from "../features/item/components.ts";
 import { setIrTextFormat } from "./ir-codec.ts";
 // Java のコマンドを BE のコマンドに書き換える（design.md 5.3・5.4、#62）。
@@ -8,18 +9,26 @@ import { setIrTextFormat } from "./ir-codec.ts";
 //
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
-import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, rewriteClone } from "../features/block/rewrite.ts";
+import { volumeIssue } from "../features/block/volume.ts";
+import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, rewriteClone } from "../features/block/rewrite.ts";
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
+import { executeSummonWarnings } from "../features/entity/execute-summon.ts";
 import { rewriteKill, rewriteSummon, rewriteTag, rewriteTeleport } from "../features/entity/rewrite.ts";
+import { bossbarDisplayLoss } from "../features/bossbar/command.ts";
+import { damageRewriteIssue } from "../features/damage/command.ts";
+import { spectateViewLoss } from "../features/spectate/command.ts";
+import { attributeRuntime } from "../features/attribute/command.ts";
 import { rewriteGameRule } from "../features/game_rule/rewrite.ts";
+import { blockItemWarnings } from "../features/block_nbt/capability.ts";
 import { compileContainerPlacement } from "../features/block_nbt/placement.ts";
 import { compileSignPlacement } from "../features/text/sign.ts";
-import { rewriteRecipe } from "../features/recipe/rewrite.ts";
+import { rewriteRecipe, type RecipeTable } from "../features/recipe/rewrite.ts";
 import { rewriteSound } from "../features/sound/rewrite.ts";
 import type { BlockDefaults } from "../java/world.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import type { EntitySelector, Range } from "./arguments.ts";
+import { namesNonPlayers } from "../features/entity/name.ts";
 import { readSelector } from "./arguments.ts";
 import { bedrockEntityType } from "./bedrock-command-ids.ts";
 import { isEarlierJavaRelease } from "./java-release.ts";
@@ -29,7 +38,13 @@ import { plainText, toRawText } from "../features/text/rawtext.ts";
 import { rewriteTextNode, rewriteTitleHead } from "../features/text/rewrite.ts";
 import { CommandSyntaxError, StringReader } from "./reader.ts";
 
+import { placeTemplate, type PlaceTemplate } from "./place-template.ts";
+
 export interface RewriteIRContext {
+  /** The data packs' recipes (#1043). Without it, `recipe` accepts only the game's own. */
+  recipes?: RecipeTable;
+  /** Resolves pack resources during world conversion. */
+  placeTemplate?: (request: PlaceTemplate) => {command: string} | {reason: string};
   /** Conversion and runtime share options; the IR engine never parses source text. */
   parser: Pick<CommandParser, "options">;
   /** 元の文法版。渡す IR は呼び出し側で正規化しておく。 */
@@ -46,7 +61,10 @@ export interface RewriteIssue {
 }
 
 export type RewriteResult =
-  /** BE のコマンド。unchanged は元の文字列のまま（先頭の / を除く） */
+  /**
+   * BE のコマンド。unchanged は元の文字列のまま（先頭の / を除く）。
+   * ランタイムが委譲する末尾の命令に限り、順に実行する複数の BE コマンドを改行で区切って持つことがある（#1085、`nativeCommandLines`）
+   */
   | { status: "rewritten" | "unchanged"; command: string; issues: RewriteIssue[] }
   | { status: "unsupported"; issues: RewriteIssue[] }
   /** Java の文法で読めない（Java でも動かない） */
@@ -193,6 +211,7 @@ export function rewriteSelector(sel: EntitySelector): SelectorRewrite {
   const box = rewriteVolume(volume, sel.arguments.some(a => a.key === "distance"));
   out.push(...box.args);
   if (box.warning) warnings.push(box.warning);
+  if (namesNonPlayers(sel)) warnings.push("BE の name= は、プレイヤー以外の名前を Java と同じには比べない（大文字と小文字を区別せず、書式コードも比べ、名前のないエンティティを種類の名前で選ばない）");
   // 並べ方と数：BE の c は近い順（負なら遠い順）で選ぶ
   if (limit !== undefined) {
     if (sort === "furthest") out.push(`c=${-limit}`);
@@ -389,13 +408,21 @@ const COMMANDS: Record<string, CommandHandler> = {
     ed.warn("tickingarea は最大10領域。重複や部分解除は Java の forceload と異なる");
   },
   tellraw: ok,
-  summon: (nodes, _head, _ctx, ed) => rewriteSummon(nodes, ed),
+  summon: (nodes, _head, _ctx, ed, ir) => rewriteSummon(nodes, ed, ir),
   kill: (nodes, _head, _ctx, ed) => rewriteKill(nodes, ed),
   tag: (nodes, _head, _ctx, ed) => rewriteTag(nodes, ed),
   title: (nodes, head, _ctx, ed) => rewriteTitleHead(literals(nodes)[0], head, ed),
   teleport: (nodes, _head, _ctx, ed) => rewriteTeleport(nodes, ed),
   setblock: (nodes, _head, ctx, ed, ir) => rewriteSetblock(nodes, ctx, ed, ir),
   fill: (nodes, _head, _ctx, ed) => rewriteFill(nodes, ed),
+  place: (nodes, head, ctx, ed) => {
+    const template = placeTemplate(nodes, ed.source);
+    if ("reason" in template) return ed.unsupported(template.reason);
+    const plan = ctx.placeTemplate?.(template);
+    if (!plan) return ed.unsupported("place template にはデータパックの構造物ファイルが必要");
+    if ("reason" in plan) return ed.unsupported(plan.reason);
+    ed.replace(head.start, nodes.at(-1)!.end, plan.command);
+  },
   clone: (nodes, _head, ctx, ed) => rewriteClone(nodes, ctx, ed),
   playsound: (_nodes, _head, ctx, ed, ir) => {
     rewriteSound(ir, (id) => ctx.mappings.sound(id), ed);
@@ -463,8 +490,15 @@ const COMMANDS: Record<string, CommandHandler> = {
   difficulty: (nodes, _head, _ctx, ed) => {
     if (!nodes.length) ed.unsupported("BE の difficulty は難易度を指定する必要がある");
   },
+  bossbar: (nodes, _head, _ctx, ed) => ed.unsupported(nodes[0]?.name === "add" ? bossbarDisplayLoss : "bossbar の実行にはランタイムが必要"),
+  spectate: (nodes, _head, _ctx, ed) => ed.unsupported(nodes.length ? spectateViewLoss : "spectate の実行にはランタイムが必要"),
+  attribute: (nodes, _head, _ctx, ed) => {
+    const {warnings} = attributeRuntime.assess({status: "parsed", ir: {source: "", context: [], command: {name: "attribute", nodes}}});
+    ed.unsupported(warnings[0] ?? "attribute の実行にはランタイムが必要");
+  },
+  damage: (nodes, _head, _ctx, ed) => ed.unsupported(damageRewriteIssue(nodes)),
   gamerule: (nodes, _head, _ctx, ed) => rewriteGameRule(nodes, ed),
-  recipe: (nodes, _head, _ctx, ed) => rewriteRecipe(nodes, ed),
+  recipe: (nodes, _head, ctx, ed) => rewriteRecipe(nodes, ed, ctx.recipes),
   scoreboard: (nodes, _head, _ctx, ed) => {
     const [group, sub] = literals(nodes);
     if (group === "objectives") {
@@ -547,10 +581,15 @@ function checkExecuteStep(kind: string, nodes: ParsedNode[], ed: Editor): void {
   }
 }
 
-export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext, start: number): RewriteResult {
+/** The BE commands of a delegated terminal, in execution order. */
+export const nativeCommandLines = (command: string): string[] => command.split("\n");
+
+/** `delegated`: the runtime runs the result, so it may hold several commands (`nativeCommandLines`). */
+export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext, start: number, delegated = false): RewriteResult {
   const ed = new Editor(ir.source);
   setIrTextFormat(ir, ctx.parser.options.textFormat);
   prepareItemBlocks(ir, ctx.mappings);
+  prepareFallingBlocks(ir, ctx);
   const item = itemCommandRejection(ir, ctx.mappings);
   if (item) return {status: "unsupported", issues: [{severity: "unsupported", message: item}]};
   const sign = compileSignPlacement(ir.command, ctx);
@@ -571,21 +610,30 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
     }
     return { status: "unsupported", issues: ed.issues };
   }
-  for (const step of ir.context) checkExecuteStep(step.kind, step.nodes, ed);
+  for (const step of ir.context) {
+    checkExecuteStep(step.kind, step.nodes, ed);
+    for (const warning of executeSummonWarnings({source: "", context: [step]})) ed.unsupported(warning);
+  }
   if (ir.command) {
     const handler = Object.hasOwn(COMMANDS, ir.command.name) ? COMMANDS[ir.command.name] : undefined;
     if (!handler) ed.unsupported(`${ir.command.name} の書き換えは未対応`);
     else {
       if (!ed.failed) handler(ir.command.nodes, head, ctx, ed, ir);
+      const volume = volumeIssue(ir.command, delegated);
+      if (volume) ed[volume.severity === "warning" ? "warn" : "unsupported"](volume.message);
       // The runtime runs these commands; what it loses is reported with the block.
-      for (const warning of itemCommandWarnings(ir)) ed.unsupported(warning);
+      for (const warning of [...itemCommandWarnings(ir), ...blockItemWarnings(ir)]) ed.unsupported(warning);
     }
   }
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
   for (const step of ir.context) for (const node of step.nodes) rewriteNode(node, ctx, ed);
+  const filters = delegated && ir.command?.name === "fill" ? fillFilters(ir.command.nodes, ctx) : undefined;
+  // rewriteFill accepts nothing after the filter, so each command ends with its own.
+  if (filters) ed.replace(arg(ir.command!.nodes, "filter")!.start, ed.source.length, "");
   for (const node of ir.command?.nodes ?? []) rewriteNode(node, ctx, ed);
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
   let command = ed.result().slice(start);
   if (command.startsWith("/")) command = command.slice(1);
+  if (filters) command = filters.map(filter => command + filter).join("\n");
   return { status: ed.changed ? "rewritten" : "unchanged", command, issues: ed.issues };
 }

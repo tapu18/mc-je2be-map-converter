@@ -2,6 +2,7 @@ import { dimensionId, javaEntityType, type EntityRelation, type Position, type R
 import { GameMode, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { entityRotation } from "./entity-nbt.ts";
 import { heldRelation } from "./entity-state.ts";
+import { clickedPlayer } from "./interaction.ts";
 
 // コアに渡すエンティティの見え方と、エンティティ間の関係の解決（#634 で host.ts から分割）。
 
@@ -13,8 +14,20 @@ const gameModes: Record<GameMode, NonNullable<RuntimeEntity["gamemode"]>> = {
   [GameMode.Spectator]: "spectator",
 };
 
-export function relatedEntities(entity: Entity, relation: EntityRelation): readonly (Entity | undefined)[] {
+/**
+ * Java's `target` is what a mob attacks and `attacker` is what last hurt a living entity; stable Script API has neither.
+ * Interactions answer from their recorded clicks (#1064), and entities without the relation in Java have none.
+ */
+function clickRelation(entity: Entity, relation: "target" | "attacker"): readonly (Entity | undefined)[] | undefined {
+  if (entity.typeId === "je2be:interaction") return [clickedPlayer(entity, relation === "target" ? "interaction" : "attack")];
+  if (relation === "target" && (entity.typeId === "minecraft:player" || entity.typeId === "minecraft:armor_stand")) return [];
+  return entity.getComponent("minecraft:health") ? undefined : [];
+}
+
+/** Undefined when Bedrock cannot tell. */
+export function relatedEntities(entity: Entity, relation: EntityRelation): readonly (Entity | undefined)[] | undefined {
   switch (relation) {
+    case "target": case "attacker": return clickRelation(entity, relation);
     case "passengers": return entity.getComponent("minecraft:rideable")?.getRiders() ?? [];
     case "vehicle": return [entity.getComponent("minecraft:riding")?.entityRidingOn];
     case "leasher": return [entity.getComponent("minecraft:leashable")?.leashHolder];
@@ -34,6 +47,9 @@ export function relatedEntities(entity: Entity, relation: EntityRelation): reado
     }
   }
 }
+
+/** Java's eye height where Bedrock's head location differs: 1.679 for an armor stand (#948). Other types: #801. */
+const javaEyeHeights: Readonly<Record<string, number>> = {"minecraft:armor_stand": 1.7775};
 
 /**
  * Each attribute is read from BE when a selector or modifier first uses it, then kept for the object (#675). Reading every
@@ -80,7 +96,7 @@ class LazyEntity implements RuntimeEntity {
     }
     return this.#rotation;
   }
-  get eyeHeight() { return this.#eyeHeight ??= this.#entity.getHeadLocation().y - this.position[1]; }
+  get eyeHeight() { return this.#eyeHeight ??= javaEyeHeights[this.type] ?? this.#entity.getHeadLocation().y - this.position[1]; }
   get boundingBox() {
     if (!this.#boundingBox) {
       const {center, extent} = this.#entity.getAABB();

@@ -5,6 +5,7 @@
     "scoreboard players set #n nbt 2",
     "data modify storage m2:write z set value 12.5d",
     "setblock 3 89 3 stone",
+    "setblock 1 89 2 stone",
     "setblock 3 90 3 oak_sign",
     "setblock 5 90 3 chest",
     "item replace block 5 90 3 container.5 with minecraft:stone 6",
@@ -244,7 +245,7 @@
   "knownDiffs": {
     "scores.nbt.#fall_write": "BE に物理的な落下距離の setter がないため、FallDistance の変更は診断する。",
     "scores.nbt.#fall_current_write": "BE に物理的な落下距離の setter がないため、FallDistance の変更は診断する。",
-    "scores.nbt.#fall_current": "BE に物理的な落下距離の読み取り口がない。"
+    "scores.nbt.#fall_current": "Java では直前の書き込みで 3.5、BE では実際の落下距離が 0。"
   },
   "datapack": {
     "functions": {}

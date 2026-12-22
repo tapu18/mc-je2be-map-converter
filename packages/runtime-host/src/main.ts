@@ -1,3 +1,4 @@
+import { tickAttributes, trackAttributes } from "./attributes.ts";
 import { trackDisplays } from "./display.ts";
 import { registerInteractions } from "./interaction.ts";
 import { ActionFormData } from "@minecraft/server-ui";
@@ -8,45 +9,68 @@ import { RuntimeSession } from "./host.ts";
 import { registerScoreCriteria } from "./score-criteria.ts";
 import { loadDatapacks } from "@je2be/core/host";
 import { commitState, type Properties } from "./persistence.ts";
+import { restoreBlockLimit, saveBlockLimit } from "./block-limit.ts";
 import { storage } from "./storage.js";
 import * as data from "./data.js";
-import { DETAIL_PROPERTY, Diagnostics, failureCode, type FailureCode } from "./diagnostics.ts";
+import { DETAIL_PROPERTY, Diagnostics, failureCode } from "./diagnostics.ts";
+import { probeHooks } from "./probe-hooks.ts";
 import { registerLauncher } from "./launcher.ts";
+import { startRewrites } from "./rewrites.ts";
 import { StartupQueue } from "./startup-queue.ts";
 import { loadChains } from "./command-chains.ts";
-import { runFunctionTag, startTicking } from "./loop.ts";
+import { runLoad, startTicking } from "./loop.ts";
+import { trackEntityMotionNbt } from "./entity-motion-nbt.ts";
+import { dimensions } from "./runtime-entity.ts";
+import { forgetRemovedFalls, trackFalls } from "./falling-blocks.ts";
+import { trackLift } from "./lift.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
+import { trackDamage } from "./damage.ts";
 import { tickEntityAges, trackEntityState } from "./entity-state.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
 import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
+import { ContainerLockRegistry, registerContainerLocks, setContainerLockRegistry, storedContainerLocks, sweepContainerLocks } from "./container-locks.ts";
+import { LoadBlockRegistry, setLoadBlockRegistry, storedLoadBlocks, sweepLoadBlocks } from "./load-blocks.ts";
+import { fillSavedLoot, registerSavedLoot, releaseSavedLoot, setSavedLoot, storedSavedLoot } from "./saved-loot.ts";
+import { setTemplateContents, setTemplateState, storedTemplateLoads, sweepTemplateContents } from "./template-contents.ts";
+import { BossbarDisplay } from "./bossbars.ts";
+import { tickSpectators } from "./spectators.ts";
+import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
 export let session: RuntimeSession | undefined;
-// A local smoke run imports its observer before this bundle. Ordinary converted packs have no observer.
-const smoke = (globalThis as typeof globalThis & {je2beSmoke?: {
-  phase(name: "startup" | "load" | "tick" | "init_failed" | "tick_stopped"): void;
-  functions(ids: Iterable<string>): void;
-  functionFailure(id: string, line: number, code: FailureCode): void;
-  tickTag(): void;
-  repeat(): void;
-}}).je2beSmoke;
 let chains: ReturnType<typeof loadChains>;
 const startup = new StartupQueue();
 const diagnostics = new Diagnostics();
-registerLauncher(() => session, () => chains, startup, diagnostics, smoke?.repeat);
+registerLauncher(() => session, () => chains, startup, diagnostics);
 trackEntityNbt();
+trackLift();
+trackFalls();
+trackEntityMotionNbt(dimensions);
 trackEntityState();
+trackAttributes();
+trackDamage();
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session, startup);
 registerInteractions();
+trackBookshelves();
 registerAdvancementTriggers(() => session, startup);
 registerSignClicks(() => session, startup);
+registerContainerLocks(new Map(data.itemIds));
+registerSavedLoot();
 world.afterEvents.worldLoad.subscribe(() => {
+  // Ordinary converted packs have no observer.
+  const {smoke} = probeHooks;
   smoke?.phase("startup");
+  restoreBookshelves();
   diagnostics.detailed = world.getDynamicProperty(DETAIL_PROPERTY) === true;
   const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
   // Set before the first wait, so that a click on a converted sign during startup is cancelled and queued (#857).
   setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
+  restoreBlockLimit(properties, data.maxBlockModifications);
+  setContainerLockRegistry(new ContainerLockRegistry(data.containerLocks ?? [], storedContainerLocks(), properties.set));
+  setSavedLoot(data.savedLoot ?? [], storedSavedLoot(), properties.set);
+  setLoadBlockRegistry(new LoadBlockRegistry(data.loadBlocks ?? [], data.structureTemplates ?? [], storedLoadBlocks(), properties.set));
+  setTemplateContents(data.templateContents ?? [], storedTemplateLoads(), properties.set);
   initialize(data.objectives, data.entities, storage, data.savedForceload).then(state => {
     // Like Java, a tag naming an unloaded function is skipped; the rest of the world still starts (#630).
     const loadStart = Date.now();
@@ -64,7 +88,9 @@ world.afterEvents.worldLoad.subscribe(() => {
       for (const choice of choices) form.button(choice.label);
       return form.show(player);
     }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
-    ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks})});
+    ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks}), ...(data.recipes && {recipes: data.recipes})});
+    setTemplateState(state);
+    fillSavedLoot(state);
     if (smoke) {
       smoke.functions(state.functions.keys());
       const report = state.host!.functionFailure!;
@@ -74,23 +100,34 @@ world.afterEvents.worldLoad.subscribe(() => {
       };
     }
     smoke?.phase("load");
-    runFunctionTag(runtime, "minecraft:load");
-    commitState(properties, state);
+    const commit = () => { commitState(properties, state); saveBlockLimit(properties); };
+    runLoad(runtime, loadStart);
+    commit();
     session = runtime;
-    startTicking(runtime, () => {
-      // Java runs command blocks after the tick tag, so what waited for the start follows the first one (#857).
-      startup.open();
-      tickEntityAges(runtime);
-      commitState(properties, state);
-    }, system, message => {
+    startRewrites(runtime.rewriteHost);
+    const bossbars = new BossbarDisplay();
+    startTicking(runtime, commit, system, message => {
       startup.fail();
+      releaseSavedLoot();
       smoke?.phase("tick_stopped");
       console.warn(message);
-    }, Date.now, smoke?.tickTag);
+    }, Date.now, smoke?.tickTag, () => {
+      // Java runs command blocks after the tick tag, so what waited for the start follows the first one (#857).
+      startup.open();
+      forgetRemovedFalls();
+      tickEntityAges(runtime);
+      sweepContainerLocks();
+      sweepLoadBlocks();
+      sweepTemplateContents();
+      bossbars.tick(state);
+      tickSpectators();
+      tickAttributes();
+    }, () => fillSavedLoot(state));
     smoke?.phase("tick");
   }).catch((error: unknown) => {
     smoke?.phase("init_failed");
     startup.fail();
+    releaseSavedLoot();
     console.warn("[je2be] initialization failed: " + error);
   });
 });
@@ -99,6 +136,8 @@ world.afterEvents.worldLoad.subscribe(() => {
 export { executeInstruction } from "@je2be/core/runtime";
 export { RuntimeSession, candidates, entity, readBlock, writeBlock, nativeCommand, readProperty, writeProperty } from "./host.ts";
 export { RuntimeState, deserializeCommandIR } from "@je2be/core/host";
+export { probeHooks } from "./probe-hooks.ts";
+export { registerRewrite } from "./rewrites.ts";
 export { recordInteraction } from "./interaction.ts";
 export { SignClickRegistry, setSignClickRegistry, runSignClick } from "./sign-clicks.ts";
 export { dispatchAdvancement, dispatchEntityInteraction } from "./advancement-triggers.ts";

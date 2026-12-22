@@ -40,7 +40,7 @@ Java 26.3 と BDS 1.26.66.1（`@minecraft/server` 2.11.0）で比べた。根拠
 | `custom_name` | 290 | 11 | 写す |
 | `lore` | 269 | 6 | 写す |
 | `custom_model_data` | 266 | 2 | 条件用の値だけ残す |
-| `custom_data` | 120 | 6 | 写す（積み重ならないアイテムだけ） |
+| `custom_data` | 120 | 6 | 写す（当時は積み重ならないアイテムだけ。#981 で[積み重なるアイテムにも保存](981-stackable-item-data-storage.md)） |
 | `tooltip_display` | 113 | 2 | 省く（注意） |
 | `attribute_modifiers` | 88 | 1 | 省く（要対応） |
 | `enchantment_glint_override` | 85 | 5 | 条件用の値だけ残す |

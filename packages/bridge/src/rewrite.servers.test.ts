@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bedrockEffect, bedrockEntityType, rewriteCommand, type RewriteContext } from "@je2be/core";
+import { bedrockEffect, bedrockEntityType, rewriteCommand, summonedBabyChance, type RewriteContext } from "@je2be/core";
 import { javaGrammarSources, loadRewriteContext, rewriteWorldCommands, setupJavaGrammar } from "@je2be/converter";
 import { BedrockServer, JavaServer, checkJavaSyntax, rewriteResources } from "./index.ts";
 import { paths } from "./paths.ts";
@@ -16,6 +16,9 @@ const REWRITTEN: [string, string][] = [
   ["summon minecraft:armor_stand", "summon armor_stand"],
   ["summon minecraft:armor_stand 24.25 -60 20.75", "summon armor_stand 24.25 -60 20.75"],
   ["summon minecraft:end_crystal 40 -59 40", "summon ender_crystal 40 -59 40"],
+  // Bedrock's boats of other woods cannot be summoned by type (#964)
+  ["summon minecraft:oak_boat", "summon boat"],
+  ["summon minecraft:birch_chest_boat 40 -59 40", "summon chest_boat 40 -59 40"],
   ["execute positioned 20 -60 20 run summon minecraft:armor_stand ^ ^ ^2", "execute positioned 20 -60 20 run summon armor_stand ^ ^ ^2"],
   // セレクタ（F4）
   ["tag @e[type=minecraft:armor_stand,distance=..3,limit=1,sort=nearest] add near", "tag @e[type=armor_stand,r=3,c=1] add near"],
@@ -112,7 +115,6 @@ const UNSUPPORTED = [
   "summon minecraft:marker",
   "summon minecraft:area_effect_cloud",
   "summon minecraft:item",
-  "summon minecraft:oak_boat",
   "difficulty",
   "time pause",
   "function ns:f",
@@ -213,7 +215,10 @@ describe("command rewrite against the real grammar and mappings", () => {
       // 構文は検査するが、ドラゴンなどを実際に生成して他のテストへ干渉させない。
       const command = `execute if entity @e[tag=je2be_missing_summon_probe] run summon ${type} 20 -60 20`;
       const result = await bds.exec(command);
-      if ("command" in output) expect(result, command).toMatchObject({ ok: true });
+      // BE の構文では書けるが、幼体が混ざるためランタイムに回す種類（#1029）。
+      const byRuntime = output.status === "unsupported" && output.issues.some(({ message }) => message.includes("幼体"));
+      expect(byRuntime, id).toBe(summonedBabyChance.has(id));
+      if ("command" in output || byRuntime) expect(result, command).toMatchObject({ ok: true });
       else {
         expect(output.status, id).toBe("unsupported");
         expect(result, command).toMatchObject({ ok: false, error: expect.stringContaining("Syntax error") });

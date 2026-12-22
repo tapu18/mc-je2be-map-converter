@@ -1,15 +1,16 @@
 // Capability inspection only: never execute corpus commands or publish runtime diagnostics.
 import {
-  chainHostProfile, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
-  entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareItemBlocks,
+  chainHostProfile, executorRejections, executorKinds, runtimeCommandRejection, executeLevelRejection, functionHostProfile, profileHost, readsWorldStep,
+  entityNbtRejection, entityTarget, functionEntityArgumentRejection, evaluatesInRuntime, itemCommandRejection, prepareFallingBlocks, prepareItemBlocks,
   lecternPlacement, lecternJavaVersion, normalizeCommandIR, prepareClickText,
-  prepareBlockPlacement, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
-  readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, isSupportedCriterion,
+  prepareBlockPlacement, volumeIssue, blockItemValueRejection, blockNbtForm, functionBlockArgumentRejection, rewriteNativeCommand, setIrTextFormat, toCommandIR,
+  placeTemplate, readPredicate, predicateProblems, readAdvancementDefinition, bedrockEntityType, UNSUMMONABLE, summonBoat, isSupportedCriterion,
   type CommandIR, type ExecuteStep, type ExecutionHost, type HostProfile, type LineRejection, type ParsedNode, type RewriteContext,
 } from "@je2be/core";
 
-// Checked against OPEN issues and their milestones on 2026-12-12 (#582). Do not use compatibility.jsonl's
-// historical owners (some are closed). Unmapped failures explicitly request a new issue. A string owner
+/** When the owner table was last checked against OPEN issues and their milestones (#900). */
+export const ownersCheckedOn = "2026-12-19";
+// Do not use compatibility.jsonl's historical owners (some are closed). Unmapped failures explicitly request a new issue. A string owner
 // marks a reason that is not unsupported work (no issue can own it).
 export const runtimeReasons = {
   grammar: ["文法なし・版の候補で不一致", 0, 0],
@@ -20,9 +21,10 @@ export const runtimeReasons = {
   displayNbt: ["表示エンティティの NBT の値（行列の分解・文字の成分など）が未対応", 2, 659],
   blockArguments: ["function with block の NBT 全体の読み出しが未対応", 2, 607],
   execute: ["execute の中核・ホストが未対応", 2, 179],
+  dimension: ["BE にないディメンション（execute in）が未対応", 2, 718],
   blockRead: ["ワールドの読み取り条件（ブロックタグ・positioned over 等）が未対応", 2, 683],
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 2, 607],
-  containerNbt: ["容器の NBT（data block・execute・setblock の Items）の一部が未対応", 1, 889],
+  containerNbt: ["容器の NBT（data block・execute・setblock の Items）の一部が未対応", 1, 1059],
   item: ["アイテム操作・条件・コンポーネントが未対応", 2, 180],
   click: ["クリックの変換が未対応", 2, 178],
   sound: ["サウンドの委譲が未対応", 2, 189], particle: ["粒子の委譲が未対応", 2, 188],
@@ -31,20 +33,28 @@ export const runtimeReasons = {
   summonDisplay: ["summon の表示エンティティの NBT が未対応", 2, 659],
   summonMarker: ["summon の marker が未対応", 2, 182],
   summonInteraction: ["summon の interaction が未対応", 2, 182],
-  summonType: ["summon のエンティティ種別が未対応", 2, 182],
+  summonType: ["summon のエンティティ種別が未対応", 2, 1213],
+  summonItemFrame: ["summon の額縁が未対応", 1, 1222],
   scoreDisplay: ["scoreboard の表示名の書式が未対応", 2, 787],
   scoreObjective: ["scoreboard の統計等の基準・numberformat が未対応", 2, 810],
-  scoreWildcard: ["scoreboard の * ワイルドカードが未対応", 2, 786],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
-  native: ["中核の受け手・BE 委譲がない命令", 2, 179],
-  predicate: ["predicate の条件が未対応", 1, 1021],
-  predicateEquipment: ["predicate の equipment の一部が未対応", 1, 1021],
-  predicateEffects: ["predicate の effects の一部が未対応", 1, 1021],
-  predicateScores: ["predicate の entity_scores の一部が未対応", 1, 1021],
+  native: ["中核の受け手・BE 委譲がない命令（下の個別の命令を除く）", 2, 179],
+  nativeTeam: ["team= で絞る tp・tag・tellraw が未対応", 2, 758],
+  nativeNoForm: ["BE に表す手段がない tp・tag・tellraw（額縁・keybind など）", 0, "BE に受け皿なし。変換レポートが行ごとに理由を示す"],
+  damageType: ["damage のデータパック独自のダメージ種別が未対応", 2, 1207],
+  blockVolume: ["分割できない fill・clone の範囲が BE の上限（32,768 ブロック）を超える", 0, "コーパスに該当なし。変換レポートが行ごとに理由を示す"],
+  templateResource: ["place template の参照構造物を確認できない", 0, "構造物ファイルを含むワールドで判定"],
+  templateArguments: ["place template の引数に未対応", 0, 0],
+  predicate: ["predicate の条件が未対応", 2, 1021],
+  predicateEquipment: ["predicate の equipment の一部が未対応", 2, 1021],
+  predicateEffects: ["predicate の effects の一部が未対応", 2, 1021],
+  predicateScores: ["predicate の entity_scores の一部が未対応", 2, 1021],
   advancement: ["進捗の自動達成条件が未対応", 2, 176],
   definitionInvalid: ["定義の形式・JSON が不正", 0, 0],
 } as const satisfies Record<string, readonly [string, 0 | 1 | 2, number | string]>;
 export type RuntimeReason = keyof typeof runtimeReasons;
+/** Whether an open stage 1 issue owns this unsupported reason (#900). */
+export const isStage1 = (reason: RuntimeReason): boolean => runtimeReasons[reason][1] === 1;
 export type RuntimeVerdict = {handled: true; route: "core" | "host"} | {handled: false; reason: RuntimeReason};
 /**
  * Where a row failed, in public grammar vocabulary only (#611): literals, argument parser types and selector
@@ -108,24 +118,44 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
   const normalized = normalizeCommandIR(ir, ctx.sourceVersion ?? ctx.parser.options.version ?? "26.3");
   if (!normalized.ok) return {verdict: fail("normalization"), shape: irShape(ir, {modifiers: []})};
   setIrTextFormat(normalized.ir, ctx.parser.options.textFormat);
-  const assessed = assess(normalized.ir, ctx, profileHost(profile));
+  // A command block has no executor; the callers of a function line are unknown here (#1064, #1179).
+  const [relation] = executorRejections(normalized.ir, profile === chainHostProfile ? executorKinds.none : executorKinds.unknown);
+  const assessed = relation ? fail(levelReason(relation), undefined, relation.kind) : assess(normalized.ir, ctx, profileHost(profile));
   if (assessed.handled) return {verdict: {handled: true, route: assessed.route}};
   const shape = irShape(normalized.ir, {modifiers: []});
   if (assessed.rejection) shape.rejection = assessed.rejection;
   if (assessed.at !== undefined) shape.at = assessed.at;
   return {verdict: {handled: false, reason: assessed.reason}, shape};
 }
-/** Container items belong to #889; other block entity keys stay with the block-NBT work (#607). */
+/** Container items belong to #1059; other block entity keys stay with the block-NBT work (#607). */
 const blockNbtReason = (error: string): RuntimeReason => /block key|must start with Items|whole block NBT/.test(error) ? "blockNbt" : "containerNbt";
 /**
  * Values no display can hold are named by their field and stay with #659. The rest of entity NBT, including fields with no Bedrock state, is #492's.
  */
 const entityNbtReason = (error: string): RuntimeReason => /^unsupported entity NBT: (?:text|transformation)[.:]/.test(error) ? "displayNbt" : "entityNbt";
 const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "blockNbt" | "selectorNbt" | "entityCondition" | "entityStore" | "entityNbt">, RuntimeReason> = {
-  executeTarget: "execute", dimension: "execute", itemCondition: "item",
+  executeTarget: "execute", executeAttacker: "execute", dimension: "dimension", itemCondition: "item",
   selectorArgument: "selector", blockTag: "blockRead",
   runtimeCommand: "native", // Terminal only; executeLevelRejection never returns it.
 };
+/** Commands without a receiver that stage 1 issues own (#900). The other ones stay with #179. */
+const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
+  damage: "damageType",
+};
+/** `tp`, `tag` and `tellraw` run natively or through the runtime's selection (#948); these lines have neither. */
+const entityCommandReason = ({nodes}: NonNullable<CommandIR["command"]>): RuntimeReason =>
+  nodes.some(({value}) => value?.kind === "selector" && value.selector.arguments.some(({key}) => key === "team")) ? "nativeTeam" : "nativeNoForm";
+/** Who owns a type that BE cannot summon. */
+const summonTypeReason = (type: string): RuntimeReason => /^minecraft:(?:glow_)?item_frame$/.test(type) ? "summonItemFrame" : "summonType";
+/** The execute steps the bundled host cannot compile. */
+function stepReason(step: ExecuteStep | undefined): RuntimeReason {
+  if (!step) return "execute";
+  if (readsWorldStep(step)) return "blockRead";
+  const type = step.kind === "summon" ? step.nodes[0]?.value : undefined;
+  // The step itself runs (#963); a type that BE cannot summon belongs to the owners of `summon`.
+  if (type?.kind === "resource") return summonTypeReason(type.id);
+  return "execute";
+}
 function levelReason({kind, error}: LineRejection): RuntimeReason {
   switch (kind) {
     case "executeStep": return "execute";
@@ -149,7 +179,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   }
   if (rejection) {
     const at = rejection.step ? stepForm(rejection.step) : undefined;
-    return fail(rejection.step && readsWorldStep(rejection.step) ? "blockRead" : "execute", at, rejection.kind);
+    return fail(stepReason(rejection.step), at, rejection.kind);
   }
   if (ir.command?.run) return assess(ir.command.run, ctx, host);
   if (prepareClickText(ir, ctx).length) return fail("click", terminal);
@@ -170,6 +200,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   const entityNbt = entityNbtRejection(ir);
   if (entityNbt) return fail(entityNbtReason(entityNbt), terminal);
   prepareItemBlocks(ir, ctx.mappings);
+  prepareFallingBlocks(ir, ctx);
   if (itemCommandRejection(ir, ctx.mappings)) return fail("item", terminal);
   if (ir.command?.name === "function" && ir.command.nodes[1]?.name === "with") {
     if (functionEntityArgumentRejection(ir)) return fail("entityNbt", terminal);
@@ -177,6 +208,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
     if (args) return fail(blockNbtReason(args), terminal);
     if (ir.command.nodes[2]?.name === "block" && !ir.command.nodes[4]) return fail("blockArguments", terminal);
   }
+  if (ir.command && volumeIssue(ir.command, true)?.severity === "unsupported") return fail("blockVolume", terminal);
   if (core || !ir.command) return {handled: true, route: "core"};
   const block = blockNbtForm(ir);
   if (block?.status === "unsupported") return fail(blockNbtReason(block.reason), terminal);
@@ -184,6 +216,9 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   const native = runtimeCommandRejection(ir) ? undefined : rewriteNativeCommand(ir.source, ctx);
   if (native?.status === "unchanged" || native?.status === "rewritten") return {handled: true, route: "host"};
   switch (ir.command.name) {
+    case "place":
+      if (ir.command.nodes[0]?.name !== "template") return fail("native", terminal);
+      return fail("reason" in placeTemplate(ir.command.nodes, ir.source) ? "templateArguments" : "templateResource", terminal);
     case "playsound": case "stopsound": return fail("sound", terminal);
     case "particle": return fail("particle", terminal);
     case "summon": {
@@ -193,7 +228,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
         if (entity.id === "minecraft:interaction") return fail("summonInteraction", terminal);
         if (["minecraft:text_display", "minecraft:item_display", "minecraft:block_display"].includes(entity.id)) return fail("summonDisplay", terminal);
         // A type BE cannot summon fails whatever its NBT is (#680).
-        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id)) return fail("summonType", terminal);
+        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id) && !summonBoat(entity.id)) return fail(summonTypeReason(entity.id), terminal);
       }
       const nbt = ir.command.nodes.find(n => n.value?.kind === "nbt")?.value;
       if (nbt?.kind === "nbt" && nbt.value.type === "compound" && nbt.value.value.size) {
@@ -203,7 +238,8 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
     }
     case "scoreboard": return fail(scoreReason(ir.command.nodes), terminal);
     case "setblock": case "fill": case "data": return fail("blockNbt", terminal);
-    default: return fail("native", terminal);
+    case "tp": case "teleport": case "tag": case "tellraw": return fail(entityCommandReason(ir.command), terminal);
+    default: return fail(nativeReasons[ir.command.name] ?? "native", terminal);
   }
 }
 function scoreReason(nodes: NonNullable<CommandIR["command"]>["nodes"]): RuntimeReason {
@@ -219,7 +255,6 @@ function scoreReason(nodes: NonNullable<CommandIR["command"]>["nodes"]): Runtime
     return "scoreDisplay";
   }
   if (op === "display") return "scoreDisplay";
-  if (["targets", "target", "source"].some(name => word(name) === "*")) return "scoreWildcard";
   return "score";
 }
 export function runtimeDefinitionCoverage(kind: "predicate" | "advancement", raw: unknown, ctx: RewriteContext): RuntimeReason[] {

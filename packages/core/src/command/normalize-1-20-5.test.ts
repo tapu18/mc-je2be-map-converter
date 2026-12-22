@@ -27,6 +27,7 @@ const tree: CommandTreeNode = { type: "root", children: {
     run: { type: "literal" },
   }),
   return: literal({ run: { type: "literal" } }),
+  particle: literal({ name: { ...arg("minecraft:particle", { pos: arg("minecraft:vec3") }), executable: true } }),
   tellraw: literal({ targets: arg("minecraft:entity", { message: arg("minecraft:component") }) }),
 } };
 const old = new CommandParser(tree, { version: "1.20.4", textFormat: "json" });
@@ -60,6 +61,20 @@ it.each([
   ["execute if data entity @s HandItems[0].tag.foo run return run " + oldText,
     'execute if data entity @s HandItems[0].components."minecraft:custom_data".foo run return run ' + newText],
   [oldText, newText],
+  ["particle dust 1 0.5 -1 2 ~ ~ ~", "particle dust{color:[1f,0.5f,-1f],scale:2f} ~ ~ ~"],
+  ["particle minecraft:dust 1 0 0 10", "particle dust{color:[1f,0f,0f],scale:4f}"],
+  ["particle dust 1 0 0 -1", "particle dust{color:[1f,0f,0f],scale:0.01f}"],
+  ["particle dust_color_transition 1 0 0 1 0 .5 1. ~ ~ ~", "particle dust_color_transition{from_color:[1f,0f,0f],scale:1f,to_color:[0f,0.5f,1f]} ~ ~ ~"],
+  ["particle block oak_log[axis=x] ~ ~ ~", 'particle block{block_state:{Name:"minecraft:oak_log",Properties:{axis:"x"}}} ~ ~ ~'],
+  ["particle block_marker barrier", 'particle block_marker{block_state:{Name:"minecraft:barrier"}}'],
+  ["particle falling_dust sand[] ~ ~ ~", 'particle falling_dust{block_state:{Name:"minecraft:sand"}} ~ ~ ~'],
+  ["particle item apple ~ ~ ~", 'particle item{item:{id:"minecraft:apple"}} ~ ~ ~'],
+  ["particle item stick{CustomModelData:3,foo:1b} ~ ~ ~", 'particle item{item:{id:"minecraft:stick",components:{"minecraft:custom_model_data":3,"minecraft:custom_data":{foo:1b}}}} ~ ~ ~'],
+  ["particle item stick{HideFlags:1} ~ ~ ~", 'particle item{item:{id:"minecraft:stick",tag:{HideFlags:1}}} ~ ~ ~'],
+  ["particle sculk_charge -2.5 ~ ~ ~", "particle sculk_charge{roll:-2.5f} ~ ~ ~"],
+  ["particle shriek 5 ~ ~ ~", "particle shriek{delay:5} ~ ~ ~"],
+  ["particle vibration 1.5 -2.5 3 20 ~ ~ ~", 'particle vibration{destination:{type:"minecraft:block",pos:[I;1,-3,3]},arrival_in_ticks:20} ~ ~ ~'],
+  ["particle flame ~ ~ ~", "particle flame ~ ~ ~"],
 ])("normalizes %s to the 1.20.5 IR", (before, after) => {
   const original = parse(old, before);
   const result = normalize1_20_5ItemsAndText(original);
@@ -121,4 +136,23 @@ it.each([
     ok: false, reason: expect.stringContaining(`1.21.3 → 1.21.4: custom_model_data `), start: source.indexOf("stone"), end: source.length,
   });
   expect(normalizeCommandIR(parse(old, source), "1.20.4")).toMatchObject({ reason: expect.stringContaining(reason) });
+});
+
+it.each(["dust{color:[1f,0f,0f],scale:1f}", "dust 1 0 0", "dust  1 0 0 1", "block chest{Items:[]}", "block #logs", "item #logs", "shriek 1.5", "vibration ~ ~ ~ 20", "flame{}"])(
+  "rejects the 1.20.4 particle %s", particle => { expect(old.parse(`particle ${particle} ~ ~ ~`).ok).toBe(false); });
+
+it.each(["dust 1 0 0 1", "block stone", "item apple", "sculk_charge 1", "shriek 5", "vibration 1 2 3 20"])(
+  "rejects the 1.20.4 particle form %s since 1.20.5", particle => { expect(next.parse(`particle ${particle} ~ ~ ~`).ok).toBe(false); });
+
+it("renames attribute operations and the horse jump strength, but not `modifier add`", () => {
+  const nodes = (id: string, operation: string): ParsedNode[] => [
+    { kind: "argument", name: "attribute", parser: "minecraft:resource", value: { kind: "resource", id, tag: false }, start: 0, end: 1 },
+    { kind: "literal", name: "modifier", start: 0, end: 1 }, { kind: "literal", name: "add", start: 0, end: 1 },
+    { kind: "argument", name: "value", parser: "brigadier:double", value: { kind: "number", value: 1 }, start: 0, end: 1 },
+    { kind: "literal", name: operation, start: 0, end: 1 },
+  ];
+  const line = (id: string, operation: string): CommandIR => ({ source: "", context: [], command: { name: "return", nodes: [], run: { source: "", context: [], command: { name: "attribute", nodes: nodes(id, operation) } } } });
+  for (const [old, current] of [["add", "add_value"], ["multiply_base", "add_multiplied_base"], ["multiply", "add_multiplied_total"]] as const) {
+    expect(normalize1_20_5ItemsAndText(line("minecraft:horse.jump_strength", old))).toEqual({ ok: true, ir: line("minecraft:generic.jump_strength", current) });
+  }
 });

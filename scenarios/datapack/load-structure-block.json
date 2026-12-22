@@ -1,0 +1,349 @@
+{
+  "description": "LOAD ストラクチャーブロックの name の読み書きと条件、直上の赤石での配置、回転と反転の起点、二重・連鎖の起動、再起動後の再配置を Java と照合する（#1048）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "fill 3 74 3 9 74 9 iron_block",
+    "setblock 6 70 6 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}",
+    "fill 17 74 3 23 74 9 iron_block",
+    "setblock 20 70 6 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"CLOCKWISE_180\",mirror:\"NONE\",ignoreEntities:0b}",
+    "fill 31 74 3 37 74 9 iron_block",
+    "setblock 34 70 6 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"COUNTERCLOCKWISE_90\",mirror:\"NONE\",ignoreEntities:0b}",
+    "fill 45 74 3 51 74 9 iron_block",
+    "setblock 48 70 6 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"CLOCKWISE_90\",mirror:\"NONE\",ignoreEntities:0b}",
+    "fill 3 74 17 9 74 23 iron_block",
+    "setblock 6 70 20 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"NONE\",mirror:\"FRONT_BACK\",ignoreEntities:0b}",
+    "fill 17 74 17 23 74 23 iron_block",
+    "setblock 20 70 20 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"CLOCKWISE_90\",mirror:\"LEFT_RIGHT\",ignoreEntities:0b}",
+    "setblock 34 70 20 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:power\",posX:5,posY:0,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 40 70 20 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:a\",posX:0,posY:4,posZ:0,sizeX:3,sizeY:1,sizeZ:2,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}",
+    "setblock 12 70 12 barrel"
+  ],
+  "datapack": {
+    "structures": {
+      "probe:a": "{DataVersion:5023,size:[3,1,2],palette:[{id:\"minecraft:gold_block\"},{id:\"minecraft:air\"},{id:\"minecraft:emerald_block\"},{id:\"minecraft:glass\"}],blocks:[{pos:[0,0,0],state:2},{pos:[1,0,0],state:1},{pos:[2,0,0],state:0},{pos:[0,0,1],state:3}],entities:[]}",
+      "probe:rooms/b": "{DataVersion:5023,size:[3,1,2],palette:[{id:\"minecraft:gold_block\"},{id:\"minecraft:air\"},{id:\"minecraft:diamond_block\"},{id:\"minecraft:obsidian\"}],blocks:[{pos:[0,0,0],state:2},{pos:[1,0,0],state:1},{pos:[2,0,0],state:0},{pos:[0,0,1],state:3}],entities:[]}",
+      "minecraft:c": "{DataVersion:5023,size:[3,1,2],palette:[{id:\"minecraft:gold_block\"},{id:\"minecraft:air\"},{id:\"minecraft:obsidian\"},{id:\"minecraft:glass\"}],blocks:[{pos:[0,0,0],state:2},{pos:[1,0,0],state:1},{pos:[2,0,0],state:0},{pos:[0,0,1],state:3}],entities:[]}",
+      "probe:power": "{DataVersion:5023,size:[1,1,1],palette:[{id:\"minecraft:redstone_block\"}],blocks:[{pos:[0,0,0],state:0}],entities:[]}"
+    },
+    "functions": {
+      "t:place": [
+        "$execute positioned $(pos) run data modify block ~ ~ ~ name set value \"$(room)\"",
+        "$execute positioned $(pos) run setblock ~ ~1 ~ redstone_block",
+        "$execute positioned $(pos) run setblock ~ ~1 ~ air"
+      ],
+      "t:twice": [
+        "function t:place {pos:\"6 70 6\",room:\"probe:a\"}",
+        "function t:place {pos:\"6 70 6\",room:\"c\"}"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "execute store success score #c01 t run execute if data block 6 70 6 {name:\"probe:a\"}"
+    },
+    {
+      "run": "data modify storage t:o n01 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c02 t run data modify block 6 70 6 name set value \"probe:a\""
+    },
+    {
+      "run": "data modify storage t:o n02 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c03 t run data modify block 6 70 6 name set value \"c\""
+    },
+    {
+      "run": "data modify storage t:o n03 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c04 t run data modify block 6 70 6 name set value \"c\""
+    },
+    {
+      "run": "data modify storage t:o n04 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c05 t run data modify block 6 70 6 name set value \"minecraft:c\""
+    },
+    {
+      "run": "data modify storage t:o n05 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c06 t run data modify block 6 70 6 name set value \"Bad Name\""
+    },
+    {
+      "run": "data modify storage t:o n06 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c07 t run data modify block 6 70 6 name set value \"\""
+    },
+    {
+      "run": "data modify storage t:o n07 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c08 t run data modify block 6 70 6 name set value \"a:b:c\""
+    },
+    {
+      "run": "data modify storage t:o n08 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c09 t run data modify block 6 70 6 name set value \":c\""
+    },
+    {
+      "run": "data modify storage t:o n09 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c10 t run data modify block 6 70 6 name set value 5"
+    },
+    {
+      "run": "data modify storage t:o n10 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c11 t run data modify block 6 70 6 name set value \"probe:rooms/b\""
+    },
+    {
+      "run": "data modify storage t:o n11 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c12 t run execute unless data block 6 70 6 {name:\"probe:a\"}"
+    },
+    {
+      "run": "execute store success score #c13 t run execute if data block 6 70 6 {name:\"rooms/b\"}"
+    },
+    {
+      "run": "execute store success score #c14 t run execute if block 6 70 6 structure_block{name:\"probe:rooms/b\"}"
+    },
+    {
+      "run": "execute store success score #c15 t run execute if data block 6 70 6 {posY:4,rotation:\"NONE\",ignoreEntities:0b,powered:0b,mode:\"LOAD\"}"
+    },
+    {
+      "run": "execute store success score #c16 t run data remove block 6 70 6 name"
+    },
+    {
+      "run": "data modify storage t:o n16 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c17 t run data merge block 6 70 6 {name:\"c\"}"
+    },
+    {
+      "run": "data modify storage t:o n17 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c18 t run execute if block 6 74 6 iron_block"
+    },
+    {
+      "run": "item replace block 12 70 12 container.0 with carrot_on_a_stick[custom_data={room:\"probe:a\"}]"
+    },
+    {
+      "run": "execute store success score #c19 t run data modify block 6 70 6 name set string block 12 70 12 Items[0].components.\"minecraft:custom_data\".room"
+    },
+    {
+      "run": "data modify storage t:o n19 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c20 t run data modify block 6 70 6 name set string block 12 70 12 Items[0].components.\"minecraft:custom_data\".none"
+    },
+    {
+      "run": "data modify storage t:o n20 set from block 6 70 6 name"
+    },
+    {
+      "run": "execute store success score #c21 t run setblock 6 71 6 redstone_block"
+    },
+    {
+      "run": "execute store success score #c22 t run execute if block 6 74 6 emerald_block"
+    },
+    {
+      "run": "execute store success score #c23 t run execute if data block 6 70 6 {powered:1b}"
+    },
+    {
+      "run": "data modify block 6 70 6 name set value \"probe:rooms/b\""
+    },
+    {
+      "run": "execute store success score #c24 t run setblock 6 69 6 redstone_block"
+    },
+    {
+      "run": "execute store success score #c25 t run execute if block 6 74 6 emerald_block"
+    },
+    {
+      "run": "setblock 6 71 6 air"
+    },
+    {
+      "run": "execute store success score #c26 t run execute if data block 6 70 6 {powered:1b}"
+    },
+    {
+      "run": "setblock 6 69 6 air"
+    },
+    {
+      "run": "execute store success score #c27 t run execute if data block 6 70 6 {powered:0b}"
+    },
+    {
+      "run": "function t:place {pos:\"6 70 6\",room:\"probe:rooms/b\"}"
+    },
+    {
+      "run": "execute store success score #c28 t run execute if block 6 74 6 diamond_block"
+    },
+    {
+      "run": "function t:twice"
+    },
+    {
+      "run": "execute store success score #c29 t run execute if block 6 74 6 obsidian"
+    },
+    {
+      "run": "function t:place {pos:\"6 70 6\",room:\"probe:none\"}"
+    },
+    {
+      "run": "execute store success score #c30 t run execute if block 6 74 6 obsidian"
+    },
+    {
+      "run": "setblock 6 72 6 redstone_block"
+    },
+    {
+      "run": "execute store success score #c31 t run execute if block 6 74 6 obsidian"
+    },
+    {
+      "run": "setblock 6 72 6 air"
+    },
+    {
+      "run": "function t:place {pos:\"34 70 20\",room:\"probe:power\"}"
+    },
+    {
+      "run": "execute store success score #c32 t run execute if block 40 74 20 emerald_block"
+    },
+    {
+      "run": "function t:place {pos:\"20 70 6\",room:\"probe:a\"}"
+    },
+    {
+      "run": "function t:place {pos:\"34 70 6\",room:\"probe:a\"}"
+    },
+    {
+      "run": "function t:place {pos:\"48 70 6\",room:\"probe:a\"}"
+    },
+    {
+      "run": "function t:place {pos:\"6 70 20\",room:\"probe:a\"}"
+    },
+    {
+      "run": "function t:place {pos:\"20 70 20\",room:\"probe:a\"}"
+    },
+    {
+      "run": "data modify block 6 70 6 name set value \"probe:a\""
+    },
+    {
+      "run": "setblock 6 71 6 redstone_block"
+    },
+    {
+      "run": "setblock 6 74 6 stone"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "restart": true
+    },
+    {
+      "ticks": 40
+    },
+    {
+      "run": "execute store success score #c33 t run execute if block 6 74 6 stone"
+    },
+    {
+      "run": "data modify storage t:o n33 set from block 6 70 6 name"
+    },
+    {
+      "run": "setblock 6 71 6 air"
+    },
+    {
+      "run": "function t:place {pos:\"6 70 6\",room:\"probe:a\"}"
+    },
+    {
+      "run": "execute store success score #c34 t run execute if block 6 74 6 emerald_block"
+    }
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ],
+    "blocks": [
+      {
+        "from": [
+          3,
+          74,
+          3
+        ],
+        "to": [
+          9,
+          74,
+          9
+        ]
+      },
+      {
+        "from": [
+          17,
+          74,
+          3
+        ],
+        "to": [
+          23,
+          74,
+          9
+        ]
+      },
+      {
+        "from": [
+          31,
+          74,
+          3
+        ],
+        "to": [
+          37,
+          74,
+          9
+        ]
+      },
+      {
+        "from": [
+          45,
+          74,
+          3
+        ],
+        "to": [
+          51,
+          74,
+          9
+        ]
+      },
+      {
+        "from": [
+          3,
+          74,
+          17
+        ],
+        "to": [
+          9,
+          74,
+          23
+        ]
+      },
+      {
+        "from": [
+          17,
+          74,
+          17
+        ],
+        "to": [
+          23,
+          74,
+          23
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.t",
+    "storage.t:o",
+    "blocks"
+  ]
+}

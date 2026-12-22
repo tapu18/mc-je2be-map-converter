@@ -45,7 +45,7 @@ const supportedParsers = new Set([
   "minecraft:entity",
   // Dimension IDs are compared as Java IDs by the runtime's `execute in` (#373).
   "minecraft:dimension",
-  // Only bossbar, storage and recipe IDs; the template compiler checks the command (#373, #896).
+  // Only bossbar, storage, attribute modifier and recipe IDs; the template compiler checks the command (#373, #896, #961).
   "minecraft:resource_location", "minecraft:resource_key",
   // Only clear with a fixed item ID and holes in custom_data values (#1027).
   "minecraft:item_predicate",
@@ -124,6 +124,13 @@ function readsAlternative(text: string, alternative: MacroAlternative, options: 
   return !reader.canRead() || (alternative.continues && reader.peek() === " ");
 }
 
+/** Java rejects a selector that can name several entities where one score holder is expected, so the function does not run (#941). */
+function namesSeveralHolders(argument: MacroArgument, value: ArgumentValue): boolean {
+  if (argument.parser !== "minecraft:score_holder" || argument.properties?.amount !== "single" || value.kind !== "selector") return false;
+  const limit = value.selector.arguments.find(entry => entry.key === "limit")?.value;
+  return limit?.kind === "number" ? limit.value > 1 : value.selector.variable === "a" || value.selector.variable === "e";
+}
+
 export type MacroExpansion = { ok: true; ir: CommandIR } | { ok: false; reason: string };
 
 /** The text and value that replace each hole argument, by the argument's start, in source order. */
@@ -188,8 +195,11 @@ export function expandMacro(ir: CommandIR, input: NbtCompound | undefined): Macr
     try {
       const reader = new StringReader(text);
       const value = ARGUMENT_PARSERS[argument.parser]!(reader, argument.properties, template);
-      if (!text.trim() || reader.canRead() || (argument.parser === "minecraft:score_holder" && value.kind === "selector")) {
-        return {ok: false, reason: `macro value changes argument boundaries or requires an ID mapping (${argument.parser})`};
+      if (!text.trim() || reader.canRead()) {
+        return {ok: false, reason: `macro value changes argument boundaries (${argument.parser})`};
+      }
+      if (namesSeveralHolders(argument, value)) {
+        return {ok: false, reason: `invalid macro argument (${argument.parser}): only one score holder is allowed`};
       }
       edits.set(argument.start, {end: argument.end, text, value});
     } catch (error) {

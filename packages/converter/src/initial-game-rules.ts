@@ -1,4 +1,4 @@
-import { bedrockGameRule, gameRuleByJavaName, nbt, unsupportedGameRuleEffect, type GameRuleImpact, type NbtTag } from "@je2be/core";
+import { BEDROCK_BLOCK_LIMIT, bedrockGameRule, gameRuleByJavaName, nbt, unsupportedGameRuleEffect, type GameRuleImpact, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 
 type RuleValue = boolean | number;
@@ -23,6 +23,7 @@ type SavedRules = ReadonlyMap<string, RuleValue>;
 
 /** BE に移せる別の設定によって、対応するルールのない設定と同じ動作になる理由。 */
 function coveredBySaved(id: string, value: RuleValue, saved: SavedRules): string | undefined {
+  if (id === "max_block_modifications" && Number(value) > BEDROCK_BLOCK_LIMIT) return `ランタイムが値を保持し、${BEDROCK_BLOCK_LIMIT} ブロックを超える fill を分割して実行する。超える clone と、fill の hollow・outline は実行できず、命令ごとに知らせる`;
   if (id === "spawner_blocks_work" && value === false && saved.get("spawn_mobs") === false) return "変換時にスポナーを止めた。試練のスポナーは変えていないが、spawn_mobs = false の実測では Java・BE とも湧かなかった";
   if (id === "spread_vines" && value === false && saved.get("random_tick_speed") === 0) return "random_tick_speed = 0 でツタは伸びない";
   if (id === "spawn_monsters" && value === false && saved.get("spawn_mobs") === false) return "spawn_mobs = false で敵対モブも自然発生しない";
@@ -56,6 +57,8 @@ export function collectInitialGameRules(world: JavaWorld): {
   report?: InitialGameRulesReport;
   /** スポナーが動かない設定で保存されている */
   stopSpawners: boolean;
+  /** ランタイムが使う max_block_modifications の保存値（#1016）。既定値なら省く */
+  maxBlockModifications?: number;
 } {
   const settings = new Map<string, NbtTag>();
   const saved = world.gameRules();
@@ -107,5 +110,9 @@ export function collectInitialGameRules(world: JavaWorld): {
       settings.set(key, nbt.byte(mapped.value ? 1 : 0));
     }
   }
-  return { settings, report: { source: saved.source, applied: settings.size, issues, covered }, stopSpawners };
+  const limit = values.get("max_block_modifications");
+  return {
+    settings, report: { source: saved.source, applied: settings.size, issues, covered }, stopSpawners,
+    ...(typeof limit === "number" && limit !== BEDROCK_BLOCK_LIMIT && { maxBlockModifications: limit }),
+  };
 }

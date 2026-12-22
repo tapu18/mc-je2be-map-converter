@@ -4,15 +4,18 @@ import type { FunctionLine } from "@je2be/core/host";
 
 /** Why a command failed. `docs/runtime-architecture.md` lists them for authors; `tools/smoke-corpus.ts` counts them. */
 export type FailureCode = "UNSUPPORTED" | "NO_BE_COMMAND" | "NATIVE_SYNTAX" | "NATIVE_FAILED" | "UNKNOWN_FUNCTION" | "FUNCTION_PREPARATION"
-  | "BUDGET_EXCEEDED" | "STORE_FAILED" | "COMMAND_FAILED";
+  | "BUDGET_EXCEEDED" | "STORE_FAILED" | "COMMAND_FAILED" | "BEDROCK_FAILED";
 
 /** The failure of a function line that has neither a runtime family nor a BE rewrite (#353). */
 export const UNDELEGATED = "no BE command for this line";
 export const NATIVE_FAILED = "native command failed";
+/** Start of the failure of a Bedrock implementation that replaces a function (#1152). */
+export const BEDROCK_FAILED = "Bedrock implementation failed";
 
 /** Classify a core failure. `line` is 0 when the function could not be decoded or expanded. */
 export function failureCode(line: number, error: string): FailureCode {
-  return line === 0 ? "FUNCTION_PREPARATION"
+  return error.startsWith(BEDROCK_FAILED) ? "BEDROCK_FAILED"
+    : line === 0 ? "FUNCTION_PREPARATION"
     : error.startsWith(UNDELEGATED) ? "NO_BE_COMMAND"
     : /^(?:skipped: )?unsupported/.test(error) ? "UNSUPPORTED"
     : error === NATIVE_FAILED ? "NATIVE_FAILED"
@@ -56,6 +59,17 @@ export class Diagnostics {
     const detail = source === undefined ? reason ?? "" : source + (reason ? ` (${reason})` : "");
     // BDS errors span lines, and the log keeps one failure per line.
     this.warn(`[je2be] ${code} ${place}: ${detail.replace(/\s*\n\s*/g, " ")}`);
+  }
+
+  /**
+   * Write a free-form line once per `place` (#959): a repeating command block would write it every tick.
+   * `place` names where and why, e.g. a chain block's dimension, position and error.
+   */
+  once(place: string, message: string): void {
+    const key = `once ${place}`;
+    if (this.seen.has(key)) return;
+    this.seen.add(key);
+    this.warn(message);
   }
 
   /** Turning the mode on starts over, so that failures already reported appear again next to the new ones. */

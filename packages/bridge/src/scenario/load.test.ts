@@ -41,3 +41,17 @@ it("reads scenarios from JE2BE_SCENARIOS_DIR so that map excerpts stay outside t
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("accepts interact only in play, by a listed player, on a plain tag (#1182)", () => {
+  const load = (scenario: object) => {
+    const dir = mkdtempSync(join(tmpdir(), "je2be-scenario-load-"));
+    dirs.push(dir);
+    writeFileSync(join(dir, "click.json"), JSON.stringify({ description: "click", setup: [], actions: [], observe: {}, players: ["bot"], ...scenario }));
+    return () => loadScenarios(dir);
+  };
+  const click = (player: string, tag = "golem") => ({ interact: { player, tag } });
+  expect(load({ play: [click("bot")] })()).toHaveLength(1);
+  expect(load({ play: [click("other")] })).toThrow("interact");
+  expect(load({ play: [click("bot", "a] @e[")] })).toThrow("interact");
+  expect(load({ actions: [click("bot")] })).toThrow("interact");
+});

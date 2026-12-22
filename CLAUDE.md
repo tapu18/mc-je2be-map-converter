@@ -15,7 +15,7 @@ Java版（JE）の配布ワールドを統合版（BE）で遊べる形に変換
 | `packages/core/src/runtime` | Minecraft 非依存のランタイム中核。契約と未実装の範囲は `docs/runtime-architecture.md` |
 | `packages/bridge-pack` | BDSに入れる検証用ビヘイビアーパック。`scriptevent je2be:req <JSON>` を受け、`JE2BE_RES <JSON>` をコンソールに出す |
 | `scenarios/` | 正解データのシナリオと、Java で記録した結果（`docs/scenarios.md`）。機能は先にシナリオを書いてから作る |
-| `.claude/skills/` | エージェント向けの手順。`tier3-rewrite` は変換で残った未対応の関数を1件書き直し、検証して取り込む（`docs/design.md` 5.12） |
+| `.claude/skills/` | エージェント向けの手順。`tier3-rewrite` は変換で残った未対応の仕掛けを1件、Java のコマンドか BE 側の実装で書き直し、検証して取り込む（`docs/design.md` 5.12） |
 | `poc/` | PoC（実機での検証）。各ディレクトリにパック、テスト、実測結果（`results.json`） |
 | `tools/` | 開発用スクリプト。`servers.json` に検証用サーバーの固定バージョン。`parse-corpus.ts` は配布マップのパース成功率の集計（`scripts/dump_commands.py` の出力を読む） |
 | `scripts/` | コーパス調査用のPythonスクリプト（`sample-map/` を読む） |
@@ -30,9 +30,9 @@ npm run setup:servers   # JRE 25、Java版サーバー、BDS、Chunker（地形�
 npm run setup:converter -- --accept-mojang-eula # 変換だけに必要な資材を用意する利用者向けの経路（BDS・Carpet なし。docs/setup.md）
 npm run setup:mappings  # 承認済み Geyser の固定ブロック・アイテム対応表を取得し、出典・MIT 表示と共に servers/mappings/ に生成する
 npm run setup:grammars  # 対象の安定版 JE の commands.json を別枠で生成する。特定の版だけなら -- 1.20.6 等を付ける
-npm run validate:commands -- <commands.jsonl> --datapack <ディレクトリまたはZIP> # --world <Javaワールド> で保存された有効パック構成も指定できる
+npm run validate:commands -- <commands.jsonl> --datapack <ディレクトリまたはZIP> # --world <Javaワールド> で保存された有効パック構成も指定できる。検証の版はワールドの DataVersion か --version、Java は --java か JAVA_HOME/PATH
 npm run build:runtime-host # convert:world の前に、変換で使うランタイムを生成する
-npm run convert:world -- <Javaワールド> --out <出力.mcworld|ディレクトリ> # 変換してBEワールドとレポートを出す。原本・既存出力は変更しない
+npm run convert:world -- <配布ZIP|Javaワールド> [--out <出力.mcworld|ディレクトリ>] # 変換してBEワールドとレポートを出す。原本・既存出力は変更しない
 npm run docs:compatibility # docs/compatibility/ の生成部分を作り直す。対応する形・値・警告コードを変えたら実行する
 npm run check           # 型チェック＋Nodeだけのテスト。変更のたびに通す
 npm run test:servers    # 実サーバーを起動するテスト（*.servers.test.ts）。数十秒かかる

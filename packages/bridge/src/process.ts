@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { createWriteStream, type WriteStream } from "node:fs";
+import { createWriteStream, openSync, type WriteStream } from "node:fs";
 import { createInterface } from "node:readline";
 
 /** 標準出力を1行ずつ扱えるサーバープロセス。ログはファイルにも残す。 */
@@ -11,7 +11,8 @@ export class ServerProcess {
   readonly exited: Promise<number | null>;
 
   constructor(cmd: string, args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv; logFile?: string; keepLine?: (line: string) => boolean }) {
-    if (opts.logFile) this.log = createWriteStream(opts.logFile);
+    // 同期で開く。createWriteStream に開かせると、開く前に呼び出し元がディレクトリを消したとき未処理の ENOENT になる（#1093）
+    if (opts.logFile) this.log = createWriteStream(opts.logFile, { fd: openSync(opts.logFile, "w") });
     this.proc = spawn(cmd, args, { cwd: opts.cwd, env: { ...process.env, ...opts.env }, stdio: "pipe" });
     for (const stream of [this.proc.stdout, this.proc.stderr]) {
       createInterface({ input: stream }).on("line", (line) => {
@@ -52,6 +53,11 @@ export class ServerProcess {
 
   write(line: string): void {
     this.proc.stdin.write(line + "\n");
+  }
+
+  /** JVM にスレッドダンプを標準出力へ出させる。JVM 以外や起動直後のプロセスは終了し得るため、強制終了の直前だけに使う。 */
+  requestThreadDump(): void {
+    this.proc.kill("SIGQUIT");
   }
 
   kill(): void {

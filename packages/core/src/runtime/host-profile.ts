@@ -7,13 +7,13 @@ import type { ExecutionHost } from "./context.ts";
  * checks this list against the members the host actually has (including `showClickText`, which the session adds).
  */
 export const bundledHostMembers = [
-  "placeSign", "itemCommand", "random", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "matchBlock",
-  "summonEntity", "summonDisplay", "summonInteraction", "summonMarker", "killEntity", "worldTime", "gameRule",
+  "placeSign", "itemCommand", "random", "shuffle", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "matchBlock",
+  "summonEntity", "summonDisplay", "summonInteraction", "summonMarker", "killEntity", "worldTime", "gameRule", "keepGameRule",
   "entities", "entityById", "relatedEntities", "entityMotion", "entityUuid",
-  "readEntityField", "readDisplayNbt", "writeEntityFields", "writeEntityTransform", "readEntityItemNbt", "writeEntityItemNbt",
+  "readEntityField", "readDisplayNbt", "writeEntityFields", "writeEntityTransform", "settleTeleport", "spectate", "readEntityAttributes", "writeEntityAttribute", "damageEntity", "readEntityItemNbt", "writeEntityItemNbt",
   "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "isBlockLoaded", "isLoaded", "readBiome", "worldSpawn",
   "nativeBlockConditions", "hasNativeBlockCondition", "readBlockCandidates", "readBlock", "placeLectern",
-  "runNative", "diagnostic", "showClickText",
+  "runNative", "diagnostic", "showClickText", "bedrockFunction",
 ] as const satisfies readonly (keyof ExecutionHost)[];
 
 export type HostMember = Exclude<keyof ExecutionHost, "nativeBlockConditions">;

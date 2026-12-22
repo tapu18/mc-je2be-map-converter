@@ -93,7 +93,7 @@ it("matches Java's combat triggers and item conditions in BDS (#667)", async () 
     ({trial, item, beside, ...(components && {components: serializeStorage(parseSnbt(components) as NbtCompound)})}));
   const dir = mkdtempSync(join(paths.servers, "advancement-conditions-"));
   try {
-    writeInitPack(dir, conditionNames.map(objective => ({objective, scores: []})), [], {schemaVersion: 1, packs: converted.packs}, undefined, undefined, undefined, tables.items);
+    writeInitPack(dir, {objectives: conditionNames.map(objective => ({objective, scores: []})), datapacks: {schemaVersion: 1, packs: converted.packs}, items: tables.items});
     const pack = join(dir, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -148,7 +148,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       inventory.setItem(0, stackOf(t));
       await system.waitTicks(2);
       if (!p.useItemInSlot(0)) throw Error("drink rejected");
-      await system.waitTicks(44);
+      // A potion takes 32 ticks and leaves a glass bottle.
+      for (let t = 0; t < 80 && inventory.getItem(0)?.typeId === "minecraft:potion"; t++) await system.waitTicks(1);
+      if (inventory.getItem(0)?.typeId === "minecraft:potion") throw Error("drink did not complete");
       p.stopUsingItem();
     });
     for (const [name, steps] of ${JSON.stringify(Object.entries(combatTrials))}) await trial(name, async p => {

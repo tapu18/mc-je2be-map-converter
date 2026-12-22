@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { deserialize, serialize } from "node:v8";
 import { expect, it } from "vitest";
 import {
-  advanceScheduledTick, CommandParser, copyNbt, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand, isNoResult,
-  MappingLookup, nbt, nbtToPlain, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
+  advanceScheduledTick, CommandParser, copyNbt, defaultExecutionContext, entityTarget, evaluatesInRuntime, executeCommand, isNoResult, noAiRejection,
+  MappingLookup, nbt, nbtToPlain, normalizeCommandIR, resolvePosition, rewriteNativeCommand, RuntimeState, selectEntities, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity,
 } from "@je2be/core";
 import { paths } from "./paths.ts";
@@ -58,6 +58,14 @@ class FakeHost implements ExecutionHost {
   entityMotion(id: string) { const entity = this.candidates.find(entity => entity.id === id); return entity && (entity.motion ?? [0, 0, 0]); }
 
   entityUuid(id: string) { return this.candidates.find(entity => entity.id === id)?.uuid; }
+
+  readEntityField(id: string, key: Parameters<NonNullable<ExecutionHost["readEntityField"]>>[1]) {
+    if (!this.candidates.some(entity => entity.id === id)) return;
+    if (key === "fall_distance") return {value: nbt.double(0)};
+    if (key === "FallDistance") return {};
+    if (key === "je2be:legacy_fall_distance") return {value: nbt.float(0)};
+    if (key === "NoAI") return {error: `unsupported entity NBT: ${noAiRejection}`};
+  }
 
   writeEntityTransform(id: string, transform: Parameters<NonNullable<ExecutionHost["writeEntityTransform"]>>[1]) {
     const entity = this.candidates.find(entity => entity.id === id);
@@ -254,7 +262,7 @@ it("propagates an unknown native result through function and store without writi
   expect(host.state.scores.get("outcome", "t")).toBeUndefined();
 });
 
-const scenarioIds = ["score-multiple-sources", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions", "function-no-return"];
+const scenarioIds = ["bossbar", "score-multiple-sources", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions", "function-no-return"];
 const scenarios = loadScenarios();
 
 const knownDiffs = {
@@ -264,7 +272,9 @@ const knownDiffs = {
 
 it.each(scenarioIds)("%s matches the recorded Java state through CommandIR", id => {
   const scenario = scenarios.find(scenario => scenario.id === `datapack/${id}`)!;
-  let host = new FakeHost();
+  let host = new FakeHost((scenario.players ?? []).map((name, index): FakeEntity => ({
+    id: `entity-${index + 1}`, type: "minecraft:player", name, tags: [], position: [8.5, -59, 8.5], rotation: [0, 0], dimension: overworld, eyeHeight: 1.62, uuid: [0, 0, 0, index + 1],
+  })));
   let state = host.state;
   const source = defaultExecutionContext();
   if (id === "execute-extra") source.position = [0, -60, 0]; // Java fixture's RCON source at spawn.
@@ -479,9 +489,8 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     "data get entity @e[tag=probe,limit=1] {Pos:[0d]}": "entity NBT path {Pos:[0d]} is not supported",
     "data get entity @e[tag=probe,limit=1]": "reading an entity's whole NBT is not supported",
     "data get entity @e[tag=probe,limit=1,nbt={Item:{components:{}}}] Pos": "nbt= cannot read Item.components; only custom_data, custom_model_data, damage, enchantment_glint_override and item_name are supported under components",
-    "data merge entity @e[tag=probe,limit=1] {NoAI:1b}": "NoAI: there is no generic setter to disable mob AI",
-    "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API",
-    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, supported inventory entries and dropped Item",
+    "data merge entity @e[tag=probe,limit=1] {FallDistance:1d}": "FallDistance: physical fall distance is unavailable in the Bedrock Script API for writing",
+    "data remove entity @e[tag=probe,limit=1] Pos": "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, copper golem NoAI and weather_state, supported inventory entries and dropped Item",
     "data modify storage test:nbt x set from entity @e[tag=probe,limit=1] Brain": "entity NBT path Brain is not supported",
   };
   for (const [line, reason] of Object.entries(rejected)) {
@@ -489,6 +498,11 @@ it("rejects entity NBT outside the virtual layer with a reason instead of delega
     expect(result, line).toMatchObject({success: false});
     expect("error" in result && result.error, line).toEqual(reason.startsWith("entity NBT path") ? expect.stringContaining(`unsupported entity NBT: ${reason}; readable keys are `) : `unsupported entity NBT: ${reason}`);
     expect(evaluatesInRuntime(parse(line)), line).toBe(false);
+  }
+  // Only copper golems have `NoAI` (#1179), so the host judges the entity when the line runs.
+  for (const line of ["data get entity @e[tag=probe,limit=1] NoAI", "execute if data entity @e[tag=probe,limit=1] NoAI"]) {
+    expect(run(line), line).toEqual({success: false, error: `unsupported entity NBT: ${noAiRejection}`});
+    expect(evaluatesInRuntime(parse(line)), line).toBe(true);
   }
   // A rejected line stops its function like other unsupported commands.
   state.functions.set("test:entity", [parse("data get entity @e[tag=probe,limit=1] Health"), parse("data modify storage test:nbt after set value 1")]);
@@ -533,15 +547,19 @@ it("entity-nbt-write matches Java's command results before physics ticks", () =>
   for (const action of scenario.actions) {
     if (!("run" in action)) break;
     const result = run(action.run);
-    if (/FallDistance|fall_distance/.test(action.run)) {
+    if (/data merge entity .*\{(?:FallDistance|fall_distance):/.test(action.run)) {
       expect(result).toMatchObject({success: false, error: expect.stringContaining("physical fall distance")});
+    } else if (/data get entity .* fall_distance /.test(action.run)) {
+      expect(result).toEqual({success: true, result: 0});
+    } else if (/data get entity .* FallDistance /.test(action.run)) {
+      // Java 26.3 has no FallDistance (#1084).
+      expect(result).toMatchObject({success: false});
     }
   }
   const expected = readGolden(scenario)!.state;
   const scores = {...expected.scores!.nbt};
-  delete scores["#fall"];
   delete scores["#fall_write"];
-  delete scores["#fall_current"];
+  scores["#fall_current"] = 0; // Java wrote 3.5; the virtual field observes actual movement.
   delete scores["#fall_current_write"];
   delete scores["#fell"];
   const storage = {...expected.storage!["m2:write"] as Record<string, unknown>};
@@ -558,4 +576,32 @@ it("reads Java Dimension IDs for players and keeps this field absent on other en
   expect(run("data modify storage test:nbt dimension set from entity Probe Dimension")).toEqual({success: true, result: 1});
   expect(nbtToPlain(host.state.storage.get("test:nbt"))).toEqual({dimension: "minecraft:the_nether"});
   expect(run("data modify entity Probe Pos[1] set value 50d")).toEqual({success: false, error: "player NBT cannot be modified"});
+});
+
+it("keeps FallDistance absent for Java 26.3 sources and reads the float through 1.21.4 normalization (#1084)", () => {
+  const host = new FakeHost([
+    {id: "stand", type: "minecraft:armor_stand", tags: ["probe"], dimension: overworld, position: [0, 90, 0], rotation: [0, 0], eyeHeight: 1.7},
+  ]);
+  const run = (line: string, version = "26.3") => {
+    const ir = normalizeCommandIR(parse(line), version);
+    if (!ir.ok) throw Error(ir.reason);
+    return executeCommand(host.state, ir.ir);
+  };
+  const lines = {
+    get: "data get entity @e[tag=probe,limit=1] FallDistance",
+    exists: "execute if data entity @e[tag=probe,limit=1] FallDistance",
+    absent: "execute unless data entity @e[tag=probe,limit=1] FallDistance",
+    zero: "execute if entity @e[tag=probe,nbt={FallDistance:0f}]",
+    write: "data merge entity @e[tag=probe,limit=1] {FallDistance:1f}",
+  };
+  expect(run(lines.get)).toMatchObject({success: false});
+  expect(run(lines.exists)).toMatchObject({success: false});
+  expect(run(lines.absent)).toEqual({success: true, result: 1});
+  expect(run(lines.zero)).toMatchObject({success: false});
+  expect(run(lines.get, "1.21.4")).toEqual({success: true, result: 0});
+  expect(run(lines.exists, "1.21.4")).toEqual({success: true, result: 1});
+  expect(run(lines.absent, "1.21.4")).toMatchObject({success: false});
+  expect(run(lines.zero, "1.21.4")).toEqual({success: true, result: 1});
+  expect(run(lines.write, "1.21.4")).toEqual({success: false, error: "unsupported entity NBT: FallDistance: physical fall distance is unavailable in the Bedrock Script API for writing"});
+  expect(run("data get entity @e[tag=probe,limit=1] fall_distance", "1.21.4")).toEqual({success: true, result: 0});
 });

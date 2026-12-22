@@ -1,0 +1,466 @@
+{
+  "set": {
+    "5": {
+      "first": "ok",
+      "lock": "none",
+      "again": "ok"
+    },
+    "{items:stone}": {
+      "first": "ok",
+      "lock": "{items: \"minecraft:stone\"}",
+      "again": "ok"
+    },
+    "{items:[stone]}": {
+      "first": "ok",
+      "lock": "{items: \"minecraft:stone\"}",
+      "again": "ok"
+    },
+    "{items:[stone,dirt]}": {
+      "first": "ok",
+      "lock": "{items: [\"minecraft:stone\", \"minecraft:dirt\"]}",
+      "again": "ok"
+    },
+    "{items:[]}": {
+      "first": "ok",
+      "lock": "{items: []}",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "{items:\"#minecraft:planks\"}": {
+      "first": "ok",
+      "lock": "{items: \"#minecraft:planks\"}",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "{items:not_an_item}": {
+      "first": "ok",
+      "lock": "{}",
+      "again": "ok"
+    },
+    "{}": {
+      "first": "ok",
+      "lock": "{}",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "\"\"": {
+      "first": "ok",
+      "lock": "none",
+      "again": "ok"
+    },
+    "\"abc\"": {
+      "first": "ok",
+      "lock": "none",
+      "again": "ok"
+    },
+    "{unknown:1}": {
+      "first": "ok",
+      "lock": "{}",
+      "again": "ok"
+    },
+    "{items:stone,unknown:1}": {
+      "first": "ok",
+      "lock": "{items: \"minecraft:stone\"}",
+      "again": "ok"
+    },
+    "{count:2}": {
+      "first": "ok",
+      "lock": "{count: 2}",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "{count:{min:2}}": {
+      "first": "ok",
+      "lock": "{count: {min: 2}}",
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "{count:{min:2,max:2}}": {
+      "first": "ok",
+      "lock": "{count: 2}",
+      "again": "ok"
+    },
+    "{count:{}}": {
+      "first": "ok",
+      "lock": "{}",
+      "again": "ok"
+    },
+    "{components:{custom_name:\"x\"}}": {
+      "first": "ok",
+      "lock": "{components: {\"minecraft:custom_name\": \"x\"}}",
+      "again": "ok"
+    },
+    "{components:{custom_name:{text:\"x\"}}}": {
+      "first": "ok",
+      "lock": "{components: {\"minecraft:custom_name\": \"x\"}}",
+      "again": "ok"
+    },
+    "{components:{custom_name:{text:\"x\",color:\"red\"}}}": {
+      "first": "ok",
+      "lock": "{components: {\"minecraft:custom_name\": {color: \"red\", text: \"x\"}}}",
+      "again": "ok"
+    },
+    "{components:{item_name:\"x\"}}": {
+      "first": "ok",
+      "lock": "{components: {\"minecraft:item_name\": \"x\"}}",
+      "again": "ok"
+    },
+    "{components:{custom_data:{a:1}}}": {
+      "first": "ok",
+      "lock": "{components: {\"minecraft:custom_data\": {a: 1}}}",
+      "again": "ok"
+    },
+    "{components:{custom_data:{}}}": {
+      "first": "ok",
+      "lock": "{components: {\"minecraft:custom_data\": {}}}",
+      "again": "ok"
+    },
+    "{components:{}}": {
+      "first": "ok",
+      "lock": "{}",
+      "again": "ok"
+    },
+    "{components:{custom_model_data:{floats:[1.0f]}}}": {
+      "first": "ok",
+      "lock": "{components: {\"minecraft:custom_model_data\": {floats: [1.0f]}}}",
+      "again": "ok"
+    },
+    "{components:{unbreakable:{}}}": {
+      "first": "ok",
+      "lock": "{components: {\"minecraft:unbreakable\": {}}}",
+      "again": "ok"
+    },
+    "{predicates:{custom_data:{a:1}}}": {
+      "first": "ok",
+      "lock": "{predicates: {\"minecraft:custom_data\": \"{a:1}\"}}",
+      "again": "ok"
+    },
+    "{predicates:{custom_data:\"{a:1}\"}}": {
+      "first": "ok",
+      "lock": "{predicates: {\"minecraft:custom_data\": \"{a:1}\"}}",
+      "again": "ok"
+    },
+    "{predicates:{}}": {
+      "first": "ok",
+      "lock": "{}",
+      "again": "ok"
+    },
+    "{predicates:{custom_model_data:{}}}": {
+      "first": "ok",
+      "lock": "{predicates: {\"minecraft:custom_model_data\": {}}}",
+      "again": "ok"
+    },
+    "{predicates:{damage:{damage:{min:1}}}}": {
+      "first": "ok",
+      "lock": "{predicates: {\"minecraft:damage\": {damage: {min: 1}}}}",
+      "again": "ok"
+    }
+  },
+  "merge": {
+    "{lock:{items:stone}}": {
+      "first": "ok",
+      "lock": "{items: \"minecraft:stone\"}",
+      "again": "ok"
+    },
+    "{lock:\"\"}": {
+      "first": "ok",
+      "lock": "none",
+      "again": "ok"
+    },
+    "{lock:{count:2}}": {
+      "first": "ok",
+      "lock": "{count: 2, items: \"minecraft:barrier\"}",
+      "again": "Nothing changed. The specified properties already have these values"
+    }
+  },
+  "paths": {
+    "data get block 8 80 10 lock": [
+      "8, 80, 10 has the following block data: {items: \"minecraft:barrier\"}",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "data get block 8 80 10 lock.items": [
+      "8, 80, 10 has the following block data: \"minecraft:barrier\"",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "data get block 8 80 10 Lock": [
+      "Found no elements matching Lock",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "data remove block 8 80 10 lock.items": [
+      "ok",
+      "{}"
+    ],
+    "data modify block 8 80 10 lock.items set value \"minecraft:stone\"": [
+      "ok",
+      "{items: \"minecraft:stone\"}"
+    ],
+    "data modify block 8 80 10 lock.count set value 2": [
+      "ok",
+      "{count: 2, items: \"minecraft:barrier\"}"
+    ],
+    "data modify block 8 80 10 lock merge value {count:2}": [
+      "ok",
+      "{count: 2, items: \"minecraft:barrier\"}"
+    ],
+    "data modify block 8 80 10 Lock set value \"a\"": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "data remove block 8 80 10 Lock": [
+      "Nothing changed. The specified properties already have these values",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "filters": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "blocks": {
+    "chest": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "trapped_chest": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "copper_chest": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "barrel": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "hopper": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "dispenser": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "dropper": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "furnace": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "blast_furnace": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "smoker": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "brewing_stand": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "white_shulker_box": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "crafter": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "beacon": [
+      "ok",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "ender_chest": [
+      "ok",
+      "none"
+    ],
+    "jukebox": [
+      "ok",
+      "none"
+    ],
+    "lectern": [
+      "ok",
+      "none"
+    ],
+    "decorated_pot": [
+      "ok",
+      "none"
+    ],
+    "chiseled_bookshelf": [
+      "ok",
+      "none"
+    ]
+  },
+  "replaced": {
+    "setblock 8 80 10 barrel": [
+      "Could not set the block",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "setblock 8 80 10 barrel[facing=up]": [
+      "Changed the block at 8, 80, 10",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "setblock 8 80 10 barrel replace": [
+      "Could not set the block",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "setblock 8 80 10 barrel destroy": [
+      "Changed the block at 8, 80, 10",
+      "none"
+    ],
+    "setblock 8 80 10 barrel{}": [
+      "Changed the block at 8, 80, 10",
+      "none"
+    ],
+    "setblock 8 80 10 barrel{Items:[]}": [
+      "Changed the block at 8, 80, 10",
+      "none"
+    ],
+    "setblock 8 80 10 barrel{lock:{items:\"minecraft:stone\"}}": [
+      "Changed the block at 8, 80, 10",
+      "{items: \"minecraft:stone\"}"
+    ],
+    "setblock 8 80 10 chest": [
+      "Changed the block at 8, 80, 10",
+      "none"
+    ],
+    "fill 8 80 10 8 80 10 barrel[facing=up]": [
+      "Successfully filled 1 block(s)",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "fill 8 80 10 8 80 10 barrel destroy": [
+      "Successfully filled 1 block(s)",
+      "none"
+    ],
+    "data merge block 8 80 10 {Items:[]}": [
+      "Nothing changed. The specified properties already have these values",
+      "{items: \"minecraft:barrier\"}"
+    ],
+    "cloneCopies": "{items: \"minecraft:barrier\"}",
+    "cloneOver": [
+      "Successfully cloned 1 block(s)",
+      "none"
+    ]
+  },
+  "keys": {
+    "{components:{custom_name:\"x\"}}": {
+      "stick": false,
+      "stick[custom_name=x]": true,
+      "stick[custom_name={text:\"x\"}]": true,
+      "stick[custom_name={text:\"x\",color:\"red\"}]": false,
+      "stick[item_name=x]": false
+    },
+    "{components:{custom_name:'\"x\"'}}": {
+      "stick[custom_name=x]": false,
+      "stick[custom_name='\"x\"']": true
+    },
+    "{items:[stone,dirt]}": {
+      "stone": true,
+      "dirt": true,
+      "stick": false
+    },
+    "{count:2}": {
+      "stone": false,
+      "stone 2": true,
+      "stone 3": false
+    },
+    "{}": {
+      "stick": true,
+      "air": true
+    },
+    "{items:[]}": {
+      "stick": false,
+      "air": false
+    },
+    "{components:{custom_data:{a:1}}}": {
+      "stick[custom_data={a:1}]": true,
+      "stick[custom_data={a:1,b:2}]": false
+    },
+    "{predicates:{custom_data:{a:1}}}": {
+      "stick[custom_data={a:1}]": true,
+      "stick[custom_data={a:1,b:2}]": true,
+      "stick[custom_data={b:2}]": false
+    }
+  },
+  "double": {
+    "locked none, clicked 8": {
+      "stick": [
+        true,
+        true
+      ],
+      "key": [
+        true,
+        true
+      ]
+    },
+    "locked none, clicked 9": {
+      "stick": [
+        true,
+        true
+      ],
+      "key": [
+        true,
+        true
+      ]
+    },
+    "locked 8, clicked 8": {
+      "stick": [
+        false,
+        false
+      ],
+      "key": [
+        true,
+        true
+      ]
+    },
+    "locked 8, clicked 9": {
+      "stick": [
+        false,
+        false
+      ],
+      "key": [
+        true,
+        true
+      ]
+    },
+    "locked 9, clicked 8": {
+      "stick": [
+        false,
+        false
+      ],
+      "key": [
+        true,
+        true
+      ]
+    },
+    "locked 9, clicked 9": {
+      "stick": [
+        false,
+        false
+      ],
+      "key": [
+        true,
+        true
+      ]
+    },
+    "locked 8+9, clicked 8": {
+      "stick": [
+        false,
+        false
+      ],
+      "key": [
+        true,
+        true
+      ]
+    },
+    "locked 8+9, clicked 9": {
+      "stick": [
+        false,
+        false
+      ],
+      "key": [
+        true,
+        true
+      ]
+    }
+  }
+}

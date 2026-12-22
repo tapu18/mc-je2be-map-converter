@@ -118,7 +118,22 @@
         "clear_eq_feet": 0,
         "eq_empty": 1,
         "eq_both_wrong": 0
+      },
+      "t": {
+        "#has.stick": 0,
+        "#has.trident": 0,
+        "#later60": 0,
+        "#has.apple": 2,
+        "#now15": 0,
+        "#never60": 1,
+        "#has.diamond": 1,
+        "#later15": 1,
+        "#trident60": 1
       }
+    },
+    "entities": {
+      "minecraft:trident trident": 1,
+      "minecraft:item never": 1
     }
   }
 }

@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { BedrockServer, createDataPack, JavaServer, paths, waitBedrockTicks } from "@je2be/bridge";
-import { DEFAULT_CHUNKER_FORMAT } from "@je2be/converter";
-import { buildMcstructure, nbt, readNbt, writeNbt, type NbtCompound } from "@je2be/core";
+import { convertOutput, DEFAULT_CHUNKER_FORMAT, INIT_LOG_MARK } from "@je2be/converter";
+import { buildMcstructure, nbt, nbtToPlain, readNbt, readSnbtCompound, StringReader, writeNbt, type NbtCompound } from "@je2be/core";
 import { readSavedStructure } from "../../packages/bridge/src/saved-structure.ts";
+import { loadScenarioDatapack, startScenarioJava } from "../../packages/bridge/src/scenario/datapack.ts";
 
 const origin = "10 -48 10";
 const loader = "5 -50 5";
@@ -243,5 +244,123 @@ it("probes generated structure loading, command-based replacement and native red
   } finally {
     rmSync(pack, { recursive: true, force: true });
     rmSync(work, { recursive: true, force: true });
+  }
+});
+
+it("converts world-generated templates under their saved IDs alongside datapack place template references", async () => {
+  const worldId = "probe:rooms/hall";
+  const legacyId = "legacy:rooms/hall";
+  const loader = "5 -50 5";
+  const origin = "10 -48 10";
+  const solid = (name: string) => `{DataVersion:5023,size:[1,1,1],palette:[{id:"minecraft:${name}"}],blocks:[{pos:[0,0,0],state:0}],entities:[]}`;
+  const pack = {
+    structures: {[worldId]: solid("diamond_block"), "probe:pack_room": solid("iron_block")},
+    functions: {"probe:place": [`place template ${worldId} 0 -48 1`, "place template probe:pack_room 0 -48 8"]},
+    functionTags: {"minecraft:load": {values: ["probe:place"]}},
+  };
+  const java = await startScenarioJava(pack, undefined, options => JavaServer.start({...options, forceload: [0, 0, 15, 15]}));
+  const work = mkdtempSync(join(tmpdir(), "je2be-convert-generated-"));
+  try {
+    const input = java.worldDirectory;
+    const generated = "generated/probe/structure/rooms/hall.nbt";
+    const shadowed = "generated/probe/structures/rooms/hall.nbt";
+    const legacy = "generated/legacy/structures/rooms/hall.nbt";
+    const malformed = "generated/probe/structure/broken.nbt";
+    const invalidId = "generated/probe/structure/Uppercase.nbt";
+    const pathConflict = "generated/probe/structure/room.nbt";
+    const pathWinner = "generated/probe/structure/room.mcstructure/end.nbt";
+    const mixed = `{
+      DataVersion:5023,size:[5,1,1],
+      palette:[
+        {id:"minecraft:gold_block"},
+        {id:"minecraft:air"},
+        {id:"minecraft:oak_stairs",properties:{facing:"east",half:"top",shape:"straight",waterlogged:"true"}},
+        {id:"minecraft:chest",properties:{facing:"east",type:"single",waterlogged:"false"}}
+      ],
+      blocks:[
+        {pos:[0,0,0],state:0},
+        {pos:[1,0,0],state:1},
+        {pos:[3,0,0],state:2},
+        {pos:[4,0,0],state:3,nbt:{id:"minecraft:chest",Items:[{Slot:0b,id:"minecraft:diamond",count:1}]}}
+      ],
+      entities:[{pos:[0.5d,0d,0.5d],blockPos:[0,0,0],nbt:{id:"minecraft:armor_stand"}}]
+    }`;
+    const compressed = (tag: NbtCompound) => gzipSync(writeNbt({name: "", tag}, "java"));
+    const emerald = compressed(readSnbtCompound(new StringReader(solid("emerald_block"))));
+    const fixtures = new Map([
+      [generated, compressed(readSnbtCompound(new StringReader(mixed)))],
+      [shadowed, emerald], [invalidId, emerald], [pathConflict, emerald], [pathWinner, emerald],
+      [legacy, compressed(fixture("minecraft:emerald_block"))],
+      [malformed, Buffer.from("not NBT")],
+    ]);
+    for (const [path, bytes] of fixtures) {
+      const file = join(input, path);
+      mkdirSync(dirname(file), {recursive: true});
+      writeFileSync(file, bytes);
+    }
+    await loadScenarioDatapack(java, pack, []);
+    expect(await java.exec(`place template ${worldId} 0 -48 1`)).toContain(`Loaded template "${worldId}"`);
+    expect(await java.exec("execute if block 0 -48 1 gold_block")).toBe("Test passed");
+    // Refill the two placements so neither can pass merely by surviving terrain conversion.
+    await java.exec("fill 0 -48 1 4 -48 1 diamond_block");
+    await java.exec("setblock 0 -48 8 diamond_block");
+    await java.exec(`setblock ${loader} structure_block[mode=load]{mode:"LOAD",name:"${worldId}",posX:5,posY:2,posZ:5,sizeX:5,sizeY:1,sizeZ:1,ignoreEntities:1b}`);
+    await java.exec(`fill ${origin} 14 -48 10 diamond_block`);
+    await java.stop();
+
+    const world = join(work, "bedrock");
+    const output = convertOutput(input, world, {java: paths.java, commands: paths.commandsReport});
+    for (const [path, bytes] of fixtures) expect(readFileSync(join(input, path))).toEqual(bytes);
+    const report = JSON.parse(readFileSync(output.report, "utf8"));
+    const warnings = report.warnings.filter((warning: {code: string}) => warning.code.startsWith("WORLD_STRUCTURE"));
+    const partial = (detail: string) => expect.objectContaining({code: "WORLD_STRUCTURE_PARTIAL", where: generated, what: worldId, detail: expect.stringContaining(detail)});
+    expect(warnings).toEqual(expect.arrayContaining([
+      partial("minecraft:armor_stand 1 件"), partial("水没状態"), partial("minecraft:chest 1 件"),
+      expect.objectContaining({code: "WORLD_STRUCTURE_COLLISION", where: shadowed, what: worldId, detail: expect.stringContaining(generated)}),
+      expect.objectContaining({code: "WORLD_STRUCTURE_COLLISION", where: generated, what: worldId, detail: expect.stringContaining("data/probe/structure/rooms/hall.nbt")}),
+      expect.objectContaining({code: "WORLD_STRUCTURE_SKIPPED", where: malformed, what: "probe:broken"}),
+      expect.objectContaining({code: "WORLD_STRUCTURE_SKIPPED", where: invalidId, what: "probe:Uppercase"}),
+      expect.objectContaining({code: "WORLD_STRUCTURE_COLLISION", where: pathConflict, what: "probe:room", detail: expect.stringContaining(pathWinner)}),
+    ]));
+    expect(warnings).toHaveLength(8);
+    expect(report.datapacks.diagnostics).toEqual([]);
+    expect(readFileSync(output.markdown, "utf8")).toContain("WORLD_STRUCTURE_COLLISION");
+    const asset = join(world, "behavior_packs/je2be_init/structures/probe/rooms/hall.mcstructure");
+    expect(nbtToPlain(readNbt(readFileSync(asset), "bedrock").tag)).toMatchObject({
+      structure: {block_indices: [[0, 1, -1, 2, 3], [-1, -1, -1, -1, -1]], entities: [], palette: {default: {block_position_data: {}}}},
+    });
+
+    const bds = await BedrockServer.start({world, tickingArea: [0, 0, 15, 15]});
+    try {
+      await bds.waitForLog(line => line.includes(INIT_LOG_MARK), 30_000, "init pack");
+      const cmd = async (command: string, count = 1) => expect(await bds.exec(command), command).toMatchObject({ok: true, result: {successCount: count}});
+      const checkBlock = (pos: string, block: string) => cmd(`execute if block ${pos} ${block} run say match`);
+      await checkBlock("0 -48 1", "gold_block");
+      await checkBlock("0 -48 8", "iron_block");
+      await checkBlock(origin, "diamond_block");
+      await cmd("setblock 5 -49 5 redstone_block");
+      await waitBedrockTicks(bds, 4);
+      await checkBlock(origin, "gold_block");
+      await checkBlock("11 -48 10", "air");
+      await checkBlock("12 -48 10", "diamond_block");
+      await checkBlock("13 -48 10", 'oak_stairs ["upside_down_bit"=true,"weirdo_direction"=0]');
+      await checkBlock("14 -48 10", 'chest ["minecraft:cardinal_direction"="east"]');
+      await cmd("fill 10 -48 12 12 -48 12 diamond_block");
+      await cmd(`structure load "${legacyId}" 10 -48 12`);
+      await checkBlock("10 -48 12", "emerald_block");
+      await checkBlock("11 -48 12", "air");
+      await checkBlock("12 -48 12", "diamond_block");
+      // The runtime placed the template: the converted block keeps no name of its own (#1048).
+      await cmd(`structure save je2be:converted_loader ${loader} ${loader} false disk true`);
+    } finally {
+      await bds.stop();
+    }
+    const db = join(paths.bedrockServer, "worlds", "je2be-test", "db");
+    expect(nbtToPlain(readNbt(readSavedStructure(db, "je2be:converted_loader"), "bedrock").tag)).toMatchObject({
+      structure: {palette: {default: {block_position_data: {0: {block_entity_data: {structureName: ""}}}}}},
+    });
+  } finally {
+    await java.stop();
+    rmSync(work, {recursive: true, force: true});
   }
 });

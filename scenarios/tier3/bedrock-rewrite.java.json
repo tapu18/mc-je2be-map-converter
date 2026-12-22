@@ -1,0 +1,46 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#doubled": 2,
+        "#chain": 1,
+        "#timed": 3,
+        "#opened": 1,
+        "#returned": 2,
+        "#after": 1,
+        "#timer": 3
+      }
+    },
+    "blocks": {
+      "8,-56,4": "minecraft:gold_block"
+    },
+    "entities": {
+      "minecraft:armor_stand guard": 2
+    },
+    "entityDetails": {
+      "minecraft:armor_stand guard": [
+        {
+          "name": "",
+          "block": [
+            30,
+            -60,
+            8
+          ],
+          "scores": {}
+        },
+        {
+          "name": "",
+          "block": [
+            8,
+            -60,
+            8
+          ],
+          "scores": {
+            "guards": 5
+          }
+        }
+      ]
+    }
+  }
+}

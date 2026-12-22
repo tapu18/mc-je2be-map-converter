@@ -52,8 +52,8 @@ const unsupportedFunction = [
 async function runInBedrock(converted: ReturnType<typeof collectDatapacks>, items: MappingTables["items"], script: string): Promise<unknown> {
   const folder = mkdtempSync(join(paths.servers, "item-command-"));
   try {
-    writeInitPack(folder, [{objective: "probe", scores: scoreNames.map(participant => ({participant, score: 0}))}], [],
-      {schemaVersion: 1, packs: converted.packs}, "[]", converted.nativeCommands, {}, items);
+    writeInitPack(folder, {objectives: [{objective: "probe", scores: scoreNames.map(participant => ({participant, score: 0}))}],
+      datapacks: {schemaVersion: 1, packs: converted.packs}, nativeCommands: converted.nativeCommands, items});
     const pack = join(folder, "behavior_packs", "je2be_init");
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -278,7 +278,8 @@ it("breaks and places blocks in adventure mode as can_break, can_place_on and un
       await java.exec(`player ${player} hotbar ${slot}`);
       await java.exec(`player ${player} look at 8.5 80.5 10.5`);
       await java.exec(`player ${player} attack continuous`);
-      await new Promise(resolve => setTimeout(resolve, 4000));
+      // 80 game ticks as the BDS probe's 60 and more; a wait in real time passes fewer ticks on a loaded runner (#1039).
+      await java.waitGameTicks(80);
       await java.exec(`player ${player} stop`);
       observed.push([!await block(target), await damage()]);
     }
@@ -287,15 +288,11 @@ it("breaks and places blocks in adventure mode as can_break, can_place_on and un
       await java.exec(`setblock ${front} air`);
       await java.exec(`setblock ${floor} ${ground}`);
       await java.rightClickFakePlayer(player, [8.5, 80, 10.5]);
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await java.waitGameTicks(10);
       observed.push(await block("gold_block"));
     }
     converted = collectDatapacks(java.worldDirectory, {mappings: lookup.mappings, blocksJson: resources.blocksJson});
-    expect(converted.report.diagnostics).toMatchObject([{
-      command: gear.functions["probe:gear"][2],
-      reason: "item appearance approximated",
-      error: expect.stringContaining("minecraft:item_name の NBT 読み出しや条件照合に使う値は、積み重ならないアイテムにだけ残る"),
-    }]);
+    expect(converted.report.diagnostics).toEqual([]);
   } finally { await java.stop(); }
   expect(observed).toEqual([[true, 5], [false, 5], [true, 6], true, false]);
 
@@ -322,6 +319,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       p.selectedSlotIndex = slot;
       await system.waitTicks(5);
       p.breakBlock(front, 1);
+      // A fixed window: the dirt trial shows that the block stays, which no condition can end early.
       await system.waitTicks(60);
       p.stopBreakingBlock();
       const tool = inv.getItem(slot), durability = tool.getComponent("minecraft:durability");

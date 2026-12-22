@@ -6,12 +6,15 @@ import { normalizeCommandIR } from "../command/normalize-command.ts";
 import type { CommandIR } from "../command/parser.ts";
 import { CommandSyntaxError, StringReader } from "../command/reader.ts";
 import { rewriteRuntimeNative, type RuntimeBlockTable } from "../command/runtime-native.ts";
+import { blockItemWarnings } from "../features/block_nbt/capability.ts";
 import { itemCommandRejection } from "../features/item/command.ts";
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import { lootCommandRejection } from "../features/loot/command.ts";
+import { macroRecipes, type RecipeTable } from "../features/recipe/rewrite.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { nbt, type NbtTag } from "../nbt/nbt.ts";
 import { runtimeFamilies, terminalRoute } from "./command.ts";
+import type { ExecutorKinds } from "./executor-kinds.ts";
 import type { HostProfile } from "./host-profile.ts";
 import { runtimeLineRejection, type LineRejection } from "./line-capability.ts";
 import { equalNbt } from "./nbt-mutation.ts";
@@ -124,15 +127,18 @@ function standIns(argument: MacroArgument, template: MacroTemplate, compounds: C
 }
 
 /** The line with every combination of stand-ins, normalized like an instantiated line. Undefined when it cannot be judged. */
-function standInLines(ir: CommandIR, compounds?: Compounds): CommandIR[] | undefined {
+function standInLines(ir: CommandIR, compounds?: Compounds, recipes: RecipeTable = {}): CommandIR[] | undefined {
   const template = ir.macro;
   if (!template) return;
   let terminal = ir.command;
   while (terminal?.run) terminal = terminal.run.command;
   compounds ??= terminal?.name === "data" ? byKey : fixedOnly;
   let combinations: ArgumentValue[][] = [[]];
+  // A hole can complete the ID of a converted pack recipe, which no sample guesses (#1043).
+  const [recipe] = terminal?.name === "recipe" ? macroRecipes(template, recipes).converted : [];
   for (const argument of template.arguments) {
-    const values = standIns(argument, template, compounds);
+    const values = recipe !== undefined && ["minecraft:resource_key", "minecraft:resource_location"].includes(argument.parser)
+      ? [{kind: "resource" as const, id: recipe, tag: false}] : standIns(argument, template, compounds);
     if (!values?.length || combinations.length * values.length > MAX_LINES) return;
     combinations = combinations.flatMap(head => values.map(value => [...head, value]));
   }
@@ -161,11 +167,14 @@ export interface MacroLineOptions {
   mappings?: MappingLookup;
   /** The block rows shipped for this line's static blocks. Native delegation is judged only when given. */
   blocks?: RuntimeBlockTable;
+  recipes?: RecipeTable;
+  /** As in {@link runtimeLineRejection}. */
+  executor?: ExecutorKinds | "unchecked";
 }
 
 function lineRejection(ir: CommandIR, profile: HostProfile, options: MacroLineOptions): MacroLineRejection | undefined {
-  const {mappings, blocks} = options;
-  const rejection = runtimeLineRejection(ir, profile, {...(mappings ? {mappings} : {}), textFormat: irTextFormat(ir)});
+  const {mappings, blocks, recipes, executor} = options;
+  const rejection = runtimeLineRejection(ir, profile, {...(mappings ? {mappings} : {}), ...(executor === undefined ? {} : {executor}), textFormat: irTextFormat(ir)});
   if (rejection) return {kind: rejection.kind, error: rejection.error};
   const line = terminalOf(ir);
   const item = itemCommandRejection(line, mappings);
@@ -176,7 +185,7 @@ function lineRejection(ir: CommandIR, profile: HostProfile, options: MacroLineOp
   // An instantiated line is not in the table of delegated lines: only the runtime's own rewrite can delegate it (#452).
   const lectern = lecternPlacement(line.command);
   if (lectern && !("reason" in lectern)) return;
-  const native = rewriteRuntimeNative(line.command, line.source, blocks);
+  const native = rewriteRuntimeNative(line.command, line.source, blocks, recipes);
   if (native.status === "invalid") return {kind: "native", error: native.message};
   if (native.status === "unsupported") return {kind: "native", error: native.issues.filter(issue => issue.severity === "unsupported").map(issue => issue.message).join("; ")};
 }
@@ -184,7 +193,7 @@ function lineRejection(ir: CommandIR, profile: HostProfile, options: MacroLineOp
 /** Why a macro line fails at run time whatever values its holes take, or undefined when some value might run. */
 export function macroLineRejection(ir: CommandIR, profile: HostProfile, options: MacroLineOptions = {}): MacroLineRejection | undefined {
   let first: MacroLineRejection | undefined;
-  for (const line of standInLines(ir) ?? []) {
+  for (const line of standInLines(ir, undefined, options.recipes) ?? []) {
     const rejection = lineRejection(line, profile, options);
     if (!rejection) return;
     first ??= rejection;
@@ -194,14 +203,16 @@ export function macroLineRejection(ir: CommandIR, profile: HostProfile, options:
 
 /** Warnings every line shares. */
 function sharedWarnings(lines: CommandIR[] | undefined): string[] {
-  const [first = [], ...rest] = (lines ?? []).map(line => runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir: terminalOf(line)}).warnings));
+  const [first = [], ...rest] = (lines ?? []).map(terminalOf).map(ir => [
+    ...runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir}).warnings), ...blockItemWarnings(ir),
+  ]);
   return first.filter(warning => rest.every(warnings => warnings.includes(warning)));
 }
 
-/** What the runtime approximates in a macro `summon`, `scoreboard`, `give` or `item` line whatever values its holes take. */
+/** What the runtime approximates in a macro `summon`, `scoreboard`, `bossbar`, `spectate`, `attribute`, `damage`, `give`, `item` or `data` line whatever values its holes take. */
 export function macroLineWarnings(ir: CommandIR): string[] {
   const name = terminalOf(ir).command?.name;
-  if (!["summon", "scoreboard", "give", "item"].includes(name ?? "")) return [];
+  if (!["summon", "scoreboard", "bossbar", "spectate", "attribute", "damage", "give", "item", "data"].includes(name ?? "")) return [];
   const warnings = new Set(sharedWarnings(standInLines(ir)));
   if (name === "summon") {
     // A key outside the holes can be unsupported whatever its value is: try it alone with values of different types.

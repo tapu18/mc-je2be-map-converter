@@ -32,12 +32,14 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `commandBlocks`：コマンドブロックを置く。`kind` は `impulse` / `chain` / `repeat`、`facing` は Java の向きの名前。`alwaysActive` の既定は true。
 - `ticks`：tick を進める。Java は `/tick freeze` の状態から `/tick step` で決定的に進む。BE は実時間で待つ（止められない）。
 - `input: {player, command}`：`players` の試験プレイヤーが入力するコマンド（#724）。`play` 専用。Java は `execute store success storage je2be_scenario:input ok byte 1 as <player> at @s run <command>` で実行して成否を取り、BE は変換後の入口（`trigger` は `/je2be:trigger`）をプレイヤー本人の `Entity.runCommand` で実行し、`successCount` が 1 以上なら成功とする。GameTest の `chat` ではコマンドが実行されないため。`observe.inputs: true` で各入力の成否を実行順に `inputs.<番号>` として比べる。プレイヤーの権限レベルとチャット UI は確かめない（#421）。例は `convert/trigger-input`
+- `interact: {player, tag}`：`players` の試験プレイヤーが、タグで1体に決まるエンティティを今の手持ちで右クリックする（#1182）。`play` 専用。Java は Carpet の偽プレイヤーがエンティティの位置から 0.5 上を見て `use once`、BE は GameTest の `interactWithEntity` で行う。届く位置へは先に `run` の `tp` で動かす。結果はスコアやプレイヤーの所持品で観測する。例は `tier3/copper-golem-held-item`
 - `restart: true`：Java を保存・停止して同じワールドを再起動し、再び tick を停止する。起動から停止までには tick が進み得るため、境界時刻の期待値には使わない。`bedrockPending` か `bedrockRuntime: "actions"` の `actions` 専用（BE の扱いは下の `bedrockRuntime: "actions"` を参照）。
 - `observe`：比べる対象。スコアは目的変数ごと、ブロックは範囲、エンティティは指定のタグのどれかを持つものを「種類 タグ一覧」ごとに数える。
 - `bedrock`：BE で実行する内容を変える場合（変換器ができるまでの手書きの対応）。省略すると同じものを実行する。
 - `play`：変換を通すシナリオ（#61）。書くと、Java で `setup` と `actions` まで行ったワールドを保存して変換器（`convertWorld`：コマンドブロックのコマンドの書き換え＋Chunker＋エンティティとスコアの初期化パック）に通し、BE はその変換後のワールドから `play` を行う。Java は同じセッションのまま `play` を続ける。BE の操作を変えたいときは `bedrock` ではなく変換器を直す（`bedrock` とは併用できない）。例は `scenarios/convert/`
 - `play` は `datapack` と併用できる（#375）。データパックは変換後の BE のランタイムで動く。BE ではワールドを開いた時点から tick 関数が動き、実時間で待つので、tick 関数とコマンドブロックの状態が1回で落ち着くように書く。BE の観測はスコアとブロックだけで、`observe.storage` は使えない。例は `convert/gimmick-vault`
 - `chainRoute`（`native` か `runtime`）を `play` と一緒に書くと、変換器が全コマンドブロックのチェーンをその方式に振り分けたことを変換レポートで確かめ、違えば BE を起動せずに失敗する（#377）。静的な書き換え（BE コマンドのまま）の照合であることを固定するときに使う。例は `convert/execute-conditions`
+- `bedrockRewrite`：Tier3 の BE 側の実装で照合する（#1152）。`play` 専用。Java は元の仕掛けのまま動かし、変換に渡すワールドだけを書き直す。`script`（シナリオのディレクトリからの相対パス）と `functions`（置き換えるか追加する関数）を書く。一緒に直す関数の Java の行は `javaFunctions`、コマンドブロック（オーバーワールド）は `commands: [{pos, command}]` に書く。正解は元の仕掛けの記録なので、足しても記録し直さない。例は `tier3/bedrock-rewrite`。
 - `knownDiffs`：調査済みの差分と理由。ここにない差分はテストの失敗になる。差分がなくなったら消す（残っていると失敗になる）。理由には受け持ちの Issue 番号を添える。storage の入れ子の compound は、その下のキー（`storage.probe:result.values.align_xyz`）を書くとキーごとに分けて比べ、書いていないキーの差分は失敗のまま残る（#584）。
 
 ### データパックと BE 未実行
@@ -69,6 +71,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
     - `convert/deferred-block-reads`・`datapack/execute-conditions`：未読み込みの位置に対する条件の結果を確かめる（読み取りだけ）。
 - `datapack.predicates` は名前空間付き ID から predicate JSON への対応。指定した Java 版の predicate(s) ディレクトリへ配置する。例は `datapack/predicates`。
 - `datapack.lootTables` は名前空間付き ID からルートテーブル JSON への対応。指定した Java 版の loot_table(s) ディレクトリへ配置する。例は `datapack/loot`。
+- `datapack.structures` は構造物 ID からルート compound の SNBT への対応。Java に渡す際に gzip 圧縮した NBT として `structure`（旧版は `structures`）に書く。例は `convert/place-template`。
 - `datapack.functions` は、名前空間付きの関数 ID から .mcfunction の行の配列への対応。先頭の `/` を省き、マクロ行は `$` で始める。
 - `datapack.functionTags` は、名前空間付きのタグ ID から Java のタグ JSON への対応。入れ子のタグは `"#example:other"` で参照する。`minecraft:load` と `minecraft:tick` も同じ形式で書く。
 - `datapack.entityTypeTags` は同じ書式のエンティティ種別タグ。シナリオの Java 版に合う `tags/entity_type` または `tags/entity_types` に配置する。

@@ -1,0 +1,440 @@
+{
+  "description": "プレイヤーへの damage を、難易度ごとの補正（攻撃者なし・モブ・プレイヤー・爆発）、ダイヤの防具、クリエイティブ・スペクテイターへの out_of_world、量 0、ノックバックの有無（here の push_*）で Java と比べる（#962）",
+  "players": [
+    "P0",
+    "P1",
+    "P2",
+    "P3"
+  ],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "gamerule natural_health_regeneration false",
+    "gamerule mob_drops false",
+    "scoreboard objectives add ok dummy",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add hp dummy",
+    "scoreboard objectives add here dummy"
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "actions": [
+    {
+      "run": "gamemode survival @a"
+    },
+    {
+      "run": "tp P0 8.5 -60 20.5"
+    },
+    {
+      "run": "tp P1 20.5 -60 20.5"
+    },
+    {
+      "run": "tp P2 32.5 -60 20.5"
+    },
+    {
+      "run": "tp P3 44.5 -60 20.5"
+    },
+    {
+      "run": "summon armor_stand 10.5 -60 20.5 {Tags:[\"m0\"]}"
+    },
+    {
+      "run": "summon armor_stand 22.5 -60 20.5 {Tags:[\"m1\"]}"
+    },
+    {
+      "run": "summon armor_stand 34.5 -60 20.5 {Tags:[\"m2\"]}"
+    },
+    {
+      "run": "summon armor_stand 46.5 -60 20.5 {Tags:[\"m3\"]}"
+    },
+    {
+      "run": "difficulty easy"
+    },
+    {
+      "ticks": 70
+    },
+    {
+      "run": "effect give @a instant_health 1 5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "tp P0 8.5 -60 20.5"
+    },
+    {
+      "run": "tp P1 20.5 -60 20.5"
+    },
+    {
+      "run": "tp P2 32.5 -60 20.5"
+    },
+    {
+      "run": "tp P3 44.5 -60 20.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score #easy_boom ok store result score #easy_boom r run damage P0 6 explosion"
+    },
+    {
+      "run": "execute store result score #easy_boom hp run data get entity P0 Health 10"
+    },
+    {
+      "run": "execute store success score #easy_plain ok store result score #easy_plain r run damage P1 6 mob_attack"
+    },
+    {
+      "run": "execute store result score #easy_plain hp run data get entity P1 Health 10"
+    },
+    {
+      "run": "execute store success score #easy_mob ok store result score #easy_mob r run damage P2 6 mob_attack by @e[tag=m2,limit=1]"
+    },
+    {
+      "run": "execute store result score #easy_mob hp run data get entity P2 Health 10"
+    },
+    {
+      "run": "execute store success score #easy_player ok store result score #easy_player r run damage P3 6 mob_attack by P0"
+    },
+    {
+      "run": "execute store result score #easy_player hp run data get entity P3 Health 10"
+    },
+    {
+      "run": "difficulty hard"
+    },
+    {
+      "ticks": 25
+    },
+    {
+      "run": "effect give @a instant_health 1 5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "tp P0 8.5 -60 20.5"
+    },
+    {
+      "run": "tp P1 20.5 -60 20.5"
+    },
+    {
+      "run": "tp P2 32.5 -60 20.5"
+    },
+    {
+      "run": "tp P3 44.5 -60 20.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score #hard_boom ok store result score #hard_boom r run damage P0 6 explosion"
+    },
+    {
+      "run": "execute store result score #hard_boom hp run data get entity P0 Health 10"
+    },
+    {
+      "run": "execute store success score #hard_plain ok store result score #hard_plain r run damage P1 6 mob_attack"
+    },
+    {
+      "run": "execute store result score #hard_plain hp run data get entity P1 Health 10"
+    },
+    {
+      "run": "execute store success score #hard_mob ok store result score #hard_mob r run damage P2 6 mob_attack by @e[tag=m2,limit=1]"
+    },
+    {
+      "run": "execute store result score #hard_mob hp run data get entity P2 Health 10"
+    },
+    {
+      "run": "execute store success score #hard_player ok store result score #hard_player r run damage P3 6 mob_attack by P0"
+    },
+    {
+      "run": "execute store result score #hard_player hp run data get entity P3 Health 10"
+    },
+    {
+      "run": "difficulty peaceful"
+    },
+    {
+      "ticks": 25
+    },
+    {
+      "run": "effect give @a instant_health 1 5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "tp P0 8.5 -60 20.5"
+    },
+    {
+      "run": "tp P1 20.5 -60 20.5"
+    },
+    {
+      "run": "tp P2 32.5 -60 20.5"
+    },
+    {
+      "run": "tp P3 44.5 -60 20.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store success score #peaceful_boom ok store result score #peaceful_boom r run damage P0 6 explosion"
+    },
+    {
+      "run": "execute store result score #peaceful_boom hp run data get entity P0 Health 10"
+    },
+    {
+      "run": "execute store success score #peaceful_plain ok store result score #peaceful_plain r run damage P1 6 mob_attack"
+    },
+    {
+      "run": "execute store result score #peaceful_plain hp run data get entity P1 Health 10"
+    },
+    {
+      "run": "execute store success score #peaceful_mob ok store result score #peaceful_mob r run damage P2 6 mob_attack by @e[tag=m2,limit=1]"
+    },
+    {
+      "run": "execute store result score #peaceful_mob hp run data get entity P2 Health 10"
+    },
+    {
+      "run": "execute store success score #peaceful_player ok store result score #peaceful_player r run damage P3 6 mob_attack by P0"
+    },
+    {
+      "run": "execute store result score #peaceful_player hp run data get entity P3 Health 10"
+    },
+    {
+      "run": "difficulty normal"
+    },
+    {
+      "ticks": 25
+    },
+    {
+      "run": "effect give @a instant_health 1 5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "tp P0 8.5 -60 20.5"
+    },
+    {
+      "run": "tp P1 20.5 -60 20.5"
+    },
+    {
+      "run": "tp P2 32.5 -60 20.5"
+    },
+    {
+      "run": "tp P3 44.5 -60 20.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "item replace entity P0 armor.head with diamond_helmet"
+    },
+    {
+      "run": "item replace entity P0 armor.chest with diamond_chestplate"
+    },
+    {
+      "run": "item replace entity P0 armor.legs with diamond_leggings"
+    },
+    {
+      "run": "item replace entity P0 armor.feet with diamond_boots"
+    },
+    {
+      "run": "gamemode creative P1"
+    },
+    {
+      "run": "gamemode spectator P2"
+    },
+    {
+      "run": "gamemode adventure P3"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute store success score #armor ok store result score #armor r run damage P0 7.5 mob_attack"
+    },
+    {
+      "run": "execute store result score #armor hp run data get entity P0 Health 10"
+    },
+    {
+      "run": "execute store success score #creative1 ok store result score #creative1 r run damage P1 3 mob_attack"
+    },
+    {
+      "run": "execute store result score #creative1 hp run data get entity P1 Health 10"
+    },
+    {
+      "run": "execute store success score #creative2 ok store result score #creative2 r run damage P1 3 out_of_world"
+    },
+    {
+      "run": "execute store result score #creative2 hp run data get entity P1 Health 10"
+    },
+    {
+      "run": "execute store success score #creative3 ok store result score #creative3 r run damage P1 3 out_of_world"
+    },
+    {
+      "run": "execute store result score #creative3 hp run data get entity P1 Health 10"
+    },
+    {
+      "run": "execute store success score #creative4 ok store result score #creative4 r run damage P1 4 generic_kill"
+    },
+    {
+      "run": "execute store result score #creative4 hp run data get entity P1 Health 10"
+    },
+    {
+      "run": "execute store success score #spectator1 ok store result score #spectator1 r run damage P2 3 magic"
+    },
+    {
+      "run": "execute store result score #spectator1 hp run data get entity P2 Health 10"
+    },
+    {
+      "run": "execute store success score #spectator2 ok store result score #spectator2 r run damage P2 3 out_of_world"
+    },
+    {
+      "run": "execute store result score #spectator2 hp run data get entity P2 Health 10"
+    },
+    {
+      "run": "execute store success score #zero ok store result score #zero r run damage P3 0"
+    },
+    {
+      "run": "execute store result score #zero hp run data get entity P3 Health 10"
+    },
+    {
+      "run": "execute store success score #adventure ok store result score #adventure r run damage P3 2.5 lava"
+    },
+    {
+      "run": "execute store result score #adventure hp run data get entity P3 Health 10"
+    },
+    {
+      "run": "gamemode survival @a"
+    },
+    {
+      "run": "clear @a"
+    },
+    {
+      "ticks": 25
+    },
+    {
+      "run": "effect give @a instant_health 1 5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "tp P0 8.5 -60 20.5"
+    },
+    {
+      "run": "tp P1 20.5 -60 20.5"
+    },
+    {
+      "run": "tp P2 32.5 -60 20.5"
+    },
+    {
+      "run": "tp P3 44.5 -60 20.5"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "execute store result score #x0 hp run data get entity P0 Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #x1 hp run data get entity P1 Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #x2 hp run data get entity P2 Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #x3 hp run data get entity P3 Pos[0] 100"
+    },
+    {
+      "run": "execute store success score #push_by ok store result score #push_by r run damage P0 1 mob_attack by @e[tag=m0,limit=1]"
+    },
+    {
+      "run": "execute store success score #push_at ok store result score #push_at r run damage P1 1 mob_attack at 22.5 -60 20.5"
+    },
+    {
+      "run": "execute store success score #push_none ok store result score #push_none r run damage P2 1 generic by @e[tag=m2,limit=1]"
+    },
+    {
+      "run": "execute store success score #push_boom ok store result score #push_boom r run damage P3 1 explosion at 46.5 -60 20.5"
+    },
+    {
+      "ticks": 6
+    },
+    {
+      "run": "execute store result score #y0 hp run data get entity P0 Pos[0] 100"
+    },
+    {
+      "run": "scoreboard players operation #x0 hp -= #y0 hp"
+    },
+    {
+      "run": "execute store success score #push_by here if score #x0 hp matches 25.."
+    },
+    {
+      "run": "scoreboard players reset #x0 hp"
+    },
+    {
+      "run": "scoreboard players reset #y0 hp"
+    },
+    {
+      "run": "execute store result score #y1 hp run data get entity P1 Pos[0] 100"
+    },
+    {
+      "run": "scoreboard players operation #x1 hp -= #y1 hp"
+    },
+    {
+      "run": "execute store success score #push_at here if score #x1 hp matches 25.."
+    },
+    {
+      "run": "scoreboard players reset #x1 hp"
+    },
+    {
+      "run": "scoreboard players reset #y1 hp"
+    },
+    {
+      "run": "execute store result score #y2 hp run data get entity P2 Pos[0] 100"
+    },
+    {
+      "run": "scoreboard players operation #x2 hp -= #y2 hp"
+    },
+    {
+      "run": "execute store success score #push_none here if score #x2 hp matches 25.."
+    },
+    {
+      "run": "scoreboard players reset #x2 hp"
+    },
+    {
+      "run": "scoreboard players reset #y2 hp"
+    },
+    {
+      "run": "execute store result score #y3 hp run data get entity P3 Pos[0] 100"
+    },
+    {
+      "run": "scoreboard players operation #x3 hp -= #y3 hp"
+    },
+    {
+      "run": "execute store success score #push_boom here if score #x3 hp matches 25.."
+    },
+    {
+      "run": "scoreboard players reset #x3 hp"
+    },
+    {
+      "run": "scoreboard players reset #y3 hp"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "ok",
+      "r",
+      "hp",
+      "here"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.ok",
+    "scores.r",
+    "scores.hp",
+    "scores.here"
+  ]
+}

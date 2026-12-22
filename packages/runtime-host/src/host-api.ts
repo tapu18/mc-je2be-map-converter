@@ -1,5 +1,9 @@
 import { BlockPermutation, world, type Vector3 } from "@minecraft/server";
 import { attempt, fail, ok, type HostResult } from "./host-result.ts";
+import { invalidateBookshelfAt, invalidateBookshelvesForCommand } from "./bookshelf.ts";
+import { trackLockedBlocks } from "./container-locks.ts";
+import { replacingPot, watchPotsForCommand } from "./decorated-pot.ts";
+import { trackLoadBlocks } from "./load-blocks.ts";
 
 // ワールドを直接読み書きする最小の操作（#634 で host.ts から分割）。
 
@@ -28,14 +32,26 @@ export function writeBlock(dimension: string, position: Vector3, state: BlockSta
   const result = attempt(() => {
     const block = world.getDimension(dimension).getBlock(position);
     if (!block) return false;
-    block.setPermutation(BlockPermutation.resolve(state.type, state.states));
+    const {x, y, z} = block.location, permutation = BlockPermutation.resolve(state.type, state.states);
+    replacingPot(dimension, [x, y, z], "replace", () => block.setPermutation(permutation));
+    invalidateBookshelfAt(block.dimension.id, block.location);
     return true;
   });
   return !result.ok ? result : result.value ? ok(undefined) : fail("unloaded", "block is not loaded");
 }
 /** A caller must explicitly identify commands whose effect can be observed synchronously. */
 export function nativeCommand(dimension: string, command: string, completion: "synchronous" | "deferred"): HostResult<{ status: "known"; successCount: number } | { status: "unknown" }> {
-  return runNative(() => world.getDimension(dimension), command, completion);
+  const settleLocks = trackLockedBlocks(dimension, undefined, command);
+  const settleLoads = trackLoadBlocks(dimension, undefined, command);
+  const settlePots = watchPotsForCommand(dimension, undefined, command);
+  const result = runNative(() => world.getDimension(dimension), command, completion);
+  settlePots?.();
+  settleLocks?.();
+  if (result.ok && (result.value.status === "unknown" || result.value.successCount > 0)) {
+    invalidateBookshelvesForCommand(dimension, undefined, command);
+  }
+  settleLoads?.();
+  return result;
 }
 export function runNative(source: () => { runCommand(command: string): {successCount: number} }, command: string, completion: "synchronous" | "deferred") {
   return attempt(() => {

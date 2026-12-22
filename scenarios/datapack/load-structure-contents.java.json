@@ -1,0 +1,745 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#g.apples": 3,
+        "#a.height": 200,
+        "#c.emerald": 6,
+        "#g.now": 0,
+        "#d.emerald": 6,
+        "#f.width": 60,
+        "#d.loot": 6,
+        "#b.now": 6,
+        "#g.loot": 6,
+        "#e.book": 1,
+        "#d.apples": 3,
+        "#e.now": 6,
+        "#b.apples": 3,
+        "#b.loot": 6,
+        "#c.width": 60,
+        "#c.book": 1,
+        "#d.now": 6,
+        "#f.book": 1,
+        "#g.emerald": 6,
+        "#c.killed": 6,
+        "#a.width": 60,
+        "#total": 42,
+        "#c.loot": 6,
+        "#b.book": 1,
+        "#e.height": 200,
+        "#c.apples": 3,
+        "#f.emerald": 6,
+        "#g.book": 1,
+        "#a.now": 6,
+        "#d.width": 60,
+        "#f.loot": 6,
+        "#f.apples": 3,
+        "#a.book": 1,
+        "#c.now": 6,
+        "#a.apples": 3,
+        "#f.now": 6,
+        "#twice": 12,
+        "#a.emerald": 6,
+        "#b.emerald": 6,
+        "#c.height": 200,
+        "#e.apples": 3,
+        "#c.left": 0,
+        "#e.emerald": 6,
+        "#e.loot": 6,
+        "#f.height": 200,
+        "#b.width": 60,
+        "#e.width": 60,
+        "#d.height": 200,
+        "#b.height": 200,
+        "#d.book": 1,
+        "#a.loot": 6
+      }
+    },
+    "storage": {
+      "t:o": {
+        "b_lock": {
+          "items": "minecraft:barrier"
+        },
+        "e_lockitems": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:bone"
+          }
+        ],
+        "e_lock": {
+          "items": "minecraft:barrier"
+        },
+        "b_chest": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "id": "key5",
+                "n": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:iron_sword"
+          },
+          {
+            "count": 3,
+            "Slot": 13,
+            "id": "minecraft:apple"
+          }
+        ],
+        "c_marker": {
+          "s": "x",
+          "k": 1
+        },
+        "d_marker": {
+          "s": "x",
+          "k": 1
+        },
+        "e_empty": [],
+        "e_pot": {
+          "count": 5,
+          "id": "minecraft:stone"
+        },
+        "e_marker": {
+          "s": "x",
+          "k": 1
+        },
+        "f_marker": {
+          "s": "x",
+          "k": 1
+        },
+        "c_lockitems": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:bone"
+          }
+        ],
+        "d_chest": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "id": "key5",
+                "n": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:iron_sword"
+          },
+          {
+            "count": 3,
+            "Slot": 13,
+            "id": "minecraft:apple"
+          }
+        ],
+        "g_chest": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "id": "key5",
+                "n": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:iron_sword"
+          },
+          {
+            "count": 3,
+            "Slot": 13,
+            "id": "minecraft:apple"
+          }
+        ],
+        "a_lockitems": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:bone"
+          }
+        ],
+        "f_chest": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "id": "key5",
+                "n": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:iron_sword"
+          },
+          {
+            "count": 3,
+            "Slot": 13,
+            "id": "minecraft:apple"
+          }
+        ],
+        "d_pot": {
+          "count": 5,
+          "id": "minecraft:stone"
+        },
+        "a_marker": {
+          "s": "x",
+          "k": 1
+        },
+        "c_empty": [],
+        "g_dropper": [
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:stick"
+          }
+        ],
+        "b_marker": {
+          "s": "x",
+          "k": 1
+        },
+        "c_lock": {
+          "items": "minecraft:barrier"
+        },
+        "a_chest": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "id": "key5",
+                "n": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:iron_sword"
+          },
+          {
+            "count": 3,
+            "Slot": 13,
+            "id": "minecraft:apple"
+          }
+        ],
+        "f_lock": {
+          "items": "minecraft:barrier"
+        },
+        "d_dropper": [
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:stick"
+          }
+        ],
+        "f_lockitems": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:bone"
+          }
+        ],
+        "e_dropper": [
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:stick"
+          }
+        ],
+        "g_pot": {
+          "count": 5,
+          "id": "minecraft:stone"
+        },
+        "c_pot": {
+          "count": 5,
+          "id": "minecraft:stone"
+        },
+        "b_pot": {
+          "count": 5,
+          "id": "minecraft:stone"
+        },
+        "f_dropper": [
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:stick"
+          }
+        ],
+        "c_chest": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "id": "key5",
+                "n": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:iron_sword"
+          },
+          {
+            "count": 3,
+            "Slot": 13,
+            "id": "minecraft:apple"
+          }
+        ],
+        "f_empty": [],
+        "d_lockitems": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:bone"
+          }
+        ],
+        "b_empty": [],
+        "e_chest": [
+          {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "id": "key5",
+                "n": 2
+              }
+            },
+            "count": 1,
+            "Slot": 0,
+            "id": "minecraft:iron_sword"
+          },
+          {
+            "count": 3,
+            "Slot": 13,
+            "id": "minecraft:apple"
+          }
+        ],
+        "g_lock": {
+          "items": "minecraft:barrier"
+        },
+        "a_empty": [],
+        "a_pot": {
+          "count": 5,
+          "id": "minecraft:stone"
+        },
+        "b_lockitems": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:bone"
+          }
+        ],
+        "d_lock": {
+          "items": "minecraft:barrier"
+        },
+        "g_empty": [],
+        "a_dropper": [
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:stick"
+          }
+        ],
+        "f_pot": {
+          "count": 5,
+          "id": "minecraft:stone"
+        },
+        "a_lock": {
+          "items": "minecraft:barrier"
+        },
+        "b_dropper": [
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:stick"
+          }
+        ],
+        "c_dropper": [
+          {
+            "count": 2,
+            "Slot": 4,
+            "id": "minecraft:stick"
+          }
+        ],
+        "d_empty": [],
+        "g_lockitems": [
+          {
+            "count": 2,
+            "Slot": 1,
+            "id": "minecraft:bone"
+          }
+        ]
+      }
+    },
+    "entities": {
+      "minecraft:marker a,a.m,k.m,room,seen": 2,
+      "minecraft:interaction a,a.i,k.i,room,seen": 2,
+      "minecraft:block_display a,a.bd,k.bd,room,seen": 2,
+      "minecraft:item_display a,a.id,k.id,room,seen": 2,
+      "minecraft:text_display a,a.td,k.td,room,seen": 2,
+      "minecraft:armor_stand a,a.st,k.st,room,seen": 2,
+      "minecraft:marker b,b.m,k.m,room,seen": 1,
+      "minecraft:interaction b,b.i,k.i,room,seen": 1,
+      "minecraft:block_display b,b.bd,k.bd,room,seen": 1,
+      "minecraft:item_display b,b.id,k.id,room,seen": 1,
+      "minecraft:text_display b,b.td,k.td,room,seen": 1,
+      "minecraft:armor_stand b,b.st,k.st,room,seen": 1,
+      "minecraft:marker c,c.m,k.m,room,seen": 1,
+      "minecraft:interaction c,c.i,k.i,room,seen": 1,
+      "minecraft:block_display c,c.bd,k.bd,room,seen": 1,
+      "minecraft:item_display c,c.id,k.id,room,seen": 1,
+      "minecraft:text_display c,c.td,k.td,room,seen": 1,
+      "minecraft:armor_stand c,c.st,k.st,room,seen": 1,
+      "minecraft:marker d,d.m,k.m,room,seen": 1,
+      "minecraft:interaction d,d.i,k.i,room,seen": 1,
+      "minecraft:block_display d,d.bd,k.bd,room,seen": 1,
+      "minecraft:item_display d,d.id,k.id,room,seen": 1,
+      "minecraft:text_display d,d.td,k.td,room,seen": 1,
+      "minecraft:armor_stand d,d.st,k.st,room,seen": 1,
+      "minecraft:marker e,e.m,k.m,room,seen": 1,
+      "minecraft:interaction e,e.i,k.i,room,seen": 1,
+      "minecraft:block_display e,e.bd,k.bd,room,seen": 1,
+      "minecraft:item_display e,e.id,k.id,room,seen": 1,
+      "minecraft:text_display e,e.td,k.td,room,seen": 1,
+      "minecraft:armor_stand e,e.st,k.st,room,seen": 1,
+      "minecraft:marker f,f.m,k.m,room,seen": 1,
+      "minecraft:interaction f,f.i,k.i,room,seen": 1,
+      "minecraft:block_display f,f.bd,k.bd,room,seen": 1,
+      "minecraft:item_display f,f.id,k.id,room,seen": 1,
+      "minecraft:text_display f,f.td,k.td,room,seen": 1,
+      "minecraft:armor_stand f,f.st,k.st,room,seen": 1
+    },
+    "entityPoses": {
+      "b.m": {
+        "pos": [
+          23.75,
+          -57,
+          8.25
+        ],
+        "rot": [
+          0,
+          -150
+        ]
+      },
+      "b.i": {
+        "pos": [
+          22.5,
+          -57,
+          7.5
+        ],
+        "rot": [
+          0,
+          -180
+        ]
+      },
+      "b.bd": {
+        "pos": [
+          22,
+          -56.5,
+          7.75
+        ],
+        "rot": [
+          0,
+          -90
+        ]
+      },
+      "b.id": {
+        "pos": [
+          21.5,
+          -56,
+          8.5
+        ],
+        "rot": [
+          0,
+          135
+        ]
+      },
+      "b.td": {
+        "pos": [
+          24.5,
+          -55.75,
+          7.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "b.st": {
+        "pos": [
+          23.5,
+          -57,
+          6.75
+        ],
+        "rot": [
+          0,
+          -120
+        ]
+      },
+      "c.m": {
+        "pos": [
+          40.75,
+          -57,
+          7.75
+        ],
+        "rot": [
+          0,
+          -60
+        ]
+      },
+      "c.i": {
+        "pos": [
+          41.5,
+          -57,
+          6.5
+        ],
+        "rot": [
+          0,
+          -90
+        ]
+      },
+      "c.bd": {
+        "pos": [
+          41.25,
+          -56.5,
+          6
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "c.id": {
+        "pos": [
+          40.5,
+          -56,
+          5.5
+        ],
+        "rot": [
+          0,
+          -135
+        ]
+      },
+      "c.td": {
+        "pos": [
+          41.5,
+          -55.75,
+          8.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "c.st": {
+        "pos": [
+          42.25,
+          -57,
+          7.5
+        ],
+        "rot": [
+          0,
+          -30
+        ]
+      },
+      "d.m": {
+        "pos": [
+          56.25,
+          -57,
+          9.25
+        ],
+        "rot": [
+          0,
+          120
+        ]
+      },
+      "d.i": {
+        "pos": [
+          55.5,
+          -57,
+          10.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "d.bd": {
+        "pos": [
+          55.75,
+          -56.5,
+          11
+        ],
+        "rot": [
+          0,
+          -180
+        ]
+      },
+      "d.id": {
+        "pos": [
+          56.5,
+          -56,
+          11.5
+        ],
+        "rot": [
+          0,
+          45
+        ]
+      },
+      "d.td": {
+        "pos": [
+          55.5,
+          -55.75,
+          8.5
+        ],
+        "rot": [
+          0,
+          -90
+        ]
+      },
+      "d.st": {
+        "pos": [
+          54.75,
+          -57,
+          9.5
+        ],
+        "rot": [
+          0,
+          150
+        ]
+      },
+      "e.m": {
+        "pos": [
+          7.75,
+          -57,
+          40.75
+        ],
+        "rot": [
+          0,
+          -30
+        ]
+      },
+      "e.i": {
+        "pos": [
+          6.5,
+          -57,
+          41.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "e.bd": {
+        "pos": [
+          6,
+          -56.5,
+          41.25
+        ],
+        "rot": [
+          0,
+          -90
+        ]
+      },
+      "e.id": {
+        "pos": [
+          5.5,
+          -56,
+          40.5
+        ],
+        "rot": [
+          0,
+          45
+        ]
+      },
+      "e.td": {
+        "pos": [
+          8.5,
+          -55.75,
+          41.5
+        ],
+        "rot": [
+          0,
+          -180
+        ]
+      },
+      "e.st": {
+        "pos": [
+          7.5,
+          -57,
+          42.25
+        ],
+        "rot": [
+          0,
+          -60
+        ]
+      },
+      "f.m": {
+        "pos": [
+          24.25,
+          -57,
+          39.75
+        ],
+        "rot": [
+          0,
+          60
+        ]
+      },
+      "f.i": {
+        "pos": [
+          23.5,
+          -57,
+          38.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "f.bd": {
+        "pos": [
+          23.75,
+          -56.5,
+          38
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "f.id": {
+        "pos": [
+          24.5,
+          -56,
+          37.5
+        ],
+        "rot": [
+          0,
+          135
+        ]
+      },
+      "f.td": {
+        "pos": [
+          23.5,
+          -55.75,
+          40.5
+        ],
+        "rot": [
+          0,
+          -90
+        ]
+      },
+      "f.st": {
+        "pos": [
+          22.75,
+          -57,
+          39.5
+        ],
+        "rot": [
+          0,
+          30
+        ]
+      }
+    }
+  }
+}

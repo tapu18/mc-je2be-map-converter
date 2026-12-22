@@ -35,6 +35,17 @@ const steps: RewriteContext = {...context, parser: new CommandParser({type: "roo
 const without = (...members: string[]): HostProfile => ({...functionHostProfile, members: new Set([...functionHostProfile.members].filter(m => !members.includes(m)))});
 
 describe("runtime corpus coverage", () => {
+  it("counts a fill whose filter spreads over several Bedrock IDs as delegated (#1085)", () => {
+    const row = (java: string, states: Record<string, string>, bedrock: string) => ({java: {id: `minecraft:${java}`, states}, bedrock: {id: `minecraft:${bedrock}`, states: {}}});
+    const fill: RewriteContext = {...context,
+      parser: new CommandParser({type: "root", children: {fill: lit({from: arg("minecraft:block_pos", {to: arg("minecraft:block_pos", {block: arg("minecraft:block_state", {replace: lit({filter: arg("minecraft:block_predicate")})})})})})}}, {textFormat: "snbt", version: "26.3"}),
+      mappings: new MappingLookup({schemaVersion: 1, source: {repository: "fixture", revision: "fixture", javaVersion: "test", bedrockVersion: "test", sha256: {}}, items: [], blocks: [
+        row("stone", {}, "stone"), ...["water", "lava"].flatMap(id => [row(id, {level: "0"}, id), row(id, {level: "1"}, `flowing_${id}`)]), ...["0", "1"].map(level => row("light", {level}, `light_block_${level}`)),
+      ]})};
+    for (const source of ["fn", "cb"] as const) for (const filter of ["water", "lava", "light"]) {
+      expect(runtimeCommandCoverage(`fill 0 0 0 1 1 1 stone replace ${filter}`, fill, coverageProfile(source))).toEqual({handled: true, route: "host"});
+    }
+  });
   it("judges execute steps with the bundled host's capabilities for the row's source (#624)", () => {
     expect(coverageProfile("fn")).toBe(functionHostProfile);
     expect(coverageProfile("cb")).toBe(chainHostProfile);
@@ -64,7 +75,7 @@ describe("runtime corpus coverage", () => {
     }
     expect(runtimeCommandCoverage("tag @e[tag=private] add private", context)).toEqual({handled: true, route: "host"});
     // Still without a receiver: one result over all targets, an effect BE lacks, and unreadable NBT.
-    expect(runtimeCommandCoverage("tag @e[nbt={OnGround:1b}] list", context)).toEqual({handled: false, reason: "native"});
+    expect(runtimeCommandCoverage("tag @e[nbt={OnGround:1b}] list", context)).toEqual({handled: false, reason: "nativeNoForm"});
     expect(runtimeCommandCoverage("effect give @e[predicate=private:p] minecraft:luck", context)).toEqual({handled: false, reason: "native"});
     expect(runtimeCommandCoverage("tag @e[nbt={PrivateSecret:1b}] add private", context)).toEqual({handled: false, reason: "entityNbt"});
   });

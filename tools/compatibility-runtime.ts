@@ -30,11 +30,11 @@ export const runtimeScenarios: readonly RuntimeScenario[] = [
   // The test loads no datapack, so m2:probe/noop is not exercised.
   { id: "storage-paths", test: "packages/bridge/src/runtime-storage-ir.data.test.ts", lines: scenario => [...scenario.setup, ...actions(scenario)] },
   { id: "storage-forms", test: "packages/bridge/src/runtime-storage-ir.data.test.ts", lines: whole },
-  ...["execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions"]
+  ...["bossbar", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions"]
     .map(id => ({ id, test: contextTest, lines: whole })),
   { id: "entity-nbt-write", test: contextTest, lines: scenario => {
     const ticks = scenario.actions.findIndex(action => "ticks" in action);
-    return scenario.actions.slice(0, ticks).flatMap(action => typeof action.run === "string" && !/FallDistance|fall_distance/.test(action.run) ? [action.run] : []);
+    return scenario.actions.slice(0, ticks).flatMap(action => typeof action.run === "string" && !/data merge entity .*\{(?:FallDistance|fall_distance):/.test(action.run) ? [action.run] : []);
   } },
   ...["schedule", "schedule-units", "schedule-day", "schedule-restart"].map(id => ({ id, test: scheduleTest, lines: whole })),
   // Macro templates ($ lines) are compiled, not parsed as a fixed shape. The test supplies

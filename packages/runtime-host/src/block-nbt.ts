@@ -1,11 +1,15 @@
 import { world, type Block, type Container, type ItemStack } from "@minecraft/server";
 import {
   child, componentStackSpec, copyNbt, equalNbt, nbt, nbtOrigin,
-  type ContainerPlacement, type ExecutionHost, type ExecutionResult, type NbtCompound, type NbtTag, type Position, type TextFormat,
+  type BlockNbtRead, type ContainerPlacement, type ExecutionHost, type ExecutionResult, type ItemBlocks, type NbtCompound, type NbtTag, type Position, type TextFormat,
 } from "@je2be/core/host";
 import { buildStack } from "./item-command.ts";
-import { stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
+import { itemLore, setItemLore, stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
+import { containerLock, isComparableLock, setContainerLock } from "./container-locks.ts";
 import { bedrockDimension } from "./native.ts";
+import { editLoadBlock, loadBlockRoot, loadBlockType } from "./load-blocks.ts";
+import { potItem, potType, UnreadablePot } from "./decorated-pot.ts";
+import { bookshelfItems, bookshelfType, invalidateBookshelfAt, writtenBookContent } from "./bookshelf.ts";
 
 const fail = (error: string) => ({success: false as const, error});
 const saved = {success: true, result: 1} as const;
@@ -47,29 +51,54 @@ export const blockNbtStore: NonNullable<ExecutionHost["blockNbtStore"]> = (dimen
 export function blockNbt(itemIds: ReadonlyMap<string, string>) {
   const {toJava, bedrockId, stackNbt} = stackCodec(itemIds);
   // An item without a Java row keeps its Bedrock ID, so that the other slots stay readable and it can still be moved.
-  const entry = (stack: ItemStack, slot: number) => stackNbt(stack, slot, toJava.get(stack.typeId) ?? stack.typeId);
+  const entry = (stack: ItemStack, slot?: number) => stackNbt(stack, slot, toJava.get(stack.typeId) ?? stack.typeId);
+  /** An entry with the components that can be read but not written back. */
+  function readEntry(stack: ItemStack, slot?: number): NbtCompound {
+    const item = entry(stack, slot), book = writtenBookContent(stack);
+    if (!book) return item;
+    const components = child(item, "components");
+    if (components?.type === "compound") components.value.set("minecraft:written_book_content", book);
+    else item.value.set("components", nbt.compound({"minecraft:written_book_content": book}));
+    return item;
+  }
 
   /** The optional position adds coordinates to Java block entity queries that expose them. */
-  function virtual(block: Block, position?: Position): NbtCompound | undefined {
+  function virtual(block: Block, position?: Position, editing = false): NbtCompound | undefined {
+    const load = loadBlockRoot(block);
+    if (load) {
+      if (position) for (const [axis, key] of ["x", "y", "z"].entries()) load.value.set(key, nbt.int(position[axis]!));
+      return load;
+    }
+    const shelf = block.typeId === bookshelfType;
+    const books = shelf ? bookshelfItems(block) : undefined;
+    if (shelf && !books) return;
     const sign = block.getComponent("minecraft:sign");
-    const slots = javaSlots(block);
-    if (!sign && !slots && !withoutItems.has(block.typeId)) return;
+    const slots = shelf ? undefined : javaSlots(block);
+    const pot = block.typeId === potType;
+    if (!books && !sign && !slots && !pot && !withoutItems.has(block.typeId)) return;
     const root = nbt.compound({});
     if (position) for (const [axis, key] of ["x", "y", "z"].entries()) root.value.set(key, nbt.int(position[axis]!));
     if (sign) root.value.set("is_waxed", nbt.byte(Number(sign.isWaxed)));
+    if (books) root.value.set("Items", nbt.list("compound", books));
+    if (pot) {
+      const stack = potItem(block);
+      if (stack) root.value.set("item", readEntry(stack));
+    }
     if (slots) {
       const items: NbtTag[] = [];
       for (let slot = 0; slot < slots.size; slot++) {
         const stack = slots.get(slot);
-        if (stack) items.push(entry(stack, slot));
+        if (stack) items.push(editing ? entry(stack, slot) : readEntry(stack, slot));
       }
       if (items.length || !omitsEmptyItems(block)) root.value.set("Items", nbt.list("compound", items));
+      const lock = containerLock(block);
+      if (lock) root.value.set("lock", lock);
     }
     return root;
   }
 
   /** The stack for one entry of an edited list, or undefined for an entry Java drops. */
-  function stackFor(tag: NbtCompound, json: boolean): ItemStack | undefined {
+  function stackFor(tag: NbtCompound, json: boolean, blocks?: ItemBlocks): ItemStack | undefined {
     const id = child(tag, "id");
     if (id?.type !== "string") return;
     const components = child(tag, "components");
@@ -79,17 +108,28 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     const beforeId = before && child(before, "id")!.value;
     const javaId = id.value.includes(":") ? id.value : "minecraft:" + id.value;
     const spec = (value: NbtCompound) => {
-      const result = componentStackSpec(javaId, 1, value, json);
+      const result = componentStackSpec(javaId, value, json, id => blocks?.[id]);
       return typeof result === "string" ? unsupported(result) : result;
     };
     let stack: ItemStack;
     const previous = before && child(before, "components");
     if (!origin || beforeId !== javaId || previous && !components) {
-      stack = buildStack(spec(written), bedrockId);
+      const kept = nbt.compound({}), fresh = nbt.compound({});
+      const held = origin && beforeId !== javaId ? storedItemComponents(origin).value : undefined;
+      for (const [name, value] of written.value) {
+        const known = held?.get(name);
+        (known && equalNbt(known, value) ? kept : fresh).value.set(name, value);
+      }
+      stack = buildStack(spec(fresh), bedrockId);
       // Java keeps the components when only the ID changes; the projection does not list names and lore.
       if (origin && beforeId !== javaId) {
         if (stack.nameTag === undefined && origin.nameTag !== undefined) stack.nameTag = origin.nameTag;
-        if (!stack.getLore().length) stack.setLore(origin.getLore());
+        if (!itemLore(stack).length) setItemLore(stack, itemLore(origin));
+      }
+      if (kept.value.size) {
+        const stored = storedItemComponents(stack);
+        for (const [name, value] of kept.value) stored.value.set(name, value);
+        storeItemComponents(stack, stored);
       }
     } else {
       stack = origin.clone();
@@ -101,7 +141,13 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
       }
       const removed = [...old.keys()].filter(name => !written.value.has(name));
       if (removed.includes("minecraft:damage")) changed.value.set("minecraft:damage", nbt.int(0));
-      if (changed.value.size) stack = buildStack(spec(changed), bedrockId, stack);
+      if (changed.value.size) {
+        const edits = spec(changed), itemName = old.get("minecraft:item_name");
+        // Java shows item_name only without a custom_name. The stack's name is a custom one unless item_name gave it.
+        const custom = stack.nameTag !== undefined && stack.nameTag !== (itemName && spec(nbt.compound({"minecraft:item_name": itemName})).name);
+        if (custom && !child(changed, "minecraft:custom_name") && !child(changed, "custom_name")) delete edits.name;
+        stack = buildStack(edits, bedrockId, stack);
+      }
       const stored = storedItemComponents(stack);
       if (removed.filter(name => stored.value.delete(name)).length) storeItemComponents(stack, stored);
     }
@@ -113,16 +159,19 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     return stack;
   }
 
-  function edit(dimension: string, position: Position, change: (root: NbtCompound) => ExecutionResult, format: TextFormat): ExecutionResult {
+  function edit(dimension: string, position: Position, change: (root: NbtCompound) => ExecutionResult, format: TextFormat, blocks?: ItemBlocks): ExecutionResult {
     const block = at(dimension, position);
+    if (block?.typeId === loadBlockType) return editLoadBlock(block, change);
     const slots = block && javaSlots(block);
     if (!slots) return fail("the target block is not loaded or exposes no single container to the Script API");
-    const root = virtual(block, position)!;
+    const root = virtual(block, position, true)!;
     const before = new Map<number, NbtTag>();
     const listed = child(root, "Items");
     for (const tag of listed?.type === "list" ? listed.value : []) before.set(numeric(child(tag, "Slot"))!, copyNbt(tag));
     const result = change(root);
     if (!result.success) return result;
+    // Checked before the container changes: a lock the pack cannot compare throws here.
+    const saveLock = setContainerLock(block, child(root, "lock"), format === "json", itemIds);
 
     const after = child(root, "Items");
     const next = new Map<number, NbtCompound>();
@@ -137,7 +186,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
       const tag = next.get(slot), old = before.get(slot);
       if (!tag && !old) continue;
       if (tag && old && nbtOrigin(tag) === nbtOrigin(old) && equalNbt(tag, old)) continue;
-      changes.push({slot, stack: tag && stackFor(tag, format === "json"), old: old && nbtOrigin(old) as ItemStack});
+      changes.push({slot, stack: tag && stackFor(tag, format === "json", blocks), old: old && nbtOrigin(old) as ItemStack});
     }
     const done: typeof changes = [];
     try {
@@ -149,6 +198,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
       for (const {slot, old} of done.reverse()) slots.set(slot, old);
       throw error;
     }
+    saveLock();
     return result;
   }
 
@@ -158,10 +208,17 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     if (placement.mode === "keep" && !block.isAir) return fail("could not set the block");
     const written = child(placement.nbt, "Items");
     const items = nbt.list("compound", written?.type === "list" ? written.value : []);
-    const fill = (root: NbtCompound): ExecutionResult => { root.value.set("Items", items); return saved; };
+    const lock = child(placement.nbt, "lock");
+    // The converter reports a lock that cannot be compared and the container stays open.
+    const locked = lock && isComparableLock(lock, format === "json", itemIds) ? lock : undefined;
+    const fill = (root: NbtCompound): ExecutionResult => {
+      root.value.set("Items", items);
+      if (locked) root.value.set("lock", locked); else root.value.delete("lock");
+      return saved;
+    };
     if (placement.mode === "replace" && block.matches(placement.id, placement.states)) {
       // Java reloads the block entity of an equal state and succeeds when that changed its data.
-      const before = virtual(block), filled = edit(dimension, position, fill, format);
+      const before = virtual(block), filled = edit(dimension, position, fill, format, placement.bedrockBlocks);
       if (!filled.success) return filled;
       const after = virtual(block);
       return before && after && equalNbt(before, after) ? fail("could not set the block") : saved;
@@ -169,11 +226,15 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     const states = Object.entries(placement.states).map(([key, value]) => `${JSON.stringify(key)}=${JSON.stringify(value)}`);
     const command = `setblock ${position.join(" ")} ${placement.id}${states.length ? ` [${states.join(",")}]` : ""} ${placement.mode}`;
     if (world.getDimension(bedrockDimension(dimension)).runCommand(command).successCount === 0) return fail("could not set the block");
-    return edit(dimension, position, fill, format);
+    invalidateBookshelfAt(block.dimension.id, block.location);
+    return edit(dimension, position, fill, format, placement.bedrockBlocks);
   }
 
-  return {virtual, edit, place, read: (dimension: string, position: Position) => {
+  return {virtual, edit, place, read: (dimension: string, position: Position): BlockNbtRead => {
     const block = at(dimension, position);
-    return block && virtual(block, position);
+    try { return block && virtual(block, position); } catch (error) {
+      if (error instanceof UnreadablePot) return fail(error.message);
+      throw error;
+    }
   }};
 }

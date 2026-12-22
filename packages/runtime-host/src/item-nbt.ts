@@ -1,15 +1,24 @@
-import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { legacyEquipmentSlots, legacyInventory, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
+import { itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
 
-const custom = "je2be:item_components";
+/** Java components that Bedrock has no place for: in a dynamic property, or in the lore of a stackable item (#981). */
 export function storedItemComponents(stack: ItemStack): NbtCompound {
-  const stored = stack.getDynamicProperty(custom);
+  if (stack.isStackable) return splitLore(stack.getRawLore()).components;
+  const stored = stack.getDynamicProperty(itemComponentsProperty);
   return typeof stored === "string" ? deserializeStorage(stored) : nbt.compound({});
 }
 
 export function storeItemComponents(stack: ItemStack, components: NbtCompound): void {
-  if (stack.isStackable) return unsupported("Bedrock cannot store custom item data on stackable items");
-  stack.setDynamicProperty(custom, components.value.size ? serializeStorage(components) : undefined);
+  if (stack.isStackable) stack.setLore(joinLore(itemLore(stack), components));
+  else stack.setDynamicProperty(itemComponentsProperty, components.value.size ? serializeStorage(components) : undefined);
+}
+
+/** The lore without the stored components. `getLore` would show them. */
+export const itemLore = (stack: ItemStack): (RawMessage | string)[] => splitLore(stack.getRawLore()).lines;
+
+/** Replaces the lore and keeps the stored components. */
+export function setItemLore(stack: ItemStack, lines: (RawMessage | string)[]): void {
+  stack.setLore(stack.isStackable ? joinLore(lines, storedItemComponents(stack)) : lines);
 }
 
 const damageKey = "minecraft:damage", glintKey = "minecraft:enchantment_glint_override";
@@ -36,9 +45,8 @@ const playerArmorSlots = [
 ] as const;
 const equipmentSlot = (key: string) => Object.hasOwn(slotNames, key) ? slotNames[key as keyof typeof slotNames] : undefined;
 const keyPart = (key: string): NbtPathNode => ({kind: "key", key});
-const commandEquipment = new Set([
-  "minecraft:armor_stand", "minecraft:zombie", "minecraft:skeleton", "minecraft:piglin", "minecraft:villager", "minecraft:villager_v2",
-]);
+/** Bedrock types of the Java types whose slots commands probe. Java's villager is Bedrock's villager_v2. */
+const commandEquipment = new Set([...probedEquipmentTypes, "minecraft:villager_v2"]);
 const containerEntities = new Set(["minecraft:chest_minecart", "minecraft:hopper_minecart", "minecraft:chest_boat"]);
 const mobInventory = new Set(["minecraft:villager", "minecraft:villager_v2", "minecraft:piglin"]);
 const key = (part: NbtPathNode | undefined) => part?.kind === "key" ? part.key : undefined;
@@ -93,6 +101,34 @@ function equipmentCount(entity: Entity, slot: string, item: string, quantity: st
 /** 'keep air' succeeds for an empty slot and leaves a filled slot intact on the supported types. */
 function emptySlot(entity: Entity, slot: string): boolean {
   return !!entity.runCommand(`replaceitem entity @s ${slot} 0 keep air`).successCount;
+}
+
+/** Whether a stack is only an ID, a count and damage, which is all that `replaceitem` can write. */
+function commandWritable(stack: ItemStack): boolean {
+  if (stack.isStackable) return stack.isStackableWith(new ItemStack(stack.typeId));
+  const potion = stack.getComponent("minecraft:potion")?.potionEffectType.id;
+  return stack.nameTag === undefined && !stack.getRawLore().length && !stack.getDynamicPropertyIds().length
+    && !stack.getCanDestroy().length && !stack.getCanPlaceOn().length
+    && !stack.getComponent("minecraft:durability")?.unbreakable && !stack.getComponent("minecraft:enchantable")?.getEnchantments().length
+    && !stack.getComponent("minecraft:book") && !stack.getComponent("minecraft:dyeable")?.color
+    && stack.getComponent("minecraft:inventory")?.container.firstItem() === undefined && (potion === undefined || potion === "None");
+}
+
+/** `item replace` and `loot replace` on the types without the equippable component (#1014). Undefined for other types. */
+export function commandSlots(entity: Entity): {write(slot: string, stack: ItemStack | undefined): boolean} | undefined {
+  if (!commandEquipment.has(entity.typeId)) return;
+  return {write(name, stack) {
+    const slot = "slot." + name;
+    if (!stack) {
+      entity.runCommand(`replaceitem entity @s ${slot} 0 air`);
+      return emptySlot(entity, slot);
+    }
+    if (!commandWritable(stack)) return unsupported("replaceitem cannot write item components to " + entity.typeId);
+    const damage = stack.getComponent("minecraft:durability")?.damage ?? 0;
+    entity.runCommand(`replaceitem entity @s ${slot} 0 ${stack.typeId} ${stack.amount} ${damage}`);
+    // The command also succeeds for an item that the slot refuses, and then keeps the old one, as Java does.
+    return equipmentCount(entity, slot, stack.typeId, String(stack.amount));
+  }};
 }
 
 function stackComponents(stack: ItemStack): NbtCompound {
@@ -180,7 +216,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
       const durability = stack.getComponent("minecraft:durability");
       if (durability) durability.damage = 0;
     }
-    if (retained.value.size || typeof stack.getDynamicProperty(custom) === "string") storeItemComponents(stack, retained);
+    if (retained.value.size || storedItemComponents(stack).value.size) storeItemComponents(stack, retained);
     return stack;
   }
 
@@ -259,17 +295,14 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
       return gear.value.size ? getNbtPath(gear, path) : [];
     }
 
-    const [slotPart, predicate, leaf] = path;
-    const slot = equipmentSlot(key(slotPart) ?? "");
-    const filter = predicate?.kind === "filter" ? predicate.filter : undefined;
-    const id = child(filter, "id");
-    const count = integer(child(filter, "count"));
-    if (!commandEquipment.has(entity.typeId) || !slot || filter?.type !== "compound" || id?.type !== "string"
-      || [...filter.value.keys()].some(name => name !== "id" && name !== "count")
-      || (filter.value.has("count") && (count === undefined || count < 1))
-      || path.length !== 3 || !["id", "count"].includes(key(leaf) ?? "")) {
+    // The converter warns about the same forms by target type (equipmentReadProblem, #1180).
+    if (!commandEquipment.has(entity.typeId) || !isProbedEquipmentPath(path)) {
       return unsupported("equipment requires equippable or a slot filter with a known id followed by id/count");
     }
+    const [slotPart, predicate, leaf] = path as [NbtPathNode, Extract<NbtPathNode, {kind: "filter"}>, NbtPathNode];
+    const slot = equipmentSlot(key(slotPart)!)!;
+    const id = child(predicate.filter, "id") as Extract<NbtTag, {type: "string"}>;
+    const count = integer(child(predicate.filter, "count"));
     const item = bedrockId(id.value);
     if (toJava.get(item) !== id.value) return [];
     if (!equipmentCount(entity, slot.command, item, count === undefined ? "1.." : String(count))) return [];

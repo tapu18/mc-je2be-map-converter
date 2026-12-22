@@ -182,7 +182,7 @@ function probeArgument(name: string, node: CommandTreeNode): string | undefined 
   if (["brigadier:integer", "brigadier:long", "brigadier:double", "brigadier:float"].includes(parser)) {
     const min = Number(node.properties?.min ?? -Infinity);
     const max = Number(node.properties?.max ?? Infinity);
-    return String(Math.min(max, Math.max(min, name === "count" ? 1 : 0)));
+    return String(Math.min(max, Math.max(min, ["count", "integrity"].includes(name) ? 1 : 0)));
   }
   if (name === "sound" && parser.startsWith("minecraft:resource")) return "minecraft:entity.experience_orb.pickup";
   if (typeof node.properties?.registry === "string" && registryExamples[node.properties.registry]) return registryExamples[node.properties.registry];

@@ -1,0 +1,175 @@
+{
+  "blocks": {
+    "chest": {
+      "first": "ok",
+      "kept": true,
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "trapped_chest": {
+      "first": "ok",
+      "kept": true,
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "copper_chest": {
+      "first": "ok",
+      "kept": true,
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "barrel": {
+      "first": "ok",
+      "kept": true,
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "hopper[enabled=false]": {
+      "first": "ok",
+      "kept": true,
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "dispenser": {
+      "first": "ok",
+      "kept": true,
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "dropper": {
+      "first": "ok",
+      "kept": true,
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "white_shulker_box": {
+      "first": "ok",
+      "kept": true,
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "crafter": {
+      "first": "ok",
+      "kept": true,
+      "again": "Nothing changed. The specified properties already have these values"
+    },
+    "furnace": {
+      "first": "ok",
+      "kept": false,
+      "again": "ok"
+    },
+    "brewing_stand": {
+      "first": "ok",
+      "kept": false,
+      "again": "ok"
+    },
+    "jukebox": {
+      "first": "ok",
+      "kept": false,
+      "again": "ok"
+    },
+    "chiseled_bookshelf": {
+      "first": "ok",
+      "kept": false,
+      "again": "ok"
+    },
+    "ender_chest": {
+      "first": "ok",
+      "kept": false,
+      "again": "ok"
+    },
+    "stone": {
+      "first": "The target block is not a block entity",
+      "kept": false,
+      "again": "The target block is not a block entity"
+    }
+  },
+  "values": {
+    "5": {
+      "set": "ok",
+      "kept": false,
+      "items": {
+        "apple": 3
+      }
+    },
+    "\"probe:none\"": {
+      "set": "ok",
+      "kept": true,
+      "items": {}
+    },
+    "\"\"": {
+      "set": "ok",
+      "kept": true,
+      "items": {}
+    },
+    "\"Not Valid\"": {
+      "set": "ok",
+      "kept": false,
+      "items": {
+        "apple": 3
+      }
+    },
+    "{}": {
+      "set": "ok",
+      "kept": false,
+      "items": {
+        "apple": 3
+      }
+    },
+    "\"mixed\"": {
+      "set": "ok",
+      "kept": true,
+      "items": {}
+    }
+  },
+  "opened": {
+    "mixed in barrel": {
+      "dirt": 7,
+      "iron_sword": 1,
+      "sand": 150,
+      "stone": 40
+    },
+    "zero in barrel": {
+      "dirt": 1
+    },
+    "swords in barrel": {
+      "iron_sword": 27
+    },
+    "full in barrel": {
+      "stone": 1728
+    },
+    "context in barrel": {
+      "dirt": 1,
+      "sand": 1,
+      "stone": 1
+    },
+    "swords in hopper[enabled=false]": {
+      "iron_sword": 5
+    }
+  },
+  "contextWithoutPlayer": {
+    "dirt": 1,
+    "sand": 1
+  },
+  "spread": {
+    "stack in barrel": {
+      "totals": [
+        {
+          "stone": 64
+        }
+      ],
+      "splitsStacks": true
+    },
+    "mixed in barrel": {
+      "totals": [
+        {
+          "dirt": 7,
+          "iron_sword": 1,
+          "sand": 150,
+          "stone": 40
+        }
+      ],
+      "splitsStacks": true
+    },
+    "stack in hopper[enabled=false]": {
+      "totals": [
+        {
+          "stone": 64
+        }
+      ],
+      "splitsStacks": true
+    }
+  }
+}

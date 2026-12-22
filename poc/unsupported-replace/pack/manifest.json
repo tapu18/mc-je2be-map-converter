@@ -1,0 +1,23 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc unsupported replace",
+    "description": "支えのないブロックの置き換えのPoC（#997）",
+    "uuid": "1c9d6349-6f5e-4407-a876-a81f7863c187",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "cbf2e69b-6c39-4e5e-a7d4-0e70d7dc7872",
+      "version": [0, 1, 0],
+      "entry": "scripts/main.js"
+    },
+    { "type": "data", "uuid": "51f47508-0b48-43f5-a7de-fee814ed31a8", "version": [0, 1, 0] }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.11.0" }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "marks": {
+        "#chain_after": 1,
+        "#int": 5,
+        "#mixed": 17,
+        "#caller_after": 2,
+        "#before": 2,
+        "#after": 2
+      }
+    },
+    "entityPoses": {
+      "probe.mixed": {
+        "pos": [
+          10,
+          -60,
+          11
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "probe.int": {
+        "pos": [
+          10.5,
+          -60,
+          19.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "probe.static_dot": {
+        "pos": [
+          12,
+          -60,
+          8
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "probe.static_int": {
+        "pos": [
+          12.5,
+          -60,
+          16.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      }
+    }
+  }
+}

@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { deserializeStorage, nbt, writeNbt } from "@je2be/core";
-import { collectInitialStorage, writeInitPack } from "./convert.ts";
+import { collectInitialStorage } from "./convert.ts";
+import { writeInitPack } from "./init-pack-writer.ts";
 import { JavaWorld } from "./java-world.ts";
 
 describe("initial storage", () => {
@@ -24,7 +25,7 @@ describe("initial storage", () => {
       expect(entry.chunks.length).toBeGreaterThan(1);
       expect(entry.chunks.every(chunk => Buffer.byteLength(chunk) <= 32767)).toBe(true);
       expect(deserializeStorage(entry.chunks.join(""))).toEqual(value);
-      writeInitPack(dir, [], [], undefined, JSON.stringify(result.storageEntries));
+      writeInitPack(dir, {storageData: JSON.stringify(result.storageEntries)});
       const script = readFileSync(join(dir, "behavior_packs/je2be_init/scripts/storage.js"), "utf8");
       expect(JSON.parse(script.slice("export const storage = ".length, -2))).toEqual(result.storageEntries);
     } finally { rmSync(dir, {recursive: true, force: true}); }

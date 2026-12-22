@@ -1,15 +1,19 @@
 import { isMannequinInitialKey, mannequinJavaType } from "./mannequin.ts";
+import { summonedBabyChance } from "./babies.ts";
 import { isDisplayType } from "./display-schema.ts";
 import { displayWarnings } from "./display.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState } from "./initial-state.ts";
 import { interactionLimitations, interactionSummonFields } from "./interaction.ts";
 // kill・tag・teleport（tp）・summon の書き換え（#346・#449）。意味の照合は scenarios/convert/。
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
-import type { ParsedNode } from "../../command/parser.ts";
+import type { CommandIR, ParsedNode } from "../../command/parser.ts";
+import { isSpecialSummon } from "./special-summon.ts";
+import { boatApproximation, boatWarning, noBedrockSummon, summonBoat, summonInitial } from "./summon.ts";
 
 interface EntityEditor {
   replace(start: number, end: number, text: string): void;
   unsupported(message: string): void;
+  warn(message: string): void;
 }
 
 const arg = (nodes: ParsedNode[], name: string): ParsedNode | undefined => nodes.find((n) => n.kind === "argument" && n.name === name);
@@ -38,6 +42,7 @@ export function rewriteTeleport(nodes: ParsedNode[], ed: EntityEditor): void {
 }
 
 // BDS 1.26.66.1 ではセレクタに書けるが summon の引数には書けない種類（rewrite.servers.test.ts）。
+// このうち isSpecialSummon の種類は、ランタイムが別の方法で召喚する（#964）。
 export const UNSUMMONABLE = new Set(`
   area_effect_cloud breeze_wind_charge dragon_fireball ender_pearl eye_of_ender falling_block fireball
   fishing_bobber item lingering_potion llama_spit ominous_item_spawner painting player shulker_bullet
@@ -45,7 +50,7 @@ export const UNSUMMONABLE = new Set(`
 `.trim().split(/\s+/).map(id => `minecraft:${id}`));
 
 /** NBT のない召喚。種類の別名はセレクタと同じ対応表を使う。 */
-export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
+export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor, ir: CommandIR): void {
   const entity = arg(nodes, "entity");
   const initial = arg(nodes, "nbt")?.value;
   if (entity?.value?.kind === "resource" && isDisplayType(entity.value.id)) {
@@ -59,7 +64,15 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
     }
     return ed.unsupported("interaction の召喚はランタイムで扱う");
   }
+  if (entity?.value?.kind === "resource" && isSpecialSummon(entity.value.id)) {
+    const prepared = summonInitial(ir);
+    if (prepared && "error" in prepared) return ed.unsupported(prepared.error);
+    for (const warning of prepared?.warnings ?? []) ed.unsupported(warning);
+    return ed.unsupported(`${entity.value.id} の召喚はランタイムで扱う`);
+  }
+  const boat = entity?.value?.kind === "resource" ? summonBoat(entity.value.id) : undefined;
   if (initial?.kind === "nbt") {
+    if (boat && !boat.oak) ed.unsupported(boatApproximation);
     if (initial.value.type === "compound") {
       const type = entity?.value?.kind === "resource" ? entity.value.id : "";
       for (const issue of prepareEntityInitialState(type, initial.value).issues) ed.unsupported(initialStateWarning(issue));
@@ -70,7 +83,9 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor): void {
   if (entity?.value?.kind !== "resource") return;
   if (entity.value.id === "minecraft:marker") return ed.unsupported("marker の召喚はランタイムで扱う");
   if (UNSUMMONABLE.has(entity.value.id)) return ed.unsupported(`BE で召喚できない種類 ${entity.value.id}`);
-  const type = bedrockEntityType(entity.value.id);
-  if (!type) return ed.unsupported(`BE に対応のない召喚エンティティ ${entity.value.id}`);
+  const type = boat?.type ?? bedrockEntityType(entity.value.id);
+  if (boat && !boat.oak) ed.warn(boatWarning);
+  if (!type) return ed.unsupported(noBedrockSummon(entity.value.id));
+  if (summonedBabyChance.has(entity.value.id)) return ed.unsupported("BE では幼体が無作為に混ざる種類の summon はランタイムで扱う");
   ed.replace(entity.start, entity.end, type);
 }

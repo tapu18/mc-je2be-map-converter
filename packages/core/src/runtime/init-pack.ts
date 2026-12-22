@@ -1,9 +1,13 @@
 // 初期化パックの scripts/data.js の形（#634）。converter が書き、runtime-host が読む。
 // 両方がこの型を参照し、片方だけの変更を型検査で検出する。
+import type { RecipeTable } from "../features/recipe/rewrite.ts";
 import type { EntityInitialState } from "../features/entity/initial-state.ts";
 import type { RuntimeBlockTable } from "../command/runtime-native.ts";
+import type { ContainerLockTable } from "../features/block_nbt/lock.ts";
+import type { LoadBlockTable } from "../features/block_nbt/load-block.ts";
+import type { TemplateContents } from "../features/block_nbt/template-contents.ts";
 import type { SignClickTable } from "../features/text/sign-click-table.ts";
-import type { BlockReadMappings } from "../mappings/mappings.ts";
+import type { BlockReadTable } from "../mappings/block-reads.ts";
 import type { RuntimeChain } from "./command-chain.ts";
 
 /** BE の初回読み込み時に再配置する Java のエンティティ */
@@ -86,14 +90,27 @@ export interface InitPackData {
   itemIds?: [string, string][];
   lecternIds?: [string, string][];
   signClicks?: SignClickTable;
-  blockStates?: BlockReadMappings;
+  containerLocks?: ContainerLockTable;
+  /** Data pack loot table per container that Java had not opened yet, by `containerLockKey` (#1132). */
+  savedLoot?: [string, string][];
+  loadBlocks?: LoadBlockTable;
+  /** Structure ID in the pack for each Java template ID that a LOAD block can name (#1048). */
+  structureTemplates?: [string, string][];
+  /** Entities and containers per Java template ID, for the templates that have any (#1067). */
+  templateContents?: [string, TemplateContents][];
+  /** Reverse block table: the compact form from the converter (#1069), or the object form of hand-written packs. */
+  blockStates?: BlockReadTable;
   macroBlocks?: RuntimeBlockTable;
+  /** Recipe IDs the data packs define, and whether this pack has them (#1043). */
+  recipes?: RecipeTable;
   savedForceload?: SavedForceloadArea[];
+  /** The saved `max_block_modifications`, unless it is Java's default (#1016). */
+  maxBlockModifications?: number;
   /** モデルの種類と内容から、リソースパック内の選択番号を引く。 */
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "blockStates", "macroBlocks", "savedForceload", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

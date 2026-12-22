@@ -1,4 +1,4 @@
-import type { Predicate } from "../../runtime/predicates.ts";
+import { predicateProblems, type Predicate } from "../../runtime/predicates.ts";
 
 /** An integer, a uniform range with both ends included, or a binomial distribution. Fractions are settled at conversion. */
 export type LootNumber = number | {min: number; max: number} | {n: number; p: number};
@@ -31,13 +31,17 @@ export interface LootPool {rolls: LootNumber; entries: LootEntry[]; functions?: 
 export interface LootTable {pools: LootPool[]; functions?: LootFunction[]}
 
 /** Every condition of a table and the tables it names, for the converter's shared-state analysis. */
-export function lootConditions(id: string, tables: ReadonlyMap<string, LootTable>): Predicate[] {
-  const found: Predicate[] = [], seen = new Set<string>();
+export function lootConditions(id: string, tables: ReadonlyMap<string, LootTable>): Predicate[] { return visitLoot(id, tables).conditions; }
+
+/** Everything a table reaches: conditions, entries that cannot be rolled, and the tables by ID, in the order found. */
+function visitLoot(id: string, tables: ReadonlyMap<string, LootTable>): {conditions: Predicate[]; unsupported: string[]; names: Set<string>} {
+  const unsupported: string[] = [], found: Predicate[] = [], seen = new Set<string>();
   const add = (part: {when?: Predicate; functions?: LootFunction[]}) => {
     for (const {when} of [part, ...part.functions ?? []]) if (when) found.push(when);
   };
   const entry = (value: LootEntry): void => {
     add(value);
+    if (value.kind === "unsupported") unsupported.push(value.reason);
     if ("children" in value) value.children.forEach(entry);
     else if (value.kind === "table") table(value.table);
   };
@@ -52,5 +56,30 @@ export function lootConditions(id: string, tables: ReadonlyMap<string, LootTable
     for (const pool of value.pools) { add(pool); pool.entries.forEach(entry); }
   };
   table(id);
-  return found;
+  return {conditions: found, unsupported, names: seen};
+}
+
+/** Whether a condition can change between the load of a container and the moment a player opens it. */
+function changes(p: Predicate, predicates: ReadonlyMap<string, Predicate>): boolean {
+  switch (p.kind) {
+    case "all": case "any": return p.terms.some(term => changes(term, predicates));
+    case "not": return changes(p.term, predicates);
+    case "reference": { const named = predicates.get(p.name); return !named || changes(named, predicates); }
+    case "location": return p.location.block !== undefined || p.location.fluid !== undefined;
+    case "random": return false;
+    default: return true;
+  }
+}
+
+/** Why a container that is filled on load, without a player, can hold something else than in Java (#1132). */
+export function earlyLootProblems(id: string, {tables, predicates, problems}: {
+  tables: ReadonlyMap<string, LootTable>; predicates: ReadonlyMap<string, Predicate>; problems: ReadonlyMap<string, readonly string[]>;
+}): string[] {
+  const {conditions, unsupported, names} = visitLoot(id, tables);
+  const unread = conditions.flatMap(condition => predicateProblems(condition, predicates));
+  return [...new Set([
+    ...[...names].flatMap(name => tables.has(name) ? problems.get(name) ?? [] : [`ルートテーブル ${name} がない`]), ...unsupported,
+    ...unread.map(reason => `条件を評価できない: ${reason}`),
+    ...(!unread.length && conditions.some(condition => changes(condition, predicates)) ? ["開けた時のプレイヤーや状態を見る条件を、容器が読み込まれた時に決める"] : []),
+  ])];
 }
