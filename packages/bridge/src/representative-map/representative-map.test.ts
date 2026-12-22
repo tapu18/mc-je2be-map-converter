@@ -66,14 +66,17 @@ it("summarizes the conversion report by code with unclassified warnings and haza
 
 it("summarizes tick costs without counting the gap across a restart", () => {
   const cost = summarizeTickCost([
-    { samples: [[1000, 2, 1], [1050, 4, 3]], propertyBytes: 10, propertyKeys: 1, stages: { syncScores: [6, 2], "runQueuedChains>execute": [2, 4] } },
-    { samples: [[90000, 6, 5], [90060, 8, 7]], propertyBytes: 20, propertyKeys: 2, stages: { syncScores: [2, 2] } },
+    { samples: [[1000, 2, 1, 10, 2, 2], [1050, 4, 3, 20, 4, 3]], propertyBytes: 10, propertyKeys: 1, stages: { syncScores: [6, 2], "runQueuedChains>execute": [2, 4] } },
+    { samples: [[90000, 6, 5, 30, 6, 4], [90060, 8, 7, 40, 8, 5]], propertyBytes: 20, propertyKeys: 2, stages: { syncScores: [2, 2] } },
   ]);
   expect(cost).toEqual({
     ticks: 4,
     runMs: { mean: 5, p50: 4, p95: 8, max: 8, total: 20 },
     commitMs: { mean: 4, p50: 3, p95: 7, max: 7, total: 16 },
     intervalMs: { mean: 55, p50: 50, p95: 60, max: 60, total: 110 },
+    instructions: { mean: 25, p50: 20, p95: 40, max: 40, total: 100 },
+    branches: { mean: 5, p50: 4, p95: 8, max: 8, total: 20 },
+    maxBranches: { mean: 3.5, p50: 3, p95: 5, max: 5, total: 14 },
     propertyBytes: 20, propertyKeys: 2,
     stages: { "runQueuedChains>execute": { ms: 0.5, calls: 1 }, syncScores: { ms: 2, calls: 1 } },
   });

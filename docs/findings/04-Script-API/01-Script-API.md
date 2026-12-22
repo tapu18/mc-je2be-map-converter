@@ -13,5 +13,5 @@
 | 動的プロパティは再起動後も、エンティティのチャンクを読み込み直した後も残る（約8MBで確認） | 同上 |
 | tick内の実行順は BE が「コマンドブロック → `tick.json` → `runInterval` → `system.run` → `scriptevent`」。Java 26.3 は `tick step` で進めた4 tick で「`tick` 関数 → リピートコマンドブロック」だった | `poc/tick-order/`、[#96 の Java 実測データ](../../../scenarios/datapack/load-tick.java.json) |
 | `system.run` の実行順は積んだ順ではない。スクリプトの処理中（`runInterval` 内）に積んだものが、コマンドブロックの処理中に積んだものより先に動く | 同上 |
-| リピートコマンドブロックは、同じチャンク内では BE・Java とも置いた順（保存された順）に動く。座標順ではない。再起動後も同じ | `poc/tick-order/cb-order.servers.test.ts` |
+| リピートコマンドブロックは、同じチャンクに2本なら BE・Java とも置いた順（保存された順）に動く。座標順ではない。再起動後も同じ。3本以上では、Java は同じだが、BE は tick ごとに順を入れ替える（[#1135](../05-コマンドの意味の違い/1135-repeat-order.md)） | `poc/tick-order/cb-order.servers.test.ts`、`packages/bridge/src/repeat-order.servers.test.ts` |
 | チャンク間の実行順は、Java はセッション中一定だが再起動ごとに変わり得る。BE はおおむねチャンク順だが tick によって入れ替わる（38tick中1〜2回） | 同上 |

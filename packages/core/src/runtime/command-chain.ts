@@ -22,15 +22,16 @@ export interface RuntimeChain {
    */
   deferred?: true;
   /**
-   * Java's order among deferred chains launched by the same input component in one tick (#722).
-   * BE launches command blocks in a varying order; the queue runs chains of one input by `rank`.
+   * Java's order among deferred chains that run in one tick: those launched by the same input component (#722), or the
+   * always-active repeaters of one chunk (#1135).
+   * BE launches command blocks in a varying order; the queue runs chains with the same `input` by `rank`.
    */
   order?: ChainOrder;
 }
 
-/** Java's rank among the chains one input component launches in a tick (#722). */
+/** Java's rank among the chains that one input component or one chunk's repeaters launch in a tick (#722, #1135). */
 export interface ChainOrder {
-  /** `dimension x,y,z` of the input component */
+  /** `dimension x,y,z` of the input component, or `dimension repeat cx,cz` of the repeaters' chunk */
   input: string;
   rank: number;
 }
