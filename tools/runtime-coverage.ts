@@ -35,7 +35,6 @@ export const runtimeReasons = {
   summonInteraction: ["summon の interaction が未対応", 2, 182],
   summonType: ["summon のエンティティ種別が未対応", 2, 1213],
   summonItemFrame: ["summon の額縁が未対応", 1, 1222],
-  summonMannequin: ["summon の mannequin が未対応", 1, 1053],
   scoreDisplay: ["scoreboard の表示名の書式が未対応", 2, 787],
   scoreObjective: ["scoreboard の統計等の基準・numberformat が未対応", 2, 810],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
@@ -147,8 +146,7 @@ const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
 const entityCommandReason = ({nodes}: NonNullable<CommandIR["command"]>): RuntimeReason =>
   nodes.some(({value}) => value?.kind === "selector" && value.selector.arguments.some(({key}) => key === "team")) ? "nativeTeam" : "nativeNoForm";
 /** Who owns a type that BE cannot summon. */
-const summonTypeReason = (type: string): RuntimeReason => type === "minecraft:mannequin" ? "summonMannequin"
-  : /^minecraft:(?:glow_)?item_frame$/.test(type) ? "summonItemFrame" : "summonType";
+const summonTypeReason = (type: string): RuntimeReason => /^minecraft:(?:glow_)?item_frame$/.test(type) ? "summonItemFrame" : "summonType";
 /** The execute steps the bundled host cannot compile. */
 function stepReason(step: ExecuteStep | undefined): RuntimeReason {
   if (!step) return "execute";
