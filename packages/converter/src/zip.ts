@@ -34,33 +34,68 @@ export function readEntryData(entry: AdmZip.IZipEntry): Buffer {
   return data;
 }
 
+/** Marks a name that could not be decoded. It never appears in a decoded entry name. */
+export const UNDECODABLE = "\ufffd";
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const shiftJis = new TextDecoder("shift_jis", { fatal: true });
+
+function tryDecode(bytes: Uint8Array, decoders: TextDecoder[]): string | undefined {
+  for (const decoder of decoders) try { return decoder.decode(bytes); } catch { /* try the next encoding */ }
+  return undefined;
+}
+
+/**
+ * Decode an entry name and use `/` separators. Names without the UTF-8 flag are tried as UTF-8, then CP932 (ZIPs made by Japanese Windows) (#911).
+ * The second byte of a CP932 character can equal `\`, so separators are replaced after decoding.
+ * Undecodable path segments are kept with an `UNDECODABLE` mark, so callers can accept them where they are not used (#911).
+ */
+export function decodeEntryName(raw: Uint8Array, utf8Flag: boolean): string {
+  const decoders = utf8Flag ? [utf8] : [utf8, shiftJis];
+  const name = tryDecode(raw, decoders)
+    ?? Buffer.from(raw).toString("latin1").split("/").map(part => tryDecode(Buffer.from(part, "latin1"), decoders) ?? part + UNDECODABLE).join("/");
+  return name.replaceAll("\\", "/");
+}
+
+/** AdmZip rejects duplicate decoded names, so give it a byte-for-byte decoder: different raw names never collide before `decodeEntryName`. */
+const lossless = { efs: false, encode: (text: string) => Buffer.from(text, "latin1"), decode: (bytes: Buffer) => bytes.toString("latin1") };
+
+export type NamedZipEntry = { name: string; entry: AdmZip.IZipEntry };
+
+/** Open a ZIP and decode every entry name with `decodeEntryName`. Directory names keep their trailing `/`. */
+export function openZipEntries(source: string | Buffer): NamedZipEntry[] {
+  const archive = new AdmZip(source, { decoder: lossless } as Partial<AdmZip.InitOptions>);
+  return archive.getEntries().map(entry => ({ name: decodeEntryName(entry.rawEntryName, (entry.header.flags & 0x800) !== 0), entry }));
+}
+
+/** macOS Finder metadata (`__MACOSX/`), which is not part of the archived content. */
+export const isMacMetadata = (name: string): boolean => name.startsWith("__MACOSX/");
+
+/** A relative path, with `/` separators, that could leave the destination or not be a portable file name. */
+export const isUnsafePath = (name: string): boolean => hasUnsafeSegment(name) || name.includes("\0") || name.includes(":");
+
 /**
  * Read every entry of a ZIP data pack into memory after checking the archive as a whole:
  * archive and declared expanded size, entry count, paths, file types, encryption, compression method,
  * and for each file the real inflated size (bounded by the declared one) and CRC32.
+ * Names are decoded like distribution ZIPs (UTF-8 or CP932, `\` separators), and `__MACOSX/` metadata is skipped (#1140).
  */
 function readZipEntries(source: string, limits: ZipLimits): ZipEntry[] {
   if (statSync(source).size > limits.bytes) throw new Error("ZIP compressed size limit exceeded");
-  const entries = new AdmZip(source).getEntries();
-  if (entries.length > limits.files) throw new Error("ZIP file count limit exceeded");
+  const all = openZipEntries(source);
+  if (all.length > limits.files) throw new Error("ZIP file count limit exceeded");
+  const entries = all.filter(({ name }) => !isMacMetadata(name)).map(({ name, entry }) => ({ name: name.replace(/\/$/, ""), directory: name.endsWith("/"), entry }));
   let total = 0;
   const seen = new Set<string>();
-  for (const entry of entries) {
-    const name = entry.entryName;
-    const parts = name.replace(/\/$/, "").split("/");
-    if (name.includes("\\") || hasUnsafeSegment(parts.join("/")) || parts[0]!.includes(":") || hasUnsafeType(entry, entry.isDirectory)) throw new Error(`unsafe ZIP entry: ${name}`);
-    const normalized = parts.join("/");
-    if (seen.has(normalized)) throw new Error(`duplicate ZIP entry: ${name}`);
-    seen.add(normalized);
+  for (const { name, directory, entry } of entries) {
+    if (name.includes(UNDECODABLE)) throw new Error(`undecodable ZIP entry name: ${name}`);
+    if (isUnsafePath(name) || hasUnsafeType(entry, directory)) throw new Error(`unsafe ZIP entry: ${name}`);
+    if (seen.has(name)) throw new Error(`duplicate ZIP entry: ${name}`);
+    seen.add(name);
     total += entry.header.size;
     if (total > limits.bytes) throw new Error("ZIP expanded size limit exceeded");
     if (isUnsupportedEntry(entry)) throw new Error("unsupported ZIP entry");
   }
-  return entries.map(entry => {
-    const name = entry.entryName.replace(/\/$/, "");
-    if (entry.isDirectory) return { name, directory: true, data: Buffer.alloc(0) };
-    return { name, directory: false, data: readEntryData(entry) };
-  });
+  return entries.map(({ name, directory, entry }) => directory ? { name, directory, data: Buffer.alloc(0) } : { name, directory, data: readEntryData(entry) });
 }
 
 /** Files of a ZIP data pack by path, with the checks of `readZipEntries`. */
