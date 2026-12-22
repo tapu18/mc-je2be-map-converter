@@ -607,9 +607,9 @@ BE 側の実装の項目（`warnings`・`summary`・`differences`・`status` は
   - BE：毎tick「リピートコマンドブロック（チェーン含む） → `tick.json` の関数（記載順） → `system.runInterval` → `system.run` で積んだ処理 → `scriptevent` のハンドラ」。`system.run` は、スクリプトの処理中に積んだもの（`runInterval` 内）が、コマンドブロックの処理中に積んだものより先に動く
   - Java 26.3：`tick step` で進めた4 tick では、各 tick で `tick` 関数 → リピートコマンドブロックの順に動いた。両方が同じ tick 番号を記録した（#96、[実測データ](../scenarios/datapack/load-tick.java.json)）
   - リピートブロック同士の順序（#18、`poc/tick-order/cb-order.servers.test.ts`）：
-    - 同じチャンク内：BE・Java とも置いた順（保存された順）。座標順ではない。再起動後も同じ
+    - 同じチャンク内：Java は置いた順（保存された `block_ticks` の順）。座標順ではない。再起動後も同じ。BE は2本なら置いた順だが、3本以上では tick ごとに入れ替わる（#1135、`packages/bridge/src/repeat-order.servers.test.ts`）
     - チャンク間：Java はセッション中は一定だが、再起動ごとに変わり得る（チャンクの読み込み順）。BE はおおむねチャンク順だが、tickによって入れ替わる（38tick中1〜2回）
-    - したがって、同じチャンク内の順序は両エディションで一致し、チャンク間の順序はどちらでも当てにできない。ただし変換後の BE での「置いた順」は、地形変換器が書き込む順に依存する（#6 で確認）
+    - したがって、BE の順序は同じチャンク内でも当てにできず、チャンク間の順序はどちらでも当てにできない。後に回すチェーン（`deferred`）は、変換時に Java の `block_ticks` の順を順位として付け、ランタイムのキューで並べる。即時のチェーンと BE のままのチェーンは BE の順のまま（#1241）
   - 根拠：`poc/tick-order/`（`results.json`、`results.java.json`）
 - [x] 動的プロパティのサイズ制限と、ワールド再起動後の状態復元
   - 文字列1件は UTF-8 で 32,767 バイトまで（文字数ではなくバイト数）。ワールドとエンティティで同じ

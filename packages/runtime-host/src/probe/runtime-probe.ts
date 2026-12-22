@@ -11,11 +11,18 @@ const {sampleLimit} = PROBE_CONFIG;
 // Time each tick's runTick and the rest up to the state commit (#733).
 const samples: TickSample[] = [];
 let inTick = false, tickStart = 0, tickRun = 0;
+let instructions = 0, branches = 0, maxBranches = 0;
 probeHooks.tick = {
-  runStart() { tickStart = Date.now(); inTick = true; },
+  runStart() {
+    session!.state.host!.executionCharged ??= (ran, fanned) => {
+      instructions += ran; branches += fanned; maxBranches = Math.max(maxBranches, fanned);
+    };
+    tickStart = Date.now(); inTick = true;
+  },
   runEnd() { inTick = false; tickRun = Date.now(); },
   committed() {
-    samples.push([tickStart, tickRun - tickStart, Date.now() - tickRun]);
+    samples.push([tickStart, tickRun - tickStart, Date.now() - tickRun, instructions, branches, maxBranches]);
+    instructions = branches = maxBranches = 0;
     // Keep the newest samples only, so an uncollected run cannot grow without bound.
     if (samples.length > sampleLimit) samples.shift();
   },

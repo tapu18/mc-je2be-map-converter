@@ -115,7 +115,13 @@ import { GameMode, EntityDamageCause, EquipmentSlot, ItemStack, system, world } 
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { session } from "./main.js";
 const names = ${JSON.stringify(itemUseNames)};
-let started = false, count = 0;
+let started = false, count = 0, events = [], since = 0;
+// The stack must stay referenced while its component is read.
+const damageOf = stack => { const durability = stack?.getComponent("minecraft:durability"); return durability ? durability.damage : null; };
+const record = (type, player, detail) => events.push({type, player: player.name, tick: system.currentTick - since, ...detail});
+world.afterEvents.playerBreakBlock.subscribe(({player, brokenBlockPermutation}) => record("break", player, {block: brokenBlockPermutation.type.id}));
+world.afterEvents.playerInventoryItemChange.subscribe(({player, slot, beforeItemStack, itemStack}) =>
+  record("inventory", player, {slot, selected: player.selectedSlotIndex, before: damageOf(beforeItemStack), after: damageOf(itemStack)}));
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   if (id !== "probe:uses" || started) return;
   started = true;
@@ -143,11 +149,17 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
         const pig = action === "attack" && dim.spawnEntity("minecraft:pig", {x: 8.5, y: 80, z: 10.5});
         await system.waitTicks(12);
         if (sneak) p.isSneaking = true;
+        events = []; since = system.currentTick;
+        let mined;
         if (action === "die") p.applyDamage(100, {cause: EntityDamageCause.none});
         else if (action === "attack") p.attackEntity(pig);
         else if (action === "use") p.useItemInSlotOnBlock(0, target, "Up", {x: 0.5, y: 1, z: 0.5});
-        else if (action === "mine") p.breakBlock(target);
-        else if (action === "draw") {
+        else if (action === "mine") {
+          // Mining takes 9 ticks with the pickaxe, 39 in the air and 151 by hand (#1020).
+          const held = inventory.getItem(p.selectedSlotIndex)?.typeId, onGround = p.isOnGround, started = p.breakBlock(target);
+          while (dim.getBlock(target).typeId === "minecraft:" + block && system.currentTick - since < 200) await system.waitTicks(1);
+          mined = {started, held, onGround, ticks: system.currentTick - since, block: dim.getBlock(target).typeId};
+        } else if (action === "draw") {
           if (!p.useItemInSlot(0)) throw Error(name + ": draw rejected");
           // The charge of the bow is counted in ticks, as in Java above.
           await system.waitTicks(20);
@@ -158,8 +170,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
           await system.waitTicks(20);
           p.useItemInSlot(0);
         } else inventory.setItem(0, stackOf(action.replace));
-        await system.waitTicks(action === "mine" ? 30 : 4);
-        console.warn("USE_TRIAL " + JSON.stringify({name, met: names.filter(n => session.state.scores.get(p.name, n) === 1)}));
+        await system.waitTicks(4);
+        if (mined) mined.damage = damageOf(inventory.getItem(0));
+        console.warn("USE_TRIAL " + JSON.stringify({name, met: names.filter(n => session.state.scores.get(p.name, n) === 1), ...(mined && {mined}), events}));
       } finally { p.disconnect(); await system.waitTicks(2); }
       for (const e of dim.getEntities({excludeTypes: ["minecraft:player"]})) e.remove();
     }
@@ -180,7 +193,10 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
         return [name, [...met, ...(used ? ["block_any"] : []), ...(used && itemUseTrials[name]!.block === "ender_chest" ? ["block_chest"] : []),
           ...(used && itemUseTrials[name]!.main?.item === "dirt" ? ["block_dirt"] : [])]];
       });
-      expect(Object.fromEntries(jsonLines<{name: string; met: string[]}>(bds.log, "USE_TRIAL").map(({name, met}) => [name, met])))
+      const trials = jsonLines<{name: string; met: string[]; mined?: object; events: object[]}>(bds.log, "USE_TRIAL");
+      // Shows whether an action did not start, did not finish, or was not detected (#1020).
+      const observed = trials.map(({name, mined, events}) => `${name}: ${JSON.stringify({...mined, events})}`).join("\n");
+      expect(Object.fromEntries(trials.map(({name, met}) => [name, met])), `Bedrock observations:\n${observed}`)
         .toEqual(Object.fromEntries(expected));
     } finally { await bds.stop(); }
   } finally { rmSync(dir, {recursive: true, force: true}); }
