@@ -156,6 +156,7 @@ async function unload() {
   await wait(20);
   const item = drop("minecraft:apple", far);
   item.addTag("far");
+  item.setDynamicProperty("probe:early", "drop");
   const id = item.id, start = system.currentTick;
   await wait(100);
   const removeArea = attempt(() => dim().runCommand("tickingarea remove far").successCount);
@@ -167,7 +168,7 @@ async function unload() {
   while (!world.getEntity(id)?.isValid && system.currentTick < gone + 3000) await wait(1);
   const back = system.currentTick;
   const entity = world.getEntity(id);
-  out("reload", { back: back - start, found: !!entity, ids: attempt(() => entity?.getDynamicPropertyIds()), saved: attempt(() => entity?.getDynamicProperty(saved)), event: loaded.has(id) ? loaded.get(id)! - start : null });
+  out("reload", { back: back - start, found: !!entity, ids: attempt(() => entity?.getDynamicPropertyIds()), early: attempt(() => entity?.getDynamicProperty("probe:early")), saved: attempt(() => entity?.getDynamicProperty(saved)), event: loaded.has(id) ? loaded.get(id)! - start : null });
   return { entity, start, gone, back };
 }
 

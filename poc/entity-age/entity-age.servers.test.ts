@@ -63,10 +63,13 @@ it("measures item lifetimes, respawning and baby events", async () => {
       expect(Math.abs(row.removed - expected), row.how).toBeLessThanOrEqual(5);
     }
     if (long) expect(of("growth").find(row => row.name === "plain")!.ticks).toBeGreaterThanOrEqual(24000);
-    // #1112: the rows tell whether the item came back and whether its property was saved.
+    // #1112: a property written in beforeEvents.entityRemove while the chunk unloads is sometimes not saved (1 in 27
+    // runs on CI), so only what always holds is expected: the item leaves, comes back and keeps what was written before.
     const away = JSON.stringify([...of("unload"), ...of("reload")]);
     console.log(`entity-age away: ${away}`);
-    expect(of("reload")[0]!.saved, away).toMatch(/^remove /);
+    expect(of("unload")[0], away).toMatchObject({ valid: false, removed: { before: expect.stringMatching(/^remove /) } });
+    expect(of("reload")[0], away).toMatchObject({ found: true, early: "drop" });
+    expect([null, of("unload")[0]!.removed.before], away).toContain(of("reload")[0]!.saved);
     expect(of("load after restart").map(row => row.saved)).toContainEqual(expect.stringMatching(/^remove /));
   } finally { rmSync(pack, { recursive: true, force: true }); }
 }, 2_000_000);
