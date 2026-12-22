@@ -200,6 +200,8 @@ export interface ExecutionHost {
    * decoded or expanded, so none of its lines ran. Called on every failure, including ones Java maps expect.
    */
   functionFailure?(id: string, line: number, error: string, source?: string): void;
+  /** Measurement observer: what one `executeCommand` charged to its budget. Absent in converted worlds (#1135). */
+  executionCharged?(instructions: number, branches: number): void;
 }
 
 /** A line of a loaded function: its ID and the 1-based line of the .mcfunction file, as in the conversion report (#905). */
