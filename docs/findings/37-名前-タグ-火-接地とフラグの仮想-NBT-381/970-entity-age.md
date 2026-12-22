@@ -22,7 +22,7 @@ Java 26.3 の [entity-age の正解](../../../scenarios/datapack/entity-age.java
 - アイテムの寿命は、ブロックを壊して出したものも 6000 tick。チャンクが読み込まれていない間は進まない（402 tick 外した個体は 6404 tick 目に消えた）。
 - 同じアイテムは BE でもまとまり、個数の多い方の個体が残った。2000 tick 後に新しいアイテムがまとまった個体は、最初から数えて 7999 tick 目に消えた。新しい方の寿命を引き継いでいる。
 - `spawnItem` で出し直した個体は、同じ tick の位置と速度を引き継ぎ、その後の落下の軌道も元の個体と一致した。タグ・名前・個数・動的プロパティも引き継げた。プレイヤーに重ねて毎 tick 出し直しても、拾った個数は増えも減りもしなかった。
-- `beforeEvents.entityRemove` は、アンロードのときも `stop` のときも発生し、その中で書いた動的プロパティは保存された。ただし、アンロードでは保存されないことがある（CI で27回中1回、[#1112](1112-entity-remove-unload-save.md)）。
+- `beforeEvents.entityRemove` は、アンロードのときも `stop` のときも発生し、その中で書いた動的プロパティは保存された。ただし、アンロードでは保存されないことがある（CI で42回中1回、[#1112](1112-entity-remove-unload-save.md)）。
 - 幼体は `minecraft:entity_born`、成体は `minecraft:ageable_grow_up`（イルカは `ageable_grow_up`、ウサギは `grow_up`）で切り替わる。コンポーネントに反映されるのは次の tick。同じ tick に両方を起こすと、後に起こした方になる。
 - 育つまでの時間（`minecraft:ageable` の `duration`）は 1200 秒、スニッファーだけ 2400 秒。牛は 24000 tick 目に成体になった。4005 tick 目に `minecraft:entity_born` をもう一度起こすと、幼体のままでも成体に戻した直後でも、そこから数え直して 28005 tick 目に成体になった。スニッファーの実際の tick 数は測っていない。
 - `skeleton_horse`・`zombie_horse` は幼体になるが成体に戻すイベントがない。`wandering_trader` にはどちらのイベントもない。
