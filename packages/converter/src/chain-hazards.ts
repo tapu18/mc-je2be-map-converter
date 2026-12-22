@@ -71,6 +71,7 @@ export function comparatorsInChunk(chunk: NbtCompound, dimension: string, defaul
 export type StateAccess = { state: string; write: boolean; /** スコアの保持者名。undefined はセレクタなどで誰でもあり得る */ holder?: string; site: HazardSite };
 type Access = StateAccess;
 type Nodes = CommandIR["context"][number]["nodes"];
+type NbtPathNode = Extract<NonNullable<Nodes[number]["value"]>, { kind: "nbtPath" }>["path"][number];
 
 const blockSite = (block: CommandBlockInfo, extra: Partial<HazardSite> = {}): HazardSite =>
   ({ dimension: block.dimension, pos: block.pos, ...(block.command.trim() ? { command: block.command } : {}), ...extra });
@@ -101,6 +102,13 @@ export function chainStateAccesses(
   return accesses;
 }
 
+/** 名前を静的に決められないタグの読み書き（`data modify entity … Tags set from …` など）。すべての `tag <名前>` と重なる（#1138） */
+export const anyTag = "tag *";
+
+/** 同じ状態か。`anyTag` はどのタグとも同じとみなす */
+export const sameState = (a: string, b: string): boolean =>
+  a === b || (a === anyTag && b.startsWith("tag ")) || (b === anyTag && a.startsWith("tag "));
+
 /** 片方が書き、保持者が重なり得る */
 export const accessesConflict = (a: StateAccess, b: StateAccess): boolean =>
   (a.write || b.write) && (a.holder === undefined || b.holder === undefined || a.holder === b.holder);
@@ -110,6 +118,8 @@ function selectorReads(selector: EntitySelector, add: (state: string, write: boo
     if (argument.key === "tag" && argument.value.kind === "string" && argument.value.value) add(`tag ${argument.value.value}`, false);
     if (argument.value.kind === "nbt" && argument.value.value.type === "compound") {
       if (selectorNbtReadsItems(argument.value.value)) add("items", false);
+      const tags = argument.value.value.value.get("Tags");
+      if (tags) for (const name of tagNames(tags) ?? [undefined]) add(name === undefined ? anyTag : `tag ${name}`, false);
     }
     if (argument.value.kind === "advancements") {
       for (const id of Object.keys(argument.value.advancements)) add(`advancement ${id}`, false);
@@ -123,7 +133,35 @@ const wordOf = (node: Nodes[number] | undefined): string | undefined =>
   node?.value && (node.value.kind === "word" || node.value.kind === "string" || node.value.kind === "name") ? node.value.value : undefined;
 const named = (nodes: Nodes, name: string) => nodes.find(node => node.kind === "argument" && node.name === name);
 
-const hasItems = (tag: NbtTag | undefined): boolean => tag?.type === "compound" && tag.value.has("Items");
+/** ランタイムが扱うブロック NBT（容器の Items・lock・LootTable と LOAD のストラクチャーブロック、#889・#1031・#1032・#1048） */
+const managedBlockKeys = ["Items", "lock", "LootTable"];
+const managedBlockNbt = (node: Nodes[number]): boolean => {
+  const value = node.value;
+  if (value?.kind !== "block" || value.nbt?.type !== "compound") return false;
+  if (value.id === "minecraft:structure_block" && !value.tag) return value.nbt.value.size > 0;
+  return managedBlockKeys.some(key => (value.nbt as NbtCompound).value.has(key));
+};
+
+/** タグの名前の一覧。文字列かその list でなければ undefined */
+function tagNames(tag: NbtTag): string[] | undefined {
+  if (tag.type === "string") return [tag.value];
+  if (tag.type === "list" && tag.value.every(item => item.type === "string")) return tag.value.map(item => item.value as string);
+}
+
+/**
+ * エンティティの NBT のうちタグ（`Tags`）に触れるか。path は `entity <対象>` に続くパス（ルートなら空）。
+ * 書く名前を値から決められるのは append・prepend・insert だけで、ほかは全タグとの読み書きにする（#1138）。
+ */
+function entityTagAccess(path: NbtPathNode[], add: (state: string, write: boolean) => void, write: boolean, value?: NbtTag, operation?: string): void {
+  const first = path[0];
+  if (first !== undefined && (first.kind !== "key" || first.key !== "Tags")) return;
+  if (write && path.length === 1 && value && ["append", "prepend", "insert"].includes(operation ?? "")) {
+    const names = tagNames(value);
+    if (names) { for (const name of names) add(`tag ${name}`, true); return; }
+  }
+  if (write && !first && value?.type === "compound" && !value.value.has("Tags")) return;
+  add(anyTag, write);
+}
 
 /** 1 行のコマンドが読み書きするスコア・タグ・storage。関数呼び出しは `calls` に返す。 */
 export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean, holder?: string) => void, calls: (id: string, tag: boolean) => void, advancements?: RuntimeState["advancements"], predicates?: RuntimeState["predicates"], lootTables?: RuntimeState["lootTables"]): void {
@@ -138,9 +176,17 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
   };
   /** 容器の中身はアイテムの操作（give・item・clear）とも共有する */
   const isBlock = (node: Nodes[number] | undefined) => node?.kind === "literal" && node.name === "block";
+  const isEntity = (node: Nodes[number] | undefined) => node?.kind === "literal" && node.name === "entity";
+  const pathAfter = (nodes: Nodes, index: number): NbtPathNode[] => {
+    const path = nodes[index + 2]?.value;
+    return path?.kind === "nbtPath" ? path.path : [];
+  };
   for (const step of ir.context) {
     if (step.kind === "store") {
       if (isBlock(step.nodes[1])) add("items", true);
+      if (isEntity(step.nodes[1])) entityTagAccess(pathAfter(step.nodes, 1), add, true);
+      const bossbar = step.nodes[1]?.name === "bossbar" && step.nodes[2]?.value?.kind === "resource" ? step.nodes[2].value.id : undefined;
+      if (bossbar) add(`bossbar ${bossbar}`, true);
       const objective = wordOf(named(step.nodes, "objective"));
       if (step.nodes[1]?.name === "score" && objective) add(`score ${objective}`, true, holderOf(named(step.nodes, "targets")));
       storage(step.nodes, () => true);
@@ -154,7 +200,8 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
         }
       }
       if (head === "data") storage(step.nodes, () => false);
-      if (head === "data" && isBlock(step.nodes[1]) || head === "block" && step.nodes.some(node => node.value?.kind === "block" && hasItems(node.value.nbt))) add("items", false);
+      if (head === "data" && isBlock(step.nodes[1]) || head === "block" && step.nodes.some(managedBlockNbt)) add("items", false);
+      if (head === "data" && isEntity(step.nodes[1])) entityTagAccess(pathAfter(step.nodes, 1), add, false);
       if (head === "items") add("items", false);
       if (head === "function" && step.nodes[1]?.value?.kind === "resource") calls(step.nodes[1].value.id, step.nodes[1].value.tag);
     }
@@ -208,8 +255,20 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
     storage(nodes, node => sub !== "get" && node.name === "target");
     if (isBlock(nodes[1])) add("items", sub !== "get");
     else if (nodes.some((node, index) => isBlock(node) && ["from", "string"].includes(nodes[index - 1]?.name ?? ""))) add("items", false);
+    if (isEntity(nodes[1])) {
+      if (sub === "merge") { const merged = named(nodes, "nbt")?.value; entityTagAccess([], add, true, merged?.kind === "nbt" ? merged.value : undefined); }
+      else if (sub === "modify") {
+        const operation = nodes.find((node, index) => index > 2 && node.kind === "literal")?.name;
+        const literal = named(nodes, "value")?.value;
+        entityTagAccess(pathAfter(nodes, 1), add, true, literal?.kind === "nbt" ? literal.value : undefined, operation);
+      } else entityTagAccess(pathAfter(nodes, 1), add, sub === "remove");
+    }
+    for (const [index, node] of nodes.entries()) {
+      if (index > 1 && isEntity(node) && ["from", "string"].includes(nodes[index - 1]?.name ?? "")) entityTagAccess(pathAfter(nodes, index), add, false);
+    }
   }
-  if (command.name === "setblock" && nodes.some(node => node.value?.kind === "block" && hasItems(node.value.nbt))) add("items", true);
+  if (command.name === "bossbar" && nodes[1]?.value?.kind === "resource") add(`bossbar ${nodes[1].value.id}`, nodes[0]?.name !== "get");
+  if (command.name === "setblock" && nodes.some(managedBlockNbt)) add("items", true);
 }
 
 // ---- コマンドブロックの書き換え ----
@@ -372,14 +431,20 @@ export function detectChainHazards(input: HazardInput): ChainHazard[] {
   const footprints = input.chains.map(({ blocks }) => chainStateAccesses(blocks, parse, input.functions, site));
   const shared = (kind: HazardKind, members: number[], pair: (a: number, b: number) => boolean, reason: (state: string) => string) => {
     const byState = new Map<string, { chain: number; access: Access }[]>();
-    for (const chain of members) for (const access of footprints[chain]!) {
-      const list = byState.get(access.state);
-      if (list) list.push({ chain, access }); else byState.set(access.state, [{ chain, access }]);
-    }
+    const push = (state: string, entry: { chain: number; access: Access }) => {
+      const list = byState.get(state);
+      if (list) list.push(entry); else byState.set(state, [entry]);
+    };
+    for (const chain of members) for (const access of footprints[chain]!) push(access.state, { chain, access });
+    // 名前を決められないタグの読み書きは、各タグの組にも入れる
+    const wildcard = byState.get(anyTag) ?? [];
+    for (const [state, list] of byState) if (state !== anyTag && sameState(state, anyTag)) list.push(...wildcard), list.sort((a, b) => a.chain - b.chain);
     for (const [state, list] of [...byState].sort(([a], [b]) => a.localeCompare(b))) {
       const involved = new Map<string, HazardSite>();
       for (const [i, a] of list.entries()) for (const b of list.slice(i + 1)) {
         if (a.chain === b.chain || !pair(a.chain, b.chain) || !accessesConflict(a.access, b.access)) continue;
+        // 名前を決められないタグどうしは `tag *` の組だけで示す
+        if (state !== anyTag && a.access.state === anyTag && b.access.state === anyTag) continue;
         for (const s of [a.access.site, b.access.site]) involved.set(JSON.stringify(s), s);
       }
       if (!involved.size) continue;
