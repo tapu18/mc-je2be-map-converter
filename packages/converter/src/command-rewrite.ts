@@ -1,3 +1,4 @@
+import { assessEntityNbt } from "@je2be/core";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
 import { containerLocksInChunk, type ContainerLockIssue } from "./container-locks.ts";
@@ -63,7 +64,7 @@ import type { Diagnostic } from "./datapacks.ts";
 import { inputGroups } from "./input-order.ts";
 import { savedRepeatOrder } from "./repeat-order.ts";
 import { commandMappings } from "./chunker-block-mappings.ts";
-import { accessesConflict, chainStateAccesses, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
+import { accessesConflict, chainStateAccesses, sameState, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
 
 export interface RewriteResources {
   /** 固定サーバー（tools/servers.json）の commands.json */
@@ -266,7 +267,7 @@ function pullSharedState(
   for (const current of queue) {
     for (const other of candidates) {
       if (origin.has(other) || seeds.includes(other)) continue;
-      const shared = footprint(current).find(a => footprint(other).some(b => a.state === b.state && accessesConflict(a, b)));
+      const shared = footprint(current).find(a => footprint(other).some(b => sameState(a.state, b.state) && accessesConflict(a, b)));
       if (!shared) continue;
       const seed = origin.get(current)?.seed ?? current;
       origin.set(other, { seed, state: shared.state });
@@ -381,7 +382,10 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     if (ctx) {
       const parsed = ctx.parser.parse(source);
       const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), ctx.sourceVersion ?? fixedJavaVersion) : undefined;
-      if (normalized?.ok) for (const message of prepareClickText(normalized.ir, ctx)) entry.issues.push({severity: "warning", message});
+      if (normalized?.ok) {
+        for (const message of prepareClickText(normalized.ir, ctx)) entry.issues.push({severity: "warning", message});
+        for (const message of assessEntityNbt({status: "parsed", ir: normalized.ir}).warnings) entry.issues.push({severity: "warning", message});
+      }
     }
     if (r.status === "invalid") entry.error = `${r.message}（${r.position}文字目）`;
     const native = r.status === "rewritten" || r.status === "unchanged" ? r.command : undefined;

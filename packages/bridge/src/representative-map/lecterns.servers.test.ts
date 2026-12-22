@@ -10,14 +10,17 @@ import type { Vec3 } from "../scenario/types.ts";
 import { runRepresentativeMap } from "./run.ts";
 
 const bookPages = ["Number 12", "Number 34\nRead this first", "Number 56"];
-const book = (pages: string[]) =>
-  `minecraft:lectern[facing=east,has_book=true]{Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:"Clue",author:"Lab",pages:[${pages.map(raw => `{raw:${JSON.stringify(raw)}}`).join(",")}]}}},Page:1}`;
+const book = (pages: string[], page = 1) =>
+  `minecraft:lectern[facing=east,has_book=true]{Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:"Clue",author:"Lab",pages:[${pages.map(raw => `{raw:${JSON.stringify(raw)}}`).join(",")}]}}},Page:${page}}`;
 const button: PlaytestButton = { label: "Place the clue", pos: [2, -57, 3], facing: "south" };
 const pos: Vec3 = [6, -57, 4];
 const occupied: Vec3 = [7, -57, 4];
 const keys = [pos.join(","), occupied.join(",")];
 const scores = ["placed", "identical", "changed", "occupied", "outside", "unloaded"];
 const finalPages = [bookPages[0]!, bookPages[1]!, "Number 78"];
+// Java's Page 0 to 3 of a four-page book. Bedrock's page counts spreads of two pages (#1131).
+const spreadPages = ["p0", "p1", "p2", "p3"];
+const spreadPos = (page: number): Vec3 => [6 + page, -57, 8];
 
 it("preserves the lectern book, orientation, selected page and setblock results through world conversion", async () => {
   const temp = mkdtempSync(join(tmpdir(), "je2be-lecterns-"));
@@ -35,6 +38,7 @@ it("preserves the lectern book, orientation, selected page and setblock results 
           `execute store success score occupied clues run setblock ${occupied.join(" ")} ${book(bookPages)} keep`,
           `execute store success score outside clues run setblock 8 -1000 4 ${book(bookPages)}`,
           `execute store success score unloaded clues run setblock 10000 -57 10000 ${book(bookPages)}`,
+          ...[0, 1, 2, 3].map(page => `setblock ${spreadPos(page).join(" ")} ${book(spreadPages, page)}`),
         ] } },
         commandBlocks: [
           { pos: [2, -57, 2], kind: "impulse", facing: "north", alwaysActive: false,
@@ -63,6 +67,8 @@ it("preserves the lectern book, orientation, selected page and setblock results 
                 Book: { components: { "minecraft:written_book_content": { pages: { raw: string }[] } } };
               };
               expect(data.Page).toBe(1);
+              const spreads = await server.dump({ blocks: { from: spreadPos(0), to: spreadPos(3) } });
+              expect(spreads.blocks!.map(block => (block.nbt as { Page: number }).Page)).toEqual([0, 1, 2, 3]);
               return { blockText: { [keys[0]!]: data.Book.components["minecraft:written_book_content"].pages.map(page => page.raw) } };
             },
             bedrock: async server => {
@@ -70,6 +76,8 @@ it("preserves the lectern book, orientation, selected page and setblock results 
               expect(read.result?.[keys[0]!]).toEqual(finalPages);
               const saved = await server.exec(`structure save je2be:lectern_observation ${pos.join(" ")} ${pos.join(" ")} false disk true`);
               expect(saved.result?.successCount).toBe(1);
+              const spreads = await server.exec(`structure save je2be:lectern_spreads ${spreadPos(0).join(" ")} ${spreadPos(3).join(" ")} false disk true`);
+              expect(spreads.result?.successCount).toBe(1);
               return { blockText: read.result! };
             },
           },
@@ -93,12 +101,16 @@ it("preserves the lectern book, orientation, selected page and setblock results 
     expect(at(blocks.value[0], "states", "minecraft:cardinal_direction")?.value).toBe("east");
     const lectern = at(palette, "block_position_data", "0", "block_entity_data");
     expect(child(lectern, "hasBook")?.value).toBe(1);
-    expect(child(lectern, "page")?.value).toBe(1);
+    // Java's Page 1 is the second page, in Bedrock's first spread.
+    expect(child(lectern, "page")?.value).toBe(0);
     expect(child(lectern, "totalPages")?.value).toBe(3);
     expect(at(lectern, "book", "Name")?.value).toBe("minecraft:written_book");
     const pages = at(lectern, "book", "tag", "pages");
     if (pages?.type !== "list") throw Error("missing BDS book pages");
     expect(pages.value.map(page => JSON.parse(String(child(page, "text")?.value)).rawtext[0].text)).toEqual(finalPages);
+
+    const spreads = at(readNbt(readSavedStructure(db, "je2be:lectern_spreads"), "bedrock").tag, "structure", "palette", "default", "block_position_data");
+    expect([0, 1, 2, 3].map(x => child(at(spreads, String(x), "block_entity_data"), "page")?.value)).toEqual([0, 0, 1, 1]);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

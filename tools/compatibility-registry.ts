@@ -29,7 +29,7 @@ export const REGISTRY_EVIDENCE_TESTS = {
 } as const satisfies Record<string, EvidenceTestRef>;
 
 const particleLoss = ["particle options (including color where applicable)", "delta", "speed", "count", "force", "viewers"];
-const customEntities = new Set(["marker", "interaction", "text_display", "item_display", "block_display"].map(id => "minecraft:" + id));
+const customEntities = new Set(["marker", "interaction", "mannequin", "text_display", "item_display", "block_display"].map(id => "minecraft:" + id));
 
 export function readServerVersions(file: string): LedgerServerVersions {
   return JSON.parse(readFileSync(file, "utf8")) as LedgerServerVersions;

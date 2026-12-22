@@ -188,8 +188,10 @@ function collectTerminal({ rewrite, grammar, nativeContext, collection: { diagno
   const loot = lootCommandTable(terminal);
   if (loot !== undefined) lootSites.push({...site, id: loot, ...(command?.name === "data" && {block: true})});
   for (const error of [...itemCommandWarnings(terminal), ...blockItemWarnings(terminal)]) diagnostics.push({...site, reason: approximationReason("item", error), error});
-  if (["scoreboard", "summon", "gamerule", "bossbar", "spectate", "attribute", "damage"].includes(command?.name ?? "")) {
-    const warnings = runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir: terminal}).warnings);
+  if (["scoreboard", "summon", "gamerule", "bossbar", "spectate", "attribute", "damage", "data"].includes(command?.name ?? "")) {
+    const warnings = runtimeFamilies.flatMap(family => family.assess({status: "parsed", ir: terminal}).warnings)
+      // `data` lines report only the mannequin approximations here; their other differences have their own checks (#1053).
+      .filter(warning => command?.name !== "data" || warning.startsWith("mannequin "));
     for (const error of warnings) diagnostics.push({...site, reason: approximationReason(command?.name, error), error});
   }
   const lectern = lecternPlacement(command);

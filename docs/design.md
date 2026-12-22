@@ -235,7 +235,7 @@ M0 の結論（#11、2026-11-15 確定）。根拠は 7章のチェックリス�
   - コマンドブロック自身を書き換えるコマンド（`data modify block` など）。
   - 実装（#371、`packages/converter/src/chain-hazards.ts`）：`ConvertReport.commands.hazards` に、Java の座標（チェーンから呼んだ関数の中ならその関数の ID も）と理由を出す。レポートの警告コードは `CHAIN_SUCCESS_READ`・`CHAIN_SHARED_STATE`・`CHAIN_REPEAT_CHUNK_ORDER`・`CMD_WRITES_COMMAND_BLOCK`・`CHAIN_INPUT_ORDER`（#722）。範囲は次のとおりで、実行時に同じ tick に動くかは確かめない。
     - 成否：入力側（JE の `facing` の先）がランタイムのチェーンの2個目以降か、後に回したチェーン（`deferred`）の先頭である比較器と、チェーンの外の条件付きブロック。固体ブロック越しに読む比較器は数えない。
-    - 共有状態：スコア（目的、保持者が名前ならその名前）、タグ、storage の読み書き。チェーンから呼ぶ関数もたどる。ブロック・エンティティそのものを介した依存と、データパックの `tick` 関数とチェーンの依存は数えない。
+    - 共有状態：スコア（目的、保持者が名前ならその名前）、タグ、storage、bossbar の読み書き。タグには `data … entity` の `Tags`（ルートの読み取りと、`Tags` を含む `data merge entity` を含む）とセレクタの `nbt={Tags:[…]}` も数え、名前を値から決められないもの（`set`・`from`・`remove`・`merge`）はすべてのタグと重なる `tag *` にする。ランタイムが扱うブロック NBT（容器の `Items`・`lock`・`LootTable` と LOAD のストラクチャーブロック）は、`data … block`・`if data block`・`execute store … block` と、それらの NBT を持つ `setblock`・`if block` で数える（#1138）。チェーンから呼ぶ関数もたどる。ブロック・エンティティそのものを介した依存と、データパックの `tick` 関数とチェーンの依存は数えない。
     - 書き換え：`data merge|modify|remove block`・`execute store … block` が、位置が静的に決まりコマンドブロックを指すもの、または `Command`・`auto` などの項目に触れるもの。コマンドブロックを置く `setblock`・`fill`、コマンドブロックの位置を埋める・複製する・上書きする `setblock`・`fill`・`clone`。実行位置を変える `execute` を挟む座標は解決しない。データパックの関数は位置を解決せず、項目と置くブロックだけで判定する。
 
 ### 5.6 ランタイム
@@ -336,7 +336,7 @@ Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する
 
 通常クライアントの右クリック通知・透明個体の選択と `response` の音・振りは未確認であり、保存個体と召喚の変換レポートに記録する。#409 の PM 決定どおり、GameTest で欠測する右クリックは帰属付き入力を注入して更新・進捗評価を検証し、通常入力は #421 へ渡す。実機の根拠は [#491 の記録](findings/04-Script-API/491-interaction-runtime.md)。
 
-`mannequin` の段階1では、固定 NPC 用の `je2be:mannequin` を同梱する方針とする。保存再配置と通常・マクロ召喚で初期化を共有し、ネイティブでは専用型、ランタイムでは `minecraft:mannequin` として選択する。外見は同梱スキンに近似する。[設計の範囲と BDS 実測](findings/04-Script-API/1038-mannequin.md) を参照。
+`mannequin` は固定 NPC 用の `je2be:mannequin` に変換する。保存再配置と通常・マクロ召喚で初期化を共有し、ネイティブでは専用型、ランタイムでは `minecraft:mannequin` として選択する。固定スキンのリソースパックを同梱し、立位・屈みと等倍・1.2 倍のスケールを反映する。`data merge entity` で姿勢と主手を更新できる。[Java／BDS の照合](findings/04-Script-API/1053-mannequin-conversion.md) を参照。
 
 Animated Javaなどの機械生成アニメーションは、1行ずつ解釈実行すると性能も再現度も見込めない。生成物のパターンを認識し、BEのエンティティアニメーションへ直接変換する専用経路を別に設ける。初期は未対応としてレポートに出す。
 
