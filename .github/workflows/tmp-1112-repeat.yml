@@ -1,0 +1,38 @@
+# Temporary (#1112): repeat the entity-age probe on many runners to catch the flaky unload. Removed before the PR is ready.
+name: tmp-1112-repeat
+on:
+  pull_request:
+    paths: [".github/workflows/tmp-1112-repeat.yml"]
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/je2be
+          key: servers-${{ hashFiles('tools/servers.json') }}
+      - run: npm run setup:servers
+      - run: npm run build:pack
+      - name: repeat
+        run: |
+          for i in 1 2 3; do
+            node node_modules/vitest/vitest.mjs run --config vitest.servers.config.ts poc/entity-age/entity-age.servers.test.ts -t "measures item" --retry 0 2>&1 | grep -E "entity-age away|✓ meas|× meas|Error" || true
+            grep -h "AGE_\|tickingarea\|chunk" servers/bedrock-last.log | grep -v "AGE_ROW {\"kind\":\"mob\"" | tail -5 || true
+          done
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tmp-1112-${{ matrix.n }}
+          path: servers/*.log
+          if-no-files-found: ignore
