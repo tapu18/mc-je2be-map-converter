@@ -6,11 +6,13 @@
 
 実測は分類ごとのディレクトリにあります。新しい記録は該当する分類に Issue 番号と話題を含む新しい Markdown ファイルを追加してください。ディレクトリの一覧が正本です。実測と根拠だけを記録し、索引の編集は不要です。
 
+下の一覧には分類ディレクトリへのリンクだけを置きます。個別の `.md` ファイルへのリンクはここに追記しないでください（`tools/findings-index.test.ts` で検査します）。新しい分類ディレクトリを作ったときだけ、その分類を一覧に足します。
+
 - [環境・サーバー](findings/01-環境-サーバー/)
 - [Java版の保存形式（26.3、DataVersion 5023）](findings/02-Java版の保存形式-26-3-DataVersion-5023/)
 - [地形変換器（Chunker 1.21.0、Java 26.3 → BE 1.26.60 形式）](findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/)
-- [Script API](findings/04-Script-API/)（[進捗トリガー #411](findings/04-Script-API/411-advancement-triggers.md)、[容器の `Items` #889](findings/04-Script-API/889-container-nbt.md)、[飾り壺の中身・容器の鍵・`LootTable` #1006](findings/04-Script-API/1006-pot-lock-loot-table.md)、[飾り壺の `item` の読み出し #1033](findings/04-Script-API/1033-decorated-pot-item.md)、[容器の `lock` #1031](findings/04-Script-API/1031-container-lock.md)、[積み重なるアイテムのデータ #966](findings/04-Script-API/966-stackable-item-data.md)、[`interaction` のクリック関係 #1064](findings/04-Script-API/1064-interaction-click-relations.md)）
-- [コマンドの意味の違い](findings/05-コマンドの意味の違い/)（[`effect give` の成否と結果値 #917](findings/05-コマンドの意味の違い/917-effect-give-result.md)、[BE の `summon` が拒む種類 #964](findings/05-コマンドの意味の違い/964-summon-types.md)、[落下ブロックと火の玉 #1212](findings/05-コマンドの意味の違い/1212-falling-block-fireball.md)、[`random` の範囲・成否・出力 #947](findings/05-コマンドの意味の違い/947-random.md)、[`rotate` と無作為の選択 #948](findings/05-コマンドの意味の違い/948-rotate-and-random-selection.md)）
+- [Script API](findings/04-Script-API/)
+- [コマンドの意味の違い](findings/05-コマンドの意味の違い/)
 - [ブロック・座標](findings/06-ブロック-座標/)
 - [ID 対応表（Geyser 固定版）](findings/07-ID-対応表-Geyser-固定版/)
 - [性能](findings/08-性能/)
@@ -64,3 +66,5 @@
 - [execute 条件の比較領域と草の伝播（#518）](findings/56-execute-条件の比較領域と草の伝播-518/)
 - [NBT のない summon（#449）](findings/57-NBT-のない-summon-449/)
 - [tellraw のクリック命令と BE の代替入力（#415）](findings/58-tellraw-のクリック命令と-BE-の代替入力-415/)
+- [predicate の主要条件（#414）](findings/59-predicate-414/)
+- [summon の装備（#671）](findings/60-summon-の装備-671/)
