@@ -927,6 +927,34 @@ it("reads every enabled pack with the world's DataVersion, whatever its pack.mcm
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
+it("ignores notes in resource directories and still reports other directory names and unread resources (#1062)", () => {
+  const world = packWorld([["one", 71, "function", { "a.mcfunction": "say\n", "ReadMe.md": "# notes\n" }]], 4325);
+  try {
+    const write = (path: string, body: string) => {
+      const file = join(world, "datapacks", "one", "data", path);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, body);
+    };
+    for (const note of ["demo/predicate/notes.txt", "demo/advancement/ReadMe.md", "demo/loot_table/memo.txt", "demo/tags/function/ReadMe.md",
+      "demo/tags/entity_type/ReadMe.md", "demo/recipe/ReadMe.md", "demo/function/sub/notes.json"]) write(note, "notes\n");
+    let result = collectDatapacks(world);
+    expect(Object.keys(result.packs[0]!.functions)).toEqual(["demo:a"]);
+    expect(result.report.omitted).toEqual([]);
+    expect(collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport)
+      .map(warning => warning.code)).not.toContain("DP_FUNCTION_DIRECTORY");
+
+    // The other version's directory and resources the converter does not read are still reported.
+    write("demo/functions/b.mcfunction", "say\n");
+    write("demo/tags/functions/load.json", JSON.stringify({ values: ["demo:b"] }));
+    write("demo/recipe/r.json", "{}");
+    write("demo/worldgen/biome/b.json", "{}");
+    result = collectDatapacks(world);
+    expect(result.report.omitted).toEqual(["functions", "recipe", "tags/functions", "worldgen"]);
+    const codes = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport).map(warning => warning.code);
+    expect(codes).toEqual(expect.arrayContaining(["DP_FUNCTION_DIRECTORY", "DP_OMITTED"]));
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
 it("falls back to the pack's own range only when the world has no DataVersion", () => {
   const world = packWorld([["ranged", 61, "function", { "a.mcfunction": "say\n" }], ["unknown", 999, "function", { "b.mcfunction": "say\n" }]], null);
   try {

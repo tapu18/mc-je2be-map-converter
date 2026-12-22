@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { checkedOutputPaths, convertOutput, defaultOutputPath, packageMcworld, publishArchive } from "./convert-output.ts";
 import { convertWorld } from "./convert.ts";
-import { RUNTIME_HOST_BUNDLE } from "./init-pack-writer.ts";
+import { runtimeHostPaths } from "./runtime-host-bundle.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { copyWorldTree } from "./world-copy.ts";
@@ -137,12 +137,49 @@ it("reports the build command for a missing runtime bundle before staging or run
   const before = readdirSync(dir).sort();
   const { existsSync: actualExistsSync } = await vi.importActual<typeof import("node:fs")>("node:fs");
 
-  vi.mocked(existsSync).withImplementation(path => path !== RUNTIME_HOST_BUNDLE && actualExistsSync(path), () => {
+  vi.mocked(existsSync).withImplementation(path => path !== runtimeHostPaths().bundle && actualExistsSync(path), () => {
     expect(() => convertOutput(world, join(dir, "converted.mcworld"), flags))
       .toThrow(/pack\/scripts\/main\.js.*npm run build:runtime-host/);
   });
   expect(convertWorld).not.toHaveBeenCalled();
   expect(copyWorldTree).not.toHaveBeenCalled();
+  expect(readdirSync(dir).sort()).toEqual(before);
+});
+
+it("ソースの変更後に古いランタイムのまま変換すると、変わったソースと再ビルドの手順を示して止まる（#1024）", async () => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat());
+  const flags = assets(dir);
+  const before = readdirSync(dir).sort();
+  const { readFileSync: actualReadFileSync } = await vi.importActual<typeof import("node:fs")>("node:fs");
+  const { stamp } = runtimeHostPaths();
+  // 今の main.js を作ったときの記録のうち、runtime-host のソース1件だけを別の内容のハッシュにする（ビルド後にソースが変わった状態）。
+  const recorded = JSON.parse(actualReadFileSync(stamp, "utf8")) as { inputs: Record<string, string> };
+  expect(recorded.inputs["packages/runtime-host/src/main.ts"]).toMatch(/^[0-9a-f]{64}$/);
+  const stale = JSON.stringify({ ...recorded, inputs: { ...recorded.inputs, "packages/runtime-host/src/main.ts": "0".repeat(64) } });
+  vi.mocked(readFileSync).withImplementation(((path: string, options: BufferEncoding) =>
+    path === stamp ? stale : actualReadFileSync(path, options)) as typeof readFileSync, () => {
+    expect(() => convertOutput(world, join(dir, "converted.mcworld"), flags))
+      .toThrow(/packages\/runtime-host\/src\/main\.ts.*再び npm run build:runtime-host/);
+  });
+  expect(convertWorld).not.toHaveBeenCalled();
+  expect(copyWorldTree).not.toHaveBeenCalled();
+  expect(readdirSync(dir).sort()).toEqual(before);
+});
+
+it("Geyser の対応表が固定版と違えば、期待・実際の版と作り直すコマンドを示す（#1024）", () => {
+  const { dir, world } = fixture();
+  writeFileSync(join(world, "level.dat"), levelDat());
+  const flags = assets(dir);
+  writeFileSync(flags.mappings!, JSON.stringify({ source: { ...GEYSER_SOURCE, revision: "0123456789abcdef0123456789abcdef01234567" } }));
+  const before = readdirSync(dir).sort();
+  let message = "";
+  try { convertOutput(world, join(dir, "converted.mcworld"), flags); } catch (error) { message = (error as Error).message; }
+  expect(message).toContain(`期待 ${GEYSER_SOURCE.repository}@${GEYSER_SOURCE.revision}`);
+  expect(message).toContain("実際 https://github.com/GeyserMC/mappings@0123456789abcdef0123456789abcdef01234567");
+  expect(message).toContain("npm run setup:converter -- --accept-mojang-eula");
+  expect(message).toContain("npm run setup:mappings");
+  expect(convertWorld).not.toHaveBeenCalled();
   expect(readdirSync(dir).sort()).toEqual(before);
 });
 

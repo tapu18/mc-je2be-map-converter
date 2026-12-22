@@ -88,6 +88,17 @@ export async function waitForJavaChunk(java: Pick<Rcon, "exec">, dimension: stri
   }
 }
 
+/**
+ * forceload の範囲（ブロック座標）にかかるチャンクをすべて待つ。
+ * 角のチャンクだけを待つと、遅い環境では残りのチャンクが未読み込みのまま次のコマンドに進む（#1083）。
+ */
+export async function waitForJavaChunks(java: Pick<Rcon, "exec">, dimension: string, [x0, z0, x1, z1]: readonly [number, number, number, number]): Promise<void> {
+  const chunk = (v: number) => Math.floor(v / 16);
+  for (let cz = chunk(Math.min(z0, z1)); cz <= chunk(Math.max(z0, z1)); cz++)
+    for (let cx = chunk(Math.min(x0, x1)); cx <= chunk(Math.max(x0, x1)); cx++)
+      await waitForJavaChunk(java, dimension, [cx * 16, 0, cz * 16]);
+}
+
 export class JavaServer {
   private readonly proc: ServerProcess;
   private readonly rcon: Rcon;
@@ -180,9 +191,9 @@ export class JavaServer {
       await rcon.connect("127.0.0.1", rconPort, PASSWORD);
 
       // プレイヤーがいないとチャンクが読み込まれないため、BDS側のticking areaと同じ範囲を常時読み込む
-      const [x0, z0, x1, z1] = opts.forceload ?? [0, 0, 63, 63];
-      await rcon.exec(`forceload add ${x0} ${z0} ${x1} ${z1}`);
-      await waitForJavaChunk(rcon, "minecraft:overworld", [x0, 0, z0]);
+      const area = opts.forceload ?? [0, 0, 63, 63];
+      await rcon.exec(`forceload add ${area.join(" ")}`);
+      await waitForJavaChunks(rcon, "minecraft:overworld", area);
       return { proc, rcon };
     } catch (e) {
       throw await stopFailedStart(proc, e);
@@ -202,6 +213,19 @@ export class JavaServer {
   /** コマンドを実行し、フィードバック文字列を返す。先頭の `/` は不要。 */
   exec(command: string): Promise<string> {
     return this.rcon.exec(command);
+  }
+
+  /**
+   * 止めていないサーバーで、ゲーム時間が n tick 進むまで待つ。実時間で待つと、負荷で進んだ tick 数が変わるため（#1039）。
+   * `tick freeze` 中は進まないので、`tick step` を使う（`javaTicks`）。
+   */
+  async waitGameTicks(n: number): Promise<void> {
+    const gametime = async (): Promise<number> => Number(/(\d+)/.exec(await this.exec("time query gametime"))?.[1]);
+    const end = (await gametime()) + n, deadline = Date.now() + 30_000 + n * 100;
+    while ((await gametime()) < end) {
+      if (Date.now() > deadline) throw new Error(`java: ${n} game ticks did not pass`);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
   }
 
   /** Carpet の偽プレイヤーが参加するのを待ち、dump() に渡せる UUID を返す。 */

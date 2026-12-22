@@ -173,6 +173,7 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
   let unknown = false;
   const exceeded = (limit: BudgetLimit, origin: FunctionLine | undefined, line: {source: string; depth: number}): BudgetExceeded => {
     if (origin) state.host?.functionFailure?.(origin.function, origin.line, budgetErrors[limit], line.source);
+    state.host?.executionCharged?.(instructions, branches);
     return {success: false, error: budgetErrors[limit], budget: {limit, ...origin && {origin: {...origin}}, source: line.source, instructions, branches, depth: line.depth}};
   };
   while (true) {
@@ -219,7 +220,9 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
       origins.pop();
       lines.pop();
     }
-    if (!frames.length) return unknown ? {status: "unknown"}
+    if (frames.length) continue;
+    state.host?.executionCharged?.(instructions, branches);
+    return unknown ? {status: "unknown"}
       : value.success ? {success: true, result: value.result} : {success: false, error: value.error};
   }
 }

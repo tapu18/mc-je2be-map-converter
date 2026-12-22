@@ -8,7 +8,6 @@ import { JavaServer } from "./java.ts";
 import { paths } from "./paths.ts";
 import { withSimulatedPlayer } from "./simulated-player.ts";
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const chunkerJar = join(paths.servers, "tools", "chunker-cli-1.21.0.jar");
 
 async function count(bds: BedrockServer, command: string): Promise<number> {
@@ -29,7 +28,8 @@ it("stops the spawners of a world that saved spawner_blocks_work = false", async
         .toContain("Changed the block");
       await java.spawnFakePlayer("Probe", [8.5, -59, 8.5]);
       await java.exec("gamemode survival Probe");
-      await sleep(5000);
+      // Nothing spawns while the rule is off: the spawner's delay (20 to 40 ticks) passes several times.
+      await java.waitGameTicks(100);
       expect(await pigs()).toBe(0);
       await java.exec("gamerule spawner_blocks_work true");
       await expect.poll(pigs, { timeout: 15_000 }).toBeGreaterThan(0);
@@ -39,12 +39,13 @@ it("stops the spawners of a world that saved spawner_blocks_work = false", async
       await java.exec("player Probe kill");
       // A dying pig would be saved and placed again in BE.
       await expect.poll(pigs, { timeout: 5000 }).toBe(0);
-      await sleep(1500);
+      // The death animation lasts 20 ticks.
+      await java.waitGameTicks(30);
     } finally { await java.stop(); }
 
-    const spawned = async (dir: string, wait: (pigs: () => Promise<number>) => Promise<void>) => withSimulatedPlayer("Probe", async bds => {
+    const spawned = async (dir: string, wait: (pigs: () => Promise<number>, bds: BedrockServer) => Promise<void>) => withSimulatedPlayer("Probe", async bds => {
       for (const command of ["gamerule domobspawning false", "gamemode survival Probe", "time set noon", "testforblock 8 -60 16 mob_spawner"]) expect(await count(bds, command), command).toBe(1);
-      await wait(() => count(bds, "testfor @e[type=pig]"));
+      await wait(() => count(bds, "testfor @e[type=pig]"), bds);
     }, dir);
     const baseline = join(work, "baseline");
     execFileSync(paths.java, ["-jar", chunkerJar, "-i", world, "-f", DEFAULT_CHUNKER_FORMAT, "-o", baseline], { stdio: "pipe", timeout: 120_000 });
@@ -55,7 +56,8 @@ it("stops the spawners of a world that saved spawner_blocks_work = false", async
     expect(report.gameRules).toMatchObject({ issues: [], covered: [{ name: "minecraft:spawner_blocks_work", value: false }] });
     expect(report.entities.scheduled).toBe(0);
     expect(collectWarnings(report).filter(warning => warning.area === "game_rule")).toEqual([]);
-    await spawned(converted, async pigs => { await sleep(15_000); expect(await pigs()).toBe(0); });
+    // The spawner's delay (20 to 40 ticks) passes several times.
+    await spawned(converted, async (pigs, bds) => { await bds.waitTicks(300); expect(await pigs()).toBe(0); });
   } finally { rmSync(work, { recursive: true, force: true }); }
 }, 240_000);
 
@@ -76,7 +78,8 @@ it("measures the BE behavior behind the reasons of unsupported rules", async () 
       for (let x = 20; x <= 30; x++) for (let y = -60; y <= -49; y++) found += await count(bds, `testforblock ${x} ${y} 5 vine`);
       return found;
     };
-    await sleep(10_000);
+    // Cramming would damage the cows every tick; 200 ticks are enough for 40 cows to die.
+    await bds.waitTicks(200);
     expect(await count(bds, "testfor @e[type=cow]")).toBe(40);
 
     // spread_vines: no growth without random ticks.

@@ -49,7 +49,7 @@ function target(kind: ParsedNode | undefined, node: ParsedNode | undefined, slot
   if (!node || slot?.value?.kind !== "word") return;
   const block = kind?.name === "block";
   if (block ? node.value?.kind !== "coordinates" : kind?.name !== "entity" || !entityTarget(node.value)) return;
-  const name = slot.value.value;
+  const name = slot.value.value === "weapon" ? "weapon.mainhand" : slot.value.value;
   const [group, index] = name.split(".");
   const groupSlots = slotGroups.get(group!);
   if (!groupSlots || block && group !== "container") return;

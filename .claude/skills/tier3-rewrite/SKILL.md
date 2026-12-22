@@ -193,10 +193,24 @@ export default {
 ## 7. 検証する
 
 ```sh
-for i in 1 2 3; do scenario || break; done   # 途中で止まれば不合格
+(
+  unset JE2BE_RETRY_REPORT   # 再試行で通った回を合格にしない
+  for i in 1 2 3; do
+    out="$WORK/verify-$i.json"; rm -f "$out"
+    scenario --reporter=default --reporter=json --outputFile="$out" || { echo "照合 $i 回目: 失敗" >&2; exit 1; }
+    jq -e '[.testResults[].assertionResults[]] | all(.status == "passed")
+      and any(.title == "java matches the golden data") and any(.title == "bedrock matches the golden data")' "$out" >/dev/null \
+      || { echo "照合 $i 回目: 飛ばされた照合がある" >&2; exit 1; }
+    echo "照合 $i 回目: 通過"
+  done
+)
 ```
 
-`java matches`（Java のコマンドで書いた場合は、書き直しが Java でも元と同じ結果になる。BE 側の実装では、元の仕掛けの記録が変わっていないことの確認）と `bedrock matches`（変換後に BE でも同じ結果になる）が、3回とも通れば合格とする。シナリオが飛ばされて通った場合は合格にしない。
+`java matches`（Java のコマンドで書いた場合は、書き直しが Java でも元と同じ結果になる。BE 側の実装では、元の仕掛けの記録が変わっていないことの確認）と `bedrock matches`（変換後に BE でも同じ結果になる）が、3回とも実行されて通れば合格とする。
+
+- 合格はコマンドの終了状態 0 と「照合 3 回目: 通過」の表示で確かめる。終了状態が 0 以外なら、表示された回で止まっており不合格
+- 1回でも失敗するか、照合が飛ばされた（`bedrockPending` など）回があれば、残りの回を実行せずに止まる。飛ばされて通った結果は合格にしない
+- `$WORK/verify-<回>.json` に各回の結果が残る。記録には3回分の終了状態と結果を使う
 
 通らなければ差分から原因を調べ、6 に戻る。3通り試しても通らなければ（Java のコマンドだけで試していたなら、BE 側の実装も試してから）9 の「書き直せなかったとき」に進む。シナリオの観測を減らして通すことはしない。
 
@@ -229,4 +243,27 @@ jq -r '.warnings[] | select(.severity == "action") | [.code, .where] | @tsv' "$W
 
 JSON と Markdown のレポートに採否・理由・Java との差・検証記録が出る。再変換に使う `rewrites/` を出力と一緒に残す。
 
-**書き直せなかったとき**：`status` を `unsupported`、`files` を空にし、試した案と通らなかった差分を `reason` に書く。手順8の変換を実行し、未対応の理由を結果のレポートに残す。Java のコマンドで書けなかっただけで打ち切らず、BE 側の実装も試してから未対応とする。変換器に足りない機能が原因なら、その機能の名前を伝える。作品の本文は Issue に書かない。
+**書き直せなかったとき**：Java のコマンドで書けなかっただけで打ち切らず、BE 側の実装も試してから未対応とする。7 で3回とも通った検証記録がなければ、`status` を `adopted` にしたり `verification` を書いたりせず、次の形の未対応の項目を `$WORK/rewrites/rewrites.json` に記入する。
+
+```json
+{
+  "schemaVersion": 1,
+  "rewrites": [{
+    "id": "join-red",
+    "target": { "kind": "function", "pack": "gate", "functions": ["t3:join"] },
+    "warnings": [{ "code": "DP_NATIVE_UNSUPPORTED", "where": "gate data/t3/function/join.mcfunction:2（6〜41 文字目）" }],
+    "files": [],
+    "differences": [],
+    "status": "unsupported",
+    "reason": "Java のコマンド（タグ）と BE 側の実装を試したが、BDS で #red のスコアが Java の 2 に対して 0 になり照合が通らなかった"
+  }]
+}
+```
+
+- `id`・`target`・`differences`・`files`・`status`・`reason` は必須。どれかが欠けると、指定した理由ではなく「ID、対象、または Java との差の記録が不正です」がレポートに出る
+- `differences` は配列で書く。取り込まないので、ふつうは空の `[]` にする
+- `target` は採用するときと同じ形（関数・チェーン・BE 側の実装・複合）。`warnings` には元のレポートの要対応の `code` と `where` を写す
+- `reason` に、試した案（Java のコマンドか BE 側の実装か）と、BDS で通らなかった差分（どの観測が Java と何が違ったか）を書く。作品の本文は書かない
+- `verification` は書かない。レポートの検証記録は「—」になる
+
+手順8の変換を実行し、`jq '.rewrites' "$WORK/after.mcworld.report.json"` の `reason` が書いた理由と同じことと、要対応に `TIER3_REWRITE_REJECTED` が出ることを確かめる。Markdown のレポート（`after.mcworld.report.md`）の「Tier3 の書き直し」の表にも、不採用と理由が出る。利用者には、未対応のまま残したこと、試した案と通らなかった差分、変換器に足りない機能が原因ならその機能の名前、レポートと `rewrites/` の場所を伝える。

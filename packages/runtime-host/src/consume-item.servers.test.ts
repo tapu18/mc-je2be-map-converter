@@ -110,11 +110,16 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
         const inventory = p.getComponent("minecraft:inventory").container;
         p.lookAtLocation({...p.location, y: 88}, LookDuration.Continuous);
         p.addEffect("hunger", 40, {amplifier: 255, showParticles: false});
-        await system.waitTicks(40);
+        // Food needs a player who is not full.
+        const hunger = p.getComponent("minecraft:player.hunger");
+        for (let t = 0; t < 80 && hunger.currentValue >= hunger.effectiveMax; t++) await system.waitTicks(1);
+        if (hunger.currentValue >= hunger.effectiveMax) throw Error("${bot}" + i + " stayed full");
         inventory.setItem(1, new ItemStack("minecraft:arrow", 8));
         inventory.setItem(0, new ItemStack("minecraft:" + bedrock));
         await system.waitTicks(2);
         const accepted = p.useItemInSlot(0);
+        // A fixed window, as in Java: it is what the trial measures. Food completes within it (32 ticks or 1.6 s
+        // of the custom item), and the bow, trident and spyglass are released at its end.
         await system.waitTicks(44);
         p.stopUsingItem();
         await system.waitTicks(2);

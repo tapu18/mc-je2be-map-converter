@@ -228,6 +228,16 @@ export class BedrockServer {
     return this.request("cmd", { cmd: command, dimension });
   }
 
+  /** ゲームの tick が n 進むまで待つ。実時間で待つと、負荷で進んだ tick 数が変わるため（#1039）。 */
+  async waitTicks(n: number): Promise<void> {
+    const tick = async () => (await this.request<{ tick: number }>("ping")).result!.tick;
+    const end = (await tick()) + n, deadline = Date.now() + 30_000 + n * 100;
+    while ((await tick()) < end) {
+      if (Date.now() > deadline) throw new Error(`bedrock: ${n} ticks did not pass`);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+
   /** サーバーコンソールに直接コマンドを送る（応答は log から読む）。 */
   console(command: string): void {
     this.proc.write(command);
