@@ -52,8 +52,18 @@ export function readPackFile(reader: PackReader, key: string, bytes: Buffer): vo
     return;
   }
   if (readFunctionFile(reader, key, bytes)) return;
+  const directory = unreadResourceDirectory(key);
+  if (directory) omitted.add(directory);
+}
+
+/**
+ * The directory of a resource Java would read but the converter leaves out. Notes such as `ReadMe.md`
+ * are not resources, and function directories hold only `.mcfunction` files (#1062).
+ */
+export function unreadResourceDirectory(key: string): string | undefined {
   const parts = key.split("/");
-  if (parts[0] === "data" && parts.length >= 4) omitted.add(parts[2]!);
+  if (parts[0] !== "data" || parts.length < 4 || !/\.(?:json|nbt)$/.test(key) || /^functions?$/.test(parts[2]!)) return undefined;
+  return parts[2];
 }
 
 /** Functions and function tags. False when the file is neither. */
