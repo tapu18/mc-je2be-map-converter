@@ -4,6 +4,7 @@ import { dimensionId, type EntityTransform, type ExecutionHost, type Position, t
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
+import { mannequinEquipment, mannequinJavaType } from "../entity/mannequin.ts";
 import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
 import type { TextSource } from "../text/resolve.ts";
@@ -213,7 +214,8 @@ export function writeVirtualEntity(
 ): ExecutionResult {
   if (entity.type === "minecraft:player") return fail("player NBT cannot be modified");
   const display = displayEditor(host, entity, textFormat);
-  if (writes.some(({path}) => itemPathKey(path))) {
+  const mannequinMerge = merge && entity.type === mannequinJavaType;
+  if (!mannequinMerge && writes.some(({path}) => itemPathKey(path))) {
     const entry = writes[0];
     if (writes.length !== 1 || !entry) return fail("unsupported entity NBT: mixed-field item merges cannot be applied atomically");
     const reason = unsupportedEntityWrite(entry.path, entry.value === undefined);
@@ -228,7 +230,17 @@ export function writeVirtualEntity(
     const {path, value, edit} = write;
     const reason = unsupportedEntityWrite(path, value === undefined && !edit);
     if (reason) return fail(`unsupported entity NBT: ${reason}`);
-    const key = (path[0] as {key: TransformKey | EntityField}).key;
+    const key = (path[0] as {key: TransformKey | EntityField | "equipment"}).key;
+    if (mannequinMerge && key === "equipment") {
+      if (!host?.writeEntityFields || path.length !== 1) return fail("mannequin equipment merge requires a whole equipment compound");
+      const {item, clear} = mannequinEquipment(value);
+      if (item || clear) {
+        fields.mannequinMainhand = item ?? null;
+        changed++;
+      }
+      continue;
+    }
+    if (key === "equipment" || itemPathKey(path)) return fail("unsupported item merge");
     if (isEntityField(key) && display.owns(key)) {
       const count = display.write(key, write, merge);
       if (typeof count === "string") return fail(count);

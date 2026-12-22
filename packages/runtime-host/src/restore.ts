@@ -2,10 +2,10 @@ import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./
 import { placeDisplay, randomUuid } from "./display.ts";
 import { placeInteraction } from "./interaction.ts";
 import { placeMarker } from "./marker.ts";
-import { deserializeStorage, nbt, startsAsBaby } from "@je2be/core/host";
+import { deserializeStorage, mannequinType, nbt, startsAsBaby } from "@je2be/core/host";
 import { world, system, TickingAreaError, TickingAreaErrorReason, type Dimension, type Entity } from "@minecraft/server";
 import type { PlacedEntity } from "@je2be/core/host";
-import { applyArmorStandInvisibility, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
+import { applyArmorStandInvisibility, applyTransform, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 import { removeRiders, spawnAged } from "./mob-age.ts";
 import { loadTickingArea } from "./ticking-area.ts";
 import { chunkCount, restoreBatch, restoreBatches } from "./restore-batches.ts";
@@ -174,7 +174,10 @@ export function placeEntity(entry: PlacedEntity, dimension: Dimension, findResto
     const entity = spawnAged(entry.type, spawnEvent => dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent}) }), startsAsBaby(state));
     removeRiders(entity);
     if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
-    attempt("Rotation", () => { entity.setRotation(entry.rot); holdStandPitch(entity, entry.rot.x); });
+    attempt("Rotation", () => {
+      if (entry.type === mannequinType) applyTransform(entity, {rotation: [entry.rot.y, entry.rot.x]});
+      else { entity.setRotation(entry.rot); holdStandPitch(entity, entry.rot.x); }
+    });
     if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
     if (entry.invisible) attempt("Invisible", () => applyArmorStandInvisibility(entity, true));
     if (entry.professionEvent) attempt("VillagerData.profession", () => entity.triggerEvent(entry.professionEvent!));
