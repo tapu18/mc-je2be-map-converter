@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeClaims, baseMergeDecision, inertBaseChange, recoveryIssueFor, canMerge, checksFailed, dependencies, failedChecks, isDependencyBlocked, isWorkerDependencyBlocked, ownerDependenciesMarker } from './policy.ts';
+import { activeClaims, baseMergeDecision, inertBaseChange, latestBaseRun, mainlineConclusion, recoveryIssueFor, canMerge, checksFailed, dependencies, failedChecks, isDependencyBlocked, isWorkerDependencyBlocked, ownerDependenciesMarker } from './policy.ts';
 import { latestChecks } from './checks.ts';
 import type { Issue, PullRequest } from './policy.ts';
 
@@ -176,9 +176,26 @@ describe('base merge safety', () => {
     expect(merges([], [], [])).toBe(false);
     expect(merges([success], [], [])).toBe(true);
   });
-  it('blocks when the latest push was cancelled even with an older success or newer nightly success', () => {
+  it('blocks when the latest push was cancelled even with an older success', () => {
     expect(merges([cancelled, success], [], [])).toBe(false);
-    expect(merges([{ ...success, event: 'schedule' }, cancelled, success], [], [])).toBe(false);
+  });
+  it('treats the nightly schedule like a push: its mainline failure blocks, a newer success clears (#1086)', () => {
+    const nightly = { ...success, event: 'schedule' };
+    expect(merges([{ ...nightly, conclusion: 'failure' }, success], [], [])).toBe(false);
+    expect(merges([nightly, cancelled, success], [], [])).toBe(true);
+    expect(merges([success, { ...nightly, conclusion: 'failure' }], [], [])).toBe(true);
+    expect(merges([nightly, { ...success, conclusion: 'failure' }], [], [])).toBe(true);
+    // Manual runs (for example with include_quarantine) do not judge the base.
+    expect(latestBaseRun([{ ...success, event: 'workflow_dispatch', conclusion: 'failure' }, success])).toBe(success);
+  });
+  it('judges a nightly run by its mainline jobs, not quarantine-* (#1086)', () => {
+    const ok = (name: string) => ({ name, conclusion: 'success' });
+    const bad = (name: string, conclusion = 'failure') => ({ name, conclusion });
+    expect(mainlineConclusion([ok('check (型チェックとNodeのテスト)'), bad('servers / quarantine-mixed-1'), ok('servers / result')])).toBe('success');
+    expect(mainlineConclusion([ok('check (型チェックとNodeのテスト)'), bad('servers / scenarios-6'), bad('servers / result')])).toBe('failure');
+    expect(mainlineConclusion([bad('check (型チェックとNodeのテスト)')])).toBe('failure');
+    expect(mainlineConclusion([bad('servers / result', 'cancelled'), bad('quarantine-bridge-1')])).toBe('failure');
+    expect(mainlineConclusion([ok('check'), { name: 'servers / performance', conclusion: 'skipped' }])).toBe('success');
   });
   it('skips a cancelled push when a newer push is pending and uses the previous completed result', () => {
     expect(merges([pending, cancelled, success], [], [])).toBe(true);
