@@ -172,6 +172,7 @@ describe("execute summon (#963)", () => {
   it.each([
     ["marker", "summonMarker", []], ["minecraft:interaction", "summonInteraction", []], ["text_display", "summonDisplay", ["minecraft:text_display"]],
     ["end_crystal", "summonEntity", [{type: "ender_crystal", tags: [], rotation: [0, 0], state: {}, natural: true}]],
+    ["mannequin", "summonEntity", [{type: "je2be:mannequin", tags: [], rotation: [0, 0], state: {}, natural: true}]],
   ] as const)("summons %s at the position and changes only the executor", (type, member, args) => {
     const {state, summon, runNative} = setup(member);
     expect(executeCommand(state, parse(`execute in the_nether positioned 8.5 60 9.5 rotated 90 20 anchored eyes summon ${type} run say hi`))).toEqual({success: true, result: 1});
@@ -186,7 +187,7 @@ describe("execute summon (#963)", () => {
     expect(runNative).not.toHaveBeenCalled();
     expect(state.scores.get("#stored", "t")).toBe(9);
   });
-  it.each([["item", "BE で召喚できない種類"], ["mannequin", "BE に対応のない召喚エンティティ"]])("fails %s with a reason before any step runs", (type, reason) => {
+  it.each([["item", "BE で召喚できない種類"]])("fails %s with a reason before any step runs", (type, reason) => {
     const {state, summon} = setup("summonMarker");
     expect(executeCommand(state, parse(`execute summon marker summon ${type} run say hi`))).toEqual({success: false, error: `unsupported execute step: execute summon minecraft:${type} (${reason})`});
     expect(summon).not.toHaveBeenCalled();
