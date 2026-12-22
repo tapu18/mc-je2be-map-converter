@@ -5,7 +5,7 @@ import { loadBlockDefaults } from "./block-defaults.ts";
 import { checkReferences, reportNativeDelegation, resolveNativeDelegation, settleFunctionTags } from "./datapack-checks.ts";
 import { newCollection, type CollectedPack, type DatapackCollection, type DatapackRewrite, type PackReader } from "./datapack-collection.ts";
 import { applyOverlays, applyPackFilter, readPackMetadata, type PackEntries } from "./datapack-metadata.ts";
-import { readPackFile } from "./datapack-resources.ts";
+import { readPackFile, unreadResourceDirectory } from "./datapack-resources.ts";
 import { collectEntityTypeTags } from "./entity-type-tags.ts";
 import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
@@ -112,7 +112,8 @@ function skipPack(name: string, entries: PackEntries, { templates }: Inputs, { p
   entityTypePacks.push({ name, entityTypeTags: {} });
   for (const key of entries.keys()) {
     if (templates && templatePath.test(key)) continue;
-    const directory = /^data\/[^/]+\/(?!(?:functions?|predicates?|loot_tables?|advancements?|recipes?|tags\/(?:functions?|entity_types?))\/)([^/]+)\/./.exec(key)?.[1];
+    if (/^data\/[^/]+\/(?:predicates?|loot_tables?|advancements?|recipes?|tags\/(?:functions?|entity_types?))\//.test(key)) continue;
+    const directory = unreadResourceDirectory(key);
     if (directory) omitted.add(directory);
   }
 }
