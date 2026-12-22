@@ -19,7 +19,7 @@ import { entityItems } from "./item-nbt.ts";
 import { killEntity } from "./kill.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { spawnMarker } from "./marker.ts";
-import { bedrockDimension } from "./native.ts";
+import { bedrockDimension, nativeNumber } from "./native.ts";
 import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts";
 import type { SessionOptions } from "./session.ts";
 import { spawnSpecial } from "./special-summon.ts";
@@ -202,7 +202,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
             return target.spawnEntity(scriptTypes.get(type) ?? `minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
           }
           const before = new Set(target.getEntities().map(entity => entity.id));
-          if (!target.runCommand(`summon ${initial.type} ${position.join(" ")} ${yaw} ${pitch}${spawnEvent ? ` ${spawnEvent}` : ""}`).successCount) throw Error("summon failed");
+          if (!target.runCommand(`summon ${initial.type} ${position.map(nativeNumber).join(" ")} ${nativeNumber(yaw)} ${nativeNumber(pitch)}${spawnEvent ? ` ${spawnEvent}` : ""}`).successCount) throw Error("summon failed");
           // A strider can come with a rider of its own type.
           const created = target.getEntities().filter(entity => !before.has(entity.id) && javaEntityType(entity.typeId) === type
             && !entity.getComponent("minecraft:riding"));
