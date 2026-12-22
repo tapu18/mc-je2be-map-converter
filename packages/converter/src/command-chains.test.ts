@@ -521,6 +521,74 @@ it("defers chains that consume a delegated success and pulls in chains sharing t
   }
 });
 
+it("pulls in chains sharing a bossbar or entity Tags with a deferred chain (#1138)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({
+      Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }),
+    }) }, "java")));
+    const arg = (parser: string, extra: Partial<CommandTreeNode> = {}): CommandTreeNode => ({ type: "argument", parser, ...extra });
+    const lit = (children: Record<string, CommandTreeNode> = {}, extra: Partial<CommandTreeNode> = {}): CommandTreeNode => ({ type: "literal", children, ...extra });
+    const tree: CommandTreeNode = { ...readTree, children: { ...readTree.children,
+      bossbar: lit({
+        set: lit({ id: arg("minecraft:resource_location", { children: { value: lit({ value: arg("brigadier:integer", { executable: true }) }) } }) }),
+        get: lit({ id: arg("minecraft:resource_location", { children: { value: lit({}, { executable: true }) } }) }),
+      }),
+      data: lit({
+        modify: lit({ entity: lit({ target: { ...entities("single"), children: { targetPath: arg("minecraft:nbt_path", { children: {
+          append: lit({ value: lit({ value: arg("minecraft:nbt_tag", { executable: true }) }) }) } }) } } }) }),
+      }),
+    } };
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    const parser = new CommandParser(tree, { textFormat: "snbt" });
+    const functions = { "t:mark": ["say m"].map(source => {
+      const parsed = parser.parse(source);
+      if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+      return serializeCommandIR({ grammarVersion: fixedJavaVersion, textFormat: "snbt", ir: toCommandIR(source, parsed.nodes) });
+    }) };
+    const seed = (x: number, command: string) => [
+      { x, z: 0, command: "function t:mark", facing: "south" as const },
+      { x, z: 1, command: "kill @e[tag=v]", facing: "south" as const, chain: true },
+      // Consumes the delegated kill's success, so the chain runs after the tick.
+      { x, z: 2, command, facing: "south" as const, chain: true, conditional: true },
+    ];
+    const single = (x: number, command: string) => ({ x, z: 0, command, facing: "south" as const });
+    writeRegion(region, 0, [
+      ...seed(0, "bossbar set demo:b value 1"),
+      single(2, "bossbar get demo:b value"),
+      ...seed(4, 'data modify entity @e[tag=w,limit=1] Tags append value "ready"'),
+      single(6, "execute as @e[tag=ready] run say hi"),
+      // Nothing shared: stays native.
+      single(12, "bossbar get demo:other value"),
+    ]);
+    const mappings = new MappingLookup({
+      schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [],
+    });
+    const {report} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+      datapacks: { schemaVersion: 1, packs: [{ functions, tags: {} }] },
+      nativeCommands: [["say m", "say m"], ["kill @e[tag=v]", "kill @e[tag=v]"], ["execute as @e[tag=ready] run say hi", "execute as @e[tag=ready] run say hi"],
+        ["bossbar get demo:b value", "bossbar get demo:b value"], ["bossbar get demo:other value", "bossbar get demo:other value"]],
+    });
+    const head = (x: number) => `minecraft:overworld ${x} 0 0 のチェーンと`;
+    expect(report.chains.map(chain => [chain.head.pos[0], chain.status, chain.deferred ?? false, chain.reason])).toEqual([
+      [0, "runtime", true, deferredSuccess],
+      [2, "runtime", true, `${sharedStatePrefix}（${head(0)} bossbar demo:b）`],
+      [4, "runtime", true, deferredSuccess],
+      [6, "runtime", true, `${sharedStatePrefix}（${head(4)} tag ready）`],
+      [12, expect.any(String), false, expect.any(String)],
+    ]);
+    // The runtime reads and writes block NBT only in the writable phase, so a chain sharing managed block NBT is deferred
+    // by itself; chain-hazards.test.ts covers its detection.
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
 it("compiles block reads after delegated writes, including nested functions, without #364 rejection (#400)", () => {
   const tree = structuredClone(readTree);
   const condition: CommandTreeNode = {type: "literal", children: {
