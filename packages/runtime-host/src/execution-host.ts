@@ -264,8 +264,11 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const query: EntityQueryOptions = {};
       if (hint?.tags.length) query.tags = [...hint.tags];
       if (hint?.playersOnly) query.type = "minecraft:player";
+      const source = world.getDimension(dimension);
       // Read each ID once: the wrapper keeps it for the sort and the selector.
-      const loaded = world.getDimension(dimension).getEntities(query).flatMap(entity => {
+      const loaded = source.getEntities(query).flatMap(entity => {
+        // BE answers a player query with the players of every dimension (#1281).
+        if (query.type && entity.dimension.id !== source.id) return [];
         const id = entity.id;
         return isDying(id) ? [] : [runtimeEntity(entity, dimension, undefined, id)];
       });
