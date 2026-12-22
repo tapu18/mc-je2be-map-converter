@@ -28,7 +28,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }> } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseJobs?: Record<string, { name: string; conclusion: string | null }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }> } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -78,7 +78,8 @@ if (tool === 'git') {
   else if (args[0] !== 'fetch') throw Error('Unexpected git ' + args);
 } else if (tool === 'gh') {
   if (args[0] === 'repo') out({nameWithOwner: 'owner/repo'});
-  else if (args[0] === 'run' && args[1] === 'list') out(args.includes('--event') ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
+  else if (args[0] === 'run' && args[1] === 'list') out(value('--branch') === 'main' ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
+  else if (args[0] === 'run' && args[1] === 'view') out({ jobs: (d.baseJobs ?? {})[args[2]] ?? [] });
   else if (args[0] === 'run' && args[1] === 'rerun') { /* The API may still report the old attempt on the next poll. */ }
   else if (args[0] === 'pr' && args[1] === 'list') out(d.prs.filter(pr => pr.headRefName === value('--head')));
   else if (args[0] === 'pr' && args[1] === 'update-branch') { /* A new head and its CI arrive later. */ }
@@ -685,6 +686,60 @@ it('hands a job that started steps, or a mixed failure, to a worker as before (#
   expect(reruns(data.calls)).toHaveLength(0);
   expect(workerLaunches(data.calls)).toHaveLength(3);
 }, 30_000);
+it('reruns and files a nightly schedule run whose mainline jobs failed, and resumes after a newer push succeeds (#1086)', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  const nightly: WorkflowRun = { ...failedBaseRun, databaseId: 50, event: 'schedule' };
+  const jobs = [
+    { name: 'check (型チェックとNodeのテスト)', conclusion: 'success' },
+    { name: 'servers / scenarios-6', conclusion: 'failure' },
+    { name: 'servers / result', conclusion: 'failure' },
+    { name: 'servers / quarantine-mixed-1', conclusion: 'success' },
+  ];
+  await f.update(d => {
+    d.baseRuns = [nightly, { ...failedBaseRun, databaseId: 41, conclusion: 'success' }];
+    d.baseJobs = { 50: jobs };
+    d.prs[0]!.statusCheckRollup = greenChecks;
+  });
+  await f.run();
+  const rerun = await f.load();
+  expect(rerun.calls.filter(call => call[1] === 'run' && call[2] === 'rerun'))
+    .toEqual([['gh', 'run', 'rerun', '50', '--failed', '--repo', 'owner/repo']]);
+  expect(merges(rerun.calls)).toHaveLength(0);
+
+  await f.update(d => { d.baseRuns = [{ ...nightly, attempt: 2 }]; d.baseJobs = { 50: jobs }; });
+  await f.run();
+  const filed = await f.load();
+  const repair = filed.issues.find(item => item.title === 'agent-runner base CI run 50');
+  expect(repair?.body).toContain('/actions/runs/50');
+  expect(repair?.body).toContain('schedule CI');
+  expect(merges(filed.calls)).toHaveLength(0);
+
+  await f.update(d => { d.baseRuns = [{ ...failedBaseRun, databaseId: 51, conclusion: 'success' }, { ...nightly, attempt: 2 }]; });
+  await f.run();
+  expect(merges((await f.load()).calls)).toHaveLength(1);
+}, 25_000);
+
+it('does not treat a nightly run whose only failures are quarantine-* jobs as a red base (#1086)', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  await f.update(d => {
+    d.baseRuns = [{ ...failedBaseRun, databaseId: 50, event: 'schedule' }];
+    d.baseJobs = { 50: [
+      { name: 'check (型チェックとNodeのテスト)', conclusion: 'success' },
+      { name: 'servers / result', conclusion: 'success' },
+      { name: 'servers / quarantine-mixed-1', conclusion: 'failure' },
+    ] };
+    d.prs[0]!.statusCheckRollup = greenChecks;
+  });
+  await f.run();
+  const data = await f.load();
+  expect(data.calls.some(call => call[1] === 'run' && call[2] === 'rerun')).toBe(false);
+  expect(data.calls.some(call => call[1] === 'issue' && call[2] === 'create')).toBe(false);
+  expect(merges(data.calls)).toHaveLength(1);
+}, 20_000);
 
 it('queues a persistent base failure and only merges its green repair PR', async () => {
   const f = await fixture();

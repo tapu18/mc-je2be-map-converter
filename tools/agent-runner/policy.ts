@@ -135,12 +135,23 @@ export function canMerge(issue: Issue, pr: PullRequest, base: string, runs: Work
   return checksSucceeded(pr.statusCheckRollup);
 }
 
-// Runs are newest first and belong to one branch. A newer push can supersede
+/** Base CI events that judge the fixed versions on the base: pushes and the nightly schedule (#1086). */
+export const isBaseEvent = (event: string) => event === 'push' || event === 'schedule';
+
+// Nightly runs also run quarantined jobs (`servers / quarantine-*`), whose failures do not
+// make the base red. Judge a run by its mainline jobs only (#1086).
+export const isQuarantineJob = (name: string) => /(^|\/\s*)quarantine-/.test(name);
+export function mainlineConclusion(jobs: { name: string; conclusion: string | null }[]): 'success' | 'failure' {
+  const bad = ['failure', 'cancelled', 'timed_out', 'startup_failure', 'action_required'];
+  return jobs.some(job => !isQuarantineJob(job.name) && bad.includes(job.conclusion ?? '')) ? 'failure' : 'success';
+}
+
+// Runs are newest first and belong to one branch. A newer push or schedule can supersede
 // a cancellation even while its own CI is still pending.
 export function latestBaseRun(runs: WorkflowRun[]): WorkflowRun | undefined {
-  const latestPush = runs.findIndex(run => run.event === 'push');
-  return runs.find((run, index) => run.event === 'push' && run.status === 'completed' &&
-    (run.conclusion !== 'cancelled' || index === latestPush));
+  const latestBase = runs.findIndex(run => isBaseEvent(run.event));
+  return runs.find((run, index) => isBaseEvent(run.event) && run.status === 'completed' &&
+    (run.conclusion !== 'cancelled' || index === latestBase));
 }
 
 // Markdown under docs/ or at the top level is not read by `npm run check` or the
