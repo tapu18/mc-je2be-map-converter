@@ -39,7 +39,7 @@ import { dispatchAdvancement } from "./advancement-triggers.ts";
 import { ClickForms } from "./click-forms.ts";
 import { executeChain, loadChains } from "./command-chains.ts";
 import { RuntimeSession } from "./host.ts";
-import { runChain } from "./launcher.ts";
+import { runChain, runFunction } from "./launcher.ts";
 import { startTicking, type Scheduler } from "./loop.ts";
 import { runSignClick } from "./sign-clicks.ts";
 import { tickTimeBudgetMs } from "./tick-budget.ts";
@@ -127,6 +127,28 @@ it.each(overruns)("stops the runtime before the next commit when a chain exceeds
   expect(running()).toBe(false);
 });
 
+it.each(overruns)("stops the runtime before the next commit when a function launched directly exceeds the %s budget", (_, callee, detail) => {
+  const {session, commit, ticking, score} = setup(callee);
+  const {tick, running} = ticking();
+  // Default diagnostics: the stop does not depend on the diagnostics mode (#1109).
+  expect(() => runFunction(session, "test:over", launch)).toThrow(detail);
+  expect(warnings()).toEqual([expect.stringMatching(detail)]);
+  expect(warnings()[0]).toContain("[je2be] runtime stopped: test:over: function test:over: ");
+  expect([score("#partial"), score("#done")]).toEqual([1, undefined]);
+  expect(session.isConsistent).toBe(false);
+  tick();
+  expect(commit).not.toHaveBeenCalled();
+  expect(running()).toBe(false);
+});
+
+it("runs a function launched directly within the budgets", () => {
+  const {session, score} = setup("test:noop");
+  expect(runFunction(session, "test:over", launch)).not.toHaveProperty("budget");
+  expect([score("#partial"), score("#done")]).toEqual([1, 1]);
+  expect(warnings()).toEqual([]);
+  expect(session.isConsistent).toBe(true);
+});
+
 it.each(overruns)("stops the tick without a commit when an advancement reward exceeds the %s budget", (_, callee, detail) => {
   const {state, commit, stopped, ticking, score} = setup(callee);
   reward(state);
@@ -192,6 +214,9 @@ it("stops work outside a tick at its own deadline", () => {
     expect(() => dispatchAdvancement(event.session, {trigger: "tick", player: entity})).toThrow(over);
     const launched = setup("#test:many");
     expect(() => executeChain(launched.session, chain("function test:over"), launch)).toThrow(over);
+    const direct = setup("#test:many");
+    expect(() => runFunction(direct.session, "test:over", launch)).toThrow(over);
+    expect(direct.session.isConsistent).toBe(false);
   } finally { clock.mockRestore(); }
 });
 
