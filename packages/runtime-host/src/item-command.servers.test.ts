@@ -278,7 +278,8 @@ it("breaks and places blocks in adventure mode as can_break, can_place_on and un
       await java.exec(`player ${player} hotbar ${slot}`);
       await java.exec(`player ${player} look at 8.5 80.5 10.5`);
       await java.exec(`player ${player} attack continuous`);
-      await new Promise(resolve => setTimeout(resolve, 4000));
+      // 80 game ticks as the BDS probe's 60 and more; a wait in real time passes fewer ticks on a loaded runner (#1039).
+      await java.waitGameTicks(80);
       await java.exec(`player ${player} stop`);
       observed.push([!await block(target), await damage()]);
     }
@@ -287,7 +288,7 @@ it("breaks and places blocks in adventure mode as can_break, can_place_on and un
       await java.exec(`setblock ${front} air`);
       await java.exec(`setblock ${floor} ${ground}`);
       await java.rightClickFakePlayer(player, [8.5, 80, 10.5]);
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await java.waitGameTicks(10);
       observed.push(await block("gold_block"));
     }
     converted = collectDatapacks(java.worldDirectory, {mappings: lookup.mappings, blocksJson: resources.blocksJson});
@@ -318,6 +319,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       p.selectedSlotIndex = slot;
       await system.waitTicks(5);
       p.breakBlock(front, 1);
+      // A fixed window: the dirt trial shows that the block stays, which no condition can end early.
       await system.waitTicks(60);
       p.stopBreakingBlock();
       const tool = inv.getItem(slot), durability = tool.getComponent("minecraft:durability");

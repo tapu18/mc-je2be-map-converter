@@ -8,12 +8,13 @@ import { loadScenarioDatapack, startScenarioJava } from "../../bridge/src/scenar
 import { withBot, type ClickClient } from "../../../poc/tellraw-click/java-client.ts";
 import { diamondAt, goldAt, signs, signBot as bot, signClicks, signDatapack, signLines, signPlayer, worldSign, worldSignCommand } from "../../bridge/src/scenario/runtime-host/sign-click.ts";
 
-/** Right-click the south face of a sign and wait for the server to acknowledge the use. */
-async function useSign(client: ClickClient, x: number) {
+/** Right-click the south face of a sign, wait for the server to acknowledge the use and for the tick to end. */
+async function useSign(java: JavaServer, client: ClickClient, x: number) {
   const ack = client.acknowledged;
   client.useItemOn([x, 80, 5], 3);
   await expect.poll(() => client.acknowledged > ack).toBe(true);
-  await new Promise(resolve => setTimeout(resolve, 300));
+  // Counted in game ticks: a wait in real time passes fewer ticks on a loaded runner (#1039).
+  await java.waitGameTicks(2);
 }
 
 it("matches Java's non-OP sign clicks: player executor, sign center, facing side, line order and permission", async () => {
@@ -42,7 +43,7 @@ it("matches Java's non-OP sign clicks: player executor, sign center, facing side
       const block = async ([x, y, z]: readonly number[], id: string) => (await run(`execute if block ${x} ${y} ${z} ${id}`)).includes("Test passed");
       for (const x of signClicks) {
         await run("scoreboard players set #order seq 0");
-        await useSign(client, x);
+        await useSign(java, client, x);
         observations.push([x, await score("#order", "seq"), await score(bot, "clicked"), await score(bot, "choice"), await block(goldAt, "gold_block"), await block(diamondAt, "diamond_block")]);
       }
       expect(await run(`execute if entity @a[name=${bot},x=${signPlayer[0]},y=${signPlayer[1]},z=${signPlayer[2]},distance=..0.01]`)).toContain("Test passed");
@@ -169,7 +170,7 @@ it("runs clicks of a sign without allow_op_features in Java 26.2, before the gat
     await withBot(java, bot, server, async client => {
       await java.exec(`tp ${bot} ${signPlayer.join(" ")} 180 0`);
       await java.exec(`scoreboard players set ${bot} clicked 0`);
-      await useSign(client, 7);
+      await useSign(java, client, 7);
       await expect.poll(() => java.exec(`scoreboard players get ${bot} clicked`)).toContain("has 5");
     });
   } finally { await java.stop(); }

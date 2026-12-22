@@ -148,7 +148,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       inventory.setItem(0, stackOf(t));
       await system.waitTicks(2);
       if (!p.useItemInSlot(0)) throw Error("drink rejected");
-      await system.waitTicks(44);
+      // A potion takes 32 ticks and leaves a glass bottle.
+      for (let t = 0; t < 80 && inventory.getItem(0)?.typeId === "minecraft:potion"; t++) await system.waitTicks(1);
+      if (inventory.getItem(0)?.typeId === "minecraft:potion") throw Error("drink did not complete");
       p.stopUsingItem();
     });
     for (const [name, steps] of ${JSON.stringify(Object.entries(combatTrials))}) await trial(name, async p => {

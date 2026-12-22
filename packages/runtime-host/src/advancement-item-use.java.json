@@ -7,6 +7,9 @@
   "attack_data": ["wear_any","wear_data","wear_new","wear_left_249","wear_delta"],
   "attack_worn": ["wear_any","wear_left","wear_delta"],
   "attack_stick": [],
+  "attack_break": ["wear_any","wear_left","wear_delta"],
+  "bow": ["wear_any","wear_new","wear_delta"],
+  "rod": ["wear_any","wear_new","wear_left"],
   "mine": ["wear_any","wear_new","wear_left_249","wear_delta"],
   "replace_worn": [],
   "hoe": ["wear_any","wear_new","wear_left_249","wear_delta","used_any","used_farmland"],
@@ -16,5 +19,7 @@
   "place_last": ["used_any","used_dirt_on_stone"],
   "chest_dirt": ["default_any","default_chest"],
   "table_stick": ["default_any"],
-  "stone_stick": []
+  "stone_stick": [],
+  "sneak_dirt_table": ["used_any"],
+  "sneak_dirt_chest": ["used_any"]
 }
