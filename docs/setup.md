@@ -92,8 +92,9 @@ node packages/converter/src/cli.ts convert <配布ZIP>
   - Java は Temurin 25 を `JAVA_HOME` から見つけた。Java 17 しかないときは、何も取得せずに入手先と `--java` を案内して終わった
   - `servers/` に BDS・Fabric・Carpet・JRE は取得されなかった
   - 空白を含むパスのワールドを変換できた
+- 実測（Windows x64・macOS arm64、2026-12-23、#1174）: 同じ合成ワールドを、CP932 の名前・`\` 区切り・入れ子のフォルダの配布 ZIP（ZIP の名前も日本語）に包み、BE 側の TypeScript 実装を含む書き直しの束（`--rewrites`）と一緒に変換できた。書き直しは採用され、要対応の警告は 0 件だった（[実行](https://github.com/tapu18/silkport/actions/runs/51310378768)）。詳細は [findings](findings/01-環境-サーバー/1174-converter-os-zip-rewrites.md)
 - 単体テスト（`java-runtime.test.ts`）: Windows の `java.exe`・`JAVA_HOME`・`Path` と macOS の探し方を、ファイルと版を模擬して確かめた
 
-確かめていないもの: Intel の Mac、Arm 版 Windows、日本語などを含むパス、Windows・macOS での配布マップの変換。
+確かめていないもの: Intel の Mac、Arm 版 Windows、日本語を含むワールドのディレクトリのパス（ZIP の名前と ZIP の中の名前は #1174 で確かめた）、Windows・macOS での配布マップの変換。
 
 同じ確認は [Converter OS ワークフロー](../.github/workflows/converter-os.yml)が自動的に行う。関係するパスを変えた PR では Windows だけを確かめ、macOS は関係するパスを変えた main への push と夜間（毎日 03:47 JST）で確かめる。PR が macOS ランナーの割り当てを数時間待ったため、macOS をマージの条件から外した（#1293、[findings](findings/01-環境-サーバー/1293-converter-os-macos-runner.md)）。手動では `gh workflow run converter-os.yml --ref <ブランチ>` で両方の OS を実行する。
