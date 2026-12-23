@@ -14,3 +14,31 @@ export const blocks: Record<string, [string, string, string, string]> = {
   flower: ["poppy", "dandelion", "poppy", "dandelion"],
   snow: ["snow[layers=1]", "snow[layers=4]", 'snow_layer ["height"=0]', 'snow_layer ["height"=3]'],
 };
+
+/** #1235: 向きごとの支え。at は支えの位置（置く場所からの差）、supports はコーパスで支えになっているブロック（Java の名前, BE の名前）。none は支えなし。 */
+export interface Placement { java: string; be: string; at: [number, number, number]; supports: Record<string, [string, string]> }
+const stone: [string, string] = ["stone", "stone"], none: [string, string] = ["air", "air"];
+const floor: [number, number, number] = [0, -1, 0];
+export const placements: Record<string, Placement> = {
+  ...Object.fromEntries([["stone", "stone"], ["polished_blackstone", "polished_blackstone"], ["oak", "wooden"], ["pale_oak", "pale_oak"]].flatMap(([java, be]) => [
+    [`${java} button, floor`, {java: `${java}_button[face=floor,facing=north]`, be: `${be}_button ["facing_direction"=1]`, at: floor, supports: {
+      none, stone, commandBlock: ["command_block", "command_block"], lamp: ["redstone_lamp", "redstone_lamp"], lodestone: ["lodestone", "lodestone"], log: ["cherry_log", "cherry_log"]}}],
+    [`${java} button, wall`, {java: `${java}_button[face=wall,facing=north]`, be: `${be}_button ["facing_direction"=2]`, at: [0, 0, 1], supports: {
+      none, stone, bottomSlab: ["warped_slab[type=bottom]", 'warped_slab ["minecraft:vertical_half"="bottom"]']}}],
+    [`${java} button, ceiling`, {java: `${java}_button[face=ceiling,facing=north]`, be: `${be}_button ["facing_direction"=0]`, at: [0, 1, 0], supports: {none, stone}}],
+  ] as [string, Placement][])),
+  "torch": {java: "torch", be: 'torch ["torch_facing_direction"="top"]', at: floor, supports: {
+    none, stone, fence: ["spruce_fence", "spruce_fence"], wall: ["polished_tuff_wall", "polished_tuff_wall"]}},
+  "wall torch": {java: "wall_torch[facing=north]", be: 'torch ["torch_facing_direction"="south"]', at: [0, 0, 1], supports: {none, stone}},
+  "redstone torch": {java: "redstone_torch", be: 'redstone_torch ["torch_facing_direction"="top"]', at: floor, supports: {none, stone, dirt: ["dirt", "dirt"]}},
+  "snow": {java: "snow[layers=1]", be: 'snow_layer ["height"=0]', at: floor, supports: {
+    none, stone, terracotta: ["red_glazed_terracotta", "red_glazed_terracotta"], grass: ["grass_block", "grass_block"], snowBlock: ["snow_block", "snow"]}},
+  "rail": {java: "rail[shape=north_south]", be: 'rail ["rail_direction"=0]', at: floor, supports: {none, stone}},
+};
+/** One row per block, support and command. Each has its own place, so that all of them can be waited for at once. */
+export const placementCases = Object.entries(placements).flatMap(([block, {java, be, at, supports}]) =>
+  Object.entries(supports).flatMap(([support, ids]) => ["setblock", "fill"].map(method => ({block, java, be, at, support, ids, method}))))
+  .map((row, i) => {
+    const [x, y, z] = [2 + i % 15 * 4, 100, 2 + Math.floor(i / 15) * 4], [dx, dy, dz] = row.at;
+    return {...row, x, y, z, place: `${x} ${y} ${z}`, supportPlace: `${x + dx} ${y + dy} ${z + dz}`};
+  });
