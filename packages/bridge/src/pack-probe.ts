@@ -11,9 +11,9 @@ const sources = "packages/runtime-host/src/probe/";
 export function buildProbe<K extends keyof ProbeConfigs>(name: K, config: ProbeConfigs[K]): string {
   const result = buildSync({
     absWorkingDir: root, entryPoints: [`${sources}${name}.ts`], bundle: true, format: "esm", platform: "neutral", target: "es2022",
-    external: ["@minecraft/server", "../main.js"], define: { PROBE_CONFIG: JSON.stringify(config) }, write: false, metafile: true, logLevel: "silent",
+    external: ["@minecraft/server", "../main.js", "../data.js"], define: { PROBE_CONFIG: JSON.stringify(config) }, write: false, metafile: true, logLevel: "silent",
   });
-  // A copy of a runtime module would have its own state and silently observe nothing.
+  // A copy of a runtime module would have its own state and silently observe nothing. data.js is the pack's converted data (#1300).
   const copied = Object.keys(result.metafile.inputs).filter(input => !input.startsWith(sources) && input !== "<define:PROBE_CONFIG>");
   if (copied.length) throw Error(`probe ${name} must import the runtime from ../main.js, not ${copied.join(", ")}`);
   return result.outputFiles[0]!.text;

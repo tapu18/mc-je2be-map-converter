@@ -385,6 +385,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
         for (const name of names) {
           // A tag fans out to each of its functions; a plain call continues the caller's branch (#681).
           if (target.tag) yield {kind: "branch"};
+          state.host?.functionStarted?.(name);
           if (state.bedrockFunctions.has(name)) {
             single = state.host?.bedrockFunction?.(name, context, input.value) ?? fail("no Bedrock implementation");
             if (single.success) single = {...single, explicitReturn: true};

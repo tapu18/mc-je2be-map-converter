@@ -30,8 +30,7 @@ export async function withSimulatedPlayer(
   }
 }
 
-export function createSimulatedPlayerPack(names: string[], withoutStructure = false): string {
-  const pack = createDataPack({ empty: buildMcstructure({ size: [1, 2, 1], blocks: [] }) });
+function simulatedPlayerManifest(pack: string): { header: { uuid: string; version: number[] }; modules: { entry: string }[] } {
   const manifest = JSON.parse(readFileSync(join(paths.bridgePack, "manifest.json"), "utf8"));
   manifest.header.name = "je2be simulated player";
   manifest.header.uuid = randomUUID();
@@ -39,6 +38,39 @@ export function createSimulatedPlayerPack(names: string[], withoutStructure = fa
   manifest.dependencies.push({ module_name: "@minecraft/server-gametest", version: "1.0.0-beta" });
   writeFileSync(join(pack, "manifest.json"), JSON.stringify(manifest));
   mkdirSync(join(pack, "scripts"));
+  return manifest;
+}
+
+/**
+ * A pack that puts one simulated player at `spawn` in `gameMode` when a converted world loads (#1300), like a player
+ * who joins at the world spawn. `scriptevent je2be:smoke_sim {"name","id"}` makes it right-click the entity `id`.
+ * The world needs the Beta APIs experiment.
+ */
+export function createSpawnedPlayerPack(dir: string, name: string, spawn: { x: number; y: number; z: number }, gameMode: "Survival" | "Creative" | "Adventure" | "Spectator"): { pack_id: string; version: number[] } {
+  mkdirSync(dir);
+  const manifest = simulatedPlayerManifest(dir);
+  writeFileSync(join(dir, manifest.modules[0]!.entry), `
+import { system, world, GameMode } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+let player;
+world.afterEvents.worldLoad.subscribe(() => {
+  try {
+    player = spawnSimulatedPlayer({...${JSON.stringify(spawn)}, dimension: world.getDimension("overworld")}, ${JSON.stringify(name)}, GameMode.${gameMode});
+    console.log("JE2BE_SIMULATED_PLAYER_READY");
+  } catch (error) { console.log("JE2BE_SIMULATED_PLAYER_FAILED " + String(error).replace(/\s+/g, " ")); }
+});
+system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
+  if (id !== "je2be:smoke_sim") return;
+  const request = JSON.parse(message), target = world.getEntity(request.id);
+  if (player?.isValid && target) player.interactWithEntity(target);
+});
+`);
+  return { pack_id: manifest.header.uuid, version: manifest.header.version };
+}
+
+export function createSimulatedPlayerPack(names: string[], withoutStructure = false): string {
+  const pack = createDataPack({ empty: buildMcstructure({ size: [1, 2, 1], blocks: [] }) });
+  const manifest = simulatedPlayerManifest(pack);
   // GameTest の構造物を置くと、変換済みの近くの回路を消す場合がある。
   const script = withoutStructure ? `
 import { system, world, GameMode, ItemStack } from "@minecraft/server";
@@ -56,7 +88,7 @@ register("je2be", "simulated_player", (test) => {
   console.log("JE2BE_SIMULATED_PLAYER_READY");
 }).structureName("je2be:empty").maxTicks(5000);
 `;
-  writeFileSync(join(pack, manifest.modules[0].entry), script);
+  writeFileSync(join(pack, manifest.modules[0]!.entry), script);
   return pack;
 }
 
