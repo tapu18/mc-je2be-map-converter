@@ -8,6 +8,7 @@ const literal = (children: Record<string, CommandTreeNode> = {}, executable = tr
 const argument = (parser: string, children: Record<string, CommandTreeNode> = {}, executable = true): CommandTreeNode => ({type: "argument", parser, executable, children});
 const tree: CommandTreeNode = {type: "root", children: {
   clear: literal({targets: argument("minecraft:entity", {item: argument("minecraft:item_predicate", {maxCount: argument("brigadier:integer")})})}),
+  give: literal({targets: argument("minecraft:entity", {item: argument("minecraft:item_stack", {count: argument("brigadier:integer")})}, false)}, false),
   experience: literal(Object.fromEntries(["add", "set"].map(action => [action, literal({target: argument("minecraft:entity", {amount: argument("brigadier:integer", {levels: literal(), points: literal()})}, false)}, false)])), false),
   xp: {type: "literal", redirect: ["experience"]},
   spawnpoint: literal({targets: argument("minecraft:entity", {pos: argument("minecraft:block_pos", {rotation: argument("minecraft:rotation")})})}),
@@ -49,14 +50,15 @@ it("diagnoses component, wildcard, tag and missing-item predicates", () => {
   }
 });
 
-it("leaves items that Bedrock's clear cannot name to the runtime (#974)", () => {
-  for (const source of ["clear @s written_book", "clear @s minecraft:written_book 0"]) {
+it("leaves items that Bedrock's clear and give cannot name to the runtime (#974, #1231)", () => {
+  for (const source of ["clear @s written_book", "clear @s minecraft:written_book 0", "give @s written_book", "give @s minecraft:written_book 3"]) {
     expect(rw(source)).toMatchObject({status: "unsupported", issues: [{message: expect.stringContaining("ランタイムが必要")}]});
     const parsed = ctx.parser.parse(source);
     if (!parsed.ok) throw Error(source);
     expect(itemRuntime.assess({status: "parsed", ir: toCommandIR(source, parsed.nodes)}).status).toBe("runtime");
   }
   expect(rw("clear @s writable_book")).toMatchObject({command: "clear @s minecraft:writable_book -1 -1"});
+  expect(rw("give @s writable_book")).toMatchObject({status: "unchanged"});
 });
 
 it("makes spawnpoint defaults explicit and warns when dropping rotation", () => {
