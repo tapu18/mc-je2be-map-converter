@@ -240,14 +240,15 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       expect(result).toMatchObject({
         respawn: {differentId: true, count: 3, delay: "undefined", tagsBeforeCopy: [], copiedTag: true},
         read: {success: true, result: 3},
-        write: {success: false, error: expect.stringContaining("preserve identity and pickup delay")},
+        write: {success: false, error: expect.stringContaining("cannot write the stack of a dropped item in place")},
         delay: {success: false, error: expect.stringContaining("pickup delay")},
         remove: {success: true, result: 1},
         missing: {success: false, error: "no entity was found"},
         customRead: {success: true, result: 7},
         appleCustom: expect.stringContaining("Cannot set dynamic properties on stackable items"),
         frameEntity: expect.stringContaining("not a valid entity type"),
-        frameRemove: {success: false, error: expect.stringContaining("item frames as blocks")},
+        // `type=item_frame` selects only the frames that `summon` created (#1222).
+        frameRemove: {success: false, error: "no entity was found"},
         playerNbt: {equippable: true, inventory: {success: true, result: 2}, ender: {success: true, result: 6},
           selected: {success: true, result: 4}, write: {success: false, error: "player NBT cannot be modified"},
           mainhand: {success: false, error: "no elements match the path"}, head: {success: true, result: 1},
