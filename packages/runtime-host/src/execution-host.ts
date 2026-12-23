@@ -1,4 +1,4 @@
-import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
+import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position, type RuntimeState } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type EntityQueryOptions, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
@@ -35,7 +35,7 @@ import { lookedAtEntity } from "./view.ts";
 /** Bedrock replaces what spawnEntity makes of the old IDs a tick later, without its tags and properties (#1029). */
 const scriptTypes = new Map([["minecraft:villager", "minecraft:villager_v2"], ["minecraft:zombie_villager", "minecraft:zombie_villager_v2"]]);
 
-export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined): ExecutionHost {
+export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined, scores: RuntimeState["scores"]): ExecutionHost {
   const itemIds = new Map(options.itemIds ?? []);
   const items = entityItems(itemIds);
   const containers = blockNbt(itemIds);
@@ -347,7 +347,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
             applyMannequinMainhand(entity, {...mannequinMainhand, type});
           } else applyMannequinMainhand(entity, null);
         }
-        applyEntityFields(entity, fields);
+        applyEntityFields(entity, fields, scores);
         if (mannequinPose !== undefined) entity.setProperty(mannequinPoseProperty, mannequinPose);
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};

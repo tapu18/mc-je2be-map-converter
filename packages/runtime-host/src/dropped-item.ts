@@ -1,6 +1,7 @@
 import { EntityInitializationCause, system, world, type Entity } from "@minecraft/server";
 import { nbt } from "@je2be/core/host";
 import { ageClock } from "./age-clock.ts";
+import { boardScores, moveScores } from "./move-scores.ts";
 import { copyLift } from "./lift.ts";
 import { attempt } from "./host-result.ts";
 import type { FieldRead } from "./entity-state.ts";
@@ -109,18 +110,7 @@ function respawn(item: Entity, life: Life, session: RuntimeSession): void {
     copyLift(item, copy);
     const delay = pickupDelay(item);
     if (delay !== undefined) setPickupDelay(copy, delay);
-    for (const objective of world.scoreboard.getObjectives()) {
-      if (!item.scoreboardIdentity || !objective.hasParticipant(item)) continue;
-      const score = objective.getScore(item);
-      if (score !== undefined) objective.setScore(copy, score);
-    }
-    const {scores} = session.state;
-    for (const id of scores.objectives.keys()) {
-      const score = scores.get(item.id, id);
-      if (score === undefined) continue;
-      scores.set(copy.id, id, score);
-      scores.removeScore(item.id, id);
-    }
+    moveScores(item.id, boardScores(item), copy, session.state.scores);
     const next: Life = {...life, born: system.currentTick};
     lives.set(copy.id, next);
     save(copy, next);
