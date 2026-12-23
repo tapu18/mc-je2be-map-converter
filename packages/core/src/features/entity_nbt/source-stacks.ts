@@ -1,3 +1,4 @@
+import type { NbtPathNode } from "../../command/arguments.ts";
 import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import { VANILLA_ITEM_KEYS } from "../../command/legacy-item-keys.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
@@ -12,6 +13,29 @@ import { legacySelectorNbt } from "./equipment.ts";
  */
 export const nameTagComponent = "je2be:name_tag";
 const customData = "minecraft:custom_data", customModelData = "minecraft:custom_model_data";
+
+/**
+ * Item components the runtime reads from a Bedrock stack (#1190): damage and the glint from the stack, the name, and the
+ * components kept beside the stack. Other components have no Bedrock counterpart to read.
+ */
+export const readableItemComponents: ReadonlySet<string> = new Set([
+  "minecraft:damage", "minecraft:enchantment_glint_override", nameTagComponent, "minecraft:item_name", customData, customModelData,
+]);
+
+/** Why an item path or its filters cannot be read, when they refer to a component outside {@link readableItemComponents}. */
+export function itemComponentProblem(path: readonly NbtPathNode[]): string | undefined {
+  for (const [i, step] of path.entries()) {
+    const next = path[i + 1];
+    if (step.kind === "key" && step.key === "components" && next?.kind === "key" && !readableItemComponents.has(next.key)) {
+      return `item component ${next.key} cannot be read`;
+    }
+    if (step.kind !== "filter" || step.filter.type !== "compound") continue;
+    const components = step.filter.value.get("components");
+    if (components?.type === "compound" && [...components.value.keys()].some(name => !readableItemComponents.has(name))) {
+      return "item predicate refers to an unavailable component";
+    }
+  }
+}
 
 /** What an item `tag` up to Java 1.20.4 tests, in the form the runtime holds converted stacks. */
 export function legacyItemTag(tag: NbtCompound): {model?: number; name?: string; data?: NbtCompound} {
