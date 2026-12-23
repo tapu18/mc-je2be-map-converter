@@ -58,8 +58,12 @@ export type ServerJob = { name: string; group: string; files: string[]; scenario
 const scenarioId = (path: string) => /^scenarios\/(.+?)(?:\.java(?:\.\d+\.\d+(?:\.\d+)?)?)?\.json$/.exec(path)?.[1];
 const pocFamily = (path: string) => /^poc\/([^/]+)\//.exec(path)?.[1];
 
-/** 計測専用の PoC の前提（サーバーの版と検証基盤）。変わったら、過去の計測が今も成り立つかを確かめる（#1215） */
+/**
+ * 計測専用の PoC の前提（サーバーの版と検証基盤）。変わったら、過去の計測が今も成り立つかを確かめる（#1215）。
+ * bedrock-target.ts は出力先 BE の固定版（SCRIPT_API_VERSION など）で、計測が読んでよい唯一の製品の定数（#1278）
+ */
 const measurementBasis = (path: string) => path === "tools/servers.json" || path === ".github/workflows/ci.yml"
+  || path === "packages/converter/src/bedrock-target.ts"
   || ["packages/bridge/", "packages/bridge-pack/", "tools/server-test-"].some((prefix) => path.startsWith(prefix));
 
 /** ジョブのテスト部分の見積もり秒数（準備は含まない） */
