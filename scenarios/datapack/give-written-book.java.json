@@ -1,0 +1,24 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "full": 1,
+        "macro": 1,
+        "signed_apart": 1,
+        "count": 4,
+        "nobody": 0,
+        "after_macro": 18,
+        "cleared": 19,
+        "nobody_success": 0,
+        "second_empty": 1,
+        "rest": 1,
+        "one_success": 1,
+        "one": 1,
+        "writable": 0,
+        "stacked": 1,
+        "self": 1
+      }
+    }
+  }
+}
