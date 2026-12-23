@@ -762,18 +762,21 @@ it("compiles advancement state changes and defers native commands reached throug
 it("defers a chain whose delegated command can achieve an advancement with a reward (#1239)", () => {
   const parser = new CommandParser({type: "root", children: {...readTree.children, clear: {type: "literal", executable: true}}}, {textFormat: "snbt"});
   const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: []});
-  const compile = (trigger: string, reward?: string) => {
+  const compile = (trigger: string, reward?: string, command = "clear") => {
     const state = new RuntimeState();
     state.advancements.setDefinitions(new Map([["test:a", readAdvancementDefinition({criteria: {a: {trigger}}, ...(reward && {rewards: {function: reward}})})!]]));
-    const parsed = parser.parse("clear");
+    const parsed = parser.parse(command);
     if (!parsed.ok) throw Error(parsed.error.message);
-    state.functions.set("test:items", [toCommandIR("clear", parsed.nodes)]);
+    state.functions.set("test:items", [toCommandIR(command, parsed.nodes)]);
     return compileRuntimeChain([{command: "function test:items", dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south",
-      conditional: false, auto: true, trackOutput: false}], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", state, new Map([["clear", "clear"]]));
+      conditional: false, auto: true, trackOutput: false}], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", state, new Map([[command, command]]));
   };
   expect(compile("inventory_changed", "test:reward")).toMatchObject({deferred: "trigger", chain: {deferred: true}});
   expect(compile("inventory_changed")).toMatchObject({deferred: false});
   expect(compile("player_killed_entity", "test:reward")).toMatchObject({deferred: false});
+  for (const targets of ["@e", "@e[type=cow]", "@e[type=!item]"]) expect(compile("player_killed_entity", "test:reward", `kill ${targets}`)).toMatchObject({deferred: "trigger"});
+  // No player gets the credit for a dropped item.
+  expect(compile("player_killed_entity", "test:reward", "kill @e[type=item,limit=1]")).toMatchObject({deferred: false});
 });
 
 it("fails what neither the runtime nor BE can run instead of rejecting the chain, unless a later step uses it (#747)", () => {

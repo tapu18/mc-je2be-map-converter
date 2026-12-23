@@ -339,7 +339,7 @@ export class ChainAssessment {
     if (this.rewardDepth) this.deferred = this.rewardDeferred = true;
     // The command achieves an advancement at once, and Java runs the reward before the next line (#1239).
     const { advancements } = this.options.functions;
-    if (achievableAdvancements(command.name, advancements.definitions).some(id => advancements.definitions.get(id)!.reward)) this.deferred = this.triggerDeferred = true;
+    if (achievableAdvancements(command, advancements.definitions).some(id => advancements.definitions.get(id)!.reward)) this.deferred = this.triggerDeferred = true;
     if (frame.consumes) this.deferForSuccess();
     const previous = this.delegates.get(ir.source);
     if (previous !== undefined && previous !== native) return "同一の命令に複数の BE への委譲先がある";

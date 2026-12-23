@@ -13,8 +13,10 @@ Java 26.3（オフラインの実クライアント接続、Carpet なし）と 
 | `damage`（攻撃者なし）で被弾の進捗 | before → **報酬** → after → sched |
 | `give @a emerald 130`（3枠に入る） | before → **報酬**（1回）→ after → sched |
 | `loot give` | before → after → sched → **報酬** → tick |
+| プレイヤーを攻撃者とする `damage` の後に、落ちているアイテムを `kill` | 報酬は動かない（対象がアイテムの `player_killed_entity`） |
 
 - `loot give` だけは、Java でも報酬が次の行の前に動かない。このため `loot give` は命令の直後に評価せず、`afterEvents` に任せる。
+- 落ちているアイテムの `kill` は撃破の進捗を達成しない。このため変換器は、`type=item` だけを選ぶ `kill` を、報酬のためにチェーンを後へ回す理由にしない。
 
 ## BDS の通知
 
@@ -36,6 +38,7 @@ Java 26.3（オフラインの実クライアント接続、Carpet なし）と 
 ## 確かめていないこと
 
 - `enchant` の後の報酬の時点は Java で測っていない。これまでどおり `afterEvents` で評価する。
+- 落ちているアイテムの試行では、`damage` が当たったことは記録していない。
 - `loot give` の直後に、同じプレイヤーへ `give` などを続けた場合の順は比べていない。
 - ランタイムを通らない、BE のコマンドのまま残るコマンドブロックの `give` などは、これまでどおり `afterEvents` で評価する。
 

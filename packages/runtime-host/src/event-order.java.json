@@ -16,5 +16,6 @@
   "loot_give": ["before","after","sched","reward_emerald","tick","tick+score","tick+storage","tick+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
   "loot_replace": ["before","reward_emerald","after","after+score","after+storage","after+tag","sched","sched+score","sched+storage","sched+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
   "wound": ["before","reward_wound","after","after+score","after+storage","after+tag","sched","sched+score","sched+storage","sched+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
-  "stacks": ["before","reward_emerald","after","after+score","after+storage","after+tag","sched","sched+score","sched+storage","sched+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"]
+  "stacks": ["before","reward_emerald","after","after+score","after+storage","after+tag","sched","sched+score","sched+storage","sched+tag","late","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag","tick","tick+score","tick+storage","tick+tag"],
+  "kill_item": ["before","between","after","sched","tick","tick","tick"]
 }

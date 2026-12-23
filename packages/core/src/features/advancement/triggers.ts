@@ -153,10 +153,16 @@ const commandTriggers: Partial<Record<string, readonly Trigger[]>> = {
   give: ["inventory_changed"], clear: ["inventory_changed"], item: ["inventory_changed"], loot: ["inventory_changed"],
   damage: ["player_hurt_entity", "player_killed_entity", "entity_hurt_player"], kill: ["player_killed_entity"],
 };
-/** The advancements a command may achieve by itself, whatever its targets and items are. */
-export function achievableAdvancements(command: string, definitions: ReadonlyMap<string, AdvancementDefinition>): string[] {
-  const triggers = commandTriggers[command];
-  if (!triggers) return [];
+/** Whether every selector of the command takes dropped items only. */
+const selectsItems = ({nodes}: NonNullable<CommandIR["command"]>): boolean => {
+  const selectors = nodes.flatMap(({value}) => value?.kind === "selector" ? [value.selector] : []);
+  return selectors.length > 0 && selectors.every(({arguments: args}) =>
+    args.some(({key, value, negated}) => key === "type" && !negated && value.kind === "resource" && !value.tag && value.id === "minecraft:item"));
+};
+/** The advancements a command may achieve by itself. Only a `kill` of dropped items is told apart: Java counts it for no player. */
+export function achievableAdvancements(command: NonNullable<CommandIR["command"]>, definitions: ReadonlyMap<string, AdvancementDefinition>): string[] {
+  const triggers = commandTriggers[command.name];
+  if (!triggers || command.name === "kill" && selectsItems(command)) return [];
   return [...definitions].flatMap(([id, definition]) =>
     Object.values(definition.triggers ?? {}).some(t => "trigger" in t && triggers.includes(t.trigger)) ? [id] : []);
 }

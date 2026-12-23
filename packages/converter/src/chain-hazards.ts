@@ -222,7 +222,7 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
     if (nodes[0]?.name !== "spawn") add("items", true);
   }
   // What the command itself achieves runs its reward in the same phase (#1239).
-  if (advancements) for (const id of achievableAdvancements(command.name, advancements.definitions)) {
+  if (advancements) for (const id of achievableAdvancements(command, advancements.definitions)) {
     const reward = advancements.definitions.get(id)!.reward;
     if (!reward) continue;
     add(`advancement ${id}`, true);

@@ -31,7 +31,7 @@ it("orders event rewards and sign clicks within a tick as Java does (#1134)", as
       await run(`tp ${bot} ${orderPlayer.join(" ")} 180 0`);
       for (const [name, {from, victim}] of Object.entries(orderTrials)) {
         await run(`clear ${bot}`);
-        if (victim) await run('summon cow 10.5 80 8.5 {Tags:["victim"],NoAI:1b}');
+        if (victim) await run(`summon ${victim} 10.5 80 8.5 {Tags:["victim"],${victim === "item" ? 'Item:{id:"minecraft:stone"}' : "NoAI:1b"}}`);
         await new Promise(resolve => setTimeout(resolve, 400));
         await run(`function probe:arm_${name}`);
         if (from === "block") await run(`setblock ${orderBlock.join(" ")} command_block{auto:1b,Command:"${launched(name)}"}`);
@@ -41,6 +41,7 @@ it("orders event rewards and sign clicks within a tick as Java does (#1134)", as
         const {storage} = await java.dump({storage: true});
         traces[name] = (storage!["probe:trace"] as {events: string[]}).events;
         await run("kill @e[type=cow]");
+        await run("kill @e[type=item]");
       }
     });
     converted = collectDatapacks(java.worldDirectory, {mappings: rewrite.mappings, blocksJson: resources.blocksJson});
@@ -93,7 +94,8 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   const traces = {};
   for (const [name, {from, victim}] of ${JSON.stringify(Object.entries(orderTrials))}) {
    p.getComponent("minecraft:inventory").container.clearAll();
-   if (victim) dim.spawnEntity("minecraft:cow", {x: 10.5, y: 80, z: 8.5}).addTag("victim");
+   const spot = {x: 10.5, y: 80, z: 8.5};
+   if (victim) (victim === "item" ? dim.spawnItem(new ItemStack("minecraft:stone"), spot) : dim.spawnEntity("minecraft:cow", spot)).addTag("victim");
    await system.waitTicks(14);
    call("probe:arm_"+name);
    if (from === "block") dim.runCommand("structure load je2be:order ${orderBlock.join(" ")}");
@@ -105,7 +107,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
    traces[name] = session.state.storage.get("probe:trace").value.get("events").value.map(tag => tag.value);
    const board = world.scoreboard.getObjective("t");
    for (const holder of ["#reward", "#left"]) if (board.getScore(holder) !== session.state.scores.get(holder, "t")) throw Error(name+": "+holder+" is not projected");
-   for (const cow of dim.getEntities({type: "minecraft:cow"})) cow.remove();
+   for (const type of ["minecraft:cow", "minecraft:item"]) for (const entity of dim.getEntities({type})) entity.remove();
   }
   console.warn("ORDER_RESULT "+JSON.stringify(traces));
  } catch(e) {console.warn("ORDER_ERROR "+e+e.stack);}

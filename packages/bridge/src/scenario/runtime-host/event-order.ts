@@ -18,10 +18,10 @@ const observe = (name: string) => [
 ];
 /** Opens the recorded window: the tick tag records the next ticks. */
 const open = (body: string[]) => ["scoreboard players set #left t 3", "schedule function probe:sched 1t", log("before"), ...body, log("after"), ...observe("after")];
-const attack = (amount: number) => `damage @e[type=cow,tag=victim,limit=1] ${amount} minecraft:player_attack by @a[limit=1]`;
+const attack = (amount: number, type = "cow") => `damage @e[type=${type},tag=victim,limit=1] ${amount} minecraft:player_attack by @a[limit=1]`;
 
 /** What runs between "before" and "after", started from the tick tag unless `from` says otherwise. */
-export const orderTrials: Record<string, {body: string[]; from?: "schedule" | "block" | "sign"; victim?: true}> = {
+export const orderTrials: Record<string, {body: string[]; from?: "schedule" | "block" | "sign"; victim?: "cow" | "item"}> = {
   /** No event: the baseline order of the phases. */
   none: {body: []},
   give: {body: ["give @a emerald"]},
@@ -32,10 +32,10 @@ export const orderTrials: Record<string, {body: string[]; from?: "schedule" | "b
   twice: {body: ["give @a emerald", log("between"), "give @a emerald"]},
   /** The item is gone again before the function ends. */
   pulse: {body: ["give @a emerald", "clear @a emerald"]},
-  hurt: {body: [attack(1)], victim: true},
-  slay: {body: [attack(100)], victim: true},
+  hurt: {body: [attack(1)], victim: "cow"},
+  slay: {body: [attack(100)], victim: "cow"},
   /** The kill has no attacker; the credit comes from the hit before it. */
-  kill: {body: [attack(1), log("between"), "kill @e[type=cow,tag=victim]"], victim: true},
+  kill: {body: [attack(1), log("between"), "kill @e[type=cow,tag=victim]"], victim: "cow"},
   give_schedule: {body: ["give @a emerald"], from: "schedule"},
   give_block: {body: ["give @a emerald"], from: "block"},
   /** The tick trigger fires every tick; the tick tag schedules a function every tick. */
@@ -50,6 +50,8 @@ export const orderTrials: Record<string, {body: string[]; from?: "schedule" | "b
   wound: {body: ["damage @a[limit=1] 1 minecraft:cactus"]},
   /** Every slot that matches is an event of its own, but the reward runs once. */
   stacks: {body: ["give @a emerald 130"]},
+  /** A dropped item is no kill of the player who hit it. */
+  kill_item: {body: [attack(1, "item"), log("between"), "kill @e[type=item,tag=victim]"], victim: "item"},
 };
 export const orderNames = Object.keys(orderTrials);
 const index = (name: string) => orderNames.indexOf(name) + 1;
@@ -91,6 +93,7 @@ const triggers: Record<string, [trigger: string, conditions: object, extra?: str
   gold: ["inventory_changed", {items: [{items: "minecraft:gold_ingot"}]}, ["give @s emerald", log("gold_end")]],
   hurt: ["player_hurt_entity", {entity: cow}],
   kill: ["player_killed_entity", {entity: cow}],
+  kill_item: ["player_killed_entity", {entity: {...cow, predicate: {"minecraft:entity_type": "minecraft:item"}}}],
   wound: ["entity_hurt_player", {}],
   tick: ["tick", {}],
 };
