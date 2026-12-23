@@ -319,9 +319,9 @@ Description=JE2BE AI issue runner
 
 [Service]
 Type=simple
-WorkingDirectory=/home/tapukoko/code/mc-je2be-map-converter
-Environment=PATH=/home/tapukoko/.local/bin:/home/tapukoko/.nvm/versions/node/v24.13.1/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/tapukoko/.nvm/versions/node/v24.13.1/bin/node tools/agent-runner/supervisor.ts --config agent-runner.json
+WorkingDirectory=/home/<ユーザー名>/<リポジトリの場所>
+Environment=PATH=/home/<ユーザー名>/.local/bin:/home/<ユーザー名>/.nvm/versions/node/v24.13.1/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/<ユーザー名>/.nvm/versions/node/v24.13.1/bin/node tools/agent-runner/supervisor.ts --config agent-runner.json
 Restart=on-failure
 RestartSec=30
 KillMode=control-group
