@@ -351,7 +351,9 @@ export class ChainAssessment {
       if (!lines) return `呼び出し先の関数が見つからない: ${id}`;
       if (bedrockFunctions.has(id)) {
         // The implementation runs synchronously in the writable phase, so later reads see its writes (#1152).
+        // Its writes are unknown, like a delegated macro line (#1173).
         this.deferred = this.bedrockDeferred = true;
+        this.delegated.entities = this.delegated.blocks = true;
         continue;
       }
       if (stack.has(id)) return `再帰する関数の成否は静的に判定できない: ${id}`;

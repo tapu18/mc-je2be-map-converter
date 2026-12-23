@@ -94,6 +94,8 @@ export function chainStateAccesses(
         for (const target of tag ? functions.functionTags.get(id) ?? [] : [id]) {
           if (visited.has(target)) continue;
           visited.add(target);
+          // A Tier3 BE implementation may read and write any score, tag, storage, item or block (#1173).
+          if (functions.bedrockFunctions.has(target)) accesses.push({ state: anyState, write: true, site: site(block, { function: target }) });
           for (const next of functions.functions.get(target) ?? []) walk(next, target);
         }
       }, functions.advancements, functions.predicates, functions.lootTables);
@@ -105,9 +107,12 @@ export function chainStateAccesses(
 /** 名前を静的に決められないタグの読み書き（`data modify entity … Tags set from …` など）。すべての `tag <名前>` と重なる（#1138） */
 export const anyTag = "tag *";
 
-/** 同じ状態か。`anyTag` はどのタグとも同じとみなす */
+/** 何を読み書きするか静的にわからない関数（Tier3 の BE 側実装）。すべての状態と重なる（#1173） */
+export const anyState = "*（BE 側実装）";
+
+/** 同じ状態か。`anyTag` はどのタグとも、`anyState` はどの状態とも同じとみなす */
 export const sameState = (a: string, b: string): boolean =>
-  a === b || (a === anyTag && b.startsWith("tag ")) || (b === anyTag && a.startsWith("tag "));
+  a === b || a === anyState || b === anyState || (a === anyTag && b.startsWith("tag ")) || (b === anyTag && a.startsWith("tag "));
 
 /** 片方が書き、保持者が重なり得る */
 export const accessesConflict = (a: StateAccess, b: StateAccess): boolean =>
@@ -436,15 +441,18 @@ export function detectChainHazards(input: HazardInput): ChainHazard[] {
       if (list) list.push(entry); else byState.set(state, [entry]);
     };
     for (const chain of members) for (const access of footprints[chain]!) push(access.state, { chain, access });
-    // 名前を決められないタグの読み書きは、各タグの組にも入れる
-    const wildcard = byState.get(anyTag) ?? [];
-    for (const [state, list] of byState) if (state !== anyTag && sameState(state, anyTag)) list.push(...wildcard), list.sort((a, b) => a.chain - b.chain);
+    // 名前を決められないタグ・状態の読み書きは、重なる各状態の組にも入れる
+    const wildcards = [anyTag, anyState].map(state => [state, byState.get(state) ?? []] as const);
+    for (const [state, list] of byState) {
+      const extra = wildcards.flatMap(([wildcard, entries]) => state !== wildcard && sameState(state, wildcard) ? entries : []);
+      if (extra.length) list.push(...extra), list.sort((a, b) => a.chain - b.chain);
+    }
     for (const [state, list] of [...byState].sort(([a], [b]) => a.localeCompare(b))) {
       const involved = new Map<string, HazardSite>();
       for (const [i, a] of list.entries()) for (const b of list.slice(i + 1)) {
         if (a.chain === b.chain || !pair(a.chain, b.chain) || !accessesConflict(a.access, b.access)) continue;
-        // 名前を決められないタグどうしは `tag *` の組だけで示す
-        if (state !== anyTag && a.access.state === anyTag && b.access.state === anyTag) continue;
+        // 名前を決められないものどうしは、そのどちらかの状態の組だけで示す
+        if (a.access.state !== state && b.access.state !== state) continue;
         for (const s of [a.access.site, b.access.site]) involved.set(JSON.stringify(s), s);
       }
       if (!involved.size) continue;
