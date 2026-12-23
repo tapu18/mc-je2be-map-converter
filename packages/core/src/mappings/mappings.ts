@@ -73,6 +73,11 @@ export type BlockPredicateMappingResult =
   | { status: "unknown-block" | "unknown-state" }
   | { status: "inexact"; reason: "multiple-ids" | "overlap" | "collapsed-states" | "waterlogged" };
 
+const airIds: ReadonlySet<string> = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
+
+/** Java の空気。BE ではどれも `minecraft:air` になり見分けられないため、条件では同じブロックとして扱う（#1223） */
+export const isAirId = (id: string): boolean => airIds.has(id);
+
 /** `blockPredicate` と同じ条件を、互いに重ならない 1 つ以上の BE の条件で表したもの */
 export type BlockPredicateTargets =
   | { status: "mapped"; targets: BedrockBlockState[] }
@@ -235,14 +240,15 @@ export class MappingLookup {
 
   /**
    * ランタイムが BE のブロック照合（`Block.matches`）だけで判定できる条件（#676）。
-   * `blockPredicate` の検査に加え、別の Java のブロックが同じ BE の状態になるもの（cave_air → air など）も除く。
+   * `blockPredicate` の検査に加え、別の Java のブロックが同じ BE の状態になるものも除く。
+   * 空気だけは例外で、`air`・`cave_air`・`void_air` を同じブロックとみなす（#1223）。
    * 逆引き（`blockReadMappings`）で読むと一致・不一致・曖昧が同じになる条件だけを返す。
    */
   runtimeBlockPredicate(id: string, states: Record<string, string> = {}): BedrockBlockState | undefined {
     const mapped = this.blockPredicate(id, states);
     if (mapped.status !== "mapped") return undefined;
     const { target } = mapped;
-    const wanted = (r: BlockMapping) => r.java.id === id && Object.entries(states).every(([k, v]) => r.java.states[k] === v);
+    const wanted = (r: BlockMapping) => (r.java.id === id || isAirId(id) && isAirId(r.java.id)) && Object.entries(states).every(([k, v]) => r.java.states[k] === v);
     // 逆引きは表に書かれた BE の状態だけを比べる。条件の BE の状態と食い違わない行は、同じブロックで候補に並び得る
     const unique = (this.rowsByBedrock.get(target.id) ?? []).every((r) => {
       const conflicts = Object.entries(target.states).some(([k, v]) => Object.hasOwn(r.bedrock.states, k) && r.bedrock.states[k] !== v);

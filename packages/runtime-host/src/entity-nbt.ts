@@ -6,6 +6,7 @@ import { golemWeather, isCopperGolem, writeGolemWeather } from "./copper-golem.t
 import { canStop, isStopped, readNoAi, writeNoAi } from "./no-ai.ts";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { canFloat, floats, liftedImpulse, setFloating, verticalMotion } from "./lift.ts";
+import { frameRotation, settleFrame } from "./frames.ts";
 import { readPaintingField, settlePainting, writePaintingVariant } from "./paintings.ts";
 import { system, world, type Entity } from "@minecraft/server";
 
@@ -68,6 +69,8 @@ export function holdStandPitch(entity: Entity, pitch: number): void {
 }
 
 export function entityRotation(entity: Entity) {
+  const hung = frameRotation(entity);
+  if (hung) return hung;
   const {x, y} = entity.getRotation();
   if (isDisplayType(entity.typeId) || entity.typeId === mannequinType) {
     const pitch = entity.getDynamicProperty(entity.typeId === mannequinType ? mannequinPitchProperty : displayPitchProperty);
@@ -101,7 +104,7 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
     }
     holdStandPitch(entity, angles.x);
   }
-  if (position) settlePainting(entity);
+  if (position) { settlePainting(entity); settleFrame(entity); }
   if (motion) {
     entity.clearVelocity();
     entity.applyImpulse(liftedImpulse(entity, motion));

@@ -11,6 +11,7 @@ import { writingBlock } from "./written-blocks.ts";
 import { forgetSavedLoot } from "./saved-loot.ts";
 import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
+import { settleFrame } from "./frames.ts";
 import { settlePainting } from "./paintings.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
 import { isBaby, removeRiders, spawnAged } from "./mob-age.ts";
@@ -230,8 +231,8 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
           applyEntityInitialState(entity, state);
           applyEquipment(entity, equipment);
           for (const tag of initial.tags) entity.addTag(tag);
-          // Java takes the yaw of a painting from its wall, and a flying projectile turns by itself.
-          if (initial.special?.kind !== "painting" && initial.special?.kind !== "projectile") applyTransform(entity, {rotation: initial.rotation});
+          // Java takes the yaw of a painting or a frame from its wall, and a flying projectile turns by itself.
+          if (!["painting", "frame", "projectile"].includes(initial.special?.kind ?? "")) applyTransform(entity, {rotation: initial.rotation});
         } catch (error) {
           // A half-initialized mannequin would be matched by later selectors; a retry creates it again (#1053).
           if (entity.typeId === mannequinType) entity.remove();
@@ -361,8 +362,8 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
     settleTeleport: id => {
-      const result = attempt(() => { const entity = world.getEntity(id); if (entity?.isValid) settlePainting(entity); });
-      if (!result.ok) console.warn(`[je2be] painting after tp: ${result.error.message}`);
+      const result = attempt(() => { const entity = world.getEntity(id); if (entity?.isValid) { settlePainting(entity); settleFrame(entity); } });
+      if (!result.ok) console.warn(`[je2be] hanging entity after tp: ${result.error.message}`);
     },
     spectate: (player, target) => {
       const result = attempt(() => spectate(player, target));

@@ -34,13 +34,12 @@ export const runtimeReasons = {
   summonMarker: ["summon の marker が未対応", 2, 182],
   summonInteraction: ["summon の interaction が未対応", 2, 182],
   summonType: ["summon のエンティティ種別が未対応", 2, 1213],
-  summonItemFrame: ["summon の額縁が未対応", 1, 1222],
   scoreDisplay: ["scoreboard の表示名の書式が未対応", 2, 787],
   scoreObjective: ["scoreboard の統計等の基準・numberformat が未対応", 2, 810],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
   native: ["中核の受け手・BE 委譲がない命令（下の個別の命令を除く）", 2, 179],
   nativeTeam: ["team= で絞る tp・tag・tellraw が未対応", 2, 758],
-  nativeNoForm: ["BE に表す手段がない tp・tag・tellraw（額縁・keybind など）", 0, "BE に受け皿なし。変換レポートが行ごとに理由を示す"],
+  nativeNoForm: ["BE に表す手段がない tp・tag・tellraw（keybind など）", 0, "BE に受け皿なし。変換レポートが行ごとに理由を示す"],
   damageType: ["damage のデータパック独自のダメージ種別が未対応", 2, 1207],
   blockVolume: ["分割できない fill・clone の範囲が BE の上限（32,768 ブロック）を超える", 0, "コーパスに該当なし。変換レポートが行ごとに理由を示す"],
   templateResource: ["place template の参照構造物を確認できない", 0, "構造物ファイルを含むワールドで判定"],
@@ -54,7 +53,7 @@ export const runtimeReasons = {
 } as const satisfies Record<string, readonly [string, 0 | 1 | 2, number | string]>;
 export type RuntimeReason = keyof typeof runtimeReasons;
 /** Whether an open stage 1 issue owns this unsupported reason (#900). */
-export const isStage1 = (reason: RuntimeReason): boolean => runtimeReasons[reason][1] === 1;
+export const isStage1 = (reason: RuntimeReason): boolean => (runtimeReasons[reason][1] as 0 | 1 | 2) === 1;
 export type RuntimeVerdict = {handled: true; route: "core" | "host"} | {handled: false; reason: RuntimeReason};
 /**
  * Where a row failed, in public grammar vocabulary only (#611): literals, argument parser types and selector
@@ -145,15 +144,12 @@ const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
 /** `tp`, `tag` and `tellraw` run natively or through the runtime's selection (#948); these lines have neither. */
 const entityCommandReason = ({nodes}: NonNullable<CommandIR["command"]>): RuntimeReason =>
   nodes.some(({value}) => value?.kind === "selector" && value.selector.arguments.some(({key}) => key === "team")) ? "nativeTeam" : "nativeNoForm";
-/** Who owns a type that BE cannot summon. */
-const summonTypeReason = (type: string): RuntimeReason => /^minecraft:(?:glow_)?item_frame$/.test(type) ? "summonItemFrame" : "summonType";
 /** The execute steps the bundled host cannot compile. */
 function stepReason(step: ExecuteStep | undefined): RuntimeReason {
   if (!step) return "execute";
   if (readsWorldStep(step)) return "blockRead";
-  const type = step.kind === "summon" ? step.nodes[0]?.value : undefined;
   // The step itself runs (#963); a type that BE cannot summon belongs to the owners of `summon`.
-  if (type?.kind === "resource") return summonTypeReason(type.id);
+  if (step.kind === "summon") return "summonType";
   return "execute";
 }
 function levelReason({kind, error}: LineRejection): RuntimeReason {
@@ -230,7 +226,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
         if (entity.id === "minecraft:interaction") return fail("summonInteraction", terminal);
         if (["minecraft:text_display", "minecraft:item_display", "minecraft:block_display"].includes(entity.id)) return fail("summonDisplay", terminal);
         // A type BE cannot summon fails whatever its NBT is (#680).
-        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id) && !summonBoat(entity.id)) return fail(summonTypeReason(entity.id), terminal);
+        if (UNSUMMONABLE.has(entity.id) || !bedrockEntityType(entity.id) && !summonBoat(entity.id)) return fail("summonType", terminal);
       }
       const nbt = ir.command.nodes.find(n => n.value?.kind === "nbt")?.value;
       if (nbt?.kind === "nbt" && nbt.value.type === "compound" && nbt.value.value.size) {

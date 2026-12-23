@@ -31,6 +31,14 @@ it("防具立てを選びうる kill だけを、落下物のない kill に回�
   }
 });
 
+it("額縁があるときは、額縁を選びうる kill も回す（#1222）", () => {
+  for (const command of ["kill @e[type=je2be:item_frame]", "kill @e[tag=a,type=je2be:glow_item_frame]", "kill @e[type=!armor_stand]"]) {
+    expect(droplessKillTarget(command), command).toBeUndefined();
+    expect(droplessKillTarget(command, true), command).toBe(command.slice("kill ".length));
+  }
+  for (const command of ["kill @e[type=item]", "kill @a"]) expect(droplessKillTarget(command, true), command).toBeUndefined();
+});
+
 it("BE の選択で印を付けた対象を、防具立ては削除、ほかは kill @s で消す", () => {
   const stand = entity("minecraft:armor_stand"), zombie = entity("minecraft:zombie"), other = entity("minecraft:armor_stand");
   fake.entities.push(stand, zombie, other);

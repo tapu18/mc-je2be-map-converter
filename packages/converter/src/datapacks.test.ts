@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { summonFrameStructures } from "./summon-frames.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -942,6 +943,17 @@ it("reports only the marker names that Bedrock cannot hold (#990)", () => {
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports the marker keys it leaves out like command blocks do (#1234)", () => {
+  const omitted = 'summon marker ~ ~ ~ {Silent:1b,Health:3f,data:{a:1},UUID:[I;1,2,3,4]}';
+  const world = packWorld([["one", 71, "function", {"a.mcfunction": `summon marker ~ ~ ~ {Tags:["a"],Rotation:[1f,2f],data:{a:1},UUID:[I;1,2,3,4]}\n${omitted}\n`}]], 4325);
+  try {
+    expect(collectDatapacks(world, {mappings, blocksJson: ""}).report.diagnostics).toEqual(["Silent", "Health"].map(key => ({
+      pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "summon NBT approximated", command: omitted,
+      error: `summon NBT 未対応キー: ${key} (not applied to markers)`,
+    })));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("joins backslash continuations and reports diagnostics at the logical line's first physical line (#623)", () => {
   const world = packWorld([["one", 42, "function", {
     "a.mcfunction": 'tellraw @a \\\n  {"text":"a"}\n# c\ntellraw @a[nbt=!{Brain:{}}] \\\r\n\t{"text":"b"}\n',
@@ -1266,5 +1278,31 @@ it("reports name= whose Java name the runtime cannot read (#1210)", () => {
       [lines[3], "DP_SELECTOR_NAME_TARGET", "action"], [lines[4], "DP_SELECTOR_NAME_TARGET", "action"], [lines[5], "DP_SELECTOR_NAME_TARGET", "action"],
     ]);
     expect(classifyReason("chain", report.diagnostics.find(d => d.reason === "selector name unchecked")!.error!)).toMatchObject({ code: "CHAIN_SELECTOR_NAME_TARGET" });
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("reports the frame selectors and the frame keys that Bedrock cannot reproduce (#1222)", () => {
+  const lines = ["execute as @e[type=item_frame,tag=a] run say", "execute as @e[type=!item_frame,tag=a] run say", "execute as @e[tag=a] run say",
+    "summon item_frame ~ ~ ~ {Tags:[a],Fixed:1b,Invisible:1b,Invulnerable:1b}", "summon item_frame ~ ~ ~ {Tags:[a]}"];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const { report } = collectDatapacks(world, { mappings, blocksJson: "" });
+    const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
+    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([[lines[0], "DP_FRAME_SELECTOR", "caution"], ...Array<unknown>(3).fill([lines[3], "DP_SUMMON_NBT", "caution"])]);
+    for (const key of ["Fixed", "Invisible", "Invulnerable"]) expect(warnings.some(w => w.detail?.includes(`${key} (`)), key).toBe(true);
+    expect(classifyReason("chain", report.diagnostics[0]!.error!)).toMatchObject({ code: "CHAIN_FRAME_SELECTOR" });
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("makes one structure per item that summoned frames show (#1222)", () => {
+  const frame = (data: string) => `summon item_frame ~ ~ ~ {Facing:1b,Item:{id:"minecraft:clock",count:1${data}}}`, heart = ',components:{"minecraft:custom_data":{a:1}}';
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": [frame(""), frame(heart), `execute as @a run ${frame(heart)}`].join("\n") }]]);
+  try {
+    const clock = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [{javaId: "minecraft:clock", bedrockId: "minecraft:clock"}]});
+    const result = collectDatapacks(world, { mappings: clock, blocksJson: "" });
+    const made = summonFrameStructures(result, new Map([["minecraft:clock", "minecraft:clock"]]));
+    expect(made).toHaveLength(2);
+    for (const [id] of made) expect(id).toMatch(/^je2be:summon_frame\.1\.0\.[0-9a-f]{16}$/);
+    expect(summonFrameStructures(result, new Map())).toEqual([]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });

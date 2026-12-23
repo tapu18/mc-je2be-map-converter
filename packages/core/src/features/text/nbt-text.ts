@@ -14,7 +14,7 @@ import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
 import { noAiRejection } from "../entity_nbt/fields.ts";
 import { canStopType } from "../entity/no-ai.ts";
-import { equipmentTargetRejection, matchVirtualEntityPath, unsupportedEntityPath, unsupportedItemTarget } from "../entity_nbt/virtual.ts";
+import { equipmentTargetRejection, matchVirtualEntityPath, unsupportedEntityPath } from "../entity_nbt/virtual.ts";
 import { componentChildren, normalizeComponent, unwrapElement, withChildren } from "./component.ts";
 import { profileText } from "./components.ts";
 import { interpretNbt } from "./nbt-decode.ts";
@@ -75,7 +75,7 @@ function referenceRejection({source, path, pathText}: Reference): string | undef
     const {target} = source, first = path[0];
     if (first?.kind === "key" && first.key === "NoAI" && !(target.kind === "selector" && target.selector.arguments.some(({key, negated, value}) =>
       key === "type" && !negated && value.kind === "resource" && !value.tag && canStopType(value.id)))) return noAiRejection;
-    return unsupportedItemTarget(path, source.target) ?? unsupportedEntityPath(path, pathText) ?? equipmentTargetRejection(path, source.target);
+    return unsupportedEntityPath(path, pathText) ?? equipmentTargetRejection(path, source.target);
   }
   return source.kind === "block" ? blockPathRejection(path) : undefined;
 }

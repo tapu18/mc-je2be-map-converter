@@ -1,5 +1,5 @@
 {
-  "description": "飾り壺の item を data get・if/unless data・from block・if block で読む。空・1個・64個・損傷・名前付きの壺を読んだ後に中身が変わらず、アイテムも壺の複製も残らない（#1033）。中身入りの壺を置き換えた直後と 10 tick 後の、近くのアイテムを数える。setblock・fill・clone では落ちず、destroy では落ちる。place template と LOAD ストラクチャーブロックでは、上書きするブロックがブロックエンティティなら落ちず、空気や石なら落ちる。壺に付いた松明が落ちる tick は比べない（#1167）",
+  "description": "飾り壺の item を data get・if/unless data・from block・if block で読む。空・1個・64個・損傷・名前付きの壺を読んだ後に中身が変わらず、アイテムも壺の複製も残らない（#1033）。中身入りの壺を置き換えた直後と 10 tick 後の、近くのアイテムを数える。setblock・fill・clone では落ちず、destroy では落ちる。place template と LOAD ストラクチャーブロックでは、上書きするブロックがブロックエンティティなら落ちず、空気や石なら落ちる。壺に付いた松明が落ちる tick は比べない（#1167）。石に埋まったアイテムは乱数の速さで押し出されて滑るので、template_stone_later だけ広い範囲で数える（#1230）",
   "setup": [
     "scoreboard objectives add t dummy",
     "setblock 4 -60 12 decorated_pot",
@@ -512,7 +512,7 @@
       "ticks": 10
     },
     {
-      "run": "execute positioned 2 -62 52 store result score template_stone_later t if entity @e[type=item,dx=4,dy=6,dz=4]"
+      "run": "execute positioned 0 -62 50 store result score template_stone_later t if entity @e[type=item,dx=7,dy=6,dz=8]"
     },
     {
       "run": "execute positioned 8 -62 52 store result score template_chest_later t if entity @e[type=item,dx=4,dy=6,dz=4]"

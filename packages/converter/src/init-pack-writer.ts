@@ -12,6 +12,7 @@ import { writeMannequinPack } from "./mannequin-pack.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { recipeLockItem, type ConvertedRecipes } from "./recipes.ts";
 import type { SavedLoot } from "./saved-loot.ts";
+import { summonFrameStructures } from "./summon-frames.ts";
 import { visitSerializedCommands } from "./serialized-commands.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
 
@@ -102,6 +103,13 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
     };
     writeFileSync(join(dir, "entities", kind + ".json"), JSON.stringify(definition));
   }
+  // Selectors name these types even when nothing summons one. The slot keeps the whole stack of the frame (#1222).
+  for (const kind of ["item_frame", "glow_item_frame"]) {
+    const definition = JSON.parse(readFileSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), "utf8"));
+    definition["minecraft:entity"].description.identifier = `je2be:${kind}`;
+    definition["minecraft:entity"].components["minecraft:inventory"] = {inventory_size: 1, private: true};
+    writeFileSync(join(dir, "entities", kind + ".json"), JSON.stringify(definition));
+  }
   const version = [0, 1, 0];
   writeFileSync(
     join(dir, "manifest.json"),
@@ -134,7 +142,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   // A painting of a template is placed, and a new variant replaces it, from one structure per variant and facing (#1181).
   const paintings = loads?.templateContents?.some(([, contents]) => contents.paintings?.length) ? paintingStructures() : [];
   // The runtime places what BE's summon refuses from structures too (#964).
-  const placed = new Map([...paintings, ...summonStructures(commands, fallingBlocks([chains, datapacks, signClicks]))]);
+  const placed = new Map([...paintings, ...summonFrameStructures([chains, datapacks, signClicks], new Map(itemIds)), ...summonStructures(commands, fallingBlocks([chains, datapacks, signClicks]))]);
   if (lecterns?.assets.size || templates?.size || placed.size) {
     const structures = join(dir, "structures");
     const assets = [...(lecterns?.assets ?? [])].map(([name, bytes]) => [`je2be:${name}`, bytes] as const);

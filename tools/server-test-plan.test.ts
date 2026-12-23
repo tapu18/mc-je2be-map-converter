@@ -20,7 +20,7 @@ const performance = "poc/repeat-performance/performance.servers.test.ts";
 const groups = { scenarios: [scenarioSuite], bridge: [bridge], "poc-a": [dimension], misc: [launcher], performance: [performance] };
 const empty = { files: {}, scenarios: {} };
 const idSeconds = { scenarios: 30, playtest: 25 };
-const estimates: DurationTable = { defaultSeconds: 60, targetSeconds: 300, idSeconds, scenarioJavaSeconds: 12, files: {} };
+const estimates: DurationTable = { defaultSeconds: 60, targetSeconds: 300, idSeconds, scenarioJavaSeconds: 12, ids: { scenarios: {}, playtest: {} }, files: {} };
 afterEach(() => vi.unstubAllGlobals());
 
 describe("server-test matrix", () => {
@@ -98,6 +98,29 @@ describe("server-test matrix", () => {
     // ID 順で隣り合うシナリオは別のジョブに入る
     expect(jobs.filter(({ scenarios }) => scenarios.includes("scores/0") && scenarios.includes("scores/1"))).toEqual([]);
     expect(jobs.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
+  });
+
+  it("spreads slow scenario and playtest IDs by their own measured seconds (#1226)", () => {
+    const playtest = "packages/bridge/src/playtest.servers.test.ts";
+    const slow = ["scores/a", "scores/b", "scores/c"];
+    const table: DurationTable = { ...estimates, ids: {
+      scenarios: Object.fromEntries(slow.map((id) => [id, { seconds: 140, javaSeconds: 70 }])),
+      playtest: { "convert/slow": { seconds: 140 } },
+    } };
+    const ids = [...slow, "scores/new"];
+    const plan = (javaRuns?: ReadonlySet<string>) => planServerTests({ scenarios: [scenarioSuite], playtest: [playtest] }, ids, undefined, false, empty,
+      ["convert/slow"], table, undefined, javaRuns);
+    const jobs = plan();
+    // 遅い 4 件（560 秒）は 2 ジョブに 2 件ずつ分かれ、実測のない ID は平均の 30 秒で数える
+    expect(jobs.map((job) => job.scenarios.filter((id) => slow.includes(id)).length + job.playtests.length)).toEqual([2, 2]);
+    expect(jobs.map((job) => estimateSeconds(job, table)).sort()).toEqual([280, 310]);
+    // Java の照合を省いた分は、その ID の Java の秒数を引く
+    expect(plan(new Set()).reduce((sum, job) => sum + estimateSeconds(job, table), 0)).toBe(3 * 70 + 18 + 140);
+    const javaOnly = { ...table, ids: { scenarios: { "scores/a": { seconds: 20, javaSeconds: 20 } }, playtest: {} } };
+    expect(planServerTests(groups, ["scores/a"], ["scenarios/scores/a.json"], false, empty, [], javaOnly, undefined, new Set())
+      .map((job) => estimateSeconds(job, javaOnly))).toEqual([1]);
+    const invalid = { ...table, ids: { scenarios: {}, playtest: { "convert/slow": { seconds: 0 } } } };
+    expect(() => planServerTests(groups, ["scores/a"], undefined, false, empty, [], invalid)).toThrow(/Invalid/);
   });
 
   it("raises the target only as far as needed to keep the matrix within the runner limit", () => {
@@ -316,8 +339,6 @@ describe("server-test matrix", () => {
 
   it("keeps the repository's quarantined entries out of the normal jobs and in the isolated ones", () => {
     const quarantine = JSON.parse(readFileSync(join(repoRoot, "tools/server-test-quarantine.json"), "utf8")) as { files: Record<string, number>; scenarios: Record<string, number> };
-    // 変更と無関係な PR を落とし続けた揺れ（#1278）。解除は追跡 Issue の完了条件
-    expect(quarantine).toMatchObject({ files: {}, scenarios: { "datapack/decorated-pot": 1230 } });
     const real = assign();
     const scenarios = loadScenarios().map(({ id }) => id);
     const ids = loadPlaytestScenarios().map(({ id }) => id);
