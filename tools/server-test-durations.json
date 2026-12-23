@@ -501,6 +501,9 @@
     "poc/item-frame/bedrock.servers.test.ts": {
       "seconds": 7
     },
+    "poc/item-frame/insert.servers.test.ts": {
+      "seconds": 12
+    },
     "poc/item-frame/java.servers.test.ts": {
       "seconds": 13
     },

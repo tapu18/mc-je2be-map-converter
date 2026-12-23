@@ -9,10 +9,10 @@
 | 扱い | 種類 |
 | --- | --- |
 | 専用の代替エンティティで召喚・再配置する | `block_display`、`interaction`、`item_display`、`mannequin`、`marker`、`text_display` |
-| BE の `summon` は拒むが、ランタイムが別の方法で召喚する（[制限](#ランタイムが別の方法で召喚する種類)）。保存済みの個体は再配置しない | `area_effect_cloud`、`falling_block`、`fireball`、`item`、`painting`、`shulker_bullet`、`trident` |
+| BE の `summon` は拒むが、ランタイムが別の方法で召喚する（[制限](#ランタイムが別の方法で召喚する種類)）。保存済みの個体は再配置しない | `area_effect_cloud`、`falling_block`、`fireball`、`glow_item_frame`、`item`、`item_frame`、`painting`、`shulker_bullet`、`trident` |
 | オークのボートとして召喚する（オーク以外は警告あり）。セレクタの `type=` には使えず、保存済みの個体は再配置しない | `acacia_boat`、`acacia_chest_boat`、`bamboo_chest_raft`、`bamboo_raft`、`birch_boat`、`birch_chest_boat`、`cherry_boat`、`cherry_chest_boat`、`dark_oak_boat`、`dark_oak_chest_boat`、`jungle_boat`、`jungle_chest_boat`、`mangrove_boat`、`mangrove_chest_boat`、`oak_boat`、`oak_chest_boat`、`pale_oak_boat`、`pale_oak_chest_boat`、`poplar_boat`、`poplar_chest_boat`、`spruce_boat`、`spruce_chest_boat` |
 | BE に種類はあるが、`summon` で召喚できない | `breeze_wind_charge`、`dragon_fireball`、`ender_pearl`、`eye_of_ender`、`fishing_bobber`、`lingering_potion`、`llama_spit`、`ominous_item_spawner`、`player`、`small_fireball`、`wither_skull` |
-| BE に対応する種類がない（セレクタの `type=` にも使えない） | `furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`spawner_minecart`、`spectral_arrow` |
+| BE に対応する種類がない（セレクタの `type=` にも使えない） | `furnace_minecart`、`giant`、`illusioner`、`spawner_minecart`、`spectral_arrow` |
 | 召喚できる | 上記以外 |
 
 <!-- /generated -->
@@ -21,7 +21,7 @@
 
 ## ランタイムが別の方法で召喚する種類
 
-`summon` のときだけの扱い。根拠は実測（[落下アイテムなど](../findings/05-コマンドの意味の違い/964-summon-types.md)、[落下ブロックと火の玉](../findings/05-コマンドの意味の違い/1212-falling-block-fireball.md)）。
+`summon` のときだけの扱い。根拠は実測（[落下アイテムなど](../findings/05-コマンドの意味の違い/964-summon-types.md)、[落下ブロックと火の玉](../findings/05-コマンドの意味の違い/1212-falling-block-fireball.md)、[額縁](../findings/04-Script-API/1222-summoned-frames.md)）。
 
 | 種類 | 反映するもの | 再現しないもの・差 |
 | --- | --- | --- |
@@ -31,8 +31,7 @@
 | `trident`・`shulker_bullet` | `Motion`・`NoGravity` | 三叉槍の `item` と、シュルカーの弾の `Target` は反映しない |
 | `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。`BlockState` をマクロで埋める行と、BE に対応するブロックがない行は失敗する |
 | `fireball` | 位置・タグ・`Motion` | 動く火の玉は加速しない（警告あり）。BE の定義を召喚できる写しに置き換える |
-
-`summon item_frame` は、BE の額縁がブロックでタグもセレクタも使えないため召喚しない（[#1222](https://github.com/tapu18/silkport/issues/1222)）。
+| `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと `data remove … Item` | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。`Item` の書き換えは失敗する。保存済みの額縁とプレイヤーが置いた額縁は選べない（警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
 
 ## 召喚と保存エンティティの初期状態
 
@@ -88,7 +87,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Inventory` | ○ | ○ | ○ | × | プレイヤー（書き込み不可）・村人・ピグリンだけ |
 | `SelectedItem` | ○ | × | × | ○ | プレイヤーだけ |
 | `EnderItems` | ○ | × | × | × | プレイヤーだけ。BDS で中身を読めるかは未確認 |
-| `Item` | ○ | × | ○ | ○ | 落下アイテムだけ。消せるのは `Item` 全体 |
+| `Item` | ○ | × | ○ | ○ | 落下アイテムと、召喚した額縁だけ。消せるのは `Item` 全体。額縁は空になる |
 | `Health` | ○ | ○ | ○ | × | 体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可 |
 | `active_effects` | × | × | × | × | `effect` コマンドは使える |
 | `fall_distance` | ○ | × | × | ○ | BE で 1 tick ごとの落下距離を積算する |
