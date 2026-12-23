@@ -1,0 +1,16 @@
+[
+  {"path":"command block","command":"setblock 8 80 8 stone","pot":false,"first":null,"after":"stone","held":null},
+  {"path":"command block","command":"setblock 8 80 8 air","first":{"tick":1,"items":["apple 2 @0,0,0"]},"after":"air","held":null},
+  {"path":"command block","command":"setblock 8 80 8 stone","first":{"tick":1,"items":["apple 2 @1,-1,0"]},"after":"stone","held":null},
+  {"path":"command block","command":"setblock ~-4 ~ ~ air","first":{"tick":1,"items":["apple 2 @0,0,0"]},"after":"air","held":null},
+  {"path":"command block","command":"fill 7 80 7 9 80 9 air","first":{"tick":1,"items":["apple 2 @0,0,0"]},"after":"air","held":null},
+  {"path":"command block","command":"clone 20 90 8 20 90 8 8 80 8","first":{"tick":1,"items":["apple 2 @0,0,0"]},"after":"air","held":null},
+  {"path":"command block","command":"structure load je2be:air 8 80 8","first":{"tick":1,"items":["apple 2 @0,0,0"]},"after":"air","held":null},
+  {"path":"command block","command":"structure load je2be:stone 8 80 8","first":{"tick":1,"items":["apple 2 @0,0,-1"]},"after":"stone","held":null},
+  {"path":"command block","command":"setblock 8 80 8 decorated_pot [\"direction\"=2]","first":null,"after":"decorated_pot","held":["apple 2 @0,0,0","decorated_pot 1 @0,0,0"]},
+  {"path":"unloaded","name":"none","placed":1,"result":null,"now":{"loaded":false,"items":[]},"waited":{"loaded":false,"items":[]},"seen":[{"tick":0,"block":"decorated_pot","items":[]}],"held":["apple 2 @0,0,0","decorated_pot 1 @0,0,0"]},
+  {"path":"unloaded","name":"air","placed":1,"result":1,"now":{"loaded":false,"items":[]},"waited":{"loaded":false,"items":[]},"seen":[{"tick":0,"block":"decorated_pot","items":[]},{"tick":1,"block":"air","items":["apple 2 @0,0,0"]}],"held":null},
+  {"path":"unloaded","name":"stone","placed":1,"result":1,"now":{"loaded":false,"items":[]},"waited":{"loaded":false,"items":[]},"seen":[{"tick":0,"block":"decorated_pot","items":[]},{"tick":1,"block":"stone","items":["apple 2 @1,1,0"]}],"held":null},
+  {"path":"unloaded","name":"chest","placed":1,"result":1,"now":{"loaded":false,"items":[]},"waited":{"loaded":false,"items":[]},"seen":[{"tick":0,"block":"decorated_pot","items":[]},{"tick":1,"block":"chest","items":["apple 2 @1,0,0"]}],"held":null},
+  {"path":"unloaded","name":"pot","placed":1,"result":1,"now":{"loaded":false,"items":[]},"waited":{"loaded":false,"items":[]},"seen":[{"tick":0,"block":"decorated_pot","items":[]},{"tick":1,"block":"decorated_pot","items":["apple 2 @-1,0,0"]}],"held":["apple 2 @0,0,0","decorated_pot 1 @0,0,0"]}
+]
