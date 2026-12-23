@@ -13,6 +13,8 @@ export interface Task {
   phase: 'claiming' | 'working' | 'review' | 'blocked' | 'done';
   error?: string;
   missingPrCi?: { headSha: string; since: number };
+  /** Reruns requested for PR CI runs whose failed jobs never got a runner (#1245): run ID → attempt that failed and when. */
+  runnerReruns?: Record<string, { attempt: number; at: number }>;
   /** Set once the worktree and branches are removed; done tasks stay so the issue is not claimed again. */
   cleaned?: boolean;
   launches?: { agent: string; args: string[]; startedAt: number; finishedAt?: number; pid?: number; counted: boolean; limited?: boolean }[];
