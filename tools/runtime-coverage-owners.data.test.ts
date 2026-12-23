@@ -109,6 +109,14 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     }
   });
 
+  it("runs experience and xp in the runtime (#550)", () => {
+    const ctx = context();
+    for (const source of ["xp set @s 5 levels", "experience set @a 3 points", "experience add @s -20 points", "xp add @p 10",
+      "execute store result score @s x run experience query @s levels", "execute as @a run xp query @s points"]) {
+      expect(reason(source, ctx), source).toBe("core");
+    }
+  });
+
   it("runs Java's own damage types in the runtime (#962)", () => {
     const ctx = context();
     for (const source of ["damage @s 0.5", "damage @s 4.5 minecraft:out_of_world", "damage @e[tag=a,limit=1] 1 explosion at ~ ~ ~", "damage @s 6 arrow by @n[type=arrow] from @p", "execute as @a run damage @s 2 lava"]) {
