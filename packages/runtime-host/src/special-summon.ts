@@ -2,6 +2,7 @@ import { world, type Dimension, type Entity } from "@minecraft/server";
 import { fallingStructureId, paintingBlock, summonStructureId, type Position, type SpecialSummon, type StackSpec } from "@je2be/core/host";
 import { startCloud } from "./clouds.ts";
 import { startItemAge } from "./dropped-item.ts";
+import { spawnFrame } from "./frames.ts";
 import { startFall } from "./falling-blocks.ts";
 import { applyTransform } from "./entity-nbt.ts";
 import { applyStateFields } from "./entity-state.ts";
@@ -11,8 +12,11 @@ import { placePainting } from "./paintings.ts";
 
 const vector = ([x, y, z]: Position) => ({x, y, z});
 
+const stackOf = (spec: StackSpec, itemIds: ReadonlyMap<string, string>) =>
+  buildStack(spec, id => itemIds.get(id) ?? (() => { throw Error(`no unambiguous Bedrock item mapping for ${id}`); })());
+
 function dropItem(dimension: Dimension, position: Position, spec: StackSpec, itemIds: ReadonlyMap<string, string>): Entity {
-  const stack = buildStack(spec, id => itemIds.get(id) ?? (() => { throw Error(`no unambiguous Bedrock item mapping for ${id}`); })());
+  const stack = stackOf(spec, itemIds);
   if (spec.amount > stack.maxAmount) throw Error(`count ${spec.amount} exceeds the Bedrock stack size of ${spec.id}`);
   stack.amount = spec.amount;
   return dimension.spawnItem(stack, vector(position));
@@ -36,6 +40,10 @@ export function spawnSpecial(dimension: Dimension, position: Position, type: str
     const painting = placePainting(dimension, {variant, facing, block: paintingBlock(position)}, tags);
     if (!painting) throw Error(`Bedrock dropped the painting ${variant} at ${position.join(" ")}: it needs a wall and free space`);
     return painting;
+  }
+  if (special.kind === "frame") {
+    const {frame} = special;
+    return spawnFrame(dimension, position, type, frame, frame.shown && stackOf(frame.shown.stack, itemIds));
   }
   const entity = special.kind === "item" ? dropItem(dimension, position, special.stack!, itemIds)
     // The pack's own definition of the fireball is summonable.

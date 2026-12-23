@@ -91,6 +91,8 @@ export function toPlaytest(s: Scenario): Playtest {
       if ("commandBlocks" in a) throw new Error(`${s.id}: play でコマンドブロックを置く操作は作り替えられない`);
       // プレイヤーが入力するコマンドはボタンにならない（#724）。
       if ("input" in a) throw new Error(`${s.id}: play のプレイヤーの入力は作り替えられない`);
+      // 手持ちで右クリックする操作もボタンにならない（#1222）。
+      if ("useOn" in a) throw new Error(`${s.id}: play の右クリックは作り替えられない`);
       if ("ticks" in a && waits.length) waits[waits.length - 1]! += a.ticks;
       continue;
     }

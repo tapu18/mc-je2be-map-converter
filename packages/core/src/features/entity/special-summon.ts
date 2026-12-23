@@ -12,6 +12,7 @@ import type { Position } from "../../runtime/context.ts";
 import { bedrockEffect } from "../effect/ids.ts";
 import { updateEntityField, type EntityField, type EntityFieldUpdate } from "../entity_nbt/fields.ts";
 import { componentStackSpec, lossWarnings, type Losses, type StackSpec } from "../item/components.ts";
+import { frameLooks, frameStructureId, isFrameType, type FrameSpec } from "./frame.ts";
 import { paintingSize, paintingStructures, type PaintingFacing } from "./painting.ts";
 
 export interface CloudEffect { type: string; amplifier: number; duration: number; showParticles: boolean }
@@ -29,7 +30,7 @@ export interface FallState {
   breaks?: true;
 }
 type Kind = {kind: "item"; /** Java accepts an item without a stack, but it never appears. */ stack?: StackSpec; fields: EntityFieldUpdate} | {kind: "painting"; variant: string; facing: PaintingFacing}
-  | {kind: "cloud"; cloud: CloudState} | {kind: "projectile"} | {kind: "falling"; fall: FallState};
+  | {kind: "cloud"; cloud: CloudState} | {kind: "projectile"} | {kind: "falling"; fall: FallState} | {kind: "frame"; frame: FrameSpec};
 export type SpecialSummon = Kind & {motion?: Position; noGravity?: boolean};
 export interface PreparedSpecial {
   special: SpecialSummon;
@@ -42,7 +43,7 @@ const item = "minecraft:item", painting = "minecraft:painting", cloud = "minecra
 export const fireball = "minecraft:fireball";
 /** Bedrock IDs by Java ID of the types placed from the structure of `summonStructureId`. */
 const structureTypes = new Map([[cloud, "area_effect_cloud"], ["minecraft:trident", "thrown_trident"], ["minecraft:shulker_bullet", "shulker_bullet"]]);
-export const isSpecialSummon = (type: string): boolean => type === item || type === painting || type === falling || type === fireball || structureTypes.has(type);
+export const isSpecialSummon = (type: string): boolean => type === item || type === painting || type === falling || type === fireball || isFrameType(type) || structureTypes.has(type);
 
 const approximated = (key: string, reason: string) => `summon NBT 近似キー: ${key} (${reason})`;
 const omitted = (key: string, reason: string) => `summon NBT 未対応キー: ${key} (${reason})`;
@@ -183,14 +184,30 @@ export function prepareSpecialSummon(ir: CommandIR | undefined, type: string, so
     return done({kind: "falling", fall: {block, ...(hurts && amount > 0 && {hurt: {amount, max, type: damage}}),
       ...(dripstone && java.states.vertical_direction === "down" && {breaks: true as const})}});
   }
+  if (isFrameType(type)) {
+    const facing = numeric(take("Facing")) ?? 0, turned = ((numeric(take("ItemRotation")) ?? 0) % 8 + 8) % 8, tag = take("Item"), glow = type !== "minecraft:item_frame";
+    // Java puts the frame where the command says, and turns it by `Facing`.
+    for (const key of ["block_pos", "TileX", "TileY", "TileZ", "Motion", "NoGravity", "Rotation"]) handled.add(key);
+    if (![0, 1, 2, 3, 4, 5].includes(facing)) return {error: `summon ${type}: Facing ${facing} は 0〜5 ではない`};
+    for (const [key, look] of Object.entries(frameLooks)) if (numeric(take(key))) warnings.push(omitted(key, look));
+    if (take("ItemDropChance")) warnings.push(omitted("ItemDropChance", "アイテムを落とす確率は変えない"));
+    const node = ir?.command?.nodes.find(node => node.value?.kind === "nbt")?.value, blocks = node?.kind === "nbt" ? node.bedrockBlocks : undefined;
+    const stack = itemStack(tag, ir !== undefined && irTextFormat(ir) === "json", id => blocks?.[id], warnings);
+    if (typeof stack === "string") return {error: stack};
+    // Conditions read the entity's stack. The block's own item, which players take out, holds only what the structure can.
+    if (stack && (stack.enchantments || stack.book || stack.customData || stack.compared)) {
+      warnings.push(approximated("Item", "条件とデータの読み取りには使えるが、プレイヤーが額縁から取り出したアイテムには、エンチャント・本の中身と、1 個しか重ねられないアイテムの custom_data などが残らない"));
+    }
+    return done({kind: "frame", frame: {facing, glow, ...(stack && {shown: {stack: {...stack, amount: 1}, turned, structure: frameStructureId(glow, facing, turned, tag!)}})}}, false);
+  }
   if (type === fireball && value.has("Motion")) warnings.push(approximated("Motion", "Java の火の玉は飛ぶ間に加速するが、BE では最初の速さのまま飛ぶ"));
   return done({kind: "projectile"});
 }
 
-/** Why the item of a `summon item` has no Bedrock counterpart. */
+/** Why the item of a `summon item` or `summon item_frame` has no Bedrock counterpart. */
 export function summonItemRejection(ir: CommandIR, mappings: MappingLookup | undefined): string | undefined {
   const entity = ir.command?.nodes[0]?.value, node = ir.command?.nodes.find(node => node.value?.kind === "nbt")?.value;
-  if (!mappings || ir.command?.name !== "summon" || entity?.kind !== "resource" || entity.id !== item || node?.kind !== "nbt" || node.value.type !== "compound") return;
+  if (!mappings || ir.command?.name !== "summon" || entity?.kind !== "resource" || entity.id !== item && !isFrameType(entity.id) || node?.kind !== "nbt" || node.value.type !== "compound") return;
   const stack = node.value.value.get("Item"), id = stack?.type === "compound" ? stack.value.get("id") : undefined;
   if (id?.type !== "string") return;
   const java = namespaced(id.value);

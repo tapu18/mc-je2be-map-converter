@@ -1,0 +1,137 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#a.plain.x": 8500,
+        "#a.plain.z": 12500,
+        "#b.f1.pitch": -90000,
+        "#a.f0.z": 4500,
+        "#a.glow.nbt": 1,
+        "#a.f0.x": 4500,
+        "#b.moved": 1,
+        "#a.f1.yaw": 0,
+        "#a.moved.yaw": 0,
+        "#b.items": 0,
+        "#glows": 2,
+        "#b.f0.y": -55032,
+        "#b.moved.yaw": 0,
+        "#b.f1.z": 4500,
+        "#b.f0.yaw": 0,
+        "#a.f1.x": 8500,
+        "#a.f0.yaw": 0,
+        "#a.f1.pitch": -90000,
+        "#a.moved.x": 36500,
+        "#volume": 1,
+        "#a.f0.pitch": 90000,
+        "#removed.twice": 0,
+        "#b.f1.y": -55969,
+        "#b.moved.pitch": -90000,
+        "#a.again": 0,
+        "#b.f0.z": 4500,
+        "#b.plain.y": -55032,
+        "#b.f1.x": 8500,
+        "#a.items": 0,
+        "#b.glow.nbt": 0,
+        "#b.plain.z": 12500,
+        "#a.f0.y": -55032,
+        "#b.sword.k": 7,
+        "#last.frames": 11,
+        "#a.plain.y": -55032,
+        "#a.shared": 1,
+        "#a.glow.heart": 1,
+        "#a.plain.yaw": 0,
+        "#a.moved.pitch": -90000,
+        "#b.plain.pitch": 90000,
+        "#b.plain.x": 8500,
+        "#a.sword.damage": 7,
+        "#removed": 0,
+        "#a.sword.k": 7,
+        "#a.glow.score": 1,
+        "#b.f0.x": 4500,
+        "#a.f1.y": -55969,
+        "#b.sword.damage": 7,
+        "#a.moved": 1,
+        "#again.removed": 0,
+        "#b.again": 0,
+        "#a.moved.y": -55969,
+        "#b.glow.heart": 0,
+        "#last.items": 2,
+        "#last.glows": 1,
+        "#a.f1.z": 4500,
+        "#a.plain.pitch": 90000,
+        "#b.shared": 1,
+        "#a.moved.z": 20500,
+        "#b.moved.x": 36500,
+        "#b.moved.z": 20500,
+        "#b.f1.yaw": 0,
+        "#b.moved.y": -55969,
+        "#frames": 13,
+        "#b.glow.score": 1,
+        "#b.f0.pitch": 90000,
+        "#b.plain.yaw": 0
+      }
+    },
+    "entities": {
+      "minecraft:item_frame f0,fr": 1,
+      "minecraft:item_frame f1,fr": 1,
+      "minecraft:item_frame f2,fr": 1,
+      "minecraft:item_frame fr,plain": 1,
+      "minecraft:glow_item_frame fr,glow": 1,
+      "minecraft:item_frame f3,fr": 1,
+      "minecraft:item_frame f4,fr": 1,
+      "minecraft:item_frame f5,fr": 1,
+      "minecraft:item_frame fr,sword": 1,
+      "minecraft:item_frame again,fr": 1,
+      "minecraft:item_frame fr,shared": 1,
+      "minecraft:item_frame fr,moved": 1
+    },
+    "entityPoses": {
+      "f2": {
+        "pos": [
+          12.5,
+          -55.5,
+          4.969
+        ],
+        "rot": [
+          0,
+          -180
+        ]
+      },
+      "f3": {
+        "pos": [
+          16.5,
+          -55.5,
+          4.031
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "f4": {
+        "pos": [
+          20.969,
+          -55.5,
+          4.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      },
+      "f5": {
+        "pos": [
+          24.031,
+          -55.5,
+          4.5
+        ],
+        "rot": [
+          0,
+          -90
+        ]
+      },
+      "ran": null
+    }
+  }
+}

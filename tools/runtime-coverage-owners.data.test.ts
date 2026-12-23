@@ -21,9 +21,10 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     for (const source of [
       "summon small_fireball ~ ~1 ~ {Tags:[a,b]}",
       "summon illusioner ~ ~ ~",
-      "summon painting ~ ~ ~ {variant:\"demo:own\"}",
+      "summon painting ~ ~ ~ {variant:\"demo:own\"}", "execute summon illusioner run say x",
     ]) expect(reason(source, ctx), source).toBe("summonType");
-    for (const source of ["summon item_frame ~ ~ ~ {Facing:1b}", "execute summon glow_item_frame run say x"]) expect(reason(source, ctx), source).toBe("summonItemFrame");
+    // A frame is a block with an entity (#1222).
+    for (const source of ["summon item_frame ~ ~ ~ {Facing:1b}", "tp @e[type=item_frame] ~ ~ ~"]) expect(["core", "host"], source).toContain(reason(source, ctx));
     // A summonable type with Tags and Rotation stays in the runtime (#459).
     expect(reason("summon pig ~ ~ ~ {Tags:[a],Rotation:[90f,0f]}", ctx)).toBe("core");
     // The runtime creates these another way (#964).
@@ -73,16 +74,16 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     }
   });
 
-  it("gives stage 1 commands and steps reasons of their own (#900)", () => {
+  it("gives commands and steps of other issues reasons of their own (#900)", () => {
     const ctx = context();
     for (const [source, expected] of [
       ["random value 1..3 a:b", "native"],
       ["damage @s 1 a:b", "damageType"],
-      ["execute summon item_frame run say x", "summonItemFrame"],
+      ["execute summon illusioner run say x", "summonType"],
       ["execute in a:b run say x", "dimension"], ["team add a", "native"],
     ] as const) {
       expect(reason(source, ctx), source).toBe(expected);
-      expect(runtimeReasons[expected][1], expected).toBe(["native", "dimension", "damageType"].includes(expected) ? 2 : 1);
+      expect(runtimeReasons[expected][1], expected).toBe(2);
     }
   });
 
@@ -131,7 +132,7 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
       "tag @e[sort=random,limit=1] add a", "tp @s @e[sort=random,limit=1]", "tellraw @a[sort=random,limit=1] \"a\"",
     ]) expect(reason(source, ctx), source).toBe("core");
     for (const source of ["tag @s[team=a] add b", "tp @a[team=!a] ~ ~ ~", "tellraw @a[team=a] \"a\""]) expect(reason(source, ctx), source).toBe("nativeTeam");
-    for (const source of ["tp @e[type=item_frame] ~ ~ ~", "tellraw @s {\"keybind\":\"key.chat\"}"]) expect(reason(source, ctx), source).toBe("nativeNoForm");
+    for (const source of ["tp @e[type=illusioner] ~ ~ ~", "tellraw @s {\"keybind\":\"key.chat\"}"]) expect(reason(source, ctx), source).toBe("nativeNoForm");
   });
 
   it("counts clones and hollow fills beyond Bedrock's volume limit as unsupported when the corners show it (#1016)", () => {

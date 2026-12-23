@@ -33,6 +33,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `ticks`：tick を進める。Java は `/tick freeze` の状態から `/tick step` で決定的に進む。BE は実時間で待つ（止められない）。
 - `input: {player, command}`：`players` の試験プレイヤーが入力するコマンド（#724）。`play` 専用。Java は `execute store success storage je2be_scenario:input ok byte 1 as <player> at @s run <command>` で実行して成否を取り、BE は変換後の入口（`trigger` は `/je2be:trigger`）をプレイヤー本人の `Entity.runCommand` で実行し、`successCount` が 1 以上なら成功とする。GameTest の `chat` ではコマンドが実行されないため。`observe.inputs: true` で各入力の成否を実行順に `inputs.<番号>` として比べる。プレイヤーの権限レベルとチャット UI は確かめない（#421）。例は `convert/trigger-input`
 - `interact: {player, tag}`：`players` の試験プレイヤーが、タグで1体に決まるエンティティを今の手持ちで右クリックする（#1182）。`play` 専用。Java は Carpet の偽プレイヤーがエンティティの位置から 0.5 上を見て `use once`、BE は GameTest の `interactWithEntity` で行う。届く位置へは先に `run` の `tp` で動かす。結果はスコアやプレイヤーの所持品で観測する。例は `tier3/copper-golem-held-item`
+- `useOn: {player, block, face}`：`players` の試験プレイヤーが、ブロックの位置にある薄いもの（額縁など）を今の手持ちで右クリックする（#1222）。`play` 専用。`face` は表の向き（床に置いた額縁なら `up`）。Java は支えの面のすぐ手前を見て `use once`、BE は GameTest の `useItemInSlotOnBlock` で行う。BE は続けて使うと受け付けないので、間を 10 tick 以上空ける。例は `convert/item-frame-puzzle`
 - `restart: true`：Java を保存・停止して同じワールドを再起動し、再び tick を停止する。起動から停止までには tick が進み得るため、境界時刻の期待値には使わない。`bedrockPending` か `bedrockRuntime: "actions"` の `actions` 専用（BE の扱いは下の `bedrockRuntime: "actions"` を参照）。
 - `observe`：比べる対象。スコアは目的変数ごと、ブロックは範囲、エンティティは指定のタグのどれかを持つものを「種類 タグ一覧」ごとに数える。
 - `bedrock`：BE で実行する内容を変える場合（変換器ができるまでの手書きの対応）。省略すると同じものを実行する。

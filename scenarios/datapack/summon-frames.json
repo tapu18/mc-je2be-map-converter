@@ -1,0 +1,171 @@
+{
+  "description": "額縁・光る額縁の召喚の位置・向き、アイテム付きの召喚、kill・tp・data remove・再起動・支えがなくなったときを Java と照合する（#1222）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add t dummy",
+    "setblock 4 -55 4 stone",
+    "setblock 8 -57 4 stone",
+    "setblock 12 -56 5 stone",
+    "setblock 16 -56 3 stone",
+    "setblock 21 -56 4 stone",
+    "setblock 23 -56 4 stone",
+    "setblock 4 -57 12 stone",
+    "setblock 8 -55 12 stone",
+    "setblock 12 -57 12 stone",
+    "setblock 16 -57 12 stone",
+    "setblock 20 -57 12 stone",
+    "setblock 24 -57 12 stone",
+    "setblock 28 -57 12 stone",
+    "setblock 32 -57 12 stone",
+    "setblock 36 -57 12 stone",
+    "setblock 36 -57 20 stone",
+    "setblock 40 -57 12 stone",
+    "setblock 44 -57 12 lever[face=floor]",
+    "setblock 44 -58 12 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon item_frame 4.2 -55.9 4.7 {Tags:[\"fr\",\"f0\"],Facing:0b}",
+        "summon item_frame 8.2 -55.9 4.7 {Tags:[\"fr\",\"f1\"],Facing:1b}",
+        "summon item_frame 12.2 -55.9 4.7 {Tags:[\"fr\",\"f2\"],Facing:2b}",
+        "summon item_frame 16.2 -55.9 4.7 {Tags:[\"fr\",\"f3\"],Facing:3b}",
+        "summon item_frame 20.2 -55.9 4.7 {Tags:[\"fr\",\"f4\"],Facing:4b}",
+        "summon item_frame 24.2 -55.9 4.7 {Tags:[\"fr\",\"f5\"],Facing:5b}",
+        "summon item_frame 8.5 -55.5 12.5 {Tags:[\"fr\",\"plain\"]}",
+        "execute positioned 4.5 -55.5 12.5 summon glow_item_frame run tag @s add ran",
+        "summon glow_item_frame 12.5 -55.5 12.5 {Tags:[\"fr\",\"glow\"],Facing:1b,Item:{id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_name\":\"Heart\",\"minecraft:custom_data\":{esc_item:\"heart\"}}}}",
+        "summon item_frame 16.5 -55.5 12.5 {Tags:[\"fr\",\"sword\"],Facing:1b,ItemRotation:3b,Item:{id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:damage\":7,\"minecraft:custom_data\":{k:7}}}}",
+        "summon item_frame 20.5 -55.5 12.5 {Tags:[\"fr\",\"killed\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item_frame 24.5 -55.5 12.5 {Tags:[\"fr\",\"again\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item_frame 36.5 -55.5 12.5 {Tags:[\"fr\",\"moved\"],Facing:1b,Item:{id:\"minecraft:clock\",count:1}}",
+        "summon item_frame 32.5 -55.5 12.5 {Tags:[\"fr\",\"lost\"],Facing:1b}",
+        "summon item_frame 44.5 -56.5 12.5 {Tags:[\"fr\",\"shared\"],Facing:1b,Item:{id:\"minecraft:clock\",count:1}}",
+        "scoreboard players set @e[tag=glow] t 5",
+        "execute store result score #frames t if entity @e[type=item_frame]",
+        "execute store result score #glows t if entity @e[type=glow_item_frame]",
+        "execute store result score #volume t if entity @e[type=item_frame,x=16,y=-56,z=12,dx=0,dy=0,dz=0]",
+        "kill @e[tag=killed]",
+        "kill @e[tag=again]",
+        "summon item_frame 24.5 -55.5 12.5 {Tags:[\"fr\",\"again\"],Facing:1b}",
+        "tp @e[tag=moved] 36.2 -55.9 20.8",
+        "schedule function t:later 2t"
+      ],
+      "t:later": [
+        "execute store success score #a.glow.heart t if items entity @e[tag=glow] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #a.glow.nbt t if entity @e[type=glow_item_frame,nbt={Item:{id:\"minecraft:clock\"}}]",
+        "execute store success score #a.glow.score t if entity @e[scores={t=5}]",
+        "execute store result score #a.sword.damage t run data get entity @e[tag=sword,limit=1] Item.components.\"minecraft:damage\"",
+        "execute store result score #a.sword.k t run data get entity @e[tag=sword,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #a.again t if items entity @e[tag=again] contents *",
+        "execute store success score #a.moved t if items entity @e[tag=moved] contents clock",
+        "execute store success score #a.shared t if items entity @e[tag=shared] contents clock",
+        "execute store result score #a.f0.x t run data get entity @e[tag=f0,limit=1] Pos[0] 1000",
+        "execute store result score #a.f0.y t run data get entity @e[tag=f0,limit=1] Pos[1] 1000",
+        "execute store result score #a.f0.z t run data get entity @e[tag=f0,limit=1] Pos[2] 1000",
+        "execute store result score #a.f0.yaw t run data get entity @e[tag=f0,limit=1] Rotation[0] 1000",
+        "execute store result score #a.f0.pitch t run data get entity @e[tag=f0,limit=1] Rotation[1] 1000",
+        "execute store result score #a.f1.x t run data get entity @e[tag=f1,limit=1] Pos[0] 1000",
+        "execute store result score #a.f1.y t run data get entity @e[tag=f1,limit=1] Pos[1] 1000",
+        "execute store result score #a.f1.z t run data get entity @e[tag=f1,limit=1] Pos[2] 1000",
+        "execute store result score #a.f1.yaw t run data get entity @e[tag=f1,limit=1] Rotation[0] 1000",
+        "execute store result score #a.f1.pitch t run data get entity @e[tag=f1,limit=1] Rotation[1] 1000",
+        "execute store result score #a.plain.x t run data get entity @e[tag=plain,limit=1] Pos[0] 1000",
+        "execute store result score #a.plain.y t run data get entity @e[tag=plain,limit=1] Pos[1] 1000",
+        "execute store result score #a.plain.z t run data get entity @e[tag=plain,limit=1] Pos[2] 1000",
+        "execute store result score #a.plain.yaw t run data get entity @e[tag=plain,limit=1] Rotation[0] 1000",
+        "execute store result score #a.plain.pitch t run data get entity @e[tag=plain,limit=1] Rotation[1] 1000",
+        "execute store result score #a.moved.x t run data get entity @e[tag=moved,limit=1] Pos[0] 1000",
+        "execute store result score #a.moved.y t run data get entity @e[tag=moved,limit=1] Pos[1] 1000",
+        "execute store result score #a.moved.z t run data get entity @e[tag=moved,limit=1] Pos[2] 1000",
+        "execute store result score #a.moved.yaw t run data get entity @e[tag=moved,limit=1] Rotation[0] 1000",
+        "execute store result score #a.moved.pitch t run data get entity @e[tag=moved,limit=1] Rotation[1] 1000",
+        "execute store result score #a.items t if entity @e[type=item]",
+        "data remove entity @e[tag=glow,limit=1] Item",
+        "execute store success score #removed t if data entity @e[tag=glow,limit=1] Item",
+        "execute store success score #again.removed t store result score #removed.twice t run data remove entity @e[tag=glow,limit=1] Item"
+      ],
+      "t:after": [
+        "setblock 32 -57 12 air",
+        "execute store success score #b.glow.heart t if items entity @e[tag=glow] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #b.glow.nbt t if entity @e[type=glow_item_frame,nbt={Item:{id:\"minecraft:clock\"}}]",
+        "execute store success score #b.glow.score t if entity @e[scores={t=5}]",
+        "execute store result score #b.sword.damage t run data get entity @e[tag=sword,limit=1] Item.components.\"minecraft:damage\"",
+        "execute store result score #b.sword.k t run data get entity @e[tag=sword,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #b.again t if items entity @e[tag=again] contents *",
+        "execute store success score #b.moved t if items entity @e[tag=moved] contents clock",
+        "execute store success score #b.shared t if items entity @e[tag=shared] contents clock",
+        "execute store result score #b.f0.x t run data get entity @e[tag=f0,limit=1] Pos[0] 1000",
+        "execute store result score #b.f0.y t run data get entity @e[tag=f0,limit=1] Pos[1] 1000",
+        "execute store result score #b.f0.z t run data get entity @e[tag=f0,limit=1] Pos[2] 1000",
+        "execute store result score #b.f0.yaw t run data get entity @e[tag=f0,limit=1] Rotation[0] 1000",
+        "execute store result score #b.f0.pitch t run data get entity @e[tag=f0,limit=1] Rotation[1] 1000",
+        "execute store result score #b.f1.x t run data get entity @e[tag=f1,limit=1] Pos[0] 1000",
+        "execute store result score #b.f1.y t run data get entity @e[tag=f1,limit=1] Pos[1] 1000",
+        "execute store result score #b.f1.z t run data get entity @e[tag=f1,limit=1] Pos[2] 1000",
+        "execute store result score #b.f1.yaw t run data get entity @e[tag=f1,limit=1] Rotation[0] 1000",
+        "execute store result score #b.f1.pitch t run data get entity @e[tag=f1,limit=1] Rotation[1] 1000",
+        "execute store result score #b.plain.x t run data get entity @e[tag=plain,limit=1] Pos[0] 1000",
+        "execute store result score #b.plain.y t run data get entity @e[tag=plain,limit=1] Pos[1] 1000",
+        "execute store result score #b.plain.z t run data get entity @e[tag=plain,limit=1] Pos[2] 1000",
+        "execute store result score #b.plain.yaw t run data get entity @e[tag=plain,limit=1] Rotation[0] 1000",
+        "execute store result score #b.plain.pitch t run data get entity @e[tag=plain,limit=1] Rotation[1] 1000",
+        "execute store result score #b.moved.x t run data get entity @e[tag=moved,limit=1] Pos[0] 1000",
+        "execute store result score #b.moved.y t run data get entity @e[tag=moved,limit=1] Pos[1] 1000",
+        "execute store result score #b.moved.z t run data get entity @e[tag=moved,limit=1] Pos[2] 1000",
+        "execute store result score #b.moved.yaw t run data get entity @e[tag=moved,limit=1] Rotation[0] 1000",
+        "execute store result score #b.moved.pitch t run data get entity @e[tag=moved,limit=1] Rotation[1] 1000",
+        "execute store result score #b.items t if entity @e[type=item]",
+        "scoreboard players reset @e[tag=glow] t"
+      ],
+      "t:last": [
+        "execute store result score #last.items t if entity @e[type=item]",
+        "execute store result score #last.frames t if entity @e[type=item_frame]",
+        "execute store result score #last.glows t if entity @e[type=glow_item_frame]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "schedule function t:start 1t"
+    },
+    {
+      "ticks": 8
+    },
+    {
+      "restart": true
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "schedule function t:after 1t"
+    },
+    {
+      "ticks": 120
+    },
+    {
+      "run": "schedule function t:last 1t"
+    },
+    {
+      "ticks": 3
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "entityTags": [
+      "fr",
+      "ran"
+    ],
+    "entityPoses": [
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "ran"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}
