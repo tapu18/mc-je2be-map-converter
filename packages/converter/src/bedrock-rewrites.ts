@@ -23,6 +23,15 @@ const message = (error: unknown): string => {
   return (String(stdout ?? "").trim() || message || String(error)).split("\n").slice(0, 5).join(" / ");
 };
 
+/**
+ * Remove the temporary directory from tsc's diagnostics. tsc runs in it, so files are relative, but on Windows it may
+ * still print the directory with `/` while Node gives it with `\` (#1174).
+ */
+export function withoutWorkPath(text: string, work: string): string {
+  const forms = [...new Set([work, work.replaceAll("\\", "/"), work.replaceAll("/", "\\")])].map(form => form.replace(/[\\/]+$/, ""));
+  return forms.reduce((result, form) => result.replace(new RegExp(`${form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\\\/]?`, "gi"), ""), text);
+}
+
 /** Check the types, including that every function has an implementation, against the pinned Script API. */
 function typecheck(source: string, functions: readonly string[]): void {
   const work = mkdtempSync(join(tmpdir(), "je2be-rewrite-"));
@@ -41,9 +50,9 @@ function typecheck(source: string, functions: readonly string[]): void {
       },
       files: ["check.ts", join(root, "packages/runtime-host/src/env.d.ts")],
     }));
-    execFileSync(process.execPath, [join(dirname(require.resolve("typescript/package.json")), "bin/tsc"), "-p", work, "--pretty", "false"], { encoding: "utf8", stdio: "pipe", timeout: 120_000 });
+    execFileSync(process.execPath, [join(dirname(require.resolve("typescript/package.json")), "bin/tsc"), "-p", work, "--pretty", "false"], { cwd: work, encoding: "utf8", stdio: "pipe", timeout: 120_000 });
   } catch (error) {
-    throw new Error(`BE 側の実装の型検査に失敗しました: ${message(error).replaceAll(work, "")}`);
+    throw new Error(`BE 側の実装の型検査に失敗しました: ${withoutWorkPath(message(error), work)}`);
   } finally { rmSync(work, { recursive: true, force: true }); }
 }
 
