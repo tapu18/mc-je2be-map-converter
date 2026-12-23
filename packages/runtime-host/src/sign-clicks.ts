@@ -1,43 +1,61 @@
-import { system, world, type Player } from "@minecraft/server";
-import { deserializeCommandIR, dimensionId, signClickKey, signSideFacing, type ExecutionContext, type SignClicks, type SignClickTable } from "@je2be/core/host";
-import type { Properties } from "./persistence.ts";
+import { system, world, type Player, type Vector3 } from "@minecraft/server";
+import { deserializeCommandIR, dimensionId, signClickKey, signSideFacing, type ExecutionContext, type Position, type SignClicks, type SignClickTable } from "@je2be/core/host";
+import { followWrite } from "./block-writes.ts";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
 import { budgetFailure, tickDeadline } from "./tick-budget.ts";
 
 const prefix = "je2be:sign_click:";
+type Save = (key: string, value: string | undefined) => void;
 
 /**
- * Placed signs from the converter plus signs placed by converted `setblock`. A runtime placement is stored in a
- * dynamic property per position ("null" removes a converted entry), so it survives a restart.
+ * Placed signs from the converter plus the changes of this world. A change is stored in a dynamic property per position
+ * ("null" removes a converted entry), so it survives a restart.
  */
 export class SignClickRegistry {
-  private readonly initial: Map<string, SignClicks>;
-  private readonly properties: Properties;
-  constructor(initial: SignClickTable, properties: Properties) {
-    this.initial = new Map(initial);
-    this.properties = properties;
+  private readonly initial: ReadonlySet<string>;
+  private readonly clicks: Map<string, SignClicks>;
+  private readonly save: Save;
+  constructor(initial: SignClickTable, stored: Iterable<[string, string]>, save: Save) {
+    this.initial = new Set(initial.map(([key]) => key));
+    this.clicks = new Map(initial);
+    this.save = save;
+    for (const [key, value] of stored) {
+      const clicks = JSON.parse(value) as SignClicks | null;
+      if (clicks) this.clicks.set(key, clicks); else this.clicks.delete(key);
+    }
   }
-
-  get(dimension: string, position: readonly [number, number, number]): SignClicks | undefined {
-    const key = signClickKey(dimension, position);
-    const stored = this.properties.get(prefix + key);
-    if (typeof stored === "string") return JSON.parse(stored) as SignClicks | null ?? undefined;
-    return this.initial.get(key);
-  }
-
-  /** A sign placement replaces the clicks at its position; a sign without clicks clears them. */
-  place(dimension: string, position: readonly [number, number, number], clicks: SignClicks | undefined): void {
-    const key = signClickKey(dimension, position);
-    if (clicks) this.properties.set(prefix + key, JSON.stringify(clicks));
-    else this.properties.set(prefix + key, this.initial.has(key) ? "null" : undefined);
+  get size(): number { return this.clicks.size; }
+  keys(): IterableIterator<string> { return this.clicks.keys(); }
+  get(key: string): SignClicks | undefined { return this.clicks.get(key); }
+  set(key: string, clicks: SignClicks | undefined): void {
+    if (!clicks && !this.clicks.has(key)) return;
+    if (clicks) this.clicks.set(key, clicks); else this.clicks.delete(key);
+    this.save(prefix + key, clicks ? JSON.stringify(clicks) : this.initial.has(key) ? "null" : undefined);
   }
 }
 
 let registry: SignClickRegistry | undefined;
 export function setSignClickRegistry(value: SignClickRegistry | undefined): void { registry = value; }
-export function placedSignClicks(dimension: string, position: readonly [number, number, number], clicks: SignClicks | undefined): void {
-  registry?.place(dimension, position, clicks);
+export function* storedSignClicks(): Generator<[string, string]> {
+  for (const id of world.getDynamicPropertyIds()) {
+    const value = id.startsWith(prefix) ? world.getDynamicProperty(id) : undefined;
+    if (typeof value === "string") yield [id.slice(prefix.length), value];
+  }
+}
+/** A sign placement replaces the clicks at its position; a sign without clicks clears them. */
+export function placedSignClicks(dimension: string, position: Position, clicks: SignClicks | undefined): void {
+  registry?.set(signClickKey(dimensionId(dimension), position), clicks);
+}
+/** Another block is at the position now. */
+export function forgetSignClicks(dimension: string, {x, y, z}: Vector3): void { placedSignClicks(dimension, [x, y, z], undefined); }
+/** Follow the clicks through a delegated block write (#1199). Call the result after the command. */
+export function trackSignClicks(dimension: string, origin: Position | undefined, command: string): (() => void) | undefined {
+  const signs = registry;
+  return signs && followWrite<SignClicks>({
+    get size() { return signs.size; }, keys: () => signs.keys(), get: key => signs.get(key), drop: key => signs.set(key, undefined),
+    copy: (key, clicks) => signs.set(key, clicks), blockType: clicks => clicks.id,
+  }, dimension, origin, command);
 }
 
 /**
@@ -72,7 +90,7 @@ export function registerSignClicks(session: () => RuntimeSession | undefined, st
     const {block, player} = event;
     const dimension = dimensionId(block.dimension.id);
     const position = [block.x, block.y, block.z] as const;
-    const clicks = registry.get(dimension, position);
+    const clicks = registry.get(signClickKey(dimension, position));
     if (!clicks || block.typeId !== clicks.id) return;
     // Java uses the item first when the player sneaks with an item in hand.
     if (player.isSneaking && event.itemStack) return;

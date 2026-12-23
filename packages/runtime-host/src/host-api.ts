@@ -1,9 +1,7 @@
 import { BlockPermutation, world, type Vector3 } from "@minecraft/server";
 import { attempt, fail, ok, type HostResult } from "./host-result.ts";
-import { invalidateBookshelfAt, invalidateBookshelvesForCommand } from "./bookshelf.ts";
-import { trackLockedBlocks } from "./container-locks.ts";
-import { replacingPot, watchPotsForCommand } from "./decorated-pot.ts";
-import { trackLoadBlocks } from "./load-blocks.ts";
+import { invalidateBookshelfAt } from "./bookshelf.ts";
+import { trackBlockWrite, writingBlock } from "./written-blocks.ts";
 
 // ワールドを直接読み書きする最小の操作（#634 で host.ts から分割）。
 
@@ -33,7 +31,7 @@ export function writeBlock(dimension: string, position: Vector3, state: BlockSta
     const block = world.getDimension(dimension).getBlock(position);
     if (!block) return false;
     const {x, y, z} = block.location, permutation = BlockPermutation.resolve(state.type, state.states);
-    replacingPot(dimension, [x, y, z], "replace", () => block.setPermutation(permutation));
+    writingBlock(dimension, [x, y, z], "replace", () => block.setPermutation(permutation));
     invalidateBookshelfAt(block.dimension.id, block.location);
     return true;
   });
@@ -41,18 +39,13 @@ export function writeBlock(dimension: string, position: Vector3, state: BlockSta
 }
 /** A caller must explicitly identify commands whose effect can be observed synchronously. */
 export function nativeCommand(dimension: string, command: string, completion: "synchronous" | "deferred"): HostResult<{ status: "known"; successCount: number } | { status: "unknown" }> {
-  const settleLocks = trackLockedBlocks(dimension, undefined, command);
-  const settleLoads = trackLoadBlocks(dimension, undefined, command);
-  const settlePots = watchPotsForCommand(dimension, undefined, command);
+  const settleBlocks = trackBlockWrite(dimension, undefined, command);
   const result = runNative(() => world.getDimension(dimension), command, completion);
-  settlePots?.();
-  settleLocks?.();
-  if (result.ok && (result.value.status === "unknown" || result.value.successCount > 0)) {
-    invalidateBookshelvesForCommand(dimension, undefined, command);
-  }
-  settleLoads?.();
+  settleBlocks?.(mayHaveWritten(result));
   return result;
 }
+/** Bedrock counts no success for a block write that changed nothing. */
+export const mayHaveWritten = (result: ReturnType<typeof runNative>): boolean => result.ok && (result.value.status === "unknown" || result.value.successCount > 0);
 export function runNative(source: () => { runCommand(command: string): {successCount: number} }, command: string, completion: "synchronous" | "deferred") {
   return attempt(() => {
     const result = source().runCommand(command);

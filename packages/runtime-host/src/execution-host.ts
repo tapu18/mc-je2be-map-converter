@@ -7,7 +7,8 @@ import { javaBiomeId } from "./biome.ts";
 import { damageEntity } from "./damage.ts";
 import { readExperience, writeExperience } from "./experience.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
-import { replacingPot } from "./decorated-pot.ts";
+import { writingBlock } from "./written-blocks.ts";
+import { forgetSavedLoot } from "./saved-loot.ts";
 import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
 import { settlePainting } from "./paintings.ts";
@@ -105,9 +106,13 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   // The runtime recognizes unsupported constructs by the start of the message (#679).
   const thrown = (message: string) => ({success: false as const, error: message.replace(/^Error: (?=unsupported)/, "")});
   return {
-    placeSign: (dimension, position, sign) => replacingPot(bedrockDimension(dimension), position, sign.mode, () => placeSign(dimension, position, sign)),
+    placeSign: (dimension, position, sign) => writingBlock(bedrockDimension(dimension), position, sign.mode, () => placeSign(dimension, position, sign)),
     itemCommand: operation => {
       const result = attempt(() => executeItem(operation));
+      if (operation.kind === "lootFill" && result.ok && result.value.success) {
+        const [x, y, z] = operation.position;
+        forgetSavedLoot(operation.dimension, {x, y, z});
+      }
       return result.ok ? result.value : {success: false, error: result.error.message};
     },
     random: Math.random,
@@ -408,7 +413,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : thrown(result.error.message);
     },
     placeContainer: (dimension, position, container, textFormat) => {
-      const result = attempt(() => replacingPot(bedrockDimension(dimension), position, container.mode, () => containers.place(dimension, position, container, textFormat)));
+      const result = attempt(() => writingBlock(bedrockDimension(dimension), position, container.mode, () => containers.place(dimension, position, container, textFormat)));
       return result.ok ? result.value : thrown(result.error.message);
     },
     blockNbtStore: (dimension, position, path) => {
@@ -444,7 +449,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const candidates = readCandidates(dimension, position);
       return Array.isArray(candidates) && candidates.length === 1 ? candidates[0] : undefined;
     },
-    placeLectern: (dimension, position, book, keep) => replacingPot(bedrockDimension(dimension), position, "replace", () => placeLectern(bedrockDimension(dimension), position, book, keep)),
+    placeLectern: (dimension, position, book, keep) => writingBlock(bedrockDimension(dimension), position, "replace", () => placeLectern(bedrockDimension(dimension), position, book, keep)),
     runNative,
   };
 }
