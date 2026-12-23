@@ -133,8 +133,9 @@ const atFile = (where: string, file: string): boolean => where === file || where
 
 /** The pack a part changes, and the checks that its files are the ones Java uses. */
 function openPack(source: string, opts: ConvertOptions, pack: string) {
-  const { datapacks, dataVersion } = readJavaValidationContext(source);
-  const packPath = join(source, "datapacks", pack);
+  // The context gives the packs under the resolved world, so a relative source must be resolved the same way (#1174).
+  const { world, datapacks, dataVersion } = readJavaValidationContext(source);
+  const packPath = join(world, "datapacks", pack);
   const packIndex = datapacks.indexOf(packPath);
   if (packIndex === -1) throw new Error("対象のデータパックが有効ではありません");
   const grammars = loadJavaGrammars();
