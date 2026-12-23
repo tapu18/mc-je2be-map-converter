@@ -28,6 +28,7 @@ export { BLOCK_LIMIT_RULE } from "./features/game_rule/rules.ts";
 export { nativeCommandLines } from "./command/rewrite-ir.ts";
 export { rewriteRuntimeNative } from "./command/runtime-native.ts";
 export type { RuntimeBlockTable } from "./command/runtime-native.ts";
+export { achieveAdvancements } from "./features/advancement/command.ts";
 export { advancementGrants, isConsumableItem, isUsableBlock } from "./features/advancement/triggers.ts";
 export type { AdvancementEvent, TriggerItem } from "./features/advancement/triggers.ts";
 export { isDisplayField, isDisplayType } from "./features/entity/display-schema.ts";
@@ -66,7 +67,7 @@ export type { ChainOrder, RuntimeChain, RuntimeChainBlock } from "./runtime/comm
 export { RuntimeState, SKIPPED, defaultExecutionBudget, describeBudget, executeCommand, functionCall, isNoResult, noResult, scheduledFunctionCalls } from "./runtime/command.ts";
 export type { BudgetDiagnostic, BudgetExceeded, ExecutionBudget } from "./runtime/command.ts";
 export { dimensionId, entityTarget, facingRotation, hasBedrockDimension, selectEntities, selectRuntimeEntities, resolvePosition } from "./runtime/context.ts";
-export type { Block, BlockNbtRead, EntityHint, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
+export type { Block, BlockNbtRead, EntityHint, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Position, RewardCall, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { loadDatapacks } from "./runtime/datapacks.ts";
 export type { Datapacks } from "./runtime/datapacks.ts";
 export type { InitPackData, ObjectiveData, ObjectiveEntry, PlacedEntity, SavedForceloadArea, ScoreDisplayData } from "./runtime/init-pack.ts";

@@ -43,6 +43,13 @@ export const orderTrials: Record<string, {body: string[]; from?: "schedule" | "b
   sign: {body: [], from: "sign"},
   /** The click's own function causes a reward. */
   sign_give: {body: ["give @a emerald"], from: "sign"},
+  /** Java notices the item only when the player ticks. */
+  loot_give: {body: ["loot give @a loot probe:emerald"]},
+  loot_replace: {body: ["loot replace entity @a hotbar.3 loot probe:emerald"]},
+  /** Without an attacker, the player's own hit. */
+  wound: {body: ["damage @a[limit=1] 1 minecraft:cactus"]},
+  /** Every slot that matches is an event of its own, but the reward runs once. */
+  stacks: {body: ["give @a emerald 130"]},
 };
 export const orderNames = Object.keys(orderTrials);
 const index = (name: string) => orderNames.indexOf(name) + 1;
@@ -84,6 +91,7 @@ const triggers: Record<string, [trigger: string, conditions: object, extra?: str
   gold: ["inventory_changed", {items: [{items: "minecraft:gold_ingot"}]}, ["give @s emerald", log("gold_end")]],
   hurt: ["player_hurt_entity", {entity: cow}],
   kill: ["player_killed_entity", {entity: cow}],
+  wound: ["entity_hurt_player", {}],
   tick: ["tick", {}],
 };
 const advancements: Record<string, unknown> = {};
@@ -95,7 +103,9 @@ for (const [name, [trigger, conditions, extra]] of Object.entries(triggers)) {
 // The tick trigger also fires in the other trials, where it must not record.
 functions["probe:reward_tick"] = ["advancement revoke @s only probe:tick", "execute if score #every t matches 1 if score #left t matches 1.. run function probe:rewarded_tick"];
 
-export const orderDatapack: ScenarioDatapack = {functions, advancements, functionTags: {"minecraft:tick": {values: ["probe:tick"]}}};
+export const orderDatapack: ScenarioDatapack = {functions, advancements,
+  lootTables: {"probe:emerald": {type: "minecraft:generic", pools: [{rolls: 1, entries: [{type: "minecraft:item", name: "minecraft:emerald"}]}]}},
+  functionTags: {"minecraft:tick": {values: ["probe:tick"]}}};
 export const orderSignCommand = (name: string) =>
   `setblock ${orderSign.join(" ")} oak_sign[rotation=0]{allow_op_features:1b,front_text:{messages:${signLines([{text: "go", click_event: {action: "run_command", command: `/function probe:act_${name}`}}])}}}`;
 for (const [name, {from}] of Object.entries(orderTrials)) if (from === "sign") functions[`probe:arm_${name}`]!.push(`setblock ${orderSign.join(" ")} air`, orderSignCommand(name));

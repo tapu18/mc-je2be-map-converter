@@ -11,8 +11,6 @@ import { withBot } from "../../../poc/tellraw-click/java-client.ts";
 
 type Traces = Record<string, string[]>;
 const golden = new URL("./event-order.java.json", import.meta.url);
-/** Measured BDS traces of the trials that still differ from Java. */
-const bedrock = new URL("./event-order.bedrock.json", import.meta.url);
 const format = (traces: Traces) => "{\n" + Object.entries(traces).map(([name, events]) => `  ${JSON.stringify(name)}: ${JSON.stringify(events)}`).join(",\n") + "\n}\n";
 const launched = (name: string) => `function probe:act_${name}`;
 
@@ -122,10 +120,8 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       const actual = JSON.parse(line.split("ORDER_RESULT ")[1]!) as Traces;
       console.log("BDS " + format(actual));
       expect(bds.log.filter(l => l.includes("[je2be]") && /stopped|failed/.test(l))).toEqual([]);
-      const differing = Object.fromEntries(Object.entries(actual).filter(([name, events]) => JSON.stringify(events) !== JSON.stringify(traces[name])));
-      if (process.env.JE2BE_RECORD === "1") writeFileSync(bedrock, format(differing));
       expect(Object.keys(actual)).toEqual(orderNames);
-      expect(differing).toEqual(JSON.parse(readFileSync(bedrock, "utf8")));
+      expect(actual).toEqual(traces);
     } finally { await bds.stop(); }
   } finally { rmSync(dir, {recursive: true, force: true}); }
 }, 240_000);

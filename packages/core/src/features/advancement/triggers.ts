@@ -5,6 +5,7 @@ import { defaultExecutionContext, scoreHolder, type Position, type RuntimeEntity
 import { predicateProblems, readPredicate, type Predicate } from "../../runtime/predicates.ts";
 import { matchesItem, readItemTest, type EquippedItem, type ItemTest } from "../../runtime/item-predicate.ts";
 import { bounds, inBounds, keys, object, type Bounds } from "../../runtime/predicate-json.ts";
+import type { AdvancementDefinition } from "./state.ts";
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 
 /** Triggers the runtime grants naturally. The compatibility ledger reads this list. */
@@ -147,12 +148,23 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
     return result;
   } catch (e) { return {reason: e instanceof Error ? e.message : String(e)}; }
 }
+/** The triggers that a command can meet by itself, by command name (#1239). */
+const commandTriggers: Partial<Record<string, readonly Trigger[]>> = {
+  give: ["inventory_changed"], clear: ["inventory_changed"], item: ["inventory_changed"], loot: ["inventory_changed"],
+  damage: ["player_hurt_entity", "player_killed_entity", "entity_hurt_player"], kill: ["player_killed_entity"],
+};
+/** The advancements a command may achieve by itself, whatever its targets and items are. */
+export function achievableAdvancements(command: string, definitions: ReadonlyMap<string, AdvancementDefinition>): string[] {
+  const triggers = commandTriggers[command];
+  if (!triggers) return [];
+  return [...definitions].flatMap(([id, definition]) =>
+    Object.values(definition.triggers ?? {}).some(t => "trigger" in t && triggers.includes(t.trigger)) ? [id] : []);
+}
 const matchItem = (p: ItemTest, stack?: TriggerItem) => !!stack && matchesItem(p, stack) === true;
 
-/** A generator lets rewards/revokes run between criteria, as with Java listeners. */
-export function* advancementGrants(state: RuntimeState, event: AdvancementEvent): Generator<{ir: CommandIR; context: ReturnType<typeof defaultExecutionContext>}> {
-  const {player} = event;
-  const context = {...defaultExecutionContext(), executor: player.id, position: player.position, rotation: player.rotation, dimension: player.dimension};
+/** Player and event conditions are tested when the next criterion is asked for, so a grant in between counts. */
+export function* metCriteria(state: RuntimeState, event: AdvancementEvent): Generator<[advancement: string, criterion: string]> {
+  const {player} = event, context = playerContext(player);
   const test = (p: Predicate | undefined, entity: RuntimeEntity | undefined) => !p || !!entity && state.predicates.evaluateValue(p, context, state.host, entity) === true;
   for (const [id, definition] of state.advancements.definitions) for (const [criterion, p] of Object.entries(definition.triggers ?? {})) {
     if ("reason" in p || p.trigger !== event.trigger || state.advancements.matches(scoreHolder(player), {[id]: true})
@@ -169,6 +181,15 @@ export function* advancementGrants(state: RuntimeState, event: AdvancementEvent)
       if (Object.entries(p.slots ?? {}).some(([k, b]) => !inBounds(slots[k as keyof typeof slots], b))) continue;
       if (p.items?.length === 1 ? !matchItem(p.items[0]!, event.item) : p.items?.some(p => !occupied.some(s => matchItem(p, s)))) continue;
     }
+    yield [id, criterion];
+  }
+}
+const playerContext = (player: RuntimeEntity) => ({...defaultExecutionContext(), executor: player.id, position: player.position, rotation: player.rotation, dimension: player.dimension});
+
+/** A generator lets rewards/revokes run between criteria, as with Java listeners. */
+export function* advancementGrants(state: RuntimeState, event: AdvancementEvent): Generator<{ir: CommandIR; context: ReturnType<typeof defaultExecutionContext>}> {
+  const context = playerContext(event.player);
+  for (const [id, criterion] of metCriteria(state, event)) {
     const source = `advancement grant @s only ${id} ${criterion}`;
     yield {context, ir: {source, context: [], command: {name: "advancement", nodes: [
       {kind: "literal", name: "grant", start: 0, end: 0},

@@ -2,7 +2,7 @@
 export { entityRelations, findEntity } from "./execution-host.ts";
 export type {
   Block, BlockNbtRead, EntityHint, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Heightmap, Position,
-  Rotation, RuntimeEntity, SummonResult,
+  RewardCall, Rotation, RuntimeEntity, SummonResult,
 } from "./execution-host.ts";
 export {
   anchoredPosition, defaultExecutionContext, dimensionId, dimensionScale, facingRotation, hasBedrockDimension, inRange,
