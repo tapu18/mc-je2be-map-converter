@@ -1,0 +1,256 @@
+{
+  "summary": {
+    "air": {
+      "golems": 39,
+      "statues": 39,
+      "maxTicks": 500
+    },
+    "waxed_copper_chest": {
+      "golems": 1,
+      "statues": 0,
+      "maxTicks": 3000
+    }
+  },
+  "golems": [
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 400
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-59.125d",
+      "block": "waxed_copper_chest",
+      "statue": false,
+      "ticks": 3000
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 300
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 500
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 300
+    },
+    {
+      "y": "-59.125d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 400
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 400
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 200
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 500
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 400
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-59.125d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    },
+    {
+      "y": "-60.0d",
+      "block": "air",
+      "statue": true,
+      "ticks": 100
+    }
+  ]
+}
