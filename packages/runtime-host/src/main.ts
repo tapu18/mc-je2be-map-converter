@@ -1,4 +1,5 @@
 import { tickAttributes, trackAttributes } from "./attributes.ts";
+import { tickStopped, trackStopped } from "./no-ai.ts";
 import { trackDisplays } from "./display.ts";
 import { registerInteractions } from "./interaction.ts";
 import { ActionFormData } from "@minecraft/server-ui";
@@ -48,6 +49,7 @@ trackFalls();
 trackEntityMotionNbt(dimensions);
 trackEntityState();
 trackAttributes();
+trackStopped();
 trackDamage();
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session, startup);
@@ -122,6 +124,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       bossbars.tick(state);
       tickSpectators();
       tickAttributes();
+      tickStopped();
     }, () => fillSavedLoot(state));
     smoke?.phase("tick");
   }).catch((error: unknown) => {

@@ -2,7 +2,8 @@ import { babyField } from "./babies.ts";
 import type { TextFormat } from "../../command/arguments.ts";
 import { serializeStorage } from "../../command/ir-codec.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
-import { entityFieldRejection, noAiRejection, updateEntityField, type EntityFieldUpdate } from "../entity_nbt/fields.ts";
+import { entityFieldRejection, updateEntityField, type EntityFieldUpdate } from "../entity_nbt/fields.ts";
+import { canStopType, noAiTypeRejection } from "./no-ai.ts";
 
 import { javaEquipment, type EquipmentItem, type InitialStateIssue } from "./initial-equipment.ts";
 import { isMannequinInitialKey, mannequinInitialState, mannequinJavaType, type MannequinPose } from "./mannequin.ts";
@@ -12,7 +13,7 @@ export { javaEquipment, type EquipmentItem, type InitialStateIssue } from "./ini
 /** Shared by summon and saved-entity placement. Unsupported flags are never simulated by an inert property. */
 export const initialEntityKeys = {
   Invulnerable: "unsupported", PersistenceRequired: "spawn", DeathLootTable: "unsupported", Invisible: "armor_stand",
-  NoGravity: "armor_stand", Marker: "unsupported", Health: "health", Silent: "unsupported", NoAI: "copper_golem", CustomName: "name",
+  NoGravity: "armor_stand", Marker: "unsupported", Health: "health", Silent: "unsupported", NoAI: "no_ai", CustomName: "name",
   active_effects: "unsupported", Small: "unsupported", ShowArms: "unsupported", NoBasePlate: "unsupported",
   CustomNameVisible: "unsupported", Pose: "unsupported", equipment: "equipment", Age: "baby", IsBaby: "baby",
 } as const;
@@ -42,8 +43,8 @@ export function prepareEntityInitialState(type: string, source: NbtCompound, tex
     const mode = initialEntityKeys[field as keyof typeof initialEntityKeys];
     if (mode === "unsupported") {
       reject(field, field === "Invulnerable" ? "Invulnerable: not applied to summoned or placed entities; write it with the data command" : entityFieldRejection(field, true) ?? `${field}: no generic Bedrock setter for this Java entity state`);
-    } else if (mode === "copper_golem" && type !== "minecraft:copper_golem") {
-      reject(field, noAiRejection);
+    } else if (mode === "no_ai" && !canStopType(type)) {
+      reject(field, noAiTypeRejection(type));
     } else if (mode === "baby") {
       const read = babyField(type, field as "Age" | "IsBaby", value.value);
       if ("reason" in read) reject(field, read.reason);
@@ -68,7 +69,7 @@ export function prepareEntityInitialState(type: string, source: NbtCompound, tex
       }
     } else {
       if (!["byte", "short", "int"].includes(value.type)) { reject(field, `${field}: expected an integer boolean`); continue; }
-      if (mode === "copper_golem") state.noAi = Boolean(value.value);
+      if (mode === "no_ai") state.noAi = Boolean(value.value);
       else if (mode === "spawn") state.persistent = Boolean(value.value);
       else if (type !== "minecraft:armor_stand") reject(field, `${field}: implemented for armor stands only`);
       else if (field === "NoGravity") state.noGravity = Boolean(value.value);

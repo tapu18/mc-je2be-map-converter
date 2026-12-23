@@ -39,5 +39,7 @@ it("records equipment by Script API slot with Java item IDs and diagnoses what i
 it("stops copper golems only (#1179)", () => {
   expect(prepare("{NoAI:1b}", "minecraft:copper_golem")).toEqual({state: {noAi: true}, issues: []});
   expect(prepare("{NoAI:0b}", "minecraft:copper_golem")).toEqual({state: {noAi: false}, issues: []});
-  expect(prepare("{NoAI:1b}", "minecraft:zombie")).toMatchObject({state: {}, issues: [{field: "NoAI", reason: expect.stringMatching(/^NoAI: /)}]});
+  expect(prepare("{NoAI:1b}", "minecraft:zombie")).toMatchObject({state: {}, issues: [{field: "NoAI", reason: expect.stringMatching(/^NoAI: .*minecraft:zombie$/)}]});
+  // #1295: other walking mobs stop the same way.
+  for (const type of ["minecraft:cat", "minecraft:villager"]) expect(prepare("{NoAI:1b}", type)).toEqual({state: {noAi: true}, issues: []});
 });

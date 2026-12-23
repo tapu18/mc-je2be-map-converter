@@ -59,7 +59,7 @@ import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "
 import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
 import { compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { executorDiagnostics, type FunctionSites } from "./executor-lines.ts";
-import type { TaggedEntity } from "./golem-tags.ts";
+import type { TaggedEntity } from "./stoppable-tags.ts";
 import type { Diagnostic } from "./datapacks.ts";
 import { inputGroups } from "./input-order.ts";
 import { savedRepeatOrder } from "./repeat-order.ts";
