@@ -28,7 +28,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseJobs?: Record<string, { name: string; conclusion: string | null }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; /** The worker reruns the failed CI jobs of its PR without pushing. */ workerRerunsCi?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseJobs?: Record<string, { name: string; conclusion: string | null }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[] } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -167,6 +167,7 @@ if (tool === 'git') {
     if (behavior.log) { for (const line of behavior.log) out(line); save(d); process.exit(1); }
     const branch = d.branches?.[number] ?? d.branch;
     if (d.pushHead) d.remoteHead = d.pushHead;
+    if (d.workerRerunsCi) d.runs = [{headSha:'abc',event:'pull_request',status:'queued',conclusion:null}];
     if (d.workerLog) { for (const line of d.workerLog) out(line); save(d); process.exit(1); }
     if (tool === 'agy') {
       out({event:'init', init:{model:'gemini-4-carbon-low'}});
@@ -1278,9 +1279,14 @@ it('reports missing pull_request CI after 15 minutes once per head and resumes w
   await f.run();
   expect((await f.state()).tasks[0].missingPrCi.headSha).toBe('next');
   expect(await notices()).toHaveLength(1);
+  // A draft also gets 15 minutes for its CI to register, but no notice: its worker is launched instead (#1345).
   await f.update(d => { d.prs[0]!.isDraft = true; });
+  expect((await f.run()).stdout).toContain('登録待ち');
+  expect((await f.load()).workerPrompts).toHaveLength(1);
+  await f.updateState(d => { d.tasks[0].missingPrCi.since = Date.now() - 15 * 60_000; });
   await f.run();
-  expect((await f.state()).tasks[0].missingPrCi).toBeUndefined();
+  expect((await f.load()).workerPrompts).toHaveLength(2);
+  expect(await notices()).toHaveLength(1);
   await f.update(d => {
     d.prs[0]!.isDraft = false;
     d.prs[0]!.headRefOid = 'abc';
@@ -1455,3 +1461,78 @@ it('lets running workers drain before swapping itself in, unless something else 
   await f.release(9);
   expect(await loop.exited).toBe(75);
 }, 60_000);
+
+const prRun = (status: string, conclusion: string | null = null) => [{ headSha: 'abc', event: 'pull_request', status, conclusion }];
+const runningChecks = [{ name: 'check', status: 'IN_PROGRESS', conclusion: '' }];
+
+it('leaves a ready PR to CI and works on another issue, then hands over failed jobs with URLs (#1345)', async () => {
+  const f = await fixture();
+  await f.update(d => { d.issues.push({ ...d.issues[0]!, number: 8, comments: [] }); });
+  await f.run(); // Claim #7.
+  await f.run(); // Its worker opens a ready PR and exits.
+  const url = 'https://github.com/owner/repo/actions/runs/1/job/2';
+  const failed = { name: 'check', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: url };
+  // One job failed, but the run goes on: the failure list is not complete yet.
+  await f.update(d => { d.runs = prRun('in_progress'); d.prs[0]!.statusCheckRollup = [failed, { name: 'servers / result', status: 'QUEUED', conclusion: '' }]; });
+  await f.run(); // Claim #8 while #7 waits.
+  await f.run();
+  const prompts = (await f.load()).workerPrompts!;
+  expect(prompts).toHaveLength(2);
+  expect(prompts[1]).toContain('Issue #8 だけ');
+  await f.update(d => {
+    d.runs = prRun('completed', 'failure');
+    d.prs.find(pr => pr.number === 9)!.statusCheckRollup = [failed, { name: 'servers / result', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+  });
+  await f.run();
+  const last = (await f.load()).workerPrompts!;
+  expect(last).toHaveLength(3);
+  expect(last[2]).toContain('Issue #7 だけ');
+  expect(last[2]).toContain(`失敗したチェック: check（${url}）。`);
+});
+
+it('launches the worker of a draft PR only after its CI finishes (#1345)', async () => {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', maxAttempts: 3 }));
+  await f.run();
+  await f.run();
+  await f.update(d => { d.prs[0]!.isDraft = true; d.prs[0]!.statusCheckRollup = runningChecks; d.runs = prRun('in_progress'); });
+  expect((await f.run()).stdout).toContain('draft の CI 待ち（実行中）');
+  await f.update(d => { d.runs = []; d.prs[0]!.statusCheckRollup = []; }); // Just pushed: not registered yet.
+  expect((await f.run()).stdout).toContain('draft の CI 待ち（登録待ち）');
+  expect((await f.load()).workerPrompts).toHaveLength(1);
+  // Conflicts need the worker although CI has not registered (GitHub does not start it for them).
+  await f.update(d => { d.prs[0]!.mergeStateStatus = 'DIRTY'; });
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(2);
+  await f.update(d => {
+    d.prs[0]!.isDraft = true;
+    d.prs[0]!.statusCheckRollup = [{ name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+    d.runs = prRun('completed', 'success');
+  });
+  await f.run();
+  const { workerPrompts } = await f.load();
+  expect(workerPrompts).toHaveLength(3);
+  expect(workerPrompts![2]).toContain('PR #9 は draft で、実行中の CI はありません');
+});
+
+it('does not use up maxAttempts with launches that exit while CI runs (#1345)', async () => {
+  const f = await fixture(); // maxAttempts: 2
+  await f.run();
+  await f.run();
+  const finishCi = () => f.update(d => { d.runs = prRun('completed', 'failure'); d.prs[0]!.statusCheckRollup = [{ name: 'check', status: 'COMPLETED', conclusion: 'FAILURE' }]; });
+  // Each worker reruns the failed job without pushing, then exits while CI runs.
+  await f.update(d => { d.workerFails = true; d.workerRerunsCi = true; });
+  for (let i = 0; i < 3; i++) {
+    await finishCi();
+    await f.run();
+    expect((await f.state()).tasks[0]).toMatchObject({ phase: 'working', attempts: 1, totalAttempts: 2 + i });
+    await f.run(); // CI is running: no launch.
+    expect((await f.load()).workerPrompts).toHaveLength(2 + i);
+  }
+  // A worker that leaves the finished failure as it is still uses up its attempts.
+  await f.update(d => { d.workerRerunsCi = false; });
+  await finishCi();
+  await f.run();
+  await f.run();
+  expect((await f.state()).tasks[0]).toMatchObject({ phase: 'blocked', attempts: 2 });
+}, 30_000);

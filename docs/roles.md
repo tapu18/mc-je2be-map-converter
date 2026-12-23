@@ -71,7 +71,7 @@
 
 **担うこと**
 - `status:ready` の Issue を1件選び、claim してから着手する（[workflow.md](workflow.md) 1節）
-- 実装・調査・PoC・検証。完了条件を満たす PR を出し、CI を通してマージする
+- 実装・調査・PoC・検証。完了条件を満たす PR を出し、CI を通してマージする。管理プログラムが起動した worker は、PR を ready にしたら CI の完了を待たずに終了し、CI の確認とマージを管理プログラムに任せる（[workflow.md](workflow.md) 3節）
 - 区切りごとに Issue へ進捗を書き、別の worker が再開できる状態にする
 - 実測は [分類](findings.md) に従って `docs/findings/` に新しいファイルで記録する
 - 作業中に見つけた別の作業は、新しい Issue にする
