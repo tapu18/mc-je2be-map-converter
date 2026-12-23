@@ -17,10 +17,11 @@ import { runRepresentativeMap } from "./run.ts";
  */
 const expectedCodes: Record<string, number> = {
   CHAIN_REPEAT_CHUNK_ORDER: 3,
-  CHAIN_RUNTIME_DEFERRED: 38,
+  CHAIN_RUNTIME_DEFERRED: 29,
   CHAIN_RUNTIME_DEFERRED_NBT: 30,
-  CHAIN_RUNTIME_DEFERRED_SHARED: 35, // 区画6の空腹ボタン（#806）と区画9のルール変更を含む
+  CHAIN_RUNTIME_DEFERRED_SHARED: 32, // 区画6の空腹ボタン（#806）と区画9のルール変更を含む
   CHAIN_RUNTIME_DEFERRED_SUCCESS: 12,
+  CHAIN_RUNTIME_DEFERRED_TRIGGER: 12, // 区画4と5の give・clear が inventory_changed の進捗を達成し得る（#1239）。以前は別の理由で後に回していた
   CMD_NOT_NATIVE: 138,
   DP_ADVANCEMENT_TRIGGER_APPROXIMATED: 2,
   DP_REWRITE_CHANGED: 21, // 区画4の関数の limit=1（7 行 × 3 部屋。#835）。部屋ごとのタグで選び、BDS の照合は全点一致
