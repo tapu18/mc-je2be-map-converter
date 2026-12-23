@@ -61,13 +61,12 @@ describe("collectPlacedEntities: 種類の変換 (#636)", () => {
       base(`minecraft:${id}`, { UUID: { type: "intArray", value: Int32Array.from([0, 0, 0, i + 1]) } as NbtTag }))), false, 4903, []);
     expect(entities.map((e) => e.type)).toEqual([
       "minecraft:evocation_illager", "minecraft:zombie_pigman", "minecraft:tropicalfish", "minecraft:wind_charge_projectile", "minecraft:ender_crystal",
-      "minecraft:villager_v2", "minecraft:zombie_villager_v2", "minecraft:pig", "je2be:marker", "je2be:interaction",
+      "minecraft:villager_v2", "minecraft:zombie_villager_v2", "minecraft:pig", "je2be:marker", "je2be:interaction", "je2be:mannequin",
     ]);
-    expect(report.scheduled).toBe(10);
+    expect(report.scheduled).toBe(11);
     expect(report.skipped.map((s) => [s.type, s.reason])).toEqual([
       ["minecraft:falling_block", "BE で召喚できない種類 minecraft:falling_block"],
       ["minecraft:illusioner", "BE に対応する種類がない minecraft:illusioner"],
-      ["minecraft:mannequin", "BE に対応する種類がない minecraft:mannequin"],
     ]);
   });
 });

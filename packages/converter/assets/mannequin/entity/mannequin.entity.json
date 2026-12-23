@@ -1,0 +1,33 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "je2be:mannequin",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/je2be_mannequin"
+      },
+      "geometry": {
+        "default": "geometry.je2be.mannequin"
+      },
+      "animations": {
+        "look": "animation.je2be.mannequin.look",
+        "crouch": "animation.je2be.mannequin.crouch"
+      },
+      "scripts": {
+        "animate": [
+          "look",
+          {
+            "crouch": "q.property('je2be:pose') == 'crouching'"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.je2be.mannequin"
+      ],
+      "enable_attachables": true
+    }
+  }
+}
