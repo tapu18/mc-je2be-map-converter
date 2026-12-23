@@ -1,4 +1,4 @@
-// 同じチャンクの常時実行のリピートが動く順（#1135）。Java は保存した block_ticks の並びで動く。Chunker の出力にはその予約がない。
+// 同じチャンクの常時実行のリピートが動く順（#1135・#1241）。Java は保存した block_ticks の並びで動く。Chunker の出力にはその予約がない。
 // 置く順と座標順をずらし、block_ticks を並べ替えて再起動した Java とも比べる。
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,32 +22,39 @@ const placed = [3, 1, 5, 2, 4];
 const reordered = [2, 5, 4, 1, 3];
 const chain = (x: number, z: number, commands: string[]): ScenarioCommandBlock[] => commands.map((command, i) =>
   ({ pos: [x, y, z + i], kind: i ? "chain" : "repeat", facing: "south", alwaysActive: true, command }));
+const digits = (objective: string, n: number) => [
+  `scoreboard players operation #digits ${objective} *= #10 ${objective}`,
+  `scoreboard players add #digits ${objective} ${n}`,
+  `scoreboard players operation #digits ${objective} %= #100000 ${objective}`,
+];
 /** どれもチャンク [1, 1] に収める。 */
 const groups: Record<string, (n: number) => ScenarioCommandBlock[]> = {
-  // 委譲した kill の成否を読むので、tick のコマンドブロックの後に回る。
+  // 委譲した kill の成否を読むので、共有する状態がなくても tick のコマンドブロックの後に回る。
   deferred: (n) => chain(16 + 2 * n, 17, [
     "execute store success score #killed ord run kill @e[type=minecraft:armor_stand,tag=ord_nobody]",
     `execute if score #killed ord matches 0 run data modify storage ord:deferred trace append value {n:${n}}`,
   ]),
   immediate: (n) => chain(16 + 2 * n, 21, [`data modify storage ord:immediate trace append value {n:${n}}`]),
   // 直近5回の番号が10進の下5桁に残る。
-  native: (n) => chain(16 + 2 * n, 24, [
-    "scoreboard players operation #digits ord_native *= #10 ord_native",
-    `scoreboard players add #digits ord_native ${n}`,
-    "scoreboard players operation #digits ord_native %= #100000 ord_native",
-  ]),
+  native: (n) => chain(16 + 2 * n, 24, digits("ord_native", n)),
+  // 奇数番だけ storage に書くので即時のランタイム、偶数番は BE のまま。
+  mixed: (n) => chain(16 + 2 * n, 28, [...n % 2 ? [`data modify storage ord:noise last set value ${n}`] : [], ...digits("ord_mixed", n)]),
 };
-const observe = { scores: ["ord_native"], storage: ["ord:deferred", "ord:immediate"] };
+/** 比較器が1本の成否を読むので、後に回せず警告になる組。別のチャンク [1, 2] に置く。 */
+const fixed = [18, 20, 22].flatMap((x) => chain(x, 34, [`scoreboard players set #last ord_fixed ${x}`]));
+const objectives = ["ord_native", "ord_mixed"];
+const observe = { scores: objectives, storage: ["ord:deferred", "ord:immediate"] };
 
-type Rounds = { deferred: string[]; immediate: string[]; native: string };
-/** storage は1巡（全リピートが1回ずつ）ごとの番号の並び、native は最後の1巡。 */
+type Rounds = { deferred: string[]; immediate: string[]; native: string; mixed: string };
+/** storage は1巡（全リピートが1回ずつ）ごとの番号の並び、native と mixed は最後の1巡。 */
 function rounds(state: NormalizedState): Rounds {
   const trace = (id: string) => {
     const seen = (state.storage![id] as { trace: { n: number }[] }).trace.map(({ n }) => n);
     expect(seen.length % placed.length, `${id}: 巡の途中`).toBe(0);
     return Array.from({ length: seen.length / placed.length }, (_, i) => seen.slice(i * placed.length, (i + 1) * placed.length).join(""));
   };
-  return { deferred: trace("ord:deferred"), immediate: trace("ord:immediate"), native: String(state.scores!.ord_native!["#digits"]) };
+  const last = (objective: string) => String(state.scores![objective]!["#digits"]);
+  return { deferred: trace("ord:deferred"), immediate: trace("ord:immediate"), native: last("ord_native"), mixed: last("ord_mixed") };
 }
 const counts = (values: string[]) => Object.fromEntries([...new Set(values)].map((value) => [value, values.filter((other) => other === value).length]));
 
@@ -75,7 +82,10 @@ async function convertedOrder(javaWorld: string, work: string): Promise<Rounds> 
   const world = join(work, "bedrock");
   const report = convertWorld(javaWorld, world, { java: paths.java, chunkerJar: join(paths.servers, "tools", `chunker-cli-${chunker.version}.jar`), rewrite: await rewriteResources() });
   const routes = new Set(report.commands!.chains.map(({ head, status, deferred }) => `${head.pos[2]} ${status}${deferred ? " deferred" : ""}`));
-  expect([...routes].sort()).toEqual(["17 runtime deferred", "21 runtime", "24 native"]);
+  // 状態を共有する組は、即時・BE のまま・混在とも後に回り、比較器が読む組だけが残って警告される。
+  expect([...routes].sort()).toEqual(["17 runtime deferred", "21 runtime deferred", "24 runtime deferred", "28 runtime deferred", "34 native"]);
+  expect(report.commands!.hazards.map(({ kind, state, at, related }) => [kind, state, [at, ...related!].map(({ pos }) => pos![0]).sort()]))
+    .toEqual([["repeat_block_state", "score ord_fixed", [18, 20, 22]]]);
   addRuntimeProbe(join(world, "behavior_packs", "je2be_init"));
   const bds = await BedrockServer.start({ world, worldSettings: "preserve" });
   try {
@@ -92,11 +102,13 @@ it("runs same-chunk repeaters in the saved block_ticks order", async () => {
     const log: string[] = [];
     await java.exec("tick freeze");
     for (const run of [
-      "scoreboard objectives add ord dummy", "scoreboard objectives add ord_native dummy",
-      "scoreboard players set #digits ord_native 0", "scoreboard players set #10 ord_native 10", "scoreboard players set #100000 ord_native 100000",
+      ...["ord", "ord_fixed", ...objectives].map((id) => `scoreboard objectives add ${id} dummy`),
+      ...objectives.flatMap((id) => Object.entries({ "#digits": 0, "#10": 10, "#100000": 100000 }).map(([holder, value]) => `scoreboard players set ${holder} ${id} ${value}`)),
       ...["deferred", "immediate"].map((id) => `data modify storage ord:${id} trace set value []`),
     ]) await javaAction(java, { run }, log);
     for (const n of placed) for (const group of Object.values(groups)) await javaAction(java, { commandBlocks: group(n) }, log);
+    await javaAction(java, { commandBlocks: fixed }, log);
+    for (const run of [`setblock 18 ${y - 1} 33 minecraft:stone`, `setblock 18 ${y} 33 minecraft:comparator[facing=south]`]) await javaAction(java, { run }, log);
     await javaTicks(java, 3);
     const first = rounds(await observeJava(java, observe, log));
     cpSync(java.worldDirectory, join(work, "placed"), { recursive: true });
@@ -113,7 +125,7 @@ it("runs same-chunk repeaters in the saved block_ticks order", async () => {
 
     const all = (order: readonly number[], ticks: number) => {
       const round = order.join("");
-      return { deferred: Array(ticks).fill(round), immediate: Array(ticks).fill(round), native: round };
+      return { deferred: Array(ticks).fill(round), immediate: Array(ticks).fill(round), native: round, mixed: round };
     };
     expect(first).toEqual(all(placed, 3));
     // 再起動した直後の、止める前の tick も含めて並べ替えた順で動く。
@@ -125,10 +137,13 @@ it("runs same-chunk repeaters in the saved block_ticks order", async () => {
     for (const [name, order, before] of [["placed", placed, 3], ["reordered", reordered, ticks]] as const) {
       const bedrock = await convertedOrder(join(work, name), mkdtempSync(join(work, "out-")));
       const ran = { deferred: bedrock.deferred.slice(before), immediate: bedrock.immediate.slice(before) };
-      // 即時と BE のままのチェーンは BE の順のままで、tick ごとに入れ替わる。揺れる値なので記録だけする。
-      console.log(`repeat-order bedrock ${name}: want ${order.join("")} ${JSON.stringify({ deferred: counts(ran.deferred), immediate: counts(ran.immediate), native: bedrock.native })}`);
-      expect(ran.deferred.length).toBeGreaterThan(10);
-      expect(Object.keys(counts(ran.deferred))).toEqual([order.join("")]);
+      console.log(`repeat-order bedrock ${name}: want ${order.join("")} ${JSON.stringify({ deferred: counts(ran.deferred), immediate: counts(ran.immediate), native: bedrock.native, mixed: bedrock.mixed })}`);
+      const round = order.join("");
+      for (const seen of [ran.deferred, ran.immediate]) {
+        expect(seen.length).toBeGreaterThan(10);
+        expect(Object.keys(counts(seen))).toEqual([round]);
+      }
+      expect({ native: bedrock.native, mixed: bedrock.mixed }).toEqual({ native: round, mixed: round });
     }
   } finally {
     await java.stop();
