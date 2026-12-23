@@ -24,6 +24,7 @@ import { trackEntityMotionNbt } from "./entity-motion-nbt.ts";
 import { dimensions } from "./runtime-entity.ts";
 import { forgetRemovedFalls, trackFalls } from "./falling-blocks.ts";
 import { trackLift } from "./lift.ts";
+import { restorePaintings, trackPaintings } from "./paintings.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
 import { trackDamage } from "./damage.ts";
 import { tickEntityAges, trackEntityState } from "./entity-state.ts";
@@ -45,6 +46,7 @@ const diagnostics = new Diagnostics();
 registerLauncher(() => session, () => chains, startup, diagnostics);
 trackEntityNbt();
 trackLift();
+trackPaintings();
 trackFalls();
 trackEntityMotionNbt(dimensions);
 trackEntityState();
@@ -127,7 +129,10 @@ world.afterEvents.worldLoad.subscribe(() => {
       tickSpectators();
       tickAttributes();
       tickStopped();
-    }, () => fillSavedLoot(state));
+    }, () => {
+      fillSavedLoot(state);
+      restorePaintings();
+    });
     smoke?.phase("tick");
   }).catch((error: unknown) => {
     smoke?.phase("init_failed");
