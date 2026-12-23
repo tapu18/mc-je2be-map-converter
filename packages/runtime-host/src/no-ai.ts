@@ -45,9 +45,10 @@ function hold(entity: Entity): void {
 export function trackStopped(): void {
   const note = (entity: Entity) => { if (entity.isValid && isStopped(entity)) stopped.add(entity.id); };
   world.afterEvents.entityLoad.subscribe(({entity}) => note(entity));
-  world.afterEvents.worldLoad.subscribe(() => {
+  const noteLoaded = () => {
     for (const id of ["overworld", "nether", "the_end"]) for (const entity of world.getDimension(id).getEntities()) note(entity);
-  });
+  };
+  world.afterEvents.worldLoad.subscribe(noteLoaded);
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => { stopped.delete(removedEntityId); });
   world.afterEvents.effectAdd.subscribe(({entity}) => { if (stopped.has(entity.id) && entity.isValid) hold(entity); });
 }

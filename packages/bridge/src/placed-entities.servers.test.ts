@@ -29,8 +29,10 @@ it("restores placed entities before observation, preserves identities on reopen 
     expect(skipped).toEqual([]);
     expect(report.scores.skipped).toEqual([]);
     expect(fields.map((f) => f.field)).toEqual(expect.arrayContaining([
-      "CustomNameVisible", "ShowArms", "Small", "Pose", "NoAI", "Invulnerable", "Silent", "VillagerData.level", "VillagerData.type", "Offers",
+      "CustomNameVisible", "ShowArms", "Small", "Pose", "Invulnerable", "Silent", "VillagerData.level", "VillagerData.type", "Offers",
     ]));
+    // The villager's NoAI is reflected (#1295).
+    expect(fields.map((f) => f.field)).not.toContain("NoAI");
     let bds = await BedrockServer.start({ world, worldSettings: "preserve", tickingArea: false });
     const observe = async (): Promise<PlacedObservation[]> => {
       const result = await bds.request<PlacedObservation[]>("entities", {
