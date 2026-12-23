@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { checkedOutputPaths, convertOutput, defaultOutputPath, packageMcworld, publishArchive } from "./convert-output.ts";
 import { convertWorld } from "./convert.ts";
 import { runtimeHostPaths } from "./runtime-host-bundle.ts";
-import { loadJavaGrammars } from "./java-grammars.ts";
+import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { copyWorldTree } from "./world-copy.ts";
 import { writeWorldZip } from "./zip.ts";
@@ -111,7 +111,7 @@ it("removes a partially written archive and allows a retry after a write error",
 
 it("fails clearly on missing assets and leaves neither output nor report", () => {
   const { dir, world } = fixture();
-  writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: { type: "compound", value: new Map([["Data", { type: "compound", value: new Map([["DataVersion", { type: "int", value: 5023 }]]) }]]) } }, "java")));
+  writeFileSync(join(world, "level.dat"), gzipSync(writeNbt({ name: "", tag: { type: "compound", value: new Map([["Data", { type: "compound", value: new Map([["DataVersion", { type: "int", value: fixedJavaDataVersion }]]) }]]) } }, "java")));
   const output = join(dir, "converted.mcworld");
   const missing = join(dir, "missing", "mappings.json");
   expect(() => convertOutput(world, output, { mappings: missing, commands: join(dir, "missing", "commands.json") })).toThrow(/必要な資材がありません/);
@@ -120,7 +120,7 @@ it("fails clearly on missing assets and leaves neither output nor report", () =>
   expect(readdirSync(dir).sort()).toEqual(["java"]);
 });
 
-const levelDat = (dataVersion = 5023) => gzipSync(writeNbt({ name: "", tag: { type: "compound", value: new Map([["Data", { type: "compound", value: new Map([["DataVersion", { type: "int", value: dataVersion }]]) }]]) } }, "java"));
+const levelDat = (dataVersion = fixedJavaDataVersion) => gzipSync(writeNbt({ name: "", tag: { type: "compound", value: new Map([["Data", { type: "compound", value: new Map([["DataVersion", { type: "int", value: dataVersion }]]) }]]) } }, "java"));
 /** 資材の検査を通す仮の資材。中身は使わない（convertWorld は差し替え済み）。 */
 const assets = (dir: string): Record<string, string> => {
   const asset = join(dir, "assets");
@@ -368,7 +368,7 @@ it("配布 ZIP を受け取り、出力先を省略すると隣に ZIP の名前
   const result = convertOutput(input, undefined, flags);
   expect(result.output).toBe(join(dir, "配布 v1.0.mcworld"));
   expect(new AdmZip(result.output).readAsText("level.dat")).toBe("bedrock");
-  expect(JSON.parse(readFileSync(result.report, "utf8"))).toMatchObject({ input, dataVersion: 5023 });
+  expect(JSON.parse(readFileSync(result.report, "utf8"))).toMatchObject({ input, dataVersion: fixedJavaDataVersion });
   expect(copyWorldTree).not.toHaveBeenCalled();
   expect(readFileSync(input)).toEqual(original);
   expect(readdirSync(dir).sort()).toEqual(["assets", "java", "配布 v1.0.ZIP", "配布 v1.0.mcworld", "配布 v1.0.mcworld.report.json", "配布 v1.0.mcworld.report.md"].sort());

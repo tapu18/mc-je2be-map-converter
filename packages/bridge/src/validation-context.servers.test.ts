@@ -3,7 +3,7 @@ import { writeWorldZip } from "@je2be/converter/zip";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { buildJavaValidationReport, JavaWorld, readJavaValidationContext } from "@je2be/converter";
+import { buildJavaValidationReport, fixedJavaVersion, javaGrammarSources, JavaWorld, readJavaValidationContext } from "@je2be/converter";
 import { JavaServer } from "./java.ts";
 import { inspectJavaSyntax } from "./java-syntax.ts";
 import { paths } from "./paths.ts";
@@ -15,7 +15,8 @@ it("uses ZIP and directory definitions identically and preserves a saved world's
     mkdirSync(join(file, ".."), { recursive: true });
     writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value));
   }
-  const metadata = { pack: { description: "validation context fixture", pack_format: 121, min_format: 121, max_format: 121 } };
+  const { packFormat } = javaGrammarSources().find((source) => source.version === fixedJavaVersion)!;
+  const metadata = { pack: { description: "validation context fixture", pack_format: packFormat, min_format: packFormat, max_format: packFormat } };
   const commands = ["execute if predicate fixture:yes run say x", "execute if predicate fixture:disabled run say x", "execute if predicate fixture:overlay run say x"];
   try {
     for (const name of ["first", "second", "disabled"]) put(name, "pack.mcmeta", metadata);
@@ -24,7 +25,7 @@ it("uses ZIP and directory definitions identically and preserves a saved world's
     // succeeds only when the saved priority really puts first above second.
     put("second", "data/fixture/predicate/yes.json", { type: "fixture:invalid_lower_priority_type" });
     put("disabled", "data/fixture/predicate/disabled.json", { type: "minecraft:random_chance", chance: 1 });
-    put("first", "pack.mcmeta", { ...metadata, overlays: { entries: [{ directory: "overlay", min_format: 121, max_format: 121 }] } });
+    put("first", "pack.mcmeta", { ...metadata, overlays: { entries: [{ directory: "overlay", min_format: packFormat, max_format: packFormat }] } });
     put("first", "overlay/data/fixture/predicate/overlay.json", { type: "minecraft:random_chance", chance: 1 });
     // Save genuine Java DataPacks state, including a disabled pack.
     const java = await JavaServer.start({ datapacks: [join(dir, "first"), join(dir, "second"), join(dir, "disabled")], initialEnabledPacks: ["vanilla", "file/second", "file/first"] });
@@ -57,7 +58,7 @@ it("uses ZIP and directory definitions identically and preserves a saved world's
     expect(batch.enabledPacks.indexOf("file/context_0000")).toBeLessThan(batch.enabledPacks.indexOf("file/context_0001"));
     expect(new JavaWorld(join(paths.javaServer, "je2be-test")).scoreboard()).toEqual([]);
     expect(readFileSync(join(dir, "world/datapacks/first/overlay/data/fixture/function/load.mcfunction"), "utf8")).toContain("MUST_NOT_RUN");
-    const report = buildJavaValidationReport(commands.map((command, i) => ({ id: String(i), command })), batch, { javaVersion: "26.3", datapacks: context.datapacks, sourceContext: context });
+    const report = buildJavaValidationReport(commands.map((command, i) => ({ id: String(i), command })), batch, { javaVersion: fixedJavaVersion, datapacks: context.datapacks, sourceContext: context });
     expect(report.sourceContext?.disabled).toContain("file/disabled");
     expect(report.limitations.join()).toContain("#58");
   } finally { rmSync(dir, { recursive: true, force: true }); }
