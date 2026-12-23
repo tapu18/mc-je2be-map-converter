@@ -4,18 +4,11 @@
 // 引数の後ろは空白1つか文字列の終わり。`redirect` のある節は、行き先の子へ続く。
 // 子も `redirect` も持たず実行もできない節（`execute ... run`）は、木の根へ続く（commands.json は根への redirect を書かない）。
 import { ARGUMENT_PARSERS, type ArgumentOptions, type ArgumentValue } from "./arguments.ts";
+import { normalizeCommandTree, type CommandTreeNode } from "./command-tree.ts";
 import { CommandSyntaxError, StringReader } from "./reader.ts";
 import type { MacroTemplate } from "./macro-arguments.ts";
 
-/** commands.json の節 */
-export interface CommandTreeNode {
-  type: "root" | "literal" | "argument";
-  children?: Record<string, CommandTreeNode>;
-  executable?: boolean;
-  redirect?: string[];
-  parser?: string;
-  properties?: Record<string, unknown>;
-}
+export type { CommandTreeNode } from "./command-tree.ts";
 
 export interface ParsedNode {
   kind: "literal" | "argument";
@@ -57,7 +50,7 @@ export class CommandParser {
   readonly options: ParseOptions;
 
   constructor(root: CommandTreeNode, options: ParseOptions) {
-    this.root = root;
+    this.root = normalizeCommandTree(root);
     this.options = options;
   }
 

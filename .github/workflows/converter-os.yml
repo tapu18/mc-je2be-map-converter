@@ -1,10 +1,14 @@
 # 利用者向けの変換の経路（docs/setup.md）を、空の servers/ から Windows と macOS で通す（#929）。
+# PR では windows-latest だけを流す。macOS ランナーの割り当て待ちで PR が数時間止まったため（#1293）、
+# macos-latest は main への push・夜間・手動実行で確かめる。
 name: Converter OS
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "47 18 * * *" # 03:47 JST
   pull_request:
-    paths:
+    paths: &paths
       - ".github/workflows/converter-os.yml"
       - "tools/converter-smoke.ts"
       - "tools/setup-converter.ts"
@@ -21,6 +25,9 @@ on:
       - "packages/converter/src/runtime-host-bundle.ts"
       - "packages/converter/src/world-copy.ts"
       - "packages/converter/src/zip.ts"
+  push:
+    branches: [main]
+    paths: *paths
 
 concurrency:
   group: converter-os-${{ github.ref }}-${{ github.event_name }}
@@ -37,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]') }}
     env:
       # 空白を含むパスでも動くことを確かめる
       WORK: converter smoke
