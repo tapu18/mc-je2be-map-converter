@@ -3,7 +3,7 @@
 // 直し方は Java 側の修正として書く（#117）。検出は保守的で、実行時に同じ tick に動くかまでは確かめない。
 import {
   blockAt, blockEntities, child, lootCommandTable, lootConditions, predicateReferences, commandBlockBehind, readAdvancementCommand, selectorNbtReadsItems, toCommandIR,
-  type BlockDefaults, type CommandBlockInfo, type CommandIR, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type NbtTag, type RuntimeState,
+  type BlockDefaults, type CommandBlockInfo, type CommandIR, type ChainOrder, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type NbtTag, type RuntimeState,
 } from "@je2be/core";
 import type { ChainDecision } from "./command-chains.ts";
 
@@ -16,6 +16,8 @@ export type HazardKind =
   | "runtime_native_state"
   /** チャンクをまたぐ独立したリピートチェーンどうしが同じ状態を読み書きする（#18） */
   | "repeat_chunk_state"
+  /** 同じチャンクのリピートチェーンどうしが同じ状態を読み書きし、Java の順で動かせない（#1241） */
+  | "repeat_block_state"
   /** コマンドブロックを書き換える・置く・複製するコマンド */
   | "command_block_write"
   /** 同じ入力部品で同じ tick に起動するチェーンの Java の順（隣接更新の順）を BE で再現できない（#722） */
@@ -362,10 +364,36 @@ export function commandBlockWrite(ir: CommandIR, origin: Pos | undefined, inBox:
 export interface HazardInput {
   blocks: readonly CommandBlockInfo[];
   /** groupCommandChains の順と同じ並びのチェーンの構成と振り分け */
-  chains: readonly { blocks: readonly CommandBlockInfo[]; decision: ChainDecision }[];
+  chains: readonly { blocks: readonly CommandBlockInfo[]; decision: ChainDecision; /** 後に回したリピートの Java での順（#1135） */ order?: ChainOrder }[];
   comparators: readonly Comparator[];
   parser: CommandParser | undefined;
   functions: RuntimeState;
+}
+
+/**
+ * BE での成否を、比較器やチェーンの外の条件付きブロックが読んでいるチェーン（groups の番号）。後に回すと読めなくなる（#1241）。
+ * ランタイムに回したチェーンの2個目以降は、もともと読めないので数えない。
+ */
+export function chainsReadOutside(
+  blocks: readonly CommandBlockInfo[], groups: readonly { blocks: readonly CommandBlockInfo[] }[], decisions: readonly ChainDecision[], comparators: readonly Comparator[],
+): Set<number> {
+  const at = new Map<string, number>();
+  const chainOf = new Map<CommandBlockInfo, number>();
+  for (const [chain, group] of groups.entries()) for (const [index, block] of group.blocks.entries()) {
+    chainOf.set(block, chain);
+    if (index === 0 || decisions[chain]!.status === "native") at.set(key(block.dimension, block.pos), chain);
+  }
+  const read = new Set<number>();
+  for (const { dimension, pos, facing } of comparators) {
+    const chain = facing && at.get(key(dimension, pos.map((v, i) => v + DIRS[facing][i]!)));
+    if (chain !== undefined) read.add(chain);
+  }
+  for (const block of blocks) {
+    const behind = block.conditional ? commandBlockBehind(block) : undefined;
+    const chain = behind && at.get(key(block.dimension, behind));
+    if (chain !== undefined && chain !== chainOf.get(block)) read.add(chain);
+  }
+  return read;
 }
 
 export function detectChainHazards(input: HazardInput): ChainHazard[] {
@@ -469,5 +497,10 @@ export function detectChainHazards(input: HazardInput): ChainHazard[] {
   const repeats = input.chains.map((_, i) => i).filter(i => input.chains[i]!.blocks[0]!.kind === "repeat");
   shared("repeat_chunk_state", repeats, (a, b) => chunk(a) !== chunk(b),
     () => "別々のチャンクにあるリピートチェーンが同じ状態を読み書きする。チャンクどうしの実行順は Java・BE とも定まらないため、同じ tick の中の前後が Java と変わり得る");
+  // 順位が付いた組は Java の順で動く。フェーズが違う組は runtime_native_state が知らせる。
+  const order = (chain: number) => input.chains[chain]!.order?.input;
+  shared("repeat_block_state", repeats.filter(chain => status(chain) !== "unsupported"),
+    (a, b) => chunk(a) === chunk(b) && phase(a) === phase(b) && (order(a) === undefined || order(a) !== order(b)),
+    () => "同じチャンクのリピートチェーンが同じ状態を読み書きする。Java は決まった順に動かすが、BE は順を tick ごとに入れ替えるため、同じ tick の中の前後が Java と変わり得る");
   return hazards;
 }

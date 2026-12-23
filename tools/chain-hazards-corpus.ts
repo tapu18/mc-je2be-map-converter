@@ -58,7 +58,7 @@ function extractWorlds(zip: AdmZip, work: string, depth = 0): string[] {
   return worlds;
 }
 
-const kinds = ["runtime_success_read", "runtime_native_state", "repeat_chunk_state", "command_block_write"] as const;
+const kinds = ["runtime_success_read", "runtime_native_state", "repeat_chunk_state", "repeat_block_state", "command_block_write"] as const;
 type Tally = Record<string, number>;
 const total: Tally = {};
 const reasons: Tally = {};
