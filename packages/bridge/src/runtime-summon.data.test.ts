@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { CommandParser, executeCommand, executeSummonWarnings, MappingLookup, normalizeCommandIR, prepareFallingBlocks, RuntimeState, setIrTextFormat, toCommandIR, runtimeFamilies, summonStructures, type CommandTreeNode, type ExecutionHost, type SummonInitial } from "@je2be/core";
+import { CommandParser, executeCommand, executeSummonWarnings, MappingLookup, rewriteCommand, normalizeCommandIR, prepareFallingBlocks, RuntimeState, setIrTextFormat, toCommandIR, runtimeFamilies, summonStructures, type CommandTreeNode, type ExecutionHost, type SummonInitial } from "@je2be/core";
 import { paths } from "./paths.ts";
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -157,6 +157,25 @@ it("hands the name of a summoned marker to the host, in both text formats (#990)
     setIrTextFormat(ir, format);
     expect(executeCommand(state, ir)).toMatchObject({success: true});
     expect(summonMarker.mock.calls[0]![3]).toEqual(name);
+  }
+});
+
+it("reports the same omitted marker keys for command blocks and datapack lines (#1234)", () => {
+  const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [], blocks: []});
+  const unapplied = (key: string) => `summon NBT 未対応キー: ${key} (not applied to markers)`;
+  for (const [nbt, expected] of [
+    ["", []], ["{}", []],
+    ["{data:{a:1},UUID:[I;1,2,3,4]}", []],
+    ['{Tags:["a"],Rotation:[1f,2f],CustomName:"Named",data:{a:1}}', []],
+    ["{Silent:1b,Health:3f,Passengers:[],data:{a:1}}", ["Silent", "Health", "Passengers"].map(unapplied)],
+    ['{CustomName:{selector:"@p"}}', [expect.stringMatching(/^summon NBT 未対応キー: CustomName \(.*static text component/)]],
+  ] as const) {
+    const source = `summon marker ~ ~ ~ ${nbt}`.trim();
+    const line = runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)})).find(r => r.status === "runtime");
+    expect(line?.warnings, source).toEqual(expected);
+    const block = rewriteCommand(source, {parser, mappings, blockDefaults: () => undefined});
+    expect(block, source).toMatchObject({status: "unsupported"});
+    expect("issues" in block && block.issues.map(issue => issue.message), source).toEqual([...expected, "marker の召喚はランタイムで扱う"]);
   }
 });
 

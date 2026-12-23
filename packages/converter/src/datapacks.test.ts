@@ -942,6 +942,17 @@ it("reports only the marker names that Bedrock cannot hold (#990)", () => {
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports the marker keys it leaves out like command blocks do (#1234)", () => {
+  const omitted = 'summon marker ~ ~ ~ {Silent:1b,Health:3f,data:{a:1},UUID:[I;1,2,3,4]}';
+  const world = packWorld([["one", 71, "function", {"a.mcfunction": `summon marker ~ ~ ~ {Tags:["a"],Rotation:[1f,2f],data:{a:1},UUID:[I;1,2,3,4]}\n${omitted}\n`}]], 4325);
+  try {
+    expect(collectDatapacks(world, {mappings, blocksJson: ""}).report.diagnostics).toEqual(["Silent", "Health"].map(key => ({
+      pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "summon NBT approximated", command: omitted,
+      error: `summon NBT 未対応キー: ${key} (not applied to markers)`,
+    })));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("joins backslash continuations and reports diagnostics at the logical line's first physical line (#623)", () => {
   const world = packWorld([["one", 42, "function", {
     "a.mcfunction": 'tellraw @a \\\n  {"text":"a"}\n# c\ntellraw @a[nbt=!{Brain:{}}] \\\r\n\t{"text":"b"}\n',
