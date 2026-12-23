@@ -492,6 +492,29 @@ it("judges equipment conditions by the target's type and warns when the type is 
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports item components the runtime cannot read and accepts the readable ones (#1190)", () => {
+  const lines = [
+    'execute as @a if data entity @s equipment.head.components."minecraft:profile".name run say',
+    'execute as @a if data entity @s SelectedItem.components."minecraft:lore" run say',
+    'execute as @a if data entity @s Inventory[{components:{"minecraft:profile":{}}}] run say',
+    'execute as @a if data entity @s Inventory[0].components."minecraft:trim" run say',
+    'execute as @a if data entity @s SelectedItem.components."minecraft:custom_data".memo run say',
+    'execute as @a if data entity @s Inventory[{components:{"minecraft:damage":3}}] run say',
+    'execute as @a if data entity @s SelectedItem.components."minecraft:custom_model_data" run say',
+  ];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    const at = (line: number, error: string) => ({pack: "one", path: `data/demo/function/a.mcfunction:${line}`, reason: "entity NBT unsupported", command: lines[line - 1], error});
+    expect(result.report.diagnostics).toEqual([
+      at(1, "unsupported entity NBT: item component minecraft:profile cannot be read"),
+      at(2, "unsupported entity NBT: item component minecraft:lore cannot be read"),
+      at(3, "unsupported entity NBT: item predicate refers to an unavailable component"),
+      at(4, "unsupported entity NBT: item component minecraft:trim cannot be read"),
+    ]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("warns about the selector argument or block tag at fault, not the execute subcommand (#783)", () => {
   const lines = [
     "execute as @e[gamemode=hardcore] run say", "execute if entity @e[sort=sideways] run say", "execute unless block ~ ~ ~ #minecraft:logs run say",
