@@ -139,6 +139,10 @@ export interface ExecutionHost {
   readEntityAttributes?(id: string): {attributes: EntityAttributes; ambient: (attribute: AttributeId) => AttributeModifiers; nativeMaxHealth?: number | undefined} | undefined;
   /** Keep one changed attribute, or forget it without a record, and apply it as far as BE can. */
   writeEntityAttribute?(id: string, attribute: AttributeId, record: AttributeRecord | undefined): ExecutionResult;
+  /** A player's level and the whole points within it, as Bedrock shows them (#550). Undefined when unavailable. */
+  readExperience?(id: string): {level: number; points: number} | undefined;
+  /** Replace a player's level and points. The level is at most `bedrockMaxLevel` and the points below the level's need. */
+  writeExperience?(id: string, level: number, points: number): ExecutionResult;
   /** Hurt one entity as Java's `damage` does (#962). Fails when the target takes no damage. */
   damageEntity?(id: string, damage: DamageRequest): ExecutionResult;
   /** Resolve paths against live item state, including all matching list elements. */

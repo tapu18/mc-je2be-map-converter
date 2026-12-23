@@ -1,6 +1,18 @@
 {
   "java": "26.3",
   "state": {
+    "scores": {
+      "result": {
+        "#negative": 1,
+        "#mixed": 1,
+        "#over": 0,
+        "#points": 10,
+        "#multi": 2,
+        "#absent_query": 0,
+        "#levels": 7,
+        "#absent": 0
+      }
+    },
     "players": {
       "Points": {
         "inventory": {},
@@ -36,6 +48,90 @@
         "inventory": {},
         "level": 0,
         "points": 4,
+        "spawn": null
+      },
+      "Keep": {
+        "inventory": {},
+        "level": 2,
+        "points": 3,
+        "spawn": null
+      },
+      "Boundary": {
+        "inventory": {},
+        "level": 0,
+        "points": 6,
+        "spawn": null
+      },
+      "Zero": {
+        "inventory": {},
+        "level": 3,
+        "points": 0,
+        "spawn": null
+      },
+      "ZeroLevels": {
+        "inventory": {},
+        "level": 0,
+        "points": 2,
+        "spawn": null
+      },
+      "NegPoints": {
+        "inventory": {},
+        "level": 1,
+        "points": 1,
+        "spawn": null
+      },
+      "NegFloor": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "NegWithin": {
+        "inventory": {},
+        "level": 2,
+        "points": 2,
+        "spawn": null
+      },
+      "Query": {
+        "inventory": {},
+        "level": 7,
+        "points": 10,
+        "spawn": null
+      },
+      "MixLow": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "MixHigh": {
+        "inventory": {},
+        "level": 10,
+        "points": 10,
+        "spawn": null
+      },
+      "Multi1": {
+        "inventory": {},
+        "level": 3,
+        "points": 0,
+        "spawn": null
+      },
+      "Multi2": {
+        "inventory": {},
+        "level": 3,
+        "points": 0,
+        "spawn": null
+      },
+      "NegResult": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "XpAlias": {
+        "inventory": {},
+        "level": 9,
+        "points": 0,
         "spawn": null
       }
     }
