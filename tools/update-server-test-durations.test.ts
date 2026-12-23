@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countIds, parseDurations, updateTable } from "./update-server-test-durations.ts";
+import { countIds, parseDurations, parseJavaScenarioSeconds, updateTable } from "./update-server-test-durations.ts";
 
 describe("server test duration table", () => {
   it("reads per-file results from a CI log, including skipped files", () => {
@@ -26,8 +26,18 @@ describe("server test duration table", () => {
     ].join("\n"))).toEqual({ scenarios: 0, playtest: 1 });
   });
 
+  it("sums the scenario Java checks, ignoring skipped ones and BE checks (#1331)", () => {
+    expect(parseJavaScenarioSeconds([
+      "2026-12-23T13:54:40.5Z  ✓ packages/bridge/src/scenario/scenarios.servers.test.ts (18 tests) 304174ms",
+      "2026-12-23T13:54:40.5Z      ✓ java matches the golden data 10926ms",
+      "2026-12-23T13:54:40.5Z      ✓ bedrock matches the golden data 15412ms",
+      "2026-12-23T13:54:40.5Z      \x1b[33m\x1b[2m✓\x1b[22m\x1b[39m java matches the golden data\x1b[33m 13074\x1b[2mms\x1b[22m\x1b[39m",
+      "2026-12-23T13:54:40.5Z      ↓ java matches the golden data（PR で Java 側の前提が変わらないため省略。#1331）",
+    ].join("\n"))).toEqual({ seconds: 24, count: 2 });
+  });
+
   it("takes the median, keeps settings, drops removed files and rejects unmeasured ones", () => {
-    const table = { defaultSeconds: 60, targetSeconds: 300, idSeconds: { scenarios: 30, playtest: 20 }, files: { a: { seconds: 5, solo: true }, removed: { seconds: 9 } } };
+    const table = { defaultSeconds: 60, targetSeconds: 300, idSeconds: { scenarios: 30, playtest: 20 }, scenarioJavaSeconds: 12, files: { a: { seconds: 5, solo: true }, removed: { seconds: 9 } } };
     const runs = [new Map([["a", 10]]), new Map([["a", 90], ["b", 7]]), new Map([["a", 20]])];
     expect(updateTable(table, ["b", "a"], runs)).toEqual({ ...table, files: { a: { seconds: 20, solo: true }, b: { seconds: 7 } } });
     expect(() => updateTable(table, ["a", "new"], runs)).toThrow("No measured duration: new");

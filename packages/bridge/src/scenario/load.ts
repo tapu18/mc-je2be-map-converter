@@ -94,3 +94,26 @@ export function readGolden(s: Scenario, dir = scenariosDir, version?: string): G
 export function writeGolden(s: Scenario, golden: Golden, dir = scenariosDir, version?: string): void {
   writeFileSync(goldenPath(s, dir, version), JSON.stringify(golden, null, 2) + "\n");
 }
+
+/**
+ * CI のジョブで動かすシナリオと、Java の照合を省くシナリオ（#1331）。
+ * JE2BE_SCENARIO_IDS がなければ全件。JE2BE_SCENARIO_SKIP_JAVA（ID の JSON 配列）がなければ Java も全件流す。
+ * 省く指定は動かすシナリオの中に限り、版別の記録（Java だけを流す）とは併用できない。BE の照合は減らさない。
+ */
+export function selectScenarios<T extends { id?: string }>(scenarios: T[], env: NodeJS.ProcessEnv = process.env): { selected: T[]; skipJava: Set<string> } {
+  const list = (name: string): string[] | undefined => {
+    const value = env[name];
+    if (!value) return undefined;
+    const ids = JSON.parse(value) as unknown;
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== "string")) throw new Error(`Invalid ${name}`);
+    return ids as string[];
+  };
+  const ids = list("JE2BE_SCENARIO_IDS");
+  const selected = ids ? scenarios.filter(({ id }) => id !== undefined && ids.includes(id)) : scenarios;
+  if (ids && selected.length !== ids.length) throw new Error("Invalid scenario selection");
+  const skipJava = new Set(list("JE2BE_SCENARIO_SKIP_JAVA") ?? []);
+  if (skipJava.size && env.JE2BE_JAVA_VERSION) throw new Error("JE2BE_SCENARIO_SKIP_JAVA cannot be used with JE2BE_JAVA_VERSION");
+  const unknown = [...skipJava].filter((id) => !selected.some((s) => s.id === id));
+  if (unknown.length) throw new Error(`JE2BE_SCENARIO_SKIP_JAVA has unselected scenarios: ${unknown.join(", ")}`);
+  return { selected, skipJava };
+}

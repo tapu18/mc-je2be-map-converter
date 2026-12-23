@@ -10,6 +10,7 @@
     "scenarios": 28,
     "playtest": 21
   },
+  "scenarioJavaSeconds": 12,
   "files": {
     "packages/bridge/src/admin-syntax.servers.test.ts": {
       "seconds": 18
