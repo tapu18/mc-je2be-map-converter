@@ -1,12 +1,13 @@
 // 生成した je2be_init パックの中で、ランタイムの動的プロパティ・storage・tick の計測値を読み書きする。
 // 動的プロパティはパックごとに分かれるため、検証パックからは読めない。
 import { system, world } from "@minecraft/server";
-import type { ProbeConfigs, ProbeRequest, TickSample, TickStages } from "../../../bridge/src/probe-contract.ts";
+import type { ProbeConfigs, ProbeRequest, TickLines, TickSample, TickStages } from "../../../bridge/src/probe-contract.ts";
 import { dispatchEntityInteraction, probeHooks, RuntimeSession, session } from "../main.js";
 import { encodeNbt } from "./snapshot.ts";
 
 declare const PROBE_CONFIG: ProbeConfigs["runtime-probe"];
-const {sampleLimit} = PROBE_CONFIG;
+const {sampleLimit, lines: minInstructions, budget} = PROBE_CONFIG;
+const timeLines = minInstructions !== undefined;
 
 // Time each tick's runTick and the rest up to the state commit (#733).
 const samples: TickSample[] = [];
@@ -17,11 +18,17 @@ probeHooks.tick = {
     session!.state.host!.executionCharged ??= (ran, fanned) => {
       instructions += ran; branches += fanned; maxBranches = Math.max(maxBranches, fanned);
     };
-    tickStart = Date.now(); inTick = true;
+    if (timeLines) { watchLines(); part = "session"; line = "-"; }
+    tickStart = lineMark = Date.now(); inTick = true;
   },
-  runEnd() { inTick = false; tickRun = Date.now(); },
+  runEnd() { if (timeLines) markLine(); inTick = false; tickRun = Date.now(); },
   committed() {
     samples.push([tickStart, tickRun - tickStart, Date.now() - tickRun, instructions, branches, maxBranches]);
+    if (timeLines && instructions >= minInstructions) for (const [key, [ms, calls]] of Object.entries(tickLines)) {
+      const total = lines[key] ??= [0, 0];
+      total[0] += ms; total[1] += calls;
+    }
+    tickLines = {};
     instructions = branches = maxBranches = 0;
     // Keep the newest samples only, so an uncollected run cannot grow without bound.
     if (samples.length > sampleLimit) samples.shift();
@@ -51,9 +58,68 @@ methods.recordScoreTick = timed("recordScoreTick", methods.recordScoreTick);
 methods.syncScores = timed("syncScores", methods.syncScores);
 methods.runQueuedChains = timed("runQueuedChains", methods.runQueuedChains);
 methods.execute = timed("execute", methods.execute);
+if (budget) {
+  const {execute} = methods;
+  methods.execute = function (ir, context, chainCommands, limits) {
+    return execute.call(this, ir, context, chainCommands, inTick ? {budget, ...limits} : limits);
+  };
+}
 methods.executeNativeNow = timed("executeNativeNow", methods.executeNativeNow);
 // Element access reaches the private method and is still checked: a renamed method fails the type check.
 methods["executeWritable"] = timed("executeWritable", methods["executeWritable"]);
+
+// Exclusive timing by function line and part (#1242): the time since the last mark goes to the part running until now, so
+// the parts add up to runTick. Parts: "core" (interpretation), "host:<operation>", "project" (scores written to BE before a
+// native command) and "session" (outside the lines: score sync, the copy of the scores and the last projection). A plain line without `execute` counts for its caller.
+const lines: TickLines = {};
+let tickLines: TickLines = {};
+const parts: string[] = [];
+let part = "session", lineMark = 0, line = "-", watched: RuntimeSession | undefined;
+function entryOf(name: string): [number, number] { return tickLines[`${line} ${name}`] ??= [0, 0]; }
+function markLine(): void {
+  const now = Date.now();
+  if (now !== lineMark) entryOf(part)[0] += now - lineMark;
+  lineMark = now;
+}
+function inPart<R>(name: string, run: () => R): R {
+  if (!inTick) return run();
+  markLine();
+  parts.push(part);
+  part = name;
+  entryOf(name)[1]++;
+  try { return run(); }
+  finally { markLine(); part = parts.pop()!; }
+}
+function watchLines(): void {
+  if (watched === session || !session) return;
+  watched = session;
+  const {state} = session, host = state.host as unknown as Record<string, unknown>;
+  for (const [name, operation] of Object.entries(host)) {
+    if (typeof operation !== "function" || name === "executionCharged") continue;
+    const run = operation as (...args: unknown[]) => unknown;
+    host[name] = (...args: unknown[]) => inPart(name === "runNative" ? `host:runNative:${(args[0] as {name: string}).name}` : `host:${name}`, () => run.apply(host, args));
+  }
+  let executing = state.executing;
+  Object.defineProperty(state, "executing", {configurable: true, get: () => executing, set(next: typeof executing) {
+    if (inTick) markLine();
+    executing = next;
+    line = next ? `${next.function}:${next.line}` : "-";
+  }});
+  // executeWritable assigns the object that it then reads beforeNative from.
+  type Writing = {beforeNative: (...args: unknown[]) => unknown} | undefined;
+  let writing: Writing;
+  Object.defineProperty(session, "writing", {configurable: true, get: () => writing, set(next: Writing) {
+    if (next && next !== writing && !wrapped.has(next)) {
+      const {beforeNative} = next;
+      wrapped.add(next);
+      next.beforeNative = (...args) => inPart("project", () => beforeNative(...args));
+    }
+    // Leaving executeWritable: the last projection follows.
+    if (inTick) { markLine(); part = next ? "core" : "session"; }
+    writing = next;
+  }});
+}
+const wrapped = new WeakSet<object>();
 
 /** Read marker and fragments in one synchronous callback: a tick can reclaim the old index. */
 function stateIndex(): unknown {
@@ -83,9 +149,9 @@ function interact(name: string, tag: string): void {
 
 function takeTickCost(take: number) {
   const taken = samples.splice(0, take), done = samples.length === 0;
-  const result = {samples: taken, remaining: samples.length, stages: done ? {...stages} : {},
+  const result = {samples: taken, remaining: samples.length, stages: done ? {...stages} : {}, ...(done && timeLines && {lines: {...lines}}),
     propertyBytes: world.getDynamicPropertyTotalByteCount(), propertyKeys: world.getDynamicPropertyIds().length};
-  if (done) for (const key of Object.keys(stages)) delete stages[key];
+  if (done) for (const table of [stages, lines]) for (const key of Object.keys(table)) delete table[key];
   return result;
 }
 
