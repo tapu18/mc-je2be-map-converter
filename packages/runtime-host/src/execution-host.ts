@@ -5,6 +5,7 @@ import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
 import { damageEntity } from "./damage.ts";
+import { readExperience, writeExperience } from "./experience.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
 import { replacingPot } from "./decorated-pot.ts";
 import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initialSpawnOptions } from "./entity-initial-state.ts";
@@ -373,6 +374,14 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     damageEntity: (id, damage) => {
       const result = attempt(() => damageEntity(id, damage));
       return result.ok ? result.value : {success: false, error: result.error.message};
+    },
+    readExperience: id => {
+      const result = attempt(() => readExperience(id));
+      return result.ok ? result.value : undefined;
+    },
+    writeExperience: (id, level, points) => {
+      const result = attempt(() => writeExperience(id, level, points));
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
     readEntityItemNbt: (id, path) => {
       const result = attempt(() => {

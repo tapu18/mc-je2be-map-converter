@@ -1,0 +1,58 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "A": 5,
+        "E": 1,
+        "#all": 5,
+        "#b_points": 59,
+        "D": 3,
+        "B": 28
+      },
+      "ok": {
+        "C": 0,
+        "#none": 0,
+        "#c_max": 1
+      }
+    },
+    "players": {
+      "A": {
+        "inventory": {},
+        "level": 12,
+        "points": 5,
+        "spawn": null
+      },
+      "B": {
+        "inventory": {},
+        "level": 28,
+        "points": 59,
+        "spawn": null
+      },
+      "C": {
+        "inventory": {},
+        "level": 3,
+        "points": 12,
+        "spawn": null
+      },
+      "D": {
+        "inventory": {},
+        "level": 20,
+        "points": 3,
+        "spawn": null
+      },
+      "E": {
+        "inventory": {},
+        "level": 30000,
+        "points": 0,
+        "spawn": null
+      },
+      "F": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      }
+    }
+  }
+}
