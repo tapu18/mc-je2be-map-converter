@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, readAdvancementDefinition, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode, type NbtTag } from "@je2be/core";
 import { expect, it } from "vitest";
-import { compileRuntimeChain, deferredBedrock, deferredReads, deferredNbt, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
+import { compileRuntimeChain, deferredBedrock, deferredReads, deferredNbt, deferredRepeatOrder, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
 import { anyState } from "./chain-hazards.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
@@ -517,6 +517,60 @@ it("defers chains that consume a delegated success and pulls in chains sharing t
       [4, 'je2be:run "chain@2" ~ ~ ~ ^ ^ ^1 minecraft:overworld'],
       [6, 'scoreboard players set "#b" u 1'],
     ]));
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+it("defers same-chunk repeaters that share state in Java's order, or leaves all of them and warns (#1241)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chains-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({
+      Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }),
+    }) }, "java")));
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(readTree));
+    writeFileSync(blocksJson, "{}");
+    const parser = new CommandParser(readTree, { textFormat: "snbt" });
+    const parsed = parser.parse("say m");
+    if (!parsed.ok) throw Error(parsed.error.message);
+    const functions = { "t:mark": [serializeCommandIR({ grammarVersion: fixedJavaVersion, textFormat: "snbt", ir: toCommandIR("say m", parsed.nodes) })] };
+    const set = (x: number, z: number, objective: string, extra: Partial<FixtureBlock> = {}): FixtureBlock =>
+      ({ x, z, command: `scoreboard players set #v ${objective} ${x}`, facing: "south", repeat: true, ...extra });
+    writeRegion(region, 0, [
+      // Two BE native chains and one immediate runtime chain, placed in the order 8, 2, 5.
+      set(8, 0, "s"), set(2, 0, "s"),
+      { x: 5, z: 0, command: "function t:mark", facing: "south", repeat: true }, { ...set(5, 1, "s"), repeat: false, chain: true },
+      // An impulse block that shares state moves along, and an unrelated repeater stays.
+      set(11, 0, "s", { repeat: false }), set(13, 0, "alone"),
+      // A comparator reads one of these two, so neither moves.
+      set(1, 5, "t"), set(3, 5, "t"),
+      { x: 1, z: 4, command: "", facing: undefined, block: { name: "minecraft:comparator", properties: { facing: "south" } }, entity: { id: nbt.string("minecraft:comparator") } },
+      // A repeater that needs redstone has no saved order.
+      set(1, 9, "u", { redstone: true }), set(3, 9, "u"),
+    ]);
+    const mappings = new MappingLookup({
+      schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [],
+    });
+    const {report, runtimeChains} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+      datapacks: { schemaVersion: 1, packs: [{ functions, tags: {} }] }, nativeCommands: [["say m", "say m"]],
+    });
+    const at = (x: number, z: number) => {
+      const chain = report.chains.find(c => c.head.pos[0] === x && c.head.pos[2] === z)!;
+      return { status: chain.status, deferred: chain.deferred ?? false, order: runtimeChains[chain.launcherId ?? ""]?.order };
+    };
+    const input = "minecraft:overworld repeat 0,0";
+    expect([8, 2, 5].map(x => at(x, 0))).toEqual([0, 1, 2].map(rank => ({ status: "runtime", deferred: true, order: { input, rank } })));
+    expect(report.chains.filter(c => c.reason === deferredRepeatOrder)).toHaveLength(1);
+    expect(at(11, 0)).toEqual({ status: "runtime", deferred: true, order: undefined });
+    for (const [x, z] of [[13, 0], [1, 5], [3, 5], [1, 9], [3, 9]] as const) expect(at(x, z), `${x} ${z}`).toMatchObject({ status: "native", deferred: false });
+    expect(report.hazards.map(({ kind, state, at, related }) => [kind, state, [at, ...related!].map(site => site.pos)])).toEqual([
+      ["repeat_block_state", "score t", [[1, 0, 5], [3, 0, 5]]],
+      ["repeat_block_state", "score u", [[1, 0, 9], [3, 0, 9]]],
+    ]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

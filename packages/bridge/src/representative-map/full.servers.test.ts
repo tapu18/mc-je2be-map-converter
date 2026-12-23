@@ -16,6 +16,7 @@ import { runRepresentativeMap } from "./run.ts";
  * 件数の増減は変換器の変更で起きうるため、コードの集合と件数の両方で知らせる。
  */
 const expectedCodes: Record<string, number> = {
+  CHAIN_REPEAT_BLOCK_ORDER: 6, // 区画3の各室。下の expectedHazards
   CHAIN_REPEAT_CHUNK_ORDER: 3,
   CHAIN_RUNTIME_DEFERRED: 29,
   CHAIN_RUNTIME_DEFERRED_NBT: 30,
@@ -33,8 +34,9 @@ const expectedCodes: Record<string, number> = {
 /**
  * 想定する hazard。チャンクをまたぐ独立したリピートどうしが同じスコアを読み書きする 3 か所（区画4の鍵台と出口、区画5の部屋1）。
  * どれも段階スコアと部屋のスコアで順を決めており、BDS の照合で一致する。
+ * 同じチャンクの 6 か所は、区画3の各室の常時実行のリピートと、レッドストーンで動くリピート（Java の順が保存されない。#1241）。
  */
-const expectedHazards: Record<string, number> = { repeat_chunk_state: 3 };
+const expectedHazards: Record<string, number> = { repeat_block_state: 6, repeat_chunk_state: 3 };
 
 test("runs all nine sections in one converted world against the BDS baseline and the conversion report", async () => {
   const temporary = mkdtempSync(join(tmpdir(), "je2be-representative-full-"));

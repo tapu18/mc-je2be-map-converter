@@ -1,6 +1,6 @@
 // 理由の文字列に頼らず、警告を作る場所で決まるコードの規則。
 import type { HazardKind } from "../chain-hazards.ts";
-import { deferredBedrock, deferredMacro, deferredNbt, deferredReward, deferredSuccess, deferredTrigger, sharedStatePrefix, type ChainDecision } from "../command-chains.ts";
+import { deferredBedrock, deferredMacro, deferredNbt, deferredRepeatOrder, deferredReward, deferredSuccess, deferredTrigger, sharedStatePrefix, type ChainDecision } from "../command-chains.ts";
 import type { ConvertReport, UnsupportedObjective } from "../convert.ts";
 import type { LoadBlockIssue } from "../load-blocks.ts";
 import type { PlacedItemIssueKind } from "../placed-items.ts";
@@ -18,6 +18,7 @@ export function runtimeRule(chain: Pick<ChainDecision, "deferred" | "reason">): 
   if (chain.reason === deferredBedrock) return { code: "CHAIN_RUNTIME_DEFERRED_BEDROCK", message: `${deferredBedrock}。${DEFERRED_EFFECT}` };
   if (chain.reason === deferredReward) return { code: "CHAIN_RUNTIME_DEFERRED_REWARD", message: `${deferredReward}。${DEFERRED_EFFECT}` };
   if (chain.reason === deferredTrigger) return { code: "CHAIN_RUNTIME_DEFERRED_TRIGGER", message: `${deferredTrigger}。${DEFERRED_EFFECT}` };
+  if (chain.reason === deferredRepeatOrder) return { code: "CHAIN_RUNTIME_DEFERRED_REPEAT", message: `${deferredRepeatOrder}。${DEFERRED_EFFECT}` };
   if (chain.reason.startsWith(sharedStatePrefix)) return { code: "CHAIN_RUNTIME_DEFERRED_SHARED", message: `後に回したチェーンと同じ状態（スコア・タグ・storage・進捗・アイテム）を読み書きするため、前後関係を保つようにまとめて、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
   return { code: "CHAIN_RUNTIME_DEFERRED", message: `委譲後のワールド読み取り、またはブロック条件の同期判定に書き込み可能な段階が必要なため、チェーン全体をランタイムで、その tick のコマンドブロックがすべて動いた後に実行する。${DEFERRED_EFFECT}` };
 }
@@ -40,6 +41,11 @@ export const HAZARD_RULES: Record<HazardKind, { code: string; severity: WarningS
   repeat_chunk_state: {
     code: "CHAIN_REPEAT_CHUNK_ORDER", severity: "caution",
     message: "別々のチャンクにあるリピートチェーンが同じ状態を読み書きし、同じ tick の中の実行順が定まらない",
+    remedy: "Java 側で、同じ状態を読み書きするリピートチェーンを 1 本にまとめる",
+  },
+  repeat_block_state: {
+    code: "CHAIN_REPEAT_BLOCK_ORDER", severity: "caution",
+    message: "同じチャンクにあるリピートチェーンが同じ状態を読み書きするが、Java の実行順で動かせない。BE は順を tick ごとに入れ替える",
     remedy: "Java 側で、同じ状態を読み書きするリピートチェーンを 1 本にまとめる",
   },
   command_block_write: {

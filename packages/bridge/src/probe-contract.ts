@@ -74,7 +74,8 @@ export interface SmokeClick {
 
 /** Each probe module and the constant `PROBE_CONFIG` it is built with. */
 export interface ProbeConfigs {
-  "runtime-probe": { sampleLimit: number };
+  /** `lines` also times every function line, which slows the tick, and keeps the ticks of at least so many instructions (#1242). `budget` replaces the default execution budget inside ticks. */
+  "runtime-probe": { sampleLimit: number; lines?: number; budget?: { instructions: number; depth: number; branches: number } };
   "smoke-corpus": SmokeConfig;
   "load-tick": SnapshotConfig & { ticks: number };
   "tick-end": SnapshotConfig & { ticks: number };
@@ -101,5 +102,7 @@ export type ProbeRequest = { id: number } & (
  * branches, and the most branches of one execution, which is what the branch budget limits.
  */
 export type TickSample = [start: number, run: number, commit: number, instructions: number, branches: number, maxBranches: number];
+/** Exclusive ms and calls inside runTick, by "<function>:<line> <part>" (#1242). The parts add up to runTick. */
+export type TickLines = Record<string, [ms: number, calls: number]>;
 /** Inclusive ms and calls of timed session methods inside runTick, by call path (#770). */
 export type TickStages = Record<string, [ms: number, calls: number]>;

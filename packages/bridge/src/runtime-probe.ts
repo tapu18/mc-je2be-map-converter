@@ -3,13 +3,15 @@
 import { nbtToPlain, type NbtTag } from "@je2be/core";
 import type { BedrockServer } from "./bedrock.ts";
 import { installPackProbe } from "./pack-probe.ts";
-import type { TickSample, TickStages } from "./probe-contract.ts";
+import type { ProbeConfigs, TickLines, TickSample, TickStages } from "./probe-contract.ts";
 
 const TICK_SAMPLE_LIMIT = 100_000;
 
+export type RuntimeProbeOptions = Omit<ProbeConfigs["runtime-probe"], "sampleLimit">;
+
 /** Load the probe next to the pack's runtime. It also times each tick through the runtime's typed hooks (#733, #770). */
-export function addRuntimeProbe(packDir: string): void {
-  installPackProbe(packDir, "runtime-probe", { sampleLimit: TICK_SAMPLE_LIMIT });
+export function addRuntimeProbe(packDir: string, options: RuntimeProbeOptions = {}): void {
+  installPackProbe(packDir, "runtime-probe", { sampleLimit: TICK_SAMPLE_LIMIT, ...options });
 }
 
 let next = 1;
@@ -28,6 +30,7 @@ export interface TickCostSamples {
   propertyBytes: number;
   propertyKeys: number;
   stages?: TickStages;
+  lines?: TickLines;
 }
 
 /** Take every tick sample recorded since the last call, with the current dynamic property totals. */
@@ -36,7 +39,7 @@ export async function probeTickCost(bds: BedrockServer): Promise<TickCostSamples
   for (;;) {
     const part = await probe<TickCostSamples & {remaining: number}>(bds, "tickCost", {take: 2000});
     samples.push(...part.samples);
-    if (!part.remaining) return {samples, propertyBytes: part.propertyBytes, propertyKeys: part.propertyKeys, ...(part.stages && {stages: part.stages})};
+    if (!part.remaining) return {samples, propertyBytes: part.propertyBytes, propertyKeys: part.propertyKeys, ...(part.stages && {stages: part.stages}), ...(part.lines && {lines: part.lines})};
   }
 }
 

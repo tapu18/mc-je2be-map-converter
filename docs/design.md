@@ -232,8 +232,9 @@ M0 の結論（#11、2026-11-15 確定）。根拠は 7章のチェックリス�
   - ランタイムに回したチェーンの成否を、コンパレーターや後続の条件付きブロックが読んでいる箇所。
   - 同tick内で、ランタイムに回したチェーンとBEコマンドのまま残したチェーンが同じ状態を読み書きする箇所。
   - 同tick内で、チャンクをまたぐ独立したリピートブロック同士が同じ状態を読み書きする箇所。チャンク間の実行順は両エディションとも定まらないため（#18）
+  - 同じチャンクのリピートブロック同士が同じ状態を読み書きし、Java の順を付けられない箇所（#1241）。移すと比較器やチェーンの外の条件付きブロックが成否を読めなくなるもの、ランタイムで動かせない命令を含むもの、レッドストーンで動くもの、`block_ticks` の予約から順がわからないもの
   - コマンドブロック自身を書き換えるコマンド（`data modify block` など）。
-  - 実装（#371、`packages/converter/src/chain-hazards.ts`）：`ConvertReport.commands.hazards` に、Java の座標（チェーンから呼んだ関数の中ならその関数の ID も）と理由を出す。レポートの警告コードは `CHAIN_SUCCESS_READ`・`CHAIN_SHARED_STATE`・`CHAIN_REPEAT_CHUNK_ORDER`・`CMD_WRITES_COMMAND_BLOCK`・`CHAIN_INPUT_ORDER`（#722）。範囲は次のとおりで、実行時に同じ tick に動くかは確かめない。
+  - 実装（#371、`packages/converter/src/chain-hazards.ts`）：`ConvertReport.commands.hazards` に、Java の座標（チェーンから呼んだ関数の中ならその関数の ID も）と理由を出す。レポートの警告コードは `CHAIN_SUCCESS_READ`・`CHAIN_SHARED_STATE`・`CHAIN_REPEAT_CHUNK_ORDER`・`CHAIN_REPEAT_BLOCK_ORDER`（#1241）・`CMD_WRITES_COMMAND_BLOCK`・`CHAIN_INPUT_ORDER`（#722）。範囲は次のとおりで、実行時に同じ tick に動くかは確かめない。
     - 成否：入力側（JE の `facing` の先）がランタイムのチェーンの2個目以降か、後に回したチェーン（`deferred`）の先頭である比較器と、チェーンの外の条件付きブロック。固体ブロック越しに読む比較器は数えない。
     - 共有状態：スコア（目的、保持者が名前ならその名前）、タグ、storage、bossbar の読み書き。タグには `data … entity` の `Tags`（ルートの読み取りと、`Tags` を含む `data merge entity` を含む）とセレクタの `nbt={Tags:[…]}` も数え、名前を値から決められないもの（`set`・`from`・`remove`・`merge`）はすべてのタグと重なる `tag *` にする。ランタイムが扱うブロック NBT（容器の `Items`・`lock`・`LootTable` と LOAD のストラクチャーブロック）は、`data … block`・`if data block`・`execute store … block` と、それらの NBT を持つ `setblock`・`if block` で数える（#1138）。チェーンから呼ぶ関数もたどる。Tier3 の BE 側の実装に置き換えた関数は、どの状態とも重なる読み書きとして数える（#1173）。ブロック・エンティティそのものを介した依存と、データパックの `tick` 関数とチェーンの依存は数えない。
     - 書き換え：`data merge|modify|remove block`・`execute store … block` が、位置が静的に決まりコマンドブロックを指すもの、または `Command`・`auto` などの項目に触れるもの。コマンドブロックを置く `setblock`・`fill`、コマンドブロックの位置を埋める・複製する・上書きする `setblock`・`fill`・`clone`。実行位置を変える `execute` を挟む座標は解決しない。データパックの関数は位置を解決せず、項目と置くブロックだけで判定する。
@@ -610,7 +611,7 @@ BE 側の実装の項目（`warnings`・`summary`・`differences`・`status` は
   - リピートブロック同士の順序（#18、`poc/tick-order/cb-order.servers.test.ts`）：
     - 同じチャンク内：Java は置いた順（保存された `block_ticks` の順）。座標順ではない。再起動後も同じ。BE は2本なら置いた順だが、3本以上では tick ごとに入れ替わる（#1135、`packages/bridge/src/repeat-order.servers.test.ts`）
     - チャンク間：Java はセッション中は一定だが、再起動ごとに変わり得る（チャンクの読み込み順）。BE はおおむねチャンク順だが、tickによって入れ替わる（38tick中1〜2回）
-    - したがって、BE の順序は同じチャンク内でも当てにできず、チャンク間の順序はどちらでも当てにできない。後に回すチェーン（`deferred`）は、変換時に Java の `block_ticks` の順を順位として付け、ランタイムのキューで並べる。即時のチェーンと BE のままのチェーンは BE の順のまま（#1241）
+    - したがって、BE の順序は同じチャンク内でも当てにできず、チャンク間の順序はどちらでも当てにできない。後に回すチェーン（`deferred`）は、変換時に Java の `block_ticks` の順を順位として付け、ランタイムのキューで並べる。即時のチェーンと BE のままのチェーンは BE の順のままなので、同じチャンクの常時実行のリピートが同じ状態を読み書きするときは、状態でつながるチェーンごと後に回して同じ順位を付ける。1本でも移せなければ全部を残し、変換レポートで警告する（#1241）
   - 根拠：`poc/tick-order/`（`results.json`、`results.java.json`）
 - [x] 動的プロパティのサイズ制限と、ワールド再起動後の状態復元
   - 文字列1件は UTF-8 で 32,767 バイトまで（文字数ではなくバイト数）。ワールドとエンティティで同じ

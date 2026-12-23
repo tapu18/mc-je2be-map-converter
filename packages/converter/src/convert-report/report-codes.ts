@@ -1,5 +1,5 @@
 // 変換レポートに出し得る警告コードの一覧。
-import { deferredBedrock, deferredMacro, deferredNbt, deferredReward, deferredSuccess, deferredTrigger, sharedStatePrefix } from "../command-chains.ts";
+import { deferredBedrock, deferredMacro, deferredNbt, deferredRepeatOrder, deferredReward, deferredSuccess, deferredTrigger, sharedStatePrefix } from "../command-chains.ts";
 import {
   CHAIN_BLOCK_SKIPPED, CMD_DISPLAY_MODEL, CMD_INVALID, CMD_REWRITE_CHANGED, DP_SELECTOR_NAME_RULE, DP_VOLUME_TOUCH_RULE,
   functionDirectoryRule, GAME_RULE_SUMMARIES, GENERATED_STRUCTURE_RULES, HAZARD_RULES, ITEM_CONTAINER_LOCK,
@@ -22,7 +22,7 @@ export function reportCodes(): ReportCode[] {
     add(area, { code: rule.code, message: "summary" in rule ? rule.summary : rule.message, ...(rule.remedy === undefined ? {} : { remedy: rule.remedy }) });
   }
   for (const rule of [CMD_INVALID, CMD_REWRITE_CHANGED, VOLUME_TOUCH_RULE, SELECTOR_NAME_RULE, CMD_DISPLAY_MODEL, HAZARD_RULES.command_block_write]) add("command_block", rule);
-  for (const reason of [undefined, deferredSuccess, deferredNbt, deferredMacro, deferredBedrock, deferredReward, deferredTrigger, sharedStatePrefix, ""]) {
+  for (const reason of [undefined, deferredSuccess, deferredNbt, deferredMacro, deferredBedrock, deferredReward, deferredRepeatOrder, deferredTrigger, sharedStatePrefix, ""]) {
     add("chain", { ...runtimeRule({ ...(reason === undefined ? {} : { deferred: true }), reason: reason ?? "" }), remedy: "不要" });
   }
   for (const [kind, rule] of Object.entries(HAZARD_RULES)) if (kind !== "command_block_write") add("chain", rule);

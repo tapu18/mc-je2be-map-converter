@@ -87,6 +87,8 @@ export const deferredSuccess = "BE に任せた命令の成否を後ろの命令
 export const sharedStatePrefix = "後に回したチェーンと同じ状態を読み書きするため、まとめてその tick のコマンドブロックの後に実行する";
 export const sharedStateReason = (head: Site, state: string): string =>
   `${sharedStatePrefix}（${head.dimension} ${head.pos.join(" ")} のチェーンと ${state}）`;
+/** Same-chunk repeaters that share state (#1241). */
+export const deferredRepeatOrder = "同じチャンクのリピートと同じ状態を読み書きするため、Java の順で動くように、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredReads = "ワールドの読み取りに書き込み可能な段階が必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredReward = "進捗の報酬関数に BE へ委譲する命令があるため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredTrigger = "BE に任せた命令が進捗を達成すると、次の命令の前に報酬関数を実行するため、チェーン全体をその tick のコマンドブロックの後に実行する";
