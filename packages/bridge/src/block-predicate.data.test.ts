@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
-  CommandParser, executeCommand, MappingLookup, prepareBlockPredicates, RuntimeState, toCommandIR,
+  CommandParser, executeCommand, isAirId, MappingLookup, prepareBlockPredicates, RuntimeState, toCommandIR,
   type Block, type CommandTreeNode, type ExecutionHost, type MappingTables,
 } from "@je2be/core";
 import { paths } from "./paths.ts";
@@ -31,10 +31,11 @@ it("attaches a Bedrock block check only to conditions with exactly one Bedrock r
   // Conditions in `return run` and the terminal condition are prepared too.
   const nested = prepared("return run execute if block 0 0 0 stone");
   expect(nested.command?.run?.context[0]?.nodes[2]?.value).toMatchObject({bedrockPredicate: {id: "minecraft:stone"}});
+  // air, cave_air and void_air all become Bedrock air, so each of them checks it (#1223).
+  for (const id of ["air", "cave_air", "void_air"]) {
+    expect(predicateOf(`execute if block 0 0 0 minecraft:${id} run say x`), id).toEqual({id: "minecraft:air", states: {}});
+  }
   for (const line of [
-    // air, cave_air and void_air all become Bedrock air.
-    "execute if block 0 0 0 minecraft:air run say x",
-    "execute if block 0 0 0 minecraft:cave_air run say x",
     // Waterlogging is not a Bedrock block state.
     "execute if block 0 0 0 minecraft:oak_stairs[waterlogged=true] run say x",
     "execute if block 0 0 0 #minecraft:stairs run say x",
@@ -66,7 +67,7 @@ it("gives the same answer as reading the block back for every Bedrock state of t
     attached++;
     for (const {observed, candidates} of reads.get(target.id) ?? []) {
       if (!candidates.length) continue;
-      const hits = candidates.filter(block => block.id === condition.id && Object.entries(condition.states).every(([k, v]) => block.states[k] === v)).length;
+      const hits = candidates.filter(block => (block.id === condition.id || isAirId(condition.id) && isAirId(block.id)) && Object.entries(condition.states).every(([k, v]) => block.states[k] === v)).length;
       const matched = Object.entries(target.states).every(([k, v]) => observed[k] === v);
       // The read path must not be ambiguous, and must agree with Block.matches.
       if ((hits !== 0 && hits !== candidates.length) || (hits > 0) !== matched) failures.push(`${key} on ${JSON.stringify(observed)}`);
@@ -92,6 +93,6 @@ it("checks attached conditions with matchBlock and leaves the others on the read
   expect(executeCommand(state, prepared("execute unless block 0 0 0 stone"))).toMatchObject({success: false});
   expect(calls).toEqual(["match", "match"]);
   calls.length = 0;
-  expect(executeCommand(state, prepared("execute if block 0 0 0 air"))).toMatchObject({success: false});
+  expect(executeCommand(state, prepared("execute if block 0 0 0 oak_stairs[waterlogged=true]"))).toMatchObject({success: false});
   expect(calls).toEqual(["read"]);
 });

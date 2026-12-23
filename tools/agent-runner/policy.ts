@@ -112,7 +112,8 @@ export function ownerDependenciesMarker(deps: number[]): string {
   return `<!-- agent-runner-owner-dependencies-closed:${[...new Set(deps)].sort((a, b) => a - b).join(',')} -->`;
 }
 
-function failures(pr: PullRequest): Check[] {
+/** The latest checks that failed. */
+export function failures(pr: PullRequest): Check[] {
   return latestChecks(pr.statusCheckRollup).filter(check =>
     ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes((check.conclusion ?? check.state ?? '').toUpperCase()));
 }
@@ -209,4 +210,24 @@ export function baseMergeDecision(runs: WorkflowRun[], baseChanges: string[], pr
 export function recoveryIssueFor(issues: Pick<Issue, 'number' | 'title'>[], runId: number): number | undefined {
   const token = new RegExp(`(^|[^0-9])${runId}([^0-9]|$)`);
   return issues.filter(item => token.test(item.title)).sort((a, b) => a.number - b.number)[0]?.number;
+}
+
+/** The latest attempt the runner may start by itself for a job GitHub never gave a runner (#1245). */
+export const unacquiredRunnerMaxAttempt = 5;
+
+/** A job from repos/{repo}/actions/jobs/{id}, and the annotations of its check run. */
+export interface JobDetails {
+  run_id: number;
+  run_attempt: number;
+  conclusion: string | null;
+  steps?: unknown[];
+}
+
+/**
+ * GitHub cancels a job it cannot assign to a hosted runner (macOS capacity, #1245): no step starts
+ * and the check run carries this failure annotation. Such a failure says nothing about the code.
+ */
+export function runnerNotAcquired(job: JobDetails, annotations: { message?: string | null; annotation_level?: string }[]): boolean {
+  return ['cancelled', 'failure'].includes(job.conclusion ?? '') && (job.steps ?? []).length === 0 &&
+    annotations.some(note => /The job was not acquired by Runner/i.test(note.message ?? ''));
 }

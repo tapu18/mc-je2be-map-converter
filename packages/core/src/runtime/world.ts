@@ -1,5 +1,6 @@
 import { watchEffectGive } from "../features/effect/give-result.ts";
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
+import { isAirId } from "../mappings/mappings.ts";
 import type { TextFormat } from "../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../command/parser.ts";
 import type { Frame, RuntimeState } from "./command.ts";
@@ -17,11 +18,13 @@ export function blockCandidates(host: ExecutionHost, dimension: string, position
 
 export const ambiguousBlock = {success: false, error: "ambiguous Java block state for this condition"} as const;
 
-const airIds = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
-const isAir = (block: Block) => airIds.has(block.id);
+const isAir = (block: Block) => isAirId(block.id);
+
+/** Whether a condition's block ID names this block. Bedrock has a single air, so every Java air variant names it (#1223). */
+export const namesBlock = (id: string, actual: Block): boolean => actual.id === id || isAirId(id) && isAir(actual);
 
 function sameBlock(left: Block, right: Block): boolean {
-  return left.id === right.id && Object.keys(left.states).length === Object.keys(right.states).length
+  return namesBlock(left.id, right) && Object.keys(left.states).length === Object.keys(right.states).length
     && Object.entries(left.states).every(([key, value]) => right.states[key] === value)
     && (!left.nbt || !!right.nbt && equalNbt(left.nbt, right.nbt));
 }
@@ -47,7 +50,7 @@ export function compareBlockRegions(host: ExecutionHost, dimension: string, star
       for (let x = 0; x < width; x++) {
         const left = blockCandidates(host, dimension, [min[0] + x, min[1] + y, min[2] + z]);
         if ("error" in left) return left;
-        // Java masks every air variant, including cave_air and void_air.
+        // Java masks only `air` and compares cave_air (datapack/execute-air), but Bedrock has a single air to mask.
         if (masked && left.every(isAir)) continue;
         if (masked && left.some(isAir)) return ambiguousBlock;
         if (sameRegion) {

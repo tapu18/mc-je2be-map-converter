@@ -72,6 +72,8 @@ describe("mapping lookup", () => {
       })),
       { java: { id: "minecraft:air", states: {} }, bedrock: { id: "minecraft:air", states: {} } },
       { java: { id: "minecraft:cave_air", states: {} }, bedrock: { id: "minecraft:air", states: {} } },
+      { java: { id: "minecraft:sand", states: {} }, bedrock: { id: "minecraft:sand", states: {} } },
+      { java: { id: "minecraft:suspicious_sand", states: {} }, bedrock: { id: "minecraft:sand", states: {} } },
       { java: { id: "minecraft:dirt", states: { kind: "a" } }, bedrock: { id: "minecraft:dirt", states: { dirt_type: "normal" } } },
       { java: { id: "minecraft:dirt", states: { kind: "b" } }, bedrock: { id: "minecraft:dirt", states: {} } },
       { java: { id: "minecraft:glass", states: {} }, bedrock: { id: "minecraft:glass", states: { tint: 0 } } },
@@ -80,10 +82,12 @@ describe("mapping lookup", () => {
     const lookup = new MappingLookup(t);
     expect(lookup.runtimeBlockPredicate("minecraft:stone")).toEqual({ id: "minecraft:stone", states: {} });
     expect(lookup.runtimeBlockPredicate("minecraft:oak_stairs", { facing: "west" })).toEqual({ id: "minecraft:oak_stairs", states: { weirdo_direction: 1, upside_down_bit: true } });
+    // Bedrock has one air: every Java air variant checks it (#1223).
+    expect(lookup.runtimeBlockPredicate("minecraft:air")).toEqual({ id: "minecraft:air", states: {} });
+    expect(lookup.runtimeBlockPredicate("minecraft:cave_air")).toEqual({ id: "minecraft:air", states: {} });
     // Another Java block shares the state: reading it back gives several candidates.
-    expect(lookup.blockPredicate("minecraft:air")).toMatchObject({ status: "mapped" });
-    expect(lookup.runtimeBlockPredicate("minecraft:air")).toBeUndefined();
-    expect(lookup.runtimeBlockPredicate("minecraft:cave_air")).toBeUndefined();
+    expect(lookup.blockPredicate("minecraft:sand")).toMatchObject({ status: "mapped" });
+    expect(lookup.runtimeBlockPredicate("minecraft:sand")).toBeUndefined();
     // A row that omits the tested Bedrock state is also a candidate for the matched block.
     expect(lookup.runtimeBlockPredicate("minecraft:dirt", { kind: "a" })).toBeUndefined();
     // Rows of other Java blocks that differ in a tested state cannot be candidates.

@@ -119,7 +119,9 @@ BE のスクリプトは壺の中身を直接読めない。壺を同じチャ�
 
 - 複製先は、上下と四方も空気のブロックに限る。チャンク内に見つからないときは、`if data block` も `unless data block` も成立せず、コンテンツログに壺の位置と理由を1回出す。
 - 読むたびに、近くのプレイヤーに壺の壊れる粒子が届く。ランタイムは、壺を置き換える命令がない限り、同じ tick の読み取りを壺ごとに1回にまとめる。
-- 壺を別のブロックに置き換えると、BE は中身を落とす。ランタイムは、Java で落ちない置き換えのときに、落ちたアイテムをその場で消す（[実測](../findings/04-Script-API/1167-decorated-pot-replace.md)）。BE のコマンドのまま残るコマンドブロックの置き換えと、読み込まれていない場所への構造物の配置には働かない（[#1217](https://github.com/tapu18/silkport/issues/1217)）。
+- 壺を別のブロックに置き換えると、BE は中身を落とす。ランタイムは、Java で落ちない置き換えのときに、落ちたアイテムをその場で消す（[実測](../findings/04-Script-API/1167-decorated-pot-replace.md)）。次の2つは対象外で、中身が落ちる（[実測](../findings/04-Script-API/1217-pot-replace-without-runtime.md)）。調べた配布マップに、保存された壺の中身がこれで落ちる箇所は見つからなかった。
+  - BE のコマンドのまま残るコマンドブロックの `setblock`・`fill`・`clone`・`structure load` での置き換え
+  - 読み込まれていないチャンクへの構造物の配置（LOAD ストラクチャーブロックを含む）。中身は、後でチャンクが読み込まれたときに落ちる
 - `LootTable` を持ち、まだ中身を作っていない壺は、Java では `item` がなく、BE では読むたびに表から作ったアイテムが見える。
 
 ### 容器の `LootTable`
@@ -151,6 +153,7 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `scoreboard players display name` | 別名は保存するが、画面には元の保持者名が出る | [実測](../findings/05-コマンドの意味の違い/386-score-display-runtime.md) |
 | `scoreboard objectives add`（統計の基準） | [対応する評価基準](#スコアの評価基準)だけ。ほかの基準の目的は作れず、行が失敗する | [実測](../findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md) |
 | `scoreboard players operation` | 割り算と余りの丸め方、桁あふれは BE のコマンドと Java で違うが、ランタイムが Java の結果に合わせる | [実測](../findings/05-コマンドの意味の違い/01-コマンドの意味の違い.md) |
+| `execute if block`・`blocks`（空気） | BE の空気は1種類なので、`air`・`cave_air`・`void_air` を同じ空気とみなす | [実測](../findings/35-execute-if-unless-の条件-377/04-空気の条件-1223.md) |
 | `execute if biome`・`loaded` | 読み込み範囲の境界は Java と比べていない | [実測](../findings/35-execute-if-unless-の条件-377/02-ランタイムのワールド読み取り-470.md) |
 | `execute on controller` | プレイヤーが乗った場合は Java と比べていない | [実測](../findings/39-execute-on-の関係参照-378/01-execute-on-の関係参照-378.md) |
 | `execute store … block` | 看板のワックス状態と[容器の `Items`](#容器の中身)だけ | [実測](../findings/04-Script-API/889-container-nbt.md) |
