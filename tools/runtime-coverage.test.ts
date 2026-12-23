@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { chainHostProfile, CommandParser, functionHostProfile, MappingLookup, type CommandTreeNode, type HostProfile, type RewriteContext } from "@je2be/core";
 import { coverageProfile, runtimeCommandBreakdown, runtimeCommandCoverage, runtimeDefinitionCoverage, runtimeReasons } from "./runtime-coverage.ts";
-import { ownerIssues, ownerProblems, type OwnerIssue } from "./runtime-coverage-owners.ts";
+import { featureStatusLinkProblems, featureStatusPath, featureStatusPlans, featureStatusProblems, ownerIssues, ownerProblems, type OwnerIssue } from "./runtime-coverage-owners.ts";
 const arg = (parser: string, children?: CommandTreeNode["children"]): CommandTreeNode => ({type: "argument", parser, ...(children ? {children} : {executable: true})});
 const lit = (children: NonNullable<CommandTreeNode["children"]>): CommandTreeNode => ({type: "literal", children});
 const context: RewriteContext = {
@@ -152,5 +153,35 @@ describe("runtime corpus coverage", () => {
       "c: label is empty or duplicated", "d: a non-work owner must have stage 0",
     ]);
     expect(Object.keys(runtimeReasons)).toContain("macro");
+  });
+  it("reads stages and issues from the 予定 column of feature-status.md and flags stale ones (#1175)", () => {
+    const markdown = [
+      "| 要素 | 現状 | 予定 | 詳しく |", "| --- | --- | --- | --- |",
+      "| a | 一部対応 | 段階1 [#1]、[#2]、段階2 [#3] | [#9] |",
+      "| b | 未対応 | 機能：横断 [#4] | — |",
+      "| c | 未対応 | [#5] | — |",
+      "| d | 対応済み | — | — |",
+      "", "| 現状 | 意味 |", "| --- | --- |", "| x | [#6] |", "",
+      "[#1]: u", "[#2]: u", "[#3]: u", "[#4]: u", "[#5]: u", "[#6]: u", "[#7]: u", "[#9]: u",
+    ].join("\n");
+    expect(featureStatusPlans(markdown)).toEqual([
+      {row: "a", stage: "段階1", issue: 1}, {row: "a", stage: "段階1", issue: 2}, {row: "a", stage: "段階2", issue: 3},
+      {row: "b", stage: "横断", issue: 4}, {row: "c", issue: 5},
+    ]);
+    const issues = new Map<number, OwnerIssue>([
+      [1, {state: "OPEN", milestone: "段階1 …"}], [2, {state: "CLOSED", milestone: "段階1 …"}], [3, {state: "OPEN", milestone: "段階1 …"}],
+      [4, {state: "OPEN", milestone: "横断: …"}],
+    ]);
+    expect(featureStatusProblems(issues, markdown)).toEqual([
+      "feature-status: [#7] is defined but unused",
+      "feature-status a: #2 is closed", "feature-status a: #3 is in 段階1 …, not 段階2",
+      "feature-status c: #5 without a stage", "feature-status c: #5 not found",
+    ]);
+    expect(featureStatusLinkProblems("[#8] と [#7](x)")).toEqual(["feature-status: [#8] has no link definition"]);
+  });
+  it("keeps every [#n] in feature-status.md defined and used (#1175)", () => {
+    const markdown = readFileSync(featureStatusPath, "utf8");
+    expect(featureStatusLinkProblems(markdown)).toEqual([]);
+    expect(featureStatusPlans(markdown).length).toBeGreaterThan(0);
   });
 });
