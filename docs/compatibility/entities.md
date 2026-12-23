@@ -9,10 +9,10 @@
 | 扱い | 種類 |
 | --- | --- |
 | 専用の代替エンティティで召喚・再配置する | `block_display`、`interaction`、`item_display`、`mannequin`、`marker`、`text_display` |
-| BE の `summon` は拒むが、ランタイムが別の方法で召喚する（[制限](#ランタイムが別の方法で召喚する種類)）。保存済みの個体は再配置しない | `area_effect_cloud`、`falling_block`、`fireball`、`item`、`painting`、`shulker_bullet`、`trident` |
+| BE の `summon` は拒むが、ランタイムが別の方法で召喚する（[制限](#ランタイムが別の方法で召喚する種類)）。保存済みの個体は再配置しない | `area_effect_cloud`、`falling_block`、`fireball`、`glow_item_frame`、`item`、`item_frame`、`painting`、`shulker_bullet`、`trident` |
 | オークのボートとして召喚する（オーク以外は警告あり）。セレクタの `type=` には使えず、保存済みの個体は再配置しない | `acacia_boat`、`acacia_chest_boat`、`bamboo_chest_raft`、`bamboo_raft`、`birch_boat`、`birch_chest_boat`、`cherry_boat`、`cherry_chest_boat`、`dark_oak_boat`、`dark_oak_chest_boat`、`jungle_boat`、`jungle_chest_boat`、`mangrove_boat`、`mangrove_chest_boat`、`oak_boat`、`oak_chest_boat`、`pale_oak_boat`、`pale_oak_chest_boat`、`poplar_boat`、`poplar_chest_boat`、`spruce_boat`、`spruce_chest_boat` |
 | BE に種類はあるが、`summon` で召喚できない | `breeze_wind_charge`、`dragon_fireball`、`ender_pearl`、`eye_of_ender`、`fishing_bobber`、`lingering_potion`、`llama_spit`、`ominous_item_spawner`、`player`、`small_fireball`、`wither_skull` |
-| BE に対応する種類がない（セレクタの `type=` にも使えない） | `furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`spawner_minecart`、`spectral_arrow` |
+| BE に対応する種類がない（セレクタの `type=` にも使えない） | `furnace_minecart`、`giant`、`illusioner`、`spawner_minecart`、`spectral_arrow` |
 | 召喚できる | 上記以外 |
 
 <!-- /generated -->
@@ -21,7 +21,7 @@
 
 ## ランタイムが別の方法で召喚する種類
 
-`summon` のときだけの扱い。根拠は実測（[落下アイテムなど](../findings/05-コマンドの意味の違い/964-summon-types.md)、[落下ブロックと火の玉](../findings/05-コマンドの意味の違い/1212-falling-block-fireball.md)）。
+`summon` のときだけの扱い。根拠は実測（[落下アイテムなど](../findings/05-コマンドの意味の違い/964-summon-types.md)、[落下ブロックと火の玉](../findings/05-コマンドの意味の違い/1212-falling-block-fireball.md)、[額縁](../findings/04-Script-API/1222-summoned-frames.md)）。
 
 | 種類 | 反映するもの | 再現しないもの・差 |
 | --- | --- | --- |
@@ -31,8 +31,7 @@
 | `trident`・`shulker_bullet` | `Motion`・`NoGravity` | 三叉槍の `item` と、シュルカーの弾の `Target` は反映しない |
 | `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。`BlockState` をマクロで埋める行と、BE に対応するブロックがない行は失敗する |
 | `fireball` | 位置・タグ・`Motion` | 動く火の玉は加速しない（警告あり）。BE の定義を召喚できる写しに置き換える |
-
-`summon item_frame` は、BE の額縁がブロックでタグもセレクタも使えないため召喚しない（[#1222](https://github.com/tapu18/silkport/issues/1222)）。
+| `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと `data remove … Item` | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。`Item` の書き換えは失敗する。保存済みの額縁とプレイヤーが置いた額縁は選べない（警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
 
 ## 召喚と保存エンティティの初期状態
 
@@ -88,7 +87,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Inventory` | ○ | ○ | ○ | × | プレイヤー（書き込み不可）・村人・ピグリンだけ |
 | `SelectedItem` | ○ | × | × | ○ | プレイヤーだけ |
 | `EnderItems` | ○ | × | × | × | プレイヤーだけ。BDS で中身を読めるかは未確認 |
-| `Item` | ○ | × | ○ | ○ | 落下アイテムだけ。消せるのは `Item` 全体 |
+| `Item` | ○ | × | ○ | ○ | 落下アイテムと、召喚した額縁だけ。消せるのは `Item` 全体。額縁は空になる |
 | `Health` | ○ | ○ | ○ | × | 体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可 |
 | `active_effects` | × | × | × | × | `effect` コマンドは使える |
 | `fall_distance` | ○ | × | × | ○ | BE で 1 tick ごとの落下距離を積算する |
@@ -141,7 +140,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 
 | 種類 | 再現するもの | 再現しないもの・差 | 根拠 |
 | --- | --- | --- | --- |
-| `marker` | 位置・タグ・UUID・固定の文字の `CustomName`・`data` | クライアントで見えないことは未確認 | [実測](../findings/53-marker-の代替と仮想-NBT-484/02-marker-runtime-500.md)、[名前](../findings/53-marker-の代替と仮想-NBT-484/03-marker-custom-name-990.md) |
+| `marker` | 位置・タグ・UUID・固定の文字の `CustomName`・`data` | 召喚の NBT のほかのキー（`Silent` など）は省く（警告あり）。クライアントで見えないことは未確認 | [実測](../findings/53-marker-の代替と仮想-NBT-484/02-marker-runtime-500.md)、[名前](../findings/53-marker-の代替と仮想-NBT-484/03-marker-custom-name-990.md) |
 | `interaction` | 当たり判定の大きさ、クリックの記録（`interaction`・`attack`）、保存個体と召喚のカスタム `data` | 変換時にわからない大きさへの変更は失敗する。実クライアントの右クリックと反応音は未確認 | [当たり判定とクリック](../findings/04-Script-API/491-interaction-runtime.md)、[カスタム data](../findings/02-Java版の保存形式-26-3-DataVersion-5023/1036-entity-custom-data.md) |
 | `text_display` | 固定の文字、背景、均一な拡大 | 不透明度、文字揃え、折り返し、四元数の回転、不均一な拡大、向きを固定する表示、補間。表示数の上限で出ないことがある。見た目は未確認 | [実測](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/461-summon-initial-nbt.md) |
 | `item_display`・`block_display` | 位置・タグ・NBT。石・丸石・土・オークの板材・オークのハーフブロック・オークの原木・金ブロック・エメラルドブロック・ダイヤ・ダイヤの剣・リンゴ・棒・鉄インゴットは形も描く | ほかのモデルは描かない（警告 `CMD_DISPLAY_MODEL`）。回転・補間・明るさ・影・`custom_model_data` は反映しない。見た目は未確認 | [実測](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/658-display-models.md) |

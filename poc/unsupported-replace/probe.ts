@@ -1,6 +1,6 @@
 // #997: 真下に支えのないブロックを置き換えると残るか。`scriptevent probe:unsupported go` を受けて UNSUPPORTED を1行ずつ出す。
 import { BlockPermutation, BlockVolume, system, world, type Block } from "@minecraft/server";
-import { blocks } from "./cases.ts";
+import { blocks, placementCases } from "./cases.ts";
 
 const dim = () => world.getDimension("overworld");
 const run = (command: string): number | string => { try { return dim().runCommand(command).successCount; } catch (error) { return String(error).split("\n")[0]!; } };
@@ -85,5 +85,13 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id: event}) => {
       }
     }
   }
+  // #1235: placed for the first time, with the support that the direction needs.
+  const supported = placementCases.map(({support, supportPlace, ids}) => support === "none" ? 0 : run(`setblock ${supportPlace} ${ids[1]}`));
+  await system.waitTicks(5);
+  const placed = placementCases.map(({method, place, be, ...at}) =>
+    [run(method === "fill" ? `fill ${place} ${place} ${be}` : `setblock ${place} ${be}`), show(dim().getBlock(at)!)]);
+  await system.waitTicks(40);
+  placementCases.forEach(({block, support, method, x, y, z}, i) =>
+    print({block, support, name: method, supported: supported[i], result: placed[i]![0], placed: placed[i]![1], after: show(dim().getBlock({x, y, z})!)}));
   print({name: "end"});
 });

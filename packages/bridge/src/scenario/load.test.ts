@@ -42,6 +42,18 @@ it("reads scenarios from JE2BE_SCENARIOS_DIR so that map excerpts stay outside t
   }
 });
 
+it("accepts useOn only in play, by a listed player (#1222)", () => {
+  const load = (scenario: object) => {
+    const dir = mkdtempSync(join(tmpdir(), "je2be-scenario-load-"));
+    dirs.push(dir);
+    writeFileSync(join(dir, "use.json"), JSON.stringify({ description: "use", setup: [], actions: [], observe: {}, players: ["bot"], ...scenario }));
+    return () => loadScenarios(dir);
+  };
+  const use = (player: string) => ({ useOn: { player, block: [1, 2, 3], face: "up" } });
+  expect(load({ play: [use("bot")] })()).toHaveLength(1);
+  expect(load({ play: [use("other")] })).toThrow("useOn");
+  expect(load({ actions: [use("bot")] })).toThrow("useOn");
+});
 it("accepts interact only in play, by a listed player, on a plain tag (#1182)", () => {
   const load = (scenario: object) => {
     const dir = mkdtempSync(join(tmpdir(), "je2be-scenario-load-"));

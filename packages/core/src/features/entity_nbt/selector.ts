@@ -3,6 +3,7 @@ import type { CommandIR } from "../../command/parser.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import type { ExecutionHost, RuntimeEntity } from "../../runtime/context.ts";
 import { matchesNbt } from "../../runtime/nbt-path.ts";
+import { isFrameType } from "../entity/frame.ts";
 import { legacyFallDistance, legacyInventory } from "./equipment.ts";
 import { nameTagComponent } from "./source-stacks.ts";
 import { matchVirtualEntityPath } from "./virtual.ts";
@@ -74,7 +75,8 @@ function matchesItems(host: ExecutionHost | undefined, entity: RuntimeEntity, ke
     return read.ok ? read.values.length > 0 : read.error;
   };
   if (key === "Item" || key === "SelectedItem") {
-    return entity.type === (key === "Item" ? "minecraft:item" : "minecraft:player") && stack([key], pattern);
+    const holds = key === "Item" ? entity.type === "minecraft:item" || isFrameType(entity.type) : entity.type === "minecraft:player";
+    return holds && stack([key], pattern);
   }
   if (entity.type !== "minecraft:player") {
     return `unsupported entity NBT: nbt= cannot read ${key === "equipment" ? key : "Inventory"} of ${entity.type}`;

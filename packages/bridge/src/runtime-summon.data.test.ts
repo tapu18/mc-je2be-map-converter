@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { CommandParser, executeCommand, executeSummonWarnings, MappingLookup, normalizeCommandIR, prepareFallingBlocks, RuntimeState, setIrTextFormat, toCommandIR, runtimeFamilies, summonStructures, type CommandTreeNode, type ExecutionHost, type SummonInitial } from "@je2be/core";
+import { CommandParser, executeCommand, executeSummonWarnings, MappingLookup, rewriteCommand, normalizeCommandIR, prepareFallingBlocks, RuntimeState, setIrTextFormat, toCommandIR, runtimeFamilies, summonStructures, type CommandTreeNode, type ExecutionHost, type SummonInitial } from "@je2be/core";
 import { paths } from "./paths.ts";
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -24,7 +24,7 @@ it.each(['{Tags:[1]}', '{Tags:[""]}', `{Tags:["${"a".repeat(256)}"]}`, '{Rotatio
 it("reports omitted keys and leaves unsummonable types outside this implementation", () => {
   const assess = (source: string) => runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)}));
   expect(assess('summon armor_stand ~ ~ ~ {Tags:["a"],Silent:1b,Passengers:[]}')).toContainEqual(expect.objectContaining({status: "runtime", warnings: [expect.stringContaining('Silent: there is no generic setter for entity sounds'), expect.stringContaining('Passengers (no initial-state mapping)')]}));
-  for (const type of ["small_fireball", "item_frame", "illusioner"]) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
+  for (const type of ["small_fireball", "illusioner"]) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
 });
 
 describe("types that Bedrock's summon refuses (#964)", () => {
@@ -43,6 +43,16 @@ describe("types that Bedrock's summon refuses (#964)", () => {
   it("accepts an item without a stack, like Java", () => {
     expect(summoned("summon item ~ ~ ~")).toMatchObject({outcome: {success: true}, initial: {special: {kind: "item"}}});
     expect(summoned("summon item ~ ~ ~").initial?.special).not.toHaveProperty("stack");
+  });
+  it("prepares frames with their facing and, for an item, the structure that shows it (#1222)", () => {
+    expect(summoned("summon item_frame ~ ~ ~").initial).toMatchObject({type: "je2be:item_frame", special: {kind: "frame", frame: {facing: 0, glow: false}}});
+    expect(summoned("summon item_frame ~ ~ ~").initial?.special).not.toHaveProperty("frame.shown");
+    const filled = (n: number) => summoned(`summon glow_item_frame ~ ~ ~ {Tags:["a"],Facing:4b,ItemRotation:3b,Item:{id:"minecraft:clock",count:1,components:{"minecraft:custom_data":{n:${n}}}}}`).initial;
+    expect(filled(1)).toMatchObject({type: "je2be:glow_item_frame", tags: ["a"], special: {frame: {facing: 4, glow: true, shown: {turned: 3, stack: {id: "minecraft:clock"}}}}});
+    expect(filled(1)).toEqual(filled(1));
+    expect(filled(1)).not.toEqual(filled(2));
+    const lost = warnings("summon item_frame ~ ~ ~ {Tags:[a],Fixed:1b,Invisible:1b,Invulnerable:1b}");
+    for (const key of ["Fixed", "Invisible", "Invulnerable"]) expect(lost?.some(text => text.includes(`未対応キー: ${key} `)), key).toBe(true);
   });
   it("uses Java's defaults for paintings and refuses unknown variants", () => {
     expect(summoned("summon painting ~ ~ ~").initial?.special).toEqual({kind: "painting", variant: "minecraft:alban", facing: 0});
@@ -157,6 +167,25 @@ it("hands the name of a summoned marker to the host, in both text formats (#990)
     setIrTextFormat(ir, format);
     expect(executeCommand(state, ir)).toMatchObject({success: true});
     expect(summonMarker.mock.calls[0]![3]).toEqual(name);
+  }
+});
+
+it("reports the same omitted marker keys for command blocks and datapack lines (#1234)", () => {
+  const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [], blocks: []});
+  const unapplied = (key: string) => `summon NBT 未対応キー: ${key} (not applied to markers)`;
+  for (const [nbt, expected] of [
+    ["", []], ["{}", []],
+    ["{data:{a:1},UUID:[I;1,2,3,4]}", []],
+    ['{Tags:["a"],Rotation:[1f,2f],CustomName:"Named",data:{a:1}}', []],
+    ["{Silent:1b,Health:3f,Passengers:[],data:{a:1}}", ["Silent", "Health", "Passengers"].map(unapplied)],
+    ['{CustomName:{selector:"@p"}}', [expect.stringMatching(/^summon NBT 未対応キー: CustomName \(.*static text component/)]],
+  ] as const) {
+    const source = `summon marker ~ ~ ~ ${nbt}`.trim();
+    const line = runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)})).find(r => r.status === "runtime");
+    expect(line?.warnings, source).toEqual(expected);
+    const block = rewriteCommand(source, {parser, mappings, blockDefaults: () => undefined});
+    expect(block, source).toMatchObject({status: "unsupported"});
+    expect("issues" in block && block.issues.map(issue => issue.message), source).toEqual([...expected, "marker の召喚はランタイムで扱う"]);
   }
 });
 

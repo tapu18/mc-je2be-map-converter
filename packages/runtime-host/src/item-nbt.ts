@@ -1,5 +1,6 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
 import { itemComponentProblem, itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { emptyFrame, frameItem, isFrame } from "./frames.ts";
 
 /** Java components that Bedrock has no place for: in a dynamic property, or in the lore of a stackable item (#981). */
 export function storedItemComponents(stack: ItemStack): NbtCompound {
@@ -329,6 +330,10 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
         const stack = container(entity, "Inventory").getItem((entity as Player).selectedSlotIndex);
         return stack ? readStack(stack, parts) : [];
       }
+      if (field === "Item" && isFrame(entity)) {
+        const stack = frameItem(entity);
+        return stack ? readStack(stack, parts) : [];
+      }
       if (field !== "Item" || entity.typeId !== "minecraft:item") return unsupported(field + " has no supported Bedrock entity representation on " + entity.typeId);
       const item = entity.getComponent("minecraft:item")?.itemStack;
       return item ? readStack(item, parts) : [];
@@ -410,6 +415,10 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     const field = source === legacyInventory ? "Inventory" : source;
     if (source === legacyInventory) path = [keyPart("Inventory"), ...path.slice(1)];
     if (field === "Item") {
+      if (isFrame(entity)) {
+        if (path.length !== 1 || value !== undefined) return unsupported("Bedrock cannot put an item into a frame");
+        return emptyFrame(entity) ? success(1) : fail("nothing changed");
+      }
       if (entity.typeId !== "minecraft:item" || path.length !== 1 || value !== undefined) {
         return unsupported("only whole Item removal on a dropped item preserves Java's removal effect");
       }

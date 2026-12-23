@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countIds, parseDurations, parseJavaScenarioSeconds, updateTable } from "./update-server-test-durations.ts";
+import { countIds, idTable, parseDurations, parseIdSeconds, parseJavaScenarioSeconds, updateTable } from "./update-server-test-durations.ts";
 
 describe("server test duration table", () => {
   it("reads per-file results from a CI log, including skipped files", () => {
@@ -36,8 +36,26 @@ describe("server test duration table", () => {
     ].join("\n"))).toEqual({ seconds: 24, count: 2 });
   });
 
+  it("reads per-ID seconds without retried cases and takes the median of the runs (#1226)", () => {
+    const first = parseIdSeconds([
+      "2026-12-23T19:37:53.6Z    ✓ scenario scores/a (2)",
+      "2026-12-23T19:37:53.6Z      \x1b[33m\x1b[2m✓\x1b[22m\x1b[39m java matches the golden data\x1b[33m 10411\x1b[2mms\x1b[22m\x1b[39m",
+      "2026-12-23T19:37:53.6Z      ✓ bedrock matches the golden data 15573ms",
+      "2026-12-23T19:37:53.6Z    ✓ scenario scores/b (2)",
+      "2026-12-23T19:37:53.6Z      ✓ java matches the golden data 90000ms (retry x1)",
+      "2026-12-23T19:37:53.6Z      ↓ bedrock matches the golden data",
+      "2026-12-23T19:37:53.6Z      ✓ convert/x: buttons survive conversion and pressing them matches Java 22624ms",
+    ].join("\n"));
+    expect(first).toEqual({ java: new Map([["scores/a", 10.411]]), bedrock: new Map([["scores/a", 15.573]]), playtest: new Map([["convert/x", 22.624]]) });
+    const run = (java: number) => ({ java: new Map([["scores/a", java], ["scores/b", 0.4], ["removed", 9]]), bedrock: new Map([["scores/a", 15]]), playtest: new Map<string, number>() });
+    expect(idTable([first, run(12), run(80)], ["scores/b", "scores/a", "scores/new"], ["convert/x", "convert/new"])).toEqual({
+      scenarios: { "scores/a": { seconds: 27, javaSeconds: 12 }, "scores/b": { seconds: 1, javaSeconds: 1 } },
+      playtest: { "convert/x": { seconds: 23 } },
+    });
+  });
+
   it("takes the median, keeps settings, drops removed files and rejects unmeasured ones", () => {
-    const table = { defaultSeconds: 60, targetSeconds: 300, idSeconds: { scenarios: 30, playtest: 20 }, scenarioJavaSeconds: 12, files: { a: { seconds: 5, solo: true }, removed: { seconds: 9 } } };
+    const table = { defaultSeconds: 60, targetSeconds: 300, idSeconds: { scenarios: 30, playtest: 20 }, scenarioJavaSeconds: 12, ids: { scenarios: {}, playtest: {} }, files: { a: { seconds: 5, solo: true }, removed: { seconds: 9 } } };
     const runs = [new Map([["a", 10]]), new Map([["a", 90], ["b", 7]]), new Map([["a", 20]])];
     expect(updateTable(table, ["b", "a"], runs)).toEqual({ ...table, files: { a: { seconds: 20, solo: true }, b: { seconds: 7 } } });
     expect(() => updateTable(table, ["a", "new"], runs)).toThrow("No measured duration: new");
