@@ -65,10 +65,16 @@ export type EntityRelation = typeof entityRelations[number];
 export type SummonResult = ExecutionResult & {entity?: string};
 export type BlockNbtRead = NbtCompound | Extract<ExecutionResult, {success: false}> | undefined;
 
+/** What a selection requires of every entity it can match: each of `tags`, and being a player with `playersOnly`. */
+export interface EntityHint { tags: readonly string[]; playersOnly: boolean }
+
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
 export interface ExecutionHost {
-  /** Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). */
-  entities(): readonly RuntimeEntity[];
+  /**
+   * Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). With `hint`, the host
+   * may leave out entities that do not meet it; the selection still checks every condition itself (#1281).
+   */
+  entities(hint?: EntityHint): readonly RuntimeEntity[];
   /** Resolve a fresh snapshot by ID, restricted to the same loaded entities as entities(). */
   entityById?(id: string): RuntimeEntity | undefined;
   random?(): number;

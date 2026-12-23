@@ -78,6 +78,7 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
   const nbtFilters = args.filter(arg => arg.key === "nbt");
   if (!scores && args.some(({value}) => value.kind === "scores" && Object.keys(value.scores).length > 0)) return unsupportedSelection;
   if (!advancements && args.some(({value}) => value.kind === "advancements" && Object.keys(value.advancements).length > 0)) return unsupportedSelection;
+  playersOnly ||= ["a", "p", "r"].includes(variable);
   let entities: readonly RuntimeEntity[];
   if (variable === "s") {
     const id = context.executor;
@@ -86,9 +87,10 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
     if (args.length === 0) return [executor];
     entities = [executor];
   } else {
-    entities = host?.entities() ?? [];
+    // Narrow the enumeration to what the filter below requires anyway (#1281).
+    const tags = args.flatMap(({key, value, negated}) => key === "tag" && value.kind === "string" && value.value && !negated ? [value.value] : []);
+    entities = host?.entities(playersOnly || tags.length ? {tags, playersOnly} : undefined) ?? [];
   }
-  playersOnly ||= ["a", "p", "r"].includes(variable);
   const origin = [...context.position] as Position;
   let worldLimited = false;
   const deltas: (number | undefined)[] = [undefined, undefined, undefined];
