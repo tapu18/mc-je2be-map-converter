@@ -187,7 +187,7 @@
 | `ENTITY_NO_BEDROCK_TYPE` | BE に対応する種類がなく、再配置しない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_SPECIAL_TYPE` | この種類は専用の再配置が必要で、まだ再配置しない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_CHUNKER_FRAME_FIELD` | Chunker は額縁を BE のブロックへ変換し、この保存値は引き継がない | 対処は未定（変換器の対応を待つ） |
-| `ENTITY_CHUNKER_TAGS` | 保存された額縁・絵画のタグは BE に移らず、tag= で選ぶコマンドの対象にならない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_CHUNKER_TAGS` | 保存された額縁のタグと、変換後の BE で同じ位置・向き・絵柄の絵画が見つからなかった絵画のタグは BE に移らず、tag= で選ぶコマンドの対象にならない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_CHUNKER_PAINTING_NAME` | 保存された絵画の名前（CustomName）は BE に移らない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_NO_POSITION` | 保存データから位置を読み取れない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_DUPLICATE_UUID` | 同じ UUID のエンティティが複数保存されている | Java 側で重複したエンティティを 1 体にする |

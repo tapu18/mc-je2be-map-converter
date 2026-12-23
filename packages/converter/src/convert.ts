@@ -24,7 +24,7 @@ import { assertMappingNotices, writeMappingNotices } from "./license-notices.ts"
 import { JavaWorld, type CustomDimension, type GeneratedStructures, type SavedWorldBorder, type WorldResourcePack } from "./java-world.ts";
 import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
-import { collectPlacedEntities, type PlacedEntityReport } from "./placed-entities.ts";
+import { collectPlacedEntities, restorePaintingTags, type PlacedEntityReport } from "./placed-entities.ts";
 import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import type { Tier3Result } from "./tier3-rewrites.ts";
 import { restorePlacedItems, type PlacedItemReport, type PlacedItemRestore } from "./placed-items.ts";
@@ -306,6 +306,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
         ...(datapacks.recipes && {recipes: datapacks.recipes}), rewrites, ...(maxBlockModifications !== undefined && {maxBlockModifications}), ...(savedLoot && {loot: savedLoot}),
       });
       restorePlacedItems(join(outDir, "db"), itemRestores, initScriptModule(outDir));
+      restorePaintingTags(join(outDir, "db"), placed.paintingTags);
       // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
       if (opts.rewrite) writeMappingNotices(opts.rewrite.mappingsJson, [outDir, join(outDir, "behavior_packs", "je2be_init")]);
       configureOutputWorld(outDir, new Map([...rules, ...initial.settings]));

@@ -46,9 +46,9 @@ async function verifyBedrock(world: string, throughConverter: boolean): Promise<
     const paintings = await bds.request<{ pos: number[]; rot: number[] }[]>("entities", { query: { type: "minecraft:painting" } });
     expect(paintings.ok).toBe(true);
     expect(paintings.result?.sort((a, b) => a.pos[0]! - b.pos[0]!)).toMatchObject(paintingPositions.map(pos => ({ pos, rot: [0, 180] })));
-    // Java の Tags は絵画に残らない。同じ検索は、BE で付けたタグなら見つける。
+    // Chunker alone drops a painting's Java tags, and the converter puts them back (#1299).
     const tagged = async (tag: string) => (await bds.request<unknown[]>("entities", { query: { type: "minecraft:painting", tags: [tag] } })).result;
-    expect(await tagged("probe")).toEqual([]);
+    expect(await tagged("probe")).toHaveLength(throughConverter ? 1 : 0);
     if (throughConverter) {
       const control = await bds.request<unknown[]>("entities", { query: { type: "minecraft:armor_stand", tags: ["replaced"] } });
       expect(control.ok).toBe(true);
@@ -81,8 +81,9 @@ async function verifyBedrock(world: string, throughConverter: boolean): Promise<
   if (entityData?.type !== "list") throw new Error("missing structure entities");
   const paintings = entityData.value.filter(entity => child(entity, "identifier")?.value === "minecraft:painting");
   expect(paintings.map(entity => child(entity, "Motif")?.value).sort()).toEqual(["Kebab", "Pool"]);
+  const paintingTags = paintings.map(entity => [child(entity, "Motif")?.value, (nbtToPlain(entity) as { Tags: string[] }).Tags]).sort();
+  expect(paintingTags).toEqual([["Kebab", throughConverter ? ["probe"] : []], ["Pool", []]]);
   for (const painting of paintings.map(nbtToPlain)) {
-    expect(painting).toMatchObject({ Tags: [] });
     expect(painting).not.toHaveProperty("CustomName");
   }
 }
@@ -144,10 +145,10 @@ it.each(versions)("converts hanging entities from Java %s through Chunker and lo
       const output = join(work, "converter");
       const report = convertWorld(source.dir, output, conversion);
       expect(report.entities).toMatchObject({ scheduled: 1, chunker: 5, skipped: [] });
-      expect(report.entities.fields.map(field => field.field).sort()).toEqual(["CustomName", "CustomName", "Fixed", "Invisible", "Tags", "Tags", "Tags"]);
+      expect(report.entities.fields.map(field => field.field).sort()).toEqual(["CustomName", "CustomName", "Fixed", "Invisible", "Tags", "Tags"]);
       expect(report.entities.frameItems).toEqual({ containers: 3, items: 3, issues: [] });
       expect(collectWarnings(report).map(warning => warning.code).sort()).toEqual([
-        ...Array(3).fill("ENTITY_CHUNKER_FRAME_FIELD"), "ENTITY_CHUNKER_PAINTING_NAME", ...Array(3).fill("ENTITY_CHUNKER_TAGS"),
+        ...Array(3).fill("ENTITY_CHUNKER_FRAME_FIELD"), "ENTITY_CHUNKER_PAINTING_NAME", ...Array(2).fill("ENTITY_CHUNKER_TAGS"),
       ]);
       expect(describeScope(report, { converterVersion: "test", chunkerVersion: servers.chunker.version, mappingJavaVersion: servers.java.version }).processed)
         .toContain("額縁・光る額縁・絵画の計 5 体を地形変換器 Chunker に渡した");

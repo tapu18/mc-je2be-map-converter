@@ -11,7 +11,7 @@ import { itemConditionRejection } from "../features/item/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { unsupportedSelectorArgument, type ExecutionHost } from "./context.ts";
 import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection, selfTypeAfter } from "./execute-steps.ts";
-import { clickRelationError, executorKinds, followExecutor, type ExecutorKinds, type GolemTags } from "./executor-kinds.ts";
+import { clickRelationError, executorKinds, followExecutor, type ExecutorKinds, type StoppableTags } from "./executor-kinds.ts";
 import { profileHost, type HostProfile } from "./host-profile.ts";
 import { terminalRoute } from "./command.ts";
 import { runtimeCommandRejection } from "./runtime-command.ts";
@@ -77,16 +77,16 @@ export function ownedTerminalRejection(ir: CommandIR): LineRejection | undefined
   return owned ? {kind: "runtimeCommand", error: owned} : undefined;
 }
 
-/** A line that names the `NoAI` of an entity not known to be a copper golem (#1179). */
+/** A line that names the `NoAI` of an entity not known to be one whose `NoAI` Bedrock reproduces (#1179, #1295). */
 export const noAiLineRejection: LineRejection = {kind: "entityNbt", error: `unsupported entity NBT: ${noAiRejection}`};
 
 /**
  * What depends on the entity, given what can execute the line: `execute on target|attacker` of an entity not known to be
- * an interaction (#1064), and `NoAI` of one not known to be a copper golem (#1179). The runtime decides when the line
+ * an interaction (#1064), and `NoAI` of one not known to be one Bedrock can stop (#1179, #1295). The runtime decides when the line
  * runs, and fails it for the other entities.
  */
-export function executorRejections(ir: CommandIR, executor: ExecutorKinds = executorKinds.unknown, golemTags?: GolemTags): LineRejection[] {
-  const {sites, noAi} = followExecutor(ir, executor, golemTags), [site] = sites;
+export function executorRejections(ir: CommandIR, executor: ExecutorKinds = executorKinds.unknown, tags?: StoppableTags): LineRejection[] {
+  const {sites, noAi} = followExecutor(ir, executor, tags), [site] = sites;
   return [...site ? [{kind: site.relation === "target" ? "executeTarget" : "executeAttacker", error: clickRelationError(site.relation)} as const] : [], ...noAi.length ? [noAiLineRejection] : []];
 }
 
