@@ -1,4 +1,8 @@
 {
-  "files": {},
-  "scenarios": {}
+  "files": {
+    "poc/copper-golem/bedrock.servers.test.ts": 1189
+  },
+  "scenarios": {
+    "datapack/decorated-pot": 1230
+  }
 }
