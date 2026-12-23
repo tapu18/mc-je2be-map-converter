@@ -1,4 +1,6 @@
 // 自作の定形・不定形レシピを Java で記録し、変換したワールドの BDS と比べる（#1043）。
+// JE2BE_ACCEPTANCE_ARTIFACTS=<ディレクトリ> を付けると、作業台で確かめるための crafting-recipes.mcworld とレポートを残す（#1096、docs/output-validation.md）。
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,6 +13,8 @@ import { SCRIPT_API_VERSION } from "../../packages/converter/src/bedrock-target.
 import { equalItemTags } from "../../packages/converter/src/recipes.ts";
 import { loadVanillaRecipes } from "../../packages/converter/src/vanilla-recipes.ts";
 import { createDataPack, waitBedrockTicks, waitForLog } from "../../packages/bridge/src/poc-kit.ts";
+import { repoRoot } from "../../packages/bridge/src/paths.ts";
+import { renameJavaWorld } from "../../packages/bridge/src/playtest.ts";
 import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "../../packages/bridge/src/simulated-player.ts";
 
 const shapeless = (ingredients: unknown[], id: string, count = 1, components?: object) =>
@@ -251,9 +255,20 @@ it("crafts and unlocks converted recipes as Java does, and drops the others with
     const vanilla = loadVanillaRecipes()!;
     const members = (name: string): string[] => vanilla.itemTags.get(name)!.flatMap(id => id.startsWith("#") ? members(id.slice("#minecraft:".length)) : [mappings.commandItem(id)!.bedrockId]);
     for (const tag of equalItemTags) expect(new Set(await ask("tag", tag, "TAGGED") as string[]), tag).toEqual(new Set(members(tag)));
+
+    const artifacts = process.env.JE2BE_ACCEPTANCE_ARTIFACTS;
+    if (artifacts) {
+      // The same Java world, named for the client's world list, through the CLI the owner's other worlds use.
+      const named = join(work, "java-named");
+      cpSync(join(work, "java"), named, { recursive: true });
+      renameJavaWorld(named, "je2be crafting recipes");
+      mkdirSync(artifacts, { recursive: true });
+      execFileSync(process.execPath, [join(repoRoot, "packages/converter/src/cli.ts"), "convert", named,
+        "--out", join(artifacts, "crafting-recipes.mcworld")], { timeout: 600_000, stdio: ["ignore", "ignore", "inherit"] });
+    }
   } finally {
     await java?.stop();
     await bds?.stop();
     for (const dir of [work, simulated, inspector]) rmSync(dir, { recursive: true, force: true });
   }
-}, 280_000);
+}, process.env.JE2BE_ACCEPTANCE_ARTIFACTS ? 600_000 : 280_000);
