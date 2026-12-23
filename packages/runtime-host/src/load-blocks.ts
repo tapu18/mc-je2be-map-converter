@@ -171,6 +171,9 @@ export function trackLoadBlocks(dimension: string, origin: Position | undefined,
   };
 }
 
+/** Another block is at the position now. */
+export function forgetLoadBlock(dimension: string, at: Vector3): void { registry?.remove(keyAt(dimension, at)); }
+
 /** Load blocks that a circuit, a player or a Bedrock command block powered, and forget blocks that are gone. */
 export function sweepLoadBlocks(count = 16): void {
   if (!registry?.size) return;

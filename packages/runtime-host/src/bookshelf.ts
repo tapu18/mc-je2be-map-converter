@@ -156,10 +156,6 @@ export function trackBookshelves() {
     click.confirmed = true;
     reconcile(key, block);
   });
-  const replaced = ({block}: {block: Block}) => invalidate(keyOf(block));
-  world.afterEvents.playerBreakBlock.subscribe(replaced);
-  world.afterEvents.playerPlaceBlock.subscribe(replaced);
-  world.afterEvents.blockExplode.subscribe(replaced);
   world.afterEvents.pistonActivate.subscribe(({dimension, piston}) => {
     for (const location of piston.getAttachedBlocksLocations()) invalidate(keyAt(dimension.id, location));
   });

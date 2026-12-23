@@ -4,14 +4,11 @@ import { NATIVE_FAILED } from "./diagnostics.ts";
 import { countFill } from "./fill-count.ts";
 import { blockBox, fillBox, splitBox, volume, writable } from "./fill-split.ts";
 import { attempt } from "./host-result.ts";
-import { runNative } from "./host-api.ts";
+import { mayHaveWritten, runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
 import { yieldActionBar } from "./bossbars.ts";
 import { watchSpectators } from "./spectators.ts";
-import { invalidateBookshelvesForCommand } from "./bookshelf.ts";
-import { forgetPotsForCommand, watchPotsForCommand } from "./decorated-pot.ts";
-import { trackLockedBlocks } from "./container-locks.ts";
-import { trackLoadBlocks } from "./load-blocks.ts";
+import { trackBlockWrite } from "./written-blocks.ts";
 
 // BE のコマンドへの委譲（#634 で host.ts から分割）。
 
@@ -84,28 +81,21 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   }
   const commands = lines.map(line => contextFree ? line : `${prefix} run ${line}`);
   const count = native.fill?.count ? countFill(dimension, boxes, native.command) : undefined;
-  const written = native.written ?? native.command;
-  const settleLocks = trackLockedBlocks(dimension, context.position, written);
-  const settleLoads = trackLoadBlocks(dimension, context.position, written);
-  const settlePots = watchPotsForCommand(dimension, context.position, written);
+  const settleBlocks = trackBlockWrite(dimension, context.position, native.written ?? native.command);
   const settleSpectators = watchSpectators();
   let result = runNative(source, commands[0]!, native.completion);
+  let applied = mayHaveWritten(result);
   for (const command of commands.slice(1)) {
     if (!result.ok) break;
     const next = runNative(source, command, native.completion);
     if (next.ok && next.value.status === "known" && result.value.status === "known") next.value.successCount += result.value.successCount;
+    applied ||= mayHaveWritten(next);
     result = next;
   }
-  settlePots?.();
   settleSpectators?.();
-  settleLocks?.();
-  forgetPotsForCommand(dimension, context.position, written);
+  settleBlocks?.(applied);
   yieldActionBar(native.command);
   if (!result.ok) return {success: false, error: result.error.message};
-  if (result.value.status === "unknown" || result.value.successCount > 0) {
-    invalidateBookshelvesForCommand(dimension, context.position, written);
-  }
-  settleLoads?.();
   if (result.value.status === "unknown") return result.value;
   return result.value.successCount > 0
     ? {success: true, result: count || result.value.successCount}
