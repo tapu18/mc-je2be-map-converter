@@ -96,4 +96,4 @@ node packages/converter/src/cli.ts convert <配布ZIP>
 
 確かめていないもの: Intel の Mac、Arm 版 Windows、日本語などを含むパス、Windows・macOS での配布マップの変換。
 
-同じ確認は、[Converter OS ワークフロー](../.github/workflows/converter-os.yml)が関係するパスを変えた PR で自動的に行う。手動では `gh workflow run converter-os.yml --ref <ブランチ>` で実行する。
+同じ確認は [Converter OS ワークフロー](../.github/workflows/converter-os.yml)が自動的に行う。関係するパスを変えた PR では Windows だけを確かめ、macOS は関係するパスを変えた main への push と夜間（毎日 03:47 JST）で確かめる。PR が macOS ランナーの割り当てを数時間待ったため、macOS をマージの条件から外した（#1293、[findings](findings/01-環境-サーバー/1293-converter-os-macos-runner.md)）。手動では `gh workflow run converter-os.yml --ref <ブランチ>` で両方の OS を実行する。
