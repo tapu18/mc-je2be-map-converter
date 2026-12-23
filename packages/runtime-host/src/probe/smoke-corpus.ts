@@ -1,7 +1,7 @@
 import { system, world, type Entity, type Player } from "@minecraft/server";
-import type { ProbeConfigs, SmokeClick, SmokeItem, SmokeStats } from "../../../bridge/src/probe-contract.ts";
+import type { ProbeConfigs, SmokeClick, SmokeItem, SmokeStats, TickStages } from "../../../bridge/src/probe-contract.ts";
 import { entities } from "../data.js";
-import { dispatchEntityInteraction, probeHooks, session } from "../main.js";
+import { dispatchEntityInteraction, probeHooks, RuntimeSession, session } from "../main.js";
 
 declare const PROBE_CONFIG: ProbeConfigs["smoke-corpus"];
 const {marker, ticks, player: playerName, clicks = 0} = PROBE_CONFIG;
@@ -14,6 +14,8 @@ let ended = false, tickTag = false, repeated = false;
 const started = new Set<string>(), startedBy = {startup: 0, load: 0, tick: 0};
 const runTicks: number[] = [];
 let runStart = 0, maxBranches = 0;
+// Real time and game ticks of the window, for its TPS (#1313).
+let windowStart: {ms: number; tick: number} | undefined, windowEnd: {ms: number; tick: number} | undefined;
 // Functions that first started during the clicks after the window.
 let clickStarted: Set<string> | undefined;
 
@@ -41,6 +43,10 @@ function stats(): SmokeStats {
     advancements: {defined: session?.state.advancements.definitions.size ?? 0, completed: completedAdvancements().size},
     runTick: {ticks: sorted.length, median: at(0.5), p95: at(0.95), max: sorted.at(-1) ?? null, over50: sorted.filter(ms => ms > 50).length},
     maxBranches,
+    ...(windowStart && windowEnd && {window: {ms: windowEnd.ms - windowStart.ms, ticks: windowEnd.tick - windowStart.tick}}),
+    stages: {...stages},
+    hostByFunction: {...hostByFunction},
+    blockNbtBlocks: {sum: nbtBlocksSum, max: nbtBlocksMax},
   };
 }
 
@@ -58,6 +64,7 @@ function inventory(player: Player): SmokeItem[] {
 
 function close() {
   ended = true;
+  windowEnd = {ms: Date.now(), tick: system.currentTick};
   flush();
   send("stats", JSON.stringify(stats()));
   const player = playerName === undefined ? undefined : world.getPlayers({name: playerName})[0];
@@ -138,6 +145,7 @@ probeHooks.smoke = {
     phase = next;
     send(next);
     if (next === "tick") {
+      windowStart = {ms: Date.now(), tick: system.currentTick};
       // The runtime starts its interval first.
       interval = system.runInterval(() => {
         if (--remaining === 0) close();
@@ -166,8 +174,85 @@ probeHooks.smoke = {
   charged(branches) { if (!ended && phase === "tick") maxBranches = Math.max(maxBranches, branches); },
 };
 
+// Stage timing of runTick in the window (#1313), as runtime-probe (#770): inclusive Date.now() time and calls, summed over
+// the window and keyed by the call path. Host operations through state.host are timed too, as "host:<operation>", and a
+// native delegate as "host:runNative:<command>". Only calls inside runTick count.
+const stages: TickStages = {};
+const path: string[] = [];
+let inTick = false;
+function timed<A extends unknown[], R>(name: string | ((...args: A) => string), original: (...args: A) => R) {
+  return function (this: unknown, ...args: A): R {
+    if (!inTick) return original.apply(this, args);
+    path.push(typeof name === "string" ? name : name(...args));
+    const key = path.join(">");
+    const start = Date.now();
+    try { return original.apply(this, args); }
+    finally {
+      const entry = stages[key] ??= [0, 0];
+      entry[0] += Date.now() - start; entry[1]++;
+      path.pop();
+    }
+  };
+}
+const methods = RuntimeSession.prototype;
+methods.recordScoreTick = timed("recordScoreTick", methods.recordScoreTick);
+methods.syncScores = timed("syncScores", methods.syncScores);
+methods.runQueuedChains = timed("runQueuedChains", methods.runQueuedChains);
+methods.execute = timed("execute", methods.execute);
+methods.executeNativeNow = timed("executeNativeNow", methods.executeNativeNow);
+methods["executeWritable"] = timed("executeWritable", methods["executeWritable"]);
+
+// The same host operations by the function line that called them ("fn-<n> <operation>"), so a cost can be traced to a
+// function by its probe number. The entity hint is reduced to its shape: "entities[players]", "entities[tags]" or "entities".
+// The function is state.executing at the call, so a callback reported after the line (functionFailure) may name another.
+const hostByFunction: TickStages = {};
+// Distinct blocks readBlockNbt read in one tick, to tell repeated reads of the same container from reads of many (#1313).
+const nbtBlocks = new Set<string>();
+let nbtBlocksSum = 0, nbtBlocksMax = 0;
+function hostKey(name: string, args: unknown[]): string {
+  if (name === "readBlockNbt") nbtBlocks.add(`${String(args[0])} ${(args[1] as number[]).join(" ")}`);
+  const origin = session?.state.executing, at = origin ? fn(origin.function) : "-";
+  if (name !== "entities") return `${at} ${name}`;
+  const hint = args[0] as {tags: readonly string[]; playersOnly: boolean} | undefined;
+  return `${at} entities${hint?.playersOnly ? "[players]" : hint?.tags.length ? "[tags]" : ""}`;
+}
+
+let hostTimed = false, hostDepth = 0;
+function timeHost(): void {
+  const host = session?.state.host as unknown as Record<string, unknown> | undefined;
+  if (hostTimed || !host) return;
+  hostTimed = true;
+  for (const [name, operation] of Object.entries(host)) {
+    if (typeof operation !== "function") continue;
+    const run = (...args: unknown[]) => {
+      // Only the outermost host operation, so a nested one is not counted twice.
+      if (!inTick || hostDepth) return (operation as (...args: unknown[]) => unknown).apply(host, args);
+      const key = hostKey(name, args), start = Date.now();
+      hostDepth++;
+      try { return (operation as (...args: unknown[]) => unknown).apply(host, args); }
+      finally {
+        hostDepth--;
+        const entry = hostByFunction[key] ??= [0, 0];
+        entry[0] += Date.now() - start; entry[1]++;
+      }
+    };
+    host[name] = name === "runNative"
+      ? timed((command: unknown) => `host:runNative:${(command as {name?: string} | undefined)?.name ?? "?"}`, run)
+      : timed(`host:${name}`, run);
+  }
+}
+
 probeHooks.tick = {
-  runStart() { runStart = Date.now(); },
-  runEnd() { if (!ended) runTicks.push(Date.now() - runStart); },
+  runStart() {
+    timeHost();
+    runStart = Date.now();
+    inTick = !ended;
+  },
+  runEnd() {
+    inTick = false;
+    if (!ended) runTicks.push(Date.now() - runStart);
+    if (!ended) { nbtBlocksSum += nbtBlocks.size; nbtBlocksMax = Math.max(nbtBlocksMax, nbtBlocks.size); }
+    nbtBlocks.clear();
+  },
   committed() {},
 };
