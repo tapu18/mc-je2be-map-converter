@@ -1,0 +1,107 @@
+{
+  "description": "空気（air・cave_air・void_air）の if|unless block と、空気を含む if|unless blocks を関数から評価し、Java と照合する（#1223）",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "setblock 22 -50 20 cave_air",
+    "setblock 24 -50 20 void_air",
+    "setblock 26 -50 20 stone",
+    "setblock 20 -50 30 stone",
+    "setblock 20 -50 32 stone",
+    "setblock 20 -50 34 stone",
+    "setblock 21 -50 34 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:block": [
+        "execute store success score #air_if_air r if block 20 -50 20 minecraft:air",
+        "execute store success score #air_unless_air r unless block 20 -50 20 minecraft:air",
+        "execute store success score #air_if_cave_air r if block 20 -50 20 minecraft:cave_air",
+        "execute store success score #air_unless_cave_air r unless block 20 -50 20 minecraft:cave_air",
+        "execute store success score #air_if_void_air r if block 20 -50 20 minecraft:void_air",
+        "execute store success score #air_unless_void_air r unless block 20 -50 20 minecraft:void_air",
+        "execute store success score #cave_if_air r if block 22 -50 20 minecraft:air",
+        "execute store success score #cave_unless_air r unless block 22 -50 20 minecraft:air",
+        "execute store success score #cave_if_cave_air r if block 22 -50 20 minecraft:cave_air",
+        "execute store success score #cave_unless_cave_air r unless block 22 -50 20 minecraft:cave_air",
+        "execute store success score #cave_if_void_air r if block 22 -50 20 minecraft:void_air",
+        "execute store success score #cave_unless_void_air r unless block 22 -50 20 minecraft:void_air",
+        "execute store success score #void_if_air r if block 24 -50 20 minecraft:air",
+        "execute store success score #void_unless_air r unless block 24 -50 20 minecraft:air",
+        "execute store success score #void_if_cave_air r if block 24 -50 20 minecraft:cave_air",
+        "execute store success score #void_unless_cave_air r unless block 24 -50 20 minecraft:cave_air",
+        "execute store success score #void_if_void_air r if block 24 -50 20 minecraft:void_air",
+        "execute store success score #void_unless_void_air r unless block 24 -50 20 minecraft:void_air",
+        "execute store success score #stone_if_air r if block 26 -50 20 minecraft:air",
+        "execute store success score #stone_unless_air r unless block 26 -50 20 minecraft:air",
+        "execute store success score #stone_if_cave_air r if block 26 -50 20 minecraft:cave_air",
+        "execute store success score #stone_unless_cave_air r unless block 26 -50 20 minecraft:cave_air",
+        "execute store success score #stone_if_void_air r if block 26 -50 20 minecraft:void_air",
+        "execute store success score #stone_unless_void_air r unless block 26 -50 20 minecraft:void_air"
+      ],
+      "t:branch": [
+        "execute if block 20 -50 20 air run scoreboard players set #branch_if r 1",
+        "execute unless block 20 -50 20 air run scoreboard players set #branch_unless r 1",
+        "execute unless block 26 -50 20 air run scoreboard players set #branch_unless_stone r 1",
+        "setblock 26 -50 24 stone",
+        "execute if block 26 -50 24 air run scoreboard players set #before_clear r 1",
+        "setblock 26 -50 24 air",
+        "execute if block 26 -50 24 air run scoreboard players set #after_clear r 1"
+      ],
+      "t:blocks": [
+        "execute store result score #air_air_all r if blocks 20 -50 20 20 -50 20 20 -48 20 all",
+        "execute store success score #air_air_all_unless r unless blocks 20 -50 20 20 -50 20 20 -48 20 all",
+        "execute store result score #air_air_masked r if blocks 20 -50 20 20 -50 20 20 -48 20 masked",
+        "execute store success score #air_air_masked_unless r unless blocks 20 -50 20 20 -50 20 20 -48 20 masked",
+        "execute store result score #door_same_all r if blocks 20 -50 30 22 -50 30 20 -50 32 all",
+        "execute store success score #door_same_all_unless r unless blocks 20 -50 30 22 -50 30 20 -50 32 all",
+        "execute store result score #door_same_masked r if blocks 20 -50 30 22 -50 30 20 -50 32 masked",
+        "execute store success score #door_same_masked_unless r unless blocks 20 -50 30 22 -50 30 20 -50 32 masked",
+        "execute store result score #door_diff_all r if blocks 20 -50 30 22 -50 30 20 -50 34 all",
+        "execute store success score #door_diff_all_unless r unless blocks 20 -50 30 22 -50 30 20 -50 34 all",
+        "execute store result score #door_diff_masked r if blocks 20 -50 30 22 -50 30 20 -50 34 masked",
+        "execute store success score #door_diff_masked_unless r unless blocks 20 -50 30 22 -50 30 20 -50 34 masked",
+        "execute store result score #cave_air_all r if blocks 22 -50 20 22 -50 20 20 -50 20 all",
+        "execute store success score #cave_air_all_unless r unless blocks 22 -50 20 22 -50 20 20 -50 20 all",
+        "execute store result score #cave_air_masked r if blocks 22 -50 20 22 -50 20 20 -50 20 masked",
+        "execute store success score #cave_air_masked_unless r unless blocks 22 -50 20 22 -50 20 20 -50 20 masked"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:block"
+    },
+    {
+      "run": "function t:branch"
+    },
+    {
+      "run": "function t:blocks"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ],
+  "knownDiffs": {
+    "scores.r.#air_if_cave_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#air_unless_cave_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#air_if_void_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#air_unless_void_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#cave_if_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#cave_unless_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#cave_if_void_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#cave_unless_void_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#void_if_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#void_unless_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#void_if_cave_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#void_unless_cave_air": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#cave_air_all": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#cave_air_all_unless": "BE の空気は1種類だけで、変換後は air・cave_air・void_air を見分けられない。条件ではどれも同じ空気とみなす（#1223）。",
+    "scores.r.#cave_air_masked_unless": "Java の masked は比較元の air だけを飛ばし、cave_air は比べる。BE の空気は1種類なので、どれも飛ばす（#1223）。"
+  }
+}

@@ -3,6 +3,7 @@ import { world } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
 import { countFill } from "./fill-count.ts";
 import { blockBox, fillBox, splitBox, volume, writable } from "./fill-split.ts";
+import { hasFrames, settleFrames } from "./frames.ts";
 import { attempt } from "./host-result.ts";
 import { mayHaveWritten, runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
@@ -72,7 +73,7 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
     return contextFree ? world.getDimension(dimension) : executor;
   };
   const prefix = `execute in ${dimension} positioned ${context.position.map(nativeNumber).join(" ")} rotated ${context.rotation.map(nativeNumber).join(" ")} anchored ${context.anchor}`;
-  const killTarget = droplessKillTarget(native.command);
+  const killTarget = droplessKillTarget(native.command, hasFrames());
   if (killTarget !== undefined) {
     const killed = attempt(() => killTargets(source(), prefix, killTarget));
     if (!killed.ok) return {success: false, error: killed.error.message};
@@ -94,6 +95,7 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   }
   settleSpectators?.();
   settleBlocks?.(applied);
+  if (applied && hasFrames() && /(?:^|\brun )(?:tp|teleport) /.test(native.command)) settleFrames();
   yieldActionBar(native.command);
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown") return result.value;

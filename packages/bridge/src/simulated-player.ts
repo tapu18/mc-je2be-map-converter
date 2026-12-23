@@ -115,6 +115,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
     else if (request.op === "attack") result = player.attackEntity(target());
     // GameTest's interactWithBlock does not raise playerInteractWithBlock for a sign; using an item does (#589).
     else if (request.op === "useOnBlock") result = player.useItemOnBlock(new ItemStack(request.item), request.block, request.face, request.faceLocation);
+    else if (request.op === "useHeldOnBlock") result = player.useItemInSlotOnBlock(player.selectedSlotIndex, request.block, request.face, request.faceLocation);
     else if (request.op === "chat") result = player.chat(request.message) ?? null;
     else if (request.op === "command") result = player.runCommand(request.command).successCount;
     else if (request.op === "disconnect") player.disconnect();
@@ -136,6 +137,8 @@ export type SimulatedInput =
    * Right-click a block with an item (`SimulatedPlayer.useItemOnBlock`). `faceLocation` is relative to the block's north-west bottom corner.
    */
   | { op: "useOnBlock"; name: string; item: string; block: { x: number; y: number; z: number }; face: "Down" | "Up" | "North" | "South" | "West" | "East"; faceLocation: { x: number; y: number; z: number } }
+  /** The same with the held item, which leaves the hand when the block takes it (#1222). */
+  | { op: "useHeldOnBlock"; name: string; block: { x: number; y: number; z: number }; face: "Down" | "Up" | "North" | "South" | "West" | "East"; faceLocation: { x: number; y: number; z: number } }
   /** Chat text the client sends, including a typed `/command` (#724). */
   | { op: "chat"; name: string; message: string }
   /** `Entity.runCommand` with the player as the source (compared with chat in #724). */

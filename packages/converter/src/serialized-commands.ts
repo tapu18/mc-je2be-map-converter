@@ -6,7 +6,7 @@ import { deserializeCommandIR, type CommandIR } from "@je2be/core";
  * it rejects is skipped with everything inside. Test plain words only; nested IR is escaped once per level.
  * `macro` is set for macro lines, whose slot arguments hold placeholder values.
  */
-export function visitSerializedCommands(value: unknown, mayMatch: (serialized: string) => boolean, visitCommand: (command: NonNullable<CommandIR["command"]>, macro: CommandIR["macro"]) => void): void {
+export function visitSerializedCommands(value: unknown, mayMatch: (serialized: string) => boolean, visitCommand: (command: NonNullable<CommandIR["command"]>, macro: CommandIR["macro"], ir: CommandIR) => void): void {
   function visit(value: any, macro?: CommandIR["macro"]): void {
     if (typeof value === "string") {
       if (!value.startsWith("{") && !value.startsWith("[") || !mayMatch(value)) return;
@@ -17,7 +17,7 @@ export function visitSerializedCommands(value: unknown, mayMatch: (serialized: s
     else if (value && typeof value === "object" && !(value instanceof Map)) {
       // Only the outermost IR of a macro line lists its slots; `run` targets share the source offsets.
       const slots = value.macro ?? macro;
-      if (typeof value.command?.name === "string") visitCommand(value.command, slots);
+      if (typeof value.command?.name === "string") visitCommand(value.command, slots, value);
       for (const item of Object.values(value)) visit(item, slots);
     }
   }

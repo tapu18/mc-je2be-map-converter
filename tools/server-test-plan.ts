@@ -15,10 +15,12 @@ export type DurationTable = {
   defaultSeconds: number;
   /** 1 ジョブの見積もりの目標。上限本数に収まらないときは、収まるまで引き上げる */
   targetSeconds: number;
-  /** シナリオ ID 1 件あたりの平均秒数 */
+  /** シナリオ ID 1 件あたりの平均秒数。ids にない ID に使う */
   idSeconds: Record<IdGroup, number>;
-  /** シナリオ 1 件のうち Java の照合の平均秒数。省いたシナリオの見積もりから引く（#1331） */
+  /** シナリオ 1 件のうち Java の照合の平均秒数。省いたシナリオの見積もりから引く（#1331）。ids にない ID に使う */
   scenarioJavaSeconds: number;
+  /** ID ごとの秒数（#1226）。javaSeconds は seconds のうち Java の照合の分 */
+  ids: { scenarios: Record<string, { seconds: number; javaSeconds: number }>; playtest: Record<string, { seconds: number }> };
   files: Record<string, { seconds: number; solo?: boolean }>;
 };
 const durations = JSON.parse(readFileSync(new URL("./server-test-durations.json", import.meta.url), "utf8")) as DurationTable;
@@ -26,20 +28,28 @@ const durations = JSON.parse(readFileSync(new URL("./server-test-durations.json"
 /** ジョブへ割り当てる単位。ids の 1 件か、ファイル 1 本。skipJava はシナリオの Java の照合を省く */
 type Item = { group: string; path: string; id?: string; skipJava?: boolean };
 
-const itemSeconds = ({ group, path, skipJava }: Item, table: DurationTable) => {
-  const suite = idGroups.find((id) => id === group);
-  if (!suite) return table.files[path]?.seconds ?? table.defaultSeconds;
-  return table.idSeconds[suite] - (skipJava ? table.scenarioJavaSeconds : 0);
+const scenarioSeconds = (id: string, skipJava: boolean, table: DurationTable) => {
+  const { seconds, javaSeconds } = table.ids.scenarios[id] ?? { seconds: table.idSeconds.scenarios, javaSeconds: table.scenarioJavaSeconds };
+  // BE の照合がないシナリオは、Java の照合を省くとほぼ 0 秒になる
+  return skipJava ? Math.max(1, seconds - javaSeconds) : seconds;
+};
+const playtestSeconds = (id: string, table: DurationTable) => table.ids.playtest[id]?.seconds ?? table.idSeconds.playtest;
+const fileSeconds = (path: string, table: DurationTable) => table.files[path]?.seconds ?? table.defaultSeconds;
+
+const itemSeconds = ({ group, path, id, skipJava }: Item, table: DurationTable) => {
+  if (group === "scenarios") return scenarioSeconds(id!, !!skipJava, table);
+  return group === "playtest" ? playtestSeconds(id!, table) : fileSeconds(path, table);
 };
 
 // 長い順に、合計見積もりが最小のジョブに入れる。長大なファイルは独立させる。
-// 同じ見積もりの ID は順に 1 件ずつ配られるので、隣り合う遅いシナリオも分かれる。
+// 実測のない ID は同じ見積もりになり、順に 1 件ずつ配られる。
 export function balance(items: Item[], table: DurationTable): Item[][] {
   const positive = (n: number) => Number.isFinite(n) && n > 0;
   if (!positive(table.defaultSeconds) || !positive(table.targetSeconds)
     || idGroups.some((group) => !positive(table.idSeconds[group]))
     || !positive(table.scenarioJavaSeconds) || table.scenarioJavaSeconds >= table.idSeconds.scenarios
-    || Object.values(table.files).some(({ seconds }) => !positive(seconds))) {
+    || Object.values(table.ids.scenarios).some(({ javaSeconds }) => !positive(javaSeconds))
+    || [table.files, table.ids.scenarios, table.ids.playtest].some((entries) => Object.values(entries).some(({ seconds }) => !positive(seconds)))) {
     throw new Error("Invalid server test duration estimate");
   }
   const key = ({ path, id }: Item) => `${path}\0${id ?? ""}`;
@@ -107,6 +117,7 @@ export const JAVA_SCENARIO_SOURCES = [
   "packages/core/src/command/version.ts",
   "packages/core/src/features/effect/ids.ts",
   "packages/core/src/features/entity/display-schema.ts",
+  "packages/core/src/features/entity/frame.ts",
   "packages/core/src/features/entity/initial-equipment.ts",
   "packages/core/src/features/entity/mannequin.ts",
   "packages/core/src/features/entity_nbt/equipment.ts",
@@ -153,9 +164,11 @@ export const javaScenarioChanges = (event: string | undefined, diff: string[] | 
 /** ジョブのテスト部分の見積もり秒数（準備は含まない） */
 export function estimateSeconds(job: ServerJob, table: DurationTable = durations): number {
   const suites = idGroups.flatMap((group) => GROUPS[group]!);
-  return job.scenarios.length * table.idSeconds.scenarios - job.skipJava.length * table.scenarioJavaSeconds
-    + job.playtests.length * table.idSeconds.playtest
-    + job.files.filter((path) => !suites.includes(path)).reduce((sum, path) => sum + (table.files[path]?.seconds ?? table.defaultSeconds), 0);
+  return [
+    ...job.scenarios.map((id) => scenarioSeconds(id, job.skipJava.includes(id), table)),
+    ...job.playtests.map((id) => playtestSeconds(id, table)),
+    ...job.files.filter((path) => !suites.includes(path)).map((path) => fileSeconds(path, table)),
+  ].reduce((sum, seconds) => sum + seconds, 0);
 }
 
 /**

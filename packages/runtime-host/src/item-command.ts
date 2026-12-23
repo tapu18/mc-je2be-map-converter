@@ -1,5 +1,6 @@
 import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
 import { nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult } from "@je2be/core/host";
+import { frameItem, isFrame } from "./frames.ts";
 import { commandSlots, setItemLore, storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {
@@ -40,6 +41,12 @@ function entitySlot(entity: Entity, slot: string): Slot | undefined {
   const inventory = entity.getComponent("minecraft:inventory")?.container;
   const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
   const [kind, index] = slot.split(".");
+  if (slot === "contents") {
+    const write = () => unsupported("contents can only be read");
+    if (isFrame(entity)) return {read: () => frameItem(entity), write};
+    const dropped = entity.getComponent("minecraft:item");
+    return dropped && {read: () => dropped.itemStack, write};
+  }
   if (player) {
     if (slot === "weapon.mainhand") return containerSlot(inventory, player.selectedSlotIndex);
     if (kind === "hotbar") return containerSlot(inventory, Number(index));

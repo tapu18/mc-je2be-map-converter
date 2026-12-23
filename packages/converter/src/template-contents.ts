@@ -1,6 +1,6 @@
 // Entities and block entity data of a structure template, for LOAD structure blocks (#1067).
 import {
-  child, componentStackSpec, displayModel, paintingSize, containerId, isItemLoss, lecternBlockEntity, legacyDisplayItem, legacyDisplayModelData, literalItemsRejection, nbt, nbtItemBlocks, prepareDisplay, serializeStorage, textFormatFor,
+  child, componentStackSpec, displayModel, paintingSize, containerId, frameAngles, frameLooks, isItemLoss, lecternBlockEntity, legacyDisplayItem, legacyDisplayModelData, literalItemsRejection, nbt, nbtItemBlocks, prepareDisplay, serializeStorage, textFormatFor,
   type ItemMapping, type Losses, type MappingLookup, type NbtCompound, type NbtTag, type PaintingFacing, type StackSpec, type StructureSpec, type TemplateContainer, type TemplateContents, type TemplateEntity, type TemplatePainting,
 } from "@je2be/core";
 import { savedLock } from "./container-locks.ts";
@@ -50,12 +50,9 @@ const paintingKeys = new Set(["id", "Pos", "Rotation", "Motion", "UUID", "block_
 const frameKeys = new Set(["id", "Pos", "Rotation", "Motion", "UUID", "block_pos", "TileX", "TileY", "TileZ", "Facing", "ItemRotation", "Item", "ItemDropChance",
   "Air", "Fire", "fall_distance", "FallDistance", "OnGround", "PortalCooldown"]);
 /** Saved values of a frame that Bedrock's frame block has no place for. They change the look or what players can do. */
-const frameLooks: Record<string, string> = {
-  Invisible: "BE の額縁は見えなくできない", Fixed: "BE の額縁は固定できず、プレイヤーが壊したりアイテムを回したりできる",
-  Tags: "BE の額縁はブロックでタグを持たず、tag= で選べない", CustomName: "BE の額縁は名前を持たない", Invulnerable: "BE の額縁は壊されるのを止められない",
+const savedFrameLooks: Record<string, string> = {
+  ...frameLooks, Tags: "BE の額縁はブロックでタグを持たず、tag= で選べない", CustomName: "BE の額縁は名前を持たない",
 };
-/** Yaw and pitch of a frame by `Facing`, as Java saves them. */
-const frameAngles: readonly [yaw: number, pitch: number][] = [[0, 90], [0, -90], [180, 0], [0, 0], [90, 0], [-90, 0]];
 const airs = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
 
 /** The frame block of a template. Bedrock saves `ItemRotation` in degrees and turns it the other way when it mirrors. */
@@ -131,7 +128,7 @@ export class TemplateContentReader {
     const facing = Number(child(payload, "Facing")?.value ?? 0), rotation = Number(child(payload, "ItemRotation")?.value ?? 0);
     if (![0, 1, 2, 3, 4, 5].includes(facing)) { this.report("lost", `${label}: 向きを読み取れない`, true); return; }
     for (const [key, value] of payload.value) {
-      if (!frameKeys.has(key) && !frameLooks[key] && hasValue(value)) this.report("lost", `${label} の ${key}`, true);
+      if (!frameKeys.has(key) && !savedFrameLooks[key] && hasValue(value)) this.report("lost", `${label} の ${key}`, true);
     }
     const chance = Number(child(payload, "ItemDropChance")?.value ?? 1);
     this.frames.push({center: [x, y, z], payload, frame: {pos: [Math.floor(x), Math.floor(y), Math.floor(z)], glow: type === "glow_item_frame", facing,
@@ -205,7 +202,7 @@ export class TemplateContentReader {
           this.report("approximated", `${label}: ${block} と同じブロックにあり、中の ${string(child(item, "id"))} だけを表示エンティティの板で見せる。枠は出ず、type= で額縁として選べず、プレイヤーは中身を取れない`, true);
         }
       } else {
-        for (const [field, look] of Object.entries(frameLooks)) {
+        for (const [field, look] of Object.entries(savedFrameLooks)) {
           const value = child(payload, field);
           if (value && hasValue(value)) this.report("approximated", `${label} の ${field}: ${look}`, true);
         }
