@@ -14,8 +14,8 @@ import { observeBedrockEffects } from "./effects.ts";
 import { scenariosDir } from "./load.ts";
 import { loadScenarioDatapack, scenarioFunctionPath, startScenarioJava } from "./datapack.ts";
 import { normalizeBedrock, type BedrockBlockMapper, type RawBlock, type RawEntity, type RawScores } from "./normalize.ts";
-import { blockRange, javaAction, runJavaSetup, ScenarioError } from "./run-java.ts";
-import type { Action, NormalizedState, Observe, Scenario, ScenarioCommandBlock, Vec3 } from "./types.ts";
+import { blockRange, facePoint, javaAction, runJavaSetup, ScenarioError } from "./run-java.ts";
+import type { Action, Face, NormalizedState, Observe, Scenario, ScenarioCommandBlock, Vec3 } from "./types.ts";
 
 // Java 側は run-java.ts。既存の呼び出し元のためにここからも出す
 export { blockRange, javaAction, javaTicks, observeJava, runJava, ScenarioError } from "./run-java.ts";
@@ -166,6 +166,10 @@ export async function runBedrock(s: Scenario, mapBlock?: BedrockBlockMapper): Pr
       } else if ("interact" in a) {
         const accepted = await simulatedInput(bds, { op: "interact", name: a.interact.player, tag: a.interact.tag });
         log.push(`> ${a.interact.player} interact with ${a.interact.tag}\n${JSON.stringify(accepted)}`);
+      } else if ("useOn" in a) {
+        const { player, block: [x, y, z], face } = a.useOn;
+        const used = await simulatedInput(bds, { op: "useHeldOnBlock", name: player, block: { x, y, z }, face: `${face[0]!.toUpperCase()}${face.slice(1)}` as Capitalize<Face>, faceLocation: facePoint(face) });
+        log.push(`> ${player} use on ${x} ${y} ${z} ${face}\n${JSON.stringify(used)}`);
       } else if ("run" in a) await run(a.run);
       else if ("ticks" in a) await waitBedrockTicks(bds, a.ticks);
       else if ("restart" in a) throw new ScenarioError("bedrock: restart is not supported");

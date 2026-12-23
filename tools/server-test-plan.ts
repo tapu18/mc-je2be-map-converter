@@ -107,6 +107,7 @@ export const JAVA_SCENARIO_SOURCES = [
   "packages/core/src/command/version.ts",
   "packages/core/src/features/effect/ids.ts",
   "packages/core/src/features/entity/display-schema.ts",
+  "packages/core/src/features/entity/frame.ts",
   "packages/core/src/features/entity/initial-equipment.ts",
   "packages/core/src/features/entity/mannequin.ts",
   "packages/core/src/features/entity_nbt/equipment.ts",
