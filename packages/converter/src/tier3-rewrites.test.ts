@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { deflateSync, gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { nbt, writeNbt, type CommandTreeNode } from "@je2be/core";
@@ -275,6 +275,16 @@ it("adopts a Bedrock implementation of a function and leaves the source unchange
   expect(compiled[0]!.code).not.toContain("silkport");
   expect(readFileSync(join(source, "datapacks/pack", functionPath("main")), "utf8")).toBe("");
   expect(readFileSync(join(world, "datapacks/pack", functionPath("main")), "utf8")).toBe(unsupported);
+});
+
+it("resolves the packs of a relative source as the validation context does (#1174)", () => {
+  makeWorld({ pack: { [functionPath("main")]: unsupported } });
+  const entries = [{ ...single(functions("pack", { main: [unsupported, set("a")] })), id: "function" }, { ...inBedrock(single(bedrock("pack", { main: unsupported }))), id: "bedrock" }];
+  for (const entry of entries) {
+    write(join(rewrites, "rewrites.json"), JSON.stringify({ schemaVersion: 1, rewrites: [entry] }));
+    const { rewrites: [result] } = stageTier3Rewrites(relative(process.cwd(), world), mkdtempSync(join(dir, "work-")), rewrites, options);
+    expect(result).toMatchObject({ id: entry.id, status: "adopted" });
+  }
 });
 
 it("runs a chain that reaches an added Bedrock function after the tick's command blocks (#1152)", () => {
