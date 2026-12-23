@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc give items",
+    "description": "BE の give に書けないアイテム ID を調べる PoC（#1231）",
+    "uuid": "cee88c80-a427-4047-b2b1-7f36f6592ffa",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    { "type": "script", "language": "javascript", "uuid": "8cc59905-c248-41cb-a459-ed0a99afc076", "version": [0, 1, 0], "entry": "scripts/main.js" }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.11.0" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}

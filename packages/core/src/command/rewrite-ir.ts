@@ -1,4 +1,4 @@
-import { itemCommandRejection, itemCommandWarnings, itemConditionRejection } from "../features/item/command.ts";
+import { giveNeedsRuntime, itemCommandRejection, itemCommandWarnings, itemConditionRejection } from "../features/item/command.ts";
 import { prepareFallingBlocks } from "../features/entity/special-summon.ts";
 import { prepareItemBlocks } from "../features/item/components.ts";
 import { setIrTextFormat } from "./ir-codec.ts";
@@ -544,7 +544,7 @@ const COMMANDS: Record<string, CommandHandler> = {
     const item = arg(nodes, "item");
     const count = arg(nodes, "count");
     if (item?.value?.kind !== "item") return;
-    if (item.value.components.length) return ed.unsupported("コンポーネント付きの give にはランタイムが必要");
+    if (giveNeedsRuntime(item.value)) return ed.unsupported("コンポーネント付きの give と、BE の give に書けないアイテムにはランタイムが必要");
     const target = ctx.mappings.commandItem(item.value.id);
     if (!target) return ed.unsupported(`BE のコマンドで区別できる対応がないアイテム ${item.value.id}`);
     const n = count?.value?.kind === "number" ? count.value.value : 1;

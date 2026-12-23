@@ -36,8 +36,8 @@ type Plan =
 const customData = "minecraft:custom_data";
 const countKey = "minecraft:count";
 const air = "minecraft:air";
-/** Java IDs whose Bedrock item the native `clear` cannot name: a syntax error (#974, measured by poc/clear-items). */
-const unnamedByClear: ReadonlySet<string> = new Set(["minecraft:written_book"]);
+/** Java IDs whose Bedrock item the native `clear` and `give` cannot name: a syntax error (#974, #1231, measured by poc/clear-items and poc/give-items). */
+const unnamedInCommands: ReadonlySet<string> = new Set(["minecraft:written_book"]);
 const fail = (error: string): Extract<ExecutionResult, {success: false}> => ({success: false, error});
 const range = (prefix: string, size: number) => Array.from({length: size}, (_, i) => prefix + i);
 const slotGroups = new Map([
@@ -70,7 +70,11 @@ function countTest(test: ItemPredicateTest): boolean {
 
 /** Whether `clear` needs the runtime to match the items. Bedrock's `clear` only takes an ID that it can name. */
 export const clearNeedsRuntime = ({id, tag, legacyTag, alternatives}: ItemPredicate): boolean =>
-  id === "*" || !!tag || !!legacyTag || alternatives.length > 0 || unnamedByClear.has(id);
+  id === "*" || !!tag || !!legacyTag || alternatives.length > 0 || unnamedInCommands.has(id);
+
+/** Whether `give` needs the runtime to make the stack. */
+export const giveNeedsRuntime = ({id, components}: Extract<ArgumentValue, {kind: "item"}>): boolean =>
+  components.length > 0 || unnamedInCommands.has(id);
 
 export function itemPredicateRejection(predicate: ItemPredicate): string | undefined {
   if (predicate.alternatives.length > 1 && predicate.alternatives.some(group => group.length > 1)) return "アイテム条件の OR と AND の混在は未対応";
@@ -87,7 +91,7 @@ function plan(ir: CommandIR): Plan | string | undefined {
   const command = ir.command;
   if (!command) return;
   const [first, second, third, fourth, fifth, sixth, seventh, eighth] = command.nodes;
-  if (command.name === "give" && second?.value?.kind === "item" && second.value.components.length) {
+  if (command.name === "give" && second?.value?.kind === "item" && giveNeedsRuntime(second.value)) {
     if (!first || !entityTarget(first.value) || second.value.id === air) return "give の対象またはアイテムが未対応";
     const spec = stackSpec(second.value, third?.value?.kind === "number" ? third.value.value : 1, irTextFormat(ir) === "json");
     return typeof spec === "string" ? spec : {kind: "give", player: first, ...spec};

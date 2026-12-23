@@ -1,4 +1,4 @@
-// #997: 真下に支えのないブロックの置き換えを Java と BDS で測り、results.java.json と results.bedrock.json に書く。
+// #997・#1235: 支えのないブロックの設置と置き換えを Java と BDS で測り、results.java.json と results.bedrock.json に書く。
 // 実機テストの時間の枠（#1215）のため、全件のテストには入れない。使い方: node poc/unsupported-replace/record.ts
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import { BedrockServer, JavaServer } from "@je2be/bridge";
 import { jsonLines } from "../../packages/bridge/src/poc-kit.ts";
 import { loadScenarioDatapack, startScenarioJava } from "../../packages/bridge/src/scenario/datapack.ts";
 import { acquireServerTestLock } from "../../packages/bridge/src/server-test-lock.ts";
-import { blocks } from "./cases.ts";
+import { blocks, placementCases } from "./cases.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const save = (file: string, rows: object[]) => writeFileSync(join(here, file), `[\n${rows.map(row => "  " + JSON.stringify(row)).join(",\n")}\n]\n`);
@@ -69,6 +69,16 @@ async function recordJava(): Promise<void> {
         rows.push({block: name, floor, name: "setblock", before, result, after: await is(lower, second.split("[")[0]!) ? second.split("[")[0] : "gone"});
       }
     }
+    // #1235: placed for the first time, with the support that the direction needs.
+    for (const {support, supportPlace, ids} of placementCases) if (support !== "none") await java.exec(`setblock ${supportPlace} ${ids[0]}`);
+    const placed: object[] = [];
+    const show = async (place: string, state: string) => await is(place, state) ? state.split("[")[0]! : "gone";
+    for (const {block, support, method, place, java: state} of placementCases) {
+      const result = await java.exec(method === "fill" ? `fill ${place} ${place} ${state}` : `setblock ${place} ${state}`);
+      placed.push({block, support, name: method, result, placed: await show(place, state)});
+    }
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    for (const [i, {place, java: state}] of placementCases.entries()) rows.push({...placed[i], after: await show(place, state)});
     save("results.java.json", rows);
   } finally { await java.stop(); }
 }

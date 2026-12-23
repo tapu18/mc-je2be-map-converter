@@ -1,0 +1,52 @@
+{
+  "description": "ID だけの give <対象> written_book を実行し、結果値・個数・中身のない本の重なり方と、対象がいないときの失敗を Java と照合する。BE の give は written_book を書けない（#1231）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:give": [
+        "clear Probe",
+        "execute store result score one r run give Probe written_book",
+        "execute store success score one_success r run give Probe minecraft:written_book 1",
+        "execute as Probe store result score self r run give @s written_book 2",
+        "execute store result score count r if items entity Probe container.* written_book",
+        "execute store success score stacked r if items entity Probe hotbar.0 written_book[count=4]",
+        "execute store success score second_empty r unless items entity Probe hotbar.1 *",
+        "function probe:macro {count:14}",
+        "execute store result score after_macro r if items entity Probe container.* written_book",
+        "execute store success score full r if items entity Probe hotbar.0 written_book[count=16]",
+        "execute store success score rest r if items entity Probe hotbar.1 written_book[count=2]",
+        "execute store result score writable r if items entity Probe container.* writable_book",
+        "give Probe written_book[written_book_content={title:\"One\",author:\"Guide\",pages:[\"Turn left\"]}]",
+        "execute store success score signed_apart r if items entity Probe hotbar.2 written_book[count=1]",
+        "execute store result score nobody r run give @a[name=Nobody] written_book",
+        "execute store success score nobody_success r run give @a[name=Nobody] written_book",
+        "execute store result score cleared r run clear Probe written_book"
+      ],
+      "probe:macro": [
+        "$execute store result score macro r run give Probe written_book $(count)"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:give"
+    },
+    {
+      "ticks": 2
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

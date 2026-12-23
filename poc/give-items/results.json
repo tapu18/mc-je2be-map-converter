@@ -1,0 +1,84 @@
+{
+  "items": 1606,
+  "given": 1602,
+  "books": {
+    "new ItemStack(written_book)": [
+      {
+        "id": "minecraft:written_book",
+        "amount": 3,
+        "max": 16,
+        "signed": true,
+        "title": "",
+        "author": "",
+        "pages": []
+      }
+    ],
+    "signBook(\"\", \"\")": [
+      {
+        "id": "minecraft:written_book",
+        "amount": 3,
+        "max": 16,
+        "signed": true,
+        "title": "",
+        "author": "",
+        "pages": []
+      }
+    ],
+    "setContents([]), signBook(\"\", \"\")": [
+      {
+        "id": "minecraft:written_book",
+        "amount": 3,
+        "max": 16,
+        "signed": true,
+        "title": "",
+        "author": "",
+        "pages": []
+      }
+    ],
+    "signBook(\" \", \"\")": [
+      {
+        "id": "minecraft:written_book",
+        "amount": 3,
+        "max": 16,
+        "signed": true,
+        "title": " ",
+        "author": "",
+        "pages": []
+      }
+    ],
+    "signBook(\"T\", \"A\")": [
+      {
+        "id": "minecraft:written_book",
+        "amount": 3,
+        "max": 16,
+        "signed": true,
+        "title": "T",
+        "author": "A",
+        "pages": []
+      }
+    ]
+  },
+  "exceptions": [
+    {
+      "id": "minecraft:air",
+      "data": 0,
+      "outcome": "missing"
+    },
+    {
+      "id": "minecraft:light_block",
+      "data": 0,
+      "outcome": "missing",
+      "detail": "minecraft:light_block_0"
+    },
+    {
+      "id": "minecraft:unknown",
+      "data": 0,
+      "outcome": "syntax"
+    },
+    {
+      "id": "minecraft:written_book",
+      "data": 0,
+      "outcome": "syntax"
+    }
+  ]
+}
