@@ -134,7 +134,12 @@ export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: 
       }
       if (scenario.players?.length) {
         if (joinPlayers) leave = await joinPlayers(bds, scenario.players);
-        else await spawnSimulatedPlayers(bds, scenario.players, true);
+        else {
+          await spawnSimulatedPlayers(bds, scenario.players, true);
+          // GameTest sets a respawn point of its own when it spawns a player, as in run.ts. Match Java's initial state.
+          const reset = await bds.request("playerResetSpawn", {names: scenario.players});
+          if (!reset.ok) throw Error(`bedrock player reset failed: ${reset.error}`);
+        }
       }
       if (scenario.players?.length || scenario.loadedDimensions?.length) {
         const ready = await bds.exec("scriptevent je2be_scenario:players_ready ready");

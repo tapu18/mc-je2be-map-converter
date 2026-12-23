@@ -1,0 +1,117 @@
+{
+  "description": "関数の experience / xp を試験プレイヤーで実行し、set・query・負の points・レベル境界・対象なしを Java と比べる（#550）",
+  "players": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F"
+  ],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add ok dummy",
+    "scoreboard players set #none ok -1"
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "actions": [
+    {
+      "run": "xp set A 12 levels"
+    },
+    {
+      "run": "xp add A 5 points"
+    },
+    {
+      "run": "execute store result score A r run xp query A points"
+    },
+    {
+      "run": "experience add B 30 levels"
+    },
+    {
+      "run": "experience add B 50 points"
+    },
+    {
+      "run": "experience add B -200 points"
+    },
+    {
+      "run": "execute store result score B r run experience query B levels"
+    },
+    {
+      "run": "execute store result score #b_points r run experience query B points"
+    },
+    {
+      "run": "experience set C 3 levels"
+    },
+    {
+      "run": "execute store success score C ok run experience set C 13 points"
+    },
+    {
+      "run": "execute store success score #c_max ok run experience set C 12 points"
+    },
+    {
+      "run": "experience add D 20 levels"
+    },
+    {
+      "run": "experience add D 3 points"
+    },
+    {
+      "run": "experience set D 2 levels"
+    },
+    {
+      "run": "experience set D 20 levels"
+    },
+    {
+      "run": "execute store result score D r run experience query D points"
+    },
+    {
+      "run": "execute store result score E r run experience set E 30000 levels"
+    },
+    {
+      "run": "execute as F run experience add @s -1 levels"
+    },
+    {
+      "run": "execute as F run experience add @s 0 points"
+    },
+    {
+      "run": "execute store success score #none ok run experience query @a[name=Nobody,limit=1] points"
+    },
+    {
+      "run": "execute store result score #all r run experience add @a[name=!E] 0 levels"
+    },
+    {
+      "ticks": 2
+    }
+  ],
+  "observe": {
+    "players": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+    ],
+    "scores": [
+      "r",
+      "ok"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "players.A",
+    "players.B",
+    "players.C",
+    "players.D",
+    "players.E",
+    "players.F",
+    "scores.r",
+    "scores.ok"
+  ],
+  "knownDiffs": {
+    "players.E.level": "BE のプレイヤーは 24791 レベルまでしか持てない。ランタイムは超える set を unsupported として失敗させる（#550）",
+    "scores.r.E": "BE のプレイヤーは 24791 レベルまでしか持てない。ランタイムは超える set を unsupported として失敗させる（#550）"
+  }
+}
