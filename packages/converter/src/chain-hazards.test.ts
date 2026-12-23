@@ -268,8 +268,14 @@ describe("チャンクをまたぐリピートチェーンが同じ状態を読�
     ]);
   });
 
-  it("同じチャンク、インパルス、読むだけのものは検出しない", () => {
-    expect(detect([repeat([0, 0, 0], "data merge storage demo:s {a:1b}"), repeat([15, 0, 15], "data get storage demo:s")])).toEqual([]);
+  it("同じチャンクの組は、Java の順の順位がなければ検出する（#1241）", () => {
+    const pair = [repeat([0, 0, 0], "data merge storage demo:s {a:1b}"), repeat([15, 0, 15], "data get storage demo:s")];
+    expect(detect(pair)).toMatchObject([{ kind: "repeat_block_state", state: "storage demo:s", at: { pos: [0, 0, 0] }, related: [{ pos: [15, 0, 15] }] }]);
+    expect(detect(pair.map((entry, rank) => ({ ...entry, order: { input: "minecraft:overworld repeat 0,0", rank } })))).toEqual([]);
+    expect(detect([pair[1]!, pair[1]!])).toEqual([]);
+  });
+
+  it("インパルス、読むだけのものは検出しない", () => {
     expect(detect([repeat([0, 0, 0], "data merge storage demo:s {a:1b}"), chain([block([16, 0, 0], "data get storage demo:s")], "native")])).toEqual([]);
     expect(detect([repeat([0, 0, 0], "data get storage demo:s"), repeat([16, 0, 0], "data get storage demo:s")])).toEqual([]);
     // Container NBT shares the state of item commands (#889).

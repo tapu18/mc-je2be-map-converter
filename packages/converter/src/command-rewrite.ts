@@ -57,14 +57,14 @@ import { fixedJavaDataVersion, fixedJavaVersion, loadGrammarTree, loadJavaGramma
 import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "./world-grammar.ts";
 import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
-import { compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredRepeatOrder, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { executorDiagnostics, type FunctionSites } from "./executor-lines.ts";
 import type { TaggedEntity } from "./stoppable-tags.ts";
 import type { Diagnostic } from "./datapacks.ts";
 import { inputGroups } from "./input-order.ts";
 import { savedRepeatOrder } from "./repeat-order.ts";
 import { commandMappings } from "./chunker-block-mappings.ts";
-import { accessesConflict, chainStateAccesses, sameState, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
+import { accessesConflict, chainStateAccesses, sameState, chainsReadOutside, comparatorsInChunk, detectChainHazards, type ChainHazard, type Comparator, type StateAccess } from "./chain-hazards.ts";
 
 export interface RewriteResources {
   /** 固定サーバー（tools/servers.json）の commands.json */
@@ -211,7 +211,8 @@ function inputOrders(
 
 /**
  * #1135: Java runs the always-active repeaters of a chunk in the order of its saved block ticks, and BE permutes them
- * every tick. Deferred chains get Java's rank for the runtime queue. Immediate and BE native chains keep BE's order.
+ * every tick. Deferred chains get Java's rank for the runtime queue. Immediate and BE native chains keep BE's order,
+ * so `deferSharedRepeaters` first defers those that share state.
  */
 function repeatOrders(world: JavaWorld, groups: ReturnType<typeof groupCommandChains>, chains: readonly ChainDecision[]): Map<number, ChainOrder> {
   const chunks = new Map<string, { dimension: string; chunk: [number, number]; heads: { pos: [number, number, number]; index: number }[] }>();
@@ -230,64 +231,138 @@ function repeatOrders(world: JavaWorld, groups: ReturnType<typeof groupCommandCh
   return orders;
 }
 
-/**
- * #93 decision 2: a partial tick shift is fatal. Every deferred chain takes along every
- * chain that reads or writes the same score, tag, storage or advancement, transitively, so that they keep their order after the
- * shift. The detection is conservative and does not check whether the chains actually run in the same tick.
- * A chain that cannot run on the runtime stays as it is; the `runtime_native_state` hazard reports it.
- */
-function pullSharedState(
-  groups: ReturnType<typeof groupCommandChains>,
-  chains: ChainDecision[],
-  compiled: Map<number, { chain: RuntimeChain; at?: { dimension: string; pos: CommandBlockInfo["pos"] } }>,
-  seeds: readonly number[],
-  grammar: NonNullable<ReturnType<typeof worldRewriteContext>>,
-  textFormat: ReturnType<typeof textFormatFor>,
-  functions: RuntimeState,
-  datapackNative: ReadonlyMap<string, string>,
-  lecterns: LecternStructures | undefined,
-): void {
-  const parsed = new Map<string, CommandIR | undefined>();
-  const parse = (source: string) => {
-    if (!parsed.has(source)) {
-      const result = grammar.ctx.parser.parse(source);
-      parsed.set(source, result.ok ? toCommandIR(source, result.nodes) : undefined);
+type Compiled = Map<number, { chain: RuntimeChain; at?: { dimension: string; pos: CommandBlockInfo["pos"] } }>;
+type Groups = ReturnType<typeof groupCommandChains>;
+
+/** Finds chains that share state and moves whole chains behind the command blocks of the tick. */
+class DeferredChains {
+  private readonly parsed = new Map<string, CommandIR | undefined>();
+  private readonly footprints = new Map<number, StateAccess[]>();
+  private readonly recompiled = new Map<number, RuntimeChain | undefined>();
+  private readonly groups: Groups;
+  private readonly chains: ChainDecision[];
+  private readonly compiled: Compiled;
+  private readonly parser: CommandParser;
+  private readonly functions: RuntimeState;
+  private readonly compile: (blocks: Groups[number]["blocks"]) => ReturnType<typeof compileRuntimeChain>;
+
+  constructor(groups: Groups, chains: ChainDecision[], compiled: Compiled, parser: CommandParser, functions: RuntimeState,
+    compile: (blocks: Groups[number]["blocks"]) => ReturnType<typeof compileRuntimeChain>) {
+    this.groups = groups;
+    this.chains = chains;
+    this.compiled = compiled;
+    this.parser = parser;
+    this.functions = functions;
+    this.compile = compile;
+  }
+
+  private parse(source: string): CommandIR | undefined {
+    if (!this.parsed.has(source)) {
+      const result = this.parser.parse(source);
+      this.parsed.set(source, result.ok ? toCommandIR(source, result.nodes) : undefined);
     }
-    return parsed.get(source);
-  };
-  const footprints = new Map<number, StateAccess[]>();
-  const footprint = (index: number) => {
-    let found = footprints.get(index);
-    if (!found) footprints.set(index, found = chainStateAccesses(groups[index]!.blocks, parse, functions));
+    return this.parsed.get(source);
+  }
+
+  private footprint(index: number): StateAccess[] {
+    let found = this.footprints.get(index);
+    if (!found) this.footprints.set(index, found = chainStateAccesses(this.groups[index]!.blocks, source => this.parse(source), this.functions));
     return found;
-  };
-  const candidates = groups.map((_, index) => index).filter(index => chains[index]!.status === "native" || chains[index]!.status === "runtime" && !chains[index]!.deferred);
-  const queue = [...seeds];
-  const origin = new Map<number, { seed: number; state: string }>();
-  for (const current of queue) {
-    for (const other of candidates) {
-      if (origin.has(other) || seeds.includes(other)) continue;
-      const shared = footprint(current).find(a => footprint(other).some(b => sameState(a.state, b.state) && accessesConflict(a, b)));
-      if (!shared) continue;
-      const seed = origin.get(current)?.seed ?? current;
-      origin.set(other, { seed, state: shared.state });
-      const group = groups[other]!;
-      const decision = chains[other]!;
-      if (decision.status === "native") {
-        if (!runtimeDimensions.includes(group.blocks[0].dimension)) continue;
-        const result = compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns);
-        // A native chain runs every block on BE. Do not trade a block for the shift.
-        if ("reason" in result || result.skipped.length) continue;
-        compiled.set(other, { chain: result.chain });
+  }
+
+  /** A state that one chain writes and the other reads or writes. */
+  private sharedState(a: number, b: number): string | undefined {
+    return this.footprint(a).find(x => this.footprint(b).some(y => sameState(x.state, y.state) && accessesConflict(x, y)))?.state;
+  }
+
+  /** Chains that BE runs among the command blocks of the tick. */
+  private undeferred(): number[] {
+    return this.chains.flatMap((chain, index) => chain.status === "native" || chain.status === "runtime" && !chain.deferred ? [index] : []);
+  }
+
+  /** The runtime form of a chain. A native chain runs every block on BE, so do not trade a block for the shift. */
+  private runtimeForm(index: number): RuntimeChain | undefined {
+    if (this.chains[index]!.status !== "native") return this.compiled.get(index)?.chain;
+    if (!this.recompiled.has(index)) {
+      const { blocks } = this.groups[index]!;
+      const result = runtimeDimensions.includes(blocks[0].dimension) ? this.compile(blocks) : undefined;
+      this.recompiled.set(index, !result || "reason" in result || result.skipped.length ? undefined : result.chain);
+    }
+    return this.recompiled.get(index);
+  }
+
+  private defer(index: number, reason: string): boolean {
+    const chain = this.runtimeForm(index);
+    if (!chain) return false;
+    const { head, blocks, at, skipped, unresolved } = this.chains[index]!;
+    this.compiled.set(index, { ...this.compiled.get(index), chain: { ...chain, deferred: true } });
+    this.chains[index] = { head, blocks, status: "runtime", launcherId: `${chainLaunchPrefix}${index}`, deferred: true, reason,
+      ...(at ? { at } : {}), ...(skipped ? { skipped } : {}), ...(unresolved ? { unresolved } : {}) };
+    return true;
+  }
+
+  /**
+   * #93 decision 2: a partial tick shift is fatal. Every deferred chain takes along every
+   * chain that reads or writes the same score, tag, storage or advancement, transitively, so that they keep their order after the
+   * shift. The detection is conservative and does not check whether the chains actually run in the same tick.
+   * A chain that cannot run on the runtime stays as it is; the `runtime_native_state` hazard reports it.
+   */
+  pullSharedState(seeds: readonly number[]): void {
+    const candidates = this.undeferred();
+    const queue = [...seeds];
+    const origin = new Map<number, number>();
+    for (const current of queue) {
+      for (const other of candidates) {
+        if (origin.has(other)) continue;
+        const state = this.sharedState(current, other);
+        if (state === undefined) continue;
+        const seed = origin.get(current) ?? current;
+        origin.set(other, seed);
+        if (this.defer(other, sharedStateReason(this.groups[seed]!.blocks[0], state))) queue.push(other);
       }
-      const entry = compiled.get(other)!;
-      entry.chain = { ...entry.chain, deferred: true };
-      const head = groups[seed]!.blocks[0];
-      chains[other] = { head: decision.head, blocks: decision.blocks, status: "runtime", launcherId: `${chainLaunchPrefix}${other}`, deferred: true,
-        reason: sharedStateReason(head, shared.state), ...(entry.at ? { at: entry.at } : {}), ...(decision.skipped ? { skipped: decision.skipped } : {}), ...(decision.unresolved ? { unresolved: decision.unresolved } : {}) };
-      queue.push(other);
     }
   }
+
+  /**
+   * #1241: BE permutes the always-active repeaters of a chunk every tick. Those that share state run from the runtime
+   * queue in Java's order instead. All chains connected by shared state move together or not at all: a chain that has
+   * to stay (`fixed`, or not runnable on the runtime) would otherwise run on the wrong side of the moved ones every tick.
+   * The `repeat_block_state` hazard reports the pairs that stay.
+   */
+  deferSharedRepeaters(ordered: readonly (readonly number[])[], fixed: ReadonlySet<number>): void {
+    const settled = new Set<number>();
+    for (const members of ordered) for (const [i, a] of members.entries()) {
+      if (settled.has(a) || this.chains[a]!.deferred) continue;
+      const partner = members.slice(i + 1).find(b => !this.chains[b]!.deferred && this.sharedState(a, b) !== undefined);
+      if (partner === undefined) continue;
+      const component = [a];
+      const rest = new Set(this.undeferred());
+      rest.delete(a);
+      for (const current of component) for (const other of rest) {
+        if (this.sharedState(current, other) === undefined) continue;
+        rest.delete(other);
+        component.push(other);
+      }
+      for (const index of component) settled.add(index);
+      if (component.some(index => fixed.has(index) || !this.runtimeForm(index))) continue;
+      this.defer(a, deferredRepeatOrder);
+      this.pullSharedState([a]);
+    }
+  }
+}
+
+/** The always-active repeaters of each chunk whose Java order is known, in that order. */
+function orderedRepeaters(world: JavaWorld, groups: Groups, chains: readonly ChainDecision[]): number[][] {
+  const chunks = new Map<string, { pos: [number, number, number]; index: number; dimension: string }[]>();
+  for (const [index, { blocks: [first] }] of groups.entries()) {
+    if (first.kind !== "repeat" || !first.auto || chains[index]!.status === "unsupported") continue;
+    const id = `${first.dimension} ${first.pos[0] >> 4},${first.pos[2] >> 4}`;
+    const heads = chunks.get(id);
+    if (heads) heads.push({ pos: first.pos, index, dimension: first.dimension });
+    else chunks.set(id, [{ pos: first.pos, index, dimension: first.dimension }]);
+  }
+  return [...chunks.values()].filter(heads => heads.length > 1).map(heads =>
+    savedRepeatOrder(world.chunk(heads[0]!.dimension, heads[0]!.pos[0] >> 4, heads[0]!.pos[2] >> 4), heads).map(({ index }) => index));
 }
 
 export function rewriteWorldCommands(javaDir: string, res: RewriteResources, mappings?: MappingLookup): CommandRewriteReport {
@@ -412,7 +487,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   }, savedEntities) : [];
   const groups = groupCommandChains(blocks);
   /** Groups that compiled to runtime chains, with the block that needed the runtime (absent when pulled in). */
-  const compiled = new Map<number, { chain: RuntimeChain; at?: { dimension: string; pos: CommandBlockInfo["pos"] } }>();
+  const compiled: Compiled = new Map();
   const deferredSeeds: number[] = [];
   for (const [index, group] of groups.entries()) {
     const [first] = group.blocks;
@@ -454,8 +529,11 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
         at, ...(result.skipped.length ? { skipped: result.skipped } : {}), ...(result.unresolved.length ? { unresolved: result.unresolved } : {}) });
     }
   }
-  if (grammar && runtime && deferredSeeds.length) {
-    pullSharedState(groups, chains, compiled, deferredSeeds, grammar, textFormat, functions, datapackNative, lecterns);
+  if (grammar && runtime) {
+    const deferral = new DeferredChains(groups, chains, compiled, grammar.ctx.parser, functions,
+      chain => compileRuntimeChain(chain, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns));
+    deferral.pullSharedState(deferredSeeds);
+    deferral.deferSharedRepeaters(orderedRepeaters(world, groups, chains), chainsReadOutside(blocks, groups, chains, comparators));
   }
   const inputOrder = inputOrders(world, groups, chains, ctx?.blockDefaults);
   const repeatOrder = repeatOrders(world, groups, chains);
@@ -515,7 +593,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   }
   const hazards = detectChainHazards({
     blocks, comparators, parser: ctx?.parser, functions,
-    chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]! })),
+    chains: groups.map((group, index) => ({ blocks: group.blocks, decision: chains[index]!, ...(repeatOrder.has(index) ? { order: repeatOrder.get(index)! } : {}) })),
   });
   hazards.push(...inputOrder.hazards);
   return { report: { textFormat, counts, commandBlocks, chains, hazards, ...(signReports.length ? { signs: signReports } : {}), ...(lockIssues.length ? { containerLocks: lockIssues } : {}), ...(loadIssues.length ? { loadBlocks: loadIssues } : {}) }, executorLines, runtimeChains, signClicks, containerLocks, loadBlocks, placedItems, itemRestores, savedBlocks };
