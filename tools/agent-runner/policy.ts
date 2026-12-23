@@ -1,4 +1,4 @@
-import { checksSucceeded, latestChecks } from './checks.ts';
+import { checkPending, checksSucceeded, latestChecks } from './checks.ts';
 import type { Check } from './checks.ts';
 
 export interface Issue {
@@ -112,14 +112,47 @@ export function ownerDependenciesMarker(deps: number[]): string {
   return `<!-- agent-runner-owner-dependencies-closed:${[...new Set(deps)].sort((a, b) => a - b).join(',')} -->`;
 }
 
-export function failedChecks(pr: PullRequest): string[] {
+function failures(pr: PullRequest): Check[] {
   return latestChecks(pr.statusCheckRollup).filter(check =>
-    ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes((check.conclusion ?? check.state ?? '').toUpperCase()))
-    .map(check => check.name ?? check.context ?? '名前不明のチェック');
+    ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes((check.conclusion ?? check.state ?? '').toUpperCase()));
+}
+
+const checkName = (check: Check) => check.name ?? check.context ?? '名前不明のチェック';
+
+export function failedChecks(pr: PullRequest): string[] {
+  return failures(pr).map(checkName);
+}
+
+/** Failed checks with their job URLs, for the worker that has to fix them (#1345). */
+export function failedCheckLinks(pr: PullRequest): string[] {
+  return failures(pr).map(check => {
+    const url = check.detailsUrl ?? check.targetUrl;
+    return checkName(check) + (url ? `（${url}）` : '');
+  });
 }
 
 export function checksFailed(pr: PullRequest): boolean {
   return failedChecks(pr).length > 0;
+}
+
+/** The newest pull_request CI run for the PR's head. Runs are newest first. */
+export function headRun(pr: PullRequest, runs: WorkflowRun[]): WorkflowRun | undefined {
+  return runs.find(run => run.headSha === pr.headRefOid && run.event === 'pull_request');
+}
+
+/** A worker is needed whatever the CI says: conflicts even keep GitHub from starting it. */
+export function needsWorkerNow(pr: PullRequest): boolean {
+  return pr.mergeStateStatus === 'DIRTY' || pr.reviewDecision === 'CHANGES_REQUESTED';
+}
+
+/**
+ * CI for the head is still running and only its result can move the PR (#1345). A failure seen
+ * meanwhile also waits: the list is complete, and `gh run rerun` accepted, only after the run ends.
+ */
+export function waitsForCi(pr: PullRequest, runs: WorkflowRun[]): boolean {
+  if (needsWorkerNow(pr)) return false;
+  const run = headRun(pr, runs);
+  return (run !== undefined && run.status !== 'completed') || latestChecks(pr.statusCheckRollup).some(checkPending);
 }
 
 export function canMerge(issue: Issue, pr: PullRequest, base: string, runs: WorkflowRun[]): boolean {
@@ -127,8 +160,8 @@ export function canMerge(issue: Issue, pr: PullRequest, base: string, runs: Work
       hasLabel(issue, 'status:paused') || hasLabel(pr, 'needs-approval')) return false;
   if (pr.state !== 'OPEN' || pr.isDraft || pr.baseRefName !== base || pr.mergeStateStatus !== 'CLEAN' ||
       pr.reviewDecision === 'CHANGES_REQUESTED' || !pr.closingIssuesReferences.some(ref => ref.number === issue.number)) return false;
-  // Runs are newest first. Do not accept a previous success when a rerun is pending or failed.
-  const run = runs.find(run => run.headSha === pr.headRefOid && run.event === 'pull_request');
+  // Do not accept a previous success when a rerun is pending or failed.
+  const run = headRun(pr, runs);
   if (!run || run.status !== 'completed' || run.conclusion !== 'success' || !pr.statusCheckRollup.length) return false;
   return checksSucceeded(pr.statusCheckRollup);
 }
