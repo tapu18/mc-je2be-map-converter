@@ -24,7 +24,7 @@ it.each(['{Tags:[1]}', '{Tags:[""]}', `{Tags:["${"a".repeat(256)}"]}`, '{Rotatio
 it("reports omitted keys and leaves unsummonable types outside this implementation", () => {
   const assess = (source: string) => runtimeFamilies.map(f => f.assess({status: "parsed", ir: parse(source)}));
   expect(assess('summon armor_stand ~ ~ ~ {Tags:["a"],Silent:1b,Passengers:[]}')).toContainEqual(expect.objectContaining({status: "runtime", warnings: [expect.stringContaining('Silent: there is no generic setter for entity sounds'), expect.stringContaining('Passengers (no initial-state mapping)')]}));
-  for (const type of ["small_fireball", "item_frame", "illusioner"]) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
+  for (const type of ["small_fireball", "illusioner"]) expect(assess(`summon ${type} ~ ~ ~ {Tags:["a"]}`).some(r => r.status === "runtime")).toBe(false);
 });
 
 describe("types that Bedrock's summon refuses (#964)", () => {
@@ -43,6 +43,16 @@ describe("types that Bedrock's summon refuses (#964)", () => {
   it("accepts an item without a stack, like Java", () => {
     expect(summoned("summon item ~ ~ ~")).toMatchObject({outcome: {success: true}, initial: {special: {kind: "item"}}});
     expect(summoned("summon item ~ ~ ~").initial?.special).not.toHaveProperty("stack");
+  });
+  it("prepares frames with their facing and, for an item, the structure that shows it (#1222)", () => {
+    expect(summoned("summon item_frame ~ ~ ~").initial).toMatchObject({type: "je2be:item_frame", special: {kind: "frame", frame: {facing: 0, glow: false}}});
+    expect(summoned("summon item_frame ~ ~ ~").initial?.special).not.toHaveProperty("frame.shown");
+    const filled = (n: number) => summoned(`summon glow_item_frame ~ ~ ~ {Tags:["a"],Facing:4b,ItemRotation:3b,Item:{id:"minecraft:clock",count:1,components:{"minecraft:custom_data":{n:${n}}}}}`).initial;
+    expect(filled(1)).toMatchObject({type: "je2be:glow_item_frame", tags: ["a"], special: {frame: {facing: 4, glow: true, shown: {turned: 3, stack: {id: "minecraft:clock"}}}}});
+    expect(filled(1)).toEqual(filled(1));
+    expect(filled(1)).not.toEqual(filled(2));
+    const lost = warnings("summon item_frame ~ ~ ~ {Tags:[a],Fixed:1b,Invisible:1b,Invulnerable:1b}");
+    for (const key of ["Fixed", "Invisible", "Invulnerable"]) expect(lost?.some(text => text.includes(`未対応キー: ${key} `)), key).toBe(true);
   });
   it("uses Java's defaults for paintings and refuses unknown variants", () => {
     expect(summoned("summon painting ~ ~ ~").initial?.special).toEqual({kind: "painting", variant: "minecraft:alban", facing: 0});

@@ -49,6 +49,7 @@ it("waits after each button as long as the scenario waits after that trigger", (
 it("rejects play steps it cannot turn into buttons", () => {
   expect(() => toPlaytest(base([{ run: "say only" }]))).toThrow(/起動がない/);
   expect(() => toPlaytest(base([{ input: { player: "Probe", command: "trigger t" } }, { run: "setblock 2 -60 1 minecraft:redstone_block" }]))).toThrow(/プレイヤーの入力/);
+  expect(() => toPlaytest(base([{ useOn: { player: "Probe", block: [2, -60, 1], face: "up" } }, { run: "setblock 2 -60 1 minecraft:redstone_block" }]))).toThrow(/右クリック/);
   expect(() => toPlaytest(base([{ run: "setblock 2 -60 1 minecraft:redstone_block" }, { run: "say late" }]))).toThrow(/起動の後/);
   // 隣にインパルスがない redstone_block は起動ではなく準備として扱い、起動がないので失敗する
   expect(() => toPlaytest(base([{ run: "setblock 9 -60 9 minecraft:redstone_block" }]))).toThrow(/起動がない/);
@@ -76,7 +77,7 @@ it("maps Bedrock states back to Java, listing every candidate when the table is 
 });
 
 it("turns convert scenarios with player actions into playtests", () => {
-  const converts = loadScenarios().filter((s) => s.play?.length && !s.bedrockRewrite && !s.play.some((a) => "input" in a));
+  const converts = loadScenarios().filter((s) => s.play?.length && !s.bedrockRewrite && !s.play.some((a) => "input" in a || "useOn" in a));
   expect(converts.length).toBeGreaterThan(0);
   for (const s of converts) expect(toPlaytest(s).steps.length, s.id).toBeGreaterThan(0);
 });

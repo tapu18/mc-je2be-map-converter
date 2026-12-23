@@ -10,7 +10,7 @@ import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import { blockPathRejection } from "../block_nbt/capability.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { isListEditable } from "./fields.ts";
-import { equipmentTargetRejection, itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite, unsupportedItemTarget } from "./virtual.ts";
+import { equipmentTargetRejection, itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
 import { legacyEquipmentSlots, legacyFallDistance } from "./equipment.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
@@ -49,7 +49,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   const readable = (kind: EntityNbtRead["kind"], target: ParsedNode | undefined, path: ParsedNode | undefined): EntityNbtForm => {
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
     const nbtPath = path?.value?.kind === "nbtPath" ? path.value.path : undefined;
-    const reason = unsupportedItemTarget(nbtPath, target.value) ?? unsupportedEntityPath(nbtPath, text(ir, path)) ?? equipmentTargetRejection(nbtPath, target.value);
+    const reason = unsupportedEntityPath(nbtPath, text(ir, path)) ?? equipmentTargetRejection(nbtPath, target.value);
     return reason ? unsupported(reason) : {status: "runtime", read: {kind, target, ...(path ? {path} : {})}};
   };
   if (nodes[1]?.name === "entity") {
@@ -61,7 +61,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
       return reason ? unsupported(reason) : {status: "runtime", write: "merge", target};
     }
     if (op === "remove" && nodes[3]?.value?.kind === "nbtPath") {
-      const reason = unsupportedItemTarget(nodes[3].value.path, target.value) ?? unsupportedEntityWrite(nodes[3].value.path, true);
+      const reason = unsupportedEntityWrite(nodes[3].value.path, true);
       return reason ? unsupported(reason) : {status: "runtime", write: "remove", target};
     }
     const operation = nodes[4]?.name ?? "";
@@ -76,7 +76,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
           ?? (literal?.kind === "nbt" && literal.value.type === "compound" ? rootMergeRejection(literal.value) : undefined);
         if (reason) return unsupported(reason);
       } else {
-        const reason = unsupportedItemTarget(path, target.value) ?? unsupportedEntityWrite(path);
+        const reason = unsupportedEntityWrite(path);
         if (reason) return unsupported(reason);
       }
       if (root || operation === "set" || first?.kind === "key" && isListEditable(first.key)) {
