@@ -84,4 +84,32 @@ describe('milestone blockers', () => {
     expect(report.targets[1]).toMatchObject({ number: 7, missing: true });
     expect(formatReport(report)).toContain('目標 #7 は開いている Issue にない');
   });
+
+  it('lists issues held only by a Blocked: line, with the reason, unless a dependency is open', () => {
+    const held = (number: number, labels: string[], reason: string, deps: number[] = []): GraphIssue => {
+      const base = issue(number, labels, deps);
+      return { ...base, body: `${base.body}\n\nBlocked: ${reason}` };
+    };
+    const report = analyzeBlockers([
+      issue(1, [], [2, 3, 4, 5, 6, 7]),
+      held(2, ['status:blocked'], '上流の修正 A | B を待つ'),
+      // 閉じた依存先の行が残っていても保留として出す
+      held(3, ['status:blocked'], '観測待ち', [90]),
+      // 開いている依存先があれば依存待ちのまま
+      held(4, ['status:blocked'], '依存も待つ', [8]),
+      // status:blocked がなければ Blocked: 行だけでは出さない
+      held(5, ['status:ready'], '古い行'),
+      // Blocked: 行がなければ出さない
+      issue(6, ['status:blocked']),
+      held(7, ['status:blocked', 'needs-approval'], ''),
+      issue(8, ['status:ready']),
+    ], [90], [1]);
+    expect(report.bottlenecks.map(r => [r.issue.number, r.waitingOn])).toEqual([
+      [2, ['Blocked: 上流の修正 A | B を待つ']],
+      [3, ['Blocked: 観測待ち']],
+      [7, ['needs-approval', 'Blocked: （理由の記載なし）']],
+    ]);
+    expect(report.leaves.map(r => r.issue.number)).toEqual([8, 5]);
+    expect(formatReport(report)).toContain('| #2 | Blocked: 上流の修正 A \\| B を待つ | 1 |  | #1 | Issue 2 |');
+  });
 });
