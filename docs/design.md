@@ -217,9 +217,9 @@ M0 の結論（#11、2026-11-15 確定）。根拠は 7章のチェックリス�
 - **実行コンテキストは引数で渡す**。`execute` を挟むと発生元（`sourceBlock`）が失われるため。位置は `~ ~ ~`、向きは `^ ^ ^1` との差、実行者は `@s`。ディメンションは発生元からわからないので、変換時に `execute in` から静的に決まればその値を、`at <エンティティ>` で決まればそのエンティティを渡す（#8）。整数座標の中心寄せは両エディションで同じなので、座標は書き換えない（#10）
 - **方式 A（#93 承認）**：ハンドラ内で同期的に解釈し、禁止されるワールドへの書き込みを保留する。自前で確定できた成否を返し、未確定の成否を成功と仮定しない。詳細と承認範囲は `docs/proposals/runtime-execution-model.md`。
   - #317 は変換済みの関数を起動する。ハンドラが同期実行できない委譲に達したときは診断を出し、コールバックからは結果を返さない。
-  - **同期評価できない委譲の成否を後段が使う場合**は、[所有者が承認した #93 の判断2（2026-11-28、案1ベース）](https://github.com/tapu18/mc-je2be-map-converter/issues/93#issuecomment-7233910874) に従い、チェーン全体をランタイムに移す。変換器が `deferred` を付けたチェーンの起動は、ハンドラでキューに積む。その tick のコマンドブロックがすべて動いた後、書き込み可能な段階でチェーンを実行し、委譲の成否は BE の `runCommand` の `successCount` で得る（5.6、#236、#372）。
-  - **チェーンの外の比較器は消灯のままとし、変換レポートで事前に警告する**（[#488 の PM 決定](https://github.com/tapu18/mc-je2be-map-converter/issues/488)）。対象は、`deferred` の先頭か、ランタイムに移したチェーンの2個目以降を読む比較器。レポートの `commands.hazards` では `runtime_success_read`、作者向けの警告コードでは `CHAIN_SUCCESS_READ` として示す。同期実行するチェーンの先頭は、下記のとおり確定した成否を返す。
-    - `deferred` の先頭は起動時点で成否が未確定なので、ハンドラは `Failure` を返す。比較器の消灯は `deferred-chain.servers.test.ts` で実測した。ランタイムに移したチェーンの2個目以降は BE 側で無効化する。4個目を読む比較器では、lamp の `#code` が Java では 1、BE では未設定となり、変換時に警告が出た。[#236 の実測と選択肢](https://github.com/tapu18/mc-je2be-map-converter/issues/236#issuecomment-7234388999)、[金庫の仕掛けの実測記録](findings/34-コマンドブロックからランタイムを起動する仕掛けの照合-375/01-コマンドブロックからランタイムを起動する仕掛けの照合-375.md#コマンドブロックからランタイムを起動する仕掛けの照合375)
+  - **同期評価できない委譲の成否を後段が使う場合**は、[所有者が承認した #93 の判断2（2026-11-28、案1ベース）](https://github.com/tapu18/silkport/issues/93#issuecomment-7233910874) に従い、チェーン全体をランタイムに移す。変換器が `deferred` を付けたチェーンの起動は、ハンドラでキューに積む。その tick のコマンドブロックがすべて動いた後、書き込み可能な段階でチェーンを実行し、委譲の成否は BE の `runCommand` の `successCount` で得る（5.6、#236、#372）。
+  - **チェーンの外の比較器は消灯のままとし、変換レポートで事前に警告する**（[#488 の PM 決定](https://github.com/tapu18/silkport/issues/488)）。対象は、`deferred` の先頭か、ランタイムに移したチェーンの2個目以降を読む比較器。レポートの `commands.hazards` では `runtime_success_read`、作者向けの警告コードでは `CHAIN_SUCCESS_READ` として示す。同期実行するチェーンの先頭は、下記のとおり確定した成否を返す。
+    - `deferred` の先頭は起動時点で成否が未確定なので、ハンドラは `Failure` を返す。比較器の消灯は `deferred-chain.servers.test.ts` で実測した。ランタイムに移したチェーンの2個目以降は BE 側で無効化する。4個目を読む比較器では、lamp の `#code` が Java では 1、BE では未設定となり、変換時に警告が出た。[#236 の実測と選択肢](https://github.com/tapu18/silkport/issues/236#issuecomment-7234388999)、[金庫の仕掛けの実測記録](findings/34-コマンドブロックからランタイムを起動する仕掛けの照合-375/01-コマンドブロックからランタイムを起動する仕掛けの照合-375.md#コマンドブロックからランタイムを起動する仕掛けの照合375)
     - 常に成功を返す案は、未確定の成否を成功と仮定しない方針に反し、誤動作を増やす。比較器とその先の回路もランタイムに移す案は設計の変更範囲が大きく、出力をブロック設置で代替すると 1 tick 以上遅れると推定されるため、稼働中の部分的な tick のずれを許容しない方針に合わない。コーパスでの該当は1件（#168）。募集の関門（#422）で作品ごとの件数を確認し、実配布マップで該当が増えた場合は段階2以降で見直す。
   - #321 のチェーンも同じ起動口を使う。変換器が付けた ID を `je2be:run "chain@0" ~ ~ ~ ^ ^ ^1 minecraft:overworld` のように引用符で囲む。同期実行するチェーンでは、コールバックから先頭コマンドの成否を返す。
 - **プレイヤーが入力する `trigger` の入口もカスタムコマンドにする**（#724）。`/je2be:trigger <目的変数> [add|set <値>]` を権限 Any で登録し、Java の `trigger` と同じ中間表現を作ってランタイムで実行する。対象は常に `sourceEntity` のプレイヤー本人で、プレイヤーのいない source（コンソール・コマンドブロック単体）は失敗にする。有効化と消費はクリックのフォーム（#416）と同じランタイムの状態を使う。入力するコマンド名が Java と違うため、変換レポートの `SCORE_TRIGGER_INPUT` と「プレイヤー向けの案内」で知らせる。
@@ -308,11 +308,11 @@ NBT付き `summon` の Tags・Rotation はランタイムで処理する（#459�
 | `text_display` | 中〜高 | カスタムエンティティでの文字表示。背景、向き、拡大縮小の再現度が課題 |
 | `item_display` / `block_display` | 高 | モデルを持つカスタムエンティティ。リソースパックのモデル変換が必要 |
 
-`marker` は [判断 #525](https://github.com/tapu18/mc-je2be-map-converter/issues/525) で専用カスタム個体＋型付き仮想 NBT を承認した。生成するビヘイビアーパックに `je2be:marker` を同梱し、保存済み個体を初期化時に復元する。`summon marker` は NBT の有無によらずランタイムで召喚し、ランタイムの型は `minecraft:marker`、BE に残すセレクタの型は `je2be:marker` とする。
+`marker` は [判断 #525](https://github.com/tapu18/silkport/issues/525) で専用カスタム個体＋型付き仮想 NBT を承認した。生成するビヘイビアーパックに `je2be:marker` を同梱し、保存済み個体を初期化時に復元する。`summon marker` は NBT の有無によらずランタイムで召喚し、ランタイムの型は `minecraft:marker`、BE に残すセレクタの型は `je2be:marker` とする。
 
 Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する。`data` は既存の型付き NBT codec（schemaVersion 1）で個体の動的プロパティへ分割保存し、`je2be:marker_nbt` の版・世代・分割数を最後に確定する。`data` の入れ子のキーは表示・当たり判定用のルートキーとは区別する。初期化の再試行は Java UUID と完了印で既存個体を照合し、二重生成を防ぐ。個体の削除とともに仮想 NBT も消える。クライアントでの描画は未確認（#484 の PoC と同じ制限）。`function … with entity` の引数は `data get entity` と同じ仮想 NBT 層から読み、パスのない読み出しと仮想 NBT 層にないパスは診断して失敗させる（#465）。
 
-表示3種は [判断 #503](https://github.com/tapu18/mc-je2be-map-converter/issues/503) の案1に従い、`je2be:text_display`・`je2be:item_display`・`je2be:block_display` と型付き仮想 NBT を生成パックに同梱する。`summon` は NBT の有無にかかわらずランタイムで初期化し、Java の種類を使うセレクタと `data get` に公開する（#461）。個体の `je2be:java_uuid` に論理 UUID、`je2be:display_nbt` に schemaVersion 1 の型付き codec で表示フィールドを保存する。文字列上限は 32,767 UTF-8 byte。初期化中に失敗した個体は削除し、容量超過を成功扱いしない。
+表示3種は [判断 #503](https://github.com/tapu18/silkport/issues/503) の案1に従い、`je2be:text_display`・`je2be:item_display`・`je2be:block_display` と型付き仮想 NBT を生成パックに同梱する。`summon` は NBT の有無にかかわらずランタイムで初期化し、Java の種類を使うセレクタと `data get` に公開する（#461）。個体の `je2be:java_uuid` に論理 UUID、`je2be:display_nbt` に schemaVersion 1 の型付き codec で表示フィールドを保存する。文字列上限は 32,767 UTF-8 byte。初期化中に失敗した個体は削除し、容量超過を成功扱いしない。
 
 保存済みの Java 個体（#640）は、変換時に同じ `prepareDisplay` で正規化した仮想 NBT を初期化パックに書き、初回読み込みで召喚と同じ配置処理（`placeDisplay`）に渡す。26.2 以前の保存形式（`block_state {Name, Properties}`、JSON テキスト、型の混ざった数値リスト）は #782 の規則でそろえる。UUID の重複は変換時に除くため、復元では他の個体を走査せず、再試行の照合は個体のチャンク内だけで行う。UUID スコアは他の保存個体と同じく `selectScores` で移す。BE の表示用の個体は向きの縦成分（pitch）を保持しないため、`Rotation[1]` は個体の動的プロパティ `je2be:display_pitch` に持ち、`data get`・テキストの投影はそこから読む。乗客の個体と、テキストを静的な文字にできない個体は再配置せず、レポートに出す。
 
@@ -326,7 +326,7 @@ Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する
 
 生成対象は stone、cobblestone、dirt、oak_planks、oak_slab、oak_log のブロックとそのアイテム、diamond、diamond_sword、apple、stick、iron_ingot。oak_slab の上下・2段と oak_log の木口の軸、平行移動（各軸 ±64 ブロック）と正の拡大率（各軸 64 まで）をジオメトリへ反映する。アイテムは平面またはブロック形状で近似し、`item_model` は生成対象のモデルを選択できる。見た目に影響しない `custom_data` は型付き NBT に保持する。未対応の ID、状態、成分、変形は変換レポートに出す。Java のリソースパックと、動的なモデル・姿勢の変更は後続の対象。クライアントでの確認項目は #658 の実測記録に記す。
 
-`interaction` は [判断 #528](https://github.com/tapu18/mc-je2be-map-converter/issues/528) の案1に従い、生成パックの `je2be:interaction` で置き換える。保存個体と `summon interaction` を同じ初期化経路へ渡し、Java の型は `minecraft:interaction`、BE のネイティブセレクタは `je2be:interaction` とする。元の Java UUID と完了印で復元の再試行を照合する。
+`interaction` は [判断 #528](https://github.com/tapu18/silkport/issues/528) の案1に従い、生成パックの `je2be:interaction` で置き換える。保存個体と `summon interaction` を同じ初期化経路へ渡し、Java の型は `minecraft:interaction`、BE のネイティブセレクタは `je2be:interaction` とする。元の Java UUID と完了印で復元の再試行を照合する。
 
 `width`・`height` は float、`response` は byte、`interaction`・`attack` の `player` は int 配列4要素、`timestamp` は long として既存の型付き codec で `je2be:interaction_nbt` に保持する。型付き状態は個体の削除とともに消える。変換時に保存NBT・関数・チェーンから得た定数の寸法を component group に生成し、幅と高さを一緒に切り替える。生成していない動的な寸法への更新は失敗させ、古い当たり判定のまま成功を返さない。状態は1つの動的文字列に収まる範囲（32,767 UTF-8 byte）とする。
 
