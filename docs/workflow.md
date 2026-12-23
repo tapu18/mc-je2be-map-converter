@@ -131,6 +131,12 @@ push で実機テストを省くのは、直前の head（`github.event.before`�
 PR の実機テストはマージ結果と base SHA の差分から `tools/server-test-plan.ts` が選ぶ。
 
 - `scenarios/` のシナリオまたは正解 JSON の変更では、変更された ID の現存するシナリオを両エディションで検証する。BE 未実行の指定はそのまま扱う。
+- 正解データのシナリオで共有のパスが変わったときも、Java の照合（`java matches the golden data`）は次のときだけ流し、ほかは skip として報告に残す（#1331）。BE の照合はどの場合も減らさない。
+  - そのシナリオの定義か正解 JSON の変更（変わった ID だけ）と、固定版の正解データがないシナリオ（CI で失敗させる）
+  - サーバーの版と検証基盤の変更（下の計測専用の PoC と同じ `measurementBasis`）、依存の版（`package.json`・`package-lock.json`）とテストの実行設定
+  - Java 側の実行・観測が使う製品のコードの変更。一覧は `tools/server-test-plan.ts` の `JAVA_SCENARIO_SOURCES` で、`packages/bridge/src/scenario/java-golden.ts`（Java の照合の本体）と `tools/setup-servers.ts` から import をたどった範囲（`tools/import-trace.ts`）。`tools/server-test-plan.test.ts` が一覧とたどった結果の一致を確かめ、Java 側が新しい製品のコードを使うと落ちる。Java 側の処理は `run-java.ts` に置き、変換や BE の処理を混ぜない
+  - 差分を取得できなかったとき。main への push、夜間、手動実行は Java の照合も全件流す
+  - 省く ID は計画ジョブが `skipJava` として出し、実機ジョブに `JE2BE_SCENARIO_SKIP_JAVA` で渡す。指定がなければ流す
 - テストがある `poc/<名前>/` の変更では、グループをまたいで同じディレクトリの実機テストを選ぶ。
 - `docs/` 配下とルートの Markdown だけなら実機テストを省略する。`docs/compatibility.jsonl` など Markdown 以外のファイルは実機テストが読むことがあるため、共有のパスとして扱う。
 - `packages/`、`tools/`、ワークフローなどの共有・未分類のパスや、差分を取得できなかった場合は、計測専用の PoC と隔離中を除く全実機テストを選ぶ（差分を取得できなかった場合は計測専用の PoC も含める）。PoC 間の共有データやコードを導入する場合は、この全件選択に入るパスへ置く。
@@ -145,7 +151,7 @@ PR の実機テストはマージ結果と base SHA の差分から `tools/serve
 
 実機ファイルのグループは `tools/server-test-groups.ts` が割り当て、`tools/server-test-plan.ts` が `tools/server-test-durations.json` の見積もりで独立したランナーに分ける。
 
-- 割り当ての単位は、正解データのシナリオ（`JE2BE_SCENARIO_IDS`）とボタン操作の検証（`playtest.servers.test.ts`、`JE2BE_PLAYTEST_IDS`）が ID 1 件、ほかはファイル 1 本。秒数は、ID が平均の `idSeconds`、ファイルが `files`、未登録のファイルが `defaultSeconds`（60 秒）を使う。
+- 割り当ての単位は、正解データのシナリオ（`JE2BE_SCENARIO_IDS`）とボタン操作の検証（`playtest.servers.test.ts`、`JE2BE_PLAYTEST_IDS`）が ID 1 件、ほかはファイル 1 本。秒数は、ID が平均の `idSeconds`、ファイルが `files`、未登録のファイルが `defaultSeconds`（60 秒）を使う。Java の照合を省いたシナリオは、Java の照合の平均 `scenarioJavaSeconds`（12 秒）を引いて割り当てる。
 - 種類を分けずに、長いものから見積もり合計が最小の `mixed-*` ジョブへ入れる。種類ごとに分けると端数が偏り、最長のジョブが延びる。同じ見積もりではパスと ID の順にし、計画を再現できるようにする。目標秒数以上のファイルと、`solo: true` を付けたファイルは単独ジョブにする。
 - 版別文法だけは専用のアーカイブのキャッシュを使うため、`grammar-*` ジョブに分ける。
 - 1 ジョブの目標は `targetSeconds`（300 秒）。通常の実機ジョブが 19 本（`maxServerJobs`。GitHub Actions の同時実行枠 20 から `check` の 1 本を引いた数）を超えるときは、19 本に収まるまで目標を引き上げる（#958）。隔離中のテストは同じ方式で別枠に分け、19 本には数えない。
