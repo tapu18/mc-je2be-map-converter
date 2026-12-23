@@ -43,7 +43,7 @@ describe("syntax datapack copies", () => {
     expect(readFileSync(join(destination, "data/test/predicate/yes.json"), "utf8")).toBe("{}");
   });
 
-  it.each(["../outside", "/absolute", "data/../../outside", "data\\evil", "link"])("rejects unsafe ZIP entry %s", (name) => {
+  it.each(["../outside", "/absolute", "data/../../outside", "data\\..\\..\\evil", "data/C:evil", "link"])("rejects unsafe ZIP entry %s", (name) => {
     const archive = join(temp(), "unsafe.zip");
     const bytes = zipSync({ [name]: Buffer.from("target") });
     if (name === "link") { const pos = Buffer.from(bytes).indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])); new DataView(bytes.buffer).setUint32(pos + 38, 0o120777 << 16, true); }

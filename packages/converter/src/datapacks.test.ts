@@ -1150,7 +1150,7 @@ describe("unsafe data packs are rejected before they reach the conversion (#633)
     expect(() => readDatapackZip(path, limits)).toThrow(/count limit/);
   }));
 
-  it.each(["../outside", "/absolute", "data/../../outside", "data\\evil", "C:/evil", "link"])("rejects the unsafe entry %s", name => {
+  it.each(["../outside", "/absolute", "data/../../outside", "data\\..\\..\\evil", "data/C:evil", "C:/evil", "link"])("rejects the unsafe entry %s", name => {
     const bytes = zipSync({ [name]: Buffer.from("target") });
     if (name === "link") new DataView(bytes.buffer).setUint32(central(bytes) + 38, 0o120777 << 16, true);
     expectRejected(bytes, /unsafe ZIP entry/);

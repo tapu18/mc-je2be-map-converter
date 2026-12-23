@@ -2,8 +2,9 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, deflateRawSync } from "node:zlib";
-import { afterEach, expect, it } from "vitest";
-import { decodeEntryName, extractWorldZip, type WorldZipLimits } from "./world-zip.ts";
+import { afterEach, describe, expect, it } from "vitest";
+import { extractWorldZip, type WorldZipLimits } from "./world-zip.ts";
+import { decodeEntryName, extractDatapackZip, readDatapackZip } from "./zip.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -117,4 +118,49 @@ it("件数・合計・1ファイルの上限を、入れ子の ZIP を含めて�
   expect(extract(nested, nestedLimits).files).toEqual(["a", "level.dat"]);
   expect(() => extract(nested, { ...nestedLimits, files: 2 })).toThrow(/ファイル数が上限/);
   expect(() => extract(nested, { ...nestedLimits, bytes: data.length + 9 })).toThrow(/総サイズが上限/);
+});
+
+describe("データパック ZIP も配布 ZIP と同じ名前の扱いで読む（#1140）", () => {
+  function pack(data: Buffer): string {
+    const dir = mkdtempSync(join(tmpdir(), "je2be-pack-zip-"));
+    dirs.push(dir);
+    writeFileSync(join(dir, "pack.zip"), data);
+    return join(dir, "pack.zip");
+  }
+
+  it("CP932 の名前・\\ 区切りを復号し、__MACOSX/ を除く", () => {
+    const path = pack(zip([["pack.mcmeta", "{}"], ["data\\demo\\function\\a.mcfunction", "say a\n"], ["data\\", ""],
+      [sjis(hyouji, ".txt"), "readme"], [sjis("__MACOSX/", hyouji, ".txt"), "mac"], ["__MACOSX/link", "/etc/passwd", (0o120777 << 16) >>> 0]], false));
+    const files = readDatapackZip(path);
+    expect([...files.keys()].sort()).toEqual(["data/demo/function/a.mcfunction", "pack.mcmeta", "表示.txt"]);
+    expect(files.get("表示.txt")!.toString()).toBe("readme");
+    const out = join(dirs.at(-1)!, "out");
+    extractDatapackZip(path, out);
+    expect(readdirSync(out, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => join(e.parentPath, e.name).slice(out.length + 1).replaceAll("\\", "/")).sort())
+      .toEqual(["data/demo/function/a.mcfunction", "pack.mcmeta", "表示.txt"]);
+    expect(readFileSync(join(out, "表示.txt"), "utf8")).toBe("readme");
+  });
+
+  it.each(["data\\..\\..\\evil", "/absolute", "data//a", "data/C:evil", "a\0b"])("安全でないパス %s を拒否し、何も展開しない", name => {
+    const path = pack(zip([["pack.mcmeta", "{}"], [name, "evil"]], false));
+    expect(() => readDatapackZip(path)).toThrow(/unsafe ZIP entry/);
+    const out = join(dirs.at(-1)!, "out");
+    expect(() => extractDatapackZip(path, out)).toThrow(/unsafe ZIP entry/);
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it("復号できない名前・区切り違いの重複・リンク・壊れたデータを拒否する", () => {
+    expect(() => readDatapackZip(pack(zip([[Buffer.from([0xff, 0xfe]), "x"]], false)))).toThrow(/undecodable/);
+    expect(() => readDatapackZip(pack(zip([["a/b", "1"], ["a\\b", "2"]])))).toThrow(/duplicate/);
+    expect(() => readDatapackZip(pack(zip([["link", "/etc/passwd", (0o120777 << 16) >>> 0]])))).toThrow(/unsafe ZIP entry/);
+    const broken = zip([["a", "x".repeat(100)]]);
+    broken.writeUInt32LE(1, broken.indexOf("PK\x01\x02", 0, "latin1") + 24);
+    expect(() => readDatapackZip(pack(broken))).toThrow(/larger than 2 bytes/); // 偽りのサイズ + 1 で展開を止める。
+  });
+
+  it("__MACOSX/ の項目も件数の上限に数える", () => {
+    const path = pack(zip([["pack.mcmeta", "{}"], ["__MACOSX/._pack.mcmeta", "mac"]]));
+    expect(readDatapackZip(path, { files: 2, bytes: 1e6 }).size).toBe(1);
+    expect(() => readDatapackZip(path, { files: 1, bytes: 1e6 })).toThrow(/count limit/);
+  });
 });
