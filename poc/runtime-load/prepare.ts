@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 const scripts = new URL("./pack/scripts/", import.meta.url);
 mkdirSync(scripts, { recursive: true });
-for (const name of ["parser", "arguments", "reader", "snbt"]) {
+for (const name of ["parser", "command-tree", "arguments", "reader", "snbt"]) {
   const source = readFileSync(new URL(`../../packages/core/src/command/${name}.ts`, import.meta.url), "utf8");
   const js = stripTypeScriptTypes(source).replaceAll('.ts"', '.js"');
   writeFileSync(new URL(`${name}.js`, scripts), js);

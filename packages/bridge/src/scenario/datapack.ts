@@ -83,8 +83,12 @@ export async function loadScenarioDatapack(java: JavaServer, datapack: ScenarioD
   const deadline = Date.now() + 30_000;
   for (;;) {
     const ready = await java.exec(`function ${READY}`);
-    const errors = java.log.slice(from).filter((line) => /\/ERROR\]|Failed to (load|parse|read)|Missing references/.test(line));
-    if (errors.length) throw new Error(`Java scenario datapack failed to load:\n${errors.join("\n")}`);
+    const failed = java.log.slice(from).findIndex((line) => /\/ERROR\]|Failed to (load|parse|read)|Missing references/.test(line));
+    if (failed >= 0) {
+      // 失敗した行と構文は、エラー行に続く例外の行に出る（#1007）。続きの行が届くまで少し待つ。
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      throw new Error(`Java scenario datapack failed to load:\n${java.log.slice(from + failed).join("\n")}`);
+    }
     if (ready.includes(READY) && ready.startsWith("Running function")) return;
     if (Date.now() >= deadline) {
       throw new Error(`Java scenario datapack reload did not finish: ${reload}\n${ready}\n${java.log.slice(from).join("\n")}`);

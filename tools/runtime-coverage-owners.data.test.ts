@@ -52,9 +52,9 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
       expect(["core", "host"], source).toContain(reason(source, ctx));
     }
     expect(reason("execute if entity @a[nbt={Inventory:[{id:\"minecraft:stone\"}]}] run say x", ctx)).toBe("host");
-    for (const source of ["data modify entity @s NoAI set value 1b", "data merge entity @s {pose:\"crouching\"}", "data get entity @s Offers"]) expect(reason(source, ctx), source).toBe("entityNbt");
+    for (const source of ["data modify entity @s NoAI set value 1b", "data get entity @s Offers"]) expect(reason(source, ctx), source).toBe("entityNbt");
     for (const source of [
-      "execute store result score @s hp run data get entity @s Health 100", "execute store result entity @s Health float 1 run data get entity @s Health",
+      "data merge entity @e[type=mannequin,limit=1] {pose:\"crouching\"}", "summon mannequin ~ ~ ~", "execute summon mannequin run say x", "execute store result score @s hp run data get entity @s Health 100", "execute store result entity @s Health float 1 run data get entity @s Health",
       "data modify entity @s Owner set from entity @p UUID", "execute unless data entity @s Thrower run say x", "data merge entity @s {PickupDelay:0s,Invulnerable:1b}",
     ]) expect(["core", "host"], source).toContain(reason(source, ctx));
   });
@@ -78,8 +78,8 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     for (const [source, expected] of [
       ["random value 1..3 a:b", "native"],
       ["damage @s 1 a:b", "damageType"],
-      ["execute summon item_frame run say x", "summonItemFrame"], ["execute summon mannequin run say x", "summonMannequin"],
-      ["execute in a:b run say x", "dimension"], ["summon mannequin ~ ~ ~", "summonMannequin"], ["team add a", "native"],
+      ["execute summon item_frame run say x", "summonItemFrame"],
+      ["execute in a:b run say x", "dimension"], ["team add a", "native"],
     ] as const) {
       expect(reason(source, ctx), source).toBe(expected);
       expect(runtimeReasons[expected][1], expected).toBe(["native", "dimension", "damageType"].includes(expected) ? 2 : 1);
