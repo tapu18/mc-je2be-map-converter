@@ -179,7 +179,7 @@ export class RuntimeSession {
         return this.undelegated(source, origin, reason);
       }
       if (options.failUndelegated) return this.undelegated(source, origin);
-    }, options, () => this.chainCommands);
+    }, options, () => this.chainCommands, state.scores);
     const host = state.host as unknown as Record<string, unknown>;
     for (const [name, operation] of Object.entries(host)) {
       if (typeof operation !== "function" || name === "runNative" || scoreBlindHost.has(name)) continue;

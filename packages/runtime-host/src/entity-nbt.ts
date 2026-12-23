@@ -1,6 +1,6 @@
 import { fallDistance, sleepTimer } from "./entity-motion-nbt.ts";
 import { readDisplay, writeDisplay } from "./display.ts";
-import { mannequinPoseProperty, mannequinType, legacyFallDistance, isDisplayField, isDisplayType, noAiRejection, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
+import { mannequinPoseProperty, mannequinType, legacyFallDistance, isDisplayField, isDisplayType, noAiRejection, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position, type RuntimeState } from "@je2be/core/host";
 import { applyStateFields, isStateField, readStateField, type FieldRead } from "./entity-state.ts";
 import { golemWeather, isCopperGolem, writeGolemWeather } from "./copper-golem.ts";
 import { canStop, isStopped, readNoAi, writeNoAi } from "./no-ai.ts";
@@ -276,7 +276,7 @@ function setFire(entity: Entity, ticks: number): void {
   else fireAdjustments.delete(entity.id);
 }
 
-export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): void {
+export function applyEntityFields(entity: Entity, update: EntityFieldUpdate, scores: RuntimeState["scores"]): void {
   const {tags, name, fire, invisible, noGravity, noAi, weatherState, data, display, interactionFields} = update;
   if (data && entity.typeId !== "je2be:marker" && entity.typeId !== "je2be:interaction") throw Error(customDataUnavailable);
   if (interactionFields && entity.typeId !== "je2be:interaction") throw Error("interaction fields are available for interaction entities only");
@@ -304,7 +304,7 @@ export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): vo
     applyStateFields(entity, update);
     if (fire !== undefined) setFire(entity, fire);
     // Last: the painting is replaced by a new one, which takes the fields written above.
-    if (update.variant !== undefined) writePaintingVariant(entity, update.variant);
+    if (update.variant !== undefined) writePaintingVariant(entity, update.variant, scores);
   } catch (error) {
     if (beforeDisplay) writeDisplay(entity, beforeDisplay);
     if (beforeInteraction) writeInteractionFields(entity, {interaction: null, attack: null, ...Object.fromEntries(beforeInteraction.value)});
