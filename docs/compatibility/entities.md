@@ -82,7 +82,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `width` | ○ | ○ | ○ | ○ | `interaction` だけ。変換時にわかる大きさに限る |
 | `height` | ○ | ○ | ○ | ○ | `interaction` だけ。変換時にわかる大きさに限る |
 | `response` | ○ | ○ | ○ | ○ | `interaction` だけ。反応音は未確認 |
-| `equipment` | ○ | ○ | ○ | × | 装備枠を Script API で扱える種類（プレイヤー）と、防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけ。後者は1つのスロットを `{id:…}` で絞ってから `id`・`count` を読む形と、成分のない値の書き込みだけで、ほかの形は種類がわかれば変換時に要対応、わからなければ警告になる。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ。`mannequin` は `data merge entity` で主手のみ変更できる |
+| `equipment` | ○ | ○ | ○ | × | 装備枠を Script API で扱える種類（プレイヤー）と、防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけ。後者は1つのスロットを `{id:…}` で絞ってから `id`・`count` を読む形と、成分のない値の書き込みだけで、ほかの形は種類がわかれば変換時に要対応、わからなければ警告になる。読めるコンポーネントは `damage`・`enchantment_glint_override`・`item_name`・`custom_data`・`custom_model_data` で、書けるのは `damage`・`custom_data`・`custom_model_data` だけ。ほかのコンポーネントを指すパスや条件は、`Inventory`・`SelectedItem`・`Item` でも変換時に要対応になる。`mannequin` は `data merge entity` で主手のみ変更できる |
 | `HandItems` | × | × | × | × | 旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める |
 | `ArmorItems` | × | × | × | × | 旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める |
 | `Inventory` | ○ | ○ | ○ | × | プレイヤー（書き込み不可）・村人・ピグリンだけ |

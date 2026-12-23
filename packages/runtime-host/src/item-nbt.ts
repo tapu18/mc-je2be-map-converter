@@ -1,5 +1,5 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
-import { itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { itemComponentProblem, itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
 
 /** Java components that Bedrock has no place for: in a dynamic property, or in the lore of a stackable item (#981). */
 export function storedItemComponents(stack: ItemStack): NbtCompound {
@@ -21,7 +21,7 @@ export function setItemLore(stack: ItemStack, lines: (RawMessage | string)[]): v
   stack.setLore(stack.isStackable ? joinLore(lines, storedItemComponents(stack)) : lines);
 }
 
-const damageKey = "minecraft:damage", glintKey = "minecraft:enchantment_glint_override";
+const damageKey = "minecraft:damage";
 /** Components an item predicate compares (#582, #667). Java gives every damageable stack a damage component, also when undamaged. */
 export function predicateComponents(stack: ItemStack): NbtCompound {
   const components = storedItemComponents(stack), durability = stack.getComponent("minecraft:durability");
@@ -55,27 +55,15 @@ const fail = (error: string) => ({success: false as const, error});
 const success = (result: number) => ({success: true as const, result});
 const unsupported = (message: string): never => { throw Error("unsupported entity NBT: " + message); };
 
-function supportedComponent(name: string): boolean {
-  return name === damageKey || name === glintKey || name === nameTagComponent || name === "minecraft:item_name" || writableVirtualComponents.has(name);
-}
-
 function supportedModelData(tag: NbtCompound): boolean {
   return [...tag.value].every(([name, list]) => modelFields.has(name) && list.type === "list"
     && list.value.every(entry => entry.type === modelFields.get(name)));
 }
 
 function checkComponentPath(path: readonly NbtPathNode[]): void {
-  for (const [i, step] of path.entries()) {
-    const component = key(path[i + 1]);
-    if (key(step) === "components" && component && !supportedComponent(component)) {
-      unsupported("item component " + component + " cannot be read");
-    }
-    if (step.kind !== "filter") continue;
-    const components = child(step.filter, "components");
-    if (components?.type === "compound" && [...components.value.keys()].some(name => !supportedComponent(name))) {
-      unsupported("item predicate refers to an unavailable component");
-    }
-  }
+  // The converter reports the same paths (unsupportedEntityPath, #1190).
+  const problem = itemComponentProblem(path);
+  if (problem) unsupported(problem);
 }
 
 function container(entity: Entity, field: string): Container {
