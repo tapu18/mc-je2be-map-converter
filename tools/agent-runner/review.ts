@@ -1,11 +1,13 @@
 import { checkSucceeded, latestChecks } from './checks.ts';
-import { canMerge, checksFailed, hasLabel } from './policy.ts';
+import { canMerge, checksFailed, hasLabel, headRun, needsWorkerNow, waitsForCi } from './policy.ts';
 import type { Issue, PullRequest } from './policy.ts';
 import type { BaseCi } from './base-ci.ts';
 import type { Context } from './context.ts';
 import type { GitHub } from './github.ts';
 import type { Store, Task } from './state.ts';
 import type { Worker } from './worker.ts';
+
+const missingTooLong = (task: Task) => Date.now() - (task.missingPrCi?.since ?? Date.now()) >= 15 * 60_000;
 
 /**
  * Returns a function that moves a task's PR forward: waits for CI or approval, merges, or holds the task.
@@ -24,12 +26,13 @@ export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, g
     if (pr) {
       if (hasLabel(pr, 'needs-approval')) { log(`#${task.issue} PR #${pr.number} 承認待ち`); return { launch: false }; }
       const runs = await ciRuns(pr);
-      if (!pr.isDraft && !runs.some(run => run.headSha === pr.headRefOid && run.event === 'pull_request')) {
+      const unregistered = !headRun(pr, runs);
+      if (unregistered) {
         if (task.missingPrCi?.headSha !== pr.headRefOid) {
           task.missingPrCi = { headSha: pr.headRefOid, since: Date.now() };
           await save();
         }
-        if (Date.now() - task.missingPrCi.since >= 15 * 60_000) {
+        if (!pr.isDraft && missingTooLong(task)) {
           const marker = `<!-- agent-runner-missing-pr-ci:${pr.number}:${pr.headRefOid} -->`;
           const reason = `PR #${pr.number} head ${pr.headRefOid} に pull_request の CI が観測開始から15分以上登録されていません。workflow_dispatch の成功はマージ条件を満たしません。登録されない原因は未確認です。担当 worker または所有者は Actions を確認し、必要なら PR を閉じて開き直して pull_request の CI を起動し、tools/wait-pr-ci.sh ${pr.number} で確認してください。`;
           log(`#${task.issue} ${reason}`);
@@ -50,7 +53,14 @@ export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, g
         }
         return { launch: false };
       }
-      if (!pr.isDraft && !checksFailed(pr) && pr.mergeStateStatus !== 'DIRTY' && pr.reviewDecision !== 'CHANGES_REQUESTED') {
+      const ciRunning = waitsForCi(pr, runs);
+      // A draft has work left, but its worker may have exited to wait for CI. Launch it again only once
+      // the result is there, or when CI never registers (a run takes a moment to appear after a push).
+      if (pr.isDraft && (ciRunning || (unregistered && !needsWorkerNow(pr) && !missingTooLong(task)))) {
+        log(`#${task.issue} PR #${pr.number} draft の CI 待ち（${ciRunning ? '実行中' : '登録待ち'}）。完了後に worker を起動します`);
+        return { launch: false };
+      }
+      if (!pr.isDraft && !needsWorkerNow(pr) && (ciRunning || !checksFailed(pr))) {
         const checks = latestChecks(pr.statusCheckRollup);
         const passed = checks.filter(checkSucceeded).length;
         log(`#${task.issue} PR #${pr.number} CI・マージ待ち（チェック成功 ${passed}/${checks.length}、状態 ${pr.mergeStateStatus}、自動マージ ${config.autoMerge ? '有効' : '無効'}）`);
