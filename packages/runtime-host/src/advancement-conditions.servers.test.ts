@@ -120,21 +120,33 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     };
     // Why the host reads projectiles in the before event.
     const shots = {};
-    world.afterEvents.entityHurt.subscribe(({damageSource: {damagingEntity, damagingProjectile}}) => {
+    // Each trial logs its hits, deaths and steps, so that a failure tells a missed shot from a lost record (#1156).
+    let current;
+    const log = (kind, data) => console.warn("CONDITION_EVENT " + JSON.stringify({trial: current, tick: system.currentTick, kind, ...data}));
+    const state = e => e.isValid ? {baby: e.hasComponent("minecraft:is_baby"), health: e.getComponent("minecraft:health")?.currentValue, at: e.location} : "invalid";
+    const hurt = new Set();
+    world.afterEvents.entityHurt.subscribe(({hurtEntity, damage, damageSource: {cause, damagingEntity, damagingProjectile}}) => {
       if (damagingProjectile) shots[damagingProjectile.typeId] = {valid: damagingProjectile.isValid, attacker: damagingEntity?.typeId};
+      if (damagingProjectile) hurt.add(hurtEntity.id + " " + damagingProjectile.typeId);
+      if (current) log("hurt", {victim: hurtEntity.typeId, damage, cause, by: damagingEntity?.typeId, projectile: damagingProjectile?.typeId});
     });
+    world.afterEvents.entityDie.subscribe(({deadEntity, damageSource: {cause, damagingEntity}}) => {
+      if (current) log("die", {victim: deadEntity.typeId, cause, by: damagingEntity?.typeId});
+    });
+    world.afterEvents.entityRemove.subscribe(({typeId}) => { if (current) log("remove", {type: typeId}); });
     const unspawnable = ["arrow", "snowball", "fireball", "small_fireball", "wither_skull"].filter(type => {
       try { dim.spawnEntity("minecraft:" + type, {x: 2.5, y: 82, z: 2.5}).remove(); return false; } catch { return true; }
     });
     // A new player per trial starts without advancements or scores.
     const trial = async (name, run) => {
       const p = spawnSimulatedPlayer({...start, dimension: dim}, "${bot}" + count++, GameMode.Survival);
+      current = name;
       try {
         await system.waitTicks(3);
         await run(p, p.getComponent("minecraft:inventory").container);
         await system.waitTicks(3);
         console.warn("CONDITION_TRIAL " + JSON.stringify({name, met: names.filter(n => session.state.scores.get(p.name, n) === 1)}));
-      } finally { p.disconnect(); await system.waitTicks(2); }
+      } finally { current = undefined; p.disconnect(); await system.waitTicks(2); }
     };
     for (const t of ${JSON.stringify(stored(itemTrials))}) await trial(t.trial, async (p, inventory) => {
       if (t.beside) inventory.setItem(4, stackOf({item: t.beside}));
@@ -155,7 +167,13 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     });
     for (const [name, steps] of ${JSON.stringify(Object.entries(combatTrials))}) await trial(name, async p => {
       const spawn = (type, x, z, ...tags) => {
-        const e = dim.spawnEntity("minecraft:" + type, {x, y: 80, z});
+        // About 1 in 18 cows spawns as a calf, and a projectile flies over it (#1156).
+        let e = dim.spawnEntity("minecraft:" + type, {x, y: 80, z});
+        for (let i = 0; e.hasComponent("minecraft:is_baby"); i++) {
+          if (i === 20) throw Error(name + ": no adult " + type);
+          e.remove();
+          e = dim.spawnEntity("minecraft:" + type, {x, y: 80, z});
+        }
         for (const tag of tags) e.addTag(tag);
         e.addEffect("slowness", 400, {amplifier: 255, showParticles: false});
         e.addEffect("fire_resistance", 400, {showParticles: false});
@@ -167,15 +185,20 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       for (const step of steps) {
         if (step.wait) { await system.waitTicks(step.wait); continue; }
         const victim = mobs[step.victim], by = mobs[step.by];
+        log("step", {step, victim: state(victim), ...(by && {by: state(by)})});
         if (step.amount === "kill") victim.runCommand("kill @s");
         else if (step.projectile) {
           if (step.amount > 1) victim.getComponent("minecraft:health").setCurrentValue(1);
-          const {x, y, z} = victim.location;
+          const {x, y, z} = victim.location, hit = victim.id + " minecraft:" + step.projectile;
+          hurt.delete(hit);
           const shot = dim.spawnEntity("minecraft:" + step.projectile, {x, y: y + 0.7, z: z - 1.8});
           const projectile = shot.getComponent("minecraft:projectile");
           projectile.owner = by;
           projectile.shoot({x: 0, y: 0, z: 1});
-          await system.waitTicks(5);
+          // The next step needs the hit, so a miss fails here rather than as a missing record.
+          for (let t = 0; t < 20 && !hurt.has(hit); t++) await system.waitTicks(1);
+          if (!hurt.has(hit)) throw Error(name + ": the " + step.projectile + " missed the " + step.victim + " " + JSON.stringify(state(victim)));
+          await system.waitTicks(3);
         } else if (!victim.applyDamage(step.amount, by ? {cause: EntityDamageCause.entityAttack, damagingEntity: by} : {cause: EntityDamageCause.none})) throw Error(name + ": damage rejected");
       }
       await system.waitTicks(3);
@@ -191,9 +214,15 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       await bds.exec("tickingarea add 0 79 0 31 81 31 condition_probe");
       bds.console("scriptevent probe:conditions run");
       const done = await bds.waitForLog(l => l.includes("CONDITION_DONE"), 120_000, "condition comparison");
+      const met: Results = Object.fromEntries(jsonLines<{name: string; met: string[]}>(bds.log, "CONDITION_TRIAL").map(({name, met}) => [name, met]));
+      // The events of a trial that differs, or of the trial that stopped the run (#1156).
+      const events = jsonLines<{trial: string}>(bds.log, "CONDITION_EVENT");
+      const failed = new Set(Object.keys(results).filter(k => k in met && JSON.stringify(met[k]) !== JSON.stringify(results[k])));
+      if (done.includes("ERROR") && events.length) failed.add(events.at(-1)!.trial);
+      if (failed.size) console.log(events.filter(e => failed.has(e.trial)).map(e => JSON.stringify(e)).join("\n"));
       expect(done).not.toContain("ERROR");
       expect(bds.log.filter(l => l.includes("advancement event stopped"))).toEqual([]);
-      expect(Object.fromEntries(jsonLines<{name: string; met: string[]}>(bds.log, "CONDITION_TRIAL").map(({name, met}) => [name, met]))).toEqual(results);
+      expect(met).toEqual(results);
       expect(jsonLines(bds.log, "CONDITION_PROJECTILES")).toEqual([{
         shots: {"minecraft:arrow": {valid: false, attacker: "minecraft:skeleton"}, "minecraft:snowball": {valid: false, attacker: "minecraft:snowball"}},
         unspawnable: ["fireball", "small_fireball", "wither_skull"],
