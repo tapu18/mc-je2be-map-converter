@@ -1,0 +1,203 @@
+{
+  "description": "猫と村人の NoAI（停止）を、保存済みの個体・召喚・関数の data で立て、200 tick 止まること、再起動の後も止まること、外すと再び歩くこと（どの個体が歩くかは揺れるので、6 体のどれかが 0.3 ブロック離れることだけを見る）を確かめる（#1295）。銅ゴーレムは datapack/copper-golem-state",
+  "setup": [
+    "scoreboard objectives add nbt dummy",
+    "gamerule spawn_mobs false",
+    "fill 0 87 0 48 87 8 stone",
+    "fill 1 88 1 7 90 7 glass",
+    "fill 2 88 2 6 89 6 air",
+    "fill 9 88 1 15 90 7 glass",
+    "fill 10 88 2 14 89 6 air",
+    "fill 17 88 1 23 90 7 glass",
+    "fill 18 88 2 22 89 6 air",
+    "fill 25 88 1 31 90 7 glass",
+    "fill 26 88 2 30 89 6 air",
+    "fill 33 88 1 39 90 7 glass",
+    "fill 34 88 2 38 89 6 air",
+    "fill 41 88 1 47 90 7 glass",
+    "fill 42 88 2 46 89 6 air",
+    "summon cat 4.5 88 4.5 {PersistenceRequired:1b,Tags:[\"mob\",\"walker\"]}",
+    "summon villager 12.5 88 4.5 {PersistenceRequired:1b,Tags:[\"mob\",\"walker\"]}",
+    "summon cat 20.5 88 4.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"mob\",\"saved\"]}",
+    "summon villager 28.5 88 4.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"mob\",\"saved\"]}"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:hold": [
+        "execute as @e[type=cat,tag=walker] unless data entity @s NoAI run data modify entity @s NoAI set value true",
+        "execute as @e[type=villager,tag=walker] run data merge entity @s {NoAI:1b}"
+      ],
+      "m2:mark": [
+        "kill @e[type=marker,tag=held_at]",
+        "execute at @e[tag=mob] run summon marker ~ ~ ~ {Tags:[\"held_at\"]}"
+      ],
+      "m2:release": [
+        "execute as @e[tag=walker] run data modify entity @s NoAI set value false",
+        "execute as @e[tag=saved] run data merge entity @s {NoAI:0b}",
+        "execute as @e[tag=summoned] run data remove entity @s NoAI"
+      ],
+      "m2:watch": [
+        "execute if entity @e[type=marker,tag=held_at] as @e[tag=mob] at @s unless entity @e[type=marker,tag=held_at,distance=..0.3] run tag @s add left"
+      ]
+    },
+    "functionTags": {
+      "minecraft:tick": {
+        "values": [
+          "m2:watch"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "execute store success score #walker_absent nbt run execute unless data entity @e[type=cat,tag=walker,limit=1] NoAI"
+    },
+    {
+      "run": "execute store result score #saved_cat_get nbt run data get entity @e[type=cat,tag=saved,limit=1] NoAI"
+    },
+    {
+      "run": "execute store result score #saved_villager_get nbt run data get entity @e[type=villager,tag=saved,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #saved_match nbt run execute if data entity @e[type=villager,tag=saved,limit=1] {NoAI:1b}"
+    },
+    {
+      "run": "summon cat 36.5 88 4.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"mob\",\"summoned\"]}"
+    },
+    {
+      "run": "summon villager 44.5 88 4.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"mob\",\"summoned\"]}"
+    },
+    {
+      "run": "execute store success score #summoned_cat nbt run execute if data entity @e[type=cat,tag=summoned,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #summoned_villager nbt run execute if data entity @e[type=villager,tag=summoned,limit=1] NoAI"
+    },
+    {
+      "run": "function m2:hold"
+    },
+    {
+      "run": "execute store success score #walker_cat_set nbt run execute if data entity @e[type=cat,tag=walker,limit=1] {NoAI:1b}"
+    },
+    {
+      "run": "execute store result score #walker_villager_get nbt run data get entity @e[type=villager,tag=walker,limit=1] NoAI"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "function m2:mark"
+    },
+    {
+      "ticks": 200
+    },
+    {
+      "run": "execute store success score #walker_cat_still nbt run execute as @e[type=cat,tag=walker] at @s if entity @e[type=marker,tag=held_at,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #walker_villager_still nbt run execute as @e[type=villager,tag=walker] at @s if entity @e[type=marker,tag=held_at,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #saved_cat_still nbt run execute positioned 20.5 88 4.5 if entity @e[type=cat,tag=saved,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #saved_villager_still nbt run execute positioned 28.5 88 4.5 if entity @e[type=villager,tag=saved,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #summoned_cat_still nbt run execute positioned 36.5 88 4.5 if entity @e[type=cat,tag=summoned,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #summoned_villager_still nbt run execute positioned 44.5 88 4.5 if entity @e[type=villager,tag=summoned,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #none_left nbt run execute unless entity @e[tag=mob,tag=left]"
+    },
+    {
+      "restart": true
+    },
+    {
+      "run": "execute store result score #restart_cat_get nbt run data get entity @e[type=cat,tag=walker,limit=1] NoAI"
+    },
+    {
+      "run": "execute store result score #restart_villager_get nbt run data get entity @e[type=villager,tag=saved,limit=1] NoAI"
+    },
+    {
+      "ticks": 200
+    },
+    {
+      "run": "execute store success score #walker_cat_still_after_restart nbt run execute as @e[type=cat,tag=walker] at @s if entity @e[type=marker,tag=held_at,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #walker_villager_still_after_restart nbt run execute as @e[type=villager,tag=walker] at @s if entity @e[type=marker,tag=held_at,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #saved_cat_still_after_restart nbt run execute positioned 20.5 88 4.5 if entity @e[type=cat,tag=saved,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #saved_villager_still_after_restart nbt run execute positioned 28.5 88 4.5 if entity @e[type=villager,tag=saved,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #summoned_cat_still_after_restart nbt run execute positioned 36.5 88 4.5 if entity @e[type=cat,tag=summoned,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #summoned_villager_still_after_restart nbt run execute positioned 44.5 88 4.5 if entity @e[type=villager,tag=summoned,distance=..0.05]"
+    },
+    {
+      "run": "execute store success score #none_left_after_restart nbt run execute unless entity @e[tag=mob,tag=left]"
+    },
+    {
+      "run": "function m2:release"
+    },
+    {
+      "run": "execute store success score #released_walker nbt run execute if data entity @e[type=cat,tag=walker,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #released_saved nbt run execute if data entity @e[type=villager,tag=saved,limit=1] NoAI"
+    },
+    {
+      "run": "execute store success score #released_summoned nbt run execute if data entity @e[type=cat,tag=summoned,limit=1] NoAI"
+    },
+    {
+      "ticks": 600
+    },
+    {
+      "run": "execute store success score #released_left nbt run execute if entity @e[tag=mob,tag=left]"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "nbt"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.nbt.#none_left",
+    "scores.nbt.#none_left_after_restart",
+    "scores.nbt.#released_left",
+    "scores.nbt.#released_saved",
+    "scores.nbt.#released_summoned",
+    "scores.nbt.#released_walker",
+    "scores.nbt.#restart_cat_get",
+    "scores.nbt.#restart_villager_get",
+    "scores.nbt.#saved_cat_get",
+    "scores.nbt.#saved_cat_still",
+    "scores.nbt.#saved_cat_still_after_restart",
+    "scores.nbt.#saved_match",
+    "scores.nbt.#saved_villager_get",
+    "scores.nbt.#saved_villager_still",
+    "scores.nbt.#saved_villager_still_after_restart",
+    "scores.nbt.#summoned_cat",
+    "scores.nbt.#summoned_cat_still",
+    "scores.nbt.#summoned_cat_still_after_restart",
+    "scores.nbt.#summoned_villager",
+    "scores.nbt.#summoned_villager_still",
+    "scores.nbt.#summoned_villager_still_after_restart",
+    "scores.nbt.#walker_absent",
+    "scores.nbt.#walker_cat_set",
+    "scores.nbt.#walker_cat_still",
+    "scores.nbt.#walker_cat_still_after_restart",
+    "scores.nbt.#walker_villager_get",
+    "scores.nbt.#walker_villager_still",
+    "scores.nbt.#walker_villager_still_after_restart"
+  ]
+}

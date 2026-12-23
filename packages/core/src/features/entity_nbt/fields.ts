@@ -16,7 +16,7 @@ export const isEntityField = (key: string): key is EntityField => (entityFields 
 export const golemWeathers = ["unaffected", "exposed", "weathered", "oxidized"] as const;
 export type GolemWeather = typeof golemWeathers[number];
 
-/** Why `NoAI` of anything but a copper golem is refused: by the converter when the target may be one, and by the host (#1179). */
+/** Why `NoAI` of an entity Bedrock cannot stop is refused: by the converter when the target may be one, and by the host (#1179, #1295). */
 export const noAiRejection = "NoAI: there is no generic setter to disable mob AI";
 
 /** Fields holding lists or compounds that `data modify entity … append|prepend|insert|merge` can edit in place. */

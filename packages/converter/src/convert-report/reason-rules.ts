@@ -27,10 +27,10 @@ const versionUpgrade: Rule = {
 };
 
 type UnsupportedInitialKey = { [K in keyof typeof initialEntityKeys]: typeof initialEntityKeys[K] extends "unsupported" ? K : never }[keyof typeof initialEntityKeys];
-/** 保存エンティティ・召喚の初期状態（core の initialEntityKeys）で再現しないキーの日本語名。NoAI は銅ゴーレムだけ再現する（#1179）。キーを足すと型で落ちる。 */
+/** 保存エンティティ・召喚の初期状態（core の initialEntityKeys）で再現しないキーの日本語名。NoAI は歩くモブの一部（core の noAiTypes）だけ再現する（#1179、#1295）。キーを足すと型で落ちる。 */
 const UNSUPPORTED_INITIAL_KEYS: Record<UnsupportedInitialKey | "NoAI", string> = {
   Invulnerable: "ダメージを受けない設定", DeathLootTable: "倒したときのドロップ（ルートテーブル）", Marker: "防具立てのマーカー化（当たり判定なし）",
-  Silent: "音を出さない設定", NoAI: "AI の停止", active_effects: "ステータス効果", Small: "防具立ての小型化", ShowArms: "防具立ての腕の表示",
+  Silent: "音を出さない設定", NoAI: "この種類の AI の停止", active_effects: "ステータス効果", Small: "防具立ての小型化", ShowArms: "防具立ての腕の表示",
   NoBasePlate: "防具立ての台座の非表示", CustomNameVisible: "名前の常時表示", Pose: "防具立てのポーズ",
 };
 /** prepareEntityInitialState（core の features/entity/initial-state.ts）が返す英語の理由。保存エンティティと召喚 NBT で共通 */

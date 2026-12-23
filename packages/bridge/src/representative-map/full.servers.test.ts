@@ -24,7 +24,7 @@ const expectedCodes: Record<string, number> = {
   CMD_NOT_NATIVE: 138,
   DP_ADVANCEMENT_TRIGGER_APPROXIMATED: 2,
   DP_REWRITE_CHANGED: 21, // 区画4の関数の limit=1（7 行 × 3 部屋。#835）。部屋ごとのタグで選び、BDS の照合は全点一致
-  DP_SUMMON_NBT: 8,
+  DP_SUMMON_NBT: 7, // 区画9の鶏の NoAI は止める種類なので警告しない（#1295）
   ENTITY_DISPLAY_APPEARANCE: 4, // 区画4と8の text_display
   ENTITY_FIELD: 6,
   SCORE_TRIGGER_INPUT: 2,

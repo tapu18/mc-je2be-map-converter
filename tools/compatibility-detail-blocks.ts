@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import {
-  bedrockEntityType, compileSignClicks, isSpecialSummon, summonBoat, displayTypes, gameRules, initialEntityKeys, nbt, parseSnbt, predicateProblems, readAdvancementDefinition,
+  bedrockEntityType, compileSignClicks, isSpecialSummon, summonBoat, displayTypes, gameRules, initialEntityKeys, nbt, noAiTypes, parseSnbt, predicateProblems, readAdvancementDefinition,
   readPredicate, rewriteCommand, runtimeConditions, runtimeTriggers, UNSUMMONABLE, writeNbt, type RewriteContext,
 } from "@je2be/core";
 import { collectDatapacks, GEYSER_SOURCE, reportCodes, WARNING_AREAS, type WarningArea } from "@je2be/converter";
@@ -166,7 +166,7 @@ const nbtKeys: Record<string, [value: string, note?: string]> = {
   ArmorItems: ["[{},{},{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
   Inventory: ["[]", "プレイヤー（書き込み不可）・村人・ピグリンだけ"], SelectedItem: ["{}", "プレイヤーだけ"], EnderItems: ["[]", "プレイヤーだけ。BDS で中身を読めるかは未確認"], Item: ["{}", "落下アイテムだけ。消せるのは `Item` 全体"],
   Health: ["1f", "体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可"], active_effects: ["[]", "`effect` コマンドは使える"], fall_distance: ["0d", "BE で 1 tick ごとの落下距離を積算する"], FallDistance: ["0f", "Java 1.21.5 以降と同じく存在しない（読むと失敗し、`unless data` が成功する）。旧版（1.21.4 以前）のワールド・パックでは float の落下距離として読める"], SleepTimer: ["0s", "プレイヤーだけ。BE の就寝状態から tick を数える"], XpLevel: ["1", "セレクタの `level=` は使える"], Passengers: ["[]"],
-  Glowing: ["1b"], Invulnerable: ["1b", "mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可"], Silent: ["1b"], NoAI: ["1b", "`copper_golem` だけ。その場に止め、消すか 0 にすると元の速さに戻す。種類は `type=` と、銅ゴーレムだけが持つタグから判断し、確かめられない行には警告を出す。納品を始めた後に止めると、BE は納品を終える"], weather_state: ['"exposed"', "`copper_golem` だけに効く（Java と同じ）。`oxidized` にすると像になり、ほかの段階に戻すと止まる。像になるまでの時間は個体ごとに違う"], PersistenceRequired: ["1b", "召喚・再配置のときだけ反映する"], CanPickUpLoot: ["1b"], DeathLootTable: ['"a:b"'], Fixed: ["1b"], FromBucket: ["1b"],
+  Glowing: ["1b"], Invulnerable: ["1b", "mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可"], Silent: ["1b"], NoAI: ["1b", "歩くモブの一部（召喚・再配置の初期状態と同じ種類）だけ。移動の速さを 0 にしてその場に止め、消すか 0 にすると元の速さに戻す。BE では止めた個体も向きを変える。種類は `type=` と、その種類だけが持つタグから判断し、確かめられない行には警告を出す。銅ゴーレムは、納品を始めた後に止めると BE は納品を終える"], weather_state: ['"exposed"', "`copper_golem` だけに効く（Java と同じ）。`oxidized` にすると像になり、ほかの段階に戻すと止まる。像になるまでの時間は個体ごとに違う"], PersistenceRequired: ["1b", "召喚・再配置のときだけ反映する"], CanPickUpLoot: ["1b"], DeathLootTable: ['"a:b"'], Fixed: ["1b"], FromBucket: ["1b"],
   IsImmuneToZombification: ["1b"], CanBreakDoors: ["1b"], Sitting: ["1b"], Small: ["1b"], ShowArms: ["1b"], Pose: ["{}", "防具立ての関節の角度"], pose: ['"standing"', "`mannequin` の `standing` と `crouching`。ほかの姿勢は立位に近似する"], Age: ["0", "落下アイテムと、幼体のある mob だけ。幼体と成体を切り替えられない種類（`skeleton_horse`・`zombie_horse`・`wandering_trader`）と、書く前から幼体だった個体の読み出しは不可"], Marker: ["1b"], Offers: ["{}"], Owner: ["[I;0,0,0,0]", "投射物・落下アイテム・オオカミ・ネコ・オウムだけ。飼い慣らした後の変更と解除は不可"], Thrower: ["[I;0,0,0,0]", "落下アイテムだけ。`execute on origin` に反映する"],
   PickupDelay: ["0", "落下アイテムだけ。読めるのは書いた後。BE 固有の拾得遅延が残っている間は、短くしても拾えない"],
   variant: ['"minecraft:kebab"', "LOAD ストラクチャーブロックが置いた絵画だけ。書くと同じ基準のブロックに新しい絵画を置き直し、タグを引き継ぐ。ほかの種類の `variant` は実行時に失敗する"],
@@ -200,7 +200,7 @@ const initialModes: Record<typeof initialEntityKeys[keyof typeof initialEntityKe
   spawn: ["○", "生成時に渡す。後から `data` で変える操作は未対応"],
   armor_stand: ["△", "防具立てだけ反映する。`NoGravity` は[落下アイテムなど](#ランタイムが別の方法で召喚する種類)の召喚にも使える"],
   health: ["△", "BE の体力の範囲に収める。最大体力が Java と違う種類では割合が変わる"],
-  copper_golem: ["△", "`copper_golem` だけ反映する。ほかの種類では省く（警告あり）"],
+  no_ai: ["△", `歩くモブの一部（${[...noAiTypes].map(id => code(id.slice("minecraft:".length))).join("・")}）だけ反映する。ほかの種類では省く（警告あり）`],
   name: ["△", "固定の文字だけ。翻訳・スコア・セレクタを含む名前は省く"],
   baby: ["○", "幼体・成体を合わせる。`Age` は幼体を持つ種類、`IsBaby` はゾンビの仲間とピグリン・ゾグリンだけ反映し、ほかの種類では Java と同じく無視する。オタマジャクシと行商人の `Age` は省く（警告あり）"],
   equipment: ["△", "手・頭・胴・脚・足の ID・個数・耐久値だけ。`body`・`saddle` と、耐久値以外のコンポーネントは省く"],

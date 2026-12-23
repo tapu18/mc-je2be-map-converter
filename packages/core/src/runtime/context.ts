@@ -1,7 +1,7 @@
 /** Entry point for the execution context. Add host members to execution-host.ts and selector support to entity-selection.ts. */
 export { entityRelations, findEntity } from "./execution-host.ts";
 export type {
-  Block, BlockNbtRead, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Heightmap, Position,
+  Block, BlockNbtRead, EntityHint, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Heightmap, Position,
   Rotation, RuntimeEntity, SummonResult,
 } from "./execution-host.ts";
 export {

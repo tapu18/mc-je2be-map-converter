@@ -1,4 +1,5 @@
-// `NoAI` works on copper golems only (#1179): which lines the converter knows to address one, and which keep their warning.
+// `NoAI` works on copper golems and some other walking mobs only (#1179, #1295): which lines the converter knows to address one,
+// and which keep their warning.
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,7 +8,7 @@ import {
 import { classifyReason, compileRuntimeChain, executorDiagnostics } from "@je2be/converter";
 import { paths } from "./paths.ts";
 
-describe.skipIf(!existsSync(paths.commandsReport))("NoAI of copper golems", () => {
+describe.skipIf(!existsSync(paths.commandsReport))("NoAI of copper golems and other mobs Bedrock can stop", () => {
   const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt", version: "26.3"});
   const parse = (line: string): CommandIR => {
     if (line.startsWith("$")) {
@@ -43,12 +44,17 @@ describe.skipIf(!existsSync(paths.commandsReport))("NoAI of copper golems", () =
       "$execute as @e[type=copper_golem] run data modify entity @s NoAI set value $(x)",
       // `summon` reports its own NBT; its entity type argument is named `entity` too.
       "summon chicken ~ ~ ~ {NoAI:1b}", "execute as @e run summon zombie ~ ~ ~ {NoAI:1b}",
+      // #1295
+      "execute as @e[type=cat] run data merge entity @s {NoAI:1b}", "data modify entity @n[type=minecraft:villager] NoAI set value 1b",
+      "execute as @e unless entity @s[type=!cat] run data remove entity @s NoAI", "execute summon pig run data modify entity @s NoAI set value 1b",
     ]) expect(open(line), line).toBe(0);
     for (const line of [
       "data modify entity @s NoAI set value 1b", "execute as @e[type=zombie] run data merge entity @s {NoAI:1b}", "execute as @e[tag=a] unless data entity @s NoAI run say a",
       "execute if entity @e[type=copper_golem] run data modify entity @s NoAI set value 1b", "data modify entity @s {} merge value {NoAI:1b}", "execute if data entity @s {NoAI:1b} run say a",
       "data modify storage a:b c set from entity @n[type=!copper_golem] NoAI", "execute store result entity @s NoAI byte 1 run time query gametime",
-      "$execute as @e[type=$(type)] run data modify entity @s NoAI set value 1b", "execute as @e[type=copper_golem] run data modify entity @n[type=pig] NoAI set value 1b",
+      "$execute as @e[type=$(type)] run data modify entity @s NoAI set value 1b", "execute as @e[type=copper_golem] run data modify entity @n[type=zombie] NoAI set value 1b",
+      // `type=!cat` leaves the other mobs Bedrock can stop, and others.
+      "execute as @e[type=!cat] run data modify entity @s NoAI set value 1b", "execute as @e[type=cat] unless entity @s[type=cat] run data modify entity @n[type=bat] NoAI set value 1b",
     ]) expect(open(line), line).toBe(1);
   });
 
@@ -71,19 +77,31 @@ describe.skipIf(!existsSync(paths.commandsReport))("NoAI of copper golems", () =
   it("keeps the warning when anything else may hold the tag or run the line", () => {
     const both = ["t:check:1", "t:moon.golem/held:1"];
     const others: Parameters<typeof diagnose>[1][] = [
-      {saved: [{type: "minecraft:cow", tags: ["moon.golem"]}]},
-      ...["summon cow ~ ~ ~ {Tags:[\"moon.golem\"]}", "summon copper_golem ~ ~ ~ {Tags:[moon.golem],Passengers:[{id:cow,Tags:[moon.golem]}]}", "tag @p add moon.golem",
-        "data modify entity @n[type=cow] Tags append value \"moon.golem\"", "data modify entity @n[type=cow] Tags set from storage a:b c",
-        "give @p cow_spawn_egg[entity_data={id:\"cow\",Tags:[moon.golem]}]"].map(line => ({commands: [line]})),
+      {saved: [{type: "minecraft:zombie", tags: ["moon.golem"]}]},
+      ...["summon zombie ~ ~ ~ {Tags:[\"moon.golem\"]}", "summon copper_golem ~ ~ ~ {Tags:[moon.golem],Passengers:[{id:zombie,Tags:[moon.golem]}]}", "tag @p add moon.golem",
+        "data modify entity @n[type=zombie] Tags append value \"moon.golem\"", "data modify entity @n[type=zombie] Tags set from storage a:b c",
+        "give @p zombie_spawn_egg[entity_data={id:\"zombie\",Tags:[moon.golem]}]"].map(line => ({commands: [line]})),
     ];
     for (const other of others) expect(reported(golem, other), JSON.stringify(other)).toEqual(both);
-    for (const line of ["$tag @s add $(tag)", "$tag @s add moon.$(tag)", "$summon cow ~ ~ ~ {Tags:[\"$(tag)\"]}"]) expect(reported({...golem, "t:macro": [line]}), line).toEqual(both);
-    for (const line of ["$tag @s add sun.$(tag)", "$summon cow ~ ~ ~ {Tags:[a],Rotation:[$(yaw)f,0f]}"]) expect(reported({...golem, "t:macro": [line]}), line).toEqual([]);
+    for (const line of ["$tag @s add $(tag)", "$tag @s add moon.$(tag)", "$summon zombie ~ ~ ~ {Tags:[\"$(tag)\"]}"]) expect(reported({...golem, "t:macro": [line]}), line).toEqual(both);
+    for (const line of ["$tag @s add sun.$(tag)", "$summon zombie ~ ~ ~ {Tags:[a],Rotation:[$(yaw)f,0f]}"]) expect(reported({...golem, "t:macro": [line]}), line).toEqual([]);
     // Called for another entity too.
     expect(reported(golem, {commands: ["execute as @e[type=zombie] run function t:moon.golem/held"]})).toEqual(["t:moon.golem/held:1"]);
     // Without the world's commands nothing is known about the tag.
     const state = load(golem);
     expect(executorDiagnostics(state, new Map(Object.keys(golem).map(id => [id, {pack: "p", path: id}])), () => undefined).map(({path}) => path)).toEqual(both);
+  });
+
+  it("knows a cat or a villager by its tag, without the delivery warning of golems (#1295)", () => {
+    const pets = {
+      "t:make": ["summon cat ~ ~ ~ {Tags:[still]}", "summon villager ~ ~ ~ {Tags:[still]}"],
+      "t:hold": ["execute as @e[tag=still] run data modify entity @s NoAI set value 1b"],
+    };
+    expect(diagnose(pets)).toEqual([]);
+    expect(diagnose(pets, {saved: [{type: "minecraft:cat", tags: ["still"]}]})).toEqual([]);
+    // A golem among them brings the delivery warning back.
+    expect(diagnose(pets, {saved: [{type: "minecraft:copper_golem", tags: ["still"]}]}).map(({reason}) => reason)).toEqual(["copper golem stop approximated"]);
+    expect(diagnose(pets, {saved: [{type: "minecraft:bat", tags: ["still"]}]}).map(({path, reason}) => `${path} ${reason}`)).toEqual(["t:hold:1 entity NBT unsupported"]);
   });
 
   it("reports the remaining lines as DP_ENTITY_NBT", () => {

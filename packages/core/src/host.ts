@@ -40,6 +40,7 @@ export { interactionSizeEvent } from "./features/entity/interaction.ts";
 export { isProbedEquipmentPath, legacyEquipmentSlots, legacyFallDistance, legacyInventory, probedEquipmentTypes } from "./features/entity_nbt/equipment.ts";
 export { nameTagComponent } from "./features/entity_nbt/source-stacks.ts";
 export { golemWeathers, noAiRejection } from "./features/entity_nbt/fields.ts";
+export { canStopType } from "./features/entity/no-ai.ts";
 export type { EntityField, EntityFieldUpdate, GolemWeather } from "./features/entity_nbt/fields.ts";
 export type { ItemOperation, ItemPredicate, ItemTarget, LootStacks } from "./features/item/command.ts";
 export { componentStackSpec, matchesStoredComponent } from "./features/item/components.ts";
@@ -65,7 +66,7 @@ export type { ChainOrder, RuntimeChain, RuntimeChainBlock } from "./runtime/comm
 export { RuntimeState, SKIPPED, defaultExecutionBudget, describeBudget, executeCommand, functionCall, isNoResult, noResult, scheduledFunctionCalls } from "./runtime/command.ts";
 export type { BudgetDiagnostic, BudgetExceeded, ExecutionBudget } from "./runtime/command.ts";
 export { dimensionId, entityTarget, facingRotation, hasBedrockDimension, selectEntities, selectRuntimeEntities, resolvePosition } from "./runtime/context.ts";
-export type { Block, BlockNbtRead, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
+export type { Block, BlockNbtRead, EntityHint, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { loadDatapacks } from "./runtime/datapacks.ts";
 export type { Datapacks } from "./runtime/datapacks.ts";
 export type { InitPackData, ObjectiveData, ObjectiveEntry, PlacedEntity, SavedForceloadArea, ScoreDisplayData } from "./runtime/init-pack.ts";
