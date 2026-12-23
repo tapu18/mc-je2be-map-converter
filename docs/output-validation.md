@@ -202,6 +202,47 @@ JE2BE_ACCEPTANCE_ARTIFACTS=/tmp/je2be-89-client \
 | --- | --- | --- |
 | 所有者による取り込み、3体の外見・位置、保存後の個体数の確認 | 成功（2026-11-21） | 対象コミット `a301dd9`、`placed-entities.mcworld`（SHA-256 `8a161f3c92c165b0f4bccfac415f29e335d7c66180f642298bebc37d2e6b8090`）。Windows の統合版（この回の版は記録していない）。所有者がチャットで「確認した」と報告した。個別の観察内容は受け取っていない |
 
+### 所有者に渡すワールド一式（#1277）
+
+所有者の実クライアント確認（#421 代表マップ、#901 配布マップ 2 本、#1096 独自クラフト）に渡す `.mcworld` を、1 つのディレクトリにまとめて作る。
+作った後に 4 つとも BDS で起動し、渡すファイルそのものでパックの初期化・`#minecraft:load`・600 tick が止まらないことを確かめる。
+
+準備済みの worktree（`npm run setup:servers`・`setup:mappings`・`setup:grammars`・`build:pack` 済み）で、最新の main から実行する。
+
+```sh
+npm run handoff:worlds -- \
+  --map map-01=<map-01 の配布ZIP> \
+  --map map-03=<map-03 の配布ZIP> --rewrites map-03=$HOME/.local/share/silkport/rewrites/map-03/rewrites
+```
+
+- 仮名と原本の対応は `sample-map/map-names.md`（git 管理外）。配布マップの原本は読むだけで、変更しない
+- 出力先は既定で `~/.local/share/silkport/handoff/<日付>-<コミット>/`（リポジトリの外。`--out` で変えられる。既にあればエラー）。未コミットの変更があると末尾に `-dirty` が付く
+- 書き直し（Tier3）は、このホストの `~/.local/share/silkport/rewrites/<仮名>/rewrites` にある。作品の本文を含むため、リポジトリに入れない。作り直し方は #901 のコメント
+- 所要はおよそ 20〜30 分（2026-12-23 実測）。実サーバーのロック（`server-tests.lock`）を取るため、ほかの実サーバーテストとは同時に動かない
+
+順に次を行う。
+
+1. `poc/crafting-recipes/converted-world.servers.test.ts` を `JE2BE_ACCEPTANCE_ARTIFACTS=<出力先>` 付きで流す。Java で記録し BDS で照合したのと同じ Java ワールドを、CLI で `crafting-recipes.mcworld` にする（一覧での名前は `je2be crafting recipes`）
+2. 代表マップを `representative-map/main.ts --export` で `representative-map.mcworld` にする
+3. `--map` の各ワールドを `convert:world` と同じ CLI で `<仮名>.mcworld` にする。`--rewrites` を付けた仮名は書き直しを取り込む
+4. 4 つを展開して、`smoke:corpus` と同じ観測（初期化パックに観測を足し、load 後 600 tick）で BDS を起動する
+
+出力先にできるもの：
+
+| ファイル | 内容 |
+| --- | --- |
+| `<名前>.mcworld`、`<名前>.mcworld.report.json`・`.report.md` | 渡すワールドと変換レポート。`representative-map.mcworld.java-world/` は変換前の Java ワールド |
+| `handoff.md` | ワールドごとの要対応・注意の件数、BDS の起動・初期化・load・tick 数、失敗行、書き直しの採否、判定（通過／要確認） |
+| `handoff.json` | 上の詳細（警告コード別の件数、関数ごとの失敗行） |
+| `SHA256SUMS` | 各 `.mcworld` の SHA-256 |
+
+判定は、BDS が起動し、パックが初期化され、load と 600 tick を完走し、`init_failed`・`tick_stopped` がなく、書き直しがすべて `adopted` のとき「通過」。1 つでも「要確認」なら終了コード 1。
+失敗行・コンテンツエラーの件数は判定に使わない（配布マップには BE で動かない行が残るため）。BDS にはプレイヤーがいないため、プレイヤーの操作で動く仕掛けはこの観測でわからない。
+
+所有者は Windows のエクスプローラーで `\\wsl$\<ディストリビューション名>\home\<ユーザー>\.local\share\silkport\handoff\<日付>-<コミット>\` を開き、`.mcworld` をダブルクリックして取り込む（上の「確認用ファイルの作り方」と同じ経路）。
+エージェントは Windows 側（ダウンロードフォルダなど）へコピーしない。場所・コミット・`handoff.md` の結果を #901・#421・#1096 にコメントする。
+確認項目は #901 の本文（ワールドごと・遊ぶ順）にまとめる。
+
 ### 代表マップの通しプレイ（#421）
 
 段階1の代表マップ（全9区画、[representative-map.md](representative-map.md)）を実クライアントで最初から最後まで遊ぶ。

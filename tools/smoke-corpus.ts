@@ -33,7 +33,21 @@ interface Report { schemaVersion: 1; ticks: number; works: Work[] }
 const add = (counts: Counts, code: string, n = 1) => { counts[code] = (counts[code] ?? 0) + n; };
 const byPhase = <T>(make: () => T): Record<Phase, T> => ({startup: make(), load: make(), tick: make()});
 
-async function observe(world: string, bdsDir: string, ticks: number): Promise<NonNullable<WorldResult["bedrock"]>> {
+export type Observation = NonNullable<WorldResult["bedrock"]>;
+
+/** Copies the BDS files a smoke run needs into a new directory; worlds go to `<bdsDir>/worlds`. */
+export function prepareBedrockDir(bdsDir: string): void {
+  mkdirSync(bdsDir);
+  for (const name of ["bedrock_server", "allowlist.json", "permissions.json", "config", "data", "definitions",
+    "behavior_packs", "resource_packs", "packetlimitconfig.json", "profanity_filter.wlist"]) {
+    const source = join(paths.bedrockServer, name);
+    if (existsSync(source)) cpSync(source, join(bdsDir, basename(source)), {recursive: true});
+  }
+  mkdirSync(join(bdsDir, "worlds"));
+}
+
+/** Starts BDS on a converted world and watches the init pack, `#minecraft:load` and `ticks` ticks. Moves the world into bdsDir and deletes it. */
+export async function observe(world: string, bdsDir: string, ticks: number): Promise<Observation> {
   const marker = installProbe(world, ticks);
   const dat = readBedrockLevelDat(readFileSync(join(world, "level.dat")));
   const allowCheats = dat.root.tag.value.get("cheatsEnabled")?.value === 1;
@@ -219,13 +233,7 @@ async function main() {
   try {
     mkdirSync(out, {mode: 0o700});
     const bdsDir = join(temp, "bds");
-    mkdirSync(bdsDir);
-    for (const name of ["bedrock_server", "allowlist.json", "permissions.json", "config", "data", "definitions",
-      "behavior_packs", "resource_packs", "packetlimitconfig.json", "profanity_filter.wlist"]) {
-      const source = join(paths.bedrockServer, name);
-      if (existsSync(source)) cpSync(source, join(bdsDir, basename(source)), {recursive: true});
-    }
-    mkdirSync(join(bdsDir, "worlds"));
+    prepareBedrockDir(bdsDir);
     const report: Report = {schemaVersion: 1, ticks, works: []};
     const save = (name: string, content: string) => {
       const path = join(out, name);
@@ -268,7 +276,9 @@ async function main() {
   }
 }
 
-main().catch(() => {
-  console.error("計測ツールを完了できませんでした。入力・出力・サーバー資材・既存の計測を確認してください。");
-  process.exitCode = 1;
-});
+if (import.meta.main) {
+  main().catch(() => {
+    console.error("計測ツールを完了できませんでした。入力・出力・サーバー資材・既存の計測を確認してください。");
+    process.exitCode = 1;
+  });
+}
