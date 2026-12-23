@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { DirLock } from "../packages/bridge/src/resources.ts";
@@ -79,7 +79,8 @@ async function main(): Promise<number> {
     const overlap = relative(input, out);
     if (!overlap.startsWith("..") && !isAbsolute(overlap)) throw new Error("出力先が入力の中にあります");
   }
-  mkdirSync(out, { recursive: false, mode: 0o700 });
+  mkdirSync(dirname(out), { recursive: true });
+  mkdirSync(out, { mode: 0o700 });
   console.log(`出力先: ${out}（コミット ${head.short}${head.dirty ? "、未コミットの変更あり" : ""}）`);
 
   // 1. 独自クラフトの確認用ワールド（#1096）。テストが Java で記録・BDS で照合した後に、同じ Java ワールドを CLI で変換して残す。
