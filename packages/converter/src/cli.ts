@@ -1,4 +1,4 @@
-// 変換器の CLI。
+// 変換器の CLI。 （#1331 の計測用。マージしない）
 // 使い方: node packages/converter/src/cli.ts extract <Javaワールドのディレクトリ> [--summary] [--no-entities] [--blocks <blocks.json>]
 // --blocks を省くと、ワールドの版の blocks.json（npm run setup:converter -- <版> で作る）を servers/ から探し、なければ固定版で代用する
 import { dirname, join } from "node:path";
