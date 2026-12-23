@@ -248,6 +248,33 @@ export class BedrockServer {
     return this.proc.waitFor(pred, timeoutMs, what);
   }
 
+  /**
+   * `save hold` を送り、保存の準備が終わるまで `save query` を繰り返し送って待つ。
+   * `save query` は準備中なら未完了を返すだけで、準備が終わっても自分からは知らせない（#1160）。
+   * 待てなかったときは `save resume` を送ってから投げる。準備ができたら呼び出し側が `save resume` を送る。
+   */
+  async saveHold(timeoutMs = 30_000, intervalMs = 250): Promise<void> {
+    let ready = false, exited = false;
+    const off = this.proc.onLine((line) => { if (line.includes("Files are now ready to be copied")) ready = true; });
+    void this.proc.exited.then(() => { exited = true; });
+    try {
+      this.proc.write("save hold");
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, intervalMs));
+        if (ready) return;
+        if (exited) throw new Error("bedrock: process exited while waiting for save query");
+        if (Date.now() > deadline) throw new Error("bedrock: timeout waiting for save query");
+        this.proc.write("save query");
+      }
+    } catch (e) {
+      if (!exited) this.proc.write("save resume");
+      throw e;
+    } finally {
+      off();
+    }
+  }
+
   get log(): readonly string[] {
     return this.proc.lines;
   }
