@@ -1,7 +1,7 @@
 // 抽出（#12、@je2be/converter の extractWorld）を、Java版サーバーで作った内容のわかっているワールドで確かめる。
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { extractWorld, type Extracted } from "@je2be/converter";
+import { extractWorld, fixedJavaDataVersion, type Extracted } from "@je2be/converter";
 import { JavaServer, paths } from "./index.ts";
 import { blockDefaults } from "./java-dump.ts";
 
@@ -44,7 +44,7 @@ describe("extract", () => {
   afterAll(async () => { await java?.stop().catch(() => undefined); });
 
   it("reads world metadata", () => {
-    expect(x.dataVersion).toBe(5023);
+    expect(x.dataVersion).toBe(fixedJavaDataVersion);
     expect(x.dimensions).toEqual(expect.arrayContaining(["minecraft:overworld", "minecraft:the_nether"]));
   });
 

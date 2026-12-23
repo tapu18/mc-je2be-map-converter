@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AdmZip from "adm-zip";
-import { textFormatFor, type CommandGrammar, type CommandTreeNode } from "@je2be/core";
+import { normalizeCommandTree, textFormatFor, type CommandGrammar, type CommandTreeNode } from "@je2be/core";
 import { bundledJava, resolveJava } from "./java-runtime.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -17,12 +17,12 @@ const fixed = JSON.parse(readFileSync(join(root, "tools", "servers.json"), "utf8
 export const fixedJavaDataVersion = fixed.java.dataVersion;
 export const fixedJavaVersion = fixed.java.version;
 
-/** Preserve integer long bounds before JSON.parse can round them. */
+/** Reads both argument layouts of commands.json and preserves integer long bounds before JSON.parse can round them. */
 export function parseCommandTree(json: string): CommandTreeNode {
-  const tree = JSON.parse(json, (key: string, value: unknown, context?: { source?: string }) => {
+  const tree = normalizeCommandTree(JSON.parse(json, (key: string, value: unknown, context?: { source?: string }) => {
     if ((key === "min" || key === "max") && typeof value === "number" && !Number.isSafeInteger(value) && context?.source && /^-?\d+$/.test(context.source)) return BigInt(context.source);
     return value;
-  }) as CommandTreeNode;
+  }) as CommandTreeNode);
   const visit = (node: CommandTreeNode): void => {
     if (node.parser !== "brigadier:long" && node.properties) {
       for (const key of ["min", "max"]) if (typeof node.properties[key] === "bigint") node.properties[key] = Number(node.properties[key]);
