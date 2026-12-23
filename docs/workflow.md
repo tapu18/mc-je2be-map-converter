@@ -115,6 +115,8 @@ main への push CI は新しい push により実行中の古い実行を取り
 
 push で実機テストを省くのは、直前の head（`github.event.before`）からの変更が下の「`docs/` 配下とルートの Markdown だけ」に当たり、かつ直前の head の push CI が成功しているときに限る（#958）。直前の CI が取り消し・失敗・未完了なら、その変更がまだ検証されていないため全件を実行する。差分や直前の結果を取得できないとき、手動実行、夜間も全件を実行する。
 
+利用者向けの変換の経路を Windows・macOS で通す `Converter OS`（`converter-os.yml`、#929）は、対象のパスを変えた PR では `windows-latest` だけを流し、`macos-latest` は対象のパスを変えた main への push、夜間（毎日 03:47 JST）、手動実行で流す。macOS ランナーの割り当て待ちで PR が最長 485 分止まったため（#1293）。macOS だけで壊れる変更は、マージ後に main・夜間の実行で見つけて直す。管理プログラムの base CI の監視（下記「base の CI 失敗を見つけたら」）は今は `ci.yml` だけを見るため、`Converter OS` の失敗を拾う経路は #1296 で足す。それまでは PM 巡回が `gh run list --workflow converter-os.yml --branch main` で確かめる。
+
 PR の実機テストはマージ結果と base SHA の差分から `tools/server-test-plan.ts` が選ぶ。
 
 - `scenarios/` のシナリオまたは正解 JSON の変更では、変更された ID の現存するシナリオを両エディションで検証する。BE 未実行の指定はそのまま扱う。
