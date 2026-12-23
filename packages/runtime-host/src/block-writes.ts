@@ -1,5 +1,6 @@
 import { world } from "@minecraft/server";
-import type { Position } from "@je2be/core/host";
+import { dimensionId, type Position } from "@je2be/core/host";
+import { attempt } from "./host-result.ts";
 
 // Where a delegated Bedrock command writes blocks (#1077, #1031). The pack's own block data there is out of date afterwards.
 
@@ -64,3 +65,67 @@ export function writtenBounds(origin: Position | undefined, command: string): Bo
 
 export const contains = ({from, to}: Bounds, at: readonly number[]): boolean =>
   at.every((n, i) => n >= Math.min(from[i]!, to[i]!) && n <= Math.max(from[i]!, to[i]!));
+
+/** Values that the pack keeps for block entities, by `dimension x y z` (`containerLockKey`). */
+export interface KeptValues<T extends object> {
+  readonly size: number;
+  keys(): Iterable<string>;
+  get(key: string): T | undefined;
+  /** The block at the key has no such value anymore. */
+  drop(key: string): void;
+  /** A `clone` wrote a copy of the block that has the value. */
+  copy(key: string, value: T): void;
+  /** The block type that the value belongs to, for values that name one. */
+  blockType?(value: T): string;
+  /** Block types that count as the same one, such as a lit and an unlit furnace. */
+  family?(type: string): string;
+}
+
+/**
+ * Follow kept values through a delegated block write (#1031, #1199). Call the result after a command that wrote something.
+ * Java and Bedrock keep the block entity while the block type stays, except in `destroy` mode. `clone` copies the one of the
+ * source, and a placed structure brings its own.
+ */
+export function followWrite<T extends object>(kept: KeptValues<T>, dimension: string, origin: Position | undefined, command: string): (() => void) | undefined {
+  if (!kept.size || !writesBlocks(command)) return;
+  const bounds = writtenBounds(origin, command), scope = dimensionId(dimension) + " ";
+  const at = (key: string) => key.slice(scope.length).split(" ").map(Number) as Position;
+  const typeAt = ([x, y, z]: Position) => {
+    const read = attempt(() => world.getDimension(dimension).getBlock({x, y, z})?.typeId);
+    return read.ok && read.value !== undefined ? kept.family?.(read.value) ?? read.value : undefined;
+  };
+  // A command of an unknown extent only loses the values whose block type changed.
+  const replaces = bounds !== undefined && (placesTemplate(command) || breaksBlocks(command));
+  const only = command.startsWith("setblock ") ? bounds?.[0]!.from : undefined;
+  const here = only ? [scope + only.join(" ")].filter(key => kept.get(key)) : [...kept.keys()].filter(key => key.startsWith(scope));
+  // Without an extent this reads every value's block, so the type in the value stands in for the block before.
+  const typeBefore = (key: string) => bounds || !kept.blockType ? typeAt(at(key)) : undefined;
+  const written = here.filter(key => !bounds || bounds.some(box => contains(box, at(key)))).map(key => ({key, value: kept.get(key), before: typeBefore(key)}));
+  const copies: {key: string; source: string; value: T | undefined}[] = [];
+  if (command.startsWith("clone ") && bounds) {
+    const tokens = command.split(" "), a = position(tokens.slice(1), origin)!, b = position(tokens.slice(4), origin)!, to = bounds[0]!;
+    const shift = (pos: Position, sign: number) => pos.map((n, i) => n + sign * (to.from[i]! - Math.min(a[i]!, b[i]!))) as Position;
+    const targets = new Set(written.map(({key}) => key).filter(key => contains(to, at(key))));
+    for (const key of here) if (contains({from: a, to: b}, at(key))) targets.add(scope + shift(at(key), 1).join(" "));
+    for (const key of targets) {
+      const from = shift(at(key), -1), source = typeAt(from), value = kept.get(scope + from.join(" "));
+      if (source !== undefined) copies.push({key, source, value: value && (kept.blockType?.(value) ?? source) === source ? value : undefined});
+    }
+  }
+  if (!written.length && !copies.length) return;
+  return () => {
+    for (const {key, value, before} of written) {
+      // The write itself may have brought the new value.
+      if (kept.get(key) !== value) continue;
+      const after = typeAt(at(key));
+      // Bedrock queues only structures for chunks that are not loaded.
+      const gone = after === undefined ? replaces : replaces || before !== undefined && after !== before || after !== (kept.blockType?.(value!) ?? after);
+      if (gone) kept.drop(key);
+    }
+    for (const {key, source, value} of copies) {
+      // A masked or filtered clone leaves the block, and so its value, where the types differ.
+      if (typeAt(at(key)) !== source) continue;
+      if (value) kept.copy(key, value); else kept.drop(key);
+    }
+  };
+}

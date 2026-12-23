@@ -103,11 +103,6 @@ it("rejects a condition it cannot compare without changing the lock", () => {
 });
 
 it("drops the lock of a container that is gone", () => {
-  for (const name of ["playerBreakBlock", "playerPlaceBlock", "blockExplode"]) {
-    use([[key(0), lock("{count:2}")]]);
-    fire(`after.${name}`, {block: block(0)});
-    expect(registry.size, name).toBe(0);
-  }
   use([[key(0), lock("{count:2}")], [key(9), lock("{count:2}")]]);
   fake.blocks.set("0 0 0", "minecraft:air");
   sweepContainerLocks();

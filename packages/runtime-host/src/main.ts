@@ -28,7 +28,7 @@ import { trackEntityNbt } from "./entity-nbt.ts";
 import { trackDamage } from "./damage.ts";
 import { tickEntityAges, trackEntityState } from "./entity-state.ts";
 import { registerAdvancementTriggers } from "./advancement-triggers.ts";
-import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./sign-clicks.ts";
+import { registerSignClicks, setSignClickRegistry, SignClickRegistry, storedSignClicks } from "./sign-clicks.ts";
 import { ContainerLockRegistry, registerContainerLocks, setContainerLockRegistry, storedContainerLocks, sweepContainerLocks } from "./container-locks.ts";
 import { LoadBlockRegistry, setLoadBlockRegistry, storedLoadBlocks, sweepLoadBlocks } from "./load-blocks.ts";
 import { fillSavedLoot, registerSavedLoot, releaseSavedLoot, setSavedLoot, storedSavedLoot } from "./saved-loot.ts";
@@ -36,6 +36,7 @@ import { setTemplateContents, setTemplateState, storedTemplateLoads, sweepTempla
 import { BossbarDisplay } from "./bossbars.ts";
 import { tickSpectators } from "./spectators.ts";
 import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
+import { trackBlockEvents } from "./written-blocks.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
 export let session: RuntimeSession | undefined;
@@ -59,6 +60,7 @@ registerAdvancementTriggers(() => session, startup);
 registerSignClicks(() => session, startup);
 registerContainerLocks(new Map(data.itemIds));
 registerSavedLoot();
+trackBlockEvents();
 world.afterEvents.worldLoad.subscribe(() => {
   // Ordinary converted packs have no observer.
   const {smoke} = probeHooks;
@@ -67,7 +69,7 @@ world.afterEvents.worldLoad.subscribe(() => {
   diagnostics.detailed = world.getDynamicProperty(DETAIL_PROPERTY) === true;
   const properties: Properties = {get: key => world.getDynamicProperty(key), set: (key, value) => world.setDynamicProperty(key, value)};
   // Set before the first wait, so that a click on a converted sign during startup is cancelled and queued (#857).
-  setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], properties));
+  setSignClickRegistry(new SignClickRegistry(data.signClicks ?? [], storedSignClicks(), properties.set));
   restoreBlockLimit(properties, data.maxBlockModifications);
   setContainerLockRegistry(new ContainerLockRegistry(data.containerLocks ?? [], storedContainerLocks(), properties.set));
   setSavedLoot(data.savedLoot ?? [], storedSavedLoot(), properties.set);

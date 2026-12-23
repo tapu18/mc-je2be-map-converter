@@ -102,9 +102,9 @@ export function forgetPots(): void { reads.clear(); }
 /** Forget the pots that a delegated command may have replaced. */
 export function forgetPotsForCommand(dimension: string, origin: Position | undefined, command: string): void {
   if (!reads.size || !writesBlocks(command)) return;
-  const bounds = writtenBounds(origin, command);
+  const bounds = writtenBounds(origin, command), written = dimension.replace(/^minecraft:/, "");
   for (const [key, {at, dimension: where}] of reads) {
-    if (where === dimension && (!bounds || bounds.some(box => contains(box, [at.x, at.y, at.z])))) reads.delete(key);
+    if (where === written && (!bounds || bounds.some(box => contains(box, [at.x, at.y, at.z])))) reads.delete(key);
   }
 }
 
