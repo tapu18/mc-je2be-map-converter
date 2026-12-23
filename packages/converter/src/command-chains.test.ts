@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode, type NbtTag } from "@je2be/core";
 import { expect, it } from "vitest";
-import { compileRuntimeChain, deferredReads, deferredNbt, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
+import { compileRuntimeChain, deferredBedrock, deferredReads, deferredNbt, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
+import { anyState } from "./chain-hazards.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
 import { JavaWorld } from "./java-world.ts";
@@ -584,6 +585,53 @@ it("pulls in chains sharing a bossbar or entity Tags with a deferred chain (#113
     ]);
     // The runtime reads and writes block NBT only in the writable phase, so a chain sharing managed block NBT is deferred
     // by itself; chain-hazards.test.ts covers its detection.
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+it("pulls in chains sharing any state with a chain that calls a Bedrock implementation, and warns for the rest (#1173)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-1173-"));
+  try {
+    const region = join(dir, "region");
+    mkdirSync(region);
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({name: "", tag: nbt.compound({
+      Data: nbt.compound({DataVersion: nbt.int(fixedJavaDataVersion)}),
+    })}, "java")));
+    const commandsJson = join(dir, "commands.json");
+    const blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(readTree));
+    writeFileSync(blocksJson, "{}");
+    writeRegion(region, 0, [
+      // The staged copy of a function replaced by a Bedrock implementation is empty (tier3-rewrites.ts).
+      {x: 0, z: 0, facing: "south", command: "function t:impl"},
+      // Native before propagation; the implementation may read or write anything.
+      {x: 2, z: 0, facing: "south", command: "scoreboard players set #v shared 2"},
+      {x: 4, z: 0, facing: "south", command: "execute as @e[tag=ready] run say hi"},
+      // Reads and writes nothing tracked: stays native.
+      {x: 6, z: 0, facing: "south", command: "say plain"},
+    ]);
+    // A native command in a custom dimension cannot be pulled into the runtime.
+    const customRegion = join(dir, "dimensions", "t", "custom", "region");
+    mkdirSync(customRegion, {recursive: true});
+    writeRegion(customRegion, 0, [{x: 0, z: 0, facing: "south", command: "scoreboard players set #v other 3"}]);
+    const mappings = new MappingLookup({schemaVersion: 1,
+      source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: []});
+    const {report, runtimeChains} = prepareWorldCommands(dir, {commandsJson, blocksJson, mappingsJson: ""}, mappings, {
+      datapacks: {schemaVersion: 1, packs: [{functions: {"t:impl": []}, tags: {}}], bedrock: ["t:impl"]},
+      nativeCommands: [["execute as @e[tag=ready] run say hi", "execute as @e[tag=ready] run say hi"], ["say plain", "say plain"]],
+    });
+    const seed = `${sharedStatePrefix}（minecraft:overworld 0 0 0 のチェーンと ${anyState}）`;
+    expect(report.chains.map(c => [c.head.dimension, c.head.pos[0], c.status, c.deferred ?? false, c.reason])).toEqual([
+      ["minecraft:overworld", 0, "runtime", true, deferredBedrock],
+      ["minecraft:overworld", 2, "runtime", true, seed],
+      ["minecraft:overworld", 4, "runtime", true, seed],
+      ["minecraft:overworld", 6, "native", false, expect.any(String)],
+      ["t:custom", 0, "native", false, expect.any(String)],
+    ]);
+    for (const c of report.chains.filter(c => c.status === "runtime")) expect(runtimeChains[c.launcherId!]!.deferred).toBe(true);
+    const hazards = report.hazards.filter(h => h.kind === "runtime_native_state");
+    expect(hazards).toMatchObject([{state: "score other", at: {dimension: "minecraft:overworld", pos: [0, 0, 0], function: "t:impl"}, related: [{dimension: "t:custom"}]}]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }
