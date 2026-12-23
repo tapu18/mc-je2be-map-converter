@@ -117,6 +117,7 @@ async function clickInteractions(player: Player): Promise<void> {
         click.rewards = rewards.map(fn);
         click.rewardsStarted = rewards.filter(id => clicked.has(id)).map(fn);
         click.started = [...clicked].filter(id => !started.has(id)).length;
+        click.inventory = inventory(player);
       }
     } catch (error) { click.error = String(error); }
     send("click", JSON.stringify(click));

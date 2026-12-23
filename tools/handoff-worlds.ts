@@ -178,6 +178,7 @@ function clickSummary(b: Run): string {
   const tried = `${p.clicks.length} / ${p.candidates} 個`;
   if (hit) return `報酬の関数が開始（${hit.via === "gametest" ? "GameTest の右クリック" : "イベントの処理へ注入"}、${tried}目）`;
   const completed = p.clicks.some((c) => c.completed);
+  if (!completed && p.namedCandidates === 0) return `右クリックの進捗の条件にタグが合う interaction なし、進捗の達成なし（${tried}を試行）`;
   return `${completed ? "進捗は達成したが報酬の関数は開始せず" : "進捗の達成なし"}（${tried}を試行）`;
 }
 
@@ -206,11 +207,11 @@ function markdown(result: { commit: string; dirty: boolean; createdAt: string; t
     }
   }
   rows.push("", "## プレイヤーありの回", "",
-    `持ち物は観測の終わり（load 後 ${result.ticks} tick）の手持ち。「壊せる」は「壊せるブロック」（can_destroy）が付いた道具の数。右クリックは interaction を近い順に最大 ${result.clicks} 個、報酬の関数が始まるまで試す。`, "",
-    "| ワールド | ゲームモード | 持ち物 | うち壊せる | 右クリック |", "| --- | --- | ---: | ---: | --- |");
+    `持ち物は観測の終わり（load 後 ${result.ticks} tick）の手持ち。「壊せる」は「壊せるブロック」（can_destroy）が付いた道具の数。右クリックは interaction を（右クリックの進捗の条件にタグが合うもの → 近い順に）最大 ${result.clicks} 個、報酬の関数が始まるまで試す。「右クリック後」は最後に右クリックした直後の持ち物。`, "",
+    "| ワールド | ゲームモード | 持ち物 | うち壊せる | 右クリック | 右クリック後の持ち物 / うち壊せる |", "| --- | --- | ---: | ---: | --- | --- |");
   for (const w of result.worlds) {
-    const p = w.bedrockPlayer.player, items = p?.inventory?.items ?? [];
-    rows.push(`| ${w.file} | ${p?.inventory?.gameMode ?? "—"} | ${p?.inventory ? items.length : "—"} | ${p?.inventory ? items.filter((i) => i.canDestroy > 0).length : "—"} | ${clickSummary(w.bedrockPlayer)} |`);
+    const p = w.bedrockPlayer.player, items = p?.inventory?.items ?? [], after = p?.clicks.at(-1)?.inventory;
+    rows.push(`| ${w.file} | ${p?.inventory?.gameMode ?? "—"} | ${p?.inventory ? items.length : "—"} | ${p?.inventory ? items.filter((i) => i.canDestroy > 0).length : "—"} | ${clickSummary(w.bedrockPlayer)} | ${after ? `${after.length} / ${after.filter((i) => i.canDestroy > 0).length}` : "—"} |`);
   }
   rows.push("", "SHA-256 は `SHA256SUMS`、警告コード別の件数、関数ごとの失敗行、持ち物の一覧、右クリックの各回は `handoff.json`、変換の詳細は各 `<ワールド>.mcworld.report.md`。", "");
   return rows.join("\n");

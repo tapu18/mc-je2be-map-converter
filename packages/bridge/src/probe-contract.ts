@@ -59,6 +59,8 @@ export interface SmokeClick {
   rewards: string[];
   rewardsStarted: string[];
   started: number;
+  /** The player's inventory after the click. */
+  inventory?: SmokeItem[];
   error?: string;
 }
 
