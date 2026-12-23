@@ -1,5 +1,5 @@
-import { appendFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+import { retryReporter } from "./packages/bridge/src/vitest-retry-reporter.ts";
 
 const retryReport = process.env.JE2BE_RETRY_REPORT;
 
@@ -17,14 +17,7 @@ export default defineConfig({
     testTimeout: 300_000,
     hookTimeout: 300_000,
     retry: retryReport ? 1 : 0,
-    reporters: retryReport ? ["default", {
-      onTestCaseResult(test) {
-        const retries = test.diagnostic()?.retryCount ?? 0;
-        if (!retries) return;
-        const entry = { file: test.module.relativeModuleId, test: test.fullName, retries, result: test.result().state };
-        appendFileSync(retryReport, JSON.stringify(entry) + "\n");
-        if (entry.result === "passed") console.warn(`再試行で成功: ${entry.file} > ${entry.test} (${retries}回)`);
-      },
-    }] : ["default"],
+    // 再試行したケースと失敗した試行のエラーを記録する（#1159）
+    reporters: retryReport ? ["default", retryReporter({ reportPath: retryReport })] : ["default"],
   },
 });
