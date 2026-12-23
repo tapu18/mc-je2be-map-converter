@@ -28,14 +28,23 @@ it("counts failures by private path alias, phase and code until the requested ti
       tickTag: () => void;
       repeat: () => void;
     }; tick?: {runStart: () => void; runEnd: () => void}} = {};
-    let now = 0;
+    let now = 0, currentTick = 100;
+    // Host operations: a container read of 5 ms and a tag-hinted enumeration of 2 ms, called from example:a.
+    const host = {
+      readBlockNbt: (_dimension: string, _position: number[]) => { now += 5; return undefined; },
+      entities: (_hint?: {tags: string[]; playersOnly: boolean}) => { now += 2; return []; },
+    };
+    class RuntimeSession {
+      recordScoreTick() {} syncScores() {} runQueuedChains() {} executeNativeNow() {} executeWritable() {}
+      execute() { host.readBlockNbt("minecraft:overworld", [1, 2, 3]); host.readBlockNbt("minecraft:overworld", [1, 2, 3]); host.entities({tags: ["t"], playersOnly: false}); }
+    }
     const context = {
       probeHooks,
       console: {warn: (message: string) => logs.push(message.replace(marker, ""))},
-      system: {runInterval: (callback: () => void) => { interval = callback; return 1; }, clearRun: () => { interval = undefined; }},
+      system: {runInterval: (callback: () => void) => { interval = callback; return 1; }, clearRun: () => { interval = undefined; }, get currentTick() { return currentTick; }},
       world: {getAbsoluteTime: () => 57},
       Date: {now: () => now},
-      entities: [], session: undefined, dispatchEntityInteraction: () => {},
+      entities: [], session: {state: {host, executing: {function: "example:a", line: 1}, advancements: {definitions: new Map(), progress: new Map()}}}, dispatchEntityInteraction: () => {}, RuntimeSession,
     };
     runInNewContext(source, context);
     const smoke = probeHooks.smoke!;
@@ -47,7 +56,9 @@ it("counts failures by private path alias, phase and code until the requested ti
     smoke.phase("tick");
     for (let i = 0; i < 2; i++) {
       probeHooks.tick!.runStart();
-      now += 30 + i * 40;
+      new RuntimeSession().execute();
+      now += 18 + i * 40;
+      currentTick++;
       probeHooks.tick!.runEnd();
       smoke.functionStarted("example:a");
       smoke.charged(3 + i);
@@ -64,7 +75,9 @@ it("counts failures by private path alias, phase and code until the requested ti
       "line load 2 UNSUPPORTED 1 1", "line tick 1 NO_BE_COMMAND 2 1",
       "line tick 1 FUNCTION_PREPARATION 2 0",
       "stats " + JSON.stringify({functions: 2, started: {startup: 0, load: 1, tick: 2}, advancements: {defined: 0, completed: 0},
-        runTick: {ticks: 2, median: 30, p95: 70, max: 70, over50: 1}, maxBranches: 4}),
+        runTick: {ticks: 2, median: 30, p95: 70, max: 70, over50: 1}, maxBranches: 4, window: {ms: 100, ticks: 2},
+        stages: {"execute>host:readBlockNbt": [20, 4], "execute>host:entities": [4, 2], "execute": [24, 2]},
+        hostByFunction: {"fn-1 readBlockNbt": [20, 4], "fn-1 entities[tags]": [4, 2]}, blockNbtBlocks: {sum: 2, max: 1}}),
       "done 2 1 57",
     ]);
   } finally {

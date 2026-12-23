@@ -42,6 +42,14 @@ export interface SmokeStats {
   runTick: { ticks: number; median: number | null; p95: number | null; max: number | null; over50: number };
   /** The most branches one execution charged in the tick window, to compare with the tick branch budget. */
   maxBranches: number;
+  /** Real time and game ticks (`system.currentTick`) from the start of the tick phase to the end of the window (#1313). */
+  window?: { ms: number; ticks: number };
+  /** Stage timing of runTick summed over the window (#1313): session methods and host operations by call path. */
+  stages?: TickStages;
+  /** Host operations in the window by the calling function's probe number: "fn-<n> <operation>" (#1313). */
+  hostByFunction?: TickStages;
+  /** Distinct blocks that readBlockNbt read per tick of the window: the sum over the ticks and the most in one tick (#1313). */
+  blockNbtBlocks?: { sum: number; max: number };
 }
 
 export interface SmokeItem { slot: number; item: string; amount: number; canDestroy: number; canPlaceOn: number; named: boolean; lore: boolean }
