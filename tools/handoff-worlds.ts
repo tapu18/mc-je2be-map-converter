@@ -3,7 +3,9 @@
 //   node tools/handoff-worlds.ts --map map-01=<配布ZIP|Javaワールド> --map map-03=<…> --rewrites map-03=<書き直しのディレクトリ> [--out <新しいディレクトリ>]
 //
 // 出力先（既定 ~/.local/share/silkport/handoff/<日付>-<コミット>/）に、代表マップ・独自クラフトの確認用ワールド・指定した配布マップの
-// .mcworld と変換レポート、BDS での観測（smoke:corpus と同じ）、SHA-256 を置く。配布マップの入力名は出力に書かない（仮名だけ）。
+// .mcworld と変換レポート、BDS での観測、SHA-256 を置く。配布マップの入力名は出力に書かない（仮名だけ）。
+// BDS の観測は 2 回：プレイヤーなし（smoke:corpus と同じ）と、擬似プレイヤーを初期スポーンに入れた回（#1300）。
+// プレイヤーありの回は、観測の後に持ち物を記録し、interaction を近い順に最大 --clicks 個右クリックする。
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -14,6 +16,8 @@ import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { DirLock } from "../packages/bridge/src/resources.ts";
 import { acquireServerTestLock } from "../packages/bridge/src/server-test-lock.ts";
 import { observe, prepareBedrockDir, type Observation } from "./smoke-corpus.ts";
+
+type Run = Observation & { failedLineCount: { load: number; tick: number } };
 
 interface Report {
   warnings: { code: string; severity: string }[];
@@ -26,7 +30,10 @@ interface WorldSummary {
   bytes: number;
   warnings: { bySeverity: Record<string, number>; byCode: Record<string, number> };
   rewrites: { id: string; status: string; reason?: string }[];
-  bedrock: Observation & { failedLineCount: { load: number; tick: number } };
+  /** Without a player, as smoke:corpus. */
+  bedrock: Run;
+  /** With a simulated player at the world spawn (#1300). */
+  bedrockPlayer: Run;
   ok: boolean;
 }
 
@@ -61,7 +68,7 @@ function run(command: string, args: string[], env: NodeJS.ProcessEnv = {}): void
 async function main(): Promise<number> {
   const { values } = parseArgs({ options: {
     map: { type: "string", multiple: true }, rewrites: { type: "string", multiple: true },
-    out: { type: "string" }, ticks: { type: "string", default: "600" },
+    out: { type: "string" }, ticks: { type: "string", default: "600" }, clicks: { type: "string", default: "10" },
   } });
   const maps = pairs(values.map, "map");
   const rewrites = pairs(values.rewrites, "rewrites");
@@ -69,6 +76,8 @@ async function main(): Promise<number> {
   for (const name of ["representative-map", "crafting-recipes"]) if (maps.has(name)) throw new Error(`仮名 ${name} は使えません`);
   const ticks = Number(values.ticks);
   if (!/^\d+$/.test(values.ticks) || ticks < 1 || ticks > 72_000) throw new Error("--ticks は 1〜72000");
+  const clicks = Number(values.clicks);
+  if (!/^\d+$/.test(values.clicks) || clicks > 100) throw new Error("--clicks は 0〜100");
 
   const head = commit();
   const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
@@ -116,24 +125,33 @@ async function main(): Promise<number> {
       const archive = join(out, file);
       const bytes = readFileSync(archive);
       const report = JSON.parse(readFileSync(`${archive}.report.json`, "utf8")) as Report;
-      const world = join(temp, name);
-      execFileSync("python3", ["-I", "-c", "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])", archive, world]);
-      const bedrock = await observe(world, bdsDir, ticks);
-      const failedLineCount = { load: lines(bedrock.failedLines.load), tick: lines(bedrock.failedLines.tick) };
+      const runs: Run[] = [];
+      for (const player of [undefined, { clicks }]) {
+        // observe moves the world away, so each run gets its own copy.
+        const world = join(temp, name);
+        execFileSync("python3", ["-I", "-c", "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])", archive, world]);
+        const observed = await observe(world, bdsDir, ticks, player);
+        runs.push({ ...observed, failedLineCount: { load: lines(observed.failedLines.load), tick: lines(observed.failedLines.tick) } });
+      }
+      const [bedrock, bedrockPlayer] = runs as [Run, Run];
+      const completed = (b: Run) => b.loaded && b.packStarted && b.loadCompleted && b.observationCompleted
+        && Object.values(b.errors).every((codes) => !codes.INITIALIZATION_FAILED && !codes.TICK_STOPPED);
       const summary: WorldSummary = {
         name, file, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length,
         warnings: { bySeverity: sorted(count(report.warnings.map((w) => w.severity))), byCode: sorted(count(report.warnings.map((w) => w.code))) },
         rewrites: (report.rewrites ?? []).map(({ id, status, reason }) => ({ id, status, ...(reason && { reason }) })),
-        bedrock: { ...bedrock, failedLineCount },
-        ok: bedrock.loaded && bedrock.packStarted && bedrock.loadCompleted && bedrock.observationCompleted
-          && Object.values(bedrock.errors).every((codes) => !codes.INITIALIZATION_FAILED && !codes.TICK_STOPPED)
+        bedrock, bedrockPlayer,
+        ok: completed(bedrock) && completed(bedrockPlayer) && bedrockPlayer.player?.spawned === true
           && (report.rewrites ?? []).every((one) => one.status === "adopted"),
       };
       worlds.push(summary);
-      console.log(`${name}: BDS 起動 ${bedrock.loaded}、パック ${bedrock.packStarted}、load ${bedrock.loadCompleted}、${bedrock.ticks ?? "—"} tick、失敗行 load ${failedLineCount.load}・tick ${failedLineCount.tick}、書き直し ${summary.rewrites.map((r) => `${r.id}=${r.status}`).join(" ") || "なし"}`);
+      for (const [label, b] of [["プレイヤーなし", bedrock], ["プレイヤーあり", bedrockPlayer]] as const) {
+        console.log(`${name}（${label}）: BDS 起動 ${b.loaded}、パック ${b.packStarted}、load ${b.loadCompleted}、${b.ticks ?? "—"} tick、開始した関数 ${started(b)}、runTick 中央値 ${b.stats?.runTick.median ?? "—"} ms、失敗行 load ${b.failedLineCount.load}・tick ${b.failedLineCount.tick}`);
+      }
+      console.log(`${name}: 右クリック ${clickSummary(bedrockPlayer)}、書き直し ${summary.rewrites.map((r) => `${r.id}=${r.status}`).join(" ") || "なし"}`);
     }
 
-    const result = { schemaVersion: 1, commit: head.short, dirty: head.dirty, createdAt: new Date().toISOString(), ticks, worlds };
+    const result = { schemaVersion: 2, commit: head.short, dirty: head.dirty, createdAt: new Date().toISOString(), ticks, clicks, worlds };
     writeFileSync(join(out, "handoff.json"), JSON.stringify(result, null, 2) + "\n");
     writeFileSync(join(out, "SHA256SUMS"), worlds.map((w) => `${w.sha256}  ${w.file}\n`).join(""));
     writeFileSync(join(out, "handoff.md"), markdown(result));
@@ -147,19 +165,54 @@ async function main(): Promise<number> {
   }
 }
 
-function markdown(result: { commit: string; dirty: boolean; createdAt: string; ticks: number; worlds: WorldSummary[] }): string {
-  const yes = (value: boolean | null) => value == null ? "—" : value ? "○" : "×";
+const percent = (n: number, total: number) => total ? `${Math.round(n / total * 1000) / 10}%` : "—";
+function started(b: Run): string {
+  return b.stats ? `${b.stats.started.tick} / ${b.stats.functions}（${percent(b.stats.started.tick, b.stats.functions)}）` : "—";
+}
+function clickSummary(b: Run): string {
+  const p = b.player;
+  if (!p?.spawned) return "プレイヤーが入らなかった";
+  if (p.candidates == null) return p.error ? `未完了（${p.error}）` : "未完了";
+  if (!p.clicks.length) return p.candidates ? "未実行" : "interaction なし";
+  const hit = p.clicks.find((c) => c.rewardsStarted.length);
+  const tried = `${p.clicks.length} / ${p.candidates} 個`;
+  if (hit) return `報酬の関数が開始（${hit.via === "gametest" ? "GameTest の右クリック" : "イベントの処理へ注入"}、${tried}目）`;
+  const completed = p.clicks.some((c) => c.completed);
+  return `${completed ? "進捗は達成したが報酬の関数は開始せず" : "進捗の達成なし"}（${tried}を試行）`;
+}
+
+function markdown(result: { commit: string; dirty: boolean; createdAt: string; ticks: number; clicks: number; worlds: WorldSummary[] }): string {
+  const yes = (value: boolean | null | undefined) => value == null ? "—" : value ? "○" : "×";
+  const ms = (value: number | null | undefined) => value == null ? "—" : String(value);
+  const diagnostics = (b: Run) => Object.values(b.errors).reduce((n, codes) => n + Object.values(codes).reduce((a, c) => a + c, 0), 0);
   const rows = [
     "# 実クライアント確認に渡すワールド一式", "",
-    `コミット \`${result.commit}\`${result.dirty ? "（未コミットの変更あり）" : ""}、作成 ${result.createdAt}。BDS の観測は load 後の ${result.ticks} tick。`, "",
-    "| ワールド | 大きさ | 要対応 | 注意 | BDS 起動 | パック | load | tick | 失敗行 load / tick | コンテンツエラー | 書き直し | 判定 |",
-    "| --- | ---: | ---: | ---: | --- | --- | --- | ---: | --- | ---: | --- | --- |",
+    `コミット \`${result.commit}\`${result.dirty ? "（未コミットの変更あり）" : ""}、作成 ${result.createdAt}。BDS の観測は load 後の ${result.ticks} tick を 2 回：プレイヤーなしと、擬似プレイヤー 1 人を初期スポーンに入れた回。`, "",
+    "| ワールド | 大きさ | 要対応 | 注意 | 書き直し | 判定 |",
+    "| --- | ---: | ---: | ---: | --- | --- |",
   ];
   for (const w of result.worlds) {
-    const b = w.bedrock;
-    rows.push(`| ${w.file} | ${(w.bytes / 1024 / 1024).toFixed(1)} MB | ${w.warnings.bySeverity.action ?? 0} | ${w.warnings.bySeverity.caution ?? 0} | ${yes(b.loaded)} | ${yes(b.packStarted)} | ${yes(b.loadCompleted)} | ${b.ticks ?? "—"} | ${b.failedLineCount.load} / ${b.failedLineCount.tick} | ${b.contentErrors} | ${w.rewrites.map((r) => `${r.id} ${r.status}`).join("、") || "—"} | ${w.ok ? "通過" : "要確認"} |`);
+    rows.push(`| ${w.file} | ${(w.bytes / 1024 / 1024).toFixed(1)} MB | ${w.warnings.bySeverity.action ?? 0} | ${w.warnings.bySeverity.caution ?? 0} | ${w.rewrites.map((r) => `${r.id} ${r.status}`).join("、") || "—"} | ${w.ok ? "通過" : "要確認"} |`);
   }
-  rows.push("", "SHA-256 は `SHA256SUMS`、警告コード別の件数と観測の詳細は `handoff.json`、変換の詳細は各 `<ワールド>.mcworld.report.md`。", "");
+  rows.push("", "## BDS の観測", "",
+    "開始した関数は、観測の終わりまでに 1 回でも実行を始めた関数の数 / 同梱した関数の数。runTick は観測した tick ごとの所要時間（ms、1 ms 単位）。分岐は 1 回の実行の最大で、tick の上限と並べる。",
+    "診断は初期化の失敗・tick の停止・関数タグの欠け・チェーンの診断の件数。", "",
+    "| ワールド | プレイヤー | BDS 起動 | パック | load | tick | 開始した関数 | 達成した進捗 | runTick 中央値 / 95% / 最大 | 50 ms 超の tick | 時間予算の超過 | 分岐 最大 / 上限 | 失敗行 load / tick | 診断 | コンテンツエラー |",
+    "| --- | --- | --- | --- | --- | ---: | --- | ---: | --- | ---: | ---: | --- | --- | ---: | ---: |");
+  for (const w of result.worlds) {
+    for (const [label, b] of [["なし", w.bedrock], ["あり", w.bedrockPlayer]] as const) {
+      const s = b.stats;
+      rows.push(`| ${w.file} | ${label}${b.player && !b.player.spawned ? "（入れず）" : ""} | ${yes(b.loaded)} | ${yes(b.packStarted)} | ${yes(b.loadCompleted)} | ${b.ticks ?? "—"} | ${started(b)} | ${s ? `${s.advancements.completed} / ${s.advancements.defined}` : "—"} | ${s ? `${ms(s.runTick.median)} / ${ms(s.runTick.p95)} / ${ms(s.runTick.max)}` : "—"} | ${s?.runTick.over50 ?? "—"} | ${b.slowTicks ?? "—"} | ${s ? `${s.maxBranches} / ${s.branchBudget}` : "—"} | ${b.failedLineCount.load} / ${b.failedLineCount.tick} | ${diagnostics(b)} | ${b.contentErrors} |`);
+    }
+  }
+  rows.push("", "## プレイヤーありの回", "",
+    `持ち物は観測の終わり（load 後 ${result.ticks} tick）の手持ち。「壊せる」は「壊せるブロック」（can_destroy）が付いた道具の数。右クリックは interaction を近い順に最大 ${result.clicks} 個、報酬の関数が始まるまで試す。`, "",
+    "| ワールド | ゲームモード | 持ち物 | うち壊せる | 右クリック |", "| --- | --- | ---: | ---: | --- |");
+  for (const w of result.worlds) {
+    const p = w.bedrockPlayer.player, items = p?.inventory?.items ?? [];
+    rows.push(`| ${w.file} | ${p?.inventory?.gameMode ?? "—"} | ${p?.inventory ? items.length : "—"} | ${p?.inventory ? items.filter((i) => i.canDestroy > 0).length : "—"} | ${clickSummary(w.bedrockPlayer)} |`);
+  }
+  rows.push("", "SHA-256 は `SHA256SUMS`、警告コード別の件数、関数ごとの失敗行、持ち物の一覧、右クリックの各回は `handoff.json`、変換の詳細は各 `<ワールド>.mcworld.report.md`。", "");
   return rows.join("\n");
 }
 

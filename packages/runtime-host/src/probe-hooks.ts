@@ -7,6 +7,10 @@ export interface SmokeObserver {
   phase(name: "startup" | "load" | "tick" | "init_failed" | "tick_stopped"): void;
   functions(ids: Iterable<string>): void;
   functionFailure(id: string, line: number, code: FailureCode): void;
+  /** A function starts (#1300). */
+  functionStarted(id: string): void;
+  /** Branches one execution charged (#1300). */
+  charged(branches: number): void;
   tickTag(): void;
   repeat(): void;
 }
