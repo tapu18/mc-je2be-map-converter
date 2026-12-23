@@ -1,10 +1,14 @@
-import { deserializeStorage, nbt, parseSnbt, type NbtCompound, type NbtTag } from "@je2be/core";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { deserializeStorage, nbt, nbtToPlain, parseSnbt, writeNbt, type NbtCompound, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
+import { editActors, encodeLog } from "./bedrock-db.ts";
 import type { JavaWorld } from "./java-world.ts";
 import { collectWarnings } from "./convert-report.ts";
 import { selectScores } from "./convert.ts";
 import { JAVA_DEFAULT_LOOKS, LEGACY_LOOKS } from "./java-entity-looks.ts";
-import { collectPlacedEntities } from "./placed-entities.ts";
+import { collectPlacedEntities, restorePaintingTags } from "./placed-entities.ts";
 
 const world = (entities: NbtCompound[]) => ({
   dimensions: () => ["minecraft:overworld"],
@@ -158,6 +162,57 @@ describe("Chunker に渡した額縁・絵画 (#852)", () => {
       datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [] },
     }).map(warning => warning.code);
     expect(codes).toEqual(["SCORE_ENTITY_CHUNKER", "SCORE_ENTITY_MISSING"]);
+  });
+});
+
+describe("保存済みの絵画のタグ (#1299)", () => {
+  const varint = (value: number): Buffer => value < 128 ? Buffer.of(value) : Buffer.concat([Buffer.of(value & 127 | 128), varint(value >> 7)]);
+  const slice = (bytes: Uint8Array) => Buffer.concat([varint(bytes.length), bytes]);
+  const digp = (x: number, z: number) => { const key = Buffer.alloc(12); key.write("digp"); key.writeInt32LE(x, 4); key.writeInt32LE(z, 8); return key; };
+  const id = (n: number) => { const out = Buffer.alloc(8); out.writeBigInt64LE(BigInt(n)); return out; };
+  const actor = (n: number, motif: string, direction: number, pos: number[], tags: string[] = []) => [Buffer.concat([Buffer.from("actorprefix"), id(n)]), writeNbt({name: "", tag: nbt.compound({
+    identifier: nbt.string("minecraft:painting"), Motif: nbt.string(motif), Direction: nbt.byte(direction),
+    Pos: nbt.list("float", pos.map(nbt.float)), Tags: nbt.list("string", tags.map(nbt.string)),
+  })}, "bedrock")] as const;
+  /** A Bedrock world whose records are all in the log, as in bedrock-db.test.ts. */
+  function writeDb(db: string, records: (readonly [Buffer, Uint8Array])[]): void {
+    writeFileSync(join(db, "CURRENT"), "MANIFEST-000002\n");
+    writeFileSync(join(db, "MANIFEST-000002"), encodeLog(Buffer.of(2, 3, 4, 9)));
+    const header = Buffer.alloc(12);
+    header.writeBigUInt64LE(10n);
+    header.writeUInt32LE(records.length, 8);
+    writeFileSync(join(db, "000003.log"), encodeLog(Buffer.concat([header, ...records.flatMap(([key, value]) => [Buffer.of(1), slice(key), slice(value)])])));
+  }
+
+  it("Chunker が書いた絵画を位置・向き・絵柄で照合してタグを付け、見つからない絵画だけ警告する", () => {
+    const paintings = [
+      // Two paintings in one block, on facing walls.
+      `{id:"minecraft:painting",Pos:[1.5d,2.5d,3.03125d],facing:0b,variant:"minecraft:kebab",Tags:["s"]}`,
+      `{id:"minecraft:painting",Pos:[1.5d,2.5d,3.96875d],facing:2b,variant:"minecraft:meditative",Tags:["n","x"]}`,
+      `{id:"minecraft:painting",Pos:[-15.96875d,2.5d,-1d],Facing:3b,Motive:"minecraft:pool",Tags:["w"]}`,
+      `{id:"minecraft:painting",Pos:[40.5d,2.5d,3.03125d],facing:0b,variant:"minecraft:kebab",Tags:["gone"]}`,
+      `{id:"minecraft:painting",Pos:[1.5d,2.5d,3.03125d],facing:0b,variant:"example:custom",Tags:["custom"]}`,
+      `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:["frame"]}`,
+    ].map(entity => parseSnbt(entity) as NbtCompound);
+    const placed = collectPlacedEntities(world(paintings), false, 5023, []);
+    // A variant that Bedrock does not have and a frame are reported at once; the others wait for the converted world.
+    expect(placed.report.fields.map(issue => [issue.type, issue.field])).toEqual([["minecraft:painting", "Tags"], ["minecraft:item_frame", "Tags"]]);
+    expect(placed.paintingTags.map(({ facing, motif, tags }) => [facing, motif, tags])).toEqual([[0, "Kebab", ["s"]], [2, "meditative", ["n", "x"]], [3, "Pool", ["w"]], [0, "Kebab", ["gone"]]]);
+
+    const db = mkdtempSync(join(tmpdir(), "je2be-painting-tags-"));
+    try {
+      writeDb(db, [
+        [digp(0, 0), Buffer.concat([id(1), id(2), id(3)])],
+        actor(1, "meditative", 2, [1.5, 2.5, 3.96875]), actor(2, "Kebab", 0, [1.5, 2.5, 3.03125], ["kept"]), actor(3, "Kebab", 0, [5.5, 2.5, 3.03125]),
+        [digp(-1, -1), id(4)], actor(4, "Pool", 3, [-15.96875, 2.5, -1]),
+      ]);
+      restorePaintingTags(db, placed.paintingTags);
+      const tags = new Map<number, unknown>();
+      editActors(db, [0, -16].map(x => ({ dimension: "minecraft:overworld", pos: [x, 0, x ? -1 : 0] as [number, number, number],
+        matches: (tag: NbtCompound) => { tags.set(tags.size + 1, (nbtToPlain(tag) as { Tags: string[] }).Tags); return false; }, apply: () => {} })));
+      expect([...tags.values()]).toEqual([["n", "x"], ["kept", "s"], [], ["w"]]);
+    } finally { rmSync(db, { recursive: true, force: true }); }
+    expect(placed.report.fields.map(issue => [issue.field, issue.pos?.x])).toEqual([["Tags", 1.5], ["Tags", 1.5], ["Tags", 40.5]]);
   });
 });
 
