@@ -45,20 +45,20 @@ Geyser 対応表の出典と許諾表示は [THIRD_PARTY_NOTICES.md](../THIRD_PA
 
 | family | 追跡 Issue |
 | --- | --- |
-| `advancement_trigger` | [#176](https://github.com/tapu18/mc-je2be-map-converter/issues/176) |
-| `attribute` | [#177](https://github.com/tapu18/mc-je2be-map-converter/issues/177) |
-| `click` | [#178](https://github.com/tapu18/mc-je2be-map-converter/issues/178) |
-| `command` | [#179](https://github.com/tapu18/mc-je2be-map-converter/issues/179) |
-| `component` | [#180](https://github.com/tapu18/mc-je2be-map-converter/issues/180) |
-| `effect` | [#181](https://github.com/tapu18/mc-je2be-map-converter/issues/181) |
-| `entity` | [#182](https://github.com/tapu18/mc-je2be-map-converter/issues/182) |
-| `game_rule` | [#183](https://github.com/tapu18/mc-je2be-map-converter/issues/183) |
-| `hover` | [#184](https://github.com/tapu18/mc-je2be-map-converter/issues/184) |
-| `loot_condition` | [#185](https://github.com/tapu18/mc-je2be-map-converter/issues/185) |
-| `loot_entry` | [#186](https://github.com/tapu18/mc-je2be-map-converter/issues/186) |
-| `loot_function` | [#187](https://github.com/tapu18/mc-je2be-map-converter/issues/187) |
-| `particle` | [#188](https://github.com/tapu18/mc-je2be-map-converter/issues/188) |
-| `sound` | [#189](https://github.com/tapu18/mc-je2be-map-converter/issues/189) |
+| `advancement_trigger` | [#176](https://github.com/tapu18/silkport/issues/176) |
+| `attribute` | [#177](https://github.com/tapu18/silkport/issues/177) |
+| `click` | [#178](https://github.com/tapu18/silkport/issues/178) |
+| `command` | [#179](https://github.com/tapu18/silkport/issues/179) |
+| `component` | [#180](https://github.com/tapu18/silkport/issues/180) |
+| `effect` | [#181](https://github.com/tapu18/silkport/issues/181) |
+| `entity` | [#182](https://github.com/tapu18/silkport/issues/182) |
+| `game_rule` | [#183](https://github.com/tapu18/silkport/issues/183) |
+| `hover` | [#184](https://github.com/tapu18/silkport/issues/184) |
+| `loot_condition` | [#185](https://github.com/tapu18/silkport/issues/185) |
+| `loot_entry` | [#186](https://github.com/tapu18/silkport/issues/186) |
+| `loot_function` | [#187](https://github.com/tapu18/silkport/issues/187) |
+| `particle` | [#188](https://github.com/tapu18/silkport/issues/188) |
+| `sound` | [#189](https://github.com/tapu18/silkport/issues/189) |
 
 ## 頻度と進捗
 
@@ -166,6 +166,6 @@ Java・BE を更新したら、固定バージョンと対応表を更新して�
 
 Java 26.3 / BDS 1.26.66.1 の全121文法形を検査し、通常24形のネイティブ構文と具体的な配置結果を確認した。フィルタ付き clone は BE の引数順に書き換える。`clone move` の重複領域は BDS で移動しないため、静的に分かる重複は拒否し、実行時の原点による場合は警告する。[実機記録](findings/05-コマンドの意味の違い/clone-fill-setblock-387.md) に照合範囲と未比較の性質を記す。通常24形は `native` または `rewrite` とし、基本 setblock も今回の BDS 配置比較を根拠に更新した（実行文脈によってはランタイムを使う）。
 
-残る97形には、strict、ディメンション指定 clone、fill のフィルタと追加モードの組合せがある。BDS に直接渡すと構文エラーになることは実測したが、それだけではランタイムを含めた再現不能の根拠にならない。PM の [#566 の判断](https://github.com/tapu18/mc-je2be-map-converter/issues/566#issuecomment-7362828238) に従い、ランタイムの実装と Java 正解との照合は段階2の [#574](https://github.com/tapu18/mc-je2be-map-converter/issues/574) で追跡する。これらの行は、実測した非対応理由と根拠を上書きに保存し、方式は `uninvestigated`、実装は `unknown` のままとする。実装済みの対応として数えない。
+残る97形には、strict、ディメンション指定 clone、fill のフィルタと追加モードの組合せがある。BDS に直接渡すと構文エラーになることは実測したが、それだけではランタイムを含めた再現不能の根拠にならない。PM の [#566 の判断](https://github.com/tapu18/silkport/issues/566#issuecomment-7362828238) に従い、ランタイムの実装と Java 正解との照合は段階2の [#574](https://github.com/tapu18/silkport/issues/574) で追跡する。これらの行は、実測した非対応理由と根拠を上書きに保存し、方式は `uninvestigated`、実装は `unknown` のままとする。実装済みの対応として数えない。
 
 変換レポートは未対応の行を元の関数パス・行番号と理由付きで示す。`packages/bridge/src/block-placement-report.servers.test.ts` は97形それぞれについて、通常行と `execute ... run` 内の行をパックの収集から Markdown 出力まで通して検証する。

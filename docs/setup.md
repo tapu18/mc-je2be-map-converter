@@ -88,7 +88,7 @@ node packages/converter/src/cli.ts convert <配布ZIP>
 ## 確かめた範囲
 
 - 実測（Linux x64、2026-12-13、#731）: 空の `servers/` から `setup:converter` だけで Java 26.3 の配布マップ1本を変換した。変換レポートは `setup:servers` で用意した環境と、出力パスと変換器の版を除いて一致した
-- 実測（Windows x64・macOS arm64、2026-12-20、#929）: GitHub Actions の `windows-latest` と `macos-latest` で、空の `servers/` から上の手順どおりに自作の合成ワールド（Java 26.3）を変換し、`.mcworld` と `.report.json`・`.report.md` ができた（[実行](https://github.com/tapu18/mc-je2be-map-converter/actions/runs/50514674276)）。詳細は [findings](findings/01-環境-サーバー/929-windows-macos-converter.md)
+- 実測（Windows x64・macOS arm64、2026-12-20、#929）: GitHub Actions の `windows-latest` と `macos-latest` で、空の `servers/` から上の手順どおりに自作の合成ワールド（Java 26.3）を変換し、`.mcworld` と `.report.json`・`.report.md` ができた（[実行](https://github.com/tapu18/silkport/actions/runs/50514674276)）。詳細は [findings](findings/01-環境-サーバー/929-windows-macos-converter.md)
   - Java は Temurin 25 を `JAVA_HOME` から見つけた。Java 17 しかないときは、何も取得せずに入手先と `--java` を案内して終わった
   - `servers/` に BDS・Fabric・Carpet・JRE は取得されなかった
   - 空白を含むパスのワールドを変換できた
