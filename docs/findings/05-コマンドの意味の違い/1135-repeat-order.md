@@ -30,4 +30,4 @@ Chunker の出力には、`block_ticks` に当たるブロックの予約（Leve
 
 後に回すチェーン（`deferred`）は、`block_ticks` の並びを順位にして、ランタイムのキューで並べる（`packages/converter/src/repeat-order.ts`、`command-rewrite.ts` の `repeatOrders`。仕組みは #722 と同じ）。予約がないリピートと、予約の時刻がそろわないチャンクには順位を付けない。レッドストーンで動くリピートも、動き出した時点で順が決まるため対象にしない。
 
-即時のチェーンと BE のままのチェーンは BE の順のまま残る（#1241）。
+即時のチェーンと BE のままのチェーンのうち、同じ状態を読み書きするものは #1241 で同じ仕組みに載せた（[1241-shared-repeat-order.md](1241-shared-repeat-order.md)）。上の表の「即時」「BE のまま」は、その前の実測。
