@@ -18,7 +18,8 @@ it.each(Object.keys(configs) as (keyof ProbeConfigs)[])("%s shares the runtime o
   const code = buildProbe(name, configs[name]);
   const imports = [...code.matchAll(/^import .* from "(.+)";$/gm)].map((match) => match[1]);
   expect(imports).toContain("../main.js");
-  expect(imports.filter((path) => path !== "../main.js" && path !== "@minecraft/server")).toEqual([]);
+  // data.js is the pack's converted data, the same module the runtime reads.
+  expect(imports.filter((path) => path !== "../main.js" && path !== "../data.js" && path !== "@minecraft/server")).toEqual([]);
   expect(code).not.toContain("PROBE_CONFIG;");
 });
 

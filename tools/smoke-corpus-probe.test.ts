@@ -23,23 +23,34 @@ it("counts failures by private path alias, phase and code until the requested ti
       phase: (phase: string) => void;
       functions: (names: string[]) => void;
       functionFailure: (id: string, line: number, code: string) => void;
+      functionStarted: (id: string) => void;
+      charged: (branches: number) => void;
       tickTag: () => void;
       repeat: () => void;
-    }} = {};
+    }; tick?: {runStart: () => void; runEnd: () => void}} = {};
+    let now = 0;
     const context = {
       probeHooks,
       console: {warn: (message: string) => logs.push(message.replace(marker, ""))},
       system: {runInterval: (callback: () => void) => { interval = callback; return 1; }, clearRun: () => { interval = undefined; }},
       world: {getAbsoluteTime: () => 57},
+      Date: {now: () => now},
+      entities: [], session: undefined, dispatchEntityInteraction: () => {},
     };
     runInNewContext(source, context);
     const smoke = probeHooks.smoke!;
     smoke.phase("startup");
     smoke.functions(["example:z", "example:a"]);
     smoke.phase("load");
+    smoke.functionStarted("example:z");
     smoke.functionFailure("example:z", 4, "UNSUPPORTED");
     smoke.phase("tick");
     for (let i = 0; i < 2; i++) {
+      probeHooks.tick!.runStart();
+      now += 30 + i * 40;
+      probeHooks.tick!.runEnd();
+      smoke.functionStarted("example:a");
+      smoke.charged(3 + i);
       smoke.tickTag();
       smoke.repeat();
       smoke.functionFailure("example:a", 1, "NO_BE_COMMAND");
@@ -51,7 +62,10 @@ it("counts failures by private path alias, phase and code until the requested ti
     expect(logs).toEqual([
       "startup", "load", "tick", "repeat",
       "line load 2 UNSUPPORTED 1 1", "line tick 1 NO_BE_COMMAND 2 1",
-      "line tick 1 FUNCTION_PREPARATION 2 0", "done 2 1 57",
+      "line tick 1 FUNCTION_PREPARATION 2 0",
+      "stats " + JSON.stringify({functions: 2, started: {startup: 0, load: 1, tick: 2}, advancements: {defined: 0, completed: 0},
+        runTick: {ticks: 2, median: 30, p95: 70, max: 70, over50: 1}, maxBranches: 4}),
+      "done 2 1 57",
     ]);
   } finally {
     rmSync(work, {recursive: true, force: true});
