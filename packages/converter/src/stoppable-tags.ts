@@ -1,25 +1,31 @@
-import { type CommandIR, type GolemTags, type RuntimeState } from "@je2be/core";
+import { kindOfType, noAiTypes, executorKinds, type CommandIR, type ExecutorKinds, type RuntimeState, type StoppableTags } from "@je2be/core";
 
 export interface TaggedEntity { type: string; tags: readonly string[] }
 
-const copperGolem = "minecraft:copper_golem";
+/** The kind of an entity type whose `NoAI` Bedrock reproduces, or 0. */
+const stopKind = (id: string): ExecutorKinds => kindOfType(id) & (executorKinds.copperGolem | executorKinds.stoppable);
+/** Lines that may name one of the types. */
+const typeWords = new RegExp(`(?:${[...noAiTypes].map(id => id.slice("minecraft:".length)).join("|")})`);
 const terminalOf = (ir: CommandIR): CommandIR["command"] => ir.command?.run ? terminalOf(ir.command.run) : ir.command;
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** `:` and `/` are left out of tags here, so that a function path that contains the word is not a mention of it. */
 const word = "[\\w.+:/-]";
-const summonedTags = (command: CommandIR["command"]): string[] => {
+type Given = {tag: string; kind: ExecutorKinds};
+const summonedTags = (command: CommandIR["command"]): Given[] => {
   const [type, ...rest] = command?.nodes ?? [], data = rest.find(({value}) => value?.kind === "nbt")?.value;
-  if (command?.name !== "summon" || type?.value?.kind !== "resource" || type.value.id !== copperGolem || data?.kind !== "nbt" || data.value.type !== "compound") return [];
+  const kind = command?.name === "summon" && type?.value?.kind === "resource" ? stopKind(type.value.id) : 0;
+  if (!kind || data?.kind !== "nbt" || data.value.type !== "compound") return [];
   const tags = data.value.value.get("Tags");
-  return tags?.type === "list" ? tags.value.flatMap(tag => tag.type === "string" ? [tag.value] : []) : [];
+  return tags?.type === "list" ? tags.value.flatMap(tag => tag.type === "string" ? [{tag: tag.value, kind}] : []) : [];
 };
 
-/** The tag a `tag <golem> add` command gives, when its selector names the type. */
-function addedTag(command: CommandIR["command"]): string | undefined {
+/** The tag a `tag <mob> add` command gives, when its selector names a type that Bedrock can stop. */
+function addedTag(command: CommandIR["command"]): Given | undefined {
   if (command?.name !== "tag") return;
   const target = command.nodes[0]?.value, tag = command.nodes.at(-1)?.value;
-  const golems = target?.kind === "selector" && target.selector.arguments.some(({key, negated, value}) => key === "type" && !negated && value.kind === "resource" && !value.tag && value.id === copperGolem);
-  return golems && tag && "value" in tag && typeof tag.value === "string" ? tag.value : undefined;
+  const type = target?.kind === "selector" ? target.selector.arguments.find(({key, negated, value}) => key === "type" && !negated && value.kind === "resource" && !value.tag) : undefined;
+  const kind = type?.value.kind === "resource" ? stopKind(type.value.id) : 0;
+  return kind && tag && "value" in tag && typeof tag.value === "string" ? {tag: tag.value, kind} : undefined;
 }
 
 /** The line with `$()` where a macro value goes. A compiled line holds stand-ins there. */
@@ -42,24 +48,25 @@ function macroTags(source: string): RegExp[] {
 }
 
 /**
- * The entity tags that only copper golems hold, as far as the data packs, the world's commands and its saved entities
- * say (#1179). A tag that is mentioned in any other way than selecting by it or giving it to a golem is left out, so a
- * line keeps its warning when this cannot tell. Item data in loot tables and containers (spawn eggs) is not read. The
- * result only decides which warnings are shown: the runtime looks at the entity itself.
+ * The entity tags that only mobs whose `NoAI` Bedrock reproduces hold, with their kinds, as far as the data packs, the
+ * world's commands and its saved entities say (#1179, #1295). A tag that is mentioned in any other way than selecting
+ * by it or giving it to such a mob is left out, so a line keeps its warning when this cannot tell. Item data in loot
+ * tables and containers (spawn eggs) is not read. The result only decides which warnings are shown: the runtime looks
+ * at the entity itself.
  */
-export function copperGolemTags(state: RuntimeState, commands: readonly CommandIR[], saved: () => Iterable<TaggedEntity>): GolemTags {
-  const tags = new Set<string>();
+export function stoppableTags(state: RuntimeState, commands: readonly CommandIR[], saved: () => Iterable<TaggedEntity>): StoppableTags {
+  const tags = new Map<string, ExecutorKinds>();
   const collect = (ir: CommandIR) => {
     const command = terminalOf(ir);
     // The values of a macro line are stand-ins.
     if (ir.macro) return;
-    for (const tag of [...summonedTags(command), addedTag(command)]) if (tag) tags.add(tag);
+    for (const given of [...summonedTags(command), addedTag(command)]) if (given) tags.set(given.tag, (tags.get(given.tag) ?? 0) | given.kind);
   };
-  for (const [, line] of state.functions.search(serialized => serialized.includes("copper_golem"))) collect(line);
+  for (const [, line] of state.functions.search(serialized => typeWords.test(serialized))) collect(line);
   commands.forEach(collect);
   if (!tags.size) return tags;
 
-  const mentions = new Map([...tags].map(tag => [tag, {
+  const mentions = new Map([...tags.keys()].map(tag => [tag, {
     encoded: JSON.stringify(tag).slice(1, -1), all: new RegExp(`(?<!${word})${escaped(tag)}(?!${word})`, "g"), selected: new RegExp(`\\btag\\s*=\\s*!?\\s*["']?${escaped(tag)}(?!${word})`, "g"),
   }]));
   const check = (ir: CommandIR) => {
@@ -68,8 +75,8 @@ export function copperGolemTags(state: RuntimeState, commands: readonly CommandI
     // `Tags` copied from elsewhere can hold anything.
     if (command?.name === "data" && nodes[1]?.name === "entity" && path?.kind === "nbtPath" && path.path[0]?.kind === "key" && path.path[0].key === "Tags"
       && nodes.some(({name}) => name === "from" || name === "string")) return tags.clear();
-    const patterns = macroTags(source), given = ir.macro ? [] : [...summonedTags(command), addedTag(command)];
-    for (const tag of tags) {
+    const patterns = macroTags(source), given = ir.macro ? [] : [...summonedTags(command), addedTag(command)].flatMap(found => found ? [found.tag] : []);
+    for (const tag of tags.keys()) {
       const {all, selected} = mentions.get(tag)!;
       const others = [...source.matchAll(all)].length - [...source.matchAll(selected)].length;
       const removed = command?.name === "tag" && nodes.some(({name}) => name === "remove");
@@ -79,6 +86,10 @@ export function copperGolemTags(state: RuntimeState, commands: readonly CommandI
   const relevant = (serialized: string) => serialized.includes("Tags") || serialized.includes('"macro"') || [...mentions.values()].some(({encoded}) => serialized.includes(encoded));
   for (const [, line] of state.functions.search(relevant)) check(line);
   commands.forEach(check);
-  if (tags.size) for (const {type, tags: held} of saved()) if (type !== copperGolem) for (const tag of held) tags.delete(tag);
+  if (tags.size) for (const {type, tags: held} of saved()) {
+    const kind = stopKind(type);
+    for (const tag of held) if (!kind) tags.delete(tag);
+    else if (tags.has(tag)) tags.set(tag, tags.get(tag)! | kind);
+  }
   return tags;
 }

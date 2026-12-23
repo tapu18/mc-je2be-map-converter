@@ -1,0 +1,37 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "nbt": {
+        "#saved_cat_still": 1,
+        "#walker_cat_set": 1,
+        "#saved_villager_get": 1,
+        "#walker_cat_still_after_restart": 1,
+        "#summoned_cat": 1,
+        "#released_saved": 0,
+        "#summoned_cat_still_after_restart": 1,
+        "#walker_villager_still_after_restart": 1,
+        "#released_walker": 0,
+        "#walker_villager_get": 1,
+        "#saved_cat_still_after_restart": 1,
+        "#saved_villager_still_after_restart": 1,
+        "#walker_villager_still": 1,
+        "#summoned_villager_still_after_restart": 1,
+        "#saved_match": 1,
+        "#walker_cat_still": 1,
+        "#summoned_villager_still": 1,
+        "#summoned_cat_still": 1,
+        "#restart_villager_get": 1,
+        "#none_left": 1,
+        "#saved_cat_get": 1,
+        "#released_summoned": 0,
+        "#released_left": 1,
+        "#none_left_after_restart": 1,
+        "#summoned_villager": 1,
+        "#walker_absent": 1,
+        "#saved_villager_still": 1,
+        "#restart_cat_get": 1
+      }
+    }
+  }
+}

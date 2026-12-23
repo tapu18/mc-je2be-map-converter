@@ -40,6 +40,7 @@ export { interactionSizeEvent } from "./features/entity/interaction.ts";
 export { isProbedEquipmentPath, legacyEquipmentSlots, legacyFallDistance, legacyInventory, probedEquipmentTypes } from "./features/entity_nbt/equipment.ts";
 export { nameTagComponent } from "./features/entity_nbt/source-stacks.ts";
 export { golemWeathers, noAiRejection } from "./features/entity_nbt/fields.ts";
+export { canStopType } from "./features/entity/no-ai.ts";
 export type { EntityField, EntityFieldUpdate, GolemWeather } from "./features/entity_nbt/fields.ts";
 export type { ItemOperation, ItemPredicate, ItemTarget, LootStacks } from "./features/item/command.ts";
 export { componentStackSpec, matchesStoredComponent } from "./features/item/components.ts";
