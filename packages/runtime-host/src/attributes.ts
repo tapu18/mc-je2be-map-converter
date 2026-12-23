@@ -3,7 +3,7 @@ import {
   type AttributeId, type AttributeModifiers, type AttributeRecord, type EntityAttributes, type Position,
 } from "@je2be/core/host";
 import { EntityDamageCause, GameMode, system, world, type Block, type Entity, type EntityHurtBeforeEvent, type Player, type Vector3 } from "@minecraft/server";
-import { isStopped } from "./copper-golem.ts";
+import { isStopped } from "./no-ai.ts";
 import { hurtByCommand } from "./damage.ts";
 import { attempt } from "./host-result.ts";
 

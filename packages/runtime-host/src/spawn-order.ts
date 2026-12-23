@@ -14,8 +14,41 @@ export function spawnOrderKey(id: string): readonly [number, number] | undefined
   return [-high, value - high * half];
 }
 
-/** Stable sort into creation order; items whose ID cannot be read keep their place after the ordered ones. */
+/** `spawnOrderKey` as one number: undefined outside the format, NaN when the pair does not fit exactly. */
+function numericKey(id: string): number | undefined {
+  const key = spawnOrderKey(id);
+  if (!key) return undefined;
+  const value = key[0] * half + key[1];
+  return Number.isSafeInteger(value) ? value : NaN;
+}
+
+/**
+ * Stable sort into creation order; items whose ID cannot be read keep their place after the ordered ones.
+ *
+ * `@e` sorts every loaded entity on each selection, which a busy tick does hundreds of times. A comparator sort in
+ * script cost BDS about 0.4 s per tick with 760 entities and 164 selections (#1281), so the distinct numeric keys go
+ * through the typed array's built-in sort instead.
+ */
 export function sortBySpawnOrder<T>(items: readonly T[], id: (item: T) => string): T[] {
+  const keys = new Float64Array(items.length);
+  const byKey = new Map<number, T>();
+  const rest: T[] = [];
+  let n = 0;
+  for (const item of items) {
+    const key = numericKey(id(item));
+    if (key === undefined) rest.push(item);
+    else if (Number.isNaN(key) || byKey.has(key)) return sortByKeyPairs(items, id);
+    else { byKey.set(key, item); keys[n++] = key; }
+  }
+  const sorted = keys.subarray(0, n).sort();
+  const out = new Array<T>(items.length);
+  for (let i = 0; i < n; i++) out[i] = byKey.get(sorted[i]!)!;
+  for (let i = 0; i < rest.length; i++) out[n + i] = rest[i]!;
+  return out;
+}
+
+/** The same order when two items share an ID or a key needs more than 53 bits. */
+function sortByKeyPairs<T>(items: readonly T[], id: (item: T) => string): T[] {
   const keyed = items.map((item, index) => ({item, index, key: spawnOrderKey(id(item))}));
   keyed.sort((a, b) => {
     if (!a.key || !b.key) return a.key ? -1 : b.key ? 1 : a.index - b.index;

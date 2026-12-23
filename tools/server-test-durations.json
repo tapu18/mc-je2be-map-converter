@@ -329,6 +329,9 @@
     "packages/runtime-host/src/marker.servers.test.ts": {
       "seconds": 25
     },
+    "packages/runtime-host/src/no-ai.servers.test.ts": {
+      "seconds": 72
+    },
     "packages/runtime-host/src/omitted-tag.servers.test.ts": {
       "seconds": 19
     },
