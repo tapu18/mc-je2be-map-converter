@@ -9,6 +9,7 @@ import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
 import type { TextSource } from "../text/resolve.ts";
 import { isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, legacyItemFields, probedEquipmentTypes } from "./equipment.ts";
+import { itemComponentProblem } from "./source-stacks.ts";
 import { entityFieldPath, entityFieldRejection, entityFields, entityFieldValue, isEntityField, updateEntityField, type EntityField, type EntityFieldUpdate, type EntityWrite } from "./fields.ts";
 
 /**
@@ -108,7 +109,8 @@ export function unsupportedEntityPath(path: readonly NbtPathNode[] | undefined, 
   if (!path) return "reading an entity's whole NBT is not supported";
   const [first, second, ...rest] = path;
   if (first?.kind === "key" && itemDiagnostics.has(first.key)) return `${first.key}: ${itemDiagnostics.get(first.key)}`;
-  if (itemPathKey(path)) return;
+  // The host reads only some item components (#1190).
+  if (itemPathKey(path)) return itemComponentProblem(path);
   if (first?.kind === "key") {
     const reason = entityFieldRejection(first.key, false);
     if (reason) return reason;
@@ -153,7 +155,7 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
   if (item === "Item") return remove && !second ? undefined : droppedItemWriteReason;
   if (item && legacyEquipmentSlots.has(item) && remove) return "removing a legacy equipment list or its elements is unsupported";
   if (item === "SelectedItem" || item === "EnderItems") return "Java player NBT cannot be modified";
-  if (item) return;
+  if (item) return itemComponentProblem(path!);
   if (first?.kind === "key") {
     const reason = entityFieldRejection(first.key, true);
     if (reason) return reason;
