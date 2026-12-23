@@ -100,6 +100,8 @@ world.afterEvents.worldLoad.subscribe(() => {
         report(id, line, error, source);
         smoke.functionFailure(id, line, failureCode(line, error));
       };
+      state.host!.functionStarted = id => smoke.functionStarted(id);
+      state.host!.executionCharged = (_, branches) => smoke.charged(branches);
     }
     smoke?.phase("load");
     const commit = () => { commitState(properties, state); saveBlockLimit(properties); };

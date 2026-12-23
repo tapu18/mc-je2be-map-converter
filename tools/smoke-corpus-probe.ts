@@ -11,9 +11,9 @@ export type Counts = Record<string, number>;
 export const failureCodes = ["UNSUPPORTED", "NO_BE_COMMAND", "NATIVE_SYNTAX", "NATIVE_FAILED", "UNKNOWN_FUNCTION", "FUNCTION_PREPARATION", "BUDGET_EXCEEDED", "COMMAND_FAILED", "BEDROCK_FAILED"] as const;
 
 /** Observe the runtime only in the temporary smoke world (packages/runtime-host/src/probe/smoke-corpus.ts). */
-export function installProbe(world: string, ticks: number): string {
+export function installProbe(world: string, ticks: number, player?: {name: string; clicks: number}): string {
   const marker = `JE2BE_SMOKE_${randomUUID()} `;
-  installPackProbe(join(world, "behavior_packs", "je2be_init"), "smoke-corpus", {marker, ticks});
+  installPackProbe(join(world, "behavior_packs", "je2be_init"), "smoke-corpus", {marker, ticks, ...(player && {player: player.name, clicks: player.clicks})});
   return marker;
 }
 

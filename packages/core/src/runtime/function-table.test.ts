@@ -67,3 +67,11 @@ it("names failing lines by their place in the source file (#905)", () => {
   executeCommand(state, call("x:gaps"));
   expect(failures).toEqual([["x:gaps", 1, "unknown function", "function x:missing"]]);
 });
+
+it("tells the host each function that starts, including callees and functions that fail to decode (#1300)", () => {
+  const started: string[] = [];
+  const state = new RuntimeState({functionStarted: (id: string) => { started.push(id); }} as unknown as ConstructorParameters<typeof RuntimeState>[0]);
+  loadDatapacks(state, {schemaVersion: 1, packs: [{functions: {"x:a": [line(call("x:b")), line(call("x:bad"))], "x:b": [], "x:bad": ["{"]}, tags: {}}]});
+  executeCommand(state, call("x:a"));
+  expect(started).toEqual(["x:a", "x:b", "x:bad"]);
+});

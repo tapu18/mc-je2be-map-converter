@@ -206,6 +206,7 @@ JE2BE_ACCEPTANCE_ARTIFACTS=/tmp/je2be-89-client \
 
 所有者の実クライアント確認（#421 代表マップ、#901 配布マップ 2 本、#1096 独自クラフト）に渡す `.mcworld` を、1 つのディレクトリにまとめて作る。
 作った後に 4 つとも BDS で起動し、渡すファイルそのものでパックの初期化・`#minecraft:load`・600 tick が止まらないことを確かめる。
+観測はプレイヤーなしと、擬似プレイヤー 1 人を初期スポーンに入れた回の 2 回（#1300）。
 
 準備済みの worktree（`npm run setup:servers`・`setup:mappings`・`setup:grammars`・`build:pack` 済み）で、最新の main から実行する。
 
@@ -225,19 +226,35 @@ npm run handoff:worlds -- \
 1. `poc/crafting-recipes/converted-world.servers.test.ts` を `JE2BE_ACCEPTANCE_ARTIFACTS=<出力先>` 付きで流す。Java で記録し BDS で照合したのと同じ Java ワールドを、CLI で `crafting-recipes.mcworld` にする（一覧での名前は `je2be crafting recipes`）
 2. 代表マップを `representative-map/main.ts --export` で `representative-map.mcworld` にする
 3. `--map` の各ワールドを `convert:world` と同じ CLI で `<仮名>.mcworld` にする。`--rewrites` を付けた仮名は書き直しを取り込む
-4. 4 つを展開して、`smoke:corpus` と同じ観測（初期化パックに観測を足し、load 後 600 tick）で BDS を起動する
+4. 4 つを展開して、`smoke:corpus` と同じ観測（初期化パックに観測を足し、load 後 600 tick）で BDS を起動する。各ワールドを 2 回：プレイヤーなしと、プレイヤーあり（下の「2 つの回」）
 
 出力先にできるもの：
 
 | ファイル | 内容 |
 | --- | --- |
 | `<名前>.mcworld`、`<名前>.mcworld.report.json`・`.report.md` | 渡すワールドと変換レポート。`representative-map.mcworld.java-world/` は変換前の Java ワールド |
-| `handoff.md` | ワールドごとの要対応・注意の件数、BDS の起動・初期化・load・tick 数、失敗行、書き直しの採否、判定（通過／要確認） |
-| `handoff.json` | 上の詳細（警告コード別の件数、関数ごとの失敗行） |
+| `handoff.md` | ワールドごとの要対応・注意の件数、書き直しの採否、判定（通過／要確認）。2 つの回それぞれの BDS の起動・初期化・load・tick 数、実行を始めた関数の数と割合、達成した進捗の数、`runTick` の所要時間（中央値・95%・最大）、50 ms を超えた tick の数、時間予算の超過、1 回の実行の分岐の最大と上限、失敗行、診断、コンテンツエラー。プレイヤーありの回の持ち物と右クリックの結果 |
+| `handoff.json` | 上の詳細（警告コード別の件数、関数ごとの失敗行、持ち物の一覧、右クリックの各回）。`bedrock` がプレイヤーなし、`bedrockPlayer` がプレイヤーあり |
 | `SHA256SUMS` | 各 `.mcworld` の SHA-256 |
 
-判定は、BDS が起動し、パックが初期化され、load と 600 tick を完走し、`init_failed`・`tick_stopped` がなく、書き直しがすべて `adopted` のとき「通過」。1 つでも「要確認」なら終了コード 1。
-失敗行・コンテンツエラーの件数は判定に使わない（配布マップには BE で動かない行が残るため）。BDS にはプレイヤーがいないため、プレイヤーの操作で動く仕掛けはこの観測でわからない。
+判定は、2 つの回とも BDS が起動し、パックが初期化され、load と 600 tick を完走し、`init_failed`・`tick_stopped` がなく、プレイヤーありの回で擬似プレイヤーが入り、書き直しがすべて `adopted` のとき「通過」。1 つでも「要確認」なら終了コード 1。
+失敗行・コンテンツエラーの件数は判定に使わない（配布マップには BE で動かない行が残るため）。`runTick` の時間、開始した関数の数、右クリックの結果も判定に使わない（実行ごとに揺れる、または配布マップの作りで決まるため）。読んで Issue を切る材料にする。
+
+#### 2 つの回（#1300）
+
+| | プレイヤーなし | プレイヤーあり |
+| --- | --- | --- |
+| 入るもの | なし（`smoke:corpus` と同じ） | GameTest の擬似プレイヤー 1 人（`je2be_sim`）。`level.dat` の初期スポーン（`SpawnX`・`SpawnZ` は +0.5）に、ワールドの既定のゲームモードで、ワールドの読み込み時に入る |
+| ワールドの変更 | 観測のパックを足すだけ | さらに、観測用の写しだけベータ API の実験を有効にし、擬似プレイヤーのパックを足す。渡す `.mcworld` は変えない |
+| 確かめること | 初期化・load・tick が止まらないこと。プレイヤーがいなくても動く関数の数、`runTick` の時間 | 上に加え、プレイヤーがいると動き出す関数の数（なしの回との差）、プレイヤーがいるときの `runTick` の時間、観測の終わりの持ち物（「壊せるブロック」の数を含む）、右クリック 1 回で進捗の報酬の関数が始まるか |
+| 確かめないこと | プレイヤーの操作で動く仕掛け | 通しプレイ。プレイヤーの移動・視線・クリック以外の操作。実クライアントの表示（UI、粒子、音）。2 人以上のとき |
+
+- 開始した関数：観測の終わりまでに 1 回でも実行を始めた関数（関数タグ・`function`・`schedule`・進捗の報酬・コマンドブロックから）の数を、同梱した関数の数と並べる。関数の中の行がすべて動いたことは意味しない
+- `runTick`：tick ごとにランタイムの `runTick` にかかった時間（`Date.now()`、1 ms 単位）。状態の保存（commit）は含まない。BDS 自身の tick の時間ではない。50 ms は BE の 1 tick の長さで、これを超えると体感で遅くなりうる
+- 時間予算の超過：1 tick が時間予算（1,000 ms）を超えても保存まで終えた回数（`[je2be] slow tick`）。超えて止まった場合は `tick_stopped`
+- 分岐：1 回の実行が数えた分岐の最大。上限（250）を超えた行は失敗行の `BUDGET_EXCEEDED` に出る
+- 右クリック：観測の後に、ワールドの保存済みエンティティにある `interaction` を、右クリックの進捗（`player_interacted_with_entity`）の条件がそのタグを含むもの → 近い順に並べ、擬似プレイヤーをその位置へ移して 1 回ずつ右クリックする（最大 `--clicks`、既定 10）。報酬の関数が始まったら止める。まず GameTest の `interactWithEntity` を使い、進捗が変わらなければ、ランタイムの `playerInteractWithEntity` の処理（`dispatchEntityInteraction`）へ同じクリックを渡す。GameTest の右クリックはこのイベントを出さない（#490）ため、実クライアントのクリックがランタイムに届くこと自体はこの観測でわからない
+- 計測の仕組み（関数の開始・分岐・`runTick` の時間）は観測のパックが入れるフックで、変換して渡すパックではフックが空のまま（`packages/runtime-host/src/probe-hooks.ts`）
 
 所有者は Windows のエクスプローラーで `\\wsl$\<ディストリビューション名>\home\<ユーザー>\.local\share\silkport\handoff\<日付>-<コミット>\` を開き、`.mcworld` をダブルクリックして取り込む（上の「確認用ファイルの作り方」と同じ経路）。
 エージェントは Windows 側（ダウンロードフォルダなど）へコピーしない。場所・コミット・`handoff.md` の結果を #901・#421・#1096 にコメントする。
