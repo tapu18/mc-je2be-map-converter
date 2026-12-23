@@ -33,9 +33,9 @@ it("writes the full table at less than half its object form", () => {
 }, 60_000);
 
 it("finds the Java blocks that conditions read back", () => {
-  expect(blockReadNeeds([packOf("execute if block 0 0 0 stone run say x", "setblock 0 0 0 dirt", "fill 0 0 0 1 1 1 air replace #logs")])).toEqual(new Set());
-  expect(blockReadNeeds([packOf("execute if block 0 0 0 cave_air run say x", "execute unless block 0 0 0 chest{Items:[]} run say x")]))
-    .toEqual(new Set(["minecraft:cave_air", "minecraft:chest"]));
+  expect(blockReadNeeds([packOf("execute if block 0 0 0 stone run say x", "execute if block 0 0 0 cave_air run say x", "setblock 0 0 0 dirt", "fill 0 0 0 1 1 1 air replace #logs")])).toEqual(new Set());
+  expect(blockReadNeeds([packOf("execute if block 0 0 0 oak_slab[waterlogged=true] run say x", "execute unless block 0 0 0 chest{Items:[]} run say x")]))
+    .toEqual(new Set(["minecraft:oak_slab", "minecraft:chest"]));
   expect(blockReadNeeds([{chain: [prepared("return run execute if block 0 0 0 oak_stairs[waterlogged=true]")]}])).toEqual(new Set(["minecraft:oak_stairs"]));
   for (const line of ["execute if blocks 0 0 0 1 1 1 5 5 5 all run say x", "execute if block 0 0 0 #minecraft:stairs run say x"]) {
     expect(blockReadNeeds([packOf(line)]), line).toBe("all");
@@ -48,7 +48,7 @@ it("finds the Java blocks that conditions read back", () => {
 });
 
 it("answers the conditions as the full table does, from the rows of their Java blocks only", () => {
-  const lines = ["execute if block 0 0 0 cave_air", "execute if block 0 0 0 air", "execute if block 0 0 0 oak_stairs[waterlogged=true]",
+  const lines = ["execute if block 0 0 0 oak_slab[waterlogged=true]", "execute if block 0 0 0 oak_stairs[waterlogged=true]",
     "execute unless block 0 0 0 oak_stairs[waterlogged=false]", "execute if block 0 0 0 lectern[has_book=true]"].map(prepared);
   const needs = blockReadNeeds([lines]);
   expect(needs).not.toBe("all");

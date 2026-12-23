@@ -9,7 +9,7 @@ import {
   anchoredPosition, dimensionId, dimensionScale, entityRelations, entityTarget, facingRotation, findEntity, hasBedrockDimension, inRange, resolvePosition, scoreHolder, selectEntities, selectRuntimeEntities,
   type ExecutionContext, type ExecutionHost, type Heightmap, type Position, type Rotation, type RuntimeEntity,
 } from "./context.ts";
-import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions } from "./world.ts";
+import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions, namesBlock } from "./world.ts";
 import { getNbtPath, matchesNbt } from "./nbt-path.ts";
 import { setNbtPath } from "./nbt-mutation.ts";
 import { isNoResult, type Frame, type Outcome, type RuntimeState } from "./command.ts";
@@ -240,7 +240,7 @@ const conditions = new Map<string, Compile>([
       }
       const candidates = blockCandidates(host, context.dimension, at);
       if ("error" in candidates) return candidates;
-      const matches = candidates.filter(actual => actual.id === block.id
+      const matches = candidates.filter(actual => namesBlock(block.id, actual)
         && Object.entries(block.states).every(([key, value]) => actual.states[key] === value));
       if (matches.length === 0) return false;
       if (matches.length !== candidates.length) return ambiguousBlock;

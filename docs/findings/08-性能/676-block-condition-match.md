@@ -12,7 +12,7 @@
 ## 変更
 
 1. **変換時の振り分け**：`prepareBlockPredicates`（`packages/core/src/features/block/predicate.ts`）が、すべての `if|unless block` に `MappingLookup.runtimeBlockPredicate` の結果を `bedrockPredicate` として付ける。付いた条件はランタイムが `matchBlock`（`getBlock`＋`Block.matches`）で照合し、`readBlockCandidates` を呼ばない。付けるのは、逆引きの表で読むと一致・不一致が一意に決まる条件だけで、次は今の読み取り経路に残す。
-   - 別の Java ブロックが同じ BE の状態になるもの（`air`・`cave_air`・`void_air` → BE `air`）
+   - 別の Java ブロックが同じ BE の状態になるもの（当時は `air`・`cave_air`・`void_air` → BE `air` も含んだ。#1223 で空気は `matchBlock` に移した）
    - 水没など BE の主層の状態で区別できないもの（`blockPredicate` が `inexact`）
    - 条件の BE の状態を表に書いていない行が、同じ BE ブロックの候補として並び得るもの
    - タグ、NBT 付き

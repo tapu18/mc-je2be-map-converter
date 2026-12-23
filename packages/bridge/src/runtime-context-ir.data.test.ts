@@ -461,18 +461,27 @@ it("resets the eyes anchor after resolving positioned and validates before execu
 it("only branches on block comparisons that agree across all reverse mappings", () => {
   const caveAir = {...air, id: "minecraft:cave_air"};
   const stone = {...air, id: "minecraft:stone"};
+  const dry = {...air, id: "minecraft:oak_slab", states: {waterlogged: "false"}}, wet = {...dry, states: {waterlogged: "true"}};
   const state = new RuntimeState({
     entities: () => [], readBlock: () => undefined,
-    readBlockCandidates: (_dimension, [x]) => x === 0 ? [stone] : [air, caveAir],
+    readBlockCandidates: (_dimension, [x]) => x === 0 ? [stone] : x < 3 ? [dry, wet] : [air, caveAir],
   });
   const run = (line: string) => executeCommand(state, parse(line));
   for (const mode of ["if", "unless"]) {
-    expect(run(`execute ${mode} block 1 0 0 minecraft:air`))
+    expect(run(`execute ${mode} block 1 0 0 minecraft:oak_slab[waterlogged=true]`))
       .toEqual({success: false, error: "ambiguous Java block state for this condition"});
     expect(run(`execute ${mode} blocks 1 0 0 1 0 0 2 0 0 all`))
       .toEqual({success: false, error: "ambiguous Java block state for this condition"});
   }
   expect(run("execute unless blocks 0 0 0 0 0 0 1 0 0 all")).toEqual({success: true, result: 1});
+  // Bedrock has a single air: the Java variants are the same block for conditions (#1223).
+  for (const id of ["air", "cave_air", "void_air"]) {
+    expect(run(`execute if block 3 0 0 ${id}`)).toEqual({success: true, result: 1});
+    expect(run(`execute unless block 3 0 0 ${id}`)).toMatchObject({success: false});
+    expect(run(`execute unless block 0 0 0 ${id}`)).toEqual({success: true, result: 1});
+  }
+  expect(run("execute if blocks 3 0 0 4 0 0 5 0 0 all")).toEqual({success: true, result: 2});
+  expect(run("execute if blocks 0 0 0 0 0 0 3 0 0 all")).toMatchObject({success: false});
 });
 
 it("rejects entity NBT outside the virtual layer with a reason instead of delegating it", () => {
