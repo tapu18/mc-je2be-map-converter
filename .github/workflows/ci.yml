@@ -13,9 +13,11 @@ on:
   schedule:
     - cron: "23 18 * * *" # 03:23 JST
 
+# main への push の CI は実行中に取り消さない。実機テストでしか出ない意味的競合はマージ後のこの CI で見つける（#1330）。
+# 待機中の古い push の実行は新しい push に置き換わり cancelled になる。
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   check:
@@ -48,22 +50,24 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read # 直前の push の CI の結果を確かめる
+      actions: read # 直前の push の CI と、main を取り込む前の head の PR の CI の結果を確かめる
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       has_jobs: ${{ steps.plan.outputs.has_jobs }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # PR のマージ結果を取得する。イベントの base SHA は別途取得する。
-          fetch-depth: 2
+          # PR のマージ結果を取得する。main を取り込んだだけの PR の判定（#1330）に両親と共通祖先が要るため、
+          # 履歴を全部取り、ファイルの中身は必要になったときに取る。
+          fetch-depth: 0
+          filter: blob:none
       - name: 比較元の SHA を取得（PR の base、push の直前の head）
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            git fetch --no-tags --depth=1 origin "$BASE_SHA" || echo "Base SHA の取得に失敗しました。差分が取得できなければ全テストを選択します。"
+            git fetch --no-tags origin "$BASE_SHA" || echo "Base SHA の取得に失敗しました。差分が取得できなければ全テストを選択します。"
           fi
       - uses: actions/setup-node@v7
         with:
@@ -71,6 +75,8 @@ jobs:
       - id: plan
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GITHUB_TOKEN: ${{ github.token }}
           INCLUDE_QUARANTINE: ${{ inputs.include_quarantine }}
         run: node tools/server-test-plan.ts
