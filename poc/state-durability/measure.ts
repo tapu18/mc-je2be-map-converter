@@ -65,9 +65,7 @@ for (const [waitMs, restartedFirst] of [[1000, false], [10000, false], [30000, f
       if (restartedFirst) { await sleep(2000); bds = await bds.restart(); }
       await sleep(waitMs);
       const atHold = await scores(bds);
-      bds.console("save hold");
-      bds.console("save query");
-      await bds.waitForLog(line => line.includes("Files are now ready to be copied"), 30_000, "save query");
+      await bds.saveHold();
       bds.console("save resume");
       await sleep(3000);
       const before = await scores(bds);
